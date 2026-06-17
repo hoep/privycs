@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 import settingsSearchIndex from './plugins/settings-search-index.mjs'
+import configSearchIndex from './plugins/config-search-index.mjs'
 
 export default defineConfig({
   plugins: [vue({
@@ -10,7 +11,7 @@ export default defineConfig({
         isCustomElement: (tag) => false
       }
     }
-  }), settingsSearchIndex()],
+  }), settingsSearchIndex(), configSearchIndex()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

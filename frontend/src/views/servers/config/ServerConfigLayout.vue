@@ -1,37 +1,48 @@
 <template>
-  <div class="flex space-x-6">
-    <!-- Side Navigation -->
-    <div class="w-64 flex-shrink-0">
-      <div class="card p-4 sticky top-6">
-        <h3 class="text-sm font-semibold text-text mb-4 px-2">Configuration</h3>
-        <nav class="space-y-1">
-          <router-link
-            v-for="section in sections"
-            :key="section.id"
-            :to="section.to"
-            class="flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors"
-            :class="[
-              $route.path.includes(section.id)
-                ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300'
-                : 'text-text-secondary hover:bg-surface-hover'
-            ]"
-          >
-            <component :is="section.icon" class="h-5 w-5" />
-            <span class="text-sm font-medium">{{ section.name }}</span>
-          </router-link>
-        </nav>
+  <div class="cfg-wrap">
+    <!-- Grouped + deep-searchable sub-nav -->
+    <aside class="cfg-nav">
+      <div class="cfg-search">
+        <div class="box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>
+          <input v-model="q" placeholder="Search settings…" />
+        </div>
       </div>
-    </div>
+      <nav class="cfg-list">
+        <template v-for="group in filteredGroups" :key="group.name">
+          <div class="cfg-grp"><span class="sl">//</span> {{ group.name }}</div>
+          <div v-for="item in group.items" :key="item.id" class="cfg-it-wrap">
+            <router-link :to="item.to" class="cfg-it" :class="{ on: isActive(item.id) }">
+              <component :is="item.icon" />
+              {{ item.name }}
+              <span v-if="item.badge" class="badge" :class="item.badge.kind">{{ item.badge.text }}</span>
+            </router-link>
+            <!-- Deep-content matches: in-page settings that matched the query. -->
+            <div v-if="item.matches.length" class="cfg-sub">
+              <router-link
+                v-for="m in item.matches"
+                :key="m"
+                :to="{ path: item.to, query: { find: m } }"
+                class="cfg-subit"
+              >
+                <span class="ar">↳</span> {{ m }}
+              </router-link>
+            </div>
+          </div>
+        </template>
+        <div v-if="!filteredGroups.length" class="cfg-noresult">No settings match.</div>
+      </nav>
+    </aside>
 
-    <!-- Content Area -->
-    <div class="flex-1 min-w-0">
+    <!-- Content (routed config section) -->
+    <div ref="contentEl" class="cfg-body">
       <router-view :server-id="serverId" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   GlobeAltIcon,
@@ -47,96 +58,126 @@ import {
   WrenchScrewdriverIcon,
   ArrowPathIcon,
   ArrowsRightLeftIcon,
-  CommandLineIcon
+  CommandLineIcon,
 } from '@heroicons/vue/24/outline'
+// Auto-scraped per-section phrase index (field labels, panel titles,
+// placeholders), regenerated on every build by plugins/config-search-index.mjs.
+import autoSearchIndex from 'virtual:config-search-index'
 
 const route = useRoute()
 const serverId = computed(() => route.params.serverId as string)
 
-const sections = computed(() => [
+// Persist the query so navigating to a result never clears the search.
+const SEARCH_KEY = 'privycs:agent-config-search'
+const q = ref(sessionStorage.getItem(SEARCH_KEY) || '')
+watch(q, v => sessionStorage.setItem(SEARCH_KEY, v))
+const contentEl = ref<HTMLElement | null>(null)
+
+interface NavItem {
+  id: string
+  name: string
+  icon: any
+  // Curated synonyms ADDED on top of the auto-scraped page phrases.
+  keywords?: string[]
+  badge?: { text: string; kind: 'warn' | 'danger' }
+}
+
+const groups: { name: string; items: NavItem[] }[] = [
   {
-    id: 'endpoints',
-    name: 'Endpoints',
-    icon: GlobeAltIcon,
-    to: `/sites/${serverId.value}/config/endpoints`
+    name: 'Network',
+    items: [
+      { id: 'endpoints', name: 'Endpoints', icon: GlobeAltIcon, keywords: ['public ip', 'ipv4', 'ipv6', 'fqdn', 'endpoint', 'wireguard peer', 'domain'] },
+      { id: 'dns', name: 'DNS Configuration', icon: ServerStackIcon, keywords: ['coredns', 'upstream', 'dnssec', 'cache', 'bind mode', 'bypass', 'doh', 'dot', 'resolver', 'forwarder'] },
+      { id: 'nat-traversal', name: 'NAT Traversal', icon: SignalIcon, keywords: ['tcp tunnel', 'stun', 'turn', 'udp', 'fallback', 'relay'] },
+      { id: 'overlay', name: 'Overlay', icon: ShareIcon, keywords: ['veth', 'subnet', 'namespace', 'exit', 'cidr'] },
+      { id: 'routing', name: 'IP Rules', icon: ArrowsRightLeftIcon, keywords: ['ip rules', 'policy routing', 'fwmark', 'blackhole', 'source routing', 'priority', 'table'] },
+    ],
   },
   {
-    id: 'system',
-    name: 'System Settings',
-    icon: ServerIcon,
-    to: `/sites/${serverId.value}/config/system`
+    name: 'VPN & Security',
+    items: [
+      { id: 'vpn-software', name: 'VPN Software', icon: WrenchScrewdriverIcon, keywords: ['wireguard', 'amneziawg', 'openvpn', 'strongswan', 'ipsec', 'install', 'package', 'service'] },
+      { id: 'firewall', name: 'Firewall', icon: ShieldCheckIcon, keywords: ['iptables', 'ip6tables', 'chain', 'masquerade', 'rules', 'nat', 'accept', 'drop'] },
+      { id: 'security', name: 'Security', icon: ShieldExclamationIcon, keywords: ['crowdsec', 'suricata', 'ids', 'ips', 'ban', 'whitelist', 'scenarios', 'collections', 'auto-ban', 'severity'] },
+      { id: 'drift', name: 'Drift Detection', icon: ExclamationTriangleIcon, keywords: ['drift', 'revert', 'accept', 'ignore', 'desired state', 'actual state'] },
+    ],
   },
   {
-    id: 'vpn-software',
-    name: 'VPN Software',
-    icon: WrenchScrewdriverIcon,
-    to: `/sites/${serverId.value}/config/vpn-software`
+    name: 'System',
+    items: [
+      { id: 'system', name: 'System Settings', icon: ServerIcon, keywords: ['sysctl', 'performance profile', 'metrics', 'tuning', 'kernel', 'parameters'] },
+      { id: 'monitoring', name: 'Monitoring Intervals', icon: ChartBarIcon, keywords: ['intervals', 'collection', 'health check', 'crowdsec report', 'traffic metrics'] },
+      { id: 'log-rotation', name: 'Log Rotation', icon: ArrowPathIcon, keywords: ['logrotate', 'retention', 'compress', 'postrotate', 'log paths'] },
+      { id: 'logging', name: 'Logging & Debug', icon: CommandLineIcon, keywords: ['log level', 'debug', 'remote logging', 'verbosity'] },
+      { id: 'history', name: 'History', icon: ClockIcon, keywords: ['audit', 'drift history', 'resolved', 'timeline'] },
+    ],
   },
-  {
-    id: 'dns',
-    name: 'DNS Configuration',
-    icon: ServerStackIcon,
-    to: `/sites/${serverId.value}/config/dns`
-  },
-  {
-    id: 'monitoring',
-    name: 'Monitoring Intervals',
-    icon: ChartBarIcon,
-    to: `/sites/${serverId.value}/config/monitoring`
-  },
-  {
-    id: 'firewall',
-    name: 'Firewall',
-    icon: ShieldCheckIcon,
-    to: `/sites/${serverId.value}/config/firewall`
-  },
-  {
-    id: 'security',
-    name: 'Security',
-    icon: ShieldExclamationIcon,
-    to: `/sites/${serverId.value}/config/security`
-  },
-  {
-    id: 'drift',
-    name: 'Drift Detection',
-    icon: ExclamationTriangleIcon,
-    to: `/sites/${serverId.value}/config/drift`
-  },
-  {
-    id: 'history',
-    name: 'History',
-    icon: ClockIcon,
-    to: `/sites/${serverId.value}/config/history`
-  },
-  {
-    id: 'nat-traversal',
-    name: 'NAT Traversal',
-    icon: SignalIcon,
-    to: `/sites/${serverId.value}/config/nat-traversal`
-  },
-  {
-    id: 'overlay',
-    name: 'Overlay',
-    icon: ShareIcon,
-    to: `/sites/${serverId.value}/config/overlay`
-  },
-  {
-    id: 'routing',
-    name: 'IP Rules',
-    icon: ArrowsRightLeftIcon,
-    to: `/sites/${serverId.value}/config/routing`
-  },
-  {
-    id: 'log-rotation',
-    name: 'Log Rotation',
-    icon: ArrowPathIcon,
-    to: `/sites/${serverId.value}/config/log-rotation`
-  },
-  {
-    id: 'logging',
-    name: 'Logging & Debug',
-    icon: CommandLineIcon,
-    to: `/sites/${serverId.value}/config/logging`
+]
+
+interface FilteredItem extends NavItem { to: string; matches: string[] }
+
+function entriesFor(id: string, kw: string[] | undefined): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const p of [...(autoSearchIndex[id] || []), ...(kw || [])]) {
+    const k = p.toLowerCase()
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push(p)
   }
-])
+  return out
+}
+
+const filteredGroups = computed<{ name: string; items: FilteredItem[] }[]>(() => {
+  const sid = serverId.value
+  const term = q.value.trim().toLowerCase()
+  const decorate = (it: NavItem, matches: string[]): FilteredItem => ({
+    ...it, to: `/sites/${sid}/config/${it.id}`, matches,
+  })
+  if (!term) {
+    return groups.map(g => ({ name: g.name, items: g.items.map(it => decorate(it, [])) }))
+  }
+  return groups
+    .map(g => ({
+      name: g.name,
+      items: g.items
+        .map(it => {
+          const nameHit = it.name.toLowerCase().includes(term)
+          const matches = nameHit
+            ? []
+            : entriesFor(it.id, it.keywords).filter(k => k.toLowerCase().includes(term)).slice(0, 6)
+          return { item: it, show: nameHit || matches.length > 0, matches }
+        })
+        .filter(x => x.show)
+        .map(x => decorate(x.item, x.matches)),
+    }))
+    .filter(g => g.items.length > 0)
+})
+
+// /sites/:serverId/config/<id> — match the trailing section segment so the
+// 'routing' section doesn't also light up unrelated paths.
+const isActive = (id: string): boolean => route.path.endsWith('/config/' + id) || route.path.includes('/config/' + id + '/')
+
+// --- In-page deep-link: scroll to + flash the matched setting (generic) ------
+function highlightFind(): void {
+  const term = String(route.query.find || '').trim().toLowerCase()
+  if (!term || !contentEl.value) return
+  const root = contentEl.value
+  const candidates = root.querySelectorAll<HTMLElement>('.fl, .pnl-h .pt b, .sec-head h2, .setrow .si b, h2, h3, label')
+  let target: HTMLElement | null = null
+  for (const el of Array.from(candidates)) {
+    if ((el.textContent || '').toLowerCase().includes(term)) { target = el; break }
+  }
+  if (!target) return
+  const card = (target.closest('.pnl, .rotcard, .drift, .svc-banner') as HTMLElement) || target
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  card.classList.add('find-flash')
+  window.setTimeout(() => card.classList.remove('find-flash'), 2100)
+}
+function scheduleHighlight(): void {
+  if (!route.query.find) return
+  nextTick(() => window.setTimeout(highlightFind, 450))
+}
+watch(() => route.fullPath, scheduleHighlight)
+onMounted(scheduleHighlight)
 </script>

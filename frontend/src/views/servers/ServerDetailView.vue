@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen">
+  <div class="min-h-screen cfg-scope">
     <!-- Breadcrumb Navigation -->
     <div class="pt-2">
       <div class="py-4">
@@ -16,106 +16,60 @@
       </div>
     </div>
 
-    <!-- Server Header -->
-    <div class="pt-2">
-      <div class="py-6">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-4">
-            <div class="w-16 h-16 bg-primary-600 rounded-xl flex items-center justify-center shadow-lg">
-              <ServerIcon class="w-8 h-8 text-white" />
-            </div>
-            <div>
-              <span class="ekg">// SERVERDATAAGENTHOSTNAME  SERVERID</span>
-              <h1 class="text-2xl font-bold text-text">
-                {{ serverData.agent_hostname || serverId }}
-              </h1>
-              <p class="text-sm text-text-tertiary">{{ serverId }}</p>
-            </div>
-          </div>
-          <div class="flex items-center space-x-4">
-            <div :class="[
-              'flex items-center space-x-2 px-3 py-1 rounded-full',
-              serverData.status === 'active'
-                ? 'bg-primary-100 dark:bg-primary-900/30 text-success-700 dark:text-success-300'
-                : 'bg-surface-tertiary text-text-secondary'
-            ]">
-              <div :class="[
-                'w-2 h-2 rounded-full',
-                serverData.status === 'active' ? 'bg-success-500 animate-pulse' : 'bg-text-tertiary'
-              ]"></div>
-              <span class="text-sm font-medium capitalize">{{ serverData.status || 'Unknown' }}</span>
-            </div>
-            <button
-              @click="showDecommissionConfirm = true"
-              :disabled="actionLoading"
-              class="px-3 py-1.5 text-sm font-medium rounded-lg border border-border text-text-secondary hover:bg-surface-secondary transition-colors disabled:opacity-50"
-              title="Stop managing this agent and mark it decommissioned"
-            >
-              Decommission
-            </button>
-            <button
-              @click="showDeleteConfirm = true"
-              :disabled="actionLoading"
-              class="px-3 py-1.5 text-sm font-medium rounded-lg bg-error-600 text-white hover:bg-error-700 transition-colors disabled:opacity-50"
-              title="Permanently delete this agent (blocked while it still owns interfaces)"
-            >
-              Delete
-            </button>
-          </div>
-        </div>
-
-        <!-- Quick Stats Bar. Collapses to 2 columns below md: so IPv4/IPv6/
-             FQDN values have room to render without clipping on phones. -->
-        <div v-if="!loading" class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
-          <div class="bg-surface-secondary rounded-lg p-4">
-            <p class="text-xs text-text-tertiary mb-1">Public IPv4</p>
-            <p class="text-sm font-semibold text-text">
-              {{ serverData.public_ipv4 || 'N/A' }}
-            </p>
-          </div>
-          <div class="bg-surface-secondary rounded-lg p-4">
-            <p class="text-xs text-text-tertiary mb-1">Public IPv6</p>
-            <p class="text-sm font-semibold text-text">
-              {{ serverData.public_ipv6 || 'N/A' }}
-            </p>
-          </div>
-          <div class="bg-surface-secondary rounded-lg p-4">
-            <p class="text-xs text-text-tertiary mb-1">FQDN</p>
-            <p class="text-sm font-semibold text-text">
-              {{ serverData.public_fqdn || 'N/A' }}
-            </p>
-          </div>
-          <div class="bg-surface-secondary rounded-lg p-4">
-            <p class="text-xs text-text-tertiary mb-1">Endpoint</p>
-            <p class="text-sm font-semibold text-text capitalize">
-              {{ serverData.endpoint_preference || 'auto' }}
-            </p>
-          </div>
-        </div>
+    <!-- Agent Header -->
+    <div class="ag-id">
+      <div class="ag-ic">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7.5h.01M7 17.5h.01"/></svg>
+      </div>
+      <div class="ag-meta">
+        <span class="k">// SITE · AGENT</span>
+        <h1>{{ serverData.agent_hostname || serverId }}</h1>
+        <div class="sub">{{ serverId }}</div>
+      </div>
+      <div class="ag-act">
+        <span v-if="serverData.status === 'active'" class="st">Active</span>
+        <span v-else style="font-family:var(--mono);font-size:12px;font-weight:600;color:var(--fg-3);text-transform:capitalize">{{ serverData.status || 'Unknown' }}</span>
+        <button
+          @click="showDecommissionConfirm = true"
+          :disabled="actionLoading"
+          class="btn btn-ghost btn-sm"
+          title="Stop managing this agent and mark it decommissioned"
+        >
+          Decommission
+        </button>
+        <button
+          @click="showDeleteConfirm = true"
+          :disabled="actionLoading"
+          class="btn btn-sm"
+          style="background:var(--danger-fg);color:#fff"
+          title="Permanently delete this agent (blocked while it still owns interfaces)"
+        >
+          Delete
+        </button>
       </div>
     </div>
 
-    <!-- Tab Navigation -->
-    <div class="pt-2">
-      <div class="">
-        <nav class="tabs">
-          <router-link
-            v-for="tab in tabs"
-            :key="tab.id"
-            :to="tab.to"
-            class="flex items-center space-x-2 py-4 px-1 border-b-2 transition-colors"
-            :class="[
-              $route.path.includes(tab.id)
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-tertiary hover:text-text-secondary hover:border-border'
-            ]"
-          >
-            <component :is="tab.icon" class="h-5 w-5" />
-            <span class="font-medium text-sm">{{ tab.name }}</span>
-          </router-link>
-        </nav>
-      </div>
+    <!-- KPI strip -->
+    <div v-if="!loading" class="ag-kpis">
+      <div class="ag-kpi"><div class="l">Public IPv4</div><div class="v">{{ serverData.public_ipv4 || 'N/A' }}</div></div>
+      <div class="ag-kpi"><div class="l">Public IPv6</div><div class="v">{{ serverData.public_ipv6 || 'N/A' }}</div></div>
+      <div class="ag-kpi"><div class="l">FQDN</div><div class="v">{{ serverData.public_fqdn || 'N/A' }}</div></div>
+      <div class="ag-kpi"><div class="l">Endpoint</div><div class="v" style="text-transform:capitalize">{{ serverData.endpoint_preference || 'auto' }}</div></div>
     </div>
+
+    <!-- Top tabs -->
+    <nav class="ag-tabs">
+      <router-link
+        v-for="tab in tabs"
+        :key="tab.id"
+        :to="tab.to"
+        class="ag-tab"
+        :class="{ on: $route.path.includes(tab.id) }"
+      >
+        <component :is="tab.icon" />
+        {{ tab.name }}
+      </router-link>
+    </nav>
 
     <!-- Tab Content -->
     <div class="py-8">
@@ -152,7 +106,6 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  ServerIcon,
   ChevronRightIcon,
   Cog6ToothIcon,
   DocumentTextIcon,

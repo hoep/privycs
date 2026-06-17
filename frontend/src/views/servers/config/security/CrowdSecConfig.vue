@@ -1,390 +1,195 @@
 <template>
-  <div class="space-y-6">
+  <div>
     <!-- Loading State -->
     <div v-if="isLoading" class="flex items-center justify-center py-12">
       <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
     </div>
 
     <template v-else>
-      <!-- CrowdSec Status Header -->
-      <div class="card overflow-hidden">
-        <div class="px-6 py-5 border-b border-border">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-4">
-              <div class="p-3 bg-primary-50 dark:bg-primary-900/30 rounded-lg">
-                <ShieldCheckIcon class="h-8 w-8 text-primary-600 dark:text-primary-400" />
-              </div>
-              <div>
-                <h3 class="text-xl font-bold text-text">CrowdSec Security</h3>
-                <p class="text-sm text-text-tertiary">Community-powered IPS/IDS with real-time threat blocking</p>
-              </div>
-            </div>
-            <div class="flex items-center space-x-3">
-              <!-- Service Status Badge -->
-              <span
-                :class="[
-                  stats.serviceRunning
-                    ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300 ring-2 ring-success-500 dark:ring-success-600'
-                    : 'bg-surface-secondary text-text-secondary ring-2 ring-border',
-                  'inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold'
-                ]"
-              >
-                <span class="w-2.5 h-2.5 mr-2 rounded-full animate-pulse" :class="stats.serviceRunning ? 'bg-success-600 dark:bg-success-400' : 'bg-text-tertiary'"></span>
-                {{ stats.serviceRunning ? 'Service Active' : 'Service Inactive' }}
-              </span>
-
-              <!-- Service Control Buttons -->
-              <div class="flex items-center space-x-2">
-                <!-- Deploy Button - only show when CrowdSec is not installed -->
-                <button
-                  v-if="!isCrowdSecInstalled"
-                  @click="showDeployModal = true"
-                  class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 rounded-lg shadow-md transition-all"
-                  title="Install and configure CrowdSec with ipset mode"
-                >
-                  <ArrowPathIcon class="h-5 w-5 mr-2" />
-                  Deploy CrowdSec
-                </button>
-
-                <!-- Service Control Buttons - only show when CrowdSec is installed -->
-                <template v-if="isCrowdSecInstalled">
-                  <button
-                    v-if="!stats.serviceRunning"
-                    @click="serviceStart"
-                    :disabled="isServiceControlling"
-                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:bg-surface-disabled rounded-lg transition-colors"
-                    title="Start CrowdSec service"
-                  >
-                    <PlayIcon class="h-4 w-4 mr-1" />
-                    Start
-                  </button>
-                  <button
-                    v-if="stats.serviceRunning"
-                    @click="serviceStop"
-                    :disabled="isServiceControlling"
-                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-error-600 hover:bg-error-700 disabled:bg-surface-disabled rounded-lg transition-colors"
-                    title="Stop CrowdSec service"
-                  >
-                    <StopIcon class="h-4 w-4 mr-1" />
-                    Stop
-                  </button>
-                  <AppTooltip text="Restart CrowdSec service">
-                  <button
-                    @click="serviceRestart"
-                    :disabled="isServiceControlling"
-                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:bg-surface-disabled rounded-lg transition-colors"
-                   
-                  >
-                    <ArrowPathIcon :class="['h-4 w-4 mr-1', isServiceControlling && 'animate-spin']" />
-                    Restart
-                  </button>
-                  </AppTooltip>
-                </template>
-              </div>
-            </div>
-          </div>
+      <!-- CrowdSec Status Banner -->
+      <div class="svc-banner">
+        <span class="svi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 4v5c0 4.5-3 7.5-8 9-5-1.5-8-4.5-8-9V7z" /></svg>
+        </span>
+        <div class="svt">
+          <b>CrowdSec Security</b>
+          <span>
+            Community-powered IPS/IDS with real-time threat blocking · Bouncer
+            {{ stats.bouncerMode || 'N/A' }} · v{{ crowdsecVersion || 'Unknown' }}
+            · Last update {{ formatDate(stats.lastUpdate) }}
+            <template v-if="isCrowdSecInstalled"> · WL {{ whitelistAgentCount }}/{{ whitelistDbCount }}</template>
+          </span>
         </div>
+        <div class="sva">
+          <!-- Service Status Badge -->
+          <span
+            class="pill"
+            :style="stats.serviceRunning
+              ? 'display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12px;font-weight:600;color:var(--ok-fg);border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.1);border-radius:9999px;padding:7px 13px'
+              : 'display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12px;font-weight:600;color:var(--fg-3);border:1px solid var(--line-2);border-radius:9999px;padding:7px 13px'"
+          >
+            <span class="pdot" :style="stats.serviceRunning ? '' : 'background:var(--fg-4);box-shadow:none;animation:none'"></span>
+            {{ stats.serviceRunning ? 'Service Active' : 'Service Inactive' }}
+          </span>
 
-        <!-- Service Info -->
-        <div class="px-6 py-4 border-t border-border">
-          <div class="flex items-center justify-between text-sm">
-            <div class="flex items-center space-x-6">
-              <div>
-                <span class="text-text-tertiary">Bouncer Mode:</span>
-                <span class="ml-2 font-semibold text-text">{{ stats.bouncerMode || 'N/A' }}</span>
-              </div>
-              <div>
-                <span class="text-text-tertiary">Version:</span>
-                <span class="ml-2 font-semibold text-text">{{ crowdsecVersion || 'Unknown' }}</span>
-                <button
-                  v-if="updateInfo.updateAvailable"
-                  @click="performUpdate"
-                  :disabled="isUpdating"
-                  class="ml-2 inline-flex items-center px-2 py-1 text-xs font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:bg-surface-disabled rounded transition-colors"
-                >
-                  <ArrowPathIcon :class="['h-3 w-3 mr-1', isUpdating && 'animate-spin']" />
-                  Update to {{ updateInfo.availableVersion }}
-                </button>
-              </div>
-              <div>
-                <span class="text-text-tertiary">Last Update:</span>
-                <span class="ml-2 font-medium text-text-secondary">{{ formatDate(stats.lastUpdate) }}</span>
-              </div>
-            </div>
-            <div class="flex items-center space-x-2">
-              <AppTooltip text="Check for CrowdSec updates">
-              <button
-                @click="checkForUpdates"
-                :disabled="isCheckingUpdates"
-                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-text-secondary hover:text-text bg-surface rounded-lg border border-border hover:border-border-hover transition-colors"
-               
-              >
-                <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingUpdates && 'animate-spin']" />
-                Check Updates
-              </button>
-              </AppTooltip>
-              <button
-                @click="refreshAll"
-                :disabled="isRefreshing"
-                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-text-secondary hover:text-text bg-surface rounded-lg border border-border hover:border-border-hover transition-colors"
-              >
-                <ArrowPathIcon :class="['h-4 w-4 mr-2', isRefreshing && 'animate-spin']" />
-                Refresh All
-              </button>
+          <!-- Deploy Button - only show when CrowdSec is not installed -->
+          <button
+            v-if="!isCrowdSecInstalled"
+            @click="showDeployModal = true"
+            class="btn btn-primary btn-sm"
+            title="Install and configure CrowdSec with ipset mode"
+          >
+            <ArrowPathIcon class="h-4 w-4" />
+            Deploy CrowdSec
+          </button>
 
-              <!-- Whitelist Sync -->
-              <span
-                v-if="isCrowdSecInstalled"
-                :class="[
-                  whitelistSyncStatus === 'synced'
-                    ? 'bg-success-50 text-success-700 dark:bg-success-900/20 dark:text-success-400 ring-1 ring-success-500/30'
-                    : whitelistSyncStatus === 'out_of_sync'
-                    ? 'bg-warning-50 text-warning-700 dark:bg-warning-900/20 dark:text-warning-400 ring-1 ring-warning-500/30'
-                    : 'bg-surface-secondary text-text-tertiary ring-1 ring-border',
-                  'inline-flex items-center px-2 py-1 rounded text-xs font-medium'
-                ]"
-                :title="whitelistSyncTitle"
-              >
-                <span class="w-1.5 h-1.5 mr-1.5 rounded-full" :class="whitelistSyncStatus === 'synced' ? 'bg-success-500' : whitelistSyncStatus === 'out_of_sync' ? 'bg-warning-500' : 'bg-text-tertiary'"></span>
-                WL {{ whitelistAgentCount }}/{{ whitelistDbCount }}
-              </span>
+          <!-- Service Control Buttons - only show when CrowdSec is installed -->
+          <template v-if="isCrowdSecInstalled">
+            <button
+              v-if="!stats.serviceRunning"
+              @click="serviceStart"
+              :disabled="isServiceControlling"
+              class="btn btn-primary btn-sm"
+              title="Start CrowdSec service"
+            >
+              <PlayIcon class="h-4 w-4" />
+              Start
+            </button>
+            <button
+              v-if="stats.serviceRunning"
+              @click="serviceStop"
+              :disabled="isServiceControlling"
+              class="btn btn-sm"
+              style="background:var(--danger-fg);color:#fff"
+              title="Stop CrowdSec service"
+            >
+              <StopIcon class="h-4 w-4" />
+              Stop
+            </button>
+            <AppTooltip text="Restart CrowdSec service">
               <button
-                v-if="isCrowdSecInstalled"
-                @click="syncWhitelist"
-                :disabled="isSyncingWhitelist"
-                class="inline-flex items-center px-2 py-1.5 text-xs font-medium text-text-secondary hover:text-text bg-surface rounded-lg border border-border hover:border-border-hover transition-colors"
-                title="Sync whitelist from database to agent"
+                @click="serviceRestart"
+                :disabled="isServiceControlling"
+                class="btn btn-ghost btn-sm"
               >
-                <ArrowPathIcon :class="['h-3.5 w-3.5', isSyncingWhitelist && 'animate-spin']" />
+                <ArrowPathIcon :class="['h-4 w-4', isServiceControlling && 'animate-spin']" />
+                Restart
               </button>
-            </div>
-          </div>
+            </AppTooltip>
+          </template>
+
+          <!-- Version Update Button -->
+          <button
+            v-if="updateInfo.updateAvailable"
+            @click="performUpdate"
+            :disabled="isUpdating"
+            class="btn btn-primary btn-sm"
+          >
+            <ArrowPathIcon :class="['h-4 w-4', isUpdating && 'animate-spin']" />
+            Update to {{ updateInfo.availableVersion }}
+          </button>
+
+          <!-- Check / Refresh / Sync -->
+          <AppTooltip text="Check for CrowdSec updates">
+            <button
+              @click="checkForUpdates"
+              :disabled="isCheckingUpdates"
+              class="btn btn-ghost btn-sm"
+            >
+              <ArrowPathIcon :class="['h-4 w-4', isCheckingUpdates && 'animate-spin']" />
+              Check Updates
+            </button>
+          </AppTooltip>
+          <button
+            @click="refreshAll"
+            :disabled="isRefreshing"
+            class="btn btn-ghost btn-sm"
+          >
+            <ArrowPathIcon :class="['h-4 w-4', isRefreshing && 'animate-spin']" />
+            Refresh All
+          </button>
+          <button
+            v-if="isCrowdSecInstalled"
+            @click="syncWhitelist"
+            :disabled="isSyncingWhitelist"
+            class="btn btn-ghost btn-sm"
+            :title="whitelistSyncTitle"
+          >
+            <ArrowPathIcon :class="['h-4 w-4', isSyncingWhitelist && 'animate-spin']" />
+            Sync WL
+          </button>
         </div>
       </div>
 
       <!-- Ban Settings -->
-      <div class="bg-surface shadow-sm rounded-xl border border-border overflow-hidden">
-        <div class="px-6 py-5 border-b border-border">
-          <h3 class="text-lg font-semibold text-text flex items-center">
-            <AdjustmentsHorizontalIcon class="h-5 w-5 mr-2 text-primary-600" />
-            Ban Settings
-          </h3>
-          <p class="mt-1 text-sm text-text-tertiary">Configure ban duration and progressive escalation for repeat offenders</p>
+      <div class="pnl">
+        <div class="pnl-h">
+          <span class="pi">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3" /><path d="M19.4 13a1.7 1.7 0 0 0 .3 1.9 2 2 0 1 1-2.8 2.8 1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2 2 2 0 1 1-2.8-2.8A1.7 1.7 0 0 0 4.6 13a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9 2 2 0 1 1 2.8-2.8A1.7 1.7 0 0 0 11 4.6a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2 2 2 0 1 1 2.8 2.8A1.7 1.7 0 0 0 19.4 11a2 2 0 1 1 0 4z" /></svg>
+          </span>
+          <div class="pt">
+            <b>Ban Settings</b>
+            <span>Configure ban duration and progressive escalation for repeat offenders</span>
+          </div>
         </div>
 
-        <div class="px-6 py-6 space-y-6">
+        <div class="pnl-b">
           <!-- Ban Duration -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">
-              Standard Ban Duration
-            </label>
-            <p class="text-xs text-text-tertiary mb-3">
-              How long should an IP be banned on first offense?
-            </p>
-
-            <Menu as="div" class="relative inline-block w-full">
-              <MenuButton class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-md bg-white/10 px-4 py-2.5 text-sm font-semibold text-white inset-ring-1 inset-ring-white/5 hover:bg-white/20 transition-colors">
-                <div class="flex items-center">
-                  <ClockIcon class="h-5 w-5 mr-2 text-info-400" />
-                  <span>{{ getBanDurationLabel(settings.banDuration) }}</span>
-                </div>
-                <ChevronDownIcon class="size-5 text-text-tertiary" aria-hidden="true" />
-              </MenuButton>
-
-              <transition
-                enter-active-class="transition ease-out duration-100"
-                enter-from-class="transform opacity-0 scale-95"
-                enter-to-class="transform opacity-100 scale-100"
-                leave-active-class="transition ease-in duration-75"
-                leave-from-class="transform opacity-100 scale-100"
-                leave-to-class="transform opacity-0 scale-95"
-              >
-                <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                  <div class="py-1">
-                    <MenuItem v-slot="{ active }">
-                      <button
-                        @click="settings.banDuration = '1h'"
-                        :class="[
-                          active ? 'bg-surface-secondary text-text' : 'text-text-secondary',
-                          settings.banDuration === '1h' ? 'bg-primary-600/20 text-info-300' : '',
-                          'flex items-center px-4 py-2 text-sm w-full text-left'
-                        ]"
-                      >
-                        <ClockIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 size-5']" aria-hidden="true" />
-                        <span class="flex-1">1 hour</span>
-                        <span class="text-xs text-text-tertiary">lenient</span>
-                      </button>
-                    </MenuItem>
-
-                    <MenuItem v-slot="{ active }">
-                      <button
-                        @click="settings.banDuration = '2h'"
-                        :class="[
-                          active ? 'bg-surface-secondary text-text' : 'text-text-secondary',
-                          settings.banDuration === '2h' ? 'bg-primary-600/20 text-info-300' : '',
-                          'flex items-center px-4 py-2 text-sm w-full text-left'
-                        ]"
-                      >
-                        <ClockIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 size-5']" aria-hidden="true" />
-                        <span>2 hours</span>
-                      </button>
-                    </MenuItem>
-
-                    <MenuItem v-slot="{ active }">
-                      <button
-                        @click="settings.banDuration = '4h'"
-                        :class="[
-                          active ? 'bg-surface-secondary text-text' : 'text-text-secondary',
-                          settings.banDuration === '4h' ? 'bg-primary-600/20 text-info-300' : '',
-                          'flex items-center px-4 py-2 text-sm w-full text-left'
-                        ]"
-                      >
-                        <ClockIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 size-5']" aria-hidden="true" />
-                        <span class="flex-1">4 hours</span>
-                        <span class="text-xs text-success-400">recommended</span>
-                      </button>
-                    </MenuItem>
-
-                    <MenuItem v-slot="{ active }">
-                      <button
-                        @click="settings.banDuration = '8h'"
-                        :class="[
-                          active ? 'bg-surface-secondary text-text' : 'text-text-secondary',
-                          settings.banDuration === '8h' ? 'bg-primary-600/20 text-info-300' : '',
-                          'flex items-center px-4 py-2 text-sm w-full text-left'
-                        ]"
-                      >
-                        <ClockIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 size-5']" aria-hidden="true" />
-                        <span>8 hours</span>
-                      </button>
-                    </MenuItem>
-
-                    <MenuItem v-slot="{ active }">
-                      <button
-                        @click="settings.banDuration = '12h'"
-                        :class="[
-                          active ? 'bg-surface-secondary text-text' : 'text-text-secondary',
-                          settings.banDuration === '12h' ? 'bg-primary-600/20 text-info-300' : '',
-                          'flex items-center px-4 py-2 text-sm w-full text-left'
-                        ]"
-                      >
-                        <ClockIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 size-5']" aria-hidden="true" />
-                        <span>12 hours</span>
-                      </button>
-                    </MenuItem>
-
-                    <MenuItem v-slot="{ active }">
-                      <button
-                        @click="settings.banDuration = '24h'"
-                        :class="[
-                          active ? 'bg-surface-secondary text-text' : 'text-text-secondary',
-                          settings.banDuration === '24h' ? 'bg-primary-600/20 text-info-300' : '',
-                          'flex items-center px-4 py-2 text-sm w-full text-left'
-                        ]"
-                      >
-                        <ClockIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 size-5']" aria-hidden="true" />
-                        <span class="flex-1">24 hours</span>
-                        <span class="text-xs text-warning-400">strict</span>
-                      </button>
-                    </MenuItem>
-
-                    <MenuItem v-slot="{ active }">
-                      <button
-                        @click="settings.banDuration = '72h'"
-                        :class="[
-                          active ? 'bg-surface-secondary text-text' : 'text-text-secondary',
-                          settings.banDuration === '72h' ? 'bg-primary-600/20 text-info-300' : '',
-                          'flex items-center px-4 py-2 text-sm w-full text-left'
-                        ]"
-                      >
-                        <ClockIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 size-5']" aria-hidden="true" />
-                        <span class="flex-1">72 hours</span>
-                        <span class="text-xs text-text-tertiary">3 days</span>
-                      </button>
-                    </MenuItem>
-
-                    <MenuItem v-slot="{ active }">
-                      <button
-                        @click="settings.banDuration = '168h'"
-                        :class="[
-                          active ? 'bg-surface-secondary text-text' : 'text-text-secondary',
-                          settings.banDuration === '168h' ? 'bg-primary-600/20 text-info-300' : '',
-                          'flex items-center px-4 py-2 text-sm w-full text-left'
-                        ]"
-                      >
-                        <ClockIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 size-5']" aria-hidden="true" />
-                        <span class="flex-1">168 hours</span>
-                        <span class="text-xs text-text-tertiary">7 days</span>
-                      </button>
-                    </MenuItem>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
+          <div class="fld">
+            <label class="fl">Standard Ban Duration</label>
+            <div class="fh" style="margin:0 0 8px">How long should an IP be banned on first offense?</div>
+            <AppListbox
+              v-model="settings.banDuration"
+              :options="banDurationOptions"
+              placeholder="Select ban duration"
+            />
           </div>
 
           <!-- Progressive Ban Toggle -->
-          <div class="border-t border-border pt-6">
-            <div class="flex items-start justify-between">
-              <div class="flex-1">
-                <label class="block text-sm font-medium text-text mb-1">
-                  Progressive Ban Escalation
-                </label>
-                <p class="text-xs text-text-tertiary">
-                  Increase ban duration for repeat offenders exponentially
-                </p>
+          <div class="setrow">
+            <div class="si">
+              <b>Progressive Ban Escalation</b>
+              <span>Increase ban duration for repeat offenders exponentially</span>
+            </div>
+            <AppSwitch v-model="settings.progressiveBan" size="md" />
+          </div>
+
+          <!-- Progressive Multiplier (only show when enabled) -->
+          <div v-if="settings.progressiveBan">
+            <div class="fl" style="margin:18px 0 11px">Escalation Multiplier</div>
+            <div
+              v-for="opt in multiplierOptions"
+              :key="opt.value"
+              class="rcard"
+              :class="{ on: settings.progressiveMultiplier === opt.value }"
+              @click="settings.progressiveMultiplier = opt.value"
+            >
+              <span class="rd"></span>
+              <div class="rt">
+                <b>{{ opt.label }}</b>
+                <span>{{ opt.description }}</span>
               </div>
-              <button
-                type="button"
-                @click="settings.progressiveBan = !settings.progressiveBan"
-                :class="[
-                  settings.progressiveBan ? 'bg-primary-600' : 'bg-surface-secondary',
-                  'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
-                ]"
-              >
-                <span
-                  :class="[
-                    settings.progressiveBan ? 'translate-x-5' : 'translate-x-0',
-                    'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                  ]"
-                />
-              </button>
             </div>
 
-            <!-- Progressive Multiplier (only show when enabled) -->
-            <div v-if="settings.progressiveBan" class="mt-4 pl-4 border-l-2 border-primary-200 dark:border-primary-800">
-              <AppRadioGroup
-                v-model="settings.progressiveMultiplier"
-                label="Escalation Multiplier"
-                :options="[
-                  { value: 2, label: '2x', description: 'Mild — Slower escalation' },
-                  { value: 3, label: '3x', description: 'Recommended — Balanced' },
-                  { value: 4, label: '4x', description: 'Aggressive — Fast escalation' },
-                ]"
-              />
-
-              <!-- Preview -->
-              <div class="mt-4 p-3 bg-primary-50 dark:bg-primary-900/20 rounded-lg">
-                <p class="text-xs font-semibold text-info-900 dark:text-info-300 mb-2">Escalation Preview:</p>
-                <div class="space-y-1 text-xs text-info-800 dark:text-info-200">
-                  <div>1st offense: {{ settings.banDuration }}</div>
-                  <div>2nd offense: {{ calculateProgressive(1) }}</div>
-                  <div>3rd offense: {{ calculateProgressive(2) }}</div>
-                  <div>4th offense: {{ calculateProgressive(3) }}</div>
-                </div>
-              </div>
+            <!-- Preview -->
+            <div class="calc">
+              <div class="ch">Escalation Preview</div>
+              <div class="crow"><span>1st offense</span><b>{{ settings.banDuration }}</b></div>
+              <div class="crow"><span>2nd offense</span><b>{{ calculateProgressive(1) }}</b></div>
+              <div class="crow"><span>3rd offense</span><b>{{ calculateProgressive(2) }}</b></div>
+              <div class="crow"><span>4th offense</span><b>{{ calculateProgressive(3) }}</b></div>
             </div>
           </div>
 
           <!-- Save Button -->
-          <div class="flex justify-end pt-4 border-t border-border">
+          <div class="btnrow">
             <button
               @click="saveSettings"
               :disabled="isSavingSettings"
-              class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              class="btn btn-primary btn-sm"
             >
-              <ArrowPathIcon v-if="isSavingSettings" class="animate-spin -ml-1 mr-2 h-4 w-4" />
-              <CheckIcon v-else class="-ml-1 mr-2 h-4 w-4" />
+              <ArrowPathIcon v-if="isSavingSettings" class="animate-spin h-4 w-4" />
+              <CheckIcon v-else class="h-4 w-4" />
               {{ isSavingSettings ? 'Applying...' : 'Save Settings' }}
             </button>
           </div>
@@ -392,50 +197,25 @@
       </div>
 
       <!-- Configuration Options -->
-      <div>
-        <h3 class="text-sm font-semibold text-text uppercase tracking-wider mb-4">CrowdSec Configuration</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-          <!-- Collections -->
-          <div
-            @click="openCollectionsModal"
-            class="card overflow-hidden cursor-pointer">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Collections</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.collectionsCount }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <CubeIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-tertiary truncate">Active collections • Click to view</p>
-            </div>
-            <div class="h-1 bg-primary-500"></div>
+      <div class="row2">
+        <!-- Collections -->
+        <div class="statc" style="cursor:pointer" @click="openCollectionsModal">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div class="k" style="margin:0;text-transform:uppercase;letter-spacing:.06em">Collections</div>
+            <CubeIcon class="h-5 w-5" style="color:var(--teal)" />
           </div>
+          <div class="v teal" style="margin-top:8px">{{ stats.collectionsCount }}</div>
+          <div class="k">Active collections · Click to view</div>
+        </div>
 
-          <!-- Scenarios -->
-          <div
-            @click="openScenariosModal"
-            class="card overflow-hidden cursor-pointer">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Scenarios</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.scenariosCount }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <DocumentTextIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-tertiary truncate">Detection rules • Click to view</p>
-            </div>
-            <div class="h-1 bg-primary-500"></div>
+        <!-- Scenarios -->
+        <div class="statc" style="cursor:pointer" @click="openScenariosModal">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div class="k" style="margin:0;text-transform:uppercase;letter-spacing:.06em">Scenarios</div>
+            <DocumentTextIcon class="h-5 w-5" style="color:var(--teal)" />
           </div>
+          <div class="v" style="margin-top:8px">{{ stats.scenariosCount }}</div>
+          <div class="k">Detection rules · Click to view</div>
         </div>
       </div>
     </template>
@@ -466,148 +246,90 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
-                <div class="absolute right-0 top-0 pr-4 pt-4">
-                  <button
-                    type="button"
-                    @click="showAddBanModal = false"
-                    class="rounded-md bg-surface text-text-tertiary hover:text-text-secondary focus:outline-none focus:ring-2 focus:ring-error-500 focus:ring-offset-2"
-                  >
-                    <span class="sr-only">Close</span>
-                    <XMarkIcon class="h-6 w-6" aria-hidden="true" />
-                  </button>
-                </div>
+              <DialogPanel class="cfg-scope relative w-full max-w-lg rounded-2xl shadow-2xl transition-all sm:my-8" style="background:var(--card);border:1px solid var(--line);padding:24px">
+                <button
+                  type="button"
+                  @click="showAddBanModal = false"
+                  style="position:absolute;right:18px;top:18px;border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex"
+                >
+                  <span class="sr-only">Close</span>
+                  <XMarkIcon class="h-5 w-5" aria-hidden="true" />
+                </button>
 
-                <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <ShieldCheckIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                <div style="display:flex;align-items:flex-start;gap:14px">
+                  <div style="flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--teal);background:rgba(0,205,171,.1);border:1px solid var(--line-teal)">
+                    <ShieldCheckIcon class="h-5 w-5" aria-hidden="true" />
                   </div>
-                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                    <DialogTitle as="h3" class="text-xl font-semibold leading-6 text-text">
+                  <div style="flex:1;min-width:0">
+                    <DialogTitle as="h3" style="font-size:16px;font-weight:700;letter-spacing:-.01em;color:var(--fg);display:flex;align-items:center;gap:10px">
+                      <span class="mono" style="font-size:11px;font-weight:600;color:var(--teal)">[ ban ]</span>
                       Manual IP Ban
                     </DialogTitle>
-                    <div class="mt-2">
-                      <p class="text-sm text-text-tertiary">
-                        Block an IP address manually with custom duration and reason.
-                      </p>
-                    </div>
+                    <p style="font-size:13px;color:var(--fg-3);margin-top:4px">
+                      Block an IP address manually with custom duration and reason.
+                    </p>
                   </div>
                 </div>
 
-                <form @submit.prevent="addManualBan" class="mt-6 space-y-5">
+                <form @submit.prevent="addManualBan" style="margin-top:20px">
                   <!-- IP Address Input -->
-                  <div>
-                    <label for="ip-address" class="block text-sm font-medium leading-6 text-text">
-                      IP Address <span class="text-error-500">*</span>
-                    </label>
-                    <div class="mt-2">
-                      <input
-                        id="ip-address"
-                        v-model="manualBan.ipAddress"
-                        type="text"
-                        required
-                        placeholder="e.g., 192.168.1.100 or 2001:db8::1"
-                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-text bg-surface shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary  focus:ring-2 focus:ring-inset focus:ring-error-600 focus:ring-error-500 sm:text-sm sm:leading-6 transition-all"
-                      />
-                    </div>
+                  <div class="fld">
+                    <label class="fl">IP Address <span style="color:var(--danger-fg)">*</span></label>
+                    <input
+                      id="ip-address"
+                      v-model="manualBan.ipAddress"
+                      type="text"
+                      required
+                      placeholder="e.g., 192.168.1.100 or 2001:db8::1"
+                      class="inp mono"
+                    />
                   </div>
 
                   <!-- Duration Selector -->
-                  <div>
-                    <label for="duration" class="block text-sm font-medium leading-6 text-text">
-                      Ban Duration
-                    </label>
-                    <Menu as="div" class="relative mt-2">
-                      <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-4 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-error-600 sm:text-sm sm:leading-6 hover:ring-border-hover transition-all">
-                        <span class="flex items-center">
-                          <component :is="selectedDurationOption.icon" class="h-5 w-5 flex-shrink-0 text-text-tertiary" aria-hidden="true" />
-                          <span class="ml-3 block truncate">{{ selectedDurationOption.label }}</span>
-                        </span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-3">
-                          <ChevronDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-                        </span>
-                      </MenuButton>
-
-                      <transition
-                        enter-active-class="transition ease-out duration-100"
-                        enter-from-class="transform opacity-0 scale-95"
-                        enter-to-class="transform opacity-100 scale-100"
-                        leave-active-class="transition ease-in duration-75"
-                        leave-from-class="transform opacity-100 scale-100"
-                        leave-to-class="transform opacity-0 scale-95"
-                      >
-                        <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-for="option in durationOptions" :key="option.value" v-slot="{ active }">
-                            <button
-                              @click="manualBan.duration = option.value"
-                              type="button"
-                              :class="[
-                                active ? 'bg-error-600 text-white' : 'text-text',
-                                'relative cursor-pointer select-none py-2.5 pl-3 pr-9 w-full text-left transition-colors'
-                              ]"
-                            >
-                              <div class="flex items-center">
-                                <component :is="option.icon" :class="[active ? 'text-white' : 'text-text-tertiary', 'h-5 w-5 flex-shrink-0']" aria-hidden="true" />
-                                <span :class="[manualBan.duration === option.value ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
-                                  {{ option.label }}
-                                </span>
-                              </div>
-
-                              <span
-                                v-if="manualBan.duration === option.value"
-                                :class="[
-                                  active ? 'text-white' : 'text-error-600',
-                                  'absolute inset-y-0 right-0 flex items-center pr-4'
-                                ]"
-                              >
-                                <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                              </span>
-                            </button>
-                          </MenuItem>
-                        </MenuItems>
-                      </transition>
-                    </Menu>
+                  <div class="fld">
+                    <label class="fl">Ban Duration</label>
+                    <AppListbox
+                      v-model="manualBan.duration"
+                      :options="durationListboxOptions"
+                      placeholder="Select ban duration"
+                    />
                   </div>
 
                   <!-- Reason Textarea -->
-                  <div>
-                    <label for="reason" class="block text-sm font-medium leading-6 text-text">
-                      Reason (Optional)
-                    </label>
-                    <div class="mt-2">
-                      <textarea
-                        id="reason"
-                        v-model="manualBan.reason"
-                        rows="3"
-                        placeholder="e.g., Malicious activity detected, policy violation..."
-                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-text bg-surface shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary  focus:ring-2 focus:ring-inset focus:ring-error-600 focus:ring-error-500 sm:text-sm sm:leading-6 transition-all"
-                      ></textarea>
-                    </div>
+                  <div class="fld">
+                    <label class="fl">Reason <span class="opt">(optional)</span></label>
+                    <textarea
+                      id="reason"
+                      v-model="manualBan.reason"
+                      rows="3"
+                      placeholder="e.g., Malicious activity detected, policy violation..."
+                      class="inp"
+                      style="resize:vertical"
+                    ></textarea>
                   </div>
 
                   <!-- Action Buttons -->
-                  <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+                  <div class="btnrow">
                     <button
                       type="button"
                       @click="showAddBanModal = false"
-                      class="inline-flex w-full justify-center rounded-lg bg-surface px-4 py-2.5 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-hover sm:w-auto transition-all"
+                      class="btn btn-ghost btn-sm"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       :disabled="isSubmitting"
-                      class="inline-flex w-full justify-center rounded-lg bg-error-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-error-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-600 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                      class="btn btn-sm"
+                      style="background:var(--danger-fg);color:#fff"
+                      :style="isSubmitting ? 'background:var(--danger-fg);color:#fff;opacity:.5' : 'background:var(--danger-fg);color:#fff'"
                     >
-                      <span v-if="!isSubmitting" class="flex items-center">
-                        <ShieldCheckIcon class="h-5 w-5 mr-2" />
+                      <span v-if="!isSubmitting" style="display:flex;align-items:center;gap:7px">
+                        <ShieldCheckIcon class="h-4 w-4" />
                         Add Ban
                       </span>
-                      <span v-else class="flex items-center">
-                        <svg class="animate-spin h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
+                      <span v-else style="display:flex;align-items:center;gap:7px">
+                        <ArrowPathIcon class="h-4 w-4 animate-spin" />
                         Adding...
                       </span>
                     </button>
@@ -646,47 +368,44 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
-                <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+              <DialogPanel class="cfg-scope relative w-full max-w-lg overflow-hidden rounded-2xl shadow-2xl transition-all sm:my-8" style="background:var(--card);border:1px solid var(--line);padding:24px">
+                <div style="display:flex;align-items:flex-start;gap:14px">
+                  <div style="flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--danger-fg);background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.28)">
+                    <ExclamationTriangleIcon class="h-5 w-5" aria-hidden="true" />
                   </div>
-                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
+                  <div style="flex:1;min-width:0">
+                    <DialogTitle as="h3" style="font-size:16px;font-weight:700;letter-spacing:-.01em;color:var(--fg);display:flex;align-items:center;gap:10px">
+                      <span class="mono" style="font-size:11px;font-weight:600;color:var(--danger-fg)">[ unban ]</span>
                       Remove IP Ban
                     </DialogTitle>
-                    <div class="mt-2">
-                      <p class="text-sm text-text-tertiary">
-                        Are you sure you want to remove the ban for
-                        <code class="mx-1 px-2 py-0.5 bg-surface-secondary text-text rounded font-mono text-xs">{{ selectedDecision?.ip_address }}</code>?
-                        This action will immediately allow traffic from this IP address.
-                      </p>
-                    </div>
+                    <p style="font-size:13px;color:var(--fg-3);margin-top:6px;line-height:1.5">
+                      Are you sure you want to remove the ban for
+                      <code class="mono" style="font-size:11.5px;color:var(--teal);background:rgba(0,205,171,.1);padding:1px 6px;border-radius:5px">{{ selectedDecision?.ip_address }}</code>?
+                      This action will immediately allow traffic from this IP address.
+                    </p>
                   </div>
                 </div>
 
-                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse gap-3">
+                <div class="btnrow">
+                  <button
+                    type="button"
+                    @click="showRemoveModal = false"
+                    class="btn btn-ghost btn-sm"
+                  >
+                    Cancel
+                  </button>
                   <button
                     type="button"
                     @click="removeBan"
                     :disabled="isSubmitting"
-                    class="inline-flex w-full justify-center rounded-lg bg-error-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-error-500 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    class="btn btn-sm"
+                    :style="isSubmitting ? 'background:var(--danger-fg);color:#fff;opacity:.5' : 'background:var(--danger-fg);color:#fff'"
                   >
                     <span v-if="!isSubmitting">Remove Ban</span>
-                    <span v-else class="flex items-center">
-                      <svg class="animate-spin h-4 w-4 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
+                    <span v-else style="display:flex;align-items:center;gap:7px">
+                      <ArrowPathIcon class="h-4 w-4 animate-spin" />
                       Removing...
                     </span>
-                  </button>
-                  <button
-                    type="button"
-                    @click="showRemoveModal = false"
-                    class="inline-flex w-full justify-center rounded-lg bg-surface px-4 py-2.5 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-hover sm:w-auto transition-all"
-                  >
-                    Cancel
                   </button>
                 </div>
               </DialogPanel>
@@ -722,74 +441,62 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-2xl bg-surface text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-4xl">
+              <DialogPanel class="cfg-scope relative w-full max-w-4xl overflow-hidden rounded-2xl text-left shadow-2xl transition-all sm:my-8" style="background:var(--card);border:1px solid var(--line)">
                 <!-- Header -->
-                <div class="bg-primary-600 px-6 py-5">
-                  <div class="flex items-center justify-between">
-                    <div class="flex items-center space-x-3">
-                      <div class="p-2 bg-white/10 backdrop-blur-sm rounded-lg">
-                        <CubeIcon class="h-6 w-6 text-white" />
-                      </div>
-                      <div>
-                        <DialogTitle as="h3" class="text-xl font-bold text-white">
-                          CrowdSec Collections
-                        </DialogTitle>
-                        <p class="text-sm text-info-100 mt-0.5">{{ stats.collectionsCount }} active collections</p>
-                      </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 24px;border-bottom:1px solid var(--line)">
+                  <div style="display:flex;align-items:center;gap:13px">
+                    <div style="flex:none;width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:var(--teal);background:rgba(0,205,171,.1)">
+                      <CubeIcon class="h-5 w-5" />
                     </div>
-                    <button
-                      @click="closeCollectionsModal"
-                      class="text-white/80 hover:text-white transition-colors p-2 hover:bg-white/10 rounded-lg"
-                    >
-                      <XMarkIcon class="h-6 w-6" />
-                    </button>
+                    <div>
+                      <DialogTitle as="h3" style="font-size:16px;font-weight:700;letter-spacing:-.01em;color:var(--fg)">
+                        CrowdSec Collections
+                      </DialogTitle>
+                      <p class="mono" style="font-size:11.5px;color:var(--fg-3);margin-top:3px">{{ stats.collectionsCount }} active collections</p>
+                    </div>
                   </div>
+                  <button
+                    @click="closeCollectionsModal"
+                    style="border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex;padding:4px;border-radius:8px"
+                  >
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
                 </div>
 
                 <!-- Content -->
-                <div class="px-6 py-6 max-h-[600px] overflow-y-auto">
-                  <div v-if="stats.collectionsList && stats.collectionsList.length > 0" class="space-y-3">
+                <div style="padding:18px 24px;max-height:600px;overflow-y:auto">
+                  <div v-if="stats.collectionsList && stats.collectionsList.length > 0" style="display:flex;flex-direction:column;gap:11px">
                     <div
                       v-for="(collection, index) in stats.collectionsList"
                       :key="index"
-                      class="bg-surface-secondary/50 rounded-xl p-4 border border-border hover:shadow-md transition-shadow"
+                      style="border:1px solid var(--line);border-radius:13px;background:var(--surface-2);padding:15px 17px"
                     >
-                      <div class="flex items-start justify-between">
-                        <div class="flex-1">
-                          <div class="flex items-center space-x-3">
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-primary-100 dark:bg-primary-900/30 text-info-800 dark:text-info-200">
-                              {{ collection.status }}
-                            </span>
-                            <span class="text-xs font-medium text-text-tertiary">
-                              v{{ collection.version }}
-                            </span>
-                          </div>
-                          <h4 class="text-base font-semibold text-text mt-2">
-                            {{ collection.name }}
-                          </h4>
-                          <p class="text-sm text-text-secondary mt-1">
-                            {{ collection.description }}
-                          </p>
-                        </div>
+                      <div style="display:flex;align-items:center;gap:11px">
+                        <span class="pill on">{{ collection.status }}</span>
+                        <span class="mono" style="font-size:11px;color:var(--fg-4)">v{{ collection.version }}</span>
                       </div>
+                      <h4 style="font-size:14px;font-weight:600;color:var(--fg);margin-top:9px">
+                        {{ collection.name }}
+                      </h4>
+                      <p style="font-size:12.5px;color:var(--fg-3);margin-top:4px;line-height:1.45">
+                        {{ collection.description }}
+                      </p>
                     </div>
                   </div>
-                  <div v-else class="text-center py-12">
-                    <CubeIcon class="h-12 w-12 text-text-tertiary mx-auto mb-3" />
-                    <p class="text-text-tertiary">No collections installed</p>
+                  <div v-else class="empty2" style="border:0;padding:40px 20px">
+                    <div class="ei"><CubeIcon class="h-6 w-6" /></div>
+                    <p style="margin:0">No collections installed</p>
                   </div>
                 </div>
 
                 <!-- Footer -->
-                <div class="px-6 py-4 border-t border-border">
-                  <div class="flex justify-end">
-                    <button
-                      @click="closeCollectionsModal"
-                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover border border-border rounded-lg transition-colors"
-                    >
-                      Close
-                    </button>
-                  </div>
+                <div class="btnrow" style="padding:14px 24px;border-top:1px solid var(--line);margin-top:0">
+                  <button
+                    @click="closeCollectionsModal"
+                    class="btn btn-ghost btn-sm"
+                  >
+                    Close
+                  </button>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -824,74 +531,62 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-2xl bg-surface text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-4xl">
+              <DialogPanel class="cfg-scope relative w-full max-w-4xl overflow-hidden rounded-2xl text-left shadow-2xl transition-all sm:my-8" style="background:var(--card);border:1px solid var(--line)">
                 <!-- Header -->
-                <div class="bg-primary-600 px-6 py-5">
-                  <div class="flex items-center justify-between">
-                    <div class="flex items-center space-x-3">
-                      <div class="p-2 bg-white/10 backdrop-blur-sm rounded-lg">
-                        <DocumentTextIcon class="h-6 w-6 text-white" />
-                      </div>
-                      <div>
-                        <DialogTitle as="h3" class="text-xl font-bold text-white">
-                          CrowdSec Scenarios
-                        </DialogTitle>
-                        <p class="text-sm text-secondary-100 mt-0.5">{{ stats.scenariosCount }} active detection rules</p>
-                      </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 24px;border-bottom:1px solid var(--line)">
+                  <div style="display:flex;align-items:center;gap:13px">
+                    <div style="flex:none;width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:var(--teal);background:rgba(0,205,171,.1)">
+                      <DocumentTextIcon class="h-5 w-5" />
                     </div>
-                    <button
-                      @click="closeScenariosModal"
-                      class="text-white/80 hover:text-white transition-colors p-2 hover:bg-white/10 rounded-lg"
-                    >
-                      <XMarkIcon class="h-6 w-6" />
-                    </button>
+                    <div>
+                      <DialogTitle as="h3" style="font-size:16px;font-weight:700;letter-spacing:-.01em;color:var(--fg)">
+                        CrowdSec Scenarios
+                      </DialogTitle>
+                      <p class="mono" style="font-size:11.5px;color:var(--fg-3);margin-top:3px">{{ stats.scenariosCount }} active detection rules</p>
+                    </div>
                   </div>
+                  <button
+                    @click="closeScenariosModal"
+                    style="border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex;padding:4px;border-radius:8px"
+                  >
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
                 </div>
 
                 <!-- Content -->
-                <div class="px-6 py-6 max-h-[600px] overflow-y-auto">
-                  <div v-if="stats.scenariosList && stats.scenariosList.length > 0" class="space-y-3">
+                <div style="padding:18px 24px;max-height:600px;overflow-y:auto">
+                  <div v-if="stats.scenariosList && stats.scenariosList.length > 0" style="display:flex;flex-direction:column;gap:11px">
                     <div
                       v-for="(scenario, index) in stats.scenariosList"
                       :key="index"
-                      class="bg-surface-secondary/50 rounded-xl p-4 border border-border hover:shadow-md transition-shadow"
+                      style="border:1px solid var(--line);border-radius:13px;background:var(--surface-2);padding:15px 17px"
                     >
-                      <div class="flex items-start justify-between">
-                        <div class="flex-1">
-                          <div class="flex items-center space-x-3">
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-primary-100 dark:bg-primary-900/30 text-secondary-800 dark:text-secondary-200">
-                              {{ scenario.status }}
-                            </span>
-                            <span class="text-xs font-medium text-text-tertiary">
-                              v{{ scenario.version }}
-                            </span>
-                          </div>
-                          <h4 class="text-base font-semibold text-text mt-2">
-                            {{ scenario.name }}
-                          </h4>
-                          <p class="text-sm text-text-secondary mt-1">
-                            {{ scenario.description }}
-                          </p>
-                        </div>
+                      <div style="display:flex;align-items:center;gap:11px">
+                        <span class="pill on">{{ scenario.status }}</span>
+                        <span class="mono" style="font-size:11px;color:var(--fg-4)">v{{ scenario.version }}</span>
                       </div>
+                      <h4 style="font-size:14px;font-weight:600;color:var(--fg);margin-top:9px">
+                        {{ scenario.name }}
+                      </h4>
+                      <p style="font-size:12.5px;color:var(--fg-3);margin-top:4px;line-height:1.45">
+                        {{ scenario.description }}
+                      </p>
                     </div>
                   </div>
-                  <div v-else class="text-center py-12">
-                    <DocumentTextIcon class="h-12 w-12 text-text-tertiary mx-auto mb-3" />
-                    <p class="text-text-tertiary">No scenarios installed</p>
+                  <div v-else class="empty2" style="border:0;padding:40px 20px">
+                    <div class="ei"><DocumentTextIcon class="h-6 w-6" /></div>
+                    <p style="margin:0">No scenarios installed</p>
                   </div>
                 </div>
 
                 <!-- Footer -->
-                <div class="px-6 py-4 border-t border-border">
-                  <div class="flex justify-end">
-                    <button
-                      @click="closeScenariosModal"
-                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover border border-border rounded-lg transition-colors"
-                    >
-                      Close
-                    </button>
-                  </div>
+                <div class="btnrow" style="padding:14px 24px;border-top:1px solid var(--line);margin-top:0">
+                  <button
+                    @click="closeScenariosModal"
+                    class="btn btn-ghost btn-sm"
+                  >
+                    Close
+                  </button>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -912,7 +607,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import CrowdSecDeploymentModal from '@/components/security/CrowdSecDeploymentModal.vue'
-import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
   ShieldCheckIcon,
   ExclamationTriangleIcon,
@@ -926,12 +622,11 @@ import {
   StopIcon,
   ClockIcon,
   CheckIcon,
-  ChevronDownIcon,
   ChevronUpIcon,
   ChevronUpDownIcon,
   AdjustmentsHorizontalIcon
 } from '@heroicons/vue/24/outline'
-import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
 import { useWebSocket } from '@/composables/useWebSocket'
 import { apiRequest } from '@/config/api.js'
@@ -1033,6 +728,25 @@ const getBanDurationLabel = (duration: string) => {
   return labels[duration] || duration
 }
 
+// Options for the Standard Ban Duration AppListbox (value/label pairs)
+const banDurationOptions = [
+  { value: '1h', label: '1 hour (lenient)' },
+  { value: '2h', label: '2 hours' },
+  { value: '4h', label: '4 hours (recommended)' },
+  { value: '8h', label: '8 hours' },
+  { value: '12h', label: '12 hours' },
+  { value: '24h', label: '24 hours (strict)' },
+  { value: '72h', label: '72 hours (3 days)' },
+  { value: '168h', label: '168 hours (7 days)' }
+]
+
+// Options for the Escalation Multiplier radio-card group
+const multiplierOptions = [
+  { value: 2, label: '2× · Mild', description: 'Slower escalation' },
+  { value: 3, label: '3× · Recommended', description: 'Balanced' },
+  { value: 4, label: '4× · Aggressive', description: 'Fast escalation' }
+]
+
 // Duration options for ban selection
 const durationOptions = [
   { value: '1h', label: '1 Hour', icon: ClockIcon },
@@ -1046,6 +760,9 @@ const durationOptions = [
 const selectedDurationOption = computed(() => {
   return durationOptions.find(opt => opt.value === manualBan.value.duration) || durationOptions[2]
 })
+
+// AppListbox needs plain {value,label} pairs (no icon component).
+const durationListboxOptions = durationOptions.map(({ value, label }) => ({ value, label }))
 
 // Check if CrowdSec is installed
 const isCrowdSecInstalled = computed(() => {

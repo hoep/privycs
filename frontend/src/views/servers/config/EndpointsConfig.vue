@@ -1,159 +1,120 @@
 <template>
-  <div class="card p-6">
-    <div class="mb-6">
-      <h2 class="text-2xl font-bold text-text">Public Endpoints Configuration</h2>
-      <p class="mt-2 text-sm text-text-secondary">
-        Configure public endpoints for WireGuard peer configuration generation
-      </p>
+  <div>
+    <div class="sec-head">
+      <h2>Public Endpoints</h2>
+      <p>Configure public endpoints for WireGuard peer configuration generation.</p>
     </div>
 
-    <div class="space-y-6">
-      <!-- Endpoint Fields -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <!-- Public IPv4 -->
-        <div>
-          <label class="block text-sm font-medium text-text-secondary mb-2">
-            Public IPv4 Address
-          </label>
-          <input
-            v-model="endpoints.ipv4"
-            type="text"
-            placeholder="203.0.113.42"
-            @blur="validateIPv4"
-            :class="[
-              'w-full rounded-lg border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20',
-              ipv4Error ? 'border-error-500 dark:border-error-500 focus:border-error-500 bg-primary-50 dark:bg-primary-900/20' : 'border-border focus:border-primary-500'
-            ]"
-          />
-          <p v-if="ipv4Error" class="mt-1 text-sm text-primary-600 dark:text-primary-400">{{ ipv4Error }}</p>
+    <div class="pnl">
+      <div class="pnl-h">
+        <span class="pi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+        </span>
+        <div class="pt">
+          <b>Public Endpoints Configuration</b>
+          <span>Used as WireGuard peer endpoints when generating client configs</span>
         </div>
-
-        <!-- Public IPv6 -->
-        <div>
-          <label class="block text-sm font-medium text-text-secondary mb-2">
-            Public IPv6 Address
-          </label>
-          <input
-            v-model="endpoints.ipv6"
-            type="text"
-            placeholder="2001:db8::1"
-            @blur="validateIPv6"
-            :class="[
-              'w-full rounded-lg border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20',
-              ipv6Error ? 'border-error-500 dark:border-error-500 focus:border-error-500 bg-primary-50 dark:bg-primary-900/20' : 'border-border focus:border-primary-500'
-            ]"
-          />
-          <p v-if="ipv6Error" class="mt-1 text-sm text-primary-600 dark:text-primary-400">{{ ipv6Error }}</p>
-        </div>
-
-        <!-- Public FQDN -->
-        <div>
-          <label class="block text-sm font-medium text-text-secondary mb-2">
-            Public FQDN (Domain Name)
-          </label>
-          <div class="relative">
+      </div>
+      <div class="pnl-b">
+        <!-- IPv4 / IPv6 -->
+        <div class="row2">
+          <!-- Public IPv4 -->
+          <div class="fld">
+            <label class="fl">Public IPv4 Address</label>
             <input
-              v-model="endpoints.fqdn"
+              v-model="endpoints.ipv4"
               type="text"
-              placeholder="vpn.example.com"
-              @blur="handleFQDNBlur"
-              @input="dnsLookupFailed = false"
-              :class="[
-                'w-full rounded-lg border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20',
-                fqdnError || dnsLookupFailed ? 'border-error-500 dark:border-error-500 focus:border-error-500 bg-primary-50 dark:bg-primary-900/20' : 'border-border focus:border-primary-500'
-              ]"
+              placeholder="203.0.113.42"
+              @blur="validateIPv4"
+              class="inp mono"
+              :style="ipv4Error ? 'border-color:var(--danger-fg);box-shadow:0 0 0 3px rgba(238,66,61,.14)' : ''"
             />
-            <div v-if="isCheckingDNS" class="absolute right-3 top-3">
-              <div class="animate-spin rounded-full h-5 w-5 border-2 border-primary-500 border-t-transparent"></div>
+            <div v-if="ipv4Error" class="fh" style="color:var(--danger-fg)">{{ ipv4Error }}</div>
+          </div>
+
+          <!-- Public IPv6 -->
+          <div class="fld">
+            <label class="fl">Public IPv6 Address</label>
+            <input
+              v-model="endpoints.ipv6"
+              type="text"
+              placeholder="2001:db8::1"
+              @blur="validateIPv6"
+              class="inp mono"
+              :style="ipv6Error ? 'border-color:var(--danger-fg);box-shadow:0 0 0 3px rgba(238,66,61,.14)' : ''"
+            />
+            <div v-if="ipv6Error" class="fh" style="color:var(--danger-fg)">{{ ipv6Error }}</div>
+          </div>
+        </div>
+
+        <!-- FQDN / Preferred Endpoint -->
+        <div class="row2">
+          <!-- Public FQDN -->
+          <div class="fld">
+            <label class="fl">Public FQDN (Domain Name)</label>
+            <div style="position:relative">
+              <input
+                v-model="endpoints.fqdn"
+                type="text"
+                placeholder="vpn.example.com"
+                @blur="handleFQDNBlur"
+                @input="dnsLookupFailed = false"
+                class="inp mono"
+                :style="(fqdnError || dnsLookupFailed) ? 'border-color:var(--danger-fg);box-shadow:0 0 0 3px rgba(238,66,61,.14)' : ''"
+              />
+              <div v-if="isCheckingDNS" style="position:absolute;right:11px;top:9px">
+                <div class="animate-spin" style="width:18px;height:18px;border:2px solid var(--teal);border-top-color:transparent;border-radius:50%"></div>
+              </div>
+            </div>
+            <div v-if="fqdnError" class="fh" style="color:var(--danger-fg)">{{ fqdnError }}</div>
+            <div v-if="dnsLookupResult" class="calc" style="margin-top:10px">
+              <div class="ch" style="margin-bottom:9px">DNS Lookup Results</div>
+              <div v-if="dnsLookupResult.ipv4" class="crow"><span>IPv4</span><b>{{ dnsLookupResult.ipv4 }}</b></div>
+              <div v-if="dnsLookupResult.ipv6" class="crow"><span>IPv6</span><b>{{ dnsLookupResult.ipv6 }}</b></div>
             </div>
           </div>
-          <p v-if="fqdnError" class="mt-1 text-sm text-primary-600 dark:text-primary-400">{{ fqdnError }}</p>
-          <div v-if="dnsLookupResult" class="mt-2 p-3 rounded-lg bg-primary-50 dark:bg-primary-900/30 border border-info-200 dark:border-info-700">
-            <p class="text-sm text-primary-700 dark:text-primary-300 font-medium mb-1">DNS Lookup Results:</p>
-            <p v-if="dnsLookupResult.ipv4" class="text-xs text-info-600 dark:text-info-300">IPv4: {{ dnsLookupResult.ipv4 }}</p>
-            <p v-if="dnsLookupResult.ipv6" class="text-xs text-info-600 dark:text-info-300">IPv6: {{ dnsLookupResult.ipv6 }}</p>
+
+          <!-- Endpoint Preference -->
+          <div class="fld">
+            <label class="fl">Preferred Endpoint</label>
+            <AppListbox
+              v-model="endpoints.preference"
+              :options="preferenceOptions"
+              placeholder="Select endpoint preference"
+            />
           </div>
         </div>
 
-        <!-- Endpoint Preference -->
-        <div>
-          <label class="block text-sm font-medium text-text-secondary mb-2">
-            Preferred Endpoint
-          </label>
-          <Menu as="div" class="relative inline-block w-full">
-            <MenuButton class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-medium text-text hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-500/20">
-              <span class="flex items-center space-x-2">
-                <component :is="getPreferenceIcon(endpoints.preference)" class="h-5 w-5 text-text-tertiary" />
-                <span>{{ getPreferenceLabel(endpoints.preference) }}</span>
-              </span>
-              <ChevronDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-            </MenuButton>
-            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute left-0 right-0 z-10 mt-2 origin-top-left divide-y divide-border rounded-lg bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
-                <div class="py-1">
-                  <MenuItem v-slot="{ active }">
-                    <button @click="endpoints.preference = 'auto'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <SparklesIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 h-5 w-5']" aria-hidden="true" />
-                      Auto (Prefer FQDN → IPv4 → IPv6)
-                    </button>
-                  </MenuItem>
-                  <MenuItem v-slot="{ active }">
-                    <button @click="endpoints.preference = 'fqdn'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 h-5 w-5']" aria-hidden="true" />
-                      FQDN Only
-                    </button>
-                  </MenuItem>
-                  <MenuItem v-slot="{ active }">
-                    <button @click="endpoints.preference = 'ipv4'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <HashtagIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 h-5 w-5']" aria-hidden="true" />
-                      IPv4 Only
-                    </button>
-                  </MenuItem>
-                  <MenuItem v-slot="{ active }">
-                    <button @click="endpoints.preference = 'ipv6'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <Square3Stack3DIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 h-5 w-5']" aria-hidden="true" />
-                      IPv6 Only
-                    </button>
-                  </MenuItem>
-                </div>
-              </MenuItems>
-            </transition>
-          </Menu>
-        </div>
-      </div>
-
-      <!-- Info Box -->
-      <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4 border border-primary-200 dark:border-primary-800">
-        <div class="flex items-start space-x-3">
-          <InformationCircleIcon class="w-5 h-5 text-primary-600 dark:text-primary-400 mt-0.5 flex-shrink-0" />
-          <div class="text-sm text-primary-700 dark:text-primary-300">
-            <p class="font-medium mb-1">Auto-Detection Enabled</p>
-            <p>
-              These values are used as WireGuard peer endpoints when generating client configurations.
-              The agent will auto-detect public IPs on startup and update these values automatically.
-            </p>
+        <!-- Info Box -->
+        <div class="note">
+          <span class="ni">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+          </span>
+          <div class="nb">
+            <b>Auto-Detection Enabled.</b> These values are used as WireGuard peer endpoints when generating client configurations. The agent will auto-detect public IPs on startup and update these values automatically.
           </div>
         </div>
-      </div>
 
-      <!-- Action Buttons -->
-      <div class="flex justify-end space-x-3 pt-4 border-t border-border">
-        <button
-          @click="resetToDefaults"
-          :disabled="isDetecting"
-          class="px-4 py-2 border border-border rounded-lg text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <span v-if="isDetecting">Detecting IP...</span>
-          <span v-else>Reset to Agent Values</span>
-        </button>
-        <button
-          @click="saveConfiguration"
-          :disabled="isSaving || hasValidationErrors"
-          class="px-6 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-        >
-          <span v-if="isSaving">Saving...</span>
-          <span v-else>Save Configuration</span>
-        </button>
+        <!-- Action Buttons -->
+        <div class="btnrow">
+          <button
+            @click="resetToDefaults"
+            :disabled="isDetecting"
+            class="btn btn-ghost btn-sm"
+            style="disabled:opacity-50"
+          >
+            <span v-if="isDetecting">Detecting IP...</span>
+            <span v-else>Reset to Agent Values</span>
+          </button>
+          <button
+            @click="saveConfiguration"
+            :disabled="isSaving || hasValidationErrors"
+            class="btn btn-primary btn-sm"
+          >
+            <span v-if="isSaving">Saving...</span>
+            <span v-else>Save Configuration</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -167,60 +128,64 @@
         <div class="fixed inset-0 z-10 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="cfg-scope relative transform overflow-hidden rounded-lg px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background:var(--card);border:1px solid var(--line)">
                 <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-warning-100 dark:bg-warning-900/20">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full" style="background:rgba(245,158,11,.14);color:var(--warn-fg)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:24px;height:24px"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
+                    <DialogTitle as="h3" class="text-base font-semibold leading-6" style="color:var(--fg)">
                       DNS Lookup Mismatch Detected
                     </DialogTitle>
                     <div class="mt-4 text-left">
-                      <div class="rounded-lg bg-surface-secondary p-4 text-sm">
-                        <p class="font-medium text-text mb-2">DNS Resolution Results:</p>
-                        <div class="space-y-1 text-text-secondary">
-                          <p v-if="dnsLookupResult?.ipv4">
-                            <span class="font-medium">IPv4:</span> {{ dnsLookupResult.ipv4 }}
-                            <span v-if="endpoints.ipv4 && dnsLookupResult.ipv4 !== endpoints.ipv4" class="ml-2 text-primary-600 dark:text-primary-400">
+                      <div class="calc" style="margin-top:0">
+                        <div class="ch" style="margin-bottom:9px">DNS Resolution Results</div>
+                        <div v-if="dnsLookupResult?.ipv4" class="crow">
+                          <span>IPv4</span>
+                          <b>
+                            {{ dnsLookupResult.ipv4 }}
+                            <span v-if="endpoints.ipv4 && dnsLookupResult.ipv4 !== endpoints.ipv4" style="color:var(--warn-fg)">
                               (Current: {{ endpoints.ipv4 }})
                             </span>
-                          </p>
-                          <p v-if="dnsLookupResult?.ipv6">
-                            <span class="font-medium">IPv6:</span> {{ dnsLookupResult.ipv6 }}
-                            <span v-if="endpoints.ipv6 && dnsLookupResult.ipv6 !== endpoints.ipv6" class="ml-2 text-primary-600 dark:text-primary-400">
+                          </b>
+                        </div>
+                        <div v-if="dnsLookupResult?.ipv6" class="crow">
+                          <span>IPv6</span>
+                          <b>
+                            {{ dnsLookupResult.ipv6 }}
+                            <span v-if="endpoints.ipv6 && dnsLookupResult.ipv6 !== endpoints.ipv6" style="color:var(--warn-fg)">
                               (Current: {{ endpoints.ipv6 }})
                             </span>
-                          </p>
+                          </b>
                         </div>
                       </div>
-                      <p class="mt-4 text-sm text-text-tertiary">
+                      <p class="mt-4 text-sm" style="color:var(--fg-3)">
                         The DNS lookup results do not match the configured IP addresses. Do you want to continue saving with the current values, or update them to match the DNS lookup?
                       </p>
                     </div>
                   </div>
                 </div>
-                <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-3 sm:gap-3">
+                <div class="btnrow mt-5" style="justify-content:flex-end">
                   <button
                     type="button"
-                    @click="updateFromDNS"
-                    class="inline-flex w-full justify-center rounded-lg bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info-600 sm:col-start-2"
+                    @click="showDNSMismatchModal = false"
+                    class="btn btn-ghost btn-sm"
                   >
-                    Update from DNS
+                    Cancel
                   </button>
                   <button
                     type="button"
                     @click="confirmManualOverride"
-                    class="mt-3 inline-flex w-full justify-center rounded-lg bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 sm:col-start-3 sm:mt-0"
+                    class="btn btn-ghost btn-sm"
                   >
                     Keep Manual Values
                   </button>
                   <button
                     type="button"
-                    @click="showDNSMismatchModal = false"
-                    class="mt-3 inline-flex w-full justify-center rounded-lg bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-hover sm:col-start-1 sm:mt-0"
+                    @click="updateFromDNS"
+                    class="btn btn-primary btn-sm"
                   >
-                    Cancel
+                    Update from DNS
                   </button>
                 </div>
               </DialogPanel>
@@ -234,18 +199,23 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import {
-  InformationCircleIcon,
-  ChevronDownIcon,
   GlobeAltIcon,
   HashtagIcon,
   Square3Stack3DIcon,
-  SparklesIcon,
-  ExclamationTriangleIcon
+  SparklesIcon
 } from '@heroicons/vue/24/outline'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import { apiRequest } from '@/config/api.js'
 import { useToast } from '@/composables/useToast'
+
+const preferenceOptions = [
+  { value: 'auto', label: 'Auto (Prefer FQDN → IPv4 → IPv6)' },
+  { value: 'fqdn', label: 'FQDN only' },
+  { value: 'ipv4', label: 'IPv4 only' },
+  { value: 'ipv6', label: 'IPv6 only' }
+]
 
 const toast = useToast()
 

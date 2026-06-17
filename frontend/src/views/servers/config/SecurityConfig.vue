@@ -1,71 +1,36 @@
 <template>
-  <div class="space-y-6">
+  <div>
     <!-- Header -->
-    <div class="card p-6">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-2xl font-bold text-text">Security Configuration</h2>
-          <p class="mt-1 text-sm text-text-tertiary">
-            Manage advanced security features, intrusion detection, and threat prevention
-          </p>
-        </div>
-        <ShieldCheckIcon class="h-12 w-12 text-info-500" />
-      </div>
+    <div class="sec-head">
+      <h2>Security Configuration</h2>
+      <p>Manage advanced security features, intrusion detection, and threat prevention.</p>
     </div>
 
-    <!-- Security Tabs -->
-    <div class="card">
-      <div class="border-b border-border">
-        <nav class="flex -mb-px space-x-8 px-6" aria-label="Security sections">
-          <button
-            v-for="tab in securityTabs"
-            :key="tab.id"
-            @click="activeTab = tab.id"
-            :class="[
-              activeTab === tab.id
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-tertiary hover:text-text-secondary hover:border-border',
-              'group inline-flex items-center py-4 px-1 border-b-2 font-medium text-sm'
-            ]"
-          >
-            <component
-              :is="tab.icon"
-              :class="[
-                activeTab === tab.id ? 'text-info-500' : 'text-text-tertiary group-hover:text-text-secondary',
-                '-ml-0.5 mr-2 h-5 w-5'
-              ]"
-            />
-            <span>{{ tab.name }}</span>
-            <span
-              v-if="tab.badge"
-              :class="[
-                activeTab === tab.id ? 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300' : 'bg-surface-secondary text-text-tertiary',
-                'ml-2 py-0.5 px-2 rounded text-xs font-medium'
-              ]"
-            >
-              {{ tab.badge }}
-            </span>
-          </button>
-        </nav>
-      </div>
+    <!-- Security Sub-Tabs -->
+    <div class="subtabs" aria-label="Security sections">
+      <button
+        v-for="tab in securityTabs"
+        :key="tab.id"
+        type="button"
+        @click="activeTab = tab.id"
+        :class="['subtab', { on: activeTab === tab.id }]"
+      >
+        <component :is="tab.icon" style="width:15px;height:15px" />
+        <span>{{ tab.name }}</span>
+      </button>
+    </div>
 
-      <div class="p-6">
-        <!-- CrowdSec Tab -->
-        <div v-if="activeTab === 'crowdsec'">
-          <CrowdSecConfig :server-id="serverId" />
-        </div>
+    <!-- Sub-Panes -->
+    <div v-show="activeTab === 'crowdsec'" class="subpane" :class="{ on: activeTab === 'crowdsec' }">
+      <CrowdSecConfig :server-id="serverId" />
+    </div>
 
-        <!-- Suricata Tab -->
-        <div v-else-if="activeTab === 'suricata'">
-          <SuricataConfig :server-id="serverId" />
-        </div>
+    <div v-show="activeTab === 'suricata'" class="subpane" :class="{ on: activeTab === 'suricata' }">
+      <SuricataConfig :server-id="serverId" />
+    </div>
 
-        <!-- Whitelist Tab -->
-        <div v-else-if="activeTab === 'whitelist'">
-          <WhitelistConfig :server-id="serverId" />
-        </div>
-
-      </div>
+    <div v-show="activeTab === 'whitelist'" class="subpane" :class="{ on: activeTab === 'whitelist' }">
+      <WhitelistConfig :server-id="serverId" />
     </div>
   </div>
 </template>

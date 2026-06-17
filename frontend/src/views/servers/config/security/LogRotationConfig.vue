@@ -1,139 +1,229 @@
 <template>
-  <div class="space-y-6">
+  <div>
     <!-- Loading State -->
     <div v-if="isLoading" class="flex items-center justify-center py-12">
       <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
     </div>
 
     <template v-else>
-      <!-- Header Card -->
-      <div class="card overflow-hidden">
-        <div class="px-6 py-5 border-b border-border">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-4">
-              <div class="p-3 bg-primary-50 dark:bg-primary-900/30 rounded-lg">
-                <ArrowPathIcon class="h-8 w-8 text-primary-600 dark:text-primary-400" />
-              </div>
-              <div>
-                <h3 class="text-xl font-bold text-text">Log Rotation Configuration</h3>
-                <p class="text-sm text-text-tertiary">
-                  Configure automatic log rotation for CrowdSec and Suricata services
-                </p>
-              </div>
-            </div>
-            <div class="flex items-center space-x-3">
-              <!-- Sync Status -->
-              <span
-                v-if="syncStatus"
-                :class="[
-                  syncStatus === 'synced'
-                    ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300'
-                    : syncStatus === 'pending'
-                    ? 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-300'
-                    : 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-300',
-                  'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium'
-                ]"
-              >
-                <span
-                  class="w-2 h-2 mr-2 rounded-full"
-                  :class="[
-                    syncStatus === 'synced' ? 'bg-success-500' :
-                    syncStatus === 'pending' ? 'bg-warning-500 animate-pulse' : 'bg-error-500'
-                  ]"
-                ></span>
-                {{ syncStatusLabel }}
-              </span>
+      <!-- Section head -->
+      <div class="sec-head">
+        <h2>Log Rotation</h2>
+        <p>Configure automatic log rotation for CrowdSec and Suricata services.</p>
+      </div>
 
-              <!-- Save Button -->
-              <button
-                @click="saveConfig"
-                :disabled="isSaving || !hasChanges"
-                class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 disabled:bg-surface-tertiary disabled:text-text-secondary disabled:opacity-60 disabled:cursor-not-allowed rounded-lg shadow-md transition-all"
-              >
-                <CheckIcon v-if="!isSaving" class="h-5 w-5 mr-2" />
-                <ArrowPathIcon v-else class="h-5 w-5 mr-2 animate-spin" />
-                {{ isSaving ? 'Saving...' : 'Save Configuration' }}
-              </button>
+      <!-- Service banner -->
+      <div class="svc-banner">
+        <span class="svi">
+          <ArrowPathIcon class="h-[22px] w-[22px]" />
+        </span>
+        <div class="svt">
+          <b>Log Rotation Configuration</b>
+          <span>Synced to the agent and written to /etc/logrotate.d/</span>
+        </div>
+        <div class="sva">
+          <span
+            class="pill"
+            :class="{
+              on: syncStatus === 'synced',
+              warn: syncStatus === 'pending',
+              err: syncStatus === 'failed'
+            }"
+          >
+            <span class="pdot"></span> {{ syncStatusLabel || 'Unknown' }}
+          </span>
 
-              <!-- Force Sync Button -->
-              <AppTooltip text="Force sync configuration to agent">
-              <button
-                @click="forceSync"
-                :disabled="isSyncing"
-                class="inline-flex items-center px-4 py-2 text-sm font-medium text-text bg-surface-secondary hover:bg-surface-tertiary border border-border rounded-lg transition-colors"
-               
-              >
-                <ArrowPathIcon :class="['h-5 w-5 mr-2', isSyncing && 'animate-spin']" />
-                Sync Now
-              </button>
-              </AppTooltip>
-            </div>
+          <button
+            class="btn btn-ghost btn-sm"
+            @click="saveConfig"
+            :disabled="isSaving || !hasChanges"
+          >
+            <CheckIcon v-if="!isSaving" class="h-4 w-4 mr-1.5" />
+            <ArrowPathIcon v-else class="h-4 w-4 mr-1.5 animate-spin" />
+            {{ isSaving ? 'Saving...' : 'Save Configuration' }}
+          </button>
+
+          <AppTooltip text="Force sync configuration to agent">
+            <button
+              class="btn btn-primary btn-sm"
+              @click="forceSync"
+              :disabled="isSyncing"
+            >
+              <ArrowPathIcon :class="['h-4 w-4 mr-1.5', isSyncing && 'animate-spin']" />
+              Sync Now
+            </button>
+          </AppTooltip>
+        </div>
+      </div>
+
+      <!-- Rotation cards -->
+      <div
+        v-for="target in targets"
+        :key="target.key"
+        class="rotcard"
+      >
+        <div class="rotcard-h">
+          <span class="ri">
+            <component :is="target.icon" class="h-5 w-5" />
+          </span>
+          <div class="rt">
+            <b>{{ target.title }}</b>
+            <span>{{ target.description }}</span>
           </div>
+          <span class="ren">
+            <AppSwitch v-model="config[target.key].enabled" size="md" /> Enabled
+          </span>
         </div>
 
-        <!-- Info Banner -->
-        <div class="px-6 py-4 border-t border-border">
-          <div class="flex items-start space-x-3">
-            <InformationCircleIcon class="h-5 w-5 text-info-500 flex-shrink-0 mt-0.5" />
-            <div class="text-sm text-text-secondary">
-              <p>
-                Log rotation prevents log files from consuming all disk space.
-                Configuration is synced to the agent and written to <code class="px-1.5 py-0.5 bg-surface-tertiary rounded text-xs font-mono">/etc/logrotate.d/</code>.
-              </p>
+        <div style="padding:18px">
+          <!-- Frequency / Retention / Max Size -->
+          <div class="row3">
+            <div class="fld">
+              <label class="fl">Rotation Frequency</label>
+              <AppListbox
+                v-model="config[target.key].frequency"
+                :options="frequencyOptions"
+                placeholder="Select frequency"
+              />
             </div>
+            <div class="fld">
+              <label class="fl">Retention (Days)</label>
+              <input
+                v-model.number="config[target.key].retention_days"
+                type="number"
+                min="1"
+                class="inp mono"
+              />
+            </div>
+            <div class="fld">
+              <label class="fl">Max Size (MB)</label>
+              <input
+                v-model.number="config[target.key].max_size_mb"
+                type="number"
+                min="1"
+                class="inp mono"
+              />
+            </div>
+          </div>
+
+          <!-- Boolean toggles -->
+          <div class="tg4">
+            <div class="tgi">
+              <span>Compress</span>
+              <AppSwitch v-model="config[target.key].compress" size="md" />
+            </div>
+            <div class="tgi">
+              <span>Delay Compress</span>
+              <AppSwitch v-model="config[target.key].delay_compress" size="md" />
+            </div>
+            <div class="tgi">
+              <span>Missing OK</span>
+              <AppSwitch v-model="config[target.key].missingok" size="md" />
+            </div>
+            <div class="tgi">
+              <span>Not If Empty</span>
+              <AppSwitch v-model="config[target.key].notifempty" size="md" />
+            </div>
+          </div>
+
+          <!-- File Mode / Owner / Group -->
+          <div class="row3" style="margin-top:16px">
+            <div class="fld">
+              <label class="fl">File Mode</label>
+              <input
+                v-model="config[target.key].create_mode"
+                type="text"
+                class="inp mono"
+              />
+            </div>
+            <div class="fld">
+              <label class="fl">Owner</label>
+              <input
+                v-model="config[target.key].create_owner"
+                type="text"
+                class="inp mono"
+              />
+            </div>
+            <div class="fld">
+              <label class="fl">Group</label>
+              <input
+                v-model="config[target.key].create_group"
+                type="text"
+                class="inp mono"
+              />
+            </div>
+          </div>
+
+          <!-- Log Paths -->
+          <div class="fld" style="margin-top:6px">
+            <label class="fl">Log Paths</label>
+            <div
+              v-for="(path, index) in config[target.key].log_paths"
+              :key="index"
+              class="lpath"
+            >
+              <input
+                v-model="config[target.key].log_paths[index]"
+                type="text"
+                class="inp mono"
+              />
+              <button
+                type="button"
+                class="del"
+                @click="removeLogPath(target.key, index)"
+                title="Remove path"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13" />
+                </svg>
+              </button>
+            </div>
+            <button
+              type="button"
+              class="addbtn"
+              @click="addLogPath(target.key)"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              Add Path
+            </button>
+          </div>
+
+          <!-- Postrotate Command -->
+          <div class="fld" style="margin:0">
+            <label class="fl">Postrotate Command</label>
+            <input
+              v-model="config[target.key].postrotate_command"
+              type="text"
+              class="inp mono"
+            />
+            <div class="fh">Command to run after log rotation</div>
           </div>
         </div>
       </div>
 
-      <!-- CrowdSec Log Rotation -->
-      <ServiceLogRotationCard
-        v-model="config.crowdsec"
-        title="CrowdSec Logs"
-        description="Rotate CrowdSec security daemon logs"
-        :icon="ShieldCheckIcon"
-        icon-class="text-primary-600 dark:text-primary-400"
-        icon-bg-class="bg-primary-50 dark:bg-primary-900/30"
-      />
-
-      <!-- Suricata Log Rotation -->
-      <ServiceLogRotationCard
-        v-model="config.suricata"
-        title="Suricata Logs"
-        description="Rotate Suricata IDS/IPS logs including EVE JSON"
-        :icon="EyeIcon"
-        icon-class="text-primary-600 dark:text-primary-400"
-        icon-bg-class="bg-warning-50 dark:bg-warning-900/30"
-      />
-
-      <!-- Privycs Agent Log Rotation -->
-      <ServiceLogRotationCard
-        v-model="config.privycs"
-        title="Privycs Agent Logs"
-        description="Rotate the Privycs agent log file (agent.log)"
-        :icon="CommandLineIcon"
-        icon-class="text-primary-600 dark:text-primary-400"
-        icon-bg-class="bg-info-50 dark:bg-info-900/30"
-      />
-
       <!-- Error Message -->
       <div
         v-if="errorMessage"
-        class="card p-4 bg-error-50 dark:bg-error-900/30 border border-error-200 dark:border-error-800"
+        class="rotcard"
+        style="padding:14px;border-color:var(--danger-fg);margin-bottom:16px"
       >
-        <div class="flex items-center space-x-3">
-          <ExclamationTriangleIcon class="h-5 w-5 text-error-500" />
-          <p class="text-sm text-primary-700 dark:text-primary-300">{{ errorMessage }}</p>
+        <div class="flex items-center" style="gap:12px">
+          <ExclamationTriangleIcon class="h-5 w-5" style="color:var(--danger-fg)" />
+          <p style="font-size:13px;color:var(--danger-fg)">{{ errorMessage }}</p>
         </div>
       </div>
 
       <!-- Success Message -->
       <div
         v-if="successMessage"
-        class="card p-4 bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-800"
+        class="rotcard"
+        style="padding:14px;border-color:var(--ok-fg);margin-bottom:16px"
       >
-        <div class="flex items-center space-x-3">
-          <CheckCircleIcon class="h-5 w-5 text-success-500" />
-          <p class="text-sm text-success-700 dark:text-success-300">{{ successMessage }}</p>
+        <div class="flex items-center" style="gap:12px">
+          <CheckCircleIcon class="h-5 w-5" style="color:var(--ok-fg)" />
+          <p style="font-size:13px;color:var(--ok-fg)">{{ successMessage }}</p>
         </div>
       </div>
     </template>
@@ -141,7 +231,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, markRaw } from 'vue'
 import { apiRequest } from '@/config/api.js'
 import {
   ArrowPathIcon,
@@ -149,12 +239,12 @@ import {
   ShieldCheckIcon,
   EyeIcon,
   CommandLineIcon,
-  InformationCircleIcon,
   ExclamationTriangleIcon,
   CheckCircleIcon
 } from '@heroicons/vue/24/outline'
-import ServiceLogRotationCard from '@/components/security/ServiceLogRotationCard.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 
 const props = defineProps({
   serverId: {
@@ -171,6 +261,35 @@ const errorMessage = ref('')
 const successMessage = ref('')
 const syncStatus = ref('')
 const originalConfig = ref(null)
+
+// Select options
+const frequencyOptions = [
+  { value: 'daily', label: 'Daily' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly' }
+]
+
+// Log rotation targets (icon + copy per service)
+const targets = [
+  {
+    key: 'crowdsec',
+    title: 'CrowdSec Logs',
+    description: 'Rotate CrowdSec security daemon logs',
+    icon: markRaw(ShieldCheckIcon)
+  },
+  {
+    key: 'suricata',
+    title: 'Suricata Logs',
+    description: 'Rotate Suricata IDS/IPS logs including EVE JSON',
+    icon: markRaw(EyeIcon)
+  },
+  {
+    key: 'privycs',
+    title: 'Privycs Agent Logs',
+    description: 'Rotate the Privycs agent log file (agent.log)',
+    icon: markRaw(CommandLineIcon)
+  }
+]
 
 // Default configuration
 const getDefaultConfig = () => ({
@@ -237,6 +356,15 @@ const syncStatusLabel = computed(() => {
     default: return ''
   }
 })
+
+// Log path helpers
+const addLogPath = (key) => {
+  config[key].log_paths.push('')
+}
+
+const removeLogPath = (key, index) => {
+  config[key].log_paths.splice(index, 1)
+}
 
 // Methods
 const loadConfig = async () => {

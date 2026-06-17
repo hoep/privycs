@@ -1,230 +1,87 @@
 <template>
-  <div class="space-y-6">
-    <!-- Live Metrics Section -->
-    <div class="card p-6">
-      <h3 class="text-lg font-semibold text-text mb-4">Live Metrics</h3>
-
-      <div v-if="loading" class="text-center py-12">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto"></div>
-        <p class="mt-4 text-text-tertiary">Loading metrics...</p>
-      </div>
-
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <!-- CPU/Memory Chart Card -->
-        <div class="subcard p-4">
-          <div class="flex items-center justify-between mb-2">
-            <div class="flex items-center space-x-2">
-              <CpuChipIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-              <span class="text-sm font-medium text-text-secondary">System Performance</span>
-            </div>
-          </div>
-          <div class="flex items-center justify-between mb-2">
-            <div class="flex items-center space-x-4">
-              <div>
-                <span class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ formatNumber(cpuHistory[cpuHistory.length - 1] || 0) }}%</span>
-                <p class="text-xs text-text-tertiary">CPU</p>
-              </div>
-              <div>
-                <span class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ formatNumber(memoryHistory[memoryHistory.length - 1] || 0) }}%</span>
-                <p class="text-xs text-text-tertiary">Memory</p>
-              </div>
-            </div>
-          </div>
-          <DualMetricChart
-            :throughput-data="cpuHistory"
-            :latency-data="memoryHistory"
-            height="120px"
-            throughput-color="var(--color-primary-500)"
-            latency-color="var(--color-secondary-500)"
-            throughput-unit="%"
-            latency-unit="%"
-            throughput-label="CPU"
-            latency-label="Memory"
-            :max-points="150"
-          />
-        </div>
-
-        <!-- Network RX/TX Chart Card -->
-        <div class="subcard p-4">
-          <div class="flex items-center justify-between mb-2">
-            <div class="flex items-center space-x-2">
-              <ArrowDownTrayIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-              <span class="text-sm font-medium text-text-secondary">Network Traffic</span>
-            </div>
-          </div>
-          <div class="flex items-center justify-between mb-2">
-            <div class="flex items-center space-x-4">
-              <div>
-                <span class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ formatBytesPerSec(rxHistory[rxHistory.length - 1] || 0) }}</span>
-                <p class="text-xs text-text-tertiary">RX</p>
-              </div>
-              <div>
-                <span class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ formatBytesPerSec(txHistory[txHistory.length - 1] || 0) }}</span>
-                <p class="text-xs text-text-tertiary">TX</p>
-              </div>
-            </div>
-          </div>
-          <BandwidthEChart
-            :upload-bytes="txHistory[txHistory.length - 1] || 0"
-            :download-bytes="rxHistory[rxHistory.length - 1] || 0"
-            :upload-history="txHistory"
-            :download-history="rxHistory"
-            :agent-id="serverId"
-            :is-dark="isDark"
-            :auto-refresh="false"
-            :refresh-interval="5000"
-            :data-limit="150"
-          />
-        </div>
+  <div>
+    <!-- Loading -->
+    <div v-if="loading" class="pnl" style="margin:0">
+      <div class="pnl-b" style="text-align:center;padding:48px 24px">
+        <div style="width:40px;height:40px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--teal);margin:0 auto;animation:cfgSpin 1s linear infinite"></div>
+        <p style="margin-top:14px;font-family:var(--mono);font-size:12px;color:var(--fg-4)">Loading metrics…</p>
       </div>
     </div>
 
-    <!-- System Information -->
-    <div class="card p-6">
-      <div class="flex items-center space-x-3 mb-6">
-        <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-          <svg class="h-5 w-5 text-primary-600 dark:text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
-          </svg>
+    <template v-else>
+      <!-- Live metrics: System Performance + Network Traffic -->
+      <div class="row2" style="margin-bottom:16px">
+        <div class="pnl" style="margin:0">
+          <div class="pnl-h">
+            <span class="pi"><CpuChipIcon /></span>
+            <div class="pt"><b>System Performance</b><span>live · 5s interval</span></div>
+          </div>
+          <div class="pnl-b">
+            <div style="display:flex;gap:24px;align-items:baseline">
+              <div><div class="ov-big" style="color:var(--teal)">{{ formatNumber(cpuHistory[cpuHistory.length - 1] || 0) }}%</div><div class="ov-cap">CPU</div></div>
+              <div><div class="ov-big" style="color:#f5b942">{{ formatNumber(memoryHistory[memoryHistory.length - 1] || 0) }}%</div><div class="ov-cap">Memory</div></div>
+            </div>
+            <AgentSysChart :cpu="cpuHistory" :memory="memoryHistory" height="120px" style="margin-top:14px" />
+          </div>
         </div>
-        <div>
-          <h3 class="text-lg font-semibold text-text">System Information</h3>
-          <p class="text-sm text-text-tertiary">Server configuration and status</p>
+
+        <div class="pnl" style="margin:0">
+          <div class="pnl-h">
+            <span class="pi"><ArrowDownTrayIcon /></span>
+            <div class="pt"><b>Network Traffic</b><span>RX / TX</span></div>
+          </div>
+          <div class="pnl-b">
+            <div style="display:flex;gap:24px;align-items:baseline">
+              <div><div class="ov-big" style="color:var(--teal)">{{ formatBytesPerSec(rxHistory[rxHistory.length - 1] || 0) }}</div><div class="ov-cap">RX</div></div>
+              <div><div class="ov-big" style="color:#f5b942">{{ formatBytesPerSec(txHistory[txHistory.length - 1] || 0) }}</div><div class="ov-cap">TX</div></div>
+            </div>
+            <AgentTrafficChart :rx="rxHistory" :tx="txHistory" height="120px" style="margin-top:14px" />
+          </div>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-        <!-- Agent Details -->
-        <div class="space-y-4">
-          <h4 class="text-sm font-semibold text-text-secondary uppercase tracking-wider">Agent Details</h4>
-          <div class="space-y-3">
-            <div>
-              <span class="text-xs text-text-tertiary uppercase tracking-wide">Agent ID</span>
-              <p class="text-sm font-mono text-text mt-1 bg-surface-tertiary px-2 py-1 rounded">{{ serverId }}</p>
-            </div>
-            <div>
-              <span class="text-xs text-text-tertiary uppercase tracking-wide">Hostname</span>
-              <p class="text-sm font-medium text-text mt-1">
-                {{ serverData.agent_hostname || 'N/A' }}
-              </p>
-            </div>
-            <div>
-              <span class="text-xs text-text-tertiary uppercase tracking-wide">Status</span>
-              <div class="mt-1">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300">
-                  <div class="w-1.5 h-1.5 bg-success-500 rounded-full mr-1.5"></div>
-                  {{ serverData.status || 'Unknown' }}
-                </span>
-              </div>
-            </div>
-          </div>
+      <!-- System Information -->
+      <div class="pnl" style="margin:0">
+        <div class="pnl-h">
+          <span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg></span>
+          <div class="pt"><b>System Information</b><span>Server configuration and status</span></div>
         </div>
-
-        <!-- Hardware & Software -->
-        <div class="space-y-4">
-          <h4 class="text-sm font-semibold text-text-secondary uppercase tracking-wider">Hardware & Software</h4>
-          <div class="space-y-3">
+        <div class="pnl-b">
+          <div class="iginfo">
             <div>
-              <span class="text-xs text-text-tertiary uppercase tracking-wide">Operating System</span>
-              <p class="text-sm font-medium text-text mt-1">
-                {{ systemMetrics.os_name || 'N/A' }}
-              </p>
-              <p v-if="systemMetrics.os_version" class="text-xs text-text-tertiary mt-0.5">
-                {{ systemMetrics.os_version }}
-              </p>
+              <div class="ig-h">Agent Details</div>
+              <div class="ig-row"><div class="ig-k">Agent ID</div><div class="ig-v">{{ serverId }}</div></div>
+              <div class="ig-row"><div class="ig-k">Hostname</div><div class="ig-v">{{ serverData.agent_hostname || 'N/A' }}</div></div>
+              <div class="ig-row"><div class="ig-k">Status</div><div class="ig-v" style="color:var(--ok-fg);text-transform:capitalize">● {{ serverData.status || 'Unknown' }}</div></div>
             </div>
             <div>
-              <span class="text-xs text-text-tertiary uppercase tracking-wide">Kernel</span>
-              <p class="text-sm font-mono text-text mt-1">
-                {{ systemMetrics.kernel_version || 'N/A' }}
-              </p>
+              <div class="ig-h">Hardware &amp; Software</div>
+              <div class="ig-row"><div class="ig-k">Operating System</div><div class="ig-v">{{ systemMetrics.os_name || 'N/A' }}<template v-if="systemMetrics.os_version"> {{ systemMetrics.os_version }}</template></div></div>
+              <div class="ig-row"><div class="ig-k">Kernel</div><div class="ig-v">{{ systemMetrics.kernel_version || 'N/A' }}</div></div>
+              <div class="ig-row"><div class="ig-k">Architecture</div><div class="ig-v">{{ systemMetrics.architecture || 'N/A' }}</div></div>
+              <div class="ig-row"><div class="ig-k">CPU</div><div class="ig-v">{{ systemMetrics.cpu_model || 'N/A' }}<template v-if="systemMetrics.cpu_cores || systemMetrics.cpu_threads"> · {{ systemMetrics.cpu_cores || 0 }}c / {{ systemMetrics.cpu_threads || 0 }}t</template></div></div>
             </div>
             <div>
-              <span class="text-xs text-text-tertiary uppercase tracking-wide">Architecture</span>
-              <p class="text-sm font-medium text-text mt-1">
-                {{ systemMetrics.architecture || 'N/A' }}
-              </p>
+              <div class="ig-h">Network</div>
+              <div class="ig-row"><div class="ig-k">Public IPv4</div><div class="ig-v">{{ serverData.public_ipv4 || 'N/A' }}</div></div>
+              <div class="ig-row"><div class="ig-k">Public IPv6</div><div class="ig-v">{{ serverData.public_ipv6 || 'N/A' }}</div></div>
+              <div class="ig-row"><div class="ig-k">FQDN</div><div class="ig-v">{{ serverData.public_fqdn || 'N/A' }}</div></div>
+              <div class="ig-row"><div class="ig-k">Primary Interface</div><div class="ig-v">{{ systemMetrics.primary_interface || 'N/A' }}</div></div>
             </div>
             <div>
-              <span class="text-xs text-text-tertiary uppercase tracking-wide">CPU</span>
-              <p class="text-sm font-medium text-text mt-1 truncate" :title="systemMetrics.cpu_model">
-                {{ systemMetrics.cpu_model || 'N/A' }}
-              </p>
-              <p v-if="systemMetrics.cpu_cores || systemMetrics.cpu_threads" class="text-xs text-text-tertiary mt-0.5">
-                {{ systemMetrics.cpu_cores || 0 }} cores / {{ systemMetrics.cpu_threads || 0 }} threads
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Network Configuration -->
-        <div class="space-y-4">
-          <h4 class="text-sm font-semibold text-text-secondary uppercase tracking-wider">Network</h4>
-          <div class="space-y-3">
-            <div>
-              <span class="text-xs text-text-tertiary uppercase tracking-wide">Public IPv4</span>
-              <p class="text-sm font-mono text-text mt-1">
-                {{ serverData.public_ipv4 || 'N/A' }}
-              </p>
-            </div>
-            <div>
-              <span class="text-xs text-text-tertiary uppercase tracking-wide">Public IPv6</span>
-              <p class="text-sm font-mono text-text mt-1 truncate" :title="serverData.public_ipv6">
-                {{ serverData.public_ipv6 || 'N/A' }}
-              </p>
-            </div>
-            <div>
-              <span class="text-xs text-text-tertiary uppercase tracking-wide">FQDN</span>
-              <p class="text-sm font-mono text-text mt-1 truncate" :title="serverData.public_fqdn">
-                {{ serverData.public_fqdn || 'N/A' }}
-              </p>
-            </div>
-            <div>
-              <span class="text-xs text-text-tertiary uppercase tracking-wide">Primary Interface</span>
-              <p class="text-sm font-mono text-text mt-1">
-                {{ systemMetrics.primary_interface || 'N/A' }}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <!-- System Resources -->
-        <div class="space-y-4">
-          <h4 class="text-sm font-semibold text-text-secondary uppercase tracking-wider">System Resources</h4>
-          <div class="space-y-3">
-            <div>
-              <span class="text-xs text-text-tertiary uppercase tracking-wide">Uptime</span>
-              <p class="text-sm font-medium text-text mt-1">
-                {{ formatUptime(systemMetrics.uptime_seconds) }}
-              </p>
-            </div>
-            <div>
-              <span class="text-xs text-text-tertiary uppercase tracking-wide">Load Average</span>
-              <p class="text-sm font-mono text-text mt-1">
-                {{ formatNumber(systemMetrics.load_avg_1m) }} / {{ formatNumber(systemMetrics.load_avg_5m) }} / {{ formatNumber(systemMetrics.load_avg_15m) }}
-              </p>
-            </div>
-            <div>
-              <span class="text-xs text-text-tertiary uppercase tracking-wide">Processes</span>
-              <p class="text-sm font-medium text-text mt-1">
-                {{ systemMetrics.processes || '0' }} running
-              </p>
-            </div>
-            <div v-if="systemMetrics.root_disk_total_gb">
-              <span class="text-xs text-text-tertiary uppercase tracking-wide">Root Disk</span>
-              <p class="text-sm font-medium text-text mt-1">
-                {{ formatNumber(systemMetrics.root_disk_usage_gb) }} GB / {{ formatNumber(systemMetrics.root_disk_total_gb) }} GB
-              </p>
-              <p class="text-xs text-text-tertiary mt-0.5">
-                {{ formatNumber(systemMetrics.disk_usage_percent > 0 ? systemMetrics.disk_usage_percent : (systemMetrics.root_disk_usage_gb / systemMetrics.root_disk_total_gb) * 100) }}% used
-              </p>
+              <div class="ig-h">System Resources</div>
+              <div class="ig-row"><div class="ig-k">Uptime</div><div class="ig-v">{{ formatUptime(systemMetrics.uptime_seconds) }}</div></div>
+              <div class="ig-row"><div class="ig-k">Load Average</div><div class="ig-v">{{ formatNumber(systemMetrics.load_avg_1m) }} / {{ formatNumber(systemMetrics.load_avg_5m) }} / {{ formatNumber(systemMetrics.load_avg_15m) }}</div></div>
+              <div class="ig-row"><div class="ig-k">Processes</div><div class="ig-v">{{ systemMetrics.processes || '0' }} running</div></div>
+              <div v-if="systemMetrics.root_disk_total_gb" class="ig-row"><div class="ig-k">Root Disk</div><div class="ig-v">{{ formatNumber(systemMetrics.root_disk_usage_gb) }} / {{ formatNumber(systemMetrics.root_disk_total_gb) }} GB</div></div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </template>
   </div>
 </template>
+
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue'
@@ -234,8 +91,8 @@ import {
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
 import { useTheme } from '@/composables/useTheme'
-import DualMetricChart from '@/components/charts/DualMetricChart.vue'
-import BandwidthEChart from '@/components/charts/BandwidthEChart.vue'
+import AgentSysChart from '@/components/charts/AgentSysChart.vue'
+import AgentTrafficChart from '@/components/charts/AgentTrafficChart.vue'
 
 const props = defineProps<{
   serverId: string

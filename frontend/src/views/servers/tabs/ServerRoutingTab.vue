@@ -1,188 +1,150 @@
 <template>
-  <div class="space-y-6">
+  <div>
     <!-- Active Routes Section -->
-    <div class="card">
-      <div class="p-6 border-b border-border">
-        <div class="flex items-center justify-between">
-          <div>
-            <h3 class="text-lg font-semibold text-text">Active Routes</h3>
-            <p class="mt-1 text-sm text-text-tertiary">
-              Routes currently configured on this agent
-            </p>
-          </div>
-          <div class="flex items-center space-x-3">
-            <button
-              @click="loadRoutes"
-              :disabled="loading"
-              class="inline-flex items-center px-3 py-2 border border-border rounded-lg text-sm font-medium text-text-secondary bg-surface hover:bg-surface-secondary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50"
-            >
-              <ArrowPathIcon :class="['h-4 w-4 mr-2', loading ? 'animate-spin' : '']" />
-              Refresh
-            </button>
-            <button
-              @click="openAssignModal"
-              class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-            >
-              <PlusIcon class="h-4 w-4 mr-2" />
-              Assign Route
-            </button>
-          </div>
+    <div class="pnl" style="margin:0">
+      <div class="pnl-h">
+        <div class="pt">
+          <b>Active Routes</b>
+          <span>Routes currently configured on this agent</span>
+        </div>
+        <div class="ph-act">
+          <button
+            @click="loadRoutes"
+            :disabled="loading"
+            class="btn btn-ghost btn-sm"
+          >
+            <ArrowPathIcon :class="['h-4 w-4', loading ? 'animate-spin' : '']" />
+            Refresh
+          </button>
+          <button
+            @click="openAssignModal"
+            class="btn btn-primary btn-sm"
+          >
+            <PlusIcon class="h-4 w-4" />
+            Assign Route
+          </button>
         </div>
       </div>
 
       <!-- Loading State -->
-      <div v-if="loading" class="p-12 text-center">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto"></div>
-        <p class="mt-4 text-text-tertiary">Loading routes...</p>
+      <div v-if="loading" class="pnl-b">
+        <div class="empty2">
+          <div class="ei">
+            <ArrowPathIcon class="animate-spin" style="width:26px;height:26px" />
+          </div>
+          <h3>Loading routes...</h3>
+        </div>
       </div>
 
       <!-- Empty State -->
-      <div v-else-if="sortedRoutes.length === 0" class="p-12 text-center">
-        <MapIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-        <h3 class="mt-2 text-sm font-semibold text-text">No routes configured</h3>
-        <p class="mt-1 text-sm text-text-tertiary">
-          Get started by assigning a route template to this agent.
-        </p>
-        <div class="mt-6">
-          <button
-            @click="openAssignModal"
-            class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
-          >
-            <PlusIcon class="h-4 w-4 mr-2" />
+      <div v-else-if="sortedRoutes.length === 0" class="pnl-b">
+        <div class="empty2">
+          <div class="ei">
+            <MapIcon style="width:26px;height:26px" />
+          </div>
+          <h3>No routes configured</h3>
+          <p>Get started by assigning a route template to this agent.</p>
+          <button @click="openAssignModal" class="btn btn-primary btn-sm">
+            <PlusIcon class="h-4 w-4" />
             Assign First Route
           </button>
         </div>
       </div>
 
       <!-- Routes Table -->
-      <div v-else class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-border">
-          <thead class="bg-surface-secondary">
+      <template v-else>
+        <table class="tbl">
+          <thead>
             <tr>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('destination_cidr')" class="group inline-flex">
+              <th>
+                <button @click="sortBy('destination_cidr')" class="group inline-flex items-center" style="background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;padding:0">
                   Destination
-                  <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'destination_cidr' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'destination_cidr' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  <span class="ml-1 flex-none">
+                    <ChevronDownIcon v-if="sortColumn === 'destination_cidr' && sortOrder === 'desc'" class="h-4 w-4" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'destination_cidr' && sortOrder === 'asc'" class="h-4 w-4" />
+                    <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                   </span>
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('gateway')" class="group inline-flex">
+              <th>
+                <button @click="sortBy('gateway')" class="group inline-flex items-center" style="background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;padding:0">
                   Gateway
-                  <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'gateway' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'gateway' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  <span class="ml-1 flex-none">
+                    <ChevronDownIcon v-if="sortColumn === 'gateway' && sortOrder === 'desc'" class="h-4 w-4" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'gateway' && sortOrder === 'asc'" class="h-4 w-4" />
+                    <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                   </span>
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('interface_name')" class="group inline-flex">
+              <th>
+                <button @click="sortBy('interface_name')" class="group inline-flex items-center" style="background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;padding:0">
                   Interface
-                  <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  <span class="ml-1 flex-none">
+                    <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-4 w-4" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-4 w-4" />
+                    <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                   </span>
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('metric')" class="group inline-flex">
+              <th>
+                <button @click="sortBy('metric')" class="group inline-flex items-center" style="background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;padding:0">
                   Metric
-                  <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'metric' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'metric' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  <span class="ml-1 flex-none">
+                    <ChevronDownIcon v-if="sortColumn === 'metric' && sortOrder === 'desc'" class="h-4 w-4" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'metric' && sortOrder === 'asc'" class="h-4 w-4" />
+                    <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                   </span>
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('template_name')" class="group inline-flex">
+              <th>
+                <button @click="sortBy('template_name')" class="group inline-flex items-center" style="background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;padding:0">
                   Template
-                  <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'template_name' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'template_name' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  <span class="ml-1 flex-none">
+                    <ChevronDownIcon v-if="sortColumn === 'template_name' && sortOrder === 'desc'" class="h-4 w-4" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'template_name' && sortOrder === 'asc'" class="h-4 w-4" />
+                    <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                   </span>
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                Status
-              </th>
-              <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
-                Actions
-              </th>
+              <th>Status</th>
+              <th></th>
             </tr>
           </thead>
-          <tbody class="bg-surface divide-y divide-border">
+          <tbody>
             <tr
               v-for="route in sortedRoutes"
               :key="route.id"
-              class="hover:bg-surface-hover"
             >
-              <td class="px-6 py-4 whitespace-nowrap">
-                <div class="flex items-center">
-                  <code class="text-sm font-mono text-text">
-                    {{ route.destination_cidr }}
-                  </code>
-                </div>
+              <td class="ip">{{ route.destination_cidr }}</td>
+              <td class="ip">{{ route.gateway || 'N/A' }}</td>
+              <td class="ip" style="color:var(--teal)">{{ route.interface_name || 'N/A' }}</td>
+              <td>{{ route.metric || '-' }}</td>
+              <td>
+                <span v-if="route.template_name">{{ route.template_name }}</span>
+                <span v-else style="color:var(--fg-4);font-style:italic">Manual</span>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <code class="text-sm font-mono text-text-secondary">
-                  {{ route.gateway || 'N/A' }}
-                </code>
-              </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-300">
-                  {{ route.interface_name || 'N/A' }}
-                </span>
-              </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
-                {{ route.metric || '-' }}
-              </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <span v-if="route.template_name" class="text-sm text-text-secondary">
-                  {{ route.template_name }}
-                </span>
-                <span v-else class="text-sm text-text-tertiary italic">
-                  Manual
-                </span>
-              </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <span
-                  :class="[
-                    'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
-                    route.enabled
-                      ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300'
-                      : 'bg-surface-tertiary text-text-tertiary'
-                  ]"
-                >
-                  <span :class="['w-1.5 h-1.5 rounded-full mr-1.5', route.is_active ? 'bg-success-500' : 'bg-text-tertiary']"></span>
+              <td>
+                <span :class="['pill', route.is_active ? 'on' : 'off']">
+                  <span class="pdot"></span>
                   {{ route.is_active ? 'Active' : 'Inactive' }}
                 </span>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                <button
-                  @click="deleteRoute(route.id)"
-                  class="text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300"
-                >
-                  <TrashIcon class="h-5 w-5" />
-                </button>
+              <td>
+                <div class="rowact">
+                  <button @click="deleteRoute(route.id)" title="Remove route">
+                    <TrashIcon style="width:15px;height:15px;color:var(--danger-fg)" />
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
         </table>
-        <div class="px-6 py-4 border-t border-border">
-          <div class="flex items-center justify-between">
-            <span class="text-sm text-text-secondary">
-              {{ sortedRoutes.length }} item(s)
-            </span>
-          </div>
+        <div class="tbl-tools">
+          <span style="font-family:var(--mono);font-size:12px;color:var(--fg-4)">
+            {{ sortedRoutes.length }} item(s)
+          </span>
         </div>
-      </div>
+      </template>
     </div>
 
     <!-- Route Assignment Modal -->
@@ -197,7 +159,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay transition-opacity" />
+          <div class="fixed inset-0 transition-opacity" style="background:rgba(2,12,11,.66);backdrop-filter:blur(2px)" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -211,144 +173,100 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
-                <div class="absolute right-0 top-0 pr-4 pt-4">
-                  <button
-                    @click="closeAssignModal"
-                    class="rounded-md bg-surface text-text-tertiary hover:text-text-secondary focus:outline-none"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
-                </div>
-
-                <div class="sm:flex sm:items-start">
-                  <div class="mt-3 text-center sm:mt-0 sm:text-left w-full">
-                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                      Assign Route Template
-                    </DialogTitle>
-                    <p class="mt-2 text-sm text-text-tertiary">
-                      Select a route template to assign to {{ serverId }}
-                    </p>
-
-                    <form @submit.prevent="handleAssignRoute" class="mt-6 space-y-6">
-                      <!-- Route Template Selection -->
-                      <div>
-                        <label class="block text-sm font-medium text-text-secondary mb-1">
-                          Route Template <span class="text-error-500">*</span>
-                        </label>
-                        <Listbox v-model="assignForm.route_template_id">
-                          <div class="relative">
-                            <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
-                              <span :class="assignForm.route_template_id ? '' : 'text-text-tertiary'">
-                                {{ getTemplateLabel }}
-                              </span>
-                              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" />
-                            </ListboxButton>
-                            <transition
-                              enter-active-class="transition ease-out duration-100"
-                              enter-from-class="transform opacity-0 scale-95"
-                              enter-to-class="transform opacity-100 scale-100"
-                              leave-active-class="transition ease-in duration-75"
-                              leave-from-class="transform opacity-100 scale-100"
-                              leave-to-class="transform opacity-0 scale-95"
-                            >
-                              <ListboxOptions class="absolute z-10 mt-2 w-full rounded-md bg-surface border border-border shadow-lg max-h-60 overflow-auto">
-                                <ListboxOption
-                                  v-for="template in sortedRouteTemplates"
-                                  :key="template.id"
-                                  :value="template.id"
-                                  v-slot="{ active, selected }"
-                                  as="template"
-                                >
-                                  <li
-                                    :class="[
-                                      active ? 'bg-surface-secondary' : '',
-                                      selected ? 'font-semibold' : '',
-                                      'px-4 py-3 text-sm cursor-pointer'
-                                    ]"
-                                  >
-                                    <div class="flex flex-col">
-                                      <span class="text-text">{{ template.template_name }}</span>
-                                      <span class="text-xs text-text-tertiary mt-0.5">
-                                        {{ template.destination_cidr }} via {{ template.gateway || template.interface_name }}
-                                      </span>
-                                    </div>
-                                  </li>
-                                </ListboxOption>
-                              </ListboxOptions>
-                            </transition>
-                          </div>
-                        </Listbox>
-                      </div>
-
-                      <!-- Override Options -->
-                      <div class="border-t border-border pt-4">
-                        <h4 class="text-sm font-medium text-text mb-3">Override Options (Optional)</h4>
-
-                        <div class="grid grid-cols-2 gap-4">
-                          <!-- Override Gateway -->
-                          <div>
-                            <label class="block text-sm font-medium text-text-secondary mb-1">
-                              Gateway Override
-                            </label>
-                            <input
-                              v-model="assignForm.override_gateway"
-                              type="text"
-                              placeholder="e.g., 10.8.0.1"
-                              class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
-                            />
-                          </div>
-
-                          <!-- Override Metric -->
-                          <div>
-                            <label class="block text-sm font-medium text-text-secondary mb-1">
-                              Metric Override
-                            </label>
-                            <NumberInput
-                              v-model="assignForm.override_metric"
-                              :min="0"
-                              :max="65535"
-                              placeholder="e.g., 100"
-                              inputClass="w-full"
-                            />
-                          </div>
-
-                          <!-- Override Interface -->
-                          <div class="col-span-2">
-                            <label class="block text-sm font-medium text-text-secondary mb-1">
-                              Interface Override
-                            </label>
-                            <input
-                              v-model="assignForm.override_interface"
-                              type="text"
-                              placeholder="e.g., wg0"
-                              class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      <!-- Form Actions -->
-                      <div class="flex justify-end space-x-3 pt-4 border-t border-border">
-                        <button
-                          type="button"
-                          @click="closeAssignModal"
-                          class="px-4 py-2 text-sm font-medium text-text-secondary bg-surface border border-border rounded-lg hover:bg-surface-secondary"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          :disabled="isSaving || !assignForm.route_template_id"
-                          class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50"
-                        >
-                          <span v-if="isSaving">Assigning...</span>
-                          <span v-else>Assign Route</span>
-                        </button>
-                      </div>
-                    </form>
+              <DialogPanel
+                class="cfg-scope relative transform overflow-hidden text-left transition-all sm:my-8 sm:w-full sm:max-w-2xl"
+                style="background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 64px rgba(0,0,0,.45)"
+              >
+                <div class="pnl-h">
+                  <div class="pt">
+                    <b>Assign Route Template</b>
+                    <span>Select a route template to assign to {{ serverId }}</span>
+                  </div>
+                  <div class="ph-act">
+                    <button
+                      @click="closeAssignModal"
+                      class="rounded-md focus:outline-none"
+                      style="color:var(--fg-4)"
+                    >
+                      <XMarkIcon class="h-6 w-6" />
+                    </button>
                   </div>
                 </div>
+
+                <form @submit.prevent="handleAssignRoute" class="pnl-b">
+                  <!-- Route Template Selection -->
+                  <div class="fld">
+                    <label class="fl">
+                      Route Template <span style="color:var(--danger-fg)">*</span>
+                    </label>
+                    <AppListbox
+                      v-model="assignForm.route_template_id"
+                      :options="templateOptions"
+                      placeholder="Select a template..."
+                    />
+                  </div>
+
+                  <!-- Override Options -->
+                  <div style="border-top:1px solid var(--line);padding-top:16px;margin-top:4px">
+                    <h4 class="fl" style="margin-bottom:12px">Override Options (Optional)</h4>
+
+                    <div class="row2">
+                      <!-- Override Gateway -->
+                      <div class="fld">
+                        <label class="fl">Gateway Override</label>
+                        <input
+                          v-model="assignForm.override_gateway"
+                          type="text"
+                          placeholder="e.g., 10.8.0.1"
+                          class="inp mono"
+                        />
+                      </div>
+
+                      <!-- Override Metric -->
+                      <div class="fld">
+                        <label class="fl">Metric Override</label>
+                        <NumberInput
+                          v-model="assignForm.override_metric"
+                          :min="0"
+                          :max="65535"
+                          placeholder="e.g., 100"
+                          inputClass="w-full"
+                        />
+                      </div>
+
+                      <!-- Override Interface -->
+                      <div class="fld" style="grid-column:1 / -1">
+                        <label class="fl">Interface Override</label>
+                        <input
+                          v-model="assignForm.override_interface"
+                          type="text"
+                          placeholder="e.g., wg0"
+                          class="inp mono"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Form Actions -->
+                  <div class="btnrow" style="border-top:1px solid var(--line);padding-top:16px">
+                    <button
+                      type="button"
+                      @click="closeAssignModal"
+                      class="btn btn-ghost btn-sm"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      :disabled="isSaving || !assignForm.route_template_id"
+                      class="btn btn-primary btn-sm"
+                      :style="(isSaving || !assignForm.route_template_id) ? 'opacity:.5;cursor:not-allowed' : ''"
+                    >
+                      <span v-if="isSaving">Assigning...</span>
+                      <span v-else>Assign Route</span>
+                    </button>
+                  </div>
+                </form>
               </DialogPanel>
             </TransitionChild>
           </div>
@@ -363,13 +281,8 @@ import { ref, computed, onMounted } from 'vue'
 import {
   Dialog,
   DialogPanel,
-  DialogTitle,
   TransitionRoot,
-  TransitionChild,
-  Listbox,
-  ListboxButton,
-  ListboxOptions,
-  ListboxOption
+  TransitionChild
 } from '@headlessui/vue'
 import {
   MapIcon,
@@ -390,6 +303,7 @@ import {
   type RouteAssignment
 } from '@/services/routingApi'
 import NumberInput from '@/components/ui/NumberInput.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 
@@ -424,10 +338,14 @@ const sortedRouteTemplates = computed(() =>
   )
 )
 
-const getTemplateLabel = computed(() => {
-  const template = routeTemplates.value.find(t => t.id === assignForm.value.route_template_id)
-  return template ? template.template_name : 'Select a template...'
-})
+// Options for the AppListbox route-template picker. Label keeps the
+// destination/gateway context that the previous two-line dropdown showed.
+const templateOptions = computed(() =>
+  sortedRouteTemplates.value.map(template => ({
+    value: template.id,
+    label: `${template.template_name} — ${template.destination_cidr} via ${template.gateway || template.interface_name}`
+  }))
+)
 
 // Sorted routes computed
 const sortedRoutes = computed(() => {

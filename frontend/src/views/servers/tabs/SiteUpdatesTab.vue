@@ -1,188 +1,171 @@
 <template>
-  <div class="card p-6">
-    <!-- Header with Refresh Button -->
-    <div class="flex items-center justify-between mb-6">
-      <div>
-        <h2 class="text-lg font-semibold text-text">System Updates</h2>
-        <p class="text-sm text-text-tertiary">
-          Available updates for {{ serverData?.agent_hostname || serverId }}
-        </p>
+  <div class="su-root">
+    <!-- ===== UP-TO-DATE STATE (compact empty2 card) ===== -->
+    <div
+      v-if="!isCheckingUpdates && upgradablePackages.length === 0 && lastCheckTime && !isUpgrading && upgradeOutput.length === 0"
+      class="empty2"
+    >
+      <div class="ei">
+        <CheckCircleIcon class="su-ei-icon" />
       </div>
-      <div class="flex items-center gap-3">
-        <button
-          @click="checkForUpdates"
-          :disabled="isCheckingUpdates || isUpgrading"
-          class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-text-secondary bg-surface border border-border rounded-lg hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-        >
-          <ArrowPathIcon :class="['h-4 w-4', isCheckingUpdates ? 'animate-spin' : '']" />
-          {{ isCheckingUpdates ? 'Checking...' : 'Check for Updates' }}
-        </button>
-        <button
-          v-if="upgradablePackages.length > 0"
-          @click="upgradeAll"
-          :disabled="isUpgrading || isCheckingUpdates"
-          class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-        >
-          <ArrowUpCircleIcon class="h-4 w-4" />
-          {{ isUpgrading ? 'Upgrading...' : `Upgrade All (${upgradablePackages.length})` }}
-        </button>
-      </div>
+      <h3>Agent is up to date</h3>
+      <p>
+        Running on {{ osInfo || 'Unknown' }} for {{ serverData?.agent_hostname || serverId }}.
+        The agent checks for updates automatically and applies them during the maintenance window.
+      </p>
+      <button
+        class="btn btn-ghost btn-sm"
+        @click="checkForUpdates"
+        :disabled="isCheckingUpdates || isUpgrading"
+      >
+        <ArrowPathIcon class="su-btn-icon" />
+        Check for updates
+      </button>
     </div>
 
-    <div class="space-y-6">
-    <!-- Status Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <!-- Last Check -->
-      <div class="bg-surface-secondary rounded-xl border border-border p-4">
-        <div class="flex items-center gap-3">
-          <div class="p-2 bg-surface-tertiary rounded-lg">
-            <ClockIcon class="h-5 w-5 text-text-tertiary" />
-          </div>
-          <div>
-            <p class="text-xs text-text-tertiary">Last Check</p>
-            <p class="text-sm font-medium text-text">
-              {{ lastCheckTime ? formatRelativeTime(lastCheckTime) : 'Never' }}
-            </p>
-          </div>
-        </div>
+    <!-- ===== INITIAL STATE (no check yet, compact empty2 card) ===== -->
+    <div
+      v-else-if="!isCheckingUpdates && !lastCheckTime && !isUpgrading && upgradeOutput.length === 0"
+      class="empty2"
+    >
+      <div class="ei">
+        <ArrowPathIcon class="su-ei-icon" />
       </div>
-
-      <!-- Available Updates -->
-      <div class="bg-surface-secondary rounded-xl border border-border p-4">
-        <div class="flex items-center gap-3">
-          <div :class="[
-            'p-2 rounded-lg',
-            upgradablePackages.length > 0
-              ? 'bg-primary-100 dark:bg-primary-900/30'
-              : 'bg-primary-100 dark:bg-primary-900/30'
-          ]">
-            <ArrowUpCircleIcon :class="[
-              'h-5 w-5',
-              upgradablePackages.length > 0
-                ? 'text-primary-600 dark:text-primary-400'
-                : 'text-primary-600 dark:text-primary-400'
-            ]" />
-          </div>
-          <div>
-            <p class="text-xs text-text-tertiary">Available Updates</p>
-            <p class="text-sm font-medium text-text">
-              {{ upgradablePackages.length }} package{{ upgradablePackages.length !== 1 ? 's' : '' }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- OS Version -->
-      <div class="bg-surface-secondary rounded-xl border border-border p-4">
-        <div class="flex items-center gap-3">
-          <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-            <ServerIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-          </div>
-          <div>
-            <p class="text-xs text-text-tertiary">Operating System</p>
-            <p class="text-sm font-medium text-text">
-              {{ osInfo || 'Unknown' }}
-            </p>
-          </div>
-        </div>
-      </div>
+      <h3>No update check performed</h3>
+      <p>
+        Scan {{ serverData?.agent_hostname || serverId }} for available package updates.
+        Updates are applied automatically during the maintenance window.
+      </p>
+      <button
+        class="btn btn-ghost btn-sm"
+        @click="checkForUpdates"
+        :disabled="isCheckingUpdates || isUpgrading"
+      >
+        <ArrowPathIcon class="su-btn-icon" />
+        Check for updates
+      </button>
     </div>
 
-    <!-- Upgrade Output Terminal (shown during upgrade) -->
-    <div v-if="isUpgrading || upgradeOutput.length > 0" class="bg-surface-inverse rounded-xl border border-border overflow-hidden">
-      <div class="flex items-center justify-between px-4 py-2 bg-overlay border-b border-border">
-        <div class="flex items-center gap-2">
-          <div :class="[
-            'w-3 h-3 rounded-full',
-            isUpgrading ? 'bg-success-500 animate-pulse' : (upgradeSuccess ? 'bg-success-500' : 'bg-error-500')
-          ]"></div>
-          <span class="text-sm font-medium text-white/90">
-            {{ isUpgrading ? 'Upgrade in Progress...' : (upgradeSuccess ? 'Upgrade Complete' : 'Upgrade Failed') }}
+    <!-- ===== LOADING STATE (compact empty2 card) ===== -->
+    <div v-else-if="isCheckingUpdates" class="empty2">
+      <div class="ei">
+        <ArrowPathIcon class="su-ei-icon su-spin" />
+      </div>
+      <h3>Checking for updates&hellip;</h3>
+      <p>Scanning {{ serverData?.agent_hostname || serverId }} for available package updates. This may take a few moments.</p>
+    </div>
+
+    <!-- ===== UPDATE-AVAILABLE / IN-PROGRESS STATE (compact panels) ===== -->
+    <template v-else>
+      <!-- Counters -->
+      <div class="su-statrow">
+        <div class="statc">
+          <div class="v amber">{{ upgradablePackages.length }}</div>
+          <div class="k">Available update{{ upgradablePackages.length !== 1 ? 's' : '' }}</div>
+        </div>
+        <div class="statc">
+          <div class="v">{{ lastCheckTime ? formatRelativeTime(lastCheckTime) : 'Never' }}</div>
+          <div class="k">Last check</div>
+        </div>
+        <div class="statc">
+          <div class="v su-osv">{{ osInfo || 'Unknown' }}</div>
+          <div class="k">Operating system</div>
+        </div>
+      </div>
+
+      <!-- Available updates panel -->
+      <div v-if="upgradablePackages.length > 0 && !isUpgrading" class="pnl">
+        <div class="pnl-h">
+          <span class="pi">
+            <ArrowUpCircleIcon class="su-pi-icon" />
           </span>
+          <div class="pt">
+            <b>Updates available</b>
+            <span>{{ upgradablePackages.length }} package{{ upgradablePackages.length !== 1 ? 's' : '' }} for {{ serverData?.agent_hostname || serverId }}</span>
+          </div>
+          <div class="ph-act">
+            <button
+              class="btn btn-ghost btn-sm"
+              @click="checkForUpdates"
+              :disabled="isCheckingUpdates || isUpgrading"
+            >
+              <ArrowPathIcon :class="['su-btn-icon', isCheckingUpdates ? 'su-spin' : '']" />
+              {{ isCheckingUpdates ? 'Checking…' : 'Check for updates' }}
+            </button>
+            <button
+              class="btn btn-primary btn-sm"
+              @click="upgradeAll"
+              :disabled="isUpgrading || isCheckingUpdates"
+            >
+              <ArrowUpCircleIcon class="su-btn-icon" />
+              {{ isUpgrading ? 'Upgrading…' : `Upgrade all (${upgradablePackages.length})` }}
+            </button>
+          </div>
         </div>
-        <button
-          v-if="!isUpgrading"
-          @click="clearOutput"
-          class="text-xs text-white/50 hover:text-white/80 transition-colors"
-        >
-          Clear
-        </button>
-      </div>
-      <div ref="terminalRef" class="p-4 h-80 overflow-y-auto font-mono text-sm">
-        <div
-          v-for="(line, index) in upgradeOutput"
-          :key="index"
-          :class="[
-            'whitespace-pre-wrap',
-            line.type === 'error' ? 'text-error-400' :
-            line.type === 'success' ? 'text-success-400' :
-            line.type === 'warning' ? 'text-warning-400' :
-            'text-white/70'
-          ]"
-        >{{ line.text }}</div>
-        <span v-if="isUpgrading" class="inline-block w-2 h-4 bg-success-400 animate-pulse ml-1"></span>
-      </div>
-    </div>
-
-    <!-- Upgradable Packages List -->
-    <div v-if="upgradablePackages.length > 0 && !isUpgrading" class="bg-surface-secondary rounded-xl border border-border">
-      <div class="px-4 py-3 border-b border-border">
-        <h3 class="text-sm font-medium text-text">Upgradable Packages</h3>
-      </div>
-      <div v-scroll-hint class="divide-y divide-border max-h-96 overflow-y-auto">
-        <div
-          v-for="pkg in upgradablePackages"
-          :key="pkg.name"
-          class="px-4 py-3 flex items-center justify-between hover:bg-surface-tertiary transition-colors"
-        >
-          <div class="flex items-center gap-3">
-            <CubeIcon class="h-5 w-5 text-text-tertiary" />
-            <div>
-              <p class="text-sm font-medium text-text">{{ pkg.name }}</p>
-              <p class="text-xs text-text-tertiary">{{ pkg.arch }}</p>
+        <div class="pnl-b su-pkg-b">
+          <div
+            v-for="pkg in upgradablePackages"
+            :key="pkg.name"
+            class="su-pkg"
+          >
+            <div class="su-pkg-id">
+              <CubeIcon class="su-pkg-icon" />
+              <div>
+                <div class="su-pkg-name">{{ pkg.name }}</div>
+                <div class="fh">{{ pkg.arch }}</div>
+              </div>
+            </div>
+            <div class="su-pkg-ver">
+              <span class="mono">
+                <span class="su-vold">{{ pkg.currentVersion }}</span>
+                <ArrowRightIcon class="su-arrow" />
+                <span class="su-vnew">{{ pkg.newVersion }}</span>
+              </span>
+              <div v-if="pkg.source" class="fh">{{ pkg.source }}</div>
             </div>
           </div>
-          <div class="text-right">
-            <p class="text-sm text-text-secondary">
-              <span class="text-text-tertiary">{{ pkg.currentVersion }}</span>
-              <ArrowRightIcon class="inline h-3 w-3 mx-1 text-text-tertiary" />
-              <span class="text-primary-600 dark:text-primary-400">{{ pkg.newVersion }}</span>
-            </p>
-            <p v-if="pkg.source" class="text-xs text-text-tertiary">{{ pkg.source }}</p>
+        </div>
+      </div>
+
+      <!-- Upgrade output / history panel -->
+      <div v-if="isUpgrading || upgradeOutput.length > 0" class="pnl">
+        <div class="pnl-h">
+          <span class="pi">
+            <ArrowUpCircleIcon class="su-pi-icon" />
+          </span>
+          <div class="pt">
+            <b>{{ isUpgrading ? 'Upgrade in progress' : (upgradeSuccess ? 'Upgrade complete' : 'Upgrade failed') }}</b>
+            <span>{{ serverData?.agent_hostname || serverId }}</span>
+          </div>
+          <div class="ph-act">
+            <span v-if="isUpgrading" class="dx-live"><span class="pdot"></span> Live</span>
+            <button
+              v-if="!isUpgrading"
+              class="btn btn-ghost btn-sm"
+              @click="clearOutput"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+        <div class="pnl-b">
+          <div ref="terminalRef" class="su-term">
+            <div
+              v-for="(line, index) in upgradeOutput"
+              :key="index"
+              :class="[
+                'su-term-line',
+                line.type === 'error' ? 'su-l-error' :
+                line.type === 'success' ? 'su-l-success' :
+                line.type === 'warning' ? 'su-l-warning' :
+                'su-l-info'
+              ]"
+            >{{ line.text }}</div>
+            <span v-if="isUpgrading" class="su-cursor"></span>
           </div>
         </div>
       </div>
-    </div>
-
-    <!-- Empty State -->
-    <div v-else-if="!isCheckingUpdates && upgradablePackages.length === 0 && lastCheckTime" class="bg-surface-secondary rounded-xl border border-border p-12 text-center">
-      <CheckCircleIcon class="mx-auto h-12 w-12 text-success-500" />
-      <h3 class="mt-4 text-lg font-medium text-text">System is up to date</h3>
-      <p class="mt-2 text-sm text-text-tertiary">
-        All packages are at their latest versions.
-      </p>
-    </div>
-
-    <!-- Initial State -->
-    <div v-else-if="!isCheckingUpdates && !lastCheckTime" class="bg-surface-secondary rounded-xl border border-border p-12 text-center">
-      <ArrowPathIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-      <h3 class="mt-4 text-lg font-medium text-text">No update check performed</h3>
-      <p class="mt-2 text-sm text-text-tertiary">
-        Click "Check for Updates" to scan for available package updates.
-      </p>
-    </div>
-
-    <!-- Loading State -->
-    <div v-if="isCheckingUpdates" class="bg-surface-secondary rounded-xl border border-border p-12 text-center">
-      <div class="flex flex-col items-center">
-        <ArrowPathIcon class="h-12 w-12 text-info-500 animate-spin" />
-        <h3 class="mt-4 text-lg font-medium text-text">Checking for updates...</h3>
-        <p class="mt-2 text-sm text-text-tertiary">
-          This may take a few moments.
-        </p>
-      </div>
-    </div>
-    </div>
+    </template>
   </div>
 </template>
 
@@ -191,8 +174,6 @@ import { ref, nextTick, onMounted, onUnmounted } from 'vue'
 import {
   ArrowPathIcon,
   ArrowUpCircleIcon,
-  ClockIcon,
-  ServerIcon,
   CubeIcon,
   ArrowRightIcon,
   CheckCircleIcon
@@ -433,3 +414,163 @@ onUnmounted(() => {
   }
 })
 </script>
+
+<style scoped>
+.su-root {
+  display: flex;
+  flex-direction: column;
+}
+
+.su-ei-icon {
+  width: 26px;
+  height: 26px;
+}
+
+.su-btn-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.su-pi-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.su-spin {
+  animation: suSpin 1s linear infinite;
+}
+
+@keyframes suSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---- Counters ---- */
+.su-statrow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.su-statrow .statc .v {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+
+.su-statrow .statc .v.su-osv {
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+@media (max-width: 1100px) {
+  .su-statrow {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* ---- Upgradable packages list ---- */
+.su-pkg-b {
+  padding: 0;
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.su-pkg {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.su-pkg:last-child {
+  border-bottom: none;
+}
+
+.su-pkg-id {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.su-pkg-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--fg-4);
+  flex: none;
+}
+
+.su-pkg-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.su-pkg-ver {
+  text-align: right;
+  flex: none;
+}
+
+.su-pkg-ver .mono {
+  font-family: var(--mono);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.su-vold {
+  color: var(--fg-4);
+}
+
+.su-vnew {
+  color: var(--teal);
+}
+
+.su-arrow {
+  width: 12px;
+  height: 12px;
+  color: var(--fg-4);
+}
+
+/* ---- Upgrade output terminal ---- */
+.su-term {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--fg-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.su-term-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.su-l-info { color: var(--fg-3); }
+.su-l-success { color: var(--ok-fg); }
+.su-l-warning { color: var(--warn-fg); }
+.su-l-error { color: var(--danger-fg); }
+
+.su-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  margin-left: 3px;
+  background: var(--teal);
+  vertical-align: middle;
+  animation: suBlink 1.1s steps(2, start) infinite;
+}
+
+@keyframes suBlink {
+  to { opacity: 0; }
+}
+</style>

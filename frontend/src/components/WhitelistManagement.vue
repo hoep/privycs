@@ -11,7 +11,7 @@
           <div class="flex items-center space-x-3">
             <button
               @click="openAddModal"
-              class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors"
+              class="btn btn-primary btn-sm"
             >
               <PlusIcon class="h-5 w-5 mr-2" />
               Add Entry
@@ -76,118 +76,94 @@
         </div>
       </div>
 
-      <!-- Table -->
-      <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-border text-sm">
-          <thead class="bg-surface-secondary/50">
-            <tr>
-              <th v-if="showAgentColumn" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('agent_id')" class="group inline-flex">
-                  Agent
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'agent_id' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'agent_id' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('cidr_notation')" class="group inline-flex">
-                  IP / CIDR
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'cidr_notation' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'cidr_notation' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('whitelist_type')" class="group inline-flex">
-                  Type
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'whitelist_type' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'whitelist_type' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('reason')" class="group inline-flex">
-                  Reason
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'reason' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'reason' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody class="bg-surface divide-y divide-border">
-            <tr v-if="sortedEntries.length === 0">
-              <td :colspan="showAgentColumn ? 5 : 4" class="px-6 py-12 text-center">
-                <ShieldCheckIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-                <p class="mt-2 text-sm text-text-secondary">No whitelist entries</p>
-                <p class="text-xs text-text-tertiary">All whitelist entries will appear here</p>
-              </td>
-            </tr>
-            <tr v-for="entry in sortedEntries" :key="entry.id + '-' + entry.agent_id" class="hover:bg-surface-secondary/50">
-              <td v-if="showAgentColumn" class="px-6 py-4 whitespace-nowrap">
-                <div class="flex items-center">
-                  <div class="flex-shrink-0 h-8 w-8 bg-primary-100 dark:bg-primary-900/30 rounded-lg flex items-center justify-center">
-                    <ServerIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                  </div>
-                  <div class="ml-3">
-                    <div class="text-sm font-medium text-text">{{ entry.agent_id }}</div>
-                  </div>
-                </div>
-              </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <code class="text-sm font-mono text-text">{{ entry.cidr_notation }}</code>
-              </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <span :class="getTypeClass(entry.whitelist_type)" class="px-2 py-1 text-xs font-medium rounded-full">
-                  {{ entry.whitelist_type === 'ip' ? 'Single IP' : 'CIDR Subnet' }}
-                </span>
-              </td>
-              <td class="px-6 py-4">
-                <div class="text-sm text-text">{{ entry.reason || '—' }}</div>
-              </td>
-              <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                <AppTooltip text="Edit entry">
-                <button
-                  @click="openEditModal(entry)"
-                  class="inline-flex items-center p-2 text-primary-600 hover:text-[var(--teal)] dark:text-primary-400 hover:text-[var(--teal)] hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-lg transition-colors mr-2"
-                 
-                >
-                  <PencilIcon class="h-4 w-4" />
-                </button>
-                </AppTooltip>
-                <AppTooltip text="Delete entry">
-                <button
-                  @click="openDeleteModal(entry)"
-                  class="inline-flex items-center p-2 text-error-600 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg transition-colors"
-                 
-                >
-                  <TrashIcon class="h-4 w-4" />
-                </button>
-                </AppTooltip>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <!-- Empty State -->
+      <div v-if="sortedEntries.length === 0" class="empty2">
+        <div class="ei"><ShieldCheckIcon /></div>
+        <h3>No whitelist entries</h3>
+        <p>All whitelist entries will appear here once added.</p>
       </div>
 
-      <div v-if="sortedEntries.length > 0" class="px-6 py-4 border-t border-border">
-        <div class="flex items-center justify-between">
-          <span class="text-sm text-text-secondary">
-            Showing {{ sortedEntries.length }} whitelist {{ sortedEntries.length === 1 ? 'entry' : 'entries' }}
-          </span>
+      <!-- Table -->
+      <template v-else>
+        <div class="overflow-x-auto">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th v-if="showAgentColumn">
+                  <button @click="sortBy('agent_id')" class="sorthead">
+                    Agent
+                    <ChevronDownIcon v-if="sortColumn === 'agent_id' && sortOrder === 'desc'" class="sorticon" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'agent_id' && sortOrder === 'asc'" class="sorticon" />
+                    <ChevronUpDownIcon v-else class="sorticon sortable" />
+                  </button>
+                </th>
+                <th>
+                  <button @click="sortBy('cidr_notation')" class="sorthead">
+                    IP / CIDR
+                    <ChevronDownIcon v-if="sortColumn === 'cidr_notation' && sortOrder === 'desc'" class="sorticon" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'cidr_notation' && sortOrder === 'asc'" class="sorticon" />
+                    <ChevronUpDownIcon v-else class="sorticon sortable" />
+                  </button>
+                </th>
+                <th>
+                  <button @click="sortBy('whitelist_type')" class="sorthead">
+                    Type
+                    <ChevronDownIcon v-if="sortColumn === 'whitelist_type' && sortOrder === 'desc'" class="sorticon" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'whitelist_type' && sortOrder === 'asc'" class="sorticon" />
+                    <ChevronUpDownIcon v-else class="sorticon sortable" />
+                  </button>
+                </th>
+                <th>
+                  <button @click="sortBy('reason')" class="sorthead">
+                    Reason
+                    <ChevronDownIcon v-if="sortColumn === 'reason' && sortOrder === 'desc'" class="sorticon" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'reason' && sortOrder === 'asc'" class="sorticon" />
+                    <ChevronUpDownIcon v-else class="sorticon sortable" />
+                  </button>
+                </th>
+                <th style="text-align:right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="entry in sortedEntries" :key="entry.id + '-' + entry.agent_id">
+                <td v-if="showAgentColumn">
+                  <div class="subj">
+                    <span class="si"><ServerIcon /></span>
+                    <div><b>{{ entry.agent_id }}</b></div>
+                  </div>
+                </td>
+                <td>
+                  <span class="ip">{{ entry.cidr_notation }}</span>
+                </td>
+                <td>
+                  <span class="pill" :class="entry.whitelist_type === 'ip' ? 'wl-ip' : 'wl-cidr'">
+                    {{ entry.whitelist_type === 'ip' ? 'Single IP' : 'CIDR Subnet' }}
+                  </span>
+                </td>
+                <td>{{ entry.reason || '—' }}</td>
+                <td style="text-align:right">
+                  <div class="rowact" style="justify-content:flex-end">
+                    <AppTooltip text="Edit entry">
+                      <button @click="openEditModal(entry)">
+                        <PencilIcon />
+                      </button>
+                    </AppTooltip>
+                    <AppTooltip text="Delete entry">
+                      <button class="danger" @click="openDeleteModal(entry)">
+                        <TrashIcon />
+                      </button>
+                    </AppTooltip>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-      </div>
+
+        <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+          <span class="ip">{{ sortedEntries.length }} {{ sortedEntries.length === 1 ? 'entry' : 'entries' }}</span>
+        </div>
+      </template>
     </div>
 
     <!-- Add/Edit Modal -->
@@ -216,12 +192,13 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="cfg-scope relative transform overflow-hidden rounded-xl border border-border px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background:var(--card)">
                 <div class="absolute right-0 top-0 pr-4 pt-4">
                   <button
                     type="button"
                     @click="closeEntryModal"
-                    class="rounded-md bg-surface text-text-secondary hover:text-text focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+                    class="rounded-md text-text-secondary hover:text-text focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+                    style="background:transparent"
                   >
                     <span class="sr-only">Close</span>
                     <XMarkIcon class="h-6 w-6" aria-hidden="true" />
@@ -229,15 +206,15 @@
                 </div>
 
                 <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <ShieldCheckIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(0,205,171,.1)">
+                    <ShieldCheckIcon class="h-6 w-6" style="color:var(--teal)" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                    <DialogTitle as="h3" class="text-xl font-semibold leading-6 text-text">
+                    <DialogTitle as="h3" class="text-xl font-semibold leading-6" style="color:var(--fg)">
                       {{ isEditMode ? 'Edit Whitelist Entry' : 'Add Whitelist Entry' }}
                     </DialogTitle>
                     <div class="mt-2">
-                      <p class="text-sm text-text-secondary">
+                      <p class="text-sm" style="color:var(--fg-3)">
                         {{ isEditMode ? 'Update whitelist entry details.' : 'Whitelist an IP address or CIDR subnet to allow traffic through CrowdSec.' }}
                       </p>
                     </div>
@@ -247,67 +224,18 @@
                 <form @submit.prevent="saveEntry" class="mt-6 space-y-5">
                   <!-- Agent Selector (only for add mode) -->
                   <div v-if="!isEditMode">
-                    <label for="agent" class="block text-sm font-medium leading-6 text-text">
-                      Target Agent <span class="text-error-500">*</span>
-                    </label>
-                    <Menu as="div" class="relative mt-2">
-                      <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-4 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-success-600 dark:focus:ring-primary-500 sm:text-sm sm:leading-6 hover:ring-border transition-all">
-                        <span class="flex items-center">
-                          <ServerIcon class="h-5 w-5 flex-shrink-0 text-text-secondary" aria-hidden="true" />
-                          <span class="ml-3 block truncate">{{ formData.agent_id || 'Select an agent' }}</span>
-                        </span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-3">
-                          <ChevronDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-                        </span>
-                      </MenuButton>
-
-                      <transition
-                        enter-active-class="transition ease-out duration-100"
-                        enter-from-class="transform opacity-0 scale-95"
-                        enter-to-class="transform opacity-100 scale-100"
-                        leave-active-class="transition ease-in duration-75"
-                        leave-from-class="transform opacity-100 scale-100"
-                        leave-to-class="transform opacity-0 scale-95"
-                      >
-                        <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
-                            <button
-                              @click="formData.agent_id = agent.id"
-                              type="button"
-                              :class="[
-                                active ? 'bg-primary-600 text-white' : 'text-text',
-                                'relative cursor-pointer select-none py-2.5 pl-3 pr-9 w-full text-left transition-colors'
-                              ]"
-                            >
-                              <div class="flex items-center">
-                                <ServerIcon :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 flex-shrink-0']" aria-hidden="true" />
-                                <span :class="[formData.agent_id === agent.id ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
-                                  {{ agent.id }}
-                                </span>
-                              </div>
-
-                              <span
-                                v-if="formData.agent_id === agent.id"
-                                :class="[
-                                  active ? 'text-white' : 'text-success-600',
-                                  'absolute inset-y-0 right-0 flex items-center pr-4'
-                                ]"
-                              >
-                                <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                              </span>
-                            </button>
-                          </MenuItem>
-                        </MenuItems>
-                      </transition>
-                    </Menu>
+                    <label class="fl">Target Agent <span style="color:var(--danger-fg)">*</span></label>
+                    <AppListbox
+                      v-model="formData.agent_id"
+                      :options="agentOptions"
+                      placeholder="Select an agent"
+                    />
                   </div>
 
                   <!-- IP Address or CIDR Input -->
                   <div>
-                    <label for="cidr" class="block text-sm font-medium leading-6 text-text">
-                      IP Address or CIDR Subnet <span class="text-error-500">*</span>
-                    </label>
-                    <div class="mt-2 space-y-2">
+                    <label for="cidr" class="fl">IP Address or CIDR Subnet <span style="color:var(--danger-fg)">*</span></label>
+                    <div class="space-y-2">
                       <input
                         id="cidr"
                         v-model="formData.cidr_notation"
@@ -316,20 +244,16 @@
                         @input="validateCIDRInput"
                         :disabled="isEditMode"
                         placeholder="e.g., 192.168.1.100 or 192.168.1.0/24"
-                        :class="[
-                          'block w-full rounded-lg border-0 px-4 py-2.5 text-text shadow-sm ring-1 ring-inset focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 transition-all disabled:opacity-50 disabled:cursor-not-allowed',
-                          validationError
-                            ? 'bg-primary-50 dark:bg-primary-900/20 ring-error-300 dark:ring-error-600 focus:ring-error-600 dark:focus:ring-error-500'
-                            : 'bg-surface ring-border placeholder:text-text-secondary focus:ring-success-600 dark:focus:ring-primary-500'
-                        ]"
+                        class="inp mono"
+                        :style="validationError ? 'border-color:var(--danger-fg)' : ''"
                       />
-                      <p v-if="validationError" class="text-sm text-primary-600 dark:text-primary-400">
+                      <p v-if="validationError" class="text-sm" style="color:var(--danger-fg)">
                         {{ validationError }}
                       </p>
-                      <p v-else-if="formData.cidr_notation && !validationError" class="text-sm text-primary-600 dark:text-primary-400">
+                      <p v-else-if="formData.cidr_notation && !validationError" class="text-sm" style="color:var(--teal)">
                         Valid {{ cidrValidationStatus === 'cidr' ? 'CIDR subnet' : 'IP address' }}
                       </p>
-                      <p class="text-xs text-text-secondary">
+                      <p class="text-xs" style="color:var(--fg-4)">
                         Enter a single IP (e.g., 192.168.1.100) or CIDR subnet (e.g., 192.168.1.0/24)
                       </p>
                     </div>
@@ -337,33 +261,29 @@
 
                   <!-- Reason Textarea -->
                   <div>
-                    <label for="reason" class="block text-sm font-medium leading-6 text-text">
-                      Reason (Optional)
-                    </label>
-                    <div class="mt-2">
-                      <textarea
-                        id="reason"
-                        v-model="formData.reason"
-                        rows="3"
-                        placeholder="e.g., Trusted internal network, office IP range..."
-                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-text bg-surface shadow-sm ring-1 ring-inset ring-border placeholder:text-text-secondary focus:ring-2 focus:ring-inset focus:ring-success-600 dark:focus:ring-primary-500 sm:text-sm sm:leading-6 transition-all"
-                      ></textarea>
-                    </div>
+                    <label for="reason" class="fl">Reason <span class="opt">(Optional)</span></label>
+                    <textarea
+                      id="reason"
+                      v-model="formData.reason"
+                      rows="3"
+                      placeholder="e.g., Trusted internal network, office IP range..."
+                      class="inp"
+                    ></textarea>
                   </div>
 
                   <!-- Action Buttons -->
-                  <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+                  <div class="btnrow">
                     <button
                       type="button"
                       @click="closeEntryModal"
-                      class="inline-flex w-full justify-center rounded-lg bg-surface px-4 py-2.5 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:w-auto transition-all"
+                      class="btn btn-ghost btn-sm"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       :disabled="saving"
-                      class="inline-flex w-full justify-center rounded-lg bg-success-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-success-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                      class="btn btn-primary btn-sm"
                     >
                       <span v-if="!saving" class="flex items-center">
                         <ShieldCheckIcon class="h-5 w-5 mr-2" />
@@ -404,40 +324,40 @@
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild>
-              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="cfg-scope relative transform overflow-hidden rounded-xl border border-border px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background:var(--card)">
                 <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(238,66,61,.12)">
+                    <ExclamationTriangleIcon class="h-6 w-6" style="color:var(--danger-fg)" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                    <DialogTitle as="h3" class="text-xl font-semibold leading-6 text-text">
+                    <DialogTitle as="h3" class="text-xl font-semibold leading-6" style="color:var(--fg)">
                       Delete Whitelist Entry
                     </DialogTitle>
                     <div class="mt-2">
-                      <p class="text-sm text-text-secondary">
+                      <p class="text-sm" style="color:var(--fg-3)">
                         Are you sure you want to delete the whitelist entry for
-                        <span class="font-semibold text-text">{{ entryToDelete?.cidr_notation }}</span>
+                        <span class="font-semibold" style="color:var(--fg)">{{ entryToDelete?.cidr_notation }}</span>
                         on agent
-                        <span class="font-semibold text-text">{{ entryToDelete?.agent_id }}</span>?
+                        <span class="font-semibold" style="color:var(--fg)">{{ entryToDelete?.agent_id }}</span>?
                         This action cannot be undone.
                       </p>
                     </div>
                   </div>
                 </div>
-                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse gap-3">
-                  <button
-                    @click="confirmDelete"
-                    :disabled="deleting"
-                    class="inline-flex w-full justify-center rounded-lg bg-error-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-error-500 disabled:opacity-50 sm:w-auto"
-                  >
-                    {{ deleting ? 'Deleting...' : 'Delete' }}
-                  </button>
+                <div class="btnrow">
                   <button
                     @click="showDeleteModal = false; entryToDelete = null"
                     :disabled="deleting"
-                    class="mt-3 inline-flex w-full justify-center rounded-lg bg-surface px-4 py-2.5 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 sm:mt-0 sm:w-auto"
+                    class="btn btn-ghost btn-sm"
                   >
                     Cancel
+                  </button>
+                  <button
+                    @click="confirmDelete"
+                    :disabled="deleting"
+                    class="btn btn-danger btn-sm"
+                  >
+                    {{ deleting ? 'Deleting...' : 'Delete' }}
                   </button>
                 </div>
               </DialogPanel>
@@ -465,8 +385,7 @@ import {
   XMarkIcon,
   ExclamationTriangleIcon,
   ChevronDownIcon,
-  ChevronUpIcon,
-  CheckIcon
+  ChevronUpIcon
 } from '@heroicons/vue/24/outline'
 import { ChevronUpDownIcon } from '@heroicons/vue/20/solid'
 import {
@@ -478,6 +397,7 @@ import {
 } from '../services/whitelistApi'
 import { useToast } from '../composables/useToast'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 
 const props = defineProps({
   agents: {
@@ -500,6 +420,10 @@ const sortedAgents = computed(() =>
   [...(props.agents ?? [])].sort((a, b) =>
     String(a.id).localeCompare(String(b.id), undefined, { sensitivity: 'base', numeric: true })
   )
+)
+
+const agentOptions = computed(() =>
+  sortedAgents.value.map((agent) => ({ value: agent.id, label: agent.id }))
 )
 
 // State
@@ -831,3 +755,25 @@ function getTypeClass(type) {
     : 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-400'
 }
 </script>
+
+<style scoped>
+/* Sortable column headers (matches console table sort affordance) */
+.sorthead{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-4);font-weight:500;background:transparent;border:0;cursor:pointer;padding:0}
+.sorthead:hover{color:var(--fg-2)}
+.sorticon{width:14px;height:14px;color:var(--fg-4)}
+.sorticon.sortable{visibility:hidden}
+.sorthead:hover .sorticon.sortable{visibility:visible}
+
+/* Agent subject cell */
+.subj{display:flex;align-items:center;gap:12px}
+.subj .si{width:32px;height:32px;border-radius:9px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.subj .si svg{width:17px;height:17px}
+.subj b{font-size:13.5px;font-weight:600;color:var(--fg);display:block}
+
+/* Whitelist type pills (token-tinted) */
+.pill.wl-ip{color:rgb(var(--color-info-500));background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.28)}
+.pill.wl-cidr{color:var(--teal);background:rgba(0,205,171,.1);border:1px solid var(--line-teal)}
+
+/* Destructive row-action button */
+.rowact button.danger:hover{border-color:rgba(238,66,61,.4);color:var(--danger-fg)}
+</style>

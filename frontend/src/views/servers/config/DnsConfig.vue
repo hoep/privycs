@@ -1,126 +1,119 @@
 <template>
-  <div class="card p-6">
+  <div>
     <!-- Header -->
-    <div class="mb-6">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-2xl font-bold text-text">DNS Configuration</h2>
-          <p class="mt-2 text-sm text-text-secondary">
-            Configure CoreDNS resolver settings for this site. Changes are automatically synced to the agent.
-          </p>
-        </div>
-        <div class="flex items-center space-x-3">
-          <!-- Sync Status Badge -->
-          <div class="flex items-center space-x-2">
-            <span
-              class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-              :class="{
-                'bg-success-100 text-success-800 dark:bg-success-900/40 dark:text-success-300': config.sync_status === 'synced',
-                'bg-info-100 text-info-800 dark:bg-info-900/40 dark:text-info-300': config.sync_status === 'syncing',
-                'bg-warning-100 text-warning-800 dark:bg-warning-900/40 dark:text-warning-300': config.sync_status === 'pending',
-                'bg-error-100 text-error-800 dark:bg-error-900/40 dark:text-error-300': config.sync_status === 'failed'
-              }"
-            >
-              <span class="w-1.5 h-1.5 rounded-full mr-1.5" :class="{
-                'bg-success-500': config.sync_status === 'synced',
-                'bg-info-500 animate-pulse': config.sync_status === 'syncing',
-                'bg-warning-500': config.sync_status === 'pending',
-                'bg-error-500': config.sync_status === 'failed'
-              }"></span>
-              {{ getSyncStatusLabel(config.sync_status) }}
-            </span>
-            <span class="text-xs text-text-tertiary">v{{ config.config_version }}</span>
-          </div>
-          <!-- Sync Button -->
-          <button
-            @click="forceSync"
-            :disabled="isSyncing"
-            class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-lg text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            <ArrowPathIcon :class="['h-4 w-4 mr-1.5', isSyncing ? 'animate-spin' : '']" />
-            {{ isSyncing ? 'Syncing...' : 'Force Sync' }}
-          </button>
-        </div>
+    <div class="sec-head" style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
+      <div>
+        <h2>DNS Configuration</h2>
+        <p>Configure CoreDNS resolver settings for this site. Changes are automatically synced to the agent.</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;flex:none">
+        <!-- Sync Status Badge -->
+        <span class="dx-live" :class="'cfg-sync-' + config.sync_status">
+          <span class="pdot"></span>
+          {{ getSyncStatusLabel(config.sync_status) }} · v{{ config.config_version }}
+        </span>
+        <!-- Sync Button -->
+        <button
+          @click="forceSync"
+          :disabled="isSyncing"
+          class="btn btn-primary btn-sm"
+        >
+          <ArrowPathIcon :class="['h-4 w-4', isSyncing ? 'animate-spin' : '']" />
+          {{ isSyncing ? 'Syncing...' : 'Force Sync' }}
+        </button>
       </div>
     </div>
 
     <!-- Loading State -->
     <div v-if="isLoading" class="flex items-center justify-center py-12">
-      <div class="animate-spin rounded-full h-8 w-8 border-2 border-primary-500 border-t-transparent"></div>
+      <div class="animate-spin rounded-full h-8 w-8 border-2 border-[color:var(--teal)] border-t-transparent"></div>
     </div>
 
     <!-- Content -->
-    <div v-else class="space-y-8">
+    <div v-else>
 
-      <!-- VPN Client DNS Server Mode (NEW - at the top) -->
-      <div class="bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-800 rounded-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-primary-200 dark:border-primary-800 bg-surface/50">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 bg-primary-600 rounded-lg">
-              <GlobeAltIcon class="h-5 w-5 text-white" />
-            </div>
-            <div>
-              <h4 class="text-base font-semibold text-text">VPN Client DNS Server</h4>
-              <p class="text-xs text-text-secondary">Choose which DNS server VPN clients (WireGuard, OpenVPN, IPSec) will use</p>
-            </div>
+      <!-- VPN Client DNS Server Mode -->
+      <div class="pnl">
+        <div class="pnl-h">
+          <span class="pi"><GlobeAltIcon /></span>
+          <div class="pt">
+            <b>VPN Client DNS Server</b>
+            <span>Choose which DNS server VPN clients (WireGuard, OpenVPN, IPSec) will use</span>
+          </div>
+          <div class="ph-act">
+            <span class="dx-live"><span class="pdot"></span> {{ getSyncStatusLabel(config.sync_status) }} v{{ config.config_version }}</span>
           </div>
         </div>
-        <div class="px-6 py-5 space-y-4">
+        <div class="pnl-b">
           <!-- Mode Selection -->
-          <AppRadioGroup
-            v-model="dnsServerMode"
-            :columns="2"
-            :options="[
-              { value: 'privycs', label: 'Privycs DNS (CoreDNS)', description: 'CoreDNS on this agent handles all VPN client DNS queries. Enables internal domain resolution.' },
-              { value: 'custom', label: 'Custom DNS Servers', description: 'Specify custom DNS servers for VPN clients. Internal domain resolution may not work.' },
-            ]"
-          />
-          <div v-if="dnsServerMode === 'privycs'" class="px-3 py-1.5 bg-surface rounded-lg border border-border">
-            <span class="text-xs text-text-secondary">DNS Server: </span>
-            <span class="text-xs font-mono text-text font-medium">{{ dnsIPv4Primary || 'auto-detected' }}</span>
+          <div class="row2">
+            <div
+              class="rcard"
+              :class="{ on: dnsServerMode === 'privycs' }"
+              @click="dnsServerMode = 'privycs'"
+            >
+              <span class="rd"></span>
+              <div class="rt">
+                <b>Privycs DNS (CoreDNS)</b>
+                <span>CoreDNS on this agent handles all VPN client DNS queries. Enables internal domain resolution.</span>
+              </div>
+            </div>
+            <div
+              class="rcard"
+              :class="{ on: dnsServerMode === 'custom' }"
+              @click="dnsServerMode = 'custom'"
+            >
+              <span class="rd"></span>
+              <div class="rt">
+                <b>Custom DNS Servers</b>
+                <span>Specify custom DNS servers for VPN clients. Internal domain resolution may not work.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Privycs mode: resolved DNS server -->
+          <div v-if="dnsServerMode === 'privycs'" class="calc" style="margin-top:6px">
+            <div class="crow"><span>DNS Server</span><b>{{ dnsIPv4Primary || 'auto-detected' }}</b></div>
           </div>
 
           <!-- Custom DNS Inputs (only when custom mode) -->
-          <div v-if="dnsServerMode === 'custom'" class="grid grid-cols-2 gap-4 pt-2">
-            <div>
-              <label class="block text-sm font-medium text-text-secondary mb-1">Primary DNS</label>
+          <div v-if="dnsServerMode === 'custom'" class="row2" style="margin-top:14px">
+            <div class="fld">
+              <label class="fl">Primary DNS</label>
               <input
                 v-model="dnsIPv4Primary"
                 type="text"
                 placeholder="e.g., 8.8.8.8"
-                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 font-mono text-sm"
+                class="inp mono"
               />
             </div>
-            <div>
-              <label class="block text-sm font-medium text-text-secondary mb-1">Secondary DNS</label>
+            <div class="fld">
+              <label class="fl">Secondary DNS</label>
               <input
                 v-model="dnsIPv4Secondary"
                 type="text"
                 placeholder="e.g., 8.8.4.4"
-                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 font-mono text-sm"
+                class="inp mono"
               />
             </div>
           </div>
 
-          <!-- DNS Test Button -->
-          <div class="flex items-center space-x-3 pt-2 border-t border-primary-200 dark:border-primary-800">
+          <!-- DNS Test Button + Result -->
+          <div class="btnrow" style="justify-content:flex-start;align-items:center">
             <button
               @click="runDNSTest"
               :disabled="isTesting || !currentDNSServer"
-              class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-lg border transition-colors"
-              :class="isTesting
-                ? 'border-border text-text-tertiary cursor-not-allowed'
-                : 'border-primary-300 dark:border-primary-700 text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)]'"
+              class="btn btn-ghost btn-sm"
             >
-              <div v-if="isTesting" class="animate-spin rounded-full h-4 w-4 border-2 border-primary-500 border-t-transparent mr-1.5"></div>
-              <SignalIcon v-else class="h-4 w-4 mr-1.5" />
+              <div v-if="isTesting" class="animate-spin rounded-full h-4 w-4 border-2 border-[color:var(--teal)] border-t-transparent"></div>
+              <SignalIcon v-else class="h-4 w-4" />
               Test DNS
             </button>
             <!-- Test Result -->
-            <div v-if="dnsTestResult" class="flex items-center space-x-2 text-sm">
-              <CheckCircleIcon v-if="dnsTestResult.success" class="h-5 w-5 text-success-500" />
-              <XCircleIcon v-else class="h-5 w-5 text-error-500" />
-              <span :class="dnsTestResult.success ? 'text-success-700 dark:text-success-300' : 'text-error-700 dark:text-error-300'">
+            <div v-if="dnsTestResult" class="flex items-center gap-2" style="font-size:13px">
+              <CheckCircleIcon v-if="dnsTestResult.success" class="h-5 w-5" style="color:var(--ok-fg)" />
+              <XCircleIcon v-else class="h-5 w-5" style="color:var(--danger-fg)" />
+              <span :style="{ color: dnsTestResult.success ? 'var(--ok-fg)' : 'var(--danger-fg)' }">
                 <template v-if="dnsTestResult.success">
                   {{ dnsTestResult.result }} ({{ dnsTestResult.latency_ms.toFixed(1) }}ms)
                 </template>
@@ -134,122 +127,98 @@
       </div>
 
       <!-- IPv4 Upstream DNS Servers -->
-      <div class="bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-800 rounded-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-primary-200 dark:border-primary-800 bg-surface/50">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 bg-primary-600 rounded-lg">
-              <ServerStackIcon class="h-5 w-5 text-white" />
-            </div>
-            <div>
-              <h4 class="text-base font-semibold text-text">IPv4 Upstream DNS Servers</h4>
-              <p class="text-xs text-text-secondary">IPv4 DNS servers CoreDNS forwards queries to (site-specific)</p>
-            </div>
+      <div class="pnl">
+        <div class="pnl-h">
+          <span class="pi"><ServerStackIcon /></span>
+          <div class="pt">
+            <b>IPv4 Upstream DNS Servers</b>
+            <span>IPv4 DNS servers CoreDNS forwards queries to (site-specific)</span>
           </div>
         </div>
-        <div class="px-6 py-5 space-y-4">
-          <div v-for="(server, index) in config.upstream_servers" :key="index" class="flex items-center space-x-3">
+        <div class="pnl-b">
+          <div v-for="(server, index) in config.upstream_servers" :key="index" class="lpath">
             <input
               v-model="config.upstream_servers[index]"
               type="text"
               placeholder="10.100.10.8"
-              class="flex-1 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
+              class="inp mono"
             />
-            <button
-              @click="removeUpstreamServer(index)"
-              class="p-2 text-error-500 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg transition-colors"
-            >
-              <TrashIcon class="h-5 w-5" />
+            <button @click="removeUpstreamServer(index)" class="del" aria-label="Remove server">
+              <TrashIcon />
             </button>
           </div>
-          <button
-            @click="addUpstreamServer"
-            class="inline-flex items-center px-4 py-2 text-sm font-medium text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 rounded-lg transition-colors"
-          >
-            <PlusIcon class="h-4 w-4 mr-1.5" />
+          <button @click="addUpstreamServer" class="addbtn">
+            <PlusIcon />
             Add IPv4 Server
           </button>
         </div>
       </div>
 
       <!-- IPv6 Upstream DNS Servers -->
-      <div class="bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-800 rounded-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-primary-200 dark:border-primary-800 bg-surface/50">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 bg-primary-600 rounded-lg">
-              <ServerStackIcon class="h-5 w-5 text-white" />
-            </div>
-            <div>
-              <h4 class="text-base font-semibold text-text">IPv6 Upstream DNS Servers</h4>
-              <p class="text-xs text-text-secondary">IPv6 DNS servers for dual-stack DNS resolution</p>
-            </div>
+      <div class="pnl">
+        <div class="pnl-h">
+          <span class="pi"><ServerStackIcon /></span>
+          <div class="pt">
+            <b>IPv6 Upstream DNS Servers</b>
+            <span>IPv6 DNS servers for dual-stack DNS resolution</span>
           </div>
         </div>
-        <div class="px-6 py-5 space-y-4">
-          <div v-if="config.upstream_servers_ipv6.length === 0" class="text-sm text-text-tertiary italic">
-            No IPv6 upstream servers configured. Add servers for dual-stack DNS support.
-          </div>
-          <div v-for="(server, index) in config.upstream_servers_ipv6" :key="'ipv6-' + index" class="flex items-center space-x-3">
+        <div class="pnl-b">
+          <p v-if="config.upstream_servers_ipv6.length === 0" class="note" style="margin-bottom:10px">
+            <span class="nb">No IPv6 upstream servers configured. Add servers for dual-stack DNS support.</span>
+          </p>
+          <div v-for="(server, index) in config.upstream_servers_ipv6" :key="'ipv6-' + index" class="lpath">
             <input
               v-model="config.upstream_servers_ipv6[index]"
               type="text"
               placeholder="2001:4860:4860::8888"
-              class="flex-1 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-secondary-500"
+              class="inp mono"
             />
-            <button
-              @click="removeUpstreamServerIPv6(index)"
-              class="p-2 text-error-500 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg transition-colors"
-            >
-              <TrashIcon class="h-5 w-5" />
+            <button @click="removeUpstreamServerIPv6(index)" class="del" aria-label="Remove IPv6 server">
+              <TrashIcon />
             </button>
           </div>
-          <button
-            @click="addUpstreamServerIPv6"
-            class="inline-flex items-center px-4 py-2 text-sm font-medium text-primary-600 dark:text-primary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/20 rounded-lg transition-colors"
-          >
-            <PlusIcon class="h-4 w-4 mr-1.5" />
+          <button @click="addUpstreamServerIPv6" class="addbtn">
+            <PlusIcon />
             Add IPv6 Server
           </button>
         </div>
       </div>
 
       <!-- Cache Settings -->
-      <div class="bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-800 rounded-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-primary-200 dark:border-primary-800 bg-surface/50">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-              <div class="p-2 bg-success-600 rounded-lg">
-                <CircleStackIcon class="h-5 w-5 text-white" />
-              </div>
-              <div>
-                <h4 class="text-base font-semibold text-text">DNS Cache</h4>
-                <p class="text-xs text-text-secondary">Cache DNS responses for faster lookups</p>
-              </div>
-            </div>
+      <div class="pnl">
+        <div class="pnl-h">
+          <span class="pi"><CircleStackIcon /></span>
+          <div class="pt">
+            <b>DNS Cache</b>
+            <span>Cache DNS responses for faster lookups</span>
+          </div>
+          <div class="ph-act">
             <AppSwitch v-model="config.cache_enabled" size="md" />
           </div>
         </div>
-        <div v-if="config.cache_enabled" class="px-6 py-5 space-y-4">
-          <div class="grid grid-cols-2 gap-6">
+        <div v-if="config.cache_enabled" class="pnl-b">
+          <div class="row2">
             <!-- Cache TTL -->
-            <div>
-              <label class="block text-sm font-medium text-text-secondary mb-2">Cache TTL (seconds)</label>
+            <div class="fld">
+              <label class="fl">Cache TTL (seconds)</label>
               <NumberInput
                 v-model="config.cache_ttl_seconds"
                 :min="60"
                 :max="86400"
                 :step="60"
-                input-class="rounded-lg border border-border pl-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-success-500"
+                input-class="inp mono"
               />
             </div>
             <!-- Max Cache Size -->
-            <div>
-              <label class="block text-sm font-medium text-text-secondary mb-2">Max Cache Size</label>
+            <div class="fld">
+              <label class="fl">Max Cache Size</label>
               <NumberInput
                 v-model="config.cache_max_size"
                 :min="1000"
                 :max="100000"
                 :step="1000"
-                input-class="rounded-lg border border-border pl-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-success-500"
+                input-class="inp mono"
               />
             </div>
           </div>
@@ -257,30 +226,26 @@
       </div>
 
       <!-- Security Settings -->
-      <div class="bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-800 rounded-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-primary-200 dark:border-primary-800 bg-surface/50">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 bg-primary-600 rounded-lg">
-              <ShieldCheckIcon class="h-5 w-5 text-white" />
-            </div>
-            <div>
-              <h4 class="text-base font-semibold text-text">Security & Validation</h4>
-              <p class="text-xs text-text-secondary">DNSSEC validation and query logging</p>
-            </div>
+      <div class="pnl">
+        <div class="pnl-h">
+          <span class="pi"><ShieldCheckIcon /></span>
+          <div class="pt">
+            <b>Security &amp; Validation</b>
+            <span>DNSSEC validation and query logging</span>
           </div>
         </div>
-        <div class="px-6 py-5 space-y-4">
-          <div class="flex items-center justify-between p-4 bg-surface-primary rounded-lg border border-border">
-            <div>
-              <div class="text-sm font-medium text-text">DNSSEC Validation</div>
-              <div class="text-xs text-text-tertiary">Validate DNS responses using DNSSEC</div>
+        <div class="pnl-b">
+          <div class="setrow" style="padding-top:0">
+            <div class="si">
+              <b>DNSSEC Validation</b>
+              <span>Validate DNS responses using DNSSEC</span>
             </div>
             <AppSwitch v-model="config.dnssec_enabled" size="md" />
           </div>
-          <div class="flex items-center justify-between p-4 bg-surface-primary rounded-lg border border-border">
-            <div>
-              <div class="text-sm font-medium text-text">Query Logging</div>
-              <div class="text-xs text-text-tertiary">Log DNS queries (denial and errors)</div>
+          <div class="setrow">
+            <div class="si">
+              <b>Query Logging</b>
+              <span>Log DNS queries (denial and errors)</span>
             </div>
             <AppSwitch v-model="config.logging_enabled" size="md" />
           </div>
@@ -288,162 +253,138 @@
       </div>
 
       <!-- Advanced Settings -->
-      <div class="card overflow-visible">
-        <div class="px-6 py-4 border-b border-border bg-surface/50">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 bg-surface-tertiary rounded-lg">
-              <CogIcon class="h-5 w-5 text-text-secondary" />
-            </div>
-            <div>
-              <h4 class="text-base font-semibold text-text">Advanced Settings</h4>
-              <p class="text-xs text-text-secondary">Port configuration and bind mode</p>
-            </div>
+      <div class="pnl">
+        <div class="pnl-h">
+          <span class="pi"><CogIcon /></span>
+          <div class="pt">
+            <b>Advanced Settings</b>
+            <span>Port configuration and bind mode</span>
           </div>
         </div>
-        <div class="px-6 pt-5 pb-24">
-          <div class="grid grid-cols-3 gap-6">
+        <div class="pnl-b">
+          <div class="row3">
             <!-- CoreDNS Port -->
-            <div>
-              <label class="block text-sm font-medium text-text-secondary mb-2">CoreDNS Port</label>
+            <div class="fld">
+              <label class="fl">CoreDNS Port</label>
               <NumberInput
                 v-model="config.coredns_port"
                 :min="1"
                 :max="65535"
-                input-class="rounded-lg border border-border pl-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
+                input-class="inp mono"
               />
             </div>
             <!-- Prometheus Port -->
-            <div>
-              <label class="block text-sm font-medium text-text-secondary mb-2">Prometheus Port</label>
+            <div class="fld">
+              <label class="fl">Prometheus Port</label>
               <NumberInput
                 v-model="config.prometheus_port"
                 :min="1"
                 :max="65535"
-                input-class="rounded-lg border border-border pl-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
+                input-class="inp mono"
               />
             </div>
             <!-- Health Port -->
-            <div>
-              <label class="block text-sm font-medium text-text-secondary mb-2">Health Port</label>
+            <div class="fld">
+              <label class="fl">Health Port</label>
               <NumberInput
                 v-model="config.health_port"
                 :min="1"
                 :max="65535"
-                input-class="rounded-lg border border-border pl-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
+                input-class="inp mono"
               />
             </div>
           </div>
           <!-- Bind Mode Dropdown -->
-          <div class="mt-4">
-            <label class="block text-sm font-medium text-text-secondary mb-2">Bind Mode</label>
-            <Menu as="div" class="relative">
-              <MenuButton class="relative w-full cursor-default rounded-lg bg-surface border border-border py-2.5 pl-4 pr-10 text-left focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500">
-                <span class="flex items-center">
-                  <span class="block truncate text-text">{{ selectedBindModeLabel }}</span>
-                  <span class="ml-2 text-xs text-text-tertiary">({{ selectedBindModeDescription }})</span>
-                </span>
-                <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                  <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-                </span>
-              </MenuButton>
-              <transition
-                enter-active-class="transition duration-100 ease-out"
-                enter-from-class="transform scale-95 opacity-0"
-                enter-to-class="transform scale-100 opacity-100"
-                leave-active-class="transition duration-75 ease-in"
-                leave-from-class="transform scale-100 opacity-100"
-                leave-to-class="transform scale-95 opacity-0"
-              >
-                <MenuItems class="absolute z-50 mt-1 w-full overflow-auto rounded-lg bg-surface py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none border border-border">
-                  <MenuItem v-for="option in bindModeOptions" :key="option.value" v-slot="{ active }">
-                    <button
-                      type="button"
-                      @click="config.bind_mode = option.value"
-                      :class="[
-                        active ? 'bg-surface-secondary' : '',
-                        config.bind_mode === option.value ? 'bg-surface-secondary/50' : '',
-                        'w-full text-left px-4 py-2.5 text-sm cursor-pointer'
-                      ]"
-                    >
-                      <div class="flex items-center justify-between">
-                        <div>
-                          <span class="font-medium text-text">{{ option.label }}</span>
-                          <span class="ml-2 text-xs text-text-tertiary">({{ option.description }})</span>
-                        </div>
-                        <CheckIcon v-if="config.bind_mode === option.value" class="h-4 w-4 text-primary-600 dark:text-primary-400" />
-                      </div>
-                    </button>
-                  </MenuItem>
-                </MenuItems>
-              </transition>
-            </Menu>
+          <div class="fld" style="max-width:400px;margin-bottom:0">
+            <label class="fl">Bind Mode</label>
+            <AppListbox
+              v-model="config.bind_mode"
+              :options="bindModeListboxOptions"
+              placeholder="Select bind mode"
+            />
+            <div v-if="selectedBindModeDescription" class="fh">
+              <span class="teal">{{ selectedBindModeDescription }}</span>
+            </div>
           </div>
         </div>
       </div>
 
       <!-- Save Button -->
-      <div class="flex justify-end pt-4 border-t border-border">
+      <div class="btnrow">
         <button
           @click="saveConfig"
           :disabled="isSaving"
-          class="inline-flex items-center px-6 py-2.5 text-sm font-medium rounded-lg text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          class="btn btn-primary btn-sm"
         >
-          <CheckIcon v-if="!isSaving" class="h-4 w-4 mr-2" />
-          <div v-else class="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></div>
+          <CheckIcon v-if="!isSaving" class="h-4 w-4" />
+          <div v-else class="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
           {{ isSaving ? 'Saving...' : 'Save Configuration' }}
         </button>
       </div>
-    </div>
 
-    <!-- ===========================================================
-         DNS Bypass Enforcement (v0.8.3.0)
-         Per-agent iptables enforcement that drops DoT (TCP/UDP 853)
-         and DoH (TCP/UDP 443 to known public-DNS resolver IPs).
-         Without this, smartphone OS Private DNS / browser Secure-DNS
-         silently bypass the gateway's pushed DNS, defeating local
-         AdGuard / blocklist filtering.
-         =========================================================== -->
-    <div v-if="!isLoading" class="mt-8 space-y-6">
-      <div class="border-t border-border pt-6">
-        <h3 class="text-lg font-semibold text-text mb-1 flex items-center">
-          <ShieldCheckIcon class="h-5 w-5 mr-2 text-primary-500" />
-          DNS Bypass Enforcement
-        </h3>
-        <p class="text-sm text-text-secondary mb-4">
-          Block client-side DoT/DoH attempts so all DNS goes through this site's resolver. Required for AdGuard / blocklists to actually filter mobile-OS and browser traffic.
-        </p>
-
-        <AppRadioGroup
-          v-model="enforcement.dns_enforcement_mode"
-          :options="enforcementModeOptions"
-        />
-
-        <div class="mt-4 p-3 rounded bg-info-50 dark:bg-info-900/20 text-xs text-text-secondary">
-          <strong>How this works:</strong> the agent maintains an iptables chain
-          <code class="px-1 bg-surface rounded">PRIVYCS_DNS_ENFORCE</code> in <code class="px-1 bg-surface rounded">FORWARD</code>
-          plus an ipset of well-known public DoH resolver IPs (Cloudflare, Google, Quad9, AdGuard public, AliDNS, NextDNS, OpenDNS).
-          Only forwarded VPN-client traffic is filtered; the gateway's own outbound is unaffected.
-          Hardcoded-DoH apps that use IPs not in the curated set may still bypass — check the changelog for the current list and propose additions.
+      <!-- ===========================================================
+           DNS Bypass Enforcement (v0.8.3.0)
+           Per-agent iptables enforcement that drops DoT (TCP/UDP 853)
+           and DoH (TCP/UDP 443 to known public-DNS resolver IPs).
+           Without this, smartphone OS Private DNS / browser Secure-DNS
+           silently bypass the gateway's pushed DNS, defeating local
+           AdGuard / blocklist filtering.
+           =========================================================== -->
+      <div class="pnl">
+        <div class="pnl-h">
+          <span class="pi"><ShieldCheckIcon /></span>
+          <div class="pt">
+            <b>DNS Bypass Enforcement</b>
+            <span>Block client-side DoT/DoH attempts so all DNS goes through this resolver</span>
+          </div>
         </div>
-
-        <div class="flex justify-end mt-4">
-          <button
-            @click="saveDnsEnforcement"
-            :disabled="isSavingEnforcement || !agentId"
-            class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        <div class="pnl-b">
+          <div
+            v-for="option in enforcementModeOptions"
+            :key="option.value"
+            class="rcard"
+            :class="{ on: enforcement.dns_enforcement_mode === option.value }"
+            @click="enforcement.dns_enforcement_mode = option.value"
           >
-            <CheckIcon v-if="!isSavingEnforcement" class="h-4 w-4 mr-2" />
-            <div v-else class="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></div>
-            {{ isSavingEnforcement ? 'Applying...' : 'Apply Enforcement' }}
-          </button>
-        </div>
+            <span class="rd"></span>
+            <div class="rt">
+              <b>{{ option.label }}</b>
+              <span>{{ option.description }}</span>
+            </div>
+          </div>
 
-        <p v-if="enforcementSavedAt" class="mt-2 text-xs text-success-600 dark:text-success-400">
-          Applied — agent rebuilt iptables chain at {{ enforcementSavedAt }}
-        </p>
-        <p v-if="enforcementError" class="mt-2 text-xs text-error-600 dark:text-error-400">
-          {{ enforcementError }}
-        </p>
+          <div class="note">
+            <span class="ni">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+            </span>
+            <div class="nb">
+              <b>How this works:</b> the agent maintains an iptables chain
+              <code>PRIVYCS_DNS_ENFORCE</code> in <code>FORWARD</code>
+              plus an ipset of well-known public DoH resolver IPs (Cloudflare, Google, Quad9, AdGuard public, AliDNS, NextDNS, OpenDNS).
+              Only forwarded VPN-client traffic is filtered; the gateway's own outbound is unaffected.
+              Hardcoded-DoH apps that use IPs not in the curated set may still bypass — check the changelog for the current list and propose additions.
+            </div>
+          </div>
+
+          <div class="btnrow">
+            <button
+              @click="saveDnsEnforcement"
+              :disabled="isSavingEnforcement || !agentId"
+              class="btn btn-primary btn-sm"
+            >
+              <CheckIcon v-if="!isSavingEnforcement" class="h-4 w-4" />
+              <div v-else class="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+              {{ isSavingEnforcement ? 'Applying...' : 'Apply Enforcement' }}
+            </button>
+          </div>
+
+          <p v-if="enforcementSavedAt" class="fh" style="text-align:right">
+            <span class="teal">Applied — agent rebuilt iptables chain at {{ enforcementSavedAt }}</span>
+          </p>
+          <p v-if="enforcementError" class="fh" style="text-align:right;color:var(--danger-fg)">
+            {{ enforcementError }}
+          </p>
+        </div>
       </div>
     </div>
   </div>
@@ -453,9 +394,8 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiRequest } from '@/config/api'
-import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
-import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import {
   ServerStackIcon,
   CircleStackIcon,
@@ -465,7 +405,6 @@ import {
   PlusIcon,
   TrashIcon,
   CheckIcon,
-  ChevronUpDownIcon,
   GlobeAltIcon,
   SignalIcon,
   CheckCircleIcon,
@@ -660,10 +599,10 @@ const bindModeOptions = [
   { value: 'veth', label: 'VPN Interfaces Only', description: 'WireGuard/OpenVPN interfaces' }
 ]
 
-const selectedBindModeLabel = computed(() => {
-  const option = bindModeOptions.find(o => o.value === config.value.bind_mode)
-  return option ? option.label : 'Select bind mode'
-})
+// Options shaped for AppListbox ({ value, label }).
+const bindModeListboxOptions = computed(() =>
+  bindModeOptions.map(o => ({ value: o.value, label: o.label }))
+)
 
 const selectedBindModeDescription = computed(() => {
   const option = bindModeOptions.find(o => o.value === config.value.bind_mode)

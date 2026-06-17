@@ -1,27 +1,12 @@
 <template>
-  <div class="card p-6">
+  <div>
     <!-- Header -->
-    <div class="mb-6">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-2xl font-bold text-text">NAT Traversal</h2>
-          <p class="mt-2 text-sm text-text-secondary">
-            Configure TCP tunnel servers for clients behind strict firewalls that block all UDP traffic.
-            Each WireGuard interface can have its own TCP tunnel.
-          </p>
-        </div>
-        <div v-if="!isLoading" class="flex items-center space-x-2">
-          <span
-            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-            :class="activeTunnelCount > 0
-              ? 'bg-success-100 text-success-800 dark:bg-success-900/40 dark:text-success-300'
-              : 'bg-surface-tertiary text-text-secondary'"
-          >
-            <span class="w-1.5 h-1.5 rounded-full mr-1.5" :class="activeTunnelCount > 0 ? 'bg-success-500' : 'bg-text-tertiary'"></span>
-            {{ activeTunnelCount > 0 ? `${activeTunnelCount} Active` : 'No Tunnels' }}
-          </span>
-        </div>
-      </div>
+    <div class="sec-head">
+      <h2>NAT Traversal</h2>
+      <p>
+        Configure TCP tunnel servers for clients behind strict firewalls that block all UDP traffic.
+        Each WireGuard interface can have its own TCP tunnel.
+      </p>
     </div>
 
     <!-- Loading State -->
@@ -36,222 +21,199 @@
     </div>
 
     <!-- Content -->
-    <div v-else class="space-y-6">
+    <template v-else>
+      <!-- NAT Traversal panel -->
+      <div class="pnl">
+        <div class="pnl-h">
+          <span class="pi">
+            <SignalIcon />
+          </span>
+          <div class="pt">
+            <b>NAT Traversal</b>
+            <span>Each WireGuard interface can have its own TCP tunnel</span>
+          </div>
+          <div class="ph-act">
+            <span v-if="activeTunnelCount > 0" class="dx-live">
+              <span class="pdot"></span> {{ activeTunnelCount }} Active
+            </span>
 
-      <!-- TCP Tunnels Card -->
-      <div class="bg-surface border border-border rounded-xl">
-        <div class="px-6 py-4 border-b border-border bg-surface-secondary/50 rounded-t-xl">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-              <div class="p-2 bg-primary-600 rounded-lg">
-                <SignalIcon class="h-5 w-5 text-white" />
-              </div>
-              <div>
-                <h4 class="text-base font-semibold text-text">TCP Tunnel Servers</h4>
-                <p class="text-xs text-text-secondary">UDP-over-TCP bridge per WireGuard interface</p>
-              </div>
-            </div>
-
-            <!-- Add Tunnel Dropdown -->
-            <Menu as="div" class="relative">
-              <MenuButton
-                :disabled="availableInterfaces.length === 0"
-                class="inline-flex items-center px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg shadow-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                <PlusIcon class="h-4 w-4 mr-1.5" />
-                Add Tunnel
-              </MenuButton>
-
-              <transition
-                enter-active-class="transition duration-100 ease-out"
-                enter-from-class="transform scale-95 opacity-0"
-                enter-to-class="transform scale-100 opacity-100"
-                leave-active-class="transition duration-75 ease-in"
-                leave-from-class="transform scale-100 opacity-100"
-                leave-to-class="transform scale-95 opacity-0"
-              >
-                <MenuItems class="absolute right-0 z-[9999] mt-2 w-80 origin-top-right rounded-lg bg-surface border border-border shadow-lg ring-1 ring-black/5 focus:outline-none">
-                  <div class="px-3 py-2 border-b border-border">
-                    <p class="text-xs font-medium text-text-secondary">Select WireGuard Interface</p>
-                  </div>
-                  <div class="py-1 max-h-60 overflow-y-auto">
-                    <MenuItem
-                      v-for="iface in sortedAvailableInterfaces"
-                      :key="iface.id"
-                      v-slot="{ active, close }"
-                    >
-                      <div
-                        :class="[
-                          active ? 'bg-surface-secondary' : '',
-                          'w-full px-3 py-2.5 text-sm'
-                        ]"
-                      >
-                        <div class="flex items-center justify-between">
-                          <div>
-                            <span class="font-medium text-text">{{ iface.interface_name }}</span>
-                            <span class="text-text-tertiary ml-2">UDP :{{ iface.listen_port || 51820 }}</span>
-                          </div>
-                          <div class="flex items-center gap-2">
-                            <label class="text-[10px] text-text-tertiary">TCP:</label>
-                            <NumberInput
-                              v-model="newTunnelPorts[iface.id]"
-                              :min="1"
-                              :max="65535"
-                              size="sm"
-                              class="w-24"
-                              input-class="font-mono"
-                              @click.stop
-                              @keydown.stop
-                            />
-                            <button
-                              @click.stop="addTunnel(iface, close)"
-                              class="px-2 py-1 text-xs font-medium text-white bg-primary-600 rounded hover:bg-primary-700 transition-colors"
-                            >
-                              Add
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </MenuItem>
-                    <div v-if="availableInterfaces.length === 0" class="px-3 py-4 text-center text-xs text-text-tertiary">
-                      All interfaces already have TCP tunnels
-                    </div>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
+            <!-- Add Tunnel (opens modal) -->
+            <button
+              :disabled="availableInterfaces.length === 0"
+              class="btn btn-primary btn-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              @click="showAddModal = true"
+            >
+              <PlusIcon class="h-4 w-4 mr-1.5" />
+              Add Tunnel
+            </button>
           </div>
         </div>
 
-        <!-- Tunnel List -->
-        <div class="divide-y divide-border">
+        <div class="pnl-b">
+          <!-- TCP Tunnel Servers row -->
+          <div class="setrow" style="padding-top: 0;">
+            <div class="si">
+              <b>TCP Tunnel Servers</b>
+              <span>UDP-over-TCP bridge per WireGuard interface</span>
+            </div>
+
+            <!-- Add Tunnel (opens modal) -->
+            <button
+              :disabled="availableInterfaces.length === 0"
+              class="btn btn-primary btn-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              @click="showAddModal = true"
+            >
+              <PlusIcon class="h-4 w-4 mr-1.5" />
+              Add Tunnel
+            </button>
+          </div>
+
           <!-- Empty State -->
-          <div v-if="tunnels.length === 0" class="px-6 py-10 text-center">
+          <div v-if="tunnels.length === 0" class="px-6 py-10 text-center" style="margin-top: 14px;">
             <SignalIcon class="mx-auto h-10 w-10 text-text-tertiary" />
             <p class="mt-3 text-sm text-text-secondary">No TCP tunnels configured</p>
             <p class="mt-1 text-xs text-text-tertiary">Add a tunnel for a WireGuard interface to enable UDP-over-TCP fallback</p>
           </div>
 
-          <!-- Tunnel Rows -->
-          <div v-for="tunnel in tunnels" :key="tunnel.id" class="px-6 py-4">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center space-x-4 flex-1 min-w-0">
-                <!-- Enable/Disable Toggle -->
-                <Switch
-                  :model-value="tunnel.enabled"
-                  @update:model-value="toggleTunnel(tunnel, $event)"
-                  :class="tunnel.enabled ? 'bg-primary-600' : 'bg-surface-tertiary'"
-                  class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface"
-                >
-                  <span
-                    :class="tunnel.enabled ? 'translate-x-4' : 'translate-x-0'"
-                    class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
-                  />
-                </Switch>
+          <!-- Tunnel Rows (one card per WireGuard interface tunnel) -->
+          <div
+            v-for="tunnel in tunnels"
+            :key="tunnel.id"
+            class="nat-tunnel"
+          >
+            <!-- Enable/Disable Toggle -->
+            <AppSwitch
+              :model-value="tunnel.enabled"
+              size="md"
+              @update:model-value="toggleTunnel(tunnel, $event)"
+            />
 
-                <!-- Interface Info -->
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center space-x-2">
-                    <span class="text-sm font-semibold text-text">{{ tunnel.interface_name }}</span>
-                    <span
-                      class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium"
-                      :class="tunnel.enabled
-                        ? 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-300'
-                        : 'bg-surface-tertiary text-text-tertiary'"
-                    >
-                      {{ tunnel.enabled ? 'Active' : 'Disabled' }}
-                    </span>
-                  </div>
-                  <div class="flex items-center gap-1.5 mt-0.5 text-xs text-text-secondary">
-                    <span class="font-mono">UDP :{{ tunnel.wg_port }}</span>
-                  </div>
-                </div>
+            <!-- Interface Info -->
+            <div class="nat-tunnel-info">
+              <div class="nat-tunnel-name">
+                {{ tunnel.interface_name }}
+                <span :class="tunnel.enabled ? 'nat-state-active' : 'nat-state-off'">
+                  {{ tunnel.enabled ? 'Active' : 'Disabled' }}
+                </span>
               </div>
+              <div class="nat-tunnel-udp">UDP :{{ tunnel.wg_port }}</div>
+            </div>
 
-              <!-- TCP Port (editable) -->
-              <div class="flex items-center gap-3">
-                <div class="flex items-center gap-2">
-                  <label class="text-xs text-text-tertiary">TCP Port</label>
-                  <NumberInput
-                    :model-value="editPorts[tunnel.id] ?? tunnel.tcp_port"
-                    @update:model-value="editPorts[tunnel.id] = $event"
-                    @change="savePort(tunnel)"
-                    :min="1"
-                    :max="65535"
-                    class="w-28"
-                    input-class="font-mono text-center"
-                  />
-                </div>
+            <!-- TCP Port (editable) -->
+            <div class="nat-tunnel-port">
+              <label class="nat-tunnel-port-label">TCP Port</label>
+              <input
+                class="inp mono"
+                style="width: 90px;"
+                inputmode="numeric"
+                :value="editPorts[tunnel.id] ?? tunnel.tcp_port"
+                @input="editPorts[tunnel.id] = Number($event.target.value)"
+                @change="savePort(tunnel)"
+              />
 
-                <!-- Delete Button -->
-                <AppTooltip text="Remove tunnel">
+              <!-- Delete Button -->
+              <AppTooltip text="Remove tunnel">
                 <button
-                  @click="removeTunnel(tunnel)"
+                  type="button"
                   class="p-1.5 text-text-tertiary hover:text-error-500 rounded-md hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                 
+                  @click="removeTunnel(tunnel)"
                 >
                   <TrashIcon class="h-4 w-4" />
                 </button>
-                </AppTooltip>
-              </div>
+              </AppTooltip>
+            </div>
+          </div>
+
+          <!-- How it works -->
+          <div v-if="tunnels.length > 0" class="nat-howto">
+            <h5 class="nat-howto-h">How it works</h5>
+            <div class="nat-howto-row">
+              <span class="nat-chip">Client</span>
+              <span>TCP connect</span>
+              <ArrowRightIcon class="w-3 h-3 text-text-tertiary" />
+              <span class="nat-chip">TCP Tunnel</span>
+              <span>unwrap frames</span>
+              <ArrowRightIcon class="w-3 h-3 text-text-tertiary" />
+              <span class="nat-chip">WireGuard</span>
+              <span>UDP localhost</span>
+            </div>
+          </div>
+
+          <!-- Fallback Chain Info -->
+          <div class="calc">
+            <div class="ch">NAT Traversal Fallback Chain</div>
+            <div style="font-size: 12.5px; color: var(--fg-3); margin-bottom: 6px;">
+              privycs-connect tries each method in order. TCP Tunnel is the last resort when all UDP traffic is blocked.
+            </div>
+            <div class="chain">
+              <span class="step done">1. Direct UDP</span>
+              <span class="arr">&rarr;</span>
+              <span class="step done">2. STUN</span>
+              <span class="arr">&rarr;</span>
+              <span class="step active">3. TURN Relay</span>
+              <span class="arr">&rarr;</span>
+              <span class="step" :class="activeTunnelCount > 0 ? 'done' : ''">4. TCP Tunnel</span>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- How it works -->
-      <div v-if="tunnels.length > 0" class="bg-surface-secondary border border-border rounded-lg p-4">
-        <h5 class="text-xs font-semibold text-text mb-2">How it works</h5>
-        <div class="flex items-center gap-2 text-xs text-text-secondary flex-wrap">
-          <span class="font-mono bg-surface-tertiary rounded px-1.5 py-0.5">Client</span>
-          <span>TCP connect</span>
-          <ArrowRightIcon class="w-3 h-3 text-text-tertiary" />
-          <span class="font-mono bg-surface-tertiary rounded px-1.5 py-0.5">TCP Tunnel</span>
-          <span>unwrap frames</span>
-          <ArrowRightIcon class="w-3 h-3 text-text-tertiary" />
-          <span class="font-mono bg-surface-tertiary rounded px-1.5 py-0.5">WireGuard</span>
-          <span>UDP localhost</span>
+      <!-- Add Tunnel modal (teleported, centered — never clipped) -->
+      <Teleport to="body">
+        <div v-if="showAddModal" class="nat-ov" @click.self="showAddModal = false">
+          <div class="cfg-scope nat-modal">
+            <div class="nat-modal-h">
+              <div>
+                <span class="nat-mk">[ NAT TRAVERSAL ]</span>
+                <b>Add TCP Tunnel</b>
+              </div>
+              <button class="nat-modal-x" @click="showAddModal = false" aria-label="Close">
+                <XMarkIcon class="h-4 w-4" />
+              </button>
+            </div>
+            <div class="nat-modal-b">
+              <p class="fh" style="margin:0 0 14px">Pick a WireGuard interface and the TCP port its UDP-over-TCP bridge should listen on.</p>
+              <div v-if="sortedAvailableInterfaces.length === 0" class="empty2" style="padding:28px 16px">
+                <p style="margin:0">All interfaces already have TCP tunnels.</p>
+              </div>
+              <div v-else class="nat-picklist">
+                <div v-for="iface in sortedAvailableInterfaces" :key="iface.id" class="nat-pick">
+                  <div class="nat-pick-info">
+                    <b>{{ iface.interface_name }}</b>
+                    <span>UDP :{{ iface.listen_port || 51820 }}</span>
+                  </div>
+                  <div class="nat-pick-act">
+                    <label class="nat-pick-lbl">TCP</label>
+                    <input
+                      class="inp mono"
+                      style="width:108px"
+                      inputmode="numeric"
+                      :value="newTunnelPorts[iface.id]"
+                      @input="newTunnelPorts[iface.id] = Number($event.target.value)"
+                    />
+                    <button class="btn btn-primary btn-sm" @click="addTunnel(iface)">Add</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="nat-modal-f">
+              <button class="btn btn-ghost btn-sm" @click="showAddModal = false">Close</button>
+            </div>
+          </div>
         </div>
-      </div>
-
-      <!-- Fallback Chain Info -->
-      <div class="bg-surface-secondary border border-border rounded-xl p-5">
-        <h4 class="text-sm font-medium text-text mb-3">NAT Traversal Fallback Chain</h4>
-        <p class="text-xs text-text-secondary mb-4">
-          privycs-connect tries each method in order. TCP Tunnel is the last resort when all UDP traffic is blocked.
-        </p>
-        <div class="flex items-center gap-2 text-xs flex-wrap">
-          <span class="inline-flex items-center px-2.5 py-1 rounded-md bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-300 font-medium">1. Direct UDP</span>
-          <ArrowRightIcon class="w-3 h-3 text-text-tertiary" />
-          <span class="inline-flex items-center px-2.5 py-1 rounded-md bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-300 font-medium">2. STUN</span>
-          <ArrowRightIcon class="w-3 h-3 text-text-tertiary" />
-          <span class="inline-flex items-center px-2.5 py-1 rounded-md bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-300 font-medium">3. TURN Relay</span>
-          <ArrowRightIcon class="w-3 h-3 text-text-tertiary" />
-          <span
-            class="inline-flex items-center px-2.5 py-1 rounded-md font-medium"
-            :class="activeTunnelCount > 0
-              ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 ring-1 ring-primary-500/30'
-              : 'bg-surface-tertiary text-text-tertiary line-through'"
-          >
-            4. TCP Tunnel
-          </span>
-        </div>
-      </div>
-
-    </div>
+      </Teleport>
+    </template>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { Switch } from '@headlessui/vue'
-import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
-import { SignalIcon, ArrowRightIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import { SignalIcon, ArrowRightIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
 import { getTCPTunnels, createTCPTunnel, updateTCPTunnel, deleteTCPTunnel } from '@/services/natTraversalApi'
 import { getInterfaces } from '@/services/interfacesApi'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
-import NumberInput from '@/components/ui/NumberInput.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 
 const props = defineProps({
   serverId: {
@@ -270,6 +232,9 @@ const interfaces = ref([])
 const editPorts = reactive({})       // tunnel.id -> edited port value
 const newTunnelPorts = reactive({})   // iface.id -> port for new tunnel
 const nextAutoPort = ref(8443)
+
+// Add-Tunnel modal (centered dialog — robust, never clipped by a card/container)
+const showAddModal = ref(false)
 
 const activeTunnelCount = computed(() => tunnels.value.filter(t => t.enabled).length)
 
@@ -326,7 +291,7 @@ async function loadData() {
   }
 }
 
-async function addTunnel(iface, closeFn) {
+async function addTunnel(iface) {
   const port = newTunnelPorts[iface.id]
   if (port < 1 || port > 65535) {
     showToast('TCP port must be between 1 and 65535', 'error')
@@ -340,7 +305,8 @@ async function addTunnel(iface, closeFn) {
     tunnels.value.push(tunnel)
     nextAutoPort.value = computeNextAutoPort()
     showToast(`TCP tunnel created for ${iface.interface_name} on port ${tunnel.tcp_port}`, 'success')
-    if (closeFn) closeFn()
+    // Close the modal once every interface has a tunnel; otherwise keep it open to add more.
+    if (availableInterfaces.value.length === 0) showAddModal.value = false
   } catch (err) {
     showToast(err.message || 'Failed to create TCP tunnel', 'error')
   }
@@ -388,3 +354,206 @@ async function removeTunnel(tunnel) {
   }
 }
 </script>
+
+<style scoped>
+/* Per-interface tunnel card — mirrors the design reference flex card */
+.nat-tunnel {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  padding: 14px 18px;
+  margin-top: 14px;
+}
+
+.nat-tunnel-info {
+  min-width: 0;
+}
+
+.nat-tunnel-name {
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nat-state-active {
+  color: var(--ok-fg);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.nat-state-off {
+  color: var(--fg-4);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.nat-tunnel-udp {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg-4);
+  margin-top: 2px;
+}
+
+.nat-tunnel-port {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.nat-tunnel-port-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg-4);
+}
+
+/* How it works strip */
+.nat-howto {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  padding: 14px 16px;
+  margin-top: 18px;
+}
+
+.nat-howto-h {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+  margin: 0 0 8px;
+}
+
+.nat-howto-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--fg-3);
+}
+
+.nat-chip {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg-2);
+  background: var(--surface-3);
+  border-radius: 6px;
+  padding: 3px 7px;
+}
+
+/* Add-Tunnel modal */
+.nat-ov {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0, 0, 0, .55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.nat-modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .55);
+}
+.nat-modal-h {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.nat-mk {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--teal);
+  margin-bottom: 5px;
+}
+.nat-modal-h b {
+  font-size: 16px;
+  font-weight: 700;
+}
+.nat-modal-x {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg-3);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.nat-modal-x:hover {
+  border-color: var(--line-teal);
+  color: var(--teal);
+}
+.nat-modal-b {
+  padding: 18px 20px;
+  overflow-y: auto;
+}
+.nat-picklist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.nat-pick {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface-2);
+  padding: 12px 14px;
+}
+.nat-pick-info {
+  min-width: 0;
+  flex: 1;
+}
+.nat-pick-info b {
+  font-size: 14px;
+  font-weight: 600;
+  display: block;
+}
+.nat-pick-info span {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg-4);
+}
+.nat-pick-act {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.nat-pick-lbl {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg-4);
+}
+.nat-modal-f {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--line);
+}
+</style>

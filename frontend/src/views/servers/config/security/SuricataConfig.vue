@@ -1,327 +1,276 @@
 <template>
-  <div class="space-y-6">
+  <div>
     <!-- Loading State -->
     <div v-if="isLoading" class="flex items-center justify-center py-12">
       <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-secondary-600"></div>
     </div>
 
     <template v-else>
-      <!-- Suricata Status Header -->
-      <div class="card overflow-hidden">
-        <div class="px-6 py-5 border-b border-border">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-4">
-              <div class="p-3 bg-primary-50 dark:bg-primary-900/30 rounded-lg">
-                <ShieldExclamationIcon class="h-8 w-8 text-primary-600 dark:text-primary-400" />
-              </div>
-              <div>
-                <h3 class="text-xl font-bold text-text">Suricata IDS/IPS</h3>
-                <p class="text-sm text-text-tertiary">Deep packet inspection with signature-based threat detection</p>
-              </div>
-            </div>
-            <div class="flex items-center space-x-3">
-              <!-- Service Status Badge -->
-              <span
-                :class="[
-                  status.service_running
-                    ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300 ring-2 ring-success-500 dark:ring-success-600'
-                    : 'bg-surface-secondary text-text ring-2 ring-border',
-                  'inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold'
-                ]"
-              >
-                <span class="w-2.5 h-2.5 mr-2 rounded-full animate-pulse" :class="status.service_running ? 'bg-success-600 dark:bg-success-400' : 'bg-text-tertiary'"></span>
-                {{ status.service_running ? 'Service Active' : 'Service Inactive' }}
-              </span>
-
-              <!-- Service Control Buttons -->
-              <div class="flex items-center space-x-2">
-                <!-- Deploy Button -->
-                <button
-                  v-if="!status.installed"
-                  @click="openDeploymentModal"
-                  :disabled="isDeploying"
-                  class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg shadow-md transition-all"
-                >
-                  <ArrowPathIcon :class="['h-5 w-5 mr-2', isDeploying && 'animate-spin']" />
-                  {{ isDeploying ? 'Deploying...' : 'Deploy Suricata' }}
-                </button>
-
-                <!-- Service Control Buttons -->
-                <template v-if="status.installed">
-                  <button
-                    v-if="!status.service_running"
-                    @click="serviceControl('start')"
-                    :disabled="isControlling"
-                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
-                  >
-                    <PlayIcon class="h-4 w-4 mr-1" />
-                    Start
-                  </button>
-                  <button
-                    v-if="status.service_running"
-                    @click="serviceControl('stop')"
-                    :disabled="isControlling"
-                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-error-600 hover:bg-error-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
-                  >
-                    <StopIcon class="h-4 w-4 mr-1" />
-                    Stop
-                  </button>
-                  <button
-                    @click="serviceControl('restart')"
-                    :disabled="isControlling"
-                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
-                  >
-                    <ArrowPathIcon :class="['h-4 w-4 mr-1', isControlling && 'animate-spin']" />
-                    Restart
-                  </button>
-                </template>
-              </div>
-            </div>
-          </div>
+      <!-- Suricata Status Banner -->
+      <div class="svc-banner">
+        <span class="svi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3" /><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" /></svg>
+        </span>
+        <div class="svt">
+          <b>Suricata IDS/IPS</b>
+          <span>
+            Deep packet inspection with signature-based threat detection · Mode
+            <span class="mono" style="text-transform:uppercase">{{ status.mode || 'N/A' }}</span>
+            · Engine {{ status.version || 'Unknown' }} · Ruleset {{ status.ruleset_version || 'Unknown' }}
+          </span>
         </div>
+        <div class="sva">
+          <!-- Service Status Badge -->
+          <span
+            class="pill"
+            :style="status.service_running
+              ? 'display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12px;font-weight:600;color:var(--ok-fg);border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.1);border-radius:9999px;padding:7px 13px'
+              : 'display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12px;font-weight:600;color:var(--fg-3);border:1px solid var(--line-2);border-radius:9999px;padding:7px 13px'"
+          >
+            <span class="pdot" :style="status.service_running ? '' : 'background:var(--fg-4);box-shadow:none;animation:none'"></span>
+            {{ status.service_running ? 'Service Active' : 'Service Inactive' }}
+          </span>
 
-        <!-- Service Info -->
-        <div class="px-6 py-4 border-t border-border">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-8">
-              <!-- Mode -->
-              <div class="text-sm">
-                <span class="text-text-tertiary">Mode:</span>
-                <span class="ml-2 font-semibold text-text uppercase">{{ status.mode || 'N/A' }}</span>
-              </div>
+          <!-- Deploy Button -->
+          <button
+            v-if="!status.installed"
+            @click="openDeploymentModal"
+            :disabled="isDeploying"
+            class="btn btn-primary btn-sm"
+          >
+            <ArrowPathIcon :class="['h-4 w-4', isDeploying && 'animate-spin']" />
+            {{ isDeploying ? 'Deploying...' : 'Deploy Suricata' }}
+          </button>
 
-              <!-- Version Info Stack -->
-              <div class="flex items-center space-x-3">
-                <div class="space-y-1">
-                  <div class="flex items-center text-sm">
-                    <span class="text-text-tertiary">Engine:</span>
-                    <span class="ml-2 font-semibold text-text">{{ status.version || 'Unknown' }}</span>
-                  </div>
-                  <div class="flex items-center text-sm">
-                    <span class="text-text-tertiary">Ruleset:</span>
-                    <span class="ml-2 font-semibold text-text">{{ status.ruleset_version || 'Unknown' }}</span>
-                  </div>
-                </div>
+          <!-- Service Control Buttons -->
+          <template v-if="status.installed">
+            <button
+              v-if="!status.service_running"
+              @click="serviceControl('start')"
+              :disabled="isControlling"
+              class="btn btn-primary btn-sm"
+            >
+              <PlayIcon class="h-4 w-4" />
+              Start
+            </button>
+            <button
+              v-if="status.service_running"
+              @click="serviceControl('stop')"
+              :disabled="isControlling"
+              class="btn btn-sm"
+              style="background:var(--danger-fg);color:#fff"
+            >
+              <StopIcon class="h-4 w-4" />
+              Stop
+            </button>
+            <button
+              @click="serviceControl('restart')"
+              :disabled="isControlling"
+              class="btn btn-ghost btn-sm"
+            >
+              <ArrowPathIcon :class="['h-4 w-4', isControlling && 'animate-spin']" />
+              Restart
+            </button>
+          </template>
 
-                <!-- Update Buttons -->
-                <div class="flex flex-col space-y-1">
-                  <button
-                    v-if="updateInfo.engine.updateAvailable"
-                    @click="performEngineUpdate"
-                    :disabled="isUpdatingEngine"
-                    class="inline-flex items-center px-2 py-0.5 text-xs font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
-                  >
-                    <ArrowPathIcon :class="['h-3 w-3 mr-1', isUpdatingEngine && 'animate-spin']" />
-                    Update to {{ updateInfo.engine.availableVersion }}
-                  </button>
-                  <button
-                    v-if="updateInfo.ruleset.updateAvailable"
-                    @click="performRulesetUpdate"
-                    :disabled="isUpdatingRuleset"
-                    class="inline-flex items-center px-2 py-0.5 text-xs font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
-                  >
-                    <ArrowPathIcon :class="['h-3 w-3 mr-1', isUpdatingRuleset && 'animate-spin']" />
-                    Update Available
-                  </button>
-                </div>
-              </div>
-            </div>
+          <!-- Engine / Ruleset Update Buttons -->
+          <button
+            v-if="updateInfo.engine.updateAvailable"
+            @click="performEngineUpdate"
+            :disabled="isUpdatingEngine"
+            class="btn btn-primary btn-sm"
+          >
+            <ArrowPathIcon :class="['h-4 w-4', isUpdatingEngine && 'animate-spin']" />
+            Update to {{ updateInfo.engine.availableVersion }}
+          </button>
+          <button
+            v-if="updateInfo.ruleset.updateAvailable"
+            @click="performRulesetUpdate"
+            :disabled="isUpdatingRuleset"
+            class="btn btn-primary btn-sm"
+          >
+            <ArrowPathIcon :class="['h-4 w-4', isUpdatingRuleset && 'animate-spin']" />
+            Update Available
+          </button>
 
-            <!-- Action Buttons -->
-            <div class="flex items-center space-x-2">
-              <AppTooltip text="Check for Suricata engine updates">
-              <button
-                @click="checkEngineUpdates"
-                :disabled="isCheckingEngineUpdates"
-                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-text-secondary hover:text-text bg-surface rounded-lg border border-border hover:border-border-hover transition-colors"
-               
-              >
-                <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingEngineUpdates && 'animate-spin']" />
-                Check Engine
-              </button>
-              </AppTooltip>
-              <AppTooltip text="Check for ruleset updates">
-              <button
-                @click="checkRulesetUpdates"
-                :disabled="isCheckingRulesetUpdates"
-                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-text-secondary hover:text-text bg-surface rounded-lg border border-border hover:border-border-hover transition-colors"
-               
-              >
-                <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingRulesetUpdates && 'animate-spin']" />
-                Check Ruleset
-              </button>
-              </AppTooltip>
-              <button
-                @click="refreshStatus"
-                :disabled="isRefreshing"
-                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-text-secondary bg-surface border border-border hover:bg-surface-hover disabled:opacity-50 rounded-lg transition-colors"
-              >
-                <ArrowPathIcon :class="['h-4 w-4 mr-1.5', isRefreshing && 'animate-spin']" />
-                Refresh
-              </button>
-            </div>
-          </div>
+          <!-- Action Buttons -->
+          <AppTooltip text="Check for Suricata engine updates">
+            <button
+              @click="checkEngineUpdates"
+              :disabled="isCheckingEngineUpdates"
+              class="btn btn-ghost btn-sm"
+            >
+              <ArrowPathIcon :class="['h-4 w-4', isCheckingEngineUpdates && 'animate-spin']" />
+              Check Engine
+            </button>
+          </AppTooltip>
+          <AppTooltip text="Check for ruleset updates">
+            <button
+              @click="checkRulesetUpdates"
+              :disabled="isCheckingRulesetUpdates"
+              class="btn btn-ghost btn-sm"
+            >
+              <ArrowPathIcon :class="['h-4 w-4', isCheckingRulesetUpdates && 'animate-spin']" />
+              Check Ruleset
+            </button>
+          </AppTooltip>
+          <button
+            @click="refreshStatus"
+            :disabled="isRefreshing"
+            class="btn btn-ghost btn-sm"
+          >
+            <ArrowPathIcon :class="['h-4 w-4', isRefreshing && 'animate-spin']" />
+            Refresh
+          </button>
         </div>
       </div>
 
-      <!-- Configuration Section -->
-      <div class="card">
-        <div class="px-6 py-4 border-b border-border">
-          <h4 class="text-lg font-semibold text-text">Auto-Ban Configuration</h4>
-          <p class="text-sm text-text-tertiary mt-1">Configure automatic IP banning based on alert severity</p>
+      <!-- Auto-Ban Configuration -->
+      <div class="pnl">
+        <div class="pnl-h">
+          <span class="pi">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 4v5c0 4.5-3 7.5-8 9-5-1.5-8-4.5-8-9V7z" /></svg>
+          </span>
+          <div class="pt">
+            <b>Auto-Ban Configuration</b>
+            <span>Configure automatic IP banning based on alert severity</span>
+          </div>
         </div>
-        <div class="p-6 space-y-6">
+        <div class="pnl-b">
           <!-- Auto-Ban Enable -->
-          <div class="flex items-center justify-between">
-            <div>
-              <label class="text-sm font-medium text-text">Enable Auto-Ban</label>
-              <p class="text-sm text-text-tertiary">Automatically ban IPs triggering alerts</p>
+          <div class="setrow" style="padding-top:0">
+            <div class="si">
+              <b>Enable Auto-Ban</b>
+              <span>Automatically ban IPs triggering alerts</span>
             </div>
-            <button
-              @click="config.auto_ban_enabled = !config.auto_ban_enabled"
-              :class="[
-                config.auto_ban_enabled ? 'bg-primary-600' : 'bg-surface-secondary',
-                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-secondary-600 focus:ring-offset-2'
-              ]"
-            >
-              <span
-                :class="[
-                  config.auto_ban_enabled ? 'translate-x-5' : 'translate-x-0',
-                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                ]"
-              />
-            </button>
+            <AppSwitch v-model="config.auto_ban_enabled" size="md" />
           </div>
 
           <!-- Severity-based Auto-Ban -->
-          <div v-if="config.auto_ban_enabled" class="space-y-4">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div v-if="config.auto_ban_enabled">
+            <div class="sevgrid">
               <!-- Critical -->
-              <div class="flex items-center justify-between p-4 bg-surface-secondary rounded-lg">
-                <div>
-                  <span class="text-sm font-medium text-text">Critical Alerts</span>
-                  <input
-                    v-model="config.ban_duration_critical"
-                    type="text"
-                    placeholder="168h"
-                    class="mt-1 block w-full rounded-md border-border bg-surface text-sm"
-                  />
+              <div class="sevcard">
+                <div class="sh">
+                  <b>Critical Alerts</b>
+                  <AppSwitch v-model="config.auto_ban_critical" size="md" />
                 </div>
-                <AppSwitch v-model="config.auto_ban_critical" size="md" />
+                <input
+                  v-model="config.ban_duration_critical"
+                  type="text"
+                  placeholder="168h"
+                  class="inp mono"
+                />
               </div>
 
               <!-- High -->
-              <div class="flex items-center justify-between p-4 bg-surface-secondary rounded-lg">
-                <div>
-                  <span class="text-sm font-medium text-text">High Severity</span>
-                  <input
-                    v-model="config.ban_duration_high"
-                    type="text"
-                    placeholder="24h"
-                    class="mt-1 block w-full rounded-md border-border bg-surface text-sm"
-                  />
+              <div class="sevcard">
+                <div class="sh">
+                  <b>High Severity</b>
+                  <AppSwitch v-model="config.auto_ban_high" size="md" />
                 </div>
-                <AppSwitch v-model="config.auto_ban_high" size="md" />
+                <input
+                  v-model="config.ban_duration_high"
+                  type="text"
+                  placeholder="24h"
+                  class="inp mono"
+                />
               </div>
 
               <!-- Medium -->
-              <div class="flex items-center justify-between p-4 bg-surface-secondary rounded-lg">
-                <div>
-                  <span class="text-sm font-medium text-text">Medium Severity</span>
-                  <input
-                    v-model="config.ban_duration_medium"
-                    type="text"
-                    placeholder="4h"
-                    class="mt-1 block w-full rounded-md border-border bg-surface text-sm"
-                  />
+              <div class="sevcard">
+                <div class="sh">
+                  <b>Medium Severity</b>
+                  <AppSwitch v-model="config.auto_ban_medium" size="md" />
                 </div>
-                <AppSwitch v-model="config.auto_ban_medium" size="md" />
+                <input
+                  v-model="config.ban_duration_medium"
+                  type="text"
+                  placeholder="4h"
+                  class="inp mono"
+                />
               </div>
 
               <!-- Low -->
-              <div class="flex items-center justify-between p-4 bg-surface-secondary rounded-lg">
-                <div>
-                  <span class="text-sm font-medium text-text">Low Severity</span>
-                  <input
-                    v-model="config.ban_duration_low"
-                    type="text"
-                    placeholder="1h"
-                    class="mt-1 block w-full rounded-md border-border bg-surface text-sm"
-                  />
+              <div class="sevcard">
+                <div class="sh">
+                  <b>Low Severity</b>
+                  <AppSwitch v-model="config.auto_ban_low" size="md" />
                 </div>
-                <AppSwitch v-model="config.auto_ban_low" size="md" />
+                <input
+                  v-model="config.ban_duration_low"
+                  type="text"
+                  placeholder="1h"
+                  class="inp mono"
+                />
               </div>
             </div>
 
             <!-- Threshold Configuration -->
-            <div class="p-4 bg-primary-50 dark:bg-primary-900/20 rounded-lg border border-primary-200 dark:border-primary-800">
-              <div class="flex items-start space-x-3">
-                <ExclamationTriangleIcon class="h-5 w-5 text-primary-600 dark:text-primary-400 flex-shrink-0 mt-0.5" />
-                <div class="flex-1">
-                  <h5 class="text-sm font-semibold text-text mb-2">Alert Threshold Settings</h5>
-                  <p class="text-xs text-text-secondary mb-3">Ban IP after reaching alert threshold within time window</p>
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label class="block text-xs font-medium text-text-secondary mb-1">Alert Count</label>
-                      <div class="relative">
-                        <input
-                          v-model.number="config.threshold_count"
-                          type="text"
-                          placeholder="3"
-                          class="block w-full pr-12 rounded-md border-border bg-surface text-sm focus:ring-2 focus:ring-primary-500 focus:border-secondary-500"
-                          @input="validateThresholdCount"
-                        />
-                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
-                          <button
-                            type="button"
-                            @click="incrementThresholdCount"
-                            class="flex-1 px-2 hover:bg-surface-hover transition-colors rounded-tr-md"
-                          >
-                            <ChevronUpIcon class="h-3 w-3 text-text-tertiary" />
-                          </button>
-                          <button
-                            type="button"
-                            @click="decrementThresholdCount"
-                            class="flex-1 px-2 hover:bg-surface-hover transition-colors rounded-br-md border-t border-border"
-                          >
-                            <ChevronDownIcon class="h-3 w-3 text-text-tertiary" />
-                          </button>
-                        </div>
-                      </div>
-                      <p class="text-xs text-text-tertiary mt-1">Number of alerts to trigger ban</p>
-                    </div>
-                    <div>
-                      <label class="block text-xs font-medium text-text-secondary mb-1">Time Window</label>
-                      <input
-                        v-model="config.threshold_window"
-                        type="text"
-                        placeholder="5m"
-                        class="block w-full rounded-md border-border bg-surface text-sm"
-                      />
-                      <p class="text-xs text-text-tertiary mt-1">Time window for counting alerts (e.g., 5m, 1h)</p>
+            <div class="calc">
+              <div class="ch">Alert Threshold Settings</div>
+              <p style="font-size:12px;color:var(--fg-3);margin:0 0 12px">Ban IP after reaching alert threshold within time window</p>
+              <div class="row2">
+                <div class="fld" style="margin:0">
+                  <label class="fl">Alert Count</label>
+                  <div style="position:relative">
+                    <input
+                      v-model.number="config.threshold_count"
+                      type="text"
+                      placeholder="3"
+                      class="inp mono"
+                      style="padding-right:38px"
+                      @input="validateThresholdCount"
+                    />
+                    <div style="position:absolute;inset:1px 1px 1px auto;display:flex;flex-direction:column;border-left:1px solid var(--line-2)">
+                      <button
+                        type="button"
+                        @click="incrementThresholdCount"
+                        style="flex:1;padding:0 8px;background:transparent;border:0;cursor:pointer;color:var(--fg-4)"
+                      >
+                        <ChevronUpIcon class="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        @click="decrementThresholdCount"
+                        style="flex:1;padding:0 8px;background:transparent;border:0;border-top:1px solid var(--line-2);cursor:pointer;color:var(--fg-4)"
+                      >
+                        <ChevronDownIcon class="h-3 w-3" />
+                      </button>
                     </div>
                   </div>
+                  <div class="fh">Number of alerts to trigger ban</div>
+                </div>
+                <div class="fld" style="margin:0">
+                  <label class="fl">Time Window</label>
+                  <input
+                    v-model="config.threshold_window"
+                    type="text"
+                    placeholder="5m"
+                    class="inp mono"
+                  />
+                  <div class="fh">Time window for counting alerts (e.g., 5m, 1h)</div>
                 </div>
               </div>
             </div>
 
             <!-- Whitelist Respect -->
-            <div class="flex items-center justify-between p-4 bg-primary-50 dark:bg-primary-900/20 rounded-lg">
-              <div>
-                <label class="text-sm font-medium text-text">Respect CrowdSec Whitelist</label>
-                <p class="text-xs text-text-tertiary mt-0.5">Skip auto-ban for whitelisted IPs</p>
+            <div class="setrow">
+              <div class="si">
+                <b>Respect CrowdSec Whitelist</b>
+                <span>Skip auto-ban for whitelisted IPs</span>
               </div>
               <AppSwitch v-model="config.respect_crowdsec_whitelist" size="md" />
             </div>
 
             <!-- Save Button -->
-            <div class="flex justify-end">
+            <div class="btnrow">
               <button
                 @click="saveConfiguration"
                 :disabled="isSaving"
-                class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
+                class="btn btn-primary btn-sm"
               >
-                <CheckIcon class="h-4 w-4 mr-2" />
+                <CheckIcon class="h-4 w-4" />
                 {{ isSaving ? 'Saving...' : 'Save Configuration' }}
               </button>
             </div>

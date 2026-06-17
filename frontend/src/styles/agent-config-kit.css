@@ -1,0 +1,280 @@
+/* ===========================================================================
+   Privycs Console — Agent / Site Configuration design kit
+   Ports the "Agent Settings" design pack onto the live /sites/{agent}/* area.
+   ALL rules are scoped under .cfg-scope (set on ServerDetailView's root) so the
+   agent vocabulary never collides with global or settings-kit classes. Tokens
+   come from console-kit.css and auto-flip for light mode, so the pack's
+   body.light overrides are intentionally dropped here.
+   =========================================================================== */
+
+/* live pill */
+.cfg-scope .dx-live { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 12px; color: var(--ok-fg); border: 1px solid rgba(34, 197, 94, .3); background: rgba(34, 197, 94, .1); border-radius: 9999px; padding: 7px 13px; }
+.cfg-scope .dx-live .pdot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok-fg); box-shadow: 0 0 8px var(--ok-fg); animation: cfgPulse 2.4s infinite; }
+@keyframes cfgPulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes cfgSpin { to { transform: rotate(360deg); } }
+
+/* ===== AGENT HEADER ===== */
+.cfg-scope .ag-id { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 22px; }
+.cfg-scope .ag-ic { width: 60px; height: 60px; border-radius: 16px; background: linear-gradient(135deg, var(--teal), var(--teal-deep)); display: flex; align-items: center; justify-content: center; flex: none; box-shadow: 0 12px 30px -12px rgba(0, 205, 171, .6); }
+.cfg-scope .ag-ic svg { width: 30px; height: 30px; color: #04231d; }
+.cfg-scope .ag-meta .k { font-family: var(--mono); font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--teal); display: block; margin-bottom: 5px; }
+.cfg-scope .ag-meta h1 { font-size: 27px; font-weight: 700; letter-spacing: -.02em; margin: 0; line-height: 1; }
+.cfg-scope .ag-meta .sub { font-family: var(--mono); font-size: 12.5px; color: var(--fg-3); margin-top: 5px; }
+.cfg-scope .ag-act { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.cfg-scope .ag-act .st { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--ok-fg); }
+.cfg-scope .ag-act .st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok-fg); box-shadow: 0 0 7px var(--ok-fg); }
+
+/* KPI strip */
+.cfg-scope .ag-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 8px; }
+.cfg-scope .ag-kpi { position: relative; border: 1px solid var(--line); border-radius: 16px; background: radial-gradient(120% 140% at 100% 0%, rgba(0, 205, 171, .06), transparent 55%), var(--card); padding: 16px 18px; overflow: hidden; transition: .3s; }
+.cfg-scope .ag-kpi:hover { border-color: var(--line-teal); }
+.cfg-scope .ag-kpi .l { font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3); }
+.cfg-scope .ag-kpi .v { font-family: var(--mono); font-size: 17px; font-weight: 600; color: var(--fg); margin-top: 8px; letter-spacing: -.01em; word-break: break-all; }
+
+/* top tabs (icon + label) */
+.cfg-scope .ag-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 18px 0 20px; flex-wrap: wrap; }
+.cfg-scope .ag-tab { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; color: var(--fg-3); padding: 10px 14px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: .2s; text-decoration: none; }
+.cfg-scope .ag-tab svg { width: 16px; height: 16px; }
+.cfg-scope .ag-tab:hover { color: var(--fg); }
+.cfg-scope .ag-tab.on { color: var(--teal); border-bottom-color: var(--teal); }
+
+/* ===== CONFIG LAYOUT ===== */
+.cfg-scope .cfg-wrap { display: grid; grid-template-columns: 256px 1fr; gap: 22px; align-items: start; }
+.cfg-scope .cfg-nav { position: sticky; top: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; }
+.cfg-scope .cfg-search { padding: 14px 14px 10px; border-bottom: 1px solid var(--line); }
+.cfg-scope .cfg-search .box { position: relative; }
+.cfg-scope .cfg-search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--fg-4); }
+.cfg-scope .cfg-search input { width: 100%; font-family: var(--sans); font-size: 13px; color: var(--fg); background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 9px; padding: 9px 11px 9px 33px; outline: none; box-sizing: border-box; }
+.cfg-scope .cfg-search input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(0, 205, 171, .14); }
+.cfg-scope .cfg-list { padding: 8px; max-height: calc(100vh - 150px); overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
+.cfg-scope .cfg-list::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.cfg-scope .cfg-grp { font-family: var(--mono); font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--fg-4); padding: 12px 11px 6px; display: flex; align-items: center; gap: 7px; }
+.cfg-scope .cfg-grp .sl { color: var(--teal); opacity: .6; }
+.cfg-scope .cfg-it { position: relative; display: flex; align-items: center; gap: 11px; padding: 9px 11px; border-radius: 9px; color: var(--fg-2); font-size: 13.5px; cursor: pointer; transition: .16s; margin-bottom: 1px; text-decoration: none; }
+.cfg-scope .cfg-it:hover { background: rgba(255, 255, 255, .04); color: var(--fg); }
+.cfg-scope .cfg-it svg { width: 17px; height: 17px; flex: none; color: var(--fg-3); }
+.cfg-scope .cfg-it .badge { margin-left: auto; font-family: var(--mono); font-size: 10px; font-weight: 600; padding: 1px 7px; border-radius: 6px; }
+.cfg-scope .cfg-it .badge.warn { color: var(--warn-fg); background: rgba(245, 158, 11, .14); }
+.cfg-scope .cfg-it .badge.danger { color: var(--danger-fg); background: rgba(238, 66, 61, .14); }
+.cfg-scope .cfg-it.on { background: rgba(0, 205, 171, .1); color: var(--teal); }
+.cfg-scope .cfg-it.on svg { color: var(--teal); }
+.cfg-scope .cfg-it.on::before { content: ""; position: absolute; left: -8px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--teal); box-shadow: 0 0 8px var(--teal); }
+.cfg-scope .cfg-it.hidden { display: none; }
+.cfg-scope .cfg-it-wrap { display: block; }
+/* deep-search sub-entries under a nav item (analogous to /settings) */
+.cfg-scope .cfg-sub { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 5px 28px; }
+.cfg-scope .cfg-subit { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--fg-3); padding: 4px 9px; border-radius: 7px; text-decoration: none; transition: .14s; text-transform: capitalize; cursor: pointer; }
+.cfg-scope .cfg-subit:hover { background: rgba(0, 205, 171, .09); color: var(--teal); }
+.cfg-scope .cfg-subit .ar { font-family: var(--mono); color: var(--fg-4); flex: none; }
+.cfg-scope .cfg-subit:hover .ar { color: var(--teal); }
+.cfg-scope .cfg-noresult { padding: 16px 11px; text-align: center; font-size: 12.5px; color: var(--fg-4); }
+.cfg-scope .cfg-body { min-width: 0; }
+
+/* generic config primitives */
+.cfg-scope .pnl { border: 1px solid var(--line); border-radius: 14px; background: var(--card); margin-bottom: 12px; }
+.cfg-scope .pnl-h { display: flex; align-items: center; gap: 12px; padding: 13px 18px; border-bottom: 1px solid var(--line); }
+.cfg-scope .pnl-h .pi { width: 36px; height: 36px; border-radius: 10px; background: rgba(0, 205, 171, .1); color: var(--teal); display: flex; align-items: center; justify-content: center; flex: none; }
+.cfg-scope .pnl-h .pi svg { width: 18px; height: 18px; }
+.cfg-scope .pnl-h .pt { flex: 1; min-width: 0; }
+.cfg-scope .pnl-h .pt b { font-size: 15px; font-weight: 700; letter-spacing: -.01em; display: block; }
+.cfg-scope .pnl-h .pt span { font-size: 12px; color: var(--fg-3); margin-top: 2px; display: block; }
+.cfg-scope .pnl-h .ph-act { display: flex; align-items: center; gap: 9px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+.cfg-scope .pnl-b { padding: 16px 18px; }
+.cfg-scope .sec-head { margin-bottom: 16px; }
+.cfg-scope .sec-head h2 { font-size: 19px; font-weight: 700; letter-spacing: -.015em; margin: 0; }
+.cfg-scope .sec-head p { font-size: 13px; color: var(--fg-3); margin: 5px 0 0; }
+
+.cfg-scope .fl { display: block; font-size: 12.5px; font-weight: 600; color: var(--fg); margin-bottom: 6px; }
+.cfg-scope .fl .opt { color: var(--fg-4); font-weight: 400; }
+.cfg-scope .fh { font-family: var(--mono); font-size: 10.5px; color: var(--fg-4); margin-top: 5px; }
+.cfg-scope .fh .teal { color: var(--teal); }
+.cfg-scope .inp, .cfg-scope .sel { width: 100%; font-family: var(--sans); font-size: 13.5px; color: var(--fg); background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 9px; padding: 9px 12px; outline: none; transition: .2s; box-sizing: border-box; }
+.cfg-scope .inp.mono { font-family: var(--mono); font-size: 13px; }
+.cfg-scope .inp:focus, .cfg-scope .sel:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(0, 205, 171, .14); }
+.cfg-scope .inp::placeholder { color: var(--fg-4); }
+.cfg-scope .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.cfg-scope .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+.cfg-scope .fld { margin-bottom: 13px; }
+.cfg-scope .setrow { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.cfg-scope .setrow:last-child { border-bottom: 0; }
+.cfg-scope .setrow .si b { font-size: 13.5px; font-weight: 600; display: block; }
+.cfg-scope .setrow .si span { font-size: 12px; color: var(--fg-3); margin-top: 2px; display: block; max-width: 60ch; line-height: 1.4; }
+.cfg-scope .btnrow { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; justify-content: flex-end; }
+.cfg-scope .note { display: flex; gap: 11px; border: 1px solid var(--line-teal); background: rgba(0, 205, 171, .06); border-radius: 11px; padding: 12px 14px; margin-bottom: 14px; }
+.cfg-scope .note.amber { border-color: rgba(245, 158, 11, .3); background: rgba(245, 158, 11, .07); }
+.cfg-scope .note .ni { width: 20px; height: 20px; color: var(--teal); flex: none; }
+.cfg-scope .note.amber .ni { color: var(--warn-fg); }
+.cfg-scope .note .ni svg { width: 20px; height: 20px; }
+.cfg-scope .note .nb { font-size: 13px; color: var(--fg-2); line-height: 1.5; }
+.cfg-scope .note .nb b { color: var(--fg); }
+.cfg-scope .note .nb code { font-family: var(--mono); font-size: 11.5px; color: var(--teal); background: rgba(0, 205, 171, .1); padding: 1px 6px; border-radius: 5px; }
+
+/* interval cards */
+.cfg-scope .icards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+.cfg-scope .icard { border: 1px solid var(--line-2); border-radius: 11px; background: var(--surface-2); padding: 13px; cursor: pointer; transition: .2s; }
+.cfg-scope .icard:hover { border-color: var(--line-teal); }
+.cfg-scope .icard.on { border-color: var(--teal); background: rgba(0, 205, 171, .07); box-shadow: 0 0 0 1px var(--teal); }
+.cfg-scope .icard .ik { font-family: var(--mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-4); }
+.cfg-scope .icard .iv { font-size: 22px; font-weight: 700; letter-spacing: -.02em; margin: 6px 0 1px; }
+.cfg-scope .icard .id { font-size: 11px; color: var(--fg-3); }
+/* scale cards */
+.cfg-scope .scards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px; }
+.cfg-scope .scards .scard { position: relative; border: 1px solid var(--line-2); border-radius: 14px; background: var(--surface-2); padding: 18px; cursor: pointer; transition: .2s; }
+.cfg-scope .scards .scard:hover { border-color: var(--line-teal); }
+.cfg-scope .scards .scard.on { border-color: var(--teal); background: rgba(0, 205, 171, .07); box-shadow: 0 0 0 1px var(--teal); }
+.cfg-scope .scards .scard .sk { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--fg-4); }
+.cfg-scope .scards .scard .sv { font-size: 30px; font-weight: 700; letter-spacing: -.02em; margin: 8px 0 2px; }
+.cfg-scope .scards .scard .sd { font-size: 12.5px; color: var(--fg-3); }
+.cfg-scope .scards .scard .ck { position: absolute; top: 14px; right: 14px; width: 22px; height: 22px; border-radius: 50%; background: var(--teal); color: #04231d; display: none; align-items: center; justify-content: center; }
+.cfg-scope .scards .scard.on .ck { display: flex; }
+.cfg-scope .scards .scard .ck svg { width: 13px; height: 13px; }
+
+/* VPN software cards */
+.cfg-scope .vsoft { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.cfg-scope .vcard { border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; transition: .3s; }
+.cfg-scope .vcard:hover { border-color: var(--line-teal); transform: translateY(-2px); box-shadow: 0 16px 38px -22px rgba(0, 205, 171, .35); }
+.cfg-scope .vcard.featured { border-color: rgba(99, 102, 241, .4); }
+.cfg-scope .vcard-h { display: flex; align-items: center; gap: 13px; padding: 20px; }
+.cfg-scope .vcard-h .vi { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex: none; }
+.cfg-scope .vcard-h .vi svg, .cfg-scope .vcard-h .vi img { width: 26px; height: 26px; }
+.cfg-scope .vcard-h b { font-size: 17px; font-weight: 700; display: block; }
+.cfg-scope .vcard-h span { font-size: 12px; color: var(--fg-3); }
+.cfg-scope .vcard-b { padding: 0 20px 20px; }
+.cfg-scope .vver { font-family: var(--mono); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-4); margin-bottom: 6px; }
+.cfg-scope .vverv { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--fg); border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; background: var(--surface-2); margin-bottom: 14px; }
+.cfg-scope .vrow { font-size: 12.5px; color: var(--fg-3); padding: 7px 0; border-bottom: 1px solid var(--line); }
+.cfg-scope .vstat { margin-top: 14px; }
+.cfg-scope .vstat .lbl { font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-4); margin-bottom: 8px; }
+
+/* sub-tabs (segmented) */
+.cfg-scope .subtabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); margin-bottom: 20px; flex-wrap: wrap; }
+.cfg-scope .subtab { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; color: var(--fg-3); padding: 11px 14px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: .2s; background: none; border-top: 0; border-left: 0; border-right: 0; }
+.cfg-scope .subtab svg { width: 15px; height: 15px; }
+.cfg-scope .subtab:hover { color: var(--fg); }
+.cfg-scope .subtab.on { color: var(--teal); border-bottom-color: var(--teal); }
+
+/* status banner */
+.cfg-scope .svc-banner { display: flex; align-items: center; gap: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); padding: 18px 20px; margin-bottom: 18px; flex-wrap: wrap; }
+.cfg-scope .svc-banner .svi { width: 44px; height: 44px; border-radius: 12px; background: rgba(0, 205, 171, .1); color: var(--teal); display: flex; align-items: center; justify-content: center; flex: none; }
+.cfg-scope .svc-banner .svi svg { width: 22px; height: 22px; }
+.cfg-scope .svc-banner .svt { flex: 1; min-width: 180px; }
+.cfg-scope .svc-banner .svt b { font-size: 16px; font-weight: 700; display: block; }
+.cfg-scope .svc-banner .svt span { font-size: 12.5px; color: var(--fg-3); }
+.cfg-scope .svc-banner .sva { display: flex; align-items: center; gap: 10px; flex: none; flex-wrap: wrap; }
+
+/* severity grid */
+.cfg-scope .sevgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+.cfg-scope .sevcard { border: 1px solid var(--line); border-radius: 13px; background: var(--surface-2); padding: 16px; }
+.cfg-scope .sevcard .sh { display: flex; align-items: center; justify-content: space-between; margin-bottom: 11px; }
+.cfg-scope .sevcard .sh b { font-size: 14px; font-weight: 600; }
+
+/* radio cards */
+.cfg-scope .rcard { display: flex; align-items: flex-start; gap: 13px; border: 1px solid var(--line-2); border-radius: 13px; background: var(--surface-2); padding: 15px 17px; cursor: pointer; transition: .2s; margin-bottom: 11px; }
+.cfg-scope .rcard:hover { border-color: var(--line-teal); }
+.cfg-scope .rcard.on { border-color: var(--teal); background: rgba(0, 205, 171, .07); box-shadow: 0 0 0 1px var(--teal); }
+.cfg-scope .rcard .rd { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-2); flex: none; margin-top: 1px; position: relative; transition: .2s; }
+.cfg-scope .rcard.on .rd { border-color: var(--teal); }
+.cfg-scope .rcard.on .rd::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--teal); }
+.cfg-scope .rcard .rt b { font-size: 14px; font-weight: 600; display: block; }
+.cfg-scope .rcard .rt span { font-size: 12.5px; color: var(--fg-3); margin-top: 3px; display: block; line-height: 1.45; }
+
+/* drift cards */
+.cfg-scope .drift { border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow: hidden; margin-bottom: 14px; }
+.cfg-scope .drift-h { display: flex; align-items: center; gap: 12px; padding: 16px 18px; flex-wrap: wrap; }
+.cfg-scope .drift-tag { font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 3px 9px; border-radius: 6px; color: var(--ok-fg); background: rgba(34, 197, 94, .14); }
+.cfg-scope .drift-h .dt { font-family: var(--mono); font-size: 13px; color: var(--fg); font-weight: 600; }
+.cfg-scope .drift-h .dpath { font-family: var(--mono); font-size: 11.5px; color: var(--fg-3); margin-top: 3px; }
+.cfg-scope .drift-h .da { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.cfg-scope .drift-b { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 0 18px 18px; }
+.cfg-scope .drift-col .dl { font-family: var(--mono); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-4); margin-bottom: 9px; }
+.cfg-scope .drift-col .none { font-size: 13px; color: var(--fg-4); font-style: italic; }
+.cfg-scope .drift-col pre { margin: 0; font-family: var(--mono); font-size: 11px; line-height: 1.6; color: var(--fg-2); background: var(--surface-3); border: 1px solid var(--line); border-radius: 10px; padding: 13px; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+
+/* fallback chain */
+.cfg-scope .chain { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.cfg-scope .chain .step { font-family: var(--mono); font-size: 12px; font-weight: 600; padding: 7px 13px; border-radius: 9px; border: 1px solid var(--line); }
+.cfg-scope .chain .step.done { color: var(--teal); background: rgba(0, 205, 171, .1); border-color: var(--line-teal); }
+.cfg-scope .chain .step.active { color: var(--warn-fg); background: rgba(245, 158, 11, .12); border-color: rgba(245, 158, 11, .3); }
+.cfg-scope .chain .arr { color: var(--fg-4); }
+
+/* calc box */
+.cfg-scope .calc { border: 1px solid var(--line); border-radius: 13px; background: var(--surface-2); padding: 18px 20px; margin-top: 18px; }
+.cfg-scope .calc .ch { font-size: 13px; font-weight: 600; margin-bottom: 14px; }
+.cfg-scope .calc .crow { display: flex; justify-content: space-between; gap: 16px; font-family: var(--mono); font-size: 12.5px; color: var(--fg-3); padding: 6px 0; }
+.cfg-scope .calc .crow b { color: var(--teal); font-weight: 600; }
+
+/* stat row (history) */
+.cfg-scope .statrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+.cfg-scope .statc { border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); padding: 18px; }
+.cfg-scope .statc .v { font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
+.cfg-scope .statc .v.amber { color: var(--warn-fg); }
+.cfg-scope .statc .v.teal { color: var(--teal); }
+.cfg-scope .statc .k { font-size: 12.5px; color: var(--fg-3); margin-top: 4px; }
+
+/* empty state */
+.cfg-scope .empty2 { text-align: center; padding: 48px 20px; border: 1px dashed var(--line-2); border-radius: 16px; }
+.cfg-scope .empty2 .ei { width: 54px; height: 54px; border-radius: 14px; background: rgba(0, 205, 171, .08); color: var(--teal); display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; }
+.cfg-scope .empty2 .ei svg { width: 26px; height: 26px; }
+.cfg-scope .empty2 h3 { font-size: 17px; font-weight: 700; margin: 0 0 8px; }
+.cfg-scope .empty2 p { font-size: 13.5px; color: var(--fg-3); margin: 0 auto 18px; max-width: 46ch; line-height: 1.5; }
+
+/* log paths */
+.cfg-scope .lpath { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.cfg-scope .lpath .inp { flex: 1; }
+.cfg-scope .lpath .del { width: 38px; height: 38px; border-radius: 9px; border: 1px solid var(--line-2); background: transparent; color: var(--danger-fg); cursor: pointer; display: flex; align-items: center; justify-content: center; flex: none; }
+.cfg-scope .lpath .del:hover { background: rgba(238, 66, 61, .1); }
+.cfg-scope .lpath .del svg { width: 15px; height: 15px; }
+.cfg-scope .addbtn { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 12px; color: var(--teal); background: transparent; border: 0; cursor: pointer; padding: 6px 4px; }
+.cfg-scope .addbtn svg { width: 14px; height: 14px; }
+
+/* rotation card */
+.cfg-scope .rotcard { border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow: hidden; margin-bottom: 16px; }
+.cfg-scope .rotcard-h { display: flex; align-items: center; gap: 13px; padding: 16px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.cfg-scope .rotcard-h .ri { width: 40px; height: 40px; border-radius: 11px; background: rgba(0, 205, 171, .1); color: var(--teal); display: flex; align-items: center; justify-content: center; flex: none; }
+.cfg-scope .rotcard-h .ri svg { width: 20px; height: 20px; }
+.cfg-scope .rotcard-h .rt b { font-size: 15px; font-weight: 600; display: block; }
+.cfg-scope .rotcard-h .rt span { font-size: 12px; color: var(--fg-3); }
+.cfg-scope .rotcard-h .ren { margin-left: auto; display: inline-flex; align-items: center; gap: 9px; font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--ok-fg); }
+.cfg-scope .tg4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 16px; }
+.cfg-scope .tg4 .tgi { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2); padding: 12px 14px; }
+.cfg-scope .tg4 .tgi span { font-size: 13px; color: var(--fg-2); }
+
+/* compact sysctl list */
+.cfg-scope .sx { display: flex; flex-direction: column; gap: 6px; }
+.cfg-scope .sx-row { display: flex; align-items: center; gap: 8px; }
+.cfg-scope .sx-k { flex: 1; font-family: var(--mono); font-size: 12px; color: var(--fg); background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 8px; padding: 7px 11px; outline: none; }
+.cfg-scope .sx-v { width: 180px; font-family: var(--mono); font-size: 12px; color: var(--fg); background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 8px; padding: 7px 11px; outline: none; flex: none; }
+.cfg-scope .sx-k:focus, .cfg-scope .sx-v:focus { border-color: var(--teal); }
+.cfg-scope .sx-st { width: 78px; flex: none; display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 11px; font-weight: 600; justify-content: center; border-radius: 8px; padding: 7px 0; }
+.cfg-scope .sx-st svg { width: 13px; height: 13px; }
+.cfg-scope .sx-st.ok { color: var(--ok-fg); background: rgba(34, 197, 94, .1); border: 1px solid rgba(34, 197, 94, .25); }
+.cfg-scope .sx-st.fail { color: var(--danger-fg); background: rgba(238, 66, 61, .1); border: 1px solid rgba(238, 66, 61, .25); }
+.cfg-scope .sx-x { width: 30px; height: 30px; flex: none; border: 0; background: transparent; color: var(--fg-4); cursor: pointer; border-radius: 7px; }
+.cfg-scope .sx-x:hover { color: var(--danger-fg); background: rgba(238, 66, 61, .1); }
+.cfg-scope .sx-x svg { width: 14px; height: 14px; }
+.cfg-scope .sx-more { font-family: var(--mono); font-size: 11px; color: var(--fg-4); text-align: center; padding: 8px 0 2px; }
+.cfg-scope .sx-foot { font-family: var(--mono); font-size: 11.5px; color: var(--fg-3); }
+.cfg-scope .sx-foot b { color: var(--ok-fg); }
+
+/* overview System Information grid */
+.cfg-scope .iginfo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+.cfg-scope .iginfo .ig-h { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-4); margin-bottom: 12px; }
+.cfg-scope .iginfo .ig-row { margin-bottom: 13px; }
+.cfg-scope .iginfo .ig-k { font-family: var(--mono); font-size: 9.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--fg-4); }
+.cfg-scope .iginfo .ig-v { font-family: var(--mono); font-size: 13px; color: var(--fg); margin-top: 3px; word-break: break-all; }
+.cfg-scope .ov-big { font-size: 34px; font-weight: 700; letter-spacing: -.02em; }
+.cfg-scope .ov-cap { font-family: var(--mono); font-size: 11px; color: var(--fg-4); margin-top: 2px; }
+
+/* flash pulse for ?find= deep-link jump (shared keyframe name with settings-kit) */
+.cfg-scope .pnl.find-flash, .cfg-scope .rotcard.find-flash, .cfg-scope .drift.find-flash { animation: findFlash 2.1s ease; }
+
+@media (max-width: 1100px) {
+  .cfg-scope .cfg-wrap { grid-template-columns: 1fr; }
+  .cfg-scope .cfg-nav { position: static; }
+  .cfg-scope .cfg-list { max-height: none; }
+  .cfg-scope .ag-kpis { grid-template-columns: 1fr 1fr; }
+  .cfg-scope .vsoft { grid-template-columns: 1fr; }
+  .cfg-scope .icards { grid-template-columns: 1fr 1fr; }
+  .cfg-scope .scards, .cfg-scope .row3, .cfg-scope .statrow, .cfg-scope .tg4 { grid-template-columns: 1fr 1fr; }
+  .cfg-scope .drift-b, .cfg-scope .row2, .cfg-scope .sevgrid { grid-template-columns: 1fr; }
+}

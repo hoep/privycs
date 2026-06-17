@@ -1,244 +1,145 @@
 <template>
-  <div class="space-y-6">
-    <!-- Header with Time Filter -->
-    <div class="card p-6">
-      <div class="flex items-center justify-between mb-6">
-        <div class="flex items-center space-x-4">
-          <h2 class="text-2xl font-bold text-text">Agent Logs</h2>
+  <div class="pnl" style="margin:0">
+    <!-- Panel header: Live pill + Pause/Resume -->
+    <div class="pnl-h">
+      <div class="pt">
+        <b>Live Agent Logs</b>
+        <span>Streaming{{ serverData?.hostname ? ' · ' + serverData.hostname : '' }}</span>
+      </div>
+      <div class="ph-act">
+        <span v-if="!paused" class="dx-live"><span class="pdot"></span> Live</span>
+        <button class="btn btn-ghost btn-sm" @click="togglePause">
+          {{ paused ? 'Resume' : 'Pause' }}
+        </button>
+      </div>
+    </div>
 
-          <!-- Level Filter (Headless UI) -->
-          <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-lg bg-surface px-4 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
-              {{ selectedLevel ? levelOptions.find(l => l.value === selectedLevel)?.label : 'All Levels' }}
-              <ChevronDownIcon class="-mr-1 h-5 w-5 text-text-tertiary" aria-hidden="true" />
-            </MenuButton>
-            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none border border-border">
-                <div class="py-1">
-                  <MenuItem v-slot="{ active }">
-                    <button @click="selectedLevel = ''; loadLogs()" :class="[active ? 'bg-surface-secondary text-text' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      All Levels
-                    </button>
-                  </MenuItem>
-                  <MenuItem v-for="option in levelOptions" :key="option.value" v-slot="{ active }">
-                    <button @click="selectedLevel = option.value; loadLogs()" :class="[active ? 'bg-surface-secondary text-text' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <span :class="[option.colorClass, 'w-2 h-2 rounded-full mr-3']"></span>
-                      {{ option.label }}
-                    </button>
-                  </MenuItem>
-                </div>
-              </MenuItems>
-            </transition>
-          </Menu>
+    <div class="pnl-b">
+      <!-- Toolbar: filters / search / time-range / actions -->
+      <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;margin-bottom:16px">
+        <!-- Level Filter -->
+        <div class="fld" style="min-width:180px;margin-bottom:0">
+          <label class="fl">Log Level</label>
+          <AppListbox
+            v-model="selectedLevel"
+            :options="levelFilterOptions"
+            placeholder="All Levels"
+            @update:modelValue="loadLogs"
+          />
         </div>
 
-        <!-- Time Filter and Actions -->
-        <div class="flex items-center space-x-3">
-          <!-- Time Range Selector -->
-          <div class="flex items-center space-x-2 bg-surface-secondary rounded-lg p-1">
+        <!-- Search -->
+        <div class="fld" style="flex:1;min-width:200px;margin-bottom:0">
+          <label class="fl">Search</label>
+          <input
+            v-model="searchQuery"
+            @input="filterLogs"
+            type="text"
+            placeholder="Search logs..."
+            class="inp"
+          />
+        </div>
+
+        <!-- Time Range Selector -->
+        <div class="fld" style="margin-bottom:0">
+          <label class="fl">Time Range</label>
+          <div class="btnrow" style="margin-top:0">
             <button
               v-for="range in timeRanges"
               :key="range.value"
               @click="selectTimeRange(range.value)"
-              :class="[
-                'px-3 py-1.5 text-xs font-medium rounded-md transition-colors',
-                selectedTimeRange === range.value
-                  ? 'bg-surface text-primary-600 dark:text-primary-400 shadow-sm'
-                  : 'text-text-tertiary hover:text-text'
-              ]"
+              :class="['btn', 'btn-sm', selectedTimeRange === range.value ? 'btn-primary' : 'btn-ghost']"
             >
               {{ range.label }}
             </button>
           </div>
-
-          <!-- Refresh Button -->
-          <button
-            @click="loadLogs"
-            :disabled="loading"
-            class="p-2 bg-surface-secondary text-text-tertiary rounded-lg hover:bg-surface-tertiary transition-colors disabled:opacity-50"
-            :title="'Refresh logs'"
-          >
-            <ArrowPathIcon :class="['w-5 h-5', loading && 'animate-spin']" />
-          </button>
-
-          <!-- Export Button -->
-          <button
-            @click="exportLogs"
-            class="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors flex items-center space-x-2"
-          >
-            <ArrowDownTrayIcon class="w-4 h-4" />
-            <span>Export</span>
-          </button>
         </div>
-      </div>
 
-      <!-- Search Bar -->
-      <div class="relative">
-        <MagnifyingGlassIcon class="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-text-tertiary" />
-        <input
-          v-model="searchQuery"
-          @input="filterLogs"
-          type="text"
-          placeholder="Search logs..."
-          class="w-full pl-10 pr-4 py-2 rounded-lg border border-border bg-surface text-text placeholder-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500"
-        />
-      </div>
-    </div>
-
-    <!-- Log Viewer -->
-    <div class="card overflow-hidden">
-      <!-- Loading State -->
-      <div v-if="loading && logs.length === 0" class="flex items-center justify-center h-96">
-        <div class="flex flex-col items-center space-y-3">
-          <div class="w-12 h-12 border-4 border-primary-600 border-t-transparent rounded-full animate-spin"></div>
-          <p class="text-sm text-text-tertiary">Loading logs...</p>
-        </div>
-      </div>
-
-      <!-- Empty State -->
-      <div v-else-if="filteredLogs.length === 0" class="flex items-center justify-center h-96">
-        <div class="text-center">
-          <DocumentTextIcon class="w-16 h-16 text-text-tertiary mx-auto mb-4" />
-          <p class="text-lg font-medium text-text mb-2">No logs found</p>
-          <p class="text-sm text-text-tertiary">
-            {{ searchQuery || selectedLevel ? 'Try adjusting your filters' : 'No logs available for the selected time range' }}
-          </p>
-        </div>
-      </div>
-
-      <!-- Log Entries -->
-      <div v-else class="bg-surface-inverse p-4 h-[600px] overflow-y-auto font-mono text-sm">
-        <div
-          v-for="(log, index) in paginatedLogs"
-          :key="index"
-          class="mb-2 hover:bg-white/5 p-2 rounded transition-colors"
-        >
-          <div class="flex items-start space-x-3">
-            <!-- Timestamp -->
-            <span class="text-text-tertiary flex-shrink-0 w-[180px]">
-              {{ formatTimestamp(log.timestamp) }}
-            </span>
-
-            <!-- Level Badge -->
-            <span
-              :class="[
-                'flex-shrink-0 px-2 py-0.5 rounded text-xs font-bold w-[60px] text-center',
-                getLevelClass(log.level)
-              ]"
-            >
-              {{ log.level }}
-            </span>
-
-            <!-- Component -->
-            <span class="text-secondary-400 flex-shrink-0 w-[120px] truncate" :title="log.component">
-              {{ log.component }}
-            </span>
-
-            <!-- Message -->
-            <span class="text-white/80 flex-1">
-              {{ log.message }}
-            </span>
-
-            <!-- Source (if available) -->
-            <span v-if="log.source" class="text-secondary-400 flex-shrink-0 text-xs">
-              {{ log.source }}
-            </span>
-          </div>
-
-          <!-- Stack Trace (if available) -->
-          <div v-if="log.stack_trace" class="mt-2 ml-[180px] text-error-400 text-xs whitespace-pre-wrap">
-            {{ log.stack_trace }}
-          </div>
-
-          <!-- Context (if available) -->
-          <div v-if="log.context && Object.keys(log.context).length > 0" class="mt-2 ml-[180px] text-warning-400 text-xs">
-            {{ JSON.stringify(log.context, null, 2) }}
-          </div>
-        </div>
-      </div>
-
-      <!-- Pagination Controls -->
-      <div class="px-6 py-4 border-t border-border">
-        <div class="flex items-center justify-between">
-          <!-- Stats -->
-          <div class="flex items-center space-x-6">
-            <div class="text-sm text-text-secondary">
-              Showing {{ ((currentPage - 1) * pageSize) + 1 }}-{{ Math.min(currentPage * pageSize, filteredLogs.length) }} of {{ filteredLogs.length }} logs
-            </div>
-            <div class="flex items-center space-x-4 text-xs text-text-tertiary">
-              <div class="flex items-center space-x-1.5">
-                <div class="w-2 h-2 bg-error-500 rounded-full"></div>
-                <span>{{ getLogCountByLevel('ERROR') }} Errors</span>
-              </div>
-              <div class="flex items-center space-x-1.5">
-                <div class="w-2 h-2 bg-warning-500 rounded-full"></div>
-                <span>{{ getLogCountByLevel('WARNING') }} Warnings</span>
-              </div>
-              <div class="flex items-center space-x-1.5">
-                <div class="w-2 h-2 bg-info-500 rounded-full"></div>
-                <span>{{ getLogCountByLevel('INFO') }} Info</span>
-              </div>
-              <div class="flex items-center space-x-1.5">
-                <div class="w-2 h-2 bg-text-tertiary rounded-full"></div>
-                <span>{{ getLogCountByLevel('DEBUG') }} Debug</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Pagination Buttons -->
-          <div class="flex items-center space-x-2">
-            <button
-              @click="prevPage"
-              :disabled="currentPage === 1"
-              class="px-3 py-1.5 text-sm font-medium rounded-md bg-surface text-text-secondary border border-border hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              Previous
+        <!-- Actions -->
+        <div class="fld" style="margin-bottom:0">
+          <label class="fl">&nbsp;</label>
+          <div class="btnrow" style="margin-top:0">
+            <button class="btn btn-ghost btn-sm" :disabled="loading" @click="loadLogs">
+              {{ loading ? 'Refreshing…' : 'Refresh' }}
             </button>
+            <button class="btn btn-ghost btn-sm" @click="exportLogs">Export</button>
+          </div>
+        </div>
+      </div>
 
-            <div class="flex items-center space-x-1">
-              <template v-if="totalPages <= 7">
-                <button
-                  v-for="page in totalPages"
-                  :key="page"
-                  @click="goToPage(page)"
-                  :class="[
-                    'px-3 py-1.5 text-sm font-medium rounded-md transition-colors',
-                    currentPage === page
-                      ? 'bg-primary-600 text-white'
-                      : 'bg-surface text-text-secondary border border-border hover:bg-surface-secondary'
-                  ]"
-                >
-                  {{ page }}
-                </button>
-              </template>
-              <template v-else>
-                <button
-                  v-for="page in paginationRange"
-                  :key="page"
-                  @click="page !== '...' ? goToPage(page) : null"
-                  :disabled="page === '...'"
-                  :class="[
-                    'px-3 py-1.5 text-sm font-medium rounded-md transition-colors',
-                    currentPage === page
-                      ? 'bg-primary-600 text-white'
-                      : page === '...'
-                      ? 'bg-surface text-text-tertiary border border-border cursor-default'
-                      : 'bg-surface text-text-secondary border border-border hover:bg-surface-secondary'
-                  ]"
-                >
-                  {{ page }}
-                </button>
-              </template>
+      <!-- Mono terminal log stream -->
+      <div
+        style="font-family:var(--mono);font-size:12px;line-height:1.8;color:var(--fg-2);background:var(--surface-3);border:1px solid var(--line);border-radius:12px;padding:16px;max-height:420px;overflow:auto"
+      >
+        <!-- Loading State -->
+        <div v-if="loading && logs.length === 0" class="empty2">Loading logs…</div>
+
+        <!-- Empty State -->
+        <div v-else-if="filteredLogs.length === 0" class="empty2">
+          {{ searchQuery || selectedLevel ? 'No logs match your filters' : 'No logs available for the selected time range' }}
+        </div>
+
+        <!-- Log Entries -->
+        <template v-else>
+          <div v-for="(log, index) in paginatedLogs" :key="index">
+            <div>
+              <span :style="{ color: 'var(--fg-4)' }">{{ formatTimestamp(log.timestamp) }}</span>
+              <span :style="{ color: getLevelColor(log.level), fontWeight: 600 }"> {{ padLevel(log.level) }}</span>
+              <span v-if="log.component || log.source" :style="{ color: 'var(--teal)' }"> [{{ log.component || log.source }}]</span>
+              {{ ' ' }}{{ log.message }}
             </div>
 
-            <button
-              @click="nextPage"
-              :disabled="currentPage === totalPages"
-              class="px-3 py-1.5 text-sm font-medium rounded-md bg-surface text-text-secondary border border-border hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              Next
-            </button>
+            <!-- Stack Trace (if available) -->
+            <div v-if="log.stack_trace" style="white-space:pre-wrap;color:var(--danger-fg)">{{ log.stack_trace }}</div>
+
+            <!-- Context (if available) -->
+            <div v-if="log.context && Object.keys(log.context).length > 0" style="white-space:pre-wrap;color:var(--warn-fg)">{{ JSON.stringify(log.context, null, 2) }}</div>
           </div>
+        </template>
+      </div>
+
+      <!-- Stats + Pagination -->
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-top:16px">
+        <!-- Stats -->
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:18px">
+          <span style="font-size:12px;color:var(--fg-3)">
+            Showing {{ filteredLogs.length === 0 ? 0 : ((currentPage - 1) * pageSize) + 1 }}-{{ Math.min(currentPage * pageSize, filteredLogs.length) }} of {{ filteredLogs.length }} logs
+          </span>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;font-size:12px;font-family:var(--mono)">
+            <span :style="{ color: 'var(--danger-fg)' }">{{ getLogCountByLevel('ERROR') }} Errors</span>
+            <span :style="{ color: 'var(--warn-fg)' }">{{ getLogCountByLevel('WARNING') }} Warnings</span>
+            <span :style="{ color: 'var(--fg-3)' }">{{ getLogCountByLevel('INFO') }} Info</span>
+            <span :style="{ color: 'var(--fg-4)' }">{{ getLogCountByLevel('DEBUG') }} Debug</span>
+          </div>
+        </div>
+
+        <!-- Pagination Buttons -->
+        <div class="btnrow" style="margin-top:0">
+          <button class="btn btn-ghost btn-sm" :disabled="currentPage === 1" @click="prevPage">Previous</button>
+
+          <template v-if="totalPages <= 7">
+            <button
+              v-for="page in totalPages"
+              :key="page"
+              @click="goToPage(page)"
+              :class="['btn', 'btn-sm', currentPage === page ? 'btn-primary' : 'btn-ghost']"
+            >
+              {{ page }}
+            </button>
+          </template>
+          <template v-else>
+            <button
+              v-for="page in paginationRange"
+              :key="page"
+              @click="page !== '...' ? goToPage(page) : null"
+              :disabled="page === '...'"
+              :class="['btn', 'btn-sm', currentPage === page ? 'btn-primary' : 'btn-ghost']"
+            >
+              {{ page }}
+            </button>
+          </template>
+
+          <button class="btn btn-ghost btn-sm" :disabled="currentPage === totalPages" @click="nextPage">Next</button>
         </div>
       </div>
     </div>
@@ -246,15 +147,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import {
-  DocumentTextIcon,
-  ChevronDownIcon,
-  MagnifyingGlassIcon,
-  ArrowPathIcon,
-  ArrowDownTrayIcon
-} from '@heroicons/vue/24/outline'
-import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import { apiRequest } from '@/config/api.js'
 
 const props = defineProps<{
@@ -271,6 +165,7 @@ const selectedLevel = ref('')
 const searchQuery = ref('')
 const selectedTimeRange = ref('1h')
 const refreshInterval = ref(null)
+const paused = ref(false)
 
 // Pagination
 const currentPage = ref(1)
@@ -291,6 +186,12 @@ const levelOptions = [
   { value: 'INFO', label: 'Info', colorClass: 'bg-info-500' },
   { value: 'WARNING', label: 'Warning', colorClass: 'bg-warning-500' },
   { value: 'ERROR', label: 'Error', colorClass: 'bg-error-500' }
+]
+
+// Level filter options for the AppListbox (includes "All Levels")
+const levelFilterOptions = [
+  { value: '', label: 'All Levels' },
+  ...levelOptions.map(o => ({ value: o.value, label: o.label }))
 ]
 
 // Load logs from API
@@ -465,6 +366,52 @@ const getLevelClass = (level: string) => {
   }
 }
 
+// Map log level to terminal color token (agent-config-kit palette)
+const getLevelColor = (level: string) => {
+  switch (level) {
+    case 'WARNING':
+      return 'var(--warn-fg)'
+    case 'ERROR':
+      return 'var(--danger-fg)'
+    case 'DEBUG':
+      return 'var(--fg-4)'
+    case 'INFO':
+    default:
+      return 'var(--fg-3)'
+  }
+}
+
+// Pad level label for aligned mono columns (WARN/ERROR/INFO/DEBUG)
+const padLevel = (level: string) => {
+  return String(level || '').padEnd(7)
+}
+
+// Toggle live streaming pause/resume
+const togglePause = () => {
+  paused.value = !paused.value
+  if (paused.value) {
+    if (refreshInterval.value) {
+      clearInterval(refreshInterval.value)
+      refreshInterval.value = null
+    }
+  } else {
+    startLiveRefresh()
+    loadLogs()
+  }
+}
+
+// Start the live polling loop
+const startLiveRefresh = () => {
+  if (refreshInterval.value) {
+    clearInterval(refreshInterval.value)
+  }
+  refreshInterval.value = setInterval(() => {
+    if (!paused.value) {
+      loadLogs()
+    }
+  }, 5000)
+}
+
 // Get log count by level
 const getLogCountByLevel = (level: string) => {
   return logs.value.filter(log => log.level === level).length
@@ -473,5 +420,13 @@ const getLogCountByLevel = (level: string) => {
 // Lifecycle
 onMounted(() => {
   loadLogs()
+  startLiveRefresh()
+})
+
+onUnmounted(() => {
+  if (refreshInterval.value) {
+    clearInterval(refreshInterval.value)
+    refreshInterval.value = null
+  }
 })
 </script>

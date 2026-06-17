@@ -10,6 +10,9 @@
 /* Settings design kit (.set-scope grouped nav + .scard panes for /settings) */
 @import './settings-kit.css';
 
+/* Agent/Site config design kit (.cfg-scope header + tabs + grouped nav + .pnl) */
+@import './agent-config-kit.css';
+
 /* Import Tailwind directives */
 @tailwind base;
 @tailwind components;

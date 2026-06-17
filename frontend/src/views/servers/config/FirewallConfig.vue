@@ -1,10 +1,8 @@
 <template>
-  <div class="card p-6">
-    <div class="mb-6">
-      <h2 class="text-2xl font-bold text-text mb-2">Firewall Configuration</h2>
-      <p class="text-text-secondary">
-        Configure firewall security rules for this server
-      </p>
+  <div>
+    <div class="sec-head">
+      <h2>Firewall Configuration</h2>
+      <p>Configure iptables firewall rules for IPv4 and IPv6. Make sure to configure SSH access rules to prevent lockout!</p>
     </div>
 
     <!-- Confirmation Modal for Rule Removal -->
@@ -19,528 +17,314 @@
       @cancel="cancelRemoveRule"
     />
 
-    <div class="space-y-6">
+    <!-- NAT Info Note -->
+    <div class="note">
+      <span class="ni">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+      </span>
+      <div class="nb">
+        <b>NAT Rules for VPN Servers.</b> NAT rules (MASQUERADE, FORWARD) should be configured in the VPN Interface using
+        <code>PostUp</code> and <code>PreDown</code> scripts.
+        Navigate to: <b>Interfaces &rarr; [Interface Name] &rarr; Edit &rarr; Advanced Settings</b>.
+      </div>
+    </div>
 
-      <!-- NAT Info Box -->
-      <div class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-4">
-        <div class="flex items-start space-x-3">
-          <svg class="w-5 h-5 text-primary-600 dark:text-primary-400 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"/>
-          </svg>
-          <div class="flex-1">
-            <h3 class="text-sm font-semibold text-secondary-900 dark:text-secondary-200 mb-1">
-              NAT Rules for VPN Servers
-            </h3>
-            <p class="text-xs text-primary-800 dark:text-primary-300">
-              NAT rules (MASQUERADE, FORWARD) should be configured in the <strong>VPN Interface</strong> using
-              <code class="bg-secondary-100 dark:bg-secondary-900/40 px-1 rounded">PostUp</code> and
-              <code class="bg-secondary-100 dark:bg-secondary-900/40 px-1 rounded">PreDown</code> scripts.
-            </p>
-            <p class="text-xs text-secondary-700 dark:text-secondary-400 mt-2">
-              Navigate to: <strong>Interfaces → [Interface Name] → Edit → Advanced Settings</strong>
-            </p>
-          </div>
+    <!-- Active Rules Display (Read-Only System State) -->
+    <div class="pnl">
+      <div class="pnl-h">
+        <span class="pi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 4v5c0 4.5-3 8-8 9-5-1-8-4.5-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg>
+        </span>
+        <div class="pt">
+          <b>Active iptables Rules (System State)</b>
+          <span>
+            Currently running firewall rules &mdash; {{ activeRulesData.ipv4_rules.length }} IPv4, {{ activeRulesData.ipv6_rules.length }} IPv6 rules
+            <template v-if="activeRulesData.last_updated">&middot; Last updated {{ new Date(activeRulesData.last_updated).toLocaleString() }}</template>
+          </span>
+        </div>
+        <div class="ph-act">
+          <button @click="showActiveRules = !showActiveRules" type="button" class="btn btn-ghost btn-sm">
+            {{ showActiveRules ? 'Collapse' : 'Expand' }}
+          </button>
         </div>
       </div>
 
-      <!-- Active Rules Display (Read-Only System State) -->
-      <div class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg overflow-hidden">
-        <button
-          @click="showActiveRules = !showActiveRules"
-          class="w-full px-4 py-3 flex items-center justify-between hover:bg-success-100 dark:hover:bg-success-900/30 transition-colors"
-        >
-          <div class="flex items-start space-x-3">
-            <ShieldCheckIcon class="w-5 h-5 text-primary-600 dark:text-primary-400 mt-0.5 flex-shrink-0" />
-            <div class="text-left">
-              <h3 class="text-sm font-semibold text-success-900 dark:text-success-200">
-                Active iptables Rules (System State)
-              </h3>
-              <p class="text-xs text-primary-800 dark:text-primary-300 mt-0.5">
-                Currently running firewall rules - {{ activeRulesData.ipv4_rules.length }} IPv4, {{ activeRulesData.ipv6_rules.length }} IPv6 rules
-                <span v-if="activeRulesData.last_updated" class="text-success-700 dark:text-success-400">
-                  • Last updated: {{ new Date(activeRulesData.last_updated).toLocaleString() }}
-                </span>
-              </p>
-            </div>
-          </div>
-          <svg
-            :class="['w-5 h-5 text-primary-600 dark:text-primary-400 transition-transform', showActiveRules ? 'rotate-180' : '']"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
+      <div v-if="showActiveRules" class="pnl-b">
+        <!-- Active IPv4 Rules -->
+        <div v-if="activeRulesData.ipv4_rules.length > 0" style="margin-bottom:20px">
+          <div class="fl" style="margin-bottom:11px">Active IPv4 Rules</div>
+          <div
+            v-for="(rule, index) in activeRulesData.ipv4_rules"
+            :key="'a4-' + index"
+            class="calc"
+            style="margin-top:10px"
           >
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-          </svg>
-        </button>
-
-        <div v-if="showActiveRules" class="p-4 border-t border-primary-200 dark:border-primary-800 bg-surface-primary">
-          <!-- Active IPv4 Rules -->
-          <div v-if="activeRulesData.ipv4_rules.length > 0" class="mb-6">
-            <h4 class="text-sm font-semibold text-text mb-3">Active IPv4 Rules</h4>
-            <div class="space-y-2">
-              <div
-                v-for="(rule, index) in activeRulesData.ipv4_rules"
-                :key="index"
-                class="p-3 bg-surface-secondary border border-border rounded"
-              >
-                <div class="flex items-start justify-between gap-3">
-                  <div class="flex-1">
-                    <div class="flex items-center space-x-2 mb-1">
-                      <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-info-100 text-info-800 dark:bg-info-900 dark:text-info-200">
-                        {{ rule.chain }}
-                      </span>
-                      <span :class="[
-                        'inline-flex items-center px-2 py-0.5 rounded text-xs font-medium',
-                        rule.action === 'ACCEPT' ? 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200' :
-                        rule.action === 'DROP' ? 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200' :
-                        'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
-                      ]">
-                        {{ rule.action }}
-                      </span>
-                      <span v-if="rule.protocol" class="text-xs text-text-secondary">
-                        {{ rule.protocol }}
-                      </span>
-                      <span v-if="rule.destination_port" class="text-xs text-text-secondary">
-                        port {{ rule.destination_port }}
-                      </span>
-                    </div>
-                    <code class="text-xs text-text font-mono block mt-1">
-                      {{ rule.rule || generateRulePreview(rule, 'iptables') }}
-                    </code>
-                    <p v-if="rule.comment" class="text-xs text-text-tertiary mt-1 italic">
-                      {{ rule.comment }}
-                    </p>
-                  </div>
-                  <div class="flex flex-col gap-1.5">
-                    <AppTooltip text="Add this rule to desired configuration">
-                    <button
-                      @click="adoptActiveRule(rule, 'ipv4')"
-                      class="px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300 bg-primary-50 dark:bg-primary-900/30 hover:bg-success-100 dark:hover:bg-success-900/50 border border-success-300 dark:border-success-700 rounded transition-colors whitespace-nowrap"
-                     
-                    >
-                      Adopt to Config
-                    </button>
-                    </AppTooltip>
-                    <AppTooltip text="Remove this rule from system">
-                    <button
-                      @click="removeActiveRule(rule, 'ipv4', index)"
-                      class="px-2 py-1 text-xs font-medium text-primary-700 dark:text-primary-300 bg-error-50 dark:bg-error-900/30 hover:bg-error-100 dark:hover:bg-error-900/50 border border-error-300 dark:border-error-700 rounded transition-colors whitespace-nowrap"
-                     
-                    >
-                      Remove
-                    </button>
-                    </AppTooltip>
-                  </div>
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px">
+              <div style="min-width:0;flex:1">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px">
+                  <span class="pill" style="color:var(--teal);background:rgba(0,205,171,.1);border:1px solid var(--line-teal)">{{ rule.chain }}</span>
+                  <span
+                    class="pill"
+                    :class="rule.action === 'ACCEPT' ? 'on' : (rule.action === 'DROP' ? 'err' : 'warn')"
+                  >{{ rule.action }}</span>
+                  <span v-if="rule.protocol" class="fh" style="margin-top:0">{{ rule.protocol }}</span>
+                  <span v-if="rule.destination_port" class="fh" style="margin-top:0">port {{ rule.destination_port }}</span>
                 </div>
+                <pre style="margin:0;font-family:var(--mono);font-size:12px;color:var(--teal);white-space:pre-wrap;word-break:break-all">{{ rule.rule || generateRulePreview(rule, 'iptables') }}</pre>
+                <p v-if="rule.comment" class="fh" style="font-style:italic">{{ rule.comment }}</p>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;flex:none">
+                <AppTooltip text="Add this rule to desired configuration">
+                  <button @click="adoptActiveRule(rule, 'ipv4')" type="button" class="btn btn-ghost btn-sm">Adopt to Config</button>
+                </AppTooltip>
+                <AppTooltip text="Remove this rule from system">
+                  <button @click="removeActiveRule(rule, 'ipv4', index)" type="button" class="btn btn-ghost btn-sm" style="color:var(--danger-fg);border-color:rgba(238,66,61,.3)">Remove</button>
+                </AppTooltip>
               </div>
             </div>
           </div>
+        </div>
 
-          <!-- Active IPv6 Rules -->
-          <div v-if="activeRulesData.ipv6_rules.length > 0">
-            <h4 class="text-sm font-semibold text-text mb-3">Active IPv6 Rules</h4>
-            <div class="space-y-2">
-              <div
-                v-for="(rule, index) in activeRulesData.ipv6_rules"
-                :key="index"
-                class="p-3 bg-surface-secondary border border-border rounded"
-              >
-                <div class="flex items-start justify-between gap-3">
-                  <div class="flex-1">
-                    <div class="flex items-center space-x-2 mb-1">
-                      <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-info-100 text-info-800 dark:bg-info-900 dark:text-info-200">
-                        {{ rule.chain }}
-                      </span>
-                      <span :class="[
-                        'inline-flex items-center px-2 py-0.5 rounded text-xs font-medium',
-                        rule.action === 'ACCEPT' ? 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200' :
-                        rule.action === 'DROP' ? 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200' :
-                        'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
-                      ]">
-                        {{ rule.action }}
-                      </span>
-                      <span v-if="rule.protocol" class="text-xs text-text-secondary">
-                        {{ rule.protocol }}
-                      </span>
-                      <span v-if="rule.destination_port" class="text-xs text-text-secondary">
-                        port {{ rule.destination_port }}
-                      </span>
-                    </div>
-                    <code class="text-xs text-text font-mono block mt-1">
-                      {{ rule.rule || generateRulePreview(rule, 'ip6tables') }}
-                    </code>
-                    <p v-if="rule.comment" class="text-xs text-text-tertiary mt-1 italic">
-                      {{ rule.comment }}
-                    </p>
-                  </div>
-                  <div class="flex flex-col gap-1.5">
-                    <AppTooltip text="Add this rule to desired configuration">
-                    <button
-                      @click="adoptActiveRule(rule, 'ipv6')"
-                      class="px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300 bg-primary-50 dark:bg-primary-900/30 hover:bg-success-100 dark:hover:bg-success-900/50 border border-success-300 dark:border-success-700 rounded transition-colors whitespace-nowrap"
-                     
-                    >
-                      Adopt to Config
-                    </button>
-                    </AppTooltip>
-                    <AppTooltip text="Remove this rule from system">
-                    <button
-                      @click="removeActiveRule(rule, 'ipv6', index)"
-                      class="px-2 py-1 text-xs font-medium text-primary-700 dark:text-primary-300 bg-error-50 dark:bg-error-900/30 hover:bg-error-100 dark:hover:bg-error-900/50 border border-error-300 dark:border-error-700 rounded transition-colors whitespace-nowrap"
-                     
-                    >
-                      Remove
-                    </button>
-                    </AppTooltip>
-                  </div>
+        <!-- Active IPv6 Rules -->
+        <div v-if="activeRulesData.ipv6_rules.length > 0">
+          <div class="fl" style="margin-bottom:11px">Active IPv6 Rules</div>
+          <div
+            v-for="(rule, index) in activeRulesData.ipv6_rules"
+            :key="'a6-' + index"
+            class="calc"
+            style="margin-top:10px"
+          >
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px">
+              <div style="min-width:0;flex:1">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px">
+                  <span class="pill" style="color:var(--teal);background:rgba(0,205,171,.1);border:1px solid var(--line-teal)">{{ rule.chain }}</span>
+                  <span
+                    class="pill"
+                    :class="rule.action === 'ACCEPT' ? 'on' : (rule.action === 'DROP' ? 'err' : 'warn')"
+                  >{{ rule.action }}</span>
+                  <span v-if="rule.protocol" class="fh" style="margin-top:0">{{ rule.protocol }}</span>
+                  <span v-if="rule.destination_port" class="fh" style="margin-top:0">port {{ rule.destination_port }}</span>
                 </div>
+                <pre style="margin:0;font-family:var(--mono);font-size:12px;color:var(--teal);white-space:pre-wrap;word-break:break-all">{{ rule.rule || generateRulePreview(rule, 'ip6tables') }}</pre>
+                <p v-if="rule.comment" class="fh" style="font-style:italic">{{ rule.comment }}</p>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;flex:none">
+                <AppTooltip text="Add this rule to desired configuration">
+                  <button @click="adoptActiveRule(rule, 'ipv6')" type="button" class="btn btn-ghost btn-sm">Adopt to Config</button>
+                </AppTooltip>
+                <AppTooltip text="Remove this rule from system">
+                  <button @click="removeActiveRule(rule, 'ipv6', index)" type="button" class="btn btn-ghost btn-sm" style="color:var(--danger-fg);border-color:rgba(238,66,61,.3)">Remove</button>
+                </AppTooltip>
               </div>
             </div>
           </div>
+        </div>
 
-          <!-- No Active Rules -->
-          <div v-if="activeRulesData.ipv4_rules.length === 0 && activeRulesData.ipv6_rules.length === 0" class="text-center py-8">
-            <p class="text-sm text-text-tertiary">
-              No active firewall rules detected. Configure and save rules below to apply them.
-            </p>
-          </div>
+        <!-- No Active Rules -->
+        <div v-if="activeRulesData.ipv4_rules.length === 0 && activeRulesData.ipv6_rules.length === 0" style="text-align:center;padding:24px 0">
+          <p class="fh" style="margin-top:0">No active firewall rules detected. Configure and save rules below to apply them.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Firewall Rules -->
+    <div class="pnl">
+      <div class="pnl-h">
+        <span class="pi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2s4 4 4 8a4 4 0 0 1-8 0c0-1.5.5-2.5 1-3.5C9.5 7 12 5 12 2z"/><path d="M12 22a6 6 0 0 0 6-6c0-3-2-5-3-6 0 2-1.5 3-3 3s-2-1-2-3c-1 1-4 3-4 6a6 6 0 0 0 6 6z"/></svg>
+        </span>
+        <div class="pt">
+          <b>Firewall Rules</b>
+          <span>Configure iptables firewall rules for IPv4 and IPv6. Make sure to configure SSH access rules to prevent lockout!</span>
         </div>
       </div>
 
-      <!-- Firewall Rules -->
-      <div>
-        <div class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-4 mb-4">
-          <div class="flex items-start space-x-3">
-            <svg class="w-5 h-5 text-primary-600 dark:text-primary-400 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-              <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"/>
-            </svg>
-            <div>
-              <h4 class="text-sm font-semibold text-info-900 dark:text-info-200 mb-1">Firewall Configuration</h4>
-              <p class="text-xs text-primary-800 dark:text-primary-300">
-                Configure iptables firewall rules for IPv4 and IPv6. <strong>Make sure to configure SSH access rules to prevent lockout!</strong>
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <h3 class="text-lg font-semibold text-text mb-4">Firewall Rules</h3>
-
+      <div class="pnl-b">
         <!-- iptables IPv4 Rules -->
-        <div class="mb-6">
-          <div class="flex items-center justify-between mb-3">
-            <label class="block text-sm font-medium text-text">
-              IPv4 Rules
-            </label>
-            <button
-              @click="addIPv4Rule"
-              type="button"
-              class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 rounded-md transition-colors"
-            >
-              <span class="mr-1">+</span> Add Rule
+        <div style="margin-bottom:24px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <span class="fl" style="margin-bottom:0">IPv4 Rules</span>
+            <button @click="addIPv4Rule" type="button" class="btn btn-ghost btn-sm">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Add Rule
             </button>
           </div>
-          <div class="space-y-3">
-            <div
-              v-for="(rule, index) in firewallConfigData.iptables.ipv4_rules"
-              :key="index"
-              class="p-4 bg-surface-secondary border border-border rounded-lg"
-            >
-              <div class="space-y-3">
-                <!-- Row 1: Chain, Action, Protocol -->
-                <div class="grid grid-cols-3 gap-2">
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Chain</label>
-                    <AppListbox
-                      v-model="rule.chain"
-                      :options="chainOptions"
-                      placeholder="Select chain"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Action</label>
-                    <AppListbox
-                      v-model="rule.action"
-                      :options="actionOptions"
-                      placeholder="Select action"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Protocol</label>
-                    <AppListbox
-                      v-model="rule.protocol"
-                      :options="protocolOptions"
-                      placeholder="All"
-                    />
-                  </div>
-                </div>
 
-                <!-- Row 2: Source, Destination -->
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Source IP/Subnet</label>
-                    <input
-                      v-model="rule.source"
-                      type="text"
-                      placeholder="0.0.0.0/0 (any)"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Destination IP/Subnet</label>
-                    <input
-                      v-model="rule.destination"
-                      type="text"
-                      placeholder="0.0.0.0/0 (any)"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    />
-                  </div>
-                </div>
-
-                <!-- Row 3: Ports -->
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Source Port</label>
-                    <input
-                      v-model="rule.source_port"
-                      type="text"
-                      placeholder="e.g. 1024:65535"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Destination Port</label>
-                    <input
-                      v-model="rule.destination_port"
-                      type="text"
-                      placeholder="e.g. 22 or 8000:9000"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    />
-                  </div>
-                </div>
-
-                <!-- Row 4: Interfaces (optional) -->
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">In-Interface (optional)</label>
-                    <input
-                      v-model="rule.in_interface"
-                      type="text"
-                      placeholder="e.g. eth0, wg0"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Out-Interface (optional)</label>
-                    <input
-                      v-model="rule.out_interface"
-                      type="text"
-                      placeholder="e.g. eth0, wg0"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    />
-                  </div>
-                </div>
-
-                <!-- Row 5: Comment and Delete Button -->
-                <div class="flex items-end space-x-2">
-                  <div class="flex-1">
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Comment (optional)</label>
-                    <input
-                      v-model="rule.comment"
-                      type="text"
-                      placeholder="Rule description"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    />
-                  </div>
-                  <button
-                    @click="removeIPv4Rule(index)"
-                    type="button"
-                    class="px-3 py-1.5 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors border border-error-300 dark:border-error-600"
-                  >
-                    Delete
-                  </button>
-                </div>
-
-                <!-- Generated Rule Preview -->
-                <div class="mt-2 p-2 bg-surface-secondary rounded border border-border">
-                  <p class="text-xs font-medium text-text-secondary mb-1">Generated Rule:</p>
-                  <code class="text-xs text-text font-mono">{{ generateRulePreview(rule, 'iptables') }}</code>
-                </div>
+          <div
+            v-for="(rule, index) in firewallConfigData.iptables.ipv4_rules"
+            :key="'r4-' + index"
+            class="calc"
+            style="margin-top:12px"
+          >
+            <!-- Row 1: Chain, Action, Protocol -->
+            <div class="row3">
+              <div class="fld">
+                <label class="fl">Chain</label>
+                <AppListbox v-model="rule.chain" :options="chainOptions" placeholder="Select chain" />
+              </div>
+              <div class="fld">
+                <label class="fl">Action</label>
+                <AppListbox v-model="rule.action" :options="actionOptions" placeholder="Select action" />
+              </div>
+              <div class="fld">
+                <label class="fl">Protocol</label>
+                <AppListbox v-model="rule.protocol" :options="protocolOptions" placeholder="All" />
               </div>
             </div>
-            <p v-if="firewallConfigData.iptables.ipv4_rules.length === 0" class="text-sm text-text-tertiary italic">
-              No IPv4 firewall rules configured
-            </p>
+
+            <!-- Row 2: Source, Destination -->
+            <div class="row2">
+              <div class="fld">
+                <label class="fl">Source IP/Subnet</label>
+                <input v-model="rule.source" type="text" placeholder="0.0.0.0/0 (any)" class="inp mono" />
+              </div>
+              <div class="fld">
+                <label class="fl">Destination IP/Subnet</label>
+                <input v-model="rule.destination" type="text" placeholder="0.0.0.0/0 (any)" class="inp mono" />
+              </div>
+            </div>
+
+            <!-- Row 3: Ports -->
+            <div class="row2">
+              <div class="fld">
+                <label class="fl">Source Port</label>
+                <input v-model="rule.source_port" type="text" placeholder="e.g. 1024:65535" class="inp mono" />
+              </div>
+              <div class="fld">
+                <label class="fl">Destination Port</label>
+                <input v-model="rule.destination_port" type="text" placeholder="e.g. 22 or 8000:9000" class="inp mono" />
+              </div>
+            </div>
+
+            <!-- Row 4: Interfaces (optional) -->
+            <div class="row2">
+              <div class="fld">
+                <label class="fl">In-Interface <span class="opt">(optional)</span></label>
+                <input v-model="rule.in_interface" type="text" placeholder="e.g. eth0, wg0" class="inp mono" />
+              </div>
+              <div class="fld">
+                <label class="fl">Out-Interface <span class="opt">(optional)</span></label>
+                <input v-model="rule.out_interface" type="text" placeholder="e.g. eth0, wg0" class="inp mono" />
+              </div>
+            </div>
+
+            <!-- Row 5: Comment and Delete Button -->
+            <div class="fld" style="margin-bottom:0">
+              <label class="fl">Comment <span class="opt">(optional)</span></label>
+              <div style="display:flex;gap:11px">
+                <input v-model="rule.comment" type="text" placeholder="Rule description" class="inp" />
+                <button @click="removeIPv4Rule(index)" type="button" class="btn btn-ghost btn-sm" style="color:var(--danger-fg);border-color:rgba(238,66,61,.3)">Delete</button>
+              </div>
+            </div>
+
+            <!-- Generated Rule Preview -->
+            <div class="calc" style="margin-top:14px">
+              <div class="ch" style="margin-bottom:9px">Generated Rule</div>
+              <pre style="margin:0;font-family:var(--mono);font-size:12px;color:var(--teal);white-space:pre-wrap;word-break:break-all">{{ generateRulePreview(rule, 'iptables') }}</pre>
+            </div>
           </div>
+
+          <p v-if="firewallConfigData.iptables.ipv4_rules.length === 0" class="fh" style="font-style:italic">
+            No IPv4 firewall rules configured
+          </p>
         </div>
 
         <!-- iptables IPv6 Rules -->
         <div>
-          <div class="flex items-center justify-between mb-3">
-            <label class="block text-sm font-medium text-text">
-              IPv6 Rules
-            </label>
-            <button
-              @click="addIPv6Rule"
-              type="button"
-              class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 rounded-md transition-colors"
-            >
-              <span class="mr-1">+</span> Add Rule
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <span class="fl" style="margin-bottom:0">IPv6 Rules</span>
+            <button @click="addIPv6Rule" type="button" class="btn btn-ghost btn-sm">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Add Rule
             </button>
           </div>
-          <div class="space-y-3">
-            <div
-              v-for="(rule, index) in firewallConfigData.iptables.ipv6_rules"
-              :key="index"
-              class="p-4 bg-surface-secondary border border-border rounded-lg"
-            >
-              <div class="space-y-3">
-                <!-- Row 1: Chain, Action, Protocol -->
-                <div class="grid grid-cols-3 gap-2">
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Chain</label>
-                    <AppListbox
-                      v-model="rule.chain"
-                      :options="chainOptions"
-                      placeholder="Select chain"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Action</label>
-                    <AppListbox
-                      v-model="rule.action"
-                      :options="actionOptions"
-                      placeholder="Select action"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Protocol</label>
-                    <AppListbox
-                      v-model="rule.protocol"
-                      :options="protocolOptionsV6"
-                      placeholder="All"
-                    />
-                  </div>
-                </div>
 
-                <!-- Row 2: Source, Destination -->
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Source IP/Subnet</label>
-                    <input
-                      v-model="rule.source"
-                      type="text"
-                      placeholder="::/0 (any)"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Destination IP/Subnet</label>
-                    <input
-                      v-model="rule.destination"
-                      type="text"
-                      placeholder="::/0 (any)"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    />
-                  </div>
-                </div>
-
-                <!-- Row 3: Ports -->
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Source Port</label>
-                    <input
-                      v-model="rule.source_port"
-                      type="text"
-                      placeholder="e.g. 1024:65535"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Destination Port</label>
-                    <input
-                      v-model="rule.destination_port"
-                      type="text"
-                      placeholder="e.g. 22 or 8000:9000"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    />
-                  </div>
-                </div>
-
-                <!-- Row 4: Interfaces (optional) -->
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">In-Interface (optional)</label>
-                    <input
-                      v-model="rule.in_interface"
-                      type="text"
-                      placeholder="e.g. eth0, wg0"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Out-Interface (optional)</label>
-                    <input
-                      v-model="rule.out_interface"
-                      type="text"
-                      placeholder="e.g. eth0, wg0"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    />
-                  </div>
-                </div>
-
-                <!-- Row 5: Comment and Delete Button -->
-                <div class="flex items-end space-x-2">
-                  <div class="flex-1">
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Comment (optional)</label>
-                    <input
-                      v-model="rule.comment"
-                      type="text"
-                      placeholder="Rule description"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    />
-                  </div>
-                  <button
-                    @click="removeIPv6Rule(index)"
-                    type="button"
-                    class="px-3 py-1.5 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors border border-error-300 dark:border-error-600"
-                  >
-                    Delete
-                  </button>
-                </div>
-
-                <!-- Generated Rule Preview -->
-                <div class="mt-2 p-2 bg-surface-secondary rounded border border-border">
-                  <p class="text-xs font-medium text-text-secondary mb-1">Generated Rule:</p>
-                  <code class="text-xs text-text font-mono">{{ generateRulePreview(rule, 'ip6tables') }}</code>
-                </div>
+          <div
+            v-for="(rule, index) in firewallConfigData.iptables.ipv6_rules"
+            :key="'r6-' + index"
+            class="calc"
+            style="margin-top:12px"
+          >
+            <!-- Row 1: Chain, Action, Protocol -->
+            <div class="row3">
+              <div class="fld">
+                <label class="fl">Chain</label>
+                <AppListbox v-model="rule.chain" :options="chainOptions" placeholder="Select chain" />
+              </div>
+              <div class="fld">
+                <label class="fl">Action</label>
+                <AppListbox v-model="rule.action" :options="actionOptions" placeholder="Select action" />
+              </div>
+              <div class="fld">
+                <label class="fl">Protocol</label>
+                <AppListbox v-model="rule.protocol" :options="protocolOptionsV6" placeholder="All" />
               </div>
             </div>
-            <p v-if="firewallConfigData.iptables.ipv6_rules.length === 0" class="text-sm text-text-tertiary italic">
-              No IPv6 firewall rules configured
-            </p>
-          </div>
-        </div>
-      </div>
 
-      <!-- Action Buttons -->
-      <div class="flex justify-end space-x-3 pt-4 border-t border-border">
-        <button
-          @click="validateConfiguration"
-          type="button"
-          class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors"
-        >
-          <CheckCircleIcon class="h-5 w-5 mr-2" />
-          Validate
-        </button>
-        <button
-          @click="saveConfiguration"
-          type="button"
-          :disabled="isSaving"
-          class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-        >
-          <ArrowUpTrayIcon class="h-5 w-5 mr-2" />
-          {{ isSaving ? 'Saving...' : 'Save Configuration' }}
-        </button>
+            <!-- Row 2: Source, Destination -->
+            <div class="row2">
+              <div class="fld">
+                <label class="fl">Source IP/Subnet</label>
+                <input v-model="rule.source" type="text" placeholder="::/0 (any)" class="inp mono" />
+              </div>
+              <div class="fld">
+                <label class="fl">Destination IP/Subnet</label>
+                <input v-model="rule.destination" type="text" placeholder="::/0 (any)" class="inp mono" />
+              </div>
+            </div>
+
+            <!-- Row 3: Ports -->
+            <div class="row2">
+              <div class="fld">
+                <label class="fl">Source Port</label>
+                <input v-model="rule.source_port" type="text" placeholder="e.g. 1024:65535" class="inp mono" />
+              </div>
+              <div class="fld">
+                <label class="fl">Destination Port</label>
+                <input v-model="rule.destination_port" type="text" placeholder="e.g. 22 or 8000:9000" class="inp mono" />
+              </div>
+            </div>
+
+            <!-- Row 4: Interfaces (optional) -->
+            <div class="row2">
+              <div class="fld">
+                <label class="fl">In-Interface <span class="opt">(optional)</span></label>
+                <input v-model="rule.in_interface" type="text" placeholder="e.g. eth0, wg0" class="inp mono" />
+              </div>
+              <div class="fld">
+                <label class="fl">Out-Interface <span class="opt">(optional)</span></label>
+                <input v-model="rule.out_interface" type="text" placeholder="e.g. eth0, wg0" class="inp mono" />
+              </div>
+            </div>
+
+            <!-- Row 5: Comment and Delete Button -->
+            <div class="fld" style="margin-bottom:0">
+              <label class="fl">Comment <span class="opt">(optional)</span></label>
+              <div style="display:flex;gap:11px">
+                <input v-model="rule.comment" type="text" placeholder="Rule description" class="inp" />
+                <button @click="removeIPv6Rule(index)" type="button" class="btn btn-ghost btn-sm" style="color:var(--danger-fg);border-color:rgba(238,66,61,.3)">Delete</button>
+              </div>
+            </div>
+
+            <!-- Generated Rule Preview -->
+            <div class="calc" style="margin-top:14px">
+              <div class="ch" style="margin-bottom:9px">Generated Rule</div>
+              <pre style="margin:0;font-family:var(--mono);font-size:12px;color:var(--teal);white-space:pre-wrap;word-break:break-all">{{ generateRulePreview(rule, 'ip6tables') }}</pre>
+            </div>
+          </div>
+
+          <p v-if="firewallConfigData.iptables.ipv6_rules.length === 0" class="fh" style="font-style:italic">
+            No IPv6 firewall rules configured
+          </p>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="btnrow">
+          <button @click="validateConfiguration" type="button" class="btn btn-ghost btn-sm">
+            Validate
+          </button>
+          <button @click="saveConfiguration" type="button" :disabled="isSaving" class="btn btn-primary btn-sm">
+            {{ isSaving ? 'Saving...' : 'Save Configuration' }}
+          </button>
+        </div>
       </div>
     </div>
   </div>

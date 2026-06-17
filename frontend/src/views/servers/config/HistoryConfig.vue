@@ -1,262 +1,199 @@
 <template>
-  <div class="card p-6">
-    <div class="mb-6">
-      <h2 class="text-2xl font-bold text-text mb-2">Configuration Drift History</h2>
-      <p class="text-text-secondary">
-        Complete audit trail of all configuration drifts including resolved items
-      </p>
+  <div>
+    <div class="sec-head">
+      <h2>Configuration Drift History</h2>
+      <p>Complete audit trail of all configuration drifts including resolved items.</p>
     </div>
 
     <!-- Loading State -->
-    <div v-if="isLoading" class="text-center py-12">
-      <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-      <p class="mt-4 text-text-secondary">Loading drift history...</p>
+    <div v-if="isLoading" class="hc-state">
+      <div class="hc-spinner"></div>
+      <p>Loading drift history...</p>
     </div>
 
     <!-- No History State -->
-    <div v-else-if="driftHistory.length === 0" class="text-center py-12">
-      <ClockIcon class="mx-auto h-16 w-16 text-text-tertiary" />
-      <h3 class="mt-4 text-xl font-medium text-text">No Drift History</h3>
-      <p class="mt-2 text-text-secondary">
-        No configuration drifts have been detected yet
-      </p>
+    <div v-else-if="driftHistory.length === 0" class="empty2">
+      <div class="ei">
+        <ClockIcon class="hc-empty-icon" />
+      </div>
+      <h3>No Drift History</h3>
+      <p>No configuration drifts have been detected yet</p>
     </div>
 
-    <!-- Drift History Table -->
-    <div v-else class="space-y-4">
+    <!-- Drift History -->
+    <div v-else>
       <!-- Summary Stats -->
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4 border border-primary-200 dark:border-primary-800">
-          <div class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ driftHistory.length }}</div>
-          <div class="text-sm text-primary-700 dark:text-primary-300">Total Drifts</div>
+      <div class="statrow">
+        <div class="statc">
+          <div class="v">{{ driftHistory.length }}</div>
+          <div class="k">Total Drifts</div>
         </div>
-        <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4 border border-primary-200 dark:border-primary-800">
-          <div class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ resolvedCount }}</div>
-          <div class="text-sm text-success-700 dark:text-success-300">Resolved</div>
+        <div class="statc">
+          <div class="v teal">{{ resolvedCount }}</div>
+          <div class="k">Resolved</div>
         </div>
-        <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4 border border-primary-200 dark:border-primary-800">
-          <div class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ activeCount }}</div>
-          <div class="text-sm text-warning-700 dark:text-warning-300">Active</div>
+        <div class="statc">
+          <div class="v amber">{{ activeCount }}</div>
+          <div class="k">Active</div>
         </div>
-        <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4 border border-primary-200 dark:border-primary-800">
-          <div class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ autoResolvedCount }}</div>
-          <div class="text-sm text-secondary-700 dark:text-secondary-300">Auto-Resolved</div>
+        <div class="statc">
+          <div class="v teal">{{ autoResolvedCount }}</div>
+          <div class="k">Auto-Resolved</div>
         </div>
       </div>
 
-      <!-- Filter Controls -->
-      <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center space-x-4">
-          <AppSwitch v-model="showResolved" label="Show Resolved" />
-          <AppSwitch v-model="showActive" label="Show Active" />
+      <!-- Drift History Panel -->
+      <div class="pnl">
+        <div class="pnl-h">
+          <span class="pi">
+            <ClockIcon class="hc-pi-icon" />
+          </span>
+          <div class="pt">
+            <b>Drift History</b>
+            <span>Complete audit trail of all configuration drifts</span>
+          </div>
+          <div class="ph-act">
+            <div class="setrow hc-toggle">
+              <AppSwitch v-model="showResolved" size="md" label="Show Resolved" />
+            </div>
+            <div class="setrow hc-toggle">
+              <AppSwitch v-model="showActive" size="md" label="Show Active" />
+            </div>
+            <button class="btn btn-ghost btn-sm" @click="refreshHistory">
+              <ArrowPathIcon class="hc-btn-icon" />
+              Refresh
+            </button>
+          </div>
         </div>
-        <button
-          @click="refreshHistory"
-          class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover transition-colors"
-        >
-          <ArrowPathIcon class="h-5 w-5 mr-2" />
-          Refresh
-        </button>
-      </div>
+        <div class="pnl-b hc-pnl-b">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Type</th>
+                <th>Resource</th>
+                <th>Detected</th>
+                <th>Resolved</th>
+                <th>Resolution</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="drift in filteredDriftHistory" :key="drift.id">
+                <!-- Status -->
+                <td>
+                  <span v-if="drift.resolved_at" class="pill on">Resolved</span>
+                  <span v-else class="pill warn"><span class="pdot"></span> Active</span>
+                </td>
 
-      <!-- History Table -->
-      <div class="overflow-x-auto border border-border rounded-lg">
-        <table class="min-w-full divide-y divide-border">
-          <thead class="bg-surface-secondary">
-            <tr>
-              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">
-                Status
-              </th>
-              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">
-                Type
-              </th>
-              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">
-                Resource
-              </th>
-              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">
-                Path
-              </th>
-              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">
-                Detected
-              </th>
-              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">
-                Resolved
-              </th>
-              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">
-                Resolution
-              </th>
-              <th scope="col" class="px-4 py-3 text-right text-xs font-semibold text-text-secondary uppercase tracking-wider">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody class="bg-surface-primary divide-y divide-border">
-            <tr
-              v-for="drift in filteredDriftHistory"
-              :key="drift.id"
-              class="hover:bg-surface-hover transition-colors"
-            >
-              <!-- Status Badge -->
-              <td class="px-4 py-3 whitespace-nowrap">
-                <span
-                  :class="[
-                    'inline-flex items-center px-2 py-1 rounded text-xs font-semibold',
-                    drift.resolved_at
-                      ? 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200'
-                      : 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
-                  ]"
-                >
-                  {{ drift.resolved_at ? 'Resolved' : 'Active' }}
-                </span>
-              </td>
+                <!-- Drift Type -->
+                <td>
+                  <span
+                    class="pill"
+                    :class="driftTypeClass(drift.drift_type)"
+                  >{{ drift.drift_type }}</span>
+                </td>
 
-              <!-- Drift Type -->
-              <td class="px-4 py-3 whitespace-nowrap">
-                <span
-                  :class="[
-                    'inline-flex items-center px-2 py-1 rounded text-xs font-semibold',
-                    drift.drift_type === 'modified' ? 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200' :
-                    drift.drift_type === 'added' ? 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200' :
-                    'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
-                  ]"
-                >
-                  {{ drift.drift_type }}
-                </span>
-              </td>
+                <!-- Resource -->
+                <td class="ip">
+                  <div>{{ drift.resource_type }}</div>
+                  <div class="hc-respath">{{ drift.resource_path }}</div>
+                </td>
 
-              <!-- Resource Type -->
-              <td class="px-4 py-3 text-sm text-text whitespace-nowrap">
-                {{ drift.resource_type }}
-              </td>
+                <!-- Detected At -->
+                <td class="ip">{{ formatDate(drift.detected_at) }}</td>
 
-              <!-- Resource Path -->
-              <td class="px-4 py-3 text-sm text-text-secondary max-w-xs truncate">
-                {{ drift.resource_path }}
-              </td>
+                <!-- Resolved At -->
+                <td class="ip">{{ drift.resolved_at ? formatDate(drift.resolved_at) : '-' }}</td>
 
-              <!-- Detected At -->
-              <td class="px-4 py-3 text-sm text-text-secondary whitespace-nowrap">
-                {{ formatDate(drift.detected_at) }}
-              </td>
+                <!-- Resolution -->
+                <td>
+                  <span v-if="drift.resolution" :class="getResolutionClass(drift.resolution)">
+                    {{ formatResolution(drift.resolution) }}
+                  </span>
+                  <span v-else class="hc-muted">-</span>
+                </td>
 
-              <!-- Resolved At -->
-              <td class="px-4 py-3 text-sm text-text-secondary whitespace-nowrap">
-                {{ drift.resolved_at ? formatDate(drift.resolved_at) : '-' }}
-              </td>
-
-              <!-- Resolution -->
-              <td class="px-4 py-3 text-sm text-text-secondary whitespace-nowrap">
-                <span v-if="drift.resolution" :class="getResolutionClass(drift.resolution)">
-                  {{ formatResolution(drift.resolution) }}
-                </span>
-                <span v-else class="text-text-tertiary">-</span>
-              </td>
-
-              <!-- Actions -->
-              <td class="px-4 py-3 text-right text-sm font-medium whitespace-nowrap">
-                <button
-                  @click="viewDriftDetails(drift)"
-                  class="text-primary-600 dark:text-primary-400 hover:text-info-800 dark:hover:text-info-300 mr-3"
-                >
-                  View
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <div class="px-6 py-4 border-t border-border">
-          <div class="flex items-center justify-between">
-            <span class="text-sm text-text-secondary">
-              {{ filteredDriftHistory.length }} item(s)
-            </span>
+                <!-- View -->
+                <td>
+                  <a class="hc-view" @click="viewDriftDetails(drift)">View</a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="tbl-tools hc-foot">
+            <span class="mono hc-count">{{ filteredDriftHistory.length }} item(s)</span>
           </div>
         </div>
       </div>
     </div>
 
     <!-- Drift Details Modal -->
-    <div v-if="selectedDrift" class="fixed inset-0 bg-overlay flex items-center justify-center z-50" @click.self="selectedDrift = null">
-      <div class="bg-surface rounded-xl shadow-xl max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-        <div class="p-6">
+    <div v-if="selectedDrift" class="hc-modal-overlay" @click.self="selectedDrift = null">
+      <div class="cfg-scope hc-modal-panel">
+        <div class="hc-modal-body">
           <!-- Modal Header -->
-          <div class="flex items-center justify-between mb-6">
-            <h3 class="text-xl font-bold text-text">Drift Details</h3>
-            <button
-              @click="selectedDrift = null"
-              class="text-text-tertiary hover:text-text-secondary"
-            >
-              <XMarkIcon class="h-6 w-6" />
+          <div class="hc-modal-head">
+            <h3 class="hc-modal-title">
+              <span class="hc-modal-kick">[ drift ]</span>
+              Drift Details
+            </h3>
+            <button class="hc-modal-x" @click="selectedDrift = null">
+              <XMarkIcon class="hc-modal-x-icon" />
             </button>
           </div>
 
           <!-- Drift Metadata -->
-          <div class="grid grid-cols-2 gap-4 mb-6">
-            <div>
-              <div class="text-sm font-medium text-text-tertiary mb-1">Status</div>
-              <span
-                :class="[
-                  'inline-flex items-center px-2.5 py-1 rounded text-sm font-semibold',
-                  selectedDrift.resolved_at
-                    ? 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200'
-                    : 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
-                ]"
-              >
-                {{ selectedDrift.resolved_at ? 'Resolved' : 'Active' }}
-              </span>
+          <div class="row2 hc-meta-grid">
+            <div class="fld">
+              <label class="fl">Status</label>
+              <span v-if="selectedDrift.resolved_at" class="pill on">Resolved</span>
+              <span v-else class="pill warn"><span class="pdot"></span> Active</span>
             </div>
-            <div>
-              <div class="text-sm font-medium text-text-tertiary mb-1">Drift Type</div>
-              <span
-                :class="[
-                  'inline-flex items-center px-2.5 py-1 rounded text-sm font-semibold',
-                  selectedDrift.drift_type === 'modified' ? 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200' :
-                  selectedDrift.drift_type === 'added' ? 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200' :
-                  'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
-                ]"
-              >
-                {{ selectedDrift.drift_type }}
-              </span>
+            <div class="fld">
+              <label class="fl">Drift Type</label>
+              <span class="pill" :class="driftTypeClass(selectedDrift.drift_type)">{{ selectedDrift.drift_type }}</span>
             </div>
-            <div>
-              <div class="text-sm font-medium text-text-tertiary mb-1">Resource Type</div>
-              <div class="text-sm text-text">{{ selectedDrift.resource_type }}</div>
+            <div class="fld">
+              <label class="fl">Resource Type</label>
+              <div class="hc-meta-val">{{ selectedDrift.resource_type }}</div>
             </div>
-            <div>
-              <div class="text-sm font-medium text-text-tertiary mb-1">Resource Path</div>
-              <div class="text-sm text-text">{{ selectedDrift.resource_path }}</div>
+            <div class="fld">
+              <label class="fl">Resource Path</label>
+              <div class="hc-meta-val mono">{{ selectedDrift.resource_path }}</div>
             </div>
-            <div>
-              <div class="text-sm font-medium text-text-tertiary mb-1">Detected At</div>
-              <div class="text-sm text-text">{{ formatDate(selectedDrift.detected_at) }}</div>
+            <div class="fld">
+              <label class="fl">Detected At</label>
+              <div class="hc-meta-val mono">{{ formatDate(selectedDrift.detected_at) }}</div>
             </div>
-            <div>
-              <div class="text-sm font-medium text-text-tertiary mb-1">Resolved At</div>
-              <div class="text-sm text-text">{{ selectedDrift.resolved_at ? formatDate(selectedDrift.resolved_at) : '-' }}</div>
+            <div class="fld">
+              <label class="fl">Resolved At</label>
+              <div class="hc-meta-val mono">{{ selectedDrift.resolved_at ? formatDate(selectedDrift.resolved_at) : '-' }}</div>
             </div>
-            <div v-if="selectedDrift.resolution" class="col-span-2">
-              <div class="text-sm font-medium text-text-tertiary mb-1">Resolution</div>
-              <div class="text-sm text-text">{{ formatResolution(selectedDrift.resolution) }}</div>
+            <div v-if="selectedDrift.resolution" class="fld hc-meta-full">
+              <label class="fl">Resolution</label>
+              <div class="hc-meta-val">{{ formatResolution(selectedDrift.resolution) }}</div>
             </div>
           </div>
 
           <!-- Expected vs Actual Values -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="drift-b hc-drift-values">
             <!-- Expected Value -->
-            <div>
-              <div class="text-sm font-semibold text-text-secondary uppercase mb-2">Expected Value</div>
-              <div v-if="selectedDrift.expected_value === null" class="text-sm text-text-tertiary italic p-4 bg-surface-secondary rounded border border-border">
+            <div class="drift-col">
+              <div class="dl">Expected Value</div>
+              <div v-if="selectedDrift.expected_value === null" class="none">
                 (none - rule should not exist)
               </div>
-              <pre v-else class="text-xs p-4 bg-surface-secondary rounded border border-border overflow-x-auto">{{ formatJSON(selectedDrift.expected_value) }}</pre>
+              <pre v-else>{{ formatJSON(selectedDrift.expected_value) }}</pre>
             </div>
 
             <!-- Actual Value -->
-            <div>
-              <div class="text-sm font-semibold text-text-secondary uppercase mb-2">Actual Value</div>
-              <div v-if="selectedDrift.actual_value === null" class="text-sm text-text-tertiary italic p-4 bg-surface-secondary rounded border border-border">
+            <div class="drift-col">
+              <div class="dl">Actual Value</div>
+              <div v-if="selectedDrift.actual_value === null" class="none">
                 (none - rule does not exist)
               </div>
-              <pre v-else class="text-xs p-4 bg-surface-secondary rounded border border-border overflow-x-auto">{{ formatJSON(selectedDrift.actual_value) }}</pre>
+              <pre v-else>{{ formatJSON(selectedDrift.actual_value) }}</pre>
             </div>
           </div>
         </div>
@@ -364,13 +301,20 @@ const formatResolution = (resolution: string): string => {
 // Get resolution badge class
 const getResolutionClass = (resolution: string): string => {
   const classMap: Record<string, string> = {
-    'auto_resolved': 'text-primary-600 dark:text-primary-400',
-    'reverted': 'text-primary-600 dark:text-primary-400',
-    'accepted_update_desired': 'text-primary-600 dark:text-primary-400',
-    'ignored': 'text-text-tertiary',
-    'manual': 'text-primary-600 dark:text-primary-400'
+    'auto_resolved': 'hc-res-teal',
+    'reverted': 'hc-res-teal',
+    'accepted_update_desired': 'hc-res-teal',
+    'ignored': 'hc-muted',
+    'manual': 'hc-res-teal'
   }
-  return classMap[resolution] || 'text-text-tertiary'
+  return classMap[resolution] || 'hc-muted'
+}
+
+// Drift type pill class (removed = danger, added/other = success-tinted)
+const driftTypeClass = (driftType: string): string => {
+  if (driftType === 'removed') return 'hc-type-removed'
+  if (driftType === 'modified') return 'hc-type-modified'
+  return 'hc-type-added'
 }
 
 // Load drift history on mount
@@ -378,3 +322,182 @@ onMounted(() => {
   loadDriftHistory()
 })
 </script>
+
+<style scoped>
+/* Loading / empty states */
+.hc-state {
+  text-align: center;
+  padding: 48px 0;
+  color: var(--fg-3);
+  font-size: 13px;
+}
+.hc-spinner {
+  display: inline-block;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 3px solid var(--line);
+  border-bottom-color: var(--teal);
+  animation: hc-spin 0.8s linear infinite;
+  margin-bottom: 14px;
+}
+@keyframes hc-spin {
+  to { transform: rotate(360deg); }
+}
+.empty2 .hc-empty-icon {
+  width: 28px;
+  height: 28px;
+}
+
+/* Panel header / icon sizing */
+.hc-pi-icon {
+  width: 18px;
+  height: 18px;
+}
+.hc-btn-icon {
+  width: 15px;
+  height: 15px;
+  margin-right: 6px;
+}
+
+/* Inline show toggles inside the panel header */
+.hc-toggle {
+  padding: 0;
+  border-bottom: 0;
+  font-size: 12.5px;
+  color: var(--fg-2);
+}
+
+/* Table body wrapper: table provides its own padding via .tbl rules */
+.hc-pnl-b {
+  padding: 0;
+}
+
+/* Resource secondary path line */
+.hc-respath {
+  color: var(--fg-4);
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+/* Drift type pill tints (rgba only, no solid hex) */
+.hc-type-added {
+  color: var(--ok-fg);
+  background: rgba(34, 197, 94, 0.12);
+}
+.hc-type-removed {
+  color: var(--danger-fg);
+  background: rgba(238, 66, 61, 0.14);
+}
+.hc-type-modified {
+  color: var(--warn-fg);
+  background: rgba(245, 158, 11, 0.14);
+}
+
+/* Resolution text colours */
+.hc-res-teal {
+  color: var(--teal);
+}
+.hc-muted {
+  color: var(--fg-4);
+}
+
+/* View action link */
+.hc-view {
+  color: var(--teal);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+/* Footer item count */
+.hc-foot {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+.hc-count {
+  font-size: 11px;
+  color: var(--fg-4);
+}
+
+/* Drift details modal (kit-aligned) */
+.hc-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.55);
+}
+.hc-modal-panel {
+  width: 100%;
+  max-width: 56rem;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.5);
+}
+.hc-modal-body {
+  padding: 24px;
+}
+.hc-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.hc-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--fg);
+  margin: 0;
+}
+.hc-modal-kick {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--teal);
+}
+.hc-modal-x {
+  border: 0;
+  background: transparent;
+  color: var(--fg-4);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  padding: 4px;
+}
+.hc-modal-x:hover {
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.05);
+}
+.hc-modal-x-icon {
+  width: 22px;
+  height: 22px;
+}
+.hc-meta-grid {
+  margin-bottom: 18px;
+}
+.hc-meta-full {
+  grid-column: 1 / -1;
+}
+.hc-meta-val {
+  font-size: 13px;
+  color: var(--fg);
+}
+.hc-meta-val.mono {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  word-break: break-all;
+}
+</style>

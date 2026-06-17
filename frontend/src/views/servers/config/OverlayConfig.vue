@@ -1,114 +1,102 @@
 <template>
-  <div class="space-y-6">
-    <!-- Overlay Network Settings -->
-    <div class="card p-6">
-      <div class="mb-6">
-        <h2 class="text-2xl font-bold text-text">Overlay Network Configuration</h2>
-        <p class="mt-2 text-sm text-text-secondary">
-          Configure the internal veth subnet used for VPN exit namespace communication
-        </p>
-      </div>
+  <div>
+    <div class="sec-head">
+      <h2>Overlay Network</h2>
+      <p>Configure the internal veth subnet used for VPN exit namespace communication.</p>
+    </div>
 
-      <!-- Info Banner -->
-      <div class="mb-6 p-4 rounded-lg bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800">
-        <div class="flex">
-          <InformationCircleIcon class="h-5 w-5 text-info-500 flex-shrink-0 mt-0.5" />
-          <div class="ml-3">
-            <h3 class="text-sm font-medium text-info-800 dark:text-info-200">About Overlay Networks</h3>
-            <p class="mt-1 text-sm text-primary-700 dark:text-primary-300">
-              The veth subnet is used for internal communication between the host and VPN exit namespaces.
-              Each VPN provider peer gets a /{{ config.overlay_veth_prefix_length || 30 }} subnet within this range.
-              Changes will apply to new namespace connections.
-            </p>
-          </div>
+    <!-- Overlay Network Settings -->
+    <div class="pnl">
+      <div class="pnl-h">
+        <span class="pi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+        </span>
+        <div class="pt">
+          <b>Overlay Network Configuration</b>
+          <span>Configure the internal veth subnet used for VPN exit namespace communication</span>
         </div>
       </div>
+      <div class="pnl-b">
+        <!-- Info Banner -->
+        <div class="note">
+          <span class="ni">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+          </span>
+          <div class="nb">
+            <b>About Overlay Networks.</b> The veth subnet is used for internal communication between the host and VPN exit namespaces.
+            Each VPN provider peer gets a /{{ config.overlay_veth_prefix_length || 30 }} subnet within this range.
+            Changes will apply to new namespace connections.
+          </div>
+        </div>
 
-      <div class="space-y-6">
         <!-- Veth Base Subnet -->
-        <div>
-          <label class="block text-sm font-medium text-text mb-2">Veth Base Subnet</label>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <div class="relative">
-                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                  <GlobeAltIcon class="h-5 w-5 text-text-tertiary" />
-                </div>
-                <input
-                  type="text"
-                  v-model="config.overlay_veth_base_subnet"
-                  placeholder="10.200.0.0/16"
-                  class="w-full rounded-lg border border-border pl-10 pr-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-                />
-              </div>
-              <p class="mt-1 text-xs text-text-tertiary">Base CIDR range for veth pair subnets (e.g., 10.200.0.0/16)</p>
-            </div>
-            <div>
-              <NumberInput
-                v-model="config.overlay_veth_prefix_length"
-                :min="24"
-                :max="32"
-                placeholder="30"
-                size="md"
-              />
-              <p class="mt-1 text-xs text-text-tertiary">Subnet size for each veth pair (30 = /30 = 4 IPs per namespace)</p>
-            </div>
+        <div class="row2">
+          <div class="fld">
+            <label class="fl">Veth Base Subnet</label>
+            <input
+              type="text"
+              v-model="config.overlay_veth_base_subnet"
+              placeholder="10.200.0.0/16"
+              class="inp mono"
+            />
+            <div class="fh">Base CIDR range for veth pair subnets (e.g., 10.200.0.0/16)</div>
+          </div>
+          <div class="fld">
+            <label class="fl">Subnet Size</label>
+            <NumberInput
+              v-model="config.overlay_veth_prefix_length"
+              :min="24"
+              :max="32"
+              placeholder="30"
+              size="md"
+            />
+            <div class="fh">Subnet size for each veth pair (30 = /30 = 4 IPs per namespace)</div>
           </div>
         </div>
 
         <!-- Calculated Values -->
-        <div class="p-4 rounded-lg bg-surface-secondary border border-border">
-          <h4 class="text-sm font-medium text-text mb-3">Calculated Values</h4>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="flex items-center space-x-2">
-              <span class="text-sm text-text-tertiary">Available Subnets:</span>
-              <span class="text-sm font-medium text-text">{{ calculatedSubnets }}</span>
-            </div>
-            <div class="flex items-center space-x-2">
-              <span class="text-sm text-text-tertiary">Example Veth IPs:</span>
-              <span class="text-sm font-medium text-text font-mono">{{ exampleVethIPs }}</span>
-            </div>
-          </div>
+        <div class="calc">
+          <div class="ch">Calculated Values</div>
+          <div class="crow"><span>Available Subnets</span><b>{{ calculatedSubnets }}</b></div>
+          <div class="crow"><span>Example Veth IPs</span><b class="mono">{{ exampleVethIPs }}</b></div>
         </div>
 
         <!-- Status Message -->
-        <div v-if="message" class="p-4 rounded-lg" :class="[
-          messageType === 'success'
-            ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-800 dark:text-primary-200 border border-primary-200 dark:border-primary-800'
-            : 'bg-primary-50 dark:bg-primary-900/20 text-error-800 dark:text-error-200 border border-error-200 dark:border-error-800'
-        ]">
-          <div class="flex items-center">
-            <CheckCircleIcon v-if="messageType === 'success'" class="h-5 w-5 mr-2" />
-            <ExclamationCircleIcon v-else class="h-5 w-5 mr-2" />
-            {{ message }}
-          </div>
+        <div
+          v-if="message"
+          class="note"
+          :style="messageType === 'success'
+            ? 'border-color:var(--line-teal);background:rgba(43,168,156,.10)'
+            : 'border-color:var(--danger-fg);background:rgba(238,66,61,.10)'"
+        >
+          <span class="ni" :style="messageType === 'success' ? 'color:var(--teal)' : 'color:var(--danger-fg)'">
+            <svg v-if="messageType === 'success'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>
+            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+          </span>
+          <div class="nb">{{ message }}</div>
         </div>
 
         <!-- Action Buttons -->
-        <div class="flex items-center space-x-3 pt-4 border-t border-border">
+        <div class="btnrow">
           <button
             @click="resetConfig"
             :disabled="isLoading"
-            class="inline-flex items-center px-4 py-2.5 bg-surface-secondary hover:bg-surface-hover text-text-secondary text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-border focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            class="btn btn-ghost btn-sm"
           >
-            <ArrowPathIcon class="h-4 w-4 mr-2" />
             Reset to Defaults
           </button>
           <button
             @click="loadConfig"
             :disabled="isLoading"
-            class="inline-flex items-center px-4 py-2.5 bg-surface-tertiary hover:bg-surface-hover text-text text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            class="btn btn-ghost btn-sm"
           >
-            <ArrowPathIcon :class="['h-4 w-4 mr-2', { 'animate-spin': isLoading }]" />
             {{ isLoading ? 'Loading...' : 'Refresh' }}
           </button>
           <button
             @click="saveConfig"
             :disabled="isSaving || !hasChanges"
-            class="inline-flex items-center px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            class="btn btn-primary btn-sm"
           >
-            <ArrowPathIcon v-if="isSaving" class="animate-spin h-4 w-4 mr-2" />
-            <CheckIcon v-else class="h-4 w-4 mr-2" />
             {{ isSaving ? 'Saving...' : 'Save Configuration' }}
           </button>
         </div>
@@ -121,15 +109,6 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import {
-  ArrowPathIcon,
-  CheckIcon,
-  GlobeAltIcon,
-  HashtagIcon,
-  InformationCircleIcon,
-  CheckCircleIcon,
-  ExclamationCircleIcon
-} from '@heroicons/vue/24/outline'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import { apiRequest } from '@/config/api'
 

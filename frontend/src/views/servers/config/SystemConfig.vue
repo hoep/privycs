@@ -1,654 +1,470 @@
 <template>
-  <div class="card p-6">
-    <div class="mb-6">
-      <div class="flex items-center justify-between">
+  <div>
+    <div class="sec-head">
+      <div class="flex items-start justify-between gap-4">
         <div>
-          <h2 class="text-2xl font-bold text-text">System Configuration</h2>
-          <p class="mt-2 text-sm text-text-secondary">
-            Optimize system performance with pre-configured sysctl profiles or custom parameters
-          </p>
+          <h2>System Configuration</h2>
+          <p>Optimize system performance with pre-configured sysctl profiles or custom parameters</p>
         </div>
-        <div v-if="activeProfile" class="flex flex-col items-end space-y-2">
-          <div class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-semibold bg-primary-100 dark:bg-primary-900/40 text-primary-800 dark:text-primary-300">
-            <CheckCircleIcon class="w-4 h-4 mr-1.5" />
+        <div v-if="activeProfile" class="flex flex-col items-end gap-1.5">
+          <span class="dx-live">
+            <span class="pdot"></span>
             Active: {{ SYSCTL_PROFILES[activeProfile]?.name || activeProfile }}
-          </div>
-          <div v-if="appliedStatus?.lastApplied" class="text-xs text-text-tertiary">
+          </span>
+          <span v-if="appliedStatus?.lastApplied" class="fh">
             Last applied: {{ new Date(appliedStatus.lastApplied).toLocaleString() }}
-          </div>
+          </span>
         </div>
       </div>
     </div>
 
-    <div class="space-y-8">
-      <!-- Security Metrics Configuration -->
-      <div class="bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-800 rounded-xl shadow-sm overflow-hidden">
-        <!-- Header -->
-        <div class="px-6 py-4 border-b border-primary-200 dark:border-primary-800 bg-surface/50">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 bg-success-600 rounded-lg">
-              <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-              </svg>
-            </div>
-            <div>
-              <h4 class="text-base font-semibold text-text">
-                Security Metrics Collection
-              </h4>
-              <p class="text-xs text-text-secondary">
-                Configure real-time security metrics collection interval
-              </p>
-            </div>
-          </div>
+    <!-- Security Metrics Collection -->
+    <div class="pnl">
+      <div class="pnl-h">
+        <span class="pi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+        </span>
+        <div class="pt">
+          <b>Security Metrics Collection</b>
+          <span>Configure real-time security metrics collection interval</span>
         </div>
-
-        <!-- Content -->
-        <div class="px-6 py-5 space-y-4">
-          <!-- Current Status -->
-          <div class="flex items-center justify-between p-4 bg-surface/50 rounded-lg border border-border">
-            <div class="flex items-center space-x-3">
-              <div class="flex-shrink-0">
-                <div class="w-3 h-3 rounded-full animate-pulse"
-                     :class="securityMetricsConfig.enabled ? 'bg-success-500' : 'bg-text-tertiary'">
-                </div>
-              </div>
-              <div>
-                <div class="text-sm font-medium text-text">
-                  Collection Status
-                </div>
-                <div class="text-xs text-text-tertiary">
-                  {{ securityMetricsConfig.enabled ? 'Active' : 'Disabled' }} - Current interval: {{ securityMetricsConfig.interval_sec }}s
-                </div>
-              </div>
-            </div>
-            <AppSwitch v-model="securityMetricsConfig.enabled" size="md" />
-          </div>
-
-          <!-- Interval Presets -->
-          <div>
-            <label class="block text-sm font-medium text-text-secondary mb-3">
-              Collection Interval
-            </label>
-            <div class="grid grid-cols-4 gap-3">
-              <!-- Real-Time -->
-              <button
-                @click="securityMetricsConfig.interval_sec = 5"
-                type="button"
-                :class="[
-                  'p-3 rounded-lg border-2 transition-all duration-200 text-left',
-                  securityMetricsConfig.interval_sec === 5
-                    ? 'border-success-500 bg-success-50 dark:bg-success-900/40 shadow-md'
-                    : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
-                ]"
-              >
-                <div class="flex flex-col space-y-1">
-                  <div class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">
-                    Real-Time
-                  </div>
-                  <div class="text-xl font-bold text-text">
-                    5s
-                  </div>
-                  <div class="text-xs text-text-secondary">
-                    High resolution
-                  </div>
-                </div>
-              </button>
-
-              <!-- Standard -->
-              <button
-                @click="securityMetricsConfig.interval_sec = 10"
-                type="button"
-                :class="[
-                  'p-3 rounded-lg border-2 transition-all duration-200 text-left',
-                  securityMetricsConfig.interval_sec === 10
-                    ? 'border-success-500 bg-success-50 dark:bg-success-900/40 shadow-md'
-                    : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
-                ]"
-              >
-                <div class="flex flex-col space-y-1">
-                  <div class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">
-                    Standard
-                  </div>
-                  <div class="text-xl font-bold text-text">
-                    10s
-                  </div>
-                  <div class="text-xs text-text-secondary">
-                    Balanced
-                  </div>
-                </div>
-              </button>
-
-              <!-- Efficient -->
-              <button
-                @click="securityMetricsConfig.interval_sec = 30"
-                type="button"
-                :class="[
-                  'p-3 rounded-lg border-2 transition-all duration-200 text-left',
-                  securityMetricsConfig.interval_sec === 30
-                    ? 'border-success-500 bg-success-50 dark:bg-success-900/40 shadow-md'
-                    : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
-                ]"
-              >
-                <div class="flex flex-col space-y-1">
-                  <div class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">
-                    Efficient
-                  </div>
-                  <div class="text-xl font-bold text-text">
-                    30s
-                  </div>
-                  <div class="text-xs text-text-secondary">
-                    Low overhead
-                  </div>
-                </div>
-              </button>
-
-              <!-- Conservative -->
-              <button
-                @click="securityMetricsConfig.interval_sec = 60"
-                type="button"
-                :class="[
-                  'p-3 rounded-lg border-2 transition-all duration-200 text-left',
-                  securityMetricsConfig.interval_sec === 60
-                    ? 'border-success-500 bg-success-50 dark:bg-success-900/40 shadow-md'
-                    : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
-                ]"
-              >
-                <div class="flex flex-col space-y-1">
-                  <div class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">
-                    Conservative
-                  </div>
-                  <div class="text-xl font-bold text-text">
-                    60s
-                  </div>
-                  <div class="text-xs text-text-secondary">
-                    Minimal load
-                  </div>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          <!-- Custom Interval -->
-          <div>
-            <label class="block text-sm font-medium text-text-secondary mb-2">
-              Custom Interval (seconds)
-            </label>
-            <div class="flex items-center space-x-2">
-              <NumberInput
-                v-model="securityMetricsConfig.interval_sec"
-                :min="5"
-                :max="300"
-                :step="5"
-                input-class="flex-1"
-              />
-              <span class="text-sm text-text-tertiary">
-                (5-300 seconds)
-              </span>
-            </div>
-            <p class="mt-2 text-xs text-text-tertiary">
-              Collection rate: ~{{ Math.round(3600 / securityMetricsConfig.interval_sec) }} records/hour per source
-            </p>
-          </div>
-
-          <!-- Info Box -->
-          <div class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-3">
-            <div class="flex items-start space-x-2">
-              <InformationCircleIcon class="w-5 h-5 text-primary-600 dark:text-primary-400 flex-shrink-0 mt-0.5" />
-              <div class="text-xs text-primary-800 dark:text-primary-300">
-                <strong>Note:</strong> Lower intervals provide better real-time visibility but increase database storage.
-                Recommended: 10s for production monitoring, 30-60s for long-term deployments.
-              </div>
-            </div>
-          </div>
-
-          <!-- Save Security Metrics Button -->
-          <div class="flex justify-end pt-2">
-            <button
-              @click="saveSecurityMetricsConfig"
-              :disabled="isSavingMetrics"
-              type="button"
-              class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-            >
-              <svg v-if="!isSavingMetrics" class="mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentWidth">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-              </svg>
-              <svg v-else class="animate-spin mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-              {{ isSavingMetrics ? 'Saving...' : 'Save Security Metrics' }}
-            </button>
-          </div>
+        <div class="ph-act">
+          <span class="dx-live">
+            <span class="pdot"></span>
+            {{ securityMetricsConfig.interval_sec }}s
+          </span>
         </div>
       </div>
+      <div class="pnl-b">
+        <!-- Current Status -->
+        <div class="setrow" style="padding-top:0">
+          <div class="si">
+            <b>Collection Status</b>
+            <span>{{ securityMetricsConfig.enabled ? 'Active' : 'Disabled' }} — current interval: {{ securityMetricsConfig.interval_sec }}s</span>
+          </div>
+          <AppSwitch v-model="securityMetricsConfig.enabled" size="md" />
+        </div>
 
-      <!-- Performance Profile Templates -->
-      <div class="bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-800 rounded-xl shadow-sm overflow-hidden">
-        <!-- Header -->
-        <div class="px-6 py-4 border-b border-primary-200 dark:border-primary-800 bg-surface/50">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 bg-primary-600 rounded-lg">
-              <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-            </div>
-            <div>
-              <h4 class="text-base font-semibold text-text">
-                Performance Profile Templates
-              </h4>
-              <p class="text-xs text-text-secondary">
-                Optimized sysctl parameters for different scales
-              </p>
-            </div>
+        <!-- Interval Presets -->
+        <div class="fl" style="margin:18px 0 12px">Collection Interval</div>
+        <div class="icards">
+          <div
+            class="icard"
+            :class="{ on: securityMetricsConfig.interval_sec === 5 }"
+            role="button"
+            tabindex="0"
+            @click="securityMetricsConfig.interval_sec = 5"
+            @keydown.enter.prevent="securityMetricsConfig.interval_sec = 5"
+          >
+            <div class="ik">Real-Time</div>
+            <div class="iv">5s</div>
+            <div class="id">High resolution</div>
+          </div>
+          <div
+            class="icard"
+            :class="{ on: securityMetricsConfig.interval_sec === 10 }"
+            role="button"
+            tabindex="0"
+            @click="securityMetricsConfig.interval_sec = 10"
+            @keydown.enter.prevent="securityMetricsConfig.interval_sec = 10"
+          >
+            <div class="ik">Standard</div>
+            <div class="iv">10s</div>
+            <div class="id">Balanced</div>
+          </div>
+          <div
+            class="icard"
+            :class="{ on: securityMetricsConfig.interval_sec === 30 }"
+            role="button"
+            tabindex="0"
+            @click="securityMetricsConfig.interval_sec = 30"
+            @keydown.enter.prevent="securityMetricsConfig.interval_sec = 30"
+          >
+            <div class="ik">Efficient</div>
+            <div class="iv">30s</div>
+            <div class="id">Low overhead</div>
+          </div>
+          <div
+            class="icard"
+            :class="{ on: securityMetricsConfig.interval_sec === 60 }"
+            role="button"
+            tabindex="0"
+            @click="securityMetricsConfig.interval_sec = 60"
+            @keydown.enter.prevent="securityMetricsConfig.interval_sec = 60"
+          >
+            <div class="ik">Conservative</div>
+            <div class="iv">60s</div>
+            <div class="id">Minimal load</div>
           </div>
         </div>
 
-        <!-- Content -->
-        <div class="px-6 py-5 space-y-5">
-          <!-- Profile Cards Selection -->
-          <div class="grid grid-cols-3 gap-3">
-            <!-- Small Scale Card -->
-            <div class="relative">
-              <button
-                ref="smallScaleCard"
-                @mouseenter="showTooltip('small')"
-                @mouseleave="hideTooltip('small')"
-                @click="selectedProfile = 'small_scale'; updateProfileRecommendation()"
-                type="button"
-                :class="[
-                  'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
-                  selectedProfile === 'small_scale'
-                    ? 'border-primary-500 bg-info-50 dark:bg-info-900/40 shadow-md'
-                    : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
-                ]"
-              >
-                <div class="flex flex-col space-y-2">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">
-                      Small
-                    </span>
-                    <div v-if="selectedProfile === 'small_scale'" class="w-5 h-5 rounded-full bg-info-500 flex items-center justify-center">
-                      <CheckCircleIcon class="w-4 h-4 text-white" />
-                    </div>
-                  </div>
-                  <div class="text-2xl font-bold text-text">
-                    &lt;100
-                  </div>
-                  <div class="text-xs text-text-secondary">
-                    Users
-                  </div>
-                  <div class="flex items-center text-xs text-text-tertiary mt-2">
-                    <InformationCircleIcon class="w-3 h-3 mr-1" />
-                    Hover to see params
-                  </div>
-                </div>
-              </button>
-              <!-- Tooltip with Teleport -->
-              <Teleport to="body">
-                <div
-                  v-if="tooltipVisible.small"
-                  :style="tooltipPosition.small"
-                  class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
-                >
-                  <div class="bg-surface-inverse text-white text-xs rounded-lg shadow-xl border border-border p-3 w-72 max-h-96 overflow-hidden">
-                    <div class="font-semibold mb-2 text-info-400">Small Scale Parameters (50+)</div>
-                    <div class="space-y-1 text-white/70">
-                      <div class="font-medium text-xs text-info-300 mt-2">Network:</div>
-                      <div>• rmem_max: 32MB, wmem_max: 32MB</div>
-                      <div>• backlog: 4096, BBR congestion</div>
-                      <div>• conntrack: 64K entries</div>
-                      <div class="font-medium text-xs text-info-300 mt-2">Memory:</div>
-                      <div>• swappiness: 10, min_free: 64MB</div>
-                      <div>• dirty_ratio: 20%, overcommit: 0</div>
-                      <div class="font-medium text-xs text-info-300 mt-2">Files:</div>
-                      <div>• file-max: 200K handles</div>
-                      <div>• inotify watches: 8K</div>
-                      <div class="font-medium text-xs text-info-300 mt-2">Security:</div>
-                      <div>• syncookies, dmesg_restrict</div>
-                      <div>• kptr_restrict, rp_filter</div>
-                    </div>
-                    <div class="mt-2 pt-2 border-t border-border text-center text-white/50">
-                      Memory-friendly settings
-                    </div>
-                  </div>
-                  <div class="w-3 h-3 bg-surface-inverse border-r border-b border-border transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
-                </div>
-              </Teleport>
-            </div>
+        <!-- Custom Interval -->
+        <div class="fld" style="max-width:320px">
+          <label class="fl">Custom Interval (seconds)</label>
+          <NumberInput
+            v-model="securityMetricsConfig.interval_sec"
+            :min="5"
+            :max="300"
+            :step="5"
+          />
+          <div class="fh">5–300 seconds · ~{{ Math.round(3600 / securityMetricsConfig.interval_sec) }} records/hour per source</div>
+        </div>
 
-            <!-- Medium Scale Card -->
-            <div class="relative">
-              <button
-                ref="mediumScaleCard"
-                @mouseenter="showTooltip('medium')"
-                @mouseleave="hideTooltip('medium')"
-                @click="selectedProfile = 'medium_scale'; updateProfileRecommendation()"
-                type="button"
-                :class="[
-                  'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
-                  selectedProfile === 'medium_scale'
-                    ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/40 shadow-md'
-                    : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
-                ]"
-              >
-                <div class="flex flex-col space-y-2">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">
-                      Medium
-                    </span>
-                    <div v-if="selectedProfile === 'medium_scale'" class="w-5 h-5 rounded-full bg-primary-500 flex items-center justify-center">
-                      <CheckCircleIcon class="w-4 h-4 text-white" />
-                    </div>
-                  </div>
-                  <div class="text-2xl font-bold text-text">
-                    100-500
-                  </div>
-                  <div class="text-xs text-text-secondary">
-                    Users
-                  </div>
-                  <div class="flex items-center text-xs text-text-tertiary mt-2">
-                    <InformationCircleIcon class="w-3 h-3 mr-1" />
-                    Hover to see params
-                  </div>
-                </div>
-              </button>
-              <!-- Tooltip with Teleport -->
-              <Teleport to="body">
-                <div
-                  v-if="tooltipVisible.medium"
-                  :style="tooltipPosition.medium"
-                  class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
-                >
-                  <div class="bg-surface-inverse text-white text-xs rounded-lg shadow-xl border border-border p-3 w-72 max-h-96 overflow-hidden">
-                    <div class="font-semibold mb-2 text-primary-400">Medium Scale Parameters (50+)</div>
-                    <div class="space-y-1 text-white/70">
-                      <div class="font-medium text-xs text-primary-300 mt-2">Network:</div>
-                      <div>• rmem_max: 64MB, wmem_max: 64MB</div>
-                      <div>• backlog: 8192, BBR congestion</div>
-                      <div>• conntrack: 128K entries</div>
-                      <div class="font-medium text-xs text-primary-300 mt-2">Memory:</div>
-                      <div>• swappiness: 5, min_free: 128MB</div>
-                      <div>• dirty_ratio: 15%, overcommit: 1</div>
-                      <div class="font-medium text-xs text-primary-300 mt-2">Files:</div>
-                      <div>• file-max: 1M handles</div>
-                      <div>• inotify watches: 32K</div>
-                      <div class="font-medium text-xs text-primary-300 mt-2">TCP:</div>
-                      <div>• fin_timeout: 15s (faster)</div>
-                      <div>• keepalive: 1h, synack: 3</div>
-                    </div>
-                    <div class="mt-2 pt-2 border-t border-border text-center text-white/50">
-                      Balanced performance
-                    </div>
-                  </div>
-                  <div class="w-3 h-3 bg-surface-inverse border-r border-b border-border transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
-                </div>
-              </Teleport>
-            </div>
-
-            <!-- Large Scale Card -->
-            <div class="relative">
-              <button
-                ref="largeScaleCard"
-                @mouseenter="showTooltip('large')"
-                @mouseleave="hideTooltip('large')"
-                @click="selectedProfile = 'large_scale'; updateProfileRecommendation()"
-                type="button"
-                :class="[
-                  'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
-                  selectedProfile === 'large_scale'
-                    ? 'border-secondary-500 bg-primary-50 dark:bg-primary-900/40 shadow-md'
-                    : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
-                ]"
-              >
-                <div class="flex flex-col space-y-2">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">
-                      Large
-                    </span>
-                    <div v-if="selectedProfile === 'large_scale'" class="w-5 h-5 rounded-full bg-secondary-500 flex items-center justify-center">
-                      <CheckCircleIcon class="w-4 h-4 text-white" />
-                    </div>
-                  </div>
-                  <div class="text-2xl font-bold text-text">
-                    500+
-                  </div>
-                  <div class="text-xs text-text-secondary">
-                    Users
-                  </div>
-                  <div class="flex items-center text-xs text-text-tertiary mt-2">
-                    <InformationCircleIcon class="w-3 h-3 mr-1" />
-                    Hover to see params
-                  </div>
-                </div>
-              </button>
-              <!-- Tooltip with Teleport -->
-              <Teleport to="body">
-                <div
-                  v-if="tooltipVisible.large"
-                  :style="tooltipPosition.large"
-                  class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
-                >
-                  <div class="bg-surface-inverse text-white text-xs rounded-lg shadow-xl border border-border p-3 w-72 max-h-96 overflow-hidden">
-                    <div class="font-semibold mb-2 text-secondary-400">Large Scale Parameters (50+)</div>
-                    <div class="space-y-1 text-white/70">
-                      <div class="font-medium text-xs text-secondary-300 mt-2">Network:</div>
-                      <div>• rmem_max: 128MB, wmem_max: 128MB</div>
-                      <div>• backlog: 16384, BBR congestion</div>
-                      <div>• conntrack: 256K entries</div>
-                      <div class="font-medium text-xs text-secondary-300 mt-2">Memory:</div>
-                      <div>• swappiness: 1 (minimal)</div>
-                      <div>• min_free: 256MB</div>
-                      <div>• dirty_ratio: 10%, overcommit: 1</div>
-                      <div class="font-medium text-xs text-secondary-300 mt-2">Files:</div>
-                      <div>• file-max: 2M handles</div>
-                      <div>• inotify watches: 128K</div>
-                      <div class="font-medium text-xs text-secondary-300 mt-2">TCP:</div>
-                      <div>• fin_timeout: 10s (fastest)</div>
-                      <div>• keepalive: 30min, synack: 2</div>
-                    </div>
-                    <div class="mt-2 pt-2 border-t border-border text-center text-white/50">
-                      Maximum throughput
-                    </div>
-                  </div>
-                  <div class="w-3 h-3 bg-surface-inverse border-r border-b border-border transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
-                </div>
-              </Teleport>
-            </div>
+        <!-- Info Box -->
+        <div class="note">
+          <span class="ni">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 11v5M12 8h.01" />
+            </svg>
+          </span>
+          <div class="nb">
+            <b>Note.</b> Lower intervals provide better real-time visibility but increase database storage.
+            Recommended: 10s for production monitoring, 30–60s for long-term deployments.
           </div>
+        </div>
 
-          <!-- Expected Users Input with Stepper -->
-          <div class="bg-surface/50 rounded-lg p-4 border border-border">
-            <label class="block text-sm font-medium text-text-secondary mb-2">
-              Expected User Count
-            </label>
-            <NumberInput
-              v-model="expectedUserCount"
-              :min="1"
-              :step="10"
-              size="lg"
-              input-class="text-center font-semibold"
-            />
-            <p v-if="profileRecommendation" class="mt-2 text-xs text-center" :class="profileRecommendation.startsWith('⚠️') ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400'">
-              {{ profileRecommendation }}
-            </p>
-          </div>
-
-          <!-- Load Profile Button -->
+        <!-- Save Security Metrics Button -->
+        <div class="btnrow">
           <button
-            @click="loadProfileTemplate"
             type="button"
-            class="w-full inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 rounded-lg shadow-md hover:shadow-lg transition-all duration-200"
+            class="btn btn-primary btn-sm"
+            :disabled="isSavingMetrics"
+            @click="saveSecurityMetricsConfig"
           >
-            <ArrowDownTrayIcon class="h-5 w-5" />
-            Load Profile Template
-            <span class="px-2 py-0.5 text-xs font-medium bg-white/20 rounded-full">
-              50+ params
-            </span>
+            <svg v-if="!isSavingMetrics" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 13l4 4L19 7" /></svg>
+            {{ isSavingMetrics ? 'Saving...' : 'Save Security Metrics' }}
           </button>
         </div>
       </div>
+    </div>
 
-      <!-- Applied sysctl Parameters - Collapsible -->
-      <div class="border border-border rounded-xl overflow-hidden">
-        <!-- Header -->
-        <button
-          @click="sysctlExpanded = !sysctlExpanded"
-          class="w-full px-6 py-4 bg-surface-secondary flex items-center justify-between hover:bg-surface-hover transition-colors"
-        >
-          <div class="flex items-center space-x-3">
-            <component :is="sysctlExpanded ? ChevronDownIcon : ChevronRightIcon" class="h-5 w-5 text-text-tertiary" />
-            <h3 class="text-sm font-semibold text-text">
-              Applied sysctl Parameters
-            </h3>
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary-100 dark:bg-primary-900/40 text-primary-800 dark:text-primary-300">
-              {{ systemConfigData.sysctl.length }} parameters
-            </span>
+    <!-- Performance Profile Templates -->
+    <div class="pnl">
+      <div class="pnl-h">
+        <span class="pi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M13 2L4 13h6l-1 9 9-11h-6l1-9z" /></svg>
+        </span>
+        <div class="pt">
+          <b>Performance Profile Templates</b>
+          <span>Optimized sysctl parameters for different scales</span>
+        </div>
+      </div>
+      <div class="pnl-b">
+        <!-- Profile Cards Selection -->
+        <div class="scards">
+          <!-- Small Scale Card -->
+          <div
+            ref="smallScaleCard"
+            class="scard"
+            :class="{ on: selectedProfile === 'small_scale' }"
+            role="button"
+            tabindex="0"
+            @mouseenter="showTooltip('small')"
+            @mouseleave="hideTooltip('small')"
+            @click="selectedProfile = 'small_scale'; updateProfileRecommendation()"
+            @keydown.enter.prevent="selectedProfile = 'small_scale'; updateProfileRecommendation()"
+          >
+            <span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12l5 5L20 7" /></svg></span>
+            <div class="sk">Small</div>
+            <div class="sv">&lt;100</div>
+            <div class="sd">Users · hover for params</div>
+            <!-- Tooltip with Teleport -->
+            <Teleport to="body">
+              <div
+                v-if="tooltipVisible.small"
+                :style="tooltipPosition.small"
+                class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
+              >
+                <div class="bg-surface-inverse text-white text-xs rounded-lg shadow-xl border border-border p-3 w-72 max-h-96 overflow-hidden">
+                  <div class="font-semibold mb-2 text-info-400">Small Scale Parameters (50+)</div>
+                  <div class="space-y-1 text-white/70">
+                    <div class="font-medium text-xs text-info-300 mt-2">Network:</div>
+                    <div>• rmem_max: 32MB, wmem_max: 32MB</div>
+                    <div>• backlog: 4096, BBR congestion</div>
+                    <div>• conntrack: 64K entries</div>
+                    <div class="font-medium text-xs text-info-300 mt-2">Memory:</div>
+                    <div>• swappiness: 10, min_free: 64MB</div>
+                    <div>• dirty_ratio: 20%, overcommit: 0</div>
+                    <div class="font-medium text-xs text-info-300 mt-2">Files:</div>
+                    <div>• file-max: 200K handles</div>
+                    <div>• inotify watches: 8K</div>
+                    <div class="font-medium text-xs text-info-300 mt-2">Security:</div>
+                    <div>• syncookies, dmesg_restrict</div>
+                    <div>• kptr_restrict, rp_filter</div>
+                  </div>
+                  <div class="mt-2 pt-2 border-t border-border text-center text-white/50">
+                    Memory-friendly settings
+                  </div>
+                </div>
+                <div class="w-3 h-3 bg-surface-inverse border-r border-b border-border transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+              </div>
+            </Teleport>
           </div>
-          <div class="flex items-center space-x-2">
-            <button
-              v-if="systemConfigData.sysctl.length > 0"
-              @click.stop="clearSysctlParams"
-              type="button"
-              class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
-            >
-              Clear All
-            </button>
-            <button
-              @click.stop="addSysctlParam"
-              type="button"
-              class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 rounded-md transition-colors"
-            >
-              <PlusIcon class="h-4 w-4 mr-1" />
-              Add Parameter
-            </button>
-          </div>
-        </button>
 
-        <!-- Content -->
-        <div v-show="sysctlExpanded" class="px-6 py-4 space-y-2 bg-surface-primary">
+          <!-- Medium Scale Card -->
+          <div
+            ref="mediumScaleCard"
+            class="scard"
+            :class="{ on: selectedProfile === 'medium_scale' }"
+            role="button"
+            tabindex="0"
+            @mouseenter="showTooltip('medium')"
+            @mouseleave="hideTooltip('medium')"
+            @click="selectedProfile = 'medium_scale'; updateProfileRecommendation()"
+            @keydown.enter.prevent="selectedProfile = 'medium_scale'; updateProfileRecommendation()"
+          >
+            <span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12l5 5L20 7" /></svg></span>
+            <div class="sk">Medium</div>
+            <div class="sv">100-500</div>
+            <div class="sd">Users · hover for params</div>
+            <!-- Tooltip with Teleport -->
+            <Teleport to="body">
+              <div
+                v-if="tooltipVisible.medium"
+                :style="tooltipPosition.medium"
+                class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
+              >
+                <div class="bg-surface-inverse text-white text-xs rounded-lg shadow-xl border border-border p-3 w-72 max-h-96 overflow-hidden">
+                  <div class="font-semibold mb-2 text-primary-400">Medium Scale Parameters (50+)</div>
+                  <div class="space-y-1 text-white/70">
+                    <div class="font-medium text-xs text-primary-300 mt-2">Network:</div>
+                    <div>• rmem_max: 64MB, wmem_max: 64MB</div>
+                    <div>• backlog: 8192, BBR congestion</div>
+                    <div>• conntrack: 128K entries</div>
+                    <div class="font-medium text-xs text-primary-300 mt-2">Memory:</div>
+                    <div>• swappiness: 5, min_free: 128MB</div>
+                    <div>• dirty_ratio: 15%, overcommit: 1</div>
+                    <div class="font-medium text-xs text-primary-300 mt-2">Files:</div>
+                    <div>• file-max: 1M handles</div>
+                    <div>• inotify watches: 32K</div>
+                    <div class="font-medium text-xs text-primary-300 mt-2">TCP:</div>
+                    <div>• fin_timeout: 15s (faster)</div>
+                    <div>• keepalive: 1h, synack: 3</div>
+                  </div>
+                  <div class="mt-2 pt-2 border-t border-border text-center text-white/50">
+                    Balanced performance
+                  </div>
+                </div>
+                <div class="w-3 h-3 bg-surface-inverse border-r border-b border-border transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+              </div>
+            </Teleport>
+          </div>
+
+          <!-- Large Scale Card -->
+          <div
+            ref="largeScaleCard"
+            class="scard"
+            :class="{ on: selectedProfile === 'large_scale' }"
+            role="button"
+            tabindex="0"
+            @mouseenter="showTooltip('large')"
+            @mouseleave="hideTooltip('large')"
+            @click="selectedProfile = 'large_scale'; updateProfileRecommendation()"
+            @keydown.enter.prevent="selectedProfile = 'large_scale'; updateProfileRecommendation()"
+          >
+            <span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12l5 5L20 7" /></svg></span>
+            <div class="sk">Large</div>
+            <div class="sv">500+</div>
+            <div class="sd">Users · hover for params</div>
+            <!-- Tooltip with Teleport -->
+            <Teleport to="body">
+              <div
+                v-if="tooltipVisible.large"
+                :style="tooltipPosition.large"
+                class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
+              >
+                <div class="bg-surface-inverse text-white text-xs rounded-lg shadow-xl border border-border p-3 w-72 max-h-96 overflow-hidden">
+                  <div class="font-semibold mb-2 text-secondary-400">Large Scale Parameters (50+)</div>
+                  <div class="space-y-1 text-white/70">
+                    <div class="font-medium text-xs text-secondary-300 mt-2">Network:</div>
+                    <div>• rmem_max: 128MB, wmem_max: 128MB</div>
+                    <div>• backlog: 16384, BBR congestion</div>
+                    <div>• conntrack: 256K entries</div>
+                    <div class="font-medium text-xs text-secondary-300 mt-2">Memory:</div>
+                    <div>• swappiness: 1 (minimal)</div>
+                    <div>• min_free: 256MB</div>
+                    <div>• dirty_ratio: 10%, overcommit: 1</div>
+                    <div class="font-medium text-xs text-secondary-300 mt-2">Files:</div>
+                    <div>• file-max: 2M handles</div>
+                    <div>• inotify watches: 128K</div>
+                    <div class="font-medium text-xs text-secondary-300 mt-2">TCP:</div>
+                    <div>• fin_timeout: 10s (fastest)</div>
+                    <div>• keepalive: 30min, synack: 2</div>
+                  </div>
+                  <div class="mt-2 pt-2 border-t border-border text-center text-white/50">
+                    Maximum throughput
+                  </div>
+                </div>
+                <div class="w-3 h-3 bg-surface-inverse border-r border-b border-border transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+              </div>
+            </Teleport>
+          </div>
+        </div>
+
+        <!-- Expected Users Input with Stepper -->
+        <div class="fld" style="max-width:380px">
+          <label class="fl">Expected User Count</label>
+          <NumberInput
+            v-model="expectedUserCount"
+            :min="1"
+            :step="10"
+            size="lg"
+          />
+          <div v-if="profileRecommendation" class="fh">
+            <span class="teal">{{ profileRecommendation }}</span>
+          </div>
+        </div>
+
+        <!-- Load Profile Button -->
+        <div class="btnrow">
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            @click="loadProfileTemplate"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16" /></svg>
+            Load Profile Template (50+ params)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Applied sysctl Parameters -->
+    <div class="pnl">
+      <div class="pnl-h">
+        <span class="pi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M8 13h8M8 16h5" /></svg>
+        </span>
+        <div class="pt">
+          <b>Applied sysctl Parameters</b>
+          <span>{{ systemConfigData.sysctl.length }} parameters currently applied</span>
+        </div>
+        <div class="ph-act">
+          <span v-if="sysctlOkCount + sysctlFailCount > 0" class="sx-foot">
+            <b>{{ sysctlOkCount }}</b> ok · <b style="color:var(--danger-fg)">{{ sysctlFailCount }}</b> failed
+          </span>
+          <button type="button" class="addbtn" @click="addSysctlParam">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" /></svg>
+            Add Parameter
+          </button>
+          <button
+            v-if="systemConfigData.sysctl.length > 0"
+            type="button"
+            class="addbtn"
+            style="color:var(--fg-3)"
+            @click="clearSysctlParams"
+          >
+            Clear All
+          </button>
+        </div>
+      </div>
+      <div class="pnl-b">
+        <div class="sx">
           <div
             v-for="(param, index) in systemConfigData.sysctl"
             :key="index"
-            class="flex items-center space-x-2 group"
+            class="sx-row"
           >
             <input
               v-model="param.key"
+              class="sx-k"
               type="text"
               placeholder="net.ipv4.ip_forward"
-              class="flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
             />
             <input
               v-model="param.value"
+              class="sx-v"
               type="text"
               placeholder="1"
-              class="w-40 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
             />
             <!-- Status Badge -->
-            <div v-if="parameterStatus[param.key]" class="flex items-center min-w-[80px]">
-              <!-- Success Badge -->
-              <div v-if="parameterStatus[param.key].status === 'success'"
-                   class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-success-100 dark:bg-success-900/40 text-primary-800 dark:text-primary-300 text-xs font-medium"
-                   title="Applied successfully">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                </svg>
-                <span>OK</span>
-              </div>
-              <!-- Failed Badge with Tooltip -->
-              <div v-else-if="parameterStatus[param.key].status === 'failed'"
-                   class="relative inline-block">
-                <div class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-error-100 dark:bg-error-900/40 text-primary-800 dark:text-primary-300 text-xs font-medium cursor-help"
-                     @mouseenter="showErrorTooltip(param.key)"
-                     @mouseleave="hideErrorTooltip(param.key)">
-                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <span
+              v-if="parameterStatus[param.key] && parameterStatus[param.key].status === 'success'"
+              class="sx-st ok"
+              title="Applied successfully"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12l5 5L20 7" /></svg>
+              OK
+            </span>
+            <span
+              v-else-if="parameterStatus[param.key] && parameterStatus[param.key].status === 'failed'"
+              class="sx-st fail"
+              style="position:relative;cursor:help"
+              @mouseenter="showErrorTooltip(param.key)"
+              @mouseleave="hideErrorTooltip(param.key)"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 16H3z" /></svg>
+              Failed
+              <!-- Error Tooltip -->
+              <span
+                v-if="errorTooltipVisible[param.key] && parameterStatus[param.key].error"
+                class="absolute right-0 bottom-full mb-2 z-[9999] w-80 px-3 py-2.5 text-left text-xs text-white bg-text dark:bg-surface-tertiary rounded-lg shadow-xl border border-border-secondary pointer-events-none normal-case"
+                style="font-family:inherit"
+              >
+                <span class="font-semibold mb-1.5 text-error-400 flex items-center gap-1.5">
+                  <!-- Lock Icon -->
+                  <svg v-if="parameterStatus[param.key].icon === 'lock'" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                  </svg>
+                  <!-- Warning Icon -->
+                  <svg v-else-if="parameterStatus[param.key].icon === 'warning'" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                   </svg>
-                  <span>Failed</span>
-                </div>
-                <!-- Error Tooltip -->
-                <div v-if="errorTooltipVisible[param.key] && parameterStatus[param.key].error"
-                     class="absolute right-0 bottom-full mb-2 z-[9999] w-80 px-3 py-2.5 text-xs text-white bg-text dark:bg-surface-tertiary rounded-lg shadow-xl border border-border-secondary pointer-events-none">
-                  <div class="font-semibold mb-1.5 text-error-400 flex items-center gap-1.5">
-                    <!-- Lock Icon -->
-                    <svg v-if="parameterStatus[param.key].icon === 'lock'" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                    </svg>
-                    <!-- Warning Icon -->
-                    <svg v-else-if="parameterStatus[param.key].icon === 'warning'" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                    </svg>
-                    <!-- Error Icon -->
-                    <svg v-else-if="parameterStatus[param.key].icon === 'error'" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <!-- Default Exclamation Icon -->
-                    <svg v-else class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span>Failed to apply parameter</span>
-                  </div>
-                  <div class="text-white/70 leading-relaxed">{{ parameterStatus[param.key].error }}</div>
-                  <div class="absolute right-6 top-full w-2 h-2 bg-surface-inverse border-r border-b border-border transform rotate-45"></div>
-                </div>
-              </div>
-            </div>
-            <div v-else class="min-w-[80px]"></div>
+                  <!-- Error Icon -->
+                  <svg v-else-if="parameterStatus[param.key].icon === 'error'" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <!-- Default Exclamation Icon -->
+                  <svg v-else class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span>Failed to apply parameter</span>
+                </span>
+                <span class="block text-white/70 leading-relaxed">{{ parameterStatus[param.key].error }}</span>
+                <span class="absolute right-6 top-full w-2 h-2 bg-surface-inverse border-r border-b border-border transform rotate-45"></span>
+              </span>
+            </span>
+            <span v-else class="sx-st"></span>
             <AppTooltip text="Remove parameter">
-            <button
-              @click="removeSysctlParam(index)"
-              type="button"
-              class="p-2 text-text-tertiary hover:text-error-600 dark:hover:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
-             
-            >
-              <XMarkIcon class="h-5 w-5" />
-            </button>
+              <button type="button" class="sx-x" @click="removeSysctlParam(index)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
             </AppTooltip>
           </div>
-          <p v-if="systemConfigData.sysctl.length === 0" class="text-sm text-text-tertiary italic text-center py-4">
+          <p v-if="systemConfigData.sysctl.length === 0" class="sx-more">
             No sysctl parameters configured. Select a profile template above or add parameters manually.
           </p>
         </div>
-      </div>
 
-      <!-- Save Button -->
-      <div class="flex justify-end space-x-3">
-        <button
-          @click="resetConfiguration"
-          type="button"
-          class="px-4 py-2 border border-border rounded-lg text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover transition-colors"
-        >
-          Reset
-        </button>
-        <button
-          @click="saveConfiguration"
-          :disabled="isSaving"
-          type="button"
-          class="inline-flex items-center px-6 py-2 border border-transparent rounded-lg text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-        >
-          <ArrowUpTrayIcon v-if="!isSaving" class="h-5 w-5 mr-2" />
-          <svg v-else class="animate-spin h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
-          {{ isSaving ? 'Saving...' : 'Save Configuration' }}
-        </button>
+        <!-- Save / Reset Buttons -->
+        <div class="btnrow">
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            @click="resetConfiguration"
+          >
+            Reset
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            :disabled="isSaving"
+            @click="saveConfiguration"
+          >
+            <svg v-if="!isSaving" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21V9m0 0l-4 4m4-4l4 4M4 5h16" /></svg>
+            {{ isSaving ? 'Saving...' : 'Save Configuration' }}
+          </button>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, Teleport } from 'vue'
-import {
-  CheckCircleIcon,
-  InformationCircleIcon,
-  ArrowDownTrayIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  PlusIcon,
-  XMarkIcon,
-  ArrowUpTrayIcon
-} from '@heroicons/vue/24/outline'
+import { ref, computed, watch, onMounted, Teleport } from 'vue'
 import { apiRequest } from '@/config/api.js'
 import { SYSCTL_PROFILES, getRecommendedProfile, profileToSysctlArray } from '@/config/sysctlProfiles.js'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
@@ -709,6 +525,14 @@ const activeProfile = ref<string | null>(null)
 const appliedStatus = ref<any>(null)
 const parameterStatus = ref<Record<string, { status: 'success' | 'failed', error?: string, icon?: string }>>({})
 const errorTooltipVisible = ref<Record<string, boolean>>({})
+
+// Applied-parameter status counts (sx-foot)
+const sysctlOkCount = computed(() =>
+  Object.values(parameterStatus.value).filter(s => s.status === 'success').length
+)
+const sysctlFailCount = computed(() =>
+  Object.values(parameterStatus.value).filter(s => s.status === 'failed').length
+)
 
 // Tooltip position calculation
 const calculateTooltipPosition = (cardRef: any) => {

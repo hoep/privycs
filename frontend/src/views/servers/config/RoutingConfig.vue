@@ -1,169 +1,171 @@
 <template>
-  <div class="space-y-6">
+  <div>
     <!-- ============================================================ -->
     <!-- Header                                                       -->
     <!-- ============================================================ -->
-    <div class="card p-6">
-      <div class="flex items-start justify-between gap-4">
-        <div>
-          <h2 class="text-2xl font-bold text-text">IP Rules (Policy Routing)</h2>
-          <p class="mt-2 text-sm text-text-secondary">
-            Per-agent <code class="font-mono text-xs bg-surface-secondary px-1.5 py-0.5 rounded">ip rule</code>
-            entries control which routing table the kernel consults for a packet.
-            Use them for source-based routing, fwmark-based diversion, or to blackhole
-            specific traffic without touching the main route table.
-          </p>
-          <p class="mt-2 text-xs text-text-tertiary">
-            Privycs claims priority range <span class="font-mono">1..32765</span>.
-            Slots <span class="font-mono">0</span>, <span class="font-mono">32766</span>,
-            <span class="font-mono">32767</span> are kernel-managed and never touched.
-          </p>
+    <div class="sec-head">
+      <h2>IP Rules (Policy Routing)</h2>
+      <p>Per-agent ip rule entries control which routing table the kernel consults for a packet.</p>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- Rules panel                                                  -->
+    <!-- ============================================================ -->
+    <div class="pnl">
+      <div class="pnl-h">
+        <span class="pi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 4v5c0 4.5-3 7.5-8 9-5-1.5-8-4.5-8-9V7z"/></svg>
+        </span>
+        <div class="pt">
+          <b>IP Rules (Policy Routing)</b>
+          <span>Source-based routing, fwmark diversion, or blackhole specific traffic</span>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="ph-act">
           <button
             type="button"
             @click="refreshRules"
             :disabled="loading"
-            class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-text hover:bg-surface-hover disabled:opacity-50"
+            class="btn btn-ghost btn-sm"
+            style="opacity:1"
+            :style="loading ? 'opacity:.5' : ''"
           >
             <ArrowPathIcon :class="['h-4 w-4', loading && 'animate-spin']" />
             Refresh
           </button>
           <AppTooltip text="Push all enabled rules to the agent now">
-          <button
-            type="button"
-            @click="triggerSync"
-            :disabled="syncing"
-            class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-text hover:bg-surface-hover disabled:opacity-50"
-           
-          >
-            <CloudArrowUpIcon :class="['h-4 w-4', syncing && 'animate-pulse']" />
-            Sync Now
-          </button>
+            <button
+              type="button"
+              @click="triggerSync"
+              :disabled="syncing"
+              class="btn btn-ghost btn-sm"
+              :style="syncing ? 'opacity:.5' : ''"
+            >
+              <CloudArrowUpIcon :class="['h-4 w-4', syncing && 'animate-pulse']" />
+              Sync Now
+            </button>
           </AppTooltip>
           <button
             type="button"
             @click="openCreateModal"
-            class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700"
+            class="btn btn-primary btn-sm"
           >
             <PlusIcon class="h-4 w-4" />
             Add Rule
           </button>
         </div>
       </div>
-    </div>
-
-    <!-- ============================================================ -->
-    <!-- Rules table / empty state                                    -->
-    <!-- ============================================================ -->
-    <div class="card overflow-hidden">
-      <div v-if="loading && rules.length === 0" class="p-12 text-center">
-        <div class="inline-block animate-spin rounded-full h-8 w-8 border-2 border-primary-500 border-t-transparent"></div>
-        <p class="mt-3 text-sm text-text-secondary">Loading IP rules...</p>
-      </div>
-
-      <div v-else-if="rules.length === 0" class="p-12 text-center">
-        <ShieldCheckIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-        <h3 class="mt-3 text-base font-medium text-text">No IP rules configured</h3>
-        <p class="mt-1 text-sm text-text-secondary max-w-md mx-auto">
-          The kernel will use only its default routing tables. Add a rule when you
-          need source-based routing, fwmark diversion, or selective traffic blackholing.
-        </p>
-        <button
-          type="button"
-          @click="openCreateModal"
-          class="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700"
+      <div class="pnl-b">
+        <div
+          style="font-size:12.5px;color:var(--fg-3);margin-bottom:18px;line-height:1.5"
         >
-          <PlusIcon class="h-4 w-4" />
-          Add Your First Rule
-        </button>
-      </div>
+          Privycs claims priority range
+          <code style="font-family:var(--mono);color:var(--teal)">1..32765</code>.
+          Slots 0, 32766, 32767 are kernel-managed and never touched.
+        </div>
 
-      <table v-else class="min-w-full divide-y divide-border">
-        <thead class="bg-surface-secondary">
-          <tr>
-            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-text-secondary">Priority</th>
-            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-text-secondary">Name</th>
-            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-text-secondary">Selectors</th>
-            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-text-secondary">Action</th>
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-text-secondary">Enabled</th>
-            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-text-secondary">Actions</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-border">
-          <tr
-            v-for="rule in sortedRules"
-            :key="rule.id"
-            :class="!rule.enabled && 'opacity-60'"
+        <!-- Loading -->
+        <div v-if="loading && rules.length === 0" style="text-align:center;padding:40px 20px">
+          <div class="animate-spin" style="display:inline-block;width:32px;height:32px;border:2px solid var(--teal);border-top-color:transparent;border-radius:50%"></div>
+          <p style="margin-top:12px;font-size:13px;color:var(--fg-3)">Loading IP rules...</p>
+        </div>
+
+        <!-- Empty state -->
+        <div v-else-if="rules.length === 0" class="empty2">
+          <div class="ei">
+            <ShieldCheckIcon style="width:26px;height:26px" />
+          </div>
+          <h3>No IP rules configured</h3>
+          <p>
+            The kernel will use only its default routing tables. Add a rule when you
+            need source-based routing, fwmark diversion, or selective traffic blackholing.
+          </p>
+          <button
+            type="button"
+            @click="openCreateModal"
+            class="btn btn-primary btn-sm"
           >
-            <td class="px-4 py-3 text-sm font-mono text-text whitespace-nowrap">{{ rule.priority }}</td>
-            <td class="px-4 py-3 text-sm">
-              <div class="font-medium text-text">{{ rule.rule_name }}</div>
-              <div v-if="rule.description" class="text-xs text-text-tertiary mt-0.5">{{ rule.description }}</div>
-            </td>
-            <td class="px-4 py-3 text-sm">
-              <div class="flex flex-wrap gap-1.5">
-                <span v-if="rule.from_cidr" class="inline-flex items-center gap-1 rounded bg-surface-secondary px-2 py-0.5 text-xs font-mono text-text">
-                  <span class="text-text-tertiary">from</span> {{ rule.from_cidr }}
+            <PlusIcon class="h-4 w-4" />
+            Add Your First Rule
+          </button>
+        </div>
+
+        <!-- Rules table -->
+        <table v-else class="tbl">
+          <thead>
+            <tr>
+              <th>Priority</th>
+              <th>Name</th>
+              <th>Selectors</th>
+              <th>Action</th>
+              <th style="text-align:center">Enabled</th>
+              <th style="text-align:right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="rule in sortedRules"
+              :key="rule.id"
+              :style="!rule.enabled ? 'opacity:.55' : ''"
+            >
+              <td class="ip" style="white-space:nowrap">{{ rule.priority }}</td>
+              <td>
+                <div style="font-weight:600;color:var(--fg)">{{ rule.rule_name }}</div>
+                <div v-if="rule.description" style="font-size:11.5px;color:var(--fg-4);margin-top:2px">{{ rule.description }}</div>
+              </td>
+              <td>
+                <div style="display:flex;flex-wrap:wrap;gap:6px">
+                  <span v-if="rule.from_cidr" class="pill off">
+                    <span style="color:var(--fg-4)">from</span> {{ rule.from_cidr }}
+                  </span>
+                  <span v-if="rule.to_cidr" class="pill off">
+                    <span style="color:var(--fg-4)">to</span> {{ rule.to_cidr }}
+                  </span>
+                  <span v-if="rule.fwmark !== undefined && rule.fwmark !== null" class="pill off">
+                    <span style="color:var(--fg-4)">fwmark</span> {{ formatFwmark(rule.fwmark, rule.fwmask) }}
+                  </span>
+                </div>
+              </td>
+              <td>
+                <span class="pill" :class="actionPillClass(rule.action)">
+                  {{ rule.action }}
+                  <template v-if="rule.action === 'lookup' && rule.table_id !== undefined && rule.table_id !== null">
+                    &nbsp;{{ rule.table_id }}
+                  </template>
                 </span>
-                <span v-if="rule.to_cidr" class="inline-flex items-center gap-1 rounded bg-surface-secondary px-2 py-0.5 text-xs font-mono text-text">
-                  <span class="text-text-tertiary">to</span> {{ rule.to_cidr }}
-                </span>
-                <span v-if="rule.fwmark !== undefined && rule.fwmark !== null" class="inline-flex items-center gap-1 rounded bg-surface-secondary px-2 py-0.5 text-xs font-mono text-text">
-                  <span class="text-text-tertiary">fwmark</span> {{ formatFwmark(rule.fwmark, rule.fwmask) }}
-                </span>
-              </div>
-            </td>
-            <td class="px-4 py-3 text-sm">
-              <span :class="['inline-flex items-center rounded px-2 py-0.5 text-xs font-medium font-mono', actionBadgeClass(rule.action)]">
-                {{ rule.action }}
-                <template v-if="rule.action === 'lookup' && rule.table_id !== undefined && rule.table_id !== null">
-                  &nbsp;{{ rule.table_id }}
-                </template>
-              </span>
-            </td>
-            <td class="px-4 py-3 text-center">
-              <Switch
-                :model-value="rule.enabled"
-                @update:model-value="toggleEnabled(rule)"
-                :class="[
-                  rule.enabled ? 'bg-primary-600' : 'bg-surface-tertiary',
-                  'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500/40'
-                ]"
-              >
-                <span
-                  :class="[
-                    rule.enabled ? 'translate-x-4' : 'translate-x-0',
-                    'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition'
-                  ]"
+              </td>
+              <td style="text-align:center">
+                <AppSwitch
+                  :model-value="rule.enabled"
+                  size="md"
+                  @update:model-value="toggleEnabled(rule)"
                 />
-              </Switch>
-            </td>
-            <td class="px-4 py-3 text-right space-x-1">
-              <AppTooltip text="Edit">
-              <button
-                type="button"
-                @click="openEditModal(rule)"
-                class="inline-flex items-center rounded p-1.5 text-text-secondary hover:bg-surface-hover hover:text-text"
-               
-              >
-                <PencilIcon class="h-4 w-4" />
-              </button>
-              </AppTooltip>
-              <AppTooltip text="Delete">
-              <button
-                type="button"
-                @click="confirmDelete(rule)"
-                class="inline-flex items-center rounded p-1.5 text-text-secondary hover:bg-surface-hover hover:text-error-600"
-               
-              >
-                <TrashIcon class="h-4 w-4" />
-              </button>
-              </AppTooltip>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+              </td>
+              <td style="text-align:right;white-space:nowrap">
+                <AppTooltip text="Edit">
+                  <button
+                    type="button"
+                    @click="openEditModal(rule)"
+                    class="btn btn-ghost btn-sm"
+                    style="padding:6px"
+                  >
+                    <PencilIcon class="h-4 w-4" />
+                  </button>
+                </AppTooltip>
+                <AppTooltip text="Delete">
+                  <button
+                    type="button"
+                    @click="confirmDelete(rule)"
+                    class="btn btn-ghost btn-sm"
+                    style="padding:6px;color:var(--danger-fg)"
+                  >
+                    <TrashIcon class="h-4 w-4" />
+                  </button>
+                </AppTooltip>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <!-- ============================================================ -->
@@ -180,7 +182,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/40 backdrop-blur-sm" />
+          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-30 overflow-y-auto">
@@ -194,93 +196,97 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-2xl rounded-xl bg-surface shadow-xl ring-1 ring-border">
+              <DialogPanel
+                class="cfg-scope relative w-full max-w-2xl rounded-xl shadow-xl transition-all"
+                style="background:var(--card);border:1px solid var(--line)"
+              >
                 <form @submit.prevent="submitForm">
-                  <div class="px-6 py-4 border-b border-border">
-                    <DialogTitle class="text-lg font-semibold text-text">
+                  <div style="padding:16px 22px;border-bottom:1px solid var(--line)">
+                    <DialogTitle as="h3" style="font-size:16px;font-weight:700;color:var(--fg)">
                       {{ editingRule ? 'Edit IP Rule' : 'Add IP Rule' }}
                     </DialogTitle>
                   </div>
 
-                  <div class="px-6 py-4 space-y-5">
-                    <!-- Name + Description -->
-                    <div>
-                      <label class="block text-sm font-medium text-text-secondary mb-1.5">
-                        Name <span class="text-error-500">*</span>
-                      </label>
+                  <div style="padding:18px 22px">
+                    <!-- Name -->
+                    <div class="fld">
+                      <label class="fl">Name <span style="color:var(--danger-fg)">*</span></label>
                       <input
                         v-model="form.rule_name"
                         type="text"
                         required
                         maxlength="100"
                         placeholder="e.g. route-marketing-to-secondary-isp"
-                        class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500"
+                        class="inp"
                       />
                     </div>
 
-                    <div>
-                      <label class="block text-sm font-medium text-text-secondary mb-1.5">
-                        Description
-                      </label>
+                    <!-- Description -->
+                    <div class="fld">
+                      <label class="fl">Description <span class="opt">(optional)</span></label>
                       <textarea
                         v-model="form.description"
                         rows="2"
                         placeholder="Why does this rule exist? (helps your future self)"
-                        class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500"
+                        class="inp"
+                        style="resize:vertical"
                       ></textarea>
                     </div>
 
                     <!-- Selectors -->
-                    <div class="rounded-lg border border-border bg-surface-secondary/40 p-4 space-y-3">
-                      <div class="text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                        Selectors <span class="text-text-tertiary normal-case font-normal">— at least one required</span>
-                      </div>
-                      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div>
-                          <label class="block text-xs text-text-secondary mb-1">From CIDR</label>
+                    <div
+                      class="fld"
+                      style="border:1px solid var(--line);background:var(--surface-2);border-radius:11px;padding:14px"
+                    >
+                      <label class="fl" style="margin-bottom:11px">
+                        Selectors <span class="opt">— at least one required</span>
+                      </label>
+                      <div class="row2">
+                        <div class="fld" style="margin-bottom:0">
+                          <label class="fl">From CIDR <span class="opt">(optional)</span></label>
                           <input
                             v-model="form.from_cidr"
                             type="text"
                             placeholder="10.0.0.0/24"
-                            class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500"
+                            class="inp mono"
                           />
                         </div>
-                        <div>
-                          <label class="block text-xs text-text-secondary mb-1">To CIDR</label>
+                        <div class="fld" style="margin-bottom:0">
+                          <label class="fl">To CIDR <span class="opt">(optional)</span></label>
                           <input
                             v-model="form.to_cidr"
                             type="text"
                             placeholder="192.168.5.0/24"
-                            class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500"
+                            class="inp mono"
                           />
                         </div>
-                        <div>
-                          <label class="block text-xs text-text-secondary mb-1">fwmark (decimal or 0x-hex)</label>
+                        <div class="fld" style="margin-bottom:0">
+                          <label class="fl">fwmark <span class="opt">(decimal or 0x-hex)</span></label>
                           <input
                             v-model="form.fwmark"
                             type="text"
                             placeholder="0x1 or 1"
-                            class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500"
+                            class="inp mono"
                           />
                         </div>
-                        <div>
-                          <label class="block text-xs text-text-secondary mb-1">fwmask (optional)</label>
+                        <div class="fld" style="margin-bottom:0">
+                          <label class="fl">fwmask <span class="opt">(optional)</span></label>
                           <input
                             v-model="form.fwmask"
                             type="text"
                             placeholder="0xffffffff"
-                            class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500"
+                            class="inp mono"
                           />
                         </div>
                       </div>
                     </div>
 
                     <!-- Priority + action -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div>
-                        <label class="block text-sm font-medium text-text-secondary mb-1.5">
-                          Priority <span class="text-error-500">*</span>
-                          <span class="text-xs text-text-tertiary font-normal ml-1">(1–32765, lower = higher precedence)</span>
+                    <div class="row2">
+                      <div class="fld">
+                        <label class="fl">
+                          Priority <span style="color:var(--danger-fg)">*</span>
+                          <span class="opt">(1–32765, lower = higher precedence)</span>
                         </label>
                         <NumberInput
                           v-model="form.priority"
@@ -289,35 +295,21 @@
                           input-class="font-mono"
                         />
                       </div>
-                      <div>
-                        <label class="block text-sm font-medium text-text-secondary mb-1.5">
-                          Action <span class="text-error-500">*</span>
-                        </label>
-                        <Listbox v-model="form.action">
-                          <div class="relative">
-                            <ListboxButton class="w-full inline-flex justify-between items-center rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500/30">
-                              <span class="font-mono">{{ form.action }}</span>
-                              <ChevronUpDownIcon class="h-4 w-4 text-text-tertiary" />
-                            </ListboxButton>
-                            <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                              <ListboxOptions class="absolute z-10 mt-1 w-full overflow-auto rounded-lg bg-surface py-1 text-sm shadow-lg ring-1 ring-border">
-                                <ListboxOption v-for="opt in actionOptions" :key="opt" v-slot="{ active, selected }" :value="opt" as="template">
-                                  <li :class="[active ? 'bg-surface-hover' : '', 'cursor-pointer select-none px-3 py-1.5 font-mono text-text']">
-                                    <span :class="selected && 'font-semibold'">{{ opt }}</span>
-                                  </li>
-                                </ListboxOption>
-                              </ListboxOptions>
-                            </transition>
-                          </div>
-                        </Listbox>
+                      <div class="fld">
+                        <label class="fl">Action <span style="color:var(--danger-fg)">*</span></label>
+                        <AppListbox
+                          v-model="form.action"
+                          :options="actionListboxOptions"
+                          placeholder="Select action"
+                        />
                       </div>
                     </div>
 
                     <!-- Table ID (lookup only) -->
-                    <div v-if="form.action === 'lookup'">
-                      <label class="block text-sm font-medium text-text-secondary mb-1.5">
-                        Routing Table ID <span class="text-error-500">*</span>
-                        <span class="text-xs text-text-tertiary font-normal ml-1">(0–252)</span>
+                    <div v-if="form.action === 'lookup'" class="fld">
+                      <label class="fl">
+                        Routing Table ID <span style="color:var(--danger-fg)">*</span>
+                        <span class="opt">(0–252)</span>
                       </label>
                       <NumberInput
                         v-model="form.table_id"
@@ -328,45 +320,44 @@
                     </div>
 
                     <!-- Enabled -->
-                    <div class="flex items-center gap-3 pt-1">
-                      <Switch
+                    <div class="fld" style="margin-bottom:0">
+                      <AppSwitch
                         v-model="form.enabled"
-                        :class="[
-                          form.enabled ? 'bg-primary-600' : 'bg-surface-tertiary',
-                          'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500/40'
-                        ]"
-                      >
-                        <span
-                          :class="[
-                            form.enabled ? 'translate-x-4' : 'translate-x-0',
-                            'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition'
-                          ]"
-                        />
-                      </Switch>
-                      <label class="text-sm text-text">
-                        Enabled
-                        <span class="block text-xs text-text-tertiary">Disabled rules stay in the database but are not pushed to the kernel.</span>
-                      </label>
+                        size="md"
+                        label="Enabled"
+                        description="Disabled rules stay in the database but are not pushed to the kernel."
+                      />
                     </div>
 
                     <!-- Error banner -->
-                    <div v-if="formError" class="rounded-lg border border-error-500/40 bg-error-500/10 px-3 py-2 text-sm text-error-600 dark:text-error-400">
-                      {{ formError }}
+                    <div
+                      v-if="formError"
+                      class="note amber"
+                      style="margin-top:14px;margin-bottom:0"
+                    >
+                      <span class="ni">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>
+                      </span>
+                      <div class="nb">{{ formError }}</div>
                     </div>
                   </div>
 
-                  <div class="px-6 py-4 border-t border-border flex justify-end gap-2 bg-surface-secondary/40">
+                  <div
+                    class="btnrow"
+                    style="padding:14px 22px;border-top:1px solid var(--line);background:var(--surface-2);margin-top:0"
+                  >
                     <button
                       type="button"
                       @click="modalOpen = false"
-                      class="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-text hover:bg-surface-hover"
+                      class="btn btn-ghost btn-sm"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       :disabled="submitting"
-                      class="rounded-lg bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50"
+                      class="btn btn-primary btn-sm"
+                      :style="submitting ? 'opacity:.5' : ''"
                     >
                       {{ submitting ? 'Saving…' : (editingRule ? 'Save Changes' : 'Create Rule') }}
                     </button>
@@ -385,25 +376,31 @@
     <TransitionRoot as="template" :show="deleteOpen">
       <Dialog as="div" class="relative z-30" @close="deleteOpen = false">
         <TransitionChild as="template" enter="ease-out duration-200" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-150" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-black/40 backdrop-blur-sm" />
+          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
         </TransitionChild>
         <div class="fixed inset-0 z-30 overflow-y-auto">
           <div class="flex min-h-full items-center justify-center p-4">
             <TransitionChild as="template" enter="ease-out duration-200" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100" leave="ease-in duration-150" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95">
-              <DialogPanel class="w-full max-w-md rounded-xl bg-surface shadow-xl ring-1 ring-border">
-                <div class="px-6 py-4 border-b border-border">
-                  <DialogTitle class="text-lg font-semibold text-text">Delete IP rule?</DialogTitle>
+              <DialogPanel
+                class="cfg-scope relative w-full max-w-md overflow-hidden rounded-xl shadow-xl transition-all"
+                style="background:var(--card);border:1px solid var(--line)"
+              >
+                <div style="padding:16px 22px;border-bottom:1px solid var(--line)">
+                  <DialogTitle as="h3" style="font-size:16px;font-weight:700;color:var(--fg)">Delete IP rule?</DialogTitle>
                 </div>
-                <div class="px-6 py-4">
-                  <p class="text-sm text-text-secondary">
-                    Rule <span class="font-mono font-semibold text-text">{{ deleteTarget?.rule_name }}</span>
-                    (priority <span class="font-mono">{{ deleteTarget?.priority }}</span>) will be removed
+                <div style="padding:18px 22px">
+                  <p style="font-size:13px;color:var(--fg-3);line-height:1.5">
+                    Rule <span class="mono" style="font-weight:600;color:var(--fg)">{{ deleteTarget?.rule_name }}</span>
+                    (priority <span class="mono" style="color:var(--fg-2)">{{ deleteTarget?.priority }}</span>) will be removed
                     from the database and the agent's kernel. This cannot be undone.
                   </p>
                 </div>
-                <div class="px-6 py-4 border-t border-border flex justify-end gap-2 bg-surface-secondary/40">
-                  <button type="button" @click="deleteOpen = false" class="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-text hover:bg-surface-hover">Cancel</button>
-                  <button type="button" @click="executeDelete" class="rounded-lg bg-error-600 px-3 py-2 text-sm font-medium text-white hover:bg-error-700">Delete</button>
+                <div
+                  class="btnrow"
+                  style="padding:14px 22px;border-top:1px solid var(--line);background:var(--surface-2);margin-top:0"
+                >
+                  <button type="button" @click="deleteOpen = false" class="btn btn-ghost btn-sm">Cancel</button>
+                  <button type="button" @click="executeDelete" class="btn btn-sm" style="color:#fff;background:var(--danger-fg);border-color:var(--danger-fg)">Delete</button>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -417,17 +414,17 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import {
-  Switch,
-  Listbox, ListboxButton, ListboxOption, ListboxOptions,
   Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot,
 } from '@headlessui/vue'
 import {
   PlusIcon, PencilIcon, TrashIcon,
-  ArrowPathIcon, CloudArrowUpIcon, ChevronUpDownIcon, ShieldCheckIcon,
+  ArrowPathIcon, CloudArrowUpIcon, ShieldCheckIcon,
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 
 const props = defineProps<{
@@ -468,6 +465,9 @@ interface RuleForm {
 }
 
 const actionOptions: IPRule['action'][] = ['lookup', 'blackhole', 'unreachable', 'prohibit']
+
+// AppListbox expects {value,label} objects.
+const actionListboxOptions = actionOptions.map(a => ({ value: a, label: a }))
 
 // ----------------------------------------------------------------------
 // State
@@ -688,12 +688,13 @@ function formatFwmark(mark: number | null | undefined, mask: number | null | und
   return `${m}/0x${mask.toString(16)}`
 }
 
-function actionBadgeClass(action: IPRule['action']): string {
+// actionPillClass maps a rule action to a console-kit `.pill` variant.
+function actionPillClass(action: IPRule['action']): string {
   switch (action) {
-    case 'lookup':      return 'bg-info-100 text-info-800 dark:bg-info-900/40 dark:text-info-200'
-    case 'blackhole':   return 'bg-surface-tertiary text-text'
-    case 'unreachable': return 'bg-warning-100 text-warning-800 dark:bg-warning-900/40 dark:text-warning-200'
-    case 'prohibit':    return 'bg-error-100 text-error-800 dark:bg-error-900/40 dark:text-error-200'
+    case 'lookup':      return 'on'
+    case 'blackhole':   return 'off'
+    case 'unreachable': return 'warn'
+    case 'prohibit':    return 'err'
   }
 }
 

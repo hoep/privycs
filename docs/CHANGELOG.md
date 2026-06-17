@@ -4,7 +4,37 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.217 (2026-06-17) -- Current Release
+## v0.9.3.222 (2026-06-17) -- Current Release
+
+### Agent detail and Configuration redesigned on the console design system
+
+The `/sites/{agent}/...` agent-detail experience was migrated to the console
+design system:
+
+- New agent header (icon, KPI strip for IPv4/IPv6/FQDN/Endpoint) and top tabs
+  (Overview / Configuration / Routing / Updates / Logs).
+- The Configuration area has a grouped, deep-searchable sub-navigation (Network /
+  VPN & Security / System): searching now matches the settings INSIDE each
+  section (built from an automatic build-time phrase index), shows the matched
+  settings as sub-entries, and jumps to and highlights the setting.
+- All configuration sections rebuilt on console panels and form controls
+  (Headless-UI dropdowns and switches throughout, no native selects): Endpoints,
+  System, VPN Software, DNS, Monitoring, Firewall, Security (CrowdSec / Suricata
+  / Whitelist), Drift, History, NAT Traversal, Overlay, IP Rules, Log Rotation,
+  Logging. The Routing, Updates and Logs tabs were rebuilt to match.
+- Overview charts: network traffic is now a spline-area chart with TX mirrored
+  below the zero line on a symmetric axis; CPU stays bars and memory is a spline
+  on its own auto-scaled axis.
+- VPN Software cards use the shared protocol brand logos.
+- NAT Traversal "Add Tunnel" uses a centered dialog (no clipped dropdown).
+- The whitelist table now uses the standard console table format, and the
+  agent-config modal dialogs were migrated to the new design.
+
+Frontend only; no backend, API or behaviour changes.
+
+---
+
+## v0.9.3.217 (2026-06-17)
 
 ### Settings, User Settings and all dialogs migrated to the console design system
 
