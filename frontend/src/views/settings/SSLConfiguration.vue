@@ -1,296 +1,133 @@
 <template>
-  <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
-    <div class="mb-6">
-      <h2 class="text-2xl font-bold text-text">SSL/TLS Configuration</h2>
-      <p class="mt-2 text-sm text-text-secondary">
-        Configure SSL certificates, domain settings, and automatic renewal for secure connections.
-      </p>
+  <div class="set-pane">
+    <div class="pane-h">
+      <div class="l">
+        <span class="pk">[ SECURITY ]</span>
+        <h2>SSL / TLS Configuration</h2>
+        <p>Certificates, domain settings and automatic renewal for secure connections.</p>
+      </div>
     </div>
 
-    <form class="space-y-6">
-      <div>
-        <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
+    <!-- Certificate status -->
+    <div class="scard glow">
+      <div class="scard-h">
+        <span class="ci"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V5z" /><path d="M9 11l2 2 4-4" /></svg></span>
+        <div><b>Certificate Status</b><div class="sub">{{ expiryDate || 'No certificate configured' }}</div></div>
+        <span class="st" :class="certificateStatus === 'Valid' ? 'active' : certificateStatus === 'Expiring' ? 'warn' : ''" style="margin-left:auto">{{ certificateStatus }}</span>
+        <button @click="refreshStatus" :disabled="isLoading" class="btn btn-ghost btn-sm" style="margin-left:12px">
+          <ArrowPathIcon class="w-4 h-4" /> {{ isLoading ? 'Loading…' : 'Refresh' }}
+        </button>
+      </div>
+    </div>
 
-          <!-- SSL Status Section -->
-          <div class="col-span-full">
-            <h3 class="text-base/7 font-semibold text-text">Certificate Status</h3>
-            <p class="mt-1 text-sm/6 text-text-secondary">Current SSL certificate status and validity information.</p>
-          </div>
+    <!-- Domain -->
+    <div class="scard">
+      <div class="scard-h">
+        <span class="ci"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18" /></svg></span>
+        <div><b>Domain Configuration</b><div class="sub">Domain &amp; contact for issued certificates</div></div>
+      </div>
+      <div class="scard-b">
+        <div class="sgrid2">
+          <div><label class="fl">Domain Name</label><input type="text" v-model="config.domain" class="inp mono" placeholder="privycs.com" /></div>
+          <div><label class="fl">Contact Email</label><input type="email" v-model="config.email" class="inp mono" placeholder="admin@privycs.com" /></div>
+        </div>
+      </div>
+    </div>
 
-          <div class="col-span-full">
-            <div class="rounded-lg border border-border p-4 bg-surface-secondary">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center space-x-3">
-                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-                        :class="certificateStatusClass">
-                    <span class="w-2 h-2 mr-1.5 rounded-full" :class="certificateStatusDot"></span>
-                    {{ certificateStatus }}
-                  </span>
-                  <span class="text-sm text-text-secondary">{{ expiryDate || 'No certificate configured' }}</span>
-                </div>
-                <button @click="refreshStatus"
-                        :disabled="isLoading"
-                        class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text border border-border hover:bg-surface-tertiary disabled:opacity-50">
-                  <ArrowPathIcon class="w-4 h-4 mr-1.5 inline" />
-                  {{ isLoading ? 'Loading...' : 'Refresh' }}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Domain Configuration -->
-          <div class="col-span-full">
-            <h3 class="text-base/7 font-semibold text-text">Domain Configuration</h3>
-            <p class="mt-1 text-sm/6 text-text-secondary">Configure your domain and contact information for SSL certificates.</p>
-          </div>
-
-          <div class="sm:col-span-3">
-            <label for="domain" class="block text-sm/6 font-medium text-text">Domain Name</label>
-            <div class="mt-2">
-              <input
-                type="text"
-                id="domain"
-                v-model="config.domain"
-                class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                placeholder="privycs.com"
-              />
-            </div>
-          </div>
-
-          <div class="sm:col-span-3">
-            <label for="email" class="block text-sm/6 font-medium text-text">Contact Email</label>
-            <div class="mt-2">
-              <input
-                type="email"
-                id="email"
-                v-model="config.email"
-                class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                placeholder="admin@privycs.com"
-              />
-            </div>
-          </div>
-
-          <!-- DNS Provider Configuration -->
-          <div class="col-span-full">
-            <h3 class="text-base/7 font-semibold text-text">DNS Provider</h3>
-            <p class="mt-1 text-sm/6 text-text-secondary">Configure your DNS provider for automatic domain validation.</p>
-          </div>
-
-          <div class="sm:col-span-3">
-            <label for="dns_provider" class="block text-sm/6 font-medium text-text">DNS Provider</label>
-            <div class="mt-2">
-              <ThemedSelect
-                v-model="config.dnsProvider"
-                :options="dnsProviderOptions"
-              />
-            </div>
-          </div>
-
-          <div v-if="config.dnsProvider" class="sm:col-span-3">
-            <label for="api_token" class="block text-sm/6 font-medium text-text">API Token</label>
-            <div class="mt-2 relative">
-              <input
-                :type="showApiToken ? 'text' : 'password'"
-                id="api_token"
-                v-model="config.apiToken"
-                class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                placeholder="Enter API token"
-              />
-              <button
-                type="button"
-                @click="toggleApiTokenVisibility"
-                class="absolute inset-y-0 right-0 pr-3 flex items-center"
-              >
-                <EyeIcon v-if="!showApiToken" class="h-5 w-5 text-text-tertiary" />
-                <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary" />
+    <!-- DNS provider -->
+    <div class="scard">
+      <div class="scard-h">
+        <span class="ci"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18" /></svg></span>
+        <div><b>DNS Provider &amp; Validation</b><div class="sub">Automatic domain validation</div></div>
+      </div>
+      <div class="scard-b">
+        <div class="sgrid3">
+          <div><label class="fl">DNS Provider</label><AppListbox v-model="config.dnsProvider" :options="dnsProviderOptions" /></div>
+          <div v-if="config.dnsProvider">
+            <label class="fl">API Token</label>
+            <div class="btnbar" style="margin-top:0">
+              <input :type="showApiToken ? 'text' : 'password'" v-model="config.apiToken" class="inp mono" style="flex:1" placeholder="Enter API token" />
+              <button type="button" @click="toggleApiTokenVisibility" class="btn btn-ghost btn-sm" style="padding:9px 11px">
+                <EyeIcon v-if="!showApiToken" class="h-4 w-4" /><EyeSlashIcon v-else class="h-4 w-4" />
               </button>
             </div>
           </div>
-
-          <div v-if="config.dnsProvider === 'cloudflare'" class="col-span-full">
-            <label for="account_id" class="block text-sm/6 font-medium text-text">Account ID</label>
-            <div class="mt-2">
-              <input
-                type="text"
-                id="account_id"
-                v-model="config.accountId"
-                class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                placeholder="Enter Cloudflare Account ID"
-              />
-            </div>
-          </div>
-
-          <!-- Certificate Options -->
-          <div class="col-span-full">
-            <h3 class="text-base/7 font-semibold text-text">Certificate Options</h3>
-            <p class="mt-1 text-sm/6 text-text-secondary">Configure SSL certificate generation and renewal settings.</p>
-          </div>
-
-          <div class="sm:col-span-6">
-            <AppSwitch
-              v-model="config.autoRenewal"
-              @update:model-value="updateAutoRenewal"
-              label="Enable Auto-Renewal"
-              description="Automatically renew certificates before expiration"
-            />
-          </div>
-
-          <div class="sm:col-span-6">
-            <AppSwitch
-              v-model="config.wildcard"
-              label="Wildcard Certificate"
-              description="Generate wildcard certificate for subdomains"
-            />
-          </div>
-
-          <div class="sm:col-span-3">
-            <label for="key_size" class="block text-sm/6 font-medium text-text">Key Size</label>
-            <div class="mt-2">
-              <ThemedSelect
-                v-model="config.keySize"
-                :options="keySizeOptions"
-              />
-            </div>
-          </div>
-
-          <!-- Operation Options -->
-          <div class="col-span-full">
-            <h3 class="text-base/7 font-semibold text-text">Operation Options</h3>
-            <p class="mt-1 text-sm/6 text-text-secondary">Configure certificate generation behavior and testing options.</p>
-          </div>
-
-          <div class="sm:col-span-6">
-            <AppSwitch
-              v-model="dryRun"
-              label="Dry Run (Test Mode)"
-              description="Validates configuration without creating actual certificates"
-            />
-          </div>
-
-          <div class="sm:col-span-6">
-            <AppSwitch
-              v-model="forceCreation"
-              :disabled="dryRun"
-              label="Force Creation"
-              description="Forces new certificate creation even if not due for renewal"
-            />
-          </div>
-
+          <div v-if="config.dnsProvider === 'cloudflare'"><label class="fl">Account ID</label><input type="text" v-model="config.accountId" class="inp mono" placeholder="Cloudflare Account ID" /></div>
         </div>
       </div>
-      <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
-        <button
-          type="button"
-          @click="testConfiguration"
-          :disabled="isTesting || !config.domain || !config.dnsProvider"
-          class="rounded-md bg-surface-secondary px-3 py-2 text-sm font-semibold text-text border border-border hover:bg-surface-tertiary disabled:opacity-50"
-        >
-          {{ isTesting ? 'Testing...' : 'Test Configuration' }}
-        </button>
-        <button
-          type="button"
-          @click="saveConfiguration"
-          :disabled="isSaving"
-          class="rounded-md bg-surface-secondary px-3 py-2 text-sm font-semibold text-text border border-border hover:bg-surface-tertiary disabled:opacity-50"
-        >
-          {{ isSaving ? 'Saving...' : 'Save Configuration' }}
-        </button>
-        <button
-          type="button"
-          @click="generateCertificate"
-          :disabled="isGenerating || !config.domain || !config.dnsProvider"
-          class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
-        >
-          <LockClosedIcon class="w-4 h-4 mr-2 inline" />
-          {{ isGenerating ? (dryRun ? 'Testing...' : 'Generating...') : (dryRun ? 'Test Certificate' : 'Generate Certificate') }}
-        </button>
-      </div>
-    </form>
+    </div>
 
-    <!-- Live Output Section -->
-    <div v-if="showLiveOutput" class="mt-6">
-      <div class="bg-surface rounded-lg shadow border border-border">
-        <div class="px-6 py-4 border-b border-border">
-          <div class="flex items-center justify-between">
-            <h3 class="text-lg font-medium text-text">SSL Operation Output</h3>
-            <button @click="clearOutput" class="text-text-secondary hover:text-text">
-              <XMarkIcon class="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-        <div class="px-6 py-4">
-          <div class="bg-surface-tertiary rounded-lg p-4 font-mono text-sm text-success-400 max-h-64 overflow-y-auto" ref="outputContainer">
-            <div v-for="(line, index) in liveOutput" :key="index" class="leading-relaxed">
-              {{ line }}
-            </div>
-            <div v-if="isGenerating || isDeploying" class="flex items-center mt-2">
-              <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-success-400 mr-2"></div>
-              <span>Processing...</span>
-            </div>
+    <!-- Certificate options -->
+    <div class="scard">
+      <div class="scard-h">
+        <span class="ci"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 13a1.7 1.7 0 0 0 .3 1.9 2 2 0 1 1-2.8 2.8 1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2 2 2 0 1 1-2.8-2.8A1.7 1.7 0 0 0 4.6 13a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9 2 2 0 1 1 2.8-2.8A1.7 1.7 0 0 0 11 4.6a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2 2 2 0 1 1 2.8 2.8A1.7 1.7 0 0 0 19.4 11a2 2 0 1 1 0 4z" /></svg></span>
+        <div><b>Certificate Options</b><div class="sub">Generation &amp; renewal behaviour</div></div>
+      </div>
+      <div class="scard-b">
+        <div class="setrow"><div><div class="t">Enable Auto-Renewal</div><div class="d">Automatically renew certificates before expiration.</div></div><AppSwitch v-model="config.autoRenewal" @update:model-value="updateAutoRenewal" /></div>
+        <div class="setrow"><div><div class="t">Wildcard Certificate</div><div class="d">Generate a wildcard certificate for subdomains.</div></div><AppSwitch v-model="config.wildcard" /></div>
+        <div class="sgrid3" style="margin-top:14px"><div><label class="fl">Key Size</label><AppListbox v-model="config.keySize" :options="keySizeOptions" /></div></div>
+      </div>
+    </div>
+
+    <!-- Operation options -->
+    <div class="scard">
+      <div class="scard-h">
+        <span class="ci"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v4l-5 9a3 3 0 0 0 3 4h8a3 3 0 0 0 3-4l-5-9V3" /></svg></span>
+        <div><b>Operation Options</b><div class="sub">Generation behaviour &amp; testing</div></div>
+      </div>
+      <div class="scard-b">
+        <div class="setrow"><div><div class="t">Dry Run (Test Mode)</div><div class="d">Validates configuration without creating actual certificates.</div></div><AppSwitch v-model="dryRun" /></div>
+        <div class="setrow"><div><div class="t">Force Creation</div><div class="d">Forces new certificate creation even if not due for renewal.</div></div><AppSwitch v-model="forceCreation" :disabled="dryRun" /></div>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="btnbar">
+      <button type="button" @click="testConfiguration" :disabled="isTesting || !config.domain || !config.dnsProvider" class="btn btn-ghost btn-sm">{{ isTesting ? 'Testing…' : 'Test Configuration' }}</button>
+      <button type="button" @click="saveConfiguration" :disabled="isSaving" class="btn btn-ghost btn-sm">{{ isSaving ? 'Saving…' : 'Save Configuration' }}</button>
+      <span class="sp"></span>
+      <button type="button" @click="generateCertificate" :disabled="isGenerating || !config.domain || !config.dnsProvider" class="btn btn-primary btn-sm">
+        <LockClosedIcon class="w-4 h-4" /> {{ isGenerating ? (dryRun ? 'Testing…' : 'Generating…') : (dryRun ? 'Test Certificate' : 'Generate Certificate') }}
+      </button>
+    </div>
+
+    <!-- Live output -->
+    <div v-if="showLiveOutput" class="scard" style="margin-top:18px">
+      <div class="scard-h">
+        <span class="ci"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9l3 3-3 3M13 15h4" /></svg></span>
+        <div><b>SSL Operation Output</b></div>
+        <button @click="clearOutput" class="btn btn-ghost btn-sm" style="margin-left:auto;padding:9px 11px"><XMarkIcon class="w-4 h-4" /></button>
+      </div>
+      <div class="scard-b">
+        <div class="codebox" style="max-height:256px" ref="outputContainer">
+          <div v-for="(line, index) in liveOutput" :key="index" style="line-height:1.7">{{ line }}</div>
+          <div v-if="isGenerating || isDeploying" class="flex items-center mt-2">
+            <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-success-400 mr-2"></div><span>Processing…</span>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Recent Activity Section -->
-    <div class="mt-6">
-      <div class="bg-surface rounded-lg shadow border border-border">
-        <div class="px-6 py-4 border-b border-border">
-          <h3 class="text-lg font-medium text-text">Recent Activity</h3>
-          <p class="mt-1 text-sm text-text-secondary">SSL certificate operations history</p>
-        </div>
-        <div class="px-6 py-4">
-          <div class="flow-root">
-            <ul class="-mb-8">
-              <li v-for="(activity, index) in recentActivity" :key="index">
-                <div class="relative pb-8" v-if="index !== recentActivity.length - 1">
-                  <span class="absolute top-4 left-4 -ml-px h-full w-0.5 bg-border"></span>
-                  <div class="relative flex space-x-3">
-                    <div>
-                      <span :class="[
-                        'h-8 w-8 rounded-full flex items-center justify-center ring-8 ring-background',
-                        activity.type === 'success' ? 'bg-success-500' :
-                        activity.type === 'error' ? 'bg-error-500' : 'bg-info-500'
-                      ]">
-                        <CheckCircleIcon v-if="activity.type === 'success'" class="h-5 w-5 text-white" />
-                        <ExclamationTriangleIcon v-else-if="activity.type === 'error'" class="h-5 w-5 text-white" />
-                        <InformationCircleIcon v-else class="h-5 w-5 text-white" />
-                      </span>
-                    </div>
-                    <div class="min-w-0 flex-1 pt-1.5">
-                      <div>
-                        <p class="text-sm text-text">{{ activity.message }}</p>
-                        <p class="mt-0.5 text-xs text-text-secondary">{{ activity.timestamp }}</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div v-else class="relative flex space-x-3 pb-6">
-                  <div>
-                    <span :class="[
-                      'h-8 w-8 rounded-full flex items-center justify-center ring-8 ring-background',
-                      activity.type === 'success' ? 'bg-success-500' :
-                      activity.type === 'error' ? 'bg-error-500' : 'bg-info-500'
-                    ]">
-                      <CheckCircleIcon v-if="activity.type === 'success'" class="h-5 w-5 text-white" />
-                      <ExclamationTriangleIcon v-else-if="activity.type === 'error'" class="h-5 w-5 text-white" />
-                      <InformationCircleIcon v-else class="h-5 w-5 text-white" />
-                    </span>
-                  </div>
-                  <div class="min-w-0 flex-1 pt-1.5">
-                    <div>
-                      <p class="text-sm text-text">{{ activity.message }}</p>
-                      <p class="mt-0.5 text-xs text-text-secondary">{{ activity.timestamp }}</p>
-                    </div>
-                  </div>
-                </div>
-              </li>
-            </ul>
+    <!-- Recent activity -->
+    <div class="scard" style="margin-top:18px">
+      <div class="scard-h">
+        <span class="ci"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span>
+        <div><b>Recent Activity</b><div class="sub">SSL certificate operations history</div></div>
+      </div>
+      <div class="scard-b">
+        <div v-for="(activity, index) in recentActivity" :key="index" class="setrow">
+          <div style="display:flex;align-items:center;gap:11px">
+            <span :class="['h-7 w-7 rounded-lg flex items-center justify-center flex-none', activity.type === 'success' ? 'bg-success-500' : activity.type === 'error' ? 'bg-error-500' : 'bg-info-500']">
+              <CheckCircleIcon v-if="activity.type === 'success'" class="h-4 w-4 text-white" />
+              <ExclamationTriangleIcon v-else-if="activity.type === 'error'" class="h-4 w-4 text-white" />
+              <InformationCircleIcon v-else class="h-4 w-4 text-white" />
+            </span>
+            <div><div class="t">{{ activity.message }}</div><div class="d">{{ activity.timestamp }}</div></div>
           </div>
         </div>
       </div>
     </div>
-
   </div>
 </template>
 
@@ -310,7 +147,7 @@ import { useToast } from '@/composables/useToast'
 import sslConfigAPI from '@/services/sslConfigApi'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { API_ENDPOINTS, apiRequest } from '@/config/api'
-import ThemedSelect from '@/components/ui/ThemedSelect.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 
 const { addToast } = useToast()
 

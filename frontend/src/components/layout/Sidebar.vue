@@ -31,7 +31,7 @@
     </div>
 
     <!-- Navigation Items (scrollable, takes remaining space) -->
-    <nav class="flex-1 min-h-0 px-2 py-4 space-y-1 overflow-y-auto sidebar-scrollbar">
+    <nav class="flex-1 min-h-0 px-3 pt-3 pb-5 overflow-y-auto sidebar-scrollbar">
       <template v-for="item in navigationItems" :key="(item.type === 'group' ? 'grp-' : '') + item.name">
         <!-- Console: mono uppercase nav group header -->
         <div
@@ -1286,31 +1286,15 @@ watch(() => route.path, (newPath) => {
   opacity: 0;
 }
 
-/* Sidebar scrollbar - thin and subtle, visible on hover */
+/* Sidebar scroll: no visible scrollbar, still scrollable (matches settings nav). */
 .sidebar-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-}
-
-.sidebar-scrollbar:hover {
-  scrollbar-color: var(--ui-border) transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .sidebar-scrollbar::-webkit-scrollbar {
-  width: 4px;
-}
-
-.sidebar-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.sidebar-scrollbar::-webkit-scrollbar-thumb {
-  background-color: transparent;
-  border-radius: 2px;
-  transition: background-color 0.2s ease;
-}
-
-.sidebar-scrollbar:hover::-webkit-scrollbar-thumb {
-  background-color: var(--ui-border);
+  width: 0;
+  height: 0;
+  display: none;
 }
 </style>

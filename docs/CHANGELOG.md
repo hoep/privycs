@@ -4,7 +4,28 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.201 (2026-06-17) -- Current Release
+## v0.9.3.209 (2026-06-17) -- Current Release
+
+### Settings redesigned on the console design system (foundation + Security + Email)
+
+The /settings area is being migrated to the console design system, in batches.
+This release covers the foundation and the Security group plus Email:
+
+- A grouped, searchable settings sub-navigation (Security / System / Data &
+  Storage / Operations), replacing the flat list.
+- SSL/TLS, OAuth Providers, Threat Intelligence and Encryption rebuilt with
+  console cards, console form controls and Headless-UI dropdowns (no native
+  selects, no clipped dropdowns). The OAuth provider create/edit dialog is split
+  into Connection / Appearance / Settings tabs.
+- Email & SMTP rebuilt to match.
+- The main sidebar scrollbar is hidden (still scrollable) and the menu-entry
+  spacing tightened to the design.
+
+The remaining settings pages (System, Data, Operations) follow in later releases.
+
+---
+
+## v0.9.3.201 (2026-06-17)
 
 ### Fix: Suricata engine events no longer auto-ban legitimate mobile/IPv6 clients
 

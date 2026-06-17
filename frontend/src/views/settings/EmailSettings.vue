@@ -1,137 +1,83 @@
 <template>
-  <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
-    <div class="mb-6">
-      <h2 class="text-2xl font-bold text-text">Email & SMTP Configuration</h2>
-      <p class="mt-2 text-sm text-text-secondary">
-        Configure SMTP settings for system notifications and email delivery
-      </p>
+  <div class="set-pane">
+    <div class="pane-h">
+      <div class="l">
+        <span class="pk">[ SYSTEM ]</span>
+        <h2>Email &amp; SMTP</h2>
+        <p>SMTP settings for system notifications and email delivery.</p>
+      </div>
     </div>
 
-    <div class="space-y-6">
-      <!-- Enable Email -->
-      <div class="flex items-center justify-between py-4 border-b border-border">
-        <div>
-          <label class="block text-sm font-medium text-text">Enable Email Notifications</label>
-          <p class="mt-1 text-sm text-text-secondary">Send system notifications via email</p>
-        </div>
-        <AppSwitch v-model="config.enabled" size="md" />
+    <div class="scard">
+      <div class="scard-h">
+        <span class="ci"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg></span>
+        <div><b>SMTP Configuration</b><div class="sub">Outgoing mail server for system notifications</div></div>
+        <span class="st" :class="config.enabled ? 'active' : ''" style="margin-left:auto">{{ config.enabled ? 'Enabled' : 'Disabled' }}</span>
       </div>
+      <div class="scard-b">
+        <div class="setrow" style="padding-top:0">
+          <div><div class="t">Enable Email Notifications</div><div class="d">Send system notifications via email.</div></div>
+          <AppSwitch v-model="config.enabled" size="md" />
+        </div>
 
-      <div v-if="config.enabled" class="space-y-6">
-        <!-- SMTP Server -->
-        <div>
-          <label class="block text-sm font-medium text-text mb-2">SMTP Server</label>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div class="md:col-span-2">
-              <input
-                type="text"
-                v-model="config.host"
-                placeholder="smtp.gmail.com"
-                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-              />
-              <p class="mt-1 text-xs text-text-tertiary">SMTP server hostname</p>
+        <template v-if="config.enabled">
+          <div class="sgrid3" style="margin-top:16px">
+            <div style="grid-column:span 2">
+              <label class="fl">SMTP Server</label>
+              <input type="text" v-model="config.host" placeholder="smtp.gmail.com" class="inp mono" />
+              <p class="fh">SMTP server hostname</p>
             </div>
             <div>
-              <NumberInput
-                v-model="config.port"
-                placeholder="587"
-                :min="1"
-                :max="65535"
-              />
-              <p class="mt-1 text-xs text-text-tertiary">Port (587, 465, 25)</p>
+              <label class="fl">Port</label>
+              <NumberInput v-model="config.port" placeholder="587" :min="1" :max="65535" inputClass="w-full" />
+              <p class="fh">587, 465, 25</p>
             </div>
           </div>
-        </div>
 
-        <!-- Authentication -->
-        <div>
-          <label class="block text-sm font-medium text-text mb-2">Authentication</label>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="sgrid2" style="margin-top:14px">
             <div>
-              <input
-                type="text"
-                v-model="config.username"
-                placeholder="your-email@gmail.com"
-                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-              />
-              <p class="mt-1 text-xs text-text-tertiary">Username/Email</p>
+              <label class="fl">Username / Email</label>
+              <input type="text" v-model="config.username" placeholder="your-email@gmail.com" class="inp mono" />
             </div>
             <div>
-              <input
-                type="password"
-                v-model="config.password"
-                placeholder="••••••••••••••••"
-                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-              />
-              <p class="mt-1 text-xs text-text-tertiary">Password/App Password</p>
+              <label class="fl">Password / App Password</label>
+              <input type="password" v-model="config.password" placeholder="••••••••••••••••" class="inp mono" />
             </div>
           </div>
-        </div>
 
-        <!-- Encryption -->
-        <div>
-          <label class="block text-sm font-medium text-text mb-2">Encryption</label>
-          <ThemedSelect
-            v-model="config.encryption"
-            :options="encryptionOptions"
-            class="w-40"
-          />
-          <p class="mt-1 text-xs text-text-tertiary">Connection encryption method</p>
-        </div>
-
-        <!-- From Address -->
-        <div>
-          <label class="block text-sm font-medium text-text mb-2">From Address</label>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="sgrid3" style="margin-top:14px">
             <div>
-              <input
-                type="email"
-                v-model="config.fromEmail"
-                placeholder="noreply@privycs.com"
-                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-              />
-              <p class="mt-1 text-xs text-text-tertiary">From email address</p>
+              <label class="fl">Encryption</label>
+              <AppListbox v-model="config.encryption" :options="encryptionOptions" />
             </div>
             <div>
-              <input
-                type="text"
-                v-model="config.fromName"
-                placeholder="Privycs System"
-                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-              />
-              <p class="mt-1 text-xs text-text-tertiary">From display name</p>
+              <label class="fl">From Address</label>
+              <input type="email" v-model="config.fromEmail" placeholder="noreply@privycs.com" class="inp mono" />
+            </div>
+            <div>
+              <label class="fl">From Name</label>
+              <input type="text" v-model="config.fromName" placeholder="Privycs System" class="inp" />
             </div>
           </div>
-        </div>
 
-        <!-- Status Message -->
-        <div v-if="message" class="p-4 rounded-lg" :class="[
-          messageType === 'success'
-            ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-800 dark:text-primary-200 border border-primary-200 dark:border-primary-800'
-            : 'bg-primary-50 dark:bg-primary-900/20 text-error-800 dark:text-error-200 border border-error-200 dark:border-error-800'
-        ]">
-          {{ message }}
-        </div>
+          <div v-if="message" class="p-3 rounded-lg text-sm mt-4" :class="messageType === 'success'
+            ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-300 border border-success-200 dark:border-success-800'
+            : 'bg-error-50 dark:bg-error-900/20 text-error-700 dark:text-error-300 border border-error-200 dark:border-error-800'">
+            {{ message }}
+          </div>
 
-        <!-- Action Buttons -->
-        <div class="flex items-center space-x-3 pt-4">
-          <button
-            @click="testConfiguration"
-            :disabled="isTesting || !config.enabled"
-            class="inline-flex items-center px-4 py-2.5 bg-surface-tertiary hover:bg-surface-secondary text-text text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-border focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            <ArrowPathIcon v-if="isTesting" class="animate-spin -ml-1 mr-2 h-4 w-4" />
-            {{ isTesting ? 'Testing...' : 'Test Configuration' }}
-          </button>
-          <button
-            @click="saveConfiguration"
-            :disabled="isLoading"
-            class="inline-flex items-center px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            <ArrowPathIcon v-if="isLoading" class="animate-spin -ml-1 mr-2 h-4 w-4" />
-            {{ isLoading ? 'Saving...' : 'Save Configuration' }}
-          </button>
-        </div>
+          <div class="btnbar" style="margin-top:18px">
+            <button @click="testConfiguration" :disabled="isTesting || !config.enabled" class="btn btn-ghost btn-sm">
+              <ArrowPathIcon v-if="isTesting" class="animate-spin h-4 w-4" />
+              {{ isTesting ? 'Testing…' : 'Test Configuration' }}
+            </button>
+            <span class="sp"></span>
+            <button @click="saveConfiguration" :disabled="isLoading" class="btn btn-primary btn-sm">
+              <ArrowPathIcon v-if="isLoading" class="animate-spin h-4 w-4" />
+              {{ isLoading ? 'Saving…' : 'Save Configuration' }}
+            </button>
+          </div>
+        </template>
       </div>
     </div>
   </div>
@@ -142,7 +88,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ArrowPathIcon } from '@heroicons/vue/24/outline'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { API_ENDPOINTS, apiRequest } from '@/config/api'
-import ThemedSelect from '@/components/ui/ThemedSelect.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 
 const encryptionOptions = [

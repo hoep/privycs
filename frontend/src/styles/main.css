@@ -7,6 +7,9 @@
 /* Console admin-kit component recipes (.phead, .qa, .stat, .tabs, .tbl, ...) */
 @import './console-kit.css';
 
+/* Settings design kit (.set-scope grouped nav + .scard panes for /settings) */
+@import './settings-kit.css';
+
 /* Import Tailwind directives */
 @tailwind base;
 @tailwind components;
@@ -440,10 +443,12 @@
   }
 
   .sidebar-item {
-    @apply flex items-center px-3 py-2 mx-2 rounded-md;
+    @apply flex items-center;
     @apply text-text-secondary hover:text-text;
     @apply transition-colors duration-200;
-    /* Match design template .it */
+    /* Match design template .it — padding-driven rhythm, no per-item margin */
+    padding: 6px 11px;
+    border-radius: 9px;
     font-size: 13.5px;
   }
 

@@ -1,286 +1,106 @@
 <template>
-  <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
-    <div class="mb-6">
-      <h2 class="text-2xl font-bold text-text">Threat Intelligence Services</h2>
-      <p class="mt-2 text-sm text-text-secondary">
-        Configure external threat intelligence APIs for IP reputation lookups
-      </p>
+  <div class="set-pane">
+    <div class="pane-h">
+      <div class="l">
+        <span class="pk">[ SECURITY ]</span>
+        <h2>Threat Intelligence</h2>
+        <p>External APIs for IP reputation lookups across your security pipeline.</p>
+      </div>
     </div>
 
     <!-- Loading State -->
     <div v-if="isLoading" class="flex items-center justify-center py-12">
-      <svg class="animate-spin h-8 w-8 text-info-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-      </svg>
+      <div class="animate-spin w-6 h-6 border-2 border-primary-600 border-t-transparent rounded-full" />
     </div>
 
-    <div v-else class="space-y-8">
-      <!-- AbuseIPDB Section -->
-      <div class="border border-border rounded-xl overflow-hidden">
-        <div class="bg-surface-secondary px-6 py-4 border-b border-border">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-              <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <ShieldCheckIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-              </div>
-              <div>
-                <h3 class="text-lg font-semibold text-text">AbuseIPDB</h3>
-                <p class="text-sm text-text-tertiary">IP abuse reports and confidence scores</p>
-              </div>
-            </div>
-            <div class="flex items-center space-x-2">
-              <span v-if="config.abuseipdb_api_key" class="text-xs text-primary-600 dark:text-primary-400 font-medium">Key configured</span>
-              <AppSwitch
-                v-model="config.abuseipdb_enabled"
-                :disabled="!config.abuseipdb_api_key"
-                size="md"
-              />
-            </div>
-          </div>
+    <template v-else>
+      <!-- Provider cards -->
+      <div v-for="p in providers" :key="p.key" class="scard">
+        <div class="scard-h">
+          <span class="ci"><component :is="p.icon" /></span>
+          <div><b>{{ p.name }}</b><div class="sub">{{ p.desc }}</div></div>
+          <span v-if="config[p.keyField]" class="keytag" style="margin-left:auto">Key configured</span>
+          <AppSwitch v-model="config[p.enabledField]" :disabled="!config[p.keyField]" size="md" :style="config[p.keyField] ? 'margin-left:12px' : 'margin-left:auto'" />
         </div>
-        <div class="px-6 py-4 space-y-4">
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">API Key</label>
-            <div class="flex space-x-3">
-              <input
-                :type="showAbuseIPDBKey ? 'text' : 'password'"
-                v-model="config.abuseipdb_api_key"
-                placeholder="Enter your AbuseIPDB API key"
-                class="flex-1 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 font-mono text-sm"
-              />
-              <button
-                type="button"
-                @click="showAbuseIPDBKey = !showAbuseIPDBKey"
-                class="px-3 py-2 text-text-tertiary hover:bg-surface-hover"
-              >
-                <EyeIcon v-if="!showAbuseIPDBKey" class="h-5 w-5" />
-                <EyeSlashIcon v-else class="h-5 w-5" />
-              </button>
-            </div>
-            <p class="mt-2 text-xs text-text-tertiary">
-              Get your free API key at <a href="https://www.abuseipdb.com/account/api" target="_blank" class="text-info-600 hover:underline">abuseipdb.com</a>
-              <span class="text-text-tertiary mx-1">|</span>
-              <span>1,000 requests/day (free tier)</span>
-            </p>
+        <div class="scard-b">
+          <label class="fl">API Key</label>
+          <div class="btnbar" style="margin-top:0">
+            <input :type="p.show.value ? 'text' : 'password'" v-model="config[p.keyField]" :placeholder="`Enter your ${p.name} API key`" class="inp mono" style="flex:1" />
+            <button type="button" @click="p.show.value = !p.show.value" class="btn btn-ghost btn-sm" style="padding:9px 11px">
+              <EyeIcon v-if="!p.show.value" class="h-4 w-4" />
+              <EyeSlashIcon v-else class="h-4 w-4" />
+            </button>
           </div>
-        </div>
-      </div>
-
-      <!-- GreyNoise Section -->
-      <div class="border border-border rounded-xl overflow-hidden">
-        <div class="bg-surface-secondary px-6 py-4 border-b border-border">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-              <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <SignalIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-              </div>
-              <div>
-                <h3 class="text-lg font-semibold text-text">GreyNoise</h3>
-                <p class="text-sm text-text-tertiary">Internet background noise classification</p>
-              </div>
-            </div>
-            <div class="flex items-center space-x-2">
-              <span v-if="config.greynoise_api_key" class="text-xs text-primary-600 dark:text-primary-400 font-medium">Key configured</span>
-              <AppSwitch
-                v-model="config.greynoise_enabled"
-                :disabled="!config.greynoise_api_key"
-                size="md"
-              />
-            </div>
-          </div>
-        </div>
-        <div class="px-6 py-4 space-y-4">
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">API Key</label>
-            <div class="flex space-x-3">
-              <input
-                :type="showGreyNoiseKey ? 'text' : 'password'"
-                v-model="config.greynoise_api_key"
-                placeholder="Enter your GreyNoise API key"
-                class="flex-1 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-secondary-500 font-mono text-sm"
-              />
-              <button
-                type="button"
-                @click="showGreyNoiseKey = !showGreyNoiseKey"
-                class="px-3 py-2 text-text-tertiary hover:bg-surface-hover"
-              >
-                <EyeIcon v-if="!showGreyNoiseKey" class="h-5 w-5" />
-                <EyeSlashIcon v-else class="h-5 w-5" />
-              </button>
-            </div>
-            <p class="mt-2 text-xs text-text-tertiary">
-              Get your free API key at <a href="https://viz.greynoise.io/account/api-key" target="_blank" class="text-secondary-600 hover:underline">greynoise.io</a>
-              <span class="text-text-tertiary mx-1">|</span>
-              <span class="text-warning-600">50 requests/day (Community API - very limited!)</span>
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- OTX AlienVault Section -->
-      <div class="border border-border rounded-xl overflow-hidden">
-        <div class="bg-surface-secondary px-6 py-4 border-b border-border">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-              <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <GlobeAltIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-              </div>
-              <div>
-                <h3 class="text-lg font-semibold text-text">OTX AlienVault</h3>
-                <p class="text-sm text-text-tertiary">Open Threat Exchange pulse data</p>
-              </div>
-            </div>
-            <div class="flex items-center space-x-2">
-              <span v-if="config.otx_api_key" class="text-xs text-primary-600 dark:text-primary-400 font-medium">Key configured</span>
-              <AppSwitch
-                v-model="config.otx_enabled"
-                :disabled="!config.otx_api_key"
-                size="md"
-              />
-            </div>
-          </div>
-        </div>
-        <div class="px-6 py-4 space-y-4">
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">API Key</label>
-            <div class="flex space-x-3">
-              <input
-                :type="showOTXKey ? 'text' : 'password'"
-                v-model="config.otx_api_key"
-                placeholder="Enter your OTX AlienVault API key"
-                class="flex-1 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-success-500 font-mono text-sm"
-              />
-              <button
-                type="button"
-                @click="showOTXKey = !showOTXKey"
-                class="px-3 py-2 text-text-tertiary hover:bg-surface-hover"
-              >
-                <EyeIcon v-if="!showOTXKey" class="h-5 w-5" />
-                <EyeSlashIcon v-else class="h-5 w-5" />
-              </button>
-            </div>
-            <p class="mt-2 text-xs text-text-tertiary">
-              Get your free API key at <a href="https://otx.alienvault.com/api" target="_blank" class="text-success-600 hover:underline">otx.alienvault.com</a>
-              <span class="text-text-tertiary mx-1">|</span>
-              <span>Unlimited requests (free)</span>
-            </p>
-          </div>
+          <p class="fh">
+            Get a free API key at <a :href="p.url" target="_blank" class="text-primary-600 hover:underline">{{ p.host }}</a> · <span :class="p.limitWarn ? 'text-warning-600' : ''">{{ p.limit }}</span>
+          </p>
         </div>
       </div>
 
       <!-- Cache Settings -->
-      <div class="border border-border rounded-xl overflow-hidden">
-        <div class="bg-surface-secondary px-6 py-4 border-b border-border">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 bg-surface-secondary rounded-lg">
-              <ClockIcon class="h-5 w-5 text-text-secondary" />
-            </div>
-            <div>
-              <h3 class="text-lg font-semibold text-text">Cache Settings</h3>
-              <p class="text-sm text-text-tertiary">Configure result caching to reduce API calls</p>
-            </div>
-          </div>
+      <div class="scard">
+        <div class="scard-h">
+          <span class="ci"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span>
+          <div><b>Cache Settings</b><div class="sub">Result caching to reduce API calls</div></div>
         </div>
-        <div class="px-6 py-4 space-y-4">
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">Cache TTL (Hours)</label>
-            <div class="flex items-center space-x-4">
-              <AppSlider
-                v-model="config.cache_ttl_hours"
-                :min="1"
-                :max="168"
-              />
-              <span class="text-sm font-mono text-text w-16">{{ config.cache_ttl_hours }}h</span>
-            </div>
-            <p class="mt-2 text-xs text-text-tertiary">
-              How long to cache lookup results (1-168 hours). Longer = fewer API calls, less fresh data.
-            </p>
+        <div class="scard-b">
+          <label class="fl">Cache TTL — {{ config.cache_ttl_hours }} hours</label>
+          <div class="flex items-center gap-4">
+            <AppSlider v-model="config.cache_ttl_hours" :min="1" :max="168" />
+            <span class="inp mono" style="width:64px;text-align:center;flex:none">{{ config.cache_ttl_hours }}h</span>
           </div>
+          <p class="fh">Range 1–168h. Longer = fewer API calls, less fresh data.</p>
 
-          <!-- Cache Status -->
-          <div v-if="status" class="flex items-center justify-between py-3 border-t border-border">
-            <div class="flex items-center space-x-2">
-              <span class="text-sm text-text-secondary">Cached entries:</span>
-              <span class="text-sm font-medium text-text">{{ status.cache_size }}</span>
-            </div>
-            <button
-              @click="clearCache"
-              :disabled="isClearingCache || status.cache_size === 0"
-              class="inline-flex items-center px-3 py-1.5 text-xs font-medium text-error-600 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <TrashIcon class="h-4 w-4 mr-1" />
-              {{ isClearingCache ? 'Clearing...' : 'Clear Cache' }}
+          <div v-if="status" class="setrow" style="margin-top:6px">
+            <div><div class="t">Cached entries</div><div class="d">{{ status.cache_size }} result(s) cached locally.</div></div>
+            <button @click="clearCache" :disabled="isClearingCache || status.cache_size === 0" class="btn btn-danger btn-sm">
+              <TrashIcon class="h-4 w-4" /> {{ isClearingCache ? 'Clearing…' : 'Clear Cache' }}
             </button>
           </div>
         </div>
       </div>
 
       <!-- Status Message -->
-      <div v-if="message" class="p-4 rounded-lg" :class="[
-        messageType === 'success'
-          ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-800 dark:text-primary-200 border border-primary-200 dark:border-primary-800'
-          : 'bg-primary-50 dark:bg-primary-900/20 text-error-800 dark:text-error-200 border border-error-200 dark:border-error-800'
-      ]">
+      <div v-if="message" class="p-3 rounded-lg text-sm mb-4" :class="messageType === 'success'
+        ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-300 border border-success-200 dark:border-success-800'
+        : 'bg-error-50 dark:bg-error-900/20 text-error-700 dark:text-error-300 border border-error-200 dark:border-error-800'">
         {{ message }}
       </div>
 
       <!-- Action Buttons -->
-      <div class="flex items-center justify-between pt-4 border-t border-border">
-        <button
-          @click="testConnection"
-          :disabled="isTesting || !hasAnyEnabled"
-          class="inline-flex items-center px-4 py-2.5 bg-surface-tertiary hover:bg-surface-secondary text-text text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-border focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-        >
-          <ArrowPathIcon v-if="isTesting" class="animate-spin -ml-1 mr-2 h-4 w-4" />
-          <BeakerIcon v-else class="h-4 w-4 mr-2" />
-          {{ isTesting ? 'Testing...' : 'Test Connection' }}
+      <div class="btnbar">
+        <button @click="testConnection" :disabled="isTesting || !hasAnyEnabled" class="btn btn-ghost btn-sm">
+          <ArrowPathIcon v-if="isTesting" class="animate-spin h-4 w-4" /><BeakerIcon v-else class="h-4 w-4" />
+          {{ isTesting ? 'Testing…' : 'Test Connection' }}
         </button>
-        <button
-          @click="saveSettings"
-          :disabled="isSaving"
-          class="inline-flex items-center px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-        >
-          <ArrowPathIcon v-if="isSaving" class="animate-spin -ml-1 mr-2 h-4 w-4" />
-          {{ isSaving ? 'Saving...' : 'Save Settings' }}
+        <span class="sp"></span>
+        <button @click="saveSettings" :disabled="isSaving" class="btn btn-primary btn-sm">
+          <ArrowPathIcon v-if="isSaving" class="animate-spin h-4 w-4" />
+          {{ isSaving ? 'Saving…' : 'Save Settings' }}
         </button>
       </div>
 
       <!-- Test Results -->
-      <div v-if="testResults" class="border border-border rounded-xl overflow-hidden">
-        <div class="bg-surface-secondary px-6 py-4 border-b border-border">
-          <h3 class="text-lg font-semibold text-text">Test Results</h3>
-          <p class="text-sm text-text-tertiary">Test IP: {{ testResults.test_ip }}</p>
+      <div v-if="testResults" class="scard" style="margin-top:18px">
+        <div class="scard-h">
+          <span class="ci"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v4l-5 9a3 3 0 0 0 3 4h8a3 3 0 0 0 3-4l-5-9V3" /></svg></span>
+          <div><b>Test Results</b><div class="sub">Test IP: {{ testResults.test_ip }}</div></div>
         </div>
-        <div class="px-6 py-4 space-y-3">
-          <div v-if="testResults.success" class="space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-sm text-text-secondary">Risk Score</span>
-              <span :class="[
-                'px-2 py-1 rounded text-sm font-medium',
-                getRiskLevelClass(testResults.risk_level)
-              ]">
-                {{ testResults.risk_score }}% ({{ testResults.risk_level }})
-              </span>
+        <div class="scard-b">
+          <div v-if="testResults.success">
+            <div class="setrow">
+              <div class="t">Risk Score</div>
+              <span :class="['px-2 py-1 rounded text-sm font-medium', getRiskLevelClass(testResults.risk_level)]">{{ testResults.risk_score }}% ({{ testResults.risk_level }})</span>
             </div>
-
-            <!-- Service Results -->
-            <div v-for="(result, service) in testResults.service_results" :key="service" class="flex items-center justify-between py-2 border-t border-border">
-              <span class="text-sm font-medium text-text-secondary">{{ formatServiceName(service) }}</span>
-              <span :class="[
-                'px-2 py-0.5 rounded text-xs font-medium',
-                result.success ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400' : 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400'
-              ]">
-                {{ result.success ? 'OK' : 'Failed' }}
-              </span>
+            <div v-for="(result, service) in testResults.service_results" :key="service" class="setrow">
+              <div class="t">{{ formatServiceName(service) }}</div>
+              <span class="keytag" :style="result.success ? '' : 'color:var(--danger-fg);background:rgba(238,66,61,.12);border-color:rgba(238,66,61,.3)'">{{ result.success ? 'OK' : 'Failed' }}</span>
             </div>
           </div>
-          <div v-else class="text-primary-600 dark:text-primary-400">
-            {{ testResults.error }}
-          </div>
+          <div v-else class="text-error-600 dark:text-error-400 text-sm">{{ testResults.error }}</div>
         </div>
       </div>
-    </div>
+    </template>
   </div>
 </template>
 
@@ -290,7 +110,6 @@ import {
   ShieldCheckIcon,
   SignalIcon,
   GlobeAltIcon,
-  ClockIcon,
   EyeIcon,
   EyeSlashIcon,
   ArrowPathIcon,
@@ -336,6 +155,13 @@ const testResults = ref<any>(null)
 const showAbuseIPDBKey = ref(false)
 const showGreyNoiseKey = ref(false)
 const showOTXKey = ref(false)
+
+// Provider table drives the three identical provider cards in the template.
+const providers = [
+  { key: 'abuseipdb', name: 'AbuseIPDB', desc: 'IP abuse reports and confidence scores', icon: ShieldCheckIcon, keyField: 'abuseipdb_api_key', enabledField: 'abuseipdb_enabled', show: showAbuseIPDBKey, url: 'https://www.abuseipdb.com/account/api', host: 'abuseipdb.com', limit: '1,000 requests/day (free tier)', limitWarn: false },
+  { key: 'greynoise', name: 'GreyNoise', desc: 'Internet background noise classification', icon: SignalIcon, keyField: 'greynoise_api_key', enabledField: 'greynoise_enabled', show: showGreyNoiseKey, url: 'https://viz.greynoise.io/account/api-key', host: 'greynoise.io', limit: '50 requests/day (Community API — very limited!)', limitWarn: true },
+  { key: 'otx', name: 'OTX AlienVault', desc: 'Open Threat Exchange pulse data', icon: GlobeAltIcon, keyField: 'otx_api_key', enabledField: 'otx_enabled', show: showOTXKey, url: 'https://otx.alienvault.com/api', host: 'otx.alienvault.com', limit: 'Unlimited requests (free)', limitWarn: false },
+] as const
 
 // Computed
 const hasAnyEnabled = computed(() =>
