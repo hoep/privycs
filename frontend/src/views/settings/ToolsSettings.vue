@@ -1,279 +1,168 @@
 <template>
   <!-- Geolocation Database Management -->
-  <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
+  <div class="set-pane">
     <!-- Header -->
-    <div class="mb-6">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-2xl font-bold text-text">Geolocation Tools</h2>
-          <p class="mt-2 text-sm text-text-secondary">
-            Manage GeoLite2 databases for IP geolocation and ISP identification
-          </p>
-        </div>
+    <div class="pane-h">
+      <div class="l">
+        <span class="pk">[ OPERATIONS ]</span>
+        <h2>Geolocation Tools</h2>
+        <p>Manage GeoLite2 databases for IP geolocation and ISP identification</p>
+      </div>
 
-        <!-- Action Buttons -->
-        <div class="flex space-x-3">
+      <!-- Action Buttons -->
+      <div class="btnbar" style="margin:0">
+        <button
+          @click="refreshStatus"
+          :disabled="isRefreshing"
+          class="btn btn-ghost btn-sm"
+        >
+          <ArrowPathIcon :class="['h-4 w-4', isRefreshing && 'animate-spin']" />
+          Refresh
+        </button>
+
+        <button
+          v-if="!geolocationStatus.installed"
+          @click="deployGeolocation"
+          :disabled="isDeploying"
+          class="btn btn-primary btn-sm"
+        >
+          <ArrowPathIcon :class="['h-4 w-4', isDeploying && 'animate-spin']" />
+          {{ isDeploying ? 'Deploying...' : 'Deploy Database' }}
+        </button>
+
+        <template v-else>
           <button
-            @click="refreshStatus"
-            :disabled="isRefreshing"
-            class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover disabled:opacity-50"
+            @click="checkForUpdates"
+            :disabled="isCheckingUpdate"
+            class="btn btn-ghost btn-sm"
           >
-            <ArrowPathIcon :class="['h-5 w-5 mr-2', isRefreshing && 'animate-spin']" />
-            Refresh
+            <ArrowPathIcon :class="['h-4 w-4', isCheckingUpdate && 'animate-spin']" />
+            Check for Updates
           </button>
 
           <button
-            v-if="!geolocationStatus.installed"
-            @click="deployGeolocation"
-            :disabled="isDeploying"
-            class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50"
+            v-if="updateInfo.updateAvailable"
+            @click="downloadUpdate"
+            :disabled="isDownloading"
+            class="btn btn-primary btn-sm"
           >
-            <ArrowPathIcon :class="['h-5 w-5 mr-2', isDeploying && 'animate-spin']" />
-            {{ isDeploying ? 'Deploying...' : 'Deploy Database' }}
+            <ArrowDownTrayIcon :class="['h-4 w-4', isDownloading && 'animate-spin']" />
+            {{ isDownloading ? 'Downloading...' : 'Download Update' }}
           </button>
-
-          <template v-else>
-            <button
-              @click="checkForUpdates"
-              :disabled="isCheckingUpdate"
-              class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover disabled:opacity-50"
-            >
-              <ArrowPathIcon :class="['h-5 w-5 mr-2', isCheckingUpdate && 'animate-spin']" />
-              Check for Updates
-            </button>
-
-            <button
-              v-if="updateInfo.updateAvailable"
-              @click="downloadUpdate"
-              :disabled="isDownloading"
-              class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50"
-            >
-              <ArrowDownTrayIcon :class="['h-5 w-5 mr-2', isDownloading && 'animate-spin']" />
-              {{ isDownloading ? 'Downloading...' : 'Download Update' }}
-            </button>
-          </template>
-        </div>
+        </template>
       </div>
     </div>
 
     <!-- Main Content -->
-    <div class="space-y-8">
+    <div class="space-y-6">
       <!-- City Database Status Cards -->
-      <section>
-        <h3 class="text-sm font-medium text-text-secondary mb-3">GeoLite2-City Database</h3>
-        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          <!-- City Status Card -->
-          <div class="bg-surface overflow-hidden shadow rounded-lg">
-            <div class="p-5">
-              <div class="flex items-center">
-                <div class="flex-shrink-0">
-                  <GlobeAltIcon class="h-6 w-6 text-text-tertiary" />
-                </div>
-                <div class="ml-5 w-0 flex-1">
-                  <dl>
-                    <dt class="text-sm font-medium text-text-tertiary truncate">
-                      Status
-                    </dt>
-                    <dd class="text-lg font-semibold" :class="geolocationStatus.installed ? 'text-primary-600 dark:text-primary-400' : 'text-text'">
-                      {{ geolocationStatus.installed ? 'Installed' : 'Not Installed' }}
-                    </dd>
-                  </dl>
-                </div>
+      <div class="scard">
+        <div class="scard-h">
+          <span class="ci"><GlobeAltIcon class="h-4 w-4" /></span>
+          <b>GeoLite2-City Database</b>
+          <span class="sub">Country, region, city and coordinates for IP addresses</span>
+          <span :class="['st', geolocationStatus.installed ? 'active' : 'warn']" style="margin-left:auto">
+            {{ geolocationStatus.installed ? 'Installed' : 'Not Installed' }}
+          </span>
+        </div>
+        <div class="scard-b">
+          <div class="stiles">
+            <div class="stile">
+              <div class="l">Status</div>
+              <div :class="['v', 'sm', geolocationStatus.installed ? 'teal' : 'warn']">
+                {{ geolocationStatus.installed ? 'Installed' : 'Not Installed' }}
               </div>
+              <div class="d">Database presence</div>
             </div>
-          </div>
-
-          <!-- City Version Card -->
-          <div class="bg-surface overflow-hidden shadow rounded-lg">
-            <div class="p-5">
-              <div class="flex items-center">
-                <div class="flex-shrink-0">
-                  <InformationCircleIcon class="h-6 w-6 text-info-400" />
-                </div>
-                <div class="ml-5 w-0 flex-1">
-                  <dl>
-                    <dt class="text-sm font-medium text-text-tertiary truncate">
-                      Version
-                    </dt>
-                    <dd class="text-lg font-semibold text-text">
-                      {{ geolocationStatus.version || 'N/A' }}
-                    </dd>
-                  </dl>
-                </div>
-              </div>
+            <div class="stile">
+              <div class="l">Version</div>
+              <div class="v sm">{{ geolocationStatus.version || 'N/A' }}</div>
+              <div class="d">Current build</div>
             </div>
-          </div>
-
-          <!-- City Last Update Card -->
-          <div class="bg-surface overflow-hidden shadow rounded-lg">
-            <div class="p-5">
-              <div class="flex items-center">
-                <div class="flex-shrink-0">
-                  <ArrowPathIcon class="h-6 w-6 text-secondary-400" />
-                </div>
-                <div class="ml-5 w-0 flex-1">
-                  <dl>
-                    <dt class="text-sm font-medium text-text-tertiary truncate">
-                      Last Update
-                    </dt>
-                    <dd class="text-sm font-semibold text-text">
-                      {{ formatDateShort(geolocationStatus.lastUpdate) }}
-                    </dd>
-                  </dl>
-                </div>
-              </div>
+            <div class="stile">
+              <div class="l">Last Update</div>
+              <div class="v sm">{{ formatDateShort(geolocationStatus.lastUpdate) }}</div>
+              <div class="d">Most recent refresh</div>
             </div>
-          </div>
-
-          <!-- City File Size Card -->
-          <div class="bg-surface overflow-hidden shadow rounded-lg">
-            <div class="p-5">
-              <div class="flex items-center">
-                <div class="flex-shrink-0">
-                  <ArrowDownTrayIcon class="h-6 w-6 text-success-400" />
-                </div>
-                <div class="ml-5 w-0 flex-1">
-                  <dl>
-                    <dt class="text-sm font-medium text-text-tertiary truncate">
-                      File Size
-                    </dt>
-                    <dd class="text-lg font-semibold text-text">
-                      {{ formatFileSize(geolocationStatus.fileSize) }}
-                    </dd>
-                  </dl>
-                </div>
-              </div>
+            <div class="stile">
+              <div class="l">File Size</div>
+              <div class="v sm">{{ formatFileSize(geolocationStatus.fileSize) }}</div>
+              <div class="d">On-disk footprint</div>
             </div>
           </div>
         </div>
-      </section>
+      </div>
 
       <!-- ASN Database Status Cards -->
-      <section>
-        <h3 class="text-sm font-medium text-text-secondary mb-3">GeoLite2-ASN Database</h3>
-        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          <!-- ASN Status Card -->
-          <div class="bg-surface overflow-hidden shadow rounded-lg">
-            <div class="p-5">
-              <div class="flex items-center">
-                <div class="flex-shrink-0">
-                  <GlobeAltIcon class="h-6 w-6 text-text-tertiary" />
-                </div>
-                <div class="ml-5 w-0 flex-1">
-                  <dl>
-                    <dt class="text-sm font-medium text-text-tertiary truncate">
-                      Status
-                    </dt>
-                    <dd class="text-lg font-semibold" :class="geolocationStatus.asn_installed ? 'text-primary-600 dark:text-primary-400' : 'text-text'">
-                      {{ geolocationStatus.asn_installed ? 'Installed' : 'Not Installed' }}
-                    </dd>
-                  </dl>
-                </div>
+      <div class="scard">
+        <div class="scard-h">
+          <span class="ci"><GlobeAltIcon class="h-4 w-4" /></span>
+          <b>GeoLite2-ASN Database</b>
+          <span class="sub">Autonomous System Number and ISP/Organization data</span>
+          <span :class="['st', geolocationStatus.asn_installed ? 'active' : 'warn']" style="margin-left:auto">
+            {{ geolocationStatus.asn_installed ? 'Installed' : 'Not Installed' }}
+          </span>
+        </div>
+        <div class="scard-b">
+          <div class="stiles">
+            <div class="stile">
+              <div class="l">Status</div>
+              <div :class="['v', 'sm', geolocationStatus.asn_installed ? 'teal' : 'warn']">
+                {{ geolocationStatus.asn_installed ? 'Installed' : 'Not Installed' }}
               </div>
+              <div class="d">Database presence</div>
             </div>
-          </div>
-
-          <!-- ASN Version Card -->
-          <div class="bg-surface overflow-hidden shadow rounded-lg">
-            <div class="p-5">
-              <div class="flex items-center">
-                <div class="flex-shrink-0">
-                  <InformationCircleIcon class="h-6 w-6 text-info-400" />
-                </div>
-                <div class="ml-5 w-0 flex-1">
-                  <dl>
-                    <dt class="text-sm font-medium text-text-tertiary truncate">
-                      Version
-                    </dt>
-                    <dd class="text-lg font-semibold text-text">
-                      {{ geolocationStatus.asn_version || 'N/A' }}
-                    </dd>
-                  </dl>
-                </div>
-              </div>
+            <div class="stile">
+              <div class="l">Version</div>
+              <div class="v sm">{{ geolocationStatus.asn_version || 'N/A' }}</div>
+              <div class="d">Current build</div>
             </div>
-          </div>
-
-          <!-- ASN Last Update Card -->
-          <div class="bg-surface overflow-hidden shadow rounded-lg">
-            <div class="p-5">
-              <div class="flex items-center">
-                <div class="flex-shrink-0">
-                  <ArrowPathIcon class="h-6 w-6 text-secondary-400" />
-                </div>
-                <div class="ml-5 w-0 flex-1">
-                  <dl>
-                    <dt class="text-sm font-medium text-text-tertiary truncate">
-                      Last Update
-                    </dt>
-                    <dd class="text-sm font-semibold text-text">
-                      {{ formatDateShort(geolocationStatus.asn_last_update) }}
-                    </dd>
-                  </dl>
-                </div>
-              </div>
+            <div class="stile">
+              <div class="l">Last Update</div>
+              <div class="v sm">{{ formatDateShort(geolocationStatus.asn_last_update) }}</div>
+              <div class="d">Most recent refresh</div>
             </div>
-          </div>
-
-          <!-- ASN File Size Card -->
-          <div class="bg-surface overflow-hidden shadow rounded-lg">
-            <div class="p-5">
-              <div class="flex items-center">
-                <div class="flex-shrink-0">
-                  <ArrowDownTrayIcon class="h-6 w-6 text-success-400" />
-                </div>
-                <div class="ml-5 w-0 flex-1">
-                  <dl>
-                    <dt class="text-sm font-medium text-text-tertiary truncate">
-                      File Size
-                    </dt>
-                    <dd class="text-lg font-semibold text-text">
-                      {{ formatFileSize(geolocationStatus.asn_file_size) }}
-                    </dd>
-                  </dl>
-                </div>
-              </div>
+            <div class="stile">
+              <div class="l">File Size</div>
+              <div class="v sm">{{ formatFileSize(geolocationStatus.asn_file_size) }}</div>
+              <div class="d">On-disk footprint</div>
             </div>
           </div>
         </div>
-      </section>
+      </div>
 
       <!-- Database Info and IP Lookup in 2 Columns -->
-      <section class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <div class="sgrid2">
 
         <!-- Database Info Card -->
-        <div class="bg-surface shadow rounded-lg">
-          <div class="px-6 py-5 border-b border-border">
-            <h3 class="text-lg font-medium text-text">
-              Database Information
-            </h3>
+        <div class="scard">
+          <div class="scard-h">
+            <span class="ci"><InformationCircleIcon class="h-4 w-4" /></span>
+            <b>Database Information</b>
+            <span class="sub">GeoLite2 sources, paths and update cadence</span>
           </div>
-          <div class="px-6 py-5 space-y-4">
+          <div class="scard-b space-y-4">
             <div>
-              <h4 class="text-sm font-medium text-text mb-2">About GeoLite2 Databases</h4>
-              <p class="text-sm text-text-secondary">
-                <strong>GeoLite2-City:</strong> Provides geolocation data including country, region, city, and coordinates for IP addresses.
+              <div class="fl">About GeoLite2 Databases</div>
+              <p class="txt" style="color:var(--fg-2)">
+                <strong style="color:var(--fg)">GeoLite2-City:</strong> Provides geolocation data including country, region, city, and coordinates for IP addresses.
               </p>
-              <p class="text-sm text-text-secondary mt-2">
-                <strong>GeoLite2-ASN:</strong> Provides Autonomous System Number (ASN) and ISP/Organization information for IP addresses.
+              <p class="txt mt-2" style="color:var(--fg-2)">
+                <strong style="color:var(--fg)">GeoLite2-ASN:</strong> Provides Autonomous System Number (ASN) and ISP/Organization information for IP addresses.
               </p>
             </div>
 
             <div>
-              <h4 class="text-sm font-medium text-text mb-2">Installation Paths</h4>
-              <code class="block px-3 py-2 bg-surface-secondary rounded-lg text-sm text-text font-mono mb-2">
-                /opt/privycs/data/geolocation/GeoLite2-City.mmdb
-              </code>
-              <code class="block px-3 py-2 bg-surface-secondary rounded-lg text-sm text-text font-mono">
-                /opt/privycs/data/geolocation/GeoLite2-ASN.mmdb
-              </code>
+              <div class="fl">Installation Paths</div>
+              <div class="codebox" style="margin-bottom:8px">/opt/privycs/data/geolocation/GeoLite2-City.mmdb</div>
+              <div class="codebox">/opt/privycs/data/geolocation/GeoLite2-ASN.mmdb</div>
             </div>
 
             <div>
-              <h4 class="text-sm font-medium text-text mb-2">Data Source</h4>
-              <p class="text-sm text-text-secondary">
+              <div class="fl">Data Source</div>
+              <p class="txt" style="color:var(--fg-2)">
                 Databases are downloaded from
-                <a href="https://github.com/P3TERX/GeoLite.mmdb/releases" target="_blank" class="text-info-600 hover:text-info-700 dark:text-info-400 dark:hover:text-info-300 underline">
+                <a href="https://github.com/P3TERX/GeoLite.mmdb/releases" target="_blank" style="color:var(--teal)" class="underline">
                   P3TERX/GeoLite.mmdb GitHub Releases
                 </a>
                 - a community-maintained mirror of MaxMind GeoLite2 databases.
@@ -281,8 +170,8 @@
             </div>
 
             <div>
-              <h4 class="text-sm font-medium text-text mb-2">Update Frequency</h4>
-              <p class="text-sm text-text-secondary">
+              <div class="fl">Update Frequency</div>
+              <p class="txt" style="color:var(--fg-2)">
                 The databases are typically updated weekly. Click "Check for Updates" to see if newer versions are available.
               </p>
             </div>
@@ -290,44 +179,42 @@
         </div>
 
         <!-- IP Lookup Tool Card -->
-        <div class="bg-surface shadow rounded-lg">
-          <div class="px-6 py-5 border-b border-border">
-            <h3 class="text-lg font-medium text-text">
-              IP Lookup Tool
-            </h3>
-            <p class="mt-1 text-sm text-text-tertiary">
-              Enter an IP address to look up its geolocation information
-            </p>
+        <div class="scard">
+          <div class="scard-h">
+            <span class="ci"><MagnifyingGlassIcon class="h-4 w-4" /></span>
+            <b>IP Lookup Tool</b>
+            <span class="sub">Enter an IP address to look up its geolocation information</span>
           </div>
-          <div class="px-6 py-5">
+          <div class="scard-b">
             <div class="flex gap-3">
               <input
                 v-model="lookupIP"
                 type="text"
                 placeholder="e.g., 8.8.8.8"
-                class="flex-1 rounded-md border-border dark:bg-surface dark:text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                class="inp mono"
+                style="flex:1"
                 @keyup.enter="performLookup"
               />
               <button
                 @click="performLookup"
                 :disabled="isLookingUp || !lookupIP"
-                class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50"
+                class="btn btn-primary btn-sm"
               >
-                <MagnifyingGlassIcon class="h-5 w-5 mr-2" />
+                <MagnifyingGlassIcon class="h-4 w-4" />
                 Lookup
               </button>
             </div>
 
             <!-- Lookup Result -->
-            <div v-if="lookupResult" class="mt-6 bg-surface-secondary/50 rounded-lg p-4 border border-border">
-              <div class="grid grid-cols-2 gap-4">
-                <div>
-                  <span class="text-sm font-medium text-text-tertiary">IP Address:</span>
-                  <p class="text-base font-semibold text-text mt-1">{{ lookupResult.ip }}</p>
-                </div>
-                <div>
-                  <span class="text-sm font-medium text-text-tertiary">Country:</span>
-                  <div class="flex items-center space-x-2 mt-1">
+            <div v-if="lookupResult" class="stiles" style="margin-top:18px">
+              <div class="stile">
+                <div class="l">IP Address</div>
+                <div class="v sm">{{ lookupResult.ip }}</div>
+              </div>
+              <div class="stile">
+                <div class="l">Country</div>
+                <div class="v sm">
+                  <span class="inline-flex items-center" style="gap:8px">
                     <FlagIcon
                       :country-code="lookupResult.country_code"
                       :country-name="lookupResult.country"
@@ -335,36 +222,34 @@
                       :organization="lookupResult.organization"
                       size="lg"
                     />
-                    <p class="text-base font-semibold text-text">{{ lookupResult.country }}</p>
-                  </div>
+                    <span>{{ lookupResult.country }}</span>
+                  </span>
                 </div>
-                <div>
-                  <span class="text-sm font-medium text-text-tertiary">City:</span>
-                  <p class="text-base font-semibold text-text mt-1">{{ lookupResult.city || 'N/A' }}</p>
+              </div>
+              <div class="stile">
+                <div class="l">City</div>
+                <div class="v sm">{{ lookupResult.city || 'N/A' }}</div>
+              </div>
+              <div class="stile">
+                <div class="l">Coordinates</div>
+                <div class="v sm">
+                  {{ lookupResult.latitude.toFixed(4) }}, {{ lookupResult.longitude.toFixed(4) }}
                 </div>
-                <div>
-                  <span class="text-sm font-medium text-text-tertiary">Coordinates:</span>
-                  <p class="text-base font-semibold text-text mt-1">
-                    {{ lookupResult.latitude.toFixed(4) }}, {{ lookupResult.longitude.toFixed(4) }}
-                  </p>
-                </div>
-                <div v-if="lookupResult.asn">
-                  <span class="text-sm font-medium text-text-tertiary">ASN:</span>
-                  <p class="text-base font-semibold text-text mt-1">{{ lookupResult.asn }}</p>
-                </div>
-                <div v-if="lookupResult.organization">
-                  <span class="text-sm font-medium text-text-tertiary">Organization:</span>
-                  <p class="text-base font-semibold text-text mt-1">{{ lookupResult.organization }}</p>
-                </div>
+              </div>
+              <div v-if="lookupResult.asn" class="stile">
+                <div class="l">ASN</div>
+                <div class="v sm">{{ lookupResult.asn }}</div>
+              </div>
+              <div v-if="lookupResult.organization" class="stile">
+                <div class="l">Organization</div>
+                <div class="v sm">{{ lookupResult.organization }}</div>
               </div>
             </div>
 
-            <div v-if="lookupError" class="mt-4 bg-primary-50 dark:bg-primary-900/20 border border-error-200 dark:border-error-800 rounded-lg p-4">
-              <p class="text-sm text-error-800 dark:text-error-200">{{ lookupError }}</p>
-            </div>
+            <div v-if="lookupError" class="st warn" style="margin-top:14px;display:block">{{ lookupError }}</div>
           </div>
         </div>
-      </section>
+      </div>
     </div>
   </div>
 </template>

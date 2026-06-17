@@ -1,168 +1,139 @@
 <template>
-  <div class="space-y-6">
+  <div class="set-pane">
     <!-- Header -->
-    <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
-      <div class="flex items-center justify-between mb-6">
-        <div>
-          <h2 class="text-2xl font-bold text-text">Gateway Log Rotation</h2>
-          <p class="mt-1 text-sm text-text-secondary">
-            Configure automatic rotation for the gateway log file
-          </p>
-        </div>
-        <div class="flex items-center space-x-3">
-          <button
-            @click="loadConfig"
-            :disabled="loading"
-            class="inline-flex items-center px-3 py-2 border border-border rounded-lg text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover disabled:opacity-50"
-          >
-            <ArrowPathIcon class="h-4 w-4 mr-2" :class="{ 'animate-spin': loading }" />
-            Refresh
-          </button>
-          <button
-            @click="saveConfig"
-            :disabled="saving || !hasChanges"
-            class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50"
-          >
-            <CheckIcon v-if="!saving" class="h-4 w-4 mr-2" />
-            <ArrowPathIcon v-else class="h-4 w-4 mr-2 animate-spin" />
-            {{ saving ? 'Saving...' : 'Save Changes' }}
-          </button>
-        </div>
+    <div class="pane-h">
+      <div class="l">
+        <span class="pk">[ DATA ]</span>
+        <h2>Gateway Log Rotation</h2>
+        <p>Configure automatic rotation for the gateway log file</p>
       </div>
-
-      <!-- Current Log Size -->
-      <div v-if="config?.current_sizes" class="grid grid-cols-2 gap-4 mb-6">
-        <div class="bg-surface-secondary rounded-lg p-4">
-          <div class="flex items-center space-x-2 mb-1">
-            <DocumentTextIcon class="h-4 w-4 text-text-tertiary" />
-            <span class="text-xs text-text-tertiary">gateway.log</span>
-          </div>
-          <div class="text-lg font-bold text-text">{{ config.current_sizes.gateway_log_human || '0 B' }}</div>
-        </div>
-        <div class="bg-surface-secondary rounded-lg p-4">
-          <div class="flex items-center space-x-2 mb-1">
-            <ArchiveBoxIcon class="h-4 w-4 text-text-tertiary" />
-            <span class="text-xs text-text-tertiary">Rotated Files</span>
-          </div>
-          <div class="text-lg font-bold text-text">{{ config.current_sizes.rotated_files || 0 }}</div>
-        </div>
+      <div class="btnbar" style="margin:0">
+        <button @click="loadConfig" :disabled="loading" class="btn btn-ghost btn-sm">
+          <ArrowPathIcon class="h-4 w-4" :class="{ 'animate-spin': loading }" />
+          Refresh
+        </button>
+        <button @click="saveConfig" :disabled="saving || !hasChanges" class="btn btn-primary btn-sm">
+          <CheckIcon v-if="!saving" class="h-4 w-4" />
+          <ArrowPathIcon v-else class="h-4 w-4 animate-spin" />
+          {{ saving ? 'Saving...' : 'Save Changes' }}
+        </button>
       </div>
+    </div>
 
-      <!-- Configuration Form -->
-      <div class="space-y-5">
+    <!-- Current Log Size -->
+    <div v-if="config?.current_sizes" class="stiles">
+      <div class="stile">
+        <div class="l">
+          <DocumentTextIcon class="h-4 w-4" />
+          gateway.log
+        </div>
+        <div class="v sm">{{ config.current_sizes.gateway_log_human || '0 B' }}</div>
+        <div class="d">Current size</div>
+      </div>
+      <div class="stile">
+        <div class="l">
+          <ArchiveBoxIcon class="h-4 w-4" />
+          Rotated Files
+        </div>
+        <div class="v">{{ config.current_sizes.rotated_files || 0 }}</div>
+        <div class="d">On disk</div>
+      </div>
+    </div>
+
+    <!-- Configuration -->
+    <div class="scard">
+      <div class="scard-h">
+        <DocumentTextIcon class="ci" />
+        <b>Rotation Configuration</b>
+        <span class="sub">When and how the gateway log is rotated</span>
+        <span class="st" :class="{ active: form.enabled }" style="margin-left:auto">{{ form.enabled ? 'Enabled' : 'Disabled' }}</span>
+      </div>
+      <div class="scard-b">
         <!-- Enabled Toggle -->
-        <div class="flex items-center justify-between py-3 border-b border-border">
+        <div class="setrow">
           <div>
-            <span class="text-sm font-medium text-text">Enable Log Rotation</span>
-            <p class="text-xs text-text-tertiary mt-0.5">Automatically rotate the gateway log file</p>
+            <div class="t">Enable Log Rotation</div>
+            <div class="d">Automatically rotate the gateway log file</div>
           </div>
-          <button
-            @click="form.enabled = !form.enabled"
-            :class="[
-              form.enabled ? 'bg-primary-600' : 'bg-surface-tertiary',
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
-            ]"
-          >
-            <span
-              :class="[
-                form.enabled ? 'translate-x-5' : 'translate-x-0',
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-              ]"
-            />
-          </button>
+          <AppSwitch v-model="form.enabled" size="md" />
         </div>
 
         <template v-if="form.enabled">
           <!-- Frequency -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">Rotation Frequency</label>
-            <div class="flex space-x-3">
+          <div style="margin-top:16px">
+            <label class="fl">Rotation Frequency</label>
+            <div class="btnbar" style="margin:8px 0 0">
               <button
                 v-for="freq in frequencies"
                 :key="freq.value"
                 @click="form.frequency = freq.value"
-                :class="[
-                  form.frequency === freq.value
-                    ? 'bg-primary-100 dark:bg-primary-900/30 border-primary-500 text-primary-700 dark:text-primary-300'
-                    : 'bg-surface border-border text-text-secondary hover:bg-surface-hover',
-                  'px-4 py-2 rounded-lg border text-sm font-medium transition-colors'
-                ]"
+                class="btn btn-sm"
+                :class="form.frequency === freq.value ? 'btn-primary' : 'btn-ghost'"
               >
                 {{ freq.label }}
               </button>
             </div>
           </div>
 
-          <!-- Retention Days -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">
-              Retention (number of old log files to keep)
-            </label>
-            <div class="flex items-center space-x-3">
-              <NumberInput
-                v-model="form.retention_days"
-                :min="1"
-                :max="365"
-                class="w-24"
-              />
-              <span class="text-sm text-text-secondary">rotated files</span>
+          <div class="sgrid2" style="margin-top:16px">
+            <!-- Retention Days -->
+            <div>
+              <label class="fl">Retention (old log files to keep)</label>
+              <div style="display:flex;align-items:center;gap:10px">
+                <NumberInput
+                  v-model="form.retention_days"
+                  :min="1"
+                  :max="365"
+                  class="w-24"
+                />
+                <span class="fh" style="margin:0">rotated files</span>
+              </div>
+              <p class="fh">
+                Keep {{ form.retention_days }} rotated log files before deleting the oldest
+              </p>
             </div>
-            <p class="text-xs text-text-tertiary mt-1">
-              Keep {{ form.retention_days }} rotated log files before deleting the oldest
-            </p>
-          </div>
 
-          <!-- Max Size -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">
-              Maximum File Size (before forced rotation)
-            </label>
-            <div class="flex items-center space-x-3">
-              <NumberInput
-                v-model="form.max_size_mb"
-                :min="1"
-                :max="10240"
-                class="w-24"
-              />
-              <span class="text-sm text-text-secondary">MB</span>
+            <!-- Max Size -->
+            <div>
+              <label class="fl">Maximum File Size (forced rotation)</label>
+              <div style="display:flex;align-items:center;gap:10px">
+                <NumberInput
+                  v-model="form.max_size_mb"
+                  :min="1"
+                  :max="10240"
+                  class="w-24"
+                />
+                <span class="fh" style="margin:0">MB</span>
+              </div>
+              <p class="fh">
+                Rotate if the log exceeds {{ form.max_size_mb }} MB, even before the scheduled rotation
+              </p>
             </div>
-            <p class="text-xs text-text-tertiary mt-1">
-              Rotate the log file if it exceeds {{ form.max_size_mb }} MB, even before the scheduled rotation
-            </p>
           </div>
 
           <!-- Compress -->
-          <div class="flex items-center justify-between py-3 border-t border-border">
+          <div class="setrow" style="margin-top:16px">
             <div>
-              <span class="text-sm font-medium text-text">Compress Rotated Logs</span>
-              <p class="text-xs text-text-tertiary mt-0.5">Compress old log files with gzip to save disk space</p>
+              <div class="t">Compress Rotated Logs</div>
+              <div class="d">Compress old log files with gzip to save disk space</div>
             </div>
-            <button
-              @click="form.compress = !form.compress"
-              :class="[
-                form.compress ? 'bg-primary-600' : 'bg-surface-tertiary',
-                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
-              ]"
-            >
-              <span
-                :class="[
-                  form.compress ? 'translate-x-5' : 'translate-x-0',
-                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                ]"
-              />
-            </button>
+            <AppSwitch v-model="form.compress" size="md" />
           </div>
         </template>
       </div>
     </div>
 
     <!-- Info Card -->
-    <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
-      <div class="flex items-start space-x-3">
-        <InformationCircleIcon class="h-5 w-5 text-info-500 flex-shrink-0 mt-0.5" />
-        <div class="text-sm text-text-secondary space-y-1">
-          <p>Log rotation uses the system <code class="text-xs bg-surface-secondary px-1.5 py-0.5 rounded">logrotate</code> utility with <code class="text-xs bg-surface-secondary px-1.5 py-0.5 rounded">copytruncate</code> mode (no service restart required).</p>
-          <p>Logs are located at <code class="text-xs bg-surface-secondary px-1.5 py-0.5 rounded">logs/gateway.log</code> and <code class="text-xs bg-surface-secondary px-1.5 py-0.5 rounded">logs/agent.log</code>.</p>
+    <div class="scard">
+      <div class="scard-h">
+        <InformationCircleIcon class="ci" />
+        <b>How It Works</b>
+        <span class="sub">logrotate copytruncate mode</span>
+      </div>
+      <div class="scard-b">
+        <div class="fh" style="margin:0;display:flex;flex-direction:column;gap:6px">
+          <p>Log rotation uses the system <code class="inp mono" style="display:inline;padding:1px 6px">logrotate</code> utility with <code class="inp mono" style="display:inline;padding:1px 6px">copytruncate</code> mode (no service restart required).</p>
+          <p>Logs are located at <code class="inp mono" style="display:inline;padding:1px 6px">logs/gateway.log</code> and <code class="inp mono" style="display:inline;padding:1px 6px">logs/agent.log</code>.</p>
           <p>Agent-specific log rotation (CrowdSec, Suricata) is configured per-site under <strong>Sites &gt; Configuration &gt; Log Rotation</strong>.</p>
         </div>
       </div>
@@ -175,6 +146,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 import NumberInput from '@/components/ui/NumberInput.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
   ArrowPathIcon,
   CheckIcon,

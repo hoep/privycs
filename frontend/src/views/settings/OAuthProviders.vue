@@ -66,7 +66,7 @@
     <div v-else class="scard">
       <div class="scard-b" style="text-align:center;padding:40px 20px">
         <UserGroupIcon class="mx-auto h-10 w-10" style="color:var(--fg-4)" />
-        <p style="font-family:var(--mono);font-size:13px;color:var(--fg-3);margin:12px 0 16px">No OAuth providers yet</p>
+        <p class="txt" style="font-family:var(--mono);margin:12px 0 16px">No OAuth providers yet</p>
         <button @click="showCreateModal = true" type="button" class="btn btn-primary btn-sm" style="display:inline-flex">
           <PlusIcon class="h-4 w-4" /> Add OAuth Provider
         </button>
@@ -103,7 +103,7 @@
                 <form @submit.prevent="saveProvider" class="p-6">
                   <div>
                     <div>
-                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ {{ isEditMode ? 'EDIT' : 'ADD' }} OAUTH PROVIDER ]</div>
+                      <div class="kick" style="margin-bottom:6px">[ {{ isEditMode ? 'EDIT' : 'ADD' }} OAUTH PROVIDER ]</div>
                       <DialogTitle as="h3" class="text-[17px] font-semibold text-text" style="margin-bottom:18px">
                         {{ isEditMode ? 'Edit OAuth Provider' : 'Add OAuth Provider' }}
                       </DialogTitle>
@@ -147,7 +147,7 @@
                                       @click="providerForm.provider_type = option.value"
                                       :class="[
                                         active ? 'bg-surface-secondary text-text' : 'text-text-secondary',
-                                        'flex items-center px-4 py-2 text-sm w-full text-left'
+                                        'flex items-center px-4 py-2 txt w-full text-left'
                                       ]"
                                     >
                                       <span
@@ -223,20 +223,20 @@
 
                         <!-- Redirect URI Information (for ALL providers) -->
                         <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4 border border-primary-200 dark:border-primary-800">
-                          <h4 class="text-sm font-medium text-info-900 dark:text-info-200 mb-2">
+                          <h4 class="ttl text-info-900 dark:text-info-200 mb-2">
                             OAuth Configuration Instructions
                           </h4>
-                          <p class="text-sm text-primary-700 dark:text-primary-300 mb-3">
+                          <p class="txt text-primary-700 dark:text-primary-300 mb-3">
                             Configure this redirect URI in your OAuth provider settings:
                           </p>
                           <div class="bg-surface rounded border border-info-300 dark:border-info-700 p-2">
-                            <code class="text-sm text-text dark:text-text break-all">
+                            <code class="txt text-text dark:text-text break-all">
                               {{ isEditMode && providerForm.id
                                 ? `${locationOrigin}/api/v1/oauth/callback/${providerForm.id}`
                                 : `${locationOrigin}/api/v1/oauth/callback/{provider_id}` }}
                             </code>
                           </div>
-                          <p v-if="!isEditMode" class="text-xs text-primary-600 dark:text-primary-400 mt-2">
+                          <p v-if="!isEditMode" class="txt-xs text-primary-600 dark:text-primary-400 mt-2">
                             The provider ID will be generated after creating this provider.
                           </p>
                         </div>
@@ -322,7 +322,7 @@
 
                           <div class="space-y-4">
                             <div class="flex items-center justify-between">
-                              <h4 class="text-sm font-medium text-text">Button Appearance</h4>
+                              <h4 class="ttl text-text">Button Appearance</h4>
                               <button
                                 v-if="providerForm.provider_type && providerForm.provider_type !== 'custom'"
                                 @click="applyDefaultColors"
@@ -483,7 +483,7 @@
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
               <DialogPanel class="set-scope relative w-full sm:max-w-lg rounded-2xl bg-surface border border-border shadow-2xl text-left transition-all sm:my-8 p-6">
-                <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--danger-fg);margin-bottom:10px">[ DELETE OAUTH PROVIDER ]</div>
+                <div class="kick danger" style="margin-bottom:10px">[ DELETE OAUTH PROVIDER ]</div>
                 <div class="sm:flex sm:items-start">
                   <div class="mx-auto flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-error-100 sm:mx-0 dark:bg-error-900/20">
                     <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
@@ -492,7 +492,7 @@
                     <DialogTitle as="h3" class="text-[17px] font-semibold text-text">
                       Delete “{{ providerToDelete?.name }}”?
                     </DialogTitle>
-                    <p class="text-sm text-text-secondary mt-2">
+                    <p class="txt text-text-secondary mt-2">
                       This action cannot be undone and may affect users who rely on this provider for authentication.
                     </p>
                   </div>

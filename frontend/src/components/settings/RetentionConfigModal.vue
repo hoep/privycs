@@ -24,262 +24,191 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-surface p-6 shadow-xl transition-all">
-              <DialogTitle as="h3" class="text-lg font-medium leading-6 text-text mb-4">
-                Configure Retention Policy
-              </DialogTitle>
+            <DialogPanel class="set-scope rc-panel w-full max-w-2xl transform transition-all">
+              <div class="rc-body">
+                <div class="kick" style="margin-bottom:6px">[ DATA RETENTION ]</div>
+                <DialogTitle as="h3" class="ttl rc-title">
+                  Configure Retention Policy
+                </DialogTitle>
 
-              <!-- Mode Selection -->
-              <div class="mb-6">
-                <div class="flex space-x-2 bg-surface-tertiary rounded-lg p-1">
-                  <button
-                    @click="mode = 'preset'"
-                    :class="[
-                      'flex-1 py-2 px-4 text-sm font-medium rounded-md transition-colors',
-                      mode === 'preset'
-                        ? 'bg-surface text-text shadow'
-                        : 'text-text hover:text-text'
-                    ]"
-                  >
-                    Preset Policies
-                  </button>
-                  <button
-                    @click="mode = 'custom'"
-                    :class="[
-                      'flex-1 py-2 px-4 text-sm font-medium rounded-md transition-colors',
-                      mode === 'custom'
-                        ? 'bg-surface text-text shadow'
-                        : 'text-text hover:text-text'
-                    ]"
-                  >
-                    Custom Configuration
-                  </button>
+                <!-- Mode Selection -->
+                <div class="rc-modebar">
+                  <div class="seg">
+                    <button type="button" @click="mode = 'preset'" :class="{ on: mode === 'preset' }">
+                      Preset Policies
+                    </button>
+                    <button type="button" @click="mode = 'custom'" :class="{ on: mode === 'custom' }">
+                      Custom Configuration
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              <!-- Preset Mode -->
-              <div v-if="mode === 'preset'" class="space-y-3">
-                <div
-                  v-for="preset in presets"
-                  :key="preset.preset"
-                  @click="selectedPreset = preset.preset"
-                  class="border rounded-lg p-4 cursor-pointer transition-all"
-                  :class="[
-                    selectedPreset === preset.preset
-                      ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                      : 'border-border hover:border-border'
-                  ]"
-                >
-                  <div class="flex items-start justify-between">
-                    <div class="flex-1">
-                      <h4 class="text-sm font-medium text-text">
-                        {{ preset.name }}
-                      </h4>
-                      <p class="mt-1 text-xs text-text-secondary">
-                        {{ preset.description }}
-                      </p>
-                      <div class="mt-3 grid grid-cols-4 gap-2 text-xs">
-                        <div>
-                          <span class="text-text-secondary">Raw:</span>
-                          <span class="ml-1 font-medium text-text">{{ preset.raw_hours }}h</span>
-                        </div>
-                        <div>
-                          <span class="text-text-secondary">1min:</span>
-                          <span class="ml-1 font-medium text-text">{{ preset.one_min_days }}d</span>
-                        </div>
-                        <div>
-                          <span class="text-text-secondary">5min:</span>
-                          <span class="ml-1 font-medium text-text">{{ preset.five_min_days }}d</span>
-                        </div>
-                        <div>
-                          <span class="text-text-secondary">Hourly:</span>
-                          <span class="ml-1 font-medium text-text">{{ preset.hourly_days }}d</span>
-                        </div>
-                        <div>
-                          <span class="text-text-secondary">Daily:</span>
-                          <span class="ml-1 font-medium text-text">{{ preset.daily_days || 0 }}d</span>
-                        </div>
-                        <div>
-                          <span class="text-text-secondary">Logs:</span>
-                          <span class="ml-1 font-medium text-text">30d</span>
-                        </div>
-                        <div>
-                          <span class="text-text-secondary">Events:</span>
-                          <span class="ml-1 font-medium text-text">{{ preset.non_aggregated_days }}d</span>
-                        </div>
+                <!-- Preset Mode -->
+                <div v-if="mode === 'preset'" class="rc-presets">
+                  <div
+                    v-for="preset in presets"
+                    :key="preset.preset"
+                    @click="selectedPreset = preset.preset"
+                    class="stile rc-preset"
+                    :class="{ on: selectedPreset === preset.preset }"
+                  >
+                    <div class="rc-preset-head">
+                      <div style="min-width:0">
+                        <div class="ttl">{{ preset.name }}</div>
+                        <p class="txt-xs" style="margin-top:4px">{{ preset.description }}</p>
                       </div>
-                      <div class="mt-2 flex items-center space-x-4 text-xs">
-                        <span class="text-text-secondary">
-                          Target: <span class="font-medium text-text">{{ preset.estimated_size_mb }} MB</span>
-                        </span>
-                        <span class="text-primary-600 dark:text-primary-400 font-medium">
-                          {{ preset.estimated_savings_percent }}% savings
-                        </span>
-                      </div>
+                      <CheckCircleIcon v-if="selectedPreset === preset.name" class="rc-check h-6 w-6" />
                     </div>
-                    <div v-if="selectedPreset === preset.name" class="ml-4">
-                      <CheckCircleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
+
+                    <div class="rc-preset-grid">
+                      <div><span class="txt-xs">Raw:</span> <span class="ttl rc-pv">{{ preset.raw_hours }}h</span></div>
+                      <div><span class="txt-xs">1min:</span> <span class="ttl rc-pv">{{ preset.one_min_days }}d</span></div>
+                      <div><span class="txt-xs">5min:</span> <span class="ttl rc-pv">{{ preset.five_min_days }}d</span></div>
+                      <div><span class="txt-xs">Hourly:</span> <span class="ttl rc-pv">{{ preset.hourly_days }}d</span></div>
+                      <div><span class="txt-xs">Daily:</span> <span class="ttl rc-pv">{{ preset.daily_days || 0 }}d</span></div>
+                      <div><span class="txt-xs">Logs:</span> <span class="ttl rc-pv">30d</span></div>
+                      <div><span class="txt-xs">Events:</span> <span class="ttl rc-pv">{{ preset.non_aggregated_days }}d</span></div>
+                    </div>
+
+                    <div class="rc-preset-meta">
+                      <span class="txt-xs">Target: <span class="ttl rc-pv">{{ preset.estimated_size_mb }} MB</span></span>
+                      <span class="rc-savings">{{ preset.estimated_savings_percent }}% savings</span>
                     </div>
                   </div>
                 </div>
-              </div>
 
-              <!-- Custom Mode -->
-              <div v-else class="space-y-4">
-                <!-- Raw Retention -->
-                <div>
-                  <label class="block text-sm font-medium text-text mb-2">
-                    Raw Data Retention (hours)
-                  </label>
-                  <NumberInput
-                    v-model="customConfig.raw_retention_hours"
-                    :min="6"
-                    :max="48"
-                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 bg-surface text-text"
-                  />
-                  <p class="mt-1 text-xs text-text-secondary">Range: 6-48 hours</p>
-                </div>
+                <!-- Custom Mode -->
+                <div v-else class="rc-custom">
+                  <div class="sgrid2">
+                    <!-- Raw Retention -->
+                    <div>
+                      <label class="fl">Raw Data Retention (hours)</label>
+                      <NumberInput
+                        v-model="customConfig.raw_retention_hours"
+                        :min="6"
+                        :max="48"
+                        input-class="w-full"
+                      />
+                      <p class="fh">Range: 6-48 hours</p>
+                    </div>
 
-                <!-- 1-Minute Retention -->
-                <div>
-                  <label class="block text-sm font-medium text-text mb-2">
-                    1-Minute Aggregation Retention (days)
-                  </label>
-                  <NumberInput
-                    v-model="customConfig.one_min_retention_days"
-                    :min="3"
-                    :max="14"
-                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 bg-surface text-text"
-                  />
-                  <p class="mt-1 text-xs text-text-secondary">Range: 3-14 days</p>
-                </div>
+                    <!-- 1-Minute Retention -->
+                    <div>
+                      <label class="fl">1-Minute Aggregation Retention (days)</label>
+                      <NumberInput
+                        v-model="customConfig.one_min_retention_days"
+                        :min="3"
+                        :max="14"
+                        input-class="w-full"
+                      />
+                      <p class="fh">Range: 3-14 days</p>
+                    </div>
 
-                <!-- 5-Minute Retention -->
-                <div>
-                  <label class="block text-sm font-medium text-text mb-2">
-                    5-Minute Aggregation Retention (days)
-                  </label>
-                  <NumberInput
-                    v-model="customConfig.five_min_retention_days"
-                    :min="7"
-                    :max="90"
-                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 bg-surface text-text"
-                  />
-                  <p class="mt-1 text-xs text-text-secondary">Range: 7-90 days</p>
-                </div>
+                    <!-- 5-Minute Retention -->
+                    <div>
+                      <label class="fl">5-Minute Aggregation Retention (days)</label>
+                      <NumberInput
+                        v-model="customConfig.five_min_retention_days"
+                        :min="7"
+                        :max="90"
+                        input-class="w-full"
+                      />
+                      <p class="fh">Range: 7-90 days</p>
+                    </div>
 
-                <!-- Hourly Retention -->
-                <div>
-                  <label class="block text-sm font-medium text-text mb-2">
-                    Hourly Aggregation Retention (days)
-                  </label>
-                  <NumberInput
-                    v-model="customConfig.hourly_retention_days"
-                    :min="0"
-                    :max="730"
-                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 bg-surface text-text"
-                  />
-                  <p class="mt-1 text-xs text-text-secondary">Range: 0-730 days (0 = disabled)</p>
-                </div>
+                    <!-- Hourly Retention -->
+                    <div>
+                      <label class="fl">Hourly Aggregation Retention (days)</label>
+                      <NumberInput
+                        v-model="customConfig.hourly_retention_days"
+                        :min="0"
+                        :max="730"
+                        input-class="w-full"
+                      />
+                      <p class="fh">Range: 0-730 days (0 = disabled)</p>
+                    </div>
 
-                <!-- Daily Retention -->
-                <div>
-                  <label class="block text-sm font-medium text-text mb-2">
-                    Daily Aggregation Retention (days)
-                  </label>
-                  <NumberInput
-                    v-model="customConfig.daily_retention_days"
-                    :min="0"
-                    :max="1825"
-                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 bg-surface text-text"
-                  />
-                  <p class="mt-1 text-xs text-text-secondary">Range: 0-1825 days (0 = keep forever, 1825 = 5 years)</p>
-                </div>
-
-                <!-- Log Retention Policies -->
-                <div class="border-t border-border pt-4 space-y-4">
-                  <div class="text-sm font-medium text-text">Log Retention</div>
-
-                  <!-- Agent Logs Retention -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-2">
-                      Agent Logs Retention (days)
-                    </label>
-                    <NumberInput
-                      v-model="customConfig.agent_logs_retention_days"
-                      :min="7"
-                      :max="365"
-                      input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 bg-surface text-text"
-                    />
-                    <p class="mt-1 text-xs text-text-secondary">
-                      Range: 7-365 days (Application logs from all agents)
-                    </p>
+                    <!-- Daily Retention -->
+                    <div>
+                      <label class="fl">Daily Aggregation Retention (days)</label>
+                      <NumberInput
+                        v-model="customConfig.daily_retention_days"
+                        :min="0"
+                        :max="1825"
+                        input-class="w-full"
+                      />
+                      <p class="fh">Range: 0-1825 days (0 = keep forever, 1825 = 5 years)</p>
+                    </div>
                   </div>
 
-                  <!-- Event Logs Retention -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-2">
-                      Security Events Retention (days)
-                    </label>
-                    <NumberInput
-                      v-model="customConfig.non_aggregated_retention_days"
-                      :min="30"
-                      :max="2555"
-                      input-class="w-full px-3 py-2 border border-secondary-300 dark:border-secondary-600 rounded-md shadow-sm focus:ring-primary-500 focus:border-secondary-500 bg-surface text-text"
-                    />
-                    <p class="mt-1 text-xs text-text-secondary">
-                      Range: 30-2555 days (Suricata alerts, CrowdSec decisions, Health status)
-                    </p>
+                  <!-- Log Retention Policies -->
+                  <div class="rc-section">
+                    <div class="ttl rc-section-title">Log Retention</div>
+                    <div class="sgrid2">
+                      <!-- Agent Logs Retention -->
+                      <div>
+                        <label class="fl">Agent Logs Retention (days)</label>
+                        <NumberInput
+                          v-model="customConfig.agent_logs_retention_days"
+                          :min="7"
+                          :max="365"
+                          input-class="w-full"
+                        />
+                        <p class="fh">Range: 7-365 days (Application logs from all agents)</p>
+                      </div>
+
+                      <!-- Event Logs Retention -->
+                      <div>
+                        <label class="fl">Security Events Retention (days)</label>
+                        <NumberInput
+                          v-model="customConfig.non_aggregated_retention_days"
+                          :min="30"
+                          :max="2555"
+                          input-class="w-full"
+                        />
+                        <p class="fh">Range: 30-2555 days (Suricata alerts, CrowdSec decisions, Health status)</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Change Reason -->
+                  <div class="rc-section">
+                    <label class="fl">Reason for Change <span class="rc-req">*</span></label>
+                    <textarea
+                      v-model="changeReason"
+                      rows="2"
+                      placeholder="e.g., Adjusting retention for compliance requirements"
+                      class="inp"
+                    ></textarea>
                   </div>
                 </div>
 
-                <!-- Change Reason -->
-                <div>
-                  <label class="block text-sm font-medium text-text mb-2">
-                    Reason for Change <span class="text-error-500">*</span>
-                  </label>
-                  <textarea
-                    v-model="changeReason"
-                    rows="2"
-                    placeholder="e.g., Adjusting retention for compliance requirements"
-                    class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 bg-surface text-text"
-                  ></textarea>
+                <!-- Error Display -->
+                <div v-if="error" class="rc-error">
+                  <ExclamationTriangleIcon class="h-5 w-5 rc-error-icon" />
+                  <p class="txt rc-error-text">{{ error }}</p>
                 </div>
-              </div>
 
-              <!-- Error Display -->
-              <div v-if="error" class="mt-4 rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
-                <div class="flex">
-                  <ExclamationTriangleIcon class="h-5 w-5 text-error-400" />
-                  <div class="ml-3">
-                    <p class="text-sm text-error-700 dark:text-error-400">{{ error }}</p>
-                  </div>
+                <!-- Actions -->
+                <div class="rc-actions">
+                  <button @click="$emit('close')" type="button" class="btn btn-ghost btn-sm">
+                    Cancel
+                  </button>
+                  <button
+                    @click="applyConfiguration"
+                    :disabled="loading || !isValid"
+                    class="btn btn-primary btn-sm"
+                  >
+                    <span v-if="loading" class="flex items-center">
+                      <svg class="animate-spin -ml-1 mr-2 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Applying...
+                    </span>
+                    <span v-else>Apply Configuration</span>
+                  </button>
                 </div>
-              </div>
-
-              <!-- Actions -->
-              <div class="mt-6 flex justify-end space-x-3">
-                <button
-                  @click="$emit('close')"
-                  type="button"
-                  class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-                >
-                  Cancel
-                </button>
-                <button
-                  @click="applyConfiguration"
-                  :disabled="loading || !isValid"
-                  class="px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-md hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <span v-if="loading" class="flex items-center">
-                    <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    Applying...
-                  </span>
-                  <span v-else>Apply Configuration</span>
-                </button>
               </div>
             </DialogPanel>
           </TransitionChild>
@@ -375,3 +304,72 @@ async function applyConfiguration() {
   }
 }
 </script>
+
+<style scoped>
+/* Panel surface — console token styling (no overflow:hidden on the panel). */
+.rc-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .65);
+  max-height: 88vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.rc-panel::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.rc-body { padding: 24px; }
+.rc-title { font-size: 17px; margin-bottom: 18px; }
+
+.rc-modebar { margin-bottom: 18px; }
+.rc-modebar :deep(.seg) { width: 100%; }
+.rc-modebar :deep(.seg button) { flex: 1; }
+
+/* Preset selectable tiles */
+.rc-presets { display: flex; flex-direction: column; gap: 12px; }
+.rc-preset { cursor: pointer; padding: 16px 18px; }
+.rc-preset.on { border-color: var(--line-teal); background: rgba(0, 205, 171, .08); }
+.rc-preset-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.rc-check { color: var(--teal); flex: none; }
+.rc-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px 14px;
+  margin-top: 14px;
+}
+.rc-pv { color: var(--fg); margin-left: 4px; }
+.rc-preset-meta { display: flex; align-items: center; gap: 18px; margin-top: 12px; }
+.rc-savings { font-size: 12px; font-weight: 600; color: var(--teal); }
+
+/* Custom form */
+.rc-custom { display: flex; flex-direction: column; gap: 18px; }
+.rc-section { border-top: 1px solid var(--line); padding-top: 16px; }
+.rc-section-title { margin-bottom: 14px; }
+.rc-req { color: var(--danger-fg); }
+.rc-custom :deep(textarea.inp) { resize: vertical; min-height: 56px; line-height: 1.5; }
+
+/* Error banner */
+.rc-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 13px 15px;
+  border: 1px solid var(--line-teal);
+  border-radius: 12px;
+  background: rgba(245, 158, 11, .08);
+}
+.rc-error-icon { color: var(--warn-fg); flex: none; }
+.rc-error-text { color: var(--warn-fg); }
+
+/* Footer */
+.rc-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+@media (max-width: 640px) {
+  .rc-preset-grid { grid-template-columns: repeat(2, 1fr); }
+}
+</style>

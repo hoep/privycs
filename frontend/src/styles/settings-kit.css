@@ -33,6 +33,21 @@
 .set-scope .set-it.hidden { display: none; }
 .set-scope .set-noresult { padding: 18px; text-align: center; font-size: 13px; color: var(--fg-4); }
 
+/* Deep-search results: inner-setting matches listed under a nav item. */
+.set-scope .set-it-wrap { display: block; }
+.set-scope .set-sub { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 5px 30px; }
+.set-scope .set-subit { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--fg-3); padding: 4px 9px; border-radius: 7px; text-decoration: none; transition: .14s; text-transform: capitalize; }
+.set-scope .set-subit:hover { background: rgba(0, 205, 171, .09); color: var(--teal); }
+.set-scope .set-subit .ar { font-family: var(--mono); color: var(--fg-4); flex: none; }
+.set-scope .set-subit:hover .ar { color: var(--teal); }
+
+/* Flash pulse applied to the matched card after a ?find= deep-link jump. */
+.find-flash { animation: findFlash 2.1s ease; border-radius: 16px; }
+@keyframes findFlash {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(0, 205, 171, 0); }
+  12%, 55% { box-shadow: 0 0 0 3px rgba(0, 205, 171, .55); }
+}
+
 /* ---------- panes (one per routed subpage) ---------- */
 .set-scope .set-pane { display: block; animation: setFade .3s ease; }
 @keyframes setFade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -109,6 +124,32 @@
 .set-scope .codebox .k { color: var(--fg-3); }
 .set-scope .codebox .v { color: var(--fg); }
 .set-scope .codebox .c { color: var(--fg-4); }
+
+/* ---------- size helpers (replace ad-hoc inline font-size / Tailwind text-*) ---------- */
+/* Tile value (.v base is 26px) size modifiers for text/byte values. */
+.set-scope .stile .v.md { font-size: 20px; }
+.set-scope .stile .v.sm { font-size: 18px; }
+.set-scope .stile .v.xs { font-size: 15px; }
+
+/* Compact data tables inside settings cards. Use <table class="stbl">; mark
+   right-aligned cells with .r and monospace cells with .mono. */
+.set-scope table.stbl { width: 100%; border-collapse: collapse; }
+.set-scope table.stbl th { text-align: left; padding: 10px 12px; font-family: var(--mono); font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3); }
+.set-scope table.stbl td { padding: 10px 12px; font-size: 13px; color: var(--fg); }
+.set-scope table.stbl td.mono { font-family: var(--mono); }
+.set-scope table.stbl td.dim { color: var(--fg-2); }
+.set-scope table.stbl tbody tr { border-top: 1px solid var(--line); }
+.set-scope table.stbl th.r, .set-scope table.stbl td.r { text-align: right; }
+
+/* Mono kicker label (e.g. `[ ADD OAUTH PROVIDER ]`) for modal headers. */
+.set-scope .kick { font-family: var(--mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--teal); }
+.set-scope .kick.danger { color: var(--danger-fg); }
+
+/* Token-driven text roles for card bodies (so pages never hardcode sizes). */
+.set-scope .ttl { font-size: 14px; font-weight: 600; color: var(--fg); }      /* small title / cell heading */
+.set-scope .txt { font-size: 13px; color: var(--fg-2); }                       /* body copy */
+.set-scope .txt-xs { font-size: 12px; color: var(--fg-3); }                    /* fine print */
+.set-scope .bignum { font-size: 20px; font-weight: 600; color: var(--fg); }    /* inline metric (non-tile) */
 
 @media (max-width: 1080px) {
   .set-scope.set-wrap { grid-template-columns: 1fr; }

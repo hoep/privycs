@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-surface-secondary/75 transition-opacity" />
+        <div class="fixed inset-0 bg-black/70 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -24,27 +24,26 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 border border-border">
-              <div>
-                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/20">
-                  <GlobeAltIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+            <DialogPanel class="set-scope tz-panel relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg">
+              <div class="tz-head">
+                <div class="tz-icon">
+                  <GlobeAltIcon aria-hidden="true" />
                 </div>
-                <div class="mt-3 text-center sm:mt-5">
-                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
+                <div class="tz-head-text">
+                  <span class="kick">[ TIMEZONE ]</span>
+                  <DialogTitle as="h3" class="ttl tz-title">
                     Select Timezone
                   </DialogTitle>
-                  <div class="mt-2">
-                    <p class="text-sm text-text-secondary">
-                      Choose your geographic region and timezone for accurate time display.
-                    </p>
-                  </div>
+                  <p class="txt tz-sub">
+                    Choose your geographic region and timezone for accurate time display.
+                  </p>
                 </div>
               </div>
 
-              <!-- Geographic Area Selection -->
-              <div class="mt-5 space-y-4">
-                <div>
-                  <label class="block text-sm font-medium text-text mb-2">
+              <div class="tz-body">
+                <!-- Geographic Area Selection -->
+                <div class="tz-field">
+                  <label class="fl">
                     Geographic Region
                   </label>
                   <ThemedSelect
@@ -56,8 +55,8 @@
                 </div>
 
                 <!-- Timezone Selection -->
-                <div v-if="selectedArea && availableTimezones.length > 0">
-                  <label class="block text-sm font-medium text-text mb-2">
+                <div v-if="selectedArea && availableTimezones.length > 0" class="tz-field">
+                  <label class="fl">
                     Timezone
                   </label>
                   <ThemedSelect
@@ -68,37 +67,32 @@
                 </div>
 
                 <!-- Current Selection Display -->
-                <div v-if="selectedTimezone" class="mt-4 p-3 bg-primary-50 dark:bg-primary-900/20 rounded-md border border-primary-200 dark:border-primary-800">
-                  <div class="text-sm">
-                    <span class="font-medium text-primary-800 dark:text-primary-200">Selected:</span>
-                    <span class="text-primary-700 dark:text-primary-300 ml-1">{{ selectedTimezone }}</span>
+                <div v-if="selectedTimezone" class="prow tz-selected">
+                  <div class="pi">
+                    <GlobeAltIcon aria-hidden="true" />
                   </div>
-                  <div class="text-xs text-primary-600 dark:text-primary-400 mt-1">
-                    Current time: {{ currentTimeInTimezone }}
+                  <div class="pm">
+                    <b class="ttl">{{ selectedTimezone }}</b>
+                    <span class="txt-xs tz-selected-meta">Current time: <span class="mono">{{ currentTimeInTimezone }}</span></span>
                   </div>
                 </div>
               </div>
 
-              <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
+              <div class="tz-foot">
+                <button
+                  type="button"
+                  @click="closeModal"
+                  class="btn btn-ghost btn-sm"
+                >
+                  Cancel
+                </button>
                 <button
                   type="button"
                   :disabled="!selectedTimezone"
                   @click="confirmSelection"
-                  :class="[
-                    'inline-flex w-full justify-center rounded-md px-3 py-2 text-sm font-semibold shadow-sm transition-colors sm:col-start-2',
-                    selectedTimezone
-                      ? 'bg-primary-600 hover:bg-primary-500 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600'
-                      : 'bg-surface-secondary text-text-tertiary cursor-not-allowed'
-                  ]"
+                  class="btn btn-primary btn-sm"
                 >
                   Confirm
-                </button>
-                <button
-                  type="button"
-                  @click="closeModal"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary sm:col-start-1 sm:mt-0"
-                >
-                  Cancel
                 </button>
               </div>
             </DialogPanel>
@@ -333,3 +327,89 @@ watch(
   }
 )
 </script>
+
+<style scoped>
+.tz-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px;
+}
+
+.tz-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.tz-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: rgba(0, 205, 171, .1);
+  color: var(--teal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.tz-icon :deep(svg) {
+  width: 22px;
+  height: 22px;
+}
+
+.tz-head-text {
+  min-width: 0;
+}
+
+.tz-title {
+  margin: 6px 0 0;
+}
+
+.tz-sub {
+  margin: 6px 0 0;
+}
+
+.tz-body {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tz-selected {
+  padding: 14px;
+  border: 1px solid var(--line-teal);
+  border-radius: 12px;
+  background: rgba(0, 205, 171, .06);
+}
+
+.tz-selected .pi {
+  color: var(--teal);
+  background: rgba(0, 205, 171, .12);
+}
+
+.tz-selected .pi :deep(svg) {
+  width: 20px;
+  height: 20px;
+}
+
+.tz-selected .ttl {
+  display: block;
+  color: var(--teal);
+}
+
+.tz-selected-meta {
+  display: block;
+  margin-top: 3px;
+  color: var(--fg-3);
+}
+
+.tz-foot {
+  margin-top: 22px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+</style>

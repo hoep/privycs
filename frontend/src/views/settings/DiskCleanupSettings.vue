@@ -1,10 +1,31 @@
 <template>
-  <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
-    <div class="mb-6">
-      <h2 class="text-2xl font-bold text-text">Disk Cleanup</h2>
-      <p class="mt-2 text-sm text-text-secondary">
-        Manage log retention, web deploy backups, and disk usage thresholds
-      </p>
+  <div class="set-pane">
+    <!-- Header -->
+    <div class="pane-h">
+      <div class="l">
+        <span class="pk">[ DATA ]</span>
+        <h2>Disk Cleanup</h2>
+        <p>Manage log retention, web deploy backups, and disk usage thresholds</p>
+      </div>
+      <div class="btnbar" style="margin:0">
+        <button
+          @click="runCleanupNow"
+          :disabled="runningCleanup || loading"
+          class="btn btn-ghost btn-sm"
+        >
+          <TrashIcon class="h-4 w-4" />
+          <span v-if="runningCleanup">Running...</span>
+          <span v-else>Run Cleanup Now</span>
+        </button>
+        <button
+          @click="saveSettings"
+          :disabled="saving || loading"
+          class="btn btn-primary btn-sm"
+        >
+          <span v-if="saving">Saving...</span>
+          <span v-else>Save Settings</span>
+        </button>
+      </div>
     </div>
 
     <!-- Status Messages -->
@@ -21,37 +42,47 @@
       <ArrowPathIcon class="h-8 w-8 animate-spin text-text-tertiary" />
     </div>
 
-    <div v-else class="space-y-8">
+    <div v-else class="set-list">
       <!-- Disk Usage Card -->
-      <section class="bg-surface shadow rounded-lg">
-        <div class="px-6 py-5 border-b border-border">
-          <div class="flex items-center space-x-3">
-            <div class="flex-shrink-0 w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <CircleStackIcon class="h-5 w-5 text-white" />
+      <section class="scard">
+        <div class="scard-h">
+          <span class="ci"><CircleStackIcon /></span>
+          <div>
+            <b>Disk Usage</b>
+            <div class="sub">Current storage utilization</div>
+          </div>
+          <span
+            v-if="disk.used_percent >= config.disk_warning_percent"
+            class="st warn"
+            style="margin-left:auto"
+          >Over threshold</span>
+        </div>
+        <div class="scard-b">
+          <div class="stiles">
+            <div class="stile">
+              <div class="l">Used</div>
+              <div class="v" :class="disk.used_percent >= 90 ? 'danger' : disk.used_percent >= config.disk_warning_percent ? 'warn' : 'teal'">{{ disk.used_percent }}%</div>
+              <div class="d">{{ disk.used_gb }} GB of {{ disk.total_gb }} GB</div>
             </div>
-            <div>
-              <h3 class="text-lg font-medium text-text">Disk Usage</h3>
-              <p class="text-sm text-text-secondary">Current storage utilization</p>
+            <div class="stile">
+              <div class="l">Free</div>
+              <div class="v sm">{{ disk.free_gb }} GB</div>
+              <div class="d">Available space</div>
+            </div>
+            <div class="stile">
+              <div class="l">Total</div>
+              <div class="v sm">{{ disk.total_gb }} GB</div>
+              <div class="d">Capacity</div>
             </div>
           </div>
-        </div>
-        <div class="px-6 py-5">
-          <div class="flex items-center space-x-8">
-            <!-- Progress bar -->
-            <div class="flex-1">
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-sm font-medium text-text">
-                  {{ disk.used_gb }} GB of {{ disk.total_gb }} GB used ({{ disk.used_percent }}%)
-                </span>
-                <span class="text-sm text-text-secondary">{{ disk.free_gb }} GB free</span>
-              </div>
-              <div class="w-full bg-surface-secondary rounded-full h-4">
-                <div
-                  class="h-4 rounded-full transition-all duration-300"
-                  :class="diskBarColor"
-                  :style="{ width: disk.used_percent + '%' }"
-                ></div>
-              </div>
+          <!-- Progress bar -->
+          <div class="mt-4">
+            <div class="w-full bg-surface-secondary rounded-full h-4">
+              <div
+                class="h-4 rounded-full transition-all duration-300"
+                :class="diskBarColor"
+                :style="{ width: disk.used_percent + '%' }"
+              ></div>
             </div>
           </div>
           <!-- Warning if over threshold -->
@@ -63,61 +94,43 @@
       </section>
 
       <!-- Auto-Cleanup Settings Card -->
-      <section class="bg-surface shadow rounded-lg">
-        <div class="px-6 py-5 border-b border-border">
-          <div class="flex items-center space-x-3">
-            <div class="flex-shrink-0 w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <ClockIcon class="h-5 w-5 text-white" />
-            </div>
-            <div>
-              <h3 class="text-lg font-medium text-text">Auto-Cleanup Schedule</h3>
-              <p class="text-sm text-text-secondary">Automatic cleanup runs daily after scheduled backups</p>
-            </div>
+      <section class="scard">
+        <div class="scard-h">
+          <span class="ci"><ClockIcon /></span>
+          <div>
+            <b>Auto-Cleanup Schedule</b>
+            <div class="sub">Automatic cleanup runs daily after scheduled backups</div>
           </div>
+          <span class="st" :class="{ active: config.auto_enabled }" style="margin-left:auto">{{ config.auto_enabled ? 'Enabled' : 'Disabled' }}</span>
         </div>
-        <div class="px-6 py-5 space-y-5">
+        <div class="scard-b">
           <!-- Enable toggle -->
-          <div class="flex items-center justify-between">
+          <div class="setrow">
             <div>
-              <label class="block text-sm font-medium text-text">Enable Automatic Cleanup</label>
-              <p class="mt-1 text-sm text-text-secondary">Run disk cleanup automatically each day</p>
+              <div class="t">Enable Automatic Cleanup</div>
+              <div class="d">Run disk cleanup automatically each day</div>
             </div>
-            <button @click="config.auto_enabled = !config.auto_enabled" type="button"
-              :class="[config.auto_enabled ? 'bg-primary-600' : 'bg-surface-secondary', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors']">
-              <span :class="[config.auto_enabled ? 'translate-x-5' : 'translate-x-0', 'inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform']" />
-            </button>
+            <AppSwitch v-model="config.auto_enabled" size="md" />
           </div>
 
           <!-- Schedule hour -->
-          <div v-if="config.auto_enabled">
-            <label class="block text-sm font-medium text-text mb-2">Schedule Hour (UTC)</label>
-            <Menu as="div" class="relative">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                {{ String(config.auto_hour).padStart(2, '0') }}:00
-                <ChevronDownIcon class="-mr-1 h-4 w-4 text-text-tertiary" />
-              </MenuButton>
-              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute left-0 z-10 mt-1 w-36 max-h-60 overflow-y-auto origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                  <div class="py-1">
-                    <MenuItem v-for="h in 24" :key="h - 1" v-slot="{ active }">
-                      <button @click="config.auto_hour = h - 1"
-                        :class="[active ? 'bg-surface-hover' : '', config.auto_hour === h - 1 ? 'text-primary-600 font-medium' : 'text-text', 'block px-3 py-2 text-sm w-full text-left']">
-                        {{ String(h - 1).padStart(2, '0') }}:00
-                      </button>
-                    </MenuItem>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
-            <p class="mt-1 text-xs text-text-tertiary">Cleanup runs at this hour if triggered separately from backups</p>
+          <div v-if="config.auto_enabled" class="mt-4">
+            <label class="fl">Schedule Hour (UTC)</label>
+            <AppListbox
+              v-model="config.auto_hour"
+              :options="hourOptions"
+              placeholder="Select hour"
+              button-class="inp"
+            />
+            <p class="fh">Cleanup runs at this hour if triggered separately from backups</p>
           </div>
 
           <!-- Last run info -->
-          <div v-if="config.last_run" class="pt-3 border-t border-border">
-            <div class="text-sm text-text-secondary">
+          <div v-if="config.last_run" class="mt-4 pt-3 border-t border-border">
+            <div class="txt">
               <span class="font-medium text-text">Last run:</span> {{ formatDate(config.last_run) }}
             </div>
-            <div v-if="config.last_result" class="mt-1 text-sm text-text-secondary">
+            <div v-if="config.last_result" class="mt-1 txt">
               <span class="font-medium text-text">Result:</span> {{ config.last_result }}
             </div>
           </div>
@@ -125,215 +138,112 @@
       </section>
 
       <!-- Log Retention Card -->
-      <section class="bg-surface shadow rounded-lg">
-        <div class="px-6 py-5 border-b border-border">
-          <div class="flex items-center space-x-3">
-            <div class="flex-shrink-0 w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <DocumentTextIcon class="h-5 w-5 text-white" />
-            </div>
-            <div>
-              <h3 class="text-lg font-medium text-text">Log Retention</h3>
-              <p class="text-sm text-text-secondary">Configure how long log files are kept before cleanup</p>
-            </div>
+      <section class="scard">
+        <div class="scard-h">
+          <span class="ci"><DocumentTextIcon /></span>
+          <div>
+            <b>Log Retention</b>
+            <div class="sub">Configure how long log files are kept before cleanup</div>
           </div>
         </div>
-        <div class="px-6 py-5 space-y-5">
-          <!-- Suricata days -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">Suricata Logs</label>
-            <Menu as="div" class="relative">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                {{ config.suricata_days }} days
-                <ChevronDownIcon class="-mr-1 h-4 w-4 text-text-tertiary" />
-              </MenuButton>
-              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute left-0 z-10 mt-1 w-36 origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                  <div class="py-1">
-                    <MenuItem v-for="opt in [1, 2, 3, 5, 7, 14, 30]" :key="opt" v-slot="{ active }">
-                      <button @click="config.suricata_days = opt"
-                        :class="[active ? 'bg-surface-hover' : '', config.suricata_days === opt ? 'text-primary-600 font-medium' : 'text-text', 'block px-3 py-2 text-sm w-full text-left']">
-                        {{ opt }} days
-                      </button>
-                    </MenuItem>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
-            <p class="mt-1 text-xs text-text-tertiary">Delete .json and .log files older than this in /var/log/suricata/</p>
-          </div>
+        <div class="scard-b">
+          <div class="sgrid2">
+            <!-- Suricata days -->
+            <div>
+              <label class="fl">Suricata Logs</label>
+              <AppListbox
+                v-model="config.suricata_days"
+                :options="dayOptions"
+                placeholder="Select days"
+                button-class="inp"
+              />
+              <p class="fh">Delete .json and .log files older than this in /var/log/suricata/</p>
+            </div>
 
-          <!-- Suricata stats max size -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">Suricata stats.log Max Size</label>
-            <Menu as="div" class="relative">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                {{ config.suricata_stats_max_mb }} MB
-                <ChevronDownIcon class="-mr-1 h-4 w-4 text-text-tertiary" />
-              </MenuButton>
-              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute left-0 z-10 mt-1 w-36 origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                  <div class="py-1">
-                    <MenuItem v-for="opt in [100, 250, 500, 1000, 2000, 5000]" :key="opt" v-slot="{ active }">
-                      <button @click="config.suricata_stats_max_mb = opt"
-                        :class="[active ? 'bg-surface-hover' : '', config.suricata_stats_max_mb === opt ? 'text-primary-600 font-medium' : 'text-text', 'block px-3 py-2 text-sm w-full text-left']">
-                        {{ opt }} MB
-                      </button>
-                    </MenuItem>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
-            <p class="mt-1 text-xs text-text-tertiary">Truncate stats.log if it exceeds this size</p>
-          </div>
+            <!-- Suricata stats max size -->
+            <div>
+              <label class="fl">Suricata stats.log Max Size</label>
+              <AppListbox
+                v-model="config.suricata_stats_max_mb"
+                :options="statsSizeOptions"
+                placeholder="Select size"
+                button-class="inp"
+              />
+              <p class="fh">Truncate stats.log if it exceeds this size</p>
+            </div>
 
-          <!-- OpenVPN days -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">OpenVPN Logs</label>
-            <Menu as="div" class="relative">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                {{ config.openvpn_days }} days
-                <ChevronDownIcon class="-mr-1 h-4 w-4 text-text-tertiary" />
-              </MenuButton>
-              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute left-0 z-10 mt-1 w-36 origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                  <div class="py-1">
-                    <MenuItem v-for="opt in [1, 2, 3, 5, 7, 14, 30]" :key="opt" v-slot="{ active }">
-                      <button @click="config.openvpn_days = opt"
-                        :class="[active ? 'bg-surface-hover' : '', config.openvpn_days === opt ? 'text-primary-600 font-medium' : 'text-text', 'block px-3 py-2 text-sm w-full text-left']">
-                        {{ opt }} days
-                      </button>
-                    </MenuItem>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
-            <p class="mt-1 text-xs text-text-tertiary">Delete .log files older than this in /var/log/openvpn/</p>
-          </div>
+            <!-- OpenVPN days -->
+            <div>
+              <label class="fl">OpenVPN Logs</label>
+              <AppListbox
+                v-model="config.openvpn_days"
+                :options="dayOptions"
+                placeholder="Select days"
+                button-class="inp"
+              />
+              <p class="fh">Delete .log files older than this in /var/log/openvpn/</p>
+            </div>
 
-          <!-- PostgreSQL days -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">PostgreSQL Logs</label>
-            <Menu as="div" class="relative">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                {{ config.postgresql_days }} days
-                <ChevronDownIcon class="-mr-1 h-4 w-4 text-text-tertiary" />
-              </MenuButton>
-              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute left-0 z-10 mt-1 w-36 origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                  <div class="py-1">
-                    <MenuItem v-for="opt in [1, 2, 3, 5, 7, 14, 30]" :key="opt" v-slot="{ active }">
-                      <button @click="config.postgresql_days = opt"
-                        :class="[active ? 'bg-surface-hover' : '', config.postgresql_days === opt ? 'text-primary-600 font-medium' : 'text-text', 'block px-3 py-2 text-sm w-full text-left']">
-                        {{ opt }} days
-                      </button>
-                    </MenuItem>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
-            <p class="mt-1 text-xs text-text-tertiary">Delete .log files older than this in /var/log/postgresql/</p>
+            <!-- PostgreSQL days -->
+            <div>
+              <label class="fl">PostgreSQL Logs</label>
+              <AppListbox
+                v-model="config.postgresql_days"
+                :options="dayOptions"
+                placeholder="Select days"
+                button-class="inp"
+              />
+              <p class="fh">Delete .log files older than this in /var/log/postgresql/</p>
+            </div>
           </div>
         </div>
       </section>
 
       <!-- Web Deploy Backups Card -->
-      <section class="bg-surface shadow rounded-lg">
-        <div class="px-6 py-5 border-b border-border">
-          <div class="flex items-center space-x-3">
-            <div class="flex-shrink-0 w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <FolderIcon class="h-5 w-5 text-white" />
-            </div>
-            <div>
-              <h3 class="text-lg font-medium text-text">Web Deploy Backups</h3>
-              <p class="text-sm text-text-secondary">Manage /var/www/privycs.backup.* directories</p>
-            </div>
+      <section class="scard">
+        <div class="scard-h">
+          <span class="ci"><FolderIcon /></span>
+          <div>
+            <b>Web Deploy Backups</b>
+            <div class="sub">Manage /var/www/privycs.backup.* directories</div>
           </div>
         </div>
-        <div class="px-6 py-5">
+        <div class="scard-b">
           <div>
-            <label class="block text-sm font-medium text-text mb-2">Backups to Keep</label>
-            <Menu as="div" class="relative">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                {{ config.web_backups_keep }} backups
-                <ChevronDownIcon class="-mr-1 h-4 w-4 text-text-tertiary" />
-              </MenuButton>
-              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute left-0 z-10 mt-1 w-36 origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                  <div class="py-1">
-                    <MenuItem v-for="opt in [1, 2, 3, 5, 10]" :key="opt" v-slot="{ active }">
-                      <button @click="config.web_backups_keep = opt"
-                        :class="[active ? 'bg-surface-hover' : '', config.web_backups_keep === opt ? 'text-primary-600 font-medium' : 'text-text', 'block px-3 py-2 text-sm w-full text-left']">
-                        {{ opt }} backups
-                      </button>
-                    </MenuItem>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
-            <p class="mt-1 text-xs text-text-tertiary">Keep this many web deploy backups, delete older ones</p>
+            <label class="fl">Backups to Keep</label>
+            <AppListbox
+              v-model="config.web_backups_keep"
+              :options="backupKeepOptions"
+              placeholder="Select count"
+              button-class="inp"
+            />
+            <p class="fh">Keep this many web deploy backups, delete older ones</p>
           </div>
         </div>
       </section>
 
       <!-- Disk Warning Card -->
-      <section class="bg-surface shadow rounded-lg">
-        <div class="px-6 py-5 border-b border-border">
-          <div class="flex items-center space-x-3">
-            <div class="flex-shrink-0 w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <ExclamationTriangleIcon class="h-5 w-5 text-white" />
-            </div>
-            <div>
-              <h3 class="text-lg font-medium text-text">Disk Warning Threshold</h3>
-              <p class="text-sm text-text-secondary">Alert when disk usage exceeds this percentage</p>
-            </div>
+      <section class="scard">
+        <div class="scard-h">
+          <span class="ci"><ExclamationTriangleIcon /></span>
+          <div>
+            <b>Disk Warning Threshold</b>
+            <div class="sub">Alert when disk usage exceeds this percentage</div>
           </div>
         </div>
-        <div class="px-6 py-5">
+        <div class="scard-b">
           <div>
-            <label class="block text-sm font-medium text-text mb-2">Warning Threshold</label>
-            <Menu as="div" class="relative">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                {{ config.disk_warning_percent }}%
-                <ChevronDownIcon class="-mr-1 h-4 w-4 text-text-tertiary" />
-              </MenuButton>
-              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute left-0 z-10 mt-1 w-36 origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                  <div class="py-1">
-                    <MenuItem v-for="opt in [60, 70, 75, 80, 85, 90, 95]" :key="opt" v-slot="{ active }">
-                      <button @click="config.disk_warning_percent = opt"
-                        :class="[active ? 'bg-surface-hover' : '', config.disk_warning_percent === opt ? 'text-primary-600 font-medium' : 'text-text', 'block px-3 py-2 text-sm w-full text-left']">
-                        {{ opt }}%
-                      </button>
-                    </MenuItem>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
-            <p class="mt-1 text-xs text-text-tertiary">Send a notification when disk usage reaches this level</p>
+            <label class="fl">Warning Threshold</label>
+            <AppListbox
+              v-model="config.disk_warning_percent"
+              :options="warningPercentOptions"
+              placeholder="Select threshold"
+              button-class="inp"
+            />
+            <p class="fh">Send a notification when disk usage reaches this level</p>
           </div>
         </div>
       </section>
-
-      <!-- Action Buttons -->
-      <div class="flex items-center justify-end space-x-4 pt-4">
-        <button
-          @click="runCleanupNow"
-          :disabled="runningCleanup"
-          class="inline-flex items-center px-4 py-2 border border-border rounded-lg shadow-sm text-sm font-medium text-text bg-surface hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <TrashIcon class="h-4 w-4 mr-2" />
-          <span v-if="runningCleanup">Running...</span>
-          <span v-else>Run Cleanup Now</span>
-        </button>
-        <button
-          @click="saveSettings"
-          :disabled="saving"
-          class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <span v-if="saving">Saving...</span>
-          <span v-else>Save Settings</span>
-        </button>
-      </div>
     </div>
   </div>
 </template>
@@ -348,10 +258,10 @@ import {
   FolderIcon,
   ExclamationTriangleIcon,
   TrashIcon,
-  ArrowPathIcon,
-  ChevronDownIcon
+  ArrowPathIcon
 } from '@heroicons/vue/24/outline'
-import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 
 const loading = ref(true)
 const saving = ref(false)
@@ -378,6 +288,15 @@ const disk = ref({
   free_gb: 0,
   used_percent: 0
 })
+
+const hourOptions = Array.from({ length: 24 }, (_, h) => ({
+  value: h,
+  label: `${String(h).padStart(2, '0')}:00`
+}))
+const dayOptions = [1, 2, 3, 5, 7, 14, 30].map(d => ({ value: d, label: `${d} days` }))
+const statsSizeOptions = [100, 250, 500, 1000, 2000, 5000].map(s => ({ value: s, label: `${s} MB` }))
+const backupKeepOptions = [1, 2, 3, 5, 10].map(b => ({ value: b, label: `${b} backups` }))
+const warningPercentOptions = [60, 70, 75, 80, 85, 90, 95].map(p => ({ value: p, label: `${p}%` }))
 
 const diskBarColor = computed(() => {
   const pct = disk.value.used_percent

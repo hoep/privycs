@@ -1,16 +1,16 @@
 <template>
-  <div class="bg-surface rounded-lg shadow p-6">
-    <div class="flex items-center justify-between mb-6">
+  <div class="scard">
+    <div class="scard-h">
+      <span class="ci"><ChartBarIcon class="h-5 w-5" /></span>
       <div>
-        <h3 class="text-lg font-medium text-text">Storage History</h3>
-        <p class="mt-1 text-sm text-text-secondary">
-          Track storage usage over time and monitor growth trends
-        </p>
+        <b>Storage History</b>
+        <div class="sub">Track storage usage over time and monitor growth trends</div>
       </div>
       <button
         @click="recordSnapshot"
         :disabled="recording"
-        class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
+        class="btn btn-primary btn-sm"
+        style="margin-left:auto"
       >
         <ArrowPathIcon v-if="recording" class="animate-spin -ml-1 mr-2 h-4 w-4" />
         <CameraIcon v-else class="-ml-1 mr-2 h-5 w-5" />
@@ -18,120 +18,102 @@
       </button>
     </div>
 
-    <!-- Loading State -->
-    <div v-if="loading" class="flex items-center justify-center py-12">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
-    </div>
-
-    <!-- Error State -->
-    <div v-else-if="error" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
-      <div class="flex">
-        <ExclamationTriangleIcon class="h-5 w-5 text-error-400" />
-        <div class="ml-3">
-          <p class="text-sm text-error-700 dark:text-error-400">{{ error }}</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Current Storage Overview -->
-    <div v-else-if="currentSnapshot" class="space-y-6">
-      <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <div class="bg-surface overflow-hidden rounded-lg px-4 py-5">
-          <dt class="text-sm font-medium text-text-secondary truncate">Total Storage</dt>
-          <dd class="mt-1 text-2xl font-semibold text-text">
-            {{ formatSize(currentSnapshot.total_size_mb) }}
-          </dd>
-        </div>
-        <div class="bg-surface overflow-hidden rounded-lg px-4 py-5">
-          <dt class="text-sm font-medium text-text-secondary truncate">Raw Metrics</dt>
-          <dd class="mt-1 text-2xl font-semibold text-text">
-            {{ formatSize(currentSnapshot.raw_size_mb) }}
-          </dd>
-        </div>
-        <div class="bg-surface overflow-hidden rounded-lg px-4 py-5">
-          <dt class="text-sm font-medium text-text-secondary truncate">1-Min Aggregates</dt>
-          <dd class="mt-1 text-2xl font-semibold text-text">
-            {{ formatSize(currentSnapshot.one_min_size_mb) }}
-          </dd>
-        </div>
-        <div class="bg-surface overflow-hidden rounded-lg px-4 py-5">
-          <dt class="text-sm font-medium text-text-secondary truncate">5-Min Aggregates</dt>
-          <dd class="mt-1 text-2xl font-semibold text-text">
-            {{ formatSize(currentSnapshot.five_min_size_mb) }}
-          </dd>
-        </div>
-        <div class="bg-surface overflow-hidden rounded-lg px-4 py-5">
-          <dt class="text-sm font-medium text-text-secondary truncate">Hourly Aggregates</dt>
-          <dd class="mt-1 text-2xl font-semibold text-text">
-            {{ formatSize(currentSnapshot.hourly_size_mb) }}
-          </dd>
-        </div>
-        <div class="bg-surface overflow-hidden rounded-lg px-4 py-5">
-          <dt class="text-sm font-medium text-text-secondary truncate">Daily Aggregates</dt>
-          <dd class="mt-1 text-2xl font-semibold text-text">
-            {{ formatSize(currentSnapshot.daily_size_mb || 0) }}
-          </dd>
-        </div>
+    <div class="scard-b">
+      <!-- Loading State -->
+      <div v-if="loading" class="flex items-center justify-center py-12">
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
       </div>
 
-      <!-- Trend Analysis -->
-      <div v-if="trend" class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4">
-        <div class="flex">
-          <ChartBarIcon class="h-5 w-5 text-info-400" />
-          <div class="ml-3 flex-1">
-            <h4 class="text-sm font-medium text-primary-800 dark:text-primary-300">Growth Trend Analysis</h4>
-            <div class="mt-2 text-sm text-info-700 dark:text-info-400 space-y-1">
-              <p>Growth Rate: <span class="font-semibold">{{ trend.growth_rate_mb_per_day.toFixed(2) }} MB/day</span></p>
-              <p>7-Day Projection: <span class="font-semibold">{{ formatSize(trend.projected_size_7days_mb) }}</span></p>
-              <p>30-Day Projection: <span class="font-semibold">{{ formatSize(trend.projected_size_30days_mb) }}</span></p>
-              <p class="text-xs">Based on {{ trend.days_analyzed }} days of data</p>
+      <!-- Error State -->
+      <div v-else-if="error" class="chrome-note danger">
+        <ExclamationTriangleIcon class="h-5 w-5" style="color:var(--danger-fg);flex:none" />
+        <p class="txt" style="margin:0">{{ error }}</p>
+      </div>
+
+      <!-- Current Storage Overview -->
+      <div v-else-if="currentSnapshot" class="space-y-6">
+        <div class="stiles" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:0">
+          <div class="stile">
+            <div class="l">Total Storage</div>
+            <div class="v sm">{{ formatSize(currentSnapshot.total_size_mb) }}</div>
+          </div>
+          <div class="stile">
+            <div class="l">Raw Metrics</div>
+            <div class="v sm">{{ formatSize(currentSnapshot.raw_size_mb) }}</div>
+          </div>
+          <div class="stile">
+            <div class="l">1-Min Aggregates</div>
+            <div class="v sm">{{ formatSize(currentSnapshot.one_min_size_mb) }}</div>
+          </div>
+          <div class="stile">
+            <div class="l">5-Min Aggregates</div>
+            <div class="v sm">{{ formatSize(currentSnapshot.five_min_size_mb) }}</div>
+          </div>
+          <div class="stile">
+            <div class="l">Hourly Aggregates</div>
+            <div class="v sm">{{ formatSize(currentSnapshot.hourly_size_mb) }}</div>
+          </div>
+          <div class="stile">
+            <div class="l">Daily Aggregates</div>
+            <div class="v sm">{{ formatSize(currentSnapshot.daily_size_mb || 0) }}</div>
+          </div>
+        </div>
+
+        <!-- Trend Analysis -->
+        <div v-if="trend" class="chrome-note">
+          <ChartBarIcon class="h-5 w-5" style="color:var(--teal);flex:none" />
+          <div class="flex-1">
+            <div class="ttl">Growth Trend Analysis</div>
+            <div class="mt-2 txt space-y-1">
+              <p style="margin:0">Growth Rate: <span class="font-semibold" style="color:var(--fg)">{{ trend.growth_rate_mb_per_day.toFixed(2) }} MB/day</span></p>
+              <p style="margin:0">7-Day Projection: <span class="font-semibold" style="color:var(--fg)">{{ formatSize(trend.projected_size_7days_mb) }}</span></p>
+              <p style="margin:0">30-Day Projection: <span class="font-semibold" style="color:var(--fg)">{{ formatSize(trend.projected_size_30days_mb) }}</span></p>
+              <p class="fh" style="margin:4px 0 0">Based on {{ trend.days_analyzed }} days of data</p>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- Storage History Chart -->
-      <div v-if="snapshots.length > 1" class="mt-6">
-        <h4 class="text-sm font-medium text-text mb-4">Storage Trend (Last 30 Days)</h4>
-        <div class="h-64">
-          <v-chart :option="chartOption" :theme="currentTheme" autoresize />
+        <!-- Storage History Chart -->
+        <div v-if="snapshots.length > 1">
+          <div class="ttl mb-4">Storage Trend (Last 30 Days)</div>
+          <div class="h-64">
+            <v-chart :option="chartOption" :theme="currentTheme" autoresize />
+          </div>
         </div>
-      </div>
 
-      <!-- Single Snapshot Message -->
-      <div v-else-if="snapshots.length === 1" class="mt-6 bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4">
-        <div class="flex">
-          <ChartBarIcon class="h-5 w-5 text-info-400" />
-          <div class="ml-3">
-            <h4 class="text-sm font-medium text-primary-800 dark:text-primary-300">First Snapshot Recorded</h4>
-            <p class="mt-1 text-sm text-info-700 dark:text-info-400">
+        <!-- Single Snapshot Message -->
+        <div v-else-if="snapshots.length === 1" class="chrome-note">
+          <ChartBarIcon class="h-5 w-5" style="color:var(--teal);flex:none" />
+          <div>
+            <div class="ttl">First Snapshot Recorded</div>
+            <p class="mt-1 txt" style="margin:4px 0 0">
               Record another snapshot tomorrow to see storage trends and growth projections.
               The system tracks one snapshot per day.
             </p>
           </div>
         </div>
+
+        <!-- Last Updated -->
+        <div class="fh" style="margin:0">
+          Last updated: {{ formatDate(currentSnapshot.recorded_at) }}
+        </div>
       </div>
 
-      <!-- Last Updated -->
-      <div class="mt-4 text-xs text-text-secondary">
-        Last updated: {{ formatDate(currentSnapshot.recorded_at) }}
-      </div>
-    </div>
-
-    <!-- No Data State -->
-    <div v-else class="text-center py-12">
-      <ChartBarIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-      <h3 class="mt-2 text-sm font-medium text-text">No storage data</h3>
-      <p class="mt-1 text-sm text-text-secondary">Record your first snapshot to start tracking</p>
-      <div class="mt-6">
-        <button
-          @click="recordSnapshot"
-          type="button"
-          class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-        >
-          <CameraIcon class="-ml-1 mr-2 h-5 w-5" />
-          Record First Snapshot
-        </button>
+      <!-- No Data State -->
+      <div v-else class="text-center py-12">
+        <ChartBarIcon class="mx-auto h-12 w-12" style="color:var(--fg-4)" />
+        <div class="ttl mt-2">No storage data</div>
+        <p class="mt-1 txt">Record your first snapshot to start tracking</p>
+        <div class="mt-6">
+          <button
+            @click="recordSnapshot"
+            type="button"
+            class="btn btn-primary btn-sm"
+          >
+            <CameraIcon class="-ml-1 mr-2 h-5 w-5" />
+            Record First Snapshot
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -385,3 +367,18 @@ onMounted(() => {
   loadStorageHistory()
 })
 </script>
+
+<style scoped>
+.chrome-note {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-teal, var(--line));
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.chrome-note.danger {
+  align-items: center;
+  border-color: var(--line);
+}
+</style>

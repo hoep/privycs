@@ -1,223 +1,171 @@
 <template>
-  <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
-    <div class="mb-6">
-      <h2 class="text-2xl font-bold text-text">Digital Twin Autosync</h2>
-      <p class="mt-2 text-sm text-text-secondary">
-        Tune how a managed clone interface stays converged with its source. Event-driven sync is primary;
-        the backstop is a periodic stale-only safety-net. Changes apply within a few seconds (hot-tunable).
-      </p>
+  <div class="set-pane">
+    <div class="pane-h">
+      <div class="l">
+        <span class="pk">[ OPERATIONS ]</span>
+        <h2>Digital Twin Autosync</h2>
+        <p>
+          Tune how a managed clone interface stays converged with its source. Event-driven sync is primary;
+          the backstop is a periodic stale-only safety-net. Changes apply within a few seconds (hot-tunable).
+        </p>
+      </div>
+      <div class="btnbar" style="margin:0">
+        <button
+          @click="saveSettings"
+          :disabled="saving"
+          class="btn btn-primary btn-sm"
+        >
+          <CheckIcon v-if="!saving" class="h-4 w-4" />
+          <ArrowPathIcon v-else class="h-4 w-4 animate-spin" />
+          {{ saving ? 'Saving…' : 'Save Settings' }}
+        </button>
+      </div>
     </div>
 
-    <div v-if="message" :class="[
-      'mb-6 rounded-lg px-4 py-3 text-sm',
-      messageType === 'success' ? 'bg-success-50 text-success-800 dark:bg-success-900/20 dark:text-success-300' :
-      messageType === 'error' ? 'bg-error-50 text-error-800 dark:bg-error-900/20 dark:text-error-300' :
-      'bg-warning-50 text-warning-800 dark:bg-warning-900/20 dark:text-warning-300'
-    ]">
+    <div v-if="message" class="rounded-lg px-4 py-3 text-sm" :style="messageStyle" style="margin-bottom:20px">
       {{ message }}
     </div>
 
     <div v-if="loading" class="flex items-center justify-center py-12">
-      <ArrowPathIcon class="h-8 w-8 animate-spin text-text-tertiary" />
+      <ArrowPathIcon class="h-8 w-8 animate-spin" style="color:var(--fg-4)" />
     </div>
 
-    <div v-else class="space-y-8">
+    <div v-else class="set-list">
       <!-- Event Engine -->
-      <section class="bg-surface shadow rounded-lg">
-        <div class="px-6 py-5 border-b border-border">
-          <div class="flex items-center space-x-3">
-            <div class="flex-shrink-0 w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <BoltIcon class="h-5 w-5 text-white" />
-            </div>
-            <div>
-              <h3 class="text-lg font-medium text-text">Event Engine</h3>
-              <p class="text-sm text-text-secondary">Add/update changes propagate source to clone, debounced</p>
-            </div>
+      <div class="scard">
+        <div class="scard-h">
+          <span class="ci"><BoltIcon class="h-5 w-5" /></span>
+          <div><b>Event Engine</b><div class="sub">Add/update changes propagate source to clone, debounced</div></div>
+          <div class="st" :class="config.autosync_enabled ? 'active' : ''" style="margin-left:auto">
+            {{ config.autosync_enabled ? 'ENABLED' : 'OFF' }}
           </div>
         </div>
-        <div class="px-6 py-5 space-y-5">
-          <div class="flex items-center justify-between">
+        <div class="scard-b">
+          <div class="setrow">
             <div>
-              <label class="block text-sm font-medium text-text">Enable Event Autosync</label>
-              <p class="mt-1 text-sm text-text-secondary">Master switch. Off = no source to clone event propagation</p>
+              <div class="t">Enable Event Autosync</div>
+              <div class="d">Master switch. Off = no source to clone event propagation.</div>
             </div>
-            <button @click="config.autosync_enabled = !config.autosync_enabled" type="button"
-              :class="[config.autosync_enabled ? 'bg-primary-600' : 'bg-surface-secondary', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors']">
-              <span :class="[config.autosync_enabled ? 'translate-x-5' : 'translate-x-0', 'inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform']" />
-            </button>
+            <AppSwitch v-model="config.autosync_enabled" size="md" />
           </div>
 
-          <div v-if="config.autosync_enabled">
-            <label class="block text-sm font-medium text-text mb-2">Debounce Window</label>
-            <Menu as="div" class="relative">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                {{ config.event_debounce_s }} s
-                <ChevronDownIcon class="-mr-1 h-4 w-4 text-text-tertiary" />
-              </MenuButton>
-              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute left-0 z-10 mt-1 w-36 origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                  <div class="py-1">
-                    <MenuItem v-for="opt in [2, 5, 10, 15, 30, 60]" :key="opt" v-slot="{ active }">
-                      <button @click="config.event_debounce_s = opt"
-                        :class="[active ? 'bg-surface-hover' : '', config.event_debounce_s === opt ? 'text-primary-600 font-medium' : 'text-text', 'block px-3 py-2 text-sm w-full text-left']">
-                        {{ opt }} s
-                      </button>
-                    </MenuItem>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
-            <p class="mt-1 text-xs text-text-tertiary">Coalesces mutation bursts (e.g. a bulk import) into one reconcile. Minimum 2 s</p>
+          <div v-if="config.autosync_enabled" style="padding-left:16px;border-left:2px solid var(--line-teal);margin-top:14px">
+            <label class="fl">Debounce Window</label>
+            <AppListbox
+              :model-value="config.event_debounce_s"
+              @update:model-value="config.event_debounce_s = $event"
+              :options="debounceOptions"
+              button-class="w-36"
+            />
+            <p class="fh">Coalesces mutation bursts (e.g. a bulk import) into one reconcile. Minimum 2 s.</p>
           </div>
         </div>
-      </section>
+      </div>
 
       <!-- Backstop Worker -->
-      <section class="bg-surface shadow rounded-lg">
-        <div class="px-6 py-5 border-b border-border">
-          <div class="flex items-center space-x-3">
-            <div class="flex-shrink-0 w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <ArrowPathRoundedSquareIcon class="h-5 w-5 text-white" />
-            </div>
+      <div class="scard">
+        <div class="scard-h">
+          <span class="ci"><ArrowPathRoundedSquareIcon class="h-5 w-5" /></span>
+          <div><b>Backstop Worker</b><div class="sub">Periodic safety-net for twins the event path missed (add/update + flag only)</div></div>
+          <div class="st" :class="config.backstop_enabled ? 'active' : ''" style="margin-left:auto">
+            {{ config.backstop_enabled ? 'ENABLED' : 'OFF' }}
+          </div>
+        </div>
+        <div class="scard-b">
+          <div class="setrow">
             <div>
-              <h3 class="text-lg font-medium text-text">Backstop Worker</h3>
-              <p class="text-sm text-text-secondary">Periodic safety-net for twins the event path missed (add/update + flag only)</p>
+              <div class="t">Enable Backstop</div>
+              <div class="d">Re-reconciles stale autosync twins on a timer.</div>
+            </div>
+            <AppSwitch v-model="config.backstop_enabled" size="md" />
+          </div>
+
+          <div v-if="config.backstop_enabled" style="padding-left:16px;border-left:2px solid var(--line-teal);margin-top:14px">
+            <div style="margin-bottom:16px">
+              <label class="fl">Reconcile Interval</label>
+              <AppListbox
+                :model-value="config.backstop_interval_min"
+                @update:model-value="config.backstop_interval_min = $event"
+                :options="intervalOptions"
+                button-class="w-36"
+              />
+              <p class="fh">Twins reconciled by the event engine within this window are treated as fresh and skipped. Minimum 5 min.</p>
+            </div>
+
+            <div>
+              <label class="fl">Max Twins Per Tick</label>
+              <AppListbox
+                :model-value="config.max_per_tick"
+                @update:model-value="config.max_per_tick = $event"
+                :options="maxPerTickOptions"
+                button-class="w-36"
+              />
+              <p class="fh">Bounds load: at most this many stale twins reconciled per tick.</p>
             </div>
           </div>
         </div>
-        <div class="px-6 py-5 space-y-5">
-          <div class="flex items-center justify-between">
-            <div>
-              <label class="block text-sm font-medium text-text">Enable Backstop</label>
-              <p class="mt-1 text-sm text-text-secondary">Re-reconciles stale autosync twins on a timer</p>
-            </div>
-            <button @click="config.backstop_enabled = !config.backstop_enabled" type="button"
-              :class="[config.backstop_enabled ? 'bg-primary-600' : 'bg-surface-secondary', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors']">
-              <span :class="[config.backstop_enabled ? 'translate-x-5' : 'translate-x-0', 'inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform']" />
-            </button>
-          </div>
-
-          <div v-if="config.backstop_enabled">
-            <label class="block text-sm font-medium text-text mb-2">Reconcile Interval</label>
-            <Menu as="div" class="relative">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                {{ config.backstop_interval_min }} min
-                <ChevronDownIcon class="-mr-1 h-4 w-4 text-text-tertiary" />
-              </MenuButton>
-              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute left-0 z-10 mt-1 w-36 origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                  <div class="py-1">
-                    <MenuItem v-for="opt in [5, 10, 15, 30, 60]" :key="opt" v-slot="{ active }">
-                      <button @click="config.backstop_interval_min = opt"
-                        :class="[active ? 'bg-surface-hover' : '', config.backstop_interval_min === opt ? 'text-primary-600 font-medium' : 'text-text', 'block px-3 py-2 text-sm w-full text-left']">
-                        {{ opt }} min
-                      </button>
-                    </MenuItem>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
-            <p class="mt-1 text-xs text-text-tertiary">Twins reconciled by the event engine within this window are treated as fresh and skipped. Minimum 5 min</p>
-          </div>
-
-          <div v-if="config.backstop_enabled">
-            <label class="block text-sm font-medium text-text mb-2">Max Twins Per Tick</label>
-            <Menu as="div" class="relative">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                {{ config.max_per_tick }}
-                <ChevronDownIcon class="-mr-1 h-4 w-4 text-text-tertiary" />
-              </MenuButton>
-              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute left-0 z-10 mt-1 w-36 origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                  <div class="py-1">
-                    <MenuItem v-for="opt in [1, 5, 10, 25, 50, 100]" :key="opt" v-slot="{ active }">
-                      <button @click="config.max_per_tick = opt"
-                        :class="[active ? 'bg-surface-hover' : '', config.max_per_tick === opt ? 'text-primary-600 font-medium' : 'text-text', 'block px-3 py-2 text-sm w-full text-left']">
-                        {{ opt }}
-                      </button>
-                    </MenuItem>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
-            <p class="mt-1 text-xs text-text-tertiary">Bounds load: at most this many stale twins reconciled per tick</p>
-          </div>
-        </div>
-      </section>
+      </div>
 
       <!-- Delete Propagation (provisioned) -->
-      <section class="bg-surface shadow rounded-lg">
-        <div class="px-6 py-5 border-b border-border">
-          <div class="flex items-center space-x-3">
-            <div class="flex-shrink-0 w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <ShieldExclamationIcon class="h-5 w-5 text-white" />
-            </div>
-            <div>
-              <h3 class="text-lg font-medium text-text">Delete Propagation</h3>
-              <p class="text-sm text-text-secondary">Provisioned setting for a future increment</p>
-            </div>
-          </div>
+      <div class="scard">
+        <div class="scard-h">
+          <span class="ci"><ShieldExclamationIcon class="h-5 w-5" /></span>
+          <div><b>Delete Propagation</b><div class="sub">Provisioned setting for a future increment</div></div>
+          <div class="st warn" style="margin-left:auto">PROVISIONED</div>
         </div>
-        <div class="px-6 py-5 space-y-5">
-          <div class="rounded-lg px-4 py-3 text-sm bg-warning-50 text-warning-800 dark:bg-warning-900/20 dark:text-warning-300">
+        <div class="scard-b">
+          <div class="rounded-lg px-4 py-3 text-sm" style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);color:var(--warn-fg);margin-bottom:16px">
             Source deletions are not yet propagated. Clone-only entities are detected and flagged as drift,
             never auto-removed. This setting is stored for the upcoming, test-backed delete-propagation increment.
           </div>
           <div>
-            <label class="block text-sm font-medium text-text mb-2">Delete Confirm Passes</label>
-            <Menu as="div" class="relative">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                {{ config.delete_confirm_passes }}
-                <ChevronDownIcon class="-mr-1 h-4 w-4 text-text-tertiary" />
-              </MenuButton>
-              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute left-0 z-10 mt-1 w-36 origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                  <div class="py-1">
-                    <MenuItem v-for="opt in [1, 2, 3]" :key="opt" v-slot="{ active }">
-                      <button @click="config.delete_confirm_passes = opt"
-                        :class="[active ? 'bg-surface-hover' : '', config.delete_confirm_passes === opt ? 'text-primary-600 font-medium' : 'text-text', 'block px-3 py-2 text-sm w-full text-left']">
-                        {{ opt }}
-                      </button>
-                    </MenuItem>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
-            <p class="mt-1 text-xs text-text-tertiary">How many consecutive ticks must agree before a clone-only entity is deleted (once delete propagation ships)</p>
+            <label class="fl">Delete Confirm Passes</label>
+            <AppListbox
+              :model-value="config.delete_confirm_passes"
+              @update:model-value="config.delete_confirm_passes = $event"
+              :options="deleteConfirmOptions"
+              button-class="w-36"
+            />
+            <p class="fh">How many consecutive ticks must agree before a clone-only entity is deleted (once delete propagation ships).</p>
           </div>
         </div>
-      </section>
-
-      <div class="flex items-center justify-end space-x-4 pt-4">
-        <button
-          @click="saveSettings"
-          :disabled="saving"
-          class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <span v-if="saving">Saving...</span>
-          <span v-else>Save Settings</span>
-        </button>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import {
   BoltIcon,
   ArrowPathRoundedSquareIcon,
   ShieldExclamationIcon,
   ArrowPathIcon,
-  ChevronDownIcon
+  CheckIcon
 } from '@heroicons/vue/24/outline'
-import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 
 const loading = ref(true)
 const saving = ref(false)
 const message = ref('')
 const messageType = ref('success')
+
+const debounceOptions = [2, 5, 10, 15, 30, 60].map(v => ({ value: v, label: `${v} s` }))
+const intervalOptions = [5, 10, 15, 30, 60].map(v => ({ value: v, label: `${v} min` }))
+const maxPerTickOptions = [1, 5, 10, 25, 50, 100].map(v => ({ value: v, label: String(v) }))
+const deleteConfirmOptions = [1, 2, 3].map(v => ({ value: v, label: String(v) }))
+
+const messageStyle = computed(() => {
+  if (messageType.value === 'success') {
+    return 'background:rgba(0,205,171,.08);border:1px solid var(--line-teal);color:var(--ok-fg)'
+  }
+  if (messageType.value === 'error') {
+    return 'background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);color:var(--danger-fg)'
+  }
+  return 'background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);color:var(--warn-fg)'
+})
 
 const config = ref({
   autosync_enabled: true,

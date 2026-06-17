@@ -24,99 +24,99 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
-              <div class="sm:flex sm:items-start">
-                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-info-100 dark:bg-info-900 sm:mx-0 sm:h-10 sm:w-10">
-                  <ClockIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+            <DialogPanel class="set-scope si-panel relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg">
+              <div class="si-head">
+                <div class="si-icon">
+                  <ClockIcon class="h-5 w-5" aria-hidden="true" />
                 </div>
-                <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
-                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
+                <div class="si-headtext">
+                  <span class="kick">Storage Snapshots</span>
+                  <DialogTitle as="h3" class="ttl si-title">
                     Configure Snapshot Interval
                   </DialogTitle>
-                  <div class="mt-4">
-                    <p class="text-sm text-text-secondary mb-4">
-                      Set how often storage snapshots should be recorded. The worker will automatically adjust without restart.
-                    </p>
-
-                    <!-- Interval Input -->
-                    <div>
-                      <label for="interval-minutes" class="block text-sm font-medium leading-6 text-text">
-                        Snapshot Interval (minutes)
-                      </label>
-                      <div class="mt-2">
-                        <NumberInput
-                          v-model="intervalMinutes"
-                          :min="5"
-                          :max="1440"
-                          :step="5"
-                          placeholder="Enter minutes (5-1440)"
-                          size="md"
-                          :input-class="validationError ? 'ring-error-300 dark:ring-error-500 focus:ring-error-500' : ''"
-                        />
-                      </div>
-
-                      <!-- Validation Error -->
-                      <p v-if="validationError" class="mt-2 text-sm text-primary-600 dark:text-primary-400">
-                        {{ validationError }}
-                      </p>
-
-                      <!-- Human-Readable Description -->
-                      <p v-else-if="intervalMinutes >= 5 && intervalMinutes <= 1440" class="mt-2 text-sm text-text-secondary">
-                        {{ formatIntervalDescription(intervalMinutes) }}
-                      </p>
-                    </div>
-
-                    <!-- Quick Suggestions -->
-                    <div class="mt-4">
-                      <label class="block text-sm font-medium leading-6 text-text mb-2">
-                        Quick Suggestions
-                      </label>
-                      <div class="grid grid-cols-3 gap-2">
-                        <button
-                          v-for="preset in quickPresets"
-                          :key="preset.minutes"
-                          @click="intervalMinutes = preset.minutes"
-                          type="button"
-                          class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary"
-                        >
-                          {{ preset.label }}
-                        </button>
-                      </div>
-                    </div>
-
-                    <!-- Change Reason (Optional) -->
-                    <div class="mt-4">
-                      <label for="change-reason" class="block text-sm font-medium leading-6 text-text">
-                        Change Reason (Optional)
-                      </label>
-                      <textarea
-                        id="change-reason"
-                        v-model="changeReason"
-                        rows="2"
-                        class="mt-2 block w-full rounded-md border-0 py-1.5 text-text bg-surface shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6"
-                        placeholder="e.g., Adjusting for production load patterns"
-                      ></textarea>
-                    </div>
-                  </div>
                 </div>
               </div>
-              <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
-                <button
-                  type="button"
-                  @click="applyInterval"
-                  :disabled="!!validationError || applying"
-                  class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <ArrowPathIcon v-if="applying" class="animate-spin -ml-1 mr-2 h-5 w-5" />
-                  {{ applying ? 'Applying...' : 'Apply Configuration' }}
-                </button>
+
+              <p class="txt si-lead">
+                Set how often storage snapshots should be recorded. The worker will automatically adjust without restart.
+              </p>
+
+              <!-- Interval Input -->
+              <div class="si-field">
+                <label for="interval-minutes" class="fl">
+                  Snapshot Interval (minutes)
+                </label>
+                <NumberInput
+                  v-model="intervalMinutes"
+                  :min="5"
+                  :max="1440"
+                  :step="5"
+                  placeholder="Enter minutes (5-1440)"
+                  size="md"
+                  :input-class="validationError ? 'si-inp-error' : ''"
+                />
+
+                <!-- Validation Error -->
+                <p v-if="validationError" class="fh si-error">
+                  {{ validationError }}
+                </p>
+
+                <!-- Human-Readable Description -->
+                <p v-else-if="intervalMinutes >= 5 && intervalMinutes <= 1440" class="fh">
+                  {{ formatIntervalDescription(intervalMinutes) }}
+                </p>
+              </div>
+
+              <!-- Quick Suggestions -->
+              <div class="si-field">
+                <label class="fl">
+                  Quick Suggestions
+                </label>
+                <div class="si-presets">
+                  <button
+                    v-for="preset in quickPresets"
+                    :key="preset.minutes"
+                    @click="intervalMinutes = preset.minutes"
+                    type="button"
+                    class="si-preset"
+                    :class="{ on: intervalMinutes === preset.minutes }"
+                  >
+                    {{ preset.label }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Change Reason (Optional) -->
+              <div class="si-field">
+                <label for="change-reason" class="fl">
+                  Change Reason <span class="opt">(Optional)</span>
+                </label>
+                <textarea
+                  id="change-reason"
+                  v-model="changeReason"
+                  rows="2"
+                  class="inp si-textarea"
+                  placeholder="e.g., Adjusting for production load patterns"
+                ></textarea>
+              </div>
+
+              <div class="si-btnbar">
                 <button
                   type="button"
                   @click="$emit('close')"
                   :disabled="applying"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto disabled:opacity-50"
+                  class="btn btn-ghost btn-sm"
                 >
                   Cancel
+                </button>
+                <button
+                  type="button"
+                  @click="applyInterval"
+                  :disabled="!!validationError || applying"
+                  class="btn btn-primary btn-sm"
+                >
+                  <ArrowPathIcon v-if="applying" class="animate-spin -ml-1 mr-2 h-5 w-5" />
+                  {{ applying ? 'Applying...' : 'Apply Configuration' }}
                 </button>
               </div>
             </DialogPanel>
@@ -211,3 +211,103 @@ async function applyInterval() {
   }
 }
 </script>
+
+<style scoped>
+.si-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.45);
+}
+
+.si-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.si-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: var(--teal);
+  background: rgba(0, 205, 171, 0.10);
+  border: 1px solid var(--line-teal);
+}
+
+.si-headtext {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.si-title {
+  color: var(--fg);
+}
+
+.si-lead {
+  margin-top: 14px;
+  line-height: 1.5;
+}
+
+.si-field {
+  margin-top: 18px;
+}
+
+:deep(.si-inp-error) {
+  border-color: var(--danger-fg) !important;
+}
+
+.si-error {
+  color: var(--danger-fg);
+}
+
+.si-textarea {
+  resize: vertical;
+  min-height: 64px;
+}
+
+/* preset tiles */
+.si-presets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.si-preset {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  padding: 9px 12px;
+  cursor: pointer;
+  transition: .18s;
+}
+
+.si-preset:hover {
+  border-color: var(--line-teal);
+  color: var(--fg);
+}
+
+.si-preset.on {
+  background: rgba(0, 205, 171, .14);
+  border-color: var(--line-teal);
+  color: var(--teal);
+}
+
+.si-btnbar {
+  margin-top: 22px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+</style>

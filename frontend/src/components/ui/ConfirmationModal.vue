@@ -24,53 +24,49 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 border border-border">
-              <div class="sm:flex sm:items-start">
-                <div :class="[
-                  'mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10',
-                  variant === 'danger' ? 'bg-error-100 dark:bg-error-900/20' : 'bg-info-100 dark:bg-info-900/20'
-                ]">
+            <DialogPanel class="set-scope ck-panel relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg">
+              <div class="ck-head">
+                <div :class="['ck-icon', `ck-icon--${variant}`]">
                   <ExclamationTriangleIcon
                     v-if="variant === 'danger'"
-                    class="h-6 w-6 text-primary-600 dark:text-primary-400"
+                    class="h-5 w-5"
+                    aria-hidden="true"
+                  />
+                  <ExclamationTriangleIcon
+                    v-else-if="variant === 'warning'"
+                    class="h-5 w-5"
                     aria-hidden="true"
                   />
                   <InformationCircleIcon
                     v-else
-                    class="h-6 w-6 text-primary-600 dark:text-primary-400"
+                    class="h-5 w-5"
                     aria-hidden="true"
                   />
                 </div>
-                <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
+                <div class="ck-headtext">
+                  <span :class="['kick', { danger: variant === 'danger' }]">{{ variant }}</span>
+                  <DialogTitle as="h3" class="ttl ck-title">
                     {{ title }}
                   </DialogTitle>
-                  <div class="mt-2">
-                    <p class="text-sm text-text-secondary">
-                      {{ message }}
-                    </p>
-                  </div>
                 </div>
               </div>
-              <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse sm:gap-3">
-                <button
-                  type="button"
-                  @click="handleConfirm"
-                  :class="[
-                    'inline-flex w-full justify-center rounded-md px-3 py-2 text-sm font-semibold text-white shadow-sm sm:w-auto transition-colors',
-                    variant === 'danger'
-                      ? 'bg-error-600 hover:bg-error-500 dark:bg-error-600 dark:hover:bg-error-500'
-                      : 'bg-primary-600 hover:bg-primary-700 dark:bg-primary-600 dark:hover:bg-primary-700'
-                  ]"
-                >
-                  {{ confirmText }}
-                </button>
+              <p class="txt ck-message">
+                {{ message }}
+              </p>
+              <div class="ck-btnbar">
                 <button
                   type="button"
                   @click="handleCancel"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary sm:mt-0 sm:w-auto transition-colors"
+                  class="btn btn-ghost btn-sm"
                 >
                   {{ cancelText }}
+                </button>
+                <button
+                  type="button"
+                  @click="handleConfirm"
+                  :class="['btn btn-sm', variant === 'danger' ? 'btn-danger' : 'btn-primary']"
+                >
+                  {{ confirmText }}
                 </button>
               </div>
             </DialogPanel>
@@ -113,3 +109,76 @@ const handleCancel = () => {
   emit('cancel')
 }
 </script>
+
+<style scoped>
+.ck-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.45);
+}
+
+.ck-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.ck-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+
+.ck-icon--danger {
+  color: var(--danger-fg);
+  background: rgba(244, 63, 94, 0.10);
+  border-color: rgba(244, 63, 94, 0.28);
+}
+
+.ck-icon--warning {
+  color: var(--warn-fg);
+  background: rgba(234, 179, 8, 0.10);
+  border-color: rgba(234, 179, 8, 0.28);
+}
+
+.ck-icon--info {
+  color: var(--teal);
+  background: rgba(45, 212, 191, 0.10);
+  border-color: var(--line-teal);
+}
+
+.ck-headtext {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.kick {
+  text-transform: uppercase;
+}
+
+.ck-title {
+  color: var(--fg);
+}
+
+.ck-message {
+  margin-top: 14px;
+  color: var(--fg-2);
+  line-height: 1.5;
+}
+
+.ck-btnbar {
+  margin-top: 22px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+</style>

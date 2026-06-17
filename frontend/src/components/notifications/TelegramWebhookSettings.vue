@@ -1,119 +1,109 @@
 <template>
-  <div class="space-y-6">
+  <div class="set-scope space-y-6">
     <!-- Telegram Configuration -->
-    <div class="card">
-      <div class="px-6 py-5 border-b border-border">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <PaperAirplaneIcon class="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h2 class="text-lg font-semibold text-text">Telegram Notifications</h2>
-              <p class="text-sm text-text-secondary">Receive alerts via Telegram bot</p>
-            </div>
-          </div>
-          <button @click="telegram.enabled = !telegram.enabled; saveTelegram()" type="button"
-            :class="[telegram.enabled ? 'bg-primary-600' : 'bg-surface-secondary', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors']">
-            <span :class="[telegram.enabled ? 'translate-x-5' : 'translate-x-0', 'inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform']" />
-          </button>
+    <div class="scard">
+      <div class="scard-h">
+        <span class="ci"><PaperAirplaneIcon class="h-5 w-5" /></span>
+        <div><b>Telegram Notifications</b><div class="sub">Receive alerts via Telegram bot</div></div>
+        <span class="st" :class="{ active: telegram.enabled }">{{ telegram.enabled ? 'ENABLED' : 'OFF' }}</span>
+        <div style="margin-left:12px">
+          <AppSwitch v-model="telegram.enabled" size="md" @update:model-value="saveTelegram()" />
         </div>
       </div>
-      <div v-if="telegram.enabled" class="p-6 space-y-4">
-        <div>
-          <label class="block text-sm font-medium text-text mb-1">Bot Token</label>
-          <p class="text-xs text-text-tertiary mb-2">Create a bot via @BotFather on Telegram and paste the token here</p>
-          <div class="flex gap-2">
-            <input v-model="telegram.bot_token" type="password" placeholder="123456:ABC-DEF..."
-              class="flex-1 rounded-lg border-0 py-2.5 px-3 text-sm text-text ring-1 ring-inset ring-border bg-background focus:ring-2 focus:ring-primary-600 font-mono" />
-            <button @click="validateBot" :disabled="!telegram.bot_token || validating"
-              class="px-3 py-2 text-sm font-medium text-primary-600 border border-primary-300 rounded-lg hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] whitespace-nowrap disabled:opacity-50">
-              {{ validating ? 'Validating...' : 'Validate' }}
+      <div v-if="telegram.enabled" class="scard-b">
+        <div class="space-y-6">
+          <div class="sgrid2">
+            <div>
+              <label class="fl">Bot Token</label>
+              <p class="fh" style="margin-top:0;margin-bottom:8px">Create a bot via @BotFather on Telegram and paste the token here</p>
+              <div class="flex gap-2">
+                <input v-model="telegram.bot_token" type="password" placeholder="123456:ABC-DEF..."
+                  class="inp mono" />
+                <button @click="validateBot" :disabled="!telegram.bot_token || validating"
+                  class="btn btn-ghost btn-sm whitespace-nowrap">
+                  {{ validating ? 'Validating...' : 'Validate' }}
+                </button>
+              </div>
+              <p v-if="botUsername" class="mt-1 text-xs text-success-600">Bot: @{{ botUsername }}</p>
+            </div>
+            <div>
+              <label class="fl">Chat ID</label>
+              <p class="fh" style="margin-top:0;margin-bottom:8px">Send /start to your bot, then use @userinfobot to find your Chat ID</p>
+              <input v-model="telegram.chat_id" type="text" placeholder="123456789"
+                class="inp mono" />
+            </div>
+          </div>
+          <div>
+            <h3 class="ttl" style="margin-bottom:14px">Notification Categories</h3>
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <AppSwitch
+                v-for="cat in categories" :key="cat.key"
+                v-model="telegram.notifications[cat.key]"
+                @update:model-value="saveTelegram"
+                :label="cat.label"
+              />
+            </div>
+          </div>
+          <div class="btnbar" style="border-top:1px solid var(--line);padding-top:16px">
+            <button @click="testTelegram" :disabled="testing" class="btn btn-ghost btn-sm">
+              {{ testing ? 'Sending...' : 'Send Test Message' }}
+            </button>
+            <span class="sp"></span>
+            <button @click="saveTelegram" :disabled="saving" class="btn btn-primary btn-sm">
+              {{ saving ? 'Saving...' : 'Save' }}
             </button>
           </div>
-          <p v-if="botUsername" class="mt-1 text-xs text-success-600">Bot: @{{ botUsername }}</p>
+          <p v-if="telegramStatus" class="text-sm" :class="telegramStatus.ok ? 'text-success-600' : 'text-danger-600'">{{ telegramStatus.msg }}</p>
         </div>
-        <div>
-          <label class="block text-sm font-medium text-text mb-1">Chat ID</label>
-          <p class="text-xs text-text-tertiary mb-2">Send /start to your bot, then use @userinfobot to find your Chat ID</p>
-          <input v-model="telegram.chat_id" type="text" placeholder="123456789"
-            class="w-full max-w-xs rounded-lg border-0 py-2.5 px-3 text-sm text-text ring-1 ring-inset ring-border bg-background focus:ring-2 focus:ring-primary-600 font-mono" />
-        </div>
-        <div>
-          <h3 class="text-sm font-medium text-text mb-3">Notification Categories</h3>
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <AppSwitch
-              v-for="cat in categories" :key="cat.key"
-              v-model="telegram.notifications[cat.key]"
-              @update:model-value="saveTelegram"
-              :label="cat.label"
-            />
-          </div>
-        </div>
-        <div class="flex gap-3">
-          <button @click="saveTelegram" :disabled="saving" class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50">
-            {{ saving ? 'Saving...' : 'Save' }}
-          </button>
-          <button @click="testTelegram" :disabled="testing" class="px-4 py-2 text-sm font-medium text-text border border-border rounded-lg hover:bg-surface-hover disabled:opacity-50">
-            {{ testing ? 'Sending...' : 'Send Test Message' }}
-          </button>
-        </div>
-        <p v-if="telegramStatus" class="text-sm" :class="telegramStatus.ok ? 'text-success-600' : 'text-danger-600'">{{ telegramStatus.msg }}</p>
       </div>
     </div>
 
     <!-- Webhook Configuration -->
-    <div class="card">
-      <div class="px-6 py-5 border-b border-border">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <LinkIcon class="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h2 class="text-lg font-semibold text-text">Webhook Notifications</h2>
-              <p class="text-sm text-text-secondary">Send events to any HTTP endpoint (Slack, Discord, custom)</p>
-            </div>
-          </div>
-          <button @click="webhook.enabled = !webhook.enabled; saveWebhook()" type="button"
-            :class="[webhook.enabled ? 'bg-primary-600' : 'bg-surface-secondary', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors']">
-            <span :class="[webhook.enabled ? 'translate-x-5' : 'translate-x-0', 'inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform']" />
-          </button>
+    <div class="scard">
+      <div class="scard-h">
+        <span class="ci"><LinkIcon class="h-5 w-5" /></span>
+        <div><b>Webhook Notifications</b><div class="sub">Send events to any HTTP endpoint (Slack, Discord, custom)</div></div>
+        <span class="st" :class="{ active: webhook.enabled }">{{ webhook.enabled ? 'ENABLED' : 'OFF' }}</span>
+        <div style="margin-left:12px">
+          <AppSwitch v-model="webhook.enabled" size="md" @update:model-value="saveWebhook()" />
         </div>
       </div>
-      <div v-if="webhook.enabled" class="p-6 space-y-4">
-        <div>
-          <label class="block text-sm font-medium text-text mb-1">Webhook URL</label>
-          <input v-model="webhook.url" type="url" placeholder="https://hooks.slack.com/services/... or https://example.com/webhook"
-            class="w-full rounded-lg border-0 py-2.5 px-3 text-sm text-text ring-1 ring-inset ring-border bg-background focus:ring-2 focus:ring-primary-600 font-mono" />
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-text mb-1">HMAC Secret (optional)</label>
-          <p class="text-xs text-text-tertiary mb-2">Signs payload with X-Privycs-Signature-256 header (sha256=...)</p>
-          <input v-model="webhook.secret" type="password" placeholder="Leave empty to keep current"
-            class="w-full max-w-md rounded-lg border-0 py-2.5 px-3 text-sm text-text ring-1 ring-inset ring-border bg-background focus:ring-2 focus:ring-primary-600 font-mono" />
-          <p v-if="webhook.has_secret" class="mt-1 text-xs text-success-600">HMAC secret configured</p>
-        </div>
-        <div>
-          <h3 class="text-sm font-medium text-text mb-3">Notification Categories</h3>
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <AppSwitch
-              v-for="cat in categories" :key="cat.key"
-              v-model="webhook.notifications[cat.key]"
-              @update:model-value="saveWebhook"
-              :label="cat.label"
-            />
+      <div v-if="webhook.enabled" class="scard-b">
+        <div class="space-y-6">
+          <div>
+            <label class="fl">Webhook URL</label>
+            <input v-model="webhook.url" type="url" placeholder="https://hooks.slack.com/services/... or https://example.com/webhook"
+              class="inp mono" />
           </div>
+          <div>
+            <label class="fl">HMAC Secret (optional)</label>
+            <p class="fh" style="margin-top:0;margin-bottom:8px">Signs payload with X-Privycs-Signature-256 header (sha256=...)</p>
+            <input v-model="webhook.secret" type="password" placeholder="Leave empty to keep current"
+              class="inp mono" />
+            <p v-if="webhook.has_secret" class="mt-1 text-xs text-success-600">HMAC secret configured</p>
+          </div>
+          <div>
+            <h3 class="ttl" style="margin-bottom:14px">Notification Categories</h3>
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <AppSwitch
+                v-for="cat in categories" :key="cat.key"
+                v-model="webhook.notifications[cat.key]"
+                @update:model-value="saveWebhook"
+                :label="cat.label"
+              />
+            </div>
+          </div>
+          <div class="btnbar" style="border-top:1px solid var(--line);padding-top:16px">
+            <button @click="testWebhook" :disabled="testing" class="btn btn-ghost btn-sm">
+              {{ testing ? 'Sending...' : 'Send Test Webhook' }}
+            </button>
+            <span class="sp"></span>
+            <button @click="saveWebhook" :disabled="saving" class="btn btn-primary btn-sm">
+              {{ saving ? 'Saving...' : 'Save' }}
+            </button>
+          </div>
+          <p v-if="webhookStatus" class="text-sm" :class="webhookStatus.ok ? 'text-success-600' : 'text-danger-600'">{{ webhookStatus.msg }}</p>
         </div>
-        <div class="flex gap-3">
-          <button @click="saveWebhook" :disabled="saving" class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50">
-            {{ saving ? 'Saving...' : 'Save' }}
-          </button>
-          <button @click="testWebhook" :disabled="testing" class="px-4 py-2 text-sm font-medium text-text border border-border rounded-lg hover:bg-surface-hover disabled:opacity-50">
-            {{ testing ? 'Sending...' : 'Send Test Webhook' }}
-          </button>
-        </div>
-        <p v-if="webhookStatus" class="text-sm" :class="webhookStatus.ok ? 'text-success-600' : 'text-danger-600'">{{ webhookStatus.msg }}</p>
       </div>
     </div>
   </div>

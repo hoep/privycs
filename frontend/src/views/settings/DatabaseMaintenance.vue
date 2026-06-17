@@ -1,272 +1,200 @@
 <template>
-  <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
+  <div class="set-pane">
     <!-- Header -->
-    <div class="mb-6">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-2xl font-bold text-text">Database Maintenance</h2>
-          <p class="mt-2 text-sm text-text-secondary">
-            Manage database health, run maintenance operations, and configure scheduled tasks
-          </p>
-        </div>
-        <div class="flex space-x-3">
-          <button
-            @click="refreshData"
-            :disabled="loading"
-            class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover disabled:opacity-50"
-          >
-            <ArrowPathIcon class="h-5 w-5 mr-2" :class="{ 'animate-spin': loading }" />
-            Refresh
-          </button>
-        </div>
+    <div class="pane-h">
+      <div class="l">
+        <span class="pk">[ DATA ]</span>
+        <h2>Database Maintenance</h2>
+        <p>Manage database health, run maintenance operations, and configure scheduled tasks</p>
+      </div>
+      <div class="btnbar" style="margin:0">
+        <button
+          @click="refreshData"
+          :disabled="loading"
+          class="btn btn-ghost btn-sm"
+        >
+          <ArrowPathIcon class="h-4 w-4" :class="{ 'animate-spin': loading }" />
+          Refresh
+        </button>
       </div>
     </div>
 
     <!-- Loading State -->
     <div v-if="loading && !dbHealth" class="flex justify-center py-12">
-      <ArrowPathIcon class="h-8 w-8 animate-spin text-info-500" />
+      <ArrowPathIcon class="h-8 w-8 animate-spin" style="color:var(--teal)" />
     </div>
 
     <!-- Content -->
     <div v-else class="space-y-8">
       <!-- Database Overview Cards -->
-      <section class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="bg-surface overflow-hidden shadow rounded-lg border border-border">
-          <div class="p-5">
-            <div class="flex items-center">
-              <div class="flex-shrink-0">
-                <CircleStackIcon class="h-6 w-6 text-info-400" />
-              </div>
-              <div class="ml-5 w-0 flex-1">
-                <dl>
-                  <dt class="text-sm font-medium text-text-tertiary truncate">Database Size</dt>
-                  <dd class="text-lg font-semibold text-text">
-                    {{ dbHealth?.database_size_human || '0 B' }}
-                  </dd>
-                </dl>
-              </div>
-            </div>
-          </div>
+      <div class="stiles">
+        <div class="stile">
+          <div class="l">Database Size</div>
+          <div class="v teal sm">{{ dbHealth?.database_size_human || '0 B' }}</div>
+          <div class="d">On disk</div>
         </div>
-
-        <div class="bg-surface overflow-hidden shadow rounded-lg border border-border">
-          <div class="p-5">
-            <div class="flex items-center">
-              <div class="flex-shrink-0">
-                <TableCellsIcon class="h-6 w-6 text-secondary-400" />
-              </div>
-              <div class="ml-5 w-0 flex-1">
-                <dl>
-                  <dt class="text-sm font-medium text-text-tertiary truncate">Total Tables</dt>
-                  <dd class="text-lg font-semibold text-text">
-                    {{ dbHealth?.total_tables || 0 }}
-                  </dd>
-                </dl>
-              </div>
-            </div>
-          </div>
+        <div class="stile">
+          <div class="l">Total Tables</div>
+          <div class="v">{{ dbHealth?.total_tables || 0 }}</div>
+          <div class="d">Tracked relations</div>
         </div>
-
-        <div class="bg-surface overflow-hidden shadow rounded-lg border border-border">
-          <div class="p-5">
-            <div class="flex items-center">
-              <div class="flex-shrink-0">
-                <ExclamationTriangleIcon class="h-6 w-6 text-warning-400" />
-              </div>
-              <div class="ml-5 w-0 flex-1">
-                <dl>
-                  <dt class="text-sm font-medium text-text-tertiary truncate">Tables Need Vacuum</dt>
-                  <dd class="text-lg font-semibold" :class="dbHealth?.tables_need_vacuum > 0 ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400'">
-                    {{ dbHealth?.tables_need_vacuum || 0 }}
-                  </dd>
-                </dl>
-              </div>
-            </div>
+        <div class="stile">
+          <div class="l">Tables Need Vacuum</div>
+          <div class="v" :class="(dbHealth?.tables_need_vacuum || 0) > 0 ? 'warn' : ''">
+            {{ dbHealth?.tables_need_vacuum || 0 }}
           </div>
+          <div class="d">Pending cleanup</div>
         </div>
-
-        <div class="bg-surface overflow-hidden shadow rounded-lg border border-border">
-          <div class="p-5">
-            <div class="flex items-center">
-              <div class="flex-shrink-0">
-                <ChartPieIcon class="h-6 w-6 text-error-400" />
-              </div>
-              <div class="ml-5 w-0 flex-1">
-                <dl>
-                  <dt class="text-sm font-medium text-text-tertiary truncate">Avg Bloat</dt>
-                  <dd class="text-lg font-semibold" :class="(dbHealth?.avg_bloat_percent || 0) > 20 ? 'text-primary-600 dark:text-primary-400' : 'text-text'">
-                    {{ (dbHealth?.avg_bloat_percent || 0).toFixed(1) }}%
-                  </dd>
-                </dl>
-              </div>
-            </div>
+        <div class="stile">
+          <div class="l">Avg Bloat</div>
+          <div class="v" :class="(dbHealth?.avg_bloat_percent || 0) > 20 ? 'danger' : ''">
+            {{ (dbHealth?.avg_bloat_percent || 0).toFixed(1) }}%
           </div>
+          <div class="d">Across all tables</div>
         </div>
-      </section>
+      </div>
 
       <!-- Maintenance Actions -->
-      <section class="bg-surface shadow rounded-lg border border-border">
-        <div class="px-6 py-5 border-b border-border">
-          <h3 class="text-lg font-medium text-text">Maintenance Operations</h3>
-          <p class="mt-1 text-sm text-text-tertiary">Run database maintenance tasks to optimize performance</p>
+      <div class="scard">
+        <div class="scard-h">
+          <span class="ci"><CircleStackIcon class="h-5 w-5" /></span>
+          <div>
+            <b>Maintenance Operations</b>
+            <div class="sub">Run database maintenance tasks to optimize performance</div>
+          </div>
         </div>
-        <div class="px-6 py-5">
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="scard-b">
+          <div class="sgrid2" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
             <!-- VACUUM Button -->
-            <div class="bg-surface-secondary/50 rounded-lg p-4">
-              <div class="flex items-center justify-between mb-3">
-                <h4 class="font-medium text-text">VACUUM</h4>
-                <span v-if="operations['vacuum']?.status === 'running'" class="flex h-3 w-3">
-                  <span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-info-400 opacity-75"></span>
-                  <span class="relative inline-flex rounded-full h-3 w-3 bg-info-500"></span>
-                </span>
+            <div style="border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--surface-2)">
+              <div class="flex items-center justify-between mb-2">
+                <div class="t txt mono" style="letter-spacing:.04em">VACUUM</div>
+                <span v-if="operations['vacuum']?.status === 'running'" class="st active">Running</span>
               </div>
-              <p class="text-sm text-text-tertiary mb-4">Clean up dead tuples and free space</p>
+              <div class="d" style="margin-bottom:12px">Clean up dead tuples and free space</div>
               <button
                 @click="runVacuum(false)"
                 :disabled="operations['vacuum']?.status === 'running'"
-                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="btn btn-primary btn-sm"
+                style="width:100%;justify-content:center"
               >
-                <PlayIcon class="h-4 w-4 mr-2" />
+                <PlayIcon class="h-4 w-4" />
                 Run VACUUM
               </button>
             </div>
 
             <!-- VACUUM FULL Button -->
-            <div class="bg-surface-secondary/50 rounded-lg p-4">
-              <div class="flex items-center justify-between mb-3">
-                <h4 class="font-medium text-text">VACUUM FULL</h4>
-                <span v-if="operations['vacuum_full']?.status === 'running'" class="flex h-3 w-3">
-                  <span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-warning-400 opacity-75"></span>
-                  <span class="relative inline-flex rounded-full h-3 w-3 bg-warning-500"></span>
-                </span>
+            <div style="border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--surface-2)">
+              <div class="flex items-center justify-between mb-2">
+                <div class="t txt mono" style="letter-spacing:.04em">VACUUM FULL</div>
+                <span v-if="operations['vacuum_full']?.status === 'running'" class="st warn">Running</span>
               </div>
-              <p class="text-sm text-text-tertiary mb-4">Reclaim all space (requires lock)</p>
+              <div class="d" style="margin-bottom:12px">Reclaim all space (requires lock)</div>
               <button
                 @click="confirmVacuumFull"
                 :disabled="operations['vacuum_full']?.status === 'running'"
-                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="btn btn-primary btn-sm"
+                style="width:100%;justify-content:center"
               >
-                <PlayIcon class="h-4 w-4 mr-2" />
+                <PlayIcon class="h-4 w-4" />
                 Run VACUUM FULL
               </button>
             </div>
 
             <!-- ANALYZE Button -->
-            <div class="bg-surface-secondary/50 rounded-lg p-4">
-              <div class="flex items-center justify-between mb-3">
-                <h4 class="font-medium text-text">ANALYZE</h4>
-                <span v-if="operations['analyze']?.status === 'running'" class="flex h-3 w-3">
-                  <span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-success-400 opacity-75"></span>
-                  <span class="relative inline-flex rounded-full h-3 w-3 bg-success-500"></span>
-                </span>
+            <div style="border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--surface-2)">
+              <div class="flex items-center justify-between mb-2">
+                <div class="t txt mono" style="letter-spacing:.04em">ANALYZE</div>
+                <span v-if="operations['analyze']?.status === 'running'" class="st active">Running</span>
               </div>
-              <p class="text-sm text-text-tertiary mb-4">Update query planner statistics</p>
+              <div class="d" style="margin-bottom:12px">Update query planner statistics</div>
               <button
                 @click="runAnalyze()"
                 :disabled="operations['analyze']?.status === 'running'"
-                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="btn btn-primary btn-sm"
+                style="width:100%;justify-content:center"
               >
-                <PlayIcon class="h-4 w-4 mr-2" />
+                <PlayIcon class="h-4 w-4" />
                 Run ANALYZE
               </button>
             </div>
 
             <!-- REINDEX Button -->
-            <div class="bg-surface-secondary/50 rounded-lg p-4">
-              <div class="flex items-center justify-between mb-3">
-                <h4 class="font-medium text-text">REINDEX</h4>
-                <span v-if="operations['reindex']?.status === 'running'" class="flex h-3 w-3">
-                  <span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-secondary-400 opacity-75"></span>
-                  <span class="relative inline-flex rounded-full h-3 w-3 bg-secondary-500"></span>
-                </span>
+            <div style="border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--surface-2)">
+              <div class="flex items-center justify-between mb-2">
+                <div class="t txt mono" style="letter-spacing:.04em">REINDEX</div>
+                <span v-if="operations['reindex']?.status === 'running'" class="st active">Running</span>
               </div>
-              <p class="text-sm text-text-tertiary mb-4">Rebuild all indexes (concurrent)</p>
+              <div class="d" style="margin-bottom:12px">Rebuild all indexes (concurrent)</div>
               <button
                 @click="runReindex()"
                 :disabled="operations['reindex']?.status === 'running'"
-                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="btn btn-primary btn-sm"
+                style="width:100%;justify-content:center"
               >
-                <PlayIcon class="h-4 w-4 mr-2" />
+                <PlayIcon class="h-4 w-4" />
                 Run REINDEX
               </button>
             </div>
           </div>
 
           <!-- pg_repack Section -->
-          <div class="mt-6 bg-surface-secondary/50 rounded-lg p-4">
-            <div class="flex items-center justify-between mb-3">
+          <div class="mt-6" style="border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--surface-2)">
+            <div class="flex items-center justify-between" style="flex-wrap:wrap;gap:12px">
               <div>
-                <h4 class="font-medium text-text">pg_repack (Online Reorg)</h4>
-                <p class="text-sm text-text-tertiary">Reorganize tables without locks</p>
+                <div class="t txt mono" style="letter-spacing:.04em">pg_repack (Online Reorg)</div>
+                <div class="d">Reorganize tables without locks</div>
               </div>
-              <div class="flex items-center space-x-4">
-                <span v-if="dbHealth?.pg_repack_installed" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400">
-                  <CheckCircleIcon class="h-4 w-4 mr-1" />
+              <div class="flex items-center" style="gap:12px">
+                <span v-if="dbHealth?.pg_repack_installed" class="st active">
+                  <CheckCircleIcon class="h-4 w-4" />
                   Installed
                 </span>
-                <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400">
-                  <ExclamationCircleIcon class="h-4 w-4 mr-1" />
+                <span v-else class="st warn">
+                  <ExclamationCircleIcon class="h-4 w-4" />
                   Not Installed
                 </span>
                 <button
                   v-if="dbHealth?.pg_repack_installed"
                   @click="runRepack()"
                   :disabled="operations['repack']?.status === 'running'"
-                  class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="btn btn-primary btn-sm"
                 >
-                  <PlayIcon class="h-4 w-4 mr-2" />
+                  <PlayIcon class="h-4 w-4" />
                   Run pg_repack
                 </button>
               </div>
             </div>
           </div>
         </div>
-      </section>
+      </div>
 
       <!-- Scheduled Maintenance Section -->
-      <section class="bg-surface shadow rounded-lg border border-border">
-        <div class="px-6 py-5 border-b border-border">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 class="text-lg font-medium text-text">Scheduled Maintenance</h3>
-              <p class="mt-1 text-sm text-text-tertiary">Configure automatic maintenance runs</p>
-            </div>
-            <div class="flex items-center space-x-4">
-              <span v-if="scheduledConfig.enabled" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400">
-                <CheckCircleIcon class="h-4 w-4 mr-1" />
-                Enabled
-              </span>
-              <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-secondary text-text dark:bg-surface dark:text-text">
-                Disabled
-              </span>
-            </div>
+      <div class="scard">
+        <div class="scard-h">
+          <span class="ci"><ArrowPathIcon class="h-5 w-5" /></span>
+          <div>
+            <b>Scheduled Maintenance</b>
+            <div class="sub">Configure automatic maintenance runs</div>
           </div>
+          <span class="st" :class="scheduledConfig.enabled ? 'active' : ''" style="margin-left:auto">
+            {{ scheduledConfig.enabled ? 'Enabled' : 'Disabled' }}
+          </span>
         </div>
-        <div class="px-6 py-5">
+        <div class="scard-b">
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <!-- Configuration -->
             <div class="space-y-4">
-              <div class="flex items-center justify-between">
-                <label class="text-sm font-medium text-text-secondary">Enable Scheduled Maintenance</label>
-                <button
-                  @click="toggleScheduledMaintenance"
-                  :class="[
-                    scheduledConfig.enabled ? 'bg-primary-600' : 'bg-surface-secondary',
-                    'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
-                  ]"
-                >
-                  <span
-                    :class="[
-                      scheduledConfig.enabled ? 'translate-x-5' : 'translate-x-0',
-                      'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                    ]"
-                  />
-                </button>
+              <div class="setrow">
+                <div>
+                  <div class="t">Enable Scheduled Maintenance</div>
+                  <div class="d">Run maintenance on a recurring interval</div>
+                </div>
+                <AppSwitch :model-value="scheduledConfig.enabled" @update:model-value="toggleScheduledMaintenance" size="md" />
               </div>
 
               <div>
-                <label class="block text-sm font-medium text-text-secondary mb-2">Run Interval (hours)</label>
+                <label class="fl">Run Interval (hours)</label>
                 <div class="flex items-center space-x-2">
                   <NumberInput
                     v-model="scheduledConfig.interval_hours"
@@ -276,98 +204,100 @@
                     size="sm"
                     inputClass="w-20"
                   />
-                  <span class="text-sm text-text-tertiary">hours</span>
+                  <span class="fh" style="margin:0">hours</span>
                 </div>
               </div>
 
               <div class="space-y-2">
-                <label class="block text-sm font-medium text-text-secondary">Operations</label>
-                <div class="space-y-2">
-                  <AppSwitch v-model="scheduledConfig.vacuum_enabled" @update:model-value="updateScheduledConfig" label="VACUUM ANALYZE" />
-                  <AppSwitch v-model="scheduledConfig.analyze_enabled" @update:model-value="updateScheduledConfig" :disabled="scheduledConfig.vacuum_enabled" label="ANALYZE only (if VACUUM disabled)" />
-                  <AppSwitch v-model="scheduledConfig.reindex_enabled" @update:model-value="updateScheduledConfig" label="REINDEX (concurrent)" />
+                <label class="fl">Operations</label>
+                <div class="setrow">
+                  <div><div class="t">VACUUM ANALYZE</div></div>
+                  <AppSwitch v-model="scheduledConfig.vacuum_enabled" @update:model-value="updateScheduledConfig" size="md" />
+                </div>
+                <div class="setrow">
+                  <div><div class="t">ANALYZE only</div><div class="d">If VACUUM disabled</div></div>
+                  <AppSwitch v-model="scheduledConfig.analyze_enabled" @update:model-value="updateScheduledConfig" :disabled="scheduledConfig.vacuum_enabled" size="md" />
+                </div>
+                <div class="setrow">
+                  <div><div class="t">REINDEX</div><div class="d">Concurrent</div></div>
+                  <AppSwitch v-model="scheduledConfig.reindex_enabled" @update:model-value="updateScheduledConfig" size="md" />
                 </div>
               </div>
 
               <button
                 @click="runScheduledNow"
                 :disabled="scheduledSaving"
-                class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50"
+                class="btn btn-primary btn-sm"
               >
-                <PlayIcon class="h-4 w-4 mr-2" />
+                <PlayIcon class="h-4 w-4" />
                 Run Now
               </button>
             </div>
 
             <!-- Status -->
-            <div class="bg-surface-secondary/50 rounded-lg p-4 space-y-3">
-              <h4 class="font-medium text-text">Status</h4>
+            <div style="border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--surface-2)">
+              <div class="t" style="margin-bottom:10px">Status</div>
 
               <div v-if="scheduledConfig.last_run" class="space-y-2">
-                <div class="flex justify-between text-sm">
-                  <span class="text-text-tertiary">Last Run:</span>
-                  <span class="text-text">{{ formatRelativeTime(scheduledConfig.last_run) }}</span>
+                <div class="flex justify-between txt">
+                  <span style="color:var(--fg-3)">Last Run:</span>
+                  <span style="color:var(--fg)">{{ formatRelativeTime(scheduledConfig.last_run) }}</span>
                 </div>
-                <div class="flex justify-between text-sm">
-                  <span class="text-text-tertiary">Status:</span>
+                <div class="flex justify-between txt">
+                  <span style="color:var(--fg-3)">Status:</span>
                   <span
-                    :class="{
-                      'text-primary-600 dark:text-primary-400': scheduledConfig.last_run_status === 'success',
-                      'text-primary-600 dark:text-primary-400': scheduledConfig.last_run_status === 'partial_failure',
-                      'text-primary-600 dark:text-primary-400': scheduledConfig.last_run_status === 'failed',
-                      'text-text-secondary': scheduledConfig.last_run_status === 'skipped'
+                    :style="{
+                      color: scheduledConfig.last_run_status === 'success' ? 'var(--ok-fg)'
+                        : scheduledConfig.last_run_status === 'partial_failure' ? 'var(--warn-fg)'
+                        : scheduledConfig.last_run_status === 'failed' ? 'var(--danger-fg)'
+                        : 'var(--fg-2)'
                     }"
                   >
                     {{ scheduledConfig.last_run_status || 'N/A' }}
                   </span>
                 </div>
-                <div class="flex justify-between text-sm">
-                  <span class="text-text-tertiary">Duration:</span>
-                  <span class="text-text">{{ formatDuration(scheduledConfig.last_run_duration_ms) }}</span>
+                <div class="flex justify-between txt">
+                  <span style="color:var(--fg-3)">Duration:</span>
+                  <span style="color:var(--fg)">{{ formatDuration(scheduledConfig.last_run_duration_ms) }}</span>
                 </div>
-                <div v-if="scheduledConfig.last_run_message" class="text-sm">
-                  <span class="text-text-tertiary">Message:</span>
-                  <p class="text-text mt-1 text-xs break-all">{{ scheduledConfig.last_run_message }}</p>
+                <div v-if="scheduledConfig.last_run_message" class="txt">
+                  <span style="color:var(--fg-3)">Message:</span>
+                  <p class="mt-1 txt-xs break-all" style="color:var(--fg)">{{ scheduledConfig.last_run_message }}</p>
                 </div>
               </div>
-              <div v-else class="text-sm text-text-tertiary">
+              <div v-else class="txt" style="color:var(--fg-3)">
                 No maintenance runs yet
               </div>
 
-              <div v-if="scheduledConfig.enabled && scheduledConfig.next_run" class="pt-3 border-t border-border">
-                <div class="flex justify-between text-sm">
-                  <span class="text-text-tertiary">Next Run:</span>
-                  <span class="text-primary-600 dark:text-primary-400 font-medium">{{ formatRelativeTime(scheduledConfig.next_run) }}</span>
+              <div v-if="scheduledConfig.enabled && scheduledConfig.next_run" class="pt-3 mt-3" style="border-top:1px solid var(--line)">
+                <div class="flex justify-between txt">
+                  <span style="color:var(--fg-3)">Next Run:</span>
+                  <span style="color:var(--teal);font-weight:600">{{ formatRelativeTime(scheduledConfig.next_run) }}</span>
                 </div>
               </div>
             </div>
           </div>
         </div>
-      </section>
+      </div>
 
       <!-- Autovacuum Configuration Section -->
-      <section class="bg-surface shadow rounded-lg border border-border">
-        <div class="px-6 py-5 border-b border-border">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 class="text-lg font-medium text-text">Autovacuum Configuration</h3>
-              <p class="mt-1 text-sm text-text-tertiary">Configure PostgreSQL automatic maintenance parameters</p>
-            </div>
+      <div class="scard">
+        <div class="scard-h">
+          <span class="ci"><ChartPieIcon class="h-5 w-5" /></span>
+          <div>
+            <b>Autovacuum Configuration</b>
+            <div class="sub">Configure PostgreSQL automatic maintenance parameters</div>
           </div>
         </div>
-        <div class="px-6 py-5">
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div class="scard-b">
+          <div class="sgrid3">
             <!-- Vacuum Threshold -->
             <div>
-              <div class="flex items-center space-x-2 mb-2">
-                <label class="block text-sm font-medium text-text-secondary">Vacuum Threshold</label>
-                <div class="group relative">
-                  <InformationCircleIcon class="h-4 w-4 text-text-tertiary hover:text-text-secondary dark:hover:text-text-secondary cursor-help" />
-                  <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-surface dark:bg-surface text-white text-xs rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 w-64 z-10">
-                    {{ autovacuumTooltips.vacuum_threshold }}
-                    <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-surface dark:border-t-surface"></div>
-                  </div>
-                </div>
+              <div class="flex items-center space-x-2">
+                <label class="fl" style="margin:0">Vacuum Threshold</label>
+                <AppTooltip :text="autovacuumTooltips.vacuum_threshold">
+                  <InformationCircleIcon class="h-4 w-4" style="color:var(--fg-3);cursor:help" />
+                </AppTooltip>
               </div>
               <NumberInput
                 v-model="autovacuumConfig.autovacuum_vacuum_threshold"
@@ -376,20 +306,16 @@
                 :step="10"
                 size="sm"
               />
-              <p class="mt-1 text-xs text-text-tertiary">Default: 50 tuples</p>
+              <p class="fh">Default: 50 tuples</p>
             </div>
 
             <!-- Analyze Threshold -->
             <div>
-              <div class="flex items-center space-x-2 mb-2">
-                <label class="block text-sm font-medium text-text-secondary">Analyze Threshold</label>
-                <div class="group relative">
-                  <InformationCircleIcon class="h-4 w-4 text-text-tertiary hover:text-text-secondary dark:hover:text-text-secondary cursor-help" />
-                  <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-surface dark:bg-surface text-white text-xs rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 w-64 z-10">
-                    {{ autovacuumTooltips.analyze_threshold }}
-                    <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-surface dark:border-t-surface"></div>
-                  </div>
-                </div>
+              <div class="flex items-center space-x-2">
+                <label class="fl" style="margin:0">Analyze Threshold</label>
+                <AppTooltip :text="autovacuumTooltips.analyze_threshold">
+                  <InformationCircleIcon class="h-4 w-4" style="color:var(--fg-3);cursor:help" />
+                </AppTooltip>
               </div>
               <NumberInput
                 v-model="autovacuumConfig.autovacuum_analyze_threshold"
@@ -398,20 +324,16 @@
                 :step="10"
                 size="sm"
               />
-              <p class="mt-1 text-xs text-text-tertiary">Default: 50 tuples</p>
+              <p class="fh">Default: 50 tuples</p>
             </div>
 
             <!-- Vacuum Scale Factor -->
             <div>
-              <div class="flex items-center space-x-2 mb-2">
-                <label class="block text-sm font-medium text-text-secondary">Vacuum Scale Factor</label>
-                <div class="group relative">
-                  <InformationCircleIcon class="h-4 w-4 text-text-tertiary hover:text-text-secondary dark:hover:text-text-secondary cursor-help" />
-                  <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-surface dark:bg-surface text-white text-xs rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 w-64 z-10">
-                    {{ autovacuumTooltips.vacuum_scale_factor }}
-                    <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-surface dark:border-t-surface"></div>
-                  </div>
-                </div>
+              <div class="flex items-center space-x-2">
+                <label class="fl" style="margin:0">Vacuum Scale Factor</label>
+                <AppTooltip :text="autovacuumTooltips.vacuum_scale_factor">
+                  <InformationCircleIcon class="h-4 w-4" style="color:var(--fg-3);cursor:help" />
+                </AppTooltip>
               </div>
               <NumberInput
                 v-model="autovacuumConfig.autovacuum_vacuum_scale_factor"
@@ -421,20 +343,16 @@
                 :step="0.05"
                 size="sm"
               />
-              <p class="mt-1 text-xs text-text-tertiary">Default: 0.2 (20%)</p>
+              <p class="fh">Default: 0.2 (20%)</p>
             </div>
 
             <!-- Analyze Scale Factor -->
             <div>
-              <div class="flex items-center space-x-2 mb-2">
-                <label class="block text-sm font-medium text-text-secondary">Analyze Scale Factor</label>
-                <div class="group relative">
-                  <InformationCircleIcon class="h-4 w-4 text-text-tertiary hover:text-text-secondary dark:hover:text-text-secondary cursor-help" />
-                  <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-surface dark:bg-surface text-white text-xs rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 w-64 z-10">
-                    {{ autovacuumTooltips.analyze_scale_factor }}
-                    <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-surface dark:border-t-surface"></div>
-                  </div>
-                </div>
+              <div class="flex items-center space-x-2">
+                <label class="fl" style="margin:0">Analyze Scale Factor</label>
+                <AppTooltip :text="autovacuumTooltips.analyze_scale_factor">
+                  <InformationCircleIcon class="h-4 w-4" style="color:var(--fg-3);cursor:help" />
+                </AppTooltip>
               </div>
               <NumberInput
                 v-model="autovacuumConfig.autovacuum_analyze_scale_factor"
@@ -444,20 +362,16 @@
                 :step="0.05"
                 size="sm"
               />
-              <p class="mt-1 text-xs text-text-tertiary">Default: 0.1 (10%)</p>
+              <p class="fh">Default: 0.1 (10%)</p>
             </div>
 
             <!-- Naptime -->
             <div>
-              <div class="flex items-center space-x-2 mb-2">
-                <label class="block text-sm font-medium text-text-secondary">Naptime (seconds)</label>
-                <div class="group relative">
-                  <InformationCircleIcon class="h-4 w-4 text-text-tertiary hover:text-text-secondary dark:hover:text-text-secondary cursor-help" />
-                  <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-surface dark:bg-surface text-white text-xs rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 w-64 z-10">
-                    {{ autovacuumTooltips.naptime }}
-                    <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-surface dark:border-t-surface"></div>
-                  </div>
-                </div>
+              <div class="flex items-center space-x-2">
+                <label class="fl" style="margin:0">Naptime (seconds)</label>
+                <AppTooltip :text="autovacuumTooltips.naptime">
+                  <InformationCircleIcon class="h-4 w-4" style="color:var(--fg-3);cursor:help" />
+                </AppTooltip>
               </div>
               <NumberInput
                 v-model="autovacuumConfig.autovacuum_naptime"
@@ -466,181 +380,188 @@
                 :step="10"
                 size="sm"
               />
-              <p class="mt-1 text-xs text-text-tertiary">Default: 60 seconds</p>
+              <p class="fh">Default: 60 seconds</p>
             </div>
           </div>
         </div>
-      </section>
+      </div>
 
       <!-- Running Operations Status -->
-      <section v-if="Object.keys(operations).length > 0" class="bg-surface shadow rounded-lg border border-border">
-        <div class="px-6 py-5 border-b border-border">
-          <h3 class="text-lg font-medium text-text">Operation Status</h3>
+      <div v-if="Object.keys(operations).length > 0" class="scard">
+        <div class="scard-h">
+          <span class="ci"><ArrowPathIcon class="h-5 w-5" /></span>
+          <div>
+            <b>Operation Status</b>
+            <div class="sub">Live maintenance task progress</div>
+          </div>
         </div>
-        <div class="px-6 py-5">
+        <div class="scard-b">
           <div class="space-y-3">
             <div
               v-for="(op, key) in operations"
               :key="key"
-              class="flex items-center justify-between p-3 rounded-lg"
-              :class="getOperationColors(op.operation, op.status).bg"
+              class="flex items-center justify-between p-3"
+              style="border:1px solid var(--line);border-radius:10px;background:var(--surface-2)"
             >
               <div class="flex items-center space-x-3">
-                <ArrowPathIcon v-if="op.status === 'running'" class="h-5 w-5 animate-spin" :class="getOperationColors(op.operation, op.status).spinner" />
-                <CheckCircleIcon v-else-if="op.status === 'completed'" class="h-5 w-5 text-success-500" />
-                <XCircleIcon v-else class="h-5 w-5 text-error-500" />
+                <ArrowPathIcon v-if="op.status === 'running'" class="h-5 w-5 animate-spin" style="color:var(--teal)" />
+                <CheckCircleIcon v-else-if="op.status === 'completed'" class="h-5 w-5" style="color:var(--ok-fg)" />
+                <XCircleIcon v-else class="h-5 w-5" style="color:var(--danger-fg)" />
                 <div>
-                  <p class="font-medium" :class="op.status === 'running' ? getOperationColors(op.operation, op.status).text : 'text-text'">
+                  <p class="font-medium" :style="{ color: op.status === 'running' ? 'var(--teal)' : 'var(--fg)' }">
                     {{ op.operation.toUpperCase().replace('_', ' ') }} is {{ op.status === 'running' ? 'running in background' : op.status }}
                   </p>
-                  <p class="text-sm text-text-tertiary">
+                  <p class="txt" style="color:var(--fg-3)">
                     Started {{ formatRelativeTime(op.started_at) }} on all tables
                   </p>
-                  <p v-if="op.status === 'running'" class="text-xs text-text-tertiary dark:text-text-tertiary mt-1">
+                  <p v-if="op.status === 'running'" class="txt-xs mt-1" style="color:var(--fg-4)">
                     This operation may take several minutes. You can leave this page - the operation will continue.
                   </p>
                 </div>
               </div>
-              <span class="text-sm text-text-tertiary">
+              <span class="txt" style="color:var(--fg-3)">
                 {{ formatTime(op.started_at) }}
               </span>
             </div>
           </div>
         </div>
-      </section>
+      </div>
 
       <!-- Tables List with Pagination -->
-      <section class="bg-surface shadow rounded-lg border border-border">
-        <div class="px-6 py-5 border-b border-border flex items-center justify-between">
+      <div class="scard">
+        <div class="scard-h">
+          <span class="ci"><TableCellsIcon class="h-5 w-5" /></span>
           <div>
-            <h3 class="text-lg font-medium text-text">Table Statistics</h3>
-            <p class="mt-1 text-sm text-text-tertiary">Health metrics for each table</p>
+            <b>Table Statistics</b>
+            <div class="sub">Health metrics for each table</div>
           </div>
-          <div class="text-sm text-text-secondary">
-            Showing {{ paginatedTables.length }} of {{ dbHealth?.tables?.length || 0 }} tables
+          <span class="st" style="margin-left:auto">
+            {{ paginatedTables.length }} of {{ dbHealth?.tables?.length || 0 }}
+          </span>
+        </div>
+        <div class="scard-b" style="padding-left:0;padding-right:0">
+          <div class="overflow-x-auto">
+            <table class="stbl min-w-full">
+              <thead>
+                <tr>
+                  <th class="px-4 py-2 text-left">Table</th>
+                  <th class="px-4 py-2 text-left">Total Size</th>
+                  <th class="px-4 py-2 text-left">Live / Dead</th>
+                  <th class="px-4 py-2 text-left">Bloat %</th>
+                  <th class="px-4 py-2 text-left">Last Vacuum</th>
+                  <th class="px-4 py-2 text-left">Last Analyze</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="table in paginatedTables" :key="table.full_table_name">
+                  <td class="px-4 py-3 whitespace-nowrap font-medium">
+                    {{ table.table_name }}
+                  </td>
+                  <td class="px-4 py-3 whitespace-nowrap dim">
+                    {{ table.total_size_human }}
+                  </td>
+                  <td class="px-4 py-3 whitespace-nowrap dim">
+                    {{ formatNumber(table.live_tuples) }} /
+                    <span :style="{ color: table.dead_tuples > 1000 ? 'var(--warn-fg)' : 'var(--fg-3)' }">
+                      {{ formatNumber(table.dead_tuples) }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3 whitespace-nowrap">
+                    <span
+                      class="st"
+                      :class="{
+                        'active': table.bloat_percent < 10,
+                        'warn': table.bloat_percent >= 10 && table.bloat_percent < 30
+                      }"
+                      :style="table.bloat_percent >= 30 ? 'color:var(--danger-fg);border-color:var(--danger-fg)' : ''"
+                    >
+                      {{ table.bloat_percent?.toFixed(1) || '0.0' }}%
+                    </span>
+                  </td>
+                  <td class="px-4 py-3 whitespace-nowrap dim">
+                    {{ table.last_vacuum ? formatRelativeTime(table.last_vacuum) : table.last_autovacuum ? formatRelativeTime(table.last_autovacuum) : 'Never' }}
+                  </td>
+                  <td class="px-4 py-3 whitespace-nowrap dim">
+                    {{ table.last_analyze ? formatRelativeTime(table.last_analyze) : table.last_autoanalyze ? formatRelativeTime(table.last_autoanalyze) : 'Never' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-border">
-            <thead class="bg-surface-secondary/50">
-              <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">Table</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">Total Size</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">Live / Dead</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">Bloat %</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">Last Vacuum</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">Last Analyze</th>
-              </tr>
-            </thead>
-            <tbody class="bg-surface divide-y divide-border">
-              <tr v-for="table in paginatedTables" :key="table.full_table_name" class="hover:bg-surface-hover/50">
-                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-text">
-                  {{ table.table_name }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-tertiary">
-                  {{ table.total_size_human }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-tertiary">
-                  {{ formatNumber(table.live_tuples) }} /
-                  <span :class="table.dead_tuples > 1000 ? 'text-primary-600 dark:text-primary-400' : ''">
-                    {{ formatNumber(table.dead_tuples) }}
-                  </span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span
-                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-                    :class="{
-                      'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400': table.bloat_percent < 10,
-                      'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400': table.bloat_percent >= 10 && table.bloat_percent < 30,
-                      'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400': table.bloat_percent >= 30
-                    }"
-                  >
-                    {{ table.bloat_percent?.toFixed(1) || '0.0' }}%
-                  </span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-tertiary">
-                  {{ table.last_vacuum ? formatRelativeTime(table.last_vacuum) : table.last_autovacuum ? formatRelativeTime(table.last_autovacuum) : 'Never' }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-tertiary">
-                  {{ table.last_analyze ? formatRelativeTime(table.last_analyze) : table.last_autoanalyze ? formatRelativeTime(table.last_autoanalyze) : 'Never' }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
 
-        <!-- Pagination -->
-        <div class="px-6 py-4 border-t border-border flex items-center justify-between">
-          <div class="text-sm text-text-tertiary">
-            Page {{ currentPage }} of {{ totalPages }}
-          </div>
-          <div class="flex space-x-2">
+          <!-- Pagination -->
+          <div class="btnbar" style="margin-top:14px;padding:0 16px">
+            <div class="txt" style="color:var(--fg-3)">
+              Page {{ currentPage }} of {{ totalPages }}
+            </div>
+            <div class="sp"></div>
             <button
               @click="currentPage = Math.max(1, currentPage - 1)"
               :disabled="currentPage === 1"
-              class="px-3 py-1 border border-border rounded-md text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-surface-hover"
+              class="btn btn-ghost btn-sm"
             >
               Previous
             </button>
             <button
               @click="currentPage = Math.min(totalPages, currentPage + 1)"
               :disabled="currentPage === totalPages"
-              class="px-3 py-1 border border-border rounded-md text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-surface-hover"
+              class="btn btn-ghost btn-sm"
             >
               Next
             </button>
           </div>
         </div>
-      </section>
+      </div>
     </div>
 
     <!-- VACUUM FULL Confirmation Modal -->
     <div v-if="showVacuumFullConfirm" class="fixed inset-0 z-50 overflow-y-auto">
       <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
         <!-- Backdrop -->
-        <div class="fixed inset-0 bg-surface/75 dark:bg-surface/75 transition-opacity" @click="cancelVacuumFull"></div>
+        <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.6)" @click="cancelVacuumFull"></div>
 
         <!-- Modal -->
-        <div class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+        <div class="relative transform rounded-xl px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background:var(--card);border:1px solid var(--line)">
           <div class="sm:flex sm:items-start">
-            <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-              <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
+            <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(0,205,171,.1)">
+              <ExclamationTriangleIcon class="h-6 w-6" style="color:var(--warn-fg)" />
             </div>
             <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-              <h3 class="text-base font-semibold leading-6 text-text">
+              <h3 class="ttl leading-6" style="color:var(--fg)">
                 Warning: VACUUM FULL
               </h3>
               <div class="mt-2">
-                <p class="text-sm text-text-tertiary">
-                  VACUUM FULL will <strong class="text-primary-600 dark:text-primary-400">lock the entire database</strong> during execution.
+                <p class="txt" style="color:var(--fg-3)">
+                  VACUUM FULL will <strong style="color:var(--warn-fg)">lock the entire database</strong> during execution.
                   This means:
                 </p>
-                <ul class="mt-2 text-sm text-text-tertiary list-disc list-inside space-y-1">
+                <ul class="mt-2 txt list-disc list-inside space-y-1" style="color:var(--fg-3)">
                   <li>All read and write operations will be blocked</li>
                   <li>Users may experience connection timeouts</li>
                   <li>The operation can take several minutes for large tables</li>
                   <li>This should only be run during maintenance windows</li>
                 </ul>
-                <p class="mt-3 text-sm text-text-tertiary">
-                  Consider using <strong>pg_repack</strong> instead for online reorganization without locks.
+                <p class="mt-3 txt" style="color:var(--fg-3)">
+                  Consider using <strong style="color:var(--fg)">pg_repack</strong> instead for online reorganization without locks.
                 </p>
               </div>
             </div>
           </div>
-          <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
-            <button
-              type="button"
-              @click="executeVacuumFull"
-              class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 sm:ml-3 sm:w-auto"
-            >
-              Run VACUUM FULL
-            </button>
+          <div class="btnbar mt-5">
+            <div class="sp"></div>
             <button
               type="button"
               @click="cancelVacuumFull"
-              class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border dark:ring-border hover:bg-surface-hover sm:mt-0 sm:w-auto"
+              class="btn btn-ghost btn-sm"
             >
               Cancel
+            </button>
+            <button
+              type="button"
+              @click="executeVacuumFull"
+              class="btn btn-danger btn-sm"
+            >
+              Run VACUUM FULL
             </button>
           </div>
         </div>
@@ -668,6 +589,7 @@ import {
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 
 interface TableHealth {

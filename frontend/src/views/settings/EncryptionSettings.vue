@@ -15,7 +15,7 @@
     <template v-else>
       <!-- Key inventory -->
       <div class="stiles">
-        <div class="stile"><div class="l">Key Source</div><div class="v" style="font-size:15px">{{ status.key_source || '-' }}</div></div>
+        <div class="stile"><div class="l">Key Source</div><div class="v xs">{{ status.key_source || '-' }}</div></div>
         <div class="stile"><div class="l">Private Keys</div><div class="v">{{ status.encrypted_keys || 0 }}</div></div>
         <div class="stile"><div class="l">Preshared Keys</div><div class="v">{{ status.encrypted_psks || 0 }}</div></div>
         <div class="stile"><div class="l">Agent Keys</div><div class="v">{{ status.agent_keys || 0 }}</div></div>

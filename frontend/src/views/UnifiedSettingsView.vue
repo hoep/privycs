@@ -63,331 +63,167 @@
         </div>
 
         <!-- System Configuration with subsections -->
-        <div v-if="activeTab === 'system'">
-          <div class="space-y-6">
-
-            <!-- General System Settings -->
-            <div class="card p-6">
-              <div class="mb-6">
-                <h2 class="text-2xl font-bold text-text">General Settings</h2>
-                <p class="mt-2 text-sm text-text-secondary">Configure basic system settings and preferences from privycs.json configuration file.</p>
-              </div>
-
-              <form @submit.prevent="saveSystemSettings" class="space-y-6">
-                <div class="px-4 py-6 sm:p-8">
-                  <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-
-                    <!-- Environment -->
-                    <div class="sm:col-span-3">
-                      <label for="environment" class="block text-sm/6 font-medium text-text">Environment</label>
-                      <div class="mt-2">
-                        <ThemedSelect
-                          id="environment"
-                          v-model="systemConfig.environment"
-                          :options="environmentOptions"
-                        />
-                      </div>
-                    </div>
-
-                    <!-- Hostname -->
-                    <div class="sm:col-span-3">
-                      <label for="hostname" class="block text-sm/6 font-medium text-text">Hostname</label>
-                      <div class="mt-2">
-                        <input
-                          type="text"
-                          name="hostname"
-                          id="hostname"
-                          v-model="systemConfig.system_config.hostname"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                        />
-                      </div>
-                    </div>
-
-                    <!-- Domain -->
-                    <div class="sm:col-span-3">
-                      <label for="domain" class="block text-sm/6 font-medium text-text">Domain</label>
-                      <div class="mt-2">
-                        <input
-                          type="text"
-                          name="domain"
-                          id="domain"
-                          v-model="systemConfig.system_config.domain"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                        />
-                      </div>
-                    </div>
-
-                    <!-- Production Domain -->
-                    <div class="sm:col-span-3">
-                      <label for="production_domain" class="block text-sm/6 font-medium text-text">Production Domain</label>
-                      <div class="mt-2">
-                        <input
-                          type="text"
-                          name="production_domain"
-                          id="production_domain"
-                          v-model="systemConfig.system_config.production_domain"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                        />
-                      </div>
-                    </div>
-
-                  </div>
-                </div>
-                <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
-                  <button
-                    type="submit"
-                    :disabled="isSaving"
-                    class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
-                  >
-                    {{ isSaving ? 'Saving...' : 'Save System Settings' }}
-                  </button>
-                </div>
-              </form>
+        <div v-if="activeTab === 'system'" class="set-pane">
+          <div class="pane-h">
+            <div class="l">
+              <span class="pk">[ SYSTEM ]</span>
+              <h2>System Configuration</h2>
+              <p>General system, database, and network settings from the privycs.json configuration file.</p>
             </div>
-
-            <!-- Database Configuration -->
-            <div class="card p-6">
-              <div class="mb-6">
-                <h2 class="text-2xl font-bold text-text">Database Configuration</h2>
-                <p class="mt-2 text-sm text-text-secondary">Configure PostgreSQL database connection settings.</p>
-              </div>
-
-              <form @submit.prevent="saveDatabaseSettings" class="space-y-6">
-                <div class="px-4 py-6 sm:p-8">
-                  <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-
-                    <div class="sm:col-span-3">
-                      <label for="db_host" class="block text-sm/6 font-medium text-text">Database Host</label>
-                      <div class="mt-2">
-                        <input
-                          type="text"
-                          id="db_host"
-                          v-model="systemConfig.database.host"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                        />
-                      </div>
-                    </div>
-
-                    <div class="sm:col-span-3">
-                      <label for="db_port" class="block text-sm/6 font-medium text-text">Database Port</label>
-                      <div class="mt-2">
-                        <NumberInput
-                          id="db_port"
-                          v-model="systemConfig.database.port"
-                          :min="1"
-                          :max="65535"
-                        />
-                      </div>
-                    </div>
-
-                    <div class="sm:col-span-3">
-                      <label for="db_name" class="block text-sm/6 font-medium text-text">Database Name</label>
-                      <div class="mt-2">
-                        <input
-                          type="text"
-                          id="db_name"
-                          v-model="systemConfig.database.name"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                        />
-                      </div>
-                    </div>
-
-                    <div class="sm:col-span-3">
-                      <label for="db_username" class="block text-sm/6 font-medium text-text">Username</label>
-                      <div class="mt-2">
-                        <input
-                          type="text"
-                          id="db_username"
-                          v-model="systemConfig.database.username"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                        />
-                      </div>
-                    </div>
-
-                    <div class="col-span-full">
-                      <label for="db_password" class="block text-sm/6 font-medium text-text">Password</label>
-                      <div class="mt-2">
-                        <div class="flex gap-2">
-                          <div class="relative flex-1">
-                            <input
-                              :type="showDatabasePassword ? 'text' : 'password'"
-                              id="db_password"
-                              v-model="systemConfig.database.password"
-                              class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                              placeholder="Enter database password"
-                            />
-                            <button
-                              type="button"
-                              @click="showDatabasePassword = !showDatabasePassword"
-                              class="absolute inset-y-0 right-0 pr-3 flex items-center"
-                            >
-                              <EyeIcon v-if="!showDatabasePassword" class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
-                              <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
-                            </button>
-                          </div>
-                          <button
-                            type="button"
-                            @click="generatePassword"
-                            :disabled="generatingPassword"
-                            class="px-4 py-1.5 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-md transition-colors duration-200 flex items-center gap-2 disabled:opacity-50"
-                          >
-                            <ArrowPathIcon :class="['h-4 w-4', generatingPassword ? 'animate-spin' : '']" />
-                            Generate
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="sm:col-span-3">
-                      <label for="db_ssl_mode" class="block text-sm/6 font-medium text-text">SSL Mode</label>
-                      <div class="mt-2">
-                        <ThemedSelect
-                          id="db_ssl_mode"
-                          v-model="systemConfig.database.ssl_mode"
-                          :options="sslModeOptions"
-                        />
-                      </div>
-                    </div>
-
-                    <div class="sm:col-span-3">
-                      <label for="db_max_connections" class="block text-sm/6 font-medium text-text">Max Connections</label>
-                      <div class="mt-2">
-                        <NumberInput
-                          id="db_max_connections"
-                          v-model="systemConfig.database.max_connections"
-                          :min="1"
-                          :max="1000"
-                        />
-                      </div>
-                    </div>
-
-                  </div>
-                </div>
-                <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
-                  <button
-                    type="submit"
-                    :disabled="isSaving"
-                    class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
-                  >
-                    {{ isSaving ? 'Saving...' : 'Save Database Settings' }}
-                  </button>
-                </div>
-              </form>
-            </div>
-
-            <!-- Network Configuration -->
-            <div class="card p-6">
-              <div class="mb-6">
-                <h2 class="text-2xl font-bold text-text">Network Configuration</h2>
-                <p class="mt-2 text-sm text-text-secondary">Configure network ports, hosts, and API endpoints.</p>
-              </div>
-
-              <form @submit.prevent="saveNetworkSettings" class="space-y-6">
-                <div class="px-4 py-6 sm:p-8">
-                  <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-
-                    <!-- Gateway Configuration -->
-                    <div class="col-span-full">
-                      <h3 class="text-base/7 font-semibold text-text">Gateway Configuration</h3>
-                      <p class="mt-1 text-sm/6 text-text-secondary">Configure gateway server settings.</p>
-                    </div>
-
-                    <div class="sm:col-span-3">
-                      <label for="gateway_host" class="block text-sm/6 font-medium text-text">Gateway Host</label>
-                      <div class="mt-2">
-                        <input
-                          type="text"
-                          id="gateway_host"
-                          v-model="systemConfig.gateway.host"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                        />
-                      </div>
-                    </div>
-
-                    <div class="sm:col-span-3">
-                      <label for="gateway_port" class="block text-sm/6 font-medium text-text">Gateway Port</label>
-                      <div class="mt-2">
-                        <NumberInput
-                          id="gateway_port"
-                          v-model="systemConfig.gateway.port"
-                          :min="1"
-                          :max="65535"
-                        />
-                      </div>
-                    </div>
-
-                    <!-- Frontend Configuration -->
-                    <div class="col-span-full">
-                      <h3 class="text-base/7 font-semibold text-text">Frontend Configuration</h3>
-                      <p class="mt-1 text-sm/6 text-text-secondary">Configure frontend application settings.</p>
-                    </div>
-
-                    <div class="sm:col-span-3">
-                      <label for="frontend_port" class="block text-sm/6 font-medium text-text">Frontend Port</label>
-                      <div class="mt-2">
-                        <NumberInput
-                          id="frontend_port"
-                          v-model="systemConfig.frontend.port"
-                          :min="1"
-                          :max="65535"
-                        />
-                      </div>
-                    </div>
-
-                    <div class="sm:col-span-3">
-                      <label for="frontend_host" class="block text-sm/6 font-medium text-text">Frontend Host</label>
-                      <div class="mt-2">
-                        <input
-                          type="text"
-                          id="frontend_host"
-                          v-model="systemConfig.frontend.host"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                        />
-                      </div>
-                    </div>
-
-                    <div class="col-span-full">
-                      <label for="api_base_url" class="block text-sm/6 font-medium text-text">API Base URL</label>
-                      <div class="mt-2">
-                        <input
-                          type="text"
-                          id="api_base_url"
-                          v-model="systemConfig.frontend.api_base_url"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                        />
-                      </div>
-                    </div>
-
-                    <div class="col-span-full">
-                      <label for="websocket_url" class="block text-sm/6 font-medium text-text">WebSocket URL</label>
-                      <div class="mt-2">
-                        <input
-                          type="text"
-                          id="websocket_url"
-                          v-model="systemConfig.frontend.websocket_url"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                        />
-                      </div>
-                    </div>
-
-                  </div>
-                </div>
-                <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
-                  <button
-                    type="submit"
-                    :disabled="isSaving"
-                    class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
-                  >
-                    {{ isSaving ? 'Saving...' : 'Save Network Settings' }}
-                  </button>
-                </div>
-              </form>
-            </div>
-
-            <!-- Agent Auto-Update (v0.9.0.7) -->
-            <AutoUpdateSettings />
-
           </div>
+
+          <!-- General System Settings -->
+          <div class="scard">
+            <div class="scard-h">
+              <span class="ci"><Cog6ToothIcon class="h-5 w-5" /></span>
+              <div><b>General Settings</b><div class="sub">Basic system settings and preferences.</div></div>
+            </div>
+            <form @submit.prevent="saveSystemSettings">
+              <div class="scard-b">
+                <div class="sgrid2">
+                  <div>
+                    <label class="fl">Environment</label>
+                    <AppListbox v-model="systemConfig.environment" :options="environmentOptions" />
+                  </div>
+                  <div>
+                    <label class="fl">Hostname</label>
+                    <input type="text" v-model="systemConfig.system_config.hostname" class="inp mono" />
+                  </div>
+                  <div>
+                    <label class="fl">Domain</label>
+                    <input type="text" v-model="systemConfig.system_config.domain" class="inp mono" />
+                  </div>
+                  <div>
+                    <label class="fl">Production Domain</label>
+                    <input type="text" v-model="systemConfig.system_config.production_domain" class="inp mono" />
+                  </div>
+                </div>
+                <div class="btnbar" style="justify-content:flex-end;margin-top:18px">
+                  <button type="submit" :disabled="isSaving" class="btn btn-primary btn-sm">{{ isSaving ? 'Saving…' : 'Save System Settings' }}</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <!-- Database Configuration -->
+          <div class="scard">
+            <div class="scard-h">
+              <span class="ci"><CircleStackIcon class="h-5 w-5" /></span>
+              <div><b>Database Configuration</b><div class="sub">PostgreSQL database connection settings.</div></div>
+            </div>
+            <form @submit.prevent="saveDatabaseSettings">
+              <div class="scard-b">
+                <div class="sgrid2">
+                  <div>
+                    <label class="fl">Database Host</label>
+                    <input type="text" v-model="systemConfig.database.host" class="inp mono" />
+                  </div>
+                  <div>
+                    <label class="fl">Database Port</label>
+                    <NumberInput v-model="systemConfig.database.port" :min="1" :max="65535" inputClass="w-full" />
+                  </div>
+                  <div>
+                    <label class="fl">Database Name</label>
+                    <input type="text" v-model="systemConfig.database.name" class="inp mono" />
+                  </div>
+                  <div>
+                    <label class="fl">Username</label>
+                    <input type="text" v-model="systemConfig.database.username" class="inp mono" />
+                  </div>
+                </div>
+
+                <div style="margin-top:16px">
+                  <label class="fl">Password</label>
+                  <div style="display:flex;gap:10px">
+                    <div class="relative" style="flex:1">
+                      <input
+                        :type="showDatabasePassword ? 'text' : 'password'"
+                        v-model="systemConfig.database.password"
+                        class="inp mono"
+                        style="padding-right:40px"
+                        placeholder="Enter database password"
+                      />
+                      <button type="button" @click="showDatabasePassword = !showDatabasePassword" class="absolute inset-y-0 right-0 pr-3 flex items-center" style="color:var(--fg-3)">
+                        <EyeIcon v-if="!showDatabasePassword" class="h-5 w-5" />
+                        <EyeSlashIcon v-else class="h-5 w-5" />
+                      </button>
+                    </div>
+                    <button type="button" @click="generatePassword" :disabled="generatingPassword" class="btn btn-primary btn-sm">
+                      <ArrowPathIcon :class="['h-4 w-4', generatingPassword ? 'animate-spin' : '']" />
+                      Generate
+                    </button>
+                  </div>
+                </div>
+
+                <div class="sgrid2" style="margin-top:16px">
+                  <div>
+                    <label class="fl">SSL Mode</label>
+                    <AppListbox v-model="systemConfig.database.ssl_mode" :options="sslModeOptions" />
+                  </div>
+                  <div>
+                    <label class="fl">Max Connections</label>
+                    <NumberInput v-model="systemConfig.database.max_connections" :min="1" :max="1000" inputClass="w-full" />
+                  </div>
+                </div>
+
+                <div class="btnbar" style="justify-content:flex-end;margin-top:18px">
+                  <button type="submit" :disabled="isSaving" class="btn btn-primary btn-sm">{{ isSaving ? 'Saving…' : 'Save Database Settings' }}</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <!-- Network Configuration -->
+          <div class="scard">
+            <div class="scard-h">
+              <span class="ci"><GlobeAltIcon class="h-5 w-5" /></span>
+              <div><b>Network Configuration</b><div class="sub">Network ports, hosts, and API endpoints.</div></div>
+            </div>
+            <form @submit.prevent="saveNetworkSettings">
+              <div class="scard-b">
+                <h4 class="fl" style="margin-bottom:4px">Gateway Configuration</h4>
+                <p class="fh" style="margin-top:0;margin-bottom:12px">Configure gateway server settings.</p>
+                <div class="sgrid2">
+                  <div>
+                    <label class="fl">Gateway Host</label>
+                    <input type="text" v-model="systemConfig.gateway.host" class="inp mono" />
+                  </div>
+                  <div>
+                    <label class="fl">Gateway Port</label>
+                    <NumberInput v-model="systemConfig.gateway.port" :min="1" :max="65535" inputClass="w-full" />
+                  </div>
+                </div>
+
+                <h4 class="fl" style="margin:22px 0 4px">Frontend Configuration</h4>
+                <p class="fh" style="margin-top:0;margin-bottom:12px">Configure frontend application settings.</p>
+                <div class="sgrid2">
+                  <div>
+                    <label class="fl">Frontend Port</label>
+                    <NumberInput v-model="systemConfig.frontend.port" :min="1" :max="65535" inputClass="w-full" />
+                  </div>
+                  <div>
+                    <label class="fl">Frontend Host</label>
+                    <input type="text" v-model="systemConfig.frontend.host" class="inp mono" />
+                  </div>
+                </div>
+                <div style="margin-top:16px">
+                  <label class="fl">API Base URL</label>
+                  <input type="text" v-model="systemConfig.frontend.api_base_url" class="inp mono" />
+                </div>
+                <div style="margin-top:16px">
+                  <label class="fl">WebSocket URL</label>
+                  <input type="text" v-model="systemConfig.frontend.websocket_url" class="inp mono" />
+                </div>
+
+                <div class="btnbar" style="justify-content:flex-end;margin-top:18px">
+                  <button type="submit" :disabled="isSaving" class="btn btn-primary btn-sm">{{ isSaving ? 'Saving…' : 'Save Network Settings' }}</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <!-- Agent Auto-Update (v0.9.0.7) -->
+          <AutoUpdateSettings />
         </div>
 
 
@@ -1305,6 +1141,7 @@ import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import SSLConfiguration from './settings/SSLConfiguration.vue'
 import AutoUpdateSettings from './settings/AutoUpdateSettings.vue'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import AppColorPicker from '@/components/ui/AppColorPicker.vue'

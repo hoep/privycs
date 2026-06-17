@@ -1,114 +1,52 @@
 <template>
-  <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
-    <!-- Page Header -->
-    <div class="mb-6">
-      <h2 class="text-2xl font-bold text-text">System Updates</h2>
-      <p class="mt-2 text-sm text-text-secondary">
-        Manage system updates for the main Privycs gateway server
-      </p>
+  <div class="set-pane">
+    <div class="pane-h">
+      <div class="l">
+        <span class="pk">[ SYSTEM ]</span>
+        <h2>System Updates</h2>
+        <p>Manage system updates for the main Privycs gateway server.</p>
+      </div>
+      <div class="btnbar" style="margin:0">
+        <button @click="checkForUpdates" :disabled="isCheckingUpdates || isUpgrading" class="btn btn-ghost btn-sm">
+          <ArrowPathIcon :class="['h-4 w-4', isCheckingUpdates ? 'animate-spin' : '']" />
+          {{ isCheckingUpdates ? 'Checking…' : 'Check for Updates' }}
+        </button>
+        <button
+          v-if="upgradablePackages.length > 0"
+          @click="upgradeAll"
+          :disabled="isUpgrading || isCheckingUpdates"
+          class="btn btn-primary btn-sm"
+        >
+          <ArrowUpCircleIcon class="h-4 w-4" />
+          {{ isUpgrading ? 'Upgrading…' : `Upgrade All (${upgradablePackages.length})` }}
+        </button>
+      </div>
     </div>
 
-    <div class="space-y-6">
-    <!-- Action Buttons -->
-    <div class="flex items-center gap-3">
-      <button
-        @click="checkForUpdates"
-        :disabled="isCheckingUpdates || isUpgrading"
-        class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-text-secondary bg-surface border border-border rounded-lg hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-      >
-        <ArrowPathIcon :class="['h-4 w-4', isCheckingUpdates ? 'animate-spin' : '']" />
-        {{ isCheckingUpdates ? 'Checking...' : 'Check for Updates' }}
-      </button>
-      <button
-        v-if="upgradablePackages.length > 0"
-        @click="upgradeAll"
-        :disabled="isUpgrading || isCheckingUpdates"
-        class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-      >
-        <ArrowUpCircleIcon class="h-4 w-4" />
-        {{ isUpgrading ? 'Upgrading...' : `Upgrade All (${upgradablePackages.length})` }}
-      </button>
-    </div>
-
-    <!-- Status Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <!-- Last Check -->
-      <div class="bg-surface-secondary rounded-xl border border-border p-4">
-        <div class="flex items-center gap-3">
-          <div class="p-2 bg-surface-tertiary rounded-lg">
-            <ClockIcon class="h-5 w-5 text-text-secondary" />
-          </div>
-          <div>
-            <p class="text-xs text-text-tertiary">Last Check</p>
-            <p class="text-sm font-medium text-text">
-              {{ lastCheckTime ? formatRelativeTime(lastCheckTime) : 'Never' }}
-            </p>
-          </div>
-        </div>
+    <!-- Status Tiles -->
+    <div class="stiles" style="grid-template-columns:repeat(3,1fr);margin-bottom:18px">
+      <div class="stile">
+        <div class="l"><ClockIcon /> Last Check</div>
+        <div class="v sm">{{ lastCheckTime ? formatRelativeTime(lastCheckTime) : 'Never' }}</div>
       </div>
-
-      <!-- Available Updates -->
-      <div class="bg-surface-secondary rounded-xl border border-border p-4">
-        <div class="flex items-center gap-3">
-          <div :class="[
-            'p-2 rounded-lg',
-            upgradablePackages.length > 0
-              ? 'bg-primary-100 dark:bg-primary-900/30'
-              : 'bg-primary-100 dark:bg-primary-900/30'
-          ]">
-            <ArrowUpCircleIcon :class="[
-              'h-5 w-5',
-              upgradablePackages.length > 0
-                ? 'text-primary-600 dark:text-primary-400'
-                : 'text-primary-600 dark:text-primary-400'
-            ]" />
-          </div>
-          <div>
-            <p class="text-xs text-text-tertiary">Available Updates</p>
-            <p class="text-sm font-medium text-text">
-              {{ upgradablePackages.length }} package{{ upgradablePackages.length !== 1 ? 's' : '' }}
-            </p>
-          </div>
-        </div>
+      <div class="stile">
+        <div class="l"><ArrowUpCircleIcon /> Available Updates</div>
+        <div class="v sm" :class="upgradablePackages.length > 0 ? 'teal' : ''">{{ upgradablePackages.length }} package{{ upgradablePackages.length !== 1 ? 's' : '' }}</div>
       </div>
-
-      <!-- OS Version -->
-      <div class="bg-surface-secondary rounded-xl border border-border p-4">
-        <div class="flex items-center gap-3">
-          <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-            <ServerIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-          </div>
-          <div>
-            <p class="text-xs text-text-tertiary">Operating System</p>
-            <p class="text-sm font-medium text-text">
-              {{ osInfo || 'Unknown' }}
-            </p>
-          </div>
-        </div>
+      <div class="stile">
+        <div class="l"><ServerIcon /> Operating System</div>
+        <div class="v sm">{{ osInfo || 'Unknown' }}</div>
       </div>
     </div>
 
     <!-- Upgrade Output Terminal (shown during upgrade) -->
-    <div v-if="isUpgrading || upgradeOutput.length > 0" class="bg-surface-tertiary rounded-xl border border-border overflow-hidden">
-      <div class="flex items-center justify-between px-4 py-2 bg-surface-secondary border-b border-border">
-        <div class="flex items-center gap-2">
-          <div :class="[
-            'w-3 h-3 rounded-full',
-            isUpgrading ? 'bg-success-500 animate-pulse' : (upgradeSuccess ? 'bg-success-500' : 'bg-error-500')
-          ]"></div>
-          <span class="text-sm font-medium text-text">
-            {{ isUpgrading ? 'Upgrade in Progress...' : (upgradeSuccess ? 'Upgrade Complete' : 'Upgrade Failed') }}
-          </span>
-        </div>
-        <button
-          v-if="!isUpgrading"
-          @click="clearOutput"
-          class="text-xs text-text-tertiary hover:text-text transition-colors"
-        >
-          Clear
-        </button>
+    <div v-if="isUpgrading || upgradeOutput.length > 0" class="scard">
+      <div class="scard-h">
+        <span :class="['w-2.5 h-2.5 rounded-full flex-none', isUpgrading ? 'bg-success-500 animate-pulse' : (upgradeSuccess ? 'bg-success-500' : 'bg-error-500')]"></span>
+        <div><b>{{ isUpgrading ? 'Upgrade in Progress…' : (upgradeSuccess ? 'Upgrade Complete' : 'Upgrade Failed') }}</b></div>
+        <button v-if="!isUpgrading" @click="clearOutput" class="btn btn-ghost btn-sm" style="margin-left:auto">Clear</button>
       </div>
-      <div ref="terminalRef" class="p-4 h-80 overflow-y-auto font-mono text-sm">
+      <div ref="terminalRef" class="codebox" style="height:320px;overflow-y:auto;margin:0;border:0;border-radius:0">
         <div
           v-for="(line, index) in upgradeOutput"
           :key="index"
@@ -125,63 +63,55 @@
     </div>
 
     <!-- Upgradable Packages List -->
-    <div v-if="upgradablePackages.length > 0 && !isUpgrading" class="bg-surface-secondary rounded-xl border border-border">
-      <div class="px-4 py-3 border-b border-border">
-        <h3 class="text-sm font-medium text-text">Upgradable Packages</h3>
+    <div v-if="upgradablePackages.length > 0 && !isUpgrading" class="scard">
+      <div class="scard-h">
+        <span class="ci"><CubeIcon class="h-5 w-5" /></span>
+        <div><b>Upgradable Packages</b><div class="sub">{{ upgradablePackages.length }} package{{ upgradablePackages.length !== 1 ? 's' : '' }} ready to update</div></div>
       </div>
-      <div v-scroll-hint class="divide-y divide-border max-h-96 overflow-y-auto">
-        <div
-          v-for="pkg in upgradablePackages"
-          :key="pkg.name"
-          class="px-4 py-3 flex items-center justify-between hover:bg-surface-hover/50 transition-colors"
-        >
-          <div class="flex items-center gap-3">
-            <CubeIcon class="h-5 w-5 text-text-tertiary" />
-            <div>
-              <p class="text-sm font-medium text-text">{{ pkg.name }}</p>
-              <p class="text-xs text-text-tertiary">{{ pkg.arch }}</p>
-            </div>
+      <div v-scroll-hint class="set-list" style="max-height:384px">
+        <div v-for="pkg in upgradablePackages" :key="pkg.name" class="prow">
+          <span class="pi"><CubeIcon class="h-5 w-5" /></span>
+          <div class="pm">
+            <b>{{ pkg.name }}</b>
+            <span>{{ pkg.arch }}</span>
           </div>
-          <div class="text-right">
-            <p class="text-sm text-text-secondary">
-              <span class="text-text-tertiary">{{ pkg.currentVersion }}</span>
-              <ArrowRightIcon class="inline h-3 w-3 mx-1 text-text-tertiary" />
-              <span class="text-primary-600 dark:text-primary-400">{{ pkg.newVersion }}</span>
-            </p>
-            <p v-if="pkg.source" class="text-xs text-text-tertiary">{{ pkg.source }}</p>
+          <div style="margin-left:auto;text-align:right">
+            <div class="mono txt">
+              <span style="color:var(--fg-3)">{{ pkg.currentVersion }}</span>
+              <ArrowRightIcon class="inline h-3 w-3 mx-1" style="color:var(--fg-4)" />
+              <span style="color:var(--teal)">{{ pkg.newVersion }}</span>
+            </div>
+            <div v-if="pkg.source" class="fh" style="margin-top:2px">{{ pkg.source }}</div>
           </div>
         </div>
       </div>
     </div>
 
     <!-- Empty State -->
-    <div v-else-if="!isCheckingUpdates && upgradablePackages.length === 0 && lastCheckTime" class="bg-surface-secondary rounded-xl border border-border p-12 text-center">
-      <CheckCircleIcon class="mx-auto h-12 w-12 text-success-500" />
-      <h3 class="mt-4 text-lg font-medium text-text">System is up to date</h3>
-      <p class="mt-2 text-sm text-text-tertiary">
-        All packages are at their latest versions.
-      </p>
+    <div v-else-if="!isCheckingUpdates && upgradablePackages.length === 0 && lastCheckTime" class="scard">
+      <div class="scard-b" style="text-align:center;padding:48px 24px">
+        <CheckCircleIcon class="mx-auto h-12 w-12 text-success-500" />
+        <h3 class="ttl" style="margin-top:14px">System is up to date</h3>
+        <p class="fh" style="margin-top:6px">All packages are at their latest versions.</p>
+      </div>
     </div>
 
     <!-- Initial State -->
-    <div v-else-if="!isCheckingUpdates && !lastCheckTime" class="bg-surface-secondary rounded-xl border border-border p-12 text-center">
-      <ArrowPathIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-      <h3 class="mt-4 text-lg font-medium text-text">No update check performed</h3>
-      <p class="mt-2 text-sm text-text-tertiary">
-        Click "Check for Updates" to scan for available package updates.
-      </p>
+    <div v-else-if="!isCheckingUpdates && !lastCheckTime" class="scard">
+      <div class="scard-b" style="text-align:center;padding:48px 24px">
+        <ArrowPathIcon class="mx-auto h-12 w-12" style="color:var(--fg-4)" />
+        <h3 class="ttl" style="margin-top:14px">No update check performed</h3>
+        <p class="fh" style="margin-top:6px">Click "Check for Updates" to scan for available package updates.</p>
+      </div>
     </div>
 
     <!-- Loading State -->
-    <div v-if="isCheckingUpdates" class="bg-surface-secondary rounded-xl border border-border p-12 text-center">
-      <div class="flex flex-col items-center">
-        <ArrowPathIcon class="h-12 w-12 text-info-500 animate-spin" />
-        <h3 class="mt-4 text-lg font-medium text-text">Checking for updates...</h3>
-        <p class="mt-2 text-sm text-text-tertiary">
-          This may take a few moments.
-        </p>
+    <div v-if="isCheckingUpdates" class="scard">
+      <div class="scard-b" style="text-align:center;padding:48px 24px">
+        <ArrowPathIcon class="mx-auto h-12 w-12 animate-spin" style="color:var(--teal)" />
+        <h3 class="ttl" style="margin-top:14px">Checking for updates…</h3>
+        <p class="fh" style="margin-top:6px">This may take a few moments.</p>
       </div>
-    </div>
     </div>
   </div>
 </template>

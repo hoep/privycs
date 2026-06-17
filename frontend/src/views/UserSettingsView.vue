@@ -13,181 +13,186 @@
       </div>
     </div>
 
-    <!-- Content with Side Navigation -->
-    <div class="py-8">
-      <div class="flex space-x-6">
-        <!-- Side Navigation -->
-        <div class="w-64 flex-shrink-0">
-          <div class="card p-4 sticky top-6">
-            <h3 class="text-sm font-semibold text-text mb-4 px-2">User Settings</h3>
-            <nav class="space-y-1">
-              <button
-                v-for="tab in userTabs"
-                :key="tab.id"
-                @click="activeTab = tab.id"
-                class="w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors text-left"
-                :class="[
-                  activeTab === tab.id
-                    ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300'
-                    : 'text-text-secondary hover:bg-surface-hover'
-                ]"
-              >
-                <component :is="tab.icon" class="h-5 w-5" />
-                <span class="text-sm font-medium">{{ tab.name }}</span>
-              </button>
-            </nav>
-          </div>
-        </div>
+    <!-- Content with Side Navigation (console settings-kit shell) -->
+    <div class="set-scope set-wrap" style="padding-bottom:32px">
+      <!-- Side Navigation -->
+      <aside class="set-nav">
+        <nav class="set-list">
+          <button
+            v-for="tab in userTabs"
+            :key="tab.id"
+            @click="activeTab = tab.id"
+            class="set-it"
+            :class="{ on: activeTab === tab.id }"
+            style="width:100%;background:none;text-align:left;cursor:pointer;font-family:inherit"
+          >
+            <span class="si"><component :is="tab.icon" /></span>
+            {{ tab.name }}
+          </button>
+        </nav>
+      </aside>
 
-        <!-- Content Area -->
-        <div class="flex-1 min-w-0">
+      <!-- Content Area -->
+      <div class="min-w-0">
 
             <!-- Profile Settings -->
-            <div v-if="activeTab === 'profile'" class="card">
-              <div class="px-6 py-5 border-b" >
-                <h2 class="text-lg font-semibold text-text">Profile Information</h2>
-                <p class="mt-1 text-sm text-text-secondary">Update your personal information and profile photo.</p>
+            <div v-if="activeTab === 'profile'" class="set-pane">
+              <div class="pane-h">
+                <div class="l">
+                  <span class="pk">[ ACCOUNT ]</span>
+                  <h2>Profile Information</h2>
+                  <p>Update your personal information and profile photo.</p>
+                </div>
               </div>
 
-          <form @submit.prevent="saveProfile" class="px-6 py-6">
-              <div class="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-6">
+              <form @submit.prevent="saveProfile">
+                <div class="scard">
+                  <div class="scard-h">
+                    <span class="ci"><UserCircleIcon class="h-5 w-5" /></span>
+                    <div><b>Personal Details</b><div class="sub">Your name, email and profile photo</div></div>
+                  </div>
+                  <div class="scard-b">
+                    <!-- Avatar Section -->
+                    <div style="margin-bottom:20px">
+                      <label class="fl">Photo</label>
+                      <div class="flex items-center gap-x-3">
+                        <UserAvatar
+                          :first-name="user?.firstName"
+                          :last-name="user?.lastName"
+                          :avatar="user?.avatar || null"
+                          size="md"
+                        />
+                        <div class="flex gap-x-2">
+                          <input
+                            ref="fileInput"
+                            type="file"
+                            accept="image/*"
+                            @change="handleFileSelect"
+                            class="hidden"
+                          />
+                          <button
+                            type="button"
+                            @click="$refs.fileInput.click()"
+                            :disabled="isUploading"
+                            class="btn btn-primary btn-sm"
+                          >
+                            <span v-if="isUploading">Uploading...</span>
+                            <span v-else>{{ avatarUrl ? 'Change' : 'Upload' }}</span>
+                          </button>
+                          <button
+                            v-if="avatarUrl"
+                            type="button"
+                            @click="handleRemoveAvatar"
+                            class="btn btn-ghost btn-sm"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                      <p class="fh">JPG, PNG, GIF or WebP. Max size 5MB.</p>
+                    </div>
 
-                <!-- Avatar Section -->
-                <div class="col-span-full">
-                  <label class="block text-sm/6 font-medium text-text">Photo</label>
-                  <div class="mt-2 flex items-center gap-x-3">
-                    <UserAvatar
-                      :first-name="user?.firstName"
-                      :last-name="user?.lastName"
-                      :avatar="user?.avatar || null"
-                      size="md"
-                    />
-                    <div class="flex gap-x-2">
-                      <input
-                        ref="fileInput"
-                        type="file"
-                        accept="image/*"
-                        @change="handleFileSelect"
-                        class="hidden"
-                      />
-                      <button
-                        type="button"
-                        @click="$refs.fileInput.click()"
-                        :disabled="isUploading"
-                        class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50"
-                      >
-                        <span v-if="isUploading">Uploading...</span>
-                        <span v-else>{{ avatarUrl ? 'Change' : 'Upload' }}</span>
-                      </button>
-                      <button
-                        v-if="avatarUrl"
-                        type="button"
-                        @click="handleRemoveAvatar"
-                        class="rounded-md bg-surface-secondary px-3 py-2 text-sm font-semibold text-text border border-border hover:bg-surface-hover"
-                      >
-                        Remove
+                    <div class="sgrid2">
+                      <!-- First Name -->
+                      <div>
+                        <label for="first-name" class="fl">First name</label>
+                        <input
+                          type="text"
+                          name="first-name"
+                          id="first-name"
+                          autocomplete="given-name"
+                          v-model="profileForm.firstName"
+                          class="inp"
+                        />
+                      </div>
+
+                      <!-- Last Name -->
+                      <div>
+                        <label for="last-name" class="fl">Last name</label>
+                        <input
+                          type="text"
+                          name="last-name"
+                          id="last-name"
+                          autocomplete="family-name"
+                          v-model="profileForm.lastName"
+                          class="inp"
+                        />
+                      </div>
+
+                      <!-- Email -->
+                      <div>
+                        <label for="email" class="fl">Email address</label>
+                        <input
+                          id="email"
+                          name="email"
+                          type="email"
+                          autocomplete="email"
+                          v-model="profileForm.email"
+                          class="inp"
+                        />
+                      </div>
+                    </div>
+
+                    <!-- Note: Username and Job Title not available in current database schema -->
+
+                    <div class="btnbar" style="justify-content:flex-end">
+                      <button type="submit" :disabled="isSaving" class="btn btn-primary btn-sm">
+                        {{ isSaving ? 'Saving...' : 'Save Settings' }}
                       </button>
                     </div>
                   </div>
-                  <p class="mt-1 text-xs text-text-secondary">JPG, PNG, GIF or WebP. Max size 5MB.</p>
                 </div>
-
-                <!-- First Name -->
-                <div class="sm:col-span-3">
-                  <label for="first-name" class="block text-sm/6 font-medium text-text">First name</label>
-                  <div class="mt-2">
-                    <input
-                      type="text"
-                      name="first-name"
-                      id="first-name"
-                      autocomplete="given-name"
-                      v-model="profileForm.firstName"
-                      class="block w-full rounded-md bg-surface px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                    />
-                  </div>
-                </div>
-
-                <!-- Last Name -->
-                <div class="sm:col-span-3">
-                  <label for="last-name" class="block text-sm/6 font-medium text-text">Last name</label>
-                  <div class="mt-2">
-                    <input
-                      type="text"
-                      name="last-name"
-                      id="last-name"
-                      autocomplete="family-name"
-                      v-model="profileForm.lastName"
-                      class="block w-full rounded-md bg-surface px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                    />
-                  </div>
-                </div>
-
-                <!-- Email -->
-                <div class="sm:col-span-4">
-                  <label for="email" class="block text-sm/6 font-medium text-text">Email address</label>
-                  <div class="mt-2">
-                    <input
-                      id="email"
-                      name="email"
-                      type="email"
-                      autocomplete="email"
-                      v-model="profileForm.email"
-                      class="block w-full rounded-md bg-surface px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                    />
-                  </div>
-                </div>
-
-                <!-- Note: Username and Job Title not available in current database schema -->
-
-              </div>
-            <div class="flex items-center justify-end px-6 py-4 border-t border-border">
-              <button type="submit" :disabled="isSaving" class="rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:opacity-50">
-                {{ isSaving ? 'Saving...' : 'Save Settings' }}
-              </button>
+              </form>
             </div>
-          </form>
-        </div>
 
         <!-- Security Settings -->
-        <div v-if="activeTab === 'security'" class="rounded-xl shadow-sm mt-6" style="background-color: var(--ui-card); border: 1px solid var(--ui-border);">
-          <div class="px-6 py-5 border-b" >
-            <h2 class="text-lg font-semibold text-text">Security & Privacy</h2>
-            <p class="mt-1 text-sm text-text-secondary">Configure security settings and privacy preferences for your account.</p>
+        <div v-if="activeTab === 'security'" class="set-pane">
+          <div class="pane-h">
+            <div class="l">
+              <span class="pk">[ SECURITY ]</span>
+              <h2>Security &amp; Privacy</h2>
+              <p>Configure security settings and privacy preferences for your account.</p>
+            </div>
           </div>
 
-          <form @submit.prevent class="px-6 py-6">
-              <div class="space-y-8">
-
+          <form @submit.prevent>
                 <!-- OAuth Notice -->
-                <div v-if="(user as any)?.oauth_enabled" class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-4">
-                  <div class="flex">
-                    <div class="flex-shrink-0">
-                      <svg class="h-5 w-5 text-info-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clip-rule="evenodd" />
-                      </svg>
-                    </div>
-                    <div class="ml-3 flex-1 md:flex md:justify-between">
-                      <p class="text-sm text-primary-700 dark:text-primary-300">
-                        You are using OAuth authentication. Please configure your password and security settings in your OAuth provider.
-                      </p>
+                <div v-if="(user as any)?.oauth_enabled" class="scard" style="margin-bottom:18px">
+                  <div class="scard-b">
+                    <div class="flex">
+                      <div class="flex-shrink-0">
+                        <svg class="h-5 w-5 text-info-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                          <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clip-rule="evenodd" />
+                        </svg>
+                      </div>
+                      <div class="ml-3 flex-1 md:flex md:justify-between">
+                        <p class="txt">
+                          You are using OAuth authentication. Please configure your password and security settings in your OAuth provider.
+                        </p>
+                      </div>
                     </div>
                   </div>
                 </div>
 
                 <!-- Change Password (hidden for OAuth users) -->
-                <div v-if="!(user as any)?.oauth_enabled">
-                  <h3 class="text-sm/6 font-semibold text-text">Change Password</h3>
-                  <div class="mt-4 space-y-4">
+                <div v-if="!(user as any)?.oauth_enabled" class="scard">
+                  <div class="scard-h">
+                    <span class="ci"><KeyIcon class="h-5 w-5" /></span>
+                    <div><b>Change Password</b><div class="sub">Update your account password</div></div>
+                  </div>
+                  <div class="scard-b">
+                    <div class="space-y-4">
                     <!-- Current Password -->
                     <div>
-                      <label for="current-password" class="block text-sm/6 font-medium text-text">Current password</label>
-                      <div class="mt-2 relative">
+                      <label for="current-password" class="fl">Current password</label>
+                      <div class="relative">
                         <input
                           :type="showCurrentPassword ? 'text' : 'password'"
                           name="current-password"
                           id="current-password"
                           v-model="currentPassword"
-                          class="block w-full rounded-md bg-surface px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                          class="inp"
+                          style="padding-right:40px"
                           placeholder="Enter current password to enable changes"
                         />
                         <button
@@ -199,13 +204,13 @@
                           <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
                         </button>
                       </div>
-                      <p class="mt-1 text-xs text-text-secondary">Required to authorize password changes</p>
+                      <p class="fh">Required to authorize password changes</p>
                     </div>
 
                     <!-- New Password -->
                     <div>
-                      <label for="new-password" class="block text-sm/6 font-medium text-text">New password</label>
-                      <div class="mt-2 flex gap-2">
+                      <label for="new-password" class="fl">New password</label>
+                      <div class="flex gap-2">
                         <div class="relative flex-1">
                           <input
                             :type="showNewPassword ? 'text' : 'password'"
@@ -213,7 +218,8 @@
                             id="new-password"
                             v-model="newPassword"
                             :disabled="!currentPassword"
-                            class="block w-full rounded-md bg-surface px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6 disabled:opacity-50 disabled:cursor-not-allowed"
+                            class="inp disabled:opacity-50 disabled:cursor-not-allowed"
+                            style="padding-right:40px"
                             placeholder="Enter new password"
                           />
                           <button
@@ -229,18 +235,18 @@
                           type="button"
                           @click="checkNewPasswordSecurity"
                           :disabled="!newPassword"
-                          class="px-4 py-1.5 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-md transition-colors duration-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                          class="btn btn-primary btn-sm"
                         >
                           Check
                         </button>
                       </div>
-                      <p class="mt-1 text-xs text-text-secondary">Click "Check" to verify security against known breaches</p>
+                      <p class="fh">Click "Check" to verify security against known breaches</p>
                     </div>
 
                     <!-- Confirm New Password -->
                     <div>
-                      <label for="confirm-password" class="block text-sm/6 font-medium text-text">Confirm new password</label>
-                      <div class="mt-2 flex gap-2">
+                      <label for="confirm-password" class="fl">Confirm new password</label>
+                      <div class="flex gap-2">
                         <div class="relative flex-1">
                           <input
                             :type="showConfirmPassword ? 'text' : 'password'"
@@ -249,11 +255,12 @@
                             v-model="confirmPassword"
                             :disabled="!currentPassword"
                             :class="[
-                              'block w-full rounded-md bg-surface px-3 py-1.5 pr-10 text-base text-text border placeholder:text-text-tertiary focus:outline-none focus:ring-2 sm:text-sm/6 disabled:opacity-50 disabled:cursor-not-allowed',
+                              'inp disabled:opacity-50 disabled:cursor-not-allowed',
                               passwordsMatch ? 'border-success-500 focus:ring-primary-500 focus:border-success-500' :
                               (confirmPassword && newPassword && !passwordsMatch) ? 'border-error-500 focus:ring-error-500 focus:border-error-500' :
-                              'border-border focus:ring-primary-500 focus:border-primary-500'
+                              ''
                             ]"
+                            style="padding-right:40px"
                             placeholder="Confirm new password"
                           />
                           <button
@@ -278,23 +285,28 @@
                     </div>
 
                     <!-- Save Button -->
-                    <div class="pt-4">
+                    <div class="btnbar">
                       <button
                         type="button"
                         @click="changePassword"
                         :disabled="!canChangePassword"
-                        class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-md transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="btn btn-primary btn-sm"
                       >
                         Change Password
                       </button>
+                    </div>
                     </div>
                   </div>
                 </div>
 
                 <!-- Two-Factor Authentication (hidden for OAuth users) -->
-                <div v-if="!(user as any)?.oauth_enabled">
-                  <h3 class="text-sm/6 font-semibold text-text">Two-Factor Authentication (TOTP)</h3>
-                  <p class="mt-1 text-sm/6 text-text-secondary">Add an extra layer of security using Google Authenticator or similar TOTP apps</p>
+                <div v-if="!(user as any)?.oauth_enabled" class="scard">
+                  <div class="scard-h">
+                    <span class="ci"><ShieldCheckIcon class="h-5 w-5" /></span>
+                    <div><b>Two-Factor Authentication (TOTP)</b><div class="sub">Add an extra layer of security using Google Authenticator or similar TOTP apps</div></div>
+                    <span class="st" :class="totpStatus.enabled ? 'active' : 'warn'" style="margin-left:auto">{{ totpStatus.enabled ? 'Enabled' : 'Disabled' }}</span>
+                  </div>
+                  <div class="scard-b">
 
                   <!-- TOTP Status -->
                   <div v-if="!showTOTPSetup" class="mt-4 p-4 rounded-lg border" :class="totpStatus.enabled ? 'bg-success-50 border-success-200 dark:bg-success-900/20 dark:border-success-800' : 'bg-warning-50 border-warning-200 dark:bg-warning-900/20 dark:border-warning-800'">
@@ -349,8 +361,8 @@
                   <!-- TOTP Setup Wizard -->
                   <div v-if="showTOTPSetup" class="mt-4 p-6 bg-surface-secondary rounded-lg border border-border">
                     <div class="mb-6">
-                      <h4 class="text-base font-semibold text-text">Setup TOTP Authentication</h4>
-                      <p class="mt-1 text-sm text-text-secondary">Follow these steps to enable two-factor authentication</p>
+                      <h4 class="ttl">Setup TOTP Authentication</h4>
+                      <p class="txt" style="margin-top:4px">Follow these steps to enable two-factor authentication</p>
                     </div>
 
                     <!-- Step 1: Generate QR Code -->
@@ -378,7 +390,7 @@
                         <button
                           @click="generateTOTPSecret"
                           type="button"
-                          class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-md"
+                          class="btn btn-primary btn-sm"
                         >
                           Generate QR Code
                         </button>
@@ -392,14 +404,14 @@
                         <button
                           @click="cancelTOTPSetup"
                           type="button"
-                          class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text border border-border hover:border-border rounded-md"
+                          class="btn btn-ghost btn-sm"
                         >
                           Cancel
                         </button>
                         <button
                           @click="totpSetupStep = 2"
                           type="button"
-                          class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-md"
+                          class="btn btn-primary btn-sm"
                         >
                           Next: Verify Code
                         </button>
@@ -414,26 +426,24 @@
                       </div>
 
                       <div>
-                        <label for="totp-verify-code" class="block text-sm font-medium text-text">
+                        <label for="totp-verify-code" class="fl">
                           Enter the 6-digit code from your authenticator app
                         </label>
-                        <div class="mt-2">
-                          <input
-                            type="text"
-                            id="totp-verify-code"
-                            v-model="totpVerificationCode"
-                            maxlength="6"
-                            placeholder="123456"
-                            class="block w-full rounded-md bg-surface px-3 py-2 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
-                          />
-                        </div>
+                        <input
+                          type="text"
+                          id="totp-verify-code"
+                          v-model="totpVerificationCode"
+                          maxlength="6"
+                          placeholder="123456"
+                          class="inp mono"
+                        />
                       </div>
 
                       <div class="flex justify-between space-x-3">
                         <button
                           @click="totpSetupStep = 1"
                           type="button"
-                          class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text border border-border hover:border-border rounded-md"
+                          class="btn btn-ghost btn-sm"
                         >
                           Back
                         </button>
@@ -441,7 +451,7 @@
                           <button
                             @click="cancelTOTPSetup"
                             type="button"
-                            class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text border border-border hover:border-border rounded-md"
+                            class="btn btn-ghost btn-sm"
                           >
                             Cancel
                           </button>
@@ -449,7 +459,7 @@
                             @click="verifyTOTPSetup"
                             :disabled="!totpVerificationCode || totpVerificationCode.length !== 6 || verificationLoading"
                             type="button"
-                            class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-md disabled:opacity-50 disabled:cursor-not-allowed"
+                            class="btn btn-primary btn-sm"
                           >
                             <span v-if="!verificationLoading">Complete Setup</span>
                             <span v-else class="flex items-center">
@@ -494,52 +504,69 @@
                         <button
                           @click="completeTOTPSetup"
                           type="button"
-                          class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-md"
+                          class="btn btn-primary btn-sm"
                         >
                           Done
                         </button>
                       </div>
                     </div>
                   </div>
+                  </div>
                 </div>
 
                 <!-- Passkey Management (hidden for OAuth users) -->
-                <div v-if="!(user as any)?.oauth_enabled">
-                  <PasskeyManager />
+                <div v-if="!(user as any)?.oauth_enabled" class="scard">
+                  <div class="scard-b">
+                    <PasskeyManager />
+                  </div>
                 </div>
 
                 <!-- Session Settings -->
-                <div class="flex items-center justify-between">
-                  <div>
-                    <h3 class="text-sm/6 font-semibold text-text">Session Timeout</h3>
-                    <p class="text-sm/6 text-text-secondary">Automatically log out after inactivity</p>
+                <div class="scard">
+                  <div class="scard-h">
+                    <span class="ci"><Cog6ToothIcon class="h-5 w-5" /></span>
+                    <div><b>Session Timeout</b><div class="sub">Automatically log out after inactivity</div></div>
                   </div>
-                  <ThemedSelect
-                    v-model="sessionTimeout"
-                    :options="sessionTimeoutOptions"
-                    class="w-48"
-                  />
+                  <div class="scard-b">
+                    <div class="setrow">
+                      <div>
+                        <div class="t">Session Timeout</div>
+                        <div class="d">Automatically log out after inactivity</div>
+                      </div>
+                      <AppListbox
+                        v-model="sessionTimeout"
+                        :options="sessionTimeoutOptions"
+                        buttonClass="w-48"
+                      />
+                    </div>
+                  </div>
                 </div>
-
-              </div>
           </form>
         </div>
 
         <!-- Preferences -->
-        <div v-if="activeTab === 'preferences'" class="rounded-xl shadow-sm mt-6" style="background-color: var(--ui-card); border: 1px solid var(--ui-border);">
-          <div class="px-6 py-5 border-b" >
-            <h2 class="text-lg font-semibold text-text">Display & Preferences</h2>
-            <p class="mt-1 text-sm text-text-secondary">Configure display settings and user preferences for optimal experience.</p>
+        <div v-if="activeTab === 'preferences'" class="set-pane">
+          <div class="pane-h">
+            <div class="l">
+              <span class="pk">[ PREFERENCES ]</span>
+              <h2>Display &amp; Preferences</h2>
+              <p>Configure display settings and user preferences for optimal experience.</p>
+            </div>
           </div>
 
-          <form @submit.prevent class="px-6 py-6">
-              <div class="space-y-8">
+          <form @submit.prevent>
+              <div class="scard">
+                <div class="scard-h">
+                  <span class="ci"><Cog6ToothIcon class="h-5 w-5" /></span>
+                  <div><b>General</b><div class="sub">Theme, language, timezone and date format</div></div>
+                </div>
+                <div class="scard-b">
 
                 <!-- Theme -->
-                <div class="flex items-center justify-between">
+                <div class="setrow">
                   <div>
-                    <h3 class="text-sm/6 font-semibold text-text">Theme</h3>
-                    <p class="text-sm/6 text-text-secondary">Choose your preferred color scheme</p>
+                    <div class="t">Theme</div>
+                    <div class="d">Choose your preferred color scheme</div>
                   </div>
                   <button
                     @click="toggleTheme"
@@ -558,10 +585,10 @@
                 </div>
 
                 <!-- Language -->
-                <div class="flex items-center justify-between">
+                <div class="setrow">
                   <div>
-                    <h3 class="text-sm/6 font-semibold text-text">Language</h3>
-                    <p class="text-sm/6 text-text-secondary">Select your preferred language</p>
+                    <div class="t">Language</div>
+                    <div class="d">Select your preferred language</div>
                   </div>
                   <Menu as="div" class="relative inline-block">
                     <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
@@ -592,10 +619,10 @@
                 </div>
 
                 <!-- Timezone -->
-                <div class="flex items-center justify-between">
+                <div class="setrow">
                   <div>
-                    <h3 class="text-sm/6 font-semibold text-text">Timezone</h3>
-                    <p class="text-sm/6 text-text-secondary">Set your local timezone</p>
+                    <div class="t">Timezone</div>
+                    <div class="d">Set your local timezone</div>
                   </div>
                   <button
                     @click="showTimezoneModal = true"
@@ -608,10 +635,10 @@
                 </div>
 
                 <!-- Date Format -->
-                <div class="flex items-center justify-between">
+                <div class="setrow">
                   <div>
-                    <h3 class="text-sm/6 font-semibold text-text">Date Format</h3>
-                    <p class="text-sm/6 text-text-secondary">Choose date display format</p>
+                    <div class="t">Date Format</div>
+                    <div class="d">Choose date display format</div>
                   </div>
                   <Menu as="div" class="relative inline-block">
                     <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
@@ -641,22 +668,27 @@
                     </transition>
                   </Menu>
                 </div>
+                </div>
+              </div>
 
-                <!-- Colour Theme -->
-                <div class="border-t border-border pt-8">
-                  <div class="mb-4">
-                    <h3 class="text-sm/6 font-semibold text-text">Colour Theme</h3>
-                    <p class="text-sm/6 text-text-secondary">Choose a colour palette for charts, UI accents, and semantic colors throughout the application</p>
-                  </div>
+              <!-- Colour Theme -->
+              <div class="scard">
+                <div class="scard-h">
+                  <span class="ci"><SwatchIcon class="h-5 w-5" /></span>
+                  <div><b>Colour Theme</b><div class="sub">Choose a colour palette for charts, UI accents, and semantic colors throughout the application</div></div>
+                </div>
+                <div class="scard-b">
                   <ChartThemeSelector />
                 </div>
+              </div>
 
-                <!-- UI Appearance -->
-                <div class="border-t border-border pt-8">
-                  <div class="mb-6">
-                    <h3 class="text-sm/6 font-semibold text-text">UI Appearance</h3>
-                    <p class="text-sm/6 text-text-secondary">Customize the background colors for sidebar, cards, and other UI elements. Choose separate themes for light and dark mode.</p>
-                  </div>
+              <!-- UI Appearance -->
+              <div class="scard">
+                <div class="scard-h">
+                  <span class="ci"><SwatchIcon class="h-5 w-5" /></span>
+                  <div><b>UI Appearance</b><div class="sub">Customize the background colors for sidebar, cards, and other UI elements. Choose separate themes for light and dark mode.</div></div>
+                </div>
+                <div class="scard-b">
 
                   <!-- Mode Selection -->
                   <div class="mb-6">
@@ -884,10 +916,15 @@
                   </div>
 
                 </div>
+              </div>
 
-                <!-- Typography Section -->
-                <div class="mt-8 pt-8 border-t border-border">
-                  <h3 class="text-base font-semibold text-text mb-4">Typography</h3>
+              <!-- Typography Section -->
+              <div class="scard">
+                <div class="scard-h">
+                  <span class="ci"><LanguageIcon class="h-5 w-5" /></span>
+                  <div><b>Typography</b><div class="sub">Interface and code fonts</div></div>
+                </div>
+                <div class="scard-b">
 
                   <!-- Sans-Serif Font Selection -->
                   <div class="mb-6">
@@ -966,70 +1003,54 @@
                   </div>
 
                   <!-- Reset Fonts Button -->
-                  <div class="mt-4 flex justify-end">
+                  <div class="btnbar" style="justify-content:flex-end">
                     <button
                       type="button"
                       @click="handleResetFonts"
-                      class="text-sm text-text-tertiary hover:text-text-secondary transition-colors"
+                      class="btn btn-ghost btn-sm"
                     >
                       Reset to default fonts
                     </button>
                   </div>
                 </div>
-
               </div>
           </form>
         </div>
 
         <!-- Notifications -->
-        <div v-if="activeTab === 'notifications'" class="space-y-6">
+        <div v-if="activeTab === 'notifications'" class="set-pane">
+          <div class="pane-h">
+            <div class="l">
+              <span class="pk">[ NOTIFICATIONS ]</span>
+              <h2>Notifications</h2>
+              <p>Configure how and when you receive alerts across channels.</p>
+            </div>
+          </div>
           <!-- Pushover Configuration -->
-          <div class="card">
-            <div class="px-6 py-5 border-b" >
-              <div class="flex items-center justify-between">
-                <div class="flex items-center space-x-3">
-                  <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-                    <DevicePhoneMobileIcon class="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <h2 class="text-lg font-semibold text-text">Pushover Notifications</h2>
-                    <p class="text-sm text-text-secondary">Receive instant push notifications on your mobile devices</p>
-                  </div>
-                </div>
-                <div class="flex items-center">
-                  <button
-                    type="button"
-                    @click="pushoverConfig.enabled = !pushoverConfig.enabled; savePushoverConfig()"
-                    :class="[
-                      pushoverConfig.enabled ? 'bg-primary-600' : 'bg-surface-secondary',
-                      'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
-                    ]"
-                  >
-                    <span
-                      :class="[
-                        pushoverConfig.enabled ? 'translate-x-5' : 'translate-x-0',
-                        'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                      ]"
-                    />
-                  </button>
-                </div>
+          <div class="scard">
+            <div class="scard-h">
+              <span class="ci"><DevicePhoneMobileIcon class="h-5 w-5" /></span>
+              <div><b>Pushover Notifications</b><div class="sub">Receive instant push notifications on your mobile devices</div></div>
+              <div style="margin-left:auto">
+                <AppSwitch v-model="pushoverConfig.enabled" size="md" @update:modelValue="savePushoverConfig()" />
               </div>
             </div>
 
-            <div class="px-6 py-6">
+            <div class="scard-b">
               <div class="space-y-6">
                 <!-- API Credentials -->
-                <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <div class="sgrid2">
                   <div>
-                    <label for="pushover-user-key" class="block text-sm font-medium text-text">User Key</label>
-                    <p class="text-xs text-text-tertiary mb-2">Your Pushover user key from pushover.net</p>
+                    <label for="pushover-user-key" class="fl">User Key</label>
+                    <p class="fh" style="margin-top:0;margin-bottom:8px">Your Pushover user key from pushover.net</p>
                     <div class="relative">
                       <input
                         :type="showPushoverUserKey ? 'text' : 'password'"
                         id="pushover-user-key"
                         v-model="pushoverConfig.user_key"
                         placeholder="u1234567890abcdefghijklmnopqrs"
-                        class="block w-full rounded-md bg-surface px-3 py-2 pr-10 text-sm text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                        class="inp mono"
+                        style="padding-right:40px"
                       />
                       <button
                         type="button"
@@ -1047,15 +1068,16 @@
                     </div>
                   </div>
                   <div>
-                    <label for="pushover-api-token" class="block text-sm font-medium text-text">API Token</label>
-                    <p class="text-xs text-text-tertiary mb-2">Application API token (optional, uses system default)</p>
+                    <label for="pushover-api-token" class="fl">API Token</label>
+                    <p class="fh" style="margin-top:0;margin-bottom:8px">Application API token (optional, uses system default)</p>
                     <div class="relative">
                       <input
                         :type="showPushoverApiToken ? 'text' : 'password'"
                         id="pushover-api-token"
                         v-model="pushoverConfig.api_token"
                         placeholder="a1234567890abcdefghijklmnopqrs"
-                        class="block w-full rounded-md bg-surface px-3 py-2 pr-10 text-sm text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                        class="inp mono"
+                        style="padding-right:40px"
                       />
                       <button
                         type="button"
@@ -1075,75 +1097,41 @@
                 </div>
 
                 <!-- Device and Sound Settings -->
-                <div class="grid grid-cols-1 gap-6 sm:grid-cols-3">
+                <div class="sgrid3">
                   <div>
-                    <label for="pushover-device" class="block text-sm font-medium text-text">Device</label>
-                    <p class="text-xs text-text-tertiary mb-2">Target device (leave empty for all)</p>
+                    <label for="pushover-device" class="fl">Device</label>
+                    <p class="fh" style="margin-top:0;margin-bottom:8px">Target device (leave empty for all)</p>
                     <input
                       type="text"
                       id="pushover-device"
                       v-model="pushoverConfig.device"
                       placeholder="All devices"
-                      class="block w-full rounded-md bg-surface px-3 py-2 text-sm text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                      class="inp"
                     />
                   </div>
                   <div>
-                    <label class="block text-sm font-medium text-text">Priority</label>
-                    <p class="text-xs text-text-tertiary mb-2">Default notification priority</p>
-                    <Listbox v-model="pushoverConfig.priority">
-                      <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left text-sm text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
-                          <span class="block truncate">{{ pushoverPriorities.find(p => p.value === pushoverConfig.priority)?.name || 'Normal' }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-                          </span>
-                        </ListboxButton>
-                        <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
-                            <ListboxOption v-slot="{ active, selected }" v-for="priority in pushoverPriorities" :key="priority.value" :value="priority.value" as="template">
-                              <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
-                                <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ priority.name }}</span>
-                                <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 left-0 flex items-center pl-3']">
-                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                                </span>
-                              </li>
-                            </ListboxOption>
-                          </ListboxOptions>
-                        </transition>
-                      </div>
-                    </Listbox>
+                    <label class="fl">Priority</label>
+                    <p class="fh" style="margin-top:0;margin-bottom:8px">Default notification priority</p>
+                    <AppListbox
+                      v-model="pushoverConfig.priority"
+                      :options="pushoverPriorities.map(p => ({ value: p.value, label: p.name }))"
+                      placeholder="Normal"
+                    />
                   </div>
                   <div>
-                    <label class="block text-sm font-medium text-text">Sound</label>
-                    <p class="text-xs text-text-tertiary mb-2">Notification sound</p>
-                    <Listbox v-model="pushoverConfig.sound">
-                      <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left text-sm text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
-                          <span class="block truncate">{{ pushoverSounds.find(s => s.id === pushoverConfig.sound)?.name || 'Pushover (default)' }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-                          </span>
-                        </ListboxButton>
-                        <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
-                            <ListboxOption v-slot="{ active, selected }" v-for="sound in pushoverSounds" :key="sound.id" :value="sound.id" as="template">
-                              <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
-                                <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ sound.name }}</span>
-                                <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 left-0 flex items-center pl-3']">
-                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                                </span>
-                              </li>
-                            </ListboxOption>
-                          </ListboxOptions>
-                        </transition>
-                      </div>
-                    </Listbox>
+                    <label class="fl">Sound</label>
+                    <p class="fh" style="margin-top:0;margin-bottom:8px">Notification sound</p>
+                    <AppListbox
+                      v-model="pushoverConfig.sound"
+                      :options="pushoverSounds.map(s => ({ value: s.id, label: s.name }))"
+                      placeholder="Pushover (default)"
+                    />
                   </div>
                 </div>
 
                 <!-- Notification Types -->
                 <div>
-                  <h3 class="text-sm font-semibold text-text mb-4">Push Notification Events</h3>
+                  <h3 class="ttl" style="margin-bottom:14px">Push Notification Events</h3>
                   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <AppSwitch v-model="pushoverConfig.notifications.security_alerts" label="Security Alerts" />
                     <AppSwitch v-model="pushoverConfig.notifications.server_status" label="Server Status" />
@@ -1163,13 +1151,13 @@
                 </div>
 
                 <!-- Action Buttons -->
-                <div class="flex items-center justify-between pt-4 border-t border-border">
+                <div class="btnbar" style="border-top:1px solid var(--line);padding-top:16px">
                   <div class="flex space-x-3">
                     <button
                       type="button"
                       @click="validatePushoverCredentials"
                       :disabled="pushoverValidating"
-                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-text-secondary bg-surface border border-border rounded-md hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50"
+                      class="btn btn-ghost btn-sm"
                     >
                       <span v-if="pushoverValidating" class="flex items-center">
                         <svg class="animate-spin -ml-1 mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24">
@@ -1184,7 +1172,7 @@
                       type="button"
                       @click="sendTestNotification"
                       :disabled="pushoverTesting || !pushoverConfig.enabled || !pushoverConfig.user_key"
-                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-text-secondary bg-surface border border-border rounded-md hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50"
+                      class="btn btn-ghost btn-sm"
                     >
                       <span v-if="pushoverTesting" class="flex items-center">
                         <svg class="animate-spin -ml-1 mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24">
@@ -1200,7 +1188,7 @@
                     type="button"
                     @click="savePushoverConfig"
                     :disabled="pushoverSaving"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50"
+                    class="btn btn-primary btn-sm"
                   >
                     <span v-if="pushoverSaving" class="flex items-center">
                       <svg class="animate-spin -ml-1 mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24">
@@ -1220,21 +1208,14 @@
           <TelegramWebhookSettings />
 
           <!-- Email Notifications -->
-          <div class="card">
-            <div class="px-6 py-5 border-b" >
-              <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 bg-warning-600 rounded-lg flex items-center justify-center">
-                  <EnvelopeIcon class="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <h2 class="text-lg font-semibold text-text">Email Notifications</h2>
-                  <p class="text-sm text-text-secondary">Configure which events trigger email notifications</p>
-                </div>
-              </div>
+          <div class="scard">
+            <div class="scard-h">
+              <span class="ci"><EnvelopeIcon class="h-5 w-5" /></span>
+              <div><b>Email Notifications</b><div class="sub">Configure which events trigger email notifications</div></div>
             </div>
 
-            <form @submit.prevent="saveEmailSettings" class="px-6 py-6">
-              <div class="space-y-6">
+            <form @submit.prevent="saveEmailSettings">
+              <div class="scard-b">
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <AppSwitch v-model="settings.email_notifications.security_alerts" label="Security Alerts" />
                   <AppSwitch v-model="settings.email_notifications.server_status" label="Server Status" />
@@ -1242,47 +1223,25 @@
                   <AppSwitch v-model="settings.email_notifications.maintenance" label="Maintenance" />
                 </div>
 
-                <div class="flex items-center justify-between pt-4 border-t border-border">
+                <div class="setrow" style="margin-top:6px">
                   <div>
-                    <h3 class="text-sm font-medium text-text">Email Frequency</h3>
-                    <p class="text-xs text-text-tertiary">How often you receive email digests</p>
+                    <div class="t">Email Frequency</div>
+                    <div class="d">How often you receive email digests</div>
                   </div>
-                  <Listbox v-model="settings.email_notifications.frequency">
-                    <div class="relative w-44">
-                      <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left text-sm text-text border border-border shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
-                        <span class="block truncate">{{ emailFrequencyOptions.find(f => f.value === settings.email_notifications.frequency)?.name || 'Immediate' }}</span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-                        </span>
-                      </ListboxButton>
-                      <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                        <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
-                          <ListboxOption
-                            v-slot="{ active, selected }"
-                            v-for="option in emailFrequencyOptions"
-                            :key="option.value"
-                            :value="option.value"
-                            as="template"
-                          >
-                            <li :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
-                              <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ option.name }}</span>
-                              <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600 dark:text-primary-400">
-                                <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                              </span>
-                            </li>
-                          </ListboxOption>
-                        </ListboxOptions>
-                      </transition>
-                    </div>
-                  </Listbox>
+                  <AppListbox
+                    v-model="settings.email_notifications.frequency"
+                    :options="emailFrequencyOptions.map(f => ({ value: f.value, label: f.name }))"
+                    placeholder="Immediate"
+                    buttonClass="w-44"
+                  />
                 </div>
 
                 <!-- Save Button -->
-                <div class="flex justify-end pt-4 border-t border-border">
+                <div class="btnbar" style="justify-content:flex-end">
                   <button
                     type="submit"
                     :disabled="emailSettingsSaving"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50"
+                    class="btn btn-primary btn-sm"
                   >
                     <span v-if="emailSettingsSaving" class="flex items-center">
                       <svg class="animate-spin -ml-1 mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24">
@@ -1303,25 +1262,23 @@
         </div>
 
         <!-- API Keys Tab -->
-        <div v-if="activeTab === 'api-keys'" class="space-y-6">
-          <div class="card">
-            <div class="px-6 py-5 border-b border-border">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center space-x-3">
-                  <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-                    <KeyIcon class="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <h2 class="text-lg font-semibold text-text">API Keys</h2>
-                    <p class="text-sm text-text-secondary">Manage API keys for programmatic access to the Privycs API</p>
-                  </div>
-                </div>
-                <button @click="showCreateKeyModal = true"
-                  class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors">
-                  <PlusIcon class="h-4 w-4 mr-2" />
-                  Create Key
-                </button>
-              </div>
+        <div v-if="activeTab === 'api-keys'" class="set-pane">
+          <div class="pane-h">
+            <div class="l">
+              <span class="pk">[ API ]</span>
+              <h2>API Keys</h2>
+              <p>Manage API keys for programmatic access to the Privycs API.</p>
+            </div>
+            <button @click="showCreateKeyModal = true" class="btn btn-primary btn-sm">
+              <PlusIcon class="h-4 w-4 mr-2" />
+              Create Key
+            </button>
+          </div>
+
+          <div class="scard">
+            <div class="scard-h">
+              <span class="ci"><KeyIcon class="h-5 w-5" /></span>
+              <div><b>API Keys</b><div class="sub">Programmatic access credentials</div></div>
             </div>
 
             <!-- Key List -->
@@ -1329,30 +1286,29 @@
               <div class="h-8 w-8 animate-spin rounded-full border-4 border-primary-500 border-r-transparent"></div>
             </div>
 
-            <div v-else-if="apiKeys.length === 0" class="text-center py-12 px-6">
+            <div v-else-if="apiKeys.length === 0" class="scard-b text-center" style="padding-top:40px;padding-bottom:40px">
               <KeyIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-              <h3 class="mt-4 text-sm font-medium text-text">No API keys</h3>
-              <p class="mt-2 text-sm text-text-secondary">Create an API key to authenticate programmatic requests.</p>
+              <h3 class="ttl" style="margin-top:14px">No API keys</h3>
+              <p class="txt" style="margin-top:6px">Create an API key to authenticate programmatic requests.</p>
             </div>
 
-            <div v-else class="divide-y divide-border">
-              <div v-for="key in apiKeys" :key="key.id"
-                class="px-6 py-4 flex items-center justify-between hover:bg-surface-hover transition-colors">
-                <div class="flex-1 min-w-0">
+            <div v-else class="scard-b">
+              <div v-for="key in apiKeys" :key="key.id" class="prow">
+                <div class="pi"><KeyIcon class="h-5 w-5" /></div>
+                <div class="pm">
                   <div class="flex items-center gap-3">
-                    <span class="text-sm font-semibold text-text">{{ key.name }}</span>
-                    <code class="text-xs px-2 py-0.5 rounded-md bg-surface-secondary text-text-secondary font-mono">{{ key.prefix }}...</code>
-                    <span v-if="key.revoked_at" class="text-xs px-2 py-0.5 rounded-full bg-error-100 text-error-700 dark:bg-error-900/30 dark:text-error-300">Revoked</span>
+                    <b>{{ key.name }}</b>
+                    <span class="mono">{{ key.prefix }}...</span>
+                    <span v-if="key.revoked_at" class="st warn">Revoked</span>
                   </div>
-                  <div class="flex items-center gap-4 mt-1 text-xs text-text-tertiary">
+                  <div class="flex items-center gap-4 mt-1 txt-xs">
                     <span>Scopes: {{ (key.scopes || []).join(', ') || 'none' }}</span>
                     <span>Requests: {{ key.request_count || 0 }}</span>
                     <span v-if="key.last_used_at">Last used: {{ formatRelativeTime(key.last_used_at) }}</span>
                     <span v-if="key.expires_at">Expires: {{ formatKeyDate(key.expires_at) }}</span>
                   </div>
                 </div>
-                <button v-if="!key.revoked_at" @click="revokeApiKey(key)" title="Revoke this key"
-                  class="p-2 rounded-lg text-error-500 hover:text-error-700 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors">
+                <button v-if="!key.revoked_at" @click="revokeApiKey(key)" title="Revoke this key" class="btn btn-ghost btn-sm">
                   <TrashIcon class="h-4 w-4" />
                 </button>
               </div>
@@ -1360,16 +1316,16 @@
           </div>
 
           <!-- Newly created key display -->
-          <div v-if="newlyCreatedKey" class="card border-2 border-success-500">
-            <div class="px-6 py-5">
+          <div v-if="newlyCreatedKey" class="scard" style="border-color:var(--line-teal)">
+            <div class="scard-b">
               <div class="flex items-center gap-2 mb-3">
                 <CheckCircleIcon class="h-5 w-5 text-success-500" />
-                <span class="text-sm font-semibold text-text">API Key Created</span>
+                <span class="ttl">API Key Created</span>
               </div>
-              <p class="text-xs text-text-secondary mb-3">Copy this key now. It will not be shown again.</p>
+              <p class="txt-xs" style="margin-bottom:12px">Copy this key now. It will not be shown again.</p>
               <div class="flex items-center gap-2">
-                <code class="flex-1 text-sm font-mono px-3 py-2 rounded-lg bg-surface-secondary text-text border border-border select-all">{{ newlyCreatedKey }}</code>
-                <button @click="copyKeyToClipboard" class="px-3 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors">
+                <code class="inp mono flex-1 select-all">{{ newlyCreatedKey }}</code>
+                <button @click="copyKeyToClipboard" class="btn btn-primary btn-sm">
                   Copy
                 </button>
               </div>
@@ -1379,7 +1335,6 @@
 
         </div>
       </div>
-    </div>
 
     <!-- Timezone Modal -->
     <TimezoneModal
@@ -1397,16 +1352,19 @@
         <div class="fixed inset-0 z-50 overflow-y-auto">
           <div class="flex min-h-full items-center justify-center p-4">
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="relative transform rounded-xl bg-surface shadow-xl transition-all sm:w-full sm:max-w-lg border border-border">
+              <DialogPanel class="set-scope relative transform rounded-xl bg-surface shadow-xl transition-all sm:w-full sm:max-w-lg border border-border">
                 <div class="px-6 py-5 border-b border-border">
-                  <DialogTitle class="text-lg font-semibold text-text">Create API Key</DialogTitle>
-                  <p class="text-sm text-text-secondary mt-1">API keys provide programmatic access to the Privycs API.</p>
+                  <DialogTitle as="div">
+                    <span class="kick">[ CREATE API KEY ]</span>
+                    <div class="ttl" style="margin-top:6px">Create API Key</div>
+                  </DialogTitle>
+                  <p class="txt" style="margin-top:6px">API keys provide programmatic access to the Privycs API.</p>
                 </div>
                 <div class="px-6 py-5 space-y-4">
                   <div>
-                    <label class="block text-sm font-medium text-text-secondary mb-1">Name</label>
+                    <label class="fl">Name</label>
                     <input v-model="newKeyName" type="text" placeholder="e.g. CI/CD Pipeline, Monitoring Script"
-                      class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary" />
+                      class="inp" />
                   </div>
                   <AppCheckboxGroup
                     v-model="newKeyScopes"
@@ -1415,17 +1373,15 @@
                     :options="['read', 'write', 'admin']"
                   />
                   <div>
-                    <label class="block text-sm font-medium text-text-secondary mb-1">Expires in (days)</label>
+                    <label class="fl">Expires in (days)</label>
                     <NumberInput v-model="newKeyExpiry" :min="1" :max="365" class="w-32" />
                   </div>
                 </div>
-                <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
-                  <button @click="showCreateKeyModal = false"
-                    class="px-4 py-2 text-sm font-medium text-text border border-border rounded-lg hover:bg-surface-hover transition-colors">
+                <div class="px-6 py-4 border-t border-border btnbar" style="justify-content:flex-end">
+                  <button @click="showCreateKeyModal = false" class="btn btn-ghost btn-sm">
                     Cancel
                   </button>
-                  <button @click="createApiKey" :disabled="!newKeyName.trim()"
-                    class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors">
+                  <button @click="createApiKey" :disabled="!newKeyName.trim()" class="btn btn-primary btn-sm">
                     Create Key
                   </button>
                 </div>
@@ -1462,18 +1418,21 @@
               leave-from=" translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pt-5 pb-4 text-left shadow-xl ring-1 ring-border transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="set-scope relative transform overflow-hidden rounded-lg bg-surface px-4 pt-5 pb-4 text-left shadow-xl ring-1 ring-border transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div>
                   <div class="mx-auto flex size-12 items-center justify-center rounded-full" :class="passwordCheckResult?.secure ? 'bg-success-500/10' : 'bg-error-500/10'">
                     <CheckIcon v-if="passwordCheckResult?.secure" class="size-6 text-success-400" aria-hidden="true" />
                     <ExclamationTriangleIcon v-else class="size-6 text-error-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="h3" class="text-base font-semibold text-text">
-                      {{ passwordCheckResult?.secure ? 'Password Secure' : 'Password Compromised' }}
+                    <DialogTitle as="div">
+                      <span class="kick" :class="{ danger: !passwordCheckResult?.secure }">[ PASSWORD CHECK ]</span>
+                      <div class="ttl" style="margin-top:6px">
+                        {{ passwordCheckResult?.secure ? 'Password Secure' : 'Password Compromised' }}
+                      </div>
                     </DialogTitle>
                     <div class="mt-2">
-                      <p class="text-sm text-text-secondary">
+                      <p class="txt">
                         {{ passwordCheckResult?.message || 'Checking password security...' }}
                       </p>
                       <div v-if="!passwordCheckResult?.secure && passwordCheckResult?.breachCount" class="mt-3 p-3 bg-primary-50 dark:bg-primary-900/20 rounded-md">
@@ -1487,14 +1446,16 @@
                 <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
                   <button
                     type="button"
-                    class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 sm:col-start-2"
+                    class="btn btn-primary btn-sm sm:col-start-2"
+                    style="width:100%;justify-content:center"
                     @click="showPasswordModal = false"
                   >
                     Got it
                   </button>
                   <button
                     type="button"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface-secondary px-3 py-2 text-sm font-semibold text-text ring-1 ring-border hover:bg-surface-hover sm:col-start-1 sm:mt-0"
+                    class="mt-3 btn btn-ghost btn-sm sm:col-start-1 sm:mt-0"
+                    style="width:100%;justify-content:center"
                     @click="showPasswordModal = false"
                   >
                     Close
@@ -1533,16 +1494,17 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background-color: var(--ui-modal);">
+              <DialogPanel class="set-scope relative transform overflow-hidden rounded-lg px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background-color: var(--ui-modal);">
                 <div>
                   <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
                     <SwatchIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                      Create Custom UI Theme
+                    <DialogTitle as="div">
+                      <span class="kick">[ NEW UI THEME ]</span>
+                      <div class="ttl" style="margin-top:6px">Create Custom UI Theme</div>
                     </DialogTitle>
-                    <p class="mt-2 text-sm text-text-tertiary">
+                    <p class="txt" style="margin-top:6px">
                       Customize the background colors for your interface
                     </p>
                   </div>
@@ -1550,7 +1512,7 @@
                   <div class="mt-6 space-y-4">
                     <!-- Theme Name -->
                     <div>
-                      <label for="ui-theme-name" class="block text-sm font-medium text-text-secondary mb-1">
+                      <label for="ui-theme-name" class="fl">
                         Theme Name
                       </label>
                       <input
@@ -1558,13 +1520,13 @@
                         id="ui-theme-name"
                         v-model="newUIThemeName"
                         placeholder="My Custom Theme"
-                        class="block w-full rounded-md bg-surface px-3 py-2 text-sm text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                        class="inp"
                       />
                     </div>
 
                     <!-- Theme Mode -->
                     <div>
-                      <label class="block text-sm font-medium text-text-secondary mb-2">
+                      <label class="fl">
                         Theme Mode
                       </label>
                       <div class="flex gap-3">
@@ -1599,32 +1561,32 @@
 
                     <!-- Color Pickers -->
                     <div>
-                      <label class="block text-sm font-medium text-text-secondary mb-2">
+                      <label class="fl">
                         Colors
                       </label>
                       <div class="grid grid-cols-3 gap-3">
                         <div>
-                          <label class="block text-xs text-text-tertiary mb-1">Sidebar</label>
+                          <label class="txt-xs" style="display:block;margin-bottom:4px">Sidebar</label>
                           <AppColorPicker v-model="newUIThemeColors.sidebar" />
                         </div>
                         <div>
-                          <label class="block text-xs text-text-tertiary mb-1">Content</label>
+                          <label class="txt-xs" style="display:block;margin-bottom:4px">Content</label>
                           <AppColorPicker v-model="newUIThemeColors.content" />
                         </div>
                         <div>
-                          <label class="block text-xs text-text-tertiary mb-1">Header</label>
+                          <label class="txt-xs" style="display:block;margin-bottom:4px">Header</label>
                           <AppColorPicker v-model="newUIThemeColors.header" />
                         </div>
                         <div>
-                          <label class="block text-xs text-text-tertiary mb-1">Card</label>
+                          <label class="txt-xs" style="display:block;margin-bottom:4px">Card</label>
                           <AppColorPicker v-model="newUIThemeColors.card" />
                         </div>
                         <div>
-                          <label class="block text-xs text-text-tertiary mb-1">Stat Card</label>
+                          <label class="txt-xs" style="display:block;margin-bottom:4px">Stat Card</label>
                           <AppColorPicker v-model="newUIThemeColors.statCard" />
                         </div>
                         <div>
-                          <label class="block text-xs text-text-tertiary mb-1">Subcard</label>
+                          <label class="txt-xs" style="display:block;margin-bottom:4px">Subcard</label>
                           <AppColorPicker v-model="newUIThemeColors.subcard" />
                         </div>
                       </div>
@@ -1632,7 +1594,7 @@
 
                     <!-- Preview -->
                     <div>
-                      <label class="block text-sm font-medium text-text-secondary mb-2">
+                      <label class="fl">
                         Preview
                       </label>
                       <div
@@ -1667,14 +1629,16 @@
                 <div class="mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
                   <button
                     type="button"
-                    class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 sm:col-start-2"
+                    class="btn btn-primary btn-sm sm:col-start-2"
+                    style="width:100%;justify-content:center"
                     @click="handleCreateUITheme"
                   >
                     Create Theme
                   </button>
                   <button
                     type="button"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface-secondary px-3 py-2 text-sm font-semibold text-text ring-1 ring-border hover:bg-surface-hover sm:col-start-1 sm:mt-0"
+                    class="mt-3 btn btn-ghost btn-sm sm:col-start-1 sm:mt-0"
+                    style="width:100%;justify-content:center"
                     @click="showCreateUIThemeModal = false"
                   >
                     Cancel
@@ -1713,17 +1677,18 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-xl px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md sm:p-6 bg-surface border border-border">
+              <DialogPanel class="set-scope relative transform overflow-hidden rounded-xl px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md sm:p-6 bg-surface border border-border">
                 <div class="sm:flex sm:items-start">
                   <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-danger-100 dark:bg-danger-900/30 sm:mx-0 sm:h-10 sm:w-10">
                     <ExclamationTriangleIcon class="h-6 w-6 text-danger-600 dark:text-danger-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                    <DialogTitle as="h3" class="text-base font-semibold text-text">
-                      Delete Theme
+                    <DialogTitle as="div">
+                      <span class="kick danger">[ DELETE THEME ]</span>
+                      <div class="ttl" style="margin-top:6px">Delete Theme</div>
                     </DialogTitle>
                     <div class="mt-2">
-                      <p class="text-sm text-text-secondary">
+                      <p class="txt">
                         Are you sure you want to delete the theme "<span class="font-medium text-text">{{ themeToDelete?.name }}</span>"? This action cannot be undone.
                       </p>
                     </div>
@@ -1732,14 +1697,16 @@
                 <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse gap-3">
                   <button
                     type="button"
-                    class="inline-flex w-full justify-center rounded-lg bg-danger-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-danger-500 sm:w-auto transition-colors"
+                    class="btn btn-danger btn-sm sm:w-auto"
+                    style="width:100%;justify-content:center"
                     @click="confirmDeleteUITheme"
                   >
                     Delete
                   </button>
                   <button
                     type="button"
-                    class="mt-3 inline-flex w-full justify-center rounded-lg bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary sm:mt-0 sm:w-auto transition-colors"
+                    class="mt-3 btn btn-ghost btn-sm sm:mt-0 sm:w-auto"
+                    style="width:100%;justify-content:center"
                     @click="showDeleteUIThemeModal = false"
                   >
                     Cancel
@@ -1778,16 +1745,17 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-xl px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 bg-surface border border-border">
+              <DialogPanel class="set-scope relative transform overflow-hidden rounded-xl px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 bg-surface border border-border">
                 <div>
                   <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
                     <SwatchIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                      Edit Theme
+                    <DialogTitle as="div">
+                      <span class="kick">[ EDIT THEME ]</span>
+                      <div class="ttl" style="margin-top:6px">Edit Theme</div>
                     </DialogTitle>
-                    <p class="mt-2 text-sm text-text-tertiary">
+                    <p class="txt" style="margin-top:6px">
                       Modify your custom theme colors
                     </p>
                   </div>
@@ -1795,7 +1763,7 @@
                   <div class="mt-6 space-y-4">
                     <!-- Theme Name -->
                     <div>
-                      <label for="edit-ui-theme-name" class="block text-sm font-medium text-text-secondary mb-1">
+                      <label for="edit-ui-theme-name" class="fl">
                         Theme Name
                       </label>
                       <input
@@ -1803,51 +1771,51 @@
                         id="edit-ui-theme-name"
                         v-model="editUIThemeName"
                         placeholder="My Custom Theme"
-                        class="block w-full rounded-md bg-surface-secondary px-3 py-2 text-sm text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                        class="inp"
                       />
                     </div>
 
                     <!-- Theme Mode (Read-only) -->
                     <div>
-                      <label class="block text-sm font-medium text-text-secondary mb-2">
+                      <label class="fl">
                         Theme Mode
                       </label>
                       <div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-surface-secondary border border-border">
                         <MoonIcon v-if="editUIThemeMode === 'dark'" class="w-4 h-4 text-text-secondary" />
                         <SunIcon v-else class="w-4 h-4 text-text-secondary" />
-                        <span class="text-sm text-text-secondary">{{ editUIThemeMode === 'dark' ? 'Dark' : 'Light' }}</span>
-                        <span class="text-xs text-text-tertiary ml-auto">(cannot be changed)</span>
+                        <span class="txt">{{ editUIThemeMode === 'dark' ? 'Dark' : 'Light' }}</span>
+                        <span class="txt-xs ml-auto">(cannot be changed)</span>
                       </div>
                     </div>
 
                     <!-- Color Pickers -->
                     <div>
-                      <label class="block text-sm font-medium text-text-secondary mb-2">
+                      <label class="fl">
                         Colors
                       </label>
                       <div class="grid grid-cols-3 gap-3">
                         <div>
-                          <label class="block text-xs text-text-tertiary mb-1">Sidebar</label>
+                          <label class="txt-xs" style="display:block;margin-bottom:4px">Sidebar</label>
                           <AppColorPicker v-model="editUIThemeColors.sidebar" />
                         </div>
                         <div>
-                          <label class="block text-xs text-text-tertiary mb-1">Content</label>
+                          <label class="txt-xs" style="display:block;margin-bottom:4px">Content</label>
                           <AppColorPicker v-model="editUIThemeColors.content" />
                         </div>
                         <div>
-                          <label class="block text-xs text-text-tertiary mb-1">Header</label>
+                          <label class="txt-xs" style="display:block;margin-bottom:4px">Header</label>
                           <AppColorPicker v-model="editUIThemeColors.header" />
                         </div>
                         <div>
-                          <label class="block text-xs text-text-tertiary mb-1">Card</label>
+                          <label class="txt-xs" style="display:block;margin-bottom:4px">Card</label>
                           <AppColorPicker v-model="editUIThemeColors.card" />
                         </div>
                         <div>
-                          <label class="block text-xs text-text-tertiary mb-1">Stat Card</label>
+                          <label class="txt-xs" style="display:block;margin-bottom:4px">Stat Card</label>
                           <AppColorPicker v-model="editUIThemeColors.statCard" />
                         </div>
                         <div>
-                          <label class="block text-xs text-text-tertiary mb-1">Subcard</label>
+                          <label class="txt-xs" style="display:block;margin-bottom:4px">Subcard</label>
                           <AppColorPicker v-model="editUIThemeColors.subcard" />
                         </div>
                       </div>
@@ -1855,7 +1823,7 @@
 
                     <!-- Preview -->
                     <div>
-                      <label class="block text-sm font-medium text-text-secondary mb-2">
+                      <label class="fl">
                         Preview
                       </label>
                       <div
@@ -1890,14 +1858,16 @@
                 <div class="mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
                   <button
                     type="button"
-                    class="inline-flex w-full justify-center rounded-lg bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 sm:col-start-2 transition-colors"
+                    class="btn btn-primary btn-sm sm:col-start-2"
+                    style="width:100%;justify-content:center"
                     @click="confirmEditUITheme"
                   >
                     Save Changes
                   </button>
                   <button
                     type="button"
-                    class="mt-3 inline-flex w-full justify-center rounded-lg bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary sm:col-start-1 sm:mt-0 transition-colors"
+                    class="mt-3 btn btn-ghost btn-sm sm:col-start-1 sm:mt-0"
+                    style="width:100%;justify-content:center"
                     @click="showEditUIThemeModal = false"
                   >
                     Cancel
@@ -1922,7 +1892,7 @@ import { useToast } from '@/composables/useToast'
 import { useDialog } from '@/composables/useDialog'
 import { apiRequest } from '@/config/api'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
-import ThemedSelect from '@/components/ui/ThemedSelect.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import TimezoneModal from '@/components/ui/TimezoneModal.vue'
 import AppCheckboxGroup from '@/components/ui/AppCheckboxGroup.vue'
 import AppColorPicker from '@/components/ui/AppColorPicker.vue'
@@ -1934,7 +1904,7 @@ import ChartThemeSelector from '@/components/analytics/ChartThemeSelector.vue'
 import TelegramWebhookSettings from '@/components/notifications/TelegramWebhookSettings.vue'
 import { useUITheme } from '@/composables/useUITheme'
 import { SwatchIcon, ComputerDesktopIcon } from '@heroicons/vue/24/outline'
-import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import {
   UserIcon,
   UserCircleIcon,
@@ -1950,7 +1920,6 @@ import {
   DevicePhoneMobileIcon,
   CheckCircleIcon,
   EnvelopeIcon,
-  ChevronUpDownIcon,
   GlobeAltIcon,
   CalendarIcon,
   LanguageIcon,
@@ -2445,7 +2414,7 @@ const sessionTimeout = computed({
   }
 })
 
-// Session timeout options for ThemedSelect
+// Session timeout options for AppListbox
 const sessionTimeoutOptions = [
   { value: '5', label: '5 minutes' },
   { value: '15', label: '15 minutes' },

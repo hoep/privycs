@@ -1,121 +1,123 @@
 <template>
-  <div class="bg-background p-6 rounded-lg border border-border">
-    <div class="flex items-center justify-between mb-6">
+  <div class="scard">
+    <div class="scard-h">
+      <span class="ci">
+        <KeyIcon />
+      </span>
       <div>
-        <h3 class="text-lg font-medium text-text">Passkeys</h3>
-        <p class="text-sm text-text-secondary">Manage your passkeys for passwordless authentication</p>
+        <b>Passkeys</b>
+        <div class="sub">Manage your passkeys for passwordless authentication</div>
       </div>
       <button
         type="button"
         @click="openAddPasskey"
         :disabled="false"
-        class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
+        class="btn btn-primary btn-sm"
+        style="margin-left:auto"
       >
-        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
         </svg>
         Add Passkey
       </button>
     </div>
 
-    <!-- Browser compatibility warning -->
-    <div v-if="!isWebAuthnSupported" class="mb-6 p-4 bg-warning-50 border border-warning-200 rounded-md">
-      <div class="flex">
+    <div class="scard-b">
+      <!-- Browser compatibility warning -->
+      <div
+        v-if="!isWebAuthnSupported"
+        style="display:flex;gap:12px;margin-bottom:18px;padding:14px 16px;border-radius:12px;border:1px solid rgba(245,158,11,.3);background:rgba(245,158,11,.08)"
+      >
         <div class="flex-shrink-0">
-          <svg class="h-5 w-5 text-warning-400" fill="currentColor" viewBox="0 0 20 20">
+          <svg class="h-5 w-5" style="color:var(--warn-fg)" fill="currentColor" viewBox="0 0 20 20">
             <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
           </svg>
         </div>
-        <div class="ml-3">
-          <h3 class="text-sm font-medium text-warning-800">Browser Not Supported</h3>
-          <div class="mt-2 text-sm text-warning-700">
-            <p>Your browser doesn't support passkeys. Please use Chrome 67+, Firefox 60+, Safari 14+, or Edge 79+.</p>
-            <p class="mt-1">Current browser: {{ browserInfo.browserInfo }} on {{ browserInfo.platform }}</p>
-          </div>
+        <div>
+          <div class="ttl" style="color:var(--warn-fg)">Browser Not Supported</div>
+          <p class="txt" style="margin-top:6px">Your browser doesn't support passkeys. Please use Chrome 67+, Firefox 60+, Safari 14+, or Edge 79+.</p>
+          <p class="txt-xs" style="margin-top:4px">Current browser: {{ browserInfo.browserInfo }} on {{ browserInfo.platform }}</p>
         </div>
       </div>
-    </div>
 
-    <!-- Passkeys List -->
-    <div v-if="loading" class="flex justify-center py-8">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
-    </div>
+      <!-- Passkeys List -->
+      <div v-if="loading" class="flex justify-center py-8">
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2" style="border-color:var(--teal)"></div>
+      </div>
 
-    <div v-else-if="!passkeys || passkeys.length === 0" class="text-center py-8">
-      <svg class="mx-auto h-12 w-12 text-text-tertiary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
-      </svg>
-      <h3 class="mt-4 text-sm font-medium text-text">No passkeys</h3>
-      <p class="mt-2 text-sm text-text-secondary">Get started by adding your first passkey.</p>
-      <div class="mt-4">
-        <button
-          @click="openAddPasskey"
-          :disabled="false"
-          class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50"
+      <div v-else-if="!passkeys || passkeys.length === 0" class="text-center py-8">
+        <svg class="mx-auto h-12 w-12" style="color:var(--fg-4)" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+        </svg>
+        <div class="ttl" style="margin-top:14px">No passkeys</div>
+        <p class="txt" style="margin-top:6px">Get started by adding your first passkey.</p>
+        <div class="mt-4">
+          <button
+            @click="openAddPasskey"
+            :disabled="false"
+            class="btn btn-primary btn-sm"
+            style="display:inline-flex"
+          >
+            Add Your First Passkey
+          </button>
+        </div>
+      </div>
+
+      <div v-else>
+        <div
+          v-for="passkey in passkeys"
+          :key="passkey.id"
+          class="prow"
         >
-          Add Your First Passkey
-        </button>
-      </div>
-    </div>
-
-    <ul role="list" class="divide-y divide-border">
-      <li
-        v-for="passkey in passkeys"
-        :key="passkey.id"
-        class="flex items-center justify-between gap-x-6 py-5 hover:bg-surface-tertiary"
-      >
-        <div class="flex min-w-0 gap-x-4">
-          <div class="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-lg bg-primary-50 dark:bg-primary-900/20">
-            <KeyIcon v-if="passkey.deviceType.icon === 'key'" class="w-5 h-5 text-primary-600 dark:text-primary-400" />
-            <FingerPrintIcon v-else-if="passkey.deviceType.icon === 'fingerprint'" class="w-5 h-5 text-primary-600 dark:text-primary-400" />
-            <ComputerDesktopIcon v-else-if="passkey.deviceType.icon === 'computer'" class="w-5 h-5 text-primary-600 dark:text-primary-400" />
-            <DevicePhoneMobileIcon v-else-if="passkey.deviceType.icon === 'device-phone'" class="w-5 h-5 text-primary-600 dark:text-primary-400" />
-            <ShieldCheckIcon v-else class="w-5 h-5 text-primary-600 dark:text-primary-400" />
+          <span class="pi">
+            <KeyIcon v-if="passkey.deviceType.icon === 'key'" class="w-5 h-5" />
+            <FingerPrintIcon v-else-if="passkey.deviceType.icon === 'fingerprint'" class="w-5 h-5" />
+            <ComputerDesktopIcon v-else-if="passkey.deviceType.icon === 'computer'" class="w-5 h-5" />
+            <DevicePhoneMobileIcon v-else-if="passkey.deviceType.icon === 'device-phone'" class="w-5 h-5" />
+            <ShieldCheckIcon v-else class="w-5 h-5" />
+          </span>
+          <div class="pm">
+            <b>{{ passkey.name }}</b>
+            <span>
+              Created {{ passkey.createdAt }}<template v-if="passkey.lastUsed !== 'Never'"> · Last used {{ passkey.lastUsed }}</template>
+            </span>
           </div>
-          <div class="min-w-0 flex-auto">
-            <div class="flex items-center gap-x-2">
-              <p class="text-sm/6 font-semibold text-text">{{ passkey.name }}</p>
-              <p class="mt-0.5 rounded-md bg-success-50 dark:bg-success-400/10 px-1.5 py-0.5 text-xs font-medium text-success-700 dark:text-success-400 ring-1 ring-inset ring-success-600/20 dark:ring-success-500/20">{{ passkey.deviceType.label }}</p>
-            </div>
-            <p class="mt-1 truncate text-xs/5 text-text-secondary">
-              Created {{ passkey.createdAt }}<span v-if="passkey.lastUsed !== 'Never'"> • Last used {{ passkey.lastUsed }}</span>
-            </p>
-          </div>
-        </div>
-        <div class="flex flex-none items-center gap-x-4">
+          <span class="st active">{{ passkey.deviceType.label }}</span>
           <button
             @click="deletePasskey(passkey)"
-            class="rounded-md bg-surface-tertiary px-2.5 py-1.5 text-sm font-semibold text-error-600 ring-1 ring-inset ring-border hover:bg-error-50"
+            class="btn btn-ghost btn-sm"
+            style="margin-left:12px"
           >
-            <svg class="w-4 h-4 mr-1 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
             </svg>
             Delete
           </button>
         </div>
-      </li>
-    </ul>
+      </div>
+    </div>
 
     <!-- Add Passkey Modal -->
     <div v-if="showAddPasskey" class="fixed inset-0 z-50 bg-overlay dark:bg-overlay backdrop-blur-sm">
       <div class="flex items-center justify-center min-h-screen p-4">
-        <div class="bg-surface dark:bg-surface rounded-xl shadow-xl border border-border dark:border-border p-6 max-w-md w-full">
-          <div class="flex items-start mb-6">
+        <div class="set-scope p-6 max-w-md w-full" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
+          <div class="flex items-start" style="margin-bottom:18px">
             <div class="flex-shrink-0">
-              <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <svg class="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div style="padding:8px;border-radius:11px;background:rgba(0,205,171,.1);color:var(--teal)">
+                <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
                 </svg>
               </div>
             </div>
             <div class="ml-4">
-              <h3 class="text-lg font-semibold text-text dark:text-text">Add New Passkey</h3>
-              <p class="mt-1 text-sm text-text-secondary dark:text-text-secondary">Create a secure passkey for passwordless authentication</p>
+              <div class="kick" style="margin-bottom:6px">[ ADD PASSKEY ]</div>
+              <h3 class="ttl">Add New Passkey</h3>
+              <p class="txt" style="margin-top:4px">Create a secure passkey for passwordless authentication</p>
             </div>
           </div>
 
-          <div class="mb-6">
-            <label for="passkey-name" class="block text-sm font-medium text-text dark:text-text mb-2">
+          <div style="margin-bottom:18px">
+            <label for="passkey-name" class="fl">
               Passkey Name
             </label>
             <input
@@ -123,35 +125,39 @@
               v-model="newPasskeyName"
               type="text"
               placeholder="e.g., YubiKey, iPhone, Windows Hello"
-              class="w-full px-3 py-2 bg-background dark:bg-background border border-border dark:border-border rounded-md text-text dark:text-text placeholder-text-tertiary dark:placeholder-text-tertiary focus:ring-2 focus:ring-primary-500 dark:focus:ring-primary-400 focus:border-primary-500 dark:focus:border-primary-400 disabled:opacity-50 disabled:bg-surface-secondary dark:disabled:bg-surface-secondary"
+              class="inp"
               :disabled="registering"
             />
-            <p class="mt-2 text-xs text-text-tertiary dark:text-text-tertiary">Give your passkey a recognizable name</p>
+            <p class="fh">Give your passkey a recognizable name</p>
           </div>
 
           <!-- Error display -->
-          <div v-if="registrationError" class="mb-6 p-4 bg-primary-50 dark:bg-primary-900/20 border border-error-200 dark:border-error-800 rounded-lg">
+          <div
+            v-if="registrationError"
+            style="margin-bottom:18px;padding:14px 16px;border-radius:12px;border:1px solid rgba(239,68,68,.3);background:rgba(239,68,68,.08)"
+          >
             <div class="flex">
               <div class="flex-shrink-0">
-                <svg class="h-5 w-5 text-error-400 dark:text-error-300" fill="currentColor" viewBox="0 0 20 20">
+                <svg class="h-5 w-5" style="color:var(--danger-fg)" fill="currentColor" viewBox="0 0 20 20">
                   <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
                 </svg>
               </div>
               <div class="ml-3">
-                <p class="text-sm text-error-800 dark:text-error-200">{{ registrationError }}</p>
+                <p class="txt" style="color:var(--danger-fg)">{{ registrationError }}</p>
               </div>
             </div>
           </div>
 
           <!-- Actions -->
-          <div class="flex space-x-3">
+          <div class="flex" style="gap:12px">
             <button
               type="button"
               @click="addPasskey"
               :disabled="registering || !newPasskeyName.trim()"
-              class="flex-1 inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-primary-600 hover:bg-primary-700 dark:bg-primary-500 dark:hover:bg-primary-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 dark:focus:ring-offset-surface disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+              class="btn btn-primary btn-sm"
+              style="flex:1;justify-content:center"
             >
-              <svg v-if="registering" class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+              <svg v-if="registering" class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
               </svg>
@@ -161,7 +167,7 @@
               type="button"
               @click="closeAddPasskey"
               :disabled="registering"
-              class="inline-flex justify-center px-4 py-2 border border-border dark:border-border text-sm font-medium rounded-lg text-text-secondary dark:text-text-secondary bg-background dark:bg-background hover:bg-surface-secondary dark:hover:bg-surface-secondary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 dark:focus:ring-offset-surface disabled:opacity-50 transition-colors duration-200"
+              class="btn btn-ghost btn-sm"
             >
               Cancel
             </button>
@@ -172,39 +178,42 @@
 
     <!-- Delete Confirmation Modal -->
     <div v-if="passkeyToDelete" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+      <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:items-center sm:p-0">
         <div class="fixed inset-0 bg-overlay dark:bg-overlay backdrop-blur-sm transition-opacity" @click="passkeyToDelete = null"></div>
 
-        <div class="inline-block align-bottom bg-surface dark:bg-surface rounded-lg text-left overflow-hidden shadow-xl border border-border dark:border-border transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
-          <div class="bg-surface dark:bg-surface px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+        <div class="set-scope relative inline-block align-bottom text-left transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
+          <div class="px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
             <div class="sm:flex sm:items-start">
-              <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-error-100 dark:bg-error-900/20 sm:mx-0 sm:h-10 sm:w-10">
-                <svg class="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(239,68,68,.12);color:var(--danger-fg)">
+                <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.732 15.5c-.77.833.192 2.5 1.732 2.5z"/>
                 </svg>
               </div>
               <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
-                <h3 class="text-lg leading-6 font-medium text-text">Delete Passkey</h3>
+                <div class="kick danger" style="margin-bottom:6px">[ DELETE PASSKEY ]</div>
+                <h3 class="ttl">Delete Passkey</h3>
                 <div class="mt-2">
-                  <p class="text-sm text-text-secondary">
+                  <p class="txt">
                     Are you sure you want to delete "{{ passkeyToDelete.name }}"? This action cannot be undone.
                   </p>
                 </div>
               </div>
             </div>
           </div>
-          <div class="bg-surface-secondary dark:bg-surface-secondary px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+          <div class="px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse" style="border-top:1px solid var(--line);gap:12px">
             <button
               @click="confirmDelete"
               :disabled="deleting"
-              class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-error-600 dark:bg-error-600 text-base font-medium text-white hover:bg-error-700 dark:hover:bg-error-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-error-500 dark:focus:ring-error-400 focus:ring-offset-surface sm:ml-3 sm:w-auto sm:text-sm disabled:opacity-50"
+              class="btn btn-danger btn-sm w-full sm:w-auto"
+              style="justify-content:center"
             >
               {{ deleting ? 'Deleting...' : 'Delete' }}
             </button>
             <button
               @click="passkeyToDelete = null"
               :disabled="deleting"
-              class="mt-3 w-full inline-flex justify-center rounded-md border border-border dark:border-border shadow-sm px-4 py-2 bg-background dark:bg-background text-base font-medium text-text-secondary dark:text-text-secondary hover:bg-surface-secondary dark:hover:bg-surface-secondary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 dark:focus:ring-primary-400 focus:ring-offset-surface sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm disabled:opacity-50"
+              class="btn btn-ghost btn-sm w-full sm:w-auto mt-3 sm:mt-0"
+              style="justify-content:center"
             >
               Cancel
             </button>

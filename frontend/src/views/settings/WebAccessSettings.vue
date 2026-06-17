@@ -1,187 +1,157 @@
 <template>
-  <div>
+  <div class="set-pane">
     <!-- Header -->
-    <div class="flex items-center justify-between mb-6">
-      <div>
-        <h2 class="text-xl font-semibold text-text">Web Access Domains</h2>
-        <p class="text-sm text-text-secondary mt-1">Manage base domains and wildcard certificates for browser-based access</p>
+    <div class="pane-h">
+      <div class="l">
+        <span class="pk">[ WEB ACCESS ]</span>
+        <h2>Web Access Domains</h2>
+        <p>Manage base domains and wildcard certificates for browser-based access</p>
       </div>
-      <button
-        @click="showAddDomain = true"
-        class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors"
-      >
-        <PlusIcon class="h-5 w-5 mr-2" />
-        Add Domain
-      </button>
+      <div class="btnbar" style="margin:0">
+        <button @click="showAddDomain = true" class="btn btn-primary btn-sm">
+          <PlusIcon class="h-4 w-4" />
+          Add Domain
+        </button>
+      </div>
     </div>
 
     <!-- Loading State -->
     <div v-if="loading" class="flex justify-center py-12">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+      <div class="animate-spin rounded-full h-8 w-8 border-b-2" style="border-color: var(--teal)"></div>
     </div>
 
-    <!-- Domains Table -->
-    <div v-else-if="sortedDomains.length > 0">
-      <!-- Pagination header -->
-      <div class="flex items-center justify-between mb-3">
-        <p class="text-sm text-text-secondary">
-          Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, sortedDomains.length) }} of {{ sortedDomains.length }} domain(s)
-        </p>
-        <div v-if="totalPages > 1" class="flex items-center space-x-1">
-          <button
-            @click="currentPage = Math.max(1, currentPage - 1)"
-            :disabled="currentPage === 1"
-            class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            <ChevronLeftIcon class="h-5 w-5" />
+    <!-- Domains List -->
+    <div v-else-if="sortedDomains.length > 0" class="scard">
+      <div class="scard-h">
+        <span class="ci"><GlobeAltIcon class="h-4 w-4" /></span>
+        <b>Configured Domains</b>
+        <span class="sub">{{ sortedDomains.length }} domain(s)</span>
+        <div class="btnbar" style="margin-left:auto">
+          <button @click="sortBy('base_domain')" class="btn btn-ghost btn-sm">
+            Domain
+            <ChevronDownIcon v-if="sortColumn === 'base_domain' && sortOrder === 'desc'" class="h-4 w-4" />
+            <ChevronUpIcon v-else-if="sortColumn === 'base_domain' && sortOrder === 'asc'" class="h-4 w-4" />
+            <ChevronUpDownIcon v-else class="h-4 w-4" />
           </button>
-          <span class="text-sm text-text-secondary px-2">
-            {{ currentPage }} / {{ totalPages }}
-          </span>
-          <button
-            @click="currentPage = Math.min(totalPages, currentPage + 1)"
-            :disabled="currentPage === totalPages"
-            class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            <ChevronRightIcon class="h-5 w-5" />
+          <button @click="sortBy('cert_expiry')" class="btn btn-ghost btn-sm">
+            Expiry
+            <ChevronDownIcon v-if="sortColumn === 'cert_expiry' && sortOrder === 'desc'" class="h-4 w-4" />
+            <ChevronUpIcon v-else-if="sortColumn === 'cert_expiry' && sortOrder === 'asc'" class="h-4 w-4" />
+            <ChevronUpDownIcon v-else class="h-4 w-4" />
           </button>
         </div>
       </div>
+      <div class="scard-b">
+        <div class="set-list">
+          <div v-for="domain in paginatedDomains" :key="domain.id" class="prow">
+            <div class="pi"><GlobeAltIcon class="h-5 w-5" /></div>
+            <div class="pm">
+              <b>*.{{ domain.base_domain }}</b>
+              <span>
+                {{ domain.cert_expiry ? 'Expires ' + formatDate(domain.cert_expiry) : 'No certificate expiry' }}
+              </span>
+            </div>
 
-      <div class="card overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-border">
-            <thead class="bg-surface-secondary">
-              <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortBy('base_domain')" class="group inline-flex">
-                    Domain
-                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                      <ChevronDownIcon v-if="sortColumn === 'base_domain' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'base_domain' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">DNS</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Certificate</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortBy('cert_expiry')" class="group inline-flex">
-                    Expiry
-                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                      <ChevronDownIcon v-if="sortColumn === 'cert_expiry' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'cert_expiry' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Auto Renew</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
-                <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
-              </tr>
-            </thead>
-            <tbody class="bg-surface divide-y divide-border">
-              <tr v-for="domain in paginatedDomains" :key="domain.id" class="hover:bg-surface-hover transition-colors">
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="flex items-center space-x-2">
-                    <GlobeAltIcon class="h-5 w-5 text-text-secondary" />
-                    <span class="text-sm font-medium text-text">*.{{ domain.base_domain }}</span>
-                  </div>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span v-if="dnsStatus[domain.id] === 'active'" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-50 text-success-700 dark:bg-success-900/30 dark:text-success-400">
-                    Active
-                  </span>
-                  <span v-else-if="dnsStatus[domain.id] === 'not_configured'" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-50 text-warning-700 dark:bg-warning-900/30 dark:text-warning-400">
-                    Not Set
-                  </span>
-                  <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-secondary">
-                    {{ dnsStatus[domain.id] || 'Checking...' }}
-                  </span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span v-if="domain.wildcard_cert_path" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-50 text-success-700 dark:bg-success-900/30 dark:text-success-400">
-                    Issued
-                  </span>
-                  <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-50 text-warning-700 dark:bg-warning-900/30 dark:text-warning-400">
-                    Not Generated
-                  </span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
-                  <template v-if="domain.cert_expiry">
-                    {{ formatDate(domain.cert_expiry) }}
-                  </template>
-                  <template v-else>-</template>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <button
-                    @click="toggleAutoRenew(domain)"
-                    :class="domain.auto_renew ? 'bg-primary-600' : 'bg-surface-tertiary'"
-                    class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
-                    role="switch"
-                    :aria-checked="domain.auto_renew"
-                  >
-                    <span
-                      :class="domain.auto_renew ? 'translate-x-4' : 'translate-x-0'"
-                      class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
-                    />
-                  </button>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span v-if="domain.is_active" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-50 text-success-700 dark:bg-success-900/30 dark:text-success-400">
-                    Active
-                  </span>
-                  <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-secondary">
-                    Inactive
-                  </span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-right">
-                  <div class="flex items-center justify-end space-x-1">
-                    <button
-                      @click="handleSetupDNS(domain)"
-                      :disabled="settingUpDNS === domain.id"
-                      class="p-1.5 rounded-md text-info-600 hover:text-info-700 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors disabled:opacity-50"
-                      :title="settingUpDNS === domain.id ? 'Setting up DNS...' : 'Setup Wildcard DNS (A + AAAA)'"
-                    >
-                      <ArrowPathIcon v-if="settingUpDNS === domain.id" class="h-4 w-4 animate-spin" />
-                      <GlobeAmericasIcon v-else class="h-4 w-4" />
-                    </button>
-                    <button
-                      @click="handleGenerateCert(domain)"
-                      :disabled="generatingCert === domain.id"
-                      class="p-1.5 rounded-md text-primary-600 hover:text-[var(--teal)] hover:bg-[rgba(0,205,171,0.08)] dark:text-primary-400 hover:bg-[rgba(0,205,171,0.12)] transition-colors disabled:opacity-50"
-                      :title="generatingCert === domain.id ? 'Generating...' : 'Generate Certificate'"
-                    >
-                      <ArrowPathIcon v-if="generatingCert === domain.id" class="h-4 w-4 animate-spin" />
-                      <ShieldCheckIcon v-else class="h-4 w-4" />
-                    </button>
-                    <AppTooltip text="Delete Domain">
-                    <button
-                      @click="confirmDeleteDomain(domain)"
-                      class="p-1.5 rounded-md text-error-600 hover:text-error-700 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors"
-                     
-                    >
-                      <TrashIcon class="h-4 w-4" />
-                    </button>
-                    </AppTooltip>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+            <!-- DNS status -->
+            <span
+              v-if="dnsStatus[domain.id] === 'active'"
+              class="st active"
+            >DNS Active</span>
+            <span
+              v-else-if="dnsStatus[domain.id] === 'not_configured'"
+              class="st warn"
+            >DNS Not Set</span>
+            <span v-else class="st">DNS {{ dnsStatus[domain.id] || 'Checking…' }}</span>
+
+            <!-- Certificate status -->
+            <span v-if="domain.wildcard_cert_path" class="st active">Cert Issued</span>
+            <span v-else class="st warn">Cert Pending</span>
+
+            <!-- Active status -->
+            <span v-if="domain.is_active" class="st active">Active</span>
+            <span v-else class="st">Inactive</span>
+
+            <!-- Auto renew toggle -->
+            <div class="flex items-center gap-2">
+              <span class="d">Auto Renew</span>
+              <AppSwitch
+                :model-value="domain.auto_renew"
+                size="md"
+                @update:model-value="() => toggleAutoRenew(domain)"
+              />
+            </div>
+
+            <!-- Actions -->
+            <div class="btnbar" style="margin:0">
+              <AppTooltip :text="settingUpDNS === domain.id ? 'Setting up DNS…' : 'Setup Wildcard DNS (A + AAAA)'">
+                <button
+                  @click="handleSetupDNS(domain)"
+                  :disabled="settingUpDNS === domain.id"
+                  class="btn btn-ghost btn-sm"
+                >
+                  <ArrowPathIcon v-if="settingUpDNS === domain.id" class="h-4 w-4 animate-spin" />
+                  <GlobeAmericasIcon v-else class="h-4 w-4" />
+                </button>
+              </AppTooltip>
+              <AppTooltip :text="generatingCert === domain.id ? 'Generating…' : 'Generate Certificate'">
+                <button
+                  @click="handleGenerateCert(domain)"
+                  :disabled="generatingCert === domain.id"
+                  class="btn btn-ghost btn-sm"
+                >
+                  <ArrowPathIcon v-if="generatingCert === domain.id" class="h-4 w-4 animate-spin" />
+                  <ShieldCheckIcon v-else class="h-4 w-4" />
+                </button>
+              </AppTooltip>
+              <AppTooltip text="Delete Domain">
+                <button @click="confirmDeleteDomain(domain)" class="btn btn-danger btn-sm">
+                  <TrashIcon class="h-4 w-4" />
+                </button>
+              </AppTooltip>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pagination footer -->
+        <div class="btnbar" style="margin-top:14px">
+          <span class="d">
+            Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, sortedDomains.length) }} of {{ sortedDomains.length }} domain(s)
+          </span>
+          <span class="sp"></span>
+          <template v-if="totalPages > 1">
+            <button
+              @click="currentPage = Math.max(1, currentPage - 1)"
+              :disabled="currentPage === 1"
+              class="btn btn-ghost btn-sm"
+            >
+              <ChevronLeftIcon class="h-4 w-4" />
+            </button>
+            <span class="d">{{ currentPage }} / {{ totalPages }}</span>
+            <button
+              @click="currentPage = Math.min(totalPages, currentPage + 1)"
+              :disabled="currentPage === totalPages"
+              class="btn btn-ghost btn-sm"
+            >
+              <ChevronRightIcon class="h-4 w-4" />
+            </button>
+          </template>
         </div>
       </div>
     </div>
 
     <!-- Empty State -->
-    <div v-else class="card p-12 text-center">
-      <GlobeAltIcon class="mx-auto h-12 w-12 text-text-secondary" />
-      <h3 class="mt-2 text-sm font-semibold text-text">No domains configured</h3>
-      <p class="mt-1 text-sm text-text-secondary">Add a base domain to start proxying internal resources via browser.</p>
-      <button @click="showAddDomain = true" class="mt-4 inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors">
-        <PlusIcon class="h-5 w-5 mr-2" />
-        Add Domain
-      </button>
+    <div v-else class="scard">
+      <div class="scard-b" style="text-align:center; padding:48px 24px">
+        <GlobeAltIcon class="mx-auto h-12 w-12" style="color: var(--fg-3)" />
+        <h3 class="mt-2 ttl">No domains configured</h3>
+        <p class="mt-1 txt" style="color: var(--fg-3)">Add a base domain to start proxying internal resources via browser.</p>
+        <div class="btnbar" style="justify-content:center; margin-top:16px">
+          <button @click="showAddDomain = true" class="btn btn-primary btn-sm">
+            <PlusIcon class="h-4 w-4" />
+            Add Domain
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Add Domain Dialog -->
@@ -199,29 +169,35 @@
               enter="ease-out duration-300" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100"
               leave="ease-in duration-200" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-xl bg-surface p-6 shadow-xl transition-all">
-                <DialogTitle class="text-lg font-semibold text-text mb-4">Add Domain</DialogTitle>
+              <DialogPanel class="set-scope w-full max-w-md transform overflow-hidden rounded-xl p-6 shadow-xl transition-all" style="background: var(--card); border: 1px solid var(--line)">
+                <DialogTitle class="text-lg font-semibold mb-4" style="color: var(--fg)">Add Domain</DialogTitle>
                 <div class="space-y-4">
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Base Domain</label>
+                    <label class="fl">Base Domain</label>
                     <input
                       v-model="newDomain.base_domain"
                       type="text"
                       placeholder="vpn.privycs.com"
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                      class="inp mono"
                     />
-                    <p class="mt-1 text-xs text-text-secondary">Wildcard certificate will be generated for *.{{ newDomain.base_domain || 'example.com' }}</p>
+                    <p class="fh">Wildcard certificate will be generated for *.{{ newDomain.base_domain || 'example.com' }}</p>
                   </div>
-                  <AppSwitch v-model="newDomain.auto_renew" label="Auto-renew certificate" />
+                  <div class="setrow">
+                    <div class="t">
+                      <b>Auto-renew certificate</b>
+                    </div>
+                    <AppSwitch v-model="newDomain.auto_renew" size="md" />
+                  </div>
                 </div>
-                <div class="mt-6 flex justify-end space-x-3">
-                  <button @click="showAddDomain = false" class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text transition-colors">
+                <div class="btnbar" style="margin-top:24px">
+                  <span class="sp"></span>
+                  <button @click="showAddDomain = false" class="btn btn-ghost btn-sm">
                     Cancel
                   </button>
                   <button
                     @click="handleCreateDomain"
                     :disabled="!newDomain.base_domain || saving"
-                    class="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
+                    class="btn btn-primary btn-sm"
                   >
                     {{ saving ? 'Creating...' : 'Create Domain' }}
                   </button>
@@ -248,20 +224,18 @@
               enter="ease-out duration-300" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100"
               leave="ease-in duration-200" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-xl bg-surface p-6 shadow-xl transition-all">
-                <DialogTitle class="text-lg font-semibold text-text mb-2">Delete Domain</DialogTitle>
-                <p class="text-sm text-text-secondary">
-                  Are you sure you want to delete <strong>{{ domainToDelete?.base_domain }}</strong>?
+              <DialogPanel class="set-scope w-full max-w-md transform overflow-hidden rounded-xl p-6 shadow-xl transition-all" style="background: var(--card); border: 1px solid var(--line)">
+                <DialogTitle class="text-lg font-semibold mb-2" style="color: var(--fg)">Delete Domain</DialogTitle>
+                <p class="txt" style="color: var(--fg-3)">
+                  Are you sure you want to delete <strong style="color: var(--fg)">{{ domainToDelete?.base_domain }}</strong>?
                   This will also delete all associated resources.
                 </p>
-                <div class="mt-6 flex justify-end space-x-3">
-                  <button @click="showDeleteConfirm = false" class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text transition-colors">
+                <div class="btnbar" style="margin-top:24px">
+                  <span class="sp"></span>
+                  <button @click="showDeleteConfirm = false" class="btn btn-ghost btn-sm">
                     Cancel
                   </button>
-                  <button
-                    @click="handleDeleteDomain"
-                    class="px-4 py-2 bg-error-600 hover:bg-error-700 text-white text-sm font-medium rounded-lg transition-colors"
-                  >
+                  <button @click="handleDeleteDomain" class="btn btn-danger btn-sm">
                     Delete
                   </button>
                 </div>

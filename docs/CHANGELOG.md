@@ -4,7 +4,39 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.209 (2026-06-17) -- Current Release
+## v0.9.3.217 (2026-06-17) -- Current Release
+
+### Settings, User Settings and all dialogs migrated to the console design system
+
+Completes the settings redesign begun in v0.9.3.209 and extends it across the
+application:
+
+- All remaining /settings pages rebuilt on the console design system: System
+  Config, System Updates, Email, DNS, NAT Traversal, Data Retention, DB
+  Maintenance, Disk Cleanup, Log Rotation, Tools, Web Access, Digital Twin
+  Autosync and Compliance Reporting -- console cards, Headless-UI dropdowns
+  instead of native selects (no clipped dropdowns), and consistent form controls
+  and tables.
+- /user-settings rebuilt to match: a left settings rail plus the Profile,
+  Security, Preferences, Notifications and API Keys tabs on the same cards,
+  controls and dialogs.
+- Settings search now searches inside the pages, not just the menu labels. An
+  in-page phrase index is built automatically at build time from each page's
+  field labels, section titles and placeholders; matched settings appear as
+  sub-entries, and clicking one opens the page and highlights the setting. The
+  search term is preserved when opening a result.
+- All remaining dialogs and embedded panels migrated, app-wide: the shared
+  confirmation dialog, the timezone picker, the chart-theme selector, the
+  passkey manager, the data-retention policy/aggregation/snapshot dialogs, and
+  the notification-threshold, Telegram and storage-history panels.
+- Typography is now driven entirely by the design system; the settings views no
+  longer carry hardcoded font sizes.
+
+Frontend only; no backend, API or behaviour changes.
+
+---
+
+## v0.9.3.209 (2026-06-17)
 
 ### Settings redesigned on the console design system (foundation + Security + Email)
 
