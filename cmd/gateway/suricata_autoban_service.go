@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -209,6 +210,31 @@ func (s *SuricataAutoBanService) ProcessAlert(ctx context.Context, alert *Surica
 // BAN DECISION LOGIC
 // ============================================================================
 
+const (
+	// Suricata reserves SID range 2200000-2299999 for its built-in ENGINE events:
+	// decoder-events, stream-events and app-layer-events. These are protocol/stream
+	// anomalies (e.g. SID 2210008 SYN-resend-different-seq, 2210044 invalid TCP
+	// timestamp, 2221028 HTTP host header invalid), NOT attack signatures. They
+	// false-positive heavily on legitimate mobile / IPv6 / asymmetric traffic, so
+	// auto-banning on them locks out real users (a single anomalous packet -> 48h
+	// ban of a whole source). They must stay alert-only. Real threat signatures
+	// (ET / CINS / Dshield, SIDs outside this range) still auto-ban normally.
+	suricataEngineEventSIDMin = 2200000
+	suricataEngineEventSIDMax = 2299999
+)
+
+// isSuricataEngineEvent reports whether an alert is a Suricata built-in engine
+// event (decoder/stream/app-layer protocol anomaly) rather than a real threat
+// signature. Such events must never trigger an auto-ban; they remain visible as
+// alerts. Identified by the reserved SID range, with the "SURICATA " signature
+// prefix as a belt-and-suspenders fallback (ET rules are prefixed "ET ").
+func isSuricataEngineEvent(alert *SuricataAlertEvent) bool {
+	if alert.SignatureID >= suricataEngineEventSIDMin && alert.SignatureID <= suricataEngineEventSIDMax {
+		return true
+	}
+	return strings.HasPrefix(strings.ToUpper(strings.TrimSpace(alert.Signature)), "SURICATA ")
+}
+
 // ShouldTriggerAutoBan evaluates whether a Suricata alert should trigger an
 // automatic IP ban based on agent configuration.
 //
@@ -228,6 +254,14 @@ func (s *SuricataAutoBanService) ShouldTriggerAutoBan(alert *SuricataAlertEvent,
 	// Check 1: Auto-ban must be enabled
 	if !config.AutoBanEnabled {
 		return false, "auto-ban disabled globally"
+	}
+
+	// Check 1.5: Never auto-ban on Suricata engine events (decoder/stream/app-layer
+	// protocol anomalies). They are noise, not attacks, and false-positive on
+	// legitimate mobile/IPv6 traffic -- a single anomalous packet must not lock a
+	// user out. The alert is still recorded and broadcast; only the ban is suppressed.
+	if isSuricataEngineEvent(alert) {
+		return false, fmt.Sprintf("Suricata engine event (SID %d, %q) is alert-only -- ban suppressed", alert.SignatureID, alert.Signature)
 	}
 
 	// Check 2: Severity-based filter

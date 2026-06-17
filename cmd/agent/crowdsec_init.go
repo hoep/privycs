@@ -18,6 +18,10 @@ func (w *WebSocketAgent) ensureCrowdSecInfrastructure() {
 		return
 	}
 
+	// Keep CrowdSec a pure BOUNCER for Suricata: disable any native eve.json acquis
+	// so CrowdSec does not independently detect+ban on Suricata alerts.
+	disableCrowdSecSuricataAcquis()
+
 	// Check if bouncer is in ipset mode
 	if !isCrowdSecIPSetMode() {
 		logger.Debug("CrowdSec bouncer not in ipset mode, skipping infrastructure check")
@@ -39,6 +43,46 @@ func (w *WebSocketAgent) ensureCrowdSecInfrastructure() {
 	ensureIPTablesRule("ip6tables", "crowdsec6-blacklists")
 
 	logger.Info("CrowdSec ipset infrastructure verified/created")
+}
+
+// crowdsecSuricataAcquisPath is the cscli-setup-generated datasource that makes
+// CrowdSec read Suricata's eve.json directly.
+const crowdsecSuricataAcquisPath = "/etc/crowdsec/acquis.d/setup.suricata.yaml"
+
+// disableCrowdSecSuricataAcquis keeps CrowdSec a pure BOUNCER for Suricata.
+//
+// CrowdSec must NOT read Suricata's eve.json itself. The crowdsec-native
+// `crowdsecurity/suricata` collection (parser suricata-logs + scenario
+// suricata-alerts) bans on EVERY Suricata alert -- including ENGINE events
+// (decoder/stream/app-layer protocol anomalies, SID 2200000-2299999) that
+// legitimate mobile / IPv6 / asymmetric traffic triggers constantly. That second,
+// non-Privycs "brain" locks out real users (a single anomalous packet -> 48h ban)
+// and bypasses the Privycs gateway auto-ban policy entirely. Detection + policy
+// belong to the documented path: Suricata(sensor) -> Privycs gateway(policy) ->
+// CrowdSec(bouncer).
+//
+// A `cscli setup` run (manual or via packaging) auto-detects Suricata and (re)writes
+// the acquis, re-enabling that second brain. Disabling it here -- on every agent
+// start, on every host -- makes the decommission systemic and self-healing.
+// Idempotent: a no-op once the acquis is gone.
+func disableCrowdSecSuricataAcquis() {
+	// `test -f` via execCommand (auto-sudo) reliably detects the (root-owned) file.
+	if execCommand("test", "-f", crowdsecSuricataAcquisPath).Run() != nil {
+		return // acquis absent -> CrowdSec is already bouncer-only for Suricata
+	}
+
+	logger.Info("CrowdSec: disabling native Suricata acquis (%s) -- CrowdSec stays a bouncer; Suricata->gateway owns detection/policy", crowdsecSuricataAcquisPath)
+	if out, err := execCommand("mv", "-f", crowdsecSuricataAcquisPath, crowdsecSuricataAcquisPath+".disabled").CombinedOutput(); err != nil {
+		logger.Error("CrowdSec: failed to disable Suricata acquis: %v - %s", err, string(out))
+		return
+	}
+
+	// Reload CrowdSec so it drops the eve.json datasource immediately.
+	if out, err := execCommand("systemctl", "restart", "crowdsec").CombinedOutput(); err != nil {
+		logger.Error("CrowdSec: disabled Suricata acquis but failed to restart crowdsec: %v - %s", err, string(out))
+		return
+	}
+	logger.Info("CrowdSec: native Suricata acquis disabled and crowdsec restarted (bouncer-only)")
 }
 
 // isCrowdSecInstalled checks if CrowdSec is installed

@@ -4,7 +4,30 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.200 (2026-06-16) -- Current Release
+## v0.9.3.201 (2026-06-17) -- Current Release
+
+### Fix: Suricata engine events no longer auto-ban legitimate mobile/IPv6 clients
+
+Suricata built-in engine events -- decoder, stream and app-layer protocol
+anomalies (signature IDs 2200000-2299999, e.g. "STREAM 3way handshake SYN resend",
+"STREAM packet with invalid timestamp") -- are protocol noise, not attacks. They
+false-positive heavily on legitimate mobile, IPv6 and asymmetric traffic, where a
+single anomalous packet could trigger a multi-hour ban of the source and lock real
+users out of the server. Two independent ban paths fed on these events; both are
+fixed:
+
+- The gateway auto-ban engine now treats Suricata engine events as alert-only and
+  never bans on them. Real threat signatures (ET / ETPRO / CINS / Dshield, IDs
+  outside that range) still auto-ban normally.
+- CrowdSec is restored to a pure bouncer for Suricata: the agent idempotently
+  disables the native CrowdSec Suricata log acquisition on every start (and keeps
+  it disabled), so detection and ban policy live solely in the documented path
+  Suricata (sensor) to gateway (policy) to CrowdSec (enforcement). The community
+  blocklist and the non-Suricata scenarios are unaffected.
+
+---
+
+## v0.9.3.200 (2026-06-16)
 
 ### Site-to-Site links to external routers and FRITZ!Box
 

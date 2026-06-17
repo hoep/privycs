@@ -103,6 +103,53 @@ func TestSuricataAutoBanService_ShouldTriggerAutoBan(t *testing.T) {
 			},
 			expectedBan: true,
 		},
+		{
+			// Suricata STREAM engine event (SID in 2200000-2299999): protocol noise,
+			// must be alert-only even when its severity is enabled for auto-ban.
+			name: "Medium STREAM engine event is suppressed (by SID range)",
+			alert: &SuricataAlertEvent{
+				Severity:    "medium",
+				SignatureID: 2210044,
+				Signature:   "SURICATA STREAM Packet with invalid timestamp",
+			},
+			config: &SuricataConfig{
+				AutoBanEnabled:    true,
+				AutoBanMedium:     true,
+				AutoBanCategories: "[]",
+			},
+			expectedBan: false,
+		},
+		{
+			// Fallback path: engine event recognised by the "SURICATA " signature
+			// prefix even if the SID is missing/out of range.
+			name: "Engine event suppressed by SURICATA signature prefix",
+			alert: &SuricataAlertEvent{
+				Severity:  "high",
+				Signature: "SURICATA HTTP Host header invalid",
+			},
+			config: &SuricataConfig{
+				AutoBanEnabled:    true,
+				AutoBanHigh:       true,
+				AutoBanCategories: "[]",
+			},
+			expectedBan: false,
+		},
+		{
+			// Real threat signature (ET/Dshield, SID outside the engine range) must
+			// still auto-ban -- the suppression is surgical, not a blanket off-switch.
+			name: "Real ET threat signature still bans",
+			alert: &SuricataAlertEvent{
+				Severity:    "high",
+				SignatureID: 2402000,
+				Signature:   "ET DROP Dshield Block Listed Source group 1",
+			},
+			config: &SuricataConfig{
+				AutoBanEnabled:    true,
+				AutoBanHigh:       true,
+				AutoBanCategories: "[]",
+			},
+			expectedBan: true,
+		},
 	}
 
 	for _, tt := range tests {
