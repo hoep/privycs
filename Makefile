@@ -36,7 +36,7 @@ $(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
 		          -X main.agentSigningPubKeyHex=$(AGENT_SIGNING_PUBKEY)" \
 		-o $(BIN_DIR)/agent cmd/agent/*.go
 	@echo "$(VERSION)" > .version-agent
-	@if [ -d /var/www/privycs/downloads ]; then sudo cp -f $(BIN_DIR)/agent /var/www/privycs/downloads/privycs-agent-linux-amd64 2>/dev/null && cd /var/www/privycs/downloads && sudo sh -c 'sha256sum privycs-agent-linux-amd64 > privycs-agent-linux-amd64.sha256' && echo "Agent published to downloads" || true; fi
+	@if [ -d /var/www/privycs/downloads ]; then A=$$(go env GOHOSTARCH); sudo cp -f $(BIN_DIR)/agent /var/www/privycs/downloads/privycs-agent-linux-$$A 2>/dev/null && cd /var/www/privycs/downloads && sudo sh -c "sha256sum privycs-agent-linux-$$A > privycs-agent-linux-$$A.sha256" && echo "Agent published to downloads ($$A)" || true; fi
 
 gateway: $(BIN_DIR)/gateway ## Build gateway binary (HTTP + WebSocket hub)
 $(BIN_DIR)/gateway: cmd/gateway/main.go $(GO_FILES)
@@ -47,7 +47,39 @@ $(BIN_DIR)/gateway: cmd/gateway/main.go $(GO_FILES)
 	$(eval BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ))
 	@echo "Building gateway v$(VERSION) (HTTP + WebSocket hub) - Build #$(BUILD_NUMBER)..."
 	@go build -ldflags "-X github.com/hoep/privycs/internal/version.Version=$(VERSION) -X github.com/hoep/privycs/internal/version.BuildNumber=$(BUILD_NUMBER) -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" -o $(BIN_DIR)/gateway ./cmd/gateway/
-	@if [ -d /var/www/privycs/downloads ]; then sudo cp -f $(BIN_DIR)/gateway /var/www/privycs/downloads/privycs-gateway-linux-amd64 2>/dev/null && cd /var/www/privycs/downloads && sudo sh -c 'sha256sum privycs-gateway-linux-amd64 > privycs-gateway-linux-amd64.sha256' && echo "Gateway published to downloads" || true; fi
+	@if [ -d /var/www/privycs/downloads ]; then A=$$(go env GOHOSTARCH); sudo cp -f $(BIN_DIR)/gateway /var/www/privycs/downloads/privycs-gateway-linux-$$A 2>/dev/null && cd /var/www/privycs/downloads && sudo sh -c "sha256sum privycs-gateway-linux-$$A > privycs-gateway-linux-$$A.sha256" && echo "Gateway published to downloads ($$A)" || true; fi
+
+SERVER_PLATFORMS := linux/amd64 linux/arm64
+
+publish-server-multiarch: ## Cross-build + publish agent & gateway for amd64 AND arm64 (the raw binaries install.sh + self-update use)
+	@mkdir -p $(BIN_DIR)
+	$(eval VERSION := $(shell grep '"version"' frontend/package.json | head -1 | sed 's/.*"version": "\(.*\)".*/\1/'))
+	$(eval GIT_COMMIT := $(shell git rev-parse HEAD 2>/dev/null || echo "unknown"))
+	$(eval BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ))
+	$(eval AGENT_BUILD := $(shell cat .build-number-agent 2>/dev/null || echo 0))
+	$(eval GW_BUILD := $(shell cat .build-number-gateway 2>/dev/null || echo 0))
+	$(eval AGENT_SIGNING_PUBKEY := $(shell test -f /etc/privycs/agent_signing_pub.key && tr -d '[:space:]' < /etc/privycs/agent_signing_pub.key || true))
+	@echo "Cross-building agent + gateway v$(VERSION) for: $(SERVER_PLATFORMS)"
+	@for platform in $(SERVER_PLATFORMS); do \
+		arch=$$(echo $$platform | cut -d/ -f2); \
+		echo "  agent   linux/$$arch"; \
+		CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go build \
+			-ldflags "-X github.com/hoep/privycs/internal/version.Version=$(VERSION) -X github.com/hoep/privycs/internal/version.BuildNumber=$(AGENT_BUILD) -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME) -X main.agentSigningPubKeyHex=$(AGENT_SIGNING_PUBKEY)" \
+			-o $(BIN_DIR)/privycs-agent-linux-$$arch ./cmd/agent/ || exit 1; \
+		echo "  gateway linux/$$arch"; \
+		CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go build \
+			-ldflags "-X github.com/hoep/privycs/internal/version.Version=$(VERSION) -X github.com/hoep/privycs/internal/version.BuildNumber=$(GW_BUILD) -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" \
+			-o $(BIN_DIR)/privycs-gateway-linux-$$arch ./cmd/gateway/ || exit 1; \
+		if [ -d /var/www/privycs/downloads ]; then \
+			sudo cp -f $(BIN_DIR)/privycs-agent-linux-$$arch /var/www/privycs/downloads/privycs-agent-linux-$$arch; \
+			sudo cp -f $(BIN_DIR)/privycs-gateway-linux-$$arch /var/www/privycs/downloads/privycs-gateway-linux-$$arch; \
+			(cd /var/www/privycs/downloads && \
+				sudo sh -c "sha256sum privycs-agent-linux-$$arch > privycs-agent-linux-$$arch.sha256" && \
+				sudo sh -c "sha256sum privycs-gateway-linux-$$arch > privycs-gateway-linux-$$arch.sha256" && \
+				sudo chown www-data:www-data privycs-agent-linux-$$arch privycs-agent-linux-$$arch.sha256 privycs-gateway-linux-$$arch privycs-gateway-linux-$$arch.sha256); \
+		fi; \
+	done
+	@echo "Published agent + gateway for: $(SERVER_PLATFORMS)"
 
 doh-proxy: $(BIN_DIR)/doh-proxy ## Build DoH proxy binary (DNS-over-HTTPS for iOS domain routing)
 $(BIN_DIR)/doh-proxy: cmd/doh-proxy/main.go

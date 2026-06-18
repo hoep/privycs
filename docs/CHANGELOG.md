@@ -4,7 +4,27 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.2 (2026-06-18) -- Current Release
+## v0.9.4.3 (2026-06-18) -- Current Release
+
+### ARM64 (aarch64) support for the gateway and agent
+
+- The gateway and agent now build, publish and run on arm64 (aarch64) in addition
+  to amd64. Both are pure-Go static binaries; `make publish-server-multiarch`
+  cross-builds and publishes privycs-{agent,gateway}-linux-{amd64,arm64}.
+- Fixed an architecture correctness bug: the namespace-checker subprocess used a
+  hardcoded amd64 `setns` syscall number (308). It now uses the architecture-correct
+  number via `unix.SYS_SETNS`, so shielded-client / overlay connectivity checks work
+  on arm64 (308 on amd64, 268 on arm64).
+- Agent self-update, auto-update, version-check and binary-download now serve the
+  binary matching each agent's reported architecture, with the checksum and Ed25519
+  signature computed over that same file — so arm64 agents self-update correctly and
+  amd64 behaviour is unchanged.
+- The agent rollout flow (web-UI enrollment command -> install script -> gateway
+  download) serves the arm64 agent to arm64 hosts; the install/enrollment scripts
+  already detected the architecture.
+- The CrowdSec RHEL repository URL is now architecture-aware (no hardcoded x86_64).
+
+## v0.9.4.2 (2026-06-18)
 
 ### Site-to-site topology rework, multi-link selector, rename-safe status/traffic, and route failover
 

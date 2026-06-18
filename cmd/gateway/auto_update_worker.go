@@ -54,6 +54,7 @@ package main
 
 import (
 	"context"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -282,9 +283,13 @@ func (w *AutoUpdateWorker) runRollout(trigger string, forceEnabled bool) {
 // `timeout` for the agent to report state=complete or state=failed. Returns
 // true on complete, false on failed/timeout.
 func (w *AutoUpdateWorker) pushAndWait(agent *AgentConnection, timeout time.Duration) bool {
-	checksum, fileSize, err := w.gateway.getAgentBinaryChecksum()
+	arch := w.gateway.getAgentArch(agent.ID)
+	if arch == "" {
+		arch = normalizeGoArch(runtime.GOARCH)
+	}
+	checksum, fileSize, err := w.gateway.getAgentBinaryChecksum(arch)
 	if err != nil {
-		logger.Error("[AutoUpdate] cannot prepare binary for %s: %v", agent.ID, err)
+		logger.Error("[AutoUpdate] cannot prepare binary for %s (arch %s): %v", agent.ID, arch, err)
 		return false
 	}
 	localVersion, localBuild := w.gateway.getLocalAgentVersion()
@@ -297,8 +302,8 @@ func (w *AutoUpdateWorker) pushAndWait(agent *AgentConnection, timeout time.Dura
 			"gateway_version": localVersion,
 			"gateway_build":   localBuild,
 			"checksum":        "sha256:" + checksum,
-			"signature":       w.gateway.getAgentBinarySignature(checksum),
-			"download_url":    "/downloads/privycs-agent-amd64",
+			"signature":       w.gateway.getAgentBinarySignature(checksum, arch),
+			"download_url":    "/downloads/privycs-agent-" + arch,
 			"file_size":       fileSize,
 		},
 	}

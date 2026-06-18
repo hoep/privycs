@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -81,14 +83,63 @@ func (g *Gateway) getLocalAgentVersion() (string, string) {
 	return agentVersion, agentBuild
 }
 
-// getAgentBinaryChecksum returns the SHA256 checksum and file size of the agent binary.
-// Results are cached and invalidated when the file modification time changes.
-func (g *Gateway) getAgentBinaryChecksum() (string, int64, error) {
-	execPath, err := os.Executable()
-	if err != nil {
-		return "", 0, fmt.Errorf("failed to determine executable path: %w", err)
+// agentDownloadsDir is where the cross-built agent binaries are published
+// (privycs-agent-linux-<arch>); the gateway serves/signs the arch-matching one.
+const agentDownloadsDir = "/var/www/privycs/downloads"
+
+// normalizeGoArch maps common architecture spellings to Go's GOARCH vocabulary.
+func normalizeGoArch(a string) string {
+	switch strings.ToLower(strings.TrimSpace(a)) {
+	case "amd64", "x86_64", "x64":
+		return "amd64"
+	case "arm64", "aarch64":
+		return "arm64"
+	default:
+		return ""
 	}
-	agentPath := filepath.Join(filepath.Dir(execPath), "agent")
+}
+
+// agentBinaryPathForArch returns the path to the agent binary for the given GOARCH.
+// It prefers the cross-built binary published to the downloads dir; if that is
+// missing (or arch is unknown) it falls back to the gateway's co-located agent
+// binary -- correct when that arch matches the gateway's own. Serve, checksum and
+// signature all go through here so the three always describe the SAME file.
+func (g *Gateway) agentBinaryPathForArch(arch string) string {
+	if a := normalizeGoArch(arch); a != "" {
+		p := filepath.Join(agentDownloadsDir, "privycs-agent-linux-"+a)
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	if execPath, err := os.Executable(); err == nil {
+		return filepath.Join(filepath.Dir(execPath), "agent")
+	}
+	return ""
+}
+
+// getAgentArch returns the agent's most-recently reported GOARCH (amd64/arm64),
+// or "" if unknown — then the caller falls back to the gateway's own arch.
+func (g *Gateway) getAgentArch(agentID string) string {
+	if agentID == "" || agentID == "unknown" {
+		return ""
+	}
+	var arch sql.NullString
+	_ = g.dbManager.GetDB().QueryRow(
+		`SELECT system_architecture FROM system_metrics_1min
+		 WHERE agent_id = $1 AND COALESCE(system_architecture,'') <> ''
+		 ORDER BY time DESC LIMIT 1`, agentID).Scan(&arch)
+	return normalizeGoArch(arch.String)
+}
+
+// getAgentBinaryChecksum returns the SHA256 checksum and file size of the agent
+// binary for the given GOARCH ("" = the gateway's own). Results are cached and
+// invalidated when the resolved file's modification time/size changes (so switching
+// arch simply recomputes — correct, just not cached across arches).
+func (g *Gateway) getAgentBinaryChecksum(arch string) (string, int64, error) {
+	agentPath := g.agentBinaryPathForArch(arch)
+	if agentPath == "" {
+		return "", 0, fmt.Errorf("failed to resolve agent binary path")
+	}
 
 	info, err := os.Stat(agentPath)
 	if err != nil {
@@ -131,12 +182,11 @@ func (g *Gateway) getAgentBinaryChecksum() (string, int64, error) {
 // caches by checksum so the binary is only ever signed once per build.
 // Plan 0.4 transition-mode addition: agents verify-and-log; absence here
 // is benign for older agents that ignore an unknown field.
-func (g *Gateway) getAgentBinarySignature(checksumHex string) string {
-	execPath, err := os.Executable()
-	if err != nil {
+func (g *Gateway) getAgentBinarySignature(checksumHex, arch string) string {
+	agentPath := g.agentBinaryPathForArch(arch)
+	if agentPath == "" {
 		return ""
 	}
-	agentPath := filepath.Join(filepath.Dir(execPath), "agent")
 	return agentSigningSvc.SignBinaryAt(checksumHex, agentPath)
 }
 
@@ -168,9 +218,19 @@ func (g *Gateway) handleAgentVersionCheck(w http.ResponseWriter, r *http.Request
 	// Same version with different build = recompiled binary that needs updating.
 	updateAvailable := agentVersion != localVersion || agentBuild != localBuild
 
-	checksum, fileSize, err := g.getAgentBinaryChecksum()
+	// Serve the binary matching the requesting agent's architecture: the agent may
+	// send ?arch=, else we use its last-reported arch, else the gateway's own.
+	arch := normalizeGoArch(r.URL.Query().Get("arch"))
+	if arch == "" {
+		arch = g.getAgentArch(agentID)
+	}
+	if arch == "" {
+		arch = normalizeGoArch(runtime.GOARCH)
+	}
+
+	checksum, fileSize, err := g.getAgentBinaryChecksum(arch)
 	if err != nil {
-		logger.Warning("Failed to compute agent binary checksum for version-check (agent %s): %v", agentID, err)
+		logger.Warning("Failed to compute agent binary checksum for version-check (agent %s, arch %s): %v", agentID, arch, err)
 		// Still return version info, just without checksum
 		checksum = ""
 		fileSize = 0
@@ -183,8 +243,8 @@ func (g *Gateway) handleAgentVersionCheck(w http.ResponseWriter, r *http.Request
 		"agent_version":    agentVersion,
 		"agent_build":      agentBuild,
 		"checksum":         "sha256:" + checksum,
-		"signature":        g.getAgentBinarySignature(checksum),
-		"download_url":     "/downloads/privycs-agent-amd64",
+		"signature":        g.getAgentBinarySignature(checksum, arch),
+		"download_url":     "/downloads/privycs-agent-" + arch,
 		"file_size":        fileSize,
 	}
 
@@ -237,9 +297,13 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 		return
 	}
 
-	checksum, fileSize, err := g.getAgentBinaryChecksum()
+	arch := g.getAgentArch(agentID)
+	if arch == "" {
+		arch = normalizeGoArch(runtime.GOARCH)
+	}
+	checksum, fileSize, err := g.getAgentBinaryChecksum(arch)
 	if err != nil {
-		logger.Error("Failed to compute agent binary checksum: %v", err)
+		logger.Error("Failed to compute agent binary checksum (arch %s): %v", arch, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to prepare update: agent binary not available", nil)
 		return
 	}
@@ -255,8 +319,8 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 			"gateway_version": localVersion,
 			"gateway_build":   localBuild,
 			"checksum":        "sha256:" + checksum,
-			"signature":       g.getAgentBinarySignature(checksum),
-			"download_url":    "/downloads/privycs-agent-amd64",
+			"signature":       g.getAgentBinarySignature(checksum, arch),
+			"download_url":    "/downloads/privycs-agent-" + arch,
 			"file_size":       fileSize,
 		},
 	}
@@ -294,13 +358,8 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 // handleTriggerBulkAgentBinaryUpdate handles POST /api/v1/admin/agents/binary-update.
 // Triggers binary update for all connected agents that have an outdated version.
 func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *http.Request) {
-	checksum, fileSize, err := g.getAgentBinaryChecksum()
-	if err != nil {
-		logger.Error("Failed to compute agent binary checksum for bulk update: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to prepare update: agent binary not available", nil)
-		return
-	}
-
+	// Checksum/signature/download_url are computed PER AGENT below, since a mixed-arch
+	// fleet needs each agent to receive the binary matching its own architecture.
 	localVersion, localBuild := g.getLocalAgentVersion()
 
 	g.agentsMutex.RLock()
@@ -341,6 +400,21 @@ func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *h
 			continue
 		}
 
+		arch := g.getAgentArch(agent.ID)
+		if arch == "" {
+			arch = normalizeGoArch(runtime.GOARCH)
+		}
+		checksum, fileSize, cerr := g.getAgentBinaryChecksum(arch)
+		if cerr != nil {
+			results = append(results, map[string]interface{}{
+				"agent_id": agent.ID,
+				"status":   "skipped",
+				"reason":   "agent binary not available for arch " + arch,
+			})
+			skipped++
+			continue
+		}
+
 		commandID := uuid.New().String()
 		updateMsg := GatewayMessage{
 			Type:      "agent_binary_update",
@@ -350,8 +424,8 @@ func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *h
 				"gateway_version": localVersion,
 				"gateway_build":   localBuild,
 				"checksum":        "sha256:" + checksum,
-				"signature":       g.getAgentBinarySignature(checksum),
-				"download_url":    "/downloads/privycs-agent-amd64",
+				"signature":       g.getAgentBinarySignature(checksum, arch),
+				"download_url":    "/downloads/privycs-agent-" + arch,
 				"file_size":       fileSize,
 			},
 		}

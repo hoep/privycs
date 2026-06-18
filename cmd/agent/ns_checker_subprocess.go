@@ -11,10 +11,11 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 const (
-	sysSetns     = 308        // SYS_SETNS on amd64 Linux
 	cloneNewnet  = 0x40000000 // CLONE_NEWNET
 	nsMaxWorkers = 30         // max concurrent namespace checks
 )
@@ -199,7 +200,9 @@ func nsCheckNamespace(namespace, address string, timeout time.Duration) (bool, f
 }
 
 func nsSetns(fd int) error {
-	_, _, errno := syscall.RawSyscall(sysSetns, uintptr(fd), uintptr(cloneNewnet), 0)
+	// unix.SYS_SETNS is the architecture-correct syscall number (308 on amd64,
+	// 268 on arm64, ...), so the same binary works across architectures.
+	_, _, errno := syscall.RawSyscall(unix.SYS_SETNS, uintptr(fd), uintptr(cloneNewnet), 0)
 	if errno != 0 {
 		return fmt.Errorf("setns: %v", errno)
 	}

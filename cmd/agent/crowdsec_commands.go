@@ -904,8 +904,14 @@ func installCrowdSecRedHat() error {
 		return fmt.Errorf("failed to install yum-utils: %v - %s", err, string(output))
 	}
 
-	// Step 2: Add CrowdSec repo
-	cmd = execCommand("yum-config-manager", "--add-repo", "https://packagecloud.io/crowdsec/crowdsec/el/8/x86_64")
+	// Step 2: Add CrowdSec repo (architecture-aware: x86_64 / aarch64, never hardcoded)
+	rpmArch := "x86_64"
+	if out, e := execCommand("uname", "-m").CombinedOutput(); e == nil {
+		if a := strings.TrimSpace(string(out)); a != "" {
+			rpmArch = a
+		}
+	}
+	cmd = execCommand("yum-config-manager", "--add-repo", "https://packagecloud.io/crowdsec/crowdsec/el/8/"+rpmArch)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to add CrowdSec repo: %v - %s", err, string(output))
 	}
