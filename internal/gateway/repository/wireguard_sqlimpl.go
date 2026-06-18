@@ -55,6 +55,22 @@ func (r *WireGuardSQL) DeleteOverlayInterfaceByName(ctx context.Context, name st
 	)
 }
 
+// GetInterfaceIDByNameAndAgent returns the id of the wireguard interface with the
+// given name on the given agent (0 if none). Used to reap interface records
+// orphaned by a deploy that failed before the owning link recorded its
+// site_*_interface_id, so an id-based delete would otherwise miss them.
+func (r *WireGuardSQL) GetInterfaceIDByNameAndAgent(ctx context.Context, name, agentID string) (int, error) {
+	var id int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT id FROM wireguard_interfaces WHERE interface_name = $1 AND agent_id = $2 LIMIT 1`,
+		name, agentID,
+	).Scan(&id)
+	if err == sql.ErrNoRows {
+		return 0, nil
+	}
+	return id, err
+}
+
 // SetPeerCountryCode migrated from cmd/gateway/connect_enrollment_api.go.
 // SQL preserved verbatim.
 func (r *WireGuardSQL) SetPeerCountryCode(ctx context.Context, peerID int, countryCode string) error {

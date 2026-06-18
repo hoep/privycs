@@ -190,12 +190,15 @@
             <span class="hubtag">GATEWAY HUB</span>
           </div>
 
-          <!-- Spoke nodes -->
+          <!-- Spoke nodes (click opens the edit dialog of the link to this site) -->
           <div
             v-for="spoke in topology.spokes"
             :key="'node-' + spoke.agentId"
             class="tnode"
+            :class="{ 'tnode-click': !!linkForNode(spoke) }"
             :style="`left:${spoke.pctX}%;top:${spoke.pctY}%`"
+            :title="linkForNode(spoke) ? `Edit ${linkForNode(spoke)?.link_name}` : ''"
+            @click="editLinkForNode(spoke)"
           >
             <div class="nb">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -421,6 +424,11 @@
             <!-- Actions -->
             <td>
               <div class="lact">
+                <button v-if="externalSide(link)" @click="downloadLinkConfig(link)" title="Download device config">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>
+                  </svg>
+                </button>
                 <button @click="openEdit(link)" title="Edit">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <path d="M4 20h4L18 10l-4-4L4 16z"/>
@@ -840,6 +848,39 @@ const confirmDelete = (link: SiteToSiteLink) => {
   deleteConfirmOpen.value = true
 }
 
+// The external device side is the one without a Privycs agent id. Its generated
+// .conf (generate-mode links) can be re-downloaded any time from here.
+const externalSide = (link: SiteToSiteLink): '' | 'a' | 'b' =>
+  !link.site_a_agent_id ? 'a' : (!link.site_b_agent_id ? 'b' : '')
+
+const downloadLinkConfig = async (link: SiteToSiteLink) => {
+  const side = externalSide(link)
+  if (!side) return
+  try {
+    const token = localStorage.getItem('auth-token')
+    const res = await fetch(`/api/v1/site-to-site/links/${link.id}/config/${side}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
+    })
+    if (!res.ok) {
+      let reason = `HTTP ${res.status}`
+      try { const j = await res.json(); reason = j?.error || j?.message || reason } catch { /* not json */ }
+      toastError(`Cannot download config: ${reason}`)
+      return
+    }
+    const text = await res.text()
+    const blob = new Blob([text], { type: 'text/plain' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${(link.link_name || 'site-to-site').replace(/[^a-zA-Z0-9_-]/g, '_')}.conf`
+    a.click()
+    URL.revokeObjectURL(url)
+  } catch (e: any) {
+    toastError(e?.message || 'Download failed')
+  }
+}
+
 const executeDelete = async () => {
   deleteConfirmOpen.value = false
   const t = deleteTarget.value
@@ -935,6 +976,18 @@ const editFormValid = computed(() =>
   editForm.value.site_b.tunnel_address.trim() !== '' &&
   editTunnelAddressError.value === ''
 )
+
+// Resolve the (non-deleted) link a topology spoke node represents, so clicking
+// the node opens that link's edit dialog.
+const linkForNode = (node: TopoNode): SiteToSiteLink | undefined =>
+  links.value.find(l =>
+    l.status !== 'deleted' &&
+    (l.site_a_agent_id === node.agentId || l.site_b_agent_id === node.agentId))
+
+const editLinkForNode = (node: TopoNode) => {
+  const link = linkForNode(node)
+  if (link) openEdit(link)
+}
 
 const openEdit = (link: SiteToSiteLink) => {
   editTarget.value = link
@@ -1047,6 +1100,7 @@ defineExpose({ refresh: fetchLinks })
 .topo svg{position:absolute;inset:0;width:100%;height:100%}
 .tnode{position:absolute;transform:translate(-50%,-50%);text-align:center;cursor:pointer;z-index:3;transition:.2s}
 .tnode:hover{transform:translate(-50%,-50%) scale(1.05)}
+.tnode-click:hover .nb{border-color:var(--line-teal);box-shadow:0 0 0 4px rgba(0,205,171,.12)}
 .tnode .nb{width:64px;height:64px;border-radius:18px;margin:0 auto 9px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line-2);background:var(--surface-3);position:relative}
 .tnode.hub .nb{width:78px;height:78px;border-radius:22px;border-color:var(--line-teal);background:radial-gradient(circle at 50% 35%,rgba(0,205,171,.18),rgba(0,205,171,.04));box-shadow:0 0 0 6px rgba(0,205,171,.07),0 14px 40px -16px rgba(0,205,171,.6)}
 .tnode .nb svg{width:30px;height:30px;color:var(--fg-2)}

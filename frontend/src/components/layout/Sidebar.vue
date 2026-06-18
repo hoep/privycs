@@ -816,7 +816,7 @@ const navigationItems = computed(() => [
       },
       {
         name: 'Connect Clients',
-        to: '/vpn/connect-clients',
+        to: '/vpn/unified/connections/connect',
         icon: DevicePhoneMobileIcon,
         badge: connectClientCount.value > 0 ? connectClientCount.value.toString() : null,
       },

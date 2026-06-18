@@ -110,7 +110,10 @@ const handleCancel = () => {
 }
 </script>
 
-<style scoped>
+<!-- NOT scoped: the DialogPanel is teleported to <body> by Headless UI, so
+     component-scoped styles can fail to reach it. These classes are unique to
+     this modal, so global definitions are safe and apply reliably. -->
+<style>
 .ck-panel {
   background: var(--card);
   border: 1px solid var(--line);
@@ -123,6 +126,8 @@ const handleCancel = () => {
   display: flex;
   align-items: flex-start;
   gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
 }
 
 .ck-icon {
@@ -163,10 +168,19 @@ const handleCancel = () => {
 
 .kick {
   text-transform: uppercase;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .16em;
+  color: var(--teal);
 }
+.kick.danger { color: var(--danger-fg); }
 
 .ck-title {
   color: var(--fg);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .ck-message {

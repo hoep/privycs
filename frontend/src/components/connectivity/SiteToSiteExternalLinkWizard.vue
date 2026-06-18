@@ -165,10 +165,14 @@
                 <label class="block text-xs font-medium text-text-secondary mb-1">Configuration</label>
                 <div class="grid grid-cols-2 gap-1.5">
                   <template v-if="form.server === 'agent'">
+                    <!-- 'generate' mints a fresh device keypair + downloadable full .conf
+                         (fresh FRITZ!Box on an empty slot). 'manual' uses the device's OWN
+                         public key and yields a single downloadable [Peer] block to add to an
+                         existing FRITZ!Box (or other router) without a key conflict. -->
                     <button type="button" @click="form.direction = 'generate'"
                       :class="['py-1.5 rounded text-xs font-medium border transition-colors', form.direction === 'generate' ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300' : 'border-border text-text-secondary hover:bg-surface-tertiary']">Generate config</button>
                     <button type="button" @click="form.direction = 'manual'"
-                      :class="['py-1.5 rounded text-xs font-medium border transition-colors', form.direction === 'manual' ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300' : 'border-border text-text-secondary hover:bg-surface-tertiary']">I have a public key</button>
+                      :class="['py-1.5 rounded text-xs font-medium border transition-colors', form.direction === 'manual' ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300' : 'border-border text-text-secondary hover:bg-surface-tertiary']">{{ form.device_type === 'fritzbox' ? 'Add peer (box keeps key)' : 'I have a public key' }}</button>
                   </template>
                   <template v-else>
                     <button type="button" @click="form.direction = 'upload'"
@@ -213,9 +217,10 @@
                 serverHelpText="LAN networks reachable through the device that the agent should route there."
               />
 
-              <div v-if="form.device_type === 'fritzbox' && form.direction === 'generate'" class="rounded border border-border bg-surface p-2.5 text-[11px] text-text-secondary leading-relaxed">
+              <div v-if="form.device_type === 'fritzbox'" class="rounded border border-border bg-surface p-2.5 text-[11px] text-text-secondary leading-relaxed">
                 <p class="font-medium text-text mb-0.5">FRITZ!Box notes</p>
-                <p>The generated file is minimal (no DNS/MTU/Table/hooks) and uses the box LAN IP in Address — FRITZ!OS rewrites or rejects anything else. Behind CGNAT, keep the box as the CLIENT.</p>
+                <p v-if="form.direction === 'generate'"><b>Recommended for FRITZ!Box.</b> FRITZ!OS sets up site-to-site only by <b>importing a .conf</b> (Benutzerdefinierte Einrichtung) — it does NOT generate its own keys, it adopts the PrivateKey from the file. So: download this .conf, and on the box first <b>delete any existing WireGuard connection</b> (empty slot), then import — otherwise FRITZ!OS rejects it with "a key pair already exists". The .conf stays re-downloadable from the links list. Behind CGNAT keep the box as CLIENT.</p>
+                <p v-else>Note: the FRITZ!Box has <b>no manual peer entry</b> — it only imports a .conf and takes the keypair from that file. The public-key flow fits routers like pfSense/OpenWrt, not FRITZ!OS. For a FRITZ!Box use <b>Generate config</b> above.</p>
               </div>
             </div>
           </div>

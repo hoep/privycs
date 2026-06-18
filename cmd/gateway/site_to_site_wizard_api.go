@@ -417,6 +417,33 @@ type mixedSide struct {
 	isServer    bool // this side LISTENS (server); the other dials it
 }
 
+// peerHostFromTransit returns the OTHER usable host (/32) in an agent side's
+// transit prefix — the address an external peer occupies when it kept its own
+// keypair (manual/ingest mode) and so supplied no device address of its own.
+// Handles /31 (both addresses usable, RFC 3021) and wider prefixes (skips the
+// network + broadcast addresses).
+func peerHostFromTransit(agentCIDR string) (string, error) {
+	p, err := netip.ParsePrefix(strings.TrimSpace(agentCIDR))
+	if err != nil {
+		return "", fmt.Errorf("invalid transit CIDR %q: %w", agentCIDR, err)
+	}
+	agent := p.Addr()
+	masked := p.Masked()
+	var last netip.Addr
+	for a := masked.Addr(); p.Contains(a); a = a.Next() {
+		last = a
+	}
+	for a := masked.Addr(); p.Contains(a); a = a.Next() {
+		if p.Bits() <= 30 && (a == masked.Addr() || a == last) {
+			continue // skip network + broadcast on /30 and wider
+		}
+		if a != agent {
+			return a.String() + "/32", nil
+		}
+	}
+	return "", fmt.Errorf("no peer host available in transit %s", agentCIDR)
+}
+
 // peerLabel returns a stable name fragment for the remote peer of a mixed link.
 func peerLabel(peer mixedSide) string {
 	if peer.external {
@@ -529,6 +556,21 @@ func (h *SiteToSiteWizardHandler) deployQuickLinkMixed(linkID string, req quickL
 	if err != nil {
 		updateStatus("error", "Site B: "+err.Error())
 		return
+	}
+
+	// An external side in manual/ingest mode supplies no DeviceAddress, so its
+	// tunnel transit /32 was never derived. Without it the agent peer's AllowedIPs
+	// can come out empty, which `wg setconf` rejects ("Line unrecognized: AllowedIPs=").
+	// Derive it from the agent side's transit CIDR: the host the agent does not use.
+	if sideA.external && strings.TrimSpace(sideA.transitIP) == "" {
+		if ip, e := peerHostFromTransit(sideB.transitCIDR); e == nil {
+			sideA.transitIP = ip
+		}
+	}
+	if sideB.external && strings.TrimSpace(sideB.transitIP) == "" {
+		if ip, e := peerHostFromTransit(sideA.transitCIDR); e == nil {
+			sideB.transitIP = ip
+		}
 	}
 
 	ifaceIDA, err := h.applyMixedSide(ctx, linkID, ifaceName, req, sideA, sideB)
@@ -678,6 +720,11 @@ func (h *SiteToSiteWizardHandler) deployLinkSide(ctx context.Context, p linkSide
 		}
 	}
 	allowedIPs := strings.Join(allowedParts, ",")
+	if strings.TrimSpace(allowedIPs) == "" {
+		// A peer with no AllowedIPs is both useless (no routes) and fatal: `wg setconf`
+		// rejects an empty "AllowedIPs =" line and rolls the whole interface back.
+		return 0, fmt.Errorf("refusing to deploy peer on %s with empty AllowedIPs: the remote side has neither a tunnel transit /32 nor any LAN networks", p.ifaceName)
+	}
 
 	config := InterfaceCreateRequest{
 		AgentID:       p.localAgentID,
@@ -888,11 +935,89 @@ func (h *SiteToSiteWizardHandler) generateKeysOnAgent(agent *AgentConnection) (s
 	return privKey, pubKey, nil
 }
 
+// buildIdempotentRoutingLines returns extra [Interface] lines that make a routing
+// (site-to-site) interface install its peer routes idempotently. wg-quick's default
+// Table behaviour uses `ip route add`, which ABORTS the whole interface bring-up
+// (and rolls the link back) if a route already exists — e.g. the same remote LAN is
+// already reachable via another link. We instead set `Table = off` and add each
+// route with `ip route replace`, so an explicit direct link wins without a hard
+// failure. Returns "" when there are no routable AllowedIPs (then wg-quick's default
+// behaviour is kept). The interface's own Address subnets are skipped (the kernel
+// adds those connected routes from `ip addr add`).
+func buildIdempotentRoutingLines(peerConfig string, address []string) string {
+	own := map[string]bool{}
+	for _, a := range address {
+		if p, e := netip.ParsePrefix(strings.TrimSpace(a)); e == nil {
+			own[p.Masked().String()] = true
+		}
+	}
+	seen := map[string]bool{}
+	var ups, downs []string
+	for _, line := range strings.Split(peerConfig, "\n") {
+		t := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "#"))
+		if !strings.HasPrefix(t, "AllowedIPs") {
+			continue
+		}
+		eq := strings.Index(t, "=")
+		if eq < 0 {
+			continue
+		}
+		for _, aip := range strings.Split(t[eq+1:], ",") {
+			aip = strings.TrimSpace(aip)
+			if aip == "" || aip == "0.0.0.0/0" || aip == "::/0" {
+				continue
+			}
+			p, e := netip.ParsePrefix(aip)
+			if e != nil {
+				continue
+			}
+			if own[p.Masked().String()] {
+				continue
+			}
+			if seen[aip] {
+				continue
+			}
+			seen[aip] = true
+			ipc := "ip"
+			if strings.Contains(aip, ":") {
+				ipc = "ip -6"
+			}
+			ups = append(ups, fmt.Sprintf("PostUp = %s route replace %s dev %%i", ipc, aip))
+			downs = append(downs, fmt.Sprintf("PostDown = %s route del %s dev %%i 2>/dev/null || true", ipc, aip))
+		}
+	}
+	if len(ups) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("Table = off\n")
+	for _, u := range ups {
+		b.WriteString(u + "\n")
+	}
+	for _, d := range downs {
+		b.WriteString(d + "\n")
+	}
+	return b.String()
+}
+
 func (h *SiteToSiteWizardHandler) deployInterface(ctx context.Context, agent *AgentConnection, req InterfaceCreateRequest, peerConfig string) (int, error) {
 	// Build WireGuard config with role/mode awareness
 	configContent, err := h.gateway.buildWireGuardConfigWithRoleMode(ctx, req)
 	if err != nil {
 		return 0, fmt.Errorf("config generation failed: %w", err)
+	}
+
+	// Routing (site-to-site) interfaces: make peer routes idempotent. Inject
+	// `Table = off` + `ip route replace` PostUp into [Interface] BEFORE the [Peer]
+	// block, so an overlapping remote subnet (already routed via another link) does
+	// not abort the bring-up with "RTNETLINK answers: File exists" and roll back.
+	if req.InterfaceRole == "routing" && peerConfig != "" {
+		if extra := buildIdempotentRoutingLines(peerConfig, req.Address); extra != "" {
+			if !strings.HasSuffix(configContent, "\n") {
+				configContent += "\n"
+			}
+			configContent += extra
+		}
 	}
 
 	// Append the [Peer] block so the peer is PERSISTED in the interface .conf.
@@ -1442,6 +1567,22 @@ func (h *SiteToSiteWizardHandler) handleDeleteLink(w http.ResponseWriter, r *htt
 		_ = wgRepo.DeleteInterface(r.Context(), int(bIfaceID.Int64))
 	}
 
+	// Reap interface records orphaned by a failed deploy: when a deploy errors
+	// before writing site_*_interface_id back to the link, the id-based cleanup
+	// above cannot find the row, so the wireguard_interfaces record lingers (the
+	// live interface itself was already removed by name via deleteInterfaceOnAgent).
+	// Clean any leftover by interface name + agent on both sides, idempotently.
+	wgByName := repository.NewWireGuardSQL(db)
+	for _, ag := range []string{aAgent, bAgent} {
+		if strings.TrimSpace(ag) == "" {
+			continue
+		}
+		if id, e := wgByName.GetInterfaceIDByNameAndAgent(r.Context(), sanitizedName, ag); e == nil && id > 0 {
+			_ = wgByName.DeletePeersByInterfaceID(r.Context(), id)
+			_ = wgByName.DeleteInterface(r.Context(), id)
+		}
+	}
+
 	// Mark link as deleted
 	_ = repository.NewSiteToSiteSQL(db).MarkLinkDeleted(r.Context(), linkID)
 
@@ -1499,7 +1640,25 @@ func (h *SiteToSiteWizardHandler) handleDownloadExternalConfig(w http.ResponseWr
 		return
 	}
 	if encConfig == "" {
-		h.sendError(w, http.StatusNotFound, "no generated config for this side (the device's config was ingested, so its private key is not stored)")
+		// Manual/ingest external side (e.g. a FRITZ!Box that keeps its OWN keypair):
+		// no full .conf is stored. Render just the [Peer] block the user adds to the
+		// device — the remote (agent) side as the device must see it. Importing only
+		// this peer avoids the FRITZ!OS "a key pair already exists" conflict (no
+		// foreign [Interface] key in the file).
+		peerSide := "a"
+		if side == "a" {
+			peerSide = "b"
+		}
+		block, berr := h.renderExternalPeerBlock(r.Context(), linkID, peerSide)
+		if berr != nil {
+			h.sendError(w, http.StatusNotFound, "cannot render peer block: "+berr.Error())
+			return
+		}
+		filename := fmt.Sprintf("%s-peer.conf", sanitizeInterfaceName(linkID))
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Content-Disposition", "attachment; filename=\""+filename+"\"")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(block))
 		return
 	}
 
@@ -1516,6 +1675,95 @@ func (h *SiteToSiteWizardHandler) handleDownloadExternalConfig(w http.ResponseWr
 	w.Header().Set("Content-Disposition", "attachment; filename=\""+filename+"\"")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(conf))
+}
+
+// renderExternalPeerBlock builds the WireGuard [Peer] block for one side of a link
+// (the agent), as the external device on the other side must see it. Used as a
+// downloadable snippet for manual/ingest external devices (e.g. a FRITZ!Box that
+// keeps its own keypair and only needs the new peer ADDED to its existing
+// interface). AllowedIPs use the agent's transit /32 + its real LAN subnets.
+func (h *SiteToSiteWizardHandler) renderExternalPeerBlock(ctx context.Context, linkID, peerSide string) (string, error) {
+	if peerSide != "a" && peerSide != "b" {
+		return "", fmt.Errorf("invalid side %q", peerSide)
+	}
+	db := h.gateway.connectionPool.GetDB()
+	// #nosec G201 -- peerSide is validated to 'a'|'b' above; linkID is parameterized
+	q := fmt.Sprintf(`SELECT site_%[1]s_public_key, site_%[1]s_endpoint, site_%[1]s_subnet,
+	                  site_%[1]s_lan_networks, site_%[1]s_agent_id, site_%[1]s_interface_id, link_name
+	                  FROM site_to_site_links WHERE id = $1`, peerSide)
+	var pub, endpoint, subnet, lan, agentID sql.NullString
+	var ifaceID sql.NullInt64
+	var linkName string
+	if err := db.QueryRowContext(ctx, q, linkID).Scan(&pub, &endpoint, &subnet, &lan, &agentID, &ifaceID, &linkName); err != nil {
+		return "", err
+	}
+
+	pubKey := strings.TrimSpace(pub.String)
+	ep := strings.TrimSpace(endpoint.String)
+
+	// Agent sides do NOT persist their identity on the link record — their public
+	// key + listen port live on the deployed interface. Read them from there (by
+	// interface_id, else by interface name + agent) and derive the dial endpoint.
+	if pubKey == "" || ep == "" {
+		var ifacePub sql.NullString
+		var ifacePort sql.NullInt64
+		if ifaceID.Valid {
+			_ = db.QueryRowContext(ctx, `SELECT public_key, listen_port FROM wireguard_interfaces WHERE id = $1`, ifaceID.Int64).Scan(&ifacePub, &ifacePort)
+		}
+		if strings.TrimSpace(ifacePub.String) == "" && agentID.String != "" {
+			name := sanitizeInterfaceName(linkName)
+			_ = db.QueryRowContext(ctx, `SELECT public_key, listen_port FROM wireguard_interfaces WHERE interface_name = $1 AND agent_id = $2 LIMIT 1`, name, agentID.String).Scan(&ifacePub, &ifacePort)
+		}
+		if pubKey == "" {
+			pubKey = strings.TrimSpace(ifacePub.String)
+		}
+		if ep == "" && agentID.String != "" && ifacePort.Valid && ifacePort.Int64 > 0 {
+			if host := h.detectEndpoint(agentID.String); host != "" {
+				ep = fmt.Sprintf("%s:%d", host, ifacePort.Int64)
+			}
+		}
+	}
+	if pubKey == "" {
+		return "", fmt.Errorf("the agent side has no public key yet — deploy the link first")
+	}
+
+	// AllowedIPs (sanitized): the agent's tunnel transit /32 — always present, so the
+	// block stays valid even when no LAN networks are configured — plus every REAL,
+	// valid LAN subnet behind the agent. Empty/invalid entries are dropped and
+	// duplicates collapsed so the rendered AllowedIPs line is always well-formed.
+	seen := map[string]bool{}
+	var allowed []string
+	add := func(cidr string) {
+		cidr = strings.TrimSpace(cidr)
+		if cidr == "" || seen[cidr] {
+			return
+		}
+		if _, err := netip.ParsePrefix(cidr); err != nil {
+			return
+		}
+		seen[cidr] = true
+		allowed = append(allowed, cidr)
+	}
+	if p, e := netip.ParsePrefix(strings.TrimSpace(subnet.String)); e == nil {
+		add(p.Addr().String() + "/32")
+	}
+	for _, n := range strings.Split(lan.String, ",") {
+		add(n)
+	}
+	if len(allowed) == 0 {
+		return "", fmt.Errorf("the agent side has no transit or LAN networks to announce")
+	}
+
+	var b strings.Builder
+	wl := func(s string) { b.WriteString(s); b.WriteByte('\n') }
+	wl("[Peer]")
+	wl("PublicKey = " + pubKey)
+	wl("AllowedIPs = " + strings.Join(allowed, ", "))
+	if ep != "" {
+		wl("Endpoint = " + ep)
+	}
+	wl("PersistentKeepalive = 25")
+	return b.String(), nil
 }
 
 // --- Available Agents ---

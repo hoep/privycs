@@ -266,13 +266,13 @@ const routes: RouteRecordRaw[] = [
   },
 
   {
+    // The standalone ConnectClientsView is a thin wrapper around ConnectClientsTab
+    // that never wired the tab's edit/delete/manage-routing events (those emit to a
+    // parent), so all per-client actions were dead. The unified connect tab renders
+    // the SAME tab WITH all handlers + modals wired, so redirect there instead of
+    // duplicating that modal infrastructure.
     path: '/vpn/connect-clients',
-    name: 'ConnectClients',
-    component: () => import('@/views/vpn/ConnectClientsView.vue'),
-    meta: {
-      requiresAuth: true,
-      title: 'Connect Clients'
-    }
+    redirect: '/vpn/unified/connections/connect'
   },
 
   // WireGuard Management

@@ -4,7 +4,32 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.230 (2026-06-18) -- Current Release
+## v0.9.3.238 (2026-06-18) -- Current Release
+
+### Site-to-site to existing-keypair routers (FRITZ!Box), idempotent routing, and Connect Clients action fix
+
+- Site-to-site to a router that already carries WireGuard peers (e.g. a FRITZ!Box,
+  which keeps a single device keypair) gained an "Add peer" mode: instead of a full
+  configuration file, Privycs renders just the new `[Peer]` block to add to the
+  device, so the import no longer fails with "a key pair already exists". The peer
+  block's public key and endpoint are read from the deployed agent interface, and
+  its AllowedIPs are sanitized (transit address plus the validated networks behind
+  the agent, de-duplicated).
+- Routing (site-to-site) interfaces now install their peer routes idempotently
+  (`Table = off` plus `ip route replace`). Previously, if a remote subnet was
+  already reachable via another link, the deploy aborted with
+  "RTNETLINK answers: File exists" and rolled the interface back. An explicit
+  direct link now wins for its announced subnets without a hard failure.
+- Site-to-site link deletion now cleans up orphaned interfaces by name on both
+  agents, and a link's configuration can be downloaded again after creation.
+  Clicking a node in the network topology opens that link's edit dialog.
+- Connect Clients: the per-client actions (edit, delete, manage routing) were dead
+  on the standalone page because its events were never wired to handlers. The menu
+  entry now routes to the unified connect tab, where those actions work.
+- The site-to-site delete confirmation dialog was migrated to the console design
+  system with a proper header.
+
+## v0.9.3.230 (2026-06-18)
 
 ### Self-service portal redesign, page-spacing alignment, and Headless-UI toggle consistency
 
