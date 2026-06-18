@@ -756,7 +756,32 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 //   - stale handshake while connected -> disconnected
 //   - otherwise (e.g. still deploying, never handshook) left unchanged
 func (dmw *DatabaseMetricsWriter) reconcileSiteToSiteStatus(agentID string) {
-	const q = `
+	db := dmw.connectionPool.GetDB()
+	ctx := context.Background()
+
+	// 1. Backfill site_*_interface_id for this agent's links whose FK is still unset,
+	//    matched ONCE by the deploy-time interface name (wg_ + sanitized link name).
+	//    This runs within seconds of deploy — long before a user could rename a link.
+	//    Afterwards all matching uses the stable interface_id, which survives a link
+	//    RENAME (handleUpdateLink deliberately never renames the WireGuard interface,
+	//    so deriving the name from the current link name would otherwise break).
+	const backfill = `
+UPDATE site_to_site_links l SET %[1]s = wi.id
+FROM wireguard_interfaces wi
+WHERE l.%[1]s IS NULL
+  AND l.status <> 'deleted'
+  AND l.%[2]s = $1
+  AND wi.agent_id = $1
+  AND wi.interface_name = 'wg_' || LEFT(regexp_replace(l.link_name, '[^a-zA-Z0-9_]', '_', 'g'), 12)`
+	// #nosec G201 -- format args are fixed column-name literals, agentID is parameterized
+	_, _ = db.ExecContext(ctx, fmt.Sprintf(backfill, "site_a_interface_id", "site_a_agent_id"), agentID)
+	// #nosec G201 -- format args are fixed column-name literals, agentID is parameterized
+	_, _ = db.ExecContext(ctx, fmt.Sprintf(backfill, "site_b_interface_id", "site_b_agent_id"), agentID)
+
+	// 2. Project the latest reported handshake onto link status, joined via the STABLE
+	//    interface_id -> interface_name (rename-safe). The agent reports its routing
+	//    interfaces in the same continuous WS metrics stream as everything else.
+	const statusSQL = `
 WITH latest AS (
     SELECT DISTINCT ON (interface_name)
         interface_name,
@@ -773,15 +798,16 @@ UPDATE site_to_site_links l SET
                   ELSE l.status END,
     error_message = CASE WHEN lt.connected THEN '' ELSE l.error_message END,
     updated_at = NOW()
-FROM latest lt
-WHERE (l.site_a_agent_id = $1 OR l.site_b_agent_id = $1)
+FROM wireguard_interfaces wi
+JOIN latest lt ON lt.interface_name = wi.interface_name
+WHERE wi.agent_id = $1
+  AND (wi.id = l.site_a_interface_id OR wi.id = l.site_b_interface_id)
   AND l.status <> 'deleted'
-  AND 'wg_' || LEFT(regexp_replace(l.link_name, '[^a-zA-Z0-9_]', '_', 'g'), 12) = lt.interface_name
   AND (
        (lt.connected AND l.status <> 'connected')
     OR (NOT lt.connected AND l.status = 'connected')
   )`
-	if _, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), q, agentID); err != nil {
+	if _, err := db.ExecContext(ctx, statusSQL, agentID); err != nil {
 		logger.Warning("reconcileSiteToSiteStatus failed for agent %s: %v", agentID, err)
 	}
 }

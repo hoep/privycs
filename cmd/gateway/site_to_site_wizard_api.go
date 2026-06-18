@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -633,6 +634,7 @@ func (h *SiteToSiteWizardHandler) applyMixedSide(ctx context.Context, linkID, if
 			peerLANNetworks: peer.lanNetworks,
 			keepalive:       req.PersistentKeepalive,
 			isServer:        self.isServer,
+			peerIsExternal:  peer.external,
 		})
 	}
 
@@ -698,6 +700,7 @@ type linkSideParams struct {
 	peerLANNetworks []string
 	keepalive       int
 	isServer        bool // this side LISTENS (no peer Endpoint/keepalive in its .conf); else it dials the server
+	peerIsExternal  bool // the REMOTE side is an external device (router/FRITZ!Box) → this link's routes get the preferred (lower) metric
 }
 
 // deployLinkSide deploys one side of a site-to-site link: it pushes the routing
@@ -761,7 +764,15 @@ func (h *SiteToSiteWizardHandler) deployLinkSide(ctx context.Context, p linkSide
 			p.peerPubKey, p.peerEndpoint, allowedIPs, keepalive)
 	}
 
-	ifaceID, err := h.deployInterface(ctx, p.localAgent, config, peerConfig)
+	// Per-link route metric: external (direct device) links are preferred (lower
+	// metric) over agent-agent transit links; the listen port is a tiebreaker so two
+	// links that route the SAME subnet coexist at distinct metrics and fail over on
+	// delete instead of one clobbering the other.
+	routeMetric := 1100 + (p.listenPort % 1000)
+	if p.peerIsExternal {
+		routeMetric = 100 + (p.listenPort % 1000)
+	}
+	ifaceID, err := h.deployInterface(ctx, p.localAgent, config, peerConfig, routeMetric)
 	if err != nil {
 		return 0, fmt.Errorf("interface deploy failed: %w", err)
 	}
@@ -947,7 +958,16 @@ func (h *SiteToSiteWizardHandler) generateKeysOnAgent(agent *AgentConnection) (s
 // failure. Returns "" when there are no routable AllowedIPs (then wg-quick's default
 // behaviour is kept). The interface's own Address subnets are skipped (the kernel
 // adds those connected routes from `ip addr add`).
-func buildIdempotentRoutingLines(peerConfig string, address []string) string {
+func buildIdempotentRoutingLines(peerConfig string, address []string, metric int) string {
+	metricSuffix := ""
+	if metric > 0 {
+		// A per-link metric lets two links that route the SAME remote subnet COEXIST
+		// at different metrics instead of one `replace` clobbering the other. The
+		// kernel uses the lowest-metric route; deleting that link's interface drops
+		// only its own metric route, so the alternate path (e.g. via the hub) takes
+		// over automatically — no orphaned hole, no reconcile needed.
+		metricSuffix = fmt.Sprintf(" metric %d", metric)
+	}
 	own := map[string]bool{}
 	for _, a := range address {
 		if p, e := netip.ParsePrefix(strings.TrimSpace(a)); e == nil {
@@ -985,8 +1005,8 @@ func buildIdempotentRoutingLines(peerConfig string, address []string) string {
 			if strings.Contains(aip, ":") {
 				ipc = "ip -6"
 			}
-			ups = append(ups, fmt.Sprintf("PostUp = %s route replace %s dev %%i", ipc, aip))
-			downs = append(downs, fmt.Sprintf("PostDown = %s route del %s dev %%i 2>/dev/null || true", ipc, aip))
+			ups = append(ups, fmt.Sprintf("PostUp = %s route replace %s dev %%i%s", ipc, aip, metricSuffix))
+			downs = append(downs, fmt.Sprintf("PostDown = %s route del %s dev %%i%s 2>/dev/null || true", ipc, aip, metricSuffix))
 		}
 	}
 	if len(ups) == 0 {
@@ -1003,7 +1023,7 @@ func buildIdempotentRoutingLines(peerConfig string, address []string) string {
 	return b.String()
 }
 
-func (h *SiteToSiteWizardHandler) deployInterface(ctx context.Context, agent *AgentConnection, req InterfaceCreateRequest, peerConfig string) (int, error) {
+func (h *SiteToSiteWizardHandler) deployInterface(ctx context.Context, agent *AgentConnection, req InterfaceCreateRequest, peerConfig string, routeMetric int) (int, error) {
 	// Build WireGuard config with role/mode awareness
 	configContent, err := h.gateway.buildWireGuardConfigWithRoleMode(ctx, req)
 	if err != nil {
@@ -1015,7 +1035,7 @@ func (h *SiteToSiteWizardHandler) deployInterface(ctx context.Context, agent *Ag
 	// block, so an overlapping remote subnet (already routed via another link) does
 	// not abort the bring-up with "RTNETLINK answers: File exists" and roll back.
 	if req.InterfaceRole == "routing" && peerConfig != "" {
-		if extra := buildIdempotentRoutingLines(peerConfig, req.Address); extra != "" {
+		if extra := buildIdempotentRoutingLines(peerConfig, req.Address, routeMetric); extra != "" {
 			if !strings.HasSuffix(configContent, "\n") {
 				configContent += "\n"
 			}
@@ -1217,24 +1237,25 @@ func (h *SiteToSiteWizardHandler) handleListLinks(w http.ResponseWriter, r *http
 	statsByLink := map[string]linkStat{}
 	if statRows, statErr := h.gateway.connectionPool.GetDB().QueryContext(r.Context(), `
 		WITH latest AS (
-			SELECT DISTINCT ON (t.interface_name)
-			       t.interface_name,
+			SELECT DISTINCT ON (t.agent_id, t.interface_name)
+			       t.agent_id, t.interface_name,
 			       t.latency_ms, t.rx_bytes, t.tx_bytes,
 			       (t.last_handshake_seconds_ago > 0 AND t.last_handshake_seconds_ago < 180) AS connected
 			FROM wireguard_metrics_timeseries t
 			WHERE t.peer_public_key IS NOT NULL
 			  AND t.time > NOW() - INTERVAL '5 minutes'
-			ORDER BY t.interface_name, t.time DESC
+			ORDER BY t.agent_id, t.interface_name, t.time DESC
 		)
 		SELECT l.id::text,
-		       COALESCE(lt.latency_ms, 0),
-		       COALESCE(lt.rx_bytes, 0),
-		       COALESCE(lt.tx_bytes, 0),
-		       COALESCE(lt.connected, false)
+		       COALESCE(MAX(lt.latency_ms), 0),
+		       COALESCE(MAX(lt.rx_bytes), 0),
+		       COALESCE(MAX(lt.tx_bytes), 0),
+		       COALESCE(BOOL_OR(lt.connected), false)
 		FROM site_to_site_links l
-		JOIN latest lt
-		  ON lt.interface_name = 'wg_' || LEFT(regexp_replace(l.link_name, '[^a-zA-Z0-9_]', '_', 'g'), 12)
-		WHERE l.status <> 'deleted'`); statErr == nil {
+		JOIN wireguard_interfaces wi ON (wi.id = l.site_a_interface_id OR wi.id = l.site_b_interface_id)
+		JOIN latest lt ON lt.interface_name = wi.interface_name AND lt.agent_id = wi.agent_id
+		WHERE l.status <> 'deleted'
+		GROUP BY l.id`); statErr == nil {
 		defer statRows.Close()
 		for statRows.Next() {
 			var lid string
@@ -1281,9 +1302,14 @@ func (h *SiteToSiteWizardHandler) handleListLinks(w http.ResponseWriter, r *http
 		links = []map[string]interface{}{}
 	}
 
+	// Expose the gateway host's own hostname so the topology can always anchor the
+	// hub on the Privycs server itself (the co-located agent), not merely the agent
+	// with the most links.
+	gwHostname, _ := os.Hostname()
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
-		"success": true,
-		"links":   links,
+		"success":          true,
+		"links":            links,
+		"gateway_hostname": gwHostname,
 	})
 }
 

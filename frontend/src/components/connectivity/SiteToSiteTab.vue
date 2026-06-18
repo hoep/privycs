@@ -144,37 +144,40 @@
               <animate attributeName="r" values="55;82;55" dur="4s" repeatCount="indefinite"/>
               <animate attributeName="opacity" values=".5;0;.5" dur="4s" repeatCount="indefinite"/>
             </circle>
-            <!-- lines + animated dots per spoke -->
-            <template v-for="(spoke, i) in topology.spokes" :key="'line-' + spoke.agentId">
+            <!-- lines + animated dots per LINK, drawn between its actual endpoints -->
+            <template v-for="(edge, i) in topology.edges" :key="'line-' + edge.linkId">
               <line
-                :x1="topology.hub.svgX" :y1="topology.hub.svgY"
-                :x2="spoke.svgX" :y2="spoke.svgY"
+                :x1="edge.x1" :y1="edge.y1"
+                :x2="edge.x2" :y2="edge.y2"
                 stroke="rgba(0,205,171,.35)" stroke-width="1.6" stroke-dasharray="3 5"
               />
-              <!-- hub→spoke dot -->
+              <!-- a→b dot -->
               <circle r="3.5" fill="#16E0BE">
                 <animateMotion
                   :dur="(2.2 + i * 0.5) + 's'"
                   repeatCount="indefinite"
-                  :path="`M${topology.hub.svgX},${topology.hub.svgY} L${spoke.svgX},${spoke.svgY}`"
+                  :path="`M${edge.x1},${edge.y1} L${edge.x2},${edge.y2}`"
                 />
               </circle>
-              <!-- spoke→hub dot -->
+              <!-- b→a dot -->
               <circle r="3" fill="#00CDAB">
                 <animateMotion
                   :dur="(2.6 + i * 0.4) + 's'"
                   :begin="(0.5 + i * 0.3) + 's'"
                   repeatCount="indefinite"
-                  :path="`M${spoke.svgX},${spoke.svgY} L${topology.hub.svgX},${topology.hub.svgY}`"
+                  :path="`M${edge.x2},${edge.y2} L${edge.x1},${edge.y1}`"
                 />
               </circle>
             </template>
           </svg>
 
-          <!-- Hub node -->
+          <!-- Hub node (click → edit; if it has multiple links, a selector opens) -->
           <div
             class="tnode hub"
+            :class="{ 'tnode-click': linksForNode(topology.hub).length > 0 }"
             :style="`left:${topology.hub.pctX}%;top:${topology.hub.pctY}%`"
+            :title="nodeTitle(topology.hub)"
+            @click="onNodeClick(topology.hub)"
           >
             <div class="nb">
               <!-- server-rack SVG (mock line 164) -->
@@ -190,15 +193,15 @@
             <span class="hubtag">GATEWAY HUB</span>
           </div>
 
-          <!-- Spoke nodes (click opens the edit dialog of the link to this site) -->
+          <!-- Spoke nodes (click opens the link edit dialog; multi-link nodes open a selector) -->
           <div
             v-for="spoke in topology.spokes"
             :key="'node-' + spoke.agentId"
             class="tnode"
-            :class="{ 'tnode-click': !!linkForNode(spoke) }"
+            :class="{ 'tnode-click': linksForNode(spoke).length > 0 }"
             :style="`left:${spoke.pctX}%;top:${spoke.pctY}%`"
-            :title="linkForNode(spoke) ? `Edit ${linkForNode(spoke)?.link_name}` : ''"
-            @click="editLinkForNode(spoke)"
+            :title="nodeTitle(spoke)"
+            @click="onNodeClick(spoke)"
           >
             <div class="nb">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -210,6 +213,26 @@
             </div>
             <div class="nn">{{ spoke.name }}</div>
             <div class="nl">{{ spoke.loc }}</div>
+          </div>
+
+          <!-- Link selector: shown when a node belongs to multiple links -->
+          <div v-if="nodeMenu.open" class="topo-menu-bg" @click="nodeMenu.open = false"></div>
+          <div
+            v-if="nodeMenu.open"
+            class="topo-menu"
+            :style="`left:${nodeMenu.pctX}%;top:${nodeMenu.pctY}%`"
+          >
+            <div class="tm-h">Select connection</div>
+            <button
+              v-for="l in nodeMenu.links"
+              :key="l.id"
+              type="button"
+              class="tm-i"
+              @click.stop="chooseLink(l)"
+            >
+              <span class="tm-name">{{ l.link_name }}</span>
+              <span class="tm-st" :class="l.status === 'connected' ? 'on' : ''">{{ l.status }}</span>
+            </button>
           </div>
 
           <!-- Legend -->
@@ -676,7 +699,7 @@ import {
 import SiteToSiteLinkWizard from '@/components/connectivity/SiteToSiteLinkWizard.vue'
 import SiteToSiteExternalLinkWizard from '@/components/connectivity/SiteToSiteExternalLinkWizard.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
-import { listLinks, deleteLink, updateLink, type SiteToSiteLink } from '@/services/siteToSiteApi'
+import { listLinksMeta, deleteLink, updateLink, type SiteToSiteLink } from '@/services/siteToSiteApi'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
@@ -687,6 +710,7 @@ const emit = defineEmits(['count-updated'])
 const { success: toastSuccess, error: toastError } = useToast()
 
 const links = ref<SiteToSiteLink[]>([])
+const gatewayHostname = ref('') // the Privycs server's own hostname; anchors the topology hub
 const loading = ref(true)
 const showWizard = ref(false)
 const showExternalWizard = ref(false)
@@ -694,7 +718,9 @@ const showExternalWizard = ref(false)
 const fetchLinks = async () => {
   loading.value = true
   try {
-    links.value = await listLinks()
+    const meta = await listLinksMeta()
+    links.value = meta.links
+    gatewayHostname.value = meta.gatewayHostname
     emit('count-updated', links.value.length)
   } catch (err) {
     console.error('Failed to load S2S links:', err)
@@ -766,41 +792,81 @@ interface TopoNode {
   linkId?: string // set for external (non-agent) sides so the node resolves to its link
 }
 
+interface TopoEdge {
+  linkId: string
+  status: string
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+}
+
 interface Topology {
   hub: TopoNode
   spokes: TopoNode[]
+  edges: TopoEdge[] // one per link, between its ACTUAL two endpoints (not hub→spoke)
 }
 
 const topology = computed((): Topology => {
   const ls = links.value
 
-  // Count occurrences of each agent id across all links
-  const counts = new Map<string, number>()
-  const hostnames = new Map<string, string>()
+  // Derive a friendly node name for an external side from the link name by dropping
+  // the OTHER (agent) side's hostname tokens — e.g. "dc3-b" with agent
+  // "privycs-hel" yields "VISTA".
+  const externalName = (link: SiteToSiteLink, agentHost: string): string => {
+    const parts = (link.link_name || '').split(/[-_ /→]+/).filter(Boolean)
+    const drop = new Set((agentHost || '').toLowerCase().split(/[-_ ]+/).filter(Boolean))
+    const kept = parts.filter(p => !drop.has(p.toLowerCase()))
+    return kept.join('-') || link.link_name || 'Router'
+  }
+
+  // ── 1. Distinct nodes + per-link endpoint pairs ──────────────────────────────
+  const hostnames = new Map<string, string>() // node id -> display name
+  const counts = new Map<string, number>()     // agent id -> link count (hub fallback)
+  const linkIdOf = new Map<string, string>()   // external node id -> its link id
+  const edgesRaw: Array<{ linkId: string; status: string; aId: string; bId: string }> = []
+
+  const sideNode = (link: SiteToSiteLink, agentId: string, hostname: string, otherHost: string, suffix: string): string => {
+    if (agentId) {
+      hostnames.set(agentId, hostname || agentId)
+      counts.set(agentId, (counts.get(agentId) || 0) + 1)
+      return agentId
+    }
+    const id = `ext:${link.id}:${suffix}`
+    hostnames.set(id, externalName(link, otherHost))
+    linkIdOf.set(id, link.id)
+    return id
+  }
 
   ls.forEach(l => {
-    if (l.site_a_agent_id) {
-      counts.set(l.site_a_agent_id, (counts.get(l.site_a_agent_id) || 0) + 1)
-      hostnames.set(l.site_a_agent_id, l.site_a_hostname || l.site_a_agent_id)
-    }
-    if (l.site_b_agent_id) {
-      counts.set(l.site_b_agent_id, (counts.get(l.site_b_agent_id) || 0) + 1)
-      hostnames.set(l.site_b_agent_id, l.site_b_hostname || l.site_b_agent_id)
-    }
+    const aHost = l.site_a_hostname || l.site_a_agent_id || ''
+    const bHost = l.site_b_hostname || l.site_b_agent_id || ''
+    const aId = sideNode(l, l.site_a_agent_id, l.site_a_hostname, bHost, 'a')
+    const bId = sideNode(l, l.site_b_agent_id, l.site_b_hostname, aHost, 'b')
+    edgesRaw.push({ linkId: l.id, status: l.status, aId, bId })
   })
 
-  // Hub = agent with max link count (tie → first insertion order)
+  // ── 2. Hub = the Privycs server's own agent (by hostname), else busiest agent ─
   let hubId = ''
-  let hubCount = 0
-  counts.forEach((cnt, id) => {
-    if (cnt > hubCount) {
-      hubCount = cnt
-      hubId = id
+  if (gatewayHostname.value) {
+    for (const [id, hn] of hostnames) {
+      if (hn === gatewayHostname.value) { hubId = id; break }
     }
-  })
+  }
+  if (!hubId) {
+    let hubCount = 0
+    counts.forEach((cnt, id) => { if (cnt > hubCount) { hubCount = cnt; hubId = id } })
+  }
+  if (!hubId) {
+    const first = hostnames.keys().next()
+    if (!first.done) hubId = first.value
+  }
 
+  // ── 3. Positions: hub at centre, every other node evenly on a circle ─────────
   const hubSvgX = SVG_W / 2
   const hubSvgY = SVG_H / 2
+  const pos = new Map<string, { svgX: number; svgY: number }>()
+  pos.set(hubId, { svgX: hubSvgX, svgY: hubSvgY })
 
   const makeNode = (id: string, svgX: number, svgY: number): TopoNode => ({
     agentId: id,
@@ -809,43 +875,31 @@ const topology = computed((): Topology => {
     svgX,
     svgY,
     pctX: (svgX / SVG_W) * 100,
-    pctY: (svgY / SVG_H) * 100
+    pctY: (svgY / SVG_H) * 100,
+    linkId: linkIdOf.get(id)
+  })
+
+  const spokeIds = [...hostnames.keys()].filter(id => id !== hubId)
+  const radius = SVG_H * 0.38
+  const spokes: TopoNode[] = spokeIds.map((id, i) => {
+    // Start at the upper-left diagonal (-135°) so spokes sit on 45° axes like the mock
+    const angle = (i / Math.max(1, spokeIds.length)) * 2 * Math.PI - Math.PI * 0.75
+    const svgX = hubSvgX + radius * Math.cos(angle)
+    const svgY = hubSvgY + radius * Math.sin(angle)
+    pos.set(id, { svgX, svgY })
+    return makeNode(id, svgX, svgY)
   })
 
   const hub: TopoNode = makeNode(hubId, hubSvgX, hubSvgY)
 
-  // Spokes: every non-hub side. Agent sides use their agent id; EXTERNAL sides
-  // (FRITZ!Box / router, no agent_id) get a synthetic per-link id so the link still
-  // appears in the topology and stays clickable.
-  const spokeDescs: Array<{ id: string; linkId?: string }> = []
-  const seenSpoke = new Set<string>()
-  ls.forEach(l => {
-    const sides: Array<[string, string]> = [
-      [l.site_a_agent_id, l.site_a_hostname],
-      [l.site_b_agent_id, l.site_b_hostname]
-    ]
-    sides.forEach(([agentId, hostname]) => {
-      const external = !agentId
-      const id = external ? `ext:${l.id}` : agentId
-      if (id === hubId || seenSpoke.has(id)) return
-      seenSpoke.add(id)
-      if (external) hostnames.set(id, hostname || l.link_name || 'Router')
-      spokeDescs.push({ id, linkId: external ? l.id : undefined })
-    })
+  // ── 4. One edge per link, between its ACTUAL endpoints ───────────────────────
+  const edges: TopoEdge[] = edgesRaw.map(e => {
+    const a = pos.get(e.aId) || { svgX: hubSvgX, svgY: hubSvgY }
+    const b = pos.get(e.bId) || { svgX: hubSvgX, svgY: hubSvgY }
+    return { linkId: e.linkId, status: e.status, x1: a.svgX, y1: a.svgY, x2: b.svgX, y2: b.svgY }
   })
 
-  const radius = SVG_H * 0.38  // ~38% of height
-  const spokes: TopoNode[] = spokeDescs.map((d, i) => {
-    // Start at the upper-left diagonal (-135°) so spokes sit on 45° axes like the mock
-    const angle = (i / spokeDescs.length) * 2 * Math.PI - Math.PI * 0.75
-    const svgX = hubSvgX + radius * Math.cos(angle)
-    const svgY = hubSvgY + radius * Math.sin(angle)
-    const node = makeNode(d.id, svgX, svgY)
-    node.linkId = d.linkId
-    return node
-  })
-
-  return { hub, spokes }
+  return { hub, spokes, edges }
 })
 
 // ── Delete ────────────────────────────────────────────────────────────────────
@@ -989,16 +1043,44 @@ const editFormValid = computed(() =>
 
 // Resolve the (non-deleted) link a topology spoke node represents, so clicking
 // the node opens that link's edit dialog.
-const linkForNode = (node: TopoNode): SiteToSiteLink | undefined =>
-  links.value.find(l =>
+// All non-deleted links a topology node belongs to. An agent node can be part of
+// several links (e.g. a hub agent, or HEL in both DC1-DC3 and dc3-b); an
+// external node maps to exactly its one link.
+const linksForNode = (node: TopoNode): SiteToSiteLink[] =>
+  links.value.filter(l =>
     l.status !== 'deleted' &&
     (node.linkId
       ? l.id === node.linkId
       : (l.site_a_agent_id === node.agentId || l.site_b_agent_id === node.agentId)))
 
-const editLinkForNode = (node: TopoNode) => {
-  const link = linkForNode(node)
-  if (link) openEdit(link)
+const linkForNode = (node: TopoNode): SiteToSiteLink | undefined => linksForNode(node)[0]
+
+// Selector popover for nodes that belong to more than one link.
+const nodeMenu = ref<{ open: boolean; links: SiteToSiteLink[]; pctX: number; pctY: number }>({
+  open: false, links: [], pctX: 0, pctY: 0
+})
+
+const onNodeClick = (node: TopoNode) => {
+  const ls = linksForNode(node)
+  if (ls.length === 0) return
+  if (ls.length === 1) {
+    nodeMenu.value.open = false
+    openEdit(ls[0])
+    return
+  }
+  nodeMenu.value = { open: true, links: ls, pctX: node.pctX, pctY: node.pctY }
+}
+
+const chooseLink = (l: SiteToSiteLink) => {
+  nodeMenu.value.open = false
+  openEdit(l)
+}
+
+const nodeTitle = (node: TopoNode): string => {
+  const ls = linksForNode(node)
+  if (ls.length === 0) return ''
+  if (ls.length === 1) return `Edit ${ls[0].link_name}`
+  return `${ls.length} connections — click to choose`
 }
 
 const openEdit = (link: SiteToSiteLink) => {
@@ -1126,6 +1208,16 @@ defineExpose({ refresh: fetchLinks })
 .topo-legend{position:absolute;left:16px;bottom:14px;z-index:4;display:flex;gap:16px;font-family:var(--mono);font-size:10.5px;color:var(--fg-3)}
 .topo-legend .li{display:inline-flex;align-items:center;gap:6px}
 .topo-legend .li .sw{width:14px;height:3px;border-radius:2px}
+
+/* Link selector popover for multi-link nodes */
+.topo-menu-bg{position:absolute;inset:0;z-index:9}
+.topo-menu{position:absolute;transform:translate(-50%,10px);z-index:10;min-width:190px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 18px 50px -12px rgba(0,0,0,.45);padding:6px;text-align:left}
+.topo-menu .tm-h{font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--fg-4);padding:6px 8px 5px}
+.topo-menu .tm-i{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:transparent;border:0;border-radius:8px;padding:7px 8px;cursor:pointer;color:var(--fg);font-size:12.5px}
+.topo-menu .tm-i:hover{background:var(--surface-3)}
+.topo-menu .tm-name{font-family:var(--mono);font-weight:600}
+.topo-menu .tm-st{font-family:var(--mono);font-size:9.5px;color:var(--fg-4);text-transform:uppercase;letter-spacing:.1em}
+.topo-menu .tm-st.on{color:var(--ok-fg)}
 
 .sum-list{display:flex;flex-direction:column}
 .sum-row{display:flex;align-items:center;gap:12px;padding:15px 20px;border-bottom:1px solid var(--line)}

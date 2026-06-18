@@ -78,6 +78,13 @@ export async function listLinks(): Promise<SiteToSiteLink[]> {
   return response.links || []
 }
 
+// listLinksMeta returns the links plus the gateway host's own hostname, so the
+// topology can anchor the hub on the Privycs server itself.
+export async function listLinksMeta(): Promise<{ links: SiteToSiteLink[]; gatewayHostname: string }> {
+  const response = await apiRequest(`${BASE}/links`)
+  return { links: response.links || [], gatewayHostname: response.gateway_hostname || '' }
+}
+
 export async function getLink(id: string): Promise<SiteToSiteLink> {
   const response = await apiRequest(`${BASE}/links/${id}`)
   return response.link

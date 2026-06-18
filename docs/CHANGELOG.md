@@ -4,7 +4,26 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.1 (2026-06-18) -- Current Release
+## v0.9.4.2 (2026-06-18) -- Current Release
+
+### Site-to-site topology rework, multi-link selector, rename-safe status/traffic, and route failover
+
+- The network topology was reworked from a fixed star into a real graph: the hub is
+  now always anchored on the Privycs server itself (matched by hostname), external
+  (router / FRITZ!Box) sides appear as their own nodes, and each link is drawn as an
+  edge between its actual two endpoints instead of a line to the hub.
+- Clicking a topology node that belongs to more than one link now opens a selector to
+  choose which connection to edit, instead of arbitrarily picking one.
+- Site-to-site link status and latency/transfer are now keyed on the stable interface
+  id (backfilled automatically), so renaming a link no longer breaks its live status
+  or metrics — a rename intentionally never renames the underlying interface.
+- Overlapping site-to-site routes from different links now coexist via a per-link
+  route metric (external/direct links preferred), so deleting one link fails over to
+  the alternate path automatically instead of leaving an orphaned route.
+- The agent logs page time filter now uses the same segmented control as the
+  dashboard alerts card (1h / 24h / 7d / 30d).
+
+## v0.9.4.1 (2026-06-18)
 
 ### Live site-to-site link status, latency/transfer, topology for external sides, and hybrid dialing
 

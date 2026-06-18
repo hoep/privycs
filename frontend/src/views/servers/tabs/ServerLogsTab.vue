@@ -43,15 +43,13 @@
         <!-- Time Range Selector -->
         <div class="fld" style="margin-bottom:0">
           <label class="fl">Time Range</label>
-          <div class="btnrow" style="margin-top:0">
+          <div class="seg" style="margin-top:0">
             <button
               v-for="range in timeRanges"
               :key="range.value"
+              :class="{ on: selectedTimeRange === range.value }"
               @click="selectTimeRange(range.value)"
-              :class="['btn', 'btn-sm', selectedTimeRange === range.value ? 'btn-primary' : 'btn-ghost']"
-            >
-              {{ range.label }}
-            </button>
+            >{{ range.label }}</button>
           </div>
         </div>
 
@@ -173,10 +171,10 @@ const pageSize = ref(50)
 
 // Time range options
 const timeRanges = [
-  { label: '1H', value: '1h' },
-  { label: '1D', value: '24h' },
-  { label: '1W', value: '7d' },
-  { label: '1M', value: '30d' }
+  { label: '1h', value: '1h' },
+  { label: '24h', value: '24h' },
+  { label: '7d', value: '7d' },
+  { label: '30d', value: '30d' }
 ]
 
 // Level filter options (using semantic theme colors)
