@@ -271,6 +271,8 @@ table.tbl tbody tr:hover td{background:rgba(127,140,150,.06)}
 .pcx-auth .theme-tgl:hover{border-color:var(--line-teal);color:var(--teal)}
 .pcx-auth .theme-tgl svg{width:18px;height:18px}
 .pcx-auth .auth-err{font-size:13px;color:var(--danger-fg);background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.3);border-radius:10px;padding:11px 13px;margin-bottom:16px}
+.pcx-auth .auth-locked{display:flex;align-items:flex-start;gap:9px;font-size:13px;line-height:1.4;color:var(--warn-fg);background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.32);border-radius:10px;padding:11px 13px;margin-bottom:16px}
+.pcx-auth .auth-locked svg{width:18px;height:18px;flex:0 0 auto;margin-top:1px}
 .pcx-auth .signup{text-align:center;font-size:13.5px;color:var(--fg-2);margin-top:22px}
 
 /* Auth brand-panel protocol marquee (logos, like the marketing site) */

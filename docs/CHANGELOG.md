@@ -4,7 +4,31 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.223 (2026-06-17) -- Current Release
+## v0.9.3.225 (2026-06-18) -- Current Release
+
+### LDAP login diagnostics, authentication method-chain hardening, and login fixes
+
+- LDAP authentication failures are now surfaced with their exact directory reason
+  (invalid password, account disabled, password expired, must-change-password,
+  account locked, and similar) in the server log and audit trail, instead of being
+  silently swallowed. The user-facing message stays generic.
+- LDAP user authentication binds on a dedicated connection and maps Active
+  Directory result sub-codes to readable reasons.
+- The login method chain was hardened: each configured method is tried in turn
+  (LDAP bind, then local password), the local-password check runs only when a
+  local password is actually set, and only genuine wrong-password failures count
+  toward the account lockout -- an LDAP outage or account-state error no longer
+  locks accounts.
+- A temporary account lockout is now shown distinctly on the login screen, with
+  the reason and the approximate time remaining.
+- Fixed an infinite reload loop on the login page (perpetual spinner) that could
+  occur after logout when an unauthenticated startup request returned 401.
+
+Backend (gateway) and frontend; no API removals.
+
+---
+
+## v0.9.3.223 (2026-06-17)
 
 ### Remaining modal dialogs migrated to the console design system; dropdown and shielded-client fixes
 

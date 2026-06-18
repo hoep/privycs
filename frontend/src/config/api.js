@@ -276,6 +276,20 @@ export const apiRequest = async (url, options = {}) => {
 
       if (shouldAutoLogout) {
 
+        // If we're already on the login page, a redirect/reload here would create
+        // an INFINITE reload loop whenever an unauthenticated boot request (e.g. a
+        // theme/user-settings fetch fired on module load) returns 401. Clear any
+        // stale token and stop -- never redirect while already on /login.
+        const currentPath = typeof window !== 'undefined' ? window.location.pathname : ''
+        if (currentPath.startsWith('/login')) {
+          try {
+            localStorage.removeItem('auth-token')
+            localStorage.removeItem('refresh-token')
+            localStorage.removeItem('user')
+          } catch (_) { /* ignore */ }
+          return
+        }
+
         // Import auth store dynamically to avoid circular dependencies
         try {
           const { useAuthStore } = await import('@/stores/auth')

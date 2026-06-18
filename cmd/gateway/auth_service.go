@@ -5,7 +5,9 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -92,6 +94,7 @@ type LoginResponse struct {
 	RequiresMFA      bool     `json:"requires_mfa,omitempty"`
 	AvailableMethods []string `json:"available_methods,omitempty"`
 	PreferredMethod  string   `json:"preferred_method,omitempty"`
+	Locked           bool     `json:"locked,omitempty"` // true when the failure is an account lockout
 	Message          string   `json:"message"`
 }
 
@@ -161,10 +164,16 @@ func (as *AuthService) Login(ctx context.Context, req LoginRequest, ipAddress, u
 
 	// Check if account is locked
 	if user.LockedUntil != nil && time.Now().Before(*user.LockedUntil) {
+		mins := int(time.Until(*user.LockedUntil).Round(time.Minute).Minutes())
+		msg := "Account temporarily locked due to too many failed login attempts. Please try again shortly."
+		if mins >= 1 {
+			msg = fmt.Sprintf("Account temporarily locked due to too many failed login attempts. Try again in about %d minute(s).", mins)
+		}
 		as.LogAuthEvent(ctx, user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Account locked")
 		return &LoginResponse{
 			Success: false,
-			Message: "Account is temporarily locked",
+			Locked:  true,
+			Message: msg,
 		}, nil
 	}
 
@@ -177,38 +186,69 @@ func (as *AuthService) Login(ctx context.Context, req LoginRequest, ipAddress, u
 		}, nil
 	}
 
-	// LDAP authentication: if user is LDAP-sourced, authenticate via LDAP bind
-	// Authentication: try LDAP first if available, fallback to bcrypt
+	// Authentication -- check each configured method in turn (LDAP bind, then a
+	// local bcrypt password). A failed login counts toward the lockout counter
+	// ONLY when it is a genuine wrong-password; an LDAP outage or account-state
+	// error (server down, TLS, disabled, expired, must-change) must NOT lock the
+	// account, otherwise a directory hiccup would lock out every LDAP user at once.
 	authenticated := false
+	var ldapErr error
+	hasLocalPassword := strings.TrimSpace(user.PasswordHash) != ""
+	localPasswordWrong := false
 
+	// Method 1: LDAP bind (LDAP-sourced users with the callback wired).
 	if user.LDAPSource && as.ldapAuthFunc != nil {
-		if err := as.ldapAuthFunc(req.Email, req.Password); err == nil {
-			// LDAP auth succeeded
+		if ldapErr = as.ldapAuthFunc(req.Email, req.Password); ldapErr == nil {
 			authenticated = true
-			if err := as.ResetFailedAttempts(ctx, user.ID); err != nil {
-				logger.Warning("Failed to reset failed attempts after LDAP auth for user %s: %v", user.ID, err)
-			}
+		} else {
+			// Previously discarded -- surfacing it distinguishes a wrong password
+			// from a disabled/expired/must-change account or a TLS/connect failure.
+			logger.Warning("LDAP authentication failed for %s: %v", req.Email, ldapErr)
 		}
-		// LDAP failed -- fall through to bcrypt as fallback
+	}
+
+	// Method 2: local bcrypt password -- only when a hash actually exists.
+	// Running bcrypt against an empty hash can only fail and would needlessly
+	// burn a lockout attempt against an LDAP-only user whose bind just failed.
+	if !authenticated && hasLocalPassword {
+		if err := as.VerifyPassword(user.PasswordHash, req.Password); err == nil {
+			authenticated = true
+		} else {
+			localPasswordWrong = true
+		}
 	}
 
 	if !authenticated {
-		// Standard password verification via bcrypt (also serves as fallback for LDAP users)
-		if err := as.VerifyPassword(user.PasswordHash, req.Password); err != nil {
+		// Only genuine credential rejections increment the lockout counter.
+		ldapBadCredentials := ldapErr != nil && errors.Is(ldapErr, errLDAPInvalidCredentials)
+		countAttempt := localPasswordWrong || ldapBadCredentials || (!user.LDAPSource && !hasLocalPassword)
+
+		if countAttempt {
 			if incErr := as.IncrementFailedAttempts(ctx, user.ID); incErr != nil {
 				logger.Warning("Failed to increment failed attempts for user %s: %v", user.ID, incErr)
 			}
-			as.LogAuthEvent(ctx, user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Invalid credentials")
-			return &LoginResponse{
-				Success: false,
-				Message: "Invalid credentials",
-			}, nil
+		} else if user.LDAPSource && ldapErr != nil {
+			logger.Warning("LDAP non-credential failure for %s (not counted toward lockout): %v", req.Email, ldapErr)
 		}
 
-		// Reset failed attempts on successful password verification
-		if err := as.ResetFailedAttempts(ctx, user.ID); err != nil {
-			logger.Warning("Failed to reset failed attempts for user %s: %v", user.ID, err)
+		// Record the real reason in the audit trail; the user-facing message
+		// stays generic for security.
+		failReason := "Invalid credentials"
+		if user.LDAPSource && ldapErr != nil {
+			failReason = fmt.Sprintf("LDAP auth failed: %v", ldapErr)
+		} else if !hasLocalPassword && !user.LDAPSource {
+			failReason = "No password or LDAP authentication method available"
 		}
+		as.LogAuthEvent(ctx, user.ID, user.Email, "failed_login", ipAddress, userAgent, false, failReason)
+		return &LoginResponse{
+			Success: false,
+			Message: "Invalid credentials",
+		}, nil
+	}
+
+	// Authenticated via some method -- clear the failure counter.
+	if err := as.ResetFailedAttempts(ctx, user.ID); err != nil {
+		logger.Warning("Failed to reset failed attempts for user %s: %v", user.ID, err)
 	}
 
 	// Check if any MFA method is enabled - Intelligent Authentication Hierarchy

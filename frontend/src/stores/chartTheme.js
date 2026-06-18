@@ -303,6 +303,12 @@ async function saveThemeToServer(themeId, userThemes) {
 
 // Load theme settings from server
 async function loadThemeFromServer() {
+  // Skip the server fetch when there is no auth token. The user-settings endpoint
+  // requires auth, so calling it on the (logged-out) login page only 401s -- which
+  // previously triggered an auto-logout/reload loop. localStorage still applies.
+  if (!localStorage.getItem('auth-token')) {
+    return { themeId: null, userThemes: null }
+  }
   try {
     const data = await apiRequest('/api/v1/user/settings')
     if (data.success && data.settings) {

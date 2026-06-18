@@ -21,7 +21,11 @@
     <h1>Welcome back</h1>
     <p class="sub">Sign in to your Privycs console.</p>
 
-    <div v-if="authStore.error && !isAccountDisabled" class="auth-err">{{ authStore.error }}</div>
+    <div v-if="isAccountLocked" class="auth-locked">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      <span>{{ authStore.error }}</span>
+    </div>
+    <div v-else-if="authStore.error && !isAccountDisabled" class="auth-err">{{ authStore.error }}</div>
 
     <form @submit.prevent="handleSubmit">
       <div class="field">
@@ -508,6 +512,12 @@ const resetLogin = () => {
 const isAccountDisabled = computed(() => {
   return authStore.error?.toLowerCase().includes('disabled') ||
          authStore.error?.toLowerCase().includes('deactivated')
+})
+
+// Detect account lockout (too many failed login attempts) so it can be shown
+// distinctly from a normal "invalid credentials" error.
+const isAccountLocked = computed(() => {
+  return !!authStore.error && authStore.error.toLowerCase().includes('locked')
 })
 
 // Watch for account disabled error and show modal

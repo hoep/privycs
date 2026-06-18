@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -16,6 +17,12 @@ import (
 	ldap "github.com/go-ldap/ldap/v3"
 	"golang.org/x/crypto/bcrypt"
 )
+
+// errLDAPInvalidCredentials marks an LDAP bind failure that is a genuine
+// wrong-password (AD sub-code data 52e), as opposed to an infrastructure error
+// (server down, TLS) or an account-state error (disabled/expired/must-change).
+// Only genuine credential rejections should count toward the account lockout.
+var errLDAPInvalidCredentials = errors.New("ldap: invalid credentials")
 
 // LDAPConfig holds the LDAP configuration read from the database
 type LDAPConfig struct {
@@ -98,7 +105,10 @@ func loadLDAPConfig(ctx context.Context, g *Gateway) (*LDAPConfig, error) {
 }
 
 // connectLDAP establishes and authenticates an LDAP connection
-func connectLDAP(config *LDAPConfig) (*ldap.Conn, error) {
+// dialLDAP opens a transport connection to the directory (handling ldaps://,
+// ldap:// + StartTLS, and bare host:port) WITHOUT binding. Callers bind either
+// the service account (connectLDAP) or an end user (authenticateViaLDAP).
+func dialLDAP(config *LDAPConfig) (*ldap.Conn, error) {
 	if config.ServerURL == "" {
 		return nil, fmt.Errorf("LDAP server URL is not configured")
 	}
@@ -150,6 +160,16 @@ func connectLDAP(config *LDAPConfig) (*ldap.Conn, error) {
 		if err != nil {
 			return nil, fmt.Errorf("failed to connect to LDAP %s: %w", host, err)
 		}
+	}
+
+	return conn, nil
+}
+
+// connectLDAP dials and binds the service account, ready for searches.
+func connectLDAP(config *LDAPConfig) (*ldap.Conn, error) {
+	conn, err := dialLDAP(config)
+	if err != nil {
+		return nil, err
 	}
 
 	// Bind with service account credentials
@@ -462,14 +482,12 @@ func authenticateViaLDAP(ctx context.Context, g *Gateway, email, password string
 		return fmt.Errorf("LDAP authentication is not enabled")
 	}
 
-	// Connect with service account
+	// Step 1: connect with the service account ONLY to resolve the user's DN.
 	conn, err := connectLDAP(config)
 	if err != nil {
 		return fmt.Errorf("failed to connect to LDAP: %w", err)
 	}
-	defer func() { _ = conn.Close() }()
 
-	// Search for the user by email to find their DN
 	filter := fmt.Sprintf("(%s=%s)", config.EmailAttr, ldap.EscapeFilter(email))
 	searchRequest := ldap.NewSearchRequest(
 		config.BaseDN,
@@ -485,22 +503,59 @@ func authenticateViaLDAP(ctx context.Context, g *Gateway, email, password string
 
 	result, err := conn.Search(searchRequest)
 	if err != nil {
+		_ = conn.Close()
 		return fmt.Errorf("LDAP user search failed: %w", err)
 	}
-
 	if len(result.Entries) == 0 {
-		return fmt.Errorf("user not found in LDAP directory")
+		_ = conn.Close()
+		return fmt.Errorf("user not found in LDAP directory (searched %s=%s under %s)", config.EmailAttr, email, config.BaseDN)
 	}
-
 	userDN := result.Entries[0].DN
+	_ = conn.Close() // release the service-account connection before the user bind
 
-	// Re-bind with the user's credentials to authenticate
-	err = conn.Bind(userDN, password)
+	// Step 2: bind the user on a FRESH connection. Re-binding the
+	// service-account connection is rejected by some directories; a clean
+	// connection per credential check is the robust pattern.
+	userConn, err := dialLDAP(config)
 	if err != nil {
-		return fmt.Errorf("LDAP authentication failed: %w", err)
+		return fmt.Errorf("failed to open LDAP connection for user bind: %w", err)
 	}
+	defer func() { _ = userConn.Close() }()
 
+	if err := userConn.Bind(userDN, password); err != nil {
+		return mapLDAPBindError(userDN, err)
+	}
 	return nil
+}
+
+// mapLDAPBindError turns a raw LDAP bind failure into a readable reason. Active
+// Directory packs the real cause into a "data <hex>" sub-code in the diagnostic
+// message of an Invalid-Credentials (49) result; surfacing it distinguishes a
+// wrong password from a disabled / expired / must-change-password account.
+func mapLDAPBindError(userDN string, err error) error {
+	msg := err.Error()
+	adCodes := []struct{ code, reason string }{
+		{"data 52e", "invalid password"},
+		{"data 525", "user not found"},
+		{"data 530", "not permitted to log on at this time"},
+		{"data 531", "not permitted to log on from this host"},
+		{"data 532", "password expired"},
+		{"data 533", "account disabled"},
+		{"data 701", "account expired"},
+		{"data 773", "user must reset their password (must-change-password is set)"},
+		{"data 775", "account locked out"},
+	}
+	for _, c := range adCodes {
+		if strings.Contains(msg, c.code) {
+			// A genuine wrong-password (52e) is wrapped so the caller can count it
+			// toward lockout; disabled/expired/locked/etc. are NOT wrapped.
+			if c.code == "data 52e" {
+				return fmt.Errorf("LDAP bind for %s rejected: %s (%s): %w", userDN, c.reason, c.code, errLDAPInvalidCredentials)
+			}
+			return fmt.Errorf("LDAP bind for %s rejected: %s (%s)", userDN, c.reason, c.code)
+		}
+	}
+	return fmt.Errorf("LDAP bind for %s failed: %w", userDN, err)
 }
 
 // runScheduledLDAPSync checks if it is time to run an LDAP sync and executes it
