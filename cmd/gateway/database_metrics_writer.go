@@ -737,7 +737,53 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 		return err
 	}
 
+	// Project the freshly-reported per-interface handshakes onto site-to-site link
+	// status. The agent reports routing-interface peers continuously here (same WS
+	// path as every other interface), but nothing previously mapped that to the
+	// s2s_links.status, so manual external links (FRITZ!Box configured AFTER deploy)
+	// stayed "deploying" forever even with a live tunnel.
+	dmw.reconcileSiteToSiteStatus(agentID)
+
 	return nil
+}
+
+// reconcileSiteToSiteStatus flips site-to-site link status from the latest
+// per-peer handshake the agent just reported. It is driven entirely by the
+// continuous WebSocket metrics stream (no separate poller). Matching is by the
+// deterministic interface name (wg_ + sanitized, truncated link name) so it does
+// not depend on the link's interface_id FK, which can be unset for mixed links.
+//   - fresh handshake (<180s)        -> connected
+//   - stale handshake while connected -> disconnected
+//   - otherwise (e.g. still deploying, never handshook) left unchanged
+func (dmw *DatabaseMetricsWriter) reconcileSiteToSiteStatus(agentID string) {
+	const q = `
+WITH latest AS (
+    SELECT DISTINCT ON (interface_name)
+        interface_name,
+        (last_handshake_seconds_ago > 0 AND last_handshake_seconds_ago < 180) AS connected
+    FROM wireguard_metrics_timeseries
+    WHERE agent_id = $1
+      AND peer_public_key IS NOT NULL
+      AND time > NOW() - INTERVAL '3 minutes'
+    ORDER BY interface_name, time DESC
+)
+UPDATE site_to_site_links l SET
+    status = CASE WHEN lt.connected THEN 'connected'
+                  WHEN l.status = 'connected' THEN 'disconnected'
+                  ELSE l.status END,
+    error_message = CASE WHEN lt.connected THEN '' ELSE l.error_message END,
+    updated_at = NOW()
+FROM latest lt
+WHERE (l.site_a_agent_id = $1 OR l.site_b_agent_id = $1)
+  AND l.status <> 'deleted'
+  AND 'wg_' || LEFT(regexp_replace(l.link_name, '[^a-zA-Z0-9_]', '_', 'g'), 12) = lt.interface_name
+  AND (
+       (lt.connected AND l.status <> 'connected')
+    OR (NOT lt.connected AND l.status = 'connected')
+  )`
+	if _, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), q, agentID); err != nil {
+		logger.Warning("reconcileSiteToSiteStatus failed for agent %s: %v", agentID, err)
+	}
 }
 
 // writeVPNComprehensiveData processes vpn_comprehensive metrics from the agent

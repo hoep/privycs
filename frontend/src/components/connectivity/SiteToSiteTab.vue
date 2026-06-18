@@ -763,6 +763,7 @@ interface TopoNode {
   svgY: number
   pctX: number
   pctY: number
+  linkId?: string // set for external (non-agent) sides so the node resolves to its link
 }
 
 interface Topology {
@@ -813,26 +814,35 @@ const topology = computed((): Topology => {
 
   const hub: TopoNode = makeNode(hubId, hubSvgX, hubSvgY)
 
-  // Spokes: all unique agent ids that are NOT the hub
-  const spokeIds: string[] = []
+  // Spokes: every non-hub side. Agent sides use their agent id; EXTERNAL sides
+  // (FRITZ!Box / router, no agent_id) get a synthetic per-link id so the link still
+  // appears in the topology and stays clickable.
+  const spokeDescs: Array<{ id: string; linkId?: string }> = []
   const seenSpoke = new Set<string>()
   ls.forEach(l => {
-    const candidates = [l.site_a_agent_id, l.site_b_agent_id]
-    candidates.forEach(id => {
-      if (id && id !== hubId && !seenSpoke.has(id)) {
-        seenSpoke.add(id)
-        spokeIds.push(id)
-      }
+    const sides: Array<[string, string]> = [
+      [l.site_a_agent_id, l.site_a_hostname],
+      [l.site_b_agent_id, l.site_b_hostname]
+    ]
+    sides.forEach(([agentId, hostname]) => {
+      const external = !agentId
+      const id = external ? `ext:${l.id}` : agentId
+      if (id === hubId || seenSpoke.has(id)) return
+      seenSpoke.add(id)
+      if (external) hostnames.set(id, hostname || l.link_name || 'Router')
+      spokeDescs.push({ id, linkId: external ? l.id : undefined })
     })
   })
 
   const radius = SVG_H * 0.38  // ~38% of height
-  const spokes: TopoNode[] = spokeIds.map((id, i) => {
+  const spokes: TopoNode[] = spokeDescs.map((d, i) => {
     // Start at the upper-left diagonal (-135°) so spokes sit on 45° axes like the mock
-    const angle = (i / spokeIds.length) * 2 * Math.PI - Math.PI * 0.75
+    const angle = (i / spokeDescs.length) * 2 * Math.PI - Math.PI * 0.75
     const svgX = hubSvgX + radius * Math.cos(angle)
     const svgY = hubSvgY + radius * Math.sin(angle)
-    return makeNode(id, svgX, svgY)
+    const node = makeNode(d.id, svgX, svgY)
+    node.linkId = d.linkId
+    return node
   })
 
   return { hub, spokes }
@@ -982,7 +992,9 @@ const editFormValid = computed(() =>
 const linkForNode = (node: TopoNode): SiteToSiteLink | undefined =>
   links.value.find(l =>
     l.status !== 'deleted' &&
-    (l.site_a_agent_id === node.agentId || l.site_b_agent_id === node.agentId))
+    (node.linkId
+      ? l.id === node.linkId
+      : (l.site_a_agent_id === node.agentId || l.site_b_agent_id === node.agentId)))
 
 const editLinkForNode = (node: TopoNode) => {
   const link = linkForNode(node)

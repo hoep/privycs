@@ -743,10 +743,13 @@ func (h *SiteToSiteWizardHandler) deployLinkSide(ctx context.Context, p linkSide
 
 	// Persist the remote peer INSIDE the interface config (survives the agent's
 	// config-file sync; a wg-set-only peer is dropped on sync and never connects).
-	// Server/client asymmetry: the SERVER side waits, so its peer (the client) gets
-	// no Endpoint/keepalive in the .conf; the CLIENT side dials the server.
+	// Server/client asymmetry: a SERVER side normally waits, so its peer (the client)
+	// gets no Endpoint/keepalive; the CLIENT side dials the server. HYBRID exception:
+	// when we know the peer's reachable Endpoint (e.g. a FRITZ!Box with a MyFRITZ!/
+	// DynDNS address), the agent ALSO dials it + keepalive even in the server role, so
+	// the tunnel can come up from either side and the handshake is reliable.
 	var peerConfig string
-	if p.isServer {
+	if p.isServer && strings.TrimSpace(p.peerEndpoint) == "" {
 		peerConfig = fmt.Sprintf("[Peer]\nPublicKey = %s\nAllowedIPs = %s\n",
 			p.peerPubKey, allowedIPs)
 	} else {
@@ -1204,16 +1207,34 @@ func (h *SiteToSiteWizardHandler) handleListLinks(w http.ResponseWriter, r *http
 		txBytes       int64
 		peerConnected bool
 	}
+	// Source the live stats from the WireGuard metrics timeseries (the agent reports
+	// routing-interface peers there continuously), matched by the deterministic
+	// interface name (wg_ + sanitized, truncated link name). The previous query
+	// joined wireguard_peers on site_a_interface_id, which is empty for mixed links
+	// AND has no rows for site-to-site interfaces at all -> latency/transfer always
+	// came back zero. peer_public_key IS NOT NULL selects the peer rows (rx/tx/latency
+	// + handshake); the interface-level row is skipped.
 	statsByLink := map[string]linkStat{}
 	if statRows, statErr := h.gateway.connectionPool.GetDB().QueryContext(r.Context(), `
+		WITH latest AS (
+			SELECT DISTINCT ON (t.interface_name)
+			       t.interface_name,
+			       t.latency_ms, t.rx_bytes, t.tx_bytes,
+			       (t.last_handshake_seconds_ago > 0 AND t.last_handshake_seconds_ago < 180) AS connected
+			FROM wireguard_metrics_timeseries t
+			WHERE t.peer_public_key IS NOT NULL
+			  AND t.time > NOW() - INTERVAL '5 minutes'
+			ORDER BY t.interface_name, t.time DESC
+		)
 		SELECT l.id::text,
-		       COALESCE(MAX(p.latency_ms), 0),
-		       COALESCE(SUM(p.rx_bytes), 0),
-		       COALESCE(SUM(p.tx_bytes), 0),
-		       COALESCE(BOOL_OR(p.is_connected), false)
+		       COALESCE(lt.latency_ms, 0),
+		       COALESCE(lt.rx_bytes, 0),
+		       COALESCE(lt.tx_bytes, 0),
+		       COALESCE(lt.connected, false)
 		FROM site_to_site_links l
-		JOIN wireguard_peers p ON p.interface_id = l.site_a_interface_id
-		GROUP BY l.id`); statErr == nil {
+		JOIN latest lt
+		  ON lt.interface_name = 'wg_' || LEFT(regexp_replace(l.link_name, '[^a-zA-Z0-9_]', '_', 'g'), 12)
+		WHERE l.status <> 'deleted'`); statErr == nil {
 		defer statRows.Close()
 		for statRows.Next() {
 			var lid string

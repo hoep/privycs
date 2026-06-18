@@ -200,12 +200,22 @@
                   class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm font-mono ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
               </div>
 
-              <!-- Device endpoint: when the device is the server, the agent dials it. -->
-              <div v-if="form.server === 'device'">
-                <label class="block text-xs font-medium text-text-secondary mb-1">{{ form.device_type === 'fritzbox' ? 'MyFRITZ endpoint (host:port)' : 'Device endpoint (host:port)' }}</label>
+              <!-- Device endpoint. Required when the device is the server (the agent
+                   dials it). When the AGENT is the server it is OPTIONAL and enables
+                   HYBRID mode: if the device is also reachable, the agent ALSO dials
+                   it, so the tunnel comes up from either side. -->
+              <div v-if="form.server === 'device' || form.device_type === 'fritzbox'">
+                <label class="block text-xs font-medium text-text-secondary mb-1">
+                  {{ form.device_type === 'fritzbox' ? 'MyFRITZ! endpoint (host:port)' : 'Device endpoint (host:port)' }}
+                  <span v-if="form.server !== 'device'" class="text-text-tertiary font-normal">— optional, enables hybrid</span>
+                </label>
                 <input v-model="form.device_endpoint" type="text" :placeholder="form.device_type === 'fritzbox' ? 'xxxx.myfritz.net:51820' : 'router.example.com:51820'"
                   class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm font-mono ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
-                <p class="mt-1 text-xs text-text-tertiary">{{ form.direction === 'upload' ? 'Taken from the uploaded config; edit if needed.' : 'The device listens; Privycs dials this endpoint.' }}</p>
+                <p class="mt-1 text-xs text-text-tertiary">
+                  {{ form.server === 'device'
+                    ? (form.direction === 'upload' ? 'Taken from the uploaded config; edit if needed.' : 'The device listens; Privycs dials this endpoint.')
+                    : 'Hybrid: if the device is reachable (MyFRITZ!/DynDNS + open WireGuard port), the agent also dials it — bidirectional, more reliable handshake. Leave blank if the device only dials out.' }}
+                </p>
               </div>
 
               <!-- Networks behind the device (pre-filled from an uploaded config's AllowedIPs). -->

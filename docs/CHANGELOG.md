@@ -4,7 +4,27 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.238 (2026-06-18) -- Current Release
+## v0.9.4.1 (2026-06-18) -- Current Release
+
+### Live site-to-site link status, latency/transfer, topology for external sides, and hybrid dialing
+
+- Site-to-site link status now updates continuously from the agent's WireGuard
+  metrics stream (the latest peer handshake), instead of being checked only once for
+  a few seconds right after deploy. External/router links — which you configure on
+  the device AFTER deploying — now flip from "deploying" to "connected" on their own
+  once the first handshake arrives, even minutes later. They previously stayed
+  "deploying" forever despite a live tunnel.
+- Per-link latency and transfer are now read from the live metrics stream for every
+  site-to-site link. The previous source held no rows for site-to-site interfaces,
+  so latency and transfer always showed zero; they are now populated for all links.
+- The network topology now renders external (router / FRITZ!Box) sides as nodes, so
+  links to a non-agent device appear in the diagram and stay clickable to edit.
+- Hybrid dialing for external links: when the device's reachable endpoint is provided
+  (e.g. a MyFRITZ!/DynDNS address with the WireGuard port open), the agent also dials
+  the device — so the tunnel can come up from either side and the handshake is more
+  reliable. The endpoint field is now available even when the agent is the server.
+
+## v0.9.3.238 (2026-06-18)
 
 ### Site-to-site to existing-keypair routers (FRITZ!Box), idempotent routing, and Connect Clients action fix
 
