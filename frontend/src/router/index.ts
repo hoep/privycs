@@ -966,6 +966,7 @@ const routes: RouteRecordRaw[] = [
       requiresAuth: true,
       portalRoute: true,
       hideSidebar: true,
+      layout: 'blank',
       title: 'My Dashboard'
     }
   },
@@ -977,6 +978,7 @@ const routes: RouteRecordRaw[] = [
       requiresAuth: true,
       portalRoute: true,
       hideSidebar: true,
+      layout: 'blank',
       title: 'My Devices'
     }
   },
@@ -988,6 +990,7 @@ const routes: RouteRecordRaw[] = [
       requiresAuth: true,
       portalRoute: true,
       hideSidebar: true,
+      layout: 'blank',
       title: 'Security Settings'
     }
   },

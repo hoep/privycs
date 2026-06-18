@@ -20,6 +20,7 @@ import { computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import AuthLayout from '@/layouts/AuthLayout.vue'
+import BlankLayout from '@/layouts/BlankLayout.vue'
 import ToastContainer from '@/components/ui/ToastContainer.vue'
 import DialogContainer from '@/components/ui/DialogContainer.vue'
 import { useInactivityDetector } from '@/composables/useInactivityDetector'
@@ -115,6 +116,8 @@ const layoutComponent = computed(() => {
   switch (layout) {
     case 'auth':
       return AuthLayout
+    case 'blank':
+      return BlankLayout
     default:
       return DefaultLayout
   }

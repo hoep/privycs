@@ -1,8 +1,8 @@
 <template>
   <div class="min-h-screen">
     <!-- Header -->
-    <div class="pt-2">
-      <div class="py-6">
+    <div>
+      <div>
         <div class="phead">
           <div>
             <span class="k">[ VPN · OPENVPN · CLIENTS ]</span>
@@ -57,7 +57,7 @@
       </div>
     </div>
 
-    <div class="py-8">
+    <div class="pb-8">
       <!-- Tab Navigation -->
       <div class="tabs">
         <button

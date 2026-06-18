@@ -1,8 +1,8 @@
 <template>
   <div class="min-h-screen">
     <!-- Modern Clean Header -->
-    <div class="pt-2">
-      <div class="py-6">
+    <div>
+      <div>
         <div class="phead">
           <div>
             <span class="k">[ VPN · INTERFACES ]</span>
@@ -24,7 +24,7 @@
       </div>
     </div>
 
-    <div class="py-8">
+    <div class="pb-8">
       <!-- KPI STRIP -->
       <div class="if-kpis">
         <!-- Total Interfaces -->
@@ -398,35 +398,14 @@
                   </td>
                   <!-- Autostart Toggle -->
                   <td class="px-6 py-4 whitespace-nowrap text-center">
-                    <SwitchGroup>
-                      <div class="flex items-center justify-center">
-                        <Switch
-                          :model-value="cluster.master.autostart"
-                          @update:model-value="toggleAutostart(cluster.master)"
-                          :disabled="autostartLoading[`${cluster.master.protocol}-${cluster.master.id}`]"
-                          :class="[
-                            cluster.master.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
-                            autostartLoading[`${cluster.master.protocol}-${cluster.master.id}`] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
-                            'relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface'
-                          ]"
-                        >
-                          <span class="sr-only">Autostart {{ cluster.master.autostart ? 'enabled' : 'disabled' }}</span>
-                          <span
-                            :class="[
-                              cluster.master.autostart ? 'translate-x-5' : 'translate-x-0',
-                              'pointer-events-none relative inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                            ]"
-                          >
-                            <span :class="[cluster.master.autostart ? 'opacity-0 duration-100 ease-out' : 'opacity-100 duration-200 ease-in', 'absolute inset-0 flex h-full w-full items-center justify-center transition-opacity']" aria-hidden="true">
-                              <svg class="h-3 w-3 text-text-secondary" fill="none" viewBox="0 0 12 12"><path d="M4 8l2-2m0 0l2-2M6 6L4 4m2 2l2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                            </span>
-                            <span :class="[cluster.master.autostart ? 'opacity-100 duration-200 ease-in' : 'opacity-0 duration-100 ease-out', 'absolute inset-0 flex h-full w-full items-center justify-center transition-opacity']" aria-hidden="true">
-                              <svg class="h-3 w-3 text-primary-600" fill="currentColor" viewBox="0 0 12 12"><path d="M3.707 5.293a1 1 0 00-1.414 1.414l1.414-1.414zM5 8l-.707.707a1 1 0 001.414 0L5 8zm4.707-3.293a1 1 0 00-1.414-1.414l1.414 1.414zm-7.414 2l2 2 1.414-1.414-2-2-1.414 1.414zm3.414 2l4-4-1.414-1.414-4 4 1.414 1.414z" /></svg>
-                            </span>
-                          </span>
-                        </Switch>
-                      </div>
-                    </SwitchGroup>
+                    <div class="flex items-center justify-center">
+                      <AppSwitch
+                        :model-value="cluster.master.autostart"
+                        @update:model-value="() => toggleAutostart(cluster.master)"
+                        :disabled="autostartLoading[`${cluster.master.protocol}-${cluster.master.id}`]"
+                        size="md"
+                      />
+                    </div>
                   </td>
                   <!-- Actions -->
                   <td>
@@ -523,23 +502,14 @@
                       </td>
                       <!-- Autostart -->
                       <td class="px-6 py-4 whitespace-nowrap text-center">
-                        <SwitchGroup>
-                          <div class="flex items-center justify-center">
-                            <Switch
-                              :model-value="twin.autostart"
-                              @update:model-value="toggleAutostart(twin)"
-                              :disabled="autostartLoading[`${twin.protocol}-${twin.id}`]"
-                              :class="[
-                                twin.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
-                                autostartLoading[`${twin.protocol}-${twin.id}`] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
-                                'relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface'
-                              ]"
-                            >
-                              <span class="sr-only">Autostart {{ twin.autostart ? 'enabled' : 'disabled' }}</span>
-                              <span :class="[twin.autostart ? 'translate-x-5' : 'translate-x-0', 'pointer-events-none relative inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
-                            </Switch>
-                          </div>
-                        </SwitchGroup>
+                        <div class="flex items-center justify-center">
+                          <AppSwitch
+                            :model-value="twin.autostart"
+                            @update:model-value="() => toggleAutostart(twin)"
+                            :disabled="autostartLoading[`${twin.protocol}-${twin.id}`]"
+                            size="md"
+                          />
+                        </div>
                       </td>
                       <!-- Actions (same set as master) -->
                       <td>
@@ -665,49 +635,11 @@
               <!-- Autostart Toggle (Switch kept for behavior) -->
               <div class="auto">
                 <span>Autostart</span>
-                <SwitchGroup>
-                  <Switch
-                    :model-value="iface.autostart"
-                    @update:model-value="toggleAutostart(iface)"
-                    :disabled="autostartLoading[`${iface.protocol}-${iface.id}`]"
-                    :class="[
-                      iface.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
-                      autostartLoading[`${iface.protocol}-${iface.id}`] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
-                      'relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface'
-                    ]"
-                  >
-                    <span class="sr-only">Autostart</span>
-                    <span
-                      :class="[
-                        iface.autostart ? 'translate-x-4' : 'translate-x-0',
-                        'pointer-events-none relative inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                      ]"
-                    >
-                      <span
-                        :class="[
-                          iface.autostart ? 'opacity-0 duration-100 ease-out' : 'opacity-100 duration-200 ease-in',
-                          'absolute inset-0 flex h-full w-full items-center justify-center transition-opacity'
-                        ]"
-                        aria-hidden="true"
-                      >
-                        <svg class="h-2.5 w-2.5 text-text-secondary" fill="none" viewBox="0 0 12 12">
-                          <path d="M4 8l2-2m0 0l2-2M6 6L4 4m2 2l2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                      </span>
-                      <span
-                        :class="[
-                          iface.autostart ? 'opacity-100 duration-200 ease-in' : 'opacity-0 duration-100 ease-out',
-                          'absolute inset-0 flex h-full w-full items-center justify-center transition-opacity'
-                        ]"
-                        aria-hidden="true"
-                      >
-                        <svg class="h-2.5 w-2.5 text-primary-600" fill="currentColor" viewBox="0 0 12 12">
-                          <path d="M3.707 5.293a1 1 0 00-1.414 1.414l1.414-1.414zM5 8l-.707.707a1 1 0 001.414 0L5 8zm4.707-3.293a1 1 0 00-1.414-1.414l1.414 1.414zm-7.414 2l2 2 1.414-1.414-2-2-1.414 1.414zm3.414 2l4-4-1.414-1.414-4 4 1.414 1.414z" />
-                        </svg>
-                      </span>
-                    </span>
-                  </Switch>
-                </SwitchGroup>
+                <AppSwitch
+                  :model-value="iface.autostart"
+                  @update:model-value="() => toggleAutostart(iface)"
+                  :disabled="autostartLoading[`${iface.protocol}-${iface.id}`]"
+                />
               </div>
 
               <!-- Role Badge with Icon -->
@@ -1023,7 +955,8 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Menu, MenuButton, MenuItems, MenuItem, Switch, SwitchGroup, SwitchLabel, TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItems, MenuItem, TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
   GlobeAltIcon,
   CheckCircleIcon,

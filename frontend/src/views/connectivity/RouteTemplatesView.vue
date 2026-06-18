@@ -1,8 +1,8 @@
 <template>
   <div class="min-h-screen">
     <!-- Modern Clean Header -->
-    <div class="pt-2">
-      <div class="py-6">
+    <div>
+      <div>
         <div class="phead">
           <div>
             <span class="k">[ CONNECTIVITY ]</span>
@@ -52,7 +52,7 @@
     </div>
 
     <!-- Main Content -->
-    <div class="py-8">
+    <div class="pb-8">
       <!-- KPI strip -->
       <div class="dx-kpis" style="grid-template-columns:repeat(3,1fr)">
         <!-- Total Templates -->

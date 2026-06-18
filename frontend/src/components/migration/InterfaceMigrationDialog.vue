@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { TransitionRoot, Dialog, DialogPanel, DialogTitle, RadioGroup, RadioGroupOption, Switch, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
+import { TransitionRoot, Dialog, DialogPanel, DialogTitle, RadioGroup, RadioGroupOption, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
   ArrowsRightLeftIcon, DocumentDuplicateIcon, ArrowRightIcon,
   ExclamationTriangleIcon, CheckCircleIcon, XCircleIcon,
@@ -351,12 +352,7 @@ const statusColor = computed(() => {
                     <p class="text-sm text-text">Regenerate Keys</p>
                     <p class="text-xs text-text-tertiary">Generate new key pair (all peers need update)</p>
                   </div>
-                  <Switch v-model="regenerateKeys"
-                    :class="regenerateKeys ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border'"
-                    class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors">
-                    <span :class="regenerateKeys ? 'translate-x-6' : 'translate-x-1'"
-                      class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" />
-                  </Switch>
+                  <AppSwitch v-model="regenerateKeys" size="md" />
                 </div>
 
                 <div v-if="isOverlayRole" class="flex items-center justify-between">
@@ -364,12 +360,7 @@ const statusColor = computed(() => {
                     <p class="text-sm text-text">Include Overlay Providers</p>
                     <p class="text-xs text-text-tertiary">Copy all exit nodes and namespaces</p>
                   </div>
-                  <Switch v-model="includeOverlay"
-                    :class="includeOverlay ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border'"
-                    class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors">
-                    <span :class="includeOverlay ? 'translate-x-6' : 'translate-x-1'"
-                      class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" />
-                  </Switch>
+                  <AppSwitch v-model="includeOverlay" size="md" />
                 </div>
 
                 <!-- Overlay Client Info Banner -->
@@ -418,12 +409,7 @@ const statusColor = computed(() => {
                     <p class="text-sm text-text">Include Connect Clients</p>
                     <p class="text-xs text-text-tertiary">Copy connect client credentials</p>
                   </div>
-                  <Switch v-model="includeConnect"
-                    :class="includeConnect ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border'"
-                    class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors">
-                    <span :class="includeConnect ? 'translate-x-6' : 'translate-x-1'"
-                      class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" />
-                  </Switch>
+                  <AppSwitch v-model="includeConnect" size="md" />
                 </div>
 
                 <div class="flex items-center justify-between">
@@ -431,12 +417,7 @@ const statusColor = computed(() => {
                     <p class="text-sm text-text">Include Enrollment Tokens</p>
                     <p class="text-xs text-text-tertiary">Copy enrollment tokens for new devices</p>
                   </div>
-                  <Switch v-model="includeTokens"
-                    :class="includeTokens ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border'"
-                    class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors">
-                    <span :class="includeTokens ? 'translate-x-6' : 'translate-x-1'"
-                      class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" />
-                  </Switch>
+                  <AppSwitch v-model="includeTokens" size="md" />
                 </div>
               </div>
             </div>

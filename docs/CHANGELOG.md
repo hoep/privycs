@@ -4,7 +4,30 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.225 (2026-06-18) -- Current Release
+## v0.9.3.230 (2026-06-18) -- Current Release
+
+### Self-service portal redesign, page-spacing alignment, and Headless-UI toggle consistency
+
+- The end-user self-service portal (Dashboard, My Devices, Security) was rebuilt
+  on the console design system with its own sidebar + header shell, real stat
+  cards, and a real per-user recent-activity feed.
+- Security hardening: changing a local password is now disabled for users whose
+  identity is managed externally (LDAP/Active Directory or OAuth/SSO). The
+  Change-Password card is hidden with an explanation, and the API rejects such
+  changes server-side regardless of the client. Two-factor (TOTP setup and
+  passkey enrollment) is wired to the real flows.
+- Page layout: removed an inflated gap between the breadcrumb and the page
+  header, and between the header (and tabs) and the first content/stat cards,
+  so all pages match the reference spacing.
+- Replaced the remaining hand-rolled toggle switches across device, peer,
+  interface, certificate and migration dialogs with the shared Headless-UI
+  switch component, for consistent behavior and theming.
+
+Frontend plus gateway self-service endpoints; no API removals.
+
+---
+
+## v0.9.3.225 (2026-06-18)
 
 ### LDAP login diagnostics, authentication method-chain hardening, and login fixes
 

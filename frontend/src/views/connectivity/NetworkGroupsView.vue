@@ -1,8 +1,8 @@
 <template>
   <div class="min-h-screen">
     <!-- Console Header -->
-    <div class="pt-2">
-      <div class="py-6">
+    <div>
+      <div>
         <div class="phead">
           <div>
             <span class="k">[ NETWORK GROUPS ]</span>

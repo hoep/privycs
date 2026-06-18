@@ -1,8 +1,8 @@
 <template>
   <div class="min-h-screen">
     <!-- Header -->
-    <div class="pt-2">
-      <div class="py-6">
+    <div>
+      <div>
         <div class="phead">
           <div>
             <span class="k">[ OPENVPN INTERFACES ]</span>
@@ -33,7 +33,7 @@
       </div>
     </div>
 
-    <div class="py-8">
+    <div class="pb-8">
       <!-- KPI STRIP -->
       <div class="if-kpis">
         <!-- Total Interfaces -->
@@ -336,23 +336,14 @@
                 </td>
                 <!-- Autostart Toggle Column -->
                 <td class="px-6 py-4 whitespace-nowrap text-center">
-                  <SwitchGroup>
-                    <div class="flex items-center justify-center">
-                      <Switch
-                        :model-value="cluster.master.autostart"
-                        @update:model-value="toggleAutostart(cluster.master)"
-                        :disabled="autostartLoading[cluster.master.id]"
-                        :class="[
-                          cluster.master.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
-                          autostartLoading[cluster.master.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
-                          'relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface'
-                        ]"
-                      >
-                        <span class="sr-only">Autostart {{ cluster.master.autostart ? 'enabled' : 'disabled' }}</span>
-                        <span :class="[cluster.master.autostart ? 'translate-x-5' : 'translate-x-0', 'pointer-events-none relative inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
-                      </Switch>
-                    </div>
-                  </SwitchGroup>
+                  <div class="flex items-center justify-center">
+                    <AppSwitch
+                      :model-value="cluster.master.autostart"
+                      @update:model-value="() => toggleAutostart(cluster.master)"
+                      :disabled="autostartLoading[cluster.master.id]"
+                      size="md"
+                    />
+                  </div>
                 </td>
                 <!-- Mode (OpenVPN-specific) -->
                 <td>
@@ -430,14 +421,9 @@
                     <span :class="twin.status === 'active' ? 'st-active' : statusPillClass(twin.status)">{{ twin.status }}</span>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-center">
-                    <SwitchGroup>
-                      <div class="flex items-center justify-center">
-                        <Switch :model-value="twin.autostart" @update:model-value="toggleAutostart(twin)" :disabled="autostartLoading[twin.id]" :class="[twin.autostart ? 'bg-primary-600' : 'bg-surface-tertiary', autostartLoading[twin.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer', 'relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface']">
-                          <span class="sr-only">Autostart {{ twin.autostart ? 'enabled' : 'disabled' }}</span>
-                          <span :class="[twin.autostart ? 'translate-x-5' : 'translate-x-0', 'pointer-events-none relative inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
-                        </Switch>
-                      </div>
-                    </SwitchGroup>
+                    <div class="flex items-center justify-center">
+                      <AppSwitch :model-value="twin.autostart" @update:model-value="() => toggleAutostart(twin)" :disabled="autostartLoading[twin.id]" size="md" />
+                    </div>
                   </td>
                   <!-- Mode (OpenVPN-specific) -->
                   <td>
@@ -523,12 +509,7 @@
               <!-- Autostart Toggle (Switch kept for behavior) -->
               <div class="auto">
                 <span>Autostart</span>
-                <SwitchGroup>
-                  <Switch :model-value="cluster.master.autostart" @update:model-value="toggleAutostart(cluster.master)" :disabled="autostartLoading[cluster.master.id]" :class="[cluster.master.autostart ? 'bg-primary-600' : 'bg-surface-tertiary', autostartLoading[cluster.master.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer', 'relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface']">
-                    <span class="sr-only">Autostart {{ cluster.master.autostart ? 'enabled' : 'disabled' }}</span>
-                    <span :class="[cluster.master.autostart ? 'translate-x-4' : 'translate-x-0', 'pointer-events-none relative inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
-                  </Switch>
-                </SwitchGroup>
+                <AppSwitch :model-value="cluster.master.autostart" @update:model-value="() => toggleAutostart(cluster.master)" :disabled="autostartLoading[cluster.master.id]" />
               </div>
 
               <!-- Role Badge with Icon -->
@@ -609,12 +590,7 @@
                 </div>
                 <div class="auto">
                   <span>Autostart</span>
-                  <SwitchGroup>
-                    <Switch :model-value="twin.autostart" @update:model-value="toggleAutostart(twin)" :disabled="autostartLoading[twin.id]" :class="[twin.autostart ? 'bg-primary-600' : 'bg-surface-tertiary', autostartLoading[twin.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer', 'relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface']">
-                      <span class="sr-only">Autostart {{ twin.autostart ? 'enabled' : 'disabled' }}</span>
-                      <span :class="[twin.autostart ? 'translate-x-4' : 'translate-x-0', 'pointer-events-none relative inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
-                    </Switch>
-                  </SwitchGroup>
+                  <AppSwitch :model-value="twin.autostart" @update:model-value="() => toggleAutostart(twin)" :disabled="autostartLoading[twin.id]" />
                 </div>
                 <div class="role2">
                   <component :is="getRoleIcon(twin)" class="h-4 w-4" :class="getRoleIconColor(twin)" />
@@ -1130,8 +1106,9 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, ServerIcon, CheckCircleIcon, ExclamationTriangleIcon, MapIcon, ShareIcon, CalculatorIcon, EyeIcon, SignalIcon } from '@heroicons/vue/24/outline'
 import { useRouter } from 'vue-router'
-import { Menu, MenuButton, MenuItems, MenuItem, Disclosure, DisclosureButton, DisclosurePanel, Switch, SwitchGroup, SwitchLabel, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItems, MenuItem, Disclosure, DisclosureButton, DisclosurePanel, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { getOpenVPNInterfaces, createOpenVPNInterface, updateOpenVPNInterface, deleteOpenVPNInterface, startOpenVPNInterface, stopOpenVPNInterface, restartOpenVPNInterface, setOpenVPNAutostart } from '@/services/openvpnApi'
 import { formatStatus } from '@/types/openvpn'
 import { apiRequest } from '@/config/api'

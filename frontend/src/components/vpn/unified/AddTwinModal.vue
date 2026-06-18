@@ -119,9 +119,7 @@
               </div>
 
               <div class="flex items-center gap-3">
-                <Switch v-model="autosync" :class="[autosync ? 'bg-[var(--teal)]' : 'bg-[var(--surface-2)] border border-[var(--line-2)]', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--teal)] focus:ring-offset-2']">
-                  <span :class="[autosync ? 'translate-x-6' : 'translate-x-1', 'inline-block h-4 w-4 transform rounded-full bg-white shadow transition']" />
-                </Switch>
+                <AppSwitch v-model="autosync" />
                 <span class="text-sm text-text">Autosync (keep the clone continuously matching the source)</span>
               </div>
 
@@ -153,11 +151,12 @@
 import { ref, computed, watch } from 'vue'
 import {
   Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild,
-  Listbox, ListboxButton, ListboxOptions, ListboxOption, Switch,
+  Listbox, ListboxButton, ListboxOptions, ListboxOption,
 } from '@headlessui/vue'
 import { CheckIcon, ChevronUpDownIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 
 const props = defineProps({
   open: { type: Boolean, default: false },

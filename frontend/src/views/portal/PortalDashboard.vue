@@ -1,82 +1,126 @@
 <template>
-  <div>
-    <PortalSidebar />
-    <div class="max-w-5xl mx-auto px-6 py-8">
-        <div class="mb-8">
-          <h1 class="text-2xl font-bold text-text">Welcome, {{ userName }}</h1>
-          <p class="text-sm text-text-secondary mt-1">Manage your VPN devices and security settings</p>
-        </div>
+  <PortalShell crumb="Dashboard">
+    <span class="pk">[ Account Overview ]</span>
+    <h1 class="ph1">Welcome back, {{ firstName }}</h1>
+    <p class="ph1-sub">Manage your VPN devices, sessions and security settings.</p>
 
-        <!-- Quick Stats -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-          <div class="bg-surface border border-border rounded-xl p-5">
-            <p class="text-sm text-text-secondary">Connected Devices</p>
-            <p class="text-3xl font-bold text-text mt-1">{{ connectedCount }}</p>
-          </div>
-          <div class="bg-surface border border-border rounded-xl p-5">
-            <p class="text-sm text-text-secondary">Total Devices</p>
-            <p class="text-3xl font-bold text-text mt-1">{{ totalDevices }}</p>
-          </div>
-          <div class="bg-surface border border-border rounded-xl p-5">
-            <p class="text-sm text-text-secondary">Active Sessions</p>
-            <p class="text-3xl font-bold text-text mt-1">{{ sessionCount }}</p>
-          </div>
+    <!-- Stat cards -->
+    <div class="pstats">
+      <div class="pstat">
+        <div class="top">
+          <span class="l">Connected Now</span>
+          <span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a6 6 0 0 1 8 0M2 9.5a14 14 0 0 1 20 0"/><circle cx="12" cy="18.5" r="1" fill="currentColor"/></svg></span>
         </div>
-
-        <!-- Quick Actions -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <router-link to="/portal/devices" class="bg-surface border border-border rounded-xl p-5 hover:bg-surface-hover transition-colors group">
-            <div class="flex items-center gap-3">
-              <DevicePhoneMobileIcon class="w-8 h-8 text-primary-600" />
-              <div>
-                <p class="font-semibold text-text group-hover:text-[var(--teal)]">My Devices</p>
-                <p class="text-sm text-text-tertiary">View and manage your VPN connections</p>
-              </div>
-            </div>
-          </router-link>
-          <router-link to="/portal/security" class="bg-surface border border-border rounded-xl p-5 hover:bg-surface-hover transition-colors group">
-            <div class="flex items-center gap-3">
-              <ShieldCheckIcon class="w-8 h-8 text-primary-600" />
-              <div>
-                <p class="font-semibold text-text group-hover:text-[var(--teal)]">Security</p>
-                <p class="text-sm text-text-tertiary">Password, passkeys, and sessions</p>
-              </div>
-            </div>
-          </router-link>
+        <div class="v teal">{{ connectedCount }}</div>
+        <div class="acc"></div>
+      </div>
+      <div class="pstat">
+        <div class="top">
+          <span class="l">Total Devices</span>
+          <span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/></svg></span>
         </div>
+        <div class="v">{{ totalDevices }}</div>
+        <div class="acc"></div>
+      </div>
+      <div class="pstat">
+        <div class="top">
+          <span class="l">Active Sessions</span>
+          <span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+        </div>
+        <div class="v">{{ sessionCount }}</div>
+        <div class="acc"></div>
+      </div>
     </div>
-  </div>
+
+    <!-- Quick actions -->
+    <div class="pquick">
+      <router-link to="/portal/devices" class="pqc">
+        <span class="qi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18h2"/></svg></span>
+        <div><b>My Devices</b><span>View &amp; manage your VPN connections</span></div>
+        <span class="ar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>
+      </router-link>
+      <router-link to="/portal/security" class="pqc">
+        <span class="qi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+        <div><b>Security</b><span>Password, passkeys &amp; sessions</span></div>
+        <span class="ar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>
+      </router-link>
+    </div>
+
+    <!-- Recent activity (real, from /self/activity) -->
+    <div class="pseclabel">Recent Activity</div>
+    <div v-if="activity.length === 0" class="pempty" style="padding:32px 20px">
+      <span>No recent activity yet.</span>
+    </div>
+    <div v-else class="pcard wide" style="margin:0">
+      <div class="pcard-b" style="padding:6px 22px">
+        <div v-for="(a, i) in activity" :key="i" class="psess">
+          <span class="si" :style="{ color: a.success ? 'var(--ok-fg)' : 'var(--warn-fg)' }">
+            <svg v-if="a.success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12l5 5L20 7"/></svg>
+            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 8v5M12 16h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+          </span>
+          <div class="sm">
+            <b>{{ actionLabel(a) }}</b>
+            <div class="meta">{{ a.ip_address || '—' }}</div>
+          </div>
+          <span class="ts">{{ relTime(a.created_at) }}</span>
+        </div>
+      </div>
+    </div>
+  </PortalShell>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { DevicePhoneMobileIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
 import { useAuthStore } from '@/stores/auth'
 import { apiRequest } from '@/config/api'
-import PortalSidebar from '@/components/layout/PortalSidebar.vue'
+import PortalShell from '@/components/layout/PortalShell.vue'
 
 const authStore = useAuthStore()
 const devices = ref([])
 const sessions = ref([])
+const activity = ref([])
 
-const userName = computed(() => {
-  const user = authStore.user
-  if (user?.firstName || user?.first_name) return user.firstName || user.first_name
-  return user?.email?.split('@')[0] || 'User'
+const firstName = computed(() => {
+  const u = authStore.user
+  return u?.firstName || u?.first_name || u?.email?.split('@')[0] || 'there'
 })
-
 const totalDevices = computed(() => devices.value.length)
 const connectedCount = computed(() => devices.value.filter(d => d.is_connected).length)
 const sessionCount = computed(() => sessions.value.length)
 
+// Map raw auth-audit action keys to human labels.
+const ACTION_LABELS = {
+  login: 'Signed in',
+  failed_login: 'Failed sign-in attempt',
+  logout: 'Signed out',
+  password_change: 'Password changed',
+  token_refresh: 'Session refreshed',
+  mfa_verified: 'Two-factor verified',
+}
+function actionLabel(a) {
+  return ACTION_LABELS[a.action] || (a.action || 'Activity').replace(/_/g, ' ')
+}
+
+function relTime(ts) {
+  if (!ts) return ''
+  const t = new Date(ts).getTime()
+  if (Number.isNaN(t)) return ''
+  const s = Math.floor((Date.now() - t) / 1000)
+  if (s < 60) return 'now'
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`
+  if (s < 604800) return `${Math.floor(s / 86400)}d ago`
+  return new Date(ts).toLocaleDateString()
+}
+
 onMounted(async () => {
-  try {
-    const [devData, sessData] = await Promise.all([
-      apiRequest('/api/v1/self/devices').catch(() => ({ devices: [] })),
-      apiRequest('/api/v1/self/sessions').catch(() => ({ sessions: [] }))
-    ])
-    devices.value = devData.devices || []
-    sessions.value = sessData.sessions || []
-  } catch { /* ignore */ }
+  const [devData, sessData, actData] = await Promise.all([
+    apiRequest('/api/v1/self/devices').catch(() => ({ devices: [] })),
+    apiRequest('/api/v1/self/sessions').catch(() => ({ sessions: [] })),
+    apiRequest('/api/v1/self/activity').catch(() => ({ activity: [] })),
+  ])
+  devices.value = devData.devices || []
+  sessions.value = sessData.sessions || []
+  activity.value = actData.activity || []
 })
 </script>

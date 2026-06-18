@@ -1,7 +1,7 @@
 <template>
   <div :class="isEmbedded ? '' : 'min-h-screen bg-background'">
     <!-- Header - only show if not embedded -->
-    <div v-if="!isEmbedded" class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 pb-2">
+    <div v-if="!isEmbedded" class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <div class="phead">
         <div>
           <span class="k">[ SYSTEM · SETTINGS ]</span>

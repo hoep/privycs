@@ -1,8 +1,8 @@
 <template>
   <div class="min-h-screen">
     <!-- Connectivity Header with Tabs -->
-    <div class="pt-2">
-      <div class="py-6">
+    <div>
+      <div>
         <div class="phead">
           <div>
             <span class="k">[ CONNECTIVITY ]</span>
@@ -56,7 +56,7 @@
     </div>
 
     <!-- Content -->
-    <div class="py-8">
+    <div class="pb-8">
         <!-- KPI strip -->
         <div class="dx-kpis" style="grid-template-columns:repeat(4,1fr)">
           <div class="dx-kpi">

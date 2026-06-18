@@ -13,6 +13,9 @@
 /* Agent/Site config design kit (.cfg-scope header + tabs + grouped nav + .pnl) */
 @import './agent-config-kit.css';
 
+/* Self-service portal kit (.pf-scope sidebar + header + cards for /portal) */
+@import './self-service-kit.css';
+
 /* Import Tailwind directives */
 @tailwind base;
 @tailwind components;

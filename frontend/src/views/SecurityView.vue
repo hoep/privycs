@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen">
     <!-- Page header (Console .phead) -->
-    <div class="pt-8 pb-2">
+    <div>
       <div class="phead">
         <div>
           <span class="k">[ SECURITY CENTER ]</span>
@@ -60,7 +60,7 @@
       </nav>
     </div>
 
-    <div class="py-8">
+    <div class="pb-8">
       <!-- Loading State -->
       <div v-if="isLoading" class="flex items-center justify-center py-12">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-error-600"></div>

@@ -1,96 +1,106 @@
 <template>
-  <div>
-    <PortalSidebar />
-    <div class="max-w-5xl mx-auto px-6 py-8">
-        <h1 class="text-2xl font-bold text-text mb-6">My Devices</h1>
+  <PortalShell crumb="My Devices">
+    <span class="pk">[ My Devices ]</span>
+    <h1 class="ph1">My Devices</h1>
+    <p class="ph1-sub">{{ subtitle }}</p>
 
-        <div v-if="loading" class="flex justify-center py-12">
-          <div class="animate-spin w-8 h-8 border-2 border-primary-600 border-t-transparent rounded-full" />
-        </div>
+    <div style="margin-top:24px">
+      <!-- loading -->
+      <div v-if="loading" class="pempty">
+        <span>Loading your devices…</span>
+      </div>
 
-        <div v-else-if="devices.length === 0" class="text-center py-12 bg-surface border border-border rounded-xl">
-          <DevicePhoneMobileIcon class="w-12 h-12 mx-auto text-text-tertiary mb-3" />
-          <p class="text-text-secondary">No devices assigned to your account</p>
-          <p class="text-sm text-text-tertiary mt-1">Contact your administrator to get access</p>
-        </div>
+      <!-- empty -->
+      <div v-else-if="devices.length === 0" class="pempty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18h2"/></svg>
+        <b>No devices assigned to your account</b>
+        <span>Contact your administrator to get access.</span>
+      </div>
 
-        <div v-else class="space-y-3">
-          <div v-for="device in devices" :key="device.id + device.type"
-            class="bg-surface border border-border rounded-xl p-5 flex items-center justify-between">
-            <div class="flex items-center gap-4">
-              <div class="w-3 h-3 rounded-full flex-shrink-0"
-                :class="device.is_connected ? 'bg-success-500' : 'bg-border-secondary'" />
-              <div>
-                <p class="font-semibold text-text">{{ device.name || 'Unnamed Device' }}</p>
-                <p class="text-sm text-text-tertiary">
-                  {{ device.type === 'wireguard' ? 'WireGuard' : 'IPSec' }}
-                  <span class="mx-1">|</span>
-                  {{ device.interface }} @ {{ device.agent }}
-                </p>
-                <p v-if="device.allowed_ips" class="text-xs text-text-tertiary mt-0.5 font-mono">
-                  {{ device.allowed_ips }}
-                </p>
-              </div>
+      <!-- devices -->
+      <div v-else>
+        <div v-for="device in devices" :key="device.id + device.type" class="pdev">
+          <span class="dmk"><ProtocolLogo :protocol="device.type === 'wireguard' ? 'wireguard' : 'ipsec'" size="md" /></span>
+          <div class="dm">
+            <div class="dn">
+              <b>{{ device.name || 'Unnamed Device' }}</b>
+              <span class="st" :class="{ off: !device.is_connected }"></span>
             </div>
-            <div class="flex items-center gap-2">
-              <button v-if="device.type === 'wireguard'" @click="downloadConfig(device)"
-                class="p-2 text-primary-600 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-lg transition-colors"
-                title="Download config">
-                <ArrowDownTrayIcon class="w-5 h-5" />
-              </button>
-              <AppTooltip text="Remove device">
-              <button @click="confirmDelete(device)"
-                class="p-2 text-error-500 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg transition-colors"
-               >
-                <TrashIcon class="w-5 h-5" />
-              </button>
-              </AppTooltip>
+            <div class="meta">
+              {{ device.type === 'wireguard' ? 'WireGuard' : 'IPSec' }} ·
+              {{ device.interface }} @ {{ device.agent }}
             </div>
+            <div v-if="device.allowed_ips" class="ip">{{ device.allowed_ips }}</div>
+          </div>
+          <div class="da">
+            <button v-if="device.type === 'wireguard'" class="dl" title="Download config" @click="downloadConfig(device)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>
+            </button>
+            <button class="del" title="Remove device" @click="confirmDelete(device)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>
+            </button>
           </div>
         </div>
+      </div>
+    </div>
 
-        <!-- Delete Confirmation -->
-        <TransitionRoot :show="showDeleteConfirm" as="template">
-          <Dialog @close="showDeleteConfirm = false" class="relative z-50">
-            <div class="fixed inset-0 bg-overlay" />
-            <div class="fixed inset-0 flex items-center justify-center p-4">
-              <DialogPanel class="w-full max-w-md bg-surface rounded-xl border border-border shadow-xl p-6">
-                <DialogTitle class="text-lg font-semibold text-text">Remove Device</DialogTitle>
-                <p class="text-sm text-text-secondary mt-2">
-                  Are you sure you want to remove <span class="font-medium text-text">{{ deleteTarget?.name }}</span>?
+    <!-- Delete Confirmation (Headless-UI Dialog, portal-modal styling) -->
+    <TransitionRoot :show="showDeleteConfirm" as="template">
+      <Dialog as="div" class="relative" style="z-index:80" @close="showDeleteConfirm = false">
+        <TransitionChild as="template"
+          enter="ease-out duration-200" enter-from="opacity-0" enter-to="opacity-100"
+          leave="ease-in duration-150" leave-from="opacity-100" leave-to="opacity-0">
+          <div class="pf-mov" />
+        </TransitionChild>
+        <div class="pf-mod">
+          <TransitionChild as="template"
+            enter="ease-out duration-200" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100"
+            leave="ease-in duration-150" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95">
+            <DialogPanel class="pf-mbox">
+              <div class="pf-mbox-h">
+                <span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg></span>
+                <DialogTitle as="b">Remove Device</DialogTitle>
+              </div>
+              <div class="pf-mbox-b">
+                <p>
+                  Are you sure you want to remove
+                  <span class="nm">{{ deleteTarget?.name || 'this device' }}</span>?
                   This will disconnect the device from the VPN.
                 </p>
-                <div class="flex justify-end gap-3 mt-6">
-                  <button @click="showDeleteConfirm = false"
-                    class="px-4 py-2 text-sm font-medium text-text-secondary border border-border rounded-lg hover:bg-surface-hover">
-                    Cancel
-                  </button>
-                  <button @click="deleteDevice" :disabled="deleting"
-                    class="px-4 py-2 text-sm font-medium text-white bg-error-600 hover:bg-error-700 rounded-lg">
-                    {{ deleting ? 'Removing...' : 'Remove' }}
+                <div class="pf-mbox-f">
+                  <button class="pf-mbtn pf-mbtn-ghost" @click="showDeleteConfirm = false">Cancel</button>
+                  <button class="pf-mbtn pf-mbtn-danger" :disabled="deleting" @click="deleteDevice">
+                    {{ deleting ? 'Removing…' : 'Remove' }}
                   </button>
                 </div>
-              </DialogPanel>
-            </div>
-          </Dialog>
-        </TransitionRoot>
-    </div>
-  </div>
+              </div>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+  </PortalShell>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { DevicePhoneMobileIcon, TrashIcon, ArrowDownTrayIcon } from '@heroicons/vue/24/outline'
-import { TransitionRoot, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
+import { ref, computed, onMounted } from 'vue'
+import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
-import PortalSidebar from '@/components/layout/PortalSidebar.vue'
-import AppTooltip from '@/components/ui/AppTooltip.vue'
+import PortalShell from '@/components/layout/PortalShell.vue'
+import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 
 const loading = ref(true)
 const devices = ref([])
 const showDeleteConfirm = ref(false)
 const deleteTarget = ref(null)
 const deleting = ref(false)
+
+const subtitle = computed(() => {
+  const n = devices.value.length
+  if (loading.value) return 'Loading…'
+  if (n === 0) return 'No devices yet.'
+  return `${n} device${n === 1 ? '' : 's'} · download a config or remove a device you no longer use.`
+})
 
 async function loadDevices() {
   loading.value = true

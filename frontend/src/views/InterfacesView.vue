@@ -1,8 +1,8 @@
 <template>
   <div class="min-h-screen">
     <!-- Modern Clean Header -->
-    <div class="pt-2">
-      <div class="py-6">
+    <div>
+      <div>
         <div class="phead">
           <div>
             <span class="k">[ NETWORK INTERFACES ]</span>
@@ -63,7 +63,7 @@
       </div>
     </div>
 
-    <div class="py-8">
+    <div class="pb-8">
       <!-- KPI STRIP -->
       <div class="if-kpis">
         <!-- Total Interfaces -->
@@ -416,23 +416,14 @@
                   </td>
                   <!-- Autostart Toggle -->
                   <td class="px-6 py-4 whitespace-nowrap text-center">
-                    <SwitchGroup>
-                      <div class="flex items-center justify-center">
-                        <Switch
-                          :model-value="cluster.master.autostart"
-                          @update:model-value="toggleAutostart(cluster.master)"
-                          :disabled="autostartLoading[cluster.master.id]"
-                          :class="[
-                            cluster.master.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
-                            autostartLoading[cluster.master.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
-                            'relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface'
-                          ]"
-                        >
-                          <span class="sr-only">Autostart {{ cluster.master.autostart ? 'enabled' : 'disabled' }}</span>
-                          <span :class="[cluster.master.autostart ? 'translate-x-5' : 'translate-x-0', 'pointer-events-none relative inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
-                        </Switch>
-                      </div>
-                    </SwitchGroup>
+                    <div class="flex items-center justify-center">
+                      <AppSwitch
+                        :model-value="cluster.master.autostart"
+                        @update:model-value="() => toggleAutostart(cluster.master)"
+                        :disabled="autostartLoading[cluster.master.id]"
+                        size="md"
+                      />
+                    </div>
                   </td>
                   <!-- Mode (WireGuard-specific) -->
                   <td>
@@ -524,19 +515,14 @@
                       <span :class="twin.status === 'active' ? 'st-active' : ''">{{ twin.status }}</span>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-center">
-                      <SwitchGroup>
-                        <div class="flex items-center justify-center">
-                          <Switch
-                            :model-value="twin.autostart"
-                            @update:model-value="toggleAutostart(twin)"
-                            :disabled="autostartLoading[twin.id]"
-                            :class="[twin.autostart ? 'bg-primary-600' : 'bg-surface-tertiary', autostartLoading[twin.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer', 'relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface']"
-                          >
-                            <span class="sr-only">Autostart {{ twin.autostart ? 'enabled' : 'disabled' }}</span>
-                            <span :class="[twin.autostart ? 'translate-x-5' : 'translate-x-0', 'pointer-events-none relative inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
-                          </Switch>
-                        </div>
-                      </SwitchGroup>
+                      <div class="flex items-center justify-center">
+                        <AppSwitch
+                          :model-value="twin.autostart"
+                          @update:model-value="() => toggleAutostart(twin)"
+                          :disabled="autostartLoading[twin.id]"
+                          size="md"
+                        />
+                      </div>
                     </td>
                     <!-- Mode (WireGuard-specific) -->
                     <td>
@@ -650,21 +636,11 @@
               <!-- Autostart Toggle -->
               <div class="auto">
                 <span>Autostart</span>
-                <SwitchGroup>
-                  <Switch
-                    :model-value="iface.autostart"
-                    @update:model-value="toggleAutostart(iface)"
-                    :disabled="autostartLoading[iface.id]"
-                    :class="[
-                      iface.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
-                      autostartLoading[iface.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
-                      'relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface'
-                    ]"
-                  >
-                    <span class="sr-only">Autostart</span>
-                    <span :class="[iface.autostart ? 'translate-x-4' : 'translate-x-0', 'pointer-events-none relative inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
-                  </Switch>
-                </SwitchGroup>
+                <AppSwitch
+                  :model-value="iface.autostart"
+                  @update:model-value="() => toggleAutostart(iface)"
+                  :disabled="autostartLoading[iface.id]"
+                />
               </div>
 
               <!-- Role Badge with Icon -->
@@ -749,17 +725,11 @@
                 </div>
                 <div class="auto">
                   <span>Autostart</span>
-                  <SwitchGroup>
-                    <Switch
-                      :model-value="twin.autostart"
-                      @update:model-value="toggleAutostart(twin)"
-                      :disabled="autostartLoading[twin.id]"
-                      :class="[twin.autostart ? 'bg-primary-600' : 'bg-surface-tertiary', autostartLoading[twin.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer', 'relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface']"
-                    >
-                      <span class="sr-only">Autostart</span>
-                      <span :class="[twin.autostart ? 'translate-x-4' : 'translate-x-0', 'pointer-events-none relative inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
-                    </Switch>
-                  </SwitchGroup>
+                  <AppSwitch
+                    :model-value="twin.autostart"
+                    @update:model-value="() => toggleAutostart(twin)"
+                    :disabled="autostartLoading[twin.id]"
+                  />
                 </div>
                 <div class="role2">
                   <component :is="getRoleIcon(twin)" class="h-4 w-4" :class="getRoleIconColor(twin)" />
@@ -1036,7 +1006,8 @@ import { useRouter } from 'vue-router'
 import { apiRequest } from '@/config/api.js'
 import { useWebSocket } from '@/composables/useWebSocket.js'
 import { useToast } from '@/composables/useToast.js'
-import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Switch, SwitchGroup } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
   GlobeAltIcon,
   CheckCircleIcon,

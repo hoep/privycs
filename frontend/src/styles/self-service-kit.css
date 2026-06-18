@@ -1,0 +1,205 @@
+/* ===========================================================================
+   Self-Service Portal kit  —  scoped under .pf-scope
+   Ported from the "Privycs Design System Self-Service" pack. Relies on the
+   console-kit design tokens (--teal, --card, --surface-2, --fg*, --line*, ...)
+   which already flip with the app's `.dark` class, so there are NO body.light
+   overrides here (light is the default :root, dark flips). Components use the
+   proven Headless-UI wrappers (AppSwitch, AppListbox) — never native controls.
+   =========================================================================== */
+
+/* ---------- shell ---------- */
+.pf-scope{display:flex;height:100vh;overflow:hidden;background:var(--ink);color:var(--fg);font-family:var(--sans)}
+
+/* sidebar */
+.pf-scope .psb{width:264px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;position:relative}
+.pf-scope .psb::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--teal),transparent 70%);opacity:.7}
+.pf-scope .psb-brand{display:flex;align-items:center;gap:12px;height:64px;padding:0 18px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
+.pf-scope .psb-brand img{width:34px;height:34px;border-radius:9px;box-shadow:0 0 0 1px var(--line-teal),0 6px 16px -6px rgba(0,205,171,.5)}
+.pf-scope .psb-brand b{font-size:17px;font-weight:700;line-height:1}
+.pf-scope .psb-brand .pp{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);background:rgba(0,205,171,.12);border:1px solid var(--line-teal);border-radius:6px;padding:2px 7px}
+.pf-scope .psb-grp{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-4);padding:14px 22px 7px;display:flex;align-items:center;gap:7px}
+.pf-scope .psb-grp .sl{color:var(--teal);opacity:.6}
+.pf-scope .psb-nav{flex:1;overflow-y:auto;padding:6px 12px 20px;scrollbar-width:thin}
+.pf-scope .psb-nav::-webkit-scrollbar{width:4px}.pf-scope .psb-nav::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:2px}
+.pf-scope .pnav{position:relative;display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:9px;cursor:pointer;color:var(--fg-2);font-size:13.5px;transition:background .16s,color .16s;margin-bottom:2px;text-decoration:none}
+.pf-scope .pnav:hover{background:rgba(255,255,255,.04);color:var(--fg)}
+.pf-scope .pnav svg{width:18px;height:18px;flex:none;color:var(--fg-3)}
+.pf-scope .pnav.on{background:rgba(0,205,171,.1);color:var(--teal)}
+.pf-scope .pnav.on svg{color:var(--teal)}
+.pf-scope .pnav.on::before{content:"";position:absolute;left:-12px;top:6px;bottom:6px;width:3px;border-radius:0 3px 3px 0;background:var(--teal);box-shadow:0 0 10px var(--teal)}
+.pf-scope .pnav .cnt{margin-left:auto;font-family:var(--mono);font-size:10.5px;font-weight:600;color:var(--fg-3);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+.pf-scope .pnav.on .cnt{color:var(--teal);background:rgba(0,205,171,.14);border-color:var(--line-teal)}
+.pf-scope .psb-foot{flex:none;border-top:1px solid var(--line);padding:10px 12px}
+.pf-scope .puser{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px}
+.pf-scope .puser .av{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--teal),var(--teal-deep));color:#04231d;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none}
+.pf-scope .puser .un{font-size:13px;font-weight:600;line-height:1.2}
+.pf-scope .puser .ue{font-family:var(--mono);font-size:10.5px;color:var(--fg-3);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-scope .psignout{display:flex;align-items:center;gap:11px;width:100%;margin-top:4px;padding:9px 11px;border-radius:9px;border:0;background:transparent;color:var(--fg-3);font-family:var(--sans);font-size:13px;cursor:pointer;transition:.16s}
+.pf-scope .psignout:hover{background:rgba(238,66,61,.1);color:var(--danger-fg)}
+.pf-scope .psignout svg{width:17px;height:17px}
+
+/* main + header */
+.pf-scope .pmain{flex:1;display:flex;flex-direction:column;min-width:0}
+.pf-scope .phdr{height:64px;flex:none;border-bottom:1px solid var(--line);background:rgba(10,16,20,.6);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:space-between;padding:0 28px}
+.pf-scope .phdr .crumbs{font-family:var(--mono);font-size:12.5px;color:var(--fg-3)}
+.pf-scope .phdr .crumbs b{color:var(--fg);font-weight:600}.pf-scope .phdr .crumbs .s{color:var(--teal);margin:0 8px}
+.pf-scope .phdr-r{display:flex;align-items:center;gap:10px}
+.pf-scope .pchip{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11.5px;color:var(--ok-fg);border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.1);border-radius:9999px;padding:6px 12px}
+.pf-scope .pchip .pdot{width:7px;height:7px;border-radius:50%;background:var(--ok-fg);box-shadow:0 0 8px var(--ok-fg)}
+.pf-scope .pib{width:38px;height:38px;border-radius:10px;border:1px solid var(--line-2);background:transparent;color:var(--fg-2);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.pf-scope .pib:hover{border-color:var(--line-teal);color:var(--teal)}.pf-scope .pib svg{width:18px;height:18px}
+.pf-scope .pcontent{flex:1;overflow-y:auto;padding:30px 32px;position:relative}
+.pf-scope .pwrap{max-width:1080px;position:relative;z-index:2;animation:pf-in .35s ease}
+@keyframes pf-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* page heading */
+.pf-scope .ph1{font-size:27px;font-weight:700;letter-spacing:-.02em;margin:0}
+.pf-scope .ph1-sub{font-size:14.5px;color:var(--fg-2);margin:8px 0 0}
+.pf-scope .pk{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);display:block;margin-bottom:9px}
+
+/* dashboard stat cards */
+.pf-scope .pstats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:26px 0 16px}
+.pf-scope .pstat{position:relative;border:1px solid var(--line);border-radius:16px;background:var(--card);padding:20px;overflow:hidden;transition:border-color .3s,box-shadow .3s,transform .3s}
+.pf-scope .pstat::before{content:"";position:absolute;top:-40%;right:-20%;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(0,205,171,.16),transparent 65%);opacity:0;transition:opacity .35s}
+.pf-scope .pstat:hover{border-color:var(--line-teal);transform:translateY(-3px);box-shadow:0 18px 40px -22px rgba(0,205,171,.45)}
+.pf-scope .pstat:hover::before{opacity:1}
+.pf-scope .pstat .top{display:flex;align-items:center;justify-content:space-between;position:relative}
+.pf-scope .pstat .l{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-3)}
+.pf-scope .pstat .mk{width:32px;height:32px;border-radius:9px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center}
+.pf-scope .pstat .mk svg{width:17px;height:17px}
+.pf-scope .pstat .v{font-size:38px;font-weight:700;letter-spacing:-.03em;margin-top:14px;line-height:1;position:relative}
+.pf-scope .pstat .v.teal{color:var(--teal)}
+.pf-scope .pstat .acc{position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--teal),transparent)}
+
+/* dashboard quick actions */
+.pf-scope .pquick{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pf-scope .pqc{display:flex;align-items:center;gap:16px;border:1px solid var(--line);border-radius:16px;background:var(--card);padding:22px;cursor:pointer;transition:border-color .3s,box-shadow .3s,transform .3s;text-decoration:none;color:inherit}
+.pf-scope .pqc:hover{border-color:var(--line-teal);transform:translateY(-2px);box-shadow:0 16px 36px -22px rgba(0,205,171,.4)}
+.pf-scope .pqc .qi{width:48px;height:48px;border-radius:13px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.pf-scope .pqc .qi svg{width:24px;height:24px}
+.pf-scope .pqc b{font-size:16px;font-weight:600;display:block}
+.pf-scope .pqc span{font-size:13px;color:var(--fg-3)}
+.pf-scope .pqc .ar{margin-left:auto;color:var(--fg-4)}.pf-scope .pqc .ar svg{width:20px;height:20px}
+
+/* section label */
+.pf-scope .pseclabel{display:flex;align-items:center;gap:11px;font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg-4);margin:26px 0 14px}
+.pf-scope .pseclabel::after{content:"";flex:1;height:1px;background:var(--line)}
+
+/* devices */
+.pf-scope .pdev{display:flex;align-items:center;gap:16px;border:1px solid var(--line);border-radius:15px;background:var(--card);padding:17px 20px;margin-bottom:12px;transition:border-color .3s,box-shadow .3s,transform .3s}
+.pf-scope .pdev:hover{border-color:var(--line-teal);transform:translateY(-2px);box-shadow:0 14px 32px -22px rgba(0,205,171,.4)}
+.pf-scope .pdev .dmk{width:44px;height:44px;border-radius:12px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;flex:none}
+.pf-scope .pdev .dmk svg,.pf-scope .pdev .dmk img{width:26px;height:26px}
+.pf-scope .pdev .dm{flex:1;min-width:0}
+.pf-scope .pdev .dm .dn{display:flex;align-items:center;gap:10px}
+.pf-scope .pdev .dm .dn b{font-size:15.5px;font-weight:600}
+.pf-scope .pdev .dm .dn .st{width:8px;height:8px;border-radius:50%;background:var(--ok-fg);box-shadow:0 0 7px var(--ok-fg);flex:none}
+.pf-scope .pdev .dm .dn .st.off{background:var(--fg-4);box-shadow:none}
+.pf-scope .pdev .dm .meta{font-family:var(--mono);font-size:11.5px;color:var(--fg-3);margin-top:5px}
+.pf-scope .pdev .dm .ip{font-family:var(--mono);font-size:11px;color:var(--fg-4);margin-top:3px;word-break:break-all}
+.pf-scope .pdev .da{display:flex;gap:8px;flex:none}
+.pf-scope .pdev .da button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line-2);background:transparent;color:var(--fg-3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.18s}
+.pf-scope .pdev .da button svg{width:17px;height:17px}
+.pf-scope .pdev .da .dl:hover{border-color:var(--line-teal);color:var(--teal)}
+.pf-scope .pdev .da .del:hover{border-color:rgba(238,66,61,.4);color:var(--danger-fg)}
+
+/* empty state */
+.pf-scope .pempty{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:48px 20px;text-align:center}
+.pf-scope .pempty svg{width:46px;height:46px;color:var(--fg-4);margin:0 auto 12px}
+.pf-scope .pempty b{display:block;font-size:15px;font-weight:600;color:var(--fg-2)}
+.pf-scope .pempty span{font-size:13px;color:var(--fg-4)}
+
+/* cards (security) */
+.pf-scope .pcard{border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden;margin-bottom:20px;max-width:640px}
+.pf-scope .pcard.wide{max-width:none}
+.pf-scope .pcard.is-disabled{opacity:.85}
+.pf-scope .pcard-h{display:flex;align-items:center;gap:13px;padding:20px 24px;border-bottom:1px solid var(--line)}
+.pf-scope .pcard-h .ci{width:38px;height:38px;border-radius:11px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.pf-scope .pcard-h .ci svg{width:20px;height:20px}
+.pf-scope .pcard-h b{font-size:16px;font-weight:600;display:block}
+.pf-scope .pcard-h span{font-size:12.5px;color:var(--fg-3)}
+.pf-scope .pcard-b{padding:24px}
+
+/* form fields */
+.pf-scope .pfield{margin-bottom:18px}
+.pf-scope .pfield:last-child{margin-bottom:0}
+.pf-scope .pfield label{display:block;font-size:13px;font-weight:600;color:var(--fg);margin-bottom:8px}
+.pf-scope .pinp{width:100%;font-family:var(--sans);font-size:14.5px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:12px 14px;outline:none;transition:.2s}
+.pf-scope .pinp:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
+.pf-scope .pinp:disabled{opacity:.55;cursor:not-allowed}
+
+/* buttons */
+.pf-scope .pbtn{display:inline-flex;align-items:center;gap:8px;font-family:var(--sans);font-weight:600;font-size:14px;border:0;cursor:pointer;border-radius:11px;padding:12px 22px;transition:.2s}
+.pf-scope .pbtn:disabled{opacity:.5;cursor:not-allowed;transform:none!important;box-shadow:none}
+.pf-scope .pbtn-primary{background:var(--teal);color:#04231d;box-shadow:0 10px 24px -10px rgba(0,205,171,.6)}
+.pf-scope .pbtn-primary:not(:disabled):hover{background:var(--teal-2);transform:translateY(-1px)}
+.pf-scope .pbtn svg{width:16px;height:16px}
+.pf-scope .pbtn-ghost{background:transparent;color:var(--fg);border:1px solid var(--line-2)}
+.pf-scope .pbtn-ghost:not(:disabled):hover{border-color:var(--line-teal)}
+
+/* password strength meter */
+.pf-scope .pmeter{display:flex;gap:5px;margin-top:10px}
+.pf-scope .pmeter i{flex:1;height:4px;border-radius:3px;background:var(--surface-3)}
+.pf-scope .pmeter i.on{background:var(--teal)}
+.pf-scope .pmeter-l{font-family:var(--mono);font-size:11px;color:var(--teal);margin-top:7px}
+
+/* inline notices */
+.pf-scope .pnote{display:flex;align-items:flex-start;gap:9px;font-size:13px;line-height:1.45;border-radius:11px;padding:12px 14px}
+.pf-scope .pnote svg{width:17px;height:17px;flex:none;margin-top:1px}
+.pf-scope .pnote.info{color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2)}
+.pf-scope .pnote.info svg{color:var(--teal)}
+.pf-scope .pnote.ok{color:var(--ok-fg);background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.28)}
+.pf-scope .pnote.err{color:var(--danger-fg);background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.3)}
+
+/* sessions / activity rows */
+.pf-scope .psess{display:flex;align-items:center;gap:15px;padding:15px 0;border-bottom:1px solid var(--line)}
+.pf-scope .psess:last-child{border-bottom:0}
+.pf-scope .psess .si{width:40px;height:40px;border-radius:11px;background:var(--surface-2);color:var(--fg-2);display:flex;align-items:center;justify-content:center;flex:none}
+.pf-scope .psess .si svg{width:20px;height:20px}
+.pf-scope .psess .sm{flex:1;min-width:0}
+.pf-scope .psess .sm b{font-size:14px;font-weight:600;display:flex;align-items:center;gap:9px}
+.pf-scope .psess .sm .cur{font-family:var(--mono);font-size:9.5px;font-weight:600;color:var(--teal);background:rgba(0,205,171,.12);border:1px solid var(--line-teal);border-radius:6px;padding:2px 7px}
+.pf-scope .psess .sm .meta{font-family:var(--mono);font-size:11px;color:var(--fg-3);margin-top:4px;word-break:break-all}
+.pf-scope .psess .ts{font-family:var(--mono);font-size:11px;color:var(--fg-4);flex:none}
+.pf-scope .psess .revoke{font-family:var(--sans);font-size:13px;font-weight:600;color:var(--danger-fg);background:transparent;border:1px solid rgba(238,66,61,.3);border-radius:9px;padding:8px 14px;cursor:pointer;transition:.18s;flex:none}
+.pf-scope .psess .revoke:hover{background:rgba(238,66,61,.1)}
+
+/* 2FA rows */
+.pf-scope .p2fa{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border:1px solid var(--line);border-radius:13px;background:var(--surface-2);margin-bottom:14px}
+.pf-scope .p2fa:last-child{margin-bottom:0}
+.pf-scope .p2fa .l b{font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:9px}
+.pf-scope .p2fa .l .badge{font-family:var(--mono);font-size:9.5px;font-weight:600;border-radius:6px;padding:2px 8px}
+.pf-scope .p2fa .l .badge.on{color:var(--ok-fg);background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.28)}
+.pf-scope .p2fa .l .badge.off{color:var(--warn-fg);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3)}
+.pf-scope .p2fa .l span{font-size:12.5px;color:var(--fg-3);margin-top:5px;display:block}
+
+/* ---------- portal modal ----------
+   Headless-UI Dialog teleports to <body>, OUTSIDE .pf-scope (which carries the
+   full-height shell layout), so these classes are standalone and token-based. */
+.pf-mov{position:fixed;inset:0;background:rgba(4,8,11,.66);backdrop-filter:blur(2px);z-index:80}
+.pf-mod{position:fixed;inset:0;z-index:81;display:flex;align-items:center;justify-content:center;padding:18px;font-family:var(--sans)}
+.pf-mbox{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line-2);border-radius:18px;box-shadow:0 30px 80px -20px rgba(0,0,0,.6);overflow:hidden}
+.pf-mbox-h{display:flex;align-items:center;gap:12px;padding:22px 22px 0}
+.pf-mbox-h .ci{width:40px;height:40px;border-radius:11px;background:rgba(238,66,61,.12);color:var(--danger-fg);display:flex;align-items:center;justify-content:center;flex:none}
+.pf-mbox-h .ci svg{width:20px;height:20px}
+.pf-mbox-h b{font-size:17px;font-weight:700;color:var(--fg)}
+.pf-mbox-b{padding:13px 22px 22px}
+.pf-mbox-b p{font-size:13.5px;color:var(--fg-2);line-height:1.5;margin:0}
+.pf-mbox-b .nm{color:var(--fg);font-weight:600}
+.pf-mbox-f{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.pf-mbtn{font-family:var(--sans);font-weight:600;font-size:14px;border-radius:10px;padding:11px 18px;cursor:pointer;transition:.18s;border:1px solid transparent}
+.pf-mbtn:disabled{opacity:.5;cursor:not-allowed}
+.pf-mbtn-ghost{background:transparent;color:var(--fg);border-color:var(--line-2)}
+.pf-mbtn-ghost:hover{border-color:var(--line-teal)}
+.pf-mbtn-danger{background:var(--danger);color:#fff}
+.pf-mbtn-danger:not(:disabled):hover{filter:brightness(1.08)}
+
+/* responsive */
+@media(max-width:900px){
+  .pf-scope .pstats{grid-template-columns:1fr}
+  .pf-scope .pquick{grid-template-columns:1fr}
+  .pf-scope .psb{width:74px}
+  .pf-scope .psb-brand b,.pf-scope .psb-brand .pp,.pf-scope .psb-grp,.pf-scope .pnav span,.pf-scope .pnav .cnt,.pf-scope .puser .um,.pf-scope .psignout span{display:none}
+  .pf-scope .pnav{justify-content:center}
+  .pf-scope .pcontent{padding:20px 16px}
+}

@@ -122,15 +122,7 @@
                     <div class="text-sm font-medium text-text">Auto-reassign on IP conflict</div>
                     <div class="text-xs text-text-secondary">Assign next free IP if mapped IP is already in use</div>
                   </SwitchLabel>
-                  <Switch
-                    v-model="allowReassign"
-                    :class="[
-                      allowReassign ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border',
-                      'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800'
-                    ]"
-                  >
-                    <span :class="[allowReassign ? 'translate-x-5' : 'translate-x-0', 'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
-                  </Switch>
+                  <AppSwitch v-model="allowReassign" size="md" />
                 </SwitchGroup>
 
                 <!-- Selected Peers Summary -->
@@ -322,8 +314,9 @@ import {
   Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot,
   RadioGroup, RadioGroupOption,
   Menu, MenuButton, MenuItems, MenuItem,
-  Switch, SwitchGroup, SwitchLabel
+  SwitchGroup, SwitchLabel
 } from '@headlessui/vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
   ArrowsRightLeftIcon,
   ArrowRightIcon,

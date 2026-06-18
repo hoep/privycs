@@ -175,23 +175,7 @@
                           Keeps the VPN connection active when the device goes to sleep (recommended for mobile devices).
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        @click="formData.persistent_tunnel = !formData.persistent_tunnel"
-                        :class="[
-                          formData.persistent_tunnel ? 'bg-[var(--teal)]' : 'bg-surface-tertiary',
-                          'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[var(--teal)] focus:ring-offset-2'
-                        ]"
-                        role="switch"
-                        :aria-checked="formData.persistent_tunnel"
-                      >
-                        <span
-                          :class="[
-                            formData.persistent_tunnel ? 'translate-x-5' : 'translate-x-0',
-                            'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                          ]"
-                        />
-                      </button>
+                      <AppSwitch v-model="formData.persistent_tunnel" size="md" />
                     </div>
 
                     <!-- Overlay Client Info -->
@@ -362,6 +346,7 @@ import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import { useToast } from '@/composables/useToast'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 
 const props = defineProps({
   open: {

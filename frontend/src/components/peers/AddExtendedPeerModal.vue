@@ -357,23 +357,11 @@
                             </p>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          @click="togglePqSafe"
-                          :class="[
-                            pqSafeEnabled ? 'bg-success-600' : 'bg-surface-tertiary',
-                            'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[var(--teal)] focus:ring-offset-2'
-                          ]"
-                          role="switch"
-                          :aria-checked="pqSafeEnabled"
-                        >
-                          <span
-                            :class="[
-                              pqSafeEnabled ? 'translate-x-5' : 'translate-x-0',
-                              'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                            ]"
-                          />
-                        </button>
+                        <AppSwitch
+                          :model-value="pqSafeEnabled"
+                          size="md"
+                          @update:model-value="val => { pqSafeEnabled = val; handlePqSafeToggle() }"
+                        />
                       </div>
 
                       <!-- PSK field (only when PQ-Safe is enabled) -->
@@ -464,10 +452,7 @@
                       </div>
                     </div>
                     <div class="flex items-center gap-3">
-                      <button type="button" @click="formData.overlay_autostart = !formData.overlay_autostart"
-                        :class="[formData.overlay_autostart ? 'bg-[var(--teal)]' : 'bg-surface-tertiary', 'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[var(--teal)] focus:ring-offset-2']">
-                        <span :class="[formData.overlay_autostart ? 'translate-x-5' : 'translate-x-0', 'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
-                      </button>
+                      <AppSwitch v-model="formData.overlay_autostart" size="md" />
                       <span class="text-sm text-text">Autostart on agent boot</span>
                     </div>
                   </div>
@@ -661,6 +646,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { ChevronDownIcon, KeyIcon, ClipboardDocumentIcon, ExclamationCircleIcon, SparklesIcon, ShieldCheckIcon, ExclamationTriangleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
@@ -1139,8 +1125,7 @@ const generatePresharedKey = async () => {
 }
 
 // Toggle PQ-Safe mode: enabling auto-generates a PSK, disabling clears it
-const togglePqSafe = async () => {
-  pqSafeEnabled.value = !pqSafeEnabled.value
+const handlePqSafeToggle = async () => {
   if (pqSafeEnabled.value && !formData.value.preshared_key) {
     await generatePresharedKey()
   } else if (!pqSafeEnabled.value) {

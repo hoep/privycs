@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -11,6 +12,17 @@ import (
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
+
+// userHasLinkedOAuth reports whether the user has at least one linked OAuth/SSO
+// account. Used to decide whether local password changes are permitted: an
+// externally-managed identity (OAuth/SSO or LDAP) must not have its password set
+// through Privycs.
+func (g *Gateway) userHasLinkedOAuth(ctx context.Context, userID string) bool {
+	var n int
+	err := g.connectionPool.GetDB().QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM user_oauth_accounts WHERE user_id = $1`, userID).Scan(&n)
+	return err == nil && n > 0
+}
 
 // HandleSelfProfile returns the authenticated user's own profile
 func (g *Gateway) HandleSelfProfile(w http.ResponseWriter, r *http.Request) {
@@ -26,16 +38,28 @@ func (g *Gateway) HandleSelfProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Externally-managed identities (LDAP/AD or OAuth/SSO) must not change a local
+	// password through Privycs. The frontend uses passwordChangeAllowed to disable
+	// the Change Password card; the change endpoint enforces the same rule.
+	oauthLinked := g.userHasLinkedOAuth(r.Context(), claims.UserID)
+	passwordChangeAllowed := !user.LDAPSource && !oauthLinked
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"profile": map[string]interface{}{
-			"id":         user.ID,
-			"email":      user.Email,
-			"first_name": user.FirstName,
-			"last_name":  user.LastName,
-			"role":       user.Role,
-			"created_at": user.CreatedAt,
+			"id":                      user.ID,
+			"email":                   user.Email,
+			"first_name":              user.FirstName,
+			"last_name":               user.LastName,
+			"role":                    user.Role,
+			"created_at":              user.CreatedAt,
+			"ldap_source":             user.LDAPSource,
+			"oauth_linked":            oauthLinked,
+			"password_change_allowed": passwordChangeAllowed,
+			"totp_enabled":            user.TOTPEnabled,
+			"passkey_enabled":         user.PasskeyEnabled,
+			"mfa_enabled":             user.MFAEnabled,
 		},
 	})
 }
@@ -101,6 +125,17 @@ func (g *Gateway) HandleSelfChangePassword(w http.ResponseWriter, r *http.Reques
 	user, err := authService.GetUserByID(r.Context(), claims.UserID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "User not found", nil)
+		return
+	}
+
+	// SECURITY: never set a local password for an externally-managed identity.
+	// LDAP/AD users authenticate via directory bind and OAuth/SSO users via their
+	// provider; their passwords live in the external system, not Privycs. Setting
+	// a local password here would create a confusing parallel credential and must
+	// be refused regardless of what the client sends.
+	if user.LDAPSource || g.userHasLinkedOAuth(r.Context(), claims.UserID) {
+		respondWithError(w, http.StatusForbidden,
+			"Your password is managed by your identity provider (LDAP/SSO) and cannot be changed here.", nil)
 		return
 	}
 
@@ -395,5 +430,51 @@ func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request)
 		"success": true,
 		"config":  config,
 		"name":    peerName,
+	})
+}
+
+// HandleSelfActivity returns the authenticated user's own recent account
+// activity (sign-ins, password changes and similar), sourced from the auth
+// audit log and scoped strictly to the caller's user_id.
+func (g *Gateway) HandleSelfActivity(w http.ResponseWriter, r *http.Request) {
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
+		return
+	}
+
+	rows, err := g.connectionPool.GetDB().QueryContext(r.Context(),
+		`SELECT action, COALESCE(event_type, ''), COALESCE(ip_address::text, ''), success, created_at
+		 FROM auth_audit_log
+		 WHERE user_id = $1
+		 ORDER BY created_at DESC
+		 LIMIT 15`, claims.UserID)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to load activity", nil)
+		return
+	}
+	defer func() { _ = rows.Close() }()
+
+	activity := make([]map[string]interface{}, 0)
+	for rows.Next() {
+		var action, eventType, ipAddress string
+		var success bool
+		var createdAt interface{}
+		if err := rows.Scan(&action, &eventType, &ipAddress, &success, &createdAt); err != nil {
+			continue
+		}
+		activity = append(activity, map[string]interface{}{
+			"action":     action,
+			"event_type": eventType,
+			"ip_address": ipAddress,
+			"success":    success,
+			"created_at": createdAt,
+		})
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"success":  true,
+		"activity": activity,
 	})
 }

@@ -34,6 +34,11 @@ func (g *Gateway) registerSelfServiceRoutes(router *mux.Router, authMiddleware *
 		authMiddleware.CORSMiddleware(
 			authMiddleware.RequireUserOrAdmin(g.HandleSelfDeleteDevice))).Methods("DELETE", "OPTIONS")
 
+	// Activity (own recent auth-audit events)
+	router.HandleFunc("/api/v1/self/activity",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.RequireUserOrAdmin(g.HandleSelfActivity))).Methods("GET", "OPTIONS")
+
 	// Sessions
 	router.HandleFunc("/api/v1/self/sessions",
 		authMiddleware.CORSMiddleware(

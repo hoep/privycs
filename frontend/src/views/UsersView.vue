@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen">
     <!-- Page header (Console .phead) -->
-    <div class="pt-8 pb-2">
+    <div>
       <div class="phead">
         <div>
           <span class="k">[ ACCESS · USERS ]</span>
@@ -68,7 +68,7 @@
     </div>
 
     <!-- Content -->
-    <div class="py-8">
+    <div class="pb-8">
       <!-- Users Tab -->
       <div v-show="activeTab === 'users'">
       <!-- Enhanced Stats Overview Cards -->

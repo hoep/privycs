@@ -349,18 +349,7 @@
                       <label class="text-sm font-medium text-text">Persistent Tunnel</label>
                       <p class="text-xs text-text-tertiary">Keep connection active when device sleeps</p>
                     </div>
-                    <button
-                      type="button"
-                      @click="formData.persistent_tunnel = !formData.persistent_tunnel"
-                      :class="[
-                        formData.persistent_tunnel ? 'bg-[var(--teal)]' : 'bg-surface-tertiary',
-                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[var(--teal)] focus:ring-offset-2'
-                      ]"
-                      role="switch"
-                      :aria-checked="formData.persistent_tunnel"
-                    >
-                      <span :class="[formData.persistent_tunnel ? 'translate-x-5' : 'translate-x-0', 'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
-                    </button>
+                    <AppSwitch v-model="formData.persistent_tunnel" size="md" />
                   </div>
                   </div>
 
@@ -493,6 +482,7 @@ import { getOpenVPNInterfaces, createOpenVPNClient } from '@/services/openvpnApi
 import { listClientTemplates } from '@/services/openvpnClientTemplatesApi'
 import { getAllPeerTypes } from '@/utils/peerTypeIcons.js'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 
 interface OpenVPNInterface {
   id: number | string

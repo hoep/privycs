@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-screen">
-    <div class="py-8">
+    <div>
       <!-- Header -->
       <div class="phead">
         <div>

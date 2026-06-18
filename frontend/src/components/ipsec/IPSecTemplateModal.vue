@@ -234,20 +234,7 @@
                     <!-- Full Tunnel Toggle -->
                     <SwitchGroup>
                       <div class="flex items-center">
-                        <Switch
-                          v-model="fullTunnel"
-                          :class="[
-                            fullTunnel ? 'bg-[var(--teal)]' : 'bg-surface-hover dark:bg-surface-hover',
-                            'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[var(--teal)] focus:ring-offset-2'
-                          ]"
-                        >
-                          <span
-                            :class="[
-                              fullTunnel ? 'translate-x-5' : 'translate-x-0',
-                              'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                            ]"
-                          />
-                        </Switch>
+                        <AppSwitch v-model="fullTunnel" size="md" />
                         <SwitchLabel class="ml-3 text-sm text-text cursor-pointer">
                           Full Tunnel (route all traffic: 0.0.0.0/0)
                         </SwitchLabel>
@@ -604,7 +591,6 @@ import {
   RadioGroup,
   RadioGroupOption,
   RadioGroupLabel,
-  Switch,
   SwitchGroup,
   SwitchLabel
 } from '@headlessui/vue'
@@ -622,6 +608,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
 import AppListbox from '@/components/ui/AppListbox.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
   createIPSecTemplate,
   updateIPSecTemplate,

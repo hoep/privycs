@@ -1,8 +1,8 @@
 <template>
   <div class="min-h-screen">
     <!-- Modern Clean Header -->
-    <div class="pt-2">
-      <div class="py-6">
+    <div>
+      <div>
         <div class="phead">
           <div>
             <span class="k">[ ACCESS CONTROL ]</span>
@@ -49,7 +49,7 @@
       </div>
     </div>
 
-    <div class="py-8">
+    <div class="pb-8">
       <!-- Loading State -->
       <div v-if="isLoading" class="flex items-center justify-center py-12">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-success-600"></div>

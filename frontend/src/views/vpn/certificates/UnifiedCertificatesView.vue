@@ -1,8 +1,8 @@
 <template>
   <div class="min-h-screen">
     <!-- Header -->
-    <div class="pt-2">
-      <div class="py-6">
+    <div>
+      <div>
         <div class="phead">
           <div class="flex items-center space-x-4">
             <router-link
@@ -27,7 +27,7 @@
       </div>
     </div>
 
-    <div class="py-8">
+    <div class="pb-8">
       <!-- KPI STRIP -->
       <div class="if-kpis">
         <!-- Total CAs -->

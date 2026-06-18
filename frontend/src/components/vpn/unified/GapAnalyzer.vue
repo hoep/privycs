@@ -154,19 +154,14 @@
         </button>
 
         <div class="flex items-center gap-2">
-          <Switch v-model="showOnlyDiffs" :class="[showOnlyDiffs ? 'bg-primary-600' : 'bg-surface-tertiary', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2']">
-            <span :class="[showOnlyDiffs ? 'translate-x-6' : 'translate-x-1', 'inline-block h-4 w-4 transform rounded-full bg-white transition']" />
-          </Switch>
+          <AppSwitch v-model="showOnlyDiffs" />
           <span class="text-sm text-text">Show only gaps</span>
         </div>
 
         <!-- Already linked: live autosync toggle + unlink (release-only) -->
         <div v-if="isLinkedPair" class="flex items-center gap-2 pl-2 border-l border-border">
           <span class="if-twins">linked twin</span>
-          <Switch :model-value="!!existingTwin.autosync" :disabled="twinBusy" @update:model-value="setExistingAutosync"
-            :class="[existingTwin.autosync ? 'bg-primary-600' : 'bg-surface-tertiary', twinBusy ? 'opacity-50' : '', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2']">
-            <span :class="[existingTwin.autosync ? 'translate-x-6' : 'translate-x-1', 'inline-block h-4 w-4 transform rounded-full bg-white transition']" />
-          </Switch>
+          <AppSwitch :model-value="!!existingTwin.autosync" :disabled="twinBusy" @update:model-value="setExistingAutosync" />
           <span class="text-sm text-text">Autosync</span>
           <AppTooltip text="Remove the twin link. Clone interface and its peers/clients are kept and become editable again.">
           <button type="button" :disabled="twinBusy" @click="unlinkExisting"
@@ -179,9 +174,7 @@
 
         <!-- Not linked: marry the selected pair -->
         <div v-else class="flex items-center gap-2 pl-2 border-l border-border">
-          <Switch v-model="marryAutosync" :class="[marryAutosync ? 'bg-primary-600' : 'bg-surface-tertiary', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2']">
-            <span :class="[marryAutosync ? 'translate-x-6' : 'translate-x-1', 'inline-block h-4 w-4 transform rounded-full bg-white transition']" />
-          </Switch>
+          <AppSwitch v-model="marryAutosync" />
           <span class="text-sm text-text">Autosync</span>
           <AppTooltip text="Marry these two interfaces: clone becomes a managed read-only mirror of parent">
           <button type="button" :disabled="!canCompare || marryBusy" @click="linkAsTwin"
@@ -382,11 +375,11 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   Listbox, ListboxButton, ListboxOptions, ListboxOption,
-  Switch,
   Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild,
 } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
   CheckIcon, CheckCircleIcon, ChevronUpDownIcon, ChevronDownIcon, ChevronUpIcon,
   ExclamationTriangleIcon, DocumentMagnifyingGlassIcon, ArrowPathIcon, ScaleIcon,
