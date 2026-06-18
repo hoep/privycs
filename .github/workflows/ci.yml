@@ -54,6 +54,14 @@ jobs:
           cache: false
       - name: Build all binaries
         run: make build-all
+      - name: Cross-build arm64 (agent, gateway, connect)
+        run: |
+          set -e
+          for c in agent gateway privycs-connect; do
+            echo "  GOARCH=arm64 go build ./cmd/$c"
+            GOARCH=arm64 CGO_ENABLED=0 go build -o /dev/null ./cmd/$c
+          done
+          echo "arm64 cross-build (agent + gateway + connect): OK"
       - name: go vet
         run: go vet ./...
       - name: Check gofmt
