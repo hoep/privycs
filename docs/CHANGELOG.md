@@ -4,7 +4,19 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.3 (2026-06-18) -- Current Release
+## v0.9.4.4 (2026-06-18) -- Current Release
+
+### Dashboard network card + WebSocket connection resilience
+
+- The dashboard Network KPI card now shows cumulative RX/TX traffic in the large
+  tile format (matching the realtime metrics card) instead of a tiny inline display.
+  Live per-second throughput continues to live in the realtime metrics Network card.
+- Agent WebSocket connections are more resilient to short host-CPU spikes: the
+  heartbeat timeout was widened from 180s to 300s, and a protocol-level ping now
+  counts as a heartbeat. A transient read-loop stall (e.g. heavy parallel builds on
+  a shared host) no longer drops otherwise-healthy connected agents.
+
+## v0.9.4.3 (2026-06-18)
 
 ### ARM64 (aarch64) support for the gateway and agent
 

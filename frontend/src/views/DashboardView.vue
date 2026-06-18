@@ -156,10 +156,17 @@
             <span class="lab"><span class="gi"><ChartBarIcon /></span> Network</span>
             <span v-if="stats[3].change" class="chip" :class="stats[3].changeType === 'increase' ? 'up' : 'warn'">{{ stats[3].changeType === 'increase' ? '&uarr;' : '&darr;' }} {{ stats[3].change }}</span>
           </div>
-          <div class="big" style="margin-top:2px">{{ stats[3].value }}</div>
-          <div v-if="stats[3].splitData" class="dx-protos">
-            <span class="dx-pc"><ArrowDownIcon style="width:13px;height:13px;color:var(--info)" /> <b>{{ stats[3].splitData.rx }}</b></span>
-            <span class="dx-pc"><ArrowUpIcon style="width:13px;height:13px;color:var(--ok-fg)" /> <b>{{ stats[3].splitData.tx }}</b></span>
+          <!-- Cumulative network traffic (RX/TX total), big .dx-tile formatting.
+               Live speed lives in the RealtimeMetrics Network card. -->
+          <div class="dx-tiles" style="margin-top:10px">
+            <div class="dx-tile">
+              <div class="l"><ArrowDownIcon /> RX</div>
+              <div class="v">{{ stats[3].splitData ? stats[3].splitData.rx : '0 B' }}</div>
+            </div>
+            <div class="dx-tile">
+              <div class="l"><ArrowUpIcon /> TX</div>
+              <div class="v">{{ stats[3].splitData ? stats[3].splitData.tx : '0 B' }}</div>
+            </div>
           </div>
           <div v-if="stats[3].latencyProviders" class="dx-lat" style="margin-top:10px">
             <div v-for="provider in stats[3].latencyProviders" :key="provider.name" class="g" style="padding:6px 4px;display:flex;align-items:center;justify-content:center;gap:6px">
@@ -986,44 +993,23 @@ watch(currentMetrics, (newMetrics) => {
       return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`
     }
 
-    // Update network throughput from real-time delta calculations
+    // Feed the combined network throughput trend the RealtimeMetrics panel consumes.
+    // (The KPI Network card shows cumulative traffic only; live speed lives there.)
     if (newMetrics.system.network?.total_rx_bytes && newMetrics.system.network?.total_tx_bytes) {
       const currentTotalBytes = newMetrics.system.network.total_rx_bytes + newMetrics.system.network.total_tx_bytes
       const currentTime = new Date()
 
-      // Store previous measurement for delta calculation
       if (!window.previousNetworkMeasurement) {
-        window.previousNetworkMeasurement = {
-          totalBytes: currentTotalBytes,
-          timestamp: currentTime
-        }
-        stats.value[3].splitData.rx = formatBytes(newMetrics.system.network.total_rx_bytes)
-        stats.value[3].splitData.tx = formatBytes(newMetrics.system.network.total_tx_bytes)
+        window.previousNetworkMeasurement = { totalBytes: currentTotalBytes, timestamp: currentTime }
       } else {
-        // Calculate delta
         const byteDelta = currentTotalBytes - window.previousNetworkMeasurement.totalBytes
         const timeDelta = (currentTime - window.previousNetworkMeasurement.timestamp) / 1000 // seconds
-
         if (timeDelta > 0 && byteDelta >= 0) {
           const bytesPerSecond = byteDelta / timeDelta
-
-          stats.value[3].splitData.rx = formatBytes(newMetrics.system.network.total_rx_bytes)
-          stats.value[3].splitData.tx = formatBytes(newMetrics.system.network.total_tx_bytes)
-
-          // Store network throughput data for trend calculation in RealtimeMetricsPanel
-          window.networkTrendData = {
-            currentThroughput: bytesPerSecond,
-            previousThroughput: window.lastThroughput
-          }
-
+          window.networkTrendData = { currentThroughput: bytesPerSecond, previousThroughput: window.lastThroughput }
           window.lastThroughput = bytesPerSecond
         }
-
-        // Update previous measurement
-        window.previousNetworkMeasurement = {
-          totalBytes: currentTotalBytes,
-          timestamp: currentTime
-        }
+        window.previousNetworkMeasurement = { totalBytes: currentTotalBytes, timestamp: currentTime }
       }
     }
 

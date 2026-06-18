@@ -58,6 +58,10 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 	// guarantees the pong gets the same write-mutex treatment as any other
 	// outbound frame.
 	agent.Conn.SetPingHandler(func(appData string) error {
+		// A protocol-level ping is proof the agent + link are alive, so count it as a
+		// heartbeat. Otherwise an agent that pings but sends no app messages for a while
+		// (or a briefly stalled read loop) could trip the heartbeat timeout needlessly.
+		agent.UpdateHeartbeat()
 		logger.Info("[WS] Ping received from agent %s", agent.ID)
 		agent.writeMutex.Lock()
 		err := agent.Conn.WriteControl(
@@ -242,7 +246,11 @@ func (g *Gateway) monitorAgentHeartbeat(agent *AgentConnection) {
 	defer ticker.Stop()
 
 	for range ticker.C {
-		if !agent.IsAlive(g.config.HeartbeatInterval * 3) {
+		// 5x the heartbeat interval (= 300s) before declaring a timeout. Generous on
+		// purpose: a transient host-CPU spike (e.g. heavy parallel builds on a shared
+		// LXC host) can stall the read loop for a minute or two without the connection
+		// being dead -- a tighter window dropped the whole fleet on such a spike.
+		if !agent.IsAlive(g.config.HeartbeatInterval * 5) {
 			logger.Info("Agent %s heartbeat timeout", agent.ID)
 			// Use thread-safe Close() instead of direct Conn.Close()
 			agent.Close()
