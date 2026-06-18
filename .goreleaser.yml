@@ -63,8 +63,11 @@ archives:
 
   - id: connect_archive
     builds: [privycs-connect]
+    # Unversioned name so the in-app download links can use the stable
+    # github releases/latest/download/privycs-connect_<os>_<arch>.{tar.gz,zip}
+    # URLs (ConnectClientSetupModal.vue) across every release.
     name_template: >-
-      privycs-connect_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+      privycs-connect_{{ .Os }}_{{ .Arch }}
     format_overrides:
       - goos: windows
         format: zip
