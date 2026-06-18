@@ -4,7 +4,19 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.4 (2026-06-18) -- Current Release
+## v0.9.4.5 (2026-06-19) -- Current Release
+
+### Realtime metrics rate sanity + analytics tab spacing
+
+- The realtime metrics Network card no longer shows absurd RX/TX spikes (e.g.
+  "119 GB/s"). Rates are computed only over real >= 1s windows, the last value is held
+  while the byte counters are unchanged, and any computed value above 5 GB/s -- which
+  means the cumulative byte counter jumped (aggregate over a changing agent set, a
+  reconnect, or a source switch) rather than real traffic -- is rejected.
+- The Analytics section tabs now keep the standard 28px gap to their subpage content
+  (it previously stuck directly to the tabs) across all analytics subpages.
+
+## v0.9.4.4 (2026-06-18)
 
 ### Dashboard network card + WebSocket connection resilience
 

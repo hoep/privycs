@@ -240,6 +240,8 @@ onMounted(async () => {
   display: flex;
   gap: 2px;
   border-bottom: 1px solid var(--line);
+  margin-bottom: 28px; /* standard tabs->content gap (matches SecurityView) so the
+                          subpage content doesn't stick to the tabs */
   overflow-x: auto;
   scrollbar-width: none;
 }

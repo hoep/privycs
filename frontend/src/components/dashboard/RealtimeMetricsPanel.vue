@@ -656,40 +656,47 @@ function calculateRxTxRates(network) {
   const currentRxBytes = network.total_rx_bytes || 0
   const currentTxBytes = network.total_tx_bytes || 0
 
-  // Initialize or get previous measurement for RX/TX
-  if (!window.rxTxPrevMeasurement) {
-    window.rxTxPrevMeasurement = {
-      rxBytes: currentRxBytes,
-      txBytes: currentTxBytes,
-      timestamp: currentTime
-    }
+  const prev = window.rxTxPrevMeasurement
+  if (!prev) {
+    window.rxTxPrevMeasurement = { rxBytes: currentRxBytes, txBytes: currentTxBytes, timestamp: currentTime, rxRate: '0 B/s', txRate: '0 B/s' }
     return { rxRate: '0 B/s', txRate: '0 B/s' }
   }
 
-  // Calculate deltas
-  const rxDelta = currentRxBytes - window.rxTxPrevMeasurement.rxBytes
-  const txDelta = currentTxBytes - window.rxTxPrevMeasurement.txBytes
-  const timeDelta = (currentTime - window.rxTxPrevMeasurement.timestamp) / 1000 // seconds
-
-  // Update previous measurement
-  window.rxTxPrevMeasurement = {
-    rxBytes: currentRxBytes,
-    txBytes: currentTxBytes,
-    timestamp: currentTime
+  // The byte counters only advance every few seconds, but this runs on every metric
+  // tick (multiple times/sec). If the bytes are UNCHANGED, nothing new was measured ->
+  // hold the last rate and DON'T advance the baseline, so timeDelta keeps spanning to
+  // the next real change. (Advancing on every call divided a multi-second byte delta by
+  // a sub-second call gap -> absurd inflated rates, e.g. "93 GB/s".)
+  if (currentRxBytes === prev.rxBytes && currentTxBytes === prev.txBytes) {
+    return { rxRate: prev.rxRate, txRate: prev.txRate }
   }
 
-  // Calculate rates (avoid division by zero)
-  if (timeDelta <= 0.1) { // Require at least 100ms
+  const timeDelta = (currentTime - prev.timestamp) / 1000 // seconds
+
+  // Reject implausible windows: too short (rapid double-tick) OR too long (first sample
+  // after the dashboard was backgrounded for minutes). Re-baseline and report 0 instead
+  // of a nonsense spike; the next normal sample yields the real rate.
+  if (timeDelta < 1 || timeDelta > 120) {
+    window.rxTxPrevMeasurement = { rxBytes: currentRxBytes, txBytes: currentTxBytes, timestamp: currentTime, rxRate: '0 B/s', txRate: '0 B/s' }
     return { rxRate: '0 B/s', txRate: '0 B/s' }
   }
 
-  const rxBytesPerSecond = Math.max(0, rxDelta / timeDelta)
-  const txBytesPerSecond = Math.max(0, txDelta / timeDelta)
+  const rxBps = Math.max(0, (currentRxBytes - prev.rxBytes) / timeDelta)
+  const txBps = Math.max(0, (currentTxBytes - prev.txBytes) / timeDelta)
 
-  // Format as readable rates
-  const rxRate = formatBytes(rxBytesPerSecond) + '/s'
-  const txRate = formatBytes(txBytesPerSecond) + '/s'
+  // Magnitude sanity cap: no real link sustains > 5 GB/s. A value above that means the
+  // BYTE COUNTER jumped (aggregate over a changing agent set, a reconnect, a source
+  // switch, or this computed being evaluated with a stale Date.now() baseline), NOT real
+  // traffic -> re-baseline and report 0 instead of an absurd "119 GB/s" spike.
+  const MAX_BPS = 5 * 1024 * 1024 * 1024 // 5 GiB/s (~40 Gbps)
+  if (rxBps > MAX_BPS || txBps > MAX_BPS) {
+    window.rxTxPrevMeasurement = { rxBytes: currentRxBytes, txBytes: currentTxBytes, timestamp: currentTime, rxRate: '0 B/s', txRate: '0 B/s' }
+    return { rxRate: '0 B/s', txRate: '0 B/s' }
+  }
 
+  const rxRate = formatBytes(rxBps) + '/s'
+  const txRate = formatBytes(txBps) + '/s'
+  window.rxTxPrevMeasurement = { rxBytes: currentRxBytes, txBytes: currentTxBytes, timestamp: currentTime, rxRate, txRate }
   return { rxRate, txRate }
 }
 
