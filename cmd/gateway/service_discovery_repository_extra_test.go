@@ -27,7 +27,7 @@ func TestServiceDiscovery_CreateService_PreSetDNS(t *testing.T) {
 	r := NewServiceDiscoveryRepository(db)
 	mock.ExpectQuery(`INSERT INTO services`).
 		WithArgs("net-1", "myservice", "desc", "http", 8080, "10.0.0.1",
-			"http", "/health", 30, 5,
+			"http", "/health", false, 30, 5,
 			"pre.set.dns", true, sqlmock.AnyArg(), (*int)(nil),
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(7))
@@ -69,7 +69,7 @@ func TestServiceDiscovery_CreateService_AutoGenDNS(t *testing.T) {
 
 	mock.ExpectQuery(`INSERT INTO services`).
 		WithArgs("net-1", "MyService", "", "http", 80, "10.0.0.1",
-			"none", "", 30, 5,
+			"none", "", false, 30, 5,
 			"myservice.main-net.privycs.internal", true, sqlmock.AnyArg(), (*int)(nil),
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(8))
@@ -105,7 +105,7 @@ func TestServiceDiscovery_CreateService_AutoGenDNS_NetworkLookupFails(t *testing
 	mock.ExpectQuery(`FROM global_dns_settings`).WillReturnError(sql.ErrNoRows)
 	mock.ExpectQuery(`INSERT INTO services`).
 		WithArgs("net-1", "myservice", "", "http", 80, "10.0.0.1",
-			"none", "", 30, 5,
+			"none", "", false, 30, 5,
 			"myservice.default.privycs.internal", true, sqlmock.AnyArg(), (*int)(nil),
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(9))
@@ -188,8 +188,8 @@ func TestServiceDiscovery_GetServicesForHealthCheck_Happy(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 	r := NewServiceDiscoveryRepository(db)
 	mock.ExpectQuery(`health_check_type != 'none'`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "internal_ip", "port", "health_check_type", "health_check_path", "health_check_timeout_seconds", "protocol"}).
-			AddRow(1, "10.0.0.1", 80, "http", "/health", 5, "http"))
+		WillReturnRows(sqlmock.NewRows([]string{"id", "internal_ip", "port", "health_check_type", "health_check_path", "health_check_timeout_seconds", "protocol", "health_check_skip_tls"}).
+			AddRow(1, "10.0.0.1", 80, "http", "/health", 5, "http", false))
 	got, err := r.GetServicesForHealthCheck(context.Background())
 	if err != nil {
 		t.Fatal(err)

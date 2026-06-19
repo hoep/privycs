@@ -38,7 +38,7 @@ var openvpnInterfaceCols = []string{
 	"config_file_path", "status", "process_id", "autostart", "systemd_enabled",
 	"overlay_provider_interface_id", "overlay_provider_vpn_type", "overlay_routing_policy",
 	"created_at", "updated_at",
-	"ca_name", "client_count",
+	"ca_name", "client_count", "connected_clients",
 }
 
 // openvpnInterfaceFullRow returns a single-row sqlmock.Rows pre-populated
@@ -64,7 +64,7 @@ func openvpnInterfaceFullRow(id int) *sqlmock.Rows {
 		"/etc/openvpn/tun0.conf", "active", 12345, true, true,
 		7, "wireguard", "lowest_latency",
 		now, now,
-		"my-ca", 5,
+		"my-ca", 5, 3,
 	)
 }
 
@@ -266,7 +266,7 @@ func TestOpenVPNInterfacesRepo_GetByAgentID_Happy(t *testing.T) {
 		nil, "inactive", nil, false, false,
 		nil, nil, "manual",
 		time.Now(), time.Now(),
-		nil, 0,
+		nil, 0, 0,
 	)
 	mock.ExpectQuery(`FROM openvpn_interfaces oi.*WHERE oi.agent_id = \$1 ORDER BY oi.interface_name`).
 		WithArgs("agent-1").

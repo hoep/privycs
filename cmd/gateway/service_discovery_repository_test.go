@@ -23,7 +23,7 @@ func newServiceDiscoveryRepoForTest(t *testing.T) (*ServiceDiscoveryRepository, 
 
 var serviceColumns = []string{
 	"id", "network_id", "service_name", "description", "protocol", "port",
-	"internal_ip", "health_check_type", "health_check_path",
+	"internal_ip", "health_check_type", "health_check_path", "health_check_skip_tls",
 	"health_check_interval_seconds", "health_check_timeout_seconds",
 	"health_status", "health_last_checked_at", "health_last_error",
 	"health_consecutive_failures", "dns_name", "is_active", "tags",
@@ -41,7 +41,7 @@ func TestServiceDiscovery_GetService_Happy(t *testing.T) {
 		WithArgs(5).
 		WillReturnRows(sqlmock.NewRows(serviceColumns).AddRow(
 			5, "net-1", "ssh", "SSH service", "tcp", 22,
-			"10.0.0.5", "tcp", "",
+			"10.0.0.5", "tcp", "", false,
 			60, 5,
 			"healthy", now, nil,
 			0, "ssh.example.com", true, "{web,prod}",

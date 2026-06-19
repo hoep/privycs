@@ -113,7 +113,7 @@ func TestCalculateExpectedPoints(t *testing.T) {
 		min      int // Minimum expected points
 		max      int // Maximum expected points
 	}{
-		{"1hour_1min", time.Hour, time.Minute, 58, 62},           // ~60 points ±2
+		{"1hour_1min", time.Hour, time.Minute, 53, 57},           // ~55: the 5-min lag FLOOR (for sub-2.5min intervals) trims ~5 points off the naive 60
 		{"1day_5min", 24 * time.Hour, 5 * time.Minute, 285, 290}, // ~288 points ±3
 		{"1week_1hour", 7 * 24 * time.Hour, time.Hour, 166, 170}, // ~168 points ±2
 	}

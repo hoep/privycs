@@ -83,9 +83,10 @@ func TestCalculateActivityTimeFilter(t *testing.T) {
 func TestBuildActivityQuery_ThreeWayUnionShape(t *testing.T) {
 	t.Parallel()
 	q := buildActivityQuery("NOW() - INTERVAL '1 hour'")
-	// Must contain exactly 2 'UNION ALL' separators (= 3 SELECTs).
-	if got := strings.Count(q, "UNION ALL"); got != 2 {
-		t.Errorf("expected 2 'UNION ALL' (3-way), got %d", got)
+	// Must contain exactly 3 'UNION ALL' separators (= 4 SELECTs): the activity feed
+	// gained a fourth event source.
+	if got := strings.Count(q, "UNION ALL"); got != 3 {
+		t.Errorf("expected 3 'UNION ALL' (4-way), got %d", got)
 	}
 	// Each branch must source from its expected table.
 	for _, table := range []string{
