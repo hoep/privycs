@@ -4,7 +4,28 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.6 (2026-06-19) -- Current Release
+## v0.9.4.7 (2026-06-19) -- Current Release
+
+### Thorough agent deletion + multi-arch publish automation + system-agent display
+
+- Deleting an agent now purges EVERY row it owns across all agent-scoped tables
+  (time-series, logs, metrics, config), not just the handful covered by the old
+  ON DELETE CASCADE. Retired agents previously left millions of orphaned rows behind.
+  The sweep deletes the config row first (so background workers stop seeing the agent)
+  and repeats until no trigger-generated rows remain.
+- Migration 049 drops the foreign key `dns_config_audit.config_id ->
+  dns_configurations.id`. An audit table must not reference the table it audits: the FK
+  made every `dns_configurations` row -- and therefore any agent owning DNS config --
+  impossible to delete.
+- Build: `make agent` and `make gateway` now always publish BOTH linux/amd64 and
+  linux/arm64 to the download server (previously only the host arch, so ARM agents
+  could not self-update). `make publish-github-release` refreshes the multi-arch
+  binaries too, and the downloads-retention prune now covers the arm64 binary families.
+- The dashboard Site Health count and the Analytics agent selector now exclude the
+  gateway's own system pseudo-agent (`privycs-system`, which carries host metrics, not a
+  real site), so the dashboard agrees with /sites.
+
+## v0.9.4.6 (2026-06-19)
 
 ### Security: close P0-2 (agent authentication bypass + default TLS verification)
 

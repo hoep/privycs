@@ -1,0 +1,15 @@
+-- 049: Drop the foreign key dns_config_audit.config_id -> dns_configurations.id.
+--
+-- An audit table must never reference the table it audits. With this FK in place the
+-- audit_dns_config_changes() trigger (AFTER DELETE on dns_configurations) could not
+-- insert its 'deleted' row: the row's config_id pointed at the dns_configurations row
+-- that was just deleted, so the FK check failed and the DELETE was rolled back. Net
+-- effect: a dns_configurations row -- and therefore any agent that owned DNS config --
+-- could never be deleted, leaving orphaned data behind on agent decommission.
+--
+-- Dropping the FK lets the audit log retain references to deleted configs, which is the
+-- whole point of an audit log. No application code depends on this constraint.
+--
+-- NOTE: in production the dns_* tables are owned by the postgres role, so this must be
+-- applied by a superuser (manual migration; the gateway does not auto-apply SQL).
+ALTER TABLE dns_config_audit DROP CONSTRAINT IF EXISTS dns_config_audit_config_id_fkey;

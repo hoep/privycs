@@ -36,7 +36,19 @@ $(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
 		          -X main.agentSigningPubKeyHex=$(AGENT_SIGNING_PUBKEY)" \
 		-o $(BIN_DIR)/agent cmd/agent/*.go
 	@echo "$(VERSION)" > .version-agent
-	@if [ -d /var/www/privycs/downloads ]; then A=$$(go env GOHOSTARCH); sudo cp -f $(BIN_DIR)/agent /var/www/privycs/downloads/privycs-agent-linux-$$A 2>/dev/null && cd /var/www/privycs/downloads && sudo sh -c "sha256sum privycs-agent-linux-$$A > privycs-agent-linux-$$A.sha256" && echo "Agent published to downloads ($$A)" || true; fi
+	@if [ -d /var/www/privycs/downloads ]; then \
+		HOST=$$(go env GOHOSTARCH); \
+		for arch in amd64 arm64; do \
+			if [ "$$arch" = "$$HOST" ]; then BIN=$(BIN_DIR)/agent; else \
+				echo "Cross-building agent linux/$$arch for publish..."; \
+				CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go build -ldflags "-X github.com/hoep/privycs/internal/version.Version=$(VERSION) -X github.com/hoep/privycs/internal/version.BuildNumber=$(BUILD_NUMBER) -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME) -X main.agentSigningPubKeyHex=$(AGENT_SIGNING_PUBKEY)" -o $(BIN_DIR)/privycs-agent-linux-$$arch ./cmd/agent/ || exit 1; \
+				BIN=$(BIN_DIR)/privycs-agent-linux-$$arch; \
+			fi; \
+			sudo cp -f $$BIN /var/www/privycs/downloads/privycs-agent-linux-$$arch && \
+			(cd /var/www/privycs/downloads && sudo sh -c "sha256sum privycs-agent-linux-$$arch > privycs-agent-linux-$$arch.sha256" && sudo chown www-data:www-data privycs-agent-linux-$$arch privycs-agent-linux-$$arch.sha256); \
+		done; \
+		echo "Agent published to downloads (amd64 + arm64)"; \
+	fi
 
 gateway: $(BIN_DIR)/gateway ## Build gateway binary (HTTP + WebSocket hub)
 $(BIN_DIR)/gateway: cmd/gateway/main.go $(GO_FILES)
@@ -47,7 +59,19 @@ $(BIN_DIR)/gateway: cmd/gateway/main.go $(GO_FILES)
 	$(eval BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ))
 	@echo "Building gateway v$(VERSION) (HTTP + WebSocket hub) - Build #$(BUILD_NUMBER)..."
 	@go build -ldflags "-X github.com/hoep/privycs/internal/version.Version=$(VERSION) -X github.com/hoep/privycs/internal/version.BuildNumber=$(BUILD_NUMBER) -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" -o $(BIN_DIR)/gateway ./cmd/gateway/
-	@if [ -d /var/www/privycs/downloads ]; then A=$$(go env GOHOSTARCH); sudo cp -f $(BIN_DIR)/gateway /var/www/privycs/downloads/privycs-gateway-linux-$$A 2>/dev/null && cd /var/www/privycs/downloads && sudo sh -c "sha256sum privycs-gateway-linux-$$A > privycs-gateway-linux-$$A.sha256" && echo "Gateway published to downloads ($$A)" || true; fi
+	@if [ -d /var/www/privycs/downloads ]; then \
+		HOST=$$(go env GOHOSTARCH); \
+		for arch in amd64 arm64; do \
+			if [ "$$arch" = "$$HOST" ]; then BIN=$(BIN_DIR)/gateway; else \
+				echo "Cross-building gateway linux/$$arch for publish..."; \
+				CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go build -ldflags "-X github.com/hoep/privycs/internal/version.Version=$(VERSION) -X github.com/hoep/privycs/internal/version.BuildNumber=$(BUILD_NUMBER) -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" -o $(BIN_DIR)/privycs-gateway-linux-$$arch ./cmd/gateway/ || exit 1; \
+				BIN=$(BIN_DIR)/privycs-gateway-linux-$$arch; \
+			fi; \
+			sudo cp -f $$BIN /var/www/privycs/downloads/privycs-gateway-linux-$$arch && \
+			(cd /var/www/privycs/downloads && sudo sh -c "sha256sum privycs-gateway-linux-$$arch > privycs-gateway-linux-$$arch.sha256" && sudo chown www-data:www-data privycs-gateway-linux-$$arch privycs-gateway-linux-$$arch.sha256); \
+		done; \
+		echo "Gateway published to downloads (amd64 + arm64)"; \
+	fi
 
 SERVER_PLATFORMS := linux/amd64 linux/arm64
 
@@ -166,6 +190,8 @@ publish-downloads: ## Copy release binaries to web server and connect-releases d
 	fi
 
 publish-github-release: ## Download latest GitHub release assets from privycs + privycs-vpn (desktop app) and publish to web server
+	@echo "Refreshing raw multi-arch self-update binaries (agent + gateway, amd64 + arm64)..."
+	@$(MAKE) --no-print-directory publish-server-multiarch
 	@TAG=$$(gh release list --repo hoep/privycs --limit 1 | awk '{print $$3}'); \
 	echo "Downloading GitHub release $$TAG assets from hoep/privycs..."; \
 	rm -rf /tmp/gh-release-download; \
@@ -245,9 +271,10 @@ clean-downloads-prune: ## Prune old versioned files in /var/www/privycs/download
 			frontend- \
 			privycs-agent-v privycs-gateway-v \
 			privycs-agent-linux-amd64-v privycs-gateway-linux-amd64-v \
+			privycs-agent-linux-arm64-v privycs-gateway-linux-arm64-v \
 			privycs-connect-linux-amd64-v privycs-connect-darwin-amd64-v \
 			privycs-connect-darwin-arm64-v privycs-connect-windows-amd64-v \
-			privycs-connect-linux-arm64-v \
+			privycs-connect-linux-arm64-v privycs-connect-windows-arm64-v \
 			privycs-agent_ privycs-gateway_ privycs-connect_ \
 			privycs_agent_ privycs_gateway_ \
 			privycs_; do \

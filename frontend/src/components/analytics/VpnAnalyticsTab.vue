@@ -590,17 +590,13 @@ const hideTooltip = () => {
 
 // Load agents list
 async function loadAgents() {
-  try {
-    const data = await apiRequest('/api/v1/agents')
-    agents.value = data || []
+  // Use the parent's already-filtered agents prop (single source of truth) instead of
+  // re-fetching /api/v1/agents in every tab. The parent excludes the system pseudo-agent.
+  agents.value = props.agents || []
 
-    // Auto-select first agent if none selected
-    if (!localSelectedAgent.value && agents.value.length > 0) {
-      localSelectedAgent.value = agents.value[0].id
-    }
-  } catch (error) {
-    console.error('Failed to load agents:', error)
-    agents.value = []
+  // Auto-select first agent if none selected
+  if (!localSelectedAgent.value && agents.value.length > 0) {
+    localSelectedAgent.value = agents.value[0].id
   }
 }
 
@@ -641,6 +637,9 @@ function stopAutoRefresh() {
 }
 
 // Watch time range changes
+// Re-sync the dropdown whenever the parent's filtered agents prop changes/populates.
+watch(() => props.agents, loadAgents)
+
 watch(timeRange, () => {
   loadMetrics()
 })

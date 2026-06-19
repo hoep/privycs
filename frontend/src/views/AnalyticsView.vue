@@ -201,7 +201,10 @@ const analyticsTabs = [
 async function loadAgents() {
   try {
     const response = await apiRequest('/api/v1/agents')
-    agents.value = response || []
+    // Exclude the gateway's own system pseudo-agent (privycs-system): it carries the
+    // gateway host's metrics for the dashboard, not a real VPN site to analyse.
+    agents.value = (response || []).filter(a =>
+      !a.is_system_agent && a.id !== 'privycs-system' && a.id !== 'system-agent')
 
     // Select first agent by default
     if (agents.value.length > 0) {

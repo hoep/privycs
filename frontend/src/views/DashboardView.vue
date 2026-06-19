@@ -64,13 +64,13 @@
                   :class="{ amber: degradedServers > 0 }"
                   cx="31" cy="31" r="26"
                   stroke-dasharray="163"
-                  :stroke-dashoffset="163 - 163 * (recentServers.length ? healthyServers / recentServers.length : 0)"
+                  :stroke-dashoffset="163 - 163 * (siteServers.length ? healthyServers / siteServers.length : 0)"
                 />
               </svg>
-              <span class="c teal">{{ recentServers.length ? Math.round(healthyServers / recentServers.length * 100) : 0 }}%</span>
+              <span class="c teal">{{ siteServers.length ? Math.round(healthyServers / siteServers.length * 100) : 0 }}%</span>
             </div>
             <div>
-              <div class="big">{{ healthyServers }}<small>/{{ recentServers.length }}</small></div>
+              <div class="big">{{ healthyServers }}<small>/{{ siteServers.length }}</small></div>
               <div class="sub"><b>{{ degradedServers }}</b> degraded &middot; <b>{{ connectedServers }}</b> connected</div>
             </div>
           </div>
@@ -503,7 +503,7 @@ const stats = ref([
     name: 'Sites',
     value: computed(() => {
       // Sites shows healthy/total servers
-      return `${healthyServers.value}/${recentServers.value.length}`
+      return `${healthyServers.value}/${siteServers.value.length}`
     }),
     change: null,
     changeType: 'increase',
@@ -1186,17 +1186,26 @@ const healthMetricsAvg = computed(() => {
   }
 })
 
-// Healthy/Degraded server counts
+// Real deployed sites only -- exclude the gateway's own "system agent" (privycs-system),
+// which /api/agents returns for host metrics but is not a site. This keeps the Site
+// Health count consistent with /sites (which lists only real agents). recentServers is
+// left intact because the system-metrics path (below) still needs the system agent.
+const siteServers = computed(() => {
+  return recentServers.value.filter(server =>
+    !server.is_system_agent && server.id !== 'privycs-system' && server.id !== 'system-agent')
+})
+
+// Healthy/Degraded server counts (sites only)
 const healthyServers = computed(() => {
-  return recentServers.value.filter(server => server.status === 'online').length
+  return siteServers.value.filter(server => server.status === 'online').length
 })
 
 const degradedServers = computed(() => {
-  return recentServers.value.filter(server => server.status !== 'online').length
+  return siteServers.value.filter(server => server.status !== 'online').length
 })
 
 const connectedServers = computed(() => {
-  return recentServers.value.filter(server => server.status === 'online').length
+  return siteServers.value.filter(server => server.status === 'online').length
 })
 
 // Load health ranking data

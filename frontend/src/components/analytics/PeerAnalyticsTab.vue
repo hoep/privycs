@@ -488,15 +488,11 @@ function setFilterInterface(ifaceName) {
 
 // Load agent list for filter dropdown — auto-select first agent
 async function loadAgents() {
-  try {
-    const data = await apiRequest('/api/v1/agents')
-    agentList.value = data || []
-    if (!filterAgentId.value && agentList.value.length > 0) {
-      filterAgentId.value = agentList.value[0].id
-    }
-  } catch (error) {
-    console.error('Failed to load agents:', error)
-    agentList.value = []
+  // Use the parent's already-filtered agents prop (single source of truth) instead of
+  // re-fetching /api/v1/agents in every tab. The parent excludes the system pseudo-agent.
+  agentList.value = props.agents || []
+  if (!filterAgentId.value && agentList.value.length > 0) {
+    filterAgentId.value = agentList.value[0].id
   }
 }
 
@@ -579,6 +575,9 @@ async function loadMetrics() {
 }
 
 // Watch time range changes
+// Re-sync the dropdown whenever the parent's filtered agents prop changes/populates.
+watch(() => props.agents, loadAgents)
+
 watch(timeRange, () => {
   loadMetrics()
 })
