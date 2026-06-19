@@ -497,14 +497,34 @@
               </summary>
               <div class="avb">
                 <div class="av-grid" style="padding-top:18px">
-                  <div class="kvi"><div class="k">Vacuum Threshold</div><div class="vv mono">{{ autovacuumConfig.vacuum_threshold }}</div></div>
-                  <div class="kvi"><div class="k">Vacuum Scale Factor</div><div class="vv mono">{{ ((autovacuumConfig?.vacuum_scale_factor || 0) * 100).toFixed(0) }}%</div></div>
-                  <div class="kvi"><div class="k">Analyze Threshold</div><div class="vv mono">{{ autovacuumConfig.analyze_threshold }}</div></div>
-                  <div class="kvi"><div class="k">Analyze Scale Factor</div><div class="vv mono">{{ ((autovacuumConfig?.analyze_scale_factor || 0) * 100).toFixed(0) }}%</div></div>
-                  <div class="kvi"><div class="k">Max Workers</div><div class="vv mono">{{ autovacuumConfig.max_workers }}</div></div>
-                  <div class="kvi"><div class="k">Naptime</div><div class="vv mono">{{ autovacuumConfig.naptime_seconds }}s</div></div>
+                  <div class="kvi">
+                    <div class="k" title="Recommended 50 (PostgreSQL default). Minimum number of dead tuples before autovacuum is triggered for a table. On large tables the scale factor dominates, so the default is usually fine.">Vacuum Threshold</div>
+                    <input class="av-in mono" type="number" min="0" step="1" v-model.number="avEdit.vacuum_threshold" />
+                  </div>
+                  <div class="kvi">
+                    <div class="k" title="Recommended 10–20% (default 20%). Fraction of the table that must be dead before autovacuum runs. Lower it to 5–10% for very large, high-churn tables so they get vacuumed before bloat builds up.">Vacuum Scale Factor (%)</div>
+                    <input class="av-in mono" type="number" min="0" max="100" step="1" v-model.number="avEdit.vacuum_scale_factor_pct" />
+                  </div>
+                  <div class="kvi">
+                    <div class="k" title="Recommended 50 (default). Minimum number of changed tuples before autoanalyze refreshes planner statistics.">Analyze Threshold</div>
+                    <input class="av-in mono" type="number" min="0" step="1" v-model.number="avEdit.analyze_threshold" />
+                  </div>
+                  <div class="kvi">
+                    <div class="k" title="Recommended 5–10% (default 10%). Fraction of the table that must change before autoanalyze runs. Lower to 2–5% on large tables to keep query plans accurate.">Analyze Scale Factor (%)</div>
+                    <input class="av-in mono" type="number" min="0" max="100" step="1" v-model.number="avEdit.analyze_scale_factor_pct" />
+                  </div>
+                  <div class="kvi">
+                    <div class="k" title="Recommended 30–60s (default 60s). How long the autovacuum launcher sleeps between checks. Lower to 15–30s for write-heavy workloads so vacuum reacts faster; too low wastes CPU.">Naptime (s)</div>
+                    <input class="av-in mono" type="number" min="1" step="1" v-model.number="avEdit.naptime_seconds" />
+                  </div>
+                  <div class="kvi"><div class="k" title="Read-only here: changing autovacuum_max_workers requires a PostgreSQL restart, not just a reload.">Max Workers</div><div class="vv mono">{{ autovacuumConfig.max_workers }}</div></div>
                   <div class="kvi"><div class="k">Cost Delay</div><div class="vv mono">{{ autovacuumConfig.vacuum_cost_delay_ms }}ms</div></div>
                   <div class="kvi"><div class="k">Maintenance Work Mem</div><div class="vv mono">{{ autovacuumConfig.maintenance_work_mem }}</div></div>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:14px">
+                  <span style="margin-right:auto;color:var(--fg-3);font-size:11px">Applied via ALTER SYSTEM + reload. Hover a label for the recommended value.</span>
+                  <button class="btn btn-ghost btn-sm" @click="resetAutovacuum" :disabled="avSaving">Reset</button>
+                  <button class="btn btn-primary btn-sm" @click="saveAutovacuum" :disabled="avSaving">{{ avSaving ? 'Applying…' : 'Apply changes' }}</button>
                 </div>
               </div>
             </details>
@@ -846,6 +866,7 @@ import {
   triggerGapBackfill,
   getDBHealth,
   getAutovacuumConfig,
+  updateAutovacuumConfig,
   runVacuum,
   runRepack,
   runReindex,
@@ -913,6 +934,22 @@ const confirmBackfillModal = ref({
 // DB Maintenance state
 const dbHealth = ref(null)
 const autovacuumConfig = ref(null)
+// Editable copy of the 5 tunable autovacuum params (scale factors as whole percent for
+// the inputs). Synced from autovacuumConfig on load; mapped back to the autovacuum_*
+// API field names on save.
+const avEdit = ref({ vacuum_threshold: 0, analyze_threshold: 0, vacuum_scale_factor_pct: 0, analyze_scale_factor_pct: 0, naptime_seconds: 60 })
+const avSaving = ref(false)
+const syncAvEditFromConfig = () => {
+  const c = autovacuumConfig.value
+  if (!c) return
+  avEdit.value = {
+    vacuum_threshold: c.vacuum_threshold ?? 0,
+    analyze_threshold: c.analyze_threshold ?? 0,
+    vacuum_scale_factor_pct: Math.round((c.vacuum_scale_factor ?? 0) * 100),
+    analyze_scale_factor_pct: Math.round((c.analyze_scale_factor ?? 0) * 100),
+    naptime_seconds: c.naptime_seconds ?? 60
+  }
+}
 const pgRepackStatus = ref(null)
 const dbLoading = ref(false)
 const operationLoading = ref({})
@@ -1436,9 +1473,33 @@ const loadDBHealth = async () => {
 const loadAutovacuumConfig = async () => {
   try {
     autovacuumConfig.value = await getAutovacuumConfig()
+    syncAvEditFromConfig()
   } catch (error) {
     console.error('Failed to load autovacuum config:', error)
     addToast('Failed to load autovacuum configuration', 'error')
+  }
+}
+
+const resetAutovacuum = () => syncAvEditFromConfig()
+
+const saveAutovacuum = async () => {
+  avSaving.value = true
+  try {
+    // Map the editable display fields to the API's autovacuum_* names; scale factors
+    // back to fractions; clamp to the gateway's validation ranges.
+    await updateAutovacuumConfig({
+      autovacuum_vacuum_threshold: Math.max(0, Math.round(avEdit.value.vacuum_threshold || 0)),
+      autovacuum_analyze_threshold: Math.max(0, Math.round(avEdit.value.analyze_threshold || 0)),
+      autovacuum_vacuum_scale_factor: Math.min(1, Math.max(0, (avEdit.value.vacuum_scale_factor_pct || 0) / 100)),
+      autovacuum_analyze_scale_factor: Math.min(1, Math.max(0, (avEdit.value.analyze_scale_factor_pct || 0) / 100)),
+      autovacuum_naptime: Math.max(1, Math.round(avEdit.value.naptime_seconds || 1))
+    })
+    addToast('Autovacuum updated and reloaded', 'success')
+    await loadAutovacuumConfig()
+  } catch (error) {
+    addToast('Failed to update autovacuum: ' + (error?.message || error), 'error')
+  } finally {
+    avSaving.value = false
   }
 }
 
@@ -1843,6 +1904,10 @@ onUnmounted(() => {
 .kvi .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--fg-4);margin-bottom:5px}
 .kvi .vv{font-size:15px;font-weight:600;color:var(--fg)}
 .kvi .vv.mono{font-family:var(--mono);font-size:14px}
+.av-in{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 9px;color:var(--fg);font-size:14px;outline:none;transition:border-color .15s}
+.av-in.mono{font-family:var(--mono)}
+.av-in:focus{border-color:var(--teal)}
+.kvi .k[title]{cursor:help;text-decoration:underline dotted var(--fg-4);text-underline-offset:3px}
 .note{font-size:12.5px;line-height:1.6;color:var(--fg-3);margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .note b{color:var(--fg-2);font-weight:600}
 .av-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 26px}

@@ -4,7 +4,20 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.8 (2026-06-19) -- Current Release
+## v0.9.4.9 (2026-06-19) -- Current Release
+
+### Autovacuum tuning from the Database Maintenance UI
+
+- The autovacuum parameters on /maintenance/database are editable again. Vacuum/Analyze
+  threshold, Vacuum/Analyze scale factor (as %), and Naptime can be changed and applied
+  (ALTER SYSTEM + reload), each with a recommended-value tooltip on hover. Max Workers /
+  Cost Delay / Maintenance Work Mem stay read-only (Max Workers needs a server restart).
+- Migration 050 grants the privycs role LEAST-PRIVILEGE `ALTER SYSTEM` on exactly those
+  five autovacuum parameters plus `EXECUTE` on `pg_reload_conf()`, so tuning works without
+  the gateway connecting as a database superuser. Verified that no other parameter (e.g.
+  shared_buffers) becomes settable.
+
+## v0.9.4.8 (2026-06-19)
 
 ### Site-to-site peers auto-whitelisted in CrowdSec (no more self-inflicted bans)
 

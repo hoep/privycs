@@ -128,6 +128,25 @@ export const getAutovacuumConfig = async () => {
 }
 
 /**
+ * Update autovacuum configuration. The gateway applies the tunable parameters via
+ * ALTER SYSTEM + pg_reload_conf (the privycs role has a least-privilege grant for them).
+ * @param {Object} config - autovacuum_vacuum_threshold, autovacuum_analyze_threshold,
+ *   autovacuum_vacuum_scale_factor, autovacuum_analyze_scale_factor, autovacuum_naptime
+ * @returns {Promise<Object>}
+ */
+export const updateAutovacuumConfig = async (config) => {
+  try {
+    return await apiRequest('/api/v1/maintenance/db/autovacuum', {
+      method: 'POST',
+      data: config
+    })
+  } catch (error) {
+    console.error('Error updating autovacuum config:', error)
+    throw error
+  }
+}
+
+/**
  * Run VACUUM operation on database
  * @param {Object} options - Vacuum options
  * @param {string} options.tableName - Optional table name (empty = all tables)
