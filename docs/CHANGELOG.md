@@ -4,7 +4,17 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.9 (2026-06-19) -- Current Release
+## v0.9.4.10 (2026-06-19) -- Current Release
+
+### Fix: autovacuum editor showed 0 after save
+
+- The autovacuum editor read the wrong response field names -- the GET endpoint returns
+  the API names (autovacuum_vacuum_threshold, ...), not the short display names -- so the
+  inputs initialised to 0 and saving could push zeros. Now reads the correct field names;
+  the GET -> edit -> save -> GET round-trip is verified. Live PostgreSQL settings were not
+  affected (they stayed at the defaults).
+
+## v0.9.4.9 (2026-06-19)
 
 ### Autovacuum tuning from the Database Maintenance UI
 

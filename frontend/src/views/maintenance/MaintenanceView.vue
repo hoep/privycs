@@ -942,12 +942,13 @@ const avSaving = ref(false)
 const syncAvEditFromConfig = () => {
   const c = autovacuumConfig.value
   if (!c) return
+  // GET returns the API field names (autovacuum_*), NOT the short display names.
   avEdit.value = {
-    vacuum_threshold: c.vacuum_threshold ?? 0,
-    analyze_threshold: c.analyze_threshold ?? 0,
-    vacuum_scale_factor_pct: Math.round((c.vacuum_scale_factor ?? 0) * 100),
-    analyze_scale_factor_pct: Math.round((c.analyze_scale_factor ?? 0) * 100),
-    naptime_seconds: c.naptime_seconds ?? 60
+    vacuum_threshold: c.autovacuum_vacuum_threshold ?? 0,
+    analyze_threshold: c.autovacuum_analyze_threshold ?? 0,
+    vacuum_scale_factor_pct: Math.round((c.autovacuum_vacuum_scale_factor ?? 0) * 100),
+    analyze_scale_factor_pct: Math.round((c.autovacuum_analyze_scale_factor ?? 0) * 100),
+    naptime_seconds: c.autovacuum_naptime ?? 60
   }
 }
 const pgRepackStatus = ref(null)
