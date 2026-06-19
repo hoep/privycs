@@ -52,6 +52,11 @@ type AgentConfig struct {
 	GatewayURL                 string `json:"gateway_url"`
 	EnrollmentToken            string `json:"enrollment_token,omitempty"` // One-time enrollment token (cleared after enrollment)
 	JWTToken                   string `json:"jwt_token,omitempty"`        // Permanent JWT token (set after enrollment)
+	// SkipTLSVerify disables TLS certificate verification for the gateway connection.
+	// SECURITY (P0-2): default false (verify) -- it was previously hardcoded true, which
+	// opened a MITM channel. Set to true ONLY for gateways with a self-signed / internal
+	// certificate that the agent host does not trust.
+	SkipTLSVerify bool `json:"skip_tls_verify,omitempty"`
 	// NOTE: Runtime intervals (CrowdSec, Firewall, OverlayHealth) are sent by Gateway via WebSocket
 }
 

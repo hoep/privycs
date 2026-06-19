@@ -348,20 +348,14 @@ func (g *Gateway) CreateAdminSession() (*LoginResponse, error) {
 // ValidateAuthToken validates a JWT token and returns claims with rotation support
 func (g *Gateway) ValidateAuthToken(ctx context.Context, tokenString string) (*JWTClaims, error) {
 	// Try AuthService first (login tokens), then JWTManager as fallback (OAuth tokens)
-	// Supports: JWT tokens (frontend), Session tokens (AuthService), Agent tokens
+	// Supports: JWT tokens (frontend), Session tokens (AuthService).
 
-	// Check if this is an agent token (simple string-based validation)
+	// SECURITY (P0-2): the "agent-token-" prefix shortcut was REMOVED. It minted
+	// synthetic agent claims from any such string with no cryptographic check -- an
+	// HTTP-API auth bypass. Agent requests must now carry a real per-agent JWT, which
+	// is validated below like any other token.
 	if strings.HasPrefix(tokenString, "agent-token-") {
-		if tokenString != "" {
-			// Return synthetic claims for agent
-			agentID := strings.TrimPrefix(tokenString, "agent-token-")
-			return &JWTClaims{
-				UserID: agentID,
-				Email:  agentID + "@agent.privycs.local",
-				Role:   "agent",
-			}, nil
-		}
-		return nil, fmt.Errorf("invalid agent token")
+		return nil, fmt.Errorf("legacy agent-token- authentication is no longer accepted; re-enroll the agent for a JWT")
 	}
 
 	// Try AuthService first (most common: login tokens from AuthService.GenerateTokens)

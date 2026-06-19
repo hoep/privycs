@@ -4,7 +4,23 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.5 (2026-06-19) -- Current Release
+## v0.9.4.6 (2026-06-19) -- Current Release
+
+### Security: close P0-2 (agent authentication bypass + default TLS verification)
+
+- Removed the legacy `agent-token-` authentication bypass on BOTH the agent WebSocket
+  path (`validateJWTToken`) and the HTTP API (`ValidateAuthToken`). They accepted any
+  token with that prefix without a cryptographic check, allowing an on-network attacker
+  to impersonate any agent. Only per-agent enrollment JWTs are accepted now. Agent
+  enrollment is unaffected (separate `enroll_auth` path with a validated enrollment
+  token); agents without a JWT must (re-)enroll.
+- The agent now VERIFIES the gateway's TLS certificate by default. `skip_tls_verify`
+  is a new agent config field (default false); it was previously hardcoded to skip,
+  which left a man-in-the-middle channel open. Set `skip_tls_verify: true` only for a
+  gateway with a self-signed / internal certificate the agent host does not trust.
+- Together these close the coupled agent-impersonation + MITM exposure.
+
+## v0.9.4.5 (2026-06-19)
 
 ### Realtime metrics rate sanity + analytics tab spacing
 

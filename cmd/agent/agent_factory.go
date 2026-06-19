@@ -42,11 +42,13 @@ func initWebSocketAgent(serverID, location string) *WebSocketAgent {
 		logger.Info("Enrollment complete: server_id=%s location=%s", serverID, location)
 	}
 
-	// Determine authentication token: prefer JWT from enrollment, fall back to legacy prefix
+	// Authentication token: the per-agent JWT obtained at enrollment. The legacy
+	// "agent-token-"+serverID fallback was REMOVED (P0-2) -- the gateway no longer
+	// accepts it, so emitting it only produced a doomed, deprecated handshake. An agent
+	// without a JWT must (re-)enroll via an enrollment_token in privycs.json.
 	authToken := config.Agent.JWTToken
 	if authToken == "" {
-		authToken = "agent-token-" + serverID // Legacy fallback
-		logger.Warning("Using legacy token-prefix authentication. Consider re-enrolling this agent.")
+		logger.Error("No JWT token -- this agent is not enrolled. Set an enrollment_token in privycs.json to enroll (legacy agent-token- auth was removed for security, P0-2).")
 	} else {
 		logger.Info("Using JWT authentication for agent %s", serverID)
 	}
@@ -56,8 +58,8 @@ func initWebSocketAgent(serverID, location string) *WebSocketAgent {
 		AgentID:           serverID,
 		Location:          location,
 		Token:             authToken,
-		SkipTLSVerify:     true,             // For self-signed certificates
-		ReconnectInterval: 10 * time.Second, // Quick reconnect when metrics flow shows disconnected
+		SkipTLSVerify:     config.Agent.SkipTLSVerify, // P0-2: default false (verify gateway cert); skip_tls_verify:true only for self-signed gateways
+		ReconnectInterval: 10 * time.Second,           // Quick reconnect when metrics flow shows disconnected
 		HeartbeatInterval: 30 * time.Second,
 	}
 

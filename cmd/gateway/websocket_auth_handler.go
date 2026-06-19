@@ -597,10 +597,12 @@ func (g *Gateway) validateJWTToken(token string) bool {
 		}
 	}
 
-	// Strategy 2: Legacy fallback -- accept "agent-token-" prefix tokens (backward compat)
+	// SECURITY (P0-2): the legacy "agent-token-" prefix bypass was REMOVED. It accepted
+	// ANY token with that prefix without a cryptographic check, letting an on-network
+	// attacker impersonate any agent. Only per-agent enrollment JWTs (Strategy 1) are
+	// accepted now; agents without a JWT must (re-)enroll.
 	if strings.HasPrefix(token, "agent-token-") {
-		logger.Warning("Agent using deprecated token-prefix authentication. Migrate to enrollment-based JWT.")
-		return true
+		logger.Warning("Rejected deprecated agent-token- authentication (P0-2 enforced) -- agent must re-enroll for a JWT")
 	}
 
 	return false
