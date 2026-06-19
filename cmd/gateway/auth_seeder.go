@@ -30,7 +30,6 @@ func (s *AuthSeeder) SeedDefaultUsers() error {
 	users := []struct {
 		id        string
 		email     string
-		password  string
 		role      string
 		firstName string
 		lastName  string
@@ -39,7 +38,6 @@ func (s *AuthSeeder) SeedDefaultUsers() error {
 		{
 			id:        "admin",
 			email:     "admin@privycs.com",
-			password:  "admin123",
 			role:      "admin",
 			firstName: "Admin",
 			lastName:  "User",
@@ -48,7 +46,6 @@ func (s *AuthSeeder) SeedDefaultUsers() error {
 		{
 			id:        "system",
 			email:     "system@privycs.com",
-			password:  "system_secure_password_2024",
 			role:      "system",
 			firstName: "System",
 			lastName:  "Account",
@@ -57,7 +54,14 @@ func (s *AuthSeeder) SeedDefaultUsers() error {
 	}
 
 	for _, userData := range users {
-		err := s.createOrUpdateUser(userData.id, userData.email, userData.password,
+		// Privileged accounts are seeded with a cryptographically random initial
+		// password (logged once in createNewUser) instead of a hardcoded default,
+		// so a fresh deployment is never reachable with a known credential (CWE-1392).
+		initialPassword, perr := s.generateInitialPassword()
+		if perr != nil {
+			return fmt.Errorf("failed to generate initial password for %s: %w", userData.email, perr)
+		}
+		err := s.createOrUpdateUser(userData.id, userData.email, initialPassword,
 			userData.role, userData.firstName, userData.lastName, userData.isActive)
 		if err != nil {
 			logger.Info("Failed to seed user %s: %v", userData.email, err)
@@ -99,6 +103,11 @@ func (s *AuthSeeder) createNewUser(id, email, password, role, firstName, lastNam
 
 	// Log the user creation
 	s.authService.LogAuthEvent(context.Background(), id, email, "user_created", "127.0.0.1", "auth-seeder", true, "User created by system seeder")
+
+	// Surface the initial password ONCE so the operator can retrieve and rotate it.
+	// This fires only on first creation (existing users take the no-password update
+	// path), so a known credential is never persisted as a permanent default.
+	logger.Warning("[Seeder] Created '%s' with an initial password (shown once -- CHANGE IT IMMEDIATELY): %s", email, password)
 
 	return nil
 }
@@ -219,10 +228,12 @@ func (s *AuthSeeder) VerifyDefaultUsers() error {
 // getDefaultPassword returns the default password for a given email
 func (s *AuthSeeder) getDefaultPassword(email string) string {
 	switch email {
-	case "admin@privycs.com":
-		return "admin123"
-	case "system@privycs.com":
-		return "system_secure_password_2024"
+	// admin/system are seeded with a generated random password (logged once at
+	// creation), so there is no retrievable known default for these accounts.
+	case "admin@privycs.com", "system@privycs.com":
+		return ""
+	// Development-only accounts (seeded by SeedDevelopmentUsers, never on the
+	// production startup path) keep fixed dev credentials for local convenience.
 	case "test@privycs.com":
 		return "test123"
 	case "mod@privycs.com":
@@ -230,6 +241,12 @@ func (s *AuthSeeder) getDefaultPassword(email string) string {
 	default:
 		return ""
 	}
+}
+
+// generateInitialPassword returns a cryptographically random strong password used
+// to seed privileged default accounts instead of a hardcoded constant.
+func (s *AuthSeeder) generateInitialPassword() (string, error) {
+	return NewPasswordValidator().GenerateSecurePassword(20)
 }
 
 // CreateTestSession creates a test session for development purposes

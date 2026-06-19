@@ -223,7 +223,7 @@ func TestAuthSeeder_SeedDefaultUsers_AllNew_SeedsAdminThenSystem(t *testing.T) {
 		WillReturnError(sql.ErrNoRows)
 	mock.ExpectExec(`INSERT INTO users`).
 		WithArgs("admin", "admin@privycs.com",
-			newBcryptOfMatcher("admin123"),
+			newBcryptNotOfMatcher("admin123"), // seeded with a generated random password, never the old weak default
 			exactRoleMatcher{"admin"}, "Admin", "User", true).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectExec(`INSERT INTO auth_audit_log`).
@@ -236,7 +236,7 @@ func TestAuthSeeder_SeedDefaultUsers_AllNew_SeedsAdminThenSystem(t *testing.T) {
 		WillReturnError(sql.ErrNoRows)
 	mock.ExpectExec(`INSERT INTO users`).
 		WithArgs("system", "system@privycs.com",
-			newBcryptOfMatcher("system_secure_password_2024"),
+			newBcryptNotOfMatcher("system_secure_password_2024"), // generated random, never the old weak default
 			exactRoleMatcher{"system"}, "System", "Account", true).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectExec(`INSERT INTO auth_audit_log`).
@@ -387,41 +387,47 @@ func TestAuthSeeder_CleanupOldAuditLogs_DBError(t *testing.T) {
 // SECURITY documentation test: weak hardcoded default credentials.
 // ---------------------------------------------------------------------------
 
-// TestAuthSeeder_SECURITY_DefaultPasswordsAreWeakConstants documents (does NOT
-// mask) the fact that auth_seeder.go ships HARDCODED WEAK default passwords for
-// privileged accounts. getDefaultPassword() returns the same literals the
-// seeder plants. This is a real exposure: a fresh deployment that never rotates
-// the admin password authenticates with "admin123".
-//
-// This test asserts the CURRENT (buggy-by-design) behavior so the weakness is
-// visible and tracked; it is intentionally NOT a hardened expectation. If the
-// seeder is fixed to generate random / force-rotation defaults, THIS test
-// should be updated to assert the new (secure) behavior.
-//
-// Severity: HIGH (default weak credentials on the privileged "admin" account).
-func TestAuthSeeder_SECURITY_DefaultPasswordsAreWeakConstants(t *testing.T) {
+// TestAuthSeeder_PrivilegedAccountsHaveNoKnownDefaultPassword pins the fix for
+// the former weak-default-credential exposure (CWE-1392). admin/system are now
+// seeded with a generated random password (logged once at creation), so
+// getDefaultPassword returns NO retrievable default for them. The dev-only
+// accounts keep fixed local credentials -- they are never seeded on the
+// production startup path (SeedDefaultUsers seeds only admin/system).
+func TestAuthSeeder_PrivilegedAccountsHaveNoKnownDefaultPassword(t *testing.T) {
 	t.Parallel()
 	s, _ := newAuthSeederForTest(t)
 
-	weak := map[string]string{
-		"admin@privycs.com":  "admin123",
-		"system@privycs.com": "system_secure_password_2024",
-		"test@privycs.com":   "test123",
-		"mod@privycs.com":    "mod123",
+	// Privileged accounts: no known default password.
+	for _, email := range []string{"admin@privycs.com", "system@privycs.com"} {
+		if got := s.getDefaultPassword(email); got != "" {
+			t.Errorf("getDefaultPassword(%q) = %q, want empty (privileged accounts have no known default)", email, got)
+		}
 	}
-	for email, want := range weak {
-		got := s.getDefaultPassword(email)
-		if got != want {
+	// Dev-only accounts keep fixed local credentials.
+	for email, want := range map[string]string{"test@privycs.com": "test123", "mod@privycs.com": "mod123"} {
+		if got := s.getDefaultPassword(email); got != want {
 			t.Errorf("getDefaultPassword(%q) = %q, want %q", email, got, want)
 		}
-		// Document the weakness explicitly: the admin default is trivially weak.
-		if email == "admin@privycs.com" && len(got) < 12 {
-			t.Logf("SECURITY[HIGH]: privileged admin default password %q is a weak hardcoded constant (len=%d)", got, len(got))
-		}
 	}
-	// Unknown email -> empty (no leaked fallback secret).
 	if got := s.getDefaultPassword("unknown@privycs.com"); got != "" {
 		t.Errorf("unknown email should yield empty default, got %q", got)
+	}
+
+	// The generated initial password must be strong and non-deterministic.
+	p1, err := s.generateInitialPassword()
+	if err != nil {
+		t.Fatalf("generateInitialPassword: %v", err)
+	}
+	if len(p1) < 16 {
+		t.Errorf("generated initial password too short (len=%d)", len(p1))
+	}
+	for _, weak := range []string{"admin123", "system_secure_password_2024"} {
+		if p1 == weak {
+			t.Errorf("generated password must not equal a known weak constant")
+		}
+	}
+	if p2, _ := s.generateInitialPassword(); p1 == p2 {
+		t.Error("generated initial passwords must differ across calls")
 	}
 }
 
@@ -463,6 +469,22 @@ func (m *bcryptOfMatcher) Match(v driver.Value) bool {
 	}
 	*m.matched = true
 	return true
+}
+
+// bcryptNotOfMatcher asserts the bound value is a real bcrypt hash that does NOT
+// verify against `weak` -- i.e. the seeder did NOT plant the given known-weak
+// password. Pins the fix: privileged accounts get a generated random password.
+type bcryptNotOfMatcher struct{ weak string }
+
+func newBcryptNotOfMatcher(weak string) bcryptNotOfMatcher { return bcryptNotOfMatcher{weak: weak} }
+
+func (m bcryptNotOfMatcher) Match(v driver.Value) bool {
+	s, ok := v.(string)
+	if !ok || !strings.HasPrefix(s, "$2") { // must be a real bcrypt hash
+		return false
+	}
+	// Must NOT be the known weak default (a random initial password never will be).
+	return bcrypt.CompareHashAndPassword([]byte(s), []byte(m.weak)) != nil
 }
 
 // exactRoleMatcher asserts the bound role equals exactly the expected role and
