@@ -359,8 +359,10 @@ func TestWGIsOverlayVethSubnet(t *testing.T) {
 		{name: "vpn pool /24 not veth", cidr: "10.100.10.0/24", want: false},
 		// First octet differs from base -> not veth.
 		{name: "wrong first octet", cidr: "192.168.1.0/30", want: false},
-		// Plain (non-/28) host route still in range, third octet %4==0.
-		{name: "plain host ip in range", cidr: "10.200.100.1", want: true},
+		// A plain host IP (4th octet 1, not /30-aligned) is NOT a veth subnet after the
+		// fourth-octet fix; veth ROUTE destinations are the /30 network (4th octet aligned),
+		// which still matches (see "real veth peer0 matches" above).
+		{name: "plain host ip not aligned", cidr: "10.200.100.1", want: false},
 		{name: "empty string not veth", cidr: "", want: false},
 		{name: "ipv6 not veth", cidr: "fe80::1/64", want: false},
 	}
@@ -387,15 +389,11 @@ func TestWGIsOverlayVethSubnet(t *testing.T) {
 // keep the bug visible. NOT dead code: IsOverlayVethSubnet is used for route
 // filtering.
 func TestWGIsOverlayVethSubnet_FalseNegativeBug(t *testing.T) {
-	// CONFIRMED LIVE BUG (verified against overlay_config.go): IsOverlayVethSubnet checks
-	// ipv4[2]%4 (THIRD octet), but CalculateVethSubnet places an arbitrary value (100-255) in
-	// the third octet and /30-aligns the FOURTH octet (ipv4[3]). The in-code comment even
-	// misstates "the third octet in IP is the fourthOctet from the algorithm". Result: ~3/4 of
-	// real veth /30s (e.g. peer 5 -> 10.200.246.0/30, third octet 246) are NOT recognized as
-	// overlay infrastructure, so they are NOT filtered out by route_discovery.go:165 /
-	// routing_sync_handler.go:524 and can leak into discovered/synced routes. Fix = check the
-	// FOURTH octet (or drop the %4 check). Un-skip once fixed.
-	t.Skip("confirmed live bug: IsOverlayVethSubnet %4 check on the wrong octet -- see comment + report")
+	// REGRESSION GUARD (was a confirmed bug, now FIXED): IsOverlayVethSubnet previously checked
+	// the THIRD octet %4, but CalculateVethSubnet puts an arbitrary value (100-255) there and
+	// /30-aligns the FOURTH octet. So a real veth /30 like peer 5's 10.200.246.0/30 was NOT
+	// recognized and leaked past the route-discovery/sync filters. The fix inspects ipv4[3];
+	// this asserts the real veth subnet is now recognized by the fallback heuristic.
 	saveWGOverlayConfig(t)
 	resetWGOverlayConfigToDefaults()
 
@@ -425,6 +423,34 @@ func TestWGIsOverlayVethSubnet_MatchesOpenVPNOverlayVeth(t *testing.T) {
 	const ovpnVeth = "10.201.4.0/30" // an OpenVPN overlay veth subnet
 	if got := IsOverlayVethSubnet(ovpnVeth); got != true {
 		t.Errorf("expected OpenVPN overlay veth %q to be treated as overlay infra (true), got %v", ovpnVeth, got)
+	}
+}
+
+// TestWGIsOverlayVethSubnetMethod_OverlayStateExactMatch verifies the
+// (*WebSocketAgent).isOverlayVethSubnet method: it recognizes a state-tracked veth via an
+// exact OverlayState match, does not misclassify a legitimate /24, and falls back to the
+// corrected heuristic when there is no overlayState.
+func TestWGIsOverlayVethSubnetMethod_OverlayStateExactMatch(t *testing.T) {
+	saveWGOverlayConfig(t)
+	resetWGOverlayConfigToDefaults()
+
+	st := NewOverlayState("agent-test")
+	st.SetNamespace(&OverlayNamespaceEntry{PeerName: "p", PeerID: 5, VethSubnet: "10.200.246.0/30"})
+	w := &WebSocketAgent{overlayState: st}
+
+	// Exact OverlayState allocation -> recognized as overlay infrastructure.
+	if !w.isOverlayVethSubnet("10.200.246.0/30") {
+		t.Error("allocated veth subnet must be recognized via OverlayState exact-match")
+	}
+	// A legitimate /24 in the veth IP range is NOT veth infrastructure.
+	if w.isOverlayVethSubnet("10.100.10.0/24") {
+		t.Error("a legit /24 route must not be treated as veth")
+	}
+	// No overlayState -> falls back to the corrected heuristic, which still recognizes an
+	// aligned veth /30 (the third-vs-fourth-octet fix).
+	wNil := &WebSocketAgent{}
+	if !wNil.isOverlayVethSubnet("10.200.244.0/30") {
+		t.Error("with no overlayState the corrected heuristic should recognize an aligned veth /30")
 	}
 }
 

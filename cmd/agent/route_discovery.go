@@ -162,7 +162,7 @@ func (w *WebSocketAgent) isRelevantNetwork(cidr string) bool {
 
 	// Skip overlay namespace infrastructure (configurable base subnet)
 	// These are internal subnets for VPN exit namespaces and veth pairs
-	if IsOverlayVethSubnet(cidr) {
+	if w.isOverlayVethSubnet(cidr) {
 		return false
 	}
 

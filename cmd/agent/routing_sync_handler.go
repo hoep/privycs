@@ -521,7 +521,7 @@ func (w *WebSocketAgent) filterOverlayVethRoutes(routes []RouteEntry) []RouteEnt
 
 	for _, route := range routes {
 		// Skip overlay veth subnets (configurable base subnet)
-		if IsOverlayVethSubnet(route.DestinationCIDR) {
+		if w.isOverlayVethSubnet(route.DestinationCIDR) {
 			continue
 		}
 

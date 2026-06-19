@@ -228,7 +228,6 @@ func IsOverlayVethSubnet(cidr string) bool {
 
 	firstOctet := int(ipv4[0])
 	secondOctet := int(ipv4[1])
-	thirdOctet := int(ipv4[2])
 
 	// Check if in the veth first octet range (typically 10.x.x.x)
 	if firstOctet != expectedFirstOctet {
@@ -258,14 +257,14 @@ func IsOverlayVethSubnet(cidr string) bool {
 		prefixLen, _ = ipNet.Mask.Size()
 	}
 
-	// Small subnets (/28 or smaller, i.e., /28, /29, /30, /31, /32) in the veth range
-	// are likely veth infrastructure
+	// Small subnets (/28 or smaller) in the veth range are likely veth infrastructure.
+	// CalculateVethSubnet puts an arbitrary value (100-255) in the THIRD octet and aligns
+	// the FOURTH octet to the subnet boundary, so the alignment check MUST inspect ipv4[3]
+	// (the network-address octet) -- not the third octet, which missed ~3/4 of real veth
+	// subnets. This heuristic is only the fallback; the exact OverlayState match in
+	// (*WebSocketAgent).isOverlayVethSubnet takes precedence.
 	if prefixLen >= 28 {
-		// Check if third octet follows veth allocation pattern
-		// Veth subnets use fourthOctet = (uniqueIndex % 64) * 4, so values are 0, 4, 8, ..., 252
-		// But the third octet in IP is the "fourthOctet" from the algorithm
-		if thirdOctet%4 == 0 {
-			// This matches the veth allocation pattern
+		if int(ipv4[3])%4 == 0 {
 			return true
 		}
 	}
@@ -273,6 +272,29 @@ func IsOverlayVethSubnet(cidr string) bool {
 	// Larger subnets (/24, /16, etc.) are likely legitimate network routes
 	// even if they're in the 10.100-255.x.x range
 	return false
+}
+
+// isOverlayVethSubnet reports whether cidr is overlay veth infrastructure that must be
+// excluded from route discovery/sync. It exact-matches the route's network address against
+// the agent's authoritative OverlayState allocations first (precise: zero false
+// positives/negatives for state-tracked veths, and protocol-agnostic so it also covers the
+// OpenVPN/IPSec overlay veths), then falls back to the IsOverlayVethSubnet heuristic for
+// entries not yet in state (legacy / pre-sync).
+func (w *WebSocketAgent) isOverlayVethSubnet(cidr string) bool {
+	if w != nil && w.overlayState != nil {
+		if _, ipNet, err := net.ParseCIDR(cidr); err == nil && ipNet != nil {
+			want := ipNet.String() // normalized network address, e.g. "10.200.246.0/30"
+			for _, entry := range w.overlayState.GetAllNamespaces() {
+				if entry == nil || entry.VethSubnet == "" {
+					continue
+				}
+				if _, allocNet, aerr := net.ParseCIDR(entry.VethSubnet); aerr == nil && allocNet != nil && allocNet.String() == want {
+					return true
+				}
+			}
+		}
+	}
+	return IsOverlayVethSubnet(cidr)
 }
 
 // GetVethSubnetForPeer returns the veth subnet for a peer, using Gateway-allocated subnet if available
