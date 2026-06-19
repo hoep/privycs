@@ -69,6 +69,12 @@ func (g *Gateway) startBackgroundServices() {
 	// Start CrowdSec decisions expiration background task
 	go g.ExpireDecisionsPeriodically()
 
+	// Keep trusted site-to-site peer endpoint IPs in each agent's CrowdSec whitelist so a
+	// noisy Suricata signature (e.g. GPL ICMP PING) can never auto-ban a peer and silently
+	// kill its WireGuard handshake. Runs immediately + periodically; link deploys also
+	// trigger an immediate reconcile.
+	go g.StartS2SWhitelistReconciler()
+
 	// Coalesce security_alert_count_update broadcasts to max 1 Hz —
 	// without this, ~17 Suricata events/s each trigger a full per-agent
 	// alert-count query and frontend broadcast (~132 DB queries/s).

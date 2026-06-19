@@ -4,7 +4,22 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.7 (2026-06-19) -- Current Release
+## v0.9.4.8 (2026-06-19) -- Current Release
+
+### Site-to-site peers auto-whitelisted in CrowdSec (no more self-inflicted bans)
+
+- A trusted site-to-site link's own traffic (e.g. an ICMP ping across the tunnel) could
+  trip a noisy Suricata signature (GPL ICMP PING, SID 2100366) on one side, CrowdSec
+  would then auto-ban the peer's IP, and the firewall would silently drop ALL packets
+  from that peer -- including the WireGuard handshake -- so the tunnel quietly died with
+  no obvious cause.
+- The gateway now keeps every site-to-site peer's remote endpoint IP in the hosting
+  agent's CrowdSec whitelist. A reconciler runs at startup and every 15 minutes
+  (protecting all existing links), and deploying a link immediately whitelists both
+  peers' endpoints. Only real site-to-site peers are whitelisted -- VPN-provider and
+  client (shielded/mobile/router) peers are excluded.
+
+## v0.9.4.7 (2026-06-19)
 
 ### Thorough agent deletion + multi-arch publish automation + system-agent display
 

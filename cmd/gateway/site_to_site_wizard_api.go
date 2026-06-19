@@ -394,6 +394,11 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 	h.broadcastS2SCount(ctx)
 
 	logger.Info("[S2S Wizard] Link %s deployed: %s <-> %s", req.LinkName, req.SiteA.AgentID, req.SiteB.AgentID)
+
+	// Immediately whitelist both peers' endpoint IPs in each side's CrowdSec list so
+	// neither agent can auto-ban the other (e.g. a noisy Suricata ICMP signature) and
+	// silently kill the handshake. The periodic reconciler is the safety net.
+	h.gateway.reconcileS2SWhitelists(ctx)
 }
 
 // mixedSide is a resolved view of one link side for a MIXED deployment (at least
@@ -609,6 +614,9 @@ func (h *SiteToSiteWizardHandler) deployQuickLinkMixed(linkID string, req quickL
 
 	h.broadcastS2SCount(ctx)
 	logger.Info("[S2S Wizard] Mixed link %s deployed (extA=%v extB=%v)", req.LinkName, extA, extB)
+
+	// Whitelist both peers' endpoint IPs immediately (see deployQuickLink).
+	h.gateway.reconcileS2SWhitelists(ctx)
 }
 
 // applyMixedSide deploys/persists ONE side of a mixed link. Agent sides deploy the
