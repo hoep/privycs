@@ -172,7 +172,10 @@ func TestCalculateOverallHealth_EmptyTiersIsHealthy(t *testing.T) {
 
 func TestCalculateAnalysisStart_DailyTruncation(t *testing.T) {
 	t.Parallel()
-	firstTime := time.Now().Add(-48 * time.Hour) // older than 24h window
+	// Must be older than the SCALED analysis window (30*interval = 30 days for a daily
+	// interval); otherwise calculateAnalysisStart clamps to firstTime (untruncated)
+	// because firstTime is the earliest real data point.
+	firstTime := time.Now().Add(-40 * 24 * time.Hour)
 	got := calculateAnalysisStart(firstTime, 24*time.Hour)
 	// Daily interval truncates to start of day.
 	if got.Hour() != 0 || got.Minute() != 0 || got.Second() != 0 {
@@ -249,12 +252,14 @@ func TestCalculateExpectedPoints_5IntervalsElapsed(t *testing.T) {
 
 func TestCalculateExpectedPoints_PartialCurrentInterval(t *testing.T) {
 	t.Parallel()
-	// 5.5 intervals: 5 complete + a half-elapsed 6th. The contract is
-	// "don't count the in-progress interval".
+	// 5.5 intervals back. calculateExpectedPoints stops at NOW()-2*interval (the
+	// aggregation worker's safety lag), so it excludes the in-progress 6th interval AND
+	// the not-yet-aggregated 5th: [start, NOW()-2h] spans 3.5h -> 3 boundaries + the
+	// inclusive start = 4. (NOT 5 -- the buffer is 2 intervals, not 1.)
 	startTime := time.Now().Add(-5*time.Hour - 30*time.Minute)
 	got := calculateExpectedPoints(startTime, time.Hour)
-	if got != 5 {
-		t.Errorf("partial interval should NOT be counted, got %d", got)
+	if got != 4 {
+		t.Errorf("expected 4 (2-interval safety buffer excludes the last two), got %d", got)
 	}
 }
 

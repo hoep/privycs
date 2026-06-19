@@ -145,7 +145,10 @@ func TestSetActivityEventTypeFields_Peer(t *testing.T) {
 	if evt.TriggeredBy != "" || evt.Success {
 		t.Errorf("interface fields leaked into peer event: %+v", evt)
 	}
-	if evt.ActorUsername != "" || evt.TargetName != "" || evt.Severity != "" {
+	// actor_username / target_name are system-only (the peer query selects '' for them);
+	// severity is NOT system-only -- the activity query provides a severity for every
+	// event type (peer status changes carry e.g. 'info'/'warning'), so it stays populated.
+	if evt.ActorUsername != "" || evt.TargetName != "" {
 		t.Errorf("system fields leaked into peer event: %+v", evt)
 	}
 }
