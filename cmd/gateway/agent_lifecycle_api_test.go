@@ -127,8 +127,12 @@ func TestDeleteAgent_Success_200(t *testing.T) {
 	mock.ExpectQuery("SELECT EXISTS").WithArgs("a1").
 		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
 	expectInterfaceCounts(mock, "a1", 0, 0, 0) // owns nothing -> deletable
+	// purgeAgentData deletes the config row first, then lists agent-scoped tables and
+	// sweeps each. Return an empty table set so the sweep is a no-op for this unit test.
 	mock.ExpectExec("DELETE FROM agent_configurations").WithArgs("a1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery("SELECT c.table_name FROM information_schema").
+		WillReturnRows(sqlmock.NewRows([]string{"table_name"}))
 
 	req := httptest.NewRequest(http.MethodDelete, "/api/v1/admin/agents/a1", nil)
 	req = mux.SetURLVars(req, map[string]string{"agent_id": "a1"})

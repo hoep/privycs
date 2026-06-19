@@ -4,7 +4,17 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.10 (2026-06-19) -- Current Release
+## v0.9.4.11 (2026-06-19) -- Current Release
+
+### Remove unused frontend files + agent-delete test fix
+
+- Removed 37 unreferenced .vue files (dead code): abandoned overlay/openvpn-overlay
+  routing UIs, old IPSec views, dashboard cards replaced in the console redesign, and
+  unused analytics/chart/ui components. Build verified green. PasskeyLogin and the subnet
+  calculator were kept as possibly-planned-but-unwired.
+- Updated the agent-delete unit test to match the full agent-scoped-table purge.
+
+## v0.9.4.10 (2026-06-19)
 
 ### Fix: autovacuum editor showed 0 after save
 
