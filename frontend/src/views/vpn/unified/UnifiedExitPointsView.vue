@@ -93,7 +93,19 @@
               <CheckCircleIcon style="width:20px;height:20px;color:var(--teal)" />
             </div>
           </div>
-          <div class="v" style="color:var(--ok-fg)">{{ healthyCount }}</div>
+          <div class="dx-ring" style="margin:6px 0">
+            <svg viewBox="0 0 62 62">
+              <circle class="t" cx="31" cy="31" r="26" />
+              <circle
+                class="p"
+                :class="{ amber: healthPercent < 70, red: healthPercent < 40 }"
+                cx="31" cy="31" r="26"
+                stroke-dasharray="163"
+                :stroke-dashoffset="163 - 163 * (healthPercent / 100)"
+              />
+            </svg>
+            <span class="c">{{ Math.round(healthPercent) }}%</span>
+          </div>
           <div class="d">Available servers</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--ok-fg),transparent)"></div>
         </div>
@@ -1258,6 +1270,12 @@ const countriesCount = computed(() => stats.value.countries_count)
 const wireguardCount = computed(() => stats.value.wireguard_count || 0)
 const openvpnCount = computed(() => stats.value.openvpn_count || 0)
 const ipsecCount = computed(() => stats.value.ipsec_count || 0)
+// Health as a percentage of all exits (by-protocol total is filter-independent/atomic),
+// rendered as a mini donut on the Healthy stat card.
+const healthPercent = computed(() => {
+  const total = wireguardCount.value + openvpnCount.value + ipsecCount.value
+  return total > 0 ? Math.min(100, (healthyCount.value / total) * 100) : 0
+})
 
 // Unique interface names from loaded exits for the interface filter dropdown
 const uniqueInterfaceNames = computed(() => {

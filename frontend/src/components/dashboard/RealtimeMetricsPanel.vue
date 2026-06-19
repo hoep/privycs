@@ -51,9 +51,10 @@
                 </span>
               </div>
             </div>
-            <!-- Combined CPU & Memory Chart — unchanged -->
+            <!-- Combined CPU & Memory Chart — CPU as bars, Memory as spline -->
             <DualMetricChart
               v-if="cpuHistory.length > 0 && memoryHistory.length > 0"
+              throughput-type="bar"
               :throughput-data="cpuHistory"
               :latency-data="memoryHistory"
               :throughput-original="cpuHistory.map(v => v.toFixed(1) + '%')"

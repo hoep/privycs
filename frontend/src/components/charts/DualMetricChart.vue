@@ -13,7 +13,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
-import { LineChart } from 'echarts/charts'
+import { LineChart, BarChart } from 'echarts/charts'
 import {
   GridComponent,
   TooltipComponent,
@@ -26,6 +26,7 @@ import { useChartTheme } from '@/composables/useChartTheme'
 use([
   CanvasRenderer,
   LineChart,
+  BarChart,
   GridComponent,
   TooltipComponent,
   LegendComponent
@@ -50,6 +51,7 @@ interface Props {
   latencyUnit?: string
   throughputLabel?: string
   latencyLabel?: string
+  throughputType?: 'line' | 'bar'  // render the throughput series as a line (default) or as bars
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -62,7 +64,8 @@ const props = withDefaults(defineProps<Props>(), {
   throughputUnit: 'MB/s',
   latencyUnit: 'ms',
   throughputLabel: 'Throughput',
-  latencyLabel: 'Latency'
+  latencyLabel: 'Latency',
+  throughputType: 'line'
 })
 
 const chartRef = ref()
@@ -191,7 +194,7 @@ const chartOption = computed(() => {
       type: 'category',
       data: generateTimeLabels(Math.max(processedThroughputData.value.length, processedLatencyData.value.length)),
       show: false,
-      boundaryGap: false
+      boundaryGap: props.throughputType === 'bar'
     },
     yAxis: [
       {
@@ -224,11 +227,16 @@ const chartOption = computed(() => {
     series: [
       {
         name: props.throughputLabel,
-        type: 'line',
+        type: props.throughputType,
         yAxisIndex: 0,
         data: processedThroughputData.value,
         smooth: true,
         symbol: 'none',
+        barWidth: '55%',
+        itemStyle: {
+          color: themeColors.value[0],
+          borderRadius: [3, 3, 0, 0]
+        },
         lineStyle: {
           color: themeColors.value[0], // First color
           width: 2

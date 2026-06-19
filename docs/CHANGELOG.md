@@ -4,7 +4,41 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.11 (2026-06-19) -- Current Release
+## v0.9.4.13 (2026-06-19) -- Current Release
+
+### Security fixes
+
+- TOTP: the authenticator secret was provisioned with HMAC-SHA256 in the QR while the
+  server verified with HMAC-SHA1, so codes from standards-compliant authenticator apps
+  failed to verify. Provisioning is now SHA1 (the verifier's algorithm and the universal
+  default); existing enrollments are unaffected.
+- Account seeding: the default admin/system accounts are now created with a cryptographically
+  random initial password, logged once for the operator to rotate, instead of a hardcoded
+  weak default (CWE-1392). The idempotent update path preserves operator-changed passwords.
+- Agent WebSocket auth: the connection identity is now bound to the agent_id cryptographically
+  proven inside the verified JWT, and a message agent_id that disagrees with the token is
+  rejected -- closing a cross-agent identity-confusion gap. The enrollment (no-JWT) path is
+  unchanged; field agents reconnect without disruption.
+- Overlay routing: the veth-infrastructure route filter inspected the wrong address octet and
+  missed most veth subnets; it now exact-matches the agent's overlay-state allocations (with a
+  corrected fallback heuristic), so veth infrastructure is reliably excluded from route
+  discovery and sync.
+
+### Dashboard & exits UI
+
+- Dashboard system card: CPU is now rendered as bars and memory as a smooth spline (was a
+  combined line chart).
+- VPN exit points: the Healthy stat card now shows the health percentage as a mini donut
+  (matching the dashboard health ring) instead of a raw count.
+
+### Test coverage
+
+- Added extensive unit tests across the gateway and agent (security-critical auth/JWT/PKI and
+  enrollment paths, config generators, parsers, and overlay routing math). No functional
+  change; several latent/dead-code parser limitations were documented in-test rather than
+  masked.
+
+## v0.9.4.11 (2026-06-19)
 
 ### Remove unused frontend files + agent-delete test fix
 
