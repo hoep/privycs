@@ -64,10 +64,21 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 
 	// Validate JWT token if not using mTLS
 	if !agent.Authenticated {
-		if !g.validateJWTToken(token) {
+		verifiedAgentID, ok := g.validateAgentJWTReturningID(token)
+		if !ok {
 			g.sendAuthResponse(agent, false, "Invalid token")
 			return
 		}
+		// SECURITY: bind the connection to the identity cryptographically proven by the
+		// token, NOT the attacker-controllable message agent_id. A non-empty message
+		// agent_id that disagrees with the verified claim is a cross-agent impersonation
+		// attempt (a valid token for agent A trying to register the connection as B).
+		if agentID != "" && agentID != verifiedAgentID {
+			logger.Warning("[AUTH] agent_id mismatch: message=%q token=%q from %s -- possible impersonation, rejecting", agentID, verifiedAgentID, agent.RemoteAddr)
+			g.sendAuthResponse(agent, false, "agent_id does not match token")
+			return
+		}
+		agentID = verifiedAgentID // bind identity from the verified token claim
 		agent.Authenticated = true
 	}
 
@@ -578,10 +589,20 @@ func (g *Gateway) sendOpenVPNOverlayExitsToAgent(agent *AgentConnection) {
 	}
 }
 
-// validateJWTToken validates JWT token with per-agent secret or legacy fallback
+// validateJWTToken reports whether the token is a valid per-agent enrollment JWT.
 func (g *Gateway) validateJWTToken(token string) bool {
+	_, ok := g.validateAgentJWTReturningID(token)
+	return ok
+}
+
+// validateAgentJWTReturningID validates a per-agent enrollment JWT and, on success,
+// returns the agent_id cryptographically bound INSIDE the verified token. Callers
+// MUST bind the connection identity to this returned value -- never to a separate,
+// attacker-controllable message field -- to prevent cross-agent impersonation
+// (a valid token for agent A being used to register a connection as agent B).
+func (g *Gateway) validateAgentJWTReturningID(token string) (string, bool) {
 	if token == "" {
-		return false
+		return "", false
 	}
 
 	// Strategy 1: Try real per-agent JWT validation
@@ -593,7 +614,7 @@ func (g *Gateway) validateJWTToken(token string) bool {
 		agentID, err := svc.ValidateAgentJWT(ctx, token)
 		if err == nil && agentID != "" {
 			logger.Debug("Agent %s authenticated via per-agent JWT", agentID)
-			return true
+			return agentID, true
 		}
 	}
 
@@ -605,7 +626,7 @@ func (g *Gateway) validateJWTToken(token string) bool {
 		logger.Warning("Rejected deprecated agent-token- authentication (P0-2 enforced) -- agent must re-enroll for a JWT")
 	}
 
-	return false
+	return "", false
 }
 
 // handleAgentEnrollment handles the enroll_auth message from agents using enrollment tokens
