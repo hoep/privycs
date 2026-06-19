@@ -34,6 +34,7 @@ type TOTPSecret struct {
 	UserID      string    `json:"user_id"`
 	SecretKey   string    `json:"secret_key"`
 	QRCodeURL   string    `json:"qr_code_url"`
+	OTPAuthURL  string    `json:"otpauth_url"`
 	ManualKey   string    `json:"manual_entry_key"`
 	BackupCodes []string  `json:"backup_codes"`
 	Verified    bool      `json:"verified"`
@@ -48,7 +49,12 @@ func (ts *TOTPService) GenerateTOTPSecret(ctx context.Context, userID, email str
 		AccountName: email,
 		Period:      30,
 		Digits:      otp.DigitsSix,
-		Algorithm:   otp.AlgorithmSHA256,
+		// MUST be SHA1: the verifier below uses totp.Validate(), whose default is HMAC-SHA1.
+		// SHA1 is also the RFC 6238 default and what virtually all authenticator apps emit
+		// (many ignore the algorithm parameter entirely). HMAC-SHA1 has no practical weakness
+		// for a short-lived 6-digit OTP. Provisioning SHA256 here while validating SHA1 made
+		// codes from standards-compliant apps fail to verify.
+		Algorithm: otp.AlgorithmSHA1,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate TOTP key: %w", err)
@@ -77,6 +83,7 @@ func (ts *TOTPService) GenerateTOTPSecret(ctx context.Context, userID, email str
 		UserID:      userID,
 		SecretKey:   key.Secret(),
 		QRCodeURL:   qrCodeDataURL,
+		OTPAuthURL:  key.URL(),
 		ManualKey:   formatManualKey(key.Secret()),
 		BackupCodes: backupCodes,
 		Verified:    false,
