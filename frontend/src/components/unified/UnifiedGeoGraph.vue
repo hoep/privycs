@@ -41,6 +41,68 @@
       <div v-show="!loading && !error" ref="chartRef" class="geo-chart"></div>
       <span class="maphud bl">PROJ · GEO · ECHARTS</span>
     </div>
+
+    <!-- Multi-exit selection menu — rendered as a fixed overlay, positioned at
+         the click coordinates so it follows the cursor regardless of page scroll. -->
+    <Teleport to="body">
+      <div
+        v-if="exitMenu.visible"
+        class="geo-exit-menu-backdrop"
+        @click.self="closeExitMenu"
+        @keydown="onMenuKeydown"
+      >
+        <div
+          class="geo-exit-menu"
+          :style="{ left: exitMenu.x + 'px', top: exitMenu.y + 'px' }"
+          role="menu"
+          aria-label="Select exit point"
+        >
+          <!-- Header -->
+          <div class="gem-header">
+            <span class="gem-title">{{ exitMenu.exits.length }} Exits at Location</span>
+            <button
+              type="button"
+              class="gem-close"
+              aria-label="Close menu"
+              @click="closeExitMenu"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M18 6L6 18M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+          <!-- Exit list -->
+          <div class="gem-list">
+            <button
+              v-for="exit in exitMenu.exits"
+              :key="exit.id"
+              type="button"
+              class="gem-item"
+              role="menuitem"
+              @click="selectMenuExit(exit)"
+            >
+              <!-- Provider hue dot -->
+              <span
+                class="gem-dot"
+                :style="{ background: getMenuExitHue(exit) }"
+              ></span>
+              <!-- Exit name -->
+              <span class="gem-name">{{ exit.exit_name || exit.peer_name || exit.interface_name || 'Unknown' }}</span>
+              <!-- Health indicator -->
+              <span
+                class="gem-health"
+                :style="{ background: getMenuExitHealthColor(exit) }"
+                :title="exit.is_connected ? exit.health_status : 'Offline'"
+              ></span>
+              <!-- Latency (if available and connected) -->
+              <span v-if="exit.latency_ms && exit.is_connected" class="gem-lat">
+                {{ exit.latency_ms }}ms
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -61,8 +123,8 @@ const props = defineProps({
   },
   // When non-null, the map is driven from this list (filter-aware path).
   // Each item is a unified exit object from /api/v1/vpn/exits with fields:
-  // id, protocol, peer_name, interface_name, provider_name, country_code,
-  // provider_city, endpoint (host:port), health_status, is_connected,
+  // id, protocol, exit_name, interface_name, provider_name, country_code,
+  // city, endpoint (host:port), health_status, is_connected,
   // latency_ms, updated_at
   exits: {
     type: Array,
@@ -177,6 +239,9 @@ const chartRef = ref(null)
 const loading = ref(true)
 const error = ref(null)
 const cachedData = ref(null)
+
+// Multi-exit selection menu state — shown when a map location holds > 1 exit
+const exitMenu = ref({ visible: false, x: 0, y: 0, exits: [] })
 
 let chart = null
 let resizeObserver = null
@@ -319,7 +384,7 @@ const buildFromPropExits = async (exitList) => {
     nodes.push({
       id: nodeId,
       type: 'peer',
-      name: exit.peer_name || 'Unknown',
+      name: exit.exit_name || exit.peer_name || exit.interface_name || 'Unknown',
       protocol: exit.protocol || 'unknown',
       is_connected: exit.is_connected,
       health_status: exit.health_status,
@@ -954,6 +1019,8 @@ const renderChart = async (nodes, links) => {
             const ifaceName = peer.interface_name || peer.provider_name || 'unknown'
             const providerHue = providerColorMap.value.get(ifaceName) || PROVIDER_PALETTE[0]
             const healthColor = getHealthBorderColor(peer)
+            // Prefer exit_name from the original exit object, then the node name
+            const displayName = (peer._exit && peer._exit.exit_name) || peer.exit_name || peer.name || 'Unknown'
 
             let status = 'Healthy'
             if (!peer.is_connected) status = 'Offline'
@@ -962,7 +1029,7 @@ const renderChart = async (nodes, links) => {
             html += `<div style="margin-bottom:8px;padding:8px;background:${cardBg};border-radius:6px;border-left:3px solid ${healthColor};">
               <div style="font-weight:600;font-size:13px;color:${text};display:flex;align-items:center;gap:6px;">
                 <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${providerHue};flex-shrink:0"></span>
-                ${peer.name}
+                ${displayName}
               </div>
               <div style="font-size:11px;color:${sec};">${peer.protocol ? peer.protocol.toUpperCase() : ''} · <span style="color:${providerHue};font-weight:500">${ifaceName}</span></div>
               <div style="font-size:11px;color:${sec};">Status: <span style="color:${healthColor};font-weight:500;">${status}</span></div>
@@ -1096,18 +1163,25 @@ const renderChart = async (nodes, links) => {
     })
   })
 
-  // Click handler — emit exit data for edit modal
+  // Click handler — emit exit data for edit modal, or show selection menu for multi-exit locations
   chart.off('click')
   chart.on('click', (params) => {
     if (params.seriesName === 'Peers') {
       if (params.data.peers && params.data.peers.length > 0) {
-        // For prop-driven path: each peer node has _exit pointing to the original
-        const firstPeer = params.data.peers[0]
-        const exitObj = firstPeer._exit || firstPeer.exit_data || firstPeer
-        if (params.data.peers.length === 1) {
+        const peers = params.data.peers
+        if (peers.length === 1) {
+          // Single exit at this location — emit directly, keeping previous behaviour
+          const exitObj = peers[0]._exit || peers[0].exit_data || peers[0]
           emit('exit-click', exitObj)
         } else {
-          emit('exit-click', exitObj, params.data.peers.map(p => p._exit || p.exit_data || p))
+          // Multiple exits at the same location — show selection menu
+          const rawExits = peers.map(p => p._exit || p.exit_data || p)
+          // Position near the click; use native event coords so the menu
+          // appears under the cursor regardless of chart scroll/pan.
+          const clientX = params.event?.event?.clientX ?? 0
+          const clientY = params.event?.event?.clientY ?? 0
+          // Offset slightly so the cursor doesn't sit over the first item
+          exitMenu.value = { visible: true, x: clientX + 8, y: clientY + 8, exits: rawExits }
         }
       } else if (params.data.node) {
         const exitObj = params.data.node._exit || params.data.node.exit_data || params.data.node
@@ -1121,6 +1195,37 @@ const renderChart = async (nodes, links) => {
       }
     }
   })
+}
+
+// ---------------------------------------------------------------------------
+// Exit selection menu helpers
+// ---------------------------------------------------------------------------
+const closeExitMenu = () => {
+  exitMenu.value = { visible: false, x: 0, y: 0, exits: [] }
+}
+
+const selectMenuExit = (exit) => {
+  closeExitMenu()
+  emit('exit-click', exit)
+}
+
+// Close on Escape key
+const onMenuKeydown = (e) => {
+  if (e.key === 'Escape') closeExitMenu()
+}
+
+// Helper: derive provider hue for a raw exit object in the selection menu
+const getMenuExitHue = (exit) => {
+  const key = exit.interface_name || exit.provider_name || 'unknown'
+  return providerColorMap.value.get(key) || PROVIDER_PALETTE[0]
+}
+
+// Helper: derive health indicator colour for a raw exit object
+const getMenuExitHealthColor = (exit) => {
+  if (!exit.is_connected) return statusColors.value.inactive
+  if (exit.health_status === 'healthy') return statusColors.value.healthy
+  if (exit.health_status === 'degraded' || exit.health_status === 'unhealthy') return statusColors.value.degraded
+  return statusColors.value.healthy
 }
 
 // ---------------------------------------------------------------------------
@@ -1223,4 +1328,120 @@ onUnmounted(() => {
 .geo-spin { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--line-2); border-top-color: var(--teal); animation: geospin 0.8s linear infinite; }
 @keyframes geospin { to { transform: rotate(360deg); } }
 .geo-err { width: 44px; height: 44px; color: var(--danger-fg); }
+</style>
+
+<!-- Non-scoped block required because the menu is Teleported to <body> -->
+<style>
+/* Full-screen transparent backdrop so outside-click dismisses the menu */
+.geo-exit-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+}
+
+/* The menu card itself */
+.geo-exit-menu {
+  position: fixed;
+  z-index: 10000;
+  min-width: 220px;
+  max-width: 320px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+/* Header row */
+.gem-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 9px;
+  border-bottom: 1px solid var(--border);
+}
+.gem-title {
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--mono);
+  letter-spacing: 0.05em;
+  color: var(--fg-2);
+  text-transform: uppercase;
+}
+.gem-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  color: var(--fg-3);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.gem-close:hover { background: var(--surface-secondary); color: var(--fg); }
+
+/* Scrollable list */
+.gem-list {
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+/* Individual exit row */
+.gem-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.1s;
+}
+.gem-item:hover { background: var(--surface-secondary); }
+.gem-item:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+
+/* Provider hue dot */
+.gem-dot {
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+/* Exit name */
+.gem-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg);
+}
+
+/* Health status dot */
+.gem-health {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+/* Latency label */
+.gem-lat {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-family: var(--mono);
+  color: var(--fg-3);
+}
 </style>

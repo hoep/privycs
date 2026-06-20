@@ -4,7 +4,17 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.31 (2026-06-20) -- Current Release
+## v0.9.4.32 (2026-06-20) -- Current Release
+
+### Exit-point geo view
+
+- The exit hover tooltip now shows the exit name (it was "Unknown" -- it read a non-existent
+  field instead of `exit_name`).
+- Clicking a map location with MULTIPLE exit points now opens a small selection menu to choose
+  which exit to edit, instead of jumping straight into editing one. Single-exit locations edit
+  directly. Applies to all exit-point geo views (unified + protocol-specific).
+
+## v0.9.4.31 (2026-06-20)
 
 ### Exit-point geo view polish
 
