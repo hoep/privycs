@@ -209,7 +209,7 @@
               @click="viewMode = 'geo'"
               :class="viewMode === 'geo' ? 'on' : ''"
             >
-              <MapIcon />
+              <GlobeAltIcon />
             </button>
           </AppTooltip>
           <AppTooltip text="History">

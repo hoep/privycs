@@ -78,6 +78,7 @@
           @click="activeTab = 'geo'"
           :class="['tab', activeTab === 'geo' ? 'active' : '']"
         >
+          <GlobeAltIcon class="inline-block h-4 w-4 -mt-0.5 mr-1.5" aria-hidden="true" />
           Geo
         </button>
         <button

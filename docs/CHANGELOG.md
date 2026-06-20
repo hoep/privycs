@@ -4,7 +4,16 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.30 (2026-06-20) -- Current Release
+## v0.9.4.31 (2026-06-20) -- Current Release
+
+### Exit-point geo view polish
+
+- Provider-interface colors on the exit-point geo map now come from the active theme palette
+  (Settings) instead of a fixed built-in palette.
+- The geo-view toggle/tab uses the globe icon across the exit-point views (was a map icon on
+  the unified view; the OpenVPN geo tab gained the icon).
+
+## v0.9.4.30 (2026-06-20)
 
 ### Exit-point geo view consistency
 

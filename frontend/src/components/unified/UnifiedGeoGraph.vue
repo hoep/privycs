@@ -109,12 +109,16 @@ const providerColorMap = computed(() => {
   const map = new Map()
   if (!props.exits) return map
 
+  // Provider hues come from the user's theme palette (Settings -> color palette),
+  // falling back to the static palette only if the theme palette is unavailable.
+  const palette = (themeColors.value && themeColors.value.length) ? themeColors.value : PROVIDER_PALETTE
+
   const keys = [...new Set(
     props.exits.map(e => e.interface_name || e.provider_name || 'unknown')
   )].sort()
 
   keys.forEach((key, i) => {
-    map.set(key, PROVIDER_PALETTE[i % PROVIDER_PALETTE.length])
+    map.set(key, palette[i % palette.length])
   })
   return map
 })
