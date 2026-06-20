@@ -279,7 +279,12 @@ const chartOption = computed(() => {
       }
     ],
     animationDuration: 300,
-    animationEasing: 'cubicOut'
+    animationEasing: 'cubicOut',
+    // Real-time refreshes apply INSTANTLY (no per-update grow-from-zero / "jump" of
+    // the bars). The right-to-left "wander" comes purely from the data array
+    // shifting left as new points arrive, not from re-animating each bar. The
+    // initial render still animates (animationDuration above).
+    animationDurationUpdate: 0
   }
 })
 

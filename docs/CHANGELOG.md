@@ -4,7 +4,19 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.26 (2026-06-20) -- Current Release
+## v0.9.4.27 (2026-06-20) -- Current Release
+
+### Fixes
+
+- Bulk peer deletion now waits for the agent's confirmation and then hard-deletes the DB
+  row (matching the reliable single-delete path), instead of fire-and-forget relying solely
+  on the async WebSocket response -- a lost/dropped response left peers removed from the
+  config but orphaned in the DB and still showing in the connections view.
+- Dashboard system live-metrics chart: the CPU bars no longer re-grow from zero on every
+  refresh (the "jump"). Real-time updates apply instantly; the right-to-left scroll comes
+  from the data shifting. The initial render still animates.
+
+## v0.9.4.26 (2026-06-20)
 
 ### Exit point count consistency (follow-up)
 

@@ -491,98 +491,53 @@ func (g *Gateway) deleteOverlayPeerViaAgent(ctx context.Context, db *sql.DB, age
 
 	logger.Info("[BULK] Deleting overlay peer %d (%s) with namespace %s", info.PeerID, info.PeerName, namespaceName)
 
-	// Send delete_overlay_namespace command to agent with peer_name (single source of truth)
-	requestID := generateRequestID()
-	message := GatewayMessage{
-		Type: "command",
-		Data: map[string]interface{}{
-			"command": "delete_overlay_namespace",
-			"args": map[string]interface{}{
-				"peer_id":   info.PeerID,
-				"peer_name": info.PeerName, // Agent derives namespace, config path from peer_name
-				"namespace": namespaceName, // Legacy fallback for backwards compatibility
-			},
-		},
-		RequestID: requestID,
+	// Send delete_overlay_namespace and WAIT for the agent to tear the namespace
+	// down, then hard-delete the DB row. Previously fire-and-forget (relied solely
+	// on the async WS response to run the DELETE), so a lost/dropped response left
+	// the peer removed from config/namespace but never deleted from the DB.
+	args := map[string]interface{}{
+		"peer_id":   info.PeerID,
+		"peer_name": info.PeerName, // Agent derives namespace + config path from peer_name
+		"namespace": namespaceName, // Legacy fallback for backwards compatibility
 	}
-
-	// Track command for response handling
-	cmdContext := &PeerCommandContext{
-		RequestID:     requestID,
-		PeerID:        info.PeerID,
-		CommandType:   "delete_overlay",
-		InterfaceName: "",
-		SentAt:        time.Now(),
-	}
-
-	g.peerCommandsMutex.Lock()
-	if g.peerCommands == nil {
-		g.peerCommands = make(map[string]*PeerCommandContext)
-	}
-	g.peerCommands[requestID] = cmdContext
-	g.peerCommandsMutex.Unlock()
-
-	if err := agent.SendMessage(message); err != nil {
-		logger.Info("[BULK] Failed to send delete_overlay_namespace command for peer %d: %v", info.PeerID, err)
-		// Rollback: unmark pending_deletion
+	if _, err := g.SendCommandAndWait(agentID, "delete_overlay_namespace", args, 30*time.Second); err != nil {
+		logger.Info("[BULK] delete_overlay_namespace for peer %d failed/timed out: %v", info.PeerID, err)
 		_ = repository.NewWireGuardSQL(db).UnmarkPeerPendingDeletion(ctx, info.PeerID)
 		return false
 	}
-
-	logger.Info("[BULK] Sent delete_overlay_namespace command for peer %d (%s)", info.PeerID, info.PeerName)
-
-	// NOTE: Actual deletion happens in websocket_special_handlers.go when agent responds with success
-	// The response handler will execute: DELETE FROM wireguard_peers WHERE id = $1 AND pending_deletion = true
-
+	if _, dbErr := repository.NewWireGuardSQL(db).DeletePeer(ctx, info.PeerID); dbErr != nil {
+		logger.Error("[BULK] agent tore down namespace for peer %d but DB delete failed: %v", info.PeerID, dbErr)
+		return false
+	}
+	logger.Info("[BULK] Deleted overlay peer %d (%s) from agent + DB", info.PeerID, info.PeerName)
 	return true
 }
 
 // deleteRegularPeerViaAgent deletes a regular peer via agent and completes DB deletion
-func (g *Gateway) deleteRegularPeerViaAgent(ctx context.Context, db *sql.DB, agentID string, agent *AgentConnection, info PeerDeleteInfo) bool {
+func (g *Gateway) deleteRegularPeerViaAgent(ctx context.Context, db *sql.DB, agentID string, _ *AgentConnection, info PeerDeleteInfo) bool {
 	logger.Info("[BULK] Deleting regular peer %d (%s) from interface %s", info.PeerID, info.PeerName, info.InterfaceName)
 
-	// Send delete_peer command to agent
-	requestID := generateRequestID()
-	message := GatewayMessage{
-		Type: "command",
-		Data: map[string]interface{}{
-			"command": "delete_peer",
-			"args": map[string]interface{}{
-				"interface":  info.InterfaceName,
-				"public_key": info.PublicKey,
-				"peer_id":    info.PeerID,
-			},
-		},
-		RequestID: requestID,
+	// Send delete_peer and WAIT for the agent's confirmation, then hard-delete the
+	// DB row. The previous path was fire-and-forget: it relied SOLELY on the async
+	// WS response to run the DELETE, so a lost/dropped response (e.g. the agent
+	// reconnecting) removed the peer from the config but never deleted the DB row
+	// -> orphan peers that kept appearing in the connections view. This mirrors the
+	// reliable single-delete path (HandleDeletePeer): wait, then delete.
+	args := map[string]interface{}{
+		"interface":  info.InterfaceName,
+		"public_key": info.PublicKey,
+		"peer_id":    info.PeerID,
 	}
-
-	// Track command for response handling
-	cmdContext := &PeerCommandContext{
-		RequestID:     requestID,
-		PeerID:        info.PeerID,
-		CommandType:   "delete",
-		InterfaceName: info.InterfaceName,
-		SentAt:        time.Now(),
-	}
-
-	g.peerCommandsMutex.Lock()
-	if g.peerCommands == nil {
-		g.peerCommands = make(map[string]*PeerCommandContext)
-	}
-	g.peerCommands[requestID] = cmdContext
-	g.peerCommandsMutex.Unlock()
-
-	if err := agent.SendMessage(message); err != nil {
-		logger.Info("[BULK] Failed to send delete_peer command for peer %d: %v", info.PeerID, err)
-		// Rollback: unmark pending_deletion
+	if _, err := g.SendCommandAndWait(agentID, "delete_peer", args, 30*time.Second); err != nil {
+		logger.Info("[BULK] delete_peer for peer %d failed/timed out: %v", info.PeerID, err)
+		// Rollback: unmark pending_deletion so the row is not left half-marked.
 		_ = repository.NewWireGuardSQL(db).UnmarkPeerPendingDeletion(ctx, info.PeerID)
 		return false
 	}
-
-	logger.Info("[BULK] Sent delete_peer command for peer %d (%s, key=%s)", info.PeerID, info.PeerName, info.PublicKey[:12])
-
-	// NOTE: Actual deletion happens in websocket_special_handlers.go when agent responds with success
-	// The response handler will execute: DELETE FROM wireguard_peers WHERE id = $1 AND pending_deletion = true
-
+	if _, dbErr := repository.NewWireGuardSQL(db).DeletePeer(ctx, info.PeerID); dbErr != nil {
+		logger.Error("[BULK] agent removed peer %d from config but DB delete failed: %v", info.PeerID, dbErr)
+		return false
+	}
+	logger.Info("[BULK] Deleted regular peer %d (%s) from agent config + DB", info.PeerID, info.PeerName)
 	return true
 }
