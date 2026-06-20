@@ -185,6 +185,128 @@ func (g *Gateway) HandleCreateDomainRoutingGroup(w http.ResponseWriter, r *http.
 	})
 }
 
+// DomainRoutingCopyRequest represents a copy-group-to-another-agent request.
+// The exit is remapped onto an exit that exists on the TARGET agent; passing
+// exit_protocol "default" (exit_id 0) copies the group as a default-gateway
+// group regardless of the source group's exit.
+type DomainRoutingCopyRequest struct {
+	TargetAgentID string `json:"target_agent_id"`
+	ExitProtocol  string `json:"exit_protocol"`
+	ExitID        int    `json:"exit_id"`
+}
+
+// HandleCopyDomainRoutingGroupToAgent copies an existing domain routing group
+// (with all of its domain/CIDR rules) onto another agent, remapping the exit
+// point to one that is valid on the target agent. This is a pure Gateway/DB
+// duplication; the normal domain-routing sync then applies the copied rules on
+// the target agent. The copy is idempotent: if the target agent already has a
+// group with the same name it is treated as a conflict rather than creating a
+// duplicate.
+func (g *Gateway) HandleCopyDomainRoutingGroupToAgent(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	sourceGroupID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid group ID", nil)
+		return
+	}
+
+	var req DomainRoutingCopyRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
+		return
+	}
+
+	req.TargetAgentID = strings.TrimSpace(req.TargetAgentID)
+	if req.TargetAgentID == "" {
+		respondWithError(w, http.StatusBadRequest, "target_agent_id is required", nil)
+		return
+	}
+
+	exitProtocol := strings.ToLower(strings.TrimSpace(req.ExitProtocol))
+	if exitProtocol == "" {
+		respondWithError(w, http.StatusBadRequest, "exit_protocol is required", nil)
+		return
+	}
+	if exitProtocol != "default" && req.ExitID == 0 {
+		respondWithError(w, http.StatusBadRequest, "exit_id is required for VPN protocols", nil)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
+
+	// Load source group (need its name to detect an existing copy on the target).
+	source, err := repo.GetGroup(ctx, sourceGroupID)
+	if err != nil {
+		if err.Error() == "not found" {
+			respondWithError(w, http.StatusNotFound, "Source group not found", nil)
+			return
+		}
+		logger.Error("Failed to load source group for copy: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load source group", nil)
+		return
+	}
+
+	// Validate the chosen exit actually belongs to the target agent (unless it
+	// is the system default gateway, which needs no exit).
+	if exitProtocol != "default" {
+		engine := NewUnifiedRoutingEngine(g.dbManager.GetDB)
+		exits, err := engine.GetAllExitsForUI(ctx, req.TargetAgentID)
+		if err != nil {
+			logger.Error("Failed to list exits for target agent %s: %v", req.TargetAgentID, err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to list exits for target agent", nil)
+			return
+		}
+		valid := false
+		for _, ex := range exits {
+			if ex != nil && ex.ExitID == req.ExitID && string(ex.Protocol) == exitProtocol {
+				valid = true
+				break
+			}
+		}
+		if !valid {
+			respondWithError(w, http.StatusBadRequest, "Selected exit does not exist on the target agent", nil)
+			return
+		}
+	}
+
+	// Idempotency: do not create a duplicate group on the target agent.
+	existing, err := repo.FindGroupByNameForAgent(ctx, req.TargetAgentID, source.GroupName)
+	if err != nil {
+		logger.Error("Failed to check for existing group on target agent: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to check target agent", nil)
+		return
+	}
+	if existing != nil {
+		respondWithError(w, http.StatusConflict, fmt.Sprintf("Target agent already has a routing rule named '%s'", source.GroupName), nil)
+		return
+	}
+
+	group, err := repo.CopyGroupToAgent(ctx, sourceGroupID, req.TargetAgentID, exitProtocol, req.ExitID)
+	if err != nil {
+		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique") {
+			respondWithError(w, http.StatusConflict, fmt.Sprintf("Target agent already has a routing rule named '%s'", source.GroupName), nil)
+			return
+		}
+		logger.Error("Failed to copy domain routing group %d to agent %s: %v", sourceGroupID, req.TargetAgentID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to copy group", nil)
+		return
+	}
+
+	logger.Info("Copied domain routing group '%s' (id %d) to agent %s with exit %s:%d",
+		group.GroupName, sourceGroupID, req.TargetAgentID, exitProtocol, req.ExitID)
+
+	// Apply the copied rules on the target agent the same way create does.
+	go g.syncDomainRoutingToAgent(req.TargetAgentID)
+
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"group":   group,
+	})
+}
+
 // HandleGetDomainRoutingGroup returns a single group with rules
 func (g *Gateway) HandleGetDomainRoutingGroup(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)

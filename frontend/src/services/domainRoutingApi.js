@@ -150,6 +150,23 @@ export const testGroup = async (groupId) => {
 }
 
 /**
+ * Copy an existing domain routing group (with all its rules) onto another agent,
+ * remapping the exit point to one that is valid on the target agent.
+ * @param {number} groupId - Source group ID
+ * @param {Object} data - Copy data
+ * @param {string} data.target_agent_id - Target agent ID (required)
+ * @param {string} data.exit_protocol - wireguard, openvpn, ipsec, or default
+ * @param {number} data.exit_id - Exit point ID on the target agent (0 for default gateway)
+ * @returns {Promise} Created group on the target agent
+ */
+export const copyGroupToAgent = async (groupId, data) => {
+  return await apiRequest(`/api/v1/domain-routing/groups/${groupId}/copy-to-agent`, {
+    method: 'POST',
+    data
+  })
+}
+
+/**
  * Get available streaming service presets
  * @returns {Promise} List of presets with domain lists
  */
@@ -345,6 +362,7 @@ export default {
   removeRule,
   syncGroup,
   testGroup,
+  copyGroupToAgent,
   getPresets,
   createFromPreset,
   listTemplates,

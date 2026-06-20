@@ -270,6 +270,11 @@
                                   <ArrowPathIcon v-else class="animate-spin" />
                                 </button>
                               </AppTooltip>
+                              <AppTooltip text="Copy to agent">
+                                <button @click="openCopyModal(group)" title="Copy to agent">
+                                  <DocumentDuplicateIcon />
+                                </button>
+                              </AppTooltip>
                               <AppTooltip text="Delete">
                                 <button class="del" @click="confirmDeleteGroup(group)" title="Delete">
                                   <TrashIcon />
@@ -803,6 +808,101 @@
       </Dialog>
     </TransitionRoot>
     <!-- ================================================================ -->
+    <!-- Copy Routing Rule To Agent Modal -->
+    <!-- ================================================================ -->
+    <TransitionRoot :show="showCopyModal" as="template">
+      <Dialog as="div" class="relative z-50" @close="showCopyModal = false">
+        <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
+        <div class="fixed inset-0 z-50 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
+              <DialogPanel class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl" style="overflow:visible">
+                <div class="px-6 py-4 border-b border-border">
+                  <div class="flex items-start justify-between">
+                    <div>
+                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ DOMAIN ROUTING ]</div>
+                      <DialogTitle class="text-lg font-semibold text-text">Copy Routing Rule to Agent</DialogTitle>
+                      <p class="mt-1 text-sm" style="color:var(--fg-3)">Duplicate <span class="font-semibold text-text">{{ copyForm.sourceGroupName }}</span> onto another agent and pick the VPN exit valid on that agent.</p>
+                    </div>
+                    <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @click="showCopyModal = false">
+                      <XMarkIcon class="h-6 w-6" />
+                    </button>
+                  </div>
+                </div>
+
+                <div class="px-6 py-6">
+                  <!-- Target Agent Selector -->
+                  <div class="lf">
+                    <label>Target Agent</label>
+                    <Menu as="div" class="relative">
+                      <MenuButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
+                        <span :class="copyForm.targetAgentId ? '' : 'text-text-secondary'">{{ copyForm.targetAgentId || 'Select agent...' }}</span>
+                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3"><ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" /></span>
+                      </MenuButton>
+                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                        <MenuItems class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-left dx-menu">
+                          <MenuItem v-for="agent in copyTargetAgents" :key="agent.id" v-slot="{ active }">
+                            <button @click="copyForm.targetAgentId = agent.id" :class="[{ active }, copyForm.targetAgentId === agent.id ? 'font-semibold' : '']">
+                              {{ agent.id }}
+                            </button>
+                          </MenuItem>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
+                  </div>
+
+                  <!-- Route Target -->
+                  <div class="lf">
+                    <AppRadioGroup
+                      v-model="copyForm.exitProtocol"
+                      label="Route Through (on target agent)"
+                      :options="[
+                        { value: 'default', label: 'Default Gateway', description: 'Route through the system\'s default internet connection' },
+                        { value: 'vpn', label: 'VPN Exit Point', description: 'Route through a specific VPN tunnel on the target agent' },
+                      ]"
+                    />
+
+                    <!-- VPN Exit Selector (shown when VPN selected) -->
+                    <div v-if="copyForm.exitProtocol === 'vpn'" class="mt-2 ml-8">
+                      <Menu as="div" class="relative">
+                        <MenuButton class="linp relative cursor-pointer text-left flex items-center justify-between" :disabled="!copyForm.targetAgentId" style="padding-right:36px">
+                          <span class="truncate">{{ copyForm.exitSelection ? formatExitLabel(copyTargetExits.find(e => `${e.protocol}:${e.exit_id}` === copyForm.exitSelection) || {}) || copyForm.exitSelection : (copyForm.targetAgentId ? 'Select VPN exit...' : 'Select a target agent first') }}</span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3"><ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" /></span>
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                          <MenuItems class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-left dx-menu">
+                            <MenuItem v-if="sortedCopyTargetExits.length === 0" v-slot="{ active }">
+                              <button disabled :class="[{ active }, 'opacity-50 cursor-not-allowed']">No exits configured on this agent</button>
+                            </MenuItem>
+                            <MenuItem v-for="exit in sortedCopyTargetExits" :key="`${exit.protocol}-${exit.exit_id}`" v-slot="{ active }">
+                              <button @click="copyForm.exitSelection = `${exit.protocol}:${exit.exit_id}`"
+                                :class="[{ active }, copyForm.exitSelection === `${exit.protocol}:${exit.exit_id}` ? 'font-semibold' : '']">
+                                <span :class="['inline-block w-2 h-2 rounded-full flex-shrink-0', exitDotClass(exit)]" :title="exitDotTitle(exit)"></span>
+                                <span class="truncate">{{ formatExitLabel(exit) }}</span>
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
+                  <button type="button" @click="showCopyModal = false" class="btn btn-sm btn-ghost">Cancel</button>
+                  <button type="button" @click="executeCopy()" :disabled="!canCopy || copying" class="btn btn-sm btn-primary">
+                    {{ copying ? 'Copying...' : 'Copy' }}
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+    <!-- ================================================================ -->
     <!-- Test Results Modal -->
     <!-- ================================================================ -->
     <TransitionRoot :show="showTestModal" as="template">
@@ -937,7 +1037,8 @@ import {
   XCircleIcon,
   ChevronUpIcon,
   ChevronUpDownIcon,
-  CircleStackIcon
+  CircleStackIcon,
+  DocumentDuplicateIcon
 } from '@heroicons/vue/24/outline'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
@@ -1065,6 +1166,19 @@ const deleteType = ref('group')
 const deleteTargetId = ref(null)
 const deleteTargetName = ref('')
 
+// Copy-to-agent modal state
+const showCopyModal = ref(false)
+const copying = ref(false)
+const copyTargetExits = ref([])   // exits available on the chosen target agent
+const copyForm = ref({
+  sourceGroupId: null,
+  sourceGroupName: '',
+  sourceAgentId: '',
+  targetAgentId: '',
+  exitProtocol: 'default',
+  exitSelection: ''
+})
+
 // ============================================================================
 // Computed
 // ============================================================================
@@ -1082,6 +1196,23 @@ const canSaveRule = computed(() => {
   if (!editingGroupId.value && !ruleForm.value.agentId) return false
   if (ruleForm.value.exitProtocol === 'default') return true
   if (ruleForm.value.exitProtocol === 'vpn') return !!ruleForm.value.exitSelection
+  return false
+})
+
+// Agents the source group can be copied onto (exclude the source agent itself).
+const copyTargetAgents = computed(() =>
+  sortedAgents.value.filter(a => a.id !== copyForm.value.sourceAgentId)
+)
+
+const sortedCopyTargetExits = computed(() =>
+  [...(copyTargetExits.value ?? [])].sort((a, b) =>
+    String(formatExitLabel(a) || '').localeCompare(String(formatExitLabel(b) || ''), undefined, { sensitivity: 'base', numeric: true }))
+)
+
+const canCopy = computed(() => {
+  if (!copyForm.value.targetAgentId) return false
+  if (copyForm.value.exitProtocol === 'default') return true
+  if (copyForm.value.exitProtocol === 'vpn') return !!copyForm.value.exitSelection
   return false
 })
 
@@ -1575,6 +1706,67 @@ const saveRule = async () => {
     addToast('Error', err.message || 'Failed to save routing rule', 'error')
   } finally {
     savingRule.value = false
+  }
+}
+
+// ============================================================================
+// Copy Rule To Agent
+// ============================================================================
+
+const openCopyModal = (group) => {
+  copyForm.value = {
+    sourceGroupId: group.id,
+    sourceGroupName: group.group_name,
+    sourceAgentId: group.agent_id,
+    targetAgentId: '',
+    exitProtocol: 'default',
+    exitSelection: ''
+  }
+  copyTargetExits.value = []
+  showCopyModal.value = true
+}
+
+// Reload the target agent's exits whenever the target changes so the exit
+// dropdown only ever offers exits that are valid on the chosen agent.
+watch(() => copyForm.value.targetAgentId, async (agentId) => {
+  copyForm.value.exitSelection = ''
+  copyTargetExits.value = []
+  if (!agentId) return
+  try {
+    const response = await getUnifiedExitsForUI(agentId)
+    copyTargetExits.value = response.exits || response || []
+  } catch (err) {
+    console.error('Failed to load target agent exits:', err)
+    copyTargetExits.value = []
+  }
+})
+
+const executeCopy = async () => {
+  if (!canCopy.value) return
+  copying.value = true
+  try {
+    let exitProtocol = 'default'
+    let exitId = 0
+    if (copyForm.value.exitProtocol === 'vpn' && copyForm.value.exitSelection) {
+      const [proto, id] = copyForm.value.exitSelection.split(':')
+      exitProtocol = proto
+      exitId = parseInt(id)
+    }
+
+    await domainRoutingApi.copyGroupToAgent(copyForm.value.sourceGroupId, {
+      target_agent_id: copyForm.value.targetAgentId,
+      exit_protocol: exitProtocol,
+      exit_id: exitId
+    })
+
+    addToast('Success', `Routing rule "${copyForm.value.sourceGroupName}" copied to ${copyForm.value.targetAgentId}`, 'success')
+    showCopyModal.value = false
+    await loadGroups()
+  } catch (err) {
+    console.error('Failed to copy rule:', err)
+    addToast('Error', err.message || 'Failed to copy routing rule', 'error')
+  } finally {
+    copying.value = false
   }
 }
 

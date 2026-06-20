@@ -184,6 +184,7 @@ func (w *WebSocketAgent) ovpnOverlaySetupRoutingCommand(args map[string]interfac
 	exitName, _ := args["exit_name"].(string)
 	exitID, _ := args["exit_id"].(float64)
 	vpnEndpoint, _ := args["vpn_endpoint"].(string)
+	vethSubnet, _ := args["veth_subnet"].(string) // Gateway-sent CIDR (authoritative; agent must not recompute)
 
 	if exitName == "" {
 		return &CommandResult{Success: false, Error: "exit_name required"}
@@ -195,7 +196,14 @@ func (w *WebSocketAgent) ovpnOverlaySetupRoutingCommand(args map[string]interfac
 	namespace := GetOvpnNamespaceName(exitName)
 	exitIDInt := int(exitID)
 
-	if err := w.setupOvpnVethRoutingByID(namespace, exitIDInt, vpnEndpoint); err != nil {
+	// Fall back to a Gateway-allocated subnet from state if not provided in args.
+	if vethSubnet == "" && w.ovpnOverlayState != nil {
+		if entry, ok := w.ovpnOverlayState.GetExit(exitName); ok && entry.VethSubnet != "" {
+			vethSubnet = entry.VethSubnet
+		}
+	}
+
+	if err := w.setupOvpnVethRoutingByID(namespace, exitIDInt, vethSubnet, vpnEndpoint); err != nil {
 		return &CommandResult{Success: false, Error: fmt.Sprintf("setup routing failed: %v", err)}
 	}
 
@@ -210,12 +218,21 @@ func (w *WebSocketAgent) ovpnOverlaySetupRoutingCommand(args map[string]interfac
 	}
 }
 
-// setupOvpnVethRoutingByID configures IP addresses and routes for OpenVPN overlay veth pair
-func (w *WebSocketAgent) setupOvpnVethRoutingByID(namespace string, exitID int, vpnEndpoint string) error {
+// setupOvpnVethRoutingByID configures IP addresses and routes for OpenVPN overlay veth pair.
+// vethSubnetCIDR, when non-empty, is the Gateway-sent veth subnet and is the single source of
+// truth: the agent has NO DB access and MUST apply it verbatim instead of recomputing. Local
+// computation (CalculateOvpnVethSubnet) is only a backward-compatible fallback for legacy
+// callers/Gateways that send no CIDR.
+func (w *WebSocketAgent) setupOvpnVethRoutingByID(namespace string, exitID int, vethSubnetCIDR string, vpnEndpoint string) error {
 	veth0, veth1 := GetOvpnVethNames(exitID)
 
-	// Use OpenVPN overlay subnet (10.201.x.x)
-	hostIPWithMask, nsIPWithMask, hostIPNoMask, subnet := CalculateOvpnVethSubnet(exitID)
+	// Use OpenVPN overlay subnet (10.201.x.x): prefer the Gateway-sent CIDR, fall back to local math.
+	var hostIPWithMask, nsIPWithMask, hostIPNoMask, subnet string
+	if vethSubnetCIDR != "" {
+		hostIPWithMask, nsIPWithMask, hostIPNoMask, subnet = parseSubnetToVethIPs(vethSubnetCIDR)
+	} else {
+		hostIPWithMask, nsIPWithMask, hostIPNoMask, subnet = CalculateOvpnVethSubnet(exitID)
+	}
 	nsIPNoMask := strings.Split(nsIPWithMask, "/")[0]
 
 	// Add IP to veth0 in host (ignore if already set) - requires sudo
@@ -737,6 +754,7 @@ func (w *WebSocketAgent) ovpnOverlayActivateCommand(args map[string]interface{})
 	autostart, _ := args["autostart"].(bool)
 	useDCO, _ := args["use_dco"].(bool)
 	vpnEndpoint, _ := args["vpn_endpoint"].(string)
+	vethSubnet, _ := args["veth_subnet"].(string) // Gateway-sent CIDR (authoritative; agent must not recompute)
 
 	if exitName == "" || configContent == "" {
 		return &CommandResult{Success: false, Error: "exit_name and config_content required"}
@@ -749,13 +767,20 @@ func (w *WebSocketAgent) ovpnOverlayActivateCommand(args map[string]interface{})
 	exitIDInt := int(exitID)
 	providerIDInt := int(providerID)
 
+	// Fall back to a Gateway-allocated subnet from state if not provided in args.
+	if vethSubnet == "" && w.ovpnOverlayState != nil {
+		if entry, ok := w.ovpnOverlayState.GetExit(exitName); ok && entry.VethSubnet != "" {
+			vethSubnet = entry.VethSubnet
+		}
+	}
+
 	// Use OpenVPN startup manager if available
 	if w.ovpnOverlayStartup != nil {
 		ctx := w.ctx
 		if ctx == nil {
 			ctx = context.Background()
 		}
-		err := w.ovpnOverlayStartup.ActivateExit(ctx, exitName, exitIDInt, providerIDInt, configContent, authContent, autostart, useDCO)
+		err := w.ovpnOverlayStartup.ActivateExit(ctx, exitName, exitIDInt, providerIDInt, configContent, authContent, autostart, useDCO, vethSubnet)
 		if err != nil {
 			return &CommandResult{Success: false, Error: err.Error()}
 		}
@@ -803,7 +828,7 @@ func (w *WebSocketAgent) ovpnOverlayActivateCommand(args map[string]interface{})
 		}
 
 		// Setup routing
-		_ = w.setupOvpnVethRoutingByID(namespace, exitIDInt, vpnEndpoint)
+		_ = w.setupOvpnVethRoutingByID(namespace, exitIDInt, vethSubnet, vpnEndpoint)
 
 		// Start OpenVPN
 		if err := w.startOpenVPNInNamespace(namespace, exitName, configPath, pidPath, logPath, useDCO); err != nil {
@@ -942,6 +967,7 @@ func (w *WebSocketAgent) ovpnOverlayConfigSyncCommand(args map[string]interface{
 		autostart, _ := exitMap["autostart"].(bool)
 		useDCO, _ := exitMap["use_dco"].(bool)
 		configHash, _ := exitMap["config_hash"].(string)
+		vethSubnet, _ := exitMap["veth_subnet"].(string) // Gateway-sent CIDR (authoritative; agent must not recompute)
 
 		if exitName == "" || exitID == 0 {
 			continue
@@ -954,6 +980,7 @@ func (w *WebSocketAgent) ovpnOverlayConfigSyncCommand(args map[string]interface{
 			ProviderID: int(providerID),
 			Autostart:  autostart,
 			UseDCO:     useDCO,
+			VethSubnet: vethSubnet,
 			ConfigHash: configHash,
 		}
 
@@ -1114,6 +1141,7 @@ func (w *WebSocketAgent) ovpnOverlayRenameCommand(args map[string]interface{}) *
 	useDCO, _ := args["use_dco"].(bool)
 	autostart, _ := args["autostart"].(bool)
 	providerID, _ := args["provider_id"].(float64)
+	vethSubnet, _ := args["veth_subnet"].(string) // Gateway-sent CIDR (authoritative; agent must not recompute)
 
 	if exitID == 0 {
 		return &CommandResult{Success: false, Error: "exit_id required"}
@@ -1159,6 +1187,7 @@ func (w *WebSocketAgent) ovpnOverlayRenameCommand(args map[string]interface{}) *
 				ProviderID: providerIDInt,
 				Autostart:  autostart,
 				UseDCO:     useDCO,
+				VethSubnet: vethSubnet,
 				Status:     "inactive",
 			}
 			w.ovpnOverlayState.SetExit(newEntry)
@@ -1207,8 +1236,8 @@ func (w *WebSocketAgent) ovpnOverlayRenameCommand(args map[string]interface{}) *
 		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to create veth pair: %v", err)}
 	}
 
-	// Step 6: Setup routing
-	if err := w.setupOvpnVethRoutingByID(newNamespace, exitIDInt, vpnEndpoint); err != nil {
+	// Step 6: Setup routing (prefer the Gateway-sent CIDR; falls back to local math when empty)
+	if err := w.setupOvpnVethRoutingByID(newNamespace, exitIDInt, vethSubnet, vpnEndpoint); err != nil {
 		logger.Warning("Routing setup warning: %v (continuing)", err)
 	}
 
@@ -1254,6 +1283,7 @@ func (w *WebSocketAgent) ovpnOverlayRenameCommand(args map[string]interface{}) *
 			ProviderID: providerIDInt,
 			Autostart:  autostart,
 			UseDCO:     useDCO,
+			VethSubnet: vethSubnet,
 			ConfigHash: CalculateConfigHash(configContent),
 			Status:     "active",
 		}

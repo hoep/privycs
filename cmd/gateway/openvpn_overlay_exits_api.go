@@ -958,6 +958,14 @@ func (g *Gateway) HandleActivateOpenVPNOverlayExit(w http.ResponseWriter, r *htt
 		cmdArgs["auth_content"] = authContent
 	}
 
+	// Forward the Gateway-allocated veth subnet (authoritative) so the agent applies it
+	// verbatim instead of recomputing locally. NULL on first activation (the agent reports
+	// its computed value back, which is then stored and echoed here on subsequent activations);
+	// omitted when empty so the agent falls back to its legacy local math (backward-compatible).
+	if exit.VethSubnet != nil && *exit.VethSubnet != "" {
+		cmdArgs["veth_subnet"] = *exit.VethSubnet
+	}
+
 	// Send activation command to agent
 	commandMsg := GatewayMessage{
 		Type:      "command",

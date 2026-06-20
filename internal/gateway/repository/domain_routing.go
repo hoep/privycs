@@ -1091,6 +1091,83 @@ func (r *DomainRoutingRepository) CreateGroupFromTemplate(ctx context.Context, a
 	return &group, nil
 }
 
+// FindGroupByNameForAgent returns a group with the given name for an agent, or
+// nil (with no error) when none exists. Used to make copy-to-agent idempotent.
+func (r *DomainRoutingRepository) FindGroupByNameForAgent(ctx context.Context, agentID, groupName string) (*DomainRoutingGroup, error) {
+	var id int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT id FROM domain_routing_groups WHERE agent_id = $1 AND group_name = $2`,
+		agentID, groupName).Scan(&id)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to look up group by name: %w", err)
+	}
+	return r.GetGroup(ctx, id)
+}
+
+// CopyGroupToAgent duplicates a source group (and all of its rules) onto a
+// target agent with a remapped exit point. Everything that defines WHAT the
+// group matches (group name, description, template link, domain/CIDR rules and
+// the dns/auto-resolve/conntrack behaviour flags) is preserved verbatim; only
+// the agent binding and the exit reference (exit_protocol + exit_id) change.
+// The whole copy runs in a single transaction so a partial copy is impossible.
+func (r *DomainRoutingRepository) CopyGroupToAgent(ctx context.Context, sourceGroupID int, targetAgentID, exitProtocol string, exitID int) (*DomainRoutingGroup, error) {
+	source, err := r.GetGroup(ctx, sourceGroupID)
+	if err != nil {
+		return nil, err
+	}
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	var group DomainRoutingGroup
+	err = tx.QueryRowContext(ctx,
+		`INSERT INTO domain_routing_groups (agent_id, group_name, description, exit_protocol, exit_id, enabled, template_id,
+		            dns_intercept_enabled, auto_resolve_enabled, conntrack_discovery_enabled)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		 RETURNING id, agent_id, group_name, description, exit_protocol, exit_id, enabled, template_id,
+		           dns_intercept_enabled, auto_resolve_enabled, conntrack_discovery_enabled,
+		           created_at, updated_at`,
+		targetAgentID, source.GroupName, source.Description, exitProtocol, exitID, source.Enabled, source.TemplateID,
+		source.DnsInterceptEnabled, source.AutoResolveEnabled, source.ConntrackDiscoveryEnabled,
+	).Scan(&group.ID, &group.AgentID, &group.GroupName, &group.Description,
+		&group.ExitProtocol, &group.ExitID, &group.Enabled, &group.TemplateID,
+		&group.DnsInterceptEnabled, &group.AutoResolveEnabled, &group.ConntrackDiscoveryEnabled,
+		&group.CreatedAt, &group.UpdatedAt)
+	if err != nil {
+		return nil, fmt.Errorf("failed to copy group: %w", err)
+	}
+
+	for _, rule := range source.Rules {
+		ruleType := rule.RuleType
+		if ruleType == "" {
+			ruleType = "domain"
+		}
+		_, err = tx.ExecContext(ctx,
+			`INSERT INTO domain_routing_rules (group_id, domain_pattern, rule_type, enabled) VALUES ($1, $2, $3, $4)`,
+			group.ID, rule.DomainPattern, ruleType, rule.Enabled)
+		if err != nil {
+			return nil, fmt.Errorf("failed to copy rule %s: %w", rule.DomainPattern, err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	rules, err := r.ListRules(ctx, group.ID)
+	if err == nil {
+		group.Rules = rules
+	}
+
+	return &group, nil
+}
+
 // ListAllGroups returns all domain routing groups across all agents (admin view)
 func (r *DomainRoutingRepository) ListAllGroups(ctx context.Context) ([]DomainRoutingGroup, error) {
 	query := `

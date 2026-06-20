@@ -540,9 +540,9 @@ func (g *Gateway) sendOpenVPNOverlayExitsToAgent(agent *AgentConnection) {
 		var exitID, providerID int
 		var exitName string
 		var autostart, useDCO bool
-		var configHash sql.NullString
+		var configHash, vethSubnet sql.NullString
 
-		err := rows.Scan(&exitID, &exitName, &providerID, &autostart, &configHash, &useDCO)
+		err := rows.Scan(&exitID, &exitName, &providerID, &autostart, &configHash, &useDCO, &vethSubnet)
 		if err != nil {
 			logger.Error("Failed to scan OpenVPN overlay exit row: %v", err)
 			continue
@@ -558,6 +558,13 @@ func (g *Gateway) sendOpenVPNOverlayExitsToAgent(agent *AgentConnection) {
 
 		if configHash.Valid {
 			exit["config_hash"] = configHash.String
+		}
+
+		// Forward the Gateway-allocated veth subnet (authoritative) so the agent applies it
+		// verbatim instead of recomputing locally on rebuild. NULL for legacy exits not yet
+		// reported back, in which case the agent falls back to its local math.
+		if vethSubnet.Valid && vethSubnet.String != "" {
+			exit["veth_subnet"] = vethSubnet.String
 		}
 
 		exits = append(exits, exit)

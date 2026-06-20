@@ -79,7 +79,7 @@ func (r *WebsocketAuthSQL) ListAgentOverlayProviderPeersRows(ctx context.Context
 func (r *WebsocketAuthSQL) ListAgentOpenVPNOverlayExitsRows(ctx context.Context, agentID string) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
 		SELECT e.id, e.exit_name, e.provider_id, e.autostart, e.config_hash,
-		       p.use_dco
+		       p.use_dco, e.veth_subnet
 		FROM openvpn_overlay_exits e
 		INNER JOIN openvpn_overlay_providers p ON e.provider_id = p.id
 		WHERE p.agent_id = $1

@@ -4627,7 +4627,7 @@ const editExitPoint = (exit) => {
   if (!exit.provider_id && exitPoints.value.length > 0) {
     const matched = exitPoints.value.find(e =>
       String(e.id) === String(exit.id) ||
-      e.exit_name === exit.peer_name
+      e.exit_name === exit.exit_name
     )
     if (matched) resolvedExit = matched
   }

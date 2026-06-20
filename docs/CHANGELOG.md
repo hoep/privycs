@@ -4,7 +4,29 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.34 (2026-06-20) -- Current Release
+## v0.9.4.35 (2026-06-20) -- Current Release
+
+### Features
+
+- Domain routing: a routing group can now be copied to another agent directly from the
+  `/connectivity/domain-routing` rules table (new "Copy to agent" row action). The copy targets
+  a chosen agent and an exit point validated against the exits actually available on that agent
+  (default gateway, or a WireGuard/OpenVPN/IPSec exit), duplicating the group and all its rules
+  and triggering the normal sync to the target agent.
+
+### Fixes
+
+- OpenVPN exit points: the exit/provider name no longer shows "unknown" when editing an exit
+  from the geo view -- the click handler matched on a non-existent `peer_name` field instead of
+  `exit_name`.
+- Exit-point geo view: the multi-exit selection menu now has an opaque background (it referenced
+  a non-existent `--surface` token, so the teleported menu rendered transparent; now `--card`).
+- Overlay-exit veth-subnet hardening (OpenVPN): the agent now applies the Gateway-sent veth
+  subnet CIDR verbatim instead of recomputing it locally, extending the v0.9.4.34 single-source-
+  of-truth fix to OpenVPN exits. IPSec uses a fixed overlay pool with no competing CIDR and was
+  left unchanged.
+
+## v0.9.4.34 (2026-06-20)
 
 ### Fixes
 

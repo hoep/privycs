@@ -1363,7 +1363,9 @@ onUnmounted(() => {
   z-index: 10000;
   min-width: 220px;
   max-width: 320px;
-  background: var(--surface);
+  /* --surface is not a real token (was transparent on the teleported menu). --card is
+     defined on :root, so it resolves even though this menu is teleported to <body>. */
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: 8px;
   box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.25);
@@ -1399,7 +1401,7 @@ onUnmounted(() => {
   cursor: pointer;
   transition: background 0.12s, color 0.12s;
 }
-.gem-close:hover { background: var(--surface-secondary); color: var(--fg); }
+.gem-close:hover { background: var(--surface-2); color: var(--fg); }
 
 /* Scrollable list */
 .gem-list {

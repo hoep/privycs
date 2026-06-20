@@ -84,6 +84,28 @@ func CalculateOvpnVethSubnet(exitID int) (string, string, string, string) {
 	return hostIP, nsIP, hostIPNoMask, subnetCIDR
 }
 
+// ResolveOvpnVethSubnet returns the veth subnet IPs for an OpenVPN overlay exit,
+// PREFERRING the Gateway-sent CIDR (entry.VethSubnet) over local recomputation.
+//
+// The agent has NO DB access: the Gateway is the authority for veth allocation.
+// When entry.VethSubnet is set, it is applied verbatim via parseSubnetToVethIPs
+// (which yields host .1 / ns .2 for the exit's base.base.idx.0/30 network,
+// matching CalculateOvpnVethSubnet). Local recomputation via CalculateOvpnVethSubnet
+// is used ONLY as a backward-compatible fallback when no CIDR was sent (legacy
+// exits / older Gateways) — preserving today's behavior exactly.
+//
+// Returns: hostIP (with mask), nsIP (with mask), hostIPNoMask, subnetCIDR.
+func ResolveOvpnVethSubnet(entry *OvpnOverlayExitEntry) (string, string, string, string) {
+	if entry != nil && entry.VethSubnet != "" {
+		return parseSubnetToVethIPs(entry.VethSubnet)
+	}
+	exitID := 0
+	if entry != nil {
+		exitID = entry.ExitID
+	}
+	return CalculateOvpnVethSubnet(exitID)
+}
+
 // GetOvpnVethBasePrefix returns the base prefix for OpenVPN overlay veth subnets (e.g., "10.201.")
 // Used for filtering in route discovery
 func GetOvpnVethBasePrefix() string {

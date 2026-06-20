@@ -225,8 +225,8 @@ func (m *OvpnOverlayStartupManager) startExit(entry *OvpnOverlayExitEntry) error
 	// Use exit ID for veth names
 	veth0, veth1 := GetOvpnVethNames(exitID)
 
-	// Calculate subnet based on exit ID
-	vethHostIP, vethNsIP, vethHostIPNoMask, _ := CalculateOvpnVethSubnet(exitID)
+	// Resolve subnet: prefer the Gateway-sent CIDR on the state entry, fall back to local math.
+	vethHostIP, vethNsIP, vethHostIPNoMask, _ := ResolveOvpnVethSubnet(entry)
 
 	// Step 1: Check config file exists
 	if _, err := os.Stat(configPath); os.IsNotExist(err) {
@@ -495,7 +495,10 @@ func (m *OvpnOverlayStartupManager) SyncWithGatewayAndCleanup(ctx context.Contex
 }
 
 // ActivateExit activates an OpenVPN overlay exit with autostart
-func (m *OvpnOverlayStartupManager) ActivateExit(ctx context.Context, exitName string, exitID, providerID int, configContent, authContent string, autostart, useDCO bool) error {
+// vethSubnet, when non-empty, is the Gateway-sent veth subnet CIDR. It is stored on the
+// state entry and PREFERRED over local recomputation (CalculateOvpnVethSubnet) when the exit
+// is (re)started; an empty value preserves the legacy local-math behavior.
+func (m *OvpnOverlayStartupManager) ActivateExit(ctx context.Context, exitName string, exitID, providerID int, configContent, authContent string, autostart, useDCO bool, vethSubnet string) error {
 	// Calculate config hash
 	configHash := CalculateConfigHash(configContent)
 
@@ -509,6 +512,9 @@ func (m *OvpnOverlayStartupManager) ActivateExit(ctx context.Context, exitName s
 			logger.Info("OpenVPN overlay exit %s already running, preserving connection", exitName)
 			entry.Autostart = autostart
 			entry.ConfigHash = configHash
+			if vethSubnet != "" {
+				entry.VethSubnet = vethSubnet
+			}
 			_ = m.state.Save()
 			return nil
 		}
@@ -556,6 +562,7 @@ func (m *OvpnOverlayStartupManager) ActivateExit(ctx context.Context, exitName s
 		Autostart:  autostart,
 		ConfigHash: configHash,
 		UseDCO:     useDCO,
+		VethSubnet: vethSubnet,
 		Status:     "starting",
 	}
 	m.state.SetExit(entry)

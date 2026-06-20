@@ -449,7 +449,8 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 	logPath := GetOvpnLogPath(exitName)
 
 	veth0, veth1 := GetOvpnVethNames(entry.ExitID)
-	hostIPWithMask, nsIPWithMask, hostIPNoMask, _ := CalculateOvpnVethSubnet(entry.ExitID)
+	// Resolve subnet: prefer the Gateway-sent CIDR on the state entry, fall back to local math.
+	hostIPWithMask, nsIPWithMask, hostIPNoMask, _ := ResolveOvpnVethSubnet(entry)
 
 	// Step 1: Stop ALL OpenVPN processes for this exit (regardless of PID file state).
 	// Always run this - processes may be running with PID files from older code versions

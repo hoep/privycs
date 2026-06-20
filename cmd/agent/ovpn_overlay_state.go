@@ -25,12 +25,18 @@ import (
 
 // OvpnOverlayExitEntry represents a single OpenVPN overlay exit in state
 type OvpnOverlayExitEntry struct {
-	ExitName   string    `json:"exit_name"`
-	ExitID     int       `json:"exit_id"`
-	ProviderID int       `json:"provider_id"`
-	Autostart  bool      `json:"autostart"`
-	ConfigHash string    `json:"config_hash"`
-	UseDCO     bool      `json:"use_dco"`
+	ExitName   string `json:"exit_name"`
+	ExitID     int    `json:"exit_id"`
+	ProviderID int    `json:"provider_id"`
+	Autostart  bool   `json:"autostart"`
+	ConfigHash string `json:"config_hash"`
+	UseDCO     bool   `json:"use_dco"`
+	// VethSubnet is the Gateway-sent veth subnet CIDR (e.g. "10.201.5.0/30").
+	// When non-empty it is the single source of truth for this exit's veth IPs
+	// and MUST be applied verbatim (the agent has no DB access). It is empty for
+	// legacy exits / Gateways that send no CIDR, in which case the agent falls
+	// back to CalculateOvpnVethSubnet(ExitID). See ResolveOvpnVethSubnet.
+	VethSubnet string    `json:"veth_subnet,omitempty"`
 	Status     string    `json:"status"` // inactive, starting, active, error, stopping
 	LatencyMs  int       `json:"latency_ms"`
 	LastStart  time.Time `json:"last_start,omitempty"`
@@ -246,9 +252,10 @@ func (s *OvpnOverlayState) ToSyncMessage() map[string]interface{} {
 			}
 		}
 
-		// Calculate veth info for namespace tracking (used by Gateway for connected count)
+		// Calculate veth info for namespace tracking (used by Gateway for connected count).
+		// Prefer the Gateway-sent CIDR (round-trips the authoritative value); fall back to local math.
 		veth0, veth1 := GetOvpnVethNames(entry.ExitID)
-		vethHostIP, vethNsIP, _, vethSubnet := CalculateOvpnVethSubnet(entry.ExitID)
+		vethHostIP, vethNsIP, _, vethSubnet := ResolveOvpnVethSubnet(entry)
 		namespace := GetOvpnNamespaceName(entry.ExitName)
 
 		exits = append(exits, map[string]interface{}{
