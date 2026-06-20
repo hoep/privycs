@@ -3,7 +3,6 @@ package wireguard
 import (
 	"bufio"
 	"fmt"
-	"os/exec"
 	"strings"
 )
 
@@ -41,7 +40,7 @@ type NATDetection struct {
 func ParseWireGuardConfig(configPath string) (*WireGuardConfig, error) {
 	// Use sudo cat to read the file since WireGuard configs are root-only
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("sudo", "cat", configPath)
+	cmd := privCommand("cat", configPath)
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, err

@@ -424,10 +424,24 @@ func (r *MetricsSQL) GetAgentStatusBreakdownRows(ctx context.Context) (*sql.Rows
 		),
 		agent_client_counts AS (
 			SELECT agent_id, SUM(cnt) as total_connected FROM (
+				-- normal WG peers (clients/routing/server): live = is_connected
 				SELECT wi.agent_id, COUNT(*) as cnt
 				FROM wireguard_peers wp
 				JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
 				WHERE wp.is_connected = true
+				  AND COALESCE(wi.interface_role, '') NOT IN ('overlay_providers', 'overlay')
+				  AND wi.agent_id IN (SELECT agent_id FROM active_agents)
+				GROUP BY wi.agent_id
+				UNION ALL
+				-- WG overlay exits: live = network_namespace set (is_connected is NOT
+				-- maintained for overlay-provider peers, so it stays false even while
+				-- the exit handshakes). Mirrors the OpenVPN/IPSec exit branches below
+				-- so exits are counted consistently everywhere.
+				SELECT wi.agent_id, COUNT(*) as cnt
+				FROM wireguard_peers wp
+				JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+				WHERE wi.interface_role = 'overlay_providers'
+				  AND wp.network_namespace IS NOT NULL AND wp.network_namespace != ''
 				  AND wi.agent_id IN (SELECT agent_id FROM active_agents)
 				GROUP BY wi.agent_id
 				UNION ALL

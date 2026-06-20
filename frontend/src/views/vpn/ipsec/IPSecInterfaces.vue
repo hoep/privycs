@@ -866,12 +866,15 @@ const filters = ref({
 const sortColumn = ref('interface_name')
 const sortOrder = ref('asc')
 
-// Stats
+// Stats — derived from the fully-filtered list so the KPI cards track the
+// active search/agent/status/type filters (same set the table rows render;
+// groupTwinsAdjacent only reorders, it never adds or drops rows).
 const stats = computed(() => {
-  const total = interfaces.value.length
-  const active = interfaces.value.filter(i => i.status === 'active').length
-  const totalConnections = interfaces.value.reduce((sum, i) => sum + (i.child_sa_count || 0), 0)
-  const connectedClients = interfaces.value.reduce((sum, i) => sum + (i.connected_clients || 0), 0)
+  const list = filteredInterfaces.value
+  const total = list.length
+  const active = list.filter(i => i.status === 'active').length
+  const totalConnections = list.reduce((sum, i) => sum + (i.child_sa_count || 0), 0)
+  const connectedClients = list.reduce((sum, i) => sum + (i.connected_clients || 0), 0)
 
   return { total, active, totalConnections, connectedClients }
 })

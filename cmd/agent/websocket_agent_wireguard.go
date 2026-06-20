@@ -481,6 +481,21 @@ func (w *WebSocketAgent) startWireguardInterface(args map[string]interface{}) *C
 			Error:   fmt.Sprintf("argument validation failed: %v", err),
 		}
 	}
+	// SAFETY GUARD: refuse to bring up on the HOST any config that installs a host
+	// default route. Overlay exit configs carry `PostUp = ip route replace default
+	// dev <iface>`, which is only safe inside a namespace; on the host it replaces
+	// the main-table default and severs all connectivity (SSH + gateway). Overlay
+	// exits MUST come up via the namespace path (`ip netns exec ns-<x> wg-quick up`).
+	if data, derr := readFileWithSudo("/etc/wireguard/" + interfaceName + ".conf"); derr == nil {
+		c := string(data)
+		if strings.Contains(c, "route replace default") || strings.Contains(c, "route add default") {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("refusing host wg-quick up %s: its config installs a host default route (must run inside a namespace, else it hijacks the host default)", interfaceName),
+			}
+		}
+	}
+
 	cmd := execCommand("wg-quick", upArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{

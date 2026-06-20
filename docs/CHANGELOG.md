@@ -4,7 +4,61 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.13 (2026-06-19) -- Current Release
+## v0.9.4.25 (2026-06-20) -- Current Release
+
+### VPN exit points -- creation, isolation, and counting
+
+- Fixed single exit-point creation ("Add Exit Point"): the per-exit network-namespace
+  activation was tied to the HTTP request context and aborted the moment the response
+  returned, so a newly created WireGuard exit often never got its namespace. Activation
+  now runs on a background context, matching the bulk-import path. The same auto-activation
+  gap is fixed for OpenVPN.
+- Hardened against an overlay exit ever installing the host default route: the agent refuses
+  to bring up on the host any config that sets a default route (it must run inside the exit's
+  namespace), and the gateway no longer host-starts/restarts overlay-provider interfaces. A
+  misconfigured exit can no longer hijack the host default route and sever connectivity.
+- Overlay exit points are now counted consistently across the dashboard, /sites and
+  /vpn/unified/exits. WireGuard overlay exits carry their live state in network_namespace
+  (not is_connected, which the agent does not maintain for overlay-provider peers), so counts
+  gated on is_connected dropped them; they now use the same predicate as the OpenVPN/IPSec
+  exit counts.
+
+### Agent reliability on root
+
+- All agent system commands route through the sudo-aware exec helper, which runs commands
+  directly when the agent is root instead of wrapping them in sudo. Wrapping in sudo as root
+  triggered a hostname-resolution delay that, on slow DNS, timed out and corrupted output --
+  causing Suricata to be reported as not running, CrowdSec/shield metrics to be misread, and
+  overlay-exit is_connected to be reported false despite active handshakes. 57 hardcoded sudo
+  call sites across the agent were converted.
+
+### Bulk exit import
+
+- New bulk exit-point import: upload a ZIP of WireGuard/OpenVPN/IPSec profiles; the protocol
+  is auto-detected, exits are provisioned sequentially per agent with geo lookup, and a
+  progress job reports per-exit success/failure with retry.
+
+### DNS / install hardening
+
+- Agent install now installs resolvconf while preserving a working resolver with public
+  fallbacks, so installing resolvconf cannot leave the host without DNS. The agent's
+  resolv.conf writer keeps public fallback resolvers so a reboot cannot deadlock when the
+  VPN-internal resolver is unreachable.
+
+### UI
+
+- Filter stat cards across the VPN / interface / user views now reflect the active filter.
+  The exits table shows the last latency-update timestamp under the latency value. Various
+  modal migrations and counter-consistency fixes.
+
+## v0.9.4.14 (2026-06-19)
+
+### Exit points health card refinement
+
+- The VPN exit points Healthy card now shows the healthy/total count (e.g. 185/188) beneath
+  the health donut, and the donut is centered within the card.
+
+## v0.9.4.13 (2026-06-19)
 
 ### Security fixes
 

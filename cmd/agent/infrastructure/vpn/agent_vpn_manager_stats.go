@@ -1,7 +1,6 @@
 package vpn
 
 import (
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -19,8 +18,8 @@ func (avm *AgentVPNManager) GetInterfaceStats() []map[string]interface{} {
 func (avm *AgentVPNManager) getRealWireGuardStats() []map[string]interface{} {
 	stats := make([]map[string]interface{}, 0)
 
-	wgOut, _ := exec.Command("sudo", "wg", "show").Output()
-	awgOut, _ := exec.Command("sudo", "awg", "show").Output()
+	wgOut, _ := privCommand("wg", "show").Output()
+	awgOut, _ := privCommand("awg", "show").Output()
 	combined := string(wgOut)
 	if len(awgOut) > 0 {
 		if combined != "" && !strings.HasSuffix(combined, "\n") {

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -182,7 +181,7 @@ func (r *SuricataReporter) monitorEVELog() {
 func (r *SuricataReporter) tailEVELog() error {
 	// Get current file size using sudo stat
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	statCmd := exec.Command("sudo", "stat", "-c", "%s", r.eveLogPath)
+	statCmd := execCommand("stat", "-c", "%s", r.eveLogPath)
 	statOutput, err := statCmd.Output()
 	if err != nil {
 		return fmt.Errorf("failed to stat EVE log: %w", err)
@@ -213,7 +212,7 @@ func (r *SuricataReporter) tailEVELog() error {
 	}
 
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	tailCmd := exec.Command("sudo", "tail", "-c", fmt.Sprintf("+%d", startPos), r.eveLogPath)
+	tailCmd := execCommand("tail", "-c", fmt.Sprintf("+%d", startPos), r.eveLogPath)
 	output, err := tailCmd.Output()
 	if err != nil {
 		return fmt.Errorf("failed to read EVE log with sudo: %w", err)

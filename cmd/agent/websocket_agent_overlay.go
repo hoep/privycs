@@ -270,6 +270,20 @@ func (w *WebSocketAgent) writeOverlayConfig(interfaceName, config string) error 
 
 // startOverlayInterface starts WireGuard interface
 func (w *WebSocketAgent) startOverlayInterface(interfaceName string) error {
+	// SAFETY GUARD: overlay exit configs carry `PostUp = ip route replace default
+	// dev <iface>`, which is ONLY safe inside a network namespace. This host path
+	// runs plain `wg-quick up` (no `ip netns exec`), so such a PostUp would replace
+	// the HOST main-table default route and sever all host connectivity (SSH +
+	// gateway control channel). Refuse it — overlay exits MUST be brought up via the
+	// namespace path. Belt-and-suspenders against any code path (legacy
+	// overlay_configure, races) that routes an exit to the host.
+	if data, err := readFileWithSudo(filepath.Join("/etc/wireguard", interfaceName+".conf")); err == nil {
+		cfg := string(data)
+		if strings.Contains(cfg, "route replace default") || strings.Contains(cfg, "route add default") {
+			return fmt.Errorf("refusing to bring up overlay interface %s on the host: its config installs a host default route, which must only run inside a namespace (else it hijacks the host default route and severs connectivity)", interfaceName)
+		}
+	}
+
 	cmd := execCommand("wg-quick", "up", interfaceName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {

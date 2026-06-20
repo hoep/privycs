@@ -44,7 +44,7 @@
               <ProtocolLogo protocol="openvpn" size="md" />
             </div>
           </div>
-          <div class="v">{{ stats.total }}</div>
+          <div class="v">{{ kpiTotal }}</div>
           <div class="d">All configured interfaces</div>
           <div class="accent" style="background:linear-gradient(90deg,#EA7E20,transparent)"></div>
         </div>
@@ -57,7 +57,7 @@
               <CheckCircleIcon style="width:20px;height:20px;color:var(--teal)" />
             </div>
           </div>
-          <div class="v">{{ stats.active }}</div>
+          <div class="v">{{ kpiActive }}</div>
           <div class="d">Running interfaces</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
         </div>
@@ -70,7 +70,7 @@
               <UsersIcon style="width:20px;height:20px;color:var(--teal)" />
             </div>
           </div>
-          <div class="v">{{ stats.totalClients }}</div>
+          <div class="v">{{ kpiTotalClients }}</div>
           <div class="d">Across all interfaces</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
         </div>
@@ -83,7 +83,7 @@
               <SignalIcon style="width:20px;height:20px;color:var(--teal)" />
             </div>
           </div>
-          <div class="v">{{ stats.connectedClients }}</div>
+          <div class="v">{{ kpiConnectedClients }}</div>
           <div class="d">Active connections</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
         </div>
@@ -1332,6 +1332,14 @@ const { clusters: tableClusters, isCollapsed, toggleCollapsed } = useClusterGrou
   twinFor,
   () => 'openvpn'
 )
+
+// KPI cards derive from the same filtered array the table/cards render, so changing
+// a filter updates the stat cards in lockstep with the list (uses the same per-row
+// fields/status helper the rows use).
+const kpiTotal = computed(() => filteredInterfaces.value.length)
+const kpiActive = computed(() => filteredInterfaces.value.filter(i => i.status === 'active').length)
+const kpiTotalClients = computed(() => filteredInterfaces.value.reduce((sum, i) => sum + (i.client_count || 0), 0))
+const kpiConnectedClients = computed(() => filteredInterfaces.value.reduce((sum, i) => sum + (i.connected_clients || 0), 0))
 
 // Sort function
 const sortBy = (column) => {

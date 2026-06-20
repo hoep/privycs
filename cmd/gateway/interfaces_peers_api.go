@@ -64,6 +64,7 @@ type AddPeerRequest struct {
 	RoundRobinRegion   string     `json:"round_robin_region,omitempty"`   // europe, americas, asia, oceania, africa, all
 	RoundRobinInterval int        `json:"round_robin_interval,omitempty"` // Interval in seconds for round_robin rotation
 	ExpiresAt          *time.Time `json:"expires_at,omitempty"`           // null = permanent, ISO8601 = TTL
+	DNSOnly            *bool      `json:"dns_only,omitempty"`             // true = exit used only for DNS routing rules, excluded from overlay routing (geo/latency/round-robin/failover)
 }
 
 // AddPeerWebSocketPayload represents the WebSocket command payload for agent
@@ -171,6 +172,15 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	// DNS-only exits are flagged so the overlay routing selector (geo, latency,
+	// round-robin, failover) skips them; they stay usable by DNS routing
+	// policies. Set after insert -- mirrors the edit path's separate update.
+	if req.DNSOnly != nil && *req.DNSOnly {
+		if err := repository.NewWireGuardSQL(g.dbManager.GetDB()).SetPeerDNSOnly(ctx, peerID, true); err != nil {
+			logger.Error("Failed to set dns_only=true for new peer %d: %v", peerID, err)
+		}
+	}
+
 	// Lookup parent interface's obfuscation flag so the agent picks the
 	// right conf-file directory + userspace tool. AWG interfaces use
 	// /etc/amnezia/amneziawg/ + awg-quick / awg syncconf; missing this
@@ -214,9 +224,16 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		capturedInterfaceID := interfaceID
 		capturedGateway := g
 
-		// Activate namespace in background to not block the response
+		// Activate namespace in background to not block the response.
+		// IMPORTANT: use context.Background(), NOT r.Context(). The HTTP handler
+		// returns (flushes the JSON response) immediately, which cancels
+		// r.Context(); a detached goroutine tied to it would abort on its first
+		// ctx-bound DB read BEFORE any overlay_namespace_* command reaches the
+		// agent -> the exit's namespace would never be created (the single-create
+		// path's long-standing bug; bulk-import + manual activate already use a
+		// non-request context). The agent commands enforce their own timeouts.
 		go func() {
-			activateCtx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
+			activateCtx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 			defer cancel()
 
 			nsManager := NewOverlayNamespaceManager(capturedGateway.dbManager.GetDB, capturedGateway)

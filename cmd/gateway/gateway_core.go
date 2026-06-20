@@ -258,6 +258,9 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	// OpenVPN Overlay API (v0.7.4 - OpenVPN exits for unified overlay routing)
 	RegisterOpenVPNOverlayRoutes(router, g, authMiddleware)
 
+	// Bulk exit-point import (ZIP of homogeneous VPN profiles -> sequential exits)
+	RegisterBulkExitImportRoutes(router, g, authMiddleware)
+
 	// Shield-Provider Link API (v0.7.5 - Universal shield-to-provider routing)
 	g.RegisterShieldProviderLinkRoutes(router)
 

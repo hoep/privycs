@@ -2058,9 +2058,17 @@ func (w *WebSocketAgent) installDnsmasq() error {
 	var resolv strings.Builder
 	resolv.WriteString("# Privycs DNS - dnsmasq local forwarder\n")
 	resolv.WriteString("nameserver 127.0.0.1\n")
-	if len(upstreamServers) > 0 {
-		resolv.WriteString(fmt.Sprintf("nameserver %s\n", upstreamServers[0]))
-	}
+	// Public fallback resolvers (globally reachable incl. US) for when the local
+	// dnsmasq is down -- e.g. right after a host reboot, before the tunnel and
+	// dnsmasq are up. Without a public fallback the host resolv.conf would only
+	// point at 127.0.0.1 (+ the VPN-internal upstream, which is UNREACHABLE from a
+	// remote agent when the tunnel is down), so the agent could not resolve the
+	// gateway and would deadlock on reconnect. glibc honours at most 3 nameservers
+	// (MAXNS), so this is 127.0.0.1 + two public fallbacks. dnsmasq still forwards
+	// to the configured upstreams (server= lines above) for split-DNS while up, so
+	// the VPN-internal resolver is not needed as a HOST nameserver.
+	resolv.WriteString("nameserver 1.1.1.1\n")
+	resolv.WriteString("nameserver 1.0.0.1\n")
 
 	if err := writeFileWithSudo("/etc/resolv.conf", []byte(resolv.String()), 0644); err != nil {
 		return fmt.Errorf("failed to update resolv.conf: %v", err)

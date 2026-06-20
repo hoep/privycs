@@ -278,6 +278,23 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 
 	logger.Info("Created OpenVPN overlay exit '%s' for provider %d", req.ExitName, req.ProviderID)
 
+	// Auto-activate the exit's namespace in the background, mirroring the WireGuard
+	// single-create path. Without this a newly-created OpenVPN exit stays half-
+	// provisioned (no tunnel) until a separate /activate call. Use context.Background()
+	// (NOT r.Context()) so activation survives the HTTP response returning.
+	if exit.InterfaceID != nil {
+		createdExitID := exit.ID
+		go func() {
+			actCtx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+			defer cancel()
+			if err := g.activateOpenVPNOverlayExitByID(actCtx, createdExitID); err != nil {
+				logger.Error("Auto-activate OpenVPN overlay exit %d failed: %v", createdExitID, err)
+			} else {
+				logger.Info("Auto-activated OpenVPN overlay exit %d", createdExitID)
+			}
+		}()
+	}
+
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": fmt.Sprintf("Exit '%s' created successfully", req.ExitName),

@@ -3,7 +3,6 @@ package wireguard
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -213,7 +212,7 @@ func (m *WireGuardMonitor) listConfigFiles() ([]string, error) {
 	}
 
 	// Use sudo to list files in /etc/wireguard
-	cmd := exec.Command("sudo", args...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := privCommand(args[0], args[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to list config files: %w", err)

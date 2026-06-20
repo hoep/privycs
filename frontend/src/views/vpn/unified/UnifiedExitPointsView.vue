@@ -27,37 +27,58 @@
                 leave-from-class="transform opacity-100 scale-100"
                 leave-to-class="transform opacity-0 scale-95"
               >
-                <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-surface shadow-lg ring-1 ring-border focus:outline-none">
+                <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
                   <div class="py-1">
                     <MenuItem v-slot="{ active }">
                       <button
                         @click="openAddWireGuardExit"
-                        :class="[active ? 'bg-surface-tertiary' : '', 'w-full flex items-center px-4 py-2 text-sm text-text']"
+                        :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
                       >
                         <svg class="mr-3 h-5 w-5 fill-proto-wireguard" viewBox="0 0 24 24" >
                           <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/>
                         </svg>
-                        WireGuard Peer
+                        <div>
+                          <div class="font-medium">WireGuard</div>
+                          <div class="text-xs text-text-secondary">Add an exit from a .conf</div>
+                        </div>
                       </button>
                     </MenuItem>
                     <MenuItem v-slot="{ active }">
                       <button
                         @click="openAddOpenVPNExit"
-                        :class="[active ? 'bg-surface-tertiary' : '', 'w-full flex items-center px-4 py-2 text-sm text-text']"
+                        :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
                       >
                         <svg class="mr-3 h-5 w-5 fill-proto-openvpn" viewBox="0 0 24 24" >
                           <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
                         </svg>
-                        OpenVPN Client
+                        <div>
+                          <div class="font-medium">OpenVPN</div>
+                          <div class="text-xs text-text-secondary">Add an exit from an .ovpn</div>
+                        </div>
                       </button>
                     </MenuItem>
                     <MenuItem v-slot="{ active }">
                       <button
                         @click="openAddIPSecExit"
-                        :class="[active ? 'bg-surface-tertiary' : '', 'w-full flex items-center px-4 py-2 text-sm text-text']"
+                        :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
                       >
-                        <StrongSwanIcon class="mr-3 h-5 w-5 text-info-600 dark:text-info-400" />
-                        IPSec Connection
+                        <StrongSwanIcon :class="[active ? 'text-text' : 'text-proto-ipsec', 'mr-3 h-5 w-5']" />
+                        <div>
+                          <div class="font-medium">IPSec</div>
+                          <div class="text-xs text-text-secondary">Add an exit from a .sswan</div>
+                        </div>
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="openBulkImport()"
+                        :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                      >
+                        <ArrowUpTrayIcon class="mr-3 h-5 w-5 text-text-secondary" />
+                        <div>
+                          <div class="font-medium">Bulk Import</div>
+                          <div class="text-xs text-text-secondary">Many exits from a ZIP</div>
+                        </div>
                       </button>
                     </MenuItem>
                   </div>
@@ -80,7 +101,7 @@
               <GlobeAltIcon style="width:20px;height:20px;color:var(--teal)" />
             </div>
           </div>
-          <div class="v">{{ totalItems }}</div>
+          <div class="v">{{ sortedExits.length }}</div>
           <div class="d">All exit points</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
         </div>
@@ -93,7 +114,7 @@
               <CheckCircleIcon style="width:20px;height:20px;color:var(--teal)" />
             </div>
           </div>
-          <div class="dx-ring" style="margin:6px 0">
+          <div class="dx-ring" style="margin:8px auto 4px">
             <svg viewBox="0 0 62 62">
               <circle class="t" cx="31" cy="31" r="26" />
               <circle
@@ -106,7 +127,7 @@
             </svg>
             <span class="c">{{ Math.round(healthPercent) }}%</span>
           </div>
-          <div class="d">Available servers</div>
+          <div style="text-align:center;font-family:var(--mono);font-size:13px;font-weight:600;color:var(--fg)">{{ healthyCount }}/{{ totalExits }}</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--ok-fg),transparent)"></div>
         </div>
 
@@ -496,9 +517,14 @@
                   </td>
                   <td>
                     <!-- Only show latency if exit is connected/healthy -->
-                    <span v-if="exit.latency_ms && (exit.is_connected || exit.health_status === 'healthy')" :class="getLatencyClass(exit.latency_ms)">
-                      {{ exit.latency_ms }}ms
-                    </span>
+                    <template v-if="exit.latency_ms && (exit.is_connected || exit.health_status === 'healthy')">
+                      <span :class="getLatencyClass(exit.latency_ms)">
+                        {{ exit.latency_ms }}ms
+                      </span>
+                      <div v-if="formatLatencyUpdated(exit.updated_at)" style="font-size:11px;color:var(--fg-4)">
+                        {{ formatLatencyUpdated(exit.updated_at) }}
+                      </div>
+                    </template>
                     <span v-else style="color:var(--fg-3)">-</span>
                   </td>
                   <td>
@@ -1053,10 +1079,10 @@
     />
 
     <!-- Add Exit Point Modals -->
-    <AddSimplePeerModal
+    <AddWireGuardExitModal
+      v-if="showAddWgModal"
       :open="showAddWgModal"
       :interfaces="wgInterfaces"
-      :users="wgUsers"
       @close="showAddWgModal = false"
       @created="handleExitCreated"
     />
@@ -1072,6 +1098,16 @@
       :open="showAddIPSecModal"
       @close="showAddIPSecModal = false"
       @created="handleExitCreated"
+    />
+
+
+    <!-- Bulk ZIP import dialog -->
+    <BulkImportExitsModal
+      v-if="showBulkImport"
+      :open="showBulkImport"
+      :interfaces="bulkProviderInterfaces"
+      @close="showBulkImport = false"
+      @imported="handleExitCreated"
     />
   </div>
 </template>
@@ -1115,14 +1151,16 @@ import {
   ArrowPathRoundedSquareIcon,
   UserGroupIcon,
   ArrowDownTrayIcon,
+  ArrowUpTrayIcon,
   PlusIcon,
   ServerStackIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
-import AddSimplePeerModal from '@/components/peers/AddSimplePeerModal.vue'
+import AddWireGuardExitModal from '@/components/peers/AddWireGuardExitModal.vue'
 import WireGuardPeerEditModal from '@/components/peers/WireGuardPeerEditModal.vue'
 import AddIPSecExitModal from '@/components/ipsec/AddIPSecExitModal.vue'
+import BulkImportExitsModal from '@/components/unified/BulkImportExitsModal.vue'
 import { formatDistanceToNow, parseISO, format } from 'date-fns'
 import unifiedVpnApi from '@/services/unifiedVpnApi'
 import { apiRequest } from '@/config/api'
@@ -1153,6 +1191,8 @@ const editingOvpnProvider = ref(null)
 const showAddWgModal = ref(false)
 const showAddOvpnModal = ref(false)
 const showAddIPSecModal = ref(false)
+const showBulkImport = ref(false)
+const bulkProviderInterfaces = ref([])
 const wgInterfaces = ref([])
 const wgUsers = ref([])
 
@@ -1177,6 +1217,20 @@ function openAddOpenVPNExit() {
 
 function openAddIPSecExit() {
   showAddIPSecModal.value = true
+}
+
+async function openBulkImport() {
+  try {
+    // Unified source -> provider interfaces across ALL protocols (WG/OpenVPN/IPSec),
+    // each carrying `protocol` and `agent_id` (the WG-only /api/v1/interfaces lacks both).
+    const ifaceData = await unifiedVpnApi.listInterfaces()
+    const ifaces = Array.isArray(ifaceData) ? ifaceData : (ifaceData.interfaces || ifaceData.data || [])
+    bulkProviderInterfaces.value = ifaces.filter(i => i.interface_role === 'overlay_providers')
+  } catch (error) {
+    console.error('Failed to load provider interfaces for bulk import:', error)
+    bulkProviderInterfaces.value = []
+  }
+  showBulkImport.value = true
 }
 
 function handleExitCreated() {
@@ -1265,15 +1319,29 @@ const filters = reactive({
 })
 
 // Computed - use atomic stats from backend to prevent flapping
-const healthyCount = computed(() => stats.value.healthy_exits)
-const countriesCount = computed(() => stats.value.countries_count)
-const wireguardCount = computed(() => stats.value.wireguard_count || 0)
-const openvpnCount = computed(() => stats.value.openvpn_count || 0)
-const ipsecCount = computed(() => stats.value.ipsec_count || 0)
-// Health as a percentage of all exits (by-protocol total is filter-independent/atomic),
-// rendered as a mini donut on the Healthy stat card.
+// Stat cards derive from the fully-filtered display list (sortedExits) so they
+// update live with the protocol / health / interface / search filters. page_size
+// is 1000 (all exits loaded), so these client-side counts are accurate. (The
+// backend atomic `stats` is filter-independent and only used to seed the initial
+// non-flapping totals; the cards must track the current filter.)
+// Overlay exits carry their live state in health_status / network_namespace, NOT
+// in is_connected (the agent does not maintain is_connected for overlay-provider
+// peers, so it stays false even while the exit is up & handshaking -- e.g. all of
+// agent-privycs-us's exits). Count "healthy" by health_status so those exits are
+// not dropped from the donut/card.
+const healthyCount = computed(() =>
+  sortedExits.value.filter(e => e.health_status === 'healthy').length
+)
+const countriesCount = computed(() =>
+  new Set(sortedExits.value.map(e => e.country_code).filter(Boolean)).size
+)
+const wireguardCount = computed(() => sortedExits.value.filter(e => e.protocol === 'wireguard').length)
+const openvpnCount = computed(() => sortedExits.value.filter(e => e.protocol === 'openvpn').length)
+const ipsecCount = computed(() => sortedExits.value.filter(e => e.protocol === 'ipsec').length)
+// Donut + "Healthy" card reflect the filtered set.
+const totalExits = computed(() => sortedExits.value.length)
 const healthPercent = computed(() => {
-  const total = wireguardCount.value + openvpnCount.value + ipsecCount.value
+  const total = totalExits.value
   return total > 0 ? Math.min(100, (healthyCount.value / total) * 100) : 0
 })
 
@@ -1932,6 +2000,17 @@ const formatHistoryTime = (timestamp) => {
     return formatDistanceToNow(parseISO(timestamp), { addSuffix: true })
   } catch {
     return timestamp
+  }
+}
+
+// Compact date + time for the "last latency update" line in the table.
+// Returns '' for null/missing/invalid timestamps so nothing renders.
+const formatLatencyUpdated = (timestamp) => {
+  if (!timestamp) return ''
+  try {
+    return format(parseISO(timestamp), 'MMM d, HH:mm:ss')
+  } catch {
+    return ''
   }
 }
 

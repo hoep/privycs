@@ -35,7 +35,7 @@
               <GlobeAltIcon style="width:20px;height:20px;color:var(--teal)" />
             </div>
           </div>
-          <div class="v">{{ stats.total }}</div>
+          <div class="v">{{ filteredStats.total }}</div>
           <div class="d">All VPN interfaces</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
         </div>
@@ -48,7 +48,7 @@
               <CheckCircleIcon style="width:20px;height:20px;color:var(--teal)" />
             </div>
           </div>
-          <div class="v">{{ stats.active }}</div>
+          <div class="v">{{ filteredStats.active }}</div>
           <div class="d">Currently running</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
         </div>
@@ -61,7 +61,7 @@
               <ProtocolLogo protocol="wireguard" size="md" />
             </div>
           </div>
-          <div class="v">{{ stats.wireguard }}</div>
+          <div class="v">{{ filteredStats.wireguard }}</div>
           <div class="d">WireGuard interfaces</div>
           <div class="accent" style="background:linear-gradient(90deg,#88171A,transparent)"></div>
         </div>
@@ -74,7 +74,7 @@
               <ProtocolLogo protocol="openvpn" size="md" />
             </div>
           </div>
-          <div class="v">{{ stats.openvpn }}</div>
+          <div class="v">{{ filteredStats.openvpn }}</div>
           <div class="d">OpenVPN interfaces</div>
           <div class="accent" style="background:linear-gradient(90deg,#EA7E20,transparent)"></div>
         </div>
@@ -87,7 +87,7 @@
               <ProtocolLogo protocol="ipsec" size="md" />
             </div>
           </div>
-          <div class="v">{{ stats.ipsec }}</div>
+          <div class="v">{{ filteredStats.ipsec }}</div>
           <div class="d">IPSec/IKEv2 interfaces</div>
           <div class="accent" style="background:linear-gradient(90deg,#2563EB,transparent)"></div>
         </div>
@@ -1212,6 +1212,23 @@ const sortedInterfaces = computed(() => {
   }
   // Keep each digital-twin clone in the row directly below its source.
   return groupTwinsAdjacent(list, twinFor, (i) => i.protocol)
+})
+
+// KPI card counts derive from the SAME filtered list the table/cards render
+// (interfaces.value is server-filtered: the filters watcher re-fetches with
+// protocol/status/role/search). This keeps the cards in sync with the list
+// when a filter changes, instead of showing the unfiltered global stats
+// endpoint (getInterfaceStats) which ignores filters. We reuse the row-level
+// status/protocol semantics (iface.status === 'active', iface.protocol).
+const filteredStats = computed(() => {
+  const list = interfaces.value
+  return {
+    total: list.length,
+    active: list.filter(i => i.status === 'active').length,
+    wireguard: list.filter(i => i.protocol === 'wireguard').length,
+    openvpn: list.filter(i => i.protocol === 'openvpn').length,
+    ipsec: list.filter(i => i.protocol === 'ipsec').length
+  }
 })
 
 // Paginated interfaces

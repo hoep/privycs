@@ -303,18 +303,18 @@ func updatePackageDatabase(pm PackageManager) error {
 
 	switch pm {
 	case PackageManagerAPT:
-		cmd = exec.Command("sudo", "apt-get", "update", "-qq")
+		cmd = execCommand("apt-get", "update", "-qq")
 		cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
 	case PackageManagerPacman:
-		cmd = exec.Command("sudo", "pacman", "-Sy", "--noconfirm")
+		cmd = execCommand("pacman", "-Sy", "--noconfirm")
 	case PackageManagerDNF:
-		cmd = exec.Command("sudo", "dnf", "makecache", "-y", "-q")
+		cmd = execCommand("dnf", "makecache", "-y", "-q")
 	case PackageManagerYUM:
-		cmd = exec.Command("sudo", "yum", "makecache", "-y", "-q")
+		cmd = execCommand("yum", "makecache", "-y", "-q")
 	case PackageManagerZypper:
-		cmd = exec.Command("sudo", "zypper", "--non-interactive", "--quiet", "refresh")
+		cmd = execCommand("zypper", "--non-interactive", "--quiet", "refresh")
 	case PackageManagerAPK:
-		cmd = exec.Command("sudo", "apk", "update", "-q")
+		cmd = execCommand("apk", "update", "-q")
 	default:
 		return fmt.Errorf("unsupported package manager: %s", pm)
 	}
@@ -357,18 +357,18 @@ func getUpgradeCommand(pm PackageManager) (*exec.Cmd, error) {
 	switch pm {
 	case PackageManagerAPT:
 		// Use dist-upgrade to handle packages that require new dependencies (like kernel packages)
-		cmd = exec.Command("sudo", "apt-get", "dist-upgrade", "-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold")
+		cmd = execCommand("apt-get", "dist-upgrade", "-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold")
 		cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
 	case PackageManagerPacman:
-		cmd = exec.Command("sudo", "pacman", "-Syu", "--noconfirm")
+		cmd = execCommand("pacman", "-Syu", "--noconfirm")
 	case PackageManagerDNF:
-		cmd = exec.Command("sudo", "dnf", "upgrade", "-y")
+		cmd = execCommand("dnf", "upgrade", "-y")
 	case PackageManagerYUM:
-		cmd = exec.Command("sudo", "yum", "update", "-y")
+		cmd = execCommand("yum", "update", "-y")
 	case PackageManagerZypper:
-		cmd = exec.Command("sudo", "zypper", "--non-interactive", "update")
+		cmd = execCommand("zypper", "--non-interactive", "update")
 	case PackageManagerAPK:
-		cmd = exec.Command("sudo", "apk", "upgrade")
+		cmd = execCommand("apk", "upgrade")
 	default:
 		return nil, fmt.Errorf("unsupported package manager: %s", pm)
 	}

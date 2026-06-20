@@ -49,7 +49,11 @@ func isSuricataInstalled() bool {
 // isSuricataRunning checks if Suricata service is currently running
 func isSuricataRunning() bool {
 	cmd := execCommand("systemctl", "is-active", "suricata") // #nosec G204
-	output, _ := cmd.CombinedOutput()
+	// stdout-only: systemctl prints the state ("active"/"inactive"/...) to
+	// stdout; sudo or other stderr noise must not pollute the exact-match check.
+	// is-active exits non-zero when not active, so the error is intentionally
+	// ignored and only stdout is parsed.
+	output, _ := cmd.Output()
 	return strings.TrimSpace(string(output)) == "active"
 }
 

@@ -482,12 +482,18 @@ func checkHandshakeInNamespace(namespace string) bool {
 	defer cancel()
 
 	// Try wg show first, fall back to awg show for AmneziaWG namespaces.
+	// Use execCommandContext (NOT a raw "sudo ..." exec): on a root agent it runs
+	// the command directly. Wrapping in sudo as root triggers sudo's hostname
+	// resolution ("unable to resolve host <name>") which, when DNS is slow, blocks
+	// past this 5s timeout -> the check fails -> is_connected is wrongly reported
+	// false for every overlay exit (observed on agent-privycs-us). The helper skips
+	// sudo when already root and prepends it only for non-root agents.
 	// #nosec G204 -- namespace is validated internal identifier
-	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "wg", "show")
+	cmd := execCommandContext(ctx, "ip", "netns", "exec", namespace, "wg", "show")
 	output, err := cmd.Output()
 	if err != nil {
 		// #nosec G204 -- namespace is validated internal identifier
-		awgCmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "awg", "show")
+		awgCmd := execCommandContext(ctx, "ip", "netns", "exec", namespace, "awg", "show")
 		output, err = awgCmd.Output()
 		if err != nil {
 			return false

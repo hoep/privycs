@@ -498,7 +498,14 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 	// Dispatch to protocol-specific start command
 	switch protocol {
 	case "wireguard":
-		if err := g.sendUnifiedVPNCommand(iface.AgentID, "start_wireguard_interface", map[string]interface{}{
+		// overlay_providers interfaces are virtual containers for namespaced exit
+		// peers — they must NOT be host-started via wg-quick. The per-exit confs in
+		// /etc/wireguard carry `PostUp = ip route replace default dev <exit>`, which
+		// on the host hijacks the main-table default route and severs connectivity.
+		// Their exits are activated per-peer inside namespaces, not on the host.
+		if iface.InterfaceRole == "overlay_providers" {
+			logger.Info("HandleStartUnifiedInterface: skipping host start for overlay_providers interface %s (exits are namespaced)", iface.InterfaceName)
+		} else if err := g.sendUnifiedVPNCommand(iface.AgentID, "start_wireguard_interface", map[string]interface{}{
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
 			logger.Error("HandleStartUnifiedInterface sendCommand: %v", err)
@@ -700,7 +707,12 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 
 	switch protocol {
 	case "wireguard":
-		if err := g.sendUnifiedVPNCommand(iface.AgentID, "restart_wireguard_interface", map[string]interface{}{
+		// overlay_providers interfaces are virtual; restarting them on the host via
+		// wg-quick would hijack the host default route (per-exit confs carry a
+		// default-route PostUp). Exits live in namespaces — skip the host restart.
+		if iface.InterfaceRole == "overlay_providers" {
+			logger.Info("HandleRestartUnifiedInterface: skipping host restart for overlay_providers interface %s (exits are namespaced)", iface.InterfaceName)
+		} else if err := g.sendUnifiedVPNCommand(iface.AgentID, "restart_wireguard_interface", map[string]interface{}{
 			"interface_name":      iface.InterfaceName,
 			"obfuscation_enabled": iface.ObfuscationEnabled,
 		}); err != nil {

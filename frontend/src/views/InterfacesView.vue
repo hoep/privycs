@@ -1254,8 +1254,10 @@ const { clusters: tableClusters, isCollapsed, toggleCollapsed } = useClusterGrou
 
 // Computed: Statistics
 const stats = computed(() => {
-  // Filter out overlay peer interfaces from stats (they are managed inside overlay_providers container)
-  const visibleInterfaces = interfaces.value.filter(i => i.interface_role !== 'overlay')
+  // KPI cards count the SAME array the rows render (filteredInterfaces),
+  // so changing a filter (agent/role/status/search) updates the cards too.
+  // filteredInterfaces already excludes overlay peer interfaces.
+  const visibleInterfaces = filteredInterfaces.value
   return {
     total: visibleInterfaces.length,
     active: visibleInterfaces.filter(i => i.status === 'active').length,

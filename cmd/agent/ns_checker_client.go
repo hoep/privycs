@@ -58,7 +58,7 @@ func (c *NSCheckerClient) start() error {
 
 	// Start ourselves with --ns-checker flag via sudo
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("sudo", selfPath, "--ns-checker")
+	cmd := execCommand(selfPath, "--ns-checker")
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return fmt.Errorf("stdin pipe: %w", err)
@@ -252,7 +252,7 @@ func fallbackExecCheck(namespace, address string, timeout time.Duration) (bool, 
 
 	start := time.Now()
 	// #nosec G204 -- namespace and host validated above
-	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace,
+	cmd := execCommandContext(ctx, "ip", "netns", "exec", namespace,
 		"bash", "-c", fmt.Sprintf("echo -n | timeout %d openssl s_client -connect %s:443 2>/dev/null | grep -q CONNECTED",
 			int(timeout.Seconds()), host))
 	if err := cmd.Run(); err == nil {

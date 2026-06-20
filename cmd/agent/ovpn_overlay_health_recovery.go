@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 	"sync"
 	"time"
@@ -385,7 +384,7 @@ func (r *OvpnOverlayHealthRecovery) checkConnectivity(exitName string) bool {
 	defer tunCheckCancel()
 
 	// #nosec G204 -- namespace is validated internal identifier derived from exitName
-	tunCheckCmd := exec.CommandContext(tunCheckCtx, "sudo", "ip", "netns", "exec", namespace, "ip", "link", "show", "tun0")
+	tunCheckCmd := execCommandContext(tunCheckCtx, "ip", "netns", "exec", namespace, "ip", "link", "show", "tun0")
 	if err := tunCheckCmd.Run(); err != nil {
 		logger.Debug("OpenVPN health check: tun0 not found in %s (tunnel not connected)", exitName)
 		return false
@@ -396,7 +395,7 @@ func (r *OvpnOverlayHealthRecovery) checkConnectivity(exitName string) bool {
 	defer pingCancel()
 
 	// #nosec G204 -- namespace is validated internal identifier derived from exitName
-	pingCmd := exec.CommandContext(pingCtx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "2", "8.8.8.8")
+	pingCmd := execCommandContext(pingCtx, "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "2", "8.8.8.8")
 	if err := pingCmd.Run(); err == nil {
 		logger.Debug("OpenVPN health check: ping succeeded for %s (tun0 verified)", exitName)
 		return true

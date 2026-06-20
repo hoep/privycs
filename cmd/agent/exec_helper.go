@@ -39,6 +39,15 @@ import (
 //	cmd := execCommand("wg", "show")          // becomes: sudo wg show
 //	cmd := execCommand("swanctl", "--load-all") // becomes: sudo swanctl --load-all
 func execCommand(name string, args ...string) *exec.Cmd {
+	// The agent may run as root OR as any sudo-capable user. When already root,
+	// run the command directly -- wrapping it in sudo is unnecessary and can
+	// inject sudo's own stderr (e.g. "unable to resolve host <name>") into
+	// CombinedOutput(), which breaks exact-match parsers (e.g. isSuricataRunning
+	// comparing against "active"). This does NOT require any specific username.
+	if os.Geteuid() == 0 {
+		// #nosec G204 -- command name is a constant; args are validated/internally-derived identifiers, not unsanitized end-user input
+		return exec.Command(name, args...)
+	}
 	sudoArgs := append([]string{name}, args...)
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	return exec.Command("sudo", sudoArgs...)
@@ -52,6 +61,13 @@ func execCommand(name string, args ...string) *exec.Cmd {
 //	cmd := execCommandContext(ctx, "ping", "-c", "1", host)  // becomes: sudo ping -c 1 host
 //	cmd := execCommandContext(ctx, "wg", "show", "interfaces") // becomes: sudo wg show interfaces
 func execCommandContext(ctx context.Context, name string, args ...string) *exec.Cmd {
+	// See execCommand: skip the sudo wrapper when already root so sudo's stderr
+	// cannot pollute command output, and so the agent works as root or any
+	// sudo-capable user (not only as the privycs user).
+	if os.Geteuid() == 0 {
+		// #nosec G204 -- command name is a constant; args are validated/internally-derived identifiers, not unsanitized end-user input
+		return exec.CommandContext(ctx, name, args...)
+	}
 	sudoArgs := append([]string{name}, args...)
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	return exec.CommandContext(ctx, "sudo", sudoArgs...)

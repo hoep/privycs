@@ -2,7 +2,6 @@ package vpn
 
 import (
 	"database/sql"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -24,8 +23,8 @@ func (ws *MetricsWebSocketService) getVPNInterfaceMetrics() []VPNInterfaceMetric
 func (ws *MetricsWebSocketService) getVPNInterfaceMetricsFromCommand() []VPNInterfaceMetrics {
 	interfaces := []VPNInterfaceMetrics{}
 
-	wgOut, _ := exec.Command("sudo", "wg", "show", "all").Output()
-	awgOut, _ := exec.Command("sudo", "awg", "show", "all").Output()
+	wgOut, _ := privCommand("wg", "show", "all").Output()
+	awgOut, _ := privCommand("awg", "show", "all").Output()
 	combined := string(wgOut)
 	if len(awgOut) > 0 {
 		if combined != "" && !strings.HasSuffix(combined, "\n") {

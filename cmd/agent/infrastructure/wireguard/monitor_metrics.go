@@ -2,7 +2,6 @@ package wireguard
 
 import (
 	"fmt"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -135,7 +134,7 @@ func (m *WireGuardMonitor) getActiveInterfaces() ([]string, error) {
 
 	// 1. Get interfaces from main namespace — wg first (required), then
 	// awg (optional; binary may be missing on hosts without AmneziaWG).
-	wgOut, wgErr := exec.Command("sudo", "wg", "show", "interfaces").Output()
+	wgOut, wgErr := privCommand("wg", "show", "interfaces").Output()
 	if wgErr != nil {
 		return nil, fmt.Errorf("failed to get main namespace wg interfaces: %w", wgErr)
 	}
@@ -145,7 +144,7 @@ func (m *WireGuardMonitor) getActiveInterfaces() ([]string, error) {
 			seen[iface] = true
 		}
 	}
-	if awgOut, awgErr := exec.Command("sudo", "awg", "show", "interfaces").Output(); awgErr == nil {
+	if awgOut, awgErr := privCommand("awg", "show", "interfaces").Output(); awgErr == nil {
 		for _, iface := range strings.Fields(strings.TrimSpace(string(awgOut))) {
 			if !seen[iface] {
 				allInterfaces = append(allInterfaces, iface)
@@ -167,7 +166,7 @@ func (m *WireGuardMonitor) getActiveInterfaces() ([]string, error) {
 
 	for _, ns := range namespaces {
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		nsWgOut, nsWgErr := exec.Command("sudo", "ip", "netns", "exec", ns, "wg", "show", "interfaces").Output()
+		nsWgOut, nsWgErr := privCommand("ip", "netns", "exec", ns, "wg", "show", "interfaces").Output()
 		if nsWgErr == nil {
 			for _, iface := range strings.Fields(strings.TrimSpace(string(nsWgOut))) {
 				key := ns + ":" + iface
@@ -178,7 +177,7 @@ func (m *WireGuardMonitor) getActiveInterfaces() ([]string, error) {
 			}
 		}
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		nsAwgOut, nsAwgErr := exec.Command("sudo", "ip", "netns", "exec", ns, "awg", "show", "interfaces").Output()
+		nsAwgOut, nsAwgErr := privCommand("ip", "netns", "exec", ns, "awg", "show", "interfaces").Output()
 		if nsAwgErr == nil {
 			for _, iface := range strings.Fields(strings.TrimSpace(string(nsAwgOut))) {
 				key := ns + ":" + iface
@@ -195,7 +194,7 @@ func (m *WireGuardMonitor) getActiveInterfaces() ([]string, error) {
 
 // getNetworkNamespaces returns list of network namespaces
 func (m *WireGuardMonitor) getNetworkNamespaces() ([]string, error) {
-	cmd := exec.Command("sudo", "ip", "netns", "list")
+	cmd := privCommand("ip", "netns", "list")
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to list namespaces: %w", err)
@@ -236,10 +235,10 @@ func (m *WireGuardMonitor) getInterfaceStats(interfaceName string) (*InterfaceSt
 	tryDump := func(bin string) ([]byte, error) {
 		if isNamespaced {
 			// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-			return exec.Command("sudo", "ip", "netns", "exec", namespace, bin, "show", actualInterfaceName, "dump").Output()
+			return privCommand("ip", "netns", "exec", namespace, bin, "show", actualInterfaceName, "dump").Output()
 		}
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		return exec.Command("sudo", bin, "show", actualInterfaceName, "dump").Output()
+		return privCommand(bin, "show", actualInterfaceName, "dump").Output()
 	}
 
 	output, err := tryDump("wg")
@@ -562,7 +561,7 @@ func (m *WireGuardMonitor) measurePeerLatency(interfaceName string) error {
 // pingHost pings a host and returns latency in milliseconds
 func (m *WireGuardMonitor) pingHost(host string) float64 {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("sudo", "ping", "-c", "3", "-W", "1", host)
+	cmd := privCommand("ping", "-c", "3", "-W", "1", host)
 	output, err := cmd.Output()
 	if err != nil {
 		return 0

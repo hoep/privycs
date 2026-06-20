@@ -329,9 +329,9 @@ func (c *ShieldMetricsCollector) getOverlayClientInterfaces(ctx context.Context)
 
 	// First, get all WireGuard + AmneziaWG interfaces from system (requires sudo).
 	// wg and awg use separate netlink families so each tool only lists its own variant.
-	wgCmd := exec.CommandContext(ctx, "sudo", "wg", "show", "interfaces")
+	wgCmd := execCommandContext(ctx, "wg", "show", "interfaces")
 	wgOut, wgErr := wgCmd.CombinedOutput()
-	awgCmd := exec.CommandContext(ctx, "sudo", "awg", "show", "interfaces")
+	awgCmd := execCommandContext(ctx, "awg", "show", "interfaces")
 	awgOut, _ := awgCmd.CombinedOutput()
 	if wgErr != nil && len(awgOut) == 0 {
 		logger.Debug("Failed to get WG/AWG interfaces: %v", wgErr)
@@ -398,11 +398,11 @@ func (c *ShieldMetricsCollector) getActivePeers(ctx context.Context, interfaceNa
 
 	// Try wg show dump first, fall back to awg show dump for AmneziaWG interfaces.
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.CommandContext(ctx, "sudo", "wg", "show", interfaceName, "dump")
+	cmd := execCommandContext(ctx, "wg", "show", interfaceName, "dump")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		awgCmd := exec.CommandContext(ctx, "sudo", "awg", "show", interfaceName, "dump")
+		awgCmd := execCommandContext(ctx, "awg", "show", interfaceName, "dump")
 		output, err = awgCmd.CombinedOutput()
 		if err != nil {
 			return nil, fmt.Errorf("wg/awg show failed: %w", err)

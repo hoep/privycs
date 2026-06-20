@@ -294,10 +294,10 @@ func (ws *MetricsWebSocketService) getRoutingSubnets(interfaceName string) []str
 	var subnets []string
 
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	output, err := exec.Command("sudo", "wg", "show", interfaceName).Output()
+	output, err := privCommand("wg", "show", interfaceName).Output()
 	if err != nil {
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		awgOut, awgErr := exec.Command("sudo", "awg", "show", interfaceName).Output()
+		awgOut, awgErr := privCommand("awg", "show", interfaceName).Output()
 		if awgErr != nil {
 			return subnets
 		}

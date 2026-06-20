@@ -1106,9 +1106,11 @@ function isOverlayClient(conn) {
   return conn.interface_role === 'overlay_clients'
 }
 
-// Client stats
+// Client stats — derived from the fully-filtered display list so the KPI
+// cards track the active search/interface/status filters (same array the
+// table rows render after all filters, before pagination).
 const clientStats = computed(() => {
-  const conns = clientConnections.value
+  const conns = filteredClientConnections.value
   const connected = conns.filter(c => c.is_connected).length
   return {
     total: conns.length,

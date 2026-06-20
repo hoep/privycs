@@ -3,7 +3,6 @@ package wireguard
 import (
 	"bufio"
 	"fmt"
-	"os/exec"
 	"strconv"
 	"strings"
 )
@@ -12,7 +11,7 @@ import (
 func (m *WireGuardMonitor) parseConfigFile(filePath string) (*Interface, error) {
 	// Use sudo to read the config file
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("sudo", "cat", filePath)
+	cmd := privCommand("cat", filePath)
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to read config file: %w", err)
@@ -199,7 +198,7 @@ func (m *WireGuardMonitor) derivePublicKey(privateKey string) (string, error) {
 	}
 
 	// Pass private key via stdin, not shell interpolation
-	cmd := exec.Command("sudo", "wg", "pubkey")
+	cmd := privCommand("wg", "pubkey")
 	cmd.Stdin = strings.NewReader(trimmed + "\n")
 	output, err := cmd.Output()
 	if err != nil {

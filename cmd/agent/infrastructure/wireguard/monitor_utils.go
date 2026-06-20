@@ -1,7 +1,6 @@
 package wireguard
 
 import (
-	"os/exec"
 	"strings"
 )
 
@@ -9,11 +8,11 @@ import (
 // `wg show` and `awg show` use separate netlink families so we try both.
 func (m *WireGuardMonitor) isInterfaceActive(interfaceName string) bool {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	if exec.Command("sudo", "wg", "show", interfaceName).Run() == nil {
+	if privCommand("wg", "show", interfaceName).Run() == nil {
 		return true
 	}
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	return exec.Command("sudo", "awg", "show", interfaceName).Run() == nil
+	return privCommand("awg", "show", interfaceName).Run() == nil
 }
 
 // determineInterfaceType determines if interface is server, client, or routing

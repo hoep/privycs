@@ -173,9 +173,54 @@ start_service() {
     echo ""
 }
 
+# Install runtime dependencies. resolvconf is required by wg-quick to apply the
+# "DNS =" line from a WireGuard config; without it VPN DNS setup fails. Non-fatal:
+# a missing package warns but does not abort the agent install.
+install_dependencies() {
+    echo "Installing runtime dependencies..."
+    if command -v apt-get >/dev/null 2>&1; then
+        export DEBIAN_FRONTEND=noninteractive
+        # Capture the working nameservers BEFORE installing resolvconf. Installing
+        # resolvconf replaces /etc/resolv.conf with a generated file that is EMPTY
+        # when no interface has registered DNS -- which kills host DNS entirely (the
+        # agent can then not even resolve the gateway -> reconnect deadlock). We
+        # re-seed them right after so resolv.conf never ends up empty.
+        EXISTING_NS="$(grep -E '^[[:space:]]*nameserver[[:space:]]' /etc/resolv.conf 2>/dev/null | head -3)"
+        apt-get update -y >/dev/null 2>&1 || true
+        apt-get install -y resolvconf wireguard-tools iproute2 >/dev/null 2>&1 \
+            || echo "WARNING: failed to install one or more of: resolvconf wireguard-tools iproute2 -- install manually if VPN DNS/interfaces misbehave"
+        # Preserve host DNS + add globally-reachable public fallbacks, so installing
+        # resolvconf never leaves /etc/resolv.conf empty and the agent can always
+        # resolve the gateway to bootstrap (incl. right after a reboot, before the
+        # tunnel/dnsmasq are up). Cloudflare + Quad9 work in every region, unlike the
+        # VPN-internal resolver.
+        if [ -d /etc/resolvconf/resolv.conf.d ]; then
+            {
+                [ -n "$EXISTING_NS" ] && echo "$EXISTING_NS"
+                echo "nameserver 1.1.1.1"
+                echo "nameserver 1.0.0.1"
+                echo "nameserver 9.9.9.9"
+            } >> /etc/resolvconf/resolv.conf.d/base 2>/dev/null || true
+            resolvconf -u >/dev/null 2>&1 || true
+        fi
+        # Final guard: if resolv.conf still has no nameserver, write public ones so
+        # the agent can resolve the gateway no matter what resolvconf did.
+        if ! grep -qE '^[[:space:]]*nameserver[[:space:]]' /etc/resolv.conf 2>/dev/null; then
+            { echo "nameserver 1.1.1.1"; echo "nameserver 9.9.9.9"; } > /etc/resolv.conf 2>/dev/null || true
+        fi
+    elif command -v dnf >/dev/null 2>&1; then
+        dnf install -y wireguard-tools iproute >/dev/null 2>&1 || echo "WARNING: dependency install via dnf failed"
+    elif command -v yum >/dev/null 2>&1; then
+        yum install -y wireguard-tools iproute >/dev/null 2>&1 || echo "WARNING: dependency install via yum failed"
+    else
+        echo "WARNING: unknown package manager -- ensure 'resolvconf' and 'wireguard-tools' are installed for VPN DNS to work"
+    fi
+}
+
 # Main
 detect_os
 setup_directories
+install_dependencies
 download_agent
 write_config
 create_service

@@ -79,7 +79,7 @@
             <span class="l">Total Users</span>
             <span class="mk"><UserGroupIcon /></span>
           </div>
-          <div class="v">{{ stats.total_users || 0 }}</div>
+          <div class="v">{{ filteredUserStats.total }}</div>
           <div class="d">All registered users</div>
         </div>
 
@@ -89,7 +89,7 @@
             <span class="l">Active Users</span>
             <span class="mk"><CheckCircleIcon /></span>
           </div>
-          <div class="v">{{ stats.active_users || 0 }}</div>
+          <div class="v">{{ filteredUserStats.active }}</div>
           <div class="d">Enabled accounts</div>
         </div>
 
@@ -99,7 +99,7 @@
             <span class="l">Online Now</span>
             <span class="mk"><SignalIcon /></span>
           </div>
-          <div class="v">{{ stats.online_users || 0 }}</div>
+          <div class="v">{{ filteredUserStats.online }}</div>
           <div class="d">Currently active</div>
         </div>
 
@@ -109,7 +109,7 @@
             <span class="l">MFA Enabled</span>
             <span class="mk" style="background:rgba(245,158,11,.12);color:var(--warn-fg)"><ShieldCheckIcon /></span>
           </div>
-          <div class="v">{{ stats.mfa_enabled_users || 0 }}</div>
+          <div class="v">{{ filteredUserStats.mfa }}</div>
           <div class="d">Multi-factor authentication</div>
         </div>
       </div>
@@ -1793,6 +1793,18 @@ const sortedUsersForAssign = computed(() =>
   })
 )
 const stats = ref<UserStats>({} as UserStats)
+// KPI cards count the SAME array the rows render (users.value, which the
+// server returns already filtered by role/search), so changing a filter
+// updates the cards too. The users list is unpaginated, so these are exact.
+const filteredUserStats = computed(() => {
+  const list = users.value ?? []
+  return {
+    total: list.length,
+    active: list.filter(u => u.is_active).length,
+    online: list.filter(u => u.is_online).length,
+    mfa: list.filter(u => u.mfa_enabled).length,
+  }
+})
 const loading = ref(false)
 const viewMode = ref<'table' | 'cards'>('table')
 const searchQuery = ref('')
