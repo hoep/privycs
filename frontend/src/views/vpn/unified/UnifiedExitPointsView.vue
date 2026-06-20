@@ -711,11 +711,9 @@
       <div v-if="viewMode === 'geo'" class="mt-8 pb-12" style="min-height: 70vh;">
         <UnifiedGeoGraph
           mode="exits"
-          :protocol="filters.protocol || 'all'"
-          :health-status="filters.health_status"
+          :exits="sortedExits"
           title="Exit Points Geographic Distribution"
           subtitle="Geographic distribution of VPN exit points - Click on markers to edit"
-          :search-term="filters.search"
           @exit-click="handleExitPointClick"
         />
       </div>

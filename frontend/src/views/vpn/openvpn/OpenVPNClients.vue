@@ -1470,6 +1470,7 @@
           <OverlayExitPointsGeoGraph
             title="Exit Points Geographic Distribution"
             subtitle="Global distribution of overlay exit points"
+            :exits="sortedExitPoints"
             @exit-click="editExitPoint"
           />
         </div>

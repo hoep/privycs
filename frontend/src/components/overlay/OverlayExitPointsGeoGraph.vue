@@ -63,7 +63,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
 import * as echarts from 'echarts'
 import { GlobeAltIcon } from '@heroicons/vue/24/outline'
 import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
@@ -129,6 +129,15 @@ const props = defineProps({
   subtitle: {
     type: String,
     default: 'Geographic distribution of OpenVPN overlay exits'
+  },
+  // When non-null the component renders from this list instead of self-fetching.
+  // Each item is an OpenVPN exit object from the parent's filtered/sorted list
+  // with at least: id, exit_name, is_active, health_status, server_hostname,
+  // server_ip, country_code, latitude?, longitude?, provider_name, provider_id,
+  // port, latency_ms
+  exits: {
+    type: Array,
+    default: null
   }
 })
 
@@ -181,7 +190,189 @@ const getLatencyColor = (latencyMs) => {
   return statusColors.value.unhealthy
 }
 
+// ---------------------------------------------------------------------------
+// Prop-driven path: render directly from the parent's filtered exits list
+// ---------------------------------------------------------------------------
+const fetchFromPropExits = async (exitList) => {
+  try {
+    loading.value = true
+    error.value = null
+
+    if (!exitList || exitList.length === 0) {
+      exitPoints.value = []
+      providerNodes.value = []
+      loading.value = false
+      return
+    }
+
+    // ------------------------------------------------------------------
+    // Step A: Resolve provider hub locations by loading providers and
+    // agents so hubs appear at the AGENT public IP, not an exit IP.
+    // The exits carry provider_id; providers carry agent_id.
+    // This mirrors what the self-fetch path already does.
+    // ------------------------------------------------------------------
+    const isIPAddress = (str) => str && /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(str)
+
+    // Collect unique provider IDs from the exit list
+    const uniqueProviderIds = new Set(exitList.map(e => e.provider_id).filter(Boolean))
+
+    // Load providers to get agent_id for each provider_id
+    let providerAgentMap = new Map() // provider_id -> agent_id
+    let providerNameMap = new Map()  // provider_id -> provider name
+    let providerExitCount = new Map() // provider_id -> exit count
+    try {
+      const providersResponse = await openvpnOverlayApi.getProviders()
+      const allProviders = providersResponse.providers || []
+      allProviders.forEach(p => {
+        if (uniqueProviderIds.has(p.id)) {
+          providerAgentMap.set(p.id, p.agent_id)
+          providerNameMap.set(p.id, p.name)
+        }
+      })
+    } catch (e) {
+      console.warn('[OverlayExitPointsGeoGraph] fetchFromPropExits: failed to load providers:', e)
+    }
+
+    // Count exits per provider
+    exitList.forEach(exit => {
+      if (exit.provider_id) {
+        providerExitCount.set(exit.provider_id, (providerExitCount.get(exit.provider_id) || 0) + 1)
+      }
+    })
+
+    // Load agents to get public IP for each agent_id referenced above
+    const agentMap = new Map() // agent_id -> { ip, hostname }
+    try {
+      const agentsResponse = await apiRequest('/api/v1/admin/agents')
+      const agentsList = agentsResponse.agents || []
+      agentsList.forEach(agent => {
+        const ip = agent.public_ipv4 || agent.public_ip || agent.agent_public_ip
+        if (ip) agentMap.set(agent.agent_id, { ip, hostname: agent.agent_hostname || agent.hostname })
+      })
+    } catch (e) {
+      console.warn('[OverlayExitPointsGeoGraph] fetchFromPropExits: failed to load agents:', e)
+    }
+
+    // ------------------------------------------------------------------
+    // Step B: Collect all IPs (exit server IPs + agent public IPs) for
+    // a single batch geolocation call.
+    // ------------------------------------------------------------------
+    const allIPsToLookup = []
+    const exitsByIP = new Map()
+
+    exitList.forEach(exit => {
+      let ip = exit.server_ip
+      if (!ip && isIPAddress(exit.server_hostname)) ip = exit.server_hostname
+      if (!ip) ip = exit.endpoint_ip
+
+      if (ip && ip !== '127.0.0.1' && !ip.startsWith('10.') && !ip.startsWith('192.168.')) {
+        allIPsToLookup.push(ip)
+        if (!exitsByIP.has(ip)) exitsByIP.set(ip, [])
+        exitsByIP.get(ip).push(exit)
+      }
+    })
+
+    // Collect agent IPs for provider hubs
+    const providerAgentIPs = new Map() // provider_id -> agent public IP
+    providerAgentMap.forEach((agentId, providerId) => {
+      const agentInfo = agentMap.get(agentId)
+      if (agentInfo?.ip) {
+        providerAgentIPs.set(providerId, agentInfo.ip)
+        allIPsToLookup.push(agentInfo.ip)
+      }
+    })
+
+    // ------------------------------------------------------------------
+    // Step C: Single batch geolocation call
+    // ------------------------------------------------------------------
+    const geoByIP = new Map()
+    if (allIPsToLookup.length > 0) {
+      try {
+        const geoResponse = await apiRequest('/api/v1/geolocation/batch-lookup', {
+          method: 'POST',
+          data: { ips: [...new Set(allIPsToLookup)] }
+        })
+        if (geoResponse.success && geoResponse.results) {
+          Object.entries(geoResponse.results).forEach(([ip, geoData]) => {
+            if (geoData.latitude && geoData.longitude) {
+              geoByIP.set(ip, geoData)
+            }
+          })
+        }
+      } catch (e) {
+        console.warn('[OverlayExitPointsGeoGraph] Geolocation failed for prop exits:', e)
+      }
+    }
+
+    // Apply coordinates to exit objects
+    exitsByIP.forEach((exitsAtIP, ip) => {
+      const geoData = geoByIP.get(ip)
+      if (geoData) {
+        exitsAtIP.forEach(exit => {
+          exit.latitude = geoData.latitude
+          exit.longitude = geoData.longitude
+          exit.city = geoData.city || exit.city
+          exit.geo_country = geoData.country
+          exit.geo_country_code = geoData.country_code
+          exit.geo_organization = geoData.organization
+          exit._geolocated = true
+        })
+      }
+    })
+
+    // Apply coordinates (IP-geolocated first, country fallback second)
+    exitPoints.value = exitList.filter(exit => {
+      if (exit._geolocated && exit.latitude && exit.longitude) return true
+      const cc = exit.country_code?.toUpperCase()
+      if (cc && countryCoordinates[cc]) {
+        const coords = countryCoordinates[cc]
+        exit.latitude = coords[1]
+        exit.longitude = coords[0]
+        exit._fallbackGeo = true
+        return true
+      }
+      return false
+    })
+
+    // ------------------------------------------------------------------
+    // Step D: Build provider hub nodes at the agent public IP location.
+    // ------------------------------------------------------------------
+    const hubNodes = []
+    providerAgentIPs.forEach((agentIP, providerId) => {
+      const geoData = geoByIP.get(agentIP)
+      if (geoData) {
+        hubNodes.push({
+          id: providerId,
+          name: providerNameMap.get(providerId) || `Provider ${providerId}`,
+          type: 'provider_interface',
+          agent_id: providerAgentMap.get(providerId),
+          agent_ip: agentIP,
+          exitCount: providerExitCount.get(providerId) || 0,
+          latitude: geoData.latitude,
+          longitude: geoData.longitude,
+          city: geoData.city,
+          country: geoData.country,
+          country_code: geoData.country_code
+        })
+      }
+    })
+    providerNodes.value = hubNodes
+
+    if (exitPoints.value.length > 0 || providerNodes.value.length > 0) renderChart()
+  } catch (e) {
+    console.error('[OverlayExitPointsGeoGraph] fetchFromPropExits failed:', e)
+    error.value = 'Failed to load exit points'
+  } finally {
+    loading.value = false
+  }
+}
+
 const fetchExitPoints = async () => {
+  // If the parent passed a filtered list, use that instead of self-fetching
+  if (props.exits !== null) {
+    return fetchFromPropExits(props.exits)
+  }
+
   try {
     loading.value = true
     error.value = null
@@ -504,41 +695,28 @@ const renderChart = async () => {
     provider: node
   }))
 
-  // Build connection lines from provider interfaces to their active exit points
+  // Build connection lines from provider interfaces to their active exit points.
+  // Use 1px provider-hue lines at low opacity (consistent with UnifiedGeoGraph).
   const connectionLines = []
+  const providerHue = providerInterfaceColor.value || '#3b82f6'
   providerNodes.value.forEach(providerNode => {
-    // Find all active exits for this provider
+    // Include all exits (active and inactive) so every marker has a line
     const providerExits = exitPoints.value.filter(exit =>
-      exit.provider_id === providerNode.id && exit.is_active
+      exit.provider_id === providerNode.id
     )
 
     providerExits.forEach(exit => {
-      // Get exit location (already mapped with latitude/longitude)
       if (exit.latitude && exit.longitude) {
-        // Determine line color based on exit health status
-        let lineColor
-        let lineOpacity
-        if (exit.health_status === 'healthy') {
-          lineColor = statusColors.value.healthy
-          lineOpacity = 0.8
-        } else if (exit.health_status === 'degraded') {
-          lineColor = statusColors.value.degraded
-          lineOpacity = 0.7
-        } else {
-          lineColor = statusColors.value.unhealthy
-          lineOpacity = 0.6
-        }
-
         connectionLines.push({
           coords: [
             [providerNode.longitude, providerNode.latitude],
             [exit.longitude, exit.latitude]
           ],
           lineStyle: {
-            color: lineColor,
-            width: 1.5,
+            color: providerHue,
+            width: 1,
             curveness: 0.2,
-            opacity: lineOpacity
+            opacity: 0.2
           }
         })
       }
@@ -813,6 +991,20 @@ const renderChart = async () => {
             // Single exit
             return getExitColor(params.data.exit, 'DD')
           },
+          // Health-color ring — same color source as fill but full-opacity
+          // border so the ring reads clearly at a glance.
+          borderColor: (params) => {
+            if (params.data.exits && params.data.exits.length > 0) {
+              const exits = params.data.exits
+              const activeExits = exits.filter(e => e.is_active)
+              if (activeExits.length === 0) return statusColors.value.inactive
+              return getExitColor(activeExits[0], 'FF').slice(0, 7)
+            }
+            const exit = params.data.exit
+            if (!exit) return statusColors.value.inactive
+            return getExitColor(exit, 'FF').slice(0, 7)
+          },
+          borderWidth: 4,
           shadowBlur: 8,
           shadowColor: (params) => {
             if (params.data.exits && params.data.exits.length > 0) {
@@ -828,6 +1020,7 @@ const renderChart = async () => {
         },
         emphasis: {
           itemStyle: {
+            borderWidth: 5,
             shadowBlur: 16
           },
           scale: 1.3
@@ -857,23 +1050,15 @@ const renderChart = async () => {
         },
         zlevel: 10 // Render above exit points
       },
-      // Connection lines from provider interfaces to active exit points
+      // Connection lines from provider interfaces to exit points
+      // 1px provider-hue, 0.2 opacity at rest (consistent with UnifiedGeoGraph)
       {
         name: 'Connections',
         type: 'lines',
         coordinateSystem: 'geo',
         data: connectionLines,
-        lineStyle: {
-          type: 'solid',
-          cap: 'round'
-        },
-        effect: {
-          show: connectionLines.length > 0,
-          period: 4,
-          trailLength: 0.3,
-          color: '#fff',
-          symbolSize: 4
-        },
+        effect: { show: false },
+        lineStyle: { opacity: 0.2 },
         zlevel: 5 // Render below nodes but above map
       }
     ]
@@ -916,6 +1101,11 @@ const forceChartResize = () => {
     })
   }
 }
+
+// Re-render whenever the parent's filtered list changes
+watch(() => props.exits, (newExits) => {
+  if (newExits !== null) fetchFromPropExits(newExits)
+}, { deep: true })
 
 onMounted(() => {
   fetchExitPoints()

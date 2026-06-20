@@ -8,9 +8,17 @@
         <p v-if="subtitle" class="sub">{{ subtitle }}</p>
       </div>
       <div class="legend">
+        <!-- Provider section (shown when provider map has entries) -->
+        <template v-if="providerColorEntries.length > 0">
+          <i v-for="entry in providerColorEntries" :key="entry.name" :style="{ color: entry.color }">
+            <span class="sw"></span> {{ entry.name }}
+          </i>
+          <span class="lsep"></span>
+        </template>
+        <!-- Health section -->
         <i :style="{ color: statusColors.healthy }"><span class="sw"></span> Healthy</i>
-        <i :style="{ color: statusColors.unhealthy }"><span class="sw"></span> Unhealthy</i>
-        <i :style="{ color: statusColors.inactive }"><span class="sw"></span> Inactive</i>
+        <i :style="{ color: statusColors.unhealthy }"><span class="sw"></span> Degraded</i>
+        <i :style="{ color: statusColors.inactive }"><span class="sw"></span> Offline</i>
       </div>
     </div>
 
@@ -51,6 +59,16 @@ const props = defineProps({
     default: 'exits',
     validator: (value) => ['exits', 'connections'].includes(value)
   },
+  // When non-null, the map is driven from this list (filter-aware path).
+  // Each item is a unified exit object from /api/v1/vpn/exits with fields:
+  // id, protocol, peer_name, interface_name, provider_name, country_code,
+  // provider_city, endpoint (host:port), health_status, is_connected,
+  // latency_ms, updated_at
+  exits: {
+    type: Array,
+    default: null
+  },
+  // Legacy props — kept for backward compatibility when exits=null (self-fetch path)
   protocol: {
     type: String,
     default: 'all',
@@ -67,6 +85,48 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['exit-click', 'interface-click'])
+
+// ---------------------------------------------------------------------------
+// Provider color palette
+// 8 hues that deliberately avoid the semantic green (#10b981) and red (#ef4444)
+// so health encoding never collides with provider fill.
+// ---------------------------------------------------------------------------
+const PROVIDER_PALETTE = [
+  '#3b82f6', // blue
+  '#a855f7', // violet
+  '#f59e0b', // amber
+  '#06b6d4', // cyan
+  '#ec4899', // pink
+  '#84cc16', // lime
+  '#f97316', // orange
+  '#14b8a6'  // teal
+]
+
+// Deterministic provider → hue map built from unique interface_name values
+// (falls back to provider_name if interface_name is absent).
+// Rebuilt whenever the exits prop changes.
+const providerColorMap = computed(() => {
+  const map = new Map()
+  if (!props.exits) return map
+
+  const keys = [...new Set(
+    props.exits.map(e => e.interface_name || e.provider_name || 'unknown')
+  )].sort()
+
+  keys.forEach((key, i) => {
+    map.set(key, PROVIDER_PALETTE[i % PROVIDER_PALETTE.length])
+  })
+  return map
+})
+
+// Legend entries for the provider section (top legend row)
+const providerColorEntries = computed(() => {
+  const entries = []
+  providerColorMap.value.forEach((color, name) => {
+    entries.push({ name, color })
+  })
+  return entries
+})
 
 // Country code to coordinates mapping
 const countryCoordinates = {
@@ -92,13 +152,21 @@ const interfaceColors = computed(() => ({
   unknown: '#6b7280'
 }))
 
-// Status colors - healthy=green, unhealthy/degraded=yellow, inactive=red
+// Status colors — healthy=green, degraded=amber, inactive=red
 const statusColors = computed(() => ({
-  healthy: semanticColors.value?.success || '#10b981',     // Green
-  degraded: semanticColors.value?.warning || '#eab308',    // Yellow
-  unhealthy: semanticColors.value?.warning || '#eab308',   // Yellow
-  inactive: semanticColors.value?.error || '#ef4444'       // Red
+  healthy: semanticColors.value?.success || '#10b981',
+  degraded: semanticColors.value?.warning || '#eab308',
+  unhealthy: semanticColors.value?.warning || '#eab308',
+  inactive: semanticColors.value?.error || '#ef4444'
 }))
+
+// Helper: derive health border color from a single exit node
+const getHealthBorderColor = (exit) => {
+  if (!exit.is_connected) return statusColors.value.inactive
+  if (exit.health_status === 'healthy') return statusColors.value.healthy
+  if (exit.health_status === 'degraded' || exit.health_status === 'unhealthy') return statusColors.value.degraded
+  return statusColors.value.healthy
+}
 
 const containerRef = ref(null)
 const chartRef = ref(null)
@@ -114,27 +182,212 @@ const updateDarkMode = () => {
   isDarkMode.value = document.documentElement.classList.contains('dark')
 }
 
-// Get exit point color based on status (matching PeersGeoGraph exitpoints mode)
-const getExitColor = (exit, opacity = 'DD') => {
-  if (!exit.is_connected) {
-    return statusColors.value.inactive + opacity
-  }
-  if (exit.health_status === 'healthy') {
-    return statusColors.value.healthy + opacity
-  }
-  if (exit.health_status === 'degraded' || exit.health_status === 'unhealthy') {
-    return statusColors.value.degraded + opacity
-  }
-  // Default to healthy for connected without explicit status
-  return statusColors.value.healthy + opacity
+// Get exit point fill color (now = provider hue, not health color)
+const getExitFill = (exit, opacity = 'DD') => {
+  const key = exit.interface_name || exit.provider_name || 'unknown'
+  const hue = providerColorMap.value.get(key) || PROVIDER_PALETTE[0]
+  return hue + opacity
 }
+
+// ---------------------------------------------------------------------------
+// PART 1: Build nodes/links from the passed exits prop (filter-aware path)
+// ---------------------------------------------------------------------------
+const buildFromPropExits = async (exitList) => {
+  if (!exitList || exitList.length === 0) {
+    return { nodes: [], links: [] }
+  }
+
+  // ------------------------------------------------------------------
+  // Step A: Load agents so we can geolocate each interface HUB node by
+  // the public IP of the agent that hosts the interface — NOT the first
+  // exit's endpoint IP (which may be in a completely different country).
+  // This mirrors the logic already used in fetchOpenVPNData() below.
+  // ------------------------------------------------------------------
+  const agentMap = new Map() // agent_id -> { ip, hostname }
+  try {
+    const agentsResponse = await apiRequest('/api/v1/admin/agents')
+    const agents = agentsResponse.agents || []
+    agents.forEach(agent => {
+      const ip = agent.public_ipv4 || agent.public_ip || agent.agent_public_ip
+      if (ip) agentMap.set(agent.agent_id, { ip, hostname: agent.agent_hostname || agent.hostname })
+    })
+  } catch (e) {
+    console.warn('[UnifiedGeoGraph] buildFromPropExits: failed to load agents:', e)
+  }
+
+  // ------------------------------------------------------------------
+  // Step B: Collect IPs for batch geolocation.
+  // 1. Exit endpoint IPs (for peer node placement).
+  // 2. Agent public IPs (one per unique interface_name, for hub placement).
+  // All IPs go into a single batch call.
+  // ------------------------------------------------------------------
+
+  // Map: interface_name -> agent_id (from the first exit that has one)
+  const ifaceAgentMap = new Map()
+  // Map: interface_name -> first exit object (fallback for protocol/provider)
+  const ifaceFirstExit = new Map()
+
+  const exitsByIP = new Map()
+  const allIPsToLookup = [] // exits + agent IPs combined
+
+  exitList.forEach(exit => {
+    const ifaceName = exit.interface_name || 'unknown'
+    if (!ifaceFirstExit.has(ifaceName)) ifaceFirstExit.set(ifaceName, exit)
+    if (exit.agent_id && !ifaceAgentMap.has(ifaceName)) {
+      ifaceAgentMap.set(ifaceName, exit.agent_id)
+    }
+
+    const endpoint = exit.endpoint || ''
+    const host = endpoint.split(':')[0]
+    const isIP = host && /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)
+    const isPublic = isIP && host !== '127.0.0.1' &&
+      !host.startsWith('10.') && !host.startsWith('192.168.') && !host.startsWith('172.')
+    if (isPublic) {
+      allIPsToLookup.push(host)
+      if (!exitsByIP.has(host)) exitsByIP.set(host, [])
+      exitsByIP.get(host).push(exit)
+    }
+  })
+
+  // Collect unique agent IPs for each interface's hosting agent
+  const ifaceAgentIPMap = new Map() // interface_name -> agent public IP
+  ifaceAgentMap.forEach((agentId, ifaceName) => {
+    const agentInfo = agentMap.get(agentId)
+    if (agentInfo?.ip) {
+      ifaceAgentIPMap.set(ifaceName, agentInfo.ip)
+      allIPsToLookup.push(agentInfo.ip)
+    }
+  })
+
+  // ------------------------------------------------------------------
+  // Step C: Single batch geolocation call for all IPs (exits + agents)
+  // ------------------------------------------------------------------
+  const geoByIP = new Map()
+  if (allIPsToLookup.length > 0) {
+    try {
+      const geoResponse = await apiRequest('/api/v1/geolocation/batch-lookup', {
+        method: 'POST',
+        data: { ips: [...new Set(allIPsToLookup)] }
+      })
+      if (geoResponse.success && geoResponse.results) {
+        Object.entries(geoResponse.results).forEach(([ip, geoData]) => {
+          if (geoData.latitude && geoData.longitude) {
+            geoByIP.set(ip, geoData)
+          }
+        })
+      }
+    } catch (e) {
+      console.warn('[UnifiedGeoGraph] props.exits geolocation failed:', e)
+    }
+  }
+
+  const nodes = []
+  const links = []
+
+  // ------------------------------------------------------------------
+  // Step D: Create peer nodes from each exit (placed at exit endpoint IP)
+  // ------------------------------------------------------------------
+  exitList.forEach(exit => {
+    const endpoint = exit.endpoint || ''
+    const host = endpoint.split(':')[0]
+    const isIP = host && /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)
+    const isPublic = isIP && host !== '127.0.0.1' &&
+      !host.startsWith('10.') && !host.startsWith('192.168.') && !host.startsWith('172.')
+
+    let coords = null
+    let geoData = null
+
+    if (isPublic && geoByIP.has(host)) {
+      geoData = geoByIP.get(host)
+      coords = [geoData.longitude, geoData.latitude]
+    } else {
+      // Fallback: country_code then provider_city hint then skip
+      const cc = (exit.country_code || '').toUpperCase()
+      if (cc && countryCoordinates[cc]) {
+        coords = [...countryCoordinates[cc]]
+        geoData = { country_code: cc, city: exit.provider_city || '' }
+      }
+    }
+
+    if (!coords) return
+
+    const nodeId = `prop-peer-${exit.id}`
+    nodes.push({
+      id: nodeId,
+      type: 'peer',
+      name: exit.peer_name || 'Unknown',
+      protocol: exit.protocol || 'unknown',
+      is_connected: exit.is_connected,
+      health_status: exit.health_status,
+      interface_name: exit.interface_name,
+      provider_name: exit.provider_name,
+      latency_ms: exit.latency_ms,
+      value: coords,
+      geoData,
+      exit_data: exit,
+      // store original exit for click passthrough
+      _exit: exit
+    })
+  })
+
+  // ------------------------------------------------------------------
+  // Step E: Create interface hub nodes.
+  // Hub coords = agent public IP geolocated position (correct server
+  // location). Falls back to country_code of first exit if agent IP is
+  // unavailable or ungeolocatable.
+  // ------------------------------------------------------------------
+  ifaceFirstExit.forEach((firstExit, ifaceName) => {
+    const agentIP = ifaceAgentIPMap.get(ifaceName)
+    let hubCoords = null
+    let hubGeoData = null
+
+    if (agentIP && geoByIP.has(agentIP)) {
+      // Correct path: placed at the hosting agent's public IP location
+      hubGeoData = geoByIP.get(agentIP)
+      hubCoords = [hubGeoData.longitude, hubGeoData.latitude]
+    } else {
+      // Fallback: country_code of the first exit for this interface
+      const cc = (firstExit.country_code || '').toUpperCase()
+      if (cc && countryCoordinates[cc]) {
+        hubCoords = [...countryCoordinates[cc]]
+        hubGeoData = { country_code: cc, city: firstExit.provider_city || '' }
+      }
+    }
+
+    if (!hubCoords) return
+
+    const hubId = `prop-iface-${ifaceName}`
+    nodes.push({
+      id: hubId,
+      type: 'interface',
+      name: ifaceName,
+      protocol: firstExit.protocol || 'unknown',
+      interface_role: 'overlay_providers',
+      value: hubCoords,
+      geoData: hubGeoData,
+      interface_name: ifaceName,
+      provider_name: firstExit.provider_name
+    })
+    // Link all peer nodes from this interface to the hub
+    nodes
+      .filter(n => n.type === 'peer' && n.interface_name === ifaceName)
+      .forEach(peerNode => {
+        links.push({ source: hubId, target: peerNode.id })
+      })
+  })
+
+  return { nodes, links }
+}
+
+// ---------------------------------------------------------------------------
+// Self-fetch path (legacy, used when props.exits is null)
+// ---------------------------------------------------------------------------
 
 // Fetch WireGuard data - same approach as PeersGeoGraph
 const fetchWireGuardData = async () => {
   try {
     const response = await apiRequest('/api/v1/peers/geo-graph', { method: 'GET' })
     if (!response?.nodes) return { nodes: [], links: [] }
-
 
     // Step 1: Collect ALL IPs for batch geolocation
     const ipsToLookup = []
@@ -202,7 +455,6 @@ const fetchWireGuardData = async () => {
     const filteredLinks = response.links?.filter(link =>
       matchingPeerIds.has(link.source) && matchingPeerIds.has(link.target)
     ) || []
-
 
     return { nodes: filteredNodes, links: filteredLinks }
   } catch (e) {
@@ -283,7 +535,9 @@ const fetchOpenVPNData = async () => {
           value: [geoData.longitude, geoData.latitude],
           geoData: geoData,
           ip: agentInfo.ip,
-          provider_id: provider.id
+          provider_id: provider.id,
+          interface_name: provider.name,
+          provider_name: provider.name
         })
       }
     }
@@ -294,7 +548,6 @@ const fetchOpenVPNData = async () => {
         const exitsResponse = await openvpnOverlayApi.getExits(provider.id)
         const exits = exitsResponse.exits || []
 
-        // Collect exit IPs for batch geolocation
         const exitIPs = []
         const exitsByIP = new Map()
 
@@ -303,9 +556,8 @@ const fetchOpenVPNData = async () => {
           if (ip && ip !== '127.0.0.1' && !ip.startsWith('10.') && !ip.startsWith('192.168.')) {
             exitIPs.push(ip)
             if (!exitsByIP.has(ip)) exitsByIP.set(ip, [])
-            exitsByIP.get(ip).push({ ...exit, provider_id: provider.id, provider_name: provider.name })
+            exitsByIP.get(ip).push({ ...exit, provider_id: provider.id, provider_name: provider.name, interface_name: provider.name })
           } else {
-            // Fallback to country code
             const cc = exit.country_code?.toUpperCase()
             if (cc && countryCoordinates[cc]) {
               const coords = countryCoordinates[cc]
@@ -320,6 +572,7 @@ const fetchOpenVPNData = async () => {
                 geoData: { country_code: cc, latitude: coords[1], longitude: coords[0] },
                 provider_id: provider.id,
                 provider_name: provider.name,
+                interface_name: provider.name,
                 exit_id: exit.id,
                 exit_data: exit
               })
@@ -331,7 +584,6 @@ const fetchOpenVPNData = async () => {
           }
         })
 
-        // Batch geolocation for exits
         if (exitIPs.length > 0) {
           try {
             const geoResponse = await apiRequest('/api/v1/geolocation/batch-lookup', {
@@ -354,6 +606,7 @@ const fetchOpenVPNData = async () => {
                       geoData: geoData,
                       provider_id: exit.provider_id,
                       provider_name: exit.provider_name,
+                      interface_name: exit.interface_name || exit.provider_name,
                       exit_id: exit.id,
                       exit_data: exit
                     })
@@ -374,7 +627,6 @@ const fetchOpenVPNData = async () => {
       }
     }
 
-
     return { nodes, links }
   } catch (e) {
     console.error('[UnifiedGeoGraph] Failed to fetch OpenVPN data:', e)
@@ -388,98 +640,90 @@ const fetchData = async () => {
     loading.value = true
     error.value = null
 
-    const results = await Promise.all([
-      props.protocol !== 'openvpn' ? fetchWireGuardData() : Promise.resolve({ nodes: [], links: [] }),
-      props.protocol !== 'wireguard' ? fetchOpenVPNData() : Promise.resolve({ nodes: [], links: [] })
-    ])
+    let allNodes, allLinks
 
-    let allNodes = [...results[0].nodes, ...results[1].nodes]
-    let allLinks = [...results[0].links, ...results[1].links]
+    if (props.exits !== null) {
+      // FILTER-AWARE PATH: driven from the parent's already-filtered list
+      const result = await buildFromPropExits(props.exits)
+      allNodes = result.nodes
+      allLinks = result.links
+    } else {
+      // LEGACY SELF-FETCH PATH
+      const results = await Promise.all([
+        props.protocol !== 'openvpn' ? fetchWireGuardData() : Promise.resolve({ nodes: [], links: [] }),
+        props.protocol !== 'wireguard' ? fetchOpenVPNData() : Promise.resolve({ nodes: [], links: [] })
+      ])
 
-    // Apply health status filter
-    if (props.healthStatus) {
-      const matchingPeerIds = new Set()
+      allNodes = [...results[0].nodes, ...results[1].nodes]
+      allLinks = [...results[0].links, ...results[1].links]
 
-      allNodes.forEach(node => {
-        if (node.type === 'peer') {
-          if (props.healthStatus === 'healthy') {
-            // Healthy = connected AND healthy status
-            if (node.is_connected && (node.health_status === 'healthy' || !node.health_status)) {
+      // Apply health status filter (legacy self-fetch only; prop path has no filters here)
+      if (props.healthStatus) {
+        const matchingPeerIds = new Set()
+        allNodes.forEach(node => {
+          if (node.type === 'peer') {
+            if (props.healthStatus === 'healthy') {
+              if (node.is_connected && (node.health_status === 'healthy' || !node.health_status)) {
+                matchingPeerIds.add(node.id)
+              }
+            } else if (props.healthStatus === 'unhealthy') {
+              if (!node.is_connected || node.health_status === 'unhealthy' || node.health_status === 'degraded') {
+                matchingPeerIds.add(node.id)
+              }
+            }
+          }
+        })
+        const matchingInterfaceIds = new Set()
+        allLinks.forEach(link => {
+          if (matchingPeerIds.has(link.source)) matchingInterfaceIds.add(link.target)
+          if (matchingPeerIds.has(link.target)) matchingInterfaceIds.add(link.source)
+        })
+        allNodes = allNodes.filter(node => {
+          if (node.type === 'interface') return matchingInterfaceIds.has(node.id)
+          if (node.type === 'peer') return matchingPeerIds.has(node.id)
+          return false
+        })
+        allLinks = allLinks.filter(link =>
+          (matchingPeerIds.has(link.source) || matchingInterfaceIds.has(link.source)) &&
+          (matchingPeerIds.has(link.target) || matchingInterfaceIds.has(link.target))
+        )
+      }
+
+      // Apply search filter (legacy self-fetch only)
+      if (props.searchTerm && props.searchTerm.trim() !== '') {
+        const searchLower = props.searchTerm.toLowerCase().trim()
+        const matchingPeerIds = new Set()
+        const matchingInterfaceIds = new Set()
+        allNodes.forEach(node => {
+          if (node.type === 'peer') {
+            const name = (node.name || '').toLowerCase()
+            const countryCode = (node.geoData?.country_code || '').toLowerCase()
+            const providerName = (node.provider_name || '').toLowerCase()
+            if (name.includes(searchLower) || countryCode.includes(searchLower) || providerName.includes(searchLower)) {
               matchingPeerIds.add(node.id)
             }
-          } else if (props.healthStatus === 'unhealthy') {
-            // Unhealthy = not connected OR degraded/unhealthy status
-            if (!node.is_connected || node.health_status === 'unhealthy' || node.health_status === 'degraded') {
-              matchingPeerIds.add(node.id)
-            }
+          } else if (node.type === 'interface') {
+            const name = (node.name || '').toLowerCase()
+            if (name.includes(searchLower)) matchingInterfaceIds.add(node.id)
           }
-        }
-      })
-
-      // Get interfaces connected to matching peers
-      const matchingInterfaceIds = new Set()
-      allLinks.forEach(link => {
-        if (matchingPeerIds.has(link.source)) matchingInterfaceIds.add(link.target)
-        if (matchingPeerIds.has(link.target)) matchingInterfaceIds.add(link.source)
-      })
-
-      allNodes = allNodes.filter(node => {
-        if (node.type === 'interface') return matchingInterfaceIds.has(node.id)
-        if (node.type === 'peer') return matchingPeerIds.has(node.id)
-        return false
-      })
-
-      allLinks = allLinks.filter(link =>
-        (matchingPeerIds.has(link.source) || matchingInterfaceIds.has(link.source)) &&
-        (matchingPeerIds.has(link.target) || matchingInterfaceIds.has(link.target))
-      )
-    }
-
-    // Apply search filter
-    if (props.searchTerm && props.searchTerm.trim() !== '') {
-      const searchLower = props.searchTerm.toLowerCase().trim()
-
-      const matchingPeerIds = new Set()
-      const matchingInterfaceIds = new Set()
-
-      allNodes.forEach(node => {
-        if (node.type === 'peer') {
-          const name = (node.name || '').toLowerCase()
-          const countryCode = (node.geoData?.country_code || '').toLowerCase()
-          const providerName = (node.provider_name || '').toLowerCase()
-
-          if (name.includes(searchLower) || countryCode.includes(searchLower) || providerName.includes(searchLower)) {
-            matchingPeerIds.add(node.id)
-          }
-        } else if (node.type === 'interface') {
-          const name = (node.name || '').toLowerCase()
-          if (name.includes(searchLower)) {
-            matchingInterfaceIds.add(node.id)
-          }
-        }
-      })
-
-      // Include interfaces connected to matching peers
-      allLinks.forEach(link => {
-        if (matchingPeerIds.has(link.source)) matchingInterfaceIds.add(link.target)
-        if (matchingPeerIds.has(link.target)) matchingInterfaceIds.add(link.source)
-      })
-
-      allNodes = allNodes.filter(node => {
-        if (node.type === 'interface') return matchingInterfaceIds.has(node.id)
-        if (node.type === 'peer') return matchingPeerIds.has(node.id)
-        return false
-      })
-
-      allLinks = allLinks.filter(link =>
-        (matchingPeerIds.has(link.source) || matchingInterfaceIds.has(link.source)) &&
-        (matchingPeerIds.has(link.target) || matchingInterfaceIds.has(link.target))
-      )
+        })
+        allLinks.forEach(link => {
+          if (matchingPeerIds.has(link.source)) matchingInterfaceIds.add(link.target)
+          if (matchingPeerIds.has(link.target)) matchingInterfaceIds.add(link.source)
+        })
+        allNodes = allNodes.filter(node => {
+          if (node.type === 'interface') return matchingInterfaceIds.has(node.id)
+          if (node.type === 'peer') return matchingPeerIds.has(node.id)
+          return false
+        })
+        allLinks = allLinks.filter(link =>
+          (matchingPeerIds.has(link.source) || matchingInterfaceIds.has(link.source)) &&
+          (matchingPeerIds.has(link.target) || matchingInterfaceIds.has(link.target))
+        )
+      }
     }
 
     cachedData.value = { nodes: allNodes, links: allLinks }
-
-
     renderChart(allNodes, allLinks)
   } catch (e) {
     console.error('[UnifiedGeoGraph] fetchData failed:', e)
@@ -489,7 +733,9 @@ const fetchData = async () => {
   }
 }
 
-// Render chart - matching PeersGeoGraph exitpoints mode
+// ---------------------------------------------------------------------------
+// Render chart
+// ---------------------------------------------------------------------------
 const renderChart = async (nodes, links) => {
   if (!chartRef.value) return
   updateDarkMode()
@@ -509,10 +755,8 @@ const renderChart = async (nodes, links) => {
 
   if (!chart) {
     chart = echarts.init(chartRef.value)
-    // Ensure chart has correct size on init
     chart.resize()
   } else {
-    // Resize existing chart before setting new options
     chart.resize()
   }
 
@@ -527,7 +771,6 @@ const renderChart = async (nodes, links) => {
   // Group by location
   const interfacesByLocation = new Map()
   const peersByLocation = new Map()
-
   let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity
 
   nodes.forEach(node => {
@@ -553,7 +796,6 @@ const renderChart = async (nodes, links) => {
     }
   })
 
-  // Default bounds
   if (minLon === Infinity) { minLon = -180; maxLon = 180; minLat = -60; maxLat = 80 }
 
   const lonPadding = (maxLon - minLon) * 0.3 || 30
@@ -563,13 +805,15 @@ const renderChart = async (nodes, links) => {
   const maxRange = Math.max(maxLon - minLon + lonPadding * 2, (maxLat - minLat + latPadding * 2) * 2)
   const zoom = Math.max(1, Math.min(12, (360 / maxRange) * 1.5))
 
-  // Interface scatter data
+  // Interface scatter data (hubs — effectScatter ripple, provider hue fill)
   const interfaceData = []
   interfacesByLocation.forEach(location => {
     const interfaces = location.interfaces
     const primary = interfaces[0]
-    const role = primary.interface_role || 'unknown'
-    const color = interfaceColors.value[role] || interfaceColors.value.unknown
+    const ifaceName = primary.interface_name || primary.name || 'unknown'
+    const hue = providerColorMap.value.get(ifaceName) ||
+      interfaceColors.value[primary.interface_role] ||
+      interfaceColors.value.unknown
 
     interfaceData.push({
       name: interfaces.length > 1 ? `${interfaces.length} Interfaces` : primary.name,
@@ -577,19 +821,24 @@ const renderChart = async (nodes, links) => {
       interfaces: interfaces,
       node: primary,
       itemStyle: {
-        color: color + 'DD',
+        color: hue + 'DD',
         shadowBlur: 8,
-        shadowColor: color + '66'
+        shadowColor: hue + '66'
       }
     })
   })
 
   // Peer (exit point) scatter data
+  // Fill = provider hue; border = health color
   const peerData = []
   peersByLocation.forEach(location => {
     const peers = location.peers
     const primary = peers[0]
     const connectedPeers = peers.filter(p => p.is_connected)
+    const rep = connectedPeers.length > 0 ? connectedPeers[0] : primary
+
+    const fillColor = getExitFill(rep)
+    const healthBorder = getHealthBorderColor(rep)
 
     peerData.push({
       name: peers.length > 1 ? `${peers.length} Exit Points` : primary.name,
@@ -597,62 +846,53 @@ const renderChart = async (nodes, links) => {
       peers: peers,
       node: primary,
       itemStyle: {
-        color: connectedPeers.length > 0 ? getExitColor(connectedPeers[0]) : getExitColor(primary),
+        color: fillColor,
+        borderColor: healthBorder,
+        borderWidth: 4,
         shadowBlur: 6,
-        shadowColor: connectedPeers.length > 0 ? getExitColor(connectedPeers[0], '40') : getExitColor(primary, '40')
+        shadowColor: fillColor.slice(0, 7) + '40'
       }
     })
   })
 
-  // Connection lines - split by status
-  const connectedLines = []
-  const disconnectedLines = []
+  // ---------------------------------------------------------------------------
+  // Connection lines: 1px, provider hue, opacity 0.2 at rest
+  // Merged list (no connected/disconnected split) — hover raises opacity
+  // ---------------------------------------------------------------------------
 
+  // Build a lookup: peerNodeId -> interface_name (for per-exit line coloring)
+  const peerIfaceMap = new Map()
+  nodes.forEach(n => {
+    if (n.type === 'peer') {
+      peerIfaceMap.set(n.id, n.interface_name || n.provider_name || 'unknown')
+    }
+  })
+
+  const allLines = []
   links.forEach(link => {
     const sourceNode = nodeById.get(link.source)
     const targetNode = nodeById.get(link.target)
+    if (!sourceNode || !targetNode || !sourceNode.value || !targetNode.value) return
 
-    if (sourceNode && targetNode && sourceNode.value && targetNode.value) {
-      let lineColor, lineWidth, lineOpacity
-      const peer = sourceNode.type === 'peer' ? sourceNode : targetNode
+    const peer = sourceNode.type === 'peer' ? sourceNode : targetNode
+    const ifaceName = peer.interface_name || peer.provider_name || 'unknown'
+    const hue = providerColorMap.value.get(ifaceName) || PROVIDER_PALETTE[0]
 
-      if (!peer.is_connected) {
-        lineColor = statusColors.value.inactive
-        lineWidth = 0.5
-        lineOpacity = 0.5
-      } else if (peer.health_status === 'healthy') {
-        lineColor = statusColors.value.healthy
-        lineWidth = 0.8
-        lineOpacity = 0.8
-      } else if (peer.health_status === 'degraded' || peer.health_status === 'unhealthy') {
-        lineColor = statusColors.value.degraded
-        lineWidth = 0.8
-        lineOpacity = 0.7
-      } else {
-        lineColor = statusColors.value.healthy
-        lineWidth = 0.8
-        lineOpacity = 0.8
-      }
-
-      const lineData = {
-        coords: [
-          [sourceNode.value[0], sourceNode.value[1]],
-          [targetNode.value[0], targetNode.value[1]]
-        ],
-        lineStyle: {
-          color: lineColor,
-          width: lineWidth,
-          curveness: 0.2,
-          opacity: lineOpacity
-        }
-      }
-
-      if (peer.is_connected) {
-        connectedLines.push(lineData)
-      } else {
-        disconnectedLines.push(lineData)
-      }
-    }
+    allLines.push({
+      coords: [
+        [sourceNode.value[0], sourceNode.value[1]],
+        [targetNode.value[0], targetNode.value[1]]
+      ],
+      lineStyle: {
+        color: hue,
+        width: 1,
+        curveness: 0.2,
+        opacity: 0.2
+      },
+      // Store for hover lookup
+      _ifaceName: ifaceName,
+      _hue: hue
+    })
   })
 
   const option = {
@@ -680,11 +920,13 @@ const renderChart = async (nodes, links) => {
             </div>`
 
           interfaces.slice(0, 5).forEach(iface => {
-            const role = iface.interface_role || 'unknown'
-            const roleColor = interfaceColors.value[role] || interfaceColors.value.unknown
-            html += `<div style="margin-bottom:8px;padding:8px;background:${cardBg};border-radius:6px;border-left:3px solid ${roleColor};">
+            const ifaceName = iface.interface_name || iface.name || 'unknown'
+            const hue = providerColorMap.value.get(ifaceName) ||
+              interfaceColors.value[iface.interface_role] ||
+              interfaceColors.value.unknown
+            html += `<div style="margin-bottom:8px;padding:8px;background:${cardBg};border-radius:6px;border-left:3px solid ${hue};">
               <div style="font-weight:600;font-size:13px;color:${text};">${iface.name}</div>
-              <div style="font-size:11px;color:${sec};">${iface.protocol.toUpperCase()} - ${role}</div>
+              <div style="font-size:11px;color:${sec};">${iface.protocol.toUpperCase()} - ${iface.interface_role || 'interface'}</div>
               ${iface.geoData ? `<div style="font-size:10px;color:${sec};">${iface.geoData.city || ''} ${iface.geoData.country_code || ''}</div>` : ''}
             </div>`
           })
@@ -705,17 +947,22 @@ const renderChart = async (nodes, links) => {
             </div>`
 
           peers.slice(0, 5).forEach(peer => {
-            const color = getExitColor(peer, '')
+            const ifaceName = peer.interface_name || peer.provider_name || 'unknown'
+            const providerHue = providerColorMap.value.get(ifaceName) || PROVIDER_PALETTE[0]
+            const healthColor = getHealthBorderColor(peer)
+
             let status = 'Healthy'
-            if (!peer.is_connected) {
-              status = 'Inactive'
-            } else if (peer.health_status === 'unhealthy' || peer.health_status === 'degraded') {
-              status = 'Unhealthy'
-            }
-            html += `<div style="margin-bottom:8px;padding:8px;background:${cardBg};border-radius:6px;border-left:3px solid ${color};">
-              <div style="font-weight:600;font-size:13px;color:${text};">${peer.name}</div>
-              <div style="font-size:11px;color:${sec};">${peer.protocol.toUpperCase()} - <span style="color:${color};font-weight:500;">${status}</span></div>
-              ${peer.provider_name ? `<div style="font-size:10px;color:${sec};">Provider: ${peer.provider_name}</div>` : ''}
+            if (!peer.is_connected) status = 'Offline'
+            else if (peer.health_status === 'unhealthy' || peer.health_status === 'degraded') status = 'Degraded'
+
+            html += `<div style="margin-bottom:8px;padding:8px;background:${cardBg};border-radius:6px;border-left:3px solid ${healthColor};">
+              <div style="font-weight:600;font-size:13px;color:${text};display:flex;align-items:center;gap:6px;">
+                <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${providerHue};flex-shrink:0"></span>
+                ${peer.name}
+              </div>
+              <div style="font-size:11px;color:${sec};">${peer.protocol ? peer.protocol.toUpperCase() : ''} · <span style="color:${providerHue};font-weight:500">${ifaceName}</span></div>
+              <div style="font-size:11px;color:${sec};">Status: <span style="color:${healthColor};font-weight:500;">${status}</span></div>
+              ${peer.latency_ms ? `<div style="font-size:10px;color:${sec};">Latency: ${peer.latency_ms} ms</div>` : ''}
             </div>`
           })
 
@@ -744,39 +991,21 @@ const renderChart = async (nodes, links) => {
         label: { show: false }
       },
       label: { show: false },
-      // Hide Antarctica for a cleaner world frame (matches design pack)
       regions: [{ name: 'Antarctica', itemStyle: { opacity: 0 }, emphasis: { itemStyle: { opacity: 0 } } }],
       silent: false
     },
     series: [
-      // Disconnected lines (no animation)
+      // All connection lines — 1px, provider hue, 0.2 opacity at rest
       {
-        name: 'Disconnected',
+        name: 'Lines',
         type: 'lines',
         coordinateSystem: 'geo',
         zlevel: 1,
         effect: { show: false },
-        lineStyle: { opacity: 0.4 },
-        data: disconnectedLines
+        lineStyle: { opacity: 0.2 },
+        data: allLines
       },
-      // Connected lines (with animation)
-      {
-        name: 'Connected',
-        type: 'lines',
-        coordinateSystem: 'geo',
-        zlevel: 2,
-        effect: {
-          show: true,
-          period: 6,
-          trailLength: 0.15,
-          symbol: 'circle',
-          symbolSize: 3,
-          color: 'rgba(255, 255, 255, 0.6)'
-        },
-        lineStyle: { opacity: 0.7 },
-        data: connectedLines
-      },
-      // Interfaces (gateway hubs) — ripple effectScatter
+      // Interface hubs — ripple effectScatter, provider hue fill
       {
         name: 'Interfaces',
         type: 'effectScatter',
@@ -789,12 +1018,12 @@ const renderChart = async (nodes, links) => {
         },
         zlevel: 3
       },
-      // Peers (exit points) — ripple effectScatter
+      // Exit markers — scatter (not effectScatter) so per-item borderColor works cleanly
+      // Fill = provider hue, border = health color
       {
         name: 'Peers',
-        type: 'effectScatter',
+        type: 'scatter',
         coordinateSystem: 'geo',
-        rippleEffect: { brushType: 'stroke', scale: 2.8 },
         data: peerData,
         symbolSize: (val, params) => {
           const peers = params.data.peers || []
@@ -803,6 +1032,13 @@ const renderChart = async (nodes, links) => {
           const additionalSize = Math.min(peers.length * 3, 26)
           return baseSize + additionalSize
         },
+        emphasis: {
+          itemStyle: {
+            borderWidth: 5,
+            shadowBlur: 12
+          },
+          scale: 1.3
+        },
         zlevel: 4
       }
     ]
@@ -810,24 +1046,68 @@ const renderChart = async (nodes, links) => {
 
   chart.setOption(option, { notMerge: true })
 
-  // Force resize after setOption to ensure chart fills container
   setTimeout(() => {
     chart?.resize()
   }, 100)
 
-  // Click handler - emit exit data for edit modal
+  // ---------------------------------------------------------------------------
+  // Hover: raise the hovered exit's line(s) to opacity 0.8 temporarily
+  // Uses mergeOption to update just the Lines series data
+  // ---------------------------------------------------------------------------
+  chart.off('mouseover')
+  chart.off('mouseout')
+
+  chart.on('mouseover', (params) => {
+    if (params.seriesName !== 'Peers') return
+    const hoveredPeers = params.data?.peers || (params.data?.node ? [params.data.node] : [])
+    if (hoveredPeers.length === 0) return
+
+    const hoveredIfaceNames = new Set(
+      hoveredPeers.map(p => p.interface_name || p.provider_name || 'unknown')
+    )
+
+    const updatedLines = allLines.map(line => ({
+      ...line,
+      lineStyle: {
+        ...line.lineStyle,
+        opacity: hoveredIfaceNames.has(line._ifaceName) ? 0.8 : 0.1
+      }
+    }))
+
+    chart.setOption({
+      series: [{ name: 'Lines', data: updatedLines }]
+    })
+  })
+
+  chart.on('mouseout', (params) => {
+    if (params.seriesName !== 'Peers') return
+
+    const restoredLines = allLines.map(line => ({
+      ...line,
+      lineStyle: { ...line.lineStyle, opacity: 0.2 }
+    }))
+
+    chart.setOption({
+      series: [{ name: 'Lines', data: restoredLines }]
+    })
+  })
+
+  // Click handler — emit exit data for edit modal
   chart.off('click')
   chart.on('click', (params) => {
     if (params.seriesName === 'Peers') {
       if (params.data.peers && params.data.peers.length > 0) {
+        // For prop-driven path: each peer node has _exit pointing to the original
+        const firstPeer = params.data.peers[0]
+        const exitObj = firstPeer._exit || firstPeer.exit_data || firstPeer
         if (params.data.peers.length === 1) {
-          emit('exit-click', params.data.peers[0])
+          emit('exit-click', exitObj)
         } else {
-          // Multiple peers - emit first, but pass all for potential selection
-          emit('exit-click', params.data.peers[0], params.data.peers)
+          emit('exit-click', exitObj, params.data.peers.map(p => p._exit || p.exit_data || p))
         }
       } else if (params.data.node) {
-        emit('exit-click', params.data.node)
+        const exitObj = params.data.node._exit || params.data.node.exit_data || params.data.node
+        emit('exit-click', exitObj)
       }
     } else if (params.seriesName === 'Interfaces') {
       if (params.data.interfaces && params.data.interfaces.length > 0) {
@@ -839,13 +1119,17 @@ const renderChart = async (nodes, links) => {
   })
 }
 
+// ---------------------------------------------------------------------------
 // Watchers
-watch(() => props.protocol, fetchData)
-watch(() => props.healthStatus, fetchData)
+// ---------------------------------------------------------------------------
+// Primary watcher: re-render whenever the passed exits list changes
+watch(() => props.exits, fetchData, { deep: true })
+
+// Legacy watchers for self-fetch path (only trigger when exits prop is null)
+watch(() => props.protocol, () => { if (props.exits === null) fetchData() })
+watch(() => props.healthStatus, () => { if (props.exits === null) fetchData() })
 watch(() => props.searchTerm, () => {
-  if (cachedData.value) {
-    fetchData()
-  }
+  if (props.exits === null && cachedData.value) fetchData()
 })
 watch(isDarkMode, () => {
   if (cachedData.value) {
@@ -859,7 +1143,6 @@ onMounted(async () => {
   const observer = new MutationObserver(updateDarkMode)
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
 
-  // Observe chartRef for resize, not containerRef
   if (chartRef.value) {
     resizeObserver = new ResizeObserver(() => chart?.resize())
     resizeObserver.observe(chartRef.value)
@@ -903,9 +1186,11 @@ onUnmounted(() => {
 .mh h2 { font-size: 19px; font-weight: 700; letter-spacing: -.01em; margin: 0; color: var(--fg); }
 .mh .sub { font-size: 13px; color: var(--fg-2); margin: 6px 0 0; }
 
-.legend { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.legend { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .legend i { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--fg-2); font-style: normal; }
 .legend i .sw { width: 11px; height: 11px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+/* Thin vertical rule separating the two legend sections */
+.lsep { display: inline-block; width: 1px; height: 18px; background: var(--line); margin: 0 6px; flex-shrink: 0; }
 
 .geo-chart { width: 100%; height: 70vh; min-height: 500px; }
 

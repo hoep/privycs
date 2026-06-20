@@ -4,7 +4,22 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.27 (2026-06-20) -- Current Release
+## v0.9.4.29 (2026-06-20) -- Current Release
+
+### Exit-point geo view
+
+- The exit-point geo map now reflects the active filters: it renders the same filtered list
+  as the table/cards (it previously fetched its own unfiltered dataset and ignored the
+  protocol / health / interface / search filters). Same fix for the OpenVPN exit geo.
+- Reworked the map encoding to scale to many exits: each exit marker's fill is colored by its
+  PROVIDER INTERFACE (a fixed palette), health is the marker ring (now a thicker, clearly
+  visible green/amber/red border), and connection lines are 1px in the provider hue and faint
+  at rest, brightening on hover. A two-section legend maps providers and health states.
+- Provider-interface hubs are now placed at the geolocated PUBLIC IP of the agent that hosts
+  the interface (previously they were drawn at the first exit's coordinates, so a provider
+  could appear on the wrong continent). Applies to both the unified and OpenVPN exit geo views.
+
+## v0.9.4.27 (2026-06-20)
 
 ### Fixes
 
