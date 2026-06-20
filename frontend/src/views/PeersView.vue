@@ -1098,15 +1098,17 @@
           </div>
         </div>
 
-        <!-- Geo View for Exit Points -->
+        <!-- Geo View for Exit Points — uses UnifiedGeoGraph (same component as /vpn/unified/exits)
+             fed from the unified /api/v1/vpn/exits endpoint filtered to wireguard.
+             wgUnifiedExits is a computed that mirrors exitPointsFilters + exitPointSearch
+             so the map reacts to the same controls as the table/cards views. -->
         <div v-else-if="exitPointsViewMode === 'geo'" class="mt-8 pb-12">
-          <PeersGeoGraph
-            filter="exitpoints"
+          <UnifiedGeoGraph
+            mode="exits"
+            :exits="wgUnifiedExits"
             title="VPN Exit Points"
-            subtitle="Geographic distribution of VPN exit point peers - Click on a peer to edit"
-            :searchTerm="exitPointSearch"
-            @peer-click="handleGeoMapPeerClick"
-            @interface-click="handleGeoMapInterfaceClick"
+            subtitle="Geographic distribution of WireGuard exit point peers - Click on a marker to edit"
+            @exit-click="handleGeoMapPeerClick"
           />
         </div>
 
@@ -2264,6 +2266,7 @@ import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import PeersGeoGraph from '@/components/peers/PeersGeoGraph.vue'
+import UnifiedGeoGraph from '@/components/unified/UnifiedGeoGraph.vue'
 import PeerBulkActions from '@/components/peers/PeerBulkActions.vue'
 import PeerTemplatesTab from '@/components/peers/PeerTemplatesTab.vue'
 import PeerCloneMoveDialog from '@/components/peers/PeerCloneMoveDialog.vue'
@@ -2281,6 +2284,7 @@ import { useToast } from '@/composables/useToast'
 const { showToast } = useToast()
 import { listTemplatesByInterface, listPeerTemplates } from '@/services/peerTemplatesApi'
 import overlayApi from '@/services/overlayApi'
+import { listExitPoints } from '@/services/unifiedVpnApi'
 import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork } from '@/services/overlayClientRoutingApi.js'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
@@ -2348,16 +2352,69 @@ watch(() => route.path, () => {
   const tab = getTabFromPath()
   if (tab !== activeTab.value) activeTab.value = tab as any
 })
-
 // Exit Points tab state
 const exitPointsViewMode = ref<'table' | 'cards' | 'geo' | 'history'>('table')
 const exitPointSearch = ref('')
+
+// Unified exit list for the geo view — loaded once and kept in sync with filters.
+// Fetches all WG exits from /api/v1/vpn/exits (unified shape) so UnifiedGeoGraph
+// receives exactly the same data format as /vpn/unified/exits.
+const wgUnifiedExitsRaw = ref<any[]>([])
+const wgUnifiedExitsLoading = ref(false)
+const loadWgUnifiedExits = async () => {
+  if (wgUnifiedExitsLoading.value) return
+  wgUnifiedExitsLoading.value = true
+  try {
+    const response = await listExitPoints({ protocol: 'wireguard', page_size: 1000 })
+    wgUnifiedExitsRaw.value = response.exits || []
+  } catch (e) {
+    console.warn('[PeersView] Failed to load WG unified exits for geo:', e)
+    wgUnifiedExitsRaw.value = []
+  } finally {
+    wgUnifiedExitsLoading.value = false
+  }
+}
+// Client-side filter applied on top of the raw list — mirrors exitPointsFilters + exitPointSearch
+// so the geo map reacts to the same controls as the table/cards views.
+const wgUnifiedExits = computed(() => {
+  let data = wgUnifiedExitsRaw.value
+  if (exitPointsFilters.value.interface !== 'all') {
+    data = data.filter(e => e.interface_name === exitPointsFilters.value.interface)
+  }
+  if (exitPointsFilters.value.status !== 'all') {
+    if (exitPointsFilters.value.status === 'connected') {
+      data = data.filter(e => e.is_connected)
+    } else if (exitPointsFilters.value.status === 'disconnected') {
+      data = data.filter(e => !e.is_connected)
+    }
+  }
+  if (exitPointSearch.value) {
+    const q = exitPointSearch.value.toLowerCase()
+    data = data.filter(e =>
+      e.peer_name?.toLowerCase().includes(q) ||
+      e.country_code?.toLowerCase().includes(q) ||
+      e.provider_city?.toLowerCase().includes(q) ||
+      e.endpoint?.toLowerCase().includes(q)
+    )
+  }
+  return data
+})
 
 // Exit Points Filters
 const exitPointsFilters = ref({
   interface: 'all',
   status: 'all'
 })
+
+// Lazy-load unified exits when the user switches to the exitpoints geo view
+watch(
+  [activeTab, exitPointsViewMode],
+  ([tab, view]) => {
+    if (tab === 'exitpoints' && view === 'geo' && wgUnifiedExitsRaw.value.length === 0) {
+      loadWgUnifiedExits()
+    }
+  }
+)
 
 // Exit Points Sorting (default: peer_name ascending)
 const exitPointSortColumn = ref<string | null>('latency_ms')
@@ -4582,6 +4639,11 @@ onMounted(async () => {
   const actionParam = route.query.action as string
   if (actionParam === 'add') {
     openAddModal()
+  }
+
+  // Pre-load unified exits if the user landed directly on the exitpoints/geo view
+  if (activeTab.value === 'exitpoints' && exitPointsViewMode.value === 'geo') {
+    loadWgUnifiedExits()
   }
 
   // Start auto-refresh interval

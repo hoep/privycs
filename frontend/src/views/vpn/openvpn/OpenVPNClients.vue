@@ -1466,11 +1466,15 @@
               </div>
             </div>
           </div>
-          <!-- Exit Points Geo Graph -->
-          <OverlayExitPointsGeoGraph
+          <!-- Exit Points Geo Graph — uses UnifiedGeoGraph (same component as /vpn/unified/exits)
+               fed from the unified /api/v1/vpn/exits endpoint filtered to openvpn.
+               ovpnUnifiedExits mirrors exitPointSearch + exitPointStatusFilter
+               so the map reacts to the same controls as the table/cards views. -->
+          <UnifiedGeoGraph
+            mode="exits"
+            :exits="ovpnUnifiedExits"
             title="Exit Points Geographic Distribution"
-            subtitle="Global distribution of overlay exit points"
-            :exits="sortedExitPoints"
+            subtitle="Geographic distribution of OpenVPN overlay exit points - Click on a marker to edit"
             @exit-click="editExitPoint"
           />
         </div>
@@ -2345,6 +2349,7 @@ import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import OverlayExitPointsGeoGraph from '@/components/overlay/OverlayExitPointsGeoGraph.vue'
 import OpenVPNClientsGeoGraph from '@/components/openvpn/OpenVPNClientsGeoGraph.vue'
+import UnifiedGeoGraph from '@/components/unified/UnifiedGeoGraph.vue'
 import AddExitModal from '@/components/openvpn-overlay/AddExitModal.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import ClientTemplatesTab from '@/components/openvpn/ClientTemplatesTab.vue'
@@ -2355,6 +2360,7 @@ import { useToast } from '@/composables/useToast'
 import { useDialog } from '@/composables/useDialog'
 import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
 import { useGeolocation } from '@/composables/useGeolocation'
+import { listExitPoints } from '@/services/unifiedVpnApi'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 import { useMassDeleteStore } from '@/stores/massDelete'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
@@ -2498,6 +2504,54 @@ const exitPointPerPage = 20
 // Exit Points Search and Filters
 const exitPointSearch = ref('')
 const exitPointStatusFilter = ref('all')
+
+// Unified exit list for the geo view — fetched from /api/v1/vpn/exits filtered to
+// openvpn so UnifiedGeoGraph receives the same unified shape as /vpn/unified/exits.
+const ovpnUnifiedExitsRaw = ref([])
+const ovpnUnifiedExitsLoading = ref(false)
+const loadOvpnUnifiedExits = async () => {
+  if (ovpnUnifiedExitsLoading.value) return
+  ovpnUnifiedExitsLoading.value = true
+  try {
+    const response = await listExitPoints({ protocol: 'openvpn', page_size: 1000 })
+    ovpnUnifiedExitsRaw.value = response.exits || []
+  } catch (e) {
+    console.warn('[OpenVPNClients] Failed to load unified exits for geo:', e)
+    ovpnUnifiedExitsRaw.value = []
+  } finally {
+    ovpnUnifiedExitsLoading.value = false
+  }
+}
+// Client-side filtered list that mirrors exitPointSearch + exitPointStatusFilter
+// so the geo map reacts to the same controls as the table/cards views.
+const ovpnUnifiedExits = computed(() => {
+  let data = ovpnUnifiedExitsRaw.value
+  if (exitPointStatusFilter.value !== 'all') {
+    if (exitPointStatusFilter.value === 'active') {
+      data = data.filter(e => e.is_connected)
+    } else if (exitPointStatusFilter.value === 'inactive') {
+      data = data.filter(e => !e.is_connected)
+    }
+  }
+  if (exitPointSearch.value) {
+    const q = exitPointSearch.value.toLowerCase()
+    data = data.filter(e =>
+      e.peer_name?.toLowerCase().includes(q) ||
+      e.country_code?.toLowerCase().includes(q) ||
+      e.provider_city?.toLowerCase().includes(q) ||
+      e.endpoint?.toLowerCase().includes(q) ||
+      e.interface_name?.toLowerCase().includes(q)
+    )
+  }
+  return data
+})
+
+// Lazy-load unified exits when the geo tab becomes active
+watch(activeTab, (tab) => {
+  if (tab === 'geo' && ovpnUnifiedExitsRaw.value.length === 0) {
+    loadOvpnUnifiedExits()
+  }
+})
 
 // Exit Points History State (matching WireGuard)
 const exitPointHistory = ref([])
@@ -4564,7 +4618,19 @@ const exportHistoryToCSV = () => {
 }
 
 const editExitPoint = (exit) => {
-  editingExit.value = exit
+  // When called from UnifiedGeoGraph, the exit object is in unified shape
+  // (/api/v1/vpn/exits) which does not carry provider_id. Resolve it by
+  // matching against the already-loaded exitPoints list (old OVPN shape),
+  // which does have provider_id. Fall back to the raw exit when no match.
+  let resolvedExit = exit
+  if (!exit.provider_id && exitPoints.value.length > 0) {
+    const matched = exitPoints.value.find(e =>
+      String(e.id) === String(exit.id) ||
+      e.exit_name === exit.peer_name
+    )
+    if (matched) resolvedExit = matched
+  }
+  editingExit.value = resolvedExit
   showEditExitModal.value = true
 }
 
@@ -4713,6 +4779,11 @@ onMounted(async () => {
   await loadClients()
   await loadExitPoints()
   await loadAllTemplates() // Load templates for badge count
+
+  // Pre-load unified exits if the user landed directly on the geo tab
+  if (activeTab.value === 'geo') {
+    loadOvpnUnifiedExits()
+  }
 
   // Check for action query parameter to auto-open modals
   const actionParam = route.query.action

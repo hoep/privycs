@@ -4,7 +4,17 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.29 (2026-06-20) -- Current Release
+## v0.9.4.30 (2026-06-20) -- Current Release
+
+### Exit-point geo view consistency
+
+- The WireGuard (`/vpn/wireguard/peers` exitpoints/geo) and OpenVPN (`/vpn/openvpn/clients`
+  exit-points/geo) protocol-specific exit-point geo views now use the SAME UnifiedGeoGraph
+  component and data source as `/vpn/unified/exits`, so all three look and behave identically
+  (provider-hue fill, health ring, agent-located hubs, 1px lines) and react to their filters.
+  The OpenVPN exit-point geo (previously divergent/missing) is now present and consistent.
+
+## v0.9.4.29 (2026-06-20)
 
 ### Exit-point geo view
 
