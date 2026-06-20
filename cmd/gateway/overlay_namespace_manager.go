@@ -90,13 +90,22 @@ func (m *OverlayNamespaceManager) CreateNamespaceViaAgent(ctx context.Context, a
 
 // SetupRoutingViaAgent configures veth routing via agent
 // After routing is set up, triggers a debounced DNS sync to update CoreDNS bind IPs
-func (m *OverlayNamespaceManager) SetupRoutingViaAgent(ctx context.Context, agentID, peerName string, peerID int, subnetIndex int, vpnEndpoint string) error {
-	_, err := m.sendAgentCommand(ctx, agentID, "overlay_namespace_setup_routing", map[string]interface{}{
+func (m *OverlayNamespaceManager) SetupRoutingViaAgent(ctx context.Context, agentID, peerName string, peerID int, subnetIndex int, vethSubnetCIDR string, vpnEndpoint string) error {
+	args := map[string]interface{}{
 		"peer_name":    peerName,
 		"peer_id":      peerID,
 		"subnet_index": subnetIndex,
 		"vpn_endpoint": vpnEndpoint,
-	})
+	}
+	// Single source of truth: send the Gateway-computed veth CIDR (from the agent's
+	// configured overlay network, persisted in wireguard_peers.overlay_veth_subnet) so the
+	// agent applies it verbatim instead of recomputing. The agent has no DB access; its
+	// local /28-centric math diverges from a configured /30. This matches the bulk
+	// autostart/auth-handler paths, which already send veth_subnet (49 exits stayed healed).
+	if vethSubnetCIDR != "" {
+		args["veth_subnet"] = vethSubnetCIDR
+	}
+	_, err := m.sendAgentCommand(ctx, agentID, "overlay_namespace_setup_routing", args)
 	if err != nil {
 		return fmt.Errorf("failed to setup routing for peer %s: %w", peerName, err)
 	}
@@ -253,9 +262,10 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 		logger.Debug("Allocated subnet %s (index: %d) for peer %s", subnet, subnetIndex, peerNameStr)
 	}
 
-	// Setup veth routing via agent
+	// Setup veth routing via agent. Pass the allocated CIDR (subnet) so the agent applies
+	// it verbatim; it falls back to the index only if allocation failed (subnet == "").
 	if endpointStr != "" {
-		if err := m.SetupRoutingViaAgent(ctx, agentID, peerNameStr, peerID, subnetIndex, endpointStr); err != nil {
+		if err := m.SetupRoutingViaAgent(ctx, agentID, peerNameStr, peerID, subnetIndex, subnet, endpointStr); err != nil {
 			logger.Error("Failed to setup veth routing: %v", err)
 			// Non-fatal - continue, but tunnel might not connect
 		}

@@ -197,7 +197,8 @@ func (w *WebSocketAgent) overlayNamespaceSetupRoutingCommand(args map[string]int
 	peerName, _ := args["peer_name"].(string)
 	peerID, _ := args["peer_id"].(float64)
 	vpnEndpoint, _ := args["vpn_endpoint"].(string)
-	subnetIndex, _ := args["subnet_index"].(float64) // Unique index for IP addressing
+	subnetIndex, _ := args["subnet_index"].(float64) // Unique index for IP addressing (legacy fallback)
+	vethSubnet, _ := args["veth_subnet"].(string)    // Gateway-computed CIDR (authoritative; agent must not recompute)
 
 	if peerName == "" {
 		return &CommandResult{Success: false, Error: "peer_name required"}
@@ -214,7 +215,7 @@ func (w *WebSocketAgent) overlayNamespaceSetupRoutingCommand(args map[string]int
 		subnetIdx = peerIDInt % 256
 	}
 
-	if err := w.setupVethRoutingByID(namespace, peerIDInt, subnetIdx, vpnEndpoint); err != nil {
+	if err := w.setupVethRoutingByID(namespace, peerIDInt, subnetIdx, vethSubnet, vpnEndpoint); err != nil {
 		return &CommandResult{Success: false, Error: fmt.Sprintf("setup routing failed: %v", err)}
 	}
 
@@ -229,18 +230,24 @@ func (w *WebSocketAgent) overlayNamespaceSetupRoutingCommand(args map[string]int
 	}
 }
 
-// setupVethRoutingByID configures IP addresses and routes for veth pair using peer ID
-func (w *WebSocketAgent) setupVethRoutingByID(namespace string, peerID int, subnetIndex int, vpnEndpoint string) error {
+// setupVethRoutingByID configures IP addresses and routes for veth pair using peer ID.
+// vethSubnetCIDR, when non-empty, is the Gateway-computed veth subnet (derived from the
+// agent's configured overlay network) and is the single source of truth: the agent has NO
+// DB access and MUST apply it verbatim instead of recomputing. Local computation is only a
+// fallback for legacy callers/Gateways that send no CIDR; that math is /28-centric and
+// diverges from a configured /30 (the US-AT-HOME desync).
+func (w *WebSocketAgent) setupVethRoutingByID(namespace string, peerID int, subnetIndex int, vethSubnetCIDR string, vpnEndpoint string) error {
 	veth0 := fmt.Sprintf("v0-%d", peerID)
 	veth1 := fmt.Sprintf("v1-%d", peerID)
 
-	// Use the encoded subnet index from gateway for unique subnet calculation
-	// If subnetIndex is 0 or too small, calculate from peerID (backwards compatibility)
 	var hostIPWithMask, nsIPWithMask, hostIPNoMask, subnet string
-	if subnetIndex >= 25600 { // Encoded index: 100*256 = 25600 is minimum valid value
-		// Use new encoded index format from gateway
+	switch {
+	case vethSubnetCIDR != "":
+		// Gateway-sent CIDR wins — apply verbatim, never recompute.
+		hostIPWithMask, nsIPWithMask, hostIPNoMask, subnet = parseSubnetToVethIPs(vethSubnetCIDR)
+	case subnetIndex >= 25600: // Encoded index: 100*256 = 25600 is minimum valid value
 		hostIPWithMask, nsIPWithMask, hostIPNoMask, subnet = CalculateVethSubnetFromIndex(subnetIndex)
-	} else {
+	default:
 		// Fallback: calculate from peerID for backwards compatibility
 		hostIPWithMask, nsIPWithMask, hostIPNoMask, subnet = CalculateVethSubnet(peerID)
 	}
@@ -717,7 +724,7 @@ func (w *WebSocketAgent) overlayNamespaceActivateCommand(args map[string]interfa
 		if subnetIdx == 0 {
 			subnetIdx = peerIDInt%250 + 1
 		}
-		_ = w.setupVethRoutingByID(namespace, peerIDInt, subnetIdx, vpnEndpoint)
+		_ = w.setupVethRoutingByID(namespace, peerIDInt, subnetIdx, vethSubnet, vpnEndpoint)
 
 		// Start WireGuard
 		if err := w.startWireGuardInNamespace(namespace, peerName); err != nil {

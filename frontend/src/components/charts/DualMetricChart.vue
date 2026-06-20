@@ -278,13 +278,12 @@ const chartOption = computed(() => {
         animationEasing: 'cubicOut'
       }
     ],
-    animationDuration: 300,
-    animationEasing: 'cubicOut',
-    // Real-time refreshes apply INSTANTLY (no per-update grow-from-zero / "jump" of
-    // the bars). The right-to-left "wander" comes purely from the data array
-    // shifting left as new points arrive, not from re-animating each bar. The
-    // initial render still animates (animationDuration above).
-    animationDurationUpdate: 0
+    // Animation fully OFF. The x-axis time labels change every refresh, so ECharts treats
+    // each update as a fresh render and replays the bar grow-from-zero ("jump"). That is the
+    // INITIAL animation, so animationDurationUpdate:0 alone did not stop it. With animation
+    // off, bars snap to their values and the chart simply scrolls right-to-left as the data
+    // array shifts.
+    animation: false
   }
 })
 

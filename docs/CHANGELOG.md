@@ -4,7 +4,24 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.33 (2026-06-20) -- Current Release
+## v0.9.4.34 (2026-06-20) -- Current Release
+
+### Fixes
+
+- Overlay exit points: fix a veth-subnet desync that left a freshly-created single exit point
+  unreachable (handshake never left the host) when the agent's configured veth prefix is not
+  /28. The single activation path sent only the subnet index and let the agent recompute the
+  CIDR with a /28-centric formula, which diverged from the Gateway's /30 allocation (the
+  endpoint route then pointed at a dead gateway). The Gateway now sends the allocated CIDR --
+  exactly as the bulk autostart/reconnect paths already do -- and the agent applies it verbatim
+  instead of recomputing. The agent has no DB access, so the Gateway/DB is the single source of
+  truth for the configured overlay network.
+- Dashboard system live-metrics chart: the CPU bars no longer replay the grow-from-zero
+  animation on every refresh (the "jump"). The x-axis time labels change each refresh, so
+  ECharts treated every update as an initial render; animation is now disabled so the bars snap
+  to their values and the chart scrolls purely from the data shifting.
+
+## v0.9.4.33 (2026-06-20)
 
 ### Exit-point geo view
 

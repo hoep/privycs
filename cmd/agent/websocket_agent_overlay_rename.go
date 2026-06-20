@@ -194,7 +194,9 @@ func (w *WebSocketAgent) executeOverlayRename(
 	subnetIndex := calculateSubnetIndexFromPeerID(peerID)
 	logger.Info("Recreating veth pair for namespace %s (peerID=%d, subnetIndex=%d, endpoint=%s)",
 		newNamespace, peerID, subnetIndex, vpnEndpoint)
-	if err := w.setupVethRoutingByID(newNamespace, peerID, subnetIndex, vpnEndpoint); err != nil {
+	// Rename has no Gateway-sent CIDR available here; pass "" so the existing
+	// peerID-based fallback keeps the prior behavior for this rare path.
+	if err := w.setupVethRoutingByID(newNamespace, peerID, subnetIndex, "", vpnEndpoint); err != nil {
 		logger.Error("Failed to setup veth routing: %v", err)
 		// Non-fatal - continue but log warning
 	}
