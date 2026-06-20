@@ -13,12 +13,7 @@
           <i v-for="entry in providerColorEntries" :key="entry.name" :style="{ color: entry.color }">
             <span class="sw"></span> {{ entry.name }}
           </i>
-          <span class="lsep"></span>
         </template>
-        <!-- Health section -->
-        <i :style="{ color: statusColors.healthy }"><span class="sw"></span> Healthy</i>
-        <i :style="{ color: statusColors.unhealthy }"><span class="sw"></span> Degraded</i>
-        <i :style="{ color: statusColors.inactive }"><span class="sw"></span> Offline</i>
       </div>
     </div>
 
@@ -40,6 +35,14 @@
       <!-- Chart -->
       <div v-show="!loading && !error" ref="chartRef" class="geo-chart"></div>
       <span class="maphud bl">PROJ · GEO · ECHARTS</span>
+      <!-- Health legend — bottom-centered over the map, same baseline as the hud label -->
+      <div class="maphud health-legend-bc">
+        <span class="hl-item" :style="{ color: statusColors.healthy }"><span class="hl-sw"></span>Healthy</span>
+        <span class="hl-sep"></span>
+        <span class="hl-item" :style="{ color: statusColors.unhealthy }"><span class="hl-sw"></span>Degraded</span>
+        <span class="hl-sep"></span>
+        <span class="hl-item" :style="{ color: statusColors.inactive }"><span class="hl-sw"></span>Offline</span>
+      </div>
     </div>
 
     <!-- Multi-exit selection menu — rendered as a fixed overlay, positioned at
@@ -1313,6 +1316,21 @@ onUnmounted(() => {
   pointer-events: none;
 }
 .maphud.bl { left: 18px; bottom: 14px; }
+.maphud.health-legend-bc {
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .06em;
+  white-space: nowrap;
+}
+.hl-item { display: inline-flex; align-items: center; gap: 5px; }
+.hl-sw { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; flex-shrink: 0; }
+.hl-sep { display: inline-block; width: 1px; height: 12px; background: var(--line); flex-shrink: 0; }
 
 .geo-state {
   display: flex;

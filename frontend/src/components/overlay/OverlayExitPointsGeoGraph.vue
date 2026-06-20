@@ -7,21 +7,9 @@
           <h3 class="text-lg font-semibold text-text">{{ title }}</h3>
           <p v-if="subtitle" class="mt-1 text-sm text-text-secondary">{{ subtitle }}</p>
         </div>
-        <!-- Legend -->
-        <div class="flex flex-wrap gap-3">
+        <!-- Legend — provider interface entry only; health legend lives bottom-centered on the map -->
+        <div v-if="providerNodes.length > 0" class="flex flex-wrap gap-3">
           <div class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-tertiary">
-            <span class="w-3 h-3 rounded-full flex-shrink-0 bg-success-500"></span>
-            <span class="text-xs font-medium text-text">Active (Healthy)</span>
-          </div>
-          <div class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-tertiary">
-            <span class="w-3 h-3 rounded-full flex-shrink-0 bg-warning-500"></span>
-            <span class="text-xs font-medium text-text">Active (Degraded)</span>
-          </div>
-          <div class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-tertiary">
-            <span class="w-3 h-3 rounded-full flex-shrink-0 bg-text-tertiary"></span>
-            <span class="text-xs font-medium text-text">Inactive</span>
-          </div>
-          <div v-if="providerNodes.length > 0" class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-tertiary">
             <span class="w-3 h-3 rounded-full flex-shrink-0 bg-info-500"></span>
             <span class="text-xs font-medium text-text">Provider Interface</span>
           </div>
@@ -58,7 +46,17 @@
     </div>
 
     <!-- Chart -->
-    <div v-show="!loading && !error && exitPoints.length > 0" ref="chartRef" class="w-full max-w-full p-4 overflow-hidden" style="height: 70vh; min-height: 500px;"></div>
+    <div v-show="!loading && !error && exitPoints.length > 0" style="position:relative">
+      <div ref="chartRef" class="w-full max-w-full p-4 overflow-hidden" style="height: 70vh; min-height: 500px;"></div>
+      <!-- Health legend — bottom-centered over the map, same baseline as UnifiedGeoGraph hud -->
+      <div class="ovl-health-legend">
+        <span class="ovl-hl-item" :style="{ color: statusColors.healthy }"><span class="ovl-hl-sw"></span>Healthy</span>
+        <span class="ovl-hl-sep"></span>
+        <span class="ovl-hl-item" :style="{ color: statusColors.degraded }"><span class="ovl-hl-sw"></span>Degraded</span>
+        <span class="ovl-hl-sep"></span>
+        <span class="ovl-hl-item" :style="{ color: statusColors.inactive }"><span class="ovl-hl-sw"></span>Offline</span>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -1170,3 +1168,41 @@ onUnmounted(() => {
   }
 })
 </script>
+
+<style scoped>
+/* Bottom-centered health legend overlay — sits at the same vertical level as
+   the UnifiedGeoGraph "PROJ · GEO · ECHARTS" hud label. */
+.ovl-health-legend {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11px;
+  letter-spacing: .06em;
+  color: var(--fg-4, #9ca3af);
+  z-index: 2;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.ovl-hl-item { display: inline-flex; align-items: center; gap: 5px; }
+.ovl-hl-sw {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+  flex-shrink: 0;
+}
+.ovl-hl-sep {
+  display: inline-block;
+  width: 1px;
+  height: 12px;
+  background: var(--line, rgba(150,150,150,.3));
+  flex-shrink: 0;
+}
+</style>

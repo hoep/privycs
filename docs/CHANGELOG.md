@@ -4,7 +4,16 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.32 (2026-06-20) -- Current Release
+## v0.9.4.33 (2026-06-20) -- Current Release
+
+### Exit-point geo view
+
+- The Healthy / Degraded / Offline health legend moved from the top header to a bottom-centered
+  position over the map (on the baseline of the PROJ·GEO·ECHARTS label). The provider legend
+  stays in the header. Applied to all geo views that carry the legend (unified, OpenVPN overlay,
+  WireGuard peers).
+
+## v0.9.4.32 (2026-06-20)
 
 ### Exit-point geo view
 
