@@ -217,7 +217,9 @@ func (r *MetricsSQL) GetOpenVPNExitStatsRow(ctx context.Context) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT
 			COALESCE(COUNT(*), 0) as total,
-			COALESCE(SUM(CASE WHEN network_namespace IS NOT NULL AND network_namespace != '' THEN 1 ELSE 0 END), 0) as connected,
+			-- "connected" = tunnel up AND healthy; an offline exit still has a
+			-- namespace, so network_namespace alone would over-count it.
+			COALESCE(SUM(CASE WHEN health_status = 'healthy' THEN 1 ELSE 0 END), 0) as connected,
 			COALESCE(SUM(CASE WHEN health_status = 'healthy' THEN 1 ELSE 0 END), 0) as healthy
 		FROM openvpn_overlay_exits
 	`)
@@ -433,15 +435,15 @@ func (r *MetricsSQL) GetAgentStatusBreakdownRows(ctx context.Context) (*sql.Rows
 				  AND wi.agent_id IN (SELECT agent_id FROM active_agents)
 				GROUP BY wi.agent_id
 				UNION ALL
-				-- WG overlay exits: live = network_namespace set (is_connected is NOT
-				-- maintained for overlay-provider peers, so it stays false even while
-				-- the exit handshakes). Mirrors the OpenVPN/IPSec exit branches below
-				-- so exits are counted consistently everywhere.
+				-- WG overlay exits count when up AND healthy (health_status). NOT
+				-- is_connected (the agent doesn't maintain it for overlay peers, so it
+				-- stays false even while the exit handshakes) and NOT network_namespace
+				-- alone (an offline exit still has a namespace -> would over-count).
 				SELECT wi.agent_id, COUNT(*) as cnt
 				FROM wireguard_peers wp
 				JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
 				WHERE wi.interface_role = 'overlay_providers'
-				  AND wp.network_namespace IS NOT NULL AND wp.network_namespace != ''
+				  AND wp.health_status = 'healthy'
 				  AND wi.agent_id IN (SELECT agent_id FROM active_agents)
 				GROUP BY wi.agent_id
 				UNION ALL
@@ -455,7 +457,7 @@ func (r *MetricsSQL) GetAgentStatusBreakdownRows(ctx context.Context) (*sql.Rows
 				SELECT oop.agent_id, COUNT(*) as cnt
 				FROM openvpn_overlay_exits ooe
 				JOIN openvpn_overlay_providers oop ON ooe.provider_id = oop.id
-				WHERE ooe.network_namespace IS NOT NULL AND ooe.network_namespace != ''
+				WHERE ooe.health_status = 'healthy'
 				  AND oop.agent_id IN (SELECT agent_id FROM active_agents)
 				GROUP BY oop.agent_id
 				UNION ALL
@@ -469,7 +471,7 @@ func (r *MetricsSQL) GetAgentStatusBreakdownRows(ctx context.Context) (*sql.Rows
 				SELECT iop.agent_id, COUNT(*) as cnt
 				FROM ipsec_overlay_exits ioe
 				JOIN ipsec_overlay_providers iop ON ioe.provider_id = iop.id
-				WHERE ioe.network_namespace IS NOT NULL AND ioe.network_namespace != ''
+				WHERE ioe.health_status = 'healthy'
 				  AND iop.agent_id IN (SELECT agent_id FROM active_agents)
 				GROUP BY iop.agent_id
 			) sub

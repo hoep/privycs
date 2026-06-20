@@ -4,7 +4,17 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.25 (2026-06-20) -- Current Release
+## v0.9.4.26 (2026-06-20) -- Current Release
+
+### Exit point count consistency (follow-up)
+
+- The overlay-exit "connected" counts on the dashboard and /sites VPN Tunnels cards now use
+  health_status = 'healthy' (an exit is connected when its tunnel is up AND healthy). The
+  previous predicate (network_namespace) counted offline exits -- which still have a namespace
+  -- as connected, so the cards showed e.g. 209/209 while four exits were offline. All count
+  surfaces now agree with the exits view (230/234).
+
+## v0.9.4.25 (2026-06-20)
 
 ### VPN exit points -- creation, isolation, and counting
 
