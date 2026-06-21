@@ -18,6 +18,9 @@ type WebsocketAuthRepository interface {
 	// UpsertAgentCapabilities writes awg_capable/is_container/local_subnets
 	// on agent_configurations at auth time (4 values variadic).
 	UpsertAgentCapabilities(ctx context.Context, args ...interface{}) error
+	// UpsertAgentDNSCapabilities writes dns_routing_capable/coredns_installed
+	// on agent_configurations at auth time (DNS-stack capability reporting).
+	UpsertAgentDNSCapabilities(ctx context.Context, agentID string, dnsRoutingCapable, coreDNSInstalled bool) error
 	// GetAgentSystemConfigRow returns the agent's interval + overlay + DNS
 	// config (all COALESCE-defaulted) for the system_config push (Pattern-D).
 	GetAgentSystemConfigRow(ctx context.Context, agentID string) *sql.Row

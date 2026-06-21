@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -83,6 +84,12 @@ func (g *Gateway) PushDNSConfigToAgent(agentID string) error {
 		globalDomainSuffixes = []string{globalDomainSuffix}
 	}
 
+	// Merged, precedence-resolved custom DNS records pulled from this agent's
+	// AdGuard Home / Pi-hole sync sources (see dns_sync_worker.go). The agent
+	// writes these into its dnsmasq config. Domain-routing-covered domains are
+	// already excluded by the repository (domain-routing wins).
+	customDNSRecords := g.getCustomDNSRecordsForSync(ctx, agentID)
+
 	// Build the sync message as GatewayMessage
 	syncMsg := GatewayMessage{
 		Type:      MessageTypeDNSConfigSync,
@@ -107,6 +114,7 @@ func (g *Gateway) PushDNSConfigToAgent(agentID string) error {
 			"global_domain_suffix":    globalDomainSuffix,
 			"global_domain_suffixes":  globalDomainSuffixes,
 			"global_internal_records": globalInternalRecords,
+			"custom_dns_records":      customDNSRecords,
 		},
 	}
 
@@ -277,6 +285,32 @@ func (g *Gateway) broadcastDNSMetricsUpdate(agentID string, metrics *DNSMetrics)
 // =============================================================================
 // HELPER FUNCTIONS
 // =============================================================================
+
+// getCustomDNSRecordsForSync returns the merged, precedence-resolved custom DNS
+// record set for an agent, in the shared dns_config_sync contract shape
+// ([{domain,type,value,is_wildcard}]). Always returns a non-nil slice so the
+// JSON field serializes as [] rather than null. A repository error is logged
+// and treated as "no custom records" so it never blocks the DNS config push.
+func (g *Gateway) getCustomDNSRecordsForSync(ctx context.Context, agentID string) []map[string]interface{} {
+	out := make([]map[string]interface{}, 0)
+
+	repo := repository.NewDNSSyncRepository(g.dbManager.GetDB())
+	records, err := repo.ListMergedRecordsForAgent(ctx, agentID)
+	if err != nil {
+		logger.Warning("Failed to load custom DNS records for agent %s: %v", agentID, err)
+		return out
+	}
+
+	for _, rec := range records {
+		out = append(out, map[string]interface{}{
+			"domain":      rec.Domain,
+			"type":        rec.RecordType,
+			"value":       rec.Value,
+			"is_wildcard": rec.IsWildcard,
+		})
+	}
+	return out
+}
 
 // getConfigIDForAgent retrieves the config ID for an agent (for audit logging)
 func getConfigIDForAgent(ctx context.Context, repo *DNSRepository, agentID string) *int {

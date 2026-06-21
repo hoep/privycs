@@ -109,6 +109,16 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 	// to DoH/DoQ on the upstream DNS (e.g. AdGuard), bypassing VPN DNS entirely.
 	w.ensureDNSResolverDiscoveryBlocked()
 
+	// Apply the merged, precedence-resolved custom DNS records the Gateway sent
+	// in this sync. Rendered into /etc/dnsmasq.d/03-custom-records.conf and
+	// reloaded only when changed. Only meaningful when dnsmasq is present; an
+	// absent/empty set clears the file idempotently.
+	if isDnsmasqPresent() {
+		if err := writeCustomDNSRecords(config.CustomDNSRecords); err != nil {
+			logger.Warning("Failed to write custom DNS records: %v", err)
+		}
+	}
+
 	// Write dnsmasq forwarding rules for internal domain suffixes -> CoreDNS
 	suffixes := config.GlobalDomainSuffixes
 	if len(suffixes) == 0 && config.GlobalDomainSuffix != "" {

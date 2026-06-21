@@ -149,6 +149,11 @@ func (w *WebSocketAgent) heartbeatSender() {
 					Timestamp: time.Now(),
 					Data: map[string]interface{}{
 						"status": "alive",
+						// DNS stack capability flags, refreshed live each
+						// heartbeat so the gateway sees deploy_dns_stack results
+						// reflected without waiting for a reconnect/re-auth.
+						"dns_routing_capable": isDnsmasqPresent(),
+						"coredns_installed":   isCoreDNSPresent(),
 					},
 				}
 				if err := w.sendMessage(msg); err != nil {

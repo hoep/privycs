@@ -185,6 +185,19 @@ func (w *WebSocketAgent) connect() error {
 	// Start hourly updates summary collector for dashboard card
 	go w.startUpdatesSummaryCollector()
 
+	// SECURITY (open-resolver prevention) -- runs on EVERY (re)connect: if a DNS resolver
+	// (dnsmasq or CoreDNS) is present on this host, ensure the DNS firewall rules are in
+	// place so port 53 is never reachable from the public IP (IPv4 + IPv6). This does NOT
+	// depend on the Gateway pushing a dns_config_sync, so an agent that reconnects without
+	// any DNS config push still gets its firewall verified/repaired. ensureDNSFirewallProtection
+	// is per-rule idempotent, so a partial state (e.g. IPv6 rules that failed to apply at an
+	// earlier boot) is healed here, and hosts without a resolver are left untouched.
+	go func() {
+		if isDnsmasqPresent() || isCoreDNSPresent() {
+			w.ensureDNSFirewallProtection()
+		}
+	}()
+
 	logger.Info("DEBUG: connect() COMPLETED successfully")
 	return nil
 }
@@ -218,6 +231,14 @@ func (w *WebSocketAgent) authenticate() error {
 			"awg_capable":   awgCap.Capable(),
 			"is_container":  detectIsContainer(),
 			"local_subnets": localSubnets,
+			// Deployable DNS stack capability flags. dns_routing_capable is
+			// true iff the dnsmasq binary is present (the agent can only
+			// intercept/route VPN DNS through dnsmasq). coredns_installed is
+			// true iff the CoreDNS binary AND its systemd service are active.
+			// The gateway uses these to decide whether to offer/trigger the
+			// deploy_dns_stack command for this agent.
+			"dns_routing_capable": isDnsmasqPresent(),
+			"coredns_installed":   isCoreDNSPresent(),
 			// Pinned gateway-signing pubkey this agent was built with
 			// (empty if legacy build without ldflag embed). Lets the
 			// gateway log a Warning on drift BEFORE the first failed

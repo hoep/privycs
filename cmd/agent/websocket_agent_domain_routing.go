@@ -2028,9 +2028,8 @@ func (w *WebSocketAgent) installDnsmasq() error {
 		upstreamServers = []string{"1.1.1.1", "8.8.8.8"}
 	}
 
-	installCmd := execCommand("apt-get", "install", "-y", "-qq", "dnsmasq")
-	if output, err := installCmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("apt-get install dnsmasq failed: %v (%s)", err, strings.TrimSpace(string(output)))
+	if err := ensureDnsmasqInstalled(); err != nil {
+		return err
 	}
 
 	var config strings.Builder
@@ -2378,14 +2377,12 @@ func (w *WebSocketAgent) getIPSecOutDevice() string {
 //   - ACCEPT port 53 from 10.0.0.0/8 (all VPN client subnets)
 //   - DROP port 53 from everything else (block external abuse)
 func (w *WebSocketAgent) ensureDNSFirewallProtection() {
-	// Check if the DROP rule already exists (idempotent)
-	checkCmd := execCommand("iptables", "-C", "INPUT", "-p", "udp", "--dport", "53", "-j", "DROP")
-	if checkCmd.Run() == nil {
-		logger.Debug("DNS firewall iptables rules already in place")
-		return
-	}
-
-	logger.Info("Setting up DNS firewall iptables rules (blocking external DNS, IPv4+IPv6)")
+	// Ensure EVERY rule individually via the per-rule -C checks below. Do NOT early-return
+	// when one rule (e.g. the UDP DROP) already exists: an agent left in a PARTIAL state --
+	// UDP DROP present but the TCP DROP missing -- would otherwise keep TCP/53 reachable on
+	// the public IP forever (the exact gap found on a production agent). Each add is guarded
+	// by -C, so re-running every reconnect is cheap and adds only what is missing.
+	logger.Debug("Ensuring DNS firewall iptables rules (block external DNS on :53, IPv4+IPv6)")
 
 	type rule struct {
 		proto  string
@@ -2420,8 +2417,15 @@ func (w *WebSocketAgent) ensureDNSFirewallProtection() {
 			args = append(args, "-s", r.source)
 		}
 		args = append(args, "-j", r.action)
-		cmd := execCommand(args[0], args[1:]...)
-		_ = cmd.Run() // ignore errors (IPv6 may not be configured)
+		// Idempotent: skip if the rule already exists (avoids duplicate inserts now that
+		// the function runs every call instead of early-returning).
+		checkArgs := make([]string, len(args))
+		copy(checkArgs, args)
+		checkArgs[1] = "-C"
+		if execCommand(checkArgs[0], checkArgs[1:]...).Run() == nil {
+			continue
+		}
+		_ = execCommand(args[0], args[1:]...).Run() // ignore errors (IPv6 may not be configured)
 	}
 
 	for _, r := range rules {

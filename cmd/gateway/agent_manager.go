@@ -280,10 +280,10 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 		// disables the "DPI Bypass Mode (AmneziaWG)" toggle for agents whose
 		// host has no AmneziaWG kernel module loaded.
 		var dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary sql.NullString
-		var awgCapable, isContainer sql.NullBool
+		var awgCapable, isContainer, dnsRoutingCapable, coreDNSInstalled sql.NullBool
 		var err error
 		if db != nil {
-			err = repository.NewAgentSQL(db).GetAgentDNSAndCapabilityRow(context.Background(), agentID).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary, &awgCapable, &isContainer)
+			err = repository.NewAgentSQL(db).GetAgentDNSAndCapabilityRow(context.Background(), agentID).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary, &awgCapable, &isContainer, &dnsRoutingCapable, &coreDNSInstalled)
 		}
 
 		// Build DNS servers string (comma-separated)
@@ -311,6 +311,18 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 			isContainerVal = isContainer.Bool
 		}
 
+		// dns_routing_capable / coredns_installed default false when the row is
+		// missing or the column is NULL. The frontend uses dns_routing_capable
+		// to filter valid copy-to-agent / deploy-stack targets.
+		dnsRoutingCapableVal := false
+		if err == nil && dnsRoutingCapable.Valid {
+			dnsRoutingCapableVal = dnsRoutingCapable.Bool
+		}
+		coreDNSInstalledVal := false
+		if err == nil && coreDNSInstalled.Valid {
+			coreDNSInstalledVal = coreDNSInstalled.Bool
+		}
+
 		// Determine connection status
 		status := "disconnected"
 		if agent.Authenticated {
@@ -318,21 +330,23 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 		}
 
 		agents = append(agents, map[string]interface{}{
-			"id":              agent.ID,
-			"location":        agent.Location,
-			"connected_at":    agent.ConnectedAt,
-			"last_heartbeat":  agent.LastHeartbeat,
-			"authenticated":   agent.Authenticated,
-			"remote_addr":     agent.RemoteAddr,
-			"is_system_agent": agent.IsSystemAgent,
-			"deployment_mode": agent.DeploymentMode,
-			"hostname":        agent.Hostname,
-			"version":         agent.Version,
-			"build_number":    agent.BuildNumber,
-			"status":          status,
-			"dns_servers":     dnsServers,
-			"awg_capable":     awgCapableVal,
-			"is_container":    isContainerVal,
+			"id":                  agent.ID,
+			"location":            agent.Location,
+			"connected_at":        agent.ConnectedAt,
+			"last_heartbeat":      agent.LastHeartbeat,
+			"authenticated":       agent.Authenticated,
+			"remote_addr":         agent.RemoteAddr,
+			"is_system_agent":     agent.IsSystemAgent,
+			"deployment_mode":     agent.DeploymentMode,
+			"hostname":            agent.Hostname,
+			"version":             agent.Version,
+			"build_number":        agent.BuildNumber,
+			"status":              status,
+			"dns_servers":         dnsServers,
+			"awg_capable":         awgCapableVal,
+			"is_container":        isContainerVal,
+			"dns_routing_capable": dnsRoutingCapableVal,
+			"coredns_installed":   coreDNSInstalledVal,
 		})
 	}
 	// Returning connected agents

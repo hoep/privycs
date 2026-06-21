@@ -48,6 +48,15 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 	// WireGuard/AmneziaWG kernel-module install option on containers.
 	isContainer, _ := msg.Data["is_container"].(bool)
 
+	// DNS-stack capability — agent reports whether the host can run the
+	// domain-routing DNS stack (dnsmasq + ipset + ip-rule) and whether the
+	// optional CoreDNS resolver is installed. Older agents send nothing and we
+	// conservatively store false. Persisted to
+	// agent_configurations.dns_routing_capable / coredns_installed so the
+	// frontend can filter valid copy-to-agent / deploy-stack targets.
+	dnsRoutingCapable, _ := msg.Data["dns_routing_capable"].(bool)
+	coreDNSInstalled, _ := msg.Data["coredns_installed"].(bool)
+
 	// Local subnet list — non-VPN physical interface CIDRs the agent runs
 	// on. validateSubnetNotLocalForAgent uses this list to reject a VPN
 	// create whose tunnel range would collide with a physical interface
@@ -101,10 +110,19 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 		if subnetsJSON == nil {
 			subnetsJSON = []byte("[]")
 		}
-		dbErr := repository.NewWebsocketAuthSQL(g.dbManager.GetDB()).UpsertAgentCapabilities(context.Background(),
+		authSQL := repository.NewWebsocketAuthSQL(g.dbManager.GetDB())
+		dbErr := authSQL.UpsertAgentCapabilities(context.Background(),
 			agentID, awgCapable, isContainer, string(subnetsJSON))
 		if dbErr != nil {
 			logger.Warning("Failed to persist agent capability/subnets for %s: %v", agentID, dbErr)
+		}
+
+		// DNS-stack capability flags (separate upsert so the awg/is_container/
+		// subnets query above stays byte-identical). Runs after it so the
+		// agent_configurations row already exists for the ON CONFLICT update.
+		if dnsErr := authSQL.UpsertAgentDNSCapabilities(context.Background(),
+			agentID, dnsRoutingCapable, coreDNSInstalled); dnsErr != nil {
+			logger.Warning("Failed to persist agent DNS capability for %s: %v", agentID, dnsErr)
 		}
 	}
 

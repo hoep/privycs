@@ -123,12 +123,46 @@
                 <div class="ph">
                   <div>
                     <h3>Routing Rules</h3>
-                    <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ groups.length }} routing rule(s)</div>
+                    <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ filteredGroups.length }} routing rule(s)</div>
+                  </div>
+                  <!-- Agent filter (real agents only) -->
+                  <div class="ph-filter">
+                    <Menu as="div" class="relative">
+                      <MenuButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="min-width:200px;padding-right:36px">
+                        <span :class="agentFilter ? '' : 'text-text-secondary'">{{ agentFilter || 'All agents' }}</span>
+                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3"><ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" /></span>
+                      </MenuButton>
+                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                        <MenuItems class="absolute right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-right dx-menu">
+                          <MenuItem v-slot="{ active }">
+                            <button @click="agentFilter = ''" :class="[{ active }, agentFilter === '' ? 'font-semibold' : '']">All agents</button>
+                          </MenuItem>
+                          <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
+                            <button @click="agentFilter = agent.id" :class="[{ active }, agentFilter === agent.id ? 'font-semibold' : '']">
+                              {{ agent.id }}
+                            </button>
+                          </MenuItem>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
+                  </div>
+                </div>
+
+                <!-- Bulk action bar (shown when >=1 row selected) -->
+                <div v-if="selectedGroupCount > 0" class="bulkbar">
+                  <span class="bulkcount">{{ selectedGroupCount }} selected</span>
+                  <div class="bulkacts">
+                    <button @click="openBulkCopyModal()" class="btn btn-sm btn-primary">
+                      <DocumentDuplicateIcon aria-hidden="true" />
+                      Copy to agent
+                    </button>
+                    <button @click="clearGroupSelection()" class="btn btn-sm btn-ghost">Clear</button>
                   </div>
                 </div>
                 <div class="overflow-x-auto">
                   <table class="tbl" style="table-layout:fixed;width:100%">
                     <colgroup>
+                      <col style="width:38px" />
                       <col style="width:40px" />
                       <col style="width:17%" />
                       <col style="width:12%" />
@@ -140,6 +174,15 @@
                     </colgroup>
                     <thead>
                       <tr>
+                        <th style="text-align:center">
+                          <input
+                            type="checkbox"
+                            class="rowcheck"
+                            :checked="allFilteredSelected"
+                            @change="toggleSelectAllFiltered()"
+                            title="Select all (filtered)"
+                          />
+                        </th>
                         <th></th>
                         <th>
                           <button @click="sortBy('name')" class="sorthead">
@@ -189,6 +232,15 @@
                       <template v-for="group in paginatedGroups" :key="group.id">
                         <!-- Main Row -->
                         <tr>
+                          <td style="text-align:center">
+                            <input
+                              type="checkbox"
+                              class="rowcheck"
+                              :checked="isGroupSelected(group.id)"
+                              @change="toggleGroupSelected(group.id)"
+                              :title="`Select ${group.group_name}`"
+                            />
+                          </td>
                           <td>
                             <button class="exptog" @click="toggleExpand(group.id)">
                               <ChevronRightIcon :class="['transition-transform', expandedGroups[group.id] ? 'rotate-90' : '']" />
@@ -264,6 +316,13 @@
                                   <ArrowPathIcon />
                                 </button>
                               </AppTooltip>
+                              <!-- Only shown for synced copies (carry a source_group_id). -->
+                              <AppTooltip v-if="group.source_group_id" text="Sync learned IPs from source">
+                                <button @click="syncLearnedForGroup(group)" :disabled="syncingLearnedGroupId === group.id" title="Sync learned IPs">
+                                  <CloudArrowDownIcon v-if="syncingLearnedGroupId !== group.id" />
+                                  <ArrowPathIcon v-else class="animate-spin" />
+                                </button>
+                              </AppTooltip>
                               <AppTooltip text="Test routing rules">
                                 <button @click="runTestGroup(group)" :disabled="testingGroupId === group.id" title="Test">
                                   <BeakerIcon v-if="testingGroupId !== group.id" />
@@ -286,7 +345,7 @@
 
                         <!-- Expanded Row: Domain List -->
                         <tr v-if="expandedGroups[group.id]">
-                          <td colspan="8" style="background:var(--surface-2)">
+                          <td colspan="9" style="background:var(--surface-2)">
                             <div class="ml-7">
                               <div class="flex flex-wrap gap-1.5 mb-2">
                                 <span v-for="rule in (group.rules || [])" :key="rule.id" class="inline-flex items-center gap-x-1 rounded-full bg-background px-2.5 py-1 text-xs font-mono text-text ring-1 ring-inset ring-border group/chip">
@@ -823,8 +882,9 @@
                   <div class="flex items-start justify-between">
                     <div>
                       <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ DOMAIN ROUTING ]</div>
-                      <DialogTitle class="text-lg font-semibold text-text">Copy Routing Rule to Agent</DialogTitle>
-                      <p class="mt-1 text-sm" style="color:var(--fg-3)">Duplicate <span class="font-semibold text-text">{{ copyForm.sourceGroupName }}</span> onto another agent and pick the VPN exit valid on that agent.</p>
+                      <DialogTitle class="text-lg font-semibold text-text">{{ copyMode === 'bulk' ? 'Copy Routing Rules to Agent' : 'Copy Routing Rule to Agent' }}</DialogTitle>
+                      <p v-if="copyMode === 'bulk'" class="mt-1 text-sm" style="color:var(--fg-3)">Duplicate the <span class="font-semibold text-text">{{ selectedGroupCount }}</span> selected rule(s) onto another agent and pick the VPN exit valid on that agent.</p>
+                      <p v-else class="mt-1 text-sm" style="color:var(--fg-3)">Duplicate <span class="font-semibold text-text">{{ copyForm.sourceGroupName }}</span> onto another agent and pick the VPN exit valid on that agent.</p>
                     </div>
                     <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @click="showCopyModal = false">
                       <XMarkIcon class="h-6 w-6" />
@@ -851,6 +911,12 @@
                         </MenuItems>
                       </transition>
                     </Menu>
+                    <!-- DNS-capability hint: agents without the deployed DNS
+                         stack can't run domain routing, so they're hidden. -->
+                    <p v-if="copyTargetAgentsExcludedForDns > 0" class="mt-1.5 text-xs flex items-start gap-1.5" style="color:var(--fg-3)">
+                      <ExclamationTriangleIcon class="h-4 w-4 flex-shrink-0 mt-px" style="color:var(--warn-fg)" />
+                      <span>{{ copyTargetAgentsExcludedForDns }} agent(s) hidden — they lack the DNS stack required for domain routing. Deploy the DNS stack from the site's DNS settings to enable them.</span>
+                    </p>
                   </div>
 
                   <!-- Route Target -->
@@ -887,6 +953,23 @@
                         </transition>
                       </Menu>
                     </div>
+                  </div>
+
+                  <!-- Keep learned IPs in sync -->
+                  <div class="lf">
+                    <label class="flex items-start gap-3 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        v-model="copyForm.keepSynced"
+                        class="mt-0.5 h-4 w-4 rounded border-border text-[color:var(--teal)] focus:ring-[var(--teal)]"
+                      />
+                      <span>
+                        <span class="text-sm font-medium text-text">Keep learned IPs in sync</span>
+                        <span class="block text-xs mt-0.5" style="color:var(--fg-3)">
+                          Continuously merge IPs learned by the source rule into the copy. You can also trigger a manual sync later from the copied rule's actions.
+                        </span>
+                      </span>
+                    </label>
                   </div>
                 </div>
 
@@ -1038,7 +1121,8 @@ import {
   ChevronUpIcon,
   ChevronUpDownIcon,
   CircleStackIcon,
-  DocumentDuplicateIcon
+  DocumentDuplicateIcon,
+  CloudArrowDownIcon
 } from '@heroicons/vue/24/outline'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
@@ -1065,9 +1149,17 @@ const templates = ref([])
 const availableExits = ref([])    // for modal (filtered by selected agent)
 const allExitsMap = ref({})       // global lookup: "protocol:exit_id" -> exit object
 
+// Real (selectable) agents only — exclude the gateway-host pseudo-agent
+// (`privycs-system`, flagged via is_system_agent). It is not a real site and
+// must never appear in any agent selector here. `agents.value` itself is left
+// untouched (it may be used elsewhere, e.g. agentName() lookups).
+const realAgents = computed(() =>
+  (agents.value ?? []).filter(a => !a.is_system_agent)
+)
+
 // Alphabetical (case-insensitive) entity lists for the rule-editor dropdowns.
 const sortedAgents = computed(() =>
-  [...(agents.value ?? [])].sort((a, b) =>
+  [...realAgents.value].sort((a, b) =>
     String(a.id).localeCompare(String(b.id), undefined, { sensitivity: 'base', numeric: true }))
 )
 const sortedTemplatesForSelect = computed(() =>
@@ -1170,14 +1262,23 @@ const deleteTargetName = ref('')
 const showCopyModal = ref(false)
 const copying = ref(false)
 const copyTargetExits = ref([])   // exits available on the chosen target agent
+const copyMode = ref('single')    // 'single' (one row action) | 'bulk' (selected rows)
 const copyForm = ref({
   sourceGroupId: null,
   sourceGroupName: '',
   sourceAgentId: '',
   targetAgentId: '',
   exitProtocol: 'default',
-  exitSelection: ''
+  exitSelection: '',
+  keepSynced: false
 })
+
+// Bulk row-selection state (group ids). A reactive Set keeps membership
+// checks O(1); selectedGroupCount drives the bulk action bar visibility.
+const selectedGroupIds = ref(new Set())
+
+// Agent filter above the rules table. '' = All agents; otherwise an agent_id.
+const agentFilter = ref('')
 
 // ============================================================================
 // Computed
@@ -1200,8 +1301,22 @@ const canSaveRule = computed(() => {
 })
 
 // Agents the source group can be copied onto (exclude the source agent itself).
+// Only DNS-routing-capable agents are eligible: a domain-routing group needs
+// dnsmasq + ipset on the target, so an agent without the DNS stack deployed
+// (dns_routing_capable === false) can't run the copied rule and is filtered out.
 const copyTargetAgents = computed(() =>
-  sortedAgents.value.filter(a => a.id !== copyForm.value.sourceAgentId)
+  sortedAgents.value
+    .filter(a => a.id !== copyForm.value.sourceAgentId)
+    .filter(a => a.dns_routing_capable === true)
+)
+
+// Count of agents hidden from the target list because they lack the DNS stack
+// (excludes the source agent itself). Drives the "N agent(s) hidden" hint.
+const copyTargetAgentsExcludedForDns = computed(() =>
+  sortedAgents.value
+    .filter(a => a.id !== copyForm.value.sourceAgentId)
+    .filter(a => a.dns_routing_capable !== true)
+    .length
 )
 
 const sortedCopyTargetExits = computed(() =>
@@ -1233,11 +1348,18 @@ const selectedTemplateDomains = computed(() => {
   return tmpl.domains.map(d => d.domain_pattern)
 })
 
+// Groups after applying the agent filter (the table, pagination and the
+// select-all checkbox all derive from this filtered set).
+const filteredGroups = computed(() => {
+  if (!agentFilter.value) return groups.value
+  return groups.value.filter(g => g.agent_id === agentFilter.value)
+})
+
 const sortedGroups = computed(() => {
-  if (!sortColumn.value) return groups.value
+  if (!sortColumn.value) return filteredGroups.value
   const col = sortColumn.value
   const dir = sortOrder.value === 'asc' ? 1 : -1
-  return [...groups.value].sort((a, b) => {
+  return [...filteredGroups.value].sort((a, b) => {
     let va, vb
     switch (col) {
       case 'name': va = a.group_name?.toLowerCase() || ''; vb = b.group_name?.toLowerCase() || ''; break
@@ -1280,6 +1402,40 @@ const paginatedGroups = computed(() => {
 })
 const rulesShowingFrom = computed(() => sortedGroups.value.length === 0 ? 0 : (rulesPage.value - 1) * rulesPerPage + 1)
 const rulesShowingTo = computed(() => Math.min(rulesPage.value * rulesPerPage, sortedGroups.value.length))
+
+// ---- Bulk selection ----
+const selectedGroupCount = computed(() => selectedGroupIds.value.size)
+
+// "Select all" reflects the currently filtered (not just paginated) set so the
+// header checkbox and the bulk action both operate on what the user sees.
+const allFilteredSelected = computed(() =>
+  filteredGroups.value.length > 0 &&
+  filteredGroups.value.every(g => selectedGroupIds.value.has(g.id))
+)
+
+const isGroupSelected = (groupId) => selectedGroupIds.value.has(groupId)
+
+const toggleGroupSelected = (groupId) => {
+  const next = new Set(selectedGroupIds.value)
+  if (next.has(groupId)) next.delete(groupId)
+  else next.add(groupId)
+  selectedGroupIds.value = next
+}
+
+const toggleSelectAllFiltered = () => {
+  const next = new Set(selectedGroupIds.value)
+  if (allFilteredSelected.value) {
+    // Deselect everything currently in view.
+    filteredGroups.value.forEach(g => next.delete(g.id))
+  } else {
+    filteredGroups.value.forEach(g => next.add(g.id))
+  }
+  selectedGroupIds.value = next
+}
+
+const clearGroupSelection = () => {
+  selectedGroupIds.value = new Set()
+}
 
 const templatesTotalPages = computed(() => Math.max(1, Math.ceil(sortedTemplates.value.length / templatesPerPage)))
 const paginatedTemplates = computed(() => {
@@ -1423,6 +1579,25 @@ const syncGroupToAgent = async (groupId) => {
   } catch (err) {
     console.error('Failed to sync:', err)
     addToast('Error', 'Failed to sync group', 'error')
+  }
+}
+
+// Manually merge IPs the source group has learned into this synced copy.
+// Only offered for groups carrying a source_group_id (copied with keep_synced).
+const syncingLearnedGroupId = ref(null)
+const syncLearnedForGroup = async (group) => {
+  if (syncingLearnedGroupId.value) return
+  syncingLearnedGroupId.value = group.id
+  try {
+    const res = await domainRoutingApi.syncLearnedIPs(group.id)
+    const merged = res?.merged ?? res?.merged_count ?? res?.count ?? 0
+    addToast('Learned IPs synced', `${merged} IP(s) merged into "${group.group_name}"`, 'success')
+    await loadGroups()
+  } catch (err) {
+    console.error('Failed to sync learned IPs:', err)
+    addToast('Error', err.message || 'Failed to sync learned IPs', 'error')
+  } finally {
+    syncingLearnedGroupId.value = null
   }
 }
 
@@ -1605,7 +1780,7 @@ const runTestGroup = async (group) => {
 const openCreateRuleModal = () => {
   editingGroupId.value = null
   ruleForm.value = {
-    agentId: agents.value.length === 1 ? agents.value[0].id : '',
+    agentId: realAgents.value.length === 1 ? realAgents.value[0].id : '',
     groupName: '',
     description: '',
     exitProtocol: 'default',
@@ -1714,13 +1889,35 @@ const saveRule = async () => {
 // ============================================================================
 
 const openCopyModal = (group) => {
+  copyMode.value = 'single'
   copyForm.value = {
     sourceGroupId: group.id,
     sourceGroupName: group.group_name,
     sourceAgentId: group.agent_id,
     targetAgentId: '',
     exitProtocol: 'default',
-    exitSelection: ''
+    exitSelection: '',
+    keepSynced: false
+  }
+  copyTargetExits.value = []
+  showCopyModal.value = true
+}
+
+// Open the same copy modal for the current bulk selection. The exit / agent
+// pickers behave identically; on confirm executeCopy() loops over every
+// selected group id. sourceAgentId is intentionally left blank so the target
+// dropdown offers ALL real agents (selected groups may span several agents).
+const openBulkCopyModal = () => {
+  if (selectedGroupCount.value === 0) return
+  copyMode.value = 'bulk'
+  copyForm.value = {
+    sourceGroupId: null,
+    sourceGroupName: '',
+    sourceAgentId: '',
+    targetAgentId: '',
+    exitProtocol: 'default',
+    exitSelection: '',
+    keepSynced: false
   }
   copyTargetExits.value = []
   showCopyModal.value = true
@@ -1741,6 +1938,15 @@ watch(() => copyForm.value.targetAgentId, async (agentId) => {
   }
 })
 
+// A 409 from the copy endpoint means the group already exists on the target
+// agent. In bulk mode that is a soft "skipped", not a hard failure.
+const isAlreadyExistsError = (err) => {
+  const status = err?.status ?? err?.response?.status
+  if (status === 409) return true
+  const msg = String(err?.message || '').toLowerCase()
+  return msg.includes('already exist')
+}
+
 const executeCopy = async () => {
   if (!canCopy.value) return
   copying.value = true
@@ -1752,22 +1958,74 @@ const executeCopy = async () => {
       exitProtocol = proto
       exitId = parseInt(id)
     }
-
-    await domainRoutingApi.copyGroupToAgent(copyForm.value.sourceGroupId, {
+    const payload = {
       target_agent_id: copyForm.value.targetAgentId,
       exit_protocol: exitProtocol,
-      exit_id: exitId
-    })
+      exit_id: exitId,
+      keep_synced: copyForm.value.keepSynced === true
+    }
 
-    addToast('Success', `Routing rule "${copyForm.value.sourceGroupName}" copied to ${copyForm.value.targetAgentId}`, 'success')
-    showCopyModal.value = false
-    await loadGroups()
+    if (copyMode.value === 'bulk') {
+      await executeBulkCopy(payload)
+    } else {
+      await domainRoutingApi.copyGroupToAgent(copyForm.value.sourceGroupId, payload)
+      addToast('Success', `Routing rule "${copyForm.value.sourceGroupName}" copied to ${copyForm.value.targetAgentId}`, 'success')
+      showCopyModal.value = false
+      await loadGroups()
+    }
   } catch (err) {
     console.error('Failed to copy rule:', err)
     addToast('Error', err.message || 'Failed to copy routing rule', 'error')
   } finally {
     copying.value = false
   }
+}
+
+// Bulk copy: run the same copyGroupToAgent endpoint over every selected group
+// with a small concurrency cap, collecting per-group success / skipped (409) /
+// failed outcomes, then surface a single summary toast.
+const BULK_COPY_CONCURRENCY = 3
+
+const executeBulkCopy = async (payload) => {
+  const ids = [...selectedGroupIds.value]
+  let copied = 0
+  let skipped = 0
+  let failed = 0
+
+  const queue = [...ids]
+  const runWorker = async () => {
+    while (queue.length > 0) {
+      const groupId = queue.shift()
+      try {
+        await domainRoutingApi.copyGroupToAgent(groupId, payload)
+        copied++
+      } catch (err) {
+        if (isAlreadyExistsError(err)) {
+          skipped++
+        } else {
+          failed++
+          console.error(`Failed to copy group ${groupId}:`, err)
+        }
+      }
+    }
+  }
+
+  const workers = Array.from(
+    { length: Math.min(BULK_COPY_CONCURRENCY, ids.length) },
+    () => runWorker()
+  )
+  await Promise.all(workers)
+
+  const parts = [`Copied ${copied}/${ids.length} groups`]
+  if (skipped > 0) parts.push(`${skipped} already existed`)
+  if (failed > 0) parts.push(`${failed} failed`)
+  const summary = parts.join('; ')
+  const toastType = failed > 0 ? (copied > 0 ? 'warning' : 'error') : 'success'
+  addToast(failed > 0 ? 'Bulk copy completed with errors' : 'Bulk copy complete', `${summary} to ${payload.target_agent_id}`, toastType)
+
+  showCopyModal.value = false
+  clearGroupSelection()
+  await loadGroups()
 }
 
 // ============================================================================
@@ -2009,6 +2267,12 @@ watch(() => ruleForm.value.agentId, (newAgentId) => {
   loadExits(newAgentId)
 })
 
+// Reset pagination to page 1 when the agent filter changes so the table never
+// lands on a now-empty page.
+watch(agentFilter, () => {
+  rulesPage.value = 1
+})
+
 onMounted(async () => {
   await loadAgents()
   await Promise.all([loadGroups(), loadTemplates(), loadAllExits()])
@@ -2086,6 +2350,15 @@ table.tbl td .mono-cell.desc-2{display:-webkit-box;-webkit-line-clamp:2;-webkit-
 .badge-on{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--ok-fg);background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.3);border-radius:7px;padding:4px 10px}
 .typ{font-family:var(--mono);font-size:11px;font-weight:600;padding:5px 10px;border-radius:8px;border:1px solid;display:inline-block;white-space:nowrap}
 .typ.remote{color:#7fd0ff;background:rgba(59,130,246,.1);border-color:rgba(59,130,246,.28)}
+
+/* ===== agent filter (panel header, right-aligned) ===== */
+.ph-filter{margin-left:auto}
+
+/* ===== bulk selection ===== */
+.rowcheck{width:15px;height:15px;cursor:pointer;accent-color:var(--teal);vertical-align:middle}
+.bulkbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 16px;border-bottom:1px solid var(--line);background:rgba(0,205,171,.06)}
+.bulkcount{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--teal)}
+.bulkacts{display:flex;align-items:center;gap:8px}
 
 /* ===== row actions (verbatim from mockup) ===== */
 .rowacts{display:flex;align-items:center;gap:3px;justify-content:flex-end}

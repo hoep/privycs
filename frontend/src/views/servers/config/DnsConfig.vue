@@ -24,13 +24,31 @@
       </div>
     </div>
 
+    <!-- In-page tab bar — mirrors SecurityConfig.vue pattern exactly -->
+    <div class="subtabs" aria-label="DNS configuration sections">
+      <button
+        v-for="tab in dnsTabs"
+        :key="tab.id"
+        type="button"
+        @click="activeTab = tab.id"
+        :class="['subtab', { on: activeTab === tab.id }]"
+      >
+        <component :is="tab.icon" style="width:15px;height:15px" />
+        <span>{{ tab.name }}</span>
+      </button>
+    </div>
+
     <!-- Loading State -->
     <div v-if="isLoading" class="flex items-center justify-center py-12">
       <div class="animate-spin rounded-full h-8 w-8 border-2 border-[color:var(--teal)] border-t-transparent"></div>
     </div>
 
-    <!-- Content -->
-    <div v-else>
+    <!-- ================================================================
+         TAB: Forwarding
+         Upstream resolvers, VPN client DNS server mode, cache, security,
+         advanced port settings, and DNS bypass enforcement.
+         ================================================================ -->
+    <div v-else-if="activeTab === 'forwarding'" class="subpane on">
 
       <!-- VPN Client DNS Server Mode -->
       <div class="pnl">
@@ -324,11 +342,6 @@
 
       <!-- ===========================================================
            DNS Bypass Enforcement (v0.8.3.0)
-           Per-agent iptables enforcement that drops DoT (TCP/UDP 853)
-           and DoH (TCP/UDP 443 to known public-DNS resolver IPs).
-           Without this, smartphone OS Private DNS / browser Secure-DNS
-           silently bypass the gateway's pushed DNS, defeating local
-           AdGuard / blocklist filtering.
            =========================================================== -->
       <div class="pnl">
         <div class="pnl-h">
@@ -386,47 +399,514 @@
           </p>
         </div>
       </div>
-    </div>
+
+    </div><!-- /forwarding tab -->
+
+    <!-- ================================================================
+         TAB: Firewall & Stack
+         DNS stack deployment (dnsmasq + CoreDNS) with live capability
+         status pills.
+         ================================================================ -->
+    <div v-else-if="activeTab === 'stack'" class="subpane on">
+
+      <!-- DNS Stack Deployment -->
+      <div class="pnl">
+        <div class="pnl-h">
+          <span class="pi"><ServerStackIcon /></span>
+          <div class="pt">
+            <b>DNS Stack Deployment</b>
+            <span>Install the resolver stack this site needs for VPN-client DNS and domain routing</span>
+          </div>
+          <div class="ph-act" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="pill" :class="dnsRoutingCapable ? 'on' : 'warn'">
+              <span class="pdot"></span>
+              {{ dnsRoutingCapable ? 'DNS routing ready' : 'DNS stack not deployed' }}
+            </span>
+            <span class="pill" :class="corednsInstalled ? 'on' : 'off'">
+              <span class="pdot"></span>
+              {{ corednsInstalled ? 'CoreDNS installed' : 'CoreDNS not installed' }}
+            </span>
+          </div>
+        </div>
+        <div class="pnl-b">
+          <div class="note" style="margin-bottom:12px">
+            <span class="ni">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+            </span>
+            <div class="nb">
+              <b>How this works:</b> deploying the DNS stack installs <code>dnsmasq</code> (and <code>ipset</code>) on this agent,
+              which is required before this site can serve VPN-client DNS or run domain-routing rules.
+              CoreDNS is optional and adds internal-domain resolution, DoT and split DNS.
+            </div>
+          </div>
+
+          <div class="btnrow" style="justify-content:flex-start;gap:10px;flex-wrap:wrap">
+            <button
+              @click="confirmDeployStack(false)"
+              :disabled="isDeployingStack"
+              class="btn btn-primary btn-sm"
+            >
+              <div v-if="isDeployingStack && deployIncludesCoredns === false" class="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+              <ArrowDownTrayIcon v-else class="h-4 w-4" />
+              {{ dnsRoutingCapable ? 'Re-deploy DNS stack' : 'Deploy DNS stack' }}
+            </button>
+            <button
+              @click="confirmDeployStack(true)"
+              :disabled="isDeployingStack"
+              class="btn btn-ghost btn-sm"
+            >
+              <div v-if="isDeployingStack && deployIncludesCoredns === true" class="animate-spin rounded-full h-4 w-4 border-2 border-[color:var(--teal)] border-t-transparent"></div>
+              <ArrowDownTrayIcon v-else class="h-4 w-4" />
+              {{ corednsInstalled ? 'Re-install CoreDNS' : 'Install CoreDNS (optional)' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /stack tab -->
+
+    <!-- ================================================================
+         TAB: Custom DNS Sync
+         Per-agent external DNS sync sources (AdGuard Home / Pi-hole).
+         Records pulled on the configured interval are merged into the
+         agent's local resolver; the highest-priority source wins on
+         domain conflicts. Domain-routing rules take precedence.
+         ================================================================ -->
+    <div v-else-if="activeTab === 'sync'" class="subpane on">
+
+      <!-- Sources panel -->
+      <div class="pnl">
+        <div class="pnl-h">
+          <span class="pi"><ArrowPathIcon /></span>
+          <div class="pt">
+            <b>Sync Sources</b>
+            <span>Pull DNS records from AdGuard Home or Pi-hole instances on a schedule</span>
+          </div>
+          <div class="ph-act">
+            <button @click="openAddSourceModal" class="btn btn-primary btn-sm">
+              <PlusIcon class="h-4 w-4" />
+              Add source
+            </button>
+          </div>
+        </div>
+
+        <div class="pnl-b" style="padding-top:0">
+
+          <!-- Loading sources -->
+          <div v-if="isSyncLoading" class="flex items-center justify-center py-8">
+            <div class="animate-spin rounded-full h-6 w-6 border-2 border-[color:var(--teal)] border-t-transparent"></div>
+          </div>
+
+          <!-- Empty state -->
+          <div v-else-if="syncSources.length === 0" class="note" style="margin-top:12px">
+            <span class="ni">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+            </span>
+            <div class="nb">
+              No sync sources configured yet. Add an AdGuard Home or Pi-hole instance to start pulling DNS records.
+            </div>
+          </div>
+
+          <!-- Sources list -->
+          <div v-else>
+            <div
+              v-for="src in syncSources"
+              :key="src.id"
+              class="lpath"
+              style="align-items:flex-start;gap:12px;padding:12px 0;flex-wrap:wrap"
+            >
+              <!-- Type badge + URL -->
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+                  <span class="pill" :class="src.type === 'adguard' ? 'on' : 'off'" style="font-size:11px;text-transform:uppercase;letter-spacing:.04em">
+                    {{ src.type === 'adguard' ? 'AdGuard' : 'Pi-hole' }}
+                  </span>
+                  <span class="pill" :class="src.enabled ? 'on' : 'off'" style="font-size:11px">
+                    {{ src.enabled ? 'Enabled' : 'Disabled' }}
+                  </span>
+                  <span style="font-size:11px;color:var(--fg3)">Priority {{ src.priority }}</span>
+                  <span style="font-size:11px;color:var(--fg3)">every {{ formatInterval(src.sync_interval_seconds) }}</span>
+                </div>
+                <div class="mono" style="font-size:13px;color:var(--fg1);word-break:break-all">{{ src.url }}</div>
+                <div v-if="src.username" style="font-size:12px;color:var(--fg3);margin-top:2px">user: {{ src.username }}</div>
+                <!-- Last sync status -->
+                <div style="margin-top:6px;font-size:12px">
+                  <template v-if="src.last_sync_at">
+                    <span v-if="src.last_sync_status === 'ok'" style="color:var(--ok-fg)">
+                      <CheckCircleIcon class="h-3.5 w-3.5" style="display:inline;vertical-align:-.15em;margin-right:3px" />
+                      Synced {{ formatRelativeTime(src.last_sync_at) }}
+                    </span>
+                    <span v-else style="color:var(--danger-fg)">
+                      <XCircleIcon class="h-3.5 w-3.5" style="display:inline;vertical-align:-.15em;margin-right:3px" />
+                      Failed {{ formatRelativeTime(src.last_sync_at) }}
+                      <span v-if="src.last_error" style="color:var(--fg3)"> — {{ src.last_error }}</span>
+                    </span>
+                  </template>
+                  <span v-else style="color:var(--fg3)">Never synced</span>
+                </div>
+              </div>
+
+              <!-- Actions -->
+              <div style="display:flex;align-items:center;gap:6px;flex:none;padding-top:2px">
+                <button
+                  @click="triggerSyncNow(src)"
+                  :disabled="syncingSourceId === src.id"
+                  class="btn btn-ghost btn-sm"
+                  :aria-label="'Sync ' + src.url + ' now'"
+                >
+                  <ArrowPathIcon :class="['h-4 w-4', syncingSourceId === src.id ? 'animate-spin' : '']" />
+                  Sync now
+                </button>
+                <button
+                  @click="openEditSourceModal(src)"
+                  class="btn btn-ghost btn-sm"
+                  :aria-label="'Edit ' + src.url"
+                >
+                  <PencilIcon class="h-4 w-4" />
+                  Edit
+                </button>
+                <button
+                  @click="confirmDeleteSource(src)"
+                  class="del"
+                  :aria-label="'Delete ' + src.url"
+                >
+                  <TrashIcon />
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Synced Records panel -->
+      <div class="pnl">
+        <div class="pnl-h">
+          <span class="pi"><ListBulletIcon /></span>
+          <div class="pt">
+            <b>Synced Records</b>
+            <span>Merged DNS record view from all enabled sources — read-only</span>
+          </div>
+          <div class="ph-act">
+            <button
+              @click="loadSyncedRecords"
+              :disabled="isRecordsLoading"
+              class="btn btn-ghost btn-sm"
+              aria-label="Refresh synced records"
+            >
+              <ArrowPathIcon :class="['h-4 w-4', isRecordsLoading ? 'animate-spin' : '']" />
+              Refresh
+            </button>
+          </div>
+        </div>
+
+        <div class="pnl-b" style="padding-top:0">
+
+          <div class="note" style="margin-bottom:12px;margin-top:12px">
+            <span class="ni">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+            </span>
+            <div class="nb">
+              Domain-routing rules take precedence over synced records. When two sources define the same domain, the source with the <b>lower priority number</b> wins.
+            </div>
+          </div>
+
+          <!-- Loading records -->
+          <div v-if="isRecordsLoading" class="flex items-center justify-center py-8">
+            <div class="animate-spin rounded-full h-6 w-6 border-2 border-[color:var(--teal)] border-t-transparent"></div>
+          </div>
+
+          <!-- Empty state -->
+          <div v-else-if="syncedRecords.length === 0" style="padding:8px 0;font-size:13px;color:var(--fg3)">
+            No synced records yet. Run a sync or wait for the next scheduled interval.
+          </div>
+
+          <!-- Records table -->
+          <div v-else style="overflow-x:auto;margin:0 -4px">
+            <table style="width:100%;border-collapse:collapse;font-size:13px">
+              <thead>
+                <tr style="border-bottom:1px solid var(--line)">
+                  <th style="text-align:left;padding:6px 8px;font-weight:600;color:var(--fg2);white-space:nowrap">Domain</th>
+                  <th style="text-align:left;padding:6px 8px;font-weight:600;color:var(--fg2)">Type</th>
+                  <th style="text-align:left;padding:6px 8px;font-weight:600;color:var(--fg2)">Value</th>
+                  <th style="text-align:center;padding:6px 8px;font-weight:600;color:var(--fg2)">Wildcard</th>
+                  <th style="text-align:left;padding:6px 8px;font-weight:600;color:var(--fg2)">Source</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(rec, idx) in syncedRecords"
+                  :key="idx"
+                  style="border-bottom:1px solid var(--border0)"
+                >
+                  <td class="mono" style="padding:6px 8px;color:var(--fg1);word-break:break-all">{{ rec.domain }}</td>
+                  <td style="padding:6px 8px">
+                    <span class="pill off" style="font-size:11px;text-transform:uppercase">{{ rec.record_type }}</span>
+                  </td>
+                  <td class="mono" style="padding:6px 8px;color:var(--fg2);word-break:break-all">{{ rec.value }}</td>
+                  <td style="padding:6px 8px;text-align:center">
+                    <CheckIcon v-if="rec.is_wildcard" class="h-4 w-4" style="color:var(--teal);display:inline-block" />
+                    <span v-else style="color:var(--fg4)">—</span>
+                  </td>
+                  <td style="padding:6px 8px;color:var(--fg3);font-size:12px">
+                    {{ sourceLabel(rec.source_id) }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+      </div>
+
+    </div><!-- /sync tab -->
+
+    <!-- ================================================================
+         DNS stack deploy confirmation modal
+         ================================================================ -->
+    <ConfirmationModal
+      :isOpen="showDeployModal"
+      :title="deployIncludesCoredns ? 'Install CoreDNS' : 'Deploy DNS stack'"
+      :message="deployIncludesCoredns
+        ? 'Install dnsmasq plus the optional CoreDNS resolver on this agent? This installs packages and starts the DNS services.'
+        : 'Install the DNS stack (dnsmasq + ipset) on this agent? This is required for VPN-client DNS and domain routing.'"
+      confirmText="Deploy"
+      cancelText="Cancel"
+      variant="info"
+      @confirm="runDeployStack"
+      @cancel="showDeployModal = false"
+    />
+
+    <!-- ================================================================
+         Delete source confirmation modal
+         ================================================================ -->
+    <ConfirmationModal
+      :isOpen="showDeleteSourceModal"
+      title="Remove sync source"
+      :message="pendingDeleteSource
+        ? `Remove the sync source at ${pendingDeleteSource.url}? Synced records from this source will be removed from the merged record set.`
+        : ''"
+      confirmText="Remove"
+      cancelText="Cancel"
+      variant="danger"
+      @confirm="runDeleteSource"
+      @cancel="showDeleteSourceModal = false"
+    />
+
+    <!-- ================================================================
+         Add / Edit sync source modal
+         ================================================================ -->
+    <Teleport to="body">
+      <div
+        v-if="showSourceModal"
+        class="dns-src-ov"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="isEditingSource ? 'Edit sync source' : 'Add sync source'"
+        @click.self="closeSourceModal"
+      >
+        <!-- Dialog panel -->
+        <div class="cfg-scope dns-src-modal">
+
+          <!-- Modal header -->
+          <div class="dns-src-modal-h">
+            <div>
+              <span class="dns-src-mk">[ DNS SYNC ]</span>
+              <b>{{ isEditingSource ? 'Edit sync source' : 'Add sync source' }}</b>
+            </div>
+            <button class="dns-src-modal-x" @click="closeSourceModal" aria-label="Close">
+              <XMarkIcon class="h-4 w-4" />
+            </button>
+          </div>
+
+          <!-- Modal body -->
+          <div class="dns-src-modal-b">
+
+            <!-- Type -->
+            <div class="fld">
+              <label class="fl">Source type</label>
+              <AppListbox
+                v-model="sourceForm.type"
+                :options="sourceTypeOptions"
+                placeholder="Select type"
+              />
+            </div>
+
+            <!-- URL -->
+            <div class="fld">
+              <label class="fl">Instance URL</label>
+              <input
+                v-model="sourceForm.url"
+                type="url"
+                placeholder="http://192.168.1.1 or https://adguard.example.com"
+                class="inp mono"
+                :class="{ 'border-[color:var(--danger-fg)]': sourceFormErrors.url }"
+              />
+              <div v-if="sourceFormErrors.url" class="fh" style="color:var(--danger-fg)">{{ sourceFormErrors.url }}</div>
+            </div>
+
+            <!-- Username -->
+            <div class="fld">
+              <label class="fl">Username <span style="color:var(--fg-3);font-weight:400">(optional)</span></label>
+              <input
+                v-model="sourceForm.username"
+                type="text"
+                placeholder="admin"
+                class="inp"
+                autocomplete="username"
+              />
+            </div>
+
+            <!-- Password -->
+            <div class="fld">
+              <label class="fl">
+                Password
+                <span style="color:var(--fg-3);font-weight:400">({{ isEditingSource ? 'leave blank to keep current' : 'optional' }})</span>
+              </label>
+              <input
+                v-model="sourceForm.password"
+                type="password"
+                :placeholder="isEditingSource ? 'Leave blank to keep current password' : 'Enter password'"
+                class="inp"
+                autocomplete="new-password"
+              />
+            </div>
+
+            <div class="row2">
+              <!-- Priority -->
+              <div class="fld" style="margin-bottom:0">
+                <label class="fl">Priority</label>
+                <NumberInput
+                  v-model="sourceForm.priority"
+                  :min="1"
+                  :max="999"
+                  input-class="inp mono"
+                />
+                <div class="fh"><span class="teal">Lower number = higher priority. Wins on domain conflicts.</span></div>
+              </div>
+
+              <!-- Interval -->
+              <div class="fld" style="margin-bottom:0">
+                <label class="fl">Sync interval (minutes)</label>
+                <NumberInput
+                  v-model="sourceFormIntervalMinutes"
+                  :min="1"
+                  :max="1440"
+                  input-class="inp mono"
+                />
+                <div class="fh"><span class="teal">{{ formatInterval(sourceForm.sync_interval_seconds) }}</span></div>
+              </div>
+            </div>
+
+            <!-- Enabled toggle -->
+            <div class="setrow" style="padding:0;border:none">
+              <div class="si">
+                <b>Enabled</b>
+                <span>Pull records from this source on the configured schedule</span>
+              </div>
+              <AppSwitch v-model="sourceForm.enabled" size="md" />
+            </div>
+
+          </div>
+
+          <!-- Modal footer -->
+          <div class="dns-src-modal-f">
+            <button @click="closeSourceModal" class="btn btn-ghost btn-sm">Cancel</button>
+            <button
+              @click="saveSource"
+              :disabled="isSavingSource"
+              class="btn btn-primary btn-sm"
+            >
+              <div v-if="isSavingSource" class="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+              <CheckIcon v-else class="h-4 w-4" />
+              {{ isSavingSource ? 'Saving...' : (isEditingSource ? 'Save changes' : 'Add source') }}
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </Teleport>
+
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiRequest } from '@/config/api'
+import { useToast } from '@/composables/useToast'
+import { deployDnsStack } from '@/services/agentDnsApi'
+import {
+  listSyncSources,
+  createSyncSource,
+  updateSyncSource,
+  deleteSyncSource,
+  syncSourceNow,
+  getSyncedRecords
+} from '@/services/dnsSyncApi'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import {
   ServerStackIcon,
   CircleStackIcon,
   ShieldCheckIcon,
   CogIcon,
   ArrowPathIcon,
+  ArrowDownTrayIcon,
   PlusIcon,
   TrashIcon,
   CheckIcon,
   GlobeAltIcon,
   SignalIcon,
   CheckCircleIcon,
-  XCircleIcon
+  XCircleIcon,
+  PencilIcon,
+  ListBulletIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
-import NumberInput from '@/components/ui/NumberInput.vue'
 
+const { showToast } = useToast()
 const route = useRoute()
 
-// Reactive state
-const isLoading = ref(true)
-const isSaving = ref(false)
-const isSyncing = ref(false)
-const isTesting = ref(false)
+// ============================================================================
+// Tab definition — mirroring the SecurityConfig.vue subtabs pattern exactly:
+//   div.subtabs > button.subtab[.on] with icon + label
+// ============================================================================
+const activeTab = ref('forwarding')
 
-// DNS server mode state
-const dnsServerMode = ref('custom')
-const dnsIPv4Primary = ref('')
+const dnsTabs = [
+  { id: 'forwarding', name: 'Forwarding',      icon: GlobeAltIcon    },
+  { id: 'stack',      name: 'Firewall & Stack', icon: ServerStackIcon },
+  { id: 'sync',       name: 'Custom DNS Sync',  icon: ArrowPathIcon   }
+]
+
+// ============================================================================
+// Shared loading state
+// ============================================================================
+const isLoading  = ref(true)
+const isSaving   = ref(false)
+const isSyncing  = ref(false)
+const isTesting  = ref(false)
+
+// ============================================================================
+// DNS Stack Deployment (tab: Firewall & Stack)
+// serverId in the route IS the agent ID for self-hosted gateway sites.
+// ============================================================================
+const dnsRoutingCapable   = ref(false)
+const corednsInstalled    = ref(false)
+const isDeployingStack    = ref(false)
+const showDeployModal     = ref(false)
+const deployIncludesCoredns = ref<boolean | null>(null)
+
+// ============================================================================
+// DNS Server Mode + upstream config (tab: Forwarding)
+// ============================================================================
+const dnsServerMode   = ref('custom')
+const dnsIPv4Primary  = ref('')
 const dnsIPv4Secondary = ref('')
-
-// DNS test result
-const dnsTestResult = ref<{ success: boolean; latency_ms: number; result: string; error?: string } | null>(null)
+const dnsTestResult   = ref<{ success: boolean; latency_ms: number; result: string; error?: string } | null>(null)
 
 interface DnsConfig {
   upstream_servers: string[]
@@ -462,157 +942,11 @@ const config = ref<DnsConfig>({
   sync_status: 'pending'
 })
 
-// Computed: current DNS server for testing
-const currentDNSServer = computed(() => {
-  return dnsIPv4Primary.value || ''
-})
-
-// Load configuration
-async function loadConfig() {
-  isLoading.value = true
-  try {
-    const serverId = route.params.serverId
-    const response = await apiRequest(`/api/v1/sites/${serverId}/dns`)
-    if (response && response.config) {
-      config.value = {
-        ...config.value,
-        ...response.config
-      }
-    }
-    // Load dns_server_mode fields from extended response
-    if (response) {
-      dnsServerMode.value = response.dns_server_mode || 'custom'
-      dnsIPv4Primary.value = response.dns_ipv4_primary || ''
-      dnsIPv4Secondary.value = response.dns_ipv4_secondary || ''
-    }
-  } catch (error) {
-    console.error('Failed to load DNS config:', error)
-  } finally {
-    isLoading.value = false
-  }
-}
-
-// Save configuration
-async function saveConfig() {
-  isSaving.value = true
-  try {
-    const serverId = route.params.serverId
-    await apiRequest(`/api/v1/sites/${serverId}/dns`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        ...config.value,
-        dns_server_mode: dnsServerMode.value,
-        custom_dns_primary: dnsIPv4Primary.value,
-        custom_dns_secondary: dnsIPv4Secondary.value
-      })
-    })
-    // Reload to get updated version
-    await loadConfig()
-  } catch (error) {
-    console.error('Failed to save DNS config:', error)
-  } finally {
-    isSaving.value = false
-  }
-}
-
-// Run DNS test
-async function runDNSTest() {
-  isTesting.value = true
-  dnsTestResult.value = null
-  try {
-    const serverId = route.params.serverId
-    const result = await apiRequest(`/api/v1/sites/${serverId}/dns/test`, {
-      method: 'POST',
-      body: JSON.stringify({
-        dns_server: currentDNSServer.value,
-        test_domain: 'google.com'
-      })
-    })
-    dnsTestResult.value = result
-  } catch (error) {
-    console.error('DNS test failed:', error)
-    dnsTestResult.value = { success: false, latency_ms: 0, result: '', error: 'Request failed' }
-  } finally {
-    isTesting.value = false
-  }
-}
-
-// Get sync status label
-function getSyncStatusLabel(status: string): string {
-  switch (status) {
-    case 'synced': return 'Synced'
-    case 'syncing': return 'Syncing...'
-    case 'pending': return 'Pending Sync'
-    case 'failed': return 'Sync Failed'
-    default: return 'Unknown'
-  }
-}
-
-// Force sync to agent
-async function forceSync() {
-  isSyncing.value = true
-  try {
-    const serverId = route.params.serverId
-    await apiRequest(`/api/v1/sites/${serverId}/dns/sync`, {
-      method: 'POST'
-    })
-    // Poll for sync completion (agent needs time to acknowledge)
-    let attempts = 0
-    const maxAttempts = 10
-    while (attempts < maxAttempts) {
-      await new Promise(resolve => setTimeout(resolve, 500))
-      await loadConfig()
-      if (config.value.sync_status === 'synced' || config.value.sync_status === 'failed') {
-        break
-      }
-      attempts++
-    }
-  } catch (error) {
-    console.error('Failed to sync DNS config:', error)
-  } finally {
-    isSyncing.value = false
-  }
-}
-
-// IPv4 Upstream server management
-function addUpstreamServer() {
-  config.value.upstream_servers.push('')
-}
-
-function removeUpstreamServer(index: number) {
-  config.value.upstream_servers.splice(index, 1)
-}
-
-// IPv6 Upstream server management
-function addUpstreamServerIPv6() {
-  config.value.upstream_servers_ipv6.push('')
-}
-
-function removeUpstreamServerIPv6(index: number) {
-  config.value.upstream_servers_ipv6.splice(index, 1)
-}
-
-// Bind mode options
-const bindModeOptions = [
-  { value: 'all', label: 'All Interfaces', description: 'Required for namespace DNS' },
-  { value: 'localhost', label: 'Localhost Only', description: '127.0.0.1' },
-  { value: 'veth', label: 'VPN Interfaces Only', description: 'WireGuard/OpenVPN interfaces' }
-]
-
-// Options shaped for AppListbox ({ value, label }).
-const bindModeListboxOptions = computed(() =>
-  bindModeOptions.map(o => ({ value: o.value, label: o.label }))
-)
-
-const selectedBindModeDescription = computed(() => {
-  const option = bindModeOptions.find(o => o.value === config.value.bind_mode)
-  return option ? option.description : ''
-})
+const currentDNSServer = computed(() => dnsIPv4Primary.value || '')
 
 // ============================================================================
-// DNS Bypass Enforcement (v0.8.3.0)
+// DNS Bypass Enforcement (tab: Forwarding)
 // ============================================================================
-
 interface DNSEnforcementConfig {
   dns_enforcement_mode: 'off' | 'block_bypass' | 'force_via_redirect'
   dns_ipv4_primary?: string
@@ -645,28 +979,269 @@ const enforcementModeOptions: ModeOption[] = [
   }
 ]
 
-const enforcement = ref<DNSEnforcementConfig>({ dns_enforcement_mode: 'off' })
-const agentId = ref('')
-const isSavingEnforcement = ref(false)
-const enforcementSavedAt = ref('')
-const enforcementError = ref('')
+const enforcement           = ref<DNSEnforcementConfig>({ dns_enforcement_mode: 'off' })
+const agentId               = ref('')
+const isSavingEnforcement   = ref(false)
+const enforcementSavedAt    = ref('')
+const enforcementError      = ref('')
 
+// ============================================================================
+// Custom DNS Sync (tab: Custom DNS Sync)
+// ============================================================================
+
+interface SyncSource {
+  id: number
+  type: 'adguard' | 'pihole'
+  url: string
+  username: string
+  has_credentials: boolean
+  priority: number
+  enabled: boolean
+  sync_interval_seconds: number
+  last_sync_at: string | null
+  last_sync_status: string | null
+  last_error: string | null
+}
+
+interface SyncedRecord {
+  domain: string
+  record_type: string
+  value: string
+  is_wildcard: boolean
+  source_id: number
+}
+
+const syncSources       = ref<SyncSource[]>([])
+const syncedRecords     = ref<SyncedRecord[]>([])
+const isSyncLoading     = ref(false)
+const isRecordsLoading  = ref(false)
+const syncingSourceId   = ref<number | null>(null)
+
+// Source modal state
+const showSourceModal   = ref(false)
+const isEditingSource   = ref(false)
+const isSavingSource    = ref(false)
+const editingSourceId   = ref<number | null>(null)
+
+interface SourceForm {
+  type: 'adguard' | 'pihole'
+  url: string
+  username: string
+  password: string
+  priority: number
+  enabled: boolean
+  sync_interval_seconds: number
+}
+
+const defaultSourceForm = (): SourceForm => ({
+  type: 'adguard',
+  url: '',
+  username: '',
+  password: '',
+  priority: 10,
+  enabled: true,
+  sync_interval_seconds: 3600
+})
+
+const sourceForm        = ref<SourceForm>(defaultSourceForm())
+const sourceFormErrors  = ref<{ url?: string }>({})
+
+// Two-way minutes <-> seconds for the interval field so users see a friendlier value
+const sourceFormIntervalMinutes = computed({
+  get: () => Math.round(sourceForm.value.sync_interval_seconds / 60),
+  set: (mins: number) => { sourceForm.value.sync_interval_seconds = Math.max(60, mins * 60) }
+})
+
+// Delete confirmation state
+const showDeleteSourceModal = ref(false)
+const pendingDeleteSource   = ref<SyncSource | null>(null)
+
+const sourceTypeOptions = [
+  { value: 'adguard', label: 'AdGuard Home' },
+  { value: 'pihole',  label: 'Pi-hole'       }
+]
+
+// ============================================================================
+// Bind mode helpers
+// ============================================================================
+const bindModeOptions = [
+  { value: 'all',       label: 'All Interfaces',   description: 'Required for namespace DNS' },
+  { value: 'localhost', label: 'Localhost Only',    description: '127.0.0.1' },
+  { value: 'veth',      label: 'VPN Interfaces Only', description: 'WireGuard/OpenVPN interfaces' }
+]
+
+const bindModeListboxOptions = computed(() =>
+  bindModeOptions.map(o => ({ value: o.value, label: o.label }))
+)
+
+const selectedBindModeDescription = computed(() => {
+  const option = bindModeOptions.find(o => o.value === config.value.bind_mode)
+  return option ? option.description : ''
+})
+
+// ============================================================================
+// DNS Stack helpers
+// ============================================================================
+async function loadAgentStatus() {
+  try {
+    const serverId = route.params.serverId as string
+    const response = await apiRequest('/api/v1/agents')
+    const list = response?.agents || response || []
+    const agent = (Array.isArray(list) ? list : []).find((a: any) => a.id === serverId)
+    if (agent) {
+      dnsRoutingCapable.value  = agent.dns_routing_capable  === true
+      corednsInstalled.value   = agent.coredns_installed     === true
+    }
+  } catch (e) {
+    console.warn('Failed to load agent DNS capability status (non-fatal):', e)
+  }
+}
+
+function applyStackStatus(status: any) {
+  if (!status) return
+  if (typeof status.dns_routing_capable === 'boolean') dnsRoutingCapable.value  = status.dns_routing_capable
+  if (typeof status.coredns_installed   === 'boolean') corednsInstalled.value   = status.coredns_installed
+}
+
+function confirmDeployStack(includeCoredns: boolean) {
+  deployIncludesCoredns.value = includeCoredns
+  showDeployModal.value = true
+}
+
+async function runDeployStack() {
+  showDeployModal.value = false
+  const includeCoredns = deployIncludesCoredns.value === true
+  const serverId = route.params.serverId as string
+  if (!serverId) return
+  isDeployingStack.value = true
+  try {
+    const status = await deployDnsStack(serverId, { installCoredns: includeCoredns })
+    applyStackStatus(status)
+    showToast(
+      includeCoredns ? 'CoreDNS installed and DNS stack deployed' : 'DNS stack deployed',
+      'success'
+    )
+    await Promise.all([loadAgentStatus(), loadConfig()])
+  } catch (e: any) {
+    showToast(e?.message || 'Failed to deploy DNS stack', 'error')
+    console.error('runDeployStack:', e)
+  } finally {
+    isDeployingStack.value = false
+    deployIncludesCoredns.value = null
+  }
+}
+
+// ============================================================================
+// Forwarding tab data loaders
+// ============================================================================
+async function loadConfig() {
+  isLoading.value = true
+  try {
+    const serverId = route.params.serverId
+    const response = await apiRequest(`/api/v1/sites/${serverId}/dns`)
+    if (response?.config) {
+      config.value = { ...config.value, ...response.config }
+    }
+    if (response) {
+      dnsServerMode.value    = response.dns_server_mode  || 'custom'
+      dnsIPv4Primary.value   = response.dns_ipv4_primary  || ''
+      dnsIPv4Secondary.value = response.dns_ipv4_secondary || ''
+    }
+  } catch (error) {
+    console.error('Failed to load DNS config:', error)
+  } finally {
+    isLoading.value = false
+  }
+}
+
+async function saveConfig() {
+  isSaving.value = true
+  try {
+    const serverId = route.params.serverId
+    await apiRequest(`/api/v1/sites/${serverId}/dns`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        ...config.value,
+        dns_server_mode:    dnsServerMode.value,
+        custom_dns_primary:   dnsIPv4Primary.value,
+        custom_dns_secondary: dnsIPv4Secondary.value
+      })
+    })
+    await loadConfig()
+  } catch (error) {
+    console.error('Failed to save DNS config:', error)
+  } finally {
+    isSaving.value = false
+  }
+}
+
+async function runDNSTest() {
+  isTesting.value = true
+  dnsTestResult.value = null
+  try {
+    const serverId = route.params.serverId
+    const result = await apiRequest(`/api/v1/sites/${serverId}/dns/test`, {
+      method: 'POST',
+      body: JSON.stringify({ dns_server: currentDNSServer.value, test_domain: 'google.com' })
+    })
+    dnsTestResult.value = result
+  } catch (error) {
+    console.error('DNS test failed:', error)
+    dnsTestResult.value = { success: false, latency_ms: 0, result: '', error: 'Request failed' }
+  } finally {
+    isTesting.value = false
+  }
+}
+
+function getSyncStatusLabel(status: string): string {
+  switch (status) {
+    case 'synced':  return 'Synced'
+    case 'syncing': return 'Syncing...'
+    case 'pending': return 'Pending Sync'
+    case 'failed':  return 'Sync Failed'
+    default:        return 'Unknown'
+  }
+}
+
+async function forceSync() {
+  isSyncing.value = true
+  try {
+    const serverId = route.params.serverId
+    await apiRequest(`/api/v1/sites/${serverId}/dns/sync`, { method: 'POST' })
+    let attempts = 0
+    while (attempts < 10) {
+      await new Promise(resolve => setTimeout(resolve, 500))
+      await loadConfig()
+      if (config.value.sync_status === 'synced' || config.value.sync_status === 'failed') break
+      attempts++
+    }
+  } catch (error) {
+    console.error('Failed to sync DNS config:', error)
+  } finally {
+    isSyncing.value = false
+  }
+}
+
+function addUpstreamServer()            { config.value.upstream_servers.push('') }
+function removeUpstreamServer(i: number) { config.value.upstream_servers.splice(i, 1) }
+function addUpstreamServerIPv6()         { config.value.upstream_servers_ipv6.push('') }
+function removeUpstreamServerIPv6(i: number) { config.value.upstream_servers_ipv6.splice(i, 1) }
+
+// ============================================================================
+// DNS Bypass Enforcement loaders
+// ============================================================================
 async function loadDnsEnforcement() {
   try {
     const serverId = route.params.serverId as string
-    // Resolve agent_id from the site row (sites have agent_id; the URL
-    // uses serverId which IS the agent ID for self-hosted gateway sites).
-    // If your deployment maps differently, replace this with whatever
-    // GET /api/v1/sites/{id} returns as agent_id.
     agentId.value = serverId
     const r = await apiRequest(`/api/v1/agent/${agentId.value}/dns-enforcement`)
-    if (r && r.config) {
+    if (r?.config) {
       enforcement.value = {
         dns_enforcement_mode: r.config.dns_enforcement_mode || 'off',
-        dns_ipv4_primary: r.config.dns_ipv4_primary || '',
-        dns_ipv6_primary: r.config.dns_ipv6_primary || '',
-        dns_ipv4_secondary: r.config.dns_ipv4_secondary || '',
-        dns_ipv6_secondary: r.config.dns_ipv6_secondary || ''
+        dns_ipv4_primary:     r.config.dns_ipv4_primary     || '',
+        dns_ipv6_primary:     r.config.dns_ipv6_primary     || '',
+        dns_ipv4_secondary:   r.config.dns_ipv4_secondary   || '',
+        dns_ipv6_secondary:   r.config.dns_ipv6_secondary   || ''
       }
     }
   } catch (e) {
@@ -677,18 +1252,15 @@ async function loadDnsEnforcement() {
 async function saveDnsEnforcement() {
   if (!agentId.value) return
   isSavingEnforcement.value = true
-  enforcementError.value = ''
-  enforcementSavedAt.value = ''
+  enforcementError.value    = ''
+  enforcementSavedAt.value  = ''
   try {
-    // Carry the existing primary/secondary DNS values so the PUT is a
-    // pure mode-change without nulling the resolver IPs already set
-    // elsewhere (e.g. by the upstream-server form above).
     const body = {
       dns_enforcement_mode: enforcement.value.dns_enforcement_mode,
-      dns_ipv4_primary: enforcement.value.dns_ipv4_primary || dnsIPv4Primary.value || '',
-      dns_ipv6_primary: enforcement.value.dns_ipv6_primary || '',
-      dns_ipv4_secondary: enforcement.value.dns_ipv4_secondary || dnsIPv4Secondary.value || '',
-      dns_ipv6_secondary: enforcement.value.dns_ipv6_secondary || ''
+      dns_ipv4_primary:     enforcement.value.dns_ipv4_primary  || dnsIPv4Primary.value   || '',
+      dns_ipv6_primary:     enforcement.value.dns_ipv6_primary  || '',
+      dns_ipv4_secondary:   enforcement.value.dns_ipv4_secondary || dnsIPv4Secondary.value || '',
+      dns_ipv6_secondary:   enforcement.value.dns_ipv6_secondary || ''
     }
     await apiRequest(`/api/v1/agent/${agentId.value}/dns-enforcement`, {
       method: 'PUT',
@@ -704,8 +1276,291 @@ async function saveDnsEnforcement() {
   }
 }
 
+// ============================================================================
+// Custom DNS Sync helpers
+// ============================================================================
+async function loadSyncSources() {
+  const id = route.params.serverId as string
+  if (!id) return
+  isSyncLoading.value = true
+  try {
+    const res = await listSyncSources(id)
+    syncSources.value = Array.isArray(res) ? res : (res?.sources ?? [])
+  } catch (e: any) {
+    console.warn('Failed to load sync sources:', e)
+  } finally {
+    isSyncLoading.value = false
+  }
+}
+
+async function loadSyncedRecords() {
+  const id = route.params.serverId as string
+  if (!id) return
+  isRecordsLoading.value = true
+  try {
+    const res = await getSyncedRecords(id)
+    syncedRecords.value = Array.isArray(res) ? res : (res?.records ?? [])
+  } catch (e: any) {
+    console.warn('Failed to load synced records:', e)
+  } finally {
+    isRecordsLoading.value = false
+  }
+}
+
+function openAddSourceModal() {
+  isEditingSource.value  = false
+  editingSourceId.value  = null
+  sourceForm.value       = defaultSourceForm()
+  sourceFormErrors.value = {}
+  showSourceModal.value  = true
+}
+
+function openEditSourceModal(src: SyncSource) {
+  isEditingSource.value  = true
+  editingSourceId.value  = src.id
+  sourceForm.value = {
+    type:                  src.type,
+    url:                   src.url,
+    username:              src.username || '',
+    password:              '',
+    priority:              src.priority,
+    enabled:               src.enabled,
+    sync_interval_seconds: src.sync_interval_seconds
+  }
+  sourceFormErrors.value = {}
+  showSourceModal.value  = true
+}
+
+function closeSourceModal() {
+  showSourceModal.value = false
+}
+
+function validateSourceForm(): boolean {
+  sourceFormErrors.value = {}
+  if (!sourceForm.value.url) {
+    sourceFormErrors.value.url = 'URL is required'
+    return false
+  }
+  try {
+    new URL(sourceForm.value.url)
+  } catch {
+    sourceFormErrors.value.url = 'Must be a valid URL (e.g. http://192.168.1.1)'
+    return false
+  }
+  return true
+}
+
+async function saveSource() {
+  if (!validateSourceForm()) return
+  const id = route.params.serverId as string
+  isSavingSource.value = true
+  try {
+    const payload: Record<string, any> = {
+      type:                  sourceForm.value.type,
+      url:                   sourceForm.value.url,
+      username:              sourceForm.value.username,
+      priority:              sourceForm.value.priority,
+      enabled:               sourceForm.value.enabled,
+      sync_interval_seconds: sourceForm.value.sync_interval_seconds
+    }
+    // Only include password when it has a value (keep existing if blank in edit mode)
+    if (sourceForm.value.password) {
+      payload.password = sourceForm.value.password
+    }
+
+    if (isEditingSource.value && editingSourceId.value != null) {
+      await updateSyncSource(id, editingSourceId.value, payload)
+      showToast('Sync source updated', 'success')
+    } else {
+      await createSyncSource(id, payload)
+      showToast('Sync source added', 'success')
+    }
+    closeSourceModal()
+    await loadSyncSources()
+  } catch (e: any) {
+    showToast(e?.message || 'Failed to save sync source', 'error')
+    console.error('saveSource:', e)
+  } finally {
+    isSavingSource.value = false
+  }
+}
+
+async function triggerSyncNow(src: SyncSource) {
+  const id = route.params.serverId as string
+  syncingSourceId.value = src.id
+  try {
+    const res = await syncSourceNow(id, src.id)
+    if (res?.error) {
+      showToast(`Sync failed: ${res.error}`, 'error')
+    } else {
+      showToast(`Sync complete — ${res?.fetched ?? 0} records fetched`, 'success')
+    }
+    await Promise.all([loadSyncSources(), loadSyncedRecords()])
+  } catch (e: any) {
+    showToast(e?.message || 'Sync failed', 'error')
+    console.error('triggerSyncNow:', e)
+  } finally {
+    syncingSourceId.value = null
+  }
+}
+
+function confirmDeleteSource(src: SyncSource) {
+  pendingDeleteSource.value   = src
+  showDeleteSourceModal.value = true
+}
+
+async function runDeleteSource() {
+  showDeleteSourceModal.value = false
+  if (!pendingDeleteSource.value) return
+  const id  = route.params.serverId as string
+  const src = pendingDeleteSource.value
+  pendingDeleteSource.value = null
+  try {
+    await deleteSyncSource(id, src.id)
+    showToast('Sync source removed', 'success')
+    await Promise.all([loadSyncSources(), loadSyncedRecords()])
+  } catch (e: any) {
+    showToast(e?.message || 'Failed to remove sync source', 'error')
+    console.error('runDeleteSource:', e)
+  }
+}
+
+// Map source_id back to a human-readable URL for the records table
+function sourceLabel(sourceId: number): string {
+  const src = syncSources.value.find(s => s.id === sourceId)
+  if (!src) return `source #${sourceId}`
+  try {
+    const u = new URL(src.url)
+    return u.hostname
+  } catch {
+    return src.url
+  }
+}
+
+// ============================================================================
+// Formatting helpers
+// ============================================================================
+function formatInterval(seconds: number): string {
+  if (!seconds) return '—'
+  if (seconds < 60)   return `${seconds}s`
+  if (seconds < 3600) return `${Math.round(seconds / 60)}m`
+  const h = Math.floor(seconds / 3600)
+  const m = Math.round((seconds % 3600) / 60)
+  return m > 0 ? `${h}h ${m}m` : `${h}h`
+}
+
+function formatRelativeTime(iso: string): string {
+  if (!iso) return ''
+  const diff = Date.now() - new Date(iso).getTime()
+  const s = Math.floor(diff / 1000)
+  if (s < 60)   return 'just now'
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`
+  return `${Math.floor(s / 86400)}d ago`
+}
+
+// ============================================================================
+// Lifecycle
+// ============================================================================
 onMounted(() => {
   loadConfig()
   loadDnsEnforcement()
+  loadAgentStatus()
+  loadSyncSources()
+  loadSyncedRecords()
 })
 </script>
+
+<!-- NOT scoped: the modal is Teleported to <body>, so component-scoped styles
+     cannot reach it. Class names are unique to this file, so global definitions
+     are safe and apply reliably — matching the .nat-ov / .nat-modal pattern in
+     NatTraversalConfig.vue. -->
+<style>
+/* Add / Edit sync source modal — backdrop */
+.dns-src-ov {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0, 0, 0, .55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+/* Dialog card */
+.dns-src-modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .55);
+}
+
+/* Header */
+.dns-src-modal-h {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.dns-src-mk {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--teal);
+  margin-bottom: 5px;
+}
+
+.dns-src-modal-h b {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+/* Close button */
+.dns-src-modal-x {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg-3);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.dns-src-modal-x:hover {
+  border-color: var(--line-teal);
+  color: var(--teal);
+}
+
+/* Scrollable body */
+.dns-src-modal-b {
+  padding: 18px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Footer */
+.dns-src-modal-f {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--line);
+}
+</style>

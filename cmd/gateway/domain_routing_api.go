@@ -193,6 +193,10 @@ type DomainRoutingCopyRequest struct {
 	TargetAgentID string `json:"target_agent_id"`
 	ExitProtocol  string `json:"exit_protocol"`
 	ExitID        int    `json:"exit_id"`
+	// KeepSynced, when true, links the new copy's source_group_id back to the
+	// source group so the learned-rules sync worker keeps the copy's learned_ips
+	// up to date with the source. Default false = today's one-shot copy.
+	KeepSynced bool `json:"keep_synced,omitempty"`
 }
 
 // HandleCopyDomainRoutingGroupToAgent copies an existing domain routing group
@@ -284,7 +288,7 @@ func (g *Gateway) HandleCopyDomainRoutingGroupToAgent(w http.ResponseWriter, r *
 		return
 	}
 
-	group, err := repo.CopyGroupToAgent(ctx, sourceGroupID, req.TargetAgentID, exitProtocol, req.ExitID)
+	group, err := repo.CopyGroupToAgent(ctx, sourceGroupID, req.TargetAgentID, exitProtocol, req.ExitID, req.KeepSynced)
 	if err != nil {
 		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique") {
 			respondWithError(w, http.StatusConflict, fmt.Sprintf("Target agent already has a routing rule named '%s'", source.GroupName), nil)

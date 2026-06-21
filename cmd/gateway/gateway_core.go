@@ -279,6 +279,9 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	// Domain Routing API (domain-based VPN routing via dnsmasq/ipset)
 	g.RegisterDomainRoutingRoutes(router, authMiddleware)
 
+	// Custom DNS record sync API (pull from per-agent AdGuard Home / Pi-hole)
+	g.RegisterDNSSyncRoutes(router, authMiddleware)
+
 	// Agent Enrollment API (zero-config agent enrollment with time-limited tokens)
 	g.registerEnrollmentRoutes(router, authMiddleware)
 

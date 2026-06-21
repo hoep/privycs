@@ -1,0 +1,396 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// ============================================================================
+// DEPLOYABLE DNS STACK
+// ============================================================================
+//
+// This file implements the agent side of the "deployable DNS stack" feature.
+// The gateway pushes a `deploy_dns_stack` command; the agent ensures dnsmasq
+// (always) and optionally CoreDNS are installed, then reports its DNS routing
+// capability back in the auth/heartbeat payload.
+//
+// Design notes:
+//   - The agent has NO DB access; everything arrives via WebSocket commands.
+//   - All privileged commands go through the sudo-aware exec helpers
+//     (execCommand / writeFileWithSudo / mkdirWithSudo) — never hardcode sudo.
+//   - dnsmasq install is multi-distro: the package manager is detected at
+//     runtime via command -v rather than hardcoding a distro. Distro packages
+//     are multi-arch so architecture is irrelevant for dnsmasq.
+//   - CoreDNS is an OPTIONAL static-binary install from the official GitHub
+//     releases, arch-aware via runtime.GOARCH (amd64 / arm64).
+//   - The Corefile itself is generated elsewhere (coredns_corefile_generator.go);
+//     this code only installs the binary + a systemd unit pointing at it.
+
+// coreDNSVersion pins a known-good stable CoreDNS release. The official static
+// binary is downloaded from the CoreDNS GitHub releases for this exact version.
+const coreDNSVersion = "1.11.3"
+
+// coreDNSBinaryPath is where the CoreDNS static binary is installed.
+const coreDNSBinaryPath = "/usr/local/bin/coredns"
+
+// coreDNSCorefilePath is the Corefile the systemd unit runs CoreDNS against.
+// The file itself is produced by coredns_corefile_generator.go — not here.
+const coreDNSCorefilePath = "/etc/coredns/Corefile"
+
+// coreDNSServiceUnitPath is the systemd unit file for the CoreDNS service.
+const coreDNSServiceUnitPath = "/etc/systemd/system/coredns.service"
+
+// ============================================================================
+// CAPABILITY DETECTION
+// ============================================================================
+
+// isDnsmasqPresent reports whether the dnsmasq binary is installed on this host.
+// This is the source of truth for the `dns_routing_capable` capability flag:
+// the agent can only intercept/route VPN DNS through dnsmasq if dnsmasq exists.
+func isDnsmasqPresent() bool {
+	return binaryOnPath("dnsmasq")
+}
+
+// isCoreDNSPresent reports whether CoreDNS is installed (binary present AND the
+// systemd service is active). Both conditions are required because an installed
+// binary without a running service does not provide DNS resolution. This is the
+// source of truth for the `coredns_installed` capability flag.
+func isCoreDNSPresent() bool {
+	if _, err := os.Stat(coreDNSBinaryPath); err != nil {
+		// Fall back to a PATH lookup in case CoreDNS was installed elsewhere.
+		if !binaryOnPath("coredns") {
+			return false
+		}
+	}
+	return isSystemServiceActive("coredns")
+}
+
+// binaryOnPath reports whether a binary is resolvable via `command -v` (which).
+// We shell out to `which` rather than relying on exec.LookPath so detection
+// matches the same PATH the agent's privileged commands run under.
+func binaryOnPath(name string) bool {
+	cmd := execCommand("which", name)
+	return cmd.Run() == nil
+}
+
+// isSystemServiceActive reports whether a systemd unit is currently active.
+func isSystemServiceActive(service string) bool {
+	cmd := execCommand("systemctl", "is-active", service)
+	output, err := cmd.Output()
+	if err != nil {
+		return false
+	}
+	return strings.TrimSpace(string(output)) == "active"
+}
+
+// ============================================================================
+// DNSMASQ MULTI-DISTRO INSTALL
+// ============================================================================
+
+// ensureDnsmasqInstalled installs the dnsmasq package using whichever package
+// manager is available on the host. It is idempotent: if dnsmasq is already
+// present it returns immediately without touching the package manager.
+//
+// Supported package managers (detected via command -v, NOT by distro name):
+//   - apt-get  (Debian/Ubuntu)
+//   - dnf, yum (RHEL/Fedora/Rocky/Alma/CentOS)
+//   - zypper   (openSUSE/SLES)
+//   - pacman   (Arch)
+//   - apk      (Alpine)
+//
+// Architecture is irrelevant for dnsmasq — distro packages are multi-arch — so
+// no GOARCH handling is needed here.
+func ensureDnsmasqInstalled() error {
+	if isDnsmasqPresent() {
+		logger.Debug("dnsmasq already installed")
+		return nil
+	}
+
+	mgr, installArgs := detectDnsmasqInstallCommand()
+	if mgr == "" {
+		return fmt.Errorf("no supported package manager found to install dnsmasq (tried apt-get, dnf, yum, zypper, pacman, apk)")
+	}
+
+	logger.Info("Installing dnsmasq via %s...", mgr)
+	installCmd := execCommand(mgr, installArgs...)
+	if output, err := installCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("%s install dnsmasq failed: %v (%s)", mgr, err, strings.TrimSpace(string(output)))
+	}
+
+	if !isDnsmasqPresent() {
+		return fmt.Errorf("dnsmasq install via %s reported success but binary still not found", mgr)
+	}
+
+	logger.Info("dnsmasq installed successfully via %s", mgr)
+	return nil
+}
+
+// detectDnsmasqInstallCommand returns the package-manager binary plus the
+// non-interactive install arguments for dnsmasq, or ("", nil) if none of the
+// supported managers are available. Detection is by binary presence only, so
+// we never assume a particular distro or architecture.
+func detectDnsmasqInstallCommand() (string, []string) {
+	switch {
+	case binaryOnPath("apt-get"):
+		// -qq keeps output quiet; preserves existing apt behavior.
+		return "apt-get", []string{"install", "-y", "-qq", "dnsmasq"}
+	case binaryOnPath("dnf"):
+		return "dnf", []string{"install", "-y", "dnsmasq"}
+	case binaryOnPath("yum"):
+		return "yum", []string{"install", "-y", "dnsmasq"}
+	case binaryOnPath("zypper"):
+		return "zypper", []string{"--non-interactive", "install", "dnsmasq"}
+	case binaryOnPath("pacman"):
+		return "pacman", []string{"-S", "--noconfirm", "dnsmasq"}
+	case binaryOnPath("apk"):
+		return "apk", []string{"add", "--no-cache", "dnsmasq"}
+	default:
+		return "", nil
+	}
+}
+
+// ============================================================================
+// COREDNS OPTIONAL STATIC-BINARY INSTALL
+// ============================================================================
+
+// coreDNSArch maps runtime.GOARCH to the architecture token used in the
+// official CoreDNS release asset name (coredns_X.Y.Z_linux_<arch>.tgz).
+func coreDNSArch() (string, error) {
+	switch runtime.GOARCH {
+	case "amd64":
+		return "amd64", nil
+	case "arm64":
+		return "arm64", nil
+	default:
+		return "", fmt.Errorf("unsupported architecture for CoreDNS install: %s", runtime.GOARCH)
+	}
+}
+
+// ensureCoreDNSInstalled installs CoreDNS as a static binary from the official
+// GitHub release (pinned to coreDNSVersion), arch-aware via runtime.GOARCH.
+//
+// It is idempotent: if the binary already exists at coreDNSBinaryPath AND the
+// coredns systemd service is active, it returns nil without re-downloading.
+//
+// Steps:
+//  1. Download coredns_<ver>_linux_<arch>.tgz from the CoreDNS releases.
+//  2. Extract and verify it yields a `coredns` binary.
+//  3. Install it to /usr/local/bin/coredns (0755).
+//  4. Write a systemd unit (/etc/systemd/system/coredns.service) running it
+//     against /etc/coredns/Corefile (generated elsewhere).
+//  5. systemctl daemon-reload + enable + start.
+//
+// The Corefile is NOT generated here (coredns_corefile_generator.go owns that).
+func ensureCoreDNSInstalled() error {
+	if isCoreDNSPresent() {
+		logger.Debug("CoreDNS already installed and service active")
+		return nil
+	}
+
+	arch, err := coreDNSArch()
+	if err != nil {
+		return err
+	}
+
+	// If the binary is already present but the service isn't active yet, skip
+	// the download and just (re)install the unit + start it below.
+	if _, statErr := os.Stat(coreDNSBinaryPath); statErr != nil {
+		if err := downloadAndInstallCoreDNSBinary(arch); err != nil {
+			return err
+		}
+	} else {
+		logger.Info("CoreDNS binary present at %s but service not active; (re)installing service unit", coreDNSBinaryPath)
+	}
+
+	// Ensure the Corefile directory exists so the service has a config dir.
+	// The Corefile content itself is written by coredns_corefile_generator.go.
+	if err := mkdirWithSudo(filepath.Dir(coreDNSCorefilePath), 0755); err != nil {
+		return fmt.Errorf("failed to create CoreDNS config directory: %w", err)
+	}
+
+	if err := installCoreDNSServiceUnit(); err != nil {
+		return err
+	}
+
+	if err := startCoreDNSService(); err != nil {
+		return err
+	}
+
+	logger.Info("CoreDNS %s installed and service started", coreDNSVersion)
+	return nil
+}
+
+// downloadAndInstallCoreDNSBinary downloads the pinned CoreDNS static tarball
+// for the given architecture, extracts it, verifies the coredns binary, and
+// installs it to coreDNSBinaryPath.
+func downloadAndInstallCoreDNSBinary(arch string) error {
+	tarballName := fmt.Sprintf("coredns_%s_linux_%s.tgz", coreDNSVersion, arch)
+	url := fmt.Sprintf("https://github.com/coredns/coredns/releases/download/v%s/%s", coreDNSVersion, tarballName)
+
+	// Work in a private temp directory so downloads/extracts don't collide.
+	tmpDir, err := os.MkdirTemp("", "privycs-coredns-*")
+	if err != nil {
+		return fmt.Errorf("failed to create temp dir for CoreDNS download: %w", err)
+	}
+	defer func() { _ = os.RemoveAll(tmpDir) }()
+
+	tarballPath := filepath.Join(tmpDir, tarballName)
+
+	logger.Info("Downloading CoreDNS %s (%s) from %s", coreDNSVersion, arch, url)
+	// curl is sudo-wrapped via execCommand; -fSL follows redirects and fails on HTTP errors.
+	dlCmd := execCommand("curl", "-fSL", "-o", tarballPath, url)
+	if output, err := dlCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to download CoreDNS from %s: %v (%s)", url, err, strings.TrimSpace(string(output)))
+	}
+
+	// Extract the tarball into tmpDir. The official archive contains a single
+	// `coredns` binary at its root.
+	extractCmd := execCommand("tar", "-xzf", tarballPath, "-C", tmpDir)
+	if output, err := extractCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to extract CoreDNS tarball: %v (%s)", err, strings.TrimSpace(string(output)))
+	}
+
+	extractedBinary := filepath.Join(tmpDir, "coredns")
+	if _, err := os.Stat(extractedBinary); err != nil {
+		return fmt.Errorf("CoreDNS tarball did not contain expected 'coredns' binary: %w", err)
+	}
+
+	// Install the binary to /usr/local/bin/coredns with executable permissions.
+	if output, err := execCommand("install", "-m", "0755", extractedBinary, coreDNSBinaryPath).CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to install CoreDNS binary to %s: %v (%s)", coreDNSBinaryPath, err, strings.TrimSpace(string(output)))
+	}
+
+	logger.Info("CoreDNS binary installed to %s", coreDNSBinaryPath)
+	return nil
+}
+
+// installCoreDNSServiceUnit writes the systemd unit for CoreDNS and runs a
+// daemon-reload so systemd picks it up.
+func installCoreDNSServiceUnit() error {
+	unit := fmt.Sprintf(`[Unit]
+Description=CoreDNS DNS server (Privycs)
+Documentation=https://coredns.io
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=%s -conf %s
+Restart=on-failure
+RestartSec=2
+LimitNOFILE=1048576
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
+`, coreDNSBinaryPath, coreDNSCorefilePath)
+
+	if err := writeFileWithSudo(coreDNSServiceUnitPath, []byte(unit), 0644); err != nil {
+		return fmt.Errorf("failed to write CoreDNS systemd unit: %w", err)
+	}
+
+	if output, err := execCommand("systemctl", "daemon-reload").CombinedOutput(); err != nil {
+		return fmt.Errorf("systemctl daemon-reload failed: %v (%s)", err, strings.TrimSpace(string(output)))
+	}
+
+	logger.Info("CoreDNS systemd unit written to %s", coreDNSServiceUnitPath)
+	return nil
+}
+
+// startCoreDNSService enables and starts the CoreDNS systemd service.
+func startCoreDNSService() error {
+	if output, err := execCommand("systemctl", "enable", "coredns").CombinedOutput(); err != nil {
+		logger.Warning("systemctl enable coredns failed: %v (%s)", err, strings.TrimSpace(string(output)))
+	}
+	if output, err := execCommand("systemctl", "start", "coredns").CombinedOutput(); err != nil {
+		return fmt.Errorf("systemctl start coredns failed: %v (%s)", err, strings.TrimSpace(string(output)))
+	}
+	return nil
+}
+
+// ============================================================================
+// DEPLOY DNS STACK COMMAND HANDLER
+// ============================================================================
+
+// deployDNSStack is the handler for the `deploy_dns_stack` WebSocket command.
+//
+// Args:
+//
+//	install_coredns (bool) — when true, also install the optional CoreDNS stack.
+//
+// It always ensures dnsmasq is installed, optionally installs CoreDNS, and
+// returns a CommandResult whose Result map matches the shared contract:
+//
+//	{
+//	  "dnsmasq":             "installed" | "already_present" | "failed",
+//	  "coredns":             "installed" | "already_present" | "skipped" | "failed",
+//	  "dns_routing_capable": bool,   // dnsmasq binary present
+//	  "coredns_installed":   bool,   // coredns binary + active service
+//	}
+//
+// The command is idempotent: re-running it on an already-provisioned host
+// reports "already_present" rather than re-installing.
+func (w *WebSocketAgent) deployDNSStack(args map[string]interface{}) *CommandResult {
+	installCoreDNS, _ := args["install_coredns"].(bool)
+
+	result := map[string]interface{}{
+		"dnsmasq": "failed",
+		"coredns": "skipped",
+	}
+	success := true
+
+	// --- dnsmasq (always) ---
+	dnsmasqAlready := isDnsmasqPresent()
+	if err := ensureDnsmasqInstalled(); err != nil {
+		logger.Error("deploy_dns_stack: dnsmasq install failed: %v", err)
+		result["dnsmasq"] = "failed"
+		result["dnsmasq_error"] = err.Error()
+		success = false
+	} else if dnsmasqAlready {
+		result["dnsmasq"] = "already_present"
+	} else {
+		result["dnsmasq"] = "installed"
+	}
+
+	// SECURITY (open-resolver prevention) -- MANDATORY: a freshly-installed dnsmasq binds
+	// port 53 on ALL interfaces (bind-dynamic), so it must NEVER be reachable from the
+	// public IP. Apply the DNS firewall (ACCEPT 127/8 + 10/8 + ::1 + fd00::/8, DROP all
+	// else) right here as part of the deploy, instead of relying on a later domain-routing
+	// sync -- otherwise a deploy without subsequent routing config would leave the agent an
+	// open resolver. Idempotent.
+	if isDnsmasqPresent() {
+		w.ensureDNSFirewallProtection()
+		result["dns_firewall"] = "applied"
+	}
+
+	// --- CoreDNS (optional) ---
+	if installCoreDNS {
+		coreDNSAlready := isCoreDNSPresent()
+		if err := ensureCoreDNSInstalled(); err != nil {
+			logger.Error("deploy_dns_stack: CoreDNS install failed: %v", err)
+			result["coredns"] = "failed"
+			result["coredns_error"] = err.Error()
+			success = false
+		} else if coreDNSAlready {
+			result["coredns"] = "already_present"
+		} else {
+			result["coredns"] = "installed"
+		}
+	}
+
+	// Re-read live capability after the install attempts so the gateway gets
+	// the authoritative post-deploy state.
+	result["dns_routing_capable"] = isDnsmasqPresent()
+	result["coredns_installed"] = isCoreDNSPresent()
+
+	return &CommandResult{
+		Success: success,
+		Result:  result,
+	}
+}

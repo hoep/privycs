@@ -20,20 +20,25 @@ import (
 
 // DomainRoutingGroup represents a group of domains routed through a VPN exit
 type DomainRoutingGroup struct {
-	ID                        int                 `json:"id"`
-	AgentID                   string              `json:"agent_id"`
-	GroupName                 string              `json:"group_name"`
-	Description               string              `json:"description"`
-	ExitProtocol              string              `json:"exit_protocol"` // wireguard, openvpn, ipsec, default
-	ExitID                    int                 `json:"exit_id"`
-	Enabled                   bool                `json:"enabled"`
-	TemplateID                *int                `json:"template_id,omitempty"`
-	DnsInterceptEnabled       bool                `json:"dns_intercept_enabled"`
-	AutoResolveEnabled        bool                `json:"auto_resolve_enabled"`
-	ConntrackDiscoveryEnabled bool                `json:"conntrack_discovery_enabled"`
-	CreatedAt                 time.Time           `json:"created_at"`
-	UpdatedAt                 time.Time           `json:"updated_at"`
-	Rules                     []DomainRoutingRule `json:"rules,omitempty"`
+	ID                        int    `json:"id"`
+	AgentID                   string `json:"agent_id"`
+	GroupName                 string `json:"group_name"`
+	Description               string `json:"description"`
+	ExitProtocol              string `json:"exit_protocol"` // wireguard, openvpn, ipsec, default
+	ExitID                    int    `json:"exit_id"`
+	Enabled                   bool   `json:"enabled"`
+	TemplateID                *int   `json:"template_id,omitempty"`
+	DnsInterceptEnabled       bool   `json:"dns_intercept_enabled"`
+	AutoResolveEnabled        bool   `json:"auto_resolve_enabled"`
+	ConntrackDiscoveryEnabled bool   `json:"conntrack_discovery_enabled"`
+	// SourceGroupID, when non-nil, marks this group as a synced copy of another
+	// group; the learned-rules sync worker merges the source's learned_ips into
+	// this group on its interval. LearnedIPsSyncedAt records the last merge.
+	SourceGroupID      *int                `json:"source_group_id,omitempty"`
+	LearnedIPsSyncedAt *time.Time          `json:"learned_ips_synced_at,omitempty"`
+	CreatedAt          time.Time           `json:"created_at"`
+	UpdatedAt          time.Time           `json:"updated_at"`
+	Rules              []DomainRoutingRule `json:"rules,omitempty"`
 }
 
 // DomainRoutingRule represents a single domain pattern in a routing group
@@ -138,6 +143,7 @@ func (r *DomainRoutingRepository) GetGroup(ctx context.Context, id int) (*Domain
 	query := `
 		SELECT id, agent_id, group_name, description, exit_protocol, exit_id, enabled, template_id,
 		       dns_intercept_enabled, auto_resolve_enabled, conntrack_discovery_enabled,
+		       source_group_id, learned_ips_synced_at,
 		       created_at, updated_at
 		FROM domain_routing_groups
 		WHERE id = $1`
@@ -147,6 +153,7 @@ func (r *DomainRoutingRepository) GetGroup(ctx context.Context, id int) (*Domain
 		&g.ID, &g.AgentID, &g.GroupName, &g.Description,
 		&g.ExitProtocol, &g.ExitID, &g.Enabled, &g.TemplateID,
 		&g.DnsInterceptEnabled, &g.AutoResolveEnabled, &g.ConntrackDiscoveryEnabled,
+		&g.SourceGroupID, &g.LearnedIPsSyncedAt,
 		&g.CreatedAt, &g.UpdatedAt)
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -1113,10 +1120,21 @@ func (r *DomainRoutingRepository) FindGroupByNameForAgent(ctx context.Context, a
 // the dns/auto-resolve/conntrack behaviour flags) is preserved verbatim; only
 // the agent binding and the exit reference (exit_protocol + exit_id) change.
 // The whole copy runs in a single transaction so a partial copy is impossible.
-func (r *DomainRoutingRepository) CopyGroupToAgent(ctx context.Context, sourceGroupID int, targetAgentID, exitProtocol string, exitID int) (*DomainRoutingGroup, error) {
+//
+// When keepSynced is true, the new group's source_group_id is set to the source
+// group id so the background learned-rules sync worker keeps merging the
+// source's learned_ips into this copy. Default false preserves the original
+// one-shot copy behaviour.
+func (r *DomainRoutingRepository) CopyGroupToAgent(ctx context.Context, sourceGroupID int, targetAgentID, exitProtocol string, exitID int, keepSynced bool) (*DomainRoutingGroup, error) {
 	source, err := r.GetGroup(ctx, sourceGroupID)
 	if err != nil {
 		return nil, err
+	}
+
+	// Only link source_group_id when the caller asked to keep it synced.
+	var sourceGroupRef *int
+	if keepSynced {
+		sourceGroupRef = &sourceGroupID
 	}
 
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -1128,16 +1146,18 @@ func (r *DomainRoutingRepository) CopyGroupToAgent(ctx context.Context, sourceGr
 	var group DomainRoutingGroup
 	err = tx.QueryRowContext(ctx,
 		`INSERT INTO domain_routing_groups (agent_id, group_name, description, exit_protocol, exit_id, enabled, template_id,
-		            dns_intercept_enabled, auto_resolve_enabled, conntrack_discovery_enabled)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		            dns_intercept_enabled, auto_resolve_enabled, conntrack_discovery_enabled, source_group_id)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		 RETURNING id, agent_id, group_name, description, exit_protocol, exit_id, enabled, template_id,
 		           dns_intercept_enabled, auto_resolve_enabled, conntrack_discovery_enabled,
+		           source_group_id, learned_ips_synced_at,
 		           created_at, updated_at`,
 		targetAgentID, source.GroupName, source.Description, exitProtocol, exitID, source.Enabled, source.TemplateID,
-		source.DnsInterceptEnabled, source.AutoResolveEnabled, source.ConntrackDiscoveryEnabled,
+		source.DnsInterceptEnabled, source.AutoResolveEnabled, source.ConntrackDiscoveryEnabled, sourceGroupRef,
 	).Scan(&group.ID, &group.AgentID, &group.GroupName, &group.Description,
 		&group.ExitProtocol, &group.ExitID, &group.Enabled, &group.TemplateID,
 		&group.DnsInterceptEnabled, &group.AutoResolveEnabled, &group.ConntrackDiscoveryEnabled,
+		&group.SourceGroupID, &group.LearnedIPsSyncedAt,
 		&group.CreatedAt, &group.UpdatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("failed to copy group: %w", err)
@@ -1166,6 +1186,100 @@ func (r *DomainRoutingRepository) CopyGroupToAgent(ctx context.Context, sourceGr
 	}
 
 	return &group, nil
+}
+
+// SyncedTargetGroup is a lightweight view of a group that is kept synced to a
+// source group, used by the learned-rules sync worker.
+type SyncedTargetGroup struct {
+	ID            int
+	AgentID       string
+	SourceGroupID int
+}
+
+// ListSyncedTargetGroups returns every group whose source_group_id is non-NULL
+// (i.e. a synced copy). The worker iterates this list and merges each source's
+// learned_ips into its target.
+func (r *DomainRoutingRepository) ListSyncedTargetGroups(ctx context.Context) ([]SyncedTargetGroup, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id, agent_id, source_group_id
+		FROM domain_routing_groups
+		WHERE source_group_id IS NOT NULL`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list synced target groups: %w", err)
+	}
+	defer rows.Close()
+
+	var out []SyncedTargetGroup
+	for rows.Next() {
+		var t SyncedTargetGroup
+		if err := rows.Scan(&t.ID, &t.AgentID, &t.SourceGroupID); err != nil {
+			return nil, fmt.Errorf("failed to scan synced target group: %w", err)
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// MergeLearnedIPsFromSource merges the source group's learned_ips (JSONB array)
+// into the target group identified by targetGroupID, deduplicating via set
+// union. The source is resolved through the target's own source_group_id so the
+// caller only needs the target id. When the merge actually adds new IPs the
+// target's learned_ips_synced_at is bumped and changed=true is returned;
+// otherwise the row is left untouched (changed=false) to avoid a needless
+// re-sync. mergedCount is the resulting total number of learned IPs on the
+// target. The whole operation runs in one statement so it is race-free against
+// concurrent agent learned-IP reports.
+func (r *DomainRoutingRepository) MergeLearnedIPsFromSource(ctx context.Context, targetGroupID int) (changed bool, mergedCount int, err error) {
+	// CTEs:
+	//   src    -> source group's learned_ips (via the target's source_group_id)
+	//   merged -> set-union of target + source IPs
+	//   upd    -> write back ONLY when the union differs from the current target
+	//             array (different element set), bumping learned_ips_synced_at.
+	// The final SELECT returns whether a row was updated plus the post-merge
+	// count (computed from the union regardless of whether a write happened).
+	row := r.db.QueryRowContext(ctx, `
+		WITH tgt AS (
+			SELECT id, source_group_id,
+			       COALESCE(learned_ips, '[]'::jsonb) AS ips
+			FROM domain_routing_groups
+			WHERE id = $1 AND source_group_id IS NOT NULL
+		),
+		src AS (
+			SELECT COALESCE(s.learned_ips, '[]'::jsonb) AS ips
+			FROM tgt JOIN domain_routing_groups s ON s.id = tgt.source_group_id
+		),
+		merged AS (
+			SELECT COALESCE(
+				(SELECT jsonb_agg(DISTINCT val)
+				 FROM (
+					SELECT val FROM tgt, jsonb_array_elements_text(tgt.ips) AS val
+					UNION
+					SELECT val FROM src, jsonb_array_elements_text(src.ips) AS val
+				 ) u),
+				'[]'::jsonb) AS ips
+		),
+		upd AS (
+			UPDATE domain_routing_groups g
+			SET learned_ips = merged.ips,
+			    learned_ips_synced_at = NOW()
+			FROM merged, tgt
+			WHERE g.id = tgt.id
+			  AND (
+				SELECT count(*) FROM jsonb_array_elements_text(merged.ips)
+			  ) <> (
+				SELECT count(*) FROM jsonb_array_elements_text(tgt.ips)
+			  )
+			RETURNING g.id
+		)
+		SELECT
+			EXISTS(SELECT 1 FROM upd) AS changed,
+			(SELECT count(*) FROM jsonb_array_elements_text((SELECT ips FROM merged))) AS merged_count
+	`, targetGroupID)
+
+	if err = row.Scan(&changed, &mergedCount); err != nil {
+		return false, 0, fmt.Errorf("failed to merge learned IPs: %w", err)
+	}
+	return changed, mergedCount, nil
 }
 
 // ListAllGroups returns all domain routing groups across all agents (admin view)

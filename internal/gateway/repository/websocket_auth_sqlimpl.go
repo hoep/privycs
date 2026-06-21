@@ -29,6 +29,24 @@ func (r *WebsocketAuthSQL) UpsertAgentCapabilities(ctx context.Context, args ...
 	return err
 }
 
+// UpsertAgentDNSCapabilities persists the DNS-stack capability flags the agent
+// reports on registration/heartbeat (dns_routing_capable + coredns_installed)
+// onto agent_configurations. Kept separate from UpsertAgentCapabilities so the
+// awg_capable/is_container/local_subnets upsert (and its test) stays byte-
+// identical; this runs immediately after it in handleAgentAuth. The INSERT arm
+// only fires the first time an agent is seen (the prior upsert usually creates
+// the row), so it carries safe defaults for the other NOT NULL columns.
+func (r *WebsocketAuthSQL) UpsertAgentDNSCapabilities(ctx context.Context, agentID string, dnsRoutingCapable, coreDNSInstalled bool) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO agent_configurations (agent_id, dns_routing_capable, coredns_installed)
+		VALUES ($1, $2, $3)
+		ON CONFLICT (agent_id) DO UPDATE SET
+			dns_routing_capable = EXCLUDED.dns_routing_capable,
+			coredns_installed = EXCLUDED.coredns_installed
+	`, agentID, dnsRoutingCapable, coreDNSInstalled)
+	return err
+}
+
 // GetAgentSystemConfigRow -- sendSystemConfig. SQL preserved verbatim.
 func (r *WebsocketAuthSQL) GetAgentSystemConfigRow(ctx context.Context, agentID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `

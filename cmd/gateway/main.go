@@ -111,6 +111,8 @@ type workerCollection struct {
 	rotation     *workers.ProviderRotationWorker
 	health       *workers.OverlayHealthWorker
 	exitRerouter *workers.OverlayExitHealthRerouter
+	learnedSync  *LearnedRulesSyncWorker
+	dnsSync      *DNSSyncWorker
 }
 
 // startGatewayAndWorkers starts gateway and all background workers
@@ -167,6 +169,21 @@ func startGatewayAndWorkers(gateway *Gateway) *workerCollection {
 	gateway.SetExitHealthRerouter(exitRerouter)
 	go exitRerouter.Start()
 
+	// Learned-rules sync worker -- merges source domain-routing groups'
+	// learned_ips into their synced copies (created via copy-to-agent with
+	// keep_synced=true) every ~3 min and re-syncs the affected agents so
+	// geo-unblock targets stay consistent fleet-wide. See
+	// cmd/gateway/learned_rules_sync_worker.go.
+	learnedSyncWorker := NewLearnedRulesSyncWorker(gateway)
+	go learnedSyncWorker.Start()
+
+	// DNS sync pull worker -- pulls custom DNS records from per-agent AdGuard
+	// Home / Pi-hole sources on their configured intervals, stores them, and
+	// pushes the merged set to each agent via dns_config_sync. See
+	// cmd/gateway/dns_sync_worker.go.
+	dnsSyncWorker := NewDNSSyncWorker(gateway)
+	go dnsSyncWorker.Start()
+
 	return &workerCollection{
 		snapshot:     snapshotWorker,
 		aggregation:  aggregationWorker,
@@ -174,6 +191,8 @@ func startGatewayAndWorkers(gateway *Gateway) *workerCollection {
 		rotation:     rotationWorker,
 		health:       healthWorker,
 		exitRerouter: exitRerouter,
+		learnedSync:  learnedSyncWorker,
+		dnsSync:      dnsSyncWorker,
 	}
 }
 
@@ -185,4 +204,6 @@ func stopAllWorkers(wc *workerCollection) {
 	wc.rotation.Stop()
 	wc.health.Stop()
 	wc.exitRerouter.Stop()
+	wc.learnedSync.Stop()
+	wc.dnsSync.Stop()
 }

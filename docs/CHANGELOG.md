@@ -4,7 +4,43 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.35 (2026-06-20) -- Current Release
+## v0.9.4.38 (2026-06-21) -- Current Release
+
+### Features
+
+- DNS stack deployment: a resolver stack (dnsmasq, optionally CoreDNS) can be deployed to any agent on
+  demand -- multi-distro (apt/dnf/yum/zypper/pacman/apk) and arch-aware CoreDNS binary. New per-agent
+  "Deploy DNS stack / Install CoreDNS" controls under Site Settings -> DNS, an admin endpoint, and an
+  agent DNS-capability flag surfaced in the agents list (used to filter copy/sync targets).
+- Custom DNS record sync: pull custom DNS records/aliases from per-agent AdGuard Home and/or Pi-hole
+  sources (read-only), merge them (priority-ordered; domain-routing wins; highest-priority source wins
+  on conflict), store them centrally, and push them to each agent's dnsmasq (host-record / address /
+  cname). Credentials encrypted at rest (AES-256-GCM), set-only. A worker keeps each agent in sync at
+  its configured interval. Site Settings -> DNS reorganized into tabs.
+- Domain routing copy-to-agent: bulk multi-select, an agent filter above the table, and a "keep learned
+  IPs in sync" option (worker mirrors learned IPs from a source group to its synced copies). The system
+  pseudo-agent is hidden from the agent pickers.
+
+### Fixes
+
+- Security (open-resolver prevention): the agent verifies+repairs the DNS firewall (block :53 from the
+  public IP, IPv4 AND IPv6) on EVERY reconnect when a resolver is present; rule application is fully
+  idempotent, so a partial state (e.g. UDP blocked but TCP/IPv6 open) is healed instead of skipped on an
+  early-return. Also applied in the deploy-stack path so a freshly installed dnsmasq is never an open resolver.
+- Overlay client bypass routing: the agent bypass table (50) is now populated from ALL main-table routes,
+  not just hardcoded `wgRouter*` interfaces -- bypass networks reachable via a site-to-site link
+  (e.g. wg_DC1_US) or any other path now resolve, so shielded clients can reach those LANs.
+- OpenVPN overlay veth subnet: agent applies the Gateway-sent CIDR verbatim instead of recomputing
+  (extends the v0.9.4.34 single-source-of-truth fix to OpenVPN; IPSec uses a fixed pool, unchanged).
+- UI: OpenVPN exit edit no longer shows name "unknown"; the geo multi-exit menu and the add-sync-source
+  modal use opaque design-system backgrounds (var(--card)).
+
+### Migrations
+
+- 009 (dns-stack capability + learned-rules sync bookkeeping) and 010 (custom DNS sync tables) must be
+  applied on rollout. 009 touches postgres-owned tables and needs the DB owner.
+
+## v0.9.4.35 (2026-06-20)
 
 ### Features
 

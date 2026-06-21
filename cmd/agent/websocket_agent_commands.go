@@ -360,6 +360,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.vpnSoftwareEnableCommand(args)
 	case "vpn_software_disable":
 		return w.vpnSoftwareDisableCommand(args)
+	case "deploy_dns_stack":
+		return w.deployDNSStack(args)
 	default:
 		return &CommandResult{
 			Success: false,

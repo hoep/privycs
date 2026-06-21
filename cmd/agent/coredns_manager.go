@@ -70,6 +70,10 @@ type CoreDNSConfig struct {
 	GlobalDomainSuffix    string                    `json:"global_domain_suffix,omitempty"`
 	GlobalDomainSuffixes  []string                  `json:"global_domain_suffixes,omitempty"`
 	GlobalInternalRecords []GlobalInternalDNSRecord `json:"global_internal_records,omitempty"`
+	// CustomDNSRecords is the merged, precedence-resolved set of custom DNS
+	// records this agent must serve via dnsmasq (written to
+	// /etc/dnsmasq.d/03-custom-records.conf). Absent/empty clears the file.
+	CustomDNSRecords []CustomDNSRecord `json:"custom_dns_records,omitempty"`
 	// DNS-over-TLS (DoT) configuration for iOS Defender bypass
 	// When enabled, CoreDNS listens on port 853 with TLS, forwarding to dnsmasq.
 	// This allows iOS com.apple.dnsSettings.managed payloads to override
@@ -78,6 +82,16 @@ type CoreDNSConfig struct {
 	DoTCertFile string `json:"dot_cert_file,omitempty"` // TLS certificate path
 	DoTKeyFile  string `json:"dot_key_file,omitempty"`  // TLS private key path
 	DoTCAFile   string `json:"dot_ca_file,omitempty"`   // TLS CA/chain certificate path
+}
+
+// CustomDNSRecord represents a single merged, precedence-resolved custom DNS
+// record pushed by the Gateway in the dns_config_sync message. The agent maps
+// each record to a dnsmasq directive in /etc/dnsmasq.d/03-custom-records.conf.
+type CustomDNSRecord struct {
+	Domain     string `json:"domain"`      // FQDN the record answers for
+	Type       string `json:"type"`        // "A" | "AAAA" | "CNAME"
+	Value      string `json:"value"`       // IP for A/AAAA, hostname for CNAME
+	IsWildcard bool   `json:"is_wildcard"` // when true, covers domain + all subdomains
 }
 
 // GlobalInternalDNSRecord represents a custom internal DNS entry from global settings

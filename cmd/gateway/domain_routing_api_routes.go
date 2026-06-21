@@ -79,6 +79,14 @@ func (g *Gateway) RegisterDomainRoutingRoutes(router *mux.Router, authMiddleware
 	router.HandleFunc("/api/v1/domain-routing/groups/{id}/copy-to-agent",
 		authChain(g.HandleCopyDomainRoutingGroupToAgent)).Methods(http.MethodPost, http.MethodOptions)
 
+	// Manual learned-IP sync trigger for a single synced target group.
+	router.HandleFunc("/api/v1/domain-routing/groups/{id}/sync-learned",
+		authChain(g.HandleSyncLearnedDomainRouting)).Methods(http.MethodPost, http.MethodOptions)
+
+	// DNS stack deployment to an agent (dnsmasq/ipset/ip-rule + optional CoreDNS).
+	router.HandleFunc("/api/v1/agents/{agentId}/dns/deploy-stack",
+		authChain(g.HandleDeployDNSStack)).Methods(http.MethodPost, http.MethodOptions)
+
 	// Rule endpoints
 	router.HandleFunc("/api/v1/domain-routing/rules/{id}",
 		authChain(g.HandleRemoveDomainRoutingRule)).Methods(http.MethodDelete, http.MethodOptions)

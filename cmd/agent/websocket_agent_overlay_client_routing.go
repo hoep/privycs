@@ -2284,7 +2284,7 @@ func (w *WebSocketAgent) ensureBypassRoutingTable() error {
 //
 // Solution: Periodically sync routes from routing interfaces to table 50.
 func (w *WebSocketAgent) syncRoutingInterfaceRoutesToBypassTable() {
-	// Sync BOTH IPv4 and IPv6 wgRouter* routes to the bypass table.
+	// Sync BOTH IPv4 and IPv6 main-table routes to the bypass table (no interface hardcoding).
 	// Without the IPv6 branch, traffic from a client (with a tunnel-IPv6
 	// source) destined to an IPv6 LAN prefix reachable via wgRouter1
 	// would hit the bypass-rule -> table 50 -> no IPv6 route in table 50
@@ -2304,7 +2304,7 @@ func (w *WebSocketAgent) syncRoutingInterfaceRoutesToBypassTable() {
 func (w *WebSocketAgent) syncRoutingInterfaceRoutesFamily(family string) {
 	bypassTable := strconv.Itoa(bypassRoutingTable)
 
-	// Get all routes from main table that go through wgRouter interfaces
+	// Get all routes from the main table (every non-default route is mirrored)
 	var mainRoutesCmd *exec.Cmd
 	if family == "6" {
 		mainRoutesCmd = execCommand("ip", "-6", "route", "show", "table", "main")
@@ -2337,7 +2337,7 @@ func (w *WebSocketAgent) syncRoutingInterfaceRoutesFamily(family string) {
 		}
 	}
 
-	// Parse main table and sync wgRouter routes
+	// Parse main table and mirror every (non-default, non-link-local) route into table 50
 	syncedCount := 0
 	for _, line := range strings.Split(string(mainOutput), "\n") {
 		line = strings.TrimSpace(line)
@@ -2345,15 +2345,24 @@ func (w *WebSocketAgent) syncRoutingInterfaceRoutesFamily(family string) {
 			continue
 		}
 
-		// Only sync routes that go through routing interfaces (wgRouter*)
-		if !strings.Contains(line, "wgRouter") {
-			continue
-		}
-
-		// Skip default routes
+		// Skip default routes -- the bypass table must NEVER carry a default route
+		// (a bypass client must only reach the agent's KNOWN networks via table 50,
+		// never get a catch-all that would hijack its traffic).
 		if strings.HasPrefix(line, "default") {
 			continue
 		}
+		// Skip link-local noise (mirrors initializeBypassTable's exclusions).
+		if strings.Contains(line, "169.254.") {
+			continue
+		}
+		// Mirror EVERY remaining main-table route into table 50 -- NOT just hardcoded
+		// "wgRouter*" interfaces (no-hardcoding rule). A bypass network reachable via ANY
+		// path -- a site-to-site link (e.g. wg_DC1_US), an overlay exit, OpenVPN tun*, etc.
+		// -- must be present in table 50, otherwise the bypass ip-rule
+		// "from <client> to <net> lookup 50" finds no route and the traffic dead-ends
+		// (exactly the wgShieldUS -> 10.10.10.0/24-via-wg_DC1_US case). initializeBypassTable
+		// already copies all main routes at init; this keeps table 50 in sync as new routes
+		// (e.g. s2s peer subnets that come up after init) appear in the main table.
 
 		// Extract destination network
 		parts := strings.Fields(line)

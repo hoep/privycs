@@ -157,12 +157,27 @@ export const testGroup = async (groupId) => {
  * @param {string} data.target_agent_id - Target agent ID (required)
  * @param {string} data.exit_protocol - wireguard, openvpn, ipsec, or default
  * @param {number} data.exit_id - Exit point ID on the target agent (0 for default gateway)
+ * @param {boolean} [data.keep_synced] - Keep the copied group's learned IPs in sync with the source group
  * @returns {Promise} Created group on the target agent
  */
 export const copyGroupToAgent = async (groupId, data) => {
   return await apiRequest(`/api/v1/domain-routing/groups/${groupId}/copy-to-agent`, {
     method: 'POST',
     data
+  })
+}
+
+/**
+ * Manually sync learned IPs from a group's source into it.
+ * Only meaningful for groups that were copied with keep_synced=true (i.e. that
+ * carry a source_group_id). Merges any IPs the source has learned since the
+ * last sync into this group's ipset/config.
+ * @param {number} groupId - Group ID (the synced copy, NOT the source)
+ * @returns {Promise} Result including the number of merged IPs
+ */
+export const syncLearnedIPs = async (groupId) => {
+  return await apiRequest(`/api/v1/domain-routing/groups/${groupId}/sync-learned`, {
+    method: 'POST'
   })
 }
 
@@ -363,6 +378,7 @@ export default {
   syncGroup,
   testGroup,
   copyGroupToAgent,
+  syncLearnedIPs,
   getPresets,
   createFromPreset,
   listTemplates,
