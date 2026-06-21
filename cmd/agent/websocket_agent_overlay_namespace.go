@@ -361,8 +361,8 @@ func (w *WebSocketAgent) overlayNamespaceStartWireguardCommand(args map[string]i
 			logger.Info("Resolved %s to %d IPs: %v", originalEndpoint, len(resolvedIPs), resolvedIPs)
 		}
 
-		// Start WireGuard in namespace
-		if err := w.startWireGuardInNamespace(namespace, interfaceName); err != nil {
+		// Start WireGuard in namespace (fresh config just written -> reapply if iface exists)
+		if err := w.startWireGuardInNamespace(namespace, interfaceName, true); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("start wireguard failed: %v", err)}
 		}
 
@@ -373,8 +373,8 @@ func (w *WebSocketAgent) overlayNamespaceStartWireguardCommand(args map[string]i
 			}
 		}
 	} else {
-		// No config content provided, just start existing config
-		if err := w.startWireGuardInNamespace(namespace, interfaceName); err != nil {
+		// No config content provided, just start existing config (no reapply)
+		if err := w.startWireGuardInNamespace(namespace, interfaceName, false); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("start wireguard failed: %v", err)}
 		}
 	}
@@ -390,8 +390,13 @@ func (w *WebSocketAgent) overlayNamespaceStartWireguardCommand(args map[string]i
 	}
 }
 
-// startWireGuardInNamespace starts WireGuard inside the namespace
-func (w *WebSocketAgent) startWireGuardInNamespace(namespace, interfaceName string) error {
+// startWireGuardInNamespace starts WireGuard inside the namespace.
+// reapplyIfExists must be true whenever a FRESH config file was just written (a
+// re-import or re-activation): `wg-quick up` is a no-op on an already-existing
+// interface, so without a down/up the new Address/keys would never be applied and
+// the namespace would keep its STALE config. Pass false only for "start the existing
+// config as-is" (e.g. reboot recovery with no config change).
+func (w *WebSocketAgent) startWireGuardInNamespace(namespace, interfaceName string, reapplyIfExists bool) error {
 	// wg-quick up inside namespace - requires sudo
 	cmd := execCommand("ip", "netns", "exec", namespace, "wg-quick", "up", interfaceName) // #nosec G204
 	output, err := cmd.CombinedOutput()
@@ -400,7 +405,22 @@ func (w *WebSocketAgent) startWireGuardInNamespace(namespace, interfaceName stri
 		if !strings.Contains(string(output), "already exists") {
 			return fmt.Errorf("wg-quick up failed: %w (output: %s)", err, string(output))
 		}
-		logger.Info("WireGuard %s already running in namespace %s", interfaceName, namespace)
+		if reapplyIfExists {
+			// A fresh config was just written but the interface survived (e.g. a
+			// re-import reusing a namespace the delete did not tear down). `wg-quick
+			// up` no-op'd, so the STALE Address/keys are still live. Tear it down and
+			// bring it back up so the NEW config takes effect.
+			// See project_add_exit_point_drops_imported_keys.
+			logger.Info("WireGuard %s exists in namespace %s; re-applying fresh config (down/up)", interfaceName, namespace)
+			_ = execCommand("ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName).Run()                    // #nosec G204
+			out2, err2 := execCommand("ip", "netns", "exec", namespace, "wg-quick", "up", interfaceName).CombinedOutput() // #nosec G204
+			if err2 != nil {
+				return fmt.Errorf("wg-quick re-up failed: %w (output: %s)", err2, string(out2))
+			}
+			logger.Info("Re-applied WireGuard %s config in namespace %s", interfaceName, namespace)
+		} else {
+			logger.Info("WireGuard %s already running in namespace %s", interfaceName, namespace)
+		}
 	} else {
 		logger.Info("Started WireGuard %s in namespace %s", interfaceName, namespace)
 	}
@@ -726,8 +746,8 @@ func (w *WebSocketAgent) overlayNamespaceActivateCommand(args map[string]interfa
 		}
 		_ = w.setupVethRoutingByID(namespace, peerIDInt, subnetIdx, vethSubnet, vpnEndpoint)
 
-		// Start WireGuard
-		if err := w.startWireGuardInNamespace(namespace, peerName); err != nil {
+		// Start WireGuard (fresh config just written -> reapply if iface exists)
+		if err := w.startWireGuardInNamespace(namespace, peerName, true); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("start wireguard failed: %v", err)}
 		}
 	}

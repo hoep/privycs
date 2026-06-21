@@ -4,7 +4,29 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.42 (2026-06-21) -- Current Release
+## v0.9.4.44 (2026-06-21) -- Current Release
+
+### Fixes
+
+- Overlay exit re-activation now re-applies the pushed config on a surviving namespace. When an exit was
+  re-imported (or its key/address changed) into a namespace that already existed, `wg-quick up` no-op'd
+  with "already exists" and the interface kept its STALE private key and Address -- so the exit handshook
+  with the wrong identity, and could even squat another agent's upstream peer slot, leaving that agent
+  with 0 bytes received. The agent now tears the interface down and brings it back up whenever a fresh
+  config was written, so the new key and Address always take effect.
+- Overlay exit import with an empty `[Interface] PrivateKey` is now rejected -- in both the single
+  add-exit-point path and the bulk importer -- instead of silently creating a keyless exit the agent
+  would back-fill with a throwaway key the upstream does not recognise (handshake never completes).
+
+### UI
+
+- Domain Routing: the in-table selection checkboxes and the "Copy to agent" modal now use the shared
+  AppCheckbox component for visual consistency with the connections overview, and the modal's
+  "Keep learned IPs in sync" label spacing is corrected.
+
+---
+
+## v0.9.4.42 (2026-06-21)
 
 ### Fixes
 

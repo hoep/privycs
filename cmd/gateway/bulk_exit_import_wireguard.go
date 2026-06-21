@@ -127,11 +127,19 @@ func (g *Gateway) insertBulkWireGuardExitRow(
 		wgInterfaceIP = strings.Join(iface.Address, ",")
 	}
 
+	// Sustainable guard against silent key generation: a bulk-imported exit MUST carry its
+	// own [Interface] PrivateKey, else the agent would mint a throwaway key the upstream does
+	// not know -> dead exit. Fail the import instead of creating one. Mirror of the single-add
+	// guard in HandleAddPeerToInterface. See project_add_exit_point_drops_imported_keys.
+	if iface.PrivateKey == "" {
+		return 0, fmt.Errorf("exit config has no [Interface] PrivateKey - refusing to create a keyless exit")
+	}
+
 	// Encrypt the provider's tunnel private key (from [Interface] PrivateKey)
 	// and the optional preshared key (from [Peer] PresharedKey). Per the
 	// contract, use g.agentKeyManager.EncryptKey directly.
 	var privateKeyEncrypted, presharedKeyEncrypted string
-	if iface.PrivateKey != "" {
+	{
 		enc, err := g.agentKeyManager.EncryptKey(iface.PrivateKey)
 		if err != nil {
 			return 0, fmt.Errorf("encrypt private key: %w", err)

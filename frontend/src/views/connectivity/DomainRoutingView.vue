@@ -175,11 +175,10 @@
                     <thead>
                       <tr>
                         <th style="text-align:center">
-                          <input
-                            type="checkbox"
-                            class="rowcheck"
-                            :checked="allFilteredSelected"
-                            @change="toggleSelectAllFiltered()"
+                          <AppCheckbox
+                            :model-value="allFilteredSelected"
+                            size="sm"
+                            @update:model-value="toggleSelectAllFiltered()"
                             title="Select all (filtered)"
                           />
                         </th>
@@ -233,11 +232,10 @@
                         <!-- Main Row -->
                         <tr>
                           <td style="text-align:center">
-                            <input
-                              type="checkbox"
-                              class="rowcheck"
-                              :checked="isGroupSelected(group.id)"
-                              @change="toggleGroupSelected(group.id)"
+                            <AppCheckbox
+                              :model-value="isGroupSelected(group.id)"
+                              size="sm"
+                              @update:model-value="toggleGroupSelected(group.id)"
                               :title="`Select ${group.group_name}`"
                             />
                           </td>
@@ -957,19 +955,14 @@
 
                   <!-- Keep learned IPs in sync -->
                   <div class="lf">
-                    <label class="flex items-start gap-3 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        v-model="copyForm.keepSynced"
-                        class="mt-0.5 h-4 w-4 rounded border-border text-[color:var(--teal)] focus:ring-[var(--teal)]"
-                      />
-                      <span>
+                    <AppCheckbox v-model="copyForm.keepSynced" size="sm" class="items-start cursor-pointer select-none">
+                      <span class="block">
                         <span class="text-sm font-medium text-text">Keep learned IPs in sync</span>
                         <span class="block text-xs mt-0.5" style="color:var(--fg-3)">
                           Continuously merge IPs learned by the source rule into the copy. You can also trigger a manual sync later from the copied rule's actions.
                         </span>
                       </span>
-                    </label>
+                    </AppCheckbox>
                   </div>
                 </div>
 
@@ -1126,6 +1119,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
+import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'

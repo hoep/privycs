@@ -131,6 +131,18 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	// Sustainable guard against silent key generation: an overlay-provider exit MUST carry
+	// its own PrivateKey (the [Interface] PrivateKey from the imported .conf). If it arrives
+	// empty the agent would silently mint a throwaway keypair the upstream (e.g. a FRITZ!Box)
+	// does not know -> handshake never completes and the exit looks "up" but is dead. Fail
+	// loud here instead of creating a broken exit. See project_add_exit_point_drops_imported_keys.
+	if isVPNProvider && req.PrivateKey == "" {
+		logger.Error("Rejected exit-point create on interface %d: empty private_key (broken .conf upload?)", interfaceID)
+		respondWithError(w, http.StatusBadRequest,
+			`{"error":"exit point requires the [Interface] PrivateKey from the imported WireGuard config; none was provided - re-upload a valid .conf"}`, nil)
+		return
+	}
+
 	agentID, interfaceName, err := g.getInterfaceAgentInfo(ctx, interfaceID)
 	if err != nil {
 		logger.Error("Interface not found: %v", err)
