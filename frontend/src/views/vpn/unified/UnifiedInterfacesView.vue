@@ -285,6 +285,30 @@
             </button>
           </div>
         </div>
+        <!-- Top Pagination (mirrors footer; visible when more than one page) -->
+        <div v-if="totalPages > 1" class="flex items-center justify-between" style="padding:10px 18px;border-bottom:1px solid var(--line)">
+          <p style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
+            Showing {{ ((currentPage - 1) * pageSize) + 1 }}&ndash;{{ Math.min(currentPage * pageSize, sortedInterfaces.length) }} of {{ sortedInterfaces.length }}
+          </p>
+          <div class="flex items-center" style="gap:10px">
+            <button
+              @click="currentPage = Math.max(1, currentPage - 1)"
+              :disabled="currentPage <= 1"
+              class="btn btn-ghost btn-sm"
+              :class="{ 'opacity-40 cursor-not-allowed': currentPage <= 1 }"
+              aria-label="Previous page" title="Previous page"
+            ><ChevronLeftIcon class="h-4 w-4" /></button>
+            <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">{{ currentPage }} / {{ totalPages }}</span>
+            <button
+              @click="currentPage = Math.min(totalPages, currentPage + 1)"
+              :disabled="currentPage >= totalPages"
+              class="btn btn-ghost btn-sm"
+              :class="{ 'opacity-40 cursor-not-allowed': currentPage >= totalPages }"
+              aria-label="Next page" title="Next page"
+            ><ChevronRightIcon class="h-4 w-4" /></button>
+          </div>
+        </div>
+
         <div class="overflow-x-auto">
           <table class="tbl">
             <thead>
@@ -560,14 +584,16 @@
                 :disabled="currentPage <= 1"
                 class="btn btn-ghost btn-sm"
                 :class="{ 'opacity-40 cursor-not-allowed': currentPage <= 1 }"
-              >Previous</button>
+                aria-label="Previous page" title="Previous page"
+            ><ChevronLeftIcon class="h-4 w-4" /></button>
               <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">{{ currentPage }} / {{ totalPages }}</span>
               <button
                 @click="currentPage = Math.min(totalPages, currentPage + 1)"
                 :disabled="currentPage >= totalPages"
                 class="btn btn-ghost btn-sm"
                 :class="{ 'opacity-40 cursor-not-allowed': currentPage >= totalPages }"
-              >Next</button>
+                aria-label="Next page" title="Next page"
+            ><ChevronRightIcon class="h-4 w-4" /></button>
             </div>
           </div>
       </div>
@@ -764,14 +790,16 @@
             :disabled="currentPage <= 1"
             class="btn btn-ghost btn-sm"
             :class="{ 'opacity-40 cursor-not-allowed': currentPage <= 1 }"
-          >Previous</button>
+            aria-label="Previous page" title="Previous page"
+          ><ChevronLeftIcon class="h-4 w-4" /></button>
           <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">{{ currentPage }} / {{ totalPages }}</span>
           <button
             @click="currentPage = Math.min(totalPages, currentPage + 1)"
             :disabled="currentPage >= totalPages"
             class="btn btn-ghost btn-sm"
             :class="{ 'opacity-40 cursor-not-allowed': currentPage >= totalPages }"
-          >Next</button>
+            aria-label="Next page" title="Next page"
+          ><ChevronRightIcon class="h-4 w-4" /></button>
         </div>
       </div>
 
@@ -965,6 +993,7 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   ChevronUpDownIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
   ServerIcon,
   UsersIcon,
@@ -1202,15 +1231,19 @@ const sortedInterfaces = computed(() => {
       if (aVal == null) aVal = ''
       if (bVal == null) bVal = ''
 
-      if (typeof aVal === 'string') aVal = aVal.toLowerCase()
-      if (typeof bVal === 'string') bVal = bVal.toLowerCase()
+      // Natural-numeric compare so numbered interface names order correctly
+      // (wgProviders2 < wgProviders10, not plain string order). Applies to any
+      // string-valued column; purely numeric columns fall through below.
+      if (typeof aVal === 'string' || typeof bVal === 'string') {
+        const cmp = String(aVal).localeCompare(String(bVal), undefined, { numeric: true, sensitivity: 'base' })
+        return sortOrder.value === 'asc' ? cmp : -cmp
+      }
 
       if (aVal < bVal) return sortOrder.value === 'asc' ? -1 : 1
       if (aVal > bVal) return sortOrder.value === 'asc' ? 1 : -1
       return 0
     })
   }
-  // Keep each digital-twin clone in the row directly below its source.
   return groupTwinsAdjacent(list, twinFor, (i) => i.protocol)
 })
 
@@ -1363,7 +1396,7 @@ const fetchInterfaces = async () => {
   try {
     const params = {
       page: 1,
-      page_size: 1000 // Fetch all for client-side sorting
+      page_size: 5000 // Fetch all for client-side sorting/pagination (system may hold thousands of interfaces)
     }
     if (filters.value.protocol) params.protocol = filters.value.protocol
     if (filters.value.status) params.status = filters.value.status

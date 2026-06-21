@@ -1384,7 +1384,19 @@ func (ms *MigrationService) resolveTwinOverlayProvider(
 
 	var srcProviderID sql.NullInt64
 	var srcProviderVPNType sql.NullString
-	if err := db.QueryRowContext(ctx,
+	// wireguard_interfaces has NO overlay_provider_vpn_type column (only
+	// openvpn_interfaces / ipsec_interfaces do). Selecting it from the WG table
+	// fails the whole query -> "query-error" -> NULL, which silently broke the
+	// provider auto-detect for EVERY WireGuard/AmneziaWG shield twin. A WG/AWG
+	// shield's provider always lives in wireguard_interfaces, so the type is
+	// implicit; select only the column that exists for that table.
+	if sourceTable == "wireguard_interfaces" {
+		if err := db.QueryRowContext(ctx,
+			"SELECT overlay_provider_interface_id FROM wireguard_interfaces WHERE id = $1",
+			sourceInterfaceID).Scan(&srcProviderID); err != nil {
+			return 0, "query-error"
+		}
+	} else if err := db.QueryRowContext(ctx,
 		"SELECT overlay_provider_interface_id, overlay_provider_vpn_type FROM "+sourceTable+" WHERE id = $1",
 		sourceInterfaceID).Scan(&srcProviderID, &srcProviderVPNType); err != nil {
 		return 0, "query-error"

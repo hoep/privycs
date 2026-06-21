@@ -910,23 +910,15 @@ func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string,
 		logger.Warning("Failed to add veth subnet route: %v (%s)", err, string(output))
 	}
 
-	// Step 2a: Clean up legacy cross-agent DNS DNAT rules. Earlier builds
-	// of this agent (1414–1420) installed a PREROUTING DNAT that redirected
-	// `<push_dns_ip>:53` to `127.0.0.1:53`. That design assumed a local
-	// dnsmasq on every agent — which is not the case (only the gateway
-	// host runs dnsmasq). Result: queries were silently dropped at 127.0.0.1.
-	// We now route DNS through the eth1 backhaul to privycs-dev's dnsmasq
-	// (pinPushedDNSRoutes step 2b with via-fix + POSTROUTING MASQ). This
-	// cleanup removes any stale DNAT rules so they don't shadow the new
-	// path. No-op if the rule never existed.
+	// Step 2: DNS for the shielded client. The configured DNS server (the gateway
+	// host's dnsmasq, e.g. 10.100.10.150) is reached centrally: clean up any stale
+	// DNAT, then pin the pushed DNS server IP as a /32 route via its main-table
+	// egress device (the s2s/backhaul to the gateway) so the query reaches the
+	// central dnsmasq instead of following the default into the exit namespace.
+	// The DNS-response RETURN path on the gateway host is the counterpart and is
+	// handled by ensureVPNSubnetRoutesInTable100 (table 100 must carry a route to
+	// this client's subnet, or dnsmasq's reply falls to the LAN default).
 	w.cleanupCrossAgentDNSDNAT(pinnedDNS)
-
-	// Step 2b: Pin pushed-DNS server IPs as /32 routes via their main-table
-	// egress device — including the `via <next-hop>` token so L3-routed
-	// backhauls (e.g. edge2' eth1 → privycs-dev) deliver correctly.
-	// Also installs a POSTROUTING MASQ on the egress dev for the DNS-IP
-	// destination so the response can find its way back through the same
-	// backhaul (return-path SNAT). Always present, independent of Bypass.
 	w.pinPushedDNSRoutes(table, pinnedDNS)
 
 	// Step 3: Add default route via veth gateway (must be AFTER the DNS pins
@@ -1051,6 +1043,15 @@ func (w *WebSocketAgent) cleanupCrossAgentDNSDNAT(dnsIPs []string) {
 			_ = execCommand(ipt, "-t", "nat", "-D", "PREROUTING",
 				"-d", ip, "-p", proto, "--dport", "53",
 				"-j", "REDIRECT", "--to-port", "53").Run() // #nosec G204
+			// Drop the REDIRECT-to-local-resolver rules a prior build's
+			// ensureLocalDNSRedirect installed (--to-ports 53/5353); the option
+			// spelling differs from the legacy --to-port above so it needs its
+			// own delete. Idempotent (-D no-ops when absent).
+			for _, port := range []string{"53", "5353"} {
+				_ = execCommand(ipt, "-t", "nat", "-D", "PREROUTING",
+					"-d", ip, "-p", proto, "--dport", "53",
+					"-j", "REDIRECT", "--to-ports", port).Run() // #nosec G204
+			}
 		}
 		logger.Info("cleanupCrossAgentDNSDNAT: removed any stale %s PREROUTING DNAT/REDIRECT for %s (now using backhaul-pin via pinPushedDNSRoutes)", ipt, ip)
 	}

@@ -198,6 +198,18 @@ func (w *WebSocketAgent) connect() error {
 		}
 	}()
 
+	// DNS-RESPONSE-ROUTING -- runs now and then periodically. On the gateway host, dnsmasq
+	// replies are policy-routed through table 100 (rule `from <dns-ip> lookup 100`); that table
+	// must carry a return route to every agent's s2s transit subnet, or the reply falls to the
+	// LAN default and never arrives -- the symptom where an agent can ping 10.100.10.254 (LAN
+	// gateway) but NOT 10.100.10.150 (the DNS host), breaking DNS for the host AND its shielded
+	// clients. ensureVPNSubnetRoutesInTable100() installs the CONNECTED subnets of wg*/tun*
+	// tunnels (the s2s transit /31s) -- safe: connected subnets only, never peer/external-router
+	// LANs (so it does NOT reintroduce the Phase-1c regression). It was otherwise only event-
+	// driven, so a NEW agent's s2s link coming up on the gateway host afterwards was never
+	// picked up; this periodic refresh makes it self-heal for every agent, restart-proof.
+	go w.periodicVPNSubnetTable100Refresh()
+
 	logger.Info("DEBUG: connect() COMPLETED successfully")
 	return nil
 }
@@ -786,6 +798,34 @@ func (w *WebSocketAgent) connectionManager() {
 // pingSender sends WebSocket ping frames at regular intervals to detect dead connections.
 // If the gateway is unreachable, the pong will not arrive, the read deadline expires,
 // and messageHandler exits with a read error — triggering automatic reconnection.
+// periodicVPNSubnetTable100Refresh keeps table 100 (the DNS-response policy table) stocked
+// with a return route to every VPN/agent s2s transit subnet. ensureVPNSubnetRoutesInTable100()
+// is otherwise only invoked on DNS/interface events, so a new agent's s2s link that comes up on
+// the gateway host afterwards is never picked up -- which is exactly why "every new agent"
+// cannot reach the gateway DNS IP until something else re-triggers the function. Running it once
+// on (re)connect plus every 2 minutes closes that gap idempotently and survives restarts. Stops
+// when the connection drops (a fresh worker starts on reconnect, mirroring pingSender) or on
+// agent shutdown.
+func (w *WebSocketAgent) periodicVPNSubnetTable100Refresh() {
+	w.ensureVPNSubnetRoutesInTable100() // immediate on (re)connect
+	ticker := time.NewTicker(2 * time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-w.stopCh:
+			return
+		case <-ticker.C:
+			w.mutex.RLock()
+			conn := w.conn
+			w.mutex.RUnlock()
+			if conn == nil {
+				return // connection gone; a new worker starts on reconnect
+			}
+			w.ensureVPNSubnetRoutesInTable100()
+		}
+	}
+}
+
 func (w *WebSocketAgent) pingSender(interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()

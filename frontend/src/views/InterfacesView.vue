@@ -282,6 +282,29 @@
             <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ filteredInterfaces.length }} total</span>
           </div>
         </div>
+        <!-- Top Pagination -->
+        <div v-if="totalPages > 1" class="flex items-center justify-between" style="padding:10px 18px;border-bottom:1px solid var(--line)">
+          <p style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
+            Showing {{ ((currentPage - 1) * pageSize) + 1 }}&ndash;{{ Math.min(currentPage * pageSize, sortedInterfaces.length) }} of {{ sortedInterfaces.length }}
+          </p>
+          <div class="flex items-center" style="gap:10px">
+            <button
+              @click="currentPage = Math.max(1, currentPage - 1)"
+              :disabled="currentPage <= 1"
+              class="btn btn-ghost btn-sm"
+              :class="{ 'opacity-40 cursor-not-allowed': currentPage <= 1 }"
+              aria-label="Previous page" title="Previous page"
+            ><ChevronLeftIcon class="h-4 w-4" /></button>
+            <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">{{ currentPage }} / {{ totalPages }}</span>
+            <button
+              @click="currentPage = Math.min(totalPages, currentPage + 1)"
+              :disabled="currentPage >= totalPages"
+              class="btn btn-ghost btn-sm"
+              :class="{ 'opacity-40 cursor-not-allowed': currentPage >= totalPages }"
+              aria-label="Next page" title="Next page"
+            ><ChevronRightIcon class="h-4 w-4" /></button>
+          </div>
+        </div>
         <div class="overflow-x-auto">
           <table class="tbl">
             <thead>
@@ -569,8 +592,25 @@
         <!-- Table Footer -->
         <div class="flex items-center justify-between" style="padding:14px 18px;border-top:1px solid var(--line)">
           <p style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
-            Showing {{ filteredInterfaces.length }} of {{ interfaces.length }} interface(s)
+            Showing {{ ((currentPage - 1) * pageSize) + 1 }}&ndash;{{ Math.min(currentPage * pageSize, sortedInterfaces.length) }} of {{ sortedInterfaces.length }}
           </p>
+          <div v-if="totalPages > 1" class="flex items-center" style="gap:10px">
+            <button
+              @click="currentPage = Math.max(1, currentPage - 1)"
+              :disabled="currentPage <= 1"
+              class="btn btn-ghost btn-sm"
+              :class="{ 'opacity-40 cursor-not-allowed': currentPage <= 1 }"
+              aria-label="Previous page" title="Previous page"
+            ><ChevronLeftIcon class="h-4 w-4" /></button>
+            <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">{{ currentPage }} / {{ totalPages }}</span>
+            <button
+              @click="currentPage = Math.min(totalPages, currentPage + 1)"
+              :disabled="currentPage >= totalPages"
+              class="btn btn-ghost btn-sm"
+              :class="{ 'opacity-40 cursor-not-allowed': currentPage >= totalPages }"
+              aria-label="Next page" title="Next page"
+            ><ChevronRightIcon class="h-4 w-4" /></button>
+          </div>
         </div>
       </div>
 
@@ -774,6 +814,25 @@
           </template>
         </template>
         </div><!-- .if-cards -->
+
+        <!-- Pagination for Cards -->
+        <div v-if="totalPages > 1" class="mt-6 flex items-center justify-center" style="gap:10px">
+          <button
+            @click="currentPage = Math.max(1, currentPage - 1)"
+            :disabled="currentPage <= 1"
+            class="btn btn-ghost btn-sm"
+            :class="{ 'opacity-40 cursor-not-allowed': currentPage <= 1 }"
+            aria-label="Previous page" title="Previous page"
+          ><ChevronLeftIcon class="h-4 w-4" /></button>
+          <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">{{ currentPage }} / {{ totalPages }}</span>
+          <button
+            @click="currentPage = Math.min(totalPages, currentPage + 1)"
+            :disabled="currentPage >= totalPages"
+            class="btn btn-ghost btn-sm"
+            :class="{ 'opacity-40 cursor-not-allowed': currentPage >= totalPages }"
+            aria-label="Next page" title="Next page"
+          ><ChevronRightIcon class="h-4 w-4" /></button>
+        </div>
       </div>
 
       <!-- Empty State -->
@@ -1001,7 +1060,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { apiRequest } from '@/config/api.js'
 import { useWebSocket } from '@/composables/useWebSocket.js'
@@ -1018,6 +1077,8 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   ChevronUpDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ServerIcon,
   ComputerDesktopIcon,
   XCircleIcon,
@@ -1144,8 +1205,12 @@ const showExitPoolConfigModal = ref(false)
 const selectedInterfaceForExitPool = ref<WireGuardInterface | null>(null)
 
 // Sorting
-const sortColumn = ref<string | null>(null)
-const sortOrder = ref<'asc' | 'desc' | null>(null)
+const sortColumn = ref<string>('interface_name')
+const sortOrder = ref<'asc' | 'desc'>('asc')
+
+// Pagination
+const pageSize = ref(20)
+const currentPage = ref(1)
 
 // Filters
 const filters = ref({
@@ -1215,39 +1280,50 @@ const filteredInterfaces = computed(() => {
   })
 })
 
-// Computed: Sorted and filtered interfaces
+// Computed: Sorted and filtered interfaces (natural-numeric sort for interface_name)
 const sortedInterfaces = computed(() => {
   let sorted = [...filteredInterfaces.value]
 
-  if (sortColumn.value && sortOrder.value) {
-    sorted.sort((a: any, b: any) => {
-      const aVal = a[sortColumn.value!]
-      const bVal = b[sortColumn.value!]
+  sorted.sort((a: any, b: any) => {
+    const aVal = a[sortColumn.value]
+    const bVal = b[sortColumn.value]
 
-      if (aVal === null || aVal === undefined) return 1
-      if (bVal === null || bVal === undefined) return -1
+    if (aVal === null || aVal === undefined) return 1
+    if (bVal === null || bVal === undefined) return -1
 
-      if (typeof aVal === 'string' && typeof bVal === 'string') {
-        return sortOrder.value === 'asc'
-          ? aVal.localeCompare(bVal)
-          : bVal.localeCompare(aVal)
-      }
+    if (sortColumn.value === 'interface_name') {
+      // Natural-numeric: wgProviders2 < wgProviders10
+      const cmp = String(aVal).localeCompare(String(bVal), undefined, { numeric: true, sensitivity: 'base' })
+      return sortOrder.value === 'asc' ? cmp : -cmp
+    }
 
-      if (typeof aVal === 'number' && typeof bVal === 'number') {
-        return sortOrder.value === 'asc' ? aVal - bVal : bVal - aVal
-      }
+    if (typeof aVal === 'string' && typeof bVal === 'string') {
+      return sortOrder.value === 'asc'
+        ? aVal.localeCompare(bVal)
+        : bVal.localeCompare(aVal)
+    }
 
-      return 0
-    })
-  }
+    if (typeof aVal === 'number' && typeof bVal === 'number') {
+      return sortOrder.value === 'asc' ? aVal - bVal : bVal - aVal
+    }
 
-  // Keep each digital-twin clone in the row directly below its source.
+    return 0
+  })
+
   return groupTwinsAdjacent(sorted, twinFor, () => 'wireguard')
 })
 
-// Twin-cluster grouping for nested table/card display.
+// Pagination — computed from sortedInterfaces
+const totalPages = computed(() => Math.ceil(sortedInterfaces.value.length / pageSize.value))
+const paginatedInterfaces = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return sortedInterfaces.value.slice(start, start + pageSize.value)
+})
+
+// Twin-cluster grouping feeds off the PAGINATED slice so page counts stay correct.
+const _paginatedRef = computed(() => paginatedInterfaces.value)
 const { clusters: tableClusters, isCollapsed, toggleCollapsed } = useClusterGrouping(
-  filteredInterfaces,
+  _paginatedRef,
   twinFor,
   () => 'wireguard'
 )
@@ -1268,17 +1344,10 @@ const stats = computed(() => {
 
 // Sort function
 const sortBy = (column: string) => {
+  currentPage.value = 1
   if (sortColumn.value === column) {
-    // Same column clicked: cycle through states
-    if (sortOrder.value === 'asc') {
-      sortOrder.value = 'desc'
-    } else if (sortOrder.value === 'desc') {
-      // Third click: clear sorting
-      sortColumn.value = null
-      sortOrder.value = null
-    }
+    sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
   } else {
-    // Different column clicked: start with ascending
     sortColumn.value = column
     sortOrder.value = 'asc'
   }
@@ -1949,6 +2018,9 @@ const getModeDisplay = (iface: WireGuardInterface) => {
 
 // Lifecycle hooks
 let unsubscribeWebSocket: (() => void) | null = null
+
+// Reset to page 1 whenever filters change so stale page offsets don't show blank pages
+watch(filters, () => { currentPage.value = 1 }, { deep: true })
 
 // Auto-refresh interval (30 seconds)
 const AUTO_REFRESH_INTERVAL = 30000

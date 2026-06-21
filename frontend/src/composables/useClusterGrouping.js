@@ -58,7 +58,7 @@ function setCollapsedInLS(key, value) {
 // module level so it survives reactive re-computation without resetting.
 const collapsedMap = ref({})
 
-export function useClusterGrouping(interfacesRef, twinForFn, protocolOf) {
+export function useClusterGrouping(interfacesRef, twinForFn, protocolOf, disabledRef) {
   // Build the cluster array reactively from the interface list.
   const clusters = computed(() => {
     const list = Array.isArray(interfacesRef.value)
@@ -66,6 +66,21 @@ export function useClusterGrouping(interfacesRef, twinForFn, protocolOf) {
       : interfacesRef
 
     if (!list || list.length === 0) return []
+
+    // When clustering is disabled (e.g. the user sorts by a column like
+    // interface_name where strict row order matters), emit every interface as
+    // its OWN standalone cluster so the input order is preserved EXACTLY --
+    // twin clones are not pulled out of their sorted position into a parent.
+    if (disabledRef && disabledRef.value) {
+      return list.map((iface) => ({
+        master: iface,
+        twins: [],
+        key: `${protocolOf(iface)}-${iface.id}`,
+        isTwinOnly: false,
+        twinOfName: null,
+        twinOfAgent: null
+      }))
+    }
 
     const byKey = new Map()
     list.forEach((iface) => {

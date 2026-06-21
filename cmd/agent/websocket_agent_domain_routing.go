@@ -2267,6 +2267,55 @@ func (w *WebSocketAgent) ensureVPNSubnetRoutesInTable100() {
 		}
 	}
 
+	// Phase 1c: mirror the REMOTE side of each point-to-point s2s transit link (a
+	// /30 or /31 connected address, e.g. wg_FSN_*) into table 100. These links
+	// carry OTHER agents' VPN/shield client subnets (e.g. 10.104.113.0/24 via
+	// wg_DC1_DC2_ARM). The gateway-host dnsmasq must be able to REPLY to those
+	// clients, and its replies are policy-routed through table 100 (rule
+	// `from <dns-ip> lookup 100`); without a route there the reply falls to the LAN
+	// default and the client gets no DNS -- the "wgShieldUS works but the next
+	// agent doesn't" symptom. Targeting by the /30|/31 point-to-point prefix
+	// EXCLUDES the /24 client/router interfaces (wgRouter*, wgShield*, ...), so
+	// external-router LANs are NOT pulled in (that was the regression that broke
+	// the Homesite site-to-site).
+	p2pLinks := make(map[string]bool)
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 4 {
+			continue
+		}
+		ifName := strings.TrimRight(fields[1], ":")
+		if !strings.HasPrefix(ifName, "wg") && !strings.HasPrefix(ifName, "tun") {
+			continue
+		}
+		if p := strings.SplitN(fields[3], "/", 2); len(p) == 2 && (p[1] == "30" || p[1] == "31") {
+			p2pLinks[ifName] = true
+		}
+	}
+	for ifName := range p2pLinks {
+		routesOut, err := execCommand("ip", "route", "show", "table", "main", "dev", ifName).Output()
+		if err != nil {
+			continue
+		}
+		for _, rl := range strings.Split(strings.TrimSpace(string(routesOut)), "\n") {
+			f := strings.Fields(strings.TrimSpace(rl))
+			if len(f) == 0 || f[0] == "default" || strings.Contains(rl, "169.254.") {
+				continue
+			}
+			dest := f[0]
+			if chk, _ := execCommand("ip", "route", "show", "table", "100", dest).Output(); strings.TrimSpace(string(chk)) != "" {
+				continue // already present (e.g. the connected transit added by Phase 1)
+			}
+			if addOut, err := execCommand("ip", "route", "add", dest, "dev", ifName, "scope", "link", "table", "100").CombinedOutput(); err != nil {
+				if !strings.Contains(string(addOut), "File exists") {
+					logger.Debug("Phase1c: failed to add table 100 route %s dev %s: %v", dest, ifName, err)
+				}
+			} else {
+				logger.Info("Added table 100 route: %s dev %s (s2s DNS reply routing)", dest, ifName)
+			}
+		}
+	}
+
 	// Phase 2: Add routes for IPSec pool subnets (xfrm-based, no physical interface).
 	// IPSec uses xfrm policies for encapsulation - there's no tun/wg interface.
 	// DNS responses routed via table 100 need to reach the xfrm OUT policy, which
@@ -2840,18 +2889,25 @@ func (w *WebSocketAgent) ipToSubnet(ip, prefixLen string) string {
 		return ""
 	}
 
+	// A /32 interface address denotes a host route (e.g. a WG interface owning a
+	// single IP from a larger VPN pool); widen it to the surrounding /24 so the
+	// pool is covered in table 100 (historical, intentional behaviour).
 	if prefix == 32 {
 		return fmt.Sprintf("%s.%s.%s.0/24", octets[0], octets[1], octets[2])
 	}
 
-	switch {
-	case prefix >= 24:
-		return fmt.Sprintf("%s.%s.%s.0/%d", octets[0], octets[1], octets[2], prefix)
-	case prefix >= 16:
-		return fmt.Sprintf("%s.%s.0.0/%d", octets[0], octets[1], prefix)
-	default:
-		return fmt.Sprintf("%s.0.0.0/%d", octets[0], prefix)
+	// For every other prefix, compute the REAL network address by masking. The
+	// previous code zeroed whole octets by /8,/16,/24 boundaries, which produced
+	// the WRONG network for any non-octet-aligned prefix -- critically the /31
+	// site-to-site transits: 10.100.255.4/31 collapsed to 10.100.255.0/31, which
+	// collides with another link's real .0/31 so the table-100 return route was
+	// silently skipped. That is why "every new agent" past the first could not
+	// reach the gateway DNS IP (10.100.10.150). Proper masking fixes all prefixes.
+	_, ipNet, err := net.ParseCIDR(fmt.Sprintf("%s/%d", ip, prefix))
+	if err != nil {
+		return ""
 	}
+	return ipNet.String()
 }
 
 // sendDomainRoutingAck sends acknowledgment back to gateway

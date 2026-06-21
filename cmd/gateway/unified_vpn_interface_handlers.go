@@ -89,7 +89,10 @@ func (g *Gateway) HandleListUnifiedInterfaces(w http.ResponseWriter, r *http.Req
 		}
 	}
 	if pageSize := r.URL.Query().Get("page_size"); pageSize != "" {
-		if ps, err := strconv.Atoi(pageSize); err == nil && ps > 0 && ps <= 100 {
+		// Allow large page sizes so the client-side-paginated interface views
+		// can fetch the full set in one request (deployments may hold thousands
+		// of interfaces). The repository clamps the upper bound defensively.
+		if ps, err := strconv.Atoi(pageSize); err == nil && ps > 0 && ps <= 5000 {
 			filter.PageSize = ps
 		}
 	}

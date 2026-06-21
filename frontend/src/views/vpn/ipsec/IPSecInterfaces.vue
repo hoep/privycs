@@ -302,6 +302,29 @@
           <span class="hl"><span class="gi"><GlobeAltIcon /></span> Interfaces</span>
           <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ filteredInterfaces.length }} total</span>
         </div>
+        <!-- Top Pagination -->
+        <div v-if="totalPages > 1" class="flex items-center justify-between" style="padding:10px 18px;border-bottom:1px solid var(--line)">
+          <p style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
+            Showing {{ ((currentPage - 1) * pageSize) + 1 }}&ndash;{{ Math.min(currentPage * pageSize, sortedInterfaces.length) }} of {{ sortedInterfaces.length }}
+          </p>
+          <div class="flex items-center" style="gap:10px">
+            <button
+              @click="currentPage = Math.max(1, currentPage - 1)"
+              :disabled="currentPage <= 1"
+              class="btn btn-ghost btn-sm"
+              :class="{ 'opacity-40 cursor-not-allowed': currentPage <= 1 }"
+              aria-label="Previous page" title="Previous page"
+            ><ChevronLeftIcon class="h-4 w-4" /></button>
+            <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">{{ currentPage }} / {{ totalPages }}</span>
+            <button
+              @click="currentPage = Math.min(totalPages, currentPage + 1)"
+              :disabled="currentPage >= totalPages"
+              class="btn btn-ghost btn-sm"
+              :class="{ 'opacity-40 cursor-not-allowed': currentPage >= totalPages }"
+              aria-label="Next page" title="Next page"
+            ><ChevronRightIcon class="h-4 w-4" /></button>
+          </div>
+        </div>
         <div class="overflow-x-auto">
           <table class="tbl">
             <thead>
@@ -502,8 +525,25 @@
           </div>
           <div class="flex items-center justify-between" style="padding:14px 18px;border-top:1px solid var(--line)">
             <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
-              {{ filteredInterfaces.length }} item(s)
+              Showing {{ ((currentPage - 1) * pageSize) + 1 }}&ndash;{{ Math.min(currentPage * pageSize, sortedInterfaces.length) }} of {{ sortedInterfaces.length }}
             </span>
+            <div v-if="totalPages > 1" class="flex items-center" style="gap:10px">
+              <button
+                @click="currentPage = Math.max(1, currentPage - 1)"
+                :disabled="currentPage <= 1"
+                class="btn btn-ghost btn-sm"
+                :class="{ 'opacity-40 cursor-not-allowed': currentPage <= 1 }"
+                aria-label="Previous page" title="Previous page"
+              ><ChevronLeftIcon class="h-4 w-4" /></button>
+              <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">{{ currentPage }} / {{ totalPages }}</span>
+              <button
+                @click="currentPage = Math.min(totalPages, currentPage + 1)"
+                :disabled="currentPage >= totalPages"
+                class="btn btn-ghost btn-sm"
+                :class="{ 'opacity-40 cursor-not-allowed': currentPage >= totalPages }"
+                aria-label="Next page" title="Next page"
+              ><ChevronRightIcon class="h-4 w-4" /></button>
+            </div>
           </div>
       </div>
 
@@ -650,6 +690,25 @@
           </template>
         </template>
         </div><!-- .if-cards -->
+
+        <!-- Pagination for Cards -->
+        <div v-if="totalPages > 1" class="mt-6 flex items-center justify-center" style="gap:10px">
+          <button
+            @click="currentPage = Math.max(1, currentPage - 1)"
+            :disabled="currentPage <= 1"
+            class="btn btn-ghost btn-sm"
+            :class="{ 'opacity-40 cursor-not-allowed': currentPage <= 1 }"
+            aria-label="Previous page" title="Previous page"
+          ><ChevronLeftIcon class="h-4 w-4" /></button>
+          <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">{{ currentPage }} / {{ totalPages }}</span>
+          <button
+            @click="currentPage = Math.min(totalPages, currentPage + 1)"
+            :disabled="currentPage >= totalPages"
+            class="btn btn-ghost btn-sm"
+            :class="{ 'opacity-40 cursor-not-allowed': currentPage >= totalPages }"
+            aria-label="Next page" title="Next page"
+          ><ChevronRightIcon class="h-4 w-4" /></button>
+        </div>
       </div>
     </div>
 
@@ -750,7 +809,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useToast } from '@/composables/useToast'
 import {
   PlusIcon,
@@ -761,6 +820,8 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   ChevronUpDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   PlayIcon,
   StopIcon,
   TrashIcon,
@@ -866,6 +927,10 @@ const filters = ref({
 const sortColumn = ref('interface_name')
 const sortOrder = ref('asc')
 
+// Pagination
+const pageSize = ref(20)
+const currentPage = ref(1)
+
 // Stats — derived from the fully-filtered list so the KPI cards track the
 // active search/agent/status/type filters (same set the table rows render;
 // groupTwinsAdjacent only reorders, it never adds or drops rows).
@@ -885,7 +950,7 @@ const availableAgents = computed(() => {
   return Array.from(agents).sort()
 })
 
-// Filtered interfaces
+// Filtered interfaces (filter only, no sort — sort is a separate step)
 const filteredInterfaces = computed(() => {
   let result = [...interfaces.value]
 
@@ -915,29 +980,53 @@ const filteredInterfaces = computed(() => {
     result = result.filter(i => i.interface_type === filters.value.type)
   }
 
-  // Sorting
+  return result
+})
+
+// Sorted interfaces — natural-numeric sort for interface_name
+const sortedInterfaces = computed(() => {
+  const result = [...filteredInterfaces.value]
+
   result.sort((a, b) => {
-    let aVal = a[sortColumn.value] || ''
-    let bVal = b[sortColumn.value] || ''
+    const aVal = a[sortColumn.value]
+    const bVal = b[sortColumn.value]
 
-    if (typeof aVal === 'string') aVal = aVal.toLowerCase()
-    if (typeof bVal === 'string') bVal = bVal.toLowerCase()
+    if (aVal == null || aVal === '') return 1
+    if (bVal == null || bVal === '') return -1
 
-    if (aVal < bVal) return sortOrder.value === 'asc' ? -1 : 1
-    if (aVal > bVal) return sortOrder.value === 'asc' ? 1 : -1
+    if (sortColumn.value === 'interface_name') {
+      const cmp = String(aVal).localeCompare(String(bVal), undefined, { numeric: true, sensitivity: 'base' })
+      return sortOrder.value === 'asc' ? cmp : -cmp
+    }
+
+    const aStr = typeof aVal === 'string' ? aVal.toLowerCase() : aVal
+    const bStr = typeof bVal === 'string' ? bVal.toLowerCase() : bVal
+
+    if (aStr < bStr) return sortOrder.value === 'asc' ? -1 : 1
+    if (aStr > bStr) return sortOrder.value === 'asc' ? 1 : -1
     return 0
   })
 
-  // Keep each digital-twin clone in the row directly below its source.
   return groupTwinsAdjacent(result, twinFor, () => 'ipsec')
 })
 
-// Twin-cluster grouping for nested display.
+// Pagination — computed from sortedInterfaces
+const totalPages = computed(() => Math.ceil(sortedInterfaces.value.length / pageSize.value))
+const paginatedInterfaces = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return sortedInterfaces.value.slice(start, start + pageSize.value)
+})
+
+// Twin-cluster grouping feeds off the PAGINATED slice so page counts stay correct.
+const _paginatedRef = computed(() => paginatedInterfaces.value)
 const { clusters: tableClusters, isCollapsed, toggleCollapsed } = useClusterGrouping(
-  filteredInterfaces,
+  _paginatedRef,
   twinFor,
   () => 'ipsec'
 )
+
+// Reset to page 1 whenever filters change so stale page offsets don't show blank pages
+watch(filters, () => { currentPage.value = 1 }, { deep: true })
 
 // Methods
 async function fetchInterfaces() {
@@ -960,6 +1049,7 @@ async function fetchInterfaces() {
 }
 
 function sortBy(column) {
+  currentPage.value = 1
   if (sortColumn.value === column) {
     sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
   } else {

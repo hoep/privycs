@@ -4,7 +4,35 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.38 (2026-06-21) -- Current Release
+## v0.9.4.42 (2026-06-21) -- Current Release
+
+### Fixes
+
+- Agent DNS reachability -- every NEW agent could ping the LAN gateway (10.100.10.254) but NOT the
+  gateway-host dnsmasq (10.100.10.150), so the host AND its shielded clients had no DNS. Two roots,
+  both the return path on the gateway host: (1) `ipToSubnet` zeroed whole octets by /8,/16,/24
+  boundaries, mis-computing every /31 site-to-site transit -- all agents collapsed to the same .0/31
+  so only the first got a table-100 return route; now uses real masking (net.ParseCIDR). (2) table 100
+  lacked the agents' shield-client subnets; added ensureVPNSubnetRoutesInTable100 Phase 1c that mirrors
+  each /30|/31 point-to-point s2s link's routes into table 100 -- targeted by the point-to-point prefix
+  so external-router /24 LANs are NOT pulled in (no Homesite regression). Plus a periodic refresh
+  (every 2 min + on connect) so new agents self-heal and it survives restarts.
+- Shielded-client DNS uses the central dnsmasq via the per-client mesh pin (robust), not a local
+  PREROUTING REDIRECT (which fails on the conntrack reply path); the REDIRECT experiment is removed and
+  any stale rule is cleaned up on reconnect.
+- Digital-twin overlay-provider auto-detect: `resolveTwinOverlayProvider` selected
+  overlay_provider_vpn_type, a column present only on openvpn/ipsec interface tables -- so for a
+  WireGuard/AmneziaWG source the query errored and EVERY shield twin resolved to a NULL provider link.
+  Now selects only the column that exists for the source table.
+- API: the unified interfaces handler silently capped page_size at 100, truncating interface lists to
+  the default 20; raised to 5000 so the client-side-paginated views fetch the full set.
+
+### UI
+
+- Interface tables (unified + WireGuard + OpenVPN + IPSec): top pagination with chevron controls,
+  natural-numeric sort by interface name (wgX2 < wgX10), digital-twin cluster grouping preserved.
+
+## v0.9.4.38 (2026-06-21)
 
 ### Features
 
