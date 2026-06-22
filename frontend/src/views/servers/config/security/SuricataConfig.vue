@@ -125,6 +125,51 @@
         </div>
       </div>
 
+      <!-- Automatic Ruleset Update -->
+      <div class="pnl">
+        <div class="pnl-h">
+          <span class="pi">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+          </span>
+          <div class="pt">
+            <b>Automatic Ruleset Update</b>
+            <span>Let this agent periodically run suricata-update on a schedule</span>
+          </div>
+        </div>
+        <div class="pnl-b">
+          <div class="setrow" style="padding-top:0">
+            <div class="si">
+              <b>Enable Auto-Update</b>
+              <span>Agent refreshes the ruleset automatically</span>
+            </div>
+            <AppSwitch v-model="config.auto_update_enabled" size="md" />
+          </div>
+
+          <div v-if="config.auto_update_enabled" class="fld">
+            <label class="fl">Update frequency</label>
+            <input
+              v-model="config.auto_update_frequency"
+              type="text"
+              placeholder="1d"
+              class="inp mono"
+              style="max-width:160px"
+            />
+            <div class="fh">Units: m=minutes, h=hours, d=days, w=weeks, M=months, Y=years (e.g. 1d, 12h, 1w). Minimum 1m.</div>
+          </div>
+
+          <div class="btnrow">
+            <button
+              @click="saveAutoUpdate"
+              :disabled="isSavingAutoUpdate"
+              class="btn btn-primary btn-sm"
+            >
+              <CheckIcon class="h-4 w-4" />
+              {{ isSavingAutoUpdate ? 'Saving...' : 'Save Auto-Update' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Auto-Ban Configuration -->
       <div class="pnl">
         <div class="pnl-h">
@@ -358,6 +403,7 @@ export default {
     const isControlling = ref(false)
     const isDeploying = ref(false)
     const isSaving = ref(false)
+    const isSavingAutoUpdate = ref(false)
     const showDeploymentModal = ref(false)
     const isCheckingEngineUpdates = ref(false)
     const isCheckingRulesetUpdates = ref(false)
@@ -406,7 +452,9 @@ export default {
       ban_duration_low: '1h',
       threshold_count: 3,
       threshold_window: '5m',
-      respect_crowdsec_whitelist: true
+      respect_crowdsec_whitelist: true,
+      auto_update_enabled: false,
+      auto_update_frequency: '1d'
     })
 
     const fetchStatus = async () => {
@@ -475,6 +523,25 @@ export default {
         showToast('Failed to save configuration', 'error')
       } finally {
         isSaving.value = false
+      }
+    }
+
+    // Save ONLY the auto-update fields so the agent reconfigures its timer
+    // without touching the Suricata YAML (no engine restart).
+    const saveAutoUpdate = async () => {
+      isSavingAutoUpdate.value = true
+      try {
+        const response = await updateSuricataConfig(props.serverId, {
+          auto_update_enabled: config.value.auto_update_enabled,
+          auto_update_frequency: config.value.auto_update_frequency
+        })
+        if (response.status === 'success') {
+          showToast('Auto-update settings saved', 'success')
+        }
+      } catch (error) {
+        showToast('Failed to save auto-update settings', 'error')
+      } finally {
+        isSavingAutoUpdate.value = false
       }
     }
 
@@ -694,6 +761,7 @@ export default {
       isControlling,
       isDeploying,
       isSaving,
+      isSavingAutoUpdate,
       showDeploymentModal,
       isCheckingEngineUpdates,
       isCheckingRulesetUpdates,
@@ -707,6 +775,7 @@ export default {
       openDeploymentModal,
       handleDeployed,
       saveConfiguration,
+      saveAutoUpdate,
       checkEngineUpdates,
       checkRulesetUpdates,
       performEngineUpdate,

@@ -334,18 +334,22 @@ func (c *WSMetricsCollector) parseWireGuardDump(output string) *WireGuardData {
 		}
 
 		// Parse handshake timestamp
+		var handshakeTime time.Time
 		if handshakeStr := fields[5]; handshakeStr != "0" {
 			if handshakeUnix, err := strconv.ParseInt(handshakeStr, 10, 64); err == nil {
 				peer.HandshakeTime = handshakeUnix
-				handshakeTime := time.Unix(handshakeUnix, 0)
-				// Peer is active if handshake < 3 minutes old
-				peer.IsActive = time.Since(handshakeTime) < 3*time.Minute
+				handshakeTime = time.Unix(handshakeUnix, 0)
 			}
 		}
 
 		// Parse transfer bytes
 		peer.RxBytes, _ = strconv.ParseUint(fields[6], 10, 64)
 		peer.TxBytes, _ = strconv.ParseUint(fields[7], 10, 64)
+
+		// Connection state: RX-counter-primary with hysteresis, NOT a bare
+		// handshake-age threshold (which flaps). See peer_connection_tracker.go.
+		peer.IsActive = peerConnTracker.evaluatePeerConnected(
+			interfaceName+"|"+peerKey, peer.RxBytes, handshakeTime, time.Now())
 
 		interfaceMap[interfaceName].Peers = append(interfaceMap[interfaceName].Peers, peer)
 	}

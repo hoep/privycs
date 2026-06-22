@@ -28,6 +28,8 @@ type PeerConnectionState struct {
 	LastHandshake time.Time
 	Connected     bool
 	FirstSeenAt   time.Time
+	LastRx        int64     // cumulative RX at last poll (for RX-growth detection)
+	LastRxSignal  time.Time // last poll where RX grew (anchors the disconnect grace)
 }
 
 // Interface represents a WireGuard interface configuration

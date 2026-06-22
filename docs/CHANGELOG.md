@@ -4,7 +4,49 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.46 (2026-06-22) -- Current Release
+## v0.9.4.49 (2026-06-22) -- Current Release
+
+### Features
+
+- Suricata per-agent automatic ruleset update: a toggle plus a free-form frequency
+  (case-sensitive units m/h/d/w/M/Y, e.g. `1d`/`12h`/`1w`) on the Suricata security
+  tab. When enabled the agent runs suricata-update on that schedule and persists the
+  setting locally, so it survives agent restarts without a gateway re-push.
+
+### Fixes
+
+- WireGuard/AmneziaWG peer connect/disconnect detection no longer flaps. The agent
+  derived "connected" purely from handshake age < 3 minutes, which an active peer's
+  handshake crosses repeatedly even while traffic flows. It now uses the RX counter
+  as the primary signal (a peer whose cumulative RX grew has sent traffic and is
+  connected) with a time-based grace that bridges the ~25s gaps between keepalives,
+  independent of the poll interval.
+- OpenVPN client connect/disconnect events are emitted only on a real state
+  transition, not on every agent reconnect/resync; and the dashboard activity card
+  de-duplicates the same client surfaced via multiple sources (its shield interface
+  plus the openvpn_client event). A single connect no longer shows two or three
+  "connected" entries.
+- Suricata configuration save no longer fails with a check-constraint error on a
+  partial update: threshold_count/threshold_window are preserved from the existing
+  config and defaulted for a new one.
+- Suricata stream-engine anomaly events (SID 2210000-2210099) are suppressed via
+  threshold.config. On a forwarding/NAT gateway these fire by the tens of thousands
+  per day on asymmetric transit traffic (SYN-resend/invalid-ack) -- tracking
+  artefacts, not threats -- and were drowning the security-event feed and bloating
+  the database. Real ET/CINS/scan detections are unaffected.
+- Create IPSec / OpenVPN interface: the agent dropdown now lists real agents (the
+  IPSec form mapped a non-existent `agent_id` field, leaving it empty) and excludes
+  the gateway-host pseudo-agent (`privycs-system`).
+
+### Dashboard
+
+- Security-events card is now per-agent-fair: each agent is capped per source so one
+  noisy agent no longer crowds out the others, and events from every agent are
+  visible.
+
+---
+
+## v0.9.4.46 (2026-06-22)
 
 ### Fixes
 

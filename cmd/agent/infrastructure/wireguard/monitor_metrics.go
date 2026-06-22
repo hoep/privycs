@@ -373,8 +373,13 @@ func (m *WireGuardMonitor) collectPeerTrafficMetrics() error {
 
 // detectPeerConnections detects new peer connections and triggers auto-routing
 func (m *WireGuardMonitor) detectPeerConnections(interfaceName string, stats *InterfaceStats) error {
-	// Threshold: consider peer newly connected if handshake within last 3 minutes
+	// Threshold: consider peer newly connected if handshake within last 3 minutes.
 	const newConnectionThreshold = 3 * time.Minute
+	// rxDisconnectGrace keeps a peer connected for this long after its last RX
+	// growth even when the handshake is stale — bridges the gaps between
+	// keepalives (~25s) so an active peer never flaps. Time-based, so independent
+	// of the poll interval.
+	const rxDisconnectGrace = 2 * time.Minute
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -390,15 +395,32 @@ func (m *WireGuardMonitor) detectPeerConnections(interfaceName string, stats *In
 			continue
 		}
 
-		// Check if this is a recent connection
-		timeSinceHandshake := time.Since(*peerStats.LastHandshake)
-		isConnected := timeSinceHandshake < newConnectionThreshold
-
 		// Create peer key for tracking
 		peerKey := interfaceName + ":" + peerPublicKey
 
 		// Get previous state
 		prevState, existed := m.lastSeenPeers[peerKey]
+
+		now := time.Now()
+		handshakeFresh := time.Since(*peerStats.LastHandshake) < newConnectionThreshold
+		rxGrew := existed && peerStats.RxBytes > prevState.LastRx
+
+		// Carry the last-RX-growth timestamp forward; advance it on real growth.
+		lastRxSignal := time.Time{}
+		if existed {
+			lastRxSignal = prevState.LastRxSignal
+		}
+		if rxGrew {
+			lastRxSignal = now
+		}
+
+		// RX-counter-primary connection state with a time-based grace. A peer
+		// whose cumulative RX grew has demonstrably sent traffic (data or a
+		// keepalive) and is connected even with a stale handshake; the grace
+		// bridges the ~25s gaps between keepalives so an active peer never flaps
+		// when its handshake ages past the window. Pure handshake-age flapped.
+		isConnected := handshakeFresh || rxGrew ||
+			(!lastRxSignal.IsZero() && now.Sub(lastRxSignal) < rxDisconnectGrace)
 
 		// Detect NEW connection (wasn't connected before, is connected now)
 		if isConnected && (!existed || !prevState.Connected) {
@@ -413,7 +435,9 @@ func (m *WireGuardMonitor) detectPeerConnections(interfaceName string, stats *In
 				EndpointIP:    peerStats.ConnectedIP,
 				LastHandshake: *peerStats.LastHandshake,
 				Connected:     true,
-				FirstSeenAt:   time.Now(),
+				FirstSeenAt:   now,
+				LastRx:        peerStats.RxBytes,
+				LastRxSignal:  lastRxSignal,
 			}
 
 			// Send peer_connected event to gateway (unlock before sending)
@@ -427,6 +451,8 @@ func (m *WireGuardMonitor) detectPeerConnections(interfaceName string, stats *In
 
 			// Update state to disconnected
 			prevState.Connected = false
+			prevState.LastRx = peerStats.RxBytes
+			prevState.LastRxSignal = lastRxSignal
 
 			// Send peer_disconnected event to gateway
 			m.mu.Unlock()
@@ -459,6 +485,8 @@ func (m *WireGuardMonitor) detectPeerConnections(interfaceName string, stats *In
 			prevState.LastHandshake = *peerStats.LastHandshake
 			prevState.Endpoint = peerStats.Endpoint
 			prevState.EndpointIP = peerStats.ConnectedIP
+			prevState.LastRx = peerStats.RxBytes
+			prevState.LastRxSignal = lastRxSignal
 		}
 	}
 

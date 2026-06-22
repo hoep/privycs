@@ -72,7 +72,7 @@
               </label>
               <AppListbox
                 v-model="formData.agent_id"
-                :options="agents.map(a => ({ value: a.agent_id, label: a.agent_id }))"
+                :options="agents.map(a => ({ value: a.id, label: a.id }))"
                 placeholder="Select an agent..."
               />
               <p class="mt-1.5 text-xs text-text-secondary">The agent where this IPSec interface will be created</p>
@@ -912,7 +912,10 @@ async function fetchAgents() {
   try {
     const response = await apiRequest('/api/v1/agents', { method: 'GET' })
     // API returns array directly, not wrapped in object
-    agents.value = Array.isArray(response) ? response : (response.agents || [])
+    const list = Array.isArray(response) ? response : (response.agents || [])
+    // Exclude the gateway-host pseudo-agent (privycs-system) — real IPSec
+    // interfaces cannot be created on it.
+    agents.value = list.filter(a => !a.is_system_agent && a.id !== 'privycs-system' && a.id !== 'system-agent')
   } catch (error) {
     console.error('Failed to fetch agents:', error)
   }

@@ -401,7 +401,8 @@ func (r *SuricataRepository) GetConfig(ctx context.Context, agentID string) (*Su
 			threshold_count, threshold_window,
 			respect_crowdsec_whitelist,
 			enable_et_open, enable_et_pro, enable_custom_rules,
-			eve_log_path, created_at, updated_at
+			eve_log_path, auto_update_enabled, auto_update_frequency,
+			created_at, updated_at
 		FROM suricata_config
 		WHERE agent_id = $1
 	`
@@ -415,7 +416,8 @@ func (r *SuricataRepository) GetConfig(ctx context.Context, agentID string) (*Su
 		&config.AutoBanCategories, &config.ThresholdCount, &config.ThresholdWindow,
 		&config.RespectCrowdSecWhitelist,
 		&config.EnableETOpen, &config.EnableETPro, &config.EnableCustomRules,
-		&config.EveLogPath, &config.CreatedAt, &config.UpdatedAt,
+		&config.EveLogPath, &config.AutoUpdateEnabled, &config.AutoUpdateFrequency,
+		&config.CreatedAt, &config.UpdatedAt,
 	)
 
 	if err != nil {
@@ -460,11 +462,11 @@ func (r *SuricataRepository) UpsertConfig(ctx context.Context, config *SuricataC
 			auto_ban_categories, threshold_count, threshold_window,
 			respect_crowdsec_whitelist,
 			enable_et_open, enable_et_pro, enable_custom_rules,
-			eve_log_path, updated_at
+			eve_log_path, auto_update_enabled, auto_update_frequency, updated_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
 			$11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-			$21, $22, $23, $24, $25, NOW()
+			$21, $22, $23, $24, $25, $26, $27, NOW()
 		)
 		ON CONFLICT (agent_id)
 		DO UPDATE SET
@@ -492,6 +494,8 @@ func (r *SuricataRepository) UpsertConfig(ctx context.Context, config *SuricataC
 			enable_et_pro = EXCLUDED.enable_et_pro,
 			enable_custom_rules = EXCLUDED.enable_custom_rules,
 			eve_log_path = EXCLUDED.eve_log_path,
+			auto_update_enabled = EXCLUDED.auto_update_enabled,
+			auto_update_frequency = EXCLUDED.auto_update_frequency,
 			updated_at = NOW()
 	`
 
@@ -503,6 +507,7 @@ func (r *SuricataRepository) UpsertConfig(ctx context.Context, config *SuricataC
 		categoriesJSON, config.ThresholdCount, config.ThresholdWindow,
 		config.RespectCrowdSecWhitelist,
 		config.EnableETOpen, config.EnableETPro, config.EnableCustomRules, config.EveLogPath,
+		config.AutoUpdateEnabled, config.AutoUpdateFrequency,
 	)
 
 	if err != nil {

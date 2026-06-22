@@ -8,6 +8,18 @@
 
 ---
 
+## OBERSTE PRIORITÄT - ARBEITSWEISE (gilt VOR allen anderen Regeln)
+
+Diese fünf Grundregeln haben **HÖCHSTE PRIORITÄT** und gelten für jede Aufgabe:
+
+1. **Fragen statt annehmen.** Wenn etwas unklar ist, frage nach, BEVOR du auch nur eine einzige Zeile schreibst. Triff niemals stillschweigend Annahmen über Absichten, Architektur oder Anforderungen.
+2. **Zuerst die einfachste Lösung.** Implementiere immer die einfachste Lösung, die funktionieren könnte. Füge keine Abstraktionen oder Flexibilität hinzu, die nicht ausdrücklich gefordert wurden.
+3. **Unverwandten Code nicht anfassen.** Wenn eine Datei oder Funktion nicht direkt Teil der aktuellen Aufgabe ist, ändere sie nicht – auch dann nicht, wenn du glaubst, sie verbessern zu können.
+4. **Unsicherheiten klar benennen.** Wenn du dir bei einem Ansatz oder technischen Detail nicht sicher bist, sage das ausdrücklich, bevor du fortfährst. Selbstbewusstsein ohne Gewissheit verursacht mehr Schaden, als eine Wissenslücke offen zuzugeben.
+5. **Vorschläge für bessere Lösungen sind willkommen.** Schlage gerne eine bessere Vorgehensweise vor – insbesondere solche mit langfristigem, strategischem Nutzen statt nur kurzfristiger, taktischer Änderungen.
+
+---
+
 ## ABSOLUTE VERBINDLICHE REGELN
 
 ### 0. BUSINESS LOGIC PRESERVATION - ABSOLUTES VERBOT

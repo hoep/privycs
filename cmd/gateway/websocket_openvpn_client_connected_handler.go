@@ -320,6 +320,25 @@ func (g *Gateway) storeOpenVPNClientEvent(eventType, commonName, realAddress, vi
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
+	// Emit connect/disconnect events only on a real state TRANSITION. Agents
+	// re-report every currently-connected client on each reconnect/resync (and
+	// thus after every gateway restart), which previously produced a duplicate
+	// "connected" event for an already-connected client. Skip when the last
+	// recorded event for this client+interface is the same type (no transition).
+	if eventType == "connected" || eventType == "disconnected" {
+		var lastType string
+		err := g.dbManager.GetDB().QueryRowContext(ctx,
+			`SELECT event_type FROM openvpn_client_events
+			 WHERE common_name = $1 AND interface_name = $2
+			 ORDER BY created_at DESC LIMIT 1`,
+			commonName, interfaceName).Scan(&lastType)
+		if err == nil && lastType == eventType {
+			logger.Debug("Skipping duplicate OpenVPN %s event for %s on %s (no transition)",
+				eventType, commonName, interfaceName)
+			return nil
+		}
+	}
+
 	return repository.NewOpenVPNSQL(g.dbManager.GetDB()).InsertClientEvent(
 		ctx, interfaceName, agentID, commonName, eventType, realAddress, virtualAddress,
 	)

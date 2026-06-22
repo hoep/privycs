@@ -389,6 +389,12 @@ type SuricataConfigUpdateRequest struct {
 	// ThresholdWindow time window for counting alerts (e.g., "5m", "1h")
 	ThresholdWindow *string `json:"threshold_window,omitempty" validate:"omitempty,duration"`
 
+	// AutoUpdateEnabled enable periodic agent-side Suricata ruleset updates
+	AutoUpdateEnabled *bool `json:"auto_update_enabled,omitempty"`
+
+	// AutoUpdateFrequency ruleset update interval, units m/h/d/w/M/Y (e.g. "1d")
+	AutoUpdateFrequency *string `json:"auto_update_frequency,omitempty"`
+
 	// RespectCrowdSecWhitelist skip auto-ban for IPs whitelisted in CrowdSec
 	RespectCrowdSecWhitelist *bool `json:"respect_crowdsec_whitelist,omitempty"`
 

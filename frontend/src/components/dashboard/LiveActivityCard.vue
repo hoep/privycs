@@ -139,27 +139,43 @@ const enqueueMessage = (activity) => {
   processMessageQueue()
 }
 
-// Check if activity is duplicate (same event within 2 seconds)
+// Check if activity is a duplicate of one we already show.
 const isDuplicateActivity = (newActivity) => {
-  const timeWindow = 2000 // 2 seconds in milliseconds
+  // Normalize connect/disconnect across protocols so the SAME logical event from
+  // different sources collapses to one. A shielded OpenVPN/IPSec client surfaces
+  // both as a peer event on its shield interface (event_type 'connected') AND as
+  // an openvpn_client/ipsec_client event ('openvpn_client_connected'), with
+  // different interface labels but the same client name.
+  const stateOf = (a) => {
+    const et = a.event_type || ''
+    if (et.includes('disconnected')) return 'disconnected'
+    if (et.includes('connected')) return 'connected'
+    return et
+  }
+  const newState = stateOf(newActivity)
+  const newName = (newActivity.peer_name || '').trim()
+  const newKey = newActivity.peer_key || ''
 
+  // For client events, dedupe by TRANSITION (timing-independent): find the most
+  // recent activity for the same client (the list is newest-first) and treat the
+  // new one as a duplicate when the client is already in that state. This
+  // collapses multi-source connects and resync repeats, while a real reconnect
+  // (a 'disconnected' in between, which is then the most recent) still passes.
+  if (newName || newKey) {
+    const lastForClient = activities.value.find(existing => {
+      const keyMatch = newKey && existing.peer_key === newKey
+      const nameMatch = newName && (existing.peer_name || '').trim() === newName
+      return keyMatch || nameMatch
+    })
+    return !!lastForClient && stateOf(lastForClient) === newState
+  }
+
+  // Non-client events (e.g. interface control): keep the original 2-second,
+  // same-event-type, same-interface duplicate check.
+  const timeWindow = 2000
   return activities.value.some(existing => {
-    // Check if same event type
     if (existing.event_type !== newActivity.event_type) return false
-
-    // For peer events, check peer identity (either by key or name)
-    if (newActivity.type === 'peer' && existing.type === 'peer') {
-      // Must match either peer_key or peer_name
-      const keyMatch = existing.peer_key && newActivity.peer_key && existing.peer_key === newActivity.peer_key
-      const nameMatch = existing.peer_name && newActivity.peer_name && existing.peer_name === newActivity.peer_name
-
-      if (!keyMatch && !nameMatch) return false
-    } else {
-      // For non-peer events, interface name must match
-      if (existing.interface_name !== newActivity.interface_name) return false
-    }
-
-    // Check if within time window (2 seconds) - tighter window to catch true duplicates
+    if (existing.interface_name !== newActivity.interface_name) return false
     const timeDiff = Math.abs(new Date(existing.timestamp) - new Date(newActivity.timestamp))
     return timeDiff < timeWindow
   })

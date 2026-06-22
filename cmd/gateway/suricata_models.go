@@ -398,6 +398,13 @@ type SuricataConfig struct {
 	// EveLogPath path to Suricata EVE JSON log file
 	EveLogPath string `db:"eve_log_path"`
 
+	// AutoUpdateEnabled when true the agent periodically runs suricata-update.
+	AutoUpdateEnabled bool `db:"auto_update_enabled"`
+
+	// AutoUpdateFrequency human duration (m/h/d/w/M/Y, case-sensitive: m=minutes,
+	// M=months) parsed agent-side; min 1m, default "1d".
+	AutoUpdateFrequency string `db:"auto_update_frequency"`
+
 	// CreatedAt record creation timestamp
 	CreatedAt time.Time `db:"created_at"`
 

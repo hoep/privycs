@@ -47,7 +47,9 @@ FROM (
           COALESCE(NULLIF(category,''), threat_category_name, '') AS category,
           COALESCE(agent_id,'') AS agent_id, timestamp AS ts,
           COALESCE(auto_ban_triggered,false) AS active, COALESCE(action,'') AS action
-   FROM suricata_alerts WHERE timestamp >= (SELECT t FROM cutoff)
+   FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY COALESCE(agent_id,'') ORDER BY timestamp DESC) AS rn
+         FROM suricata_alerts WHERE timestamp >= (SELECT t FROM cutoff)) sa
+   WHERE rn <= 50
    ORDER BY timestamp DESC LIMIT $2)
   UNION ALL
   (SELECT 'csa:' || id::text, 'crowdsec_alert', 'crowdsec_alert',

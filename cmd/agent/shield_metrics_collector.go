@@ -742,12 +742,13 @@ func (c *ShieldMetricsCollector) determineConnectionStatus(peer ShieldPeerData) 
 		return "disconnected"
 	}
 
-	// Consider active if handshake within last 3 minutes
-	timeSinceHandshake := time.Since(peer.LatestHandshake)
-	if timeSinceHandshake < 3*time.Minute {
+	// RX-counter-primary with hysteresis (a bare handshake-age threshold flaps).
+	// See peer_connection_tracker.go.
+	connected := peerConnTracker.evaluatePeerConnected(
+		"shield|"+peer.PublicKey, peer.TransferRX, peer.LatestHandshake, time.Now())
+	if connected {
 		return "active"
 	}
-
 	return "degraded"
 }
 

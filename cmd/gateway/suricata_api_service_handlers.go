@@ -268,6 +268,8 @@ func (g *Gateway) HandleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 		BanDurationHigh:          "24h",
 		BanDurationMedium:        "4h",
 		BanDurationLow:           "1h",
+		ThresholdCount:           3,
+		ThresholdWindow:          "5m",
 		RespectCrowdSecWhitelist: true,
 	}
 
@@ -298,7 +300,11 @@ func (g *Gateway) HandleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 		config.BanDurationHigh = existingConfig.BanDurationHigh
 		config.BanDurationMedium = existingConfig.BanDurationMedium
 		config.BanDurationLow = existingConfig.BanDurationLow
+		config.ThresholdCount = existingConfig.ThresholdCount
+		config.ThresholdWindow = existingConfig.ThresholdWindow
 		config.RespectCrowdSecWhitelist = existingConfig.RespectCrowdSecWhitelist
+		config.AutoUpdateEnabled = existingConfig.AutoUpdateEnabled
+		config.AutoUpdateFrequency = existingConfig.AutoUpdateFrequency
 	} else {
 		// No existing config found - check if Suricata is installed
 		status, statusErr := repo.GetLatestStatus(r.Context(), req.AgentID)
@@ -354,6 +360,15 @@ func (g *Gateway) HandleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.RespectCrowdSecWhitelist != nil {
 		config.RespectCrowdSecWhitelist = *req.RespectCrowdSecWhitelist
+	}
+	if req.AutoUpdateEnabled != nil {
+		config.AutoUpdateEnabled = *req.AutoUpdateEnabled
+	}
+	if req.AutoUpdateFrequency != nil && *req.AutoUpdateFrequency != "" {
+		config.AutoUpdateFrequency = *req.AutoUpdateFrequency
+	}
+	if config.AutoUpdateFrequency == "" {
+		config.AutoUpdateFrequency = "1d"
 	}
 
 	// Upsert to database

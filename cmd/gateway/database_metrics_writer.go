@@ -639,7 +639,15 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 				// Collect peer status update
 				isOverlayProvider := dmw.isOverlayInterface(interfaceName) || dmw.isOverlayProviderPeer(peerPublicKey)
 				if !isOverlayProvider {
+					// Prefer the agent's reported connection state: the agent derives
+					// it RX-counter-first with hysteresis (agent peer_connection_tracker.go),
+					// which does not flap the way a bare handshake-age threshold does.
+					// Fall back to the handshake heuristic only for older agents that do
+					// not report is_active.
 					isConnected := handshakeSecondsAgo > 0 && handshakeSecondsAgo < 180
+					if v, ok := peerData["is_active"].(bool); ok {
+						isConnected = v
+					}
 					peerUpdates = append(peerUpdates, peerUpdate{
 						interfaceName: interfaceName,
 						peerData:      peerData,
@@ -1207,9 +1215,11 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 		}
 	}
 
-	// Check is_active flag as additional indicator
-	if isActive, ok := peerData["is_active"].(bool); ok && isActive {
-		isConnected = true
+	// Prefer the agent's reported connection state (RX-counter-first with
+	// hysteresis; see the agent's peer_connection_tracker.go) over the bare
+	// handshake-age recompute above, which flaps.
+	if isActive, ok := peerData["is_active"].(bool); ok {
+		isConnected = isActive
 	}
 
 	// Get latency if available (for analytics only, not health determination)

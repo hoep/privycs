@@ -1125,11 +1125,15 @@ onMounted(async () => {
   try {
     const response = await apiRequest('/api/v1/agents')
     if (response && Array.isArray(response)) {
-      agents.value = response.map(agent => ({
-        id: agent.id,
-        name: agent.id,
-        status: agent.status || 'disconnected'
-      }))
+      // Exclude the gateway-host pseudo-agent (privycs-system) — real OpenVPN
+      // interfaces cannot be created on it.
+      agents.value = response
+        .filter(agent => !agent.is_system_agent && agent.id !== 'privycs-system' && agent.id !== 'system-agent')
+        .map(agent => ({
+          id: agent.id,
+          name: agent.id,
+          status: agent.status || 'disconnected'
+        }))
     }
   } catch (error) {
     console.error('Failed to load agents:', error)

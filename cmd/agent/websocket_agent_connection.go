@@ -949,11 +949,20 @@ func (w *WebSocketAgent) handleSuricataConfigUpdate(msg GatewayMessage) {
 
 	logger.Info("Updating Suricata configuration with %d settings", len(configData))
 
-	// Call the updateSuricataConfig function from suricata_config_manager.go
-	if err := updateSuricataConfig(configData); err != nil {
-		logger.Error("Failed to update Suricata config: %v", err)
-		w.sendConfigUpdateResponse(msg.RequestID, false, fmt.Sprintf("Failed to update config: %v", err))
-		return
+	// Auto-update is an agent-side timer, not engine YAML — apply it separately
+	// so toggling it does not run through (and restart) the Suricata YAML updater.
+	if enabled, frequency, present := extractSuricataAutoUpdate(configData); present {
+		suricataAutoUpdate.configure(enabled, frequency, true)
+	}
+
+	// Apply the YAML config only when engine-relevant fields are present, so an
+	// auto-update-only change does not trigger a Suricata restart.
+	if suricataConfigHasEngineFields(configData) {
+		if err := updateSuricataConfig(configData); err != nil {
+			logger.Error("Failed to update Suricata config: %v", err)
+			w.sendConfigUpdateResponse(msg.RequestID, false, fmt.Sprintf("Failed to update config: %v", err))
+			return
+		}
 	}
 
 	logger.Info("Suricata configuration updated successfully")

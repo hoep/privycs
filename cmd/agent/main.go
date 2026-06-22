@@ -166,6 +166,15 @@ func (a *Agent) startSecurityReporters(ctx context.Context) {
 	// Start Suricata reporter always — it reports installed=false when not installed
 	a.security.suricataReporter = NewSuricataReporter(a.wsAgent)
 	go a.security.suricataReporter.Start()
+
+	// Restore the persisted Suricata auto-update timer (survives agent restarts
+	// without a gateway re-push of the config).
+	suricataAutoUpdate.attach(a.wsAgent)
+
+	// Suppress Suricata stream-engine anomaly noise (asymmetric forwarded traffic
+	// on the WAN floods the feed with non-threat SYN-resend/invalid-ack events).
+	// Runs in the background since it may restart Suricata.
+	go ensureSuricataStreamEventSuppression()
 	if isSuricataInstalled() {
 		logger.Info("Suricata reporter started (installed)")
 	} else {

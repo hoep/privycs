@@ -117,6 +117,8 @@ func (g *Gateway) HandleGetStatus(w http.ResponseWriter, r *http.Request) {
 			"threshold_count":            config.ThresholdCount,
 			"threshold_window":           config.ThresholdWindow,
 			"respect_crowdsec_whitelist": config.RespectCrowdSecWhitelist,
+			"auto_update_enabled":        config.AutoUpdateEnabled,
+			"auto_update_frequency":      config.AutoUpdateFrequency,
 		}
 	} else {
 		logger.Warning("[Suricata API] No config found for agent %s: %v", agentID, err)

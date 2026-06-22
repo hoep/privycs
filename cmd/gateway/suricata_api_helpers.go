@@ -118,6 +118,12 @@ func convertConfigUpdateToMap(req *SuricataConfigUpdateRequest) map[string]inter
 	if req.ThresholdWindow != nil {
 		data["threshold_window"] = *req.ThresholdWindow
 	}
+	if req.AutoUpdateEnabled != nil {
+		data["auto_update_enabled"] = *req.AutoUpdateEnabled
+	}
+	if req.AutoUpdateFrequency != nil {
+		data["auto_update_frequency"] = *req.AutoUpdateFrequency
+	}
 	if req.RespectCrowdSecWhitelist != nil {
 		data["respect_crowdsec_whitelist"] = *req.RespectCrowdSecWhitelist
 	}
