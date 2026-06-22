@@ -2096,6 +2096,10 @@ func (w *WebSocketAgent) installDnsmasq() error {
 func (w *WebSocketAgent) ensureDNSInterceptionDNAT(subnet, dnsmasqIP string) {
 	// Clean up any legacy rules (old REDIRECT to port 53, old ip rules)
 	w.cleanupLegacyDNSInterceptionRules(subnet)
+	// Regression cleanup: earlier builds DNAT'd to eth0's PUBLIC IP on leaf
+	// agents; the open-resolver firewall DROPs :53 there, black-holing shielded
+	// DNS. Drop any such stale rule so only the private-IP DNAT remains.
+	w.removeStalePublicDNSDNAT(subnet, dnsmasqIP)
 
 	dest := dnsmasqIP + ":53"
 	for _, proto := range []string{"udp", "tcp"} {
@@ -2635,22 +2639,91 @@ func (w *WebSocketAgent) cleanupLegacyDNSInterceptionRules(subnet string) {
 // ============================================================================
 
 // getLocalDNSTargetIP returns a local IP where dnsmasq can receive DNS queries
+// getLocalDNSTargetIP returns the local IP the per-subnet DNS DNAT points at
+// (the dnsmasq listener). It MUST be a PRIVATE (RFC1918) address: the
+// open-resolver firewall DROPs :53 on the agent's public IP, and a reply sourced
+// from a public IP does not route back to a shielded client — so a public target
+// silently black-holes DNS for shielded clients. The gateway host has an internal
+// IP on its management NIC (e.g. eth1 = 10.100.10.150); a LEAF agent only has a
+// public eth0, so we must scan its VPN/overlay interfaces for a private IP and
+// NEVER fall back to the public one. (Regression: the old code returned the first
+// IP on eth1/ens1/enp1s0/eth0 — on leaf agents that is eth0's public IP, which
+// the firewall drops, breaking shielded-client DNS.)
 func (w *WebSocketAgent) getLocalDNSTargetIP() string {
+	// Prefer the conventional management interfaces (stable, internal).
 	for _, iface := range []string{"eth1", "ens1", "enp1s0", "eth0"} {
-		cmd := execCommand("ip", "-4", "-o", "addr", "show", iface)
-		output, err := cmd.Output()
-		if err != nil || len(output) == 0 {
-			continue
+		if ip := w.firstPrivateInetOnIface(iface); ip != "" {
+			return ip
 		}
-		fields := strings.Fields(strings.TrimSpace(string(output)))
-		for i, f := range fields {
-			if f == "inet" && i+1 < len(fields) {
-				ip := strings.Split(fields[i+1], "/")[0]
+	}
+	// Leaf agents (public eth0 only): pick the first private IPv4 on ANY
+	// interface — the VPN/overlay interfaces carry RFC1918 addresses.
+	out, err := execCommand("ip", "-4", "-o", "addr", "show").Output()
+	if err == nil {
+		for _, line := range strings.Split(string(out), "\n") {
+			fields := strings.Fields(line)
+			for i, f := range fields {
+				if f == "inet" && i+1 < len(fields) {
+					ip := strings.Split(fields[i+1], "/")[0]
+					if isPrivateIP(ip) {
+						return ip
+					}
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// firstPrivateInetOnIface returns the first RFC1918 IPv4 on iface (or "").
+// Public addresses are skipped so the DNS DNAT never targets the public IP.
+func (w *WebSocketAgent) firstPrivateInetOnIface(iface string) string {
+	out, err := execCommand("ip", "-4", "-o", "addr", "show", iface).Output()
+	if err != nil || len(out) == 0 {
+		return ""
+	}
+	fields := strings.Fields(strings.TrimSpace(string(out)))
+	for i, f := range fields {
+		if f == "inet" && i+1 < len(fields) {
+			ip := strings.Split(fields[i+1], "/")[0]
+			if isPrivateIP(ip) {
 				return ip
 			}
 		}
 	}
 	return ""
+}
+
+// removeStalePublicDNSDNAT deletes any leftover per-subnet DNS DNAT pointing at
+// the agent's PUBLIC eth0 IP — a regression target the open-resolver firewall
+// DROPs on :53, which silently black-holed shielded-client DNS. keepDest is the
+// current (correct, private) destination and is never touched.
+func (w *WebSocketAgent) removeStalePublicDNSDNAT(subnet, keepDest string) {
+	out, err := execCommand("ip", "-4", "-o", "addr", "show", "eth0").Output()
+	if err != nil {
+		return
+	}
+	fields := strings.Fields(strings.TrimSpace(string(out)))
+	for i, f := range fields {
+		if f != "inet" || i+1 >= len(fields) {
+			continue
+		}
+		pub := strings.Split(fields[i+1], "/")[0]
+		if pub == "" || isPrivateIP(pub) || pub == keepDest {
+			return
+		}
+		for _, proto := range []string{"udp", "tcp"} {
+			for k := 0; k < 5; k++ {
+				if execCommand("iptables", "-t", "nat", "-D", "PREROUTING",
+					"-s", subnet, "-p", proto, "--dport", "53",
+					"-j", "DNAT", "--to-destination", pub+":53").Run() != nil {
+					break
+				}
+				logger.Info("Removed stale public-IP DNS DNAT: %s %s/53 -> %s:53", subnet, proto, pub)
+			}
+		}
+		return
+	}
 }
 
 // discoverInternalDNSServers finds internal DNS servers for dnsmasq forwarding

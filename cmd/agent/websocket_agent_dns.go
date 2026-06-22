@@ -72,21 +72,22 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 		w.coreDNSManager = NewCoreDNSManager()
 	}
 
-	// Ensure CoreDNS is installed
+	// CoreDNS serves zone-specific (split) DNS on :5353 and is BEST-EFFORT. If it
+	// is not installed (e.g. a leaf/ARM agent never provisioned with it) or its
+	// config fails to apply, we MUST still apply the dnsmasq-side config below —
+	// custom DNS records, the open-resolver firewall, table-100 routes and the
+	// resolver-arpa block are independent of CoreDNS. Gating them behind CoreDNS
+	// silently dropped custom DNS records (and skipped DNS hardening) on
+	// dnsmasq-only agents.
+	coreDNSApplied := false
 	if err := w.coreDNSManager.EnsureInstalled(); err != nil {
-		logger.Error("CoreDNS not installed: %v", err)
-		w.sendDNSConfigAck(false, config.ConfigVersion, fmt.Sprintf("CoreDNS not installed: %v", err))
-		return
+		logger.Warning("CoreDNS not installed; applying dnsmasq-only DNS config: %v", err)
+	} else if err := w.coreDNSManager.ApplyConfig(&config); err != nil {
+		logger.Warning("CoreDNS config apply failed; applying dnsmasq-only DNS config: %v", err)
+	} else {
+		coreDNSApplied = true
+		logger.Info("DNS config applied successfully (version %d)", config.ConfigVersion)
 	}
-
-	// Apply configuration
-	if err := w.coreDNSManager.ApplyConfig(&config); err != nil {
-		logger.Error("Failed to apply DNS config: %v", err)
-		w.sendDNSConfigAck(false, config.ConfigVersion, fmt.Sprintf("failed to apply config: %v", err))
-		return
-	}
-
-	logger.Info("DNS config applied successfully (version %d)", config.ConfigVersion)
 
 	// Ensure routing table 100 has routes for ALL VPN subnets (WireGuard, OpenVPN, IPSec).
 	// Table 100 is used by source-based policy routing for dnsmasq (10.100.10.150).
@@ -124,7 +125,7 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 	if len(suffixes) == 0 && config.GlobalDomainSuffix != "" {
 		suffixes = []string{config.GlobalDomainSuffix}
 	}
-	if len(suffixes) > 0 {
+	if len(suffixes) > 0 && coreDNSApplied {
 		coreDNSPort := config.CoreDNSPort
 		if coreDNSPort == 0 {
 			coreDNSPort = 5353
@@ -132,6 +133,8 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 		if err := writeDnsmasqCoreDNSForwarding(suffixes, coreDNSPort); err != nil {
 			logger.Warning("Failed to write dnsmasq CoreDNS forwarding rules: %v", err)
 		}
+	} else if len(suffixes) > 0 {
+		logger.Info("Skipping dnsmasq->CoreDNS forwarding for %d suffix(es): CoreDNS not active", len(suffixes))
 	}
 
 	w.sendDNSConfigAck(true, config.ConfigVersion, "")

@@ -392,10 +392,27 @@
             </template>
           </div>
         </div>
+          <div v-if="selectedExits.length > 0" class="flex items-center justify-between" style="padding:10px 18px;border-bottom:1px solid var(--line);background:rgba(0,205,171,0.06)">
+            <span style="font-size:13px;color:var(--fg)">{{ selectedExits.length }} selected</span>
+            <div class="flex items-center" style="gap:10px">
+              <button class="btn btn-ghost btn-sm" @click="clearExitSelection">Clear</button>
+              <button class="btn btn-sm btn-danger inline-flex items-center" :disabled="deleting" @click="requestDeleteExits(selectedExits)">
+                <TrashIcon class="h-4 w-4" style="margin-right:6px" />Delete selected
+              </button>
+            </div>
+          </div>
           <div class="overflow-x-auto">
             <table class="tbl">
               <thead>
                 <tr>
+                  <th style="width:36px">
+                    <AppCheckbox
+                      :model-value="pageAllSelected"
+                      :indeterminate="pageSomeSelected"
+                      size="sm"
+                      @update:model-value="toggleSelectAllOnPage"
+                    />
+                  </th>
                   <th>
                     <button @click="sortBy('exit_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                       Exit Point
@@ -461,7 +478,10 @@
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
-                <tr v-for="exit in paginatedExits" :key="`${exit.protocol}-${exit.id}`" class="hover:bg-surface-secondary transition-colors">
+                <tr v-for="exit in paginatedExits" :key="`${exit.protocol}-${exit.id}`" class="hover:bg-surface-secondary transition-colors" :class="{ 'bg-[rgba(0,205,171,0.06)]': isExitSelected(exit) }">
+                  <td style="width:36px" @click.stop>
+                    <AppCheckbox :model-value="isExitSelected(exit)" size="sm" @update:model-value="toggleExitSelection(exit)" />
+                  </td>
                   <td>
                     <div class="if-name">
                       <span class="pround" style="width:34px;height:34px" :style="{ background: exit.protocol === 'wireguard' ? 'rgba(136,23,26,.14)' : exit.protocol === 'openvpn' ? 'rgba(234,126,32,.14)' : 'rgba(37,99,235,.14)' }">
@@ -538,6 +558,11 @@
                       <AppTooltip text="Edit exit point">
                         <button type="button" @click="handleExitPointClick(exit)">
                           <PencilIcon class="h-5 w-5" />
+                        </button>
+                      </AppTooltip>
+                      <AppTooltip text="Delete exit point">
+                        <button type="button" class="exit-del" @click="requestDeleteExits([exit])">
+                          <TrashIcon class="h-5 w-5" />
                         </button>
                       </AppTooltip>
                     </div>
@@ -1107,6 +1132,19 @@
       @close="showBulkImport = false"
       @imported="handleExitCreated"
     />
+
+    <!-- Delete confirmation. The delete itself is agent-first (namespace +
+         routing torn down on the agent before the DB row is removed). -->
+    <ConfirmationModal
+      :is-open="showDeleteConfirm"
+      title="Delete exit point"
+      :message="deleteConfirmMessage"
+      :confirm-text="deleting ? 'Deleting…' : 'Delete'"
+      cancel-text="Cancel"
+      variant="danger"
+      @confirm="confirmDeleteExits"
+      @cancel="showDeleteConfirm = false"
+    />
   </div>
 </template>
 
@@ -1137,6 +1175,7 @@ import {
   MapIcon,
   XMarkIcon,
   PencilIcon,
+  TrashIcon,
   UsersIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -1165,7 +1204,10 @@ import { apiRequest } from '@/config/api'
 import { getInterfaces } from '@/services/interfacesApi'
 import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
 import * as overlayApi from '@/services/overlayApi'
+import { deleteIPSecOverlayExit } from '@/services/ipsecApi'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import AppCheckbox from '@/components/ui/AppCheckbox.vue'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 
 // Router and Toast
 const router = useRouter()
@@ -1860,6 +1902,122 @@ const fetchExitPoints = async () => {
   } finally {
     loading.value = false
   }
+}
+
+// ---------------------------------------------------------------------------
+// Exit-point deletion (single + multi).
+// A unified row's `id` is the per-protocol entity id (exit_id from the
+// unified_provider_exits view), so each delete is dispatched to that protocol's
+// existing endpoint. All three backends are AGENT-FIRST: they tear down the
+// namespace + routing rules on the agent and only remove the DB row after the
+// agent acknowledges. Because we await each call, the record is gone only after
+// the agent confirms cleanup -- exactly the "DB delete after agent OK" contract.
+const selectedExitKeys = ref(new Set())
+const showDeleteConfirm = ref(false)
+const pendingDeleteExits = ref([])
+const deleting = ref(false)
+
+const exitKey = (exit) => `${exit.protocol}-${exit.id}`
+const isExitSelected = (exit) => selectedExitKeys.value.has(exitKey(exit))
+
+const toggleExitSelection = (exit) => {
+  const next = new Set(selectedExitKeys.value)
+  const key = exitKey(exit)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  selectedExitKeys.value = next
+}
+
+const pageAllSelected = computed(() =>
+  paginatedExits.value.length > 0 && paginatedExits.value.every(isExitSelected)
+)
+const pageSomeSelected = computed(() =>
+  paginatedExits.value.some(isExitSelected) && !pageAllSelected.value
+)
+
+const toggleSelectAllOnPage = () => {
+  const next = new Set(selectedExitKeys.value)
+  if (pageAllSelected.value) {
+    paginatedExits.value.forEach(e => next.delete(exitKey(e)))
+  } else {
+    paginatedExits.value.forEach(e => next.add(exitKey(e)))
+  }
+  selectedExitKeys.value = next
+}
+const clearExitSelection = () => { selectedExitKeys.value = new Set() }
+
+// Selected rows resolved back to objects (across pages), only those still listed.
+const selectedExits = computed(() => sortedExits.value.filter(isExitSelected))
+
+// Dispatch one delete to the matching protocol endpoint (all agent-first).
+const deleteOneExit = async (exit) => {
+  if (exit.protocol === 'wireguard') {
+    const peerId = extractNumericId(exit, /(?:peer|wg)-(\d+)/)
+    if (!peerId) throw new Error('could not resolve WireGuard peer id')
+    return overlayApi.deletePeer(peerId)
+  }
+  if (exit.protocol === 'openvpn') {
+    const exitId = extractNumericId(exit, /ovpn-(\d+)/)
+    if (!exitId) throw new Error('could not resolve OpenVPN exit id')
+    return openvpnOverlayApi.deleteExit(exitId)
+  }
+  if (exit.protocol === 'ipsec') {
+    const exitId = extractNumericId(exit, /(?:ipsec|conn)-(\d+)/)
+    if (!exitId) throw new Error('could not resolve IPSec exit id')
+    return deleteIPSecOverlayExit(exitId)
+  }
+  throw new Error(`unknown protocol: ${exit.protocol}`)
+}
+
+const requestDeleteExits = (exitsToDelete) => {
+  const list = (Array.isArray(exitsToDelete) ? exitsToDelete : [exitsToDelete]).filter(Boolean)
+  if (list.length === 0) return
+  pendingDeleteExits.value = list
+  showDeleteConfirm.value = true
+}
+
+const deleteConfirmMessage = computed(() => {
+  const n = pendingDeleteExits.value.length
+  if (n === 1) {
+    const e = pendingDeleteExits.value[0]
+    return `Delete exit point "${e.exit_name || e.id}"? Its namespace and routing rules are torn down on the agent first; the record is removed only after the agent confirms. This cannot be undone.`
+  }
+  return `Delete ${n} exit points? For each, the namespace and routing rules are torn down on the agent first; records are removed only after the agent confirms. This cannot be undone.`
+})
+
+// Delete sequentially so each agent teardown completes (and its DB row is gone)
+// before the next begins -- clearer failure attribution and no agent-command pileup.
+const confirmDeleteExits = async () => {
+  if (deleting.value) return
+  deleting.value = true
+  const list = pendingDeleteExits.value
+  let ok = 0
+  const failed = []
+  for (const exit of list) {
+    try {
+      await deleteOneExit(exit)
+      ok++
+      const next = new Set(selectedExitKeys.value)
+      next.delete(exitKey(exit))
+      selectedExitKeys.value = next
+    } catch (e) {
+      failed.push(`${exit.exit_name || exit.id}: ${e?.message || 'failed'}`)
+    }
+  }
+  deleting.value = false
+  showDeleteConfirm.value = false
+  pendingDeleteExits.value = []
+
+  if (failed.length === 0) {
+    showToast(ok === 1 ? 'Exit point deleted' : `${ok} exit points deleted`, 'success')
+  } else if (ok === 0) {
+    showToast(`Delete failed -- ${failed[0]}`, 'error')
+  } else {
+    showToast(`${ok} deleted, ${failed.length} failed (${failed[0]})`, 'warning')
+  }
+
+  await fetchExitPoints()
+  await fetchStats()
 }
 
 const fetchStats = async () => {

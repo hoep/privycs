@@ -4,7 +4,32 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.44 (2026-06-21) -- Current Release
+## v0.9.4.46 (2026-06-22) -- Current Release
+
+### Fixes
+
+- Shielded-client DNS on a leaf / dnsmasq-only agent: the per-subnet DNS-interception DNAT targeted the
+  agent's first interface IP, which on a leaf agent (no internal management NIC) is the PUBLIC eth0 IP --
+  and the open-resolver firewall DROPs :53 on the public IP, silently black-holing the query. The DNS
+  target is now always a PRIVATE (RFC1918) address, and a stale public-IP DNAT from an earlier build is
+  removed on re-sync.
+- DNS config sync is no longer gated behind CoreDNS. handleDNSConfigSync used to abort when CoreDNS was
+  not installed, which skipped the entire dnsmasq-side configuration -- custom/synced DNS records, the
+  open-resolver firewall, table-100 routes and the resolver-arpa block. On a dnsmasq-only agent (e.g. an
+  ARM leaf without CoreDNS) the synced custom DNS records were therefore never written. CoreDNS is now
+  best-effort: failures are logged and the dnsmasq-side config always applies; the dnsmasq-to-CoreDNS
+  forwarding is written only when CoreDNS is actually active.
+
+### UI
+
+- Unified exit points (`/vpn/unified/exits`): exit points can now be deleted -- a per-row trash action and
+  a multi-select bulk "Delete selected" bar, both behind a confirmation modal. Deletes dispatch per
+  protocol to the existing agent-first endpoints, so the namespace and routing rules are torn down on the
+  agent before the record is removed from the database.
+
+---
+
+## v0.9.4.44 (2026-06-21)
 
 ### Fixes
 
