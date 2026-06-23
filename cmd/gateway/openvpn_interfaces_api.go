@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -246,6 +247,49 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	if req.InterfaceMode == "" {
 		req.InterfaceMode = "server"
 	}
+	// TLS protection mode default for new interfaces: tls-crypt-v2 (per-client
+	// control-channel keys, best obfuscation). Other values: none, tls-auth,
+	// tls-crypt.
+	if req.TLSMode == "" {
+		req.TLSMode = "tls-crypt-v2"
+	}
+
+	// TLS-Crypt-v2: generate the server (wrapping) key on the agent before the
+	// interface is created, so it can be written to the server config AND used
+	// to derive per-client keys later. Stored in the DB on the interface row.
+	var tlsCryptV2ServerKey string
+	if req.TLSMode == "tls-crypt-v2" {
+		genMsg := GatewayMessage{
+			Type:      "openvpn_generate_tls_crypt_v2_server",
+			AgentID:   req.AgentID,
+			Timestamp: time.Now(),
+			RequestID: uuid.New().String(),
+			Data:      map[string]interface{}{},
+		}
+		genResp, genErr := g.sendCommandWithTimeout(agent, genMsg, 30*time.Second)
+		if genErr != nil {
+			logger.Error("Failed to generate TLS-Crypt-v2 server key on agent: %v", genErr)
+			respondWithError(w, http.StatusInternalServerError, "Failed to generate TLS-Crypt-v2 server key", genErr)
+			return
+		}
+		if genResp != nil && genResp.Data != nil {
+			if success, _ := genResp.Data["success"].(bool); !success {
+				errMsg, _ := genResp.Data["error"].(string)
+				respondWithError(w, http.StatusInternalServerError, "TLS-Crypt-v2 server key generation failed: "+errMsg, nil)
+				return
+			}
+			if result, ok := genResp.Data["result"].(map[string]interface{}); ok {
+				if v, ok := result["tls_crypt_v2_server_key"].(string); ok {
+					tlsCryptV2ServerKey = v
+				}
+			}
+		}
+		if tlsCryptV2ServerKey == "" {
+			respondWithError(w, http.StatusInternalServerError, "Agent returned empty TLS-Crypt-v2 server key", nil)
+			return
+		}
+		logger.Info("Received TLS-Crypt-v2 server key from agent for interface %s", req.InterfaceName)
+	}
 
 	// If no DNS servers specified, use agent's DNS config upstream servers
 	// This ensures OpenVPN uses the same DNS servers as CoreDNS/WireGuard
@@ -277,17 +321,19 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			Timestamp: time.Now(),
 			RequestID: uuid.New().String(),
 			Data: map[string]interface{}{
-				"interface_name":  req.InterfaceName,
-				"interface_type":  req.InterfaceType,
-				"interface_role":  req.InterfaceRole,
-				"interface_mode":  req.InterfaceMode,
-				"listen_port":     req.ListenPort,
-				"protocol":        req.Protocol,
-				"server_network":  req.ServerNetwork,
-				"push_dns":        resolvedDNS,
-				"cipher":          req.Cipher,
-				"use_existing_ca": true, // Tell agent to skip CA generation
-				"ca_id":           req.CAID,
+				"interface_name":          req.InterfaceName,
+				"interface_type":          req.InterfaceType,
+				"interface_role":          req.InterfaceRole,
+				"interface_mode":          req.InterfaceMode,
+				"listen_port":             req.ListenPort,
+				"protocol":                req.Protocol,
+				"server_network":          req.ServerNetwork,
+				"push_dns":                resolvedDNS,
+				"cipher":                  req.Cipher,
+				"use_existing_ca":         true, // Tell agent to skip CA generation
+				"ca_id":                   req.CAID,
+				"tls_mode":                req.TLSMode,
+				"tls_crypt_v2_server_key": tlsCryptV2ServerKey,
 			},
 		}
 
@@ -326,15 +372,17 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			Timestamp: time.Now(),
 			RequestID: uuid.New().String(),
 			Data: map[string]interface{}{
-				"interface_name": req.InterfaceName,
-				"interface_type": req.InterfaceType,
-				"interface_role": req.InterfaceRole,
-				"interface_mode": req.InterfaceMode,
-				"listen_port":    req.ListenPort,
-				"protocol":       req.Protocol,
-				"server_network": req.ServerNetwork,
-				"push_dns":       resolvedDNSNew,
-				"cipher":         req.Cipher,
+				"interface_name":          req.InterfaceName,
+				"interface_type":          req.InterfaceType,
+				"interface_role":          req.InterfaceRole,
+				"interface_mode":          req.InterfaceMode,
+				"listen_port":             req.ListenPort,
+				"protocol":                req.Protocol,
+				"server_network":          req.ServerNetwork,
+				"push_dns":                resolvedDNSNew,
+				"cipher":                  req.Cipher,
+				"tls_mode":                req.TLSMode,
+				"tls_crypt_v2_server_key": tlsCryptV2ServerKey,
 			},
 		}
 
@@ -483,6 +531,19 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		serverKeyPtr = &enc
 	}
 
+	// Encrypt the TLS-Crypt-v2 server (wrapping) key at rest. Reads go through
+	// decryptKeyMaterial, which tolerates this envelope and legacy plaintext.
+	var tlsCryptV2ServerKeyPtr *string
+	if tlsCryptV2ServerKey != "" {
+		enc := tlsCryptV2ServerKey
+		if e, encErr := g.agentKeyManager.EncryptKey(tlsCryptV2ServerKey); encErr == nil {
+			enc = e
+		} else {
+			logger.Error("Failed to encrypt OpenVPN TLS-Crypt-v2 server key: %v", encErr)
+		}
+		tlsCryptV2ServerKeyPtr = &enc
+	}
+
 	// Prepare overlay fields for overlay_clients role
 	var overlayProviderVPNType *string
 	if req.OverlayProviderVPNType != "" {
@@ -516,11 +577,13 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			TunMTU: defaultTunMTU,
 		},
 		OVPNInterfacePKI: OVPNInterfacePKI{
-			CAID:               caID,
-			TLSAuthKey:         tlsAuthKeyPtr,
-			DHParams:           dhParamsPtr,
-			ServerCert:         serverCertPtr,
-			ServerKeyEncrypted: serverKeyPtr,
+			CAID:                caID,
+			TLSAuthKey:          tlsAuthKeyPtr,
+			DHParams:            dhParamsPtr,
+			ServerCert:          serverCertPtr,
+			ServerKeyEncrypted:  serverKeyPtr,
+			TLSMode:             req.TLSMode,
+			TLSCryptV2ServerKey: tlsCryptV2ServerKeyPtr,
 		},
 		OVPNInterfaceOverlay: OVPNInterfaceOverlay{
 			OverlayProviderInterfaceID: req.OverlayProviderInterfaceID,
@@ -672,8 +735,58 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		effectiveTunMTU = 1420
 	}
 
-	// Send update command to agent with all configuration options
+	// Effective TLS protection mode: request value if provided, else existing.
+	effectiveTLSMode := coalesceString(req.TLSMode, existing.TLSMode)
+
+	// TLS-Crypt-v2 server key handling on update. Three cases:
+	//  - mode stays tls-crypt-v2: reuse existing key (decrypted for the agent).
+	//  - mode switches INTO tls-crypt-v2 with no key yet: generate a fresh one.
+	//  - other modes: no v2 key needed.
+	// updateTLSCryptV2ServerKeyPlain is the plaintext key handed to the agent;
+	// updateTLSCryptV2ServerKeyEnc is the at-rest-encrypted value persisted to
+	// the DB (nil = leave unchanged / not applicable).
+	var updateTLSCryptV2ServerKeyPlain string
+	var updateTLSCryptV2ServerKeyEnc *string
 	agent := g.GetAgentByID(existing.AgentID)
+	if effectiveTLSMode == "tls-crypt-v2" {
+		if existing.TLSCryptV2ServerKey != nil && *existing.TLSCryptV2ServerKey != "" {
+			updateTLSCryptV2ServerKeyPlain = g.decryptKeyMaterial(existing.AgentID, *existing.TLSCryptV2ServerKey)
+		} else if agent != nil {
+			// Switching into tls-crypt-v2: generate a server key now.
+			genMsg := GatewayMessage{
+				Type:      "openvpn_generate_tls_crypt_v2_server",
+				AgentID:   existing.AgentID,
+				Timestamp: time.Now(),
+				RequestID: uuid.New().String(),
+				Data:      map[string]interface{}{},
+			}
+			if genResp, genErr := g.sendCommandWithTimeout(agent, genMsg, 30*time.Second); genErr == nil && genResp != nil && genResp.Data != nil {
+				if result, ok := genResp.Data["result"].(map[string]interface{}); ok {
+					if v, ok := result["tls_crypt_v2_server_key"].(string); ok && v != "" {
+						updateTLSCryptV2ServerKeyPlain = v
+						enc := v
+						if e, encErr := g.agentKeyManager.EncryptKey(v); encErr == nil {
+							enc = e
+						} else {
+							logger.Error("Failed to encrypt OpenVPN TLS-Crypt-v2 server key: %v", encErr)
+						}
+						updateTLSCryptV2ServerKeyEnc = &enc
+					}
+				}
+			} else if genErr != nil {
+				logger.Error("Failed to generate TLS-Crypt-v2 server key on update: %v", genErr)
+			}
+		}
+	}
+
+	// Encrypted v2 server key to persist: a freshly generated one if present,
+	// otherwise the existing stored value (unchanged).
+	effectiveTLSCryptV2ServerKeyEnc := existing.TLSCryptV2ServerKey
+	if updateTLSCryptV2ServerKeyEnc != nil {
+		effectiveTLSCryptV2ServerKeyEnc = updateTLSCryptV2ServerKeyEnc
+	}
+
+	// Send update command to agent with all configuration options
 	if agent != nil {
 		// Resolve DNS: prepend agent's own CoreDNS IP for internal domain resolution
 		resolvedUpdateDNS := g.resolveOpenVPNPushDNS(r.Context(), coalesceStringSlice(req.PushDNS, existing.PushDNS), existing.AgentID)
@@ -684,26 +797,28 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			Timestamp: time.Now(),
 			RequestID: uuid.New().String(),
 			Data: map[string]interface{}{
-				"interface_name":      existing.InterfaceName,
-				"interface_type":      coalesceString(req.InterfaceType, existing.InterfaceType),
-				"interface_role":      coalesceString(req.InterfaceRole, existing.InterfaceRole),
-				"interface_mode":      coalesceString(req.InterfaceMode, existing.InterfaceMode),
-				"listen_port":         coalesceInt(req.ListenPort, existing.ListenPort),
-				"protocol":            coalesceString(req.Protocol, existing.Protocol),
-				"server_network":      coalesceString(req.ServerNetwork, ptrToString(existing.ServerNetwork)),
-				"server_network_ipv6": coalesceString(req.ServerNetworkIPv6, ptrToString(existing.ServerNetworkIPv6)),
-				"push_dns":            resolvedUpdateDNS,
-				"push_routes":         coalesceStringSlice(req.PushRoutes, existing.PushRoutes),
-				"cipher":              coalesceString(req.Cipher, existing.Cipher),
-				"auth_digest":         coalesceString(req.AuthDigest, existing.AuthDigest),
-				"compress":            coalesceString(req.Compress, ptrToString(existing.Compress)),
-				"keepalive_interval":  coalesceInt(req.KeepaliveInterval, existing.KeepaliveInterval),
-				"keepalive_timeout":   coalesceInt(req.KeepaliveTimeout, existing.KeepaliveTimeout),
-				"max_clients":         coalesceInt(req.MaxClients, existing.MaxClients),
-				"client_to_client":    coalesceBool(req.ClientToClient, existing.ClientToClient),
-				"log_verbosity":       coalesceInt(req.LogVerbosity, existing.LogVerbosity),
-				"autostart":           coalesceBool(req.Autostart, existing.Autostart),
-				"tun_mtu":             effectiveTunMTU,
+				"interface_name":          existing.InterfaceName,
+				"interface_type":          coalesceString(req.InterfaceType, existing.InterfaceType),
+				"interface_role":          coalesceString(req.InterfaceRole, existing.InterfaceRole),
+				"interface_mode":          coalesceString(req.InterfaceMode, existing.InterfaceMode),
+				"listen_port":             coalesceInt(req.ListenPort, existing.ListenPort),
+				"protocol":                coalesceString(req.Protocol, existing.Protocol),
+				"server_network":          coalesceString(req.ServerNetwork, ptrToString(existing.ServerNetwork)),
+				"server_network_ipv6":     coalesceString(req.ServerNetworkIPv6, ptrToString(existing.ServerNetworkIPv6)),
+				"push_dns":                resolvedUpdateDNS,
+				"push_routes":             coalesceStringSlice(req.PushRoutes, existing.PushRoutes),
+				"cipher":                  coalesceString(req.Cipher, existing.Cipher),
+				"auth_digest":             coalesceString(req.AuthDigest, existing.AuthDigest),
+				"compress":                coalesceString(req.Compress, ptrToString(existing.Compress)),
+				"keepalive_interval":      coalesceInt(req.KeepaliveInterval, existing.KeepaliveInterval),
+				"keepalive_timeout":       coalesceInt(req.KeepaliveTimeout, existing.KeepaliveTimeout),
+				"max_clients":             coalesceInt(req.MaxClients, existing.MaxClients),
+				"client_to_client":        coalesceBool(req.ClientToClient, existing.ClientToClient),
+				"log_verbosity":           coalesceInt(req.LogVerbosity, existing.LogVerbosity),
+				"autostart":               coalesceBool(req.Autostart, existing.Autostart),
+				"tun_mtu":                 effectiveTunMTU,
+				"tls_mode":                effectiveTLSMode,
+				"tls_crypt_v2_server_key": updateTLSCryptV2ServerKeyPlain,
 			},
 		}
 
@@ -714,7 +829,8 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			(req.ServerNetworkIPv6 != "" && req.ServerNetworkIPv6 != ptrToString(existing.ServerNetworkIPv6)) ||
 			(req.Cipher != "" && req.Cipher != existing.Cipher) ||
 			(req.AuthDigest != "" && req.AuthDigest != existing.AuthDigest) ||
-			(req.TunMTU > 0 && req.TunMTU != existing.TunMTU)
+			(req.TunMTU > 0 && req.TunMTU != existing.TunMTU) ||
+			(effectiveTLSMode != existing.TLSMode)
 
 		if configChanged {
 			// Synchronous send for config changes - wait for agent response
@@ -769,15 +885,18 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			PushOptions:       existing.PushOptions,
 		},
 
-		// PKI - preserve existing (not editable via this endpoint)
+		// PKI - preserve existing (not editable via this endpoint), except the
+		// TLS protection mode + tls-crypt-v2 server key, which are settable.
 		OVPNInterfacePKI: OVPNInterfacePKI{
-			CAID:               existing.CAID,
-			ServerCert:         existing.ServerCert,
-			ServerKeyEncrypted: existing.ServerKeyEncrypted,
-			DHParams:           existing.DHParams,
-			TLSAuthKey:         existing.TLSAuthKey,
-			TLSCryptKey:        existing.TLSCryptKey,
-			CRLVerify:          existing.CRLVerify,
+			CAID:                existing.CAID,
+			ServerCert:          existing.ServerCert,
+			ServerKeyEncrypted:  existing.ServerKeyEncrypted,
+			DHParams:            existing.DHParams,
+			TLSAuthKey:          existing.TLSAuthKey,
+			TLSCryptKey:         existing.TLSCryptKey,
+			TLSMode:             effectiveTLSMode,
+			TLSCryptV2ServerKey: effectiveTLSCryptV2ServerKeyEnc,
+			CRLVerify:           existing.CRLVerify,
 		},
 
 		// Authentication - preserve existing
@@ -855,6 +974,17 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		go g.ensureVPNNetwork(r.Context(), "OpenVPN", existing.InterfaceName, effectiveNetwork, existing.AgentID)
 	}
 
+	// Re-key EXISTING clients when the interface switches INTO tls-crypt-v2.
+	// Per-client v2 keys are otherwise only minted at client-create time, so
+	// without this an existing client's .ovpn would lack the <tls-crypt-v2>
+	// block after the switch. Gated on a genuine switch (was-not-v2 -> is-v2)
+	// so re-saving an already-v2 interface never needlessly rotates keys; and
+	// per client we only re-key those whose key is still empty.
+	switchedIntoV2 := effectiveTLSMode == "tls-crypt-v2" && existing.TLSMode != "tls-crypt-v2"
+	if switchedIntoV2 && agent != nil && updateTLSCryptV2ServerKeyPlain != "" {
+		g.rekeyExistingTLSCryptV2Clients(r.Context(), agent, id, existing.InterfaceName, updateTLSCryptV2ServerKeyPlain)
+	}
+
 	g.logOpenVPNControlEvent(existing.AgentID, existing.InterfaceName, "update", r, true, "")
 
 	w.Header().Set("Content-Type", "application/json")
@@ -918,4 +1048,70 @@ func (g *Gateway) HandleDeleteOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		"success": true,
 		"message": "Interface deleted successfully",
 	})
+}
+
+// rekeyExistingTLSCryptV2Clients derives a per-client tls-crypt-v2 key for every
+// existing client of an interface that just switched INTO tls-crypt-v2 mode, and
+// persists it. Resilient: a single client failing logs a warning and the loop
+// continues with the rest. Clients that already have a v2 key are skipped (the
+// caller only triggers this on a genuine switch-INTO v2, and re-keying a client
+// that already has a valid key would needlessly rotate it). serverKeyPlain is the
+// already-decrypted interface server (wrapping) key.
+func (g *Gateway) rekeyExistingTLSCryptV2Clients(ctx context.Context, agent *AgentConnection, interfaceID int, interfaceName, serverKeyPlain string) {
+	clientRepo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
+	clients, err := clientRepo.GetByInterfaceID(ctx, interfaceID)
+	if err != nil {
+		logger.Warning("TLS-Crypt-v2 re-key: failed to list clients for interface %s: %v", interfaceName, err)
+		return
+	}
+
+	rekeyed := 0
+	total := 0
+	for _, client := range clients {
+		// Skip clients that already carry a v2 key — a genuine switch leaves
+		// them empty, but a re-run (idempotency) must not rotate live keys.
+		if existingKey, _ := clientRepo.GetTLSCryptV2ClientKey(ctx, client.ID); existingKey != "" {
+			continue
+		}
+		total++
+
+		genMsg := GatewayMessage{
+			Type:      "openvpn_generate_tls_crypt_v2_client",
+			AgentID:   agent.ID,
+			Timestamp: time.Now(),
+			RequestID: uuid.New().String(),
+			Data: map[string]interface{}{
+				"tls_crypt_v2_server_key": serverKeyPlain,
+			},
+		}
+		genResp, genErr := g.sendCommandWithTimeout(agent, genMsg, 30*time.Second)
+		if genErr != nil {
+			logger.Warning("TLS-Crypt-v2 re-key: agent command failed for client %s (id=%d): %v", client.ClientName, client.ID, genErr)
+			continue
+		}
+		if genResp == nil || genResp.Data == nil {
+			logger.Warning("TLS-Crypt-v2 re-key: empty agent response for client %s (id=%d)", client.ClientName, client.ID)
+			continue
+		}
+		if success, _ := genResp.Data["success"].(bool); !success {
+			errMsg, _ := genResp.Data["error"].(string)
+			logger.Warning("TLS-Crypt-v2 re-key: agent reported failure for client %s (id=%d): %s", client.ClientName, client.ID, errMsg)
+			continue
+		}
+		v2ClientKey := ""
+		if result, ok := genResp.Data["result"].(map[string]interface{}); ok {
+			v2ClientKey, _ = result["tls_crypt_v2_client_key"].(string)
+		}
+		if v2ClientKey == "" {
+			logger.Warning("TLS-Crypt-v2 re-key: agent returned empty key for client %s (id=%d)", client.ClientName, client.ID)
+			continue
+		}
+		if err := clientRepo.UpdateTLSCryptV2ClientKey(ctx, client.ID, v2ClientKey); err != nil {
+			logger.Warning("TLS-Crypt-v2 re-key: failed to store key for client %s (id=%d): %v", client.ClientName, client.ID, err)
+			continue
+		}
+		rekeyed++
+	}
+
+	logger.Info("TLS-Crypt-v2 re-key: re-keyed %d/%d clients for interface %s", rekeyed, total, interfaceName)
 }

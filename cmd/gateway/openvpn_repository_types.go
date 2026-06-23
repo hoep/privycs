@@ -43,13 +43,15 @@ type OVPNInterfaceNetwork struct {
 
 // OVPNInterfacePKI contains PKI configuration
 type OVPNInterfacePKI struct {
-	CAID               *int    `json:"ca_id,omitempty"`
-	ServerCert         *string `json:"server_cert,omitempty"`
-	ServerKeyEncrypted *string `json:"server_key_encrypted,omitempty"`
-	DHParams           *string `json:"dh_params,omitempty"`
-	TLSAuthKey         *string `json:"tls_auth_key,omitempty"`
-	TLSCryptKey        *string `json:"tls_crypt_key,omitempty"`
-	CRLVerify          bool    `json:"crl_verify"`
+	CAID                *int    `json:"ca_id,omitempty"`
+	ServerCert          *string `json:"server_cert,omitempty"`
+	ServerKeyEncrypted  *string `json:"server_key_encrypted,omitempty"`
+	DHParams            *string `json:"dh_params,omitempty"`
+	TLSAuthKey          *string `json:"tls_auth_key,omitempty"`
+	TLSCryptKey         *string `json:"tls_crypt_key,omitempty"`
+	TLSMode             string  `json:"tls_mode"`                          // none | tls-auth | tls-crypt | tls-crypt-v2
+	TLSCryptV2ServerKey *string `json:"tls_crypt_v2_server_key,omitempty"` // tls-crypt-v2 server (wrapping) key
+	CRLVerify           bool    `json:"crl_verify"`
 }
 
 // OVPNInterfaceAuth contains authentication configuration

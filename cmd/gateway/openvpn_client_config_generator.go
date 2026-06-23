@@ -48,11 +48,13 @@ type ConfigGenerationData struct {
 	ServerPort    int
 
 	// Decrypted certificates and keys
-	CACertPEM     string
-	ClientCertPEM string
-	ClientKeyPEM  string
-	TLSAuthKey    string
-	TLSCryptKey   string
+	CACertPEM        string
+	ClientCertPEM    string
+	ClientKeyPEM     string
+	TLSAuthKey       string
+	TLSCryptKey      string
+	TLSMode          string
+	TLSCryptV2Client string
 
 	// DNS servers (from agent_configurations)
 	DNSServers []string
@@ -127,11 +129,21 @@ func (g *OpenVPNConfigGenerator) gatherConfigData(ctx context.Context, clientID 
 	}
 
 	// 6. Get TLS keys from interface
+	data.TLSMode = iface.TLSMode
 	if iface.TLSAuthKey != nil && *iface.TLSAuthKey != "" {
 		data.TLSAuthKey = *iface.TLSAuthKey
 	}
 	if iface.TLSCryptKey != nil && *iface.TLSCryptKey != "" {
 		data.TLSCryptKey = *iface.TLSCryptKey
+	}
+	// TLS-Crypt-v2: per-client key (stored on the client row), embedded into
+	// the .ovpn instead of the shared tls-auth/tls-crypt key.
+	if iface.TLSMode == "tls-crypt-v2" {
+		if v2Key, err := clientRepo.GetTLSCryptV2ClientKey(ctx, clientID); err == nil {
+			data.TLSCryptV2Client = v2Key
+		} else {
+			logger.Warning("Failed to load tls-crypt-v2 client key for client %d: %v", clientID, err)
+		}
 	}
 
 	// 7. Load DNS servers from agent_configurations
@@ -214,6 +226,8 @@ func (g *OpenVPNConfigGenerator) buildConfig(data *ConfigGenerationData) string 
 		ClientKeyPEM:      data.ClientKeyPEM,
 		TLSAuthKey:        data.TLSAuthKey,
 		TLSCryptKey:       data.TLSCryptKey,
+		TLSMode:           data.TLSMode,
+		TLSCryptV2Client:  data.TLSCryptV2Client,
 	})
 }
 

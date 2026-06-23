@@ -295,19 +295,43 @@ func (w *WebSocketAgent) generateOpenVPNClientCertCommand(args map[string]interf
 
 	logger.Info("Client certificate generated: %s (Serial: %s)", clientName, cert.SerialNumber.String())
 
-	// Return certificate data for Gateway to store in DB
+	// Build result for Gateway to store in DB
+	result := map[string]interface{}{
+		"client_name":     clientName,
+		"certificate_pem": string(certPEM),
+		"private_key_pem": string(keyPEM),
+		"serial_number":   cert.SerialNumber.String(),
+		"fingerprint":     fingerprintHex,
+		"issued_at":       cert.NotBefore.Unix(),
+		"expires_at":      cert.NotAfter.Unix(),
+		"ca_id":           int(caID),
+	}
+
+	// TLS-Crypt-v2: derive a per-client control-channel key wrapped with the
+	// interface's tls-crypt-v2 server key. Only done when the interface is in
+	// tls-crypt-v2 mode and the server key was passed by the gateway.
+	if tlsMode, _ := args["tls_mode"].(string); tlsMode == "tls-crypt-v2" {
+		serverKey, _ := args["tls_crypt_v2_server_key"].(string)
+		if serverKey == "" {
+			return &CommandResult{
+				Success: false,
+				Error:   "tls_crypt_v2_server_key is required for tls-crypt-v2 client key generation",
+			}
+		}
+		clientKey, err := generateTLSCryptV2ClientKey(serverKey)
+		if err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("failed to generate TLS-Crypt-v2 client key: %v", err),
+			}
+		}
+		result["tls_crypt_v2_client_key"] = clientKey
+		logger.Info("TLS-Crypt-v2 client key generated for: %s", clientName)
+	}
+
 	return &CommandResult{
 		Success: true,
-		Result: map[string]interface{}{
-			"client_name":     clientName,
-			"certificate_pem": string(certPEM),
-			"private_key_pem": string(keyPEM),
-			"serial_number":   cert.SerialNumber.String(),
-			"fingerprint":     fingerprintHex,
-			"issued_at":       cert.NotBefore.Unix(),
-			"expires_at":      cert.NotAfter.Unix(),
-			"ca_id":           int(caID),
-		},
+		Result:  result,
 	}
 }
 

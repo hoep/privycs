@@ -336,6 +336,19 @@
                       </div>
                     </div>
 
+                    <div v-if="!isClientMode" class="nf2">
+                      <div class="nf">
+                        <label class="flabel">TLS Protection</label>
+                        <ThemedSelect
+                          v-model="formData.tls_mode"
+                          :options="tlsModeOptions"
+                          placeholder="Select TLS protection"
+                        />
+                        <div v-if="!agentSupportsV2" class="fhint">tls-crypt-v2 hidden: this agent's OpenVPN is below 2.5.</div>
+                        <div v-else class="fhint">TLS-Crypt-v2: per-client keys, best obfuscation; needs OpenVPN &ge; 2.5 clients.</div>
+                      </div>
+                    </div>
+
                     <!-- Obfuscation / Stealth (TCP-443) — uses already-wired protocol+port fields -->
                     <div v-if="!isClientMode" class="divider"></div>
                     <div v-if="!isClientMode" class="obf" :class="{ on: formData.obfuscation }">
@@ -510,6 +523,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { createOpenVPNInterface } from '@/services/openvpnApi'
 import { apiRequest } from '@/config/api'
+import { supportsTLSCryptV2 } from '@/utils/openvpnVersion'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import { useToast } from '@/composables/useToast'
@@ -559,6 +573,21 @@ const protocolOptions = [
   { value: 'tcp', label: 'TCP' }
 ]
 
+// Whether the selected agent's OpenVPN supports tls-crypt-v2 (>= 2.5).
+// Defaults to true so we never false-block; only positively-detected old
+// agents have the option hidden. Complements the agent-side backstop.
+const agentSupportsV2 = ref(true)
+
+const tlsModeOptions = computed(() => {
+  const opts = [
+    { value: 'none', label: 'None' },
+    { value: 'tls-auth', label: 'TLS-Auth' },
+    { value: 'tls-crypt', label: 'TLS-Crypt' },
+    { value: 'tls-crypt-v2', label: 'TLS-Crypt-v2' }
+  ]
+  return agentSupportsV2.value ? opts : opts.filter(o => o.value !== 'tls-crypt-v2')
+})
+
 // Form Data
 const formData = ref({
   agent_id: '',
@@ -571,6 +600,7 @@ const formData = ref({
   server_network_ipv6: '',
   dns_servers: '',
   push_routes: '',
+  tls_mode: 'tls-crypt-v2',
   overlay_provider_interface_id: null,
   overlay_routing_policy: 'lowest_latency',
   // Essential advanced options
@@ -1101,6 +1131,33 @@ const selectAgent = (agent) => {
   formData.value.agent_id = agent.id
 }
 
+// Probe the selected agent's OpenVPN version and hide tls-crypt-v2 when it is
+// positively below 2.5. On any error the option stays available (the agent
+// backstop still enforces the real requirement).
+const checkAgentOpenVPNVersion = async (agentId) => {
+  if (!agentId) {
+    agentSupportsV2.value = true
+    return
+  }
+  try {
+    const status = await apiRequest(`/api/v1/admin/agent/${agentId}/vpn-software/status`)
+    agentSupportsV2.value = supportsTLSCryptV2(status?.openvpn?.version)
+  } catch (err) {
+    console.warn('Failed to fetch OpenVPN version for agent:', err)
+    agentSupportsV2.value = true
+  }
+}
+
+watch(() => formData.value.agent_id, (agentId) => {
+  checkAgentOpenVPNVersion(agentId)
+})
+
+watch(agentSupportsV2, (supported) => {
+  if (!supported && formData.value.tls_mode === 'tls-crypt-v2') {
+    formData.value.tls_mode = 'tls-crypt'
+  }
+})
+
 const nextStep = () => {
   if (canProceed.value && currentStep.value < steps.length - 1) {
     currentStep.value++
@@ -1228,6 +1285,7 @@ const createInterface = async () => {
       if (push_routes.length > 0) {
         payload.push_routes = push_routes
       }
+      payload.tls_mode = formData.value.tls_mode
     } else {
       if (formData.value.server_network) {
         payload.server_network = formData.value.server_network

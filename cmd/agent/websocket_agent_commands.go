@@ -273,6 +273,10 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.generateOpenVPNDHCommand(args)
 	case "openvpn_generate_tls_auth":
 		return w.generateOpenVPNTLSAuthCommand(args)
+	case "openvpn_generate_tls_crypt_v2_server":
+		return w.generateOpenVPNTLSCryptV2ServerCommand(args)
+	case "openvpn_generate_tls_crypt_v2_client":
+		return w.generateOpenVPNTLSCryptV2ClientCommand(args)
 	case "openvpn_get_pki_data": // Read existing PKI data from filesystem for import
 		return w.getOpenVPNPKIDataCommand(args)
 	case "openvpn_deploy_pki": // Gateway sends this - write a cloned interface's PKI to disk

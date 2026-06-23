@@ -435,6 +435,10 @@ func (w *WebSocketAgent) dispatchInboundMessage(msg GatewayMessage) {
 		w.handleOpenvpnClientCommand(msg, "openvpn_generate_dh")
 	case "openvpn_generate_tls_auth":
 		w.handleOpenvpnClientCommand(msg, "openvpn_generate_tls_auth")
+	case "openvpn_generate_tls_crypt_v2_server":
+		w.handleOpenvpnClientCommand(msg, "openvpn_generate_tls_crypt_v2_server")
+	case "openvpn_generate_tls_crypt_v2_client":
+		w.handleOpenvpnClientCommand(msg, "openvpn_generate_tls_crypt_v2_client")
 	// IPSec/IKEv2 Interface Management Commands
 	case "ipsec_create_interface":
 		w.handleIPSecCommand(msg, "ipsec_create_interface")

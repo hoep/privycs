@@ -4,7 +4,40 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.49 (2026-06-22) -- Current Release
+## v0.9.4.53 (2026-06-23) -- Current Release
+
+### Features
+
+- OpenVPN tls-crypt-v2 as a selectable TLS-Protection mode (None / TLS-Auth /
+  TLS-Crypt / TLS-Crypt-v2) in the interface create, edit, and setup-wizard forms.
+  tls-crypt-v2 derives a per-client control-channel key from a per-interface
+  server key, so a leaked client key no longer exposes the others, and it hides
+  the OpenVPN handshake from passive deep-packet inspection. Switching an existing
+  interface to tls-crypt-v2 re-keys its current clients; digital-twin/migration
+  clones carry the server key so existing client keys stay valid. Requires
+  OpenVPN 2.5+: the agent rejects the mode on older binaries with a clear message,
+  and the forms hide the option for an agent whose detected OpenVPN is below 2.5.
+- Small-subnet warning in the WireGuard/AmneziaWG, OpenVPN, and IPSec interface
+  create forms: entering a /30, /31, or /32 address shows how few client addresses
+  that leaves (4/2/1).
+
+### Fixes
+
+- WireGuard interface subnet drift is now surfaced instead of applied silently:
+  when an agent's reported on-disk config would shrink the stored IPv4 mask
+  (for example /24 to /32), the gateway logs a warning and raises a dashboard
+  activity event rather than quietly narrowing the configured subnet.
+
+### Notes
+
+- Documented the VPN obfuscation strategy: AmneziaWG remains the primary
+  anti-censorship transport, OpenVPN tls-crypt-v2 covers port-blocking and
+  passive DPI, and Cloak is deliberately deferred (its client-side cost overlaps
+  what AmneziaWG already solves).
+
+---
+
+## v0.9.4.49 (2026-06-22)
 
 ### Features
 

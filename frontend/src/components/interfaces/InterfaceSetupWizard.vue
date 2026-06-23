@@ -236,6 +236,7 @@
                       />
                       <div v-if="!wizardErrors.ipv4Address" class="fhint">Private IPv4 range for the VPN network</div>
                       <div v-else class="fhint err-text">{{ wizardErrors.ipv4Address }}</div>
+                      <SubnetWarning :cidr="wizardData.ipv4Address" />
                     </div>
 
                     <div class="nf">
@@ -547,6 +548,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { useInterfaceValidation } from '@/composables/useInterfaceValidation.js'
 import NumberInput from '@/components/ui/NumberInput.vue'
+import SubnetWarning from '@/components/ui/SubnetWarning.vue'
 import ObfuscationSection from '@/components/interfaces/ObfuscationSection.vue'
 
 const props = defineProps({

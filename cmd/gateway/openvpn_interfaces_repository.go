@@ -44,12 +44,14 @@ func (r *OpenVPNInterfacesRepository) Create(ctx context.Context, req *CreateOpe
 			management_address, management_port, management_password_encrypted,
 			client_connect_script, client_disconnect_script, up_script, down_script, learn_address_script,
 			overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
-			autostart, tun_mtu, description, status, created_at, updated_at
+			autostart, tun_mtu, description,
+			tls_mode, tls_crypt_v2_server_key,
+			status, created_at, updated_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
 			$16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30,
 			$31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45,
-			$46, $47, $48, $49, $50, $51, $52, $53, $54, 'inactive', NOW(), NOW()
+			$46, $47, $48, $49, $50, $51, $52, $53, $54, $55, $56, 'inactive', NOW(), NOW()
 		)
 		RETURNING id
 	`
@@ -68,6 +70,7 @@ func (r *OpenVPNInterfacesRepository) Create(ctx context.Context, req *CreateOpe
 		req.ClientConnectScript, req.ClientDisconnectScript, req.UpScript, req.DownScript, req.LearnAddressScript,
 		req.OverlayProviderInterfaceID, req.OverlayProviderVPNType, req.OverlayRoutingPolicy,
 		req.Autostart, req.TunMTU, req.Description,
+		req.TLSMode, req.TLSCryptV2ServerKey,
 	).Scan(&id)
 
 	if err != nil {
@@ -95,6 +98,7 @@ func (r *OpenVPNInterfacesRepository) Update(ctx context.Context, id int, req *C
 			learn_address_script = $46,
 			overlay_provider_interface_id = $47, overlay_provider_vpn_type = $48, overlay_routing_policy = $49,
 			autostart = $50, tun_mtu = $52, description = $53,
+			tls_mode = $54, tls_crypt_v2_server_key = $55,
 			updated_at = NOW()
 		WHERE id = $51
 	`
@@ -115,6 +119,7 @@ func (r *OpenVPNInterfacesRepository) Update(ctx context.Context, id int, req *C
 		req.OverlayProviderInterfaceID, req.OverlayProviderVPNType, req.OverlayRoutingPolicy,
 		req.Autostart, id,
 		req.TunMTU, req.Description,
+		req.TLSMode, req.TLSCryptV2ServerKey,
 	)
 
 	if err != nil {
@@ -273,6 +278,11 @@ func applyInterfaceSecurityDefaults(req *CreateOpenVPNInterfaceRequest) {
 	if req.TLSVersionMin == "" {
 		req.TLSVersionMin = "1.2"
 	}
+	// TLS protection mode (none | tls-auth | tls-crypt | tls-crypt-v2).
+	// Mirrors the DB column default so an empty request never writes ''.
+	if req.TLSMode == "" {
+		req.TLSMode = "tls-crypt"
+	}
 }
 
 // applyInterfaceConnectionDefaults sets default connection/logging values
@@ -319,7 +329,8 @@ func (r *OpenVPNInterfacesRepository) scanInterface(row *sql.Row) (*OpenVPNInter
 		&iface.ID, &iface.AgentID, &iface.InterfaceName, &iface.InterfaceType, &iface.InterfaceRole, &iface.InterfaceMode,
 		&iface.ListenAddress, &iface.ListenPort, &iface.Protocol, &iface.DeviceType, &iface.Topology,
 		&iface.ServerNetwork, &iface.ServerNetworkIPv6, &pushRoutes, &pushDNS, &pushOptions,
-		&iface.CAID, &iface.ServerCert, &iface.ServerKeyEncrypted, &iface.DHParams, &iface.TLSAuthKey, &iface.TLSCryptKey, &iface.CRLVerify,
+		&iface.CAID, &iface.ServerCert, &iface.ServerKeyEncrypted, &iface.DHParams, &iface.TLSAuthKey, &iface.TLSCryptKey,
+		&iface.TLSMode, &iface.TLSCryptV2ServerKey, &iface.CRLVerify,
 		&iface.AuthType, &iface.AuthUserPassVerify, &iface.AuthUserPassOptional, &iface.UsernameAsCommonName,
 		&iface.Cipher, &iface.AuthDigest, &iface.TLSVersionMin, &iface.TLSCipher,
 		&iface.KeepaliveInterval, &iface.KeepaliveTimeout, &iface.MaxClients, &iface.DuplicateCN, &iface.ClientToClient,
@@ -366,7 +377,8 @@ func (r *OpenVPNInterfacesRepository) scanInterfaces(rows *sql.Rows) ([]OpenVPNI
 			&iface.ID, &iface.AgentID, &iface.InterfaceName, &iface.InterfaceType, &iface.InterfaceRole, &iface.InterfaceMode,
 			&iface.ListenAddress, &iface.ListenPort, &iface.Protocol, &iface.DeviceType, &iface.Topology,
 			&iface.ServerNetwork, &iface.ServerNetworkIPv6, &pushRoutes, &pushDNS, &pushOptions,
-			&iface.CAID, &iface.ServerCert, &iface.ServerKeyEncrypted, &iface.DHParams, &iface.TLSAuthKey, &iface.TLSCryptKey, &iface.CRLVerify,
+			&iface.CAID, &iface.ServerCert, &iface.ServerKeyEncrypted, &iface.DHParams, &iface.TLSAuthKey, &iface.TLSCryptKey,
+			&iface.TLSMode, &iface.TLSCryptV2ServerKey, &iface.CRLVerify,
 			&iface.AuthType, &iface.AuthUserPassVerify, &iface.AuthUserPassOptional, &iface.UsernameAsCommonName,
 			&iface.Cipher, &iface.AuthDigest, &iface.TLSVersionMin, &iface.TLSCipher,
 			&iface.KeepaliveInterval, &iface.KeepaliveTimeout, &iface.MaxClients, &iface.DuplicateCN, &iface.ClientToClient,

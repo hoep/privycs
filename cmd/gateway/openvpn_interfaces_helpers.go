@@ -164,6 +164,7 @@ func convertOpenVPNInterfaceToResponse(iface OpenVPNInterface) OpenVPNInterfaceR
 		Cipher:               iface.Cipher,
 		AuthDigest:           iface.AuthDigest,
 		TLSVersionMin:        iface.TLSVersionMin,
+		TLSMode:              iface.TLSMode,
 		KeepaliveInterval:    iface.KeepaliveInterval,
 		KeepaliveTimeout:     iface.KeepaliveTimeout,
 		MaxClients:           iface.MaxClients,

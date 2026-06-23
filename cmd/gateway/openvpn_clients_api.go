@@ -352,6 +352,14 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	// TLS-Crypt-v2: when the interface uses per-client control-channel keys,
+	// pass the mode + decrypted interface server (wrapping) key so the agent
+	// can derive a per-client key during cert generation.
+	tlsCryptV2ServerKey := ""
+	if iface.TLSMode == "tls-crypt-v2" && iface.TLSCryptV2ServerKey != nil && *iface.TLSCryptV2ServerKey != "" {
+		tlsCryptV2ServerKey = g.decryptKeyMaterial(iface.AgentID, *iface.TLSCryptV2ServerKey)
+	}
+
 	// Send certificate generation request to Agent (SYNCHRONOUS)
 	msg := GatewayMessage{
 		Type:      "openvpn_create_client",
@@ -359,13 +367,15 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		Timestamp: time.Now(),
 		RequestID: uuid.New().String(),
 		Data: map[string]interface{}{
-			"interface_name": iface.InterfaceName,
-			"client_name":    req.ClientName,
-			"client_type":    clientType,
-			"ca_id":          *iface.CAID,
-			"ca_cert":        ca.CACert,
-			"ca_key":         caKey,
-			"days_valid":     365,
+			"interface_name":          iface.InterfaceName,
+			"client_name":             req.ClientName,
+			"client_type":             clientType,
+			"ca_id":                   *iface.CAID,
+			"ca_cert":                 ca.CACert,
+			"ca_key":                  caKey,
+			"days_valid":              365,
+			"tls_mode":                iface.TLSMode,
+			"tls_crypt_v2_server_key": tlsCryptV2ServerKey,
 		},
 	}
 
@@ -443,6 +453,18 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		logger.Error("Failed to update client certificate in DB: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to store certificate", nil)
 		return
+	}
+
+	// TLS-Crypt-v2: persist the per-client key returned by the agent so the
+	// config generator can embed it in the client .ovpn.
+	if iface.TLSMode == "tls-crypt-v2" {
+		if v2ClientKey, _ := result["tls_crypt_v2_client_key"].(string); v2ClientKey != "" {
+			if err := clientRepo.UpdateTLSCryptV2ClientKey(r.Context(), created.ID, v2ClientKey); err != nil {
+				logger.Error("Failed to store TLS-Crypt-v2 client key for client %d: %v", created.ID, err)
+			}
+		} else {
+			logger.Warning("tls-crypt-v2 interface but agent returned no client key for client %s", req.ClientName)
+		}
 	}
 
 	// Generate .ovpn config file

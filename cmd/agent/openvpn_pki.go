@@ -40,28 +40,30 @@ const (
 
 // PKIPaths holds all paths for interface PKI files
 type PKIPaths struct {
-	BaseDir        string
-	CAKeyPath      string
-	CACertPath     string
-	ServerKeyPath  string
-	ServerCertPath string
-	DHParamsPath   string
-	TLSAuthKeyPath string
-	CRLPath        string
+	BaseDir                 string
+	CAKeyPath               string
+	CACertPath              string
+	ServerKeyPath           string
+	ServerCertPath          string
+	DHParamsPath            string
+	TLSAuthKeyPath          string
+	TLSCryptV2ServerKeyPath string
+	CRLPath                 string
 }
 
 // GetPKIPaths returns PKI file paths for interface
 func GetPKIPaths(interfaceName string) PKIPaths {
 	baseDir := filepath.Join(pkiBaseDir, interfaceName)
 	return PKIPaths{
-		BaseDir:        baseDir,
-		CAKeyPath:      filepath.Join(baseDir, "ca.key"),
-		CACertPath:     filepath.Join(baseDir, "ca.crt"),
-		ServerKeyPath:  filepath.Join(baseDir, "server.key"),
-		ServerCertPath: filepath.Join(baseDir, "server.crt"),
-		DHParamsPath:   filepath.Join(baseDir, "dh.pem"),
-		TLSAuthKeyPath: filepath.Join(baseDir, "ta.key"),
-		CRLPath:        filepath.Join(baseDir, "crl.pem"),
+		BaseDir:                 baseDir,
+		CAKeyPath:               filepath.Join(baseDir, "ca.key"),
+		CACertPath:              filepath.Join(baseDir, "ca.crt"),
+		ServerKeyPath:           filepath.Join(baseDir, "server.key"),
+		ServerCertPath:          filepath.Join(baseDir, "server.crt"),
+		DHParamsPath:            filepath.Join(baseDir, "dh.pem"),
+		TLSAuthKeyPath:          filepath.Join(baseDir, "ta.key"),
+		TLSCryptV2ServerKeyPath: filepath.Join(baseDir, "tls-crypt-v2-server.key"),
+		CRLPath:                 filepath.Join(baseDir, "crl.pem"),
 	}
 }
 

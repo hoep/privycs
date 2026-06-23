@@ -369,18 +369,29 @@ func (ms *MigrationService) deployOpenVPNToAgent(ctx context.Context, db *sql.DB
 	var listenPort int
 	var caID sql.NullInt64
 	var serverCert, serverKeyEnc, dhParams, tlsAuthKey sql.NullString
+	var tlsMode sql.NullString
+	var tlsCryptV2ServerKeyEnc sql.NullString
 	var pushDNS pq.StringArray
 	err := db.QueryRowContext(ctx, `
 		SELECT interface_name, COALESCE(interface_role, 'server'), COALESCE(interface_mode, 'server'),
 		       COALESCE(protocol, 'udp'), COALESCE(server_network, ''), COALESCE(server_network_ipv6, ''),
 		       COALESCE(cipher, 'AES-256-GCM'),
 		       COALESCE(listen_port, 1194), ca_id, server_cert, server_key_encrypted,
-		       dh_params, tls_auth_key, push_dns
+		       dh_params, tls_auth_key, tls_mode, tls_crypt_v2_server_key, push_dns
 		  FROM openvpn_interfaces WHERE id = $1`, interfaceID,
 	).Scan(&name, &role, &mode, &protocol, &serverNetwork, &serverNetworkIPv6, &cipher, &listenPort,
-		&caID, &serverCert, &serverKeyEnc, &dhParams, &tlsAuthKey, &pushDNS)
+		&caID, &serverCert, &serverKeyEnc, &dhParams, &tlsAuthKey, &tlsMode, &tlsCryptV2ServerKeyEnc, &pushDNS)
 	if err != nil {
 		return fmt.Errorf("load openvpn interface %d: %w", interfaceID, err)
+	}
+
+	// tls-crypt-v2: the clone reuses the SAME server (wrapping) key as the
+	// source, so existing client v2 keys (cloned verbatim) stay valid — we
+	// only deploy the server key with the rest of the PKI. Do NOT regenerate
+	// client keys for the clone.
+	tlsCryptV2ServerKey := ""
+	if tlsCryptV2ServerKeyEnc.Valid && tlsCryptV2ServerKeyEnc.String != "" {
+		tlsCryptV2ServerKey = g.decryptKeyMaterial(agentID, tlsCryptV2ServerKeyEnc.String)
 	}
 
 	// Resolve the CA cert / key / CRL from the linked CA row.
@@ -404,14 +415,16 @@ func (ms *MigrationService) deployOpenVPNToAgent(ctx context.Context, db *sql.DB
 	// Step 1: push the PKI onto the target agent's disk. OpenVPN agents
 	// have no other way to obtain a cloned interface's PKI.
 	if _, err := g.SendCommandAndWait(agentID, "openvpn_deploy_pki", map[string]interface{}{
-		"interface_name": name,
-		"ca_cert":        caCert,
-		"ca_key":         caKey,
-		"server_cert":    serverCert.String,
-		"server_key":     serverKey,
-		"dh_params":      dhParams.String,
-		"tls_auth_key":   tlsAuthKey.String,
-		"crl":            caCRL,
+		"interface_name":          name,
+		"ca_cert":                 caCert,
+		"ca_key":                  caKey,
+		"server_cert":             serverCert.String,
+		"server_key":              serverKey,
+		"dh_params":               dhParams.String,
+		"tls_auth_key":            tlsAuthKey.String,
+		"tls_mode":                tlsMode.String,
+		"tls_crypt_v2_server_key": tlsCryptV2ServerKey,
+		"crl":                     caCRL,
 	}, 30*time.Second); err != nil {
 		return fmt.Errorf("deploy openvpn PKI: %w", err)
 	}
@@ -434,6 +447,14 @@ func (ms *MigrationService) deployOpenVPNToAgent(ctx context.Context, db *sql.DB
 	}
 	if serverNetworkIPv6 != "" {
 		createArgs["server_network_ipv6"] = serverNetworkIPv6
+	}
+	// Carry the TLS protection mode + server key so the cloned interface's
+	// server config references tls-crypt-v2 against the just-deployed key.
+	if tlsMode.Valid && tlsMode.String != "" {
+		createArgs["tls_mode"] = tlsMode.String
+	}
+	if tlsCryptV2ServerKey != "" {
+		createArgs["tls_crypt_v2_server_key"] = tlsCryptV2ServerKey
 	}
 	if _, err := g.SendCommandAndWait(agentID, "openvpn_create_interface", createArgs, 60*time.Second); err != nil {
 		return fmt.Errorf("create openvpn interface on agent: %w", err)

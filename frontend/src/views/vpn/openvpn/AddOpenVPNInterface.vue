@@ -325,6 +325,7 @@
                 Enter the interface IP with CIDR notation (e.g., <code class="bg-surface-tertiary px-1 rounded">10.8.0.254/24</code>).
                 The interface will use this IP, clients get IPs from the remaining pool.
               </p>
+              <SubnetWarning :cidr="formData.server_network" />
             </div>
 
             <!-- IPv6 Server Network -->
@@ -379,6 +380,18 @@
                 class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
               <p class="mt-1 text-xs text-text-secondary">Comma-separated routes to push to clients</p>
+            </div>
+
+            <!-- TLS Protection -->
+            <div v-if="!isClientMode">
+              <label class="block text-sm font-medium text-text mb-2">TLS Protection</label>
+              <ThemedSelect
+                v-model="formData.tls_mode"
+                :options="tlsModeOptions"
+                placeholder="Select TLS protection"
+              />
+              <p v-if="!agentSupportsV2" class="mt-1 text-xs text-text-secondary">tls-crypt-v2 hidden: this agent's OpenVPN is below 2.5.</p>
+              <p v-else class="mt-1 text-xs text-text-secondary">TLS-Crypt-v2: per-client keys, best obfuscation; needs OpenVPN &ge; 2.5 clients.</p>
             </div>
           </form>
         </div>
@@ -493,7 +506,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import {
@@ -509,7 +522,9 @@ import {
 } from '@heroicons/vue/24/outline'
 import { createOpenVPNInterface } from '@/services/openvpnApi'
 import { apiRequest } from '@/config/api'
+import { supportsTLSCryptV2 } from '@/utils/openvpnVersion'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
+import SubnetWarning from '@/components/ui/SubnetWarning.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import { useToast } from '@/composables/useToast'
 
@@ -554,9 +569,27 @@ const formData = ref({
   server_network_ipv6: '',
   dns_servers: '',
   push_routes: '',
+  tls_mode: 'tls-crypt-v2',
   // Overlay client settings (when role is overlay_clients)
   overlay_provider_interface_id: null,
   overlay_routing_policy: 'lowest_latency'
+})
+
+// Whether the selected agent's OpenVPN supports tls-crypt-v2 (>= 2.5).
+// Defaults to true so we never false-block; only positively-detected old
+// agents have the option hidden. Complements the agent-side backstop.
+const agentSupportsV2 = ref(true)
+
+// TLS protection mode options. tls-crypt-v2 is excluded when the selected
+// agent's OpenVPN is below 2.5.
+const tlsModeOptions = computed(() => {
+  const opts = [
+    { value: 'none', label: 'None' },
+    { value: 'tls-auth', label: 'TLS-Auth' },
+    { value: 'tls-crypt', label: 'TLS-Crypt' },
+    { value: 'tls-crypt-v2', label: 'TLS-Crypt-v2' }
+  ]
+  return agentSupportsV2.value ? opts : opts.filter(o => o.value !== 'tls-crypt-v2')
 })
 
 // Overlay provider interfaces (OpenVPN type)
@@ -1035,6 +1068,35 @@ const selectAgent = (agent) => {
   formData.value.agent_id = agent.id
 }
 
+// Probe the selected agent's OpenVPN version and hide tls-crypt-v2 when it is
+// positively below 2.5. On any error the option stays available (the agent
+// backstop still enforces the real requirement).
+const checkAgentOpenVPNVersion = async (agentId) => {
+  if (!agentId) {
+    agentSupportsV2.value = true
+    return
+  }
+  try {
+    const status = await apiRequest(`/api/v1/admin/agent/${agentId}/vpn-software/status`)
+    agentSupportsV2.value = supportsTLSCryptV2(status?.openvpn?.version)
+  } catch (err) {
+    console.warn('Failed to fetch OpenVPN version for agent:', err)
+    agentSupportsV2.value = true
+  }
+}
+
+// React to agent changes: re-probe the version and, if the agent positively
+// does not support tls-crypt-v2 while it is selected, fall back to tls-crypt.
+watch(() => formData.value.agent_id, (agentId) => {
+  checkAgentOpenVPNVersion(agentId)
+})
+
+watch(agentSupportsV2, (supported) => {
+  if (!supported && formData.value.tls_mode === 'tls-crypt-v2') {
+    formData.value.tls_mode = 'tls-crypt'
+  }
+})
+
 const createInterface = async () => {
   // Validate network config for non-client modes only
   if (!isClientMode.value && serverNetworkError.value) {
@@ -1079,6 +1141,7 @@ const createInterface = async () => {
       if (push_routes.length > 0) {
         payload.push_routes = push_routes
       }
+      payload.tls_mode = formData.value.tls_mode
     } else {
       // Client mode: include internal network for veth pairs if provided
       if (formData.value.server_network) {

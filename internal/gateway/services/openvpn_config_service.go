@@ -35,6 +35,11 @@ type OpenVPNClientConfigParams struct {
 	ClientKeyPEM      string
 	TLSAuthKey        string
 	TLSCryptKey       string
+	// TLSMode selects which TLS-protection block to embed: none, tls-auth,
+	// tls-crypt, or tls-crypt-v2. Empty falls back to legacy implicit
+	// behaviour (tls-auth if set, else tls-crypt).
+	TLSMode          string
+	TLSCryptV2Client string
 }
 
 // BuildOpenVPNClientConfig renders a client .ovpn from the given params.
@@ -156,19 +161,49 @@ func BuildOpenVPNClientConfig(p OpenVPNClientConfigParams) string {
 		sb.WriteString("\n")
 	}
 
-	// TLS-Auth key (if configured)
-	if p.TLSAuthKey != "" {
-		sb.WriteString("key-direction 1\n")
-		sb.WriteString("<tls-auth>\n")
-		sb.WriteString(ensurePEMNewlines(p.TLSAuthKey))
-		sb.WriteString("</tls-auth>\n")
-		sb.WriteString("\n")
-	} else if p.TLSCryptKey != "" {
-		// TLS-Crypt (newer, preferred over TLS-Auth)
-		sb.WriteString("<tls-crypt>\n")
-		sb.WriteString(ensurePEMNewlines(p.TLSCryptKey))
-		sb.WriteString("</tls-crypt>\n")
-		sb.WriteString("\n")
+	// TLS protection block. The three modes (tls-auth / tls-crypt /
+	// tls-crypt-v2) are mutually exclusive: only the active mode's block is
+	// emitted. When TLSMode is set, it is authoritative; otherwise legacy
+	// implicit behaviour applies (tls-auth if present, else tls-crypt).
+	switch p.TLSMode {
+	case "none":
+		// No control-channel protection.
+	case "tls-auth":
+		if p.TLSAuthKey != "" {
+			sb.WriteString("key-direction 1\n")
+			sb.WriteString("<tls-auth>\n")
+			sb.WriteString(ensurePEMNewlines(p.TLSAuthKey))
+			sb.WriteString("</tls-auth>\n")
+			sb.WriteString("\n")
+		}
+	case "tls-crypt":
+		if p.TLSCryptKey != "" {
+			sb.WriteString("<tls-crypt>\n")
+			sb.WriteString(ensurePEMNewlines(p.TLSCryptKey))
+			sb.WriteString("</tls-crypt>\n")
+			sb.WriteString("\n")
+		}
+	case "tls-crypt-v2":
+		if p.TLSCryptV2Client != "" {
+			sb.WriteString("<tls-crypt-v2>\n")
+			sb.WriteString(ensurePEMNewlines(p.TLSCryptV2Client))
+			sb.WriteString("</tls-crypt-v2>\n")
+			sb.WriteString("\n")
+		}
+	default:
+		// Legacy implicit mode (no TLSMode recorded): preserve old behaviour.
+		if p.TLSAuthKey != "" {
+			sb.WriteString("key-direction 1\n")
+			sb.WriteString("<tls-auth>\n")
+			sb.WriteString(ensurePEMNewlines(p.TLSAuthKey))
+			sb.WriteString("</tls-auth>\n")
+			sb.WriteString("\n")
+		} else if p.TLSCryptKey != "" {
+			sb.WriteString("<tls-crypt>\n")
+			sb.WriteString(ensurePEMNewlines(p.TLSCryptKey))
+			sb.WriteString("</tls-crypt>\n")
+			sb.WriteString("\n")
+		}
 	}
 
 	return sb.String()

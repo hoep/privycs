@@ -154,6 +154,7 @@
                 class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background font-mono"
               />
               <p class="mt-1.5 text-xs text-text-secondary">Server's IP in CIDR notation. Defines gateway (10.100.125.254) and client pool network (10.100.125.0/24)</p>
+              <SubnetWarning :cidr="formData.address" />
             </div>
 
             <!-- Local Addresses -->
@@ -694,6 +695,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import AppListbox from '@/components/ui/AppListbox.vue'
+import SubnetWarning from '@/components/ui/SubnetWarning.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'

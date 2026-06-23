@@ -293,6 +293,7 @@ push "tun-mtu {{.TunMTU}}"
 {{if .DHParamsPath}}dh {{.DHParamsPath}}{{end}}
 {{if .TLSAuthKeyPath}}tls-auth {{.TLSAuthKeyPath}} 0{{end}}
 {{if .TLSCryptKeyPath}}tls-crypt {{.TLSCryptKeyPath}}{{end}}
+{{if .TLSCryptV2ServerKeyPath}}tls-crypt-v2 {{.TLSCryptV2ServerKeyPath}}{{end}}
 
 # Security
 cipher {{.Cipher}}
@@ -438,12 +439,13 @@ type NetworkServerConfig struct {
 
 // PKIServerConfig holds PKI configuration
 type PKIServerConfig struct {
-	CAPath          string
-	ServerCertPath  string
-	ServerKeyPath   string
-	DHParamsPath    string
-	TLSAuthKeyPath  string
-	TLSCryptKeyPath string
+	CAPath                  string
+	ServerCertPath          string
+	ServerKeyPath           string
+	DHParamsPath            string
+	TLSAuthKeyPath          string
+	TLSCryptKeyPath         string
+	TLSCryptV2ServerKeyPath string
 }
 
 // SecurityServerConfig holds security configuration
@@ -717,11 +719,38 @@ func parsePKIConfig(args map[string]interface{}, data *ServerConfigData) {
 	if dh, ok := args["dh_params_path"].(string); ok {
 		data.DHParamsPath = dh
 	}
-	if ta, ok := args["tls_auth_key_path"].(string); ok {
-		data.TLSAuthKeyPath = ta
-	}
-	if tc, ok := args["tls_crypt_key_path"].(string); ok {
-		data.TLSCryptKeyPath = tc
+	// TLS protection mode is mutually exclusive: tls-auth, tls-crypt, and
+	// tls-crypt-v2 each emit their own directive and only one may be active.
+	// The active mode is selected by tls_mode (defaults to tls-crypt when the
+	// gateway sends a tls_crypt_key but no explicit mode, preserving v1
+	// behaviour). Only the active mode's path is set so the template emits a
+	// single directive.
+	tlsMode, _ := args["tls_mode"].(string)
+	taPath, _ := args["tls_auth_key_path"].(string)
+	tcPath, _ := args["tls_crypt_key_path"].(string)
+	tcv2Path, _ := args["tls_crypt_v2_server_key_path"].(string)
+
+	switch tlsMode {
+	case "none":
+		// No TLS-protection directive emitted.
+	case "tls-auth":
+		data.TLSAuthKeyPath = taPath
+	case "tls-crypt":
+		data.TLSCryptKeyPath = tcPath
+	case "tls-crypt-v2":
+		data.TLSCryptV2ServerKeyPath = tcv2Path
+	default:
+		// Backward-compatible: no explicit mode. Honour whichever key path the
+		// gateway supplied (legacy v1 behaviour where the mode was implicit).
+		if taPath != "" {
+			data.TLSAuthKeyPath = taPath
+		}
+		if tcPath != "" {
+			data.TLSCryptKeyPath = tcPath
+		}
+		if tcv2Path != "" {
+			data.TLSCryptV2ServerKeyPath = tcv2Path
+		}
 	}
 }
 

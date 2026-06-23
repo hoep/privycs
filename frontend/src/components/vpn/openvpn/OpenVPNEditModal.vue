@@ -231,6 +231,31 @@
                           <div class="fhint">HMAC authentication</div>
                         </div>
 
+                        <!-- TLS Protection -->
+                        <div class="nf" style="margin:0">
+                          <label class="flabel">TLS Protection</label>
+                          <Listbox v-model="formData.tls_mode">
+                            <div class="lb">
+                              <ListboxButton class="lb-btn">
+                                <span class="lb-val">{{ getTlsModeLabel(formData.tls_mode) }}</span>
+                                <ChevronUpDownIcon class="lb-ar" aria-hidden="true" />
+                              </ListboxButton>
+                              <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                                <ListboxOptions class="lb-menu">
+                                  <ListboxOption v-for="opt in tlsModeOptions" :key="opt.value" :value="opt.value" v-slot="{ active, selected }" as="template">
+                                    <li class="lb-opt" :class="{ 'lb-active': active, sel: selected }">
+                                      <span>{{ opt.label }}</span>
+                                      <CheckIcon v-if="selected" class="lb-ck" aria-hidden="true" />
+                                    </li>
+                                  </ListboxOption>
+                                </ListboxOptions>
+                              </transition>
+                            </div>
+                          </Listbox>
+                          <div v-if="!agentSupportsV2" class="fhint">tls-crypt-v2 hidden: this agent's OpenVPN is below 2.5.</div>
+                          <div v-else class="fhint">TLS-Crypt-v2: per-client keys, best obfuscation; needs OpenVPN &ge; 2.5 clients.</div>
+                        </div>
+
                         <!-- Compression -->
                         <div class="nf" style="margin:0">
                           <label class="flabel">Compression</label>
@@ -442,10 +467,11 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import { XMarkIcon, ChevronDownIcon, ChevronUpIcon, ChevronUpDownIcon, CheckIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import { supportsTLSCryptV2 } from '@/utils/openvpnVersion'
 import { cidrOverlap } from '@/composables/useInterfaceValidation.js'
 
 const props = defineProps({
@@ -529,6 +555,7 @@ const formData = ref({
   autostart: true,
   cipher: 'AES-256-GCM',
   auth_digest: 'SHA256',
+  tls_mode: 'tls-crypt-v2',
   compress: 'none',
   keepalive_interval: 10,
   keepalive_timeout: 120,
@@ -545,6 +572,20 @@ const protocolOptions = [
 
 const cipherOptions = ['AES-256-GCM', 'AES-128-GCM', 'AES-256-CBC', 'CHACHA20-POLY1305']
 const authDigestOptions = ['SHA256', 'SHA384', 'SHA512']
+// Whether the edited interface's agent supports tls-crypt-v2 (>= 2.5).
+// Defaults to true so an interface that is already tls-crypt-v2 is never
+// stripped unless the agent is positively detected below 2.5.
+const agentSupportsV2 = ref(true)
+
+const tlsModeOptions = computed(() => {
+  const opts = [
+    { value: 'none', label: 'None' },
+    { value: 'tls-auth', label: 'TLS-Auth' },
+    { value: 'tls-crypt', label: 'TLS-Crypt' },
+    { value: 'tls-crypt-v2', label: 'TLS-Crypt-v2' }
+  ]
+  return agentSupportsV2.value ? opts : opts.filter(o => o.value !== 'tls-crypt-v2')
+})
 const compressionOptions = [
   { value: 'none', label: 'None' },
   { value: 'lz4-v2', label: 'LZ4 v2' },
@@ -562,6 +603,7 @@ const verbosityOptions = [
 const getProtocolLabel = (val) => protocolOptions.find(o => o.value === val)?.label || val
 const getCompressionLabel = (val) => compressionOptions.find(o => o.value === val)?.label || val
 const getVerbosityLabel = (val) => verbosityOptions.find(o => o.value === val)?.label || val
+const getTlsModeLabel = (val) => tlsModeOptions.value.find(o => o.value === val)?.label || val
 
 // Lightweight IPv6 CIDR validator. Accepts any IPv6 address form (gateway-IP
 // form like fd00::1/64, network form fd00::/64, or Privycs-WG max-host form
@@ -609,6 +651,7 @@ watch(() => props.interfaceData, (iface) => {
     autostart: iface.autostart ?? true,
     cipher: iface.cipher || 'AES-256-GCM',
     auth_digest: iface.auth_digest || 'SHA256',
+    tls_mode: iface.tls_mode || 'tls-crypt-v2',
     compress: iface.compress || 'none',
     keepalive_interval: iface.keepalive_interval || 10,
     keepalive_timeout: iface.keepalive_timeout || 120,
@@ -617,6 +660,34 @@ watch(() => props.interfaceData, (iface) => {
     log_verbosity: iface.log_verbosity ?? 3
   }
 }, { immediate: true, deep: true })
+
+// Probe the edited interface's agent OpenVPN version. tls-crypt-v2 is only
+// hidden/reset when the agent is positively below 2.5 — an already-configured
+// tls-crypt-v2 interface on a supporting (or unknown) agent is left untouched.
+const checkAgentOpenVPNVersion = async (agentId) => {
+  if (!agentId) {
+    agentSupportsV2.value = true
+    return
+  }
+  try {
+    const status = await apiRequest(`/api/v1/admin/agent/${agentId}/vpn-software/status`)
+    agentSupportsV2.value = supportsTLSCryptV2(status?.openvpn?.version)
+  } catch (err) {
+    console.warn('Failed to fetch OpenVPN version for agent:', err)
+    agentSupportsV2.value = true
+  }
+}
+
+watch(() => props.interfaceData?.agent_id, (agentId) => {
+  agentSupportsV2.value = true
+  checkAgentOpenVPNVersion(agentId)
+}, { immediate: true })
+
+watch(agentSupportsV2, (supported) => {
+  if (!supported && formData.value.tls_mode === 'tls-crypt-v2') {
+    formData.value.tls_mode = 'tls-crypt'
+  }
+})
 
 const handleSubmit = async () => {
   if (!props.interfaceData?.id) return
@@ -647,6 +718,7 @@ const handleSubmit = async () => {
       autostart: formData.value.autostart,
       cipher: formData.value.cipher || 'AES-256-GCM',
       auth_digest: formData.value.auth_digest || 'SHA256',
+      tls_mode: formData.value.tls_mode || 'tls-crypt-v2',
       compress: formData.value.compress || 'none',
       keepalive_interval: formData.value.keepalive_interval || 10,
       keepalive_timeout: formData.value.keepalive_timeout || 120,

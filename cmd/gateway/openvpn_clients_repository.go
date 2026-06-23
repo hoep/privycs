@@ -203,6 +203,39 @@ func (r *OpenVPNClientsRepository) UpdateCertificate(ctx context.Context, id int
 	return nil
 }
 
+// UpdateTLSCryptV2ClientKey stores the per-client tls-crypt-v2 key for a client.
+// The key is a wrapped PEM block embedded into the client .ovpn under
+// <tls-crypt-v2>. Stored verbatim (not a private key in the cert sense, but a
+// control-channel obfuscation key tied to the interface's server key).
+func (r *OpenVPNClientsRepository) UpdateTLSCryptV2ClientKey(ctx context.Context, id int, key string) error {
+	result, err := r.db.ExecContext(ctx,
+		`UPDATE openvpn_clients SET tls_crypt_v2_client_key = $1, updated_at = NOW() WHERE id = $2`,
+		key, id)
+	if err != nil {
+		return fmt.Errorf("failed to update tls-crypt-v2 client key: %w", err)
+	}
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		return fmt.Errorf("OpenVPN client not found: %d", id)
+	}
+	return nil
+}
+
+// GetTLSCryptV2ClientKey returns the stored per-client tls-crypt-v2 key, or an
+// empty string if none is set. Used by the client config generator.
+func (r *OpenVPNClientsRepository) GetTLSCryptV2ClientKey(ctx context.Context, id int) (string, error) {
+	var key sql.NullString
+	err := r.db.QueryRowContext(ctx,
+		`SELECT tls_crypt_v2_client_key FROM openvpn_clients WHERE id = $1`, id).Scan(&key)
+	if err != nil {
+		return "", fmt.Errorf("failed to read tls-crypt-v2 client key: %w", err)
+	}
+	if key.Valid {
+		return key.String, nil
+	}
+	return "", nil
+}
+
 // UpdateConnectionStatus updates the connection status from management interface
 func (r *OpenVPNClientsRepository) UpdateConnectionStatus(ctx context.Context, id int, status *ConnectionStatusUpdate) error {
 	query := `

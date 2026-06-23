@@ -4,11 +4,63 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
 )
+
+// ipv4PrefixOf returns the IPv4 prefix length from a comma-separated dual-stack
+// address string (e.g. "10.0.0.1/24,fd::/64" -> 24), or -1 if there is none.
+func ipv4PrefixOf(addr string) int {
+	for _, part := range strings.Split(addr, ",") {
+		part = strings.TrimSpace(part)
+		if !strings.Contains(part, ".") {
+			continue // not the IPv4 part
+		}
+		if i := strings.IndexByte(part, '/'); i >= 0 {
+			if m, err := strconv.Atoi(strings.TrimSpace(part[i+1:])); err == nil {
+				return m
+			}
+		}
+	}
+	return -1
+}
+
+// warnIfSubnetMaskShrank emits a warning (log + dashboard activity event) when the
+// agent's live config reports a SMALLER IPv4 subnet than what was stored. The
+// mirror-back still applies it (no block), but a shrink (e.g. /24 -> /32) almost
+// always means a stale/wrong on-disk config the operator should check.
+func (g *Gateway) warnIfSubnetMaskShrank(agentID, interfaceName, prior, incoming string) {
+	oldMask := ipv4PrefixOf(prior)
+	newMask := ipv4PrefixOf(incoming)
+	if oldMask <= 0 || newMask <= oldMask {
+		return // new interface, no IPv4, or not a shrink
+	}
+
+	msg := fmt.Sprintf("Interface %s: agent config reports a /%d IPv4 mask, shrinking the stored /%d (config: %s). Applied, but the on-disk config may be stale/wrong.",
+		interfaceName, newMask, oldMask, incoming)
+	logger.Warning("[SUBNET-DRIFT] %s on %s: %s", interfaceName, agentID, msg)
+
+	_ = g.LogSystemEvent(&SystemActivityEvent{
+		EventType:     "interface_subnet_mask_shrink",
+		EventCategory: "configuration",
+		Severity:      "warning",
+		Success:       false,
+		TargetType:    "wireguard_interface",
+		TargetID:      interfaceName,
+		TargetName:    interfaceName,
+		ErrorMessage:  msg,
+		Metadata: map[string]interface{}{
+			"agent_id":    agentID,
+			"old_address": prior,
+			"new_address": incoming,
+			"old_mask":    oldMask,
+			"new_mask":    newMask,
+		},
+	})
+}
 
 // handleWireGuardSync processes encrypted WireGuard interface sync from agent
 func (g *Gateway) handleWireGuardSync(agent *AgentConnection, msg GatewayMessage) {
@@ -102,6 +154,14 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 
 	// Upsert interface with encrypted private key
 	logger.Info("[SYNC-DEBUG] Interface %s from %s: type=%q role=%q mode=%q", payload.InterfaceName, payload.AgentID, payload.InterfaceType, payload.InterfaceRole, payload.InterfaceMode)
+
+	// Capture the currently stored address BEFORE the upsert so we can warn (not
+	// block) when the agent's live config would SHRINK the configured IPv4 mask.
+	var priorAddress string
+	_ = tx.QueryRowContext(context.Background(),
+		`SELECT COALESCE(address, '') FROM wireguard_interfaces WHERE agent_id = $1 AND interface_name = $2`,
+		payload.AgentID, payload.InterfaceName).Scan(&priorAddress)
+
 	var interfaceID int
 	// Note on obfuscation_enabled / obfuscation_config: this round-trip sync
 	// is the agent reporting its live on-disk config back to the gateway. The
@@ -154,6 +214,9 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 	if err != nil {
 		return fmt.Errorf("failed to save interface: %w", err)
 	}
+
+	// Warn (do NOT block) when the live config shrank the configured IPv4 mask.
+	g.warnIfSubnetMaskShrank(payload.AgentID, payload.InterfaceName, priorAddress, strings.Join(payload.Address, ","))
 
 	// First, mark all existing peers as NOT in config file (will be updated if they appear in sync)
 	_, err = tx.ExecContext(context.Background(), `UPDATE wireguard_peers SET in_config_file = false WHERE interface_id = $1`, interfaceID)

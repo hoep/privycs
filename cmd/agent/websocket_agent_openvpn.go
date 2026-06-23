@@ -154,6 +154,22 @@ func (w *WebSocketAgent) createOpenVPNInterfaceCommand(args map[string]interface
 	args["tls_auth_key_path"] = pkiPaths.TLSAuthKeyPath
 	args["crl_path"] = pkiPaths.CRLPath
 
+	// TLS-Crypt-v2: the server key is generated separately by the gateway and
+	// sent here so it can be written to disk and referenced by the server
+	// config. Mutual exclusivity with tls-auth/tls-crypt is enforced in
+	// parsePKIConfig via the tls_mode value.
+	if tlsMode, _ := args["tls_mode"].(string); tlsMode == "tls-crypt-v2" {
+		if serverKey, _ := args["tls_crypt_v2_server_key"].(string); serverKey != "" {
+			if err := writeFileWithSudo(pkiPaths.TLSCryptV2ServerKeyPath, []byte(serverKey), 0600); err != nil {
+				return &CommandResult{
+					Success: false,
+					Error:   fmt.Sprintf("failed to write TLS-Crypt-v2 server key: %v", err),
+				}
+			}
+			args["tls_crypt_v2_server_key_path"] = pkiPaths.TLSCryptV2ServerKeyPath
+		}
+	}
+
 	// Generate server configuration file
 	configPath := filepath.Join(openVPNServerConfigDir, fmt.Sprintf("%s.conf", interfaceName))
 	if err := generateOpenVPNServerConfig(configPath, args); err != nil {
@@ -259,6 +275,23 @@ func (w *WebSocketAgent) updateOpenVPNInterfaceCommand(args map[string]interface
 	// because they are local agent filesystem paths, not stored in the gateway DB.
 	configPath := filepath.Join(openVPNServerConfigDir, fmt.Sprintf("%s.conf", interfaceName))
 	preservePKIFromExistingConfig(configPath, args)
+
+	// TLS-Crypt-v2: if the gateway sent a server key (mode active and key
+	// present, e.g. switching INTO tls-crypt-v2), (re)write it to disk and set
+	// the path so the regenerated config references it. parsePKIConfig enforces
+	// mutual exclusivity via tls_mode.
+	if tlsMode, _ := args["tls_mode"].(string); tlsMode == "tls-crypt-v2" {
+		if serverKey, _ := args["tls_crypt_v2_server_key"].(string); serverKey != "" {
+			paths := GetPKIPaths(interfaceName)
+			if err := writeFileWithSudo(paths.TLSCryptV2ServerKeyPath, []byte(serverKey), 0600); err != nil {
+				return &CommandResult{
+					Success: false,
+					Error:   fmt.Sprintf("failed to write TLS-Crypt-v2 server key: %v", err),
+				}
+			}
+			args["tls_crypt_v2_server_key_path"] = paths.TLSCryptV2ServerKeyPath
+		}
+	}
 
 	// Check if interface is running
 	wasRunning := isOpenVPNServiceRunning(interfaceName)
@@ -844,12 +877,13 @@ func preservePKIFromExistingConfig(configPath string, args map[string]interface{
 
 	// Map of OpenVPN directive -> args key
 	directives := map[string]string{
-		"ca":        "ca_path",
-		"cert":      "server_cert_path",
-		"key":       "server_key_path",
-		"dh":        "dh_params_path",
-		"tls-auth":  "tls_auth_key_path",
-		"tls-crypt": "tls_crypt_key_path",
+		"ca":           "ca_path",
+		"cert":         "server_cert_path",
+		"key":          "server_key_path",
+		"dh":           "dh_params_path",
+		"tls-auth":     "tls_auth_key_path",
+		"tls-crypt":    "tls_crypt_key_path",
+		"tls-crypt-v2": "tls_crypt_v2_server_key_path",
 	}
 
 	// Try to extract from existing config file (needs sudo - root-owned)

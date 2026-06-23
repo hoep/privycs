@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -366,6 +367,173 @@ func (w *WebSocketAgent) generateOpenVPNTLSAuthCommand(args map[string]interface
 }
 
 // ============================================================================
+// TODO-4.3.5: Generate OpenVPN TLS-Crypt-v2 Server Key
+// ============================================================================
+
+// openvpnTLSCryptV2Supported reports whether the locally installed openvpn is
+// >= 2.5 (the first release supporting tls-crypt-v2), returning the detected
+// version line for diagnostics. openvpn --version exits non-zero by design, so
+// the output is used regardless of the exit status.
+func openvpnTLSCryptV2Supported() (bool, string) {
+	out, _ := execCommand("openvpn", "--version").CombinedOutput()
+	verLine := ""
+	for _, ln := range strings.Split(string(out), "\n") {
+		if strings.Contains(ln, "OpenVPN") {
+			verLine = strings.TrimSpace(ln)
+			break
+		}
+	}
+	fields := strings.Fields(verLine)
+	if len(fields) < 2 {
+		return false, verLine
+	}
+	// fields[1] is the version token, e.g. "2.7_rc3" or "2.4.7".
+	parts := strings.SplitN(fields[1], ".", 2)
+	major := leadingDigits(parts[0])
+	minor := 0
+	if len(parts) > 1 {
+		minor = leadingDigits(parts[1])
+	}
+	return major > 2 || (major == 2 && minor >= 5), verLine
+}
+
+// leadingDigits parses the leading run of digits in s (e.g. "7_rc3" -> 7),
+// returning 0 when there is none.
+func leadingDigits(s string) int {
+	end := 0
+	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
+		end++
+	}
+	if end == 0 {
+		return 0
+	}
+	n, _ := strconv.Atoi(s[:end])
+	return n
+}
+
+// generateOpenVPNTLSCryptV2ServerCommand generates a tls-crypt-v2 server key.
+// The server key is used both as the server config directive
+// (tls-crypt-v2 <server.key>) and as the wrapping key from which per-client
+// keys are derived (openvpn --tls-crypt-v2 <server.key> --genkey tls-crypt-v2-client ...).
+func (w *WebSocketAgent) generateOpenVPNTLSCryptV2ServerCommand(args map[string]interface{}) *CommandResult {
+	logger.Info("Generating TLS-Crypt-v2 server key...")
+
+	// Guard: tls-crypt-v2 needs openvpn >= 2.5. Fail with a clear, actionable
+	// message instead of a cryptic "unrecognized option" from an old binary.
+	if ok, ver := openvpnTLSCryptV2Supported(); !ok {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("OpenVPN does not support tls-crypt-v2 (requires 2.5+); detected %q. Use tls-crypt or tls-auth instead.", ver),
+		}
+	}
+
+	// Create temporary directory
+	tmpDir, err := os.MkdirTemp("", "openvpn-tlscryptv2-*")
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to create temp dir: %v", err),
+		}
+	}
+	defer func() { _ = os.RemoveAll(tmpDir) }()
+
+	serverKeyPath := filepath.Join(tmpDir, "tls-crypt-v2-server.key")
+
+	// Generate the server key using openvpn --genkey tls-crypt-v2-server
+	cmd := execCommand("openvpn", "--genkey", "tls-crypt-v2-server", serverKeyPath)
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to generate TLS-Crypt-v2 server key: %v", err),
+		}
+	}
+
+	// The genkey runs via sudo on a non-root agent, so the key file is owned by
+	// root; read it back with the same privilege. readFileWithSudo is
+	// sudo-optional (execCommand runs a plain cat when the agent is already root).
+	serverKey, err := readFileWithSudo(serverKeyPath)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to read TLS-Crypt-v2 server key: %v", err),
+		}
+	}
+
+	logger.Info("TLS-Crypt-v2 server key generated successfully")
+
+	// Return the server key for the Gateway to store
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"tls_crypt_v2_server_key": string(serverKey),
+		},
+	}
+}
+
+// generateTLSCryptV2ClientKey wraps the given tls-crypt-v2 server key into a
+// fresh per-client key. Returns the client key PEM block. Used by the client
+// certificate handler when the interface is in tls-crypt-v2 mode.
+func generateTLSCryptV2ClientKey(serverKey string) (string, error) {
+	tmpDir, err := os.MkdirTemp("", "openvpn-tlscryptv2-client-*")
+	if err != nil {
+		return "", fmt.Errorf("failed to create temp dir: %v", err)
+	}
+	defer func() { _ = os.RemoveAll(tmpDir) }()
+
+	serverKeyPath := filepath.Join(tmpDir, "tls-crypt-v2-server.key")
+	clientKeyPath := filepath.Join(tmpDir, "tls-crypt-v2-client.key")
+
+	if err := os.WriteFile(serverKeyPath, []byte(serverKey), 0600); err != nil {
+		return "", fmt.Errorf("failed to write server key: %v", err)
+	}
+
+	// openvpn --tls-crypt-v2 <server.key> --genkey tls-crypt-v2-client <client.key>
+	cmd := execCommand("openvpn", "--tls-crypt-v2", serverKeyPath, "--genkey", "tls-crypt-v2-client", clientKeyPath)
+	if err := cmd.Run(); err != nil {
+		return "", fmt.Errorf("failed to generate TLS-Crypt-v2 client key: %v", err)
+	}
+
+	// Read the root-owned output with the same privilege (sudo-optional: runs a
+	// plain cat when the agent is already root).
+	clientKey, err := readFileWithSudo(clientKeyPath)
+	if err != nil {
+		return "", fmt.Errorf("failed to read TLS-Crypt-v2 client key: %v", err)
+	}
+
+	return string(clientKey), nil
+}
+
+// generateOpenVPNTLSCryptV2ClientCommand wraps the interface's tls-crypt-v2
+// server (wrapping) key into a fresh per-client key. Used to re-key EXISTING
+// clients when an interface is switched INTO tls-crypt-v2 mode (the per-client
+// key is otherwise only generated during client-create). Reads
+// tls_crypt_v2_server_key from args and returns the derived client key.
+func (w *WebSocketAgent) generateOpenVPNTLSCryptV2ClientCommand(args map[string]interface{}) *CommandResult {
+	serverKey, _ := args["tls_crypt_v2_server_key"].(string)
+	if serverKey == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "tls_crypt_v2_server_key is required",
+		}
+	}
+
+	clientKey, err := generateTLSCryptV2ClientKey(serverKey)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to generate TLS-Crypt-v2 client key: %v", err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"tls_crypt_v2_client_key": clientKey,
+		},
+	}
+}
+
+// ============================================================================
 // Deploy PKI (migrated / digital-twin clone interfaces)
 // ============================================================================
 
@@ -396,6 +564,10 @@ func (w *WebSocketAgent) deployOpenVPNPKICommand(args map[string]interface{}) *C
 	dhParams, _ := args["dh_params"].(string)
 	tlsAuthKey, _ := args["tls_auth_key"].(string)
 	crl, _ := args["crl"].(string)
+	// tls-crypt-v2 server (wrapping) key for a cloned/migrated v2 interface.
+	// The clone reuses the SAME server key as the source, so existing client
+	// v2 keys stay valid — we only have to land the server key on disk.
+	tlsCryptV2ServerKey, _ := args["tls_crypt_v2_server_key"].(string)
 
 	paths := GetPKIPaths(interfaceName)
 	if err := createPKIDirectory(paths.BaseDir); err != nil {
@@ -416,6 +588,7 @@ func (w *WebSocketAgent) deployOpenVPNPKICommand(args map[string]interface{}) *C
 		{paths.ServerKeyPath, serverKey},
 		{paths.DHParamsPath, dhParams},
 		{paths.TLSAuthKeyPath, tlsAuthKey},
+		{paths.TLSCryptV2ServerKeyPath, tlsCryptV2ServerKey},
 		{paths.CRLPath, crl},
 	} {
 		if err := write(f.path, f.content); err != nil {

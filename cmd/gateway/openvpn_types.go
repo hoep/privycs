@@ -53,6 +53,7 @@ type OpenVPNInterfaceResponse struct {
 	AuthDigest    string `json:"auth_digest"` // SHA256, SHA512, etc.
 	TLSVersionMin string `json:"tls_version_min"`
 	TLSCipher     string `json:"tls_cipher,omitempty"`
+	TLSMode       string `json:"tls_mode"` // none | tls-auth | tls-crypt | tls-crypt-v2
 
 	// Connection Options
 	KeepaliveInterval int  `json:"keepalive_interval"`
@@ -145,6 +146,9 @@ type OpenVPNInterfaceCreateRequest struct {
 	Cipher        string `json:"cipher,omitempty"`
 	AuthDigest    string `json:"auth_digest,omitempty"`
 	TLSVersionMin string `json:"tls_version_min,omitempty"`
+
+	// TLS Protection mode: none | tls-auth | tls-crypt | tls-crypt-v2
+	TLSMode string `json:"tls_mode,omitempty"`
 
 	// Connection Options
 	KeepaliveInterval int  `json:"keepalive_interval,omitempty"`
