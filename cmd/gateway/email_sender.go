@@ -3,9 +3,11 @@ package main
 import (
 	"bytes"
 	"crypto/tls"
+	"encoding/base64"
 	"fmt"
 	"net"
 	"net/smtp"
+	"os"
 	"strings"
 	"time"
 
@@ -63,23 +65,24 @@ func (s *EmailService) buildEmailMessage(email *EmailQueueItem, smtpConfig *SMTP
 
 	// Content
 	if email.HTMLContent != "" && email.TextContent != "" {
-		// Multipart email
-		boundary := fmt.Sprintf("boundary_%s", uuid.New().String())
-		buffer.WriteString(fmt.Sprintf("Content-Type: multipart/alternative; boundary=\"%s\"\r\n\r\n", boundary))
-
-		// Text part
-		buffer.WriteString(fmt.Sprintf("--%s\r\n", boundary))
-		buffer.WriteString("Content-Type: text/plain; charset=utf-8\r\n\r\n")
-		buffer.WriteString(email.TextContent)
-		buffer.WriteString("\r\n\r\n")
-
-		// HTML part
-		buffer.WriteString(fmt.Sprintf("--%s\r\n", boundary))
-		buffer.WriteString("Content-Type: text/html; charset=utf-8\r\n\r\n")
-		buffer.WriteString(email.HTMLContent)
-		buffer.WriteString("\r\n\r\n")
-
-		buffer.WriteString(fmt.Sprintf("--%s--\r\n", boundary))
+		// When the HTML references the inline logo, wrap the alternative body in a
+		// multipart/related so the logo travels as a cid: inline image; otherwise
+		// emit a plain multipart/alternative.
+		if logo, ok := loadInlineLogo(); ok && strings.Contains(email.HTMLContent, "cid:privycs-logo") {
+			rel := fmt.Sprintf("rel_%s", uuid.New().String())
+			buffer.WriteString(fmt.Sprintf("Content-Type: multipart/related; boundary=\"%s\"\r\n\r\n", rel))
+			buffer.WriteString(fmt.Sprintf("--%s\r\n", rel))
+			writeAltBody(&buffer, email.TextContent, email.HTMLContent)
+			buffer.WriteString(fmt.Sprintf("--%s\r\n", rel))
+			buffer.WriteString("Content-Type: image/png; name=\"privycs.png\"\r\n")
+			buffer.WriteString("Content-Transfer-Encoding: base64\r\n")
+			buffer.WriteString("Content-ID: <privycs-logo>\r\n")
+			buffer.WriteString("Content-Disposition: inline; filename=\"privycs.png\"\r\n\r\n")
+			buffer.WriteString(logo)
+			buffer.WriteString(fmt.Sprintf("--%s--\r\n", rel))
+		} else {
+			writeAltBody(&buffer, email.TextContent, email.HTMLContent)
+		}
 
 	} else if email.HTMLContent != "" {
 		// HTML only
@@ -93,6 +96,44 @@ func (s *EmailService) buildEmailMessage(email *EmailQueueItem, smtpConfig *SMTP
 	}
 
 	return buffer.String(), nil
+}
+
+// writeAltBody writes a complete multipart/alternative MIME entity (its own
+// Content-Type header plus the plain-text and HTML parts) into buf, so it can be
+// emitted standalone or nested inside a multipart/related.
+func writeAltBody(buf *bytes.Buffer, text, html string) {
+	b := fmt.Sprintf("alt_%s", uuid.New().String())
+	buf.WriteString(fmt.Sprintf("Content-Type: multipart/alternative; boundary=\"%s\"\r\n\r\n", b))
+	buf.WriteString(fmt.Sprintf("--%s\r\n", b))
+	buf.WriteString("Content-Type: text/plain; charset=utf-8\r\n\r\n")
+	buf.WriteString(text)
+	buf.WriteString("\r\n\r\n")
+	buf.WriteString(fmt.Sprintf("--%s\r\n", b))
+	buf.WriteString("Content-Type: text/html; charset=utf-8\r\n\r\n")
+	buf.WriteString(html)
+	buf.WriteString("\r\n\r\n")
+	buf.WriteString(fmt.Sprintf("--%s--\r\n", b))
+}
+
+// loadInlineLogo reads the Privycs logo PNG and returns it base64-encoded in
+// 76-character MIME lines, or ("", false) when the file is unavailable.
+func loadInlineLogo() (string, bool) {
+	// #nosec G304 -- fixed asset path, not user input
+	data, err := os.ReadFile("frontend/public/privycs.png")
+	if err != nil {
+		return "", false
+	}
+	enc := base64.StdEncoding.EncodeToString(data)
+	var b strings.Builder
+	for i := 0; i < len(enc); i += 76 {
+		end := i + 76
+		if end > len(enc) {
+			end = len(enc)
+		}
+		b.WriteString(enc[i:end])
+		b.WriteString("\r\n")
+	}
+	return b.String(), true
 }
 
 // sendSMTPEmail sends email via SMTP (IPv4 only to avoid blocklist issues)

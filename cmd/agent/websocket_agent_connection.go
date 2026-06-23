@@ -374,6 +374,8 @@ func (w *WebSocketAgent) dispatchInboundMessage(msg GatewayMessage) {
 		w.handleSuricataReloadRules(msg)
 	case "suricata_config_update":
 		w.handleSuricataConfigUpdate(msg)
+	case "dns_blocklist_config":
+		w.handleDNSBlocklistConfig(msg)
 	case "suricata_update_home_net":
 		w.handleSuricataUpdateHomeNet(msg)
 	case "routing_sync":
@@ -971,6 +973,26 @@ func (w *WebSocketAgent) handleSuricataConfigUpdate(msg GatewayMessage) {
 
 	logger.Info("Suricata configuration updated successfully")
 	w.sendConfigUpdateResponse(msg.RequestID, true, "Suricata configuration updated and reloaded successfully")
+}
+
+// handleDNSBlocklistConfig handles the per-agent DNS blocklist configuration
+// pushed by the gateway. The blocklist is an agent-side timer (mirrors the
+// Suricata auto-update dispatch) that downloads dnsmasq `local=/domain/` lists.
+func (w *WebSocketAgent) handleDNSBlocklistConfig(msg GatewayMessage) {
+	logger.Info("Received DNS blocklist config from gateway")
+
+	configData, ok := msg.Data["config"].(map[string]interface{})
+	if !ok || configData == nil {
+		// Allow the fields at the top level too, for robustness.
+		configData = msg.Data
+	}
+
+	if enabled, sources, frequency, present := extractDNSBlocklistConfig(configData); present {
+		dnsBlocklist.configure(enabled, sources, frequency, true)
+		logger.Info("DNS blocklist configured: enabled=%v, sources=%s, frequency=%s", enabled, sources, frequency)
+	} else {
+		logger.Warning("DNS blocklist config push contained no recognized fields")
+	}
 }
 
 // sendConfigUpdateResponse sends the config update result back to gateway

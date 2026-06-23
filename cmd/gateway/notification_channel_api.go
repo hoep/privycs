@@ -126,6 +126,63 @@ func (g *Gateway) HandleTestTelegram(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "Test message sent"})
 }
 
+// HandleTestNotification dispatches a sample notification through the real
+// render pipeline to a single user's enabled channels (email + pushover).
+// Targets the email in the request body (admin use), or the requesting user
+// when omitted. Never broadcasts to other users.
+func (g *Gateway) HandleTestNotification(w http.ResponseWriter, r *http.Request) {
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
+		return
+	}
+	var req struct {
+		Email string `json:"email"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	targetUserID := claims.UserID
+	if req.Email != "" {
+		db := g.notificationDispatcher.getDB()
+		if db == nil {
+			respondWithError(w, http.StatusServiceUnavailable, "Database unavailable", nil)
+			return
+		}
+		if err := db.QueryRowContext(r.Context(), "SELECT id FROM users WHERE email = $1", req.Email).Scan(&targetUserID); err != nil {
+			respondWithError(w, http.StatusNotFound, "User not found", nil)
+			return
+		}
+	}
+
+	sent, err := g.notificationDispatcher.SendTestNotificationToUser(targetUserID)
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error()})
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "channels_sent": sent})
+}
+
+// HandleSelfTestNotification sends a sample notification to the requesting
+// user's own enabled channels (email + pushover + telegram + webhook) through
+// the real render pipeline. Powers the self-service "test my notifications" button.
+func (g *Gateway) HandleSelfTestNotification(w http.ResponseWriter, r *http.Request) {
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
+		return
+	}
+	sent, err := g.notificationDispatcher.SendTestNotificationToUser(claims.UserID)
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error()})
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "channels_sent": sent})
+}
+
 // HandleValidateTelegramBot validates a bot token
 func (g *Gateway) HandleValidateTelegramBot(w http.ResponseWriter, r *http.Request) {
 	var req struct {

@@ -29,6 +29,9 @@ const (
 	MessageTypeDNSTest       = "dns_test"        // Gateway -> Agent: Run DNS resolution test
 	MessageTypeDNSTestResult = "dns_test_result" // Agent -> Gateway: DNS test result
 
+	// DNS Blocklist Messages (ad/tracker/malware blocking via dnsmasq)
+	MessageTypeDNSBlocklistConfig = "dns_blocklist_config" // Gateway -> Agent: Push DNS blocklist configuration
+
 	// Log Rotation Configuration Messages (CrowdSec/Suricata Management)
 	MessageTypeLogRotationConfigSync = "log_rotation_config_sync" // Gateway -> Agent: Push log rotation configuration
 	MessageTypeLogRotationConfigAck  = "log_rotation_config_ack"  // Agent -> Gateway: Acknowledge config sync

@@ -5,9 +5,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -49,17 +51,18 @@ func (s *TelegramService) SendNotification(ctx context.Context, userID string, t
 		return fmt.Errorf("Telegram not configured for user %s", userID)
 	}
 
-	// Format message with severity indicator
-	severityIcon := map[string]string{
-		"critical": "CRITICAL", "error": "ERROR", "warning": "WARNING",
-		"info": "INFO", "debug": "DEBUG",
+	// Clean, branded HTML message (Telegram parse_mode=HTML): bold title, a muted
+	// "Privycs · SEVERITY" subline, the body, and a dashboard link when configured.
+	// All dynamic text is HTML-escaped so it cannot break the HTML parse mode.
+	sev := strings.ToUpper(strings.TrimSpace(severity))
+	if sev == "" {
+		sev = "INFO"
 	}
-	icon := severityIcon[severity]
-	if icon == "" {
-		icon = "INFO"
+	text := fmt.Sprintf("<b>%s</b>\n<i>%s · %s</i>\n\n%s",
+		html.EscapeString(title), sev, time.Now().Format("2 Jan 2006, 15:04"), html.EscapeString(message))
+	if base := getDashboardBaseURL(); base != "" {
+		text += fmt.Sprintf("\n\n<a href=\"%s\">Open in dashboard</a>", html.EscapeString(base))
 	}
-
-	text := fmt.Sprintf("<b>[%s] %s</b>\n\n%s", icon, title, message)
 
 	// Send via Telegram Bot API
 	apiURL := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", config.BotToken)

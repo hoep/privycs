@@ -1025,6 +1025,9 @@
               <h2>Notifications</h2>
               <p>Configure how and when you receive alerts across channels.</p>
             </div>
+            <button type="button" class="btn btn-primary btn-sm" style="margin-left:auto;align-self:flex-start" :disabled="isSendingTest" @click="sendAllChannelsTest">
+              {{ isSendingTest ? 'Sending…' : 'Send test notification' }}
+            </button>
           </div>
           <!-- Pushover Configuration -->
           <div class="scard">
@@ -2724,6 +2727,36 @@ const savePushoverConfig = async () => {
     })
   } finally {
     pushoverSaving.value = false
+  }
+}
+
+const isSendingTest = ref(false)
+// Send a test notification through the real pipeline to the current user's own
+// enabled channels (email + pushover + telegram + webhook).
+const sendAllChannelsTest = async () => {
+  isSendingTest.value = true
+  try {
+    const data = await apiRequest('/api/v1/user/notifications/test', { method: 'POST', body: '{}' })
+    if (data.success) {
+      const n = data.channels_sent || 0
+      addToast({
+        type: 'success',
+        title: 'Test notification sent',
+        message: `Dispatched to ${n} channel${n === 1 ? '' : 's'}. Check your inbox / device.`,
+        duration: 4000
+      })
+    } else {
+      throw new Error(data.error || 'No enabled notification channels')
+    }
+  } catch (error) {
+    addToast({
+      type: 'error',
+      title: 'Test failed',
+      message: error.message || 'Failed to send test notification.',
+      duration: 5000
+    })
+  } finally {
+    isSendingTest.value = false
   }
 }
 

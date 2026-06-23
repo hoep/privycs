@@ -662,6 +662,93 @@
     </div><!-- /sync tab -->
 
     <!-- ================================================================
+         TAB: Content Filter (DNS blocklist)
+         Per-agent ad / tracker / malware blocking via dnsmasq NXDOMAIN lists.
+         ================================================================ -->
+    <div v-else-if="activeTab === 'blocklist'" class="subpane on">
+
+      <div class="pnl">
+        <div class="pnl-h">
+          <span class="pi"><ShieldCheckIcon /></span>
+          <div class="pt">
+            <b>Content Filter</b>
+            <span>Block ads, trackers and malware domains for VPN clients on this agent</span>
+          </div>
+        </div>
+        <div class="pnl-b">
+
+          <!-- Loading -->
+          <div v-if="isBlocklistLoading" class="flex items-center justify-center py-8">
+            <div class="animate-spin rounded-full h-6 w-6 border-2 border-[color:var(--teal)] border-t-transparent"></div>
+          </div>
+
+          <template v-else>
+            <!-- Enable toggle -->
+            <div class="setrow" style="padding-top:0">
+              <div class="si">
+                <b>Enable Content Filter</b>
+                <span>Agent downloads the selected blocklists and returns NXDOMAIN for blocked domains</span>
+              </div>
+              <AppSwitch v-model="blocklist.enabled" size="md" />
+            </div>
+
+            <!-- Source selection -->
+            <div v-if="blocklist.enabled" style="margin-top:6px">
+              <label class="fl">Blocklist sources</label>
+              <div class="setrow" v-for="src in blocklistSources" :key="src.key" style="border-top:1px solid var(--line)">
+                <div class="si">
+                  <b>{{ src.name }}</b>
+                  <span>{{ src.desc }}</span>
+                </div>
+                <AppSwitch
+                  :model-value="selectedBlocklistSources.includes(src.key)"
+                  size="md"
+                  @update:model-value="toggleBlocklistSource(src.key)"
+                />
+              </div>
+            </div>
+
+            <!-- Update frequency -->
+            <div v-if="blocklist.enabled" class="fld" style="margin-top:14px">
+              <label class="fl">Update frequency</label>
+              <input
+                v-model="blocklist.update_frequency"
+                type="text"
+                placeholder="1d"
+                class="inp mono"
+                style="max-width:160px"
+              />
+              <div class="fh">Units: m=minutes, h=hours, d=days, w=weeks, M=months, Y=years (e.g. 1d, 12h, 1w). Minimum 1m.</div>
+            </div>
+
+            <!-- Memory note -->
+            <div v-if="blocklist.enabled" class="note" style="margin-top:14px">
+              <span class="ni">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+              </span>
+              <div class="nb">
+                Larger lists (e.g. Hagezi Pro, ~236k entries) use more dnsmasq memory. Selecting multiple sources concatenates them — start with one light list if RAM is constrained.
+              </div>
+            </div>
+
+            <div class="btnrow">
+              <button
+                @click="saveBlocklist"
+                :disabled="isSavingBlocklist"
+                class="btn btn-primary btn-sm"
+              >
+                <CheckIcon class="h-4 w-4" />
+                {{ isSavingBlocklist ? 'Saving...' : 'Save Content Filter' }}
+              </button>
+            </div>
+          </template>
+
+        </div>
+      </div>
+
+    </div><!-- /blocklist tab -->
+
+    <!-- ================================================================
          DNS stack deploy confirmation modal
          ================================================================ -->
     <ConfirmationModal
@@ -879,8 +966,89 @@ const activeTab = ref('forwarding')
 const dnsTabs = [
   { id: 'forwarding', name: 'Forwarding',      icon: GlobeAltIcon    },
   { id: 'stack',      name: 'Firewall & Stack', icon: ServerStackIcon },
-  { id: 'sync',       name: 'Custom DNS Sync',  icon: ArrowPathIcon   }
+  { id: 'sync',       name: 'Custom DNS Sync',  icon: ArrowPathIcon   },
+  { id: 'blocklist',  name: 'Content Filter',   icon: ShieldCheckIcon }
 ]
+
+// ============================================================================
+// Content Filter / DNS blocklist (tab: blocklist)
+// Per-agent ad/tracker/malware blocking via dnsmasq NXDOMAIN lists.
+// ============================================================================
+const blocklist = ref({
+  enabled: false,
+  sources: '',
+  update_frequency: '1d'
+})
+const isBlocklistLoading = ref(true)
+const isSavingBlocklist  = ref(false)
+
+// Curated sources offered in the UI (keys must match the agent/gateway maps).
+const blocklistSources = [
+  { key: 'hagezi-light',  name: 'Hagezi Light',  desc: 'Ads, trackers & telemetry only (~44k). Lowest false-positives and RAM — the safe starting point, breaks almost nothing.' },
+  { key: 'hagezi-normal', name: 'Hagezi Normal', desc: 'Balanced (~150k): ads, trackers, telemetry plus broader badware. Recommended daily driver — more coverage than Light, still low false-positives.' },
+  { key: 'oisd-small',    name: 'OISD Small',    desc: 'Curated & conservative (~60k): ads + trackers, very low false-positives. A leaner alternative to Hagezi Normal.' },
+  { key: 'oisd-big',      name: 'OISD Big',      desc: 'Comprehensive: ads + trackers + malware + phishing. Broad protection at higher RAM.' },
+  { key: 'hagezi-pro',    name: 'Hagezi Pro',    desc: 'Aggressive (~236k): everything in Normal plus aggressive ad/tracking/telemetry domains. Maximum coverage, highest RAM, slightly higher chance of breaking a site.' }
+]
+
+// Selected source keys as an array, backed by the comma-separated string.
+const selectedBlocklistSources = computed<string[]>({
+  get: () => blocklist.value.sources.split(',').map(s => s.trim()).filter(Boolean),
+  set: (arr: string[]) => { blocklist.value.sources = arr.join(',') }
+})
+
+function toggleBlocklistSource(key: string) {
+  const cur = selectedBlocklistSources.value
+  if (cur.includes(key)) {
+    selectedBlocklistSources.value = cur.filter(k => k !== key)
+  } else {
+    selectedBlocklistSources.value = [...cur, key]
+  }
+}
+
+async function loadBlocklist() {
+  isBlocklistLoading.value = true
+  try {
+    const serverId = route.params.serverId
+    const response = await apiRequest(`/api/v1/sites/${serverId}/dns/blocklist`)
+    if (response?.config) {
+      blocklist.value = {
+        enabled: !!response.config.enabled,
+        sources: response.config.sources || 'hagezi-light',
+        update_frequency: response.config.update_frequency || '1d'
+      }
+    }
+  } catch (error: any) {
+    console.error('Failed to load DNS blocklist config:', error)
+  } finally {
+    isBlocklistLoading.value = false
+  }
+}
+
+async function saveBlocklist() {
+  if (blocklist.value.enabled && selectedBlocklistSources.value.length === 0) {
+    showToast('Select at least one blocklist source', 'warning')
+    return
+  }
+  isSavingBlocklist.value = true
+  try {
+    const serverId = route.params.serverId
+    await apiRequest(`/api/v1/sites/${serverId}/dns/blocklist`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        enabled: blocklist.value.enabled,
+        sources: blocklist.value.sources,
+        update_frequency: blocklist.value.update_frequency
+      })
+    })
+    showToast('Content filter saved', 'success')
+    await loadBlocklist()
+  } catch (error: any) {
+    showToast(error?.message || 'Failed to save content filter', 'error')
+  } finally {
+    isSavingBlocklist.value = false
+  }
+}
 
 // ============================================================================
 // Shared loading state
@@ -1468,6 +1636,7 @@ onMounted(() => {
   loadAgentStatus()
   loadSyncSources()
   loadSyncedRecords()
+  loadBlocklist()
 })
 </script>
 

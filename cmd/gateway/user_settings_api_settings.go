@@ -216,8 +216,11 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// Convert email notifications to JSON
-	emailNotificationsJSON, err := json.Marshal(settings.EmailNotifications)
+	// Validate the email-notifications payload but do NOT persist it here: the
+	// email channel config (frequency + per-category JSON) is owned solely by the
+	// /notifications/email endpoint. A general settings save must not overwrite it
+	// -- doing so previously wiped the email channel, leaving only Pushover working.
+	_, err = json.Marshal(settings.EmailNotifications)
 	if err != nil {
 		logger.Error("Failed to marshal email_notifications: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid email notifications format", nil)
@@ -249,7 +252,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 		sessionTimeout,
 		settings.TwoFactorEnabled,
 		settings.LoginNotifications,
-		emailNotificationsJSON,
+		nil, // email_notifications: owned by /notifications/email, preserved via COALESCE
 		settings.DesktopNotifications,
 		settings.SoundEnabled,
 		settings.SidebarCollapsed,

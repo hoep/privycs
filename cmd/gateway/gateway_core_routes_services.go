@@ -264,6 +264,10 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleSaveTelegramConfig))).Methods("PUT", "OPTIONS")
 	router.HandleFunc("/api/v1/user/notifications/telegram/test",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleTestTelegram))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/admin/notifications/test",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTestNotification))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/user/notifications/test",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleSelfTestNotification))).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/user/notifications/telegram/validate",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleValidateTelegramBot))).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/user/notifications/webhook",

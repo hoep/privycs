@@ -344,6 +344,14 @@ func (h *DNSAPIHandler) HandleSyncDNSConfig(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	// Re-push the DNS blocklist config alongside the DNS sync so a reconnected or
+	// re-synced agent re-applies it (best-effort; the agent also persists it).
+	if h.gateway != nil {
+		if blCfg, blErr := getDNSBlocklistConfig(ctx, h.getDB(), agentID); blErr == nil {
+			h.gateway.PushDNSBlocklistConfigToAgent(agentID, blCfg)
+		}
+	}
+
 	// Check DNS server mode - only push CoreDNS config if mode is "privycs"
 	// For "custom" mode, CoreDNS is not needed - just update the DNS server addresses
 	var dnsMode string

@@ -4,7 +4,43 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.53 (2026-06-23) -- Current Release
+## v0.9.4.56 (2026-06-23) -- Current Release
+
+### Features
+
+- DNS content filter (ad / tracker / malware blocking), per agent. A new
+  "Content Filter" tab in the agent DNS settings enables one or more curated
+  blocklists (Hagezi Light/Normal/Pro, OISD Small/Big) on a chosen refresh
+  schedule (units m/h/d/w/M/Y, default 1d). The agent downloads the selected
+  lists into dnsmasq so blocked domains return NXDOMAIN for every VPN client.
+  No list is selected by default; each list is described with its coverage and
+  memory trade-off.
+- "Send test notification" button in the user notification settings: dispatches
+  a sample notification through the real pipeline to your own enabled channels
+  (email, Pushover, Telegram, webhook) so you can verify your setup end to end.
+
+### Fixes
+
+- Saving general user settings no longer wipes the email notification channel
+  configuration. The general-settings update previously overwrote the rich
+  email-channel JSON, leaving only the last-configured channel working; the
+  email channel config is now owned solely by its dedicated endpoint, so all
+  enabled channels are served together.
+- Notification emails are now actually delivered. They were written to a queue
+  table that nothing drains (there is no queue worker), so they never went out;
+  they are now sent immediately over the working SMTP path.
+
+### Improvements
+
+- Redesigned the notification email: a branded, responsive HTML layout using the
+  app's design-system colors and Inter font, the Privycs logo as an inline image,
+  a severity accent and badge, a details table, and a plain-text fallback.
+- Cleaner Telegram notification format (bold title, severity and time, HTML
+  escaped), without redundant branding in the message body.
+
+---
+
+## v0.9.4.53 (2026-06-23)
 
 ### Features
 

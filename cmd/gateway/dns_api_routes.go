@@ -71,6 +71,20 @@ func RegisterDNSAPIRoutes(router *mux.Router, getDB func() *sql.DB, authMiddlewa
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(handler.HandleDNSTest))))).Methods("POST", "OPTIONS")
 
+	// GET /api/v1/sites/{agent_id}/dns/blocklist
+	router.HandleFunc("/api/v1/sites/{agent_id}/dns/blocklist",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(handler.HandleGetDNSBlocklist))))).Methods("GET", "OPTIONS")
+
+	// PUT /api/v1/sites/{agent_id}/dns/blocklist
+	router.HandleFunc("/api/v1/sites/{agent_id}/dns/blocklist",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(handler.HandleUpdateDNSBlocklist))))).Methods("PUT", "OPTIONS")
+
 	// GET /api/v1/sites/{agent_id}/dns/metrics
 	router.HandleFunc("/api/v1/sites/{agent_id}/dns/metrics",
 		authMiddleware.CORSMiddleware(

@@ -95,7 +95,7 @@ func (r *UserSettingsSQL) UpdateUserSettings(ctx context.Context, args ...interf
 			session_timeout = $8,
 			two_factor_enabled = $9,
 			login_notifications = $10,
-			email_notifications = $11,
+			email_notifications = COALESCE($11, email_notifications),
 			desktop_notifications = $12,
 			sound_enabled = $13,
 			sidebar_collapsed = $14,

@@ -343,6 +343,62 @@ func (d *NotificationDispatcher) getUserPrefs(ctx context.Context, db *sql.DB, u
 	return &user, nil
 }
 
+// SendTestNotificationToUser delivers a sample notification to a single user's
+// enabled channels (email + pushover) through the real render pipeline. It does
+// NOT broadcast to other users -- used by the manual "test notification"
+// endpoint. Returns how many channels a message was dispatched to.
+func (d *NotificationDispatcher) SendTestNotificationToUser(userID string) (int, error) {
+	db := d.getDB()
+	if db == nil {
+		return 0, fmt.Errorf("database unavailable")
+	}
+	prefs, err := d.getUserPrefs(context.Background(), db, userID)
+	if err != nil {
+		return 0, err
+	}
+	if prefs == nil {
+		return 0, fmt.Errorf("no notification preferences found for user")
+	}
+	event := NotificationEvent{
+		ID:        fmt.Sprintf("test_%d", time.Now().UnixNano()),
+		Type:      NotificationEventType("test"),
+		Severity:  NotificationSeverity("info"),
+		Category:  NotificationCategory("test"),
+		Title:     "Test notification",
+		Message:   "This is a test notification. If you can read this, your notification channel is configured correctly.",
+		Source:    "Privycs",
+		Timestamp: time.Now(),
+		Metadata:  map[string]interface{}{"trigger": "manual test"},
+	}
+	sent := 0
+	if prefs.PushoverEnabled {
+		d.sendPushoverNotification(userID, event)
+		sent++
+	}
+	if prefs.EmailEnabled && prefs.Email != "" {
+		d.sendEmailNotification(*prefs, event)
+		sent++
+	}
+	// Telegram and webhook live in their own user_settings columns (not in the
+	// pushover/email prefs), so check + dispatch them directly.
+	var tgEnabled, whEnabled bool
+	_ = db.QueryRowContext(context.Background(),
+		"SELECT COALESCE(telegram_enabled, false), COALESCE(webhook_enabled, false) FROM user_settings WHERE user_id = $1",
+		userID).Scan(&tgEnabled, &whEnabled)
+	if tgEnabled && d.telegramService != nil {
+		_ = d.telegramService.SendNotification(context.Background(), userID, event.Title, event.Message, string(event.Severity))
+		sent++
+	}
+	if whEnabled && d.webhookService != nil {
+		_ = d.webhookService.SendNotification(context.Background(), userID, string(event.Type), event.Title, event.Message, string(event.Severity), string(event.Category), event.Metadata)
+		sent++
+	}
+	if sent == 0 {
+		return 0, fmt.Errorf("user has no enabled notification channels")
+	}
+	return sent, nil
+}
+
 // notifyUser sends notifications to a specific user based on their preferences
 func (d *NotificationDispatcher) notifyUser(user UserNotificationPrefs, event NotificationEvent) {
 	category := string(event.Category)
@@ -395,21 +451,19 @@ func (d *NotificationDispatcher) sendPushoverNotification(userID string, event N
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	// Map severity to Pushover priority
-	priority := 0
-	switch event.Severity {
-	case SeverityInfo:
-		priority = -1
-	case SeverityWarning:
-		priority = 0
-	case SeverityCritical:
-		priority = 1
-	}
+	priority, sound := pushoverPriorityAndSound(event.Severity)
+	dashboardURL := getDashboardBaseURL()
 
 	msg := &PushoverMessage{
-		Title:    event.Title,
-		Message:  event.Message,
+		Title:    fmt.Sprintf("[%s] %s", notificationSeverityLabel(event.Severity), event.Title),
+		Message:  renderPushoverMessageHTML(event, dashboardURL),
 		Priority: priority,
+		Sound:    sound,
+		HTML:     1,
+	}
+	if dashboardURL != "" {
+		msg.URL = dashboardURL
+		msg.URLTitle = "Open dashboard"
 	}
 
 	if err := d.pushoverService.SendNotification(ctx, userID, msg); err != nil {
@@ -426,46 +480,33 @@ func (d *NotificationDispatcher) sendEmailNotification(user UserNotificationPref
 		return
 	}
 
-	// Build email content
-	subject := fmt.Sprintf("[%s] %s", event.Severity, event.Title)
+	// Build branded email content using the design-system renderer.
+	subject := fmt.Sprintf("[%s] %s", notificationSeverityLabel(event.Severity), event.Title)
+	dashboardURL := getDashboardBaseURL()
+	htmlBody := renderNotificationEmailHTML(event, dashboardURL)
+	textBody := renderNotificationEmailText(event, dashboardURL)
 
-	body := fmt.Sprintf(`
-<html>
-<body style="font-family: Arial, sans-serif; padding: 20px;">
-<div style="max-width: 600px; margin: 0 auto;">
-	<div style="background: %s; color: white; padding: 15px; border-radius: 5px 5px 0 0;">
-		<h2 style="margin: 0;">%s</h2>
-	</div>
-	<div style="background: #f5f5f5; padding: 20px; border: 1px solid #ddd; border-top: none;">
-		<p style="font-size: 16px; color: #333;">%s</p>
-		<hr style="border: none; border-top: 1px solid #ddd; margin: 20px 0;">
-		<table style="width: 100%%; font-size: 14px; color: #666;">
-			<tr><td><strong>Type:</strong></td><td>%s</td></tr>
-			<tr><td><strong>Severity:</strong></td><td>%s</td></tr>
-			<tr><td><strong>Source:</strong></td><td>%s</td></tr>
-			<tr><td><strong>Time:</strong></td><td>%s</td></tr>
-		</table>
-	</div>
-	<div style="padding: 10px; text-align: center; font-size: 12px; color: #999;">
-		<p>This is an automated notification from Privycs VPN Management</p>
-	</div>
-</div>
-</body>
-</html>
-`, d.getSeverityColor(event.Severity), event.Title, event.Message,
-		event.Type, event.Severity, event.Source, event.Timestamp.Format(time.RFC1123))
-
-	// Queue email
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	err := repository.NewNotificationDispatcherSQL(d.getDB()).QueueEmail(ctx,
-		user.Email, "", subject, body, d.getEmailPriority(event.Severity))
+	// Deliver immediately as multipart/alternative (HTML + plain-text fallback)
+	// via the SMTP send path, which the queue table is not separately drained by.
+	email := &EmailQueueItem{
+		ToEmail:     user.Email,
+		Subject:     subject,
+		HTMLContent: htmlBody,
+		TextContent: textBody,
+		Priority:    d.getEmailPriority(event.Severity),
+		SendAfter:   time.Now(),
+		Status:      "sending",
+		CreatedAt:   time.Now(),
+		UpdatedAt:   time.Now(),
+	}
 
-	if err != nil {
-		logger.Error("Failed to queue email for user %s: %v", user.UserID, err)
+	if err := NewEmailBusinessLogic(d.emailService).SendEmailImmediately(ctx, email); err != nil {
+		logger.Error("Failed to send email notification to user %s: %v", user.UserID, err)
 	} else {
-		logger.Info("Email queued for user %s: %s", user.UserID, event.Title)
+		logger.Info("Email notification sent to user %s: %s", user.UserID, event.Title)
 	}
 }
 

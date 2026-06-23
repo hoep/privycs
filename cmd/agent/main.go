@@ -171,6 +171,10 @@ func (a *Agent) startSecurityReporters(ctx context.Context) {
 	// without a gateway re-push of the config).
 	suricataAutoUpdate.attach(a.wsAgent)
 
+	// Restore the persisted DNS blocklist refresh timer (survives agent restarts
+	// without a gateway re-push; rebuilds the dnsmasq drop-in on startup).
+	dnsBlocklist.attach(a.wsAgent)
+
 	// Suppress Suricata stream-engine anomaly noise (asymmetric forwarded traffic
 	// on the WAN floods the feed with non-threat SYN-resend/invalid-ack events).
 	// Runs in the background since it may restart Suricata.
