@@ -1081,7 +1081,7 @@ run_migrations() {
         if curl -fsSL $CURL_AUTH -o /tmp/migrations.tar.gz "$DOWNLOAD_BASE/migrations-latest.tar.gz" 2>/dev/null; then
             mkdir -p /tmp/privycs-mig
             tar xzf /tmp/migrations.tar.gz -C /tmp/privycs-mig
-            for sql_file in $(ls /tmp/privycs-mig/migrations/*.sql /tmp/privycs-mig/migrations/sql/*.sql 2>/dev/null | sort); do
+            for sql_file in $(ls /tmp/privycs-mig/migrations/*.up.sql 2>/dev/null | sort -V); do
                 sudo -u postgres psql -d privycs -f "$sql_file" > /dev/null 2>&1 || true
             done
             rm -rf /tmp/privycs-mig /tmp/migrations.tar.gz
