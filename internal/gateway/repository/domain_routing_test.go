@@ -19,7 +19,8 @@ import (
 	"github.com/hoep/privycs/pkg/testutil"
 )
 
-// drGroupCols mirrors the SELECT column order in ListGroups / GetGroup.
+// drGroupCols mirrors ListGroups' SELECT (13 cols). GetGroup returns 2 more
+// (twin-sync) columns — see drGroupColsGet.
 var drGroupCols = []string{
 	"id", "agent_id", "group_name", "description",
 	"exit_protocol", "exit_id", "enabled", "template_id",
@@ -38,6 +39,27 @@ func drGroupRow(id int, name string) *sqlmock.Rows {
 		id, "agent-1", name, "desc",
 		"wireguard", 42, true, nil,
 		true, true, false,
+		now, now,
+	)
+}
+
+// drGroupColsGet mirrors GetGroup's SELECT, which additionally returns the
+// twin-sync columns source_group_id + learned_ips_synced_at (15 cols).
+var drGroupColsGet = []string{
+	"id", "agent_id", "group_name", "description",
+	"exit_protocol", "exit_id", "enabled", "template_id",
+	"dns_intercept_enabled", "auto_resolve_enabled", "conntrack_discovery_enabled",
+	"source_group_id", "learned_ips_synced_at",
+	"created_at", "updated_at",
+}
+
+func drGroupRowGet(id int, name string) *sqlmock.Rows {
+	now := time.Now().Truncate(time.Second)
+	return sqlmock.NewRows(drGroupColsGet).AddRow(
+		id, "agent-1", name, "desc",
+		"wireguard", 42, true, nil,
+		true, true, false,
+		nil, nil,
 		now, now,
 	)
 }
@@ -127,7 +149,7 @@ func TestDomainRoutingRepo_GetGroup_Happy(t *testing.T) {
 	r := NewDomainRoutingRepository(db)
 	mock.ExpectQuery(`FROM domain_routing_groups\s+WHERE id = \$1`).
 		WithArgs(1).
-		WillReturnRows(drGroupRow(1, "netflix"))
+		WillReturnRows(drGroupRowGet(1, "netflix"))
 	mock.ExpectQuery(`FROM domain_routing_rules\s+WHERE group_id = \$1`).
 		WithArgs(1).
 		WillReturnRows(drRuleRow(10, 1, "netflix.com"))
@@ -166,7 +188,7 @@ func TestDomainRoutingRepo_GetGroup_RulesError(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 	r := NewDomainRoutingRepository(db)
 	mock.ExpectQuery(`FROM domain_routing_groups`).
-		WillReturnRows(drGroupRow(1, "netflix"))
+		WillReturnRows(drGroupRowGet(1, "netflix"))
 	mock.ExpectQuery(`FROM domain_routing_rules`).
 		WillReturnError(errors.New("rules boom"))
 	if _, err := r.GetGroup(context.Background(), 1); err == nil {
