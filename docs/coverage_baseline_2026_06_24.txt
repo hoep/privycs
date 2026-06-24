@@ -1,0 +1,39 @@
+ cmd/agent/infrastructure/openvpn coverage: 0.0% of statements
+ cmd/hashgen coverage: 0.0% of statements
+ cmd/privycs-connect coverage: 0.0% of statements
+ cmd/test_geo coverage: 0.0% of statements
+ internal/dataretention/infrastructure/persistence coverage: 0.0% of statements
+ internal/overlay-service/application/services coverage: 0.0% of statements
+ internal/overlay-service/application/use_cases coverage: 0.0% of statements
+ internal/overlay-service/infrastructure/persistence coverage: 0.0% of statements
+ tools/agent_smoketest coverage: 0.0% of statements
+ok cmd/agent (cached) coverage: 11.7% of statements
+ok cmd/agent/infrastructure/timeseries (cached) coverage: 80.0% of statements
+ok cmd/agent/infrastructure/vpn (cached) coverage: 57.1% of statements
+ok cmd/agent/infrastructure/wireguard (cached) coverage: 58.8% of statements
+ok cmd/doh-proxy (cached) coverage: 64.3% of statements
+ok cmd/gateway (cached) coverage: 27.8% of statements
+ok cmd/gateway/workers (cached) coverage: 22.7% of statements
+ok internal/dataretention/application/services (cached) coverage: 91.7% of statements
+ok internal/dataretention/application/usecases (cached) coverage: 24.4% of statements
+ok internal/dataretention/domain/entities (cached) coverage: 78.9% of statements
+ok internal/dataretention/domain/repositories (cached) coverage: 100.0% of statements
+ok internal/dataretention/interfaces/http (cached) coverage: 46.0% of statements
+ok internal/gateway/repository 0.105s coverage: 51.9% of statements
+ok internal/gateway/services (cached) coverage: 94.7% of statements
+ok internal/overlay-service/domain/entities (cached) coverage: 83.3% of statements
+ok internal/overlay-service/domain/value_objects (cached) coverage: 98.9% of statements
+ok internal/overlay-service/infrastructure/config (cached) coverage: 98.8% of statements
+ok internal/overlay-service/infrastructure/parser (cached) coverage: 51.2% of statements
+ok internal/version (cached) coverage: 100.0% of statements
+ok internal/vpn-service/application/usecases (cached) coverage: 35.8% of statements
+ok internal/vpn-service/domain/entities (cached) coverage: 74.5% of statements
+ok internal/vpn-service/infrastructure/advanced (cached) coverage: 18.9% of statements
+ok internal/vpn-service/infrastructure/config (cached) coverage: 47.1% of statements
+ok internal/vpn-service/infrastructure/openvpn (cached) coverage: 36.5% of statements
+ok internal/vpn-service/infrastructure/systemd (cached) coverage: 53.5% of statements
+ok internal/vpn-service/test_helpers (cached) coverage: 19.4% of statements
+ok pkg/config (cached) coverage: 51.3% of statements
+ok pkg/logger (cached) coverage: 32.2% of statements
+ok pkg/security (cached) coverage: 88.1% of statements
+ok pkg/testutil (cached) coverage: 78.4% of statements
