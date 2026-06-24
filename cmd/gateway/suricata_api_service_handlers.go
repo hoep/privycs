@@ -305,6 +305,8 @@ func (g *Gateway) HandleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 		config.RespectCrowdSecWhitelist = existingConfig.RespectCrowdSecWhitelist
 		config.AutoUpdateEnabled = existingConfig.AutoUpdateEnabled
 		config.AutoUpdateFrequency = existingConfig.AutoUpdateFrequency
+		config.AutoUpdateHour = existingConfig.AutoUpdateHour
+		config.AutoUpdateMinute = existingConfig.AutoUpdateMinute
 	} else {
 		// No existing config found - check if Suricata is installed
 		status, statusErr := repo.GetLatestStatus(r.Context(), req.AgentID)
@@ -369,6 +371,19 @@ func (g *Gateway) HandleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	if config.AutoUpdateFrequency == "" {
 		config.AutoUpdateFrequency = "1d"
+	}
+	if req.AutoUpdateHour != nil {
+		config.AutoUpdateHour = *req.AutoUpdateHour
+	}
+	if req.AutoUpdateMinute != nil {
+		config.AutoUpdateMinute = *req.AutoUpdateMinute
+	}
+	// Clamp to valid wall-clock ranges; out-of-range falls back to 03:00.
+	if config.AutoUpdateHour < 0 || config.AutoUpdateHour > 23 {
+		config.AutoUpdateHour = 3
+	}
+	if config.AutoUpdateMinute < 0 || config.AutoUpdateMinute > 59 {
+		config.AutoUpdateMinute = 0
 	}
 
 	// Upsert to database

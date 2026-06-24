@@ -230,7 +230,7 @@ func (bs *BackupScheduler) runBackup(config backupConfig) {
 
 	// Send notification
 	if bs.gateway.notificationDispatcher != nil {
-		severity := SeverityInfo
+		severity := SeveritySuccess
 		title := "Scheduled backup completed"
 		message := fmt.Sprintf("Backup completed in %s", duration.Round(time.Second))
 		if len(errors) > 0 {

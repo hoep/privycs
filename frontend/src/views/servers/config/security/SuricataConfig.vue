@@ -157,6 +157,17 @@
             <div class="fh">Units: m=minutes, h=hours, d=days, w=weeks, M=months, Y=years (e.g. 1d, 12h, 1w). Minimum 1m.</div>
           </div>
 
+          <div v-if="config.auto_update_enabled" class="fld">
+            <label class="fl">Update time</label>
+            <input
+              v-model="updateTime"
+              type="time"
+              class="inp mono"
+              style="max-width:160px"
+            />
+            <div class="fh">Fixed nightly wall-clock time for daily-and-longer frequencies (e.g. 03:00) — survives reconnects, no longer reset like before. Ignored for sub-daily frequencies (m/h), which stay interval-based.</div>
+          </div>
+
           <div class="btnrow">
             <button
               @click="saveAutoUpdate"
@@ -454,7 +465,23 @@ export default {
       threshold_window: '5m',
       respect_crowdsec_whitelist: true,
       auto_update_enabled: false,
-      auto_update_frequency: '1d'
+      auto_update_frequency: '1d',
+      auto_update_hour: 3,
+      auto_update_minute: 0
+    })
+
+    // Bridge the separate hour/minute ints to a native <input type="time"> value.
+    const updateTime = computed({
+      get () {
+        const h = String(config.value.auto_update_hour ?? 3).padStart(2, '0')
+        const m = String(config.value.auto_update_minute ?? 0).padStart(2, '0')
+        return `${h}:${m}`
+      },
+      set (val) {
+        const [h, m] = String(val || '').split(':')
+        config.value.auto_update_hour = Math.min(23, Math.max(0, parseInt(h, 10) || 0))
+        config.value.auto_update_minute = Math.min(59, Math.max(0, parseInt(m, 10) || 0))
+      }
     })
 
     const fetchStatus = async () => {
@@ -533,7 +560,9 @@ export default {
       try {
         const response = await updateSuricataConfig(props.serverId, {
           auto_update_enabled: config.value.auto_update_enabled,
-          auto_update_frequency: config.value.auto_update_frequency
+          auto_update_frequency: config.value.auto_update_frequency,
+          auto_update_hour: config.value.auto_update_hour,
+          auto_update_minute: config.value.auto_update_minute
         })
         if (response.status === 'success') {
           showToast('Auto-update settings saved', 'success')
@@ -770,6 +799,7 @@ export default {
       updateInfo,
       status,
       config,
+      updateTime,
       refreshStatus,
       serviceControl,
       openDeploymentModal,

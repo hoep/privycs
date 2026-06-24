@@ -405,6 +405,11 @@ type SuricataConfig struct {
 	// M=months) parsed agent-side; min 1m, default "1d".
 	AutoUpdateFrequency string `db:"auto_update_frequency"`
 
+	// AutoUpdateHour / AutoUpdateMinute fixed wall-clock time (0-23 / 0-59) the
+	// agent runs the update at for daily-and-coarser frequencies. Default 03:00.
+	AutoUpdateHour   int `db:"auto_update_hour"`
+	AutoUpdateMinute int `db:"auto_update_minute"`
+
 	// CreatedAt record creation timestamp
 	CreatedAt time.Time `db:"created_at"`
 

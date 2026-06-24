@@ -4,7 +4,32 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.56 (2026-06-23) -- Current Release
+## v0.9.4.58 (2026-06-24) -- Current Release
+
+### Features
+
+- Suricata ruleset auto-update now runs at a fixed, per-agent nightly time
+  instead of a relative interval. A new "Update time" field (hour:minute) in the
+  agent's Suricata Auto-Update settings sets the wall-clock time; the agent runs
+  the update there for daily-and-longer frequencies. The previous model used an
+  interval timer that was reset on every reconnect/config push, so an agent that
+  reconnected more often than its interval could postpone the update
+  indefinitely. The schedule is now a wall-clock check with a persisted last-run
+  timestamp, so it survives reconnects and restarts. Sub-daily frequencies (m/h)
+  keep interval behaviour, where a fixed time has no meaning. Migration 054.
+
+### Fixes
+
+- Successful and recovery notifications now render as "success" (green) rather
+  than "info" (blue). A completed scheduled backup and an "Agent Reconnected"
+  event carried an info severity, which drove a blue email badge, a blue
+  Telegram label and a low-priority Pushover sound on what is actually a
+  success; they now use the success severity end to end (green badge, "magic"
+  Pushover sound).
+
+---
+
+## v0.9.4.56 (2026-06-23)
 
 ### Features
 

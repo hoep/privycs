@@ -395,6 +395,11 @@ type SuricataConfigUpdateRequest struct {
 	// AutoUpdateFrequency ruleset update interval, units m/h/d/w/M/Y (e.g. "1d")
 	AutoUpdateFrequency *string `json:"auto_update_frequency,omitempty"`
 
+	// AutoUpdateHour / AutoUpdateMinute fixed nightly run time (0-23 / 0-59),
+	// applied for daily-and-coarser frequencies.
+	AutoUpdateHour   *int `json:"auto_update_hour,omitempty"`
+	AutoUpdateMinute *int `json:"auto_update_minute,omitempty"`
+
 	// RespectCrowdSecWhitelist skip auto-ban for IPs whitelisted in CrowdSec
 	RespectCrowdSecWhitelist *bool `json:"respect_crowdsec_whitelist,omitempty"`
 

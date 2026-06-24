@@ -119,6 +119,8 @@ func (g *Gateway) HandleGetStatus(w http.ResponseWriter, r *http.Request) {
 			"respect_crowdsec_whitelist": config.RespectCrowdSecWhitelist,
 			"auto_update_enabled":        config.AutoUpdateEnabled,
 			"auto_update_frequency":      config.AutoUpdateFrequency,
+			"auto_update_hour":           config.AutoUpdateHour,
+			"auto_update_minute":         config.AutoUpdateMinute,
 		}
 	} else {
 		logger.Warning("[Suricata API] No config found for agent %s: %v", agentID, err)

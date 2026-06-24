@@ -166,7 +166,7 @@ func (h *HealthMonitor) UpdateAgentLastSeen(agentID, hostname string) {
 
 		go h.dispatcher.Dispatch(NotificationEvent{
 			Type:     EventAgentConnected,
-			Severity: SeverityInfo,
+			Severity: SeveritySuccess,
 			Category: CategoryServerStatus,
 			Title:    "Agent Reconnected: " + displayName,
 			Message:  "The agent '" + displayName + "' has reconnected to the gateway.",

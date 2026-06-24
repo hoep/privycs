@@ -957,8 +957,8 @@ func (w *WebSocketAgent) handleSuricataConfigUpdate(msg GatewayMessage) {
 
 	// Auto-update is an agent-side timer, not engine YAML — apply it separately
 	// so toggling it does not run through (and restart) the Suricata YAML updater.
-	if enabled, frequency, present := extractSuricataAutoUpdate(configData); present {
-		suricataAutoUpdate.configure(enabled, frequency, true)
+	if enabled, frequency, hour, minute, present := extractSuricataAutoUpdate(configData); present {
+		suricataAutoUpdate.configure(enabled, frequency, hour, minute, true)
 	}
 
 	// Apply the YAML config only when engine-relevant fields are present, so an

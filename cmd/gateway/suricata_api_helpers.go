@@ -124,6 +124,12 @@ func convertConfigUpdateToMap(req *SuricataConfigUpdateRequest) map[string]inter
 	if req.AutoUpdateFrequency != nil {
 		data["auto_update_frequency"] = *req.AutoUpdateFrequency
 	}
+	if req.AutoUpdateHour != nil {
+		data["auto_update_hour"] = *req.AutoUpdateHour
+	}
+	if req.AutoUpdateMinute != nil {
+		data["auto_update_minute"] = *req.AutoUpdateMinute
+	}
 	if req.RespectCrowdSecWhitelist != nil {
 		data["respect_crowdsec_whitelist"] = *req.RespectCrowdSecWhitelist
 	}
