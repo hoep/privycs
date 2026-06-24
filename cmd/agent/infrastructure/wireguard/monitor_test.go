@@ -619,7 +619,9 @@ func TestHelperFunctions(t *testing.T) {
 
 	_, err = monitor.getActiveInterfaces()
 	if err != nil {
-		assert.Contains(t, err.Error(), "failed to get interfaces")
+		// Message varies by environment ("...main namespace wg interfaces" when
+		// wg/ip are unavailable, e.g. CI). Assert the stable substring.
+		assert.Contains(t, err.Error(), "interfaces")
 	}
 }
 

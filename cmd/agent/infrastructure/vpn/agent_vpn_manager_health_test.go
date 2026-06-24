@@ -2,12 +2,18 @@ package vpn
 
 import (
 	"context"
+	"os"
 	"sync"
 	"testing"
 	"time"
 )
 
 func TestHealthStatusIntegration(t *testing.T) {
+	// Initialize() creates /etc/privycs/openvpn; skip where that path is not
+	// writable (CI runner, non-root). MkdirAll is a no-op if the dir exists.
+	if err := os.MkdirAll("/etc/privycs", 0o755); err != nil {
+		t.Skipf("needs writable /etc/privycs: %v", err)
+	}
 	manager := NewAgentVPNManager("test-health-001", "us-west-2")
 	ctx := context.Background()
 
