@@ -57,6 +57,16 @@ for pkg, want in floor.items():
 for pkg, want in sorted(missing):
     print(f"[coverage-floor] WARN: {pkg} not measured (test failure?) -- floor {want:.1f}% not enforced this run")
 
+# Informational: log every measured tracked package (got vs floor + headroom) so
+# floors can be ratcheted precisely from CI. The dev box over-measures packages
+# whose tests skip without root/sudo/config, so the CI value is authoritative.
+# This block does NOT affect the pass/fail decision below.
+print("[coverage-floor] measured tracked packages (got / floor / headroom):")
+for pkg in sorted(floor):
+    got = measured.get(pkg)
+    if got is not None:
+        print(f"    {got:6.1f}%  floor {floor[pkg]:5.1f}  (+{got - floor[pkg]:.1f})  {pkg}")
+
 if not regressions:
     ok = len(floor) - len(missing)
     print(f"[coverage-floor] OK: all {ok} measured tracked packages at or above floor ({len(missing)} not measured)")
