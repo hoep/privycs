@@ -44,17 +44,20 @@ type Agent struct {
 }
 
 // NewAgent creates a new Privycs Agent
-func NewAgent(serverID, location string, apiPort int) *Agent {
+func NewAgent(serverID, location string, apiPort int) (*Agent, error) {
 	return NewAgentWithPorts(serverID, location, apiPort, 8081)
 }
 
 // NewAgentWithPorts creates a new agent instance - all communication via Gateway WebSocket
-func NewAgentWithPorts(serverID, location string, apiPort, metricsPort int) *Agent {
+func NewAgentWithPorts(serverID, location string, apiPort, metricsPort int) (*Agent, error) {
 	// Initialize core services
 	vpnManager := vpn.NewAgentVPNManager(serverID, location)
 
 	// All communication via Gateway WebSocket - no need for HTTP services
-	wsAgent := initWebSocketAgent(serverID, location)
+	wsAgent, err := initWebSocketAgent(serverID, location)
+	if err != nil {
+		return nil, fmt.Errorf("init WebSocket agent: %w", err)
+	}
 	metricsCollector := initWSMetricsCollector(serverID, location, wsAgent, vpnManager)
 	// Register metrics collector with wsAgent for runtime interval updates
 	wsAgent.SetMetricsCollector(metricsCollector)
@@ -74,7 +77,7 @@ func NewAgentWithPorts(serverID, location string, apiPort, metricsPort int) *Age
 		apiPort:           apiPort,
 		metricsPort:       metricsPort,
 		monitoringEnabled: true,
-	}
+	}, nil
 }
 
 // Start starts the agent
@@ -381,7 +384,11 @@ func main() {
 	logger.Info("Agent v%s starting: %s at %s", version.GetShortVersion(), serverID, location)
 
 	// Create agent
-	agent := NewAgent(serverID, location, apiPort)
+	agent, err := NewAgent(serverID, location, apiPort)
+	if err != nil {
+		logger.Error("Failed to create agent: %v", err)
+		os.Exit(1)
+	}
 
 	// Setup signal handling
 	ctx, cancel := context.WithCancel(context.Background())
