@@ -56,6 +56,7 @@ type WireGuardKernelMonitor struct {
 	stopCh             chan struct{}
 	lastKernelTime     float64 // Last processed kernel timestamp (monotonic)
 	isRunning          bool
+	runMu              sync.Mutex                  // guards isRunning (Start / Stop / IsRunning)
 	peerStates         map[string]*KernelPeerState // key: "interface:peerIndex"
 	peerStatesMutex    sync.RWMutex
 	connectionCallback func(iface string, peerIdx int, endpoint string, connected bool)
@@ -135,12 +136,15 @@ func (m *WireGuardKernelMonitor) SetConnectionCallback(cb func(iface string, pee
 
 // Start begins monitoring WireGuard kernel logs
 func (m *WireGuardKernelMonitor) Start() {
+	m.runMu.Lock()
 	if m.isRunning {
+		m.runMu.Unlock()
 		logger.Warning("WireGuard kernel monitor already running")
 		return
 	}
-
 	m.isRunning = true
+	m.runMu.Unlock()
+
 	logger.Info("WireGuard kernel monitor started (interval: %v) - real-time connection detection enabled", m.checkInterval)
 
 	go m.monitorLoop()
@@ -148,6 +152,8 @@ func (m *WireGuardKernelMonitor) Start() {
 
 // Stop stops the kernel log monitor
 func (m *WireGuardKernelMonitor) Stop() {
+	m.runMu.Lock()
+	defer m.runMu.Unlock()
 	if !m.isRunning {
 		return
 	}
@@ -155,6 +161,13 @@ func (m *WireGuardKernelMonitor) Stop() {
 	logger.Info("Stopping WireGuard kernel monitor")
 	close(m.stopCh)
 	m.isRunning = false
+}
+
+// IsRunning reports whether the monitor is currently running (thread-safe).
+func (m *WireGuardKernelMonitor) IsRunning() bool {
+	m.runMu.Lock()
+	defer m.runMu.Unlock()
+	return m.isRunning
 }
 
 // monitorLoop is the main monitoring loop
@@ -613,7 +626,7 @@ func (m *WireGuardKernelMonitor) GetStats() map[string]interface{} {
 	m.peerStatesMutex.RUnlock()
 
 	return map[string]interface{}{
-		"running":            m.isRunning,
+		"running":            m.IsRunning(),
 		"check_interval":     m.checkInterval.String(),
 		"last_kernel_time":   m.lastKernelTime,
 		"tracked_peers":      len(m.peerStates),
