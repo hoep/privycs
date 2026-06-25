@@ -26,7 +26,7 @@
     "github.com/hoep/privycs/internal/dataretention/domain/entities": 77.9,
     "github.com/hoep/privycs/internal/dataretention/domain/repositories": 99.0,
     "github.com/hoep/privycs/internal/dataretention/infrastructure/persistence": 0.0,
-    "github.com/hoep/privycs/internal/dataretention/interfaces/http": 45.0,
+    "github.com/hoep/privycs/internal/dataretention/interfaces/http": 88.0,
     "github.com/hoep/privycs/internal/gateway/repository": 80.0,
     "github.com/hoep/privycs/internal/gateway/services": 93.7,
     "github.com/hoep/privycs/internal/overlay-service/application/services": 0.0,
