@@ -11,7 +11,7 @@
   },
   "packages": {
     "github.com/hoep/privycs/cmd/agent": 10.0,
-    "github.com/hoep/privycs/cmd/agent/infrastructure/openvpn": 0.0,
+    "github.com/hoep/privycs/cmd/agent/infrastructure/openvpn": 23.0,
     "github.com/hoep/privycs/cmd/agent/infrastructure/timeseries": 79.0,
     "github.com/hoep/privycs/cmd/agent/infrastructure/vpn": 47.7,
     "github.com/hoep/privycs/cmd/agent/infrastructure/wireguard": 38.8,
