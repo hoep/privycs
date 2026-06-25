@@ -10,7 +10,7 @@
     "package_count": 39
   },
   "packages": {
-    "github.com/hoep/privycs/cmd/agent": 10.0,
+    "github.com/hoep/privycs/cmd/agent": 10.5,
     "github.com/hoep/privycs/cmd/agent/infrastructure/openvpn": 23.0,
     "github.com/hoep/privycs/cmd/agent/infrastructure/timeseries": 79.0,
     "github.com/hoep/privycs/cmd/agent/infrastructure/vpn": 68.0,
@@ -27,7 +27,7 @@
     "github.com/hoep/privycs/internal/dataretention/domain/repositories": 99.0,
     "github.com/hoep/privycs/internal/dataretention/infrastructure/persistence": 0.0,
     "github.com/hoep/privycs/internal/dataretention/interfaces/http": 45.0,
-    "github.com/hoep/privycs/internal/gateway/repository": 60.0,
+    "github.com/hoep/privycs/internal/gateway/repository": 68.0,
     "github.com/hoep/privycs/internal/gateway/services": 93.7,
     "github.com/hoep/privycs/internal/overlay-service/application/services": 0.0,
     "github.com/hoep/privycs/internal/overlay-service/application/use_cases": 77.0,
