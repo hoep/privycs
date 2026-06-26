@@ -10,13 +10,13 @@
     "package_count": 39
   },
   "packages": {
-    "github.com/hoep/privycs/cmd/agent": 10.5,
+    "github.com/hoep/privycs/cmd/agent": 12.0,
     "github.com/hoep/privycs/cmd/agent/infrastructure/openvpn": 23.0,
     "github.com/hoep/privycs/cmd/agent/infrastructure/timeseries": 79.0,
     "github.com/hoep/privycs/cmd/agent/infrastructure/vpn": 59.0,
     "github.com/hoep/privycs/cmd/agent/infrastructure/wireguard": 52.0,
     "github.com/hoep/privycs/cmd/doh-proxy": 63.3,
-    "github.com/hoep/privycs/cmd/gateway": 26.8,
+    "github.com/hoep/privycs/cmd/gateway": 30.0,
     "github.com/hoep/privycs/cmd/gateway/workers": 21.7,
     "github.com/hoep/privycs/cmd/hashgen": 0.0,
     "github.com/hoep/privycs/cmd/privycs-connect": 0.0,
