@@ -1,0 +1,164 @@
+// @vitest-environment jsdom
+/**
+ * IPSecClientEditModal — unit tests
+ *
+ * The modal derives role-based visibility (overlay vs routing-like) from the
+ * interfaceRole prop (falling back to the client's embedded role), hydrates a
+ * form from a possibly-thin client object (re-fetching the full connection when
+ * remote_id is missing), and on submit builds a DIFF payload — only changed
+ * fields are PUT, and an unchanged form sends nothing.
+ *
+ * We mock ONLY app-local modules: @/services/ipsecApi and @/composables/useToast.
+ * Shared libs (@headlessui/vue, @heroicons/*) and child UI selectors are stubbed
+ * via mount-scoped global.stubs — never vi.mock. Behavior is asserted through the
+ * rendered network section and the recorded ipsecApi calls.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+
+// vi.hoisted so the mock objects exist when the hoisted vi.mock factories run.
+const { api, showToast } = vi.hoisted(() => ({
+  api: {
+    updateIPSecConnection: vi.fn(() => Promise.resolve({})),
+    getIPSecCAs: vi.fn(() => Promise.resolve({ cas: [] })),
+    getIPSecCertificates: vi.fn(() => Promise.resolve({ certificates: [] })),
+    getIPSecConnections: vi.fn(() => Promise.resolve({ connections: [] })),
+    listIPSecBypassNetworks: vi.fn(() => Promise.resolve({ networks: [] })),
+    addIPSecBypassNetwork: vi.fn(() => Promise.resolve({})),
+    deleteIPSecBypassNetwork: vi.fn(() => Promise.resolve({})),
+  },
+  showToast: vi.fn(),
+}))
+vi.mock('@/services/ipsecApi', () => api)
+vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
+
+import IPSecClientEditModal from './IPSecClientEditModal.vue'
+
+const stubs = {
+  TransitionRoot: { template: '<div><slot /></div>' },
+  TransitionChild: { template: '<div><slot /></div>' },
+  Dialog: { template: '<div><slot /></div>' },
+  DialogPanel: { template: '<div><slot /></div>' },
+  DialogTitle: { template: '<h3><slot /></h3>' },
+  XMarkIcon: true, ExclamationCircleIcon: true, ArrowPathIcon: true,
+  // Child selectors render a marker so role-gated visibility is observable.
+  PeerTypeSelector: { template: '<div class="stub-peertype" />' },
+  AppListbox: { template: '<div class="stub-cert" />' },
+  NetworkSelector: { template: '<div class="stub-network" />' },
+  BypassNetworkSelector: { template: '<div class="stub-bypass" />' },
+  ExcludedNetworkSelector: { template: '<div class="stub-excluded" />' },
+}
+
+function fullClient(over = {}) {
+  return {
+    id: 42,
+    connection_name: 'phone',
+    device_type: 'mobile',
+    remote_address: '%any',
+    remote_id: 'phone@vpn',
+    remote_cert_id: null,
+    server_networks: [],
+    peer_networks: [],
+    ...over,
+  }
+}
+
+function mountModal(props = {}) {
+  return mount(IPSecClientEditModal, {
+    props: { open: true, client: fullClient(), interfaceRole: '', ...props },
+    global: { stubs },
+  })
+}
+
+describe('IPSecClientEditModal', () => {
+  beforeEach(() => {
+    Object.values(api).forEach(fn => { fn.mockReset(); fn.mockResolvedValue({}) })
+    api.getIPSecCAs.mockResolvedValue({ cas: [] })
+    api.listIPSecBypassNetworks.mockResolvedValue({ networks: [] })
+    api.getIPSecConnections.mockResolvedValue({ connections: [] })
+    showToast.mockReset()
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('shows the NetworkSelector for routing-like roles (server/client/routing)', async () => {
+    const wrapper = mountModal({ interfaceRole: 'server' })
+    await flushPromises()
+    expect(wrapper.find('.stub-network').exists()).toBe(true)
+    expect(wrapper.find('.stub-bypass').exists()).toBe(false)
+  })
+
+  it('shows bypass + excluded selectors for the overlay_clients role', async () => {
+    const wrapper = mountModal({ interfaceRole: 'overlay_clients' })
+    await flushPromises()
+    expect(wrapper.find('.stub-bypass').exists()).toBe(true)
+    expect(wrapper.find('.stub-excluded').exists()).toBe(true)
+    expect(wrapper.find('.stub-network').exists()).toBe(false)
+  })
+
+  it('renders the "no network options" hint when neither role flag matches', async () => {
+    const wrapper = mountModal({ interfaceRole: '' })
+    await flushPromises()
+    expect(wrapper.text()).toContain('No network options for this configuration')
+  })
+
+  it('falls back to the role embedded on the client object when interfaceRole is empty', async () => {
+    const wrapper = mountModal({
+      interfaceRole: '',
+      client: fullClient({ interface_role: 'overlay_clients' }),
+    })
+    await flushPromises()
+    expect(wrapper.find('.stub-bypass').exists()).toBe(true)
+  })
+
+  it('hydrates the full connection from the API when the client lacks remote_id', async () => {
+    api.getIPSecConnections.mockResolvedValue({
+      connections: [{ id: 7, connection_name: 'hydrated', remote_id: 'r@x', remote_address: '1.2.3.4' }],
+    })
+    const wrapper = mountModal({ client: { id: 7, connection_name: 'thin' } })
+    await flushPromises()
+    // Connection name input reflects the hydrated value.
+    const nameInput = wrapper.findAll('input[type="text"]')[0]
+    expect(nameInput.element.value).toBe('hydrated')
+    expect(api.getIPSecConnections).toHaveBeenCalled()
+  })
+
+  it('sends an empty/no PUT when nothing changed (pure diff payload)', async () => {
+    const wrapper = mountModal({ client: fullClient() })
+    await flushPromises()
+    api.updateIPSecConnection.mockClear()
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    // No fields changed -> payload empty -> updateIPSecConnection never called.
+    expect(api.updateIPSecConnection).not.toHaveBeenCalled()
+    // Still emits updated so the parent can refresh.
+    expect(wrapper.emitted('updated')).toBeTruthy()
+  })
+
+  it('PUTs only the changed field and toasts success', async () => {
+    const wrapper = mountModal({ client: fullClient() })
+    await flushPromises()
+    api.updateIPSecConnection.mockClear()
+    const nameInput = wrapper.findAll('input[type="text"]')[0]
+    await nameInput.setValue('phone-renamed')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(api.updateIPSecConnection).toHaveBeenCalledTimes(1)
+    const [id, payload] = api.updateIPSecConnection.mock.calls[0]
+    expect(id).toBe(42)
+    expect(payload).toEqual({ connection_name: 'phone-renamed' })
+    expect(showToast).toHaveBeenCalledWith(expect.stringContaining('phone-renamed'), 'success')
+  })
+
+  it('surfaces an inline error and an error toast when the update fails', async () => {
+    api.updateIPSecConnection.mockRejectedValueOnce(new Error('server boom'))
+    const wrapper = mountModal({ client: fullClient() })
+    await flushPromises()
+    await wrapper.findAll('input[type="text"]')[0].setValue('changed')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('server boom')
+    expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Failed to update'), 'error')
+  })
+})
