@@ -119,6 +119,21 @@ jobs:
       - name: Run unit tests
         run: make test-unit
 
+  integration:
+    name: Integration tests (testcontainers PostgreSQL -- non-blocking, WS2)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.25'
+          cache: false
+      - name: Run integration tests (real PostgreSQL via testcontainers)
+        run: go test -tags=integration -count=1 ./internal/test/containers/...
+
   coverage-floor:
     name: Go Coverage Floor (blocking -- WS4 ratchet)
     runs-on: ubuntu-latest

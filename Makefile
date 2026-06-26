@@ -435,6 +435,9 @@ test-unit: ## Run unit tests only
 test-integration: ## Run integration tests only
 	go test -v -run Integration -race ./...
 
+test-integration-containers: ## Run testcontainers-backed integration tests (needs Docker)
+	go test -tags=integration ./...
+
 test-coverage-floor: ## Phase H ratchet -- fail if any package regressed below docs/coverage_floor.json
 	@./scripts/check_coverage_floor.sh
 
