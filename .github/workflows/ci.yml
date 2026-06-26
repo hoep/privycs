@@ -94,6 +94,10 @@ jobs:
         continue-on-error: true
         run: npm run test:unit
         working-directory: frontend
+      - name: Frontend coverage floor (logic layer >= 50%, soft until CI value confirmed)
+        continue-on-error: true
+        run: npm run test:coverage -- --coverage.thresholds.statements=50 --coverage.thresholds.lines=50
+        working-directory: frontend
       - name: npm audit (non-blocking)
         continue-on-error: true
         run: npm audit --audit-level=high
