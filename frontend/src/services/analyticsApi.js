@@ -71,7 +71,11 @@ function getTimeRange(range) {
  */
 export async function getNetworkMetrics(agentId, timeRange, useCache = true) {
   const { from, to } = getTimeRange(timeRange)
-  const params = { agent_id: agentId, from, to }
+  // Cache key is stable on (agent, range). from/to are derived from Date.now()
+  // on every call, so keying on them made every key unique and defeated the
+  // 30s cache (and made the cache test flaky under CI timing). The request URL
+  // below still uses the live from/to.
+  const params = { agent_id: agentId, range: timeRange }
   const cacheKey = getCacheKey('network/metrics', params)
 
   if (useCache) {
@@ -94,7 +98,11 @@ export async function getNetworkMetrics(agentId, timeRange, useCache = true) {
  */
 export async function getNetworkTraffic(agentId, timeRange, useCache = true) {
   const { from, to } = getTimeRange(timeRange)
-  const params = { agent_id: agentId, from, to }
+  // Cache key is stable on (agent, range). from/to are derived from Date.now()
+  // on every call, so keying on them made every key unique and defeated the
+  // 30s cache (and made the cache test flaky under CI timing). The request URL
+  // below still uses the live from/to.
+  const params = { agent_id: agentId, range: timeRange }
   const cacheKey = getCacheKey('network/traffic', params)
 
   if (useCache) {
@@ -117,7 +125,11 @@ export async function getNetworkTraffic(agentId, timeRange, useCache = true) {
  */
 export async function getNetworkInterfaces(agentId, timeRange, useCache = true) {
   const { from, to } = getTimeRange(timeRange)
-  const params = { agent_id: agentId, from, to }
+  // Cache key is stable on (agent, range). from/to are derived from Date.now()
+  // on every call, so keying on them made every key unique and defeated the
+  // 30s cache (and made the cache test flaky under CI timing). The request URL
+  // below still uses the live from/to.
+  const params = { agent_id: agentId, range: timeRange }
   const cacheKey = getCacheKey('network/interfaces', params)
 
   if (useCache) {
@@ -144,7 +156,11 @@ export async function getNetworkInterfaces(agentId, timeRange, useCache = true) 
  */
 export async function getVpnMetrics(agentId, timeRange, useCache = true) {
   const { from, to } = getTimeRange(timeRange)
-  const params = { agent_id: agentId, from, to }
+  // Cache key is stable on (agent, range). from/to are derived from Date.now()
+  // on every call, so keying on them made every key unique and defeated the
+  // 30s cache (and made the cache test flaky under CI timing). The request URL
+  // below still uses the live from/to.
+  const params = { agent_id: agentId, range: timeRange }
   const cacheKey = getCacheKey('vpn/metrics', params)
 
   if (useCache) {
@@ -167,7 +183,11 @@ export async function getVpnMetrics(agentId, timeRange, useCache = true) {
  */
 export async function getVpnTraffic(agentId, timeRange, useCache = true) {
   const { from, to } = getTimeRange(timeRange)
-  const params = { agent_id: agentId, from, to }
+  // Cache key is stable on (agent, range). from/to are derived from Date.now()
+  // on every call, so keying on them made every key unique and defeated the
+  // 30s cache (and made the cache test flaky under CI timing). The request URL
+  // below still uses the live from/to.
+  const params = { agent_id: agentId, range: timeRange }
   const cacheKey = getCacheKey('vpn/traffic', params)
 
   if (useCache) {
@@ -190,7 +210,11 @@ export async function getVpnTraffic(agentId, timeRange, useCache = true) {
  */
 export async function getVpnPeers(agentId, timeRange, useCache = true) {
   const { from, to } = getTimeRange(timeRange)
-  const params = { agent_id: agentId, from, to }
+  // Cache key is stable on (agent, range). from/to are derived from Date.now()
+  // on every call, so keying on them made every key unique and defeated the
+  // 30s cache (and made the cache test flaky under CI timing). The request URL
+  // below still uses the live from/to.
+  const params = { agent_id: agentId, range: timeRange }
   const cacheKey = getCacheKey('vpn/peers', params)
 
   if (useCache) {
