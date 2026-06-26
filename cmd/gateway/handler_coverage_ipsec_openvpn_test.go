@@ -395,11 +395,10 @@ func TestHandleStartOpenVPNInterface_BadID_400(t *testing.T) {
 	}
 }
 
-// The repository wraps sql.ErrNoRows with %w, but prepareOpenVPNControlContext
-// compares err == sql.ErrNoRows directly, so a missing interface currently
-// reaches the generic 500 branch rather than the 404 branch. The test asserts
-// the handler's real behavior (500), exercising the wrapped-error path.
-func TestHandleStopOpenVPNInterface_WrappedNoRows_500(t *testing.T) {
+// The repository wraps sql.ErrNoRows with %w; prepareOpenVPNControlContext now
+// detects it via errors.Is, so a missing interface returns 404 (previously the
+// direct err == sql.ErrNoRows comparison fell through to a generic 500).
+func TestHandleStopOpenVPNInterface_WrappedNoRows_404(t *testing.T) {
 	g, mock := newHandlerCovGateway(t)
 	mock.ExpectQuery(`FROM openvpn_interfaces oi`).
 		WithArgs(3).
@@ -410,8 +409,8 @@ func TestHandleStopOpenVPNInterface_WrappedNoRows_500(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleStopOpenVPNInterface(w, req)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("want 404, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 

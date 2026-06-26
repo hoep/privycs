@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -39,7 +40,7 @@ func (g *Gateway) prepareOpenVPNControlContext(w http.ResponseWriter, r *http.Re
 
 	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := repo.GetByID(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return nil, false
 	}
