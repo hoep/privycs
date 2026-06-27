@@ -1,0 +1,163 @@
+// @vitest-environment jsdom
+/**
+ * OpenVPNClientDetail — unit tests
+ *
+ * Logic under test (read from source):
+ *   - onMounted -> loadClient() calls getOpenVPNClient(id); only a
+ *     { status:'success', data } envelope populates `client`
+ *   - a load failure leaves client null and clears loadingClient
+ *   - disconnectClient / revokeCert respect the showConfirm result (skip on cancel)
+ *   - revokeCert / disconnectClient call the API then reload on confirm
+ *   - getTrafficPercentage normalizes against the larger of rx/tx
+ *   - formatDate returns '-' for empty, a string otherwise
+ *   - closeQRCode resets the QR modal state
+ *
+ * Real memory router (id param pushed before mount). App-local services
+ * (openvpnApi / useDialog / useToast) are mocked; the `qrcode` lib is never
+ * invoked on mount so it needs no handling.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { createRouter, createMemoryHistory } from 'vue-router'
+
+vi.mock('@/services/openvpnApi', () => ({
+  getOpenVPNClient: vi.fn(),
+  downloadOpenVPNClientConfig: vi.fn(),
+  disconnectOpenVPNClient: vi.fn(),
+  regenerateOpenVPNClientCert: vi.fn(),
+  revokeOpenVPNClientCert: vi.fn(),
+}))
+
+const showConfirm = vi.fn()
+vi.mock('@/composables/useDialog', () => ({
+  useDialog: () => ({ showConfirm }),
+}))
+
+const showToast = vi.fn()
+vi.mock('@/composables/useToast', () => ({
+  useToast: () => ({ showToast }),
+}))
+
+import {
+  getOpenVPNClient,
+  disconnectOpenVPNClient,
+  revokeOpenVPNClientCert,
+} from '@/services/openvpnApi'
+import OpenVPNClientDetail from './OpenVPNClientDetail.vue'
+
+const routes = [
+  { path: '/vpn/openvpn/clients', name: 'clients', component: { template: '<div/>' } },
+  { path: '/vpn/openvpn/clients/:id', name: 'detail', component: OpenVPNClientDetail },
+]
+
+function makeClient(over = {}) {
+  return {
+    id: 3,
+    client_name: 'laptop',
+    client_type: 'device',
+    is_connected: true,
+    certificate_revoked: false,
+    certificate_cn: 'laptop',
+    bytes_received: 2000,
+    bytes_sent: 1000,
+    ...over,
+  }
+}
+
+async function mountView(opts = {}) {
+  const client = opts.client ?? makeClient()
+  if (opts.reject) {
+    getOpenVPNClient.mockRejectedValue(new Error('nope'))
+  } else if (opts.envelope === false) {
+    getOpenVPNClient.mockResolvedValue({ status: 'error' })
+  } else {
+    getOpenVPNClient.mockResolvedValue({ status: 'success', data: client })
+  }
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  router.push({ name: 'detail', params: { id: String(client?.id ?? 3) } })
+  await router.isReady()
+  const wrapper = mount(OpenVPNClientDetail, { global: { plugins: [router] } })
+  await flushPromises()
+  return { wrapper, router }
+}
+
+describe('OpenVPNClientDetail', () => {
+  beforeEach(() => {
+    getOpenVPNClient.mockReset()
+    disconnectOpenVPNClient.mockReset()
+    revokeOpenVPNClientCert.mockReset()
+    showConfirm.mockReset()
+    showToast.mockReset()
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('loads the client on mount from a success envelope', async () => {
+    const { wrapper } = await mountView()
+    expect(getOpenVPNClient).toHaveBeenCalledWith('3')
+    expect(wrapper.vm.client.client_name).toBe('laptop')
+    expect(wrapper.vm.loadingClient).toBe(false)
+  })
+
+  it('leaves client null when the envelope is not a success', async () => {
+    const { wrapper } = await mountView({ envelope: false })
+    expect(wrapper.vm.client).toBeNull()
+    expect(wrapper.vm.loadingClient).toBe(false)
+  })
+
+  it('leaves client null and clears loading when the load rejects', async () => {
+    const { wrapper } = await mountView({ reject: true })
+    expect(wrapper.vm.client).toBeNull()
+    expect(wrapper.vm.loadingClient).toBe(false)
+  })
+
+  it('disconnectClient skips the API when the confirm is cancelled', async () => {
+    const { wrapper } = await mountView()
+    showConfirm.mockResolvedValue(false)
+    await wrapper.vm.disconnectClient()
+    expect(disconnectOpenVPNClient).not.toHaveBeenCalled()
+  })
+
+  it('disconnectClient calls the API then reloads when confirmed', async () => {
+    const { wrapper } = await mountView()
+    showConfirm.mockResolvedValue(true)
+    disconnectOpenVPNClient.mockResolvedValue({})
+    getOpenVPNClient.mockResolvedValue({ status: 'success', data: makeClient({ is_connected: false }) })
+    getOpenVPNClient.mockClear()
+    await wrapper.vm.disconnectClient()
+    await flushPromises()
+    expect(disconnectOpenVPNClient).toHaveBeenCalledWith('3')
+    expect(getOpenVPNClient).toHaveBeenCalled()
+    expect(wrapper.vm.loading).toBe(false)
+  })
+
+  it('revokeCert calls the revoke API when confirmed', async () => {
+    const { wrapper } = await mountView()
+    showConfirm.mockResolvedValue(true)
+    revokeOpenVPNClientCert.mockResolvedValue({})
+    getOpenVPNClient.mockResolvedValue({ status: 'success', data: makeClient({ certificate_revoked: true }) })
+    await wrapper.vm.revokeCert()
+    await flushPromises()
+    expect(revokeOpenVPNClientCert).toHaveBeenCalledWith('3')
+  })
+
+  it('getTrafficPercentage normalizes against the larger of rx/tx', async () => {
+    const { wrapper } = await mountView({ client: makeClient({ bytes_received: 2000, bytes_sent: 1000 }) })
+    expect(wrapper.vm.getTrafficPercentage(2000)).toBe(100)
+    expect(wrapper.vm.getTrafficPercentage(1000)).toBe(50)
+    expect(wrapper.vm.getTrafficPercentage(0)).toBe(0)
+  })
+
+  it('formatDate handles empty + populated input; closeQRCode resets modal state', async () => {
+    const { wrapper } = await mountView()
+    expect(wrapper.vm.formatDate(null)).toBe('-')
+    expect(typeof wrapper.vm.formatDate('2026-01-01T00:00:00Z')).toBe('string')
+    wrapper.vm.showQRCode = true
+    wrapper.vm.qrCodeDataUrl = 'data:foo'
+    wrapper.vm.closeQRCode()
+    expect(wrapper.vm.showQRCode).toBe(false)
+    expect(wrapper.vm.qrCodeDataUrl).toBeNull()
+    expect(wrapper.vm.qrError).toBeNull()
+  })
+})
