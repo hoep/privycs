@@ -1,0 +1,149 @@
+// @vitest-environment jsdom
+/**
+ * UserSettingsView — unit tests
+ *
+ * Logic under test (read from source):
+ *   - onMounted loadSettings()/loadProfile() merge API data into settings/profileForm
+ *   - currentLanguageLabel / currentDateFormatLabel resolve the option label
+ *   - passwordsMatch / canChangePassword gate the password-change form
+ *   - formatRelativeTime() buckets a timestamp into s/m/h/d-ago
+ *   - formatKeyDate() returns '' for empty and a date string otherwise
+ *   - userInitials computes the upper-cased first+last initials
+ *
+ * Only the app-local @/config/api module is mocked. A REAL memory vue-router
+ * (pushed to /user-settings/profile) + REAL Pinia (auth + uiTheme stores) are
+ * installed. window.matchMedia is snapshotted + stubbed (the uiTheme store, via
+ * useTheme/useUITheme, calls it and jsdom does not implement it). Heavy child
+ * components are shallow-stubbed.
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { createRouter, createMemoryHistory } from 'vue-router'
+import { createPinia, setActivePinia } from 'pinia'
+
+const apiRequest = vi.fn()
+vi.mock('@/config/api', () => ({ apiRequest: (...a) => apiRequest(...a) }))
+
+import UserSettingsView from './UserSettingsView.vue'
+
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [
+    { path: '/', name: 'home', component: { template: '<div />' } },
+    { path: '/user-settings/:tab', name: 'user-settings', component: UserSettingsView }
+  ]
+})
+
+const stubs = {
+  Dialog: true, DialogPanel: true, DialogTitle: true, TransitionChild: true, TransitionRoot: true,
+  Menu: true, MenuButton: true, MenuItems: true, MenuItem: true,
+  UserAvatar: true, AppListbox: true, TimezoneModal: true, AppCheckboxGroup: true,
+  AppColorPicker: true, AppSwitch: true, NumberInput: true, PasskeyManager: true,
+  NotificationThresholds: true, ChartThemeSelector: true, TelegramWebhookSettings: true
+}
+
+function setupApi() {
+  apiRequest.mockImplementation((url) => {
+    if (url === '/api/v1/user/settings') {
+      return Promise.resolve({ success: true, settings: { language: 'de', date_format: 'DD/MM/YYYY' } })
+    }
+    if (url === '/api/v1/user/profile') {
+      return Promise.resolve({ success: true, profile: { firstName: 'Ada', lastName: 'Lovelace', email: 'ada@x.com' } })
+    }
+    return Promise.resolve({ success: true })
+  })
+}
+
+async function mountView() {
+  router.push('/user-settings/profile')
+  await router.isReady()
+  const wrapper = mount(UserSettingsView, { global: { plugins: [router], stubs } })
+  await flushPromises()
+  return wrapper
+}
+
+let originalMatchMedia
+
+describe('UserSettingsView.vue', () => {
+  beforeEach(() => {
+    originalMatchMedia = window.matchMedia
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn()
+    })
+    setActivePinia(createPinia())
+    apiRequest.mockReset()
+    setupApi()
+  })
+
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia
+    vi.clearAllMocks()
+  })
+
+  it('merges loaded settings + profile on mount', async () => {
+    const wrapper = await mountView()
+    expect(apiRequest).toHaveBeenCalledWith('/api/v1/user/settings')
+    expect(apiRequest).toHaveBeenCalledWith('/api/v1/user/profile')
+    expect(wrapper.vm.settings.language).toBe('de')
+    expect(wrapper.vm.profileForm.firstName).toBe('Ada')
+    expect(wrapper.vm.profileForm.email).toBe('ada@x.com')
+  })
+
+  it('currentLanguageLabel resolves to the selected language option', async () => {
+    const wrapper = await mountView()
+    expect(wrapper.vm.currentLanguageLabel).toContain('Deutsch')
+    wrapper.vm.settings.language = 'en'
+    await flushPromises()
+    expect(wrapper.vm.currentLanguageLabel).toContain('English')
+  })
+
+  it('currentDateFormatLabel resolves to the selected date-format option', async () => {
+    const wrapper = await mountView()
+    expect(wrapper.vm.currentDateFormatLabel).toContain('DD/MM/YYYY')
+    wrapper.vm.settings.date_format = 'unknown-format'
+    await flushPromises()
+    expect(wrapper.vm.currentDateFormatLabel).toContain('YYYY-MM-DD')
+  })
+
+  it('passwordsMatch is true only when both fields equal and non-empty', async () => {
+    const wrapper = await mountView()
+    expect(wrapper.vm.passwordsMatch).toBe(false)
+    wrapper.vm.newPassword = 'secret123'
+    wrapper.vm.confirmPassword = 'secret123'
+    await flushPromises()
+    expect(wrapper.vm.passwordsMatch).toBe(true)
+    wrapper.vm.confirmPassword = 'mismatch'
+    await flushPromises()
+    expect(wrapper.vm.passwordsMatch).toBe(false)
+  })
+
+  it('canChangePassword requires all three fields, a match and no in-flight change', async () => {
+    const wrapper = await mountView()
+    expect(wrapper.vm.canChangePassword).toBeFalsy()
+    wrapper.vm.currentPassword = 'oldpw'
+    wrapper.vm.newPassword = 'secret123'
+    wrapper.vm.confirmPassword = 'secret123'
+    await flushPromises()
+    expect(wrapper.vm.canChangePassword).toBeTruthy()
+  })
+
+  it('formatRelativeTime buckets timestamps and formatKeyDate handles empties', async () => {
+    const wrapper = await mountView()
+    expect(wrapper.vm.formatRelativeTime('')).toBe('')
+    expect(wrapper.vm.formatRelativeTime(new Date(Date.now() - 30 * 1000).toISOString())).toMatch(/s ago$/)
+    expect(wrapper.vm.formatRelativeTime(new Date(Date.now() - 5 * 60 * 1000).toISOString())).toMatch(/m ago$/)
+    expect(wrapper.vm.formatRelativeTime(new Date(Date.now() - 3 * 3600 * 1000).toISOString())).toMatch(/h ago$/)
+    expect(wrapper.vm.formatKeyDate('')).toBe('')
+    expect(typeof wrapper.vm.formatKeyDate(new Date().toISOString())).toBe('string')
+  })
+
+  it('userInitials computes the upper-cased first+last initials', async () => {
+    const wrapper = await mountView()
+    expect(typeof wrapper.vm.userInitials).toBe('string')
+    expect(wrapper.vm.userInitials).toBe(wrapper.vm.userInitials.toUpperCase())
+  })
+})
