@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -67,9 +69,9 @@ func TestHealthChecker(t *testing.T) {
 	t.Run("AddCallback", func(t *testing.T) {
 		hc := vpn.NewHealthChecker(50 * time.Millisecond)
 
-		callbackCalled := false
+		var callbackCalled atomic.Bool
 		callback := func(service string, result vpn.HealthResult) {
-			callbackCalled = true
+			callbackCalled.Store(true)
 		}
 
 		hc.AddCallback(callback)
@@ -84,7 +86,7 @@ func TestHealthChecker(t *testing.T) {
 		// Wait for callback to be called
 		time.Sleep(100 * time.Millisecond)
 
-		if !callbackCalled {
+		if !callbackCalled.Load() {
 			t.Error("Expected callback to be called")
 		}
 	})
@@ -175,9 +177,12 @@ func TestHealthChecker(t *testing.T) {
 	t.Run("callback_status_change", func(t *testing.T) {
 		hc := vpn.NewHealthChecker(30 * time.Millisecond)
 
+		var mu sync.Mutex
 		statusChanges := make(map[string]int)
 		callback := func(service string, result vpn.HealthResult) {
+			mu.Lock()
 			statusChanges[service]++
+			mu.Unlock()
 		}
 
 		hc.AddCallback(callback)
@@ -198,11 +203,13 @@ func TestHealthChecker(t *testing.T) {
 			"kill_switch", "performance", "system",
 		}
 
+		mu.Lock()
 		for _, service := range expectedServices {
 			if statusChanges[service] == 0 {
 				t.Errorf("Expected status change callback for service %s", service)
 			}
 		}
+		mu.Unlock()
 	})
 
 	t.Run("context_cancellation", func(t *testing.T) {

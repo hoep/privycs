@@ -94,6 +94,11 @@ jobs:
         continue-on-error: true
         run: npm run test:unit
         working-directory: frontend
+      - name: Frontend coverage floor (logic layer, blocking -- WS6 ratchet)
+        # CI measures 54.08% statements / 54.95% lines on the logic layer
+        # (utils/composables/services/stores); floor 50% leaves a safe buffer.
+        run: npm run test:coverage -- --coverage.thresholds.statements=50 --coverage.thresholds.lines=50
+        working-directory: frontend
       - name: npm audit (non-blocking)
         continue-on-error: true
         run: npm audit --audit-level=high
@@ -113,6 +118,39 @@ jobs:
           cache: false
       - name: Run unit tests
         run: make test-unit
+
+  integration:
+    name: Integration tests (testcontainers PostgreSQL -- non-blocking, WS2)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.25'
+          cache: false
+      - name: Run integration tests (real PostgreSQL via testcontainers)
+        run: go test -tags=integration -count=1 ./internal/test/containers/...
+
+  coverage-floor:
+    name: Go Coverage Floor (blocking -- WS4 ratchet)
+    runs-on: ubuntu-latest
+    # Blocking: enforces the per-package floor for every package that tests
+    # cleanly on the runner, and fails on any real regression. Env-dependent
+    # packages that cannot be measured here (need wg/ip/root) are warned, not
+    # enforced -- their failures are surfaced by the (soft) Go Tests job.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.25'
+          cache: false
+      - name: Enforce per-package coverage floor
+        run: bash scripts/check_coverage_floor.sh
 
   lint:
     name: golangci-lint (non-blocking -- plan 1.3)

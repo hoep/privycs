@@ -1,7 +1,7 @@
 package main
 
 import (
-	"os"
+	"fmt"
 	"time"
 
 	"github.com/hoep/privycs/cmd/agent/infrastructure/vpn"
@@ -9,33 +9,33 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 )
 
-// initWebSocketAgent initializes the WebSocket agent for gateway connection
-func initWebSocketAgent(serverID, location string) *WebSocketAgent {
+// initWebSocketAgent initializes the WebSocket agent for gateway connection.
+// It returns an error (rather than calling os.Exit) so callers -- and tests --
+// can decide what to do; main() is the only place that turns this into a fatal
+// exit. This is what makes the agent constructors testable without a real
+// privycs.json killing the test binary.
+func initWebSocketAgent(serverID, location string) (*WebSocketAgent, error) {
 	config, err := loadPrivycsConfig()
 	if err != nil {
-		logger.Error("Cannot create WebSocket agent: failed to load config: %v", err)
-		os.Exit(1)
+		return nil, fmt.Errorf("failed to load config: %w", err)
 	}
 
 	// Use gateway URL from config - must be configured
 	gatewayURL := config.Agent.GatewayURL
 	if gatewayURL == "" {
-		logger.Error("Gateway URL not configured in privycs.json - agent.gateway_url is required")
-		os.Exit(1)
+		return nil, fmt.Errorf("gateway URL not configured in privycs.json (agent.gateway_url is required)")
 	}
 
 	// Enrollment mode: if ServerID is empty but EnrollmentToken is set, enroll first
 	if serverID == "" && config.Agent.EnrollmentToken != "" {
 		logger.Info("Enrollment mode detected - enrolling with gateway before connecting")
 		if err := enrollWithGateway(config); err != nil {
-			logger.Error("Enrollment failed: %v", err)
-			os.Exit(1)
+			return nil, fmt.Errorf("enrollment failed: %w", err)
 		}
 		// Reload config after enrollment (enrollment writes updated config to disk)
 		config, err = loadPrivycsConfig()
 		if err != nil {
-			logger.Error("Failed to reload config after enrollment: %v", err)
-			os.Exit(1)
+			return nil, fmt.Errorf("failed to reload config after enrollment: %w", err)
 		}
 		serverID = config.Agent.ServerID
 		location = config.Agent.Location
@@ -65,7 +65,7 @@ func initWebSocketAgent(serverID, location string) *WebSocketAgent {
 
 	agent := NewWebSocketAgent(wsConfig)
 	logger.Info("WebSocket agent initialized for gateway: %s", wsConfig.GatewayURL)
-	return agent
+	return agent, nil
 }
 
 // initWSMetricsCollector initializes the WebSocket metrics collector

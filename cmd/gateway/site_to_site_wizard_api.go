@@ -1073,6 +1073,9 @@ func (h *SiteToSiteWizardHandler) deployInterface(ctx context.Context, agent *Ag
 				"interface":           req.InterfaceName,
 				"config":              configContent,
 				"obfuscation_enabled": req.ObfuscationEnabled,
+				// Authoritative role/MTU so the agent classifies by data, not name.
+				"interface_role": req.InterfaceRole,
+				"mtu":            req.MTU,
 			},
 		},
 		RequestID: fmt.Sprintf("deploy-iface-%s-%d", req.InterfaceName, time.Now().UnixNano()),

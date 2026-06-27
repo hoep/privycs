@@ -7,6 +7,9 @@ import (
 )
 
 func TestInitWebSocketAgent(t *testing.T) {
+	if testing.Short() {
+		t.Skip("creates a real WebSocketAgent (spawns overlay-startup goroutines that exec commands); not for -short/CI -- consistent with TestNewAgent et al.")
+	}
 	tests := []struct {
 		name     string
 		serverID string
@@ -26,7 +29,10 @@ func TestInitWebSocketAgent(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			agent := initWebSocketAgent(tt.serverID, tt.location)
+			agent, err := initWebSocketAgent(tt.serverID, tt.location)
+			if err != nil {
+				t.Skipf("needs a valid privycs.json with agent.gateway_url: %v", err)
+			}
 
 			if agent == nil {
 				t.Fatal("Expected WebSocket agent to be initialized, got nil")
@@ -41,8 +47,14 @@ func TestInitWebSocketAgent(t *testing.T) {
 }
 
 func TestInitWSMetricsCollector(t *testing.T) {
+	if testing.Short() {
+		t.Skip("creates a real WebSocketAgent (spawns overlay-startup goroutines); not for -short/CI")
+	}
 	vpnManager := vpn.NewAgentVPNManager("test-server", "test-location")
-	wsAgent := initWebSocketAgent("test-server", "test-location")
+	wsAgent, err := initWebSocketAgent("test-server", "test-location")
+	if err != nil {
+		t.Skipf("needs a valid privycs.json with agent.gateway_url: %v", err)
+	}
 
 	collector := initWSMetricsCollector("test-server", "test-location", wsAgent, vpnManager)
 

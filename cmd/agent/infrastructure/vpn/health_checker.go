@@ -28,8 +28,9 @@ func (hc *HealthChecker) Start(ctx context.Context) error {
 	hc.ctx, hc.cancel = context.WithCancel(ctx)
 	hc.enabled = true
 
-	// Start health checking goroutine
-	go hc.healthCheckLoop()
+	// Start health checking goroutine. Pass the ctx by value (read here under the
+	// lock) so the loop never reads hc.ctx -- that would race a later Start().
+	go hc.healthCheckLoop(hc.ctx)
 
 	return nil
 }
@@ -72,7 +73,7 @@ func (hc *HealthChecker) GetResults() map[string]HealthResult {
 }
 
 // healthCheckLoop runs the health check loop
-func (hc *HealthChecker) healthCheckLoop() {
+func (hc *HealthChecker) healthCheckLoop(ctx context.Context) {
 	ticker := time.NewTicker(hc.interval)
 	defer ticker.Stop()
 
@@ -81,7 +82,7 @@ func (hc *HealthChecker) healthCheckLoop() {
 
 	for {
 		select {
-		case <-hc.ctx.Done():
+		case <-ctx.Done():
 			return
 		case <-ticker.C:
 			hc.performHealthChecks()
@@ -109,9 +110,13 @@ func (hc *HealthChecker) performHealthChecks() {
 		hc.lastResults[service] = result
 		hc.mutex.Unlock()
 
-		// Notify callbacks if status changed
+		// Notify callbacks if status changed. Snapshot under the lock so this does
+		// not race AddCallback appending to hc.callbacks.
 		if !exists || oldResult.Healthy != result.Healthy {
-			for _, callback := range hc.callbacks {
+			hc.mutex.RLock()
+			callbacks := append([]HealthCallback(nil), hc.callbacks...)
+			hc.mutex.RUnlock()
+			for _, callback := range callbacks {
 				go callback(service, result)
 			}
 		}

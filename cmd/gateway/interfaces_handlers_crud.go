@@ -362,6 +362,10 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 				"interface":           req.InterfaceName,
 				"config":              configContent,
 				"obfuscation_enabled": req.ObfuscationEnabled,
+				// Authoritative role/MTU so the agent classifies the interface by
+				// data, not by parsing the name (interface_registry / name-agnostic).
+				"interface_role": req.InterfaceRole,
+				"mtu":            req.MTU,
 			},
 		},
 		RequestID: fmt.Sprintf("update-interface-%s-%d", req.InterfaceName, time.Now().Unix()),

@@ -93,6 +93,16 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 		}
 	}
 
+	// Record authoritative interface metadata (role/protocol/mtu) in the
+	// registry so consumers classify this interface by data, not by parsing its
+	// name. The gateway now sends interface_role + mtu; the protocol is the
+	// variant the gateway selected (vanilla WireGuard vs AmneziaWG).
+	wgProtocol := "wireguard"
+	if obfuscationEnabled {
+		wgProtocol = "amneziawg"
+	}
+	w.registerInterfaceFromArgs(args, wgProtocol)
+
 	// Determine destination conf path from the variant, NOT hardcoded.
 	configPath := variant.ConfigPath(interfaceName)
 

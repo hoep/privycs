@@ -46,13 +46,14 @@ func TestRoutingIntegrationRepository_GetRouteTemplateByID(t *testing.T) {
 // TestRoutingIntegrationRepository_UpdatePeerAllowedIPs tests AllowedIPs update logic
 func TestRoutingIntegrationRepository_UpdatePeerAllowedIPs(t *testing.T) {
 	t.Run("context timeout handling", func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(context.Background(), 1*time.Millisecond)
+		// Deterministic: a deadline already in the past is immediately expired,
+		// so there is no timing race. The old version slept 2ms after a 1ms
+		// timeout and flaked under load / coverage instrumentation.
+		ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
 		defer cancel()
 
-		time.Sleep(2 * time.Millisecond)
-
 		if ctx.Err() != context.DeadlineExceeded {
-			t.Error("Context should have timed out")
+			t.Error("expired context should report DeadlineExceeded")
 		}
 	})
 }

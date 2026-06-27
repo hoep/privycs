@@ -342,6 +342,8 @@ func (w *WebSocketAgent) dispatchInboundMessage(msg GatewayMessage) {
 		w.handleHeartbeat(msg)
 	case "config":
 		w.handleConfig(msg)
+	case "interface_inventory":
+		w.handleInterfaceInventory(msg)
 	case "system_config":
 		w.handleSystemConfig(msg)
 	case "overlay_config_update":
@@ -1062,6 +1064,8 @@ func (w *WebSocketAgent) handleOpenvpnCreateInterface(msg GatewayMessage) {
 	result := w.createOpenVPNInterfaceCommand(msg.Data)
 	if !result.Success {
 		logger.Error("OpenVPN create interface failed: %s", result.Error)
+	} else {
+		w.registerInterfaceFromArgs(msg.Data, "openvpn")
 	}
 
 	// Send response back to gateway
@@ -1085,12 +1089,18 @@ func (w *WebSocketAgent) handleOpenvpnCreateInterface(msg GatewayMessage) {
 func (w *WebSocketAgent) handleOpenvpnUpdateInterface(msg GatewayMessage) {
 	logger.Info("Received OpenVPN update interface request from gateway")
 	result := w.updateOpenVPNInterfaceCommand(msg.Data)
+	if result.Success {
+		w.registerInterfaceFromArgs(msg.Data, "openvpn")
+	}
 	w.sendOpenvpnResponse(msg.RequestID, "update_interface", result)
 }
 
 func (w *WebSocketAgent) handleOpenvpnDeleteInterface(msg GatewayMessage) {
 	logger.Info("Received OpenVPN delete interface request from gateway")
 	result := w.deleteOpenVPNInterfaceCommand(msg.Data)
+	if result.Success {
+		w.unregisterInterface(msg.Data)
+	}
 	w.sendOpenvpnResponse(msg.RequestID, "delete_interface", result)
 }
 
@@ -1221,6 +1231,16 @@ func (w *WebSocketAgent) handleIPSecCommand(msg GatewayMessage, commandType stri
 
 	// Execute the appropriate command via the command handler
 	result := w.executeCommand(commandType, msg.Data)
+
+	// Keep the interface registry in sync with IPSec interface lifecycle.
+	if result.Success {
+		switch commandType {
+		case "ipsec_create_interface", "ipsec_update_interface":
+			w.registerInterfaceFromArgs(msg.Data, "ipsec")
+		case "ipsec_delete_interface":
+			w.unregisterInterface(msg.Data)
+		}
+	}
 
 	// Send response back to gateway
 	response := GatewayMessage{

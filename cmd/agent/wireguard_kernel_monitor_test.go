@@ -162,7 +162,7 @@ func TestWireGuardKernelMonitor_Stop(t *testing.T) {
 	// Give it a moment to process
 	time.Sleep(10 * time.Millisecond)
 
-	if monitor.isRunning {
+	if monitor.IsRunning() {
 		t.Error("Expected monitor to be stopped")
 	}
 

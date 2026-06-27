@@ -188,7 +188,8 @@ var suricataConfigColumns = []string{
 	"auto_ban_categories", "threshold_count", "threshold_window",
 	"respect_crowdsec_whitelist",
 	"enable_et_open", "enable_et_pro", "enable_custom_rules",
-	"eve_log_path", "created_at", "updated_at",
+	"eve_log_path", "auto_update_enabled", "auto_update_frequency",
+	"auto_update_hour", "auto_update_minute", "created_at", "updated_at",
 }
 
 func TestSuricataRepo_GetConfig_Happy(t *testing.T) {
@@ -207,7 +208,7 @@ func TestSuricataRepo_GetConfig_Happy(t *testing.T) {
 			"[]", 10, 60,
 			true,
 			true, false, false,
-			"/var/log/suricata/eve.json", now, now,
+			"/var/log/suricata/eve.json", true, "1d", 3, 0, now, now,
 		))
 	got, err := r.GetConfig(context.Background(), "a-1")
 	if err != nil {

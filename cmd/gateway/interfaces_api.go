@@ -516,6 +516,9 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 					// True → /etc/amnezia/amneziawg/<name>.conf + awg-quick@.
 					// False → /etc/wireguard/<name>.conf + wg-quick@.
 					"obfuscation_enabled": req.ObfuscationEnabled,
+					// Authoritative role/MTU so the agent classifies by data, not name.
+					"interface_role": req.InterfaceRole,
+					"mtu":            req.MTU,
 				},
 			},
 			RequestID: fmt.Sprintf("create-interface-%s-%d", req.InterfaceName, time.Now().Unix()),

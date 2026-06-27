@@ -48,7 +48,10 @@ func TestNewAgent(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			agent := NewAgent(tt.serverID, tt.location, tt.apiPort)
+			agent, err := NewAgent(tt.serverID, tt.location, tt.apiPort)
+			if err != nil {
+				t.Skipf("agent needs a valid privycs.json: %v", err)
+			}
 
 			if agent == nil {
 				t.Fatal("Expected agent to be created, got nil")
@@ -236,7 +239,10 @@ func TestAgent_Start(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Use unique ports for each test to avoid conflicts
-			agent := NewAgentWithPorts("test-server", "test-location", 18080, 18081)
+			agent, err := NewAgentWithPorts("test-server", "test-location", 18080, 18081)
+			if err != nil {
+				t.Skipf("agent needs a valid privycs.json: %v", err)
+			}
 			if tt.setupMock != nil {
 				tt.setupMock(agent)
 			}
@@ -244,7 +250,7 @@ func TestAgent_Start(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 
-			err := agent.Start(ctx)
+			err = agent.Start(ctx)
 
 			if tt.expectErr && err == nil {
 				t.Error("Expected error but got nil")
@@ -270,13 +276,16 @@ func TestAgent_Stop(t *testing.T) {
 	}
 
 	// Use unique ports to avoid conflicts
-	agent := NewAgentWithPorts("test-server", "test-location", 28080, 28081)
+	agent, err := NewAgentWithPorts("test-server", "test-location", 28080, 28081)
+	if err != nil {
+		t.Skipf("agent needs a valid privycs.json: %v", err)
+	}
 
 	// Start first
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	err := agent.Start(ctx)
+	err = agent.Start(ctx)
 	if err != nil {
 		t.Fatalf("Failed to start agent: %v", err)
 	}
@@ -301,7 +310,10 @@ func TestAgent_HealthMonitoring(t *testing.T) {
 	}
 
 	// Use unique ports to avoid conflicts
-	agent := NewAgentWithPorts("health-test-server", "test-location", 38085, 38086)
+	agent, err := NewAgentWithPorts("health-test-server", "test-location", 38085, 38086)
+	if err != nil {
+		t.Skipf("agent needs a valid privycs.json: %v", err)
+	}
 
 	// Test logHealthStatus doesn't panic (skip setupHealthMonitoring due to WebSocket conflicts)
 	t.Run("log health status", func(t *testing.T) {
@@ -324,13 +336,16 @@ func TestAgentLifecycle(t *testing.T) {
 		t.Skip("Skipping TestAgentLifecycle in CI/pre-commit to avoid WebSocket mutex deadlock")
 	}
 
-	agent := NewAgent("lifecycle-test", "test-location", 8086)
+	agent, err := NewAgent("lifecycle-test", "test-location", 8086)
+	if err != nil {
+		t.Skipf("agent needs a valid privycs.json: %v", err)
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	// Start agent
-	err := agent.Start(ctx)
+	err = agent.Start(ctx)
 	if err != nil {
 		t.Fatalf("Failed to start agent: %v", err)
 	}
@@ -440,7 +455,10 @@ func TestInitFunctions(t *testing.T) {
 // Benchmark tests
 func BenchmarkNewAgent(b *testing.B) {
 	for i := 0; i < b.N; i++ {
-		agent := NewAgent("bench-server", "bench-location", 8080)
+		agent, err := NewAgent("bench-server", "bench-location", 8080)
+		if err != nil {
+			b.Fatalf("agent needs a valid privycs.json: %v", err)
+		}
 		_ = agent
 	}
 }
@@ -506,7 +524,10 @@ func TestEnterpriseCompliance(t *testing.T) {
 	})
 
 	t.Run("agent initialization follows enterprise patterns", func(t *testing.T) {
-		agent := NewAgent("enterprise-test", "enterprise-location", 8080)
+		agent, err := NewAgent("enterprise-test", "enterprise-location", 8080)
+		if err != nil {
+			t.Skipf("agent needs a valid privycs.json: %v", err)
+		}
 
 		// Verify agent follows enterprise architecture patterns
 		if agent.vpnManager == nil {
