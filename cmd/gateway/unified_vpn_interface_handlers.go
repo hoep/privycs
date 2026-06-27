@@ -225,6 +225,8 @@ func (g *Gateway) createWireGuardInterfaceUnified(w http.ResponseWriter, r *http
 		"interface_name": req.InterfaceName,
 		"listen_port":    req.ListenPort,
 		"autostart":      req.Autostart,
+		// Authoritative role so the agent classifies by data, not name.
+		"interface_role": req.InterfaceRole,
 	}
 	if privateKey != "" {
 		cmdData["private_key"] = privateKey
@@ -319,6 +321,9 @@ func (g *Gateway) HandleUpdateUnifiedInterface(w http.ResponseWriter, r *http.Re
 	case "wireguard":
 		cmdData := map[string]interface{}{
 			"interface_name": iface.InterfaceName,
+			// Authoritative role/MTU so the agent classifies by data, not name.
+			"interface_role": iface.InterfaceRole,
+			"mtu":            iface.MTU,
 		}
 		if req.ListenPort != nil {
 			cmdData["listen_port"] = *req.ListenPort

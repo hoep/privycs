@@ -1,6 +1,10 @@
 package main
 
-import "sync"
+import (
+	"sync"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
 
 // InterfaceMeta is the authoritative, name-agnostic description of a VPN
 // interface as the gateway configured it. Code that needs to know an
@@ -132,6 +136,7 @@ func (w *WebSocketAgent) registerInterfaceFromArgs(args map[string]interface{}, 
 		mtu = v
 	}
 	w.interfaceRegistry.Upsert(InterfaceMeta{Name: name, Protocol: protocol, Role: role, MTU: mtu})
+	logger.Info("[InterfaceRegistry] registered %s: role=%q protocol=%q mtu=%d", name, role, protocol, mtu)
 }
 
 // unregisterInterface drops an interface from the registry (delete handlers).

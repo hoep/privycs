@@ -108,6 +108,56 @@ func TestInterfaceRegistry_NilSafe(t *testing.T) {
 	}
 }
 
+func TestRegisterInterfaceFromArgs(t *testing.T) {
+	w := &WebSocketAgent{interfaceRegistry: NewInterfaceRegistry()}
+
+	// JSON numbers decode to float64 over the wire -- must be handled.
+	w.registerInterfaceFromArgs(map[string]interface{}{
+		"interface_name": "wgRouter1",
+		"interface_role": "routing",
+		"mtu":            float64(1400),
+	}, "wireguard")
+	m, ok := w.interfaceRegistry.Resolve("wgRouter1")
+	if !ok {
+		t.Fatal("wgRouter1 should be registered from args")
+	}
+	if m.Role != "routing" || m.Protocol != "wireguard" || m.MTU != 1400 {
+		t.Fatalf("unexpected meta: %+v", m)
+	}
+
+	// int mtu + a second interface of the same kind (the wgRouter2 the old
+	// hardcoded "wgRouter1" literal would have missed).
+	w.registerInterfaceFromArgs(map[string]interface{}{
+		"interface_name": "wgRouter2",
+		"interface_role": "routing",
+		"mtu":            1400,
+	}, "wireguard")
+	if got := len(w.interfaceRegistry.ByRole("routing")); got != 2 {
+		t.Fatalf("ByRole(routing) = %d, want 2 (both wgRouter*)", got)
+	}
+
+	// AmneziaWG protocol path.
+	w.registerInterfaceFromArgs(map[string]interface{}{
+		"interface_name": "awgShield1",
+		"interface_role": "overlay_clients",
+	}, "amneziawg")
+	if m, _ := w.interfaceRegistry.Resolve("awgShield1"); m.Protocol != "amneziawg" {
+		t.Fatalf("protocol = %q, want amneziawg", m.Protocol)
+	}
+
+	// Missing name -> no-op, no panic.
+	w.registerInterfaceFromArgs(map[string]interface{}{"interface_role": "routing"}, "wireguard")
+
+	// Unregister drops it.
+	w.unregisterInterface(map[string]interface{}{"interface_name": "wgRouter1"})
+	if _, ok := w.interfaceRegistry.Resolve("wgRouter1"); ok {
+		t.Fatal("wgRouter1 should be unregistered")
+	}
+
+	// Nil registry is safe.
+	(&WebSocketAgent{}).registerInterfaceFromArgs(map[string]interface{}{"interface_name": "x"}, "wireguard")
+}
+
 func TestInterfaceRegistry_ConcurrentAccess(t *testing.T) {
 	r := NewInterfaceRegistry()
 	var wg sync.WaitGroup
