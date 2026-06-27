@@ -48,7 +48,8 @@ func (c *WSMetricsCollector) Start() {
 
 	// Start System + Network metrics ticker using runtime config
 	systemInterval := c.wsAgent.GetMetricsCollectionInterval()
-	c.collectTicker = time.NewTicker(systemInterval)
+	systemTicker := time.NewTicker(systemInterval)
+	c.collectTicker = systemTicker
 	logger.Info("System metrics collection interval: %v", systemInterval)
 
 	go func() {
@@ -58,7 +59,7 @@ func (c *WSMetricsCollector) Start() {
 
 		for {
 			select {
-			case <-c.collectTicker.C:
+			case <-systemTicker.C:
 				c.collectAndSendSystemMetrics()
 			case <-c.stopCh:
 				return
@@ -72,7 +73,8 @@ func (c *WSMetricsCollector) Start() {
 
 	// Read interval AFTER sleep to get updated value from system_config if received during startup
 	vpnInterval := c.wsAgent.GetVPNMonitorInterval()
-	c.vpnTicker = time.NewTicker(vpnInterval)
+	vpnTicker := time.NewTicker(vpnInterval)
+	c.vpnTicker = vpnTicker
 	logger.Info("VPN metrics collection interval: %v (offset: 500ms)", vpnInterval)
 
 	go func() {
@@ -88,7 +90,7 @@ func (c *WSMetricsCollector) Start() {
 
 		for {
 			select {
-			case <-c.vpnTicker.C:
+			case <-vpnTicker.C:
 				c.collectAndSendVPNMetrics()
 			case <-c.vpnStopCh:
 				return
