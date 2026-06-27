@@ -96,9 +96,9 @@ jobs:
       # --root src/), so a separate non-blocking test:unit run was pure
       # duplicate work -- removed to roughly halve the frontend job time.
       - name: Frontend coverage floor (logic layer, blocking -- WS6 ratchet)
-        # Measures ~71% statements / ~72% lines on the logic layer (utils/
-        # composables/services/stores/lib). Floor 65 locks in the gains.
-        run: npm run test:coverage -- --coverage.thresholds.statements=65 --coverage.thresholds.lines=65
+        # Measures ~79% statements / ~80% lines on the logic layer (utils/
+        # composables/services/stores/lib) -- effectively maxed. Floor 73.
+        run: npm run test:coverage -- --coverage.thresholds.statements=73 --coverage.thresholds.lines=73
         working-directory: frontend
       - name: npm audit (non-blocking)
         continue-on-error: true
