@@ -572,10 +572,27 @@ func (w *WebSocketAgent) ensureS2SEgressMSSClamp() {
 	routers := w.interfaceRegistry.Filter(func(m InterfaceMeta) bool {
 		return m.Role == "routing" && (m.Protocol == "wireguard" || m.Protocol == "amneziawg")
 	})
+	clamped := 0
 	for _, r := range routers {
 		if r.Name == "" {
 			continue
 		}
+		// Only clamp routers that have at least one IPv6-ENDPOINT peer. That is
+		// the sole case where the real path MTU (~1400, due to the 40-byte v6
+		// underlay header) drops below the nominal interface MTU (1420). An s2s
+		// router whose peers are all reached over IPv4 gets the full ~1420 and
+		// must NOT be clamped -- doing so needlessly shrinks its TCP segments.
+		// Also drop any stale clamp on a now-IPv4-only router.
+		if !w.routerHasIPv6Peer(r.Name, r.Protocol) {
+			stale4 := []string{"-o", r.Name, "-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--set-mss", "1340"}
+			stale6 := []string{"-o", r.Name, "-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--set-mss", "1320"}
+			// #nosec G204 -- interface name from the gateway-pushed registry
+			_ = execCommand("iptables", append([]string{"-t", "mangle", "-D", "FORWARD"}, stale4...)...).Run()
+			// #nosec G204 -- interface name from the gateway-pushed registry
+			_ = execCommand("ip6tables", append([]string{"-t", "mangle", "-D", "FORWARD"}, stale6...)...).Run()
+			continue
+		}
+		clamped++
 		v4 := []string{"-o", r.Name, "-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--set-mss", "1340"}
 		// #nosec G204 -- interface name is from the gateway-pushed registry, not user input
 		_ = execCommand("iptables", append([]string{"-t", "mangle", "-D", "FORWARD"}, v4...)...).Run()
@@ -587,9 +604,26 @@ func (w *WebSocketAgent) ensureS2SEgressMSSClamp() {
 		_ = execCommand("ip6tables", append([]string{"-t", "mangle", "-D", "FORWARD"}, v6...)...).Run()
 		_, _ = execCommand("ip6tables", append([]string{"-t", "mangle", "-A", "FORWARD"}, v6...)...).CombinedOutput()
 	}
-	if len(routers) > 0 {
-		logger.Info("[s2s-mss] clamped %d routing interface(s) by role (name-agnostic)", len(routers))
+	if clamped > 0 || len(routers) > 0 {
+		logger.Info("[s2s-mss] clamped %d IPv6-underlay routing interface(s) of %d routing total (name-agnostic)", clamped, len(routers))
 	}
+}
+
+// routerHasIPv6Peer reports whether the interface currently has at least one peer
+// reached over an IPv6 underlay endpoint. WireGuard renders IPv6 endpoints
+// bracketed ("[2a03:...]:51820"); IPv4 endpoints are bare ("1.2.3.4:51820"). Only
+// IPv6-underlay paths suffer the reduced real PMTU that needs the MSS clamp.
+func (w *WebSocketAgent) routerHasIPv6Peer(name, protocol string) bool {
+	bin := "wg"
+	if protocol == "amneziawg" {
+		bin = "awg"
+	}
+	// #nosec G204 -- bin is a fixed allow-listed value; name is from the registry
+	out, err := execCommand(bin, "show", name, "endpoints").CombinedOutput()
+	if err != nil {
+		return false
+	}
+	return strings.Contains(string(out), "[")
 }
 
 // removeCrossProtocolRoutingCommand removes cross-protocol routing for a client
