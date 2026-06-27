@@ -4,7 +4,28 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.103 (2026-06-13) -- Current Release
+## v0.9.4.59 (2026-06-27) -- Current Release
+
+### Faster site-to-site routed connections
+
+Fixed a path-MTU issue that throttled TCP throughput for traffic routed through
+site-to-site tunnels whose remote endpoint is reached over IPv6. The gateway now
+tells each agent the role of every WireGuard interface, so the agent applies the
+MSS fix precisely to the routers that need it and leaves the others running at full
+speed. Previously the fix relied on interface naming, which could both miss some
+routers (no fix where it was needed) and over-restrict others (slower than
+necessary).
+
+### More robust routing after restarts
+
+Each agent now tracks the role of every interface authoritatively and has it
+restored by the gateway on reconnect, instead of inferring it from interface
+names. This removes a class of name-dependent edge cases in routing and firewall
+handling and makes behaviour consistent across server restarts.
+
+---
+
+## v0.9.3.103 (2026-06-13)
 
 ### VPN setup dialogs and geo maps rebuilt on the console design
 
