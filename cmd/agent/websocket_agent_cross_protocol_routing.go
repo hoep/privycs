@@ -537,6 +537,59 @@ func (w *WebSocketAgent) ensureMSSClamping() {
 			logger.Info("Added MSS clamping rule (IPv6) for TCP fragmentation prevention")
 		}
 	}
+
+	w.ensureS2SEgressMSSClamp()
+}
+
+// ensureS2SEgressMSSClamp fixes a PMTU blackhole on double-encapsulated traffic
+// (a shielded client decapsulated here, then re-encapsulated over a site-to-site
+// router tunnel toward a peer). --clamp-mss-to-pmtu above uses the nominal router
+// MTU (1420), but s2s peers reached over an IPv6 endpoint carry a 40-byte (not
+// 20-byte) underlay header, so the real path MTU is ~1400 -- the 1420-derived MSS
+// overshoots and large TCP segments are silently dropped (WireGuard has no
+// OpenVPN-style mssfix). We clamp a fixed lower MSS on each s2s-router egress.
+//
+// NAME-AGNOSTIC: the routers are identified by authoritative ROLE ("routing")
+// from the InterfaceRegistry -- NOT by a name prefix. This correctly covers
+// routing interfaces that are not named wgRouter* (e.g. wg_DC1_US), which the
+// old "-o wgRouter+" match missed. Per-interface, delete-then-add (idempotent).
+func (w *WebSocketAgent) ensureS2SEgressMSSClamp() {
+	if w == nil || w.interfaceRegistry == nil {
+		return
+	}
+
+	// Remove the legacy name-prefix clamp (-o wgRouter+), now superseded by the
+	// per-interface role-based rules. Delete repeatedly to clear any duplicates
+	// left by the earlier concurrent-call race.
+	legacy := []string{"-o", "wgRouter+", "-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--set-mss", "1340"}
+	for i := 0; i < 8; i++ {
+		// #nosec G204 -- fixed arguments, no user input
+		if execCommand("iptables", append([]string{"-t", "mangle", "-D", "FORWARD"}, legacy...)...).Run() != nil {
+			break
+		}
+	}
+
+	routers := w.interfaceRegistry.Filter(func(m InterfaceMeta) bool {
+		return m.Role == "routing" && (m.Protocol == "wireguard" || m.Protocol == "amneziawg")
+	})
+	for _, r := range routers {
+		if r.Name == "" {
+			continue
+		}
+		v4 := []string{"-o", r.Name, "-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--set-mss", "1340"}
+		// #nosec G204 -- interface name is from the gateway-pushed registry, not user input
+		_ = execCommand("iptables", append([]string{"-t", "mangle", "-D", "FORWARD"}, v4...)...).Run()
+		if output, err := execCommand("iptables", append([]string{"-t", "mangle", "-A", "FORWARD"}, v4...)...).CombinedOutput(); err != nil {
+			logger.Warning("s2s egress MSS clamp (IPv4) for %s failed: %v (%s)", r.Name, err, string(output))
+		}
+		v6 := []string{"-o", r.Name, "-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--set-mss", "1320"}
+		// #nosec G204 -- interface name is from the gateway-pushed registry, not user input
+		_ = execCommand("ip6tables", append([]string{"-t", "mangle", "-D", "FORWARD"}, v6...)...).Run()
+		_, _ = execCommand("ip6tables", append([]string{"-t", "mangle", "-A", "FORWARD"}, v6...)...).CombinedOutput()
+	}
+	if len(routers) > 0 {
+		logger.Info("[s2s-mss] clamped %d routing interface(s) by role (name-agnostic)", len(routers))
+	}
 }
 
 // removeCrossProtocolRoutingCommand removes cross-protocol routing for a client

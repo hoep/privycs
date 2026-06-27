@@ -184,4 +184,11 @@ func (w *WebSocketAgent) handleInterfaceInventory(msg GatewayMessage) {
 		count++
 	}
 	logger.Info("[InterfaceRegistry] inventory from gateway: %d WireGuard interfaces", count)
+
+	// Re-apply the name-agnostic s2s egress MSS clamp now that the routing
+	// interfaces are known. Important after a restart: the inventory is the
+	// first time the registry is populated, before any routing event fires.
+	if count > 0 {
+		w.ensureS2SEgressMSSClamp()
+	}
 }
