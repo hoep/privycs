@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+/**
+ * UnifiedCertificatesView — unit tests
+ *
+ * Logic under test (script-side, read from source):
+ *   - onMounted -> loadData fetches OpenVPN + IPSec CAs, agents and certs,
+ *     then clears `loading`
+ *   - allCAs / filteredCAs (protocol + search + sort) and paginatedCAs
+ *   - allCertificates / filteredCertificates and stats aggregation
+ *   - sortCABy / sortCertBy 3-state toggle (asc -> desc -> clear) + page reset
+ *   - keySizeOptions swaps RSA bit sizes for ECDSA curves
+ *   - formatExpiry / caExpiryPillClass / formatCertificate / protocolLabel
+ *
+ * Real memory router (cas/list child routes); app-local services mocked.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { createRouter, createMemoryHistory } from 'vue-router'
+
+vi.mock('@/services/openvpnApi', () => ({
+  getOpenVPNCAs: vi.fn(),
+  createOpenVPNCA: vi.fn(),
+  getOpenVPNCA: vi.fn(),
+  getOpenVPNInterfaces: vi.fn().mockResolvedValue({ interfaces: [] }),
+  getOpenVPNClients: vi.fn().mockResolvedValue({ clients: [] }),
+  getOpenVPNCRL: vi.fn(),
+  generateOpenVPNDH: vi.fn(),
+  deleteOpenVPNCA: vi.fn(),
+  downloadOpenVPNClientConfig: vi.fn(),
+  revokeOpenVPNClientCert: vi.fn(),
+}))
+
+vi.mock('@/services/ipsecApi', () => ({
+  getIPSecCAs: vi.fn(),
+  createIPSecCA: vi.fn(),
+  getIPSecCA: vi.fn(),
+  getIPSecCertificates: vi.fn().mockResolvedValue({ certificates: [] }),
+  issueIPSecCertificate: vi.fn(),
+  getIPSecCACertificate: vi.fn(),
+  getIPSecCRL: vi.fn(),
+  deleteIPSecCA: vi.fn(),
+  downloadIPSecCertificate: vi.fn(),
+  revokeIPSecCertificate: vi.fn(),
+  regenerateIPSecCertificate: vi.fn(),
+}))
+
+vi.mock('@/config/api', () => ({ apiRequest: vi.fn() }))
+
+vi.mock('@/composables/useToast', () => ({
+  useToast: () => ({ showToast: vi.fn() }),
+}))
+
+import { getOpenVPNCAs } from '@/services/openvpnApi'
+import { getIPSecCAs } from '@/services/ipsecApi'
+import { apiRequest } from '@/config/api'
+import UnifiedCertificatesView from './UnifiedCertificatesView.vue'
+
+const routes = [
+  { path: '/vpn/certificates/cas', name: 'cas', component: UnifiedCertificatesView },
+  { path: '/vpn/certificates/list', name: 'list', component: UnifiedCertificatesView },
+]
+
+const childStubs = {
+  AppListbox: { template: '<div />' },
+  NumberInput: { template: '<input />' },
+  ProtocolLogo: { template: '<span />' },
+  StrongSwanIcon: { template: '<span />' },
+  AppTooltip: { template: '<span><slot /></span>' },
+}
+
+async function mountView({ ovpnCAs = [], ipsecCAs = [], agents = [] } = {}) {
+  getOpenVPNCAs.mockResolvedValue({ cas: ovpnCAs })
+  getIPSecCAs.mockResolvedValue({ cas: ipsecCAs })
+  apiRequest.mockResolvedValue(agents)
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  router.push('/vpn/certificates/cas')
+  await router.isReady()
+  const wrapper = mount(UnifiedCertificatesView, {
+    global: { plugins: [router], stubs: childStubs },
+  })
+  await flushPromises()
+  return { wrapper, router }
+}
+
+function makeCA(over = {}) {
+  return { id: 1, name: 'ca', common_name: 'CN', agent_id: 'a1', certificate_count: 2, ...over }
+}
+
+describe('UnifiedCertificatesView', () => {
+  beforeEach(() => {
+    getOpenVPNCAs.mockReset()
+    getIPSecCAs.mockReset()
+    apiRequest.mockReset()
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('loads CAs and agents on mount and clears loading', async () => {
+    const { wrapper } = await mountView({
+      ovpnCAs: [makeCA({ name: 'ovpn-ca' })],
+      ipsecCAs: [makeCA({ id: 2, name: 'ipsec-ca' })],
+      agents: [{ id: 'a1' }, { id: 'a2' }],
+    })
+    expect(wrapper.vm.loading).toBe(false)
+    expect(wrapper.vm.allCAs).toHaveLength(2)
+    expect(wrapper.vm.allCAs.map((c) => c.protocol).sort()).toEqual(['ipsec', 'openvpn'])
+    expect(wrapper.vm.availableAgents).toEqual(['a1', 'a2'])
+  })
+
+  it('filteredCAs respects protocol + search filters', async () => {
+    const { wrapper } = await mountView({
+      ovpnCAs: [makeCA({ name: 'alpha-ca' })],
+      ipsecCAs: [makeCA({ id: 2, name: 'beta-ca' })],
+    })
+    wrapper.vm.selectedProtocol = 'openvpn'
+    await flushPromises()
+    expect(wrapper.vm.filteredCAs.map((c) => c.name)).toEqual(['alpha-ca'])
+
+    wrapper.vm.selectedProtocol = 'all'
+    wrapper.vm.searchQuery = 'beta'
+    await flushPromises()
+    expect(wrapper.vm.filteredCAs.map((c) => c.name)).toEqual(['beta-ca'])
+  })
+
+  it('sortCABy toggles asc -> desc -> clear and resets the page', async () => {
+    const { wrapper } = await mountView({ ovpnCAs: [makeCA()] })
+    wrapper.vm.caPage = 3
+    wrapper.vm.sortCABy('name')
+    expect(wrapper.vm.caSortColumn).toBe('name')
+    expect(wrapper.vm.caSortOrder).toBe('asc')
+    expect(wrapper.vm.caPage).toBe(1)
+    wrapper.vm.sortCABy('name')
+    expect(wrapper.vm.caSortOrder).toBe('desc')
+    wrapper.vm.sortCABy('name')
+    expect(wrapper.vm.caSortColumn).toBe(null)
+    expect(wrapper.vm.caSortOrder).toBe(null)
+  })
+
+  it('filteredCAs sorts case-insensitively by name when a sort is active', async () => {
+    const { wrapper } = await mountView({
+      ovpnCAs: [makeCA({ name: 'Zulu' }), makeCA({ id: 2, name: 'alpha' })],
+    })
+    wrapper.vm.sortCABy('name') // asc
+    await flushPromises()
+    expect(wrapper.vm.filteredCAs.map((c) => c.name)).toEqual(['alpha', 'Zulu'])
+  })
+
+  it('stats aggregate issued + active/revoked across protocols', async () => {
+    const { wrapper } = await mountView({
+      ovpnCAs: [makeCA({ certificate_count: 3 })],
+      ipsecCAs: [makeCA({ id: 2, certificates_issued: 2 })],
+    })
+    // Seed certificates directly to exercise the active/revoked tally.
+    wrapper.vm.openVPNCertificates = [{ revoked_at: null }, { revoked_at: '2026-01-01' }]
+    await flushPromises()
+    expect(wrapper.vm.stats.totalCAs).toBe(2)
+    expect(wrapper.vm.stats.totalIssued).toBe(5)
+    expect(wrapper.vm.stats.totalActive).toBe(1)
+    expect(wrapper.vm.stats.totalRevoked).toBe(1)
+  })
+
+  it('keySizeOptions swaps RSA bit sizes for ECDSA curves', async () => {
+    const { wrapper } = await mountView()
+    expect(wrapper.vm.keySizeOptions.map((o) => o.value)).toEqual([2048, 3072, 4096])
+    wrapper.vm.caForm.key_type = 'ecdsa'
+    await flushPromises()
+    expect(wrapper.vm.keySizeOptions.map((o) => o.label)).toEqual(['P-256', 'P-384', 'P-521'])
+  })
+
+  it('formatExpiry / caExpiryPillClass classify by days-until', async () => {
+    const { wrapper } = await mountView()
+    const past = new Date(Date.now() - 86400000).toISOString()
+    const soon = new Date(Date.now() + 10 * 86400000).toISOString()
+    const far = new Date(Date.now() + 800 * 86400000).toISOString()
+    expect(wrapper.vm.formatExpiry(null)).toBe('-')
+    expect(wrapper.vm.formatExpiry(past)).toBe('Expired')
+    expect(wrapper.vm.formatExpiry(soon)).toMatch(/days/)
+    expect(wrapper.vm.formatExpiry(far)).toMatch(/years/)
+    expect(wrapper.vm.caExpiryPillClass(past)).toBe('err')
+    expect(wrapper.vm.caExpiryPillClass(soon)).toBe('warn')
+    expect(wrapper.vm.caExpiryPillClass(far)).toBe('off')
+  })
+
+  it('formatCertificate truncates PEM and protocolLabel maps the filter', async () => {
+    const { wrapper } = await mountView()
+    expect(wrapper.vm.formatCertificate(null)).toBe('No certificate data')
+    const pem = wrapper.vm.formatCertificate('a\nb\nc\nd\ne\nf\ng\nh\ni\nj')
+    expect(pem).toContain('truncated')
+    expect(wrapper.vm.protocolLabel).toBe('All Protocols')
+    wrapper.vm.selectedProtocol = 'ipsec'
+    await flushPromises()
+    expect(wrapper.vm.protocolLabel).toBe('IPSec')
+  })
+})
