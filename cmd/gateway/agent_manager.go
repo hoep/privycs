@@ -91,6 +91,11 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 		// Also send config baselines for drift detection
 		time.Sleep(100 * time.Millisecond)
 		g.sendConfigBaselinesToAgent(agent)
+
+		// Populate the agent's interface registry on (re)connect (metadata only,
+		// no config applied) so name-agnostic consumers have data after a restart.
+		time.Sleep(100 * time.Millisecond)
+		g.sendInterfaceInventoryToAgent(agent)
 	}()
 
 	// Pre-warm agent backup cache after startup flood settles
@@ -135,6 +140,63 @@ func (g *Gateway) distributeEncryptionKeyToAgent(agent *AgentConnection) {
 	}
 
 	logger.Info("Distributed encryption key to agent %s", agent.ID)
+}
+
+// sendInterfaceInventoryToAgent sends the agent's WireGuard interface inventory
+// (name/role/protocol/mtu) on every (re)connect so the agent's InterfaceRegistry
+// is fully populated even after a restart. WG configs are otherwise only pushed
+// on change, so without this the registry would be empty (and name-agnostic
+// consumers blind) until the next interface edit. This is metadata only -- no
+// config is applied, so no interface is touched/flapped.
+// See docs/agent_interface_resolver_plan.md.
+func (g *Gateway) sendInterfaceInventoryToAgent(agent *AgentConnection) {
+	if agent == nil {
+		return
+	}
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return
+	}
+	rows, err := db.Query(`SELECT interface_name, COALESCE(interface_role, ''), COALESCE(mtu, 0), COALESCE(obfuscation_enabled, false)
+		FROM wireguard_interfaces WHERE agent_id = $1`, agent.ID)
+	if err != nil {
+		logger.Warning("[InterfaceInventory] query failed for agent %s: %v", agent.ID, err)
+		return
+	}
+	defer func() { _ = rows.Close() }()
+
+	interfaces := make([]map[string]interface{}, 0)
+	for rows.Next() {
+		var name, role string
+		var mtu int
+		var obfuscated bool
+		if err := rows.Scan(&name, &role, &mtu, &obfuscated); err != nil {
+			continue
+		}
+		protocol := "wireguard"
+		if obfuscated {
+			protocol = "amneziawg"
+		}
+		interfaces = append(interfaces, map[string]interface{}{
+			"interface_name": name,
+			"interface_role": role,
+			"protocol":       protocol,
+			"mtu":            mtu,
+		})
+	}
+	if len(interfaces) == 0 {
+		return
+	}
+	if err := agent.SendMessage(GatewayMessage{
+		Type:      "interface_inventory",
+		AgentID:   agent.ID,
+		Timestamp: time.Now(),
+		Data:      map[string]interface{}{"interfaces": interfaces},
+	}); err != nil {
+		logger.Warning("[InterfaceInventory] send failed for agent %s: %v", agent.ID, err)
+		return
+	}
+	logger.Info("[InterfaceInventory] sent %d WireGuard interfaces to agent %s", len(interfaces), agent.ID)
 }
 
 // sendConfigBaselinesToAgent sends all applied config baselines to agent for drift detection

@@ -148,3 +148,40 @@ func (w *WebSocketAgent) unregisterInterface(args map[string]interface{}) {
 		w.interfaceRegistry.Remove(name)
 	}
 }
+
+// handleInterfaceInventory records the gateway's WireGuard interface inventory,
+// pushed on every (re)connect. Metadata only -- no config is applied. This keeps
+// the registry populated after an agent restart, when WG configs would otherwise
+// not be re-pushed until the next interface edit.
+func (w *WebSocketAgent) handleInterfaceInventory(msg GatewayMessage) {
+	if w == nil || w.interfaceRegistry == nil {
+		return
+	}
+	raw, ok := msg.Data["interfaces"].([]interface{})
+	if !ok {
+		return
+	}
+	count := 0
+	for _, item := range raw {
+		m, ok := item.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		name, _ := m["interface_name"].(string)
+		if name == "" {
+			continue
+		}
+		role, _ := m["interface_role"].(string)
+		protocol, _ := m["protocol"].(string)
+		mtu := 0
+		switch v := m["mtu"].(type) {
+		case float64:
+			mtu = int(v)
+		case int:
+			mtu = v
+		}
+		w.interfaceRegistry.Upsert(InterfaceMeta{Name: name, Protocol: protocol, Role: role, MTU: mtu})
+		count++
+	}
+	logger.Info("[InterfaceRegistry] inventory from gateway: %d WireGuard interfaces", count)
+}

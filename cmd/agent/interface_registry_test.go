@@ -158,6 +158,33 @@ func TestRegisterInterfaceFromArgs(t *testing.T) {
 	(&WebSocketAgent{}).registerInterfaceFromArgs(map[string]interface{}{"interface_name": "x"}, "wireguard")
 }
 
+func TestHandleInterfaceInventory(t *testing.T) {
+	w := &WebSocketAgent{interfaceRegistry: NewInterfaceRegistry()}
+	w.handleInterfaceInventory(GatewayMessage{Data: map[string]interface{}{
+		"interfaces": []interface{}{
+			map[string]interface{}{"interface_name": "wgRouter1", "interface_role": "routing", "protocol": "wireguard", "mtu": float64(1400)},
+			map[string]interface{}{"interface_name": "wg_DC1_US", "interface_role": "routing", "protocol": "wireguard", "mtu": float64(1420)},
+			map[string]interface{}{"interface_name": "awgShield1", "interface_role": "overlay_clients", "protocol": "amneziawg"},
+			map[string]interface{}{"interface_name": ""}, // skipped (empty name)
+			"not-a-map", // skipped (wrong type)
+		},
+	}})
+	if got := w.interfaceRegistry.Len(); got != 3 {
+		t.Fatalf("registry len = %d, want 3", got)
+	}
+	// The name-agnostic win: BOTH routing interfaces are present, including the
+	// non-wgRouter wg_DC1_US the old "wgRouter+" match would have missed.
+	if got := len(w.interfaceRegistry.ByRole("routing")); got != 2 {
+		t.Fatalf("routing interfaces = %d, want 2 (wgRouter1 + wg_DC1_US)", got)
+	}
+	if m, _ := w.interfaceRegistry.Resolve("awgShield1"); m.Protocol != "amneziawg" || m.Role != "overlay_clients" {
+		t.Fatalf("awgShield1 meta wrong: %+v", m)
+	}
+	// Malformed / nil -> no panic.
+	w.handleInterfaceInventory(GatewayMessage{Data: map[string]interface{}{"interfaces": "nope"}})
+	(&WebSocketAgent{}).handleInterfaceInventory(GatewayMessage{})
+}
+
 func TestInterfaceRegistry_ConcurrentAccess(t *testing.T) {
 	r := NewInterfaceRegistry()
 	var wg sync.WaitGroup

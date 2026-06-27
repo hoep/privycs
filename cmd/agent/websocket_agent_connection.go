@@ -342,6 +342,8 @@ func (w *WebSocketAgent) dispatchInboundMessage(msg GatewayMessage) {
 		w.handleHeartbeat(msg)
 	case "config":
 		w.handleConfig(msg)
+	case "interface_inventory":
+		w.handleInterfaceInventory(msg)
 	case "system_config":
 		w.handleSystemConfig(msg)
 	case "overlay_config_update":
