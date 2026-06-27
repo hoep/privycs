@@ -38,6 +38,10 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 	agent.startTime = time.Now()
 	logger.Info("Command handler initialized for Enterprise C&C")
 
+	// Authoritative interface registry -- populated from gateway config pushes,
+	// queried by routing/firewall/metrics instead of matching interface names.
+	agent.interfaceRegistry = NewInterfaceRegistry()
+
 	// Initialize overlay namespace management with context
 	agent.ctx, agent.ctxCancel = context.WithCancel(context.Background())
 	agent.overlayState = NewOverlayState(config.AgentID)

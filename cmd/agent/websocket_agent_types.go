@@ -77,6 +77,10 @@ type WebSocketAgent struct {
 	tcpTunnelServer  *TCPTunnelServer         // Legacy single TCP tunnel (backward compat)
 	tcpTunnelServers map[int]*TCPTunnelServer // Multi-interface TCP tunnels keyed by TCP port
 	tcpTunnelMutex   sync.Mutex               // Protects tcpTunnelServers map
+	// Authoritative interface registry (name -> role/protocol/mtu), populated
+	// from the gateway's config pushes. Consumers MUST query this instead of
+	// matching on interface names. See docs/agent_interface_resolver_plan.md.
+	interfaceRegistry *InterfaceRegistry
 }
 
 // AgentRuntimeConfig holds configuration values sent by Gateway at runtime
