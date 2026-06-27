@@ -239,12 +239,12 @@
               <td class="whitespace-nowrap"><b style="color:var(--fg);font-weight:600">{{ row.peer }}</b></td>
               <td class="whitespace-nowrap">{{ row.field }}</td>
               <td class="ip break-words whitespace-pre-wrap">
-                <span v-if="row.parentItems.length === 0">—</span>
-                <div v-for="(it, i) in row.parentItems" :key="i" :class="itemClass(row, it, row.cloneItems)">{{ it }}</div>
+                <span v-if="(row.parentItems || []).length === 0">—</span>
+                <div v-for="(it, i) in (row.parentItems || [])" :key="i" :class="itemClass(row, it, row.cloneItems || [])">{{ it }}</div>
               </td>
               <td class="ip break-words whitespace-pre-wrap">
-                <span v-if="row.cloneItems.length === 0">—</span>
-                <div v-for="(it, i) in row.cloneItems" :key="i" :class="itemClass(row, it, row.parentItems)">{{ it }}</div>
+                <span v-if="(row.cloneItems || []).length === 0">—</span>
+                <div v-for="(it, i) in (row.cloneItems || [])" :key="i" :class="itemClass(row, it, row.parentItems || [])">{{ it }}</div>
               </td>
               <td class="whitespace-nowrap">
                 <span v-if="!row.gap" class="pill on">
