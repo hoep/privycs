@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -17,8 +18,10 @@ type WSMetricsCollector struct {
 	collectTicker *time.Ticker         // System + Network metrics ticker (sends system message)
 	vpnTicker     *time.Ticker         // VPN metrics ticker (sends VPN message, separate interval)
 	stopCh        chan bool
-	vpnStopCh     chan bool // Separate stop channel for VPN ticker
-	stopped       bool      // Track if collector has been stopped to prevent double-close panic
+	vpnStopCh     chan bool  // Separate stop channel for VPN ticker
+	stopped       bool       // Track if collector has been stopped to prevent double-close panic
+	started       bool       // Track if Start ran, so a second Start() is a safe no-op
+	mu            sync.Mutex // Guards started/stopped against concurrent Start/Stop
 	// Cached WireGuard data to avoid multiple wg show calls
 	cachedWgData *WireGuardData
 	lastWgUpdate time.Time
@@ -44,6 +47,18 @@ func NewWSMetricsCollector(agentID, location string, wsAgent *WebSocketAgent, vp
 
 // Start starts the metrics collection with separate intervals for system and VPN metrics
 func (c *WSMetricsCollector) Start() {
+	// Idempotent: a second Start() while already running is a no-op. Without this
+	// guard, calling Start() again re-assigns the tickers and spawns a duplicate
+	// collection goroutine that races on the shared collector state.
+	c.mu.Lock()
+	if c.started {
+		c.mu.Unlock()
+		logger.Debug("WebSocket metrics collector already started, skipping")
+		return
+	}
+	c.started = true
+	c.mu.Unlock()
+
 	logger.Info("Starting WebSocket metrics collector for agent %s", c.agentID)
 
 	// Start System + Network metrics ticker using runtime config
@@ -101,12 +116,16 @@ func (c *WSMetricsCollector) Start() {
 
 // Stop stops the metrics collection for both system and VPN metrics
 func (c *WSMetricsCollector) Stop() {
-	// Prevent double-close panic by checking if already stopped
+	// Prevent double-close panic by checking if already stopped (mutex-guarded so
+	// concurrent Stop/Start observe a consistent flag).
+	c.mu.Lock()
 	if c.stopped {
+		c.mu.Unlock()
 		logger.Debug("[DEBUG] WebSocket metrics collector already stopped, skipping")
 		return
 	}
 	c.stopped = true
+	c.mu.Unlock()
 
 	logger.Info("[INFO] Stopping WebSocket metrics collector")
 
