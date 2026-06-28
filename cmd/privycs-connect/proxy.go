@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/pion/stun/v2"
-	"github.com/pion/turn/v3"
+	"github.com/pion/stun/v3"
+	"github.com/pion/turn/v4"
 )
 
 // ConnectionMethod describes how the proxy is connected to the server
