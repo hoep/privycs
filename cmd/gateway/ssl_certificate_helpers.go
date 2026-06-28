@@ -180,9 +180,11 @@ func (h *SSLCertificateHelper) calculateCertificateInfo(certInfo *x509.Certifica
 	}
 
 	return map[string]interface{}{
-		"domain":          domain,
-		"exists":          true,
-		"isValid":         isValid,
+		"domain":  domain,
+		"exists":  true,
+		"isValid": isValid,
+		"valid":   isValid, // alias: the not-found path returns "valid"; keep both keys consistent so either reader is correct
+
 		"issuer":          certInfo.Issuer.CommonName,
 		"subject":         certInfo.Subject.CommonName,
 		"notBefore":       certInfo.NotBefore.Format("2006-01-02 15:04:05"),
@@ -195,8 +197,14 @@ func (h *SSLCertificateHelper) calculateCertificateInfo(certInfo *x509.Certifica
 	}
 }
 
-// getCertificatePath returns the path to the certificate file for a domain
+// getCertificatePath returns the path to the certificate file for a domain.
 func (h *SSLCertificateHelper) getCertificatePath(domain string) string {
+	// certbot names a wildcard cert's lineage by its BASE domain (no "*." prefix),
+	// so a configured domain of "*.example.com" lives under .../live/example.com/.
+	// Without stripping it, the lookup misses a perfectly valid wildcard cert, the
+	// status reports exists=false, and the UI renders it as "Invalid".
+	domain = strings.TrimPrefix(domain, "*.")
+
 	// Load configuration to get dynamic paths
 	config, err := loadPrivycsConfig()
 	if err != nil {
