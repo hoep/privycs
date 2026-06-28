@@ -28,9 +28,8 @@ import (
 //     changed in the DB. UpdateUser then changes profile fields (first/last name)
 //     and we assert those landed too.
 //  4. DELETE   -- DeleteUser removes the users row inside a real transaction; we
-//     assert the row is gone. (The user_settings row has no FK to users in the
-//     baseline schema and is therefore left orphaned -- the test pins this real
-//     behavior; see the inline note and the report.)
+//     assert the row is gone, AND that the user_settings row (which has no FK to
+//     users, so a plain DELETE would orphan it) is explicitly removed too.
 //  5. NEGATIVE -- duplicate-email create is rejected, an invalid role is rejected
 //     on both create and role-update, and the production self-mutation guards
 //     (cannot demote yourself, cannot delete yourself) fire without touching the
@@ -238,14 +237,12 @@ func TestFlowUserManagement(t *testing.T) {
 	if got := umFlowCountByID(t, db, created.ID); got != 0 {
 		t.Fatalf("user row should be gone after delete, found %d", got)
 	}
-	// NOTE on the source comment "cascades to related tables": in the baseline
-	// schema user_settings has only a PK + UNIQUE(user_id) constraint and NO
-	// foreign key to users, so DeleteUser does NOT remove the settings row. We
-	// assert the real, observable behavior: the settings row is left orphaned.
-	// (Flagged in the report; the test pins current behavior rather than the
-	// aspirational comment.)
-	if got := umFlowCountSettings(t, db, created.ID); got != 1 {
-		t.Fatalf("expected the orphaned user_settings row to remain after user delete, found %d", got)
+	// user_settings has no FK to users (only UNIQUE(user_id)), so it would be
+	// orphaned by a plain DELETE FROM users. DeleteUser now removes it explicitly
+	// in the same transaction (regression guard for that fix), so no settings row
+	// must remain for the deleted user.
+	if got := umFlowCountSettings(t, db, created.ID); got != 0 {
+		t.Fatalf("user_settings row should be removed with the user, found %d orphaned", got)
 	}
 	// Deleting an already-removed user reports no rows.
 	if err := svc.DeleteUser(ctx, created.ID, adminActor); err != sql.ErrNoRows {

@@ -176,7 +176,16 @@ func (s *UserManagementService) DeleteUser(ctx context.Context, userID, currentU
 	// Invalidate all user sessions first
 	s.jwtManager.InvalidateUserSessions(userID, "Account deleted")
 
-	// Delete user (cascades to related tables)
+	// user_settings has NO foreign key to users (only a UNIQUE(user_id)
+	// constraint), so it is NOT cascade-deleted with the user -- remove it
+	// explicitly in this transaction to avoid an orphaned settings row. Other
+	// user-owned tables (user_totp_secrets, user_sessions) carry ON DELETE
+	// CASCADE and are cleaned automatically by the DELETE below.
+	if _, err = tx.ExecContext(ctx, `DELETE FROM user_settings WHERE user_id = $1`, userID); err != nil {
+		return fmt.Errorf("failed to delete user settings: %w", err)
+	}
+
+	// Delete the user (ON DELETE CASCADE tables follow automatically).
 	query := `DELETE FROM users WHERE id = $1`
 	result, err := tx.ExecContext(ctx, query, userID)
 	if err != nil {
