@@ -10,6 +10,12 @@ secrets.env
 .env.*
 !.env.example
 
+# Claude Code local state -- instructions + agent memory/config, local only (not pushed)
+CLAUDE.md
+**/CLAUDE.md
+.claude/
+**/.claude/
+
 # Sensitive config files (contain credentials - use .example templates)
 config/privycs.json
 config/privycs.json.backup.*
