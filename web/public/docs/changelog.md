@@ -4,7 +4,27 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.59 (2026-06-27) -- Current Release
+## v0.9.4.60 (2026-06-28) -- Current Release
+
+### Fixes
+
+- **Dashboard live updates** -- fixed a session-validation bug that could reject a
+  valid token on the realtime WebSocket connection, so live dashboard and metrics
+  updates now authenticate reliably.
+- **IPSec audit log** -- IPSec interface control actions (create / start / stop /
+  restart) are now recorded in the audit log; previously these events were silently
+  dropped.
+- **User deletion** -- deleting a user now also removes that user's personal
+  settings, leaving no orphaned data behind.
+
+### Security
+
+- Updated the STUN/TURN/DTLS networking stack (pion) to patch a DTLS
+  authentication-key vulnerability (GO-2026-4479).
+
+---
+
+## v0.9.4.59 (2026-06-27)
 
 ### Faster site-to-site routed connections
 
