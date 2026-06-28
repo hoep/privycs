@@ -26,8 +26,12 @@ func initWebSocketAgent(serverID, location string) (*WebSocketAgent, error) {
 		return nil, fmt.Errorf("gateway URL not configured in privycs.json (agent.gateway_url is required)")
 	}
 
-	// Enrollment mode: if ServerID is empty but EnrollmentToken is set, enroll first
-	if serverID == "" && config.Agent.EnrollmentToken != "" {
+	// (Re-)enrollment: enroll when an enrollment_token is present AND we either have no
+	// server identity yet OR no per-agent JWT. Previously this only ran when serverID was
+	// empty, so an agent with a stale serverID but a missing JWT (e.g. the gateway rotated
+	// or lost the credential after an update / DB reset) skipped enrollment and spun
+	// forever in a doomed auth loop.
+	if config.Agent.EnrollmentToken != "" && (serverID == "" || config.Agent.JWTToken == "") {
 		logger.Info("Enrollment mode detected - enrolling with gateway before connecting")
 		if err := enrollWithGateway(config); err != nil {
 			return nil, fmt.Errorf("enrollment failed: %w", err)
@@ -48,10 +52,12 @@ func initWebSocketAgent(serverID, location string) (*WebSocketAgent, error) {
 	// without a JWT must (re-)enroll via an enrollment_token in privycs.json.
 	authToken := config.Agent.JWTToken
 	if authToken == "" {
-		logger.Error("No JWT token -- this agent is not enrolled. Set an enrollment_token in privycs.json to enroll (legacy agent-token- auth was removed for security, P0-2).")
-	} else {
-		logger.Info("Using JWT authentication for agent %s", serverID)
+		// No JWT and (since we reach here) no enrollment_token to (re-)enroll with.
+		// Connecting anyway would spin forever in a doomed auth loop that looks
+		// "running" but never authenticates, so fail loudly instead.
+		return nil, fmt.Errorf("agent has no per-agent JWT and no enrollment_token to enroll with -- set agent.enrollment_token in privycs.json to (re-)enroll (legacy agent-token auth was removed, P0-2)")
 	}
+	logger.Info("Using JWT authentication for agent %s", serverID)
 
 	wsConfig := &GatewayClientConfig{
 		GatewayURL:        gatewayURL,

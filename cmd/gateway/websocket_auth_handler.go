@@ -641,6 +641,16 @@ func (g *Gateway) validateAgentJWTReturningID(token string) (string, bool) {
 			logger.Debug("Agent %s authenticated via per-agent JWT", agentID)
 			return agentID, true
 		}
+		// Surface WHY the per-agent JWT was rejected. This used to be swallowed,
+		// so the gateway only ever logged a generic "Invalid token" and agent-auth
+		// failures were undiagnosable. The error text distinguishes the real cause:
+		// no credentials for the agent (needs re-enrollment), signature invalid
+		// (rotated secret / wrong gateway+DB behind the FQDN), expired, or revoked.
+		if err != nil {
+			logger.Warning("[AUTH] per-agent JWT rejected: %v", err)
+		} else {
+			logger.Warning("[AUTH] per-agent JWT rejected: token did not resolve to an agent_id")
+		}
 	}
 
 	// SECURITY (P0-2): the legacy "agent-token-" prefix bypass was REMOVED. It accepted
