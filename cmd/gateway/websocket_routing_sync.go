@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -119,128 +118,6 @@ func (g *Gateway) storeRoutingSyncStatus(agentID string, success bool, appliedCo
 	g.broadcastRouteStatusUpdate(agentID, status, appliedCount, removedCount)
 }
 
-// triggerRoutingResync manually triggers routing sync for specific agent
-// This can be called from API endpoints when routes are modified
-func (g *Gateway) triggerRoutingResync(agentID string) error {
-	// Find agent connection
-	g.agentsMutex.RLock()
-	agent, exists := g.agents[agentID]
-	g.agentsMutex.RUnlock()
-
-	if !exists {
-		return ErrAgentNotFound
-	}
-
-	// Send routing sync
-	logger.Info("Manual routing resync triggered for agent %s", agentID)
-	go g.sendRoutingSyncToAgent(agent)
-
-	return nil
-}
-
-// broadcastRoutingResyncToGroup triggers routing sync for all agents in agent group
-// Called when route assignment is created/modified/deleted for an agent group
-func (g *Gateway) broadcastRoutingResyncToGroup(groupID string) error {
-	// Query all agents in group
-	if g.connectionPool == nil || g.connectionPool.GetDB() == nil {
-		logger.Error("Cannot broadcast routing resync - database not available")
-		return fmt.Errorf("database not available")
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	rows, err := repository.NewRouteDiscoverySQL(g.connectionPool.GetDB()).ListAgentsInGroupRows(ctx, groupID)
-	if err != nil {
-		logger.Error("Failed to query agents in group %s: %v", groupID, err)
-		return err
-	}
-	defer func() {
-		if err := rows.Close(); err != nil {
-			logger.Warning("Failed to close rows: %v", err)
-		}
-	}()
-
-	agentIDs := []string{}
-	for rows.Next() {
-		var agentID string
-		if err := rows.Scan(&agentID); err != nil {
-			logger.Warning("Failed to scan agent ID: %v", err)
-			continue
-		}
-		agentIDs = append(agentIDs, agentID)
-	}
-
-	// Trigger routing sync for each connected agent
-	successCount := 0
-	for _, agentID := range agentIDs {
-		if err := g.triggerRoutingResync(agentID); err != nil {
-			logger.Warning("Failed to trigger routing resync for agent %s: %v", agentID, err)
-		} else {
-			successCount++
-		}
-	}
-
-	logger.Info("Broadcast routing resync to group %s: %d/%d agents synced", groupID, successCount, len(agentIDs))
-	return nil
-}
-
-// scheduledRoutingSyncCheck performs periodic routing sync health check
-// This detects agents that haven't received routing updates for extended period
-func (g *Gateway) scheduledRoutingSyncCheck() {
-	ticker := time.NewTicker(5 * time.Minute)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ticker.C:
-			g.performRoutingSyncHealthCheck()
-		case <-g.shutdownCh:
-			logger.Info("Scheduled routing sync check stopped")
-			return
-		}
-	}
-}
-
-// performRoutingSyncHealthCheck checks for agents with stale routing sync
-func (g *Gateway) performRoutingSyncHealthCheck() {
-	if g.connectionPool == nil || g.connectionPool.GetDB() == nil {
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
-	// Find agents that haven't synced routes in 30 minutes
-	rows, err := repository.NewRouteDiscoverySQL(g.connectionPool.GetDB()).ListStaleRoutingSyncAgentsRows(ctx)
-	if err != nil {
-		logger.Warning("Failed to query stale routing sync agents: %v", err)
-		return
-	}
-	defer func() {
-		if err := rows.Close(); err != nil {
-			logger.Warning("Failed to close rows: %v", err)
-		}
-	}()
-
-	staleCount := 0
-	for rows.Next() {
-		var agentID string
-		if err := rows.Scan(&agentID); err != nil {
-			continue
-		}
-
-		// Trigger resync for stale agent
-		if err := g.triggerRoutingResync(agentID); err == nil {
-			staleCount++
-		}
-	}
-
-	if staleCount > 0 {
-		logger.Info("Routing sync health check: triggered resync for %d stale agents", staleCount)
-	}
-}
-
 // broadcastRouteStatusUpdate logs route status changes for real-time monitoring
 // TODO: Integrate with WebSocket broadcaster when available
 func (g *Gateway) broadcastRouteStatusUpdate(agentID string, status string, routesApplied int, routesRemoved int) {
@@ -257,23 +134,4 @@ func (g *Gateway) broadcastRouteStatusUpdate(agentID string, status string, rout
 	//     "timestamp":      time.Now().Unix(),
 	// }
 	// g.wsBroadcaster.BroadcastToAll(statusUpdate)
-}
-
-// broadcastRouteAssignmentChange logs route assignment changes for audit trail
-// TODO: Integrate with WebSocket broadcaster when available
-func (g *Gateway) broadcastRouteAssignmentChange(changeType string, assignmentID string, templateID string, targetType string, targetID string) {
-	logger.Info("Route assignment change: %s for assignment %s (template: %s, target: %s/%s)",
-		changeType, assignmentID, templateID, targetType, targetID)
-
-	// TODO: Broadcast to WebSocket clients:
-	// changeNotification := map[string]interface{}{
-	//     "type":          "route_assignment_change",
-	//     "change_type":   changeType,
-	//     "assignment_id": assignmentID,
-	//     "template_id":   templateID,
-	//     "target_type":   targetType,
-	//     "target_id":     targetID,
-	//     "timestamp":     time.Now().Unix(),
-	// }
-	// g.wsBroadcaster.BroadcastToAll(changeNotification)
 }

@@ -246,55 +246,6 @@ func (w *WebSocketAgent) pingWithSize(target MTUDiscoveryTarget, payloadSize int
 	return true
 }
 
-// handleReadWireGuardPresharedKeys reads PSKs from running WireGuard interfaces
-func (w *WebSocketAgent) handleReadWireGuardPresharedKeys(msg GatewayMessage) {
-	iface, _ := msg.Data["args"].(map[string]interface{})
-	if iface == nil {
-		iface = msg.Data
-	}
-	interfaceName, _ := iface["interface"].(string)
-	if interfaceName == "" {
-		if args, ok := msg.Data["args"].(map[string]interface{}); ok {
-			interfaceName, _ = args["interface"].(string)
-		}
-	}
-
-	logger.Info("Reading PSKs from interface %s", interfaceName)
-
-	// Variant-aware: tries wg first, falls back to awg for AmneziaWG interfaces.
-	output, err := wgShowInterface("", interfaceName, "preshared-keys")
-	if err != nil {
-		logger.Error("Failed to read PSKs from %s: %v", interfaceName, err)
-		_ = w.sendMessage(GatewayMessage{
-			Type:      "response",
-			RequestID: msg.RequestID,
-			Data: map[string]interface{}{
-				"success": false,
-				"error":   fmt.Sprintf("wg show failed: %v", err),
-			},
-		})
-		return
-	}
-
-	pskMap := make(map[string]interface{})
-	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
-		parts := strings.SplitN(line, "\t", 2)
-		if len(parts) == 2 && parts[1] != "(none)" && parts[1] != "" {
-			pskMap[parts[0]] = strings.TrimSpace(parts[1])
-		}
-	}
-
-	logger.Info("Read %d PSKs from %s", len(pskMap), interfaceName)
-	_ = w.sendMessage(GatewayMessage{
-		Type:      "response",
-		RequestID: msg.RequestID,
-		Data: map[string]interface{}{
-			"success":        true,
-			"preshared_keys": pskMap,
-		},
-	})
-}
-
 // readWireGuardPresharedKeysCommand reads PSKs via command dispatch (returns CommandResult)
 func (w *WebSocketAgent) readWireGuardPresharedKeysCommand(args map[string]interface{}) *CommandResult {
 	interfaceName, _ := args["interface"].(string)
@@ -401,7 +352,6 @@ func (w *WebSocketAgent) updateInterfaceMTU(args map[string]interface{}) *Comman
 			finalLines = append(finalLines, line)
 			if strings.TrimSpace(line) == "[Interface]" {
 				finalLines = append(finalLines, fmt.Sprintf("MTU = %d", mtu))
-				mtuWritten = true
 			}
 		}
 		newLines = finalLines

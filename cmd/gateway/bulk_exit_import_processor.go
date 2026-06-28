@@ -212,9 +212,3 @@ func (g *Gateway) finishBulkJob(jobID int64, status, errMsg string) {
 
 // bulkActivateTimeout bounds a single per-interface namespace activation.
 const bulkActivateTimeout = 120 * time.Second
-
-// newBulkActivateContext returns a context bounded by bulkActivateTimeout for a
-// single interface activation.
-func newBulkActivateContext() (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), bulkActivateTimeout)
-}

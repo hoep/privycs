@@ -59,7 +59,7 @@ func authedReq(method, target string, body []byte, userID string) *http.Request 
 		r = httptest.NewRequest(method, target, nil)
 	}
 	claims := &JWTClaims{UserID: userID, Email: "u@example.com", Role: "user"}
-	ctx := context.WithValue(r.Context(), "user_claims", claims) //nolint:staticcheck
+	ctx := context.WithValue(r.Context(), ctxKeyUserClaims, claims) //nolint:staticcheck
 	return r.WithContext(ctx)
 }
 

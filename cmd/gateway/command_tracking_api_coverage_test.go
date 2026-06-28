@@ -60,8 +60,8 @@ func cmdTrkCovGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 
 // cmdTrkCovUserCtx attaches user_id/username so getUserFromContext succeeds.
 func cmdTrkCovUserCtx(r *http.Request) *http.Request {
-	ctx := context.WithValue(r.Context(), "user_id", "u-1")
-	ctx = context.WithValue(ctx, "username", "admin")
+	ctx := context.WithValue(r.Context(), ctxKeyUserID, "u-1")
+	ctx = context.WithValue(ctx, ctxKeyUsername, "admin")
 	return r.WithContext(ctx)
 }
 

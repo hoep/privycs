@@ -161,79 +161,6 @@ func (uc *ImportOverlayProviderUseCase) extractProviderFromParsed(
 	return provider, nil
 }
 
-// importConfiguration uses ConfigImportService to parse and validate config
-func (uc *ImportOverlayProviderUseCase) importConfiguration(
-	ctx context.Context,
-	req *ImportRequest,
-) (*services.ImportConfigResult, error) {
-	importReq := &services.ImportConfigRequest{
-		InterfaceID:  0, // 0 = No interface binding for global provider pool
-		ImportType:   entities.ImportOverlayProvider,
-		ConfigFile:   req.ConfigFile,
-		ProviderName: &req.ProviderName,
-		CountryCode:  req.CountryCode,
-		ImportedBy:   req.ImportedBy,
-	}
-
-	return uc.configImportService.ImportConfig(ctx, importReq)
-}
-
-// extractProvider creates OverlayProvider entity from parsed config
-func (uc *ImportOverlayProviderUseCase) extractProvider(
-	req *ImportRequest,
-	parsedConfig *config.ParsedConfig,
-) (*entities.OverlayProvider, error) {
-	// Validate interface configuration
-	if parsedConfig.InterfaceSection == nil {
-		return nil, fmt.Errorf("no interface configuration found in config file")
-	}
-	iface := parsedConfig.InterfaceSection
-
-	if iface.PrivateKey == "" {
-		return nil, fmt.Errorf("interface missing PrivateKey")
-	}
-	if len(iface.Address) == 0 {
-		return nil, fmt.Errorf("interface missing Address")
-	}
-
-	// Validate peer configuration
-	if len(parsedConfig.Peers) == 0 {
-		return nil, fmt.Errorf("no peer configuration found in config file")
-	}
-
-	peer := parsedConfig.Peers[0]
-	if peer.Endpoint == "" {
-		return nil, fmt.Errorf("peer missing endpoint configuration")
-	}
-	if peer.PublicKey == "" {
-		return nil, fmt.Errorf("peer missing PublicKey")
-	}
-
-	// Generate interface name from provider name
-	interfaceName := generateInterfaceName(req.ProviderName, req.CountryCode)
-
-	// Create provider entity (complete routing interface)
-	provider, err := entities.NewOverlayProvider(
-		req.ProviderName,
-		interfaceName,
-		iface.PrivateKey,
-		iface.Address[0], // First address
-		peer.PublicKey,
-		peer.Endpoint,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("create provider entity failed: %w", err)
-	}
-
-	// Set imported_by if provided
-	provider.ImportedBy = req.ImportedBy
-
-	// Set optional fields
-	uc.setOptionalFields(provider, req, iface, &peer)
-
-	return provider, nil
-}
-
 // generateInterfaceName creates interface name from provider and country
 func generateInterfaceName(providerName string, countryCode *string) string {
 	// Clean provider name: lowercase, replace spaces with hyphens
@@ -304,34 +231,4 @@ func (uc *ImportOverlayProviderUseCase) setOptionalFields(
 
 	configSource := "imported"
 	provider.ConfigSource = &configSource
-}
-
-// finalizeImport links provider and marks import as success/partial
-func (uc *ImportOverlayProviderUseCase) finalizeImport(
-	ctx context.Context,
-	importResult *services.ImportConfigResult,
-	providerID uuid.UUID,
-) error {
-	// Link provider to import
-	importResult.ConfigImport.CreatedProviderID = &providerID
-
-	// Mark as success or partial based on warnings
-	if importResult.ConfigImport.HasWarnings() {
-		importResult.ConfigImport.MarkAsPartial()
-	} else {
-		importResult.ConfigImport.MarkAsSuccess()
-	}
-
-	// Update import record
-	return uc.importRepository.Update(ctx, importResult.ConfigImport)
-}
-
-// markImportFailed marks the import as failed with error message
-func (uc *ImportOverlayProviderUseCase) markImportFailed(
-	ctx context.Context,
-	importID uuid.UUID,
-	err error,
-) {
-	errorMsg := err.Error()
-	_ = uc.importRepository.UpdateStatus(ctx, importID, entities.ImportFailed, &errorMsg)
 }

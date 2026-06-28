@@ -122,7 +122,7 @@ func (g *Gateway) HandleGenerateTURNCredential(w http.ResponseWriter, r *http.Re
 	}
 
 	// Extract user ID from JWT context
-	userID, _ := r.Context().Value("user_id").(string)
+	userID, _ := r.Context().Value(ctxKeyUserID).(string)
 	if userID == "" {
 		userID = "anonymous"
 	}

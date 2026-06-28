@@ -263,7 +263,7 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 // ValidatePassword validates a password against security requirements
 func (api *SecurityRotationAPI) ValidatePassword(w http.ResponseWriter, r *http.Request) {
 	// Get user claims from context
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok {
 		logger.Error("No user claims found in context")
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
@@ -298,7 +298,7 @@ func (api *SecurityRotationAPI) ValidatePassword(w http.ResponseWriter, r *http.
 // GeneratePassword generates a secure random password
 func (api *SecurityRotationAPI) GeneratePassword(w http.ResponseWriter, r *http.Request) {
 	// Get user claims from context
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok {
 		logger.Error("No user claims found in context")
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)

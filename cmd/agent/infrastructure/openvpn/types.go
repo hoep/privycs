@@ -259,8 +259,6 @@ type ManagementClient struct {
 	Address  string
 	Port     int
 	Password string
-	conn     interface{} // net.Conn when connected
-	mu       sync.Mutex
 }
 
 // ManagementCommand represents a command to send to management interface

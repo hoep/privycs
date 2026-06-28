@@ -193,7 +193,7 @@ func (t *TCPTunnelServer) handleConnection(tcpConn net.Conn) {
 			}
 
 			length := binary.BigEndian.Uint16(buf[:2])
-			if length == 0 || length > 65535 {
+			if length == 0 {
 				logger.Warning("TCP tunnel: invalid frame length %d from %s", length, clientAddr)
 				return
 			}
@@ -349,10 +349,6 @@ func (w *WebSocketAgent) handleTCPTunnelConfigSync(msg GatewayMessage) {
 	if enabled {
 		// Determine WireGuard port to forward to (default 51820)
 		wgPort := 51820
-		if w.runtimeConfig != nil {
-			w.runtimeConfigMutex.RLock()
-			w.runtimeConfigMutex.RUnlock()
-		}
 
 		if w.tcpTunnelServer != nil && w.tcpTunnelServer.IsRunning() {
 			// Already running - stop and restart with new config

@@ -313,9 +313,6 @@ func (c *MetricsClient) readPump() {
 	for {
 		_, message, err := c.conn.ReadMessage()
 		if err != nil {
-			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
-				// logger.Error("WebSocket error: %v", err)
-			}
 			break
 		}
 

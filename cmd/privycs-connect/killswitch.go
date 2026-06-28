@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os/exec"
 	"runtime"
-	"strings"
 	"sync"
 )
 
@@ -213,14 +212,6 @@ func saveKillSwitchConfig(enabled bool) {
 		val = "1"
 	}
 	_ = writeFile(statePath("killswitch"), []byte(val))
-}
-
-func loadKillSwitchConfig() bool {
-	data, err := readFile(statePath("killswitch"))
-	if err != nil {
-		return false
-	}
-	return strings.TrimSpace(string(data)) == "1"
 }
 
 // writeFileRoot writes a file requiring root permissions

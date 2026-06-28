@@ -313,24 +313,6 @@ func (r *CrowdSecReporter) reportAlert(alert map[string]interface{}) {
 	logger.Info("CrowdSec Reporter: Alert sent successfully via WebSocket")
 }
 
-// reportDecision reports a CrowdSec decision to gateway
-func (r *CrowdSecReporter) reportDecision(decision map[string]interface{}) {
-	// Send decision to gateway via WebSocket
-	msg := GatewayMessage{
-		Type:      "crowdsec_decision",
-		AgentID:   r.agentID,
-		Timestamp: time.Now(),
-		Data:      decision,
-	}
-
-	if err := r.agent.SendMessage(msg); err != nil {
-		logger.Error("CrowdSec Reporter: Failed to send decision via WebSocket: %v", err)
-		return
-	}
-
-	logger.Info("CrowdSec Reporter: Decision sent successfully via WebSocket")
-}
-
 // reportRecentAlerts collects recent CrowdSec alerts and reports them to gateway
 func (r *CrowdSecReporter) reportRecentAlerts() {
 	if !isCrowdSecInstalled() {

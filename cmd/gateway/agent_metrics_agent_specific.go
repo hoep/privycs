@@ -82,9 +82,7 @@ func (h *AgentMetricsAPIHandler) handleAgentSystemHistory(w http.ResponseWriter,
 		return
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var metrics []SystemMetricPoint
@@ -183,9 +181,7 @@ func (h *AgentMetricsAPIHandler) handleAgentNetworkHistory(w http.ResponseWriter
 		return
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var metrics []NetworkMetricPoint

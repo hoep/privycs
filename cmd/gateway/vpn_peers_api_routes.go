@@ -43,7 +43,7 @@ func (h *NetworkAccessAPIHandler) CreateVPNPeer(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	authenticatedUserID := r.Context().Value("user_id")
+	authenticatedUserID := r.Context().Value(ctxKeyUserID)
 	var createdBy *string
 	if authenticatedUserID != nil {
 		userIDStr := authenticatedUserID.(string)

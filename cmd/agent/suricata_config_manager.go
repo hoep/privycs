@@ -256,7 +256,7 @@ func addYAMLSection(lines []string, keyParts []string, value string) (string, er
 
 	// Append with blank line separator
 	lines = append(lines, "")
-	lines = append(lines, fmt.Sprintf("# Privycs Auto-Ban Configuration (auto-generated)"))
+	lines = append(lines, "# Privycs Auto-Ban Configuration (auto-generated)")
 	lines = append(lines, newSection...)
 
 	return strings.Join(lines, "\n"), nil

@@ -24,9 +24,7 @@ func (g *Gateway) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() {
-		if err := conn.Close(); err != nil {
-			// Failed to close conn
-		}
+		_ = conn.Close()
 	}()
 
 	agent := NewAgentConnection(conn, r.RemoteAddr)
@@ -94,7 +92,6 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 		// Check if agent was active in the last 30 seconds
 		if time.Since(agent.LastHeartbeat) > 30*time.Second {
 			g.UnregisterAgent(agent.ID)
-		} else {
 		}
 		agent.Close()
 	}()

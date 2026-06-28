@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"runtime/debug"
-	"sync"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -15,7 +14,6 @@ import (
 type AggregationWorker struct {
 	gateway  *Gateway
 	stopChan chan struct{}
-	mu       sync.RWMutex
 }
 
 // NewAggregationWorker creates a new aggregation worker.

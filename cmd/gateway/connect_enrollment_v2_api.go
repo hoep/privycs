@@ -368,7 +368,7 @@ func (g *Gateway) HandleConnectEnrollQR(w http.ResponseWriter, r *http.Request) 
 	}
 
 	var createdBy *string
-	if userID, ok := r.Context().Value("user_id").(string); ok && userID != "" {
+	if userID, ok := r.Context().Value(ctxKeyUserID).(string); ok && userID != "" {
 		createdBy = &userID
 	}
 
@@ -453,7 +453,7 @@ func (g *Gateway) HandleConnectGetGateways(w http.ResponseWriter, r *http.Reques
 		_, err := g.ValidateConnectClientJWT(ctx, tokenStr)
 		if err != nil {
 			// Try standard auth - if middleware already validated, proceed
-			if _, ok := r.Context().Value("user_id").(string); !ok {
+			if _, ok := r.Context().Value(ctxKeyUserID).(string); !ok {
 				respondWithError(w, http.StatusUnauthorized, "invalid authorization", nil)
 				return
 			}

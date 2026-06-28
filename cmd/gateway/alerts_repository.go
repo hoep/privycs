@@ -178,9 +178,7 @@ func (r *AlertsRepository) GetActiveAlerts(ctx context.Context) ([]*SystemAlert,
 		return nil, fmt.Errorf("failed to get active alerts: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var alerts []*SystemAlert
@@ -249,9 +247,7 @@ func (r *AlertsRepository) GetAlertHistory(ctx context.Context, hours int, categ
 		return nil, fmt.Errorf("failed to get alert history: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var alerts []*SystemAlert

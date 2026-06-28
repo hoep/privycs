@@ -183,7 +183,7 @@ func (g *Gateway) calculateFrontendMetrics(performance, traffic map[string]inter
 				}
 			}
 
-			if latenciesMap != nil && len(latenciesMap) > 0 {
+			if len(latenciesMap) > 0 {
 				// Calculate average from individual peer latencies
 				totalLatency := float64(0)
 				peerCount := 0

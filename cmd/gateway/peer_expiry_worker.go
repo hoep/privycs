@@ -4,11 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 // PeerExpiryWorker periodically checks for expired peers and deactivates them.
@@ -205,7 +206,7 @@ func (w *PeerExpiryWorker) sendExpiryNotification(protocol string, peerID int, p
 		Type:     "peer_expired",
 		Severity: "warning",
 		Category: "vpn",
-		Title:    fmt.Sprintf("%s Access Expired", strings.Title(protocol)),
+		Title:    fmt.Sprintf("%s Access Expired", cases.Title(language.Und, cases.NoLower).String(protocol)),
 		Message:  fmt.Sprintf("%s on %s has been disconnected (access duration ended)", peerName, interfaceName),
 		Source:   "peer_expiry_worker",
 		SourceID: fmt.Sprintf("%s:%d", protocol, peerID),

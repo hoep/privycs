@@ -153,9 +153,3 @@ func checkResourceHealthDetailed(res *repository.WebAccessResource) (status stri
 	}
 	return "unhealthy", responseMs, fmt.Sprintf("HTTP %d", resp.StatusCode)
 }
-
-// checkResourceHealth is a simplified version for manual trigger (backwards compat)
-func checkResourceHealth(res *repository.WebAccessResource) string {
-	status, _, _ := checkResourceHealthDetailed(res)
-	return status
-}

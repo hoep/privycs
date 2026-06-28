@@ -252,7 +252,7 @@ func TestOvihLogControlEvent_InsertsRow(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
 	req := httptest.NewRequest(http.MethodPost, "/x", nil)
-	ctx := context.WithValue(req.Context(), "user_email", "admin@example.com")
+	ctx := context.WithValue(req.Context(), ctxKeyUserEmail, "admin@example.com")
 	req = req.WithContext(ctx)
 
 	g.logOpenVPNControlEvent("agent-1", "tun0", "start", req, true, "")

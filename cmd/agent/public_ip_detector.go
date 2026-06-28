@@ -118,9 +118,7 @@ func (d *PublicIPDetector) fetchIP(serviceURL string, network string) (string, e
 		return "", err
 	}
 	defer func() {
-		if err := resp.Body.Close(); err != nil {
-			// Failed to close response body
-		}
+		_ = resp.Body.Close()
 	}()
 
 	if resp.StatusCode != http.StatusOK {

@@ -489,7 +489,6 @@ func getPeerStatsAdaptive(ctx context.Context, db *sql.DB, startTime time.Time, 
 			ovnWhere += fmt.Sprintf(" AND oi.interface_name = $%d", argIdx)
 			ipsWhere += fmt.Sprintf(" AND ii.interface_name = $%d", argIdx)
 			args = append(args, interfaceName)
-			argIdx++
 		}
 
 		query = `

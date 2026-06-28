@@ -44,7 +44,7 @@ func (m *WireGuardMonitor) parseConfigFile(filePath string) (*Interface, error) 
 		}
 		if line == "[Peer]" {
 			inPeerSection = true
-			currentPeer = m.finalizeCurrentPeer(iface, currentPeer)
+			m.finalizeCurrentPeer(iface, currentPeer)
 			currentPeer = &Peer{AllowedIPs: []string{}}
 			continue
 		}

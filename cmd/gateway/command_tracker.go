@@ -362,14 +362,6 @@ func (ct *CommandTracker) updateCommandInDB(ctx context.Context, cmd *Command) e
 	)
 }
 
-// marshalNullableJSON marshals a map to JSON, returning nil for nil maps, {} for empty maps
-func marshalNullableJSON(data map[string]interface{}) ([]byte, error) {
-	if data == nil {
-		return nil, nil
-	}
-	return json.Marshal(data)
-}
-
 // toNullString converts a map to sql.NullString for JSONB columns
 func toNullJSONString(data map[string]interface{}) sql.NullString {
 	if data == nil {

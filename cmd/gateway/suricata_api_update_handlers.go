@@ -105,9 +105,7 @@ func (g *Gateway) HandlePerformUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() {
-		if err := r.Body.Close(); err != nil {
-			// Failed to close response body
-		}
+		_ = r.Body.Close()
 	}()
 
 	if req.AgentID == "" {
@@ -178,9 +176,7 @@ func (g *Gateway) HandleUpdateRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() {
-		if err := r.Body.Close(); err != nil {
-			// Failed to close response body
-		}
+		_ = r.Body.Close()
 	}()
 
 	if req.AgentID == "" {

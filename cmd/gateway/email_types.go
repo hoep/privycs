@@ -8,7 +8,6 @@ import (
 type EmailService struct {
 	connectionPool *ConnectionPoolManager
 	config         *EmailConfig
-	defaultSMTP    *SMTPConfiguration
 }
 
 // EmailConfig contains email service configuration

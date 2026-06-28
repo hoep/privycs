@@ -282,18 +282,6 @@ func (w *WebSocketAgent) setupVethRoutingByID(namespace string, peerID int, subn
 	return nil
 }
 
-// hashPeerName generates a simple hash from peer name for subnet index
-func hashPeerName(name string) int {
-	hash := 0
-	for _, c := range name {
-		hash = hash*31 + int(c)
-	}
-	if hash < 0 {
-		hash = -hash
-	}
-	return hash
-}
-
 // ============================================================================
 // WIREGUARD IN NAMESPACE
 // ============================================================================

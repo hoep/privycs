@@ -38,7 +38,7 @@ func nacovServe(method, path, body string, handler http.HandlerFunc, pattern str
 	router.HandleFunc(pattern, handler).Methods(method)
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	if userID != "" {
-		req = req.WithContext(context.WithValue(req.Context(), "user_id", userID))
+		req = req.WithContext(context.WithValue(req.Context(), ctxKeyUserID, userID))
 	}
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)

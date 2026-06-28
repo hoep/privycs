@@ -251,7 +251,7 @@ func TestFinishPasskeyRegistration(t *testing.T) {
 					UserID: "user123",
 					Email:  "user@example.com",
 				}
-				ctx := context.WithValue(r.Context(), "user_claims", claims)
+				ctx := context.WithValue(r.Context(), ctxKeyUserClaims, claims)
 				return r.WithContext(ctx)
 			},
 			requestBody: map[string]interface{}{
@@ -271,7 +271,7 @@ func TestFinishPasskeyRegistration(t *testing.T) {
 					UserID: "user123",
 					Email:  "user@example.com",
 				}
-				ctx := context.WithValue(r.Context(), "user_claims", claims)
+				ctx := context.WithValue(r.Context(), ctxKeyUserClaims, claims)
 				return r.WithContext(ctx)
 			},
 			requestBody: map[string]interface{}{
@@ -291,7 +291,7 @@ func TestFinishPasskeyRegistration(t *testing.T) {
 					UserID: "user123",
 					Email:  "user@example.com",
 				}
-				ctx := context.WithValue(r.Context(), "user_claims", claims)
+				ctx := context.WithValue(r.Context(), ctxKeyUserClaims, claims)
 				return r.WithContext(ctx)
 			},
 			requestBody: nil,
@@ -581,7 +581,7 @@ func TestDeletePasskey(t *testing.T) {
 					UserID: "user123",
 					Email:  "user@example.com",
 				}
-				ctx := context.WithValue(r.Context(), "user_claims", claims)
+				ctx := context.WithValue(r.Context(), ctxKeyUserClaims, claims)
 				return r.WithContext(ctx)
 			},
 			passkeyID: "",

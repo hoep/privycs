@@ -292,46 +292,6 @@ func (w *WebSocketAgent) crowdsecUnblockIP(args map[string]interface{}) *Command
 	}
 }
 
-// getCrowdSecDecisions retrieves current CrowdSec decisions
-func getCrowdSecDecisions() ([]map[string]interface{}, error) {
-	// Execute: cscli decisions list -o json
-	cmd := execCommand("cscli", "decisions", "list", "-o", "json")
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get decisions: %v - %s", err, string(output))
-	}
-
-	// Parse JSON output
-	// CrowdSec returns array of decision objects
-	// For now, return raw output - can be parsed in reporter if needed
-	decisions := []map[string]interface{}{
-		{
-			"raw_output": string(output),
-		},
-	}
-
-	return decisions, nil
-}
-
-// getCrowdSecAlerts retrieves recent CrowdSec alerts
-func getCrowdSecAlerts() ([]map[string]interface{}, error) {
-	// Execute: cscli alerts list -o json
-	cmd := execCommand("cscli", "alerts", "list", "-o", "json")
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get alerts: %v - %s", err, string(output))
-	}
-
-	// Parse JSON output
-	alerts := []map[string]interface{}{
-		{
-			"raw_output": string(output),
-		},
-	}
-
-	return alerts, nil
-}
-
 // getIPSetSize gets the size of CrowdSec ipsets
 func getIPSetSize(ipsetName string) int {
 	cmd := execCommand("ipset", "list", ipsetName)

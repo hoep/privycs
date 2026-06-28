@@ -195,10 +195,3 @@ func isSuricataRulesetStale() bool {
 	}
 	return time.Since(time.Unix(modTime, 0)) > 24*time.Hour
 }
-
-// getCachedUpdatesSummary returns the cached summary (for immediate access)
-func getCachedUpdatesSummary() *UpdatesSummary {
-	updatesSummaryCache.RLock()
-	defer updatesSummaryCache.RUnlock()
-	return updatesSummaryCache.summary
-}

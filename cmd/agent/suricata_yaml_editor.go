@@ -178,15 +178,12 @@ func ApplyTuningToYAML(content string, params SuricataTuningParams) (string, boo
 	if state == stateInEth0 {
 		if !insertedThreads {
 			fmt.Fprintf(&out, "%sthreads: %d\n", eth0Indent, params.Threads)
-			insertedThreads = true
 		}
 		if !insertedRing {
 			fmt.Fprintf(&out, "%sring-size: %d\n", eth0Indent, params.RingSize)
-			insertedRing = true
 		}
 		if !insertedBlock {
 			fmt.Fprintf(&out, "%sblock-size: %d\n", eth0Indent, params.BlockSize)
-			insertedBlock = true
 		}
 	}
 

@@ -26,32 +26,29 @@ func (g *Gateway) ExpireDecisionsPeriodically() {
 	ticker := time.NewTicker(5 * time.Minute)
 	defer ticker.Stop()
 
-	for {
-		select {
-		case <-ticker.C:
-			// Get decisions that will be expired (before expiring them)
-			repo := NewCrowdSecRepository(g.dbManager.GetDB)
-			expiredDecisions, err := repo.GetExpiredDecisions(context.Background())
-			if err != nil {
-				logger.Error("Failed to get expired decisions: %v", err)
-			}
+	for range ticker.C {
+		// Get decisions that will be expired (before expiring them)
+		repo := NewCrowdSecRepository(g.dbManager.GetDB)
+		expiredDecisions, err := repo.GetExpiredDecisions(context.Background())
+		if err != nil {
+			logger.Error("Failed to get expired decisions: %v", err)
+		}
 
-			// Expire the decisions
-			if err := repo.ExpireDecisions(context.Background()); err != nil {
-				logger.Error("Failed to expire CrowdSec decisions: %v", err)
-			} else {
-				logger.Debug("CrowdSec decisions expiration check completed")
+		// Expire the decisions
+		if err := repo.ExpireDecisions(context.Background()); err != nil {
+			logger.Error("Failed to expire CrowdSec decisions: %v", err)
+		} else {
+			logger.Debug("CrowdSec decisions expiration check completed")
 
-				// Broadcast expired bans to frontend clients
-				if expiredDecisions != nil && len(expiredDecisions) > 0 {
-					for _, decision := range expiredDecisions {
-						g.broadcastSecurityBanExpired(&decision)
-					}
-					logger.Info("Broadcast %d expired ban(s) to frontend clients", len(expiredDecisions))
-
-					// Update total active bans count for Security badge
-					g.broadcastActiveBansCount()
+			// Broadcast expired bans to frontend clients
+			if len(expiredDecisions) > 0 {
+				for _, decision := range expiredDecisions {
+					g.broadcastSecurityBanExpired(&decision)
 				}
+				logger.Info("Broadcast %d expired ban(s) to frontend clients", len(expiredDecisions))
+
+				// Update total active bans count for Security badge
+				g.broadcastActiveBansCount()
 			}
 		}
 	}
@@ -221,9 +218,7 @@ func (g *Gateway) broadcastSecurityAlertCountNow() {
 		return
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	totalAlerts := 0

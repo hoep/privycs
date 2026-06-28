@@ -58,7 +58,7 @@ func tvDecodeBody(t *testing.T, w *httptest.ResponseRecorder) map[string]interfa
 
 // withClaims injects authenticated JWT claims the way the auth middleware would.
 func withClaims(r *http.Request, claims *JWTClaims) *http.Request {
-	ctx := context.WithValue(r.Context(), "user_claims", claims)
+	ctx := context.WithValue(r.Context(), ctxKeyUserClaims, claims)
 	return r.WithContext(ctx)
 }
 

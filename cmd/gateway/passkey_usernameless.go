@@ -202,32 +202,6 @@ func (ps *PasskeyService) FinishUsernamelessLoginWithCredential(ctx context.Cont
 	return user, nil
 }
 
-// storeUsernamelessSession stores a usernameless session in memory
-func (ps *PasskeyService) storeUsernamelessSession(sessionID string, options *protocol.PublicKeyCredentialRequestOptions) error {
-	usernamelessSessions[sessionID] = options
-	return nil
-}
-
-// getUsernamelessSession retrieves a usernameless session from memory
-func (ps *PasskeyService) getUsernamelessSession(sessionID string) (*protocol.PublicKeyCredentialRequestOptions, error) {
-	options, exists := usernamelessSessions[sessionID]
-	if !exists {
-		return nil, fmt.Errorf("usernameless session not found")
-	}
-	return options, nil
-}
-
-// deleteUsernamelessSession removes a usernameless session from memory
-func (ps *PasskeyService) deleteUsernamelessSession(sessionID string) {
-	delete(usernamelessSessions, sessionID)
-}
-
-// storeUsernamelessSessionData stores usernameless session data in login sessions
-func (ps *PasskeyService) storeUsernamelessSessionData(sessionID string, session *webauthn.SessionData) error {
-	loginSessions[sessionID] = session
-	return nil
-}
-
 // getUsernamelessSessionData retrieves usernameless session data from login sessions
 func (ps *PasskeyService) getUsernamelessSessionData(sessionID string) (*webauthn.SessionData, error) {
 	session, exists := loginSessions[sessionID]

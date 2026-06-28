@@ -1,7 +1,6 @@
 package vpn
 
 import (
-	"context"
 	"os"
 	"os/exec"
 )
@@ -16,11 +15,4 @@ func privCommand(name string, args ...string) *exec.Cmd {
 		return exec.Command(name, args...) // #nosec G204 -- internal command + validated args
 	}
 	return exec.Command("sudo", append([]string{name}, args...)...) // #nosec G204
-}
-
-func privCommandContext(ctx context.Context, name string, args ...string) *exec.Cmd {
-	if os.Geteuid() == 0 {
-		return exec.CommandContext(ctx, name, args...) // #nosec G204
-	}
-	return exec.CommandContext(ctx, "sudo", append([]string{name}, args...)...) // #nosec G204
 }

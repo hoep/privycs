@@ -519,10 +519,8 @@ func (w *WebSocketAgent) sendAgentBackupStatus(status, message string, metadata 
 		"status":  status,
 		"message": message,
 	}
-	if metadata != nil {
-		for k, v := range metadata {
-			data[k] = v
-		}
+	for k, v := range metadata {
+		data[k] = v
 	}
 
 	_ = w.sendMessage(GatewayMessage{
@@ -539,10 +537,8 @@ func (w *WebSocketAgent) sendAgentBackupResponse(requestID, msgType string, succ
 		"success": success,
 		"message": message,
 	}
-	if data != nil {
-		for k, v := range data {
-			respData[k] = v
-		}
+	for k, v := range data {
+		respData[k] = v
 	}
 
 	_ = w.sendMessage(GatewayMessage{

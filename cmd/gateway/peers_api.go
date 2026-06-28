@@ -42,9 +42,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var peers []map[string]interface{}
@@ -471,7 +469,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get user info from context
-	userEmail := r.Context().Value("user_email")
+	userEmail := r.Context().Value(ctxKeyUserEmail)
 	if userEmail == nil {
 		userEmail = "unknown"
 	}

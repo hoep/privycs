@@ -308,10 +308,6 @@ func (h *SSLAPIHandler) DeployCertificate(w http.ResponseWriter, r *http.Request
 func (h *SSLAPIHandler) ExportCertificate(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	domain := vars["domain"]
-	format := r.URL.Query().Get("format")
-	if format == "" {
-		format = "pem"
-	}
 
 	// Get certificate path from config
 	config, err := loadPrivycsConfig()

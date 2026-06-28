@@ -24,9 +24,7 @@ func (h *SSLAPIHandler) GetHealthDashboard(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var dashboard []map[string]interface{}
@@ -106,9 +104,7 @@ func (h *SSLAPIHandler) GetHealthMetrics(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	metrics := []map[string]interface{}{}

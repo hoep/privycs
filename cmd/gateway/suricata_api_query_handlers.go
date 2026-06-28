@@ -88,7 +88,7 @@ func (g *Gateway) HandleGetAlerts(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Extract user claims from context
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		g.sendErrorResponse(w, requestID, http.StatusUnauthorized,
 			"UNAUTHORIZED", "Failed to extract user claims", "")
@@ -240,7 +240,7 @@ func (g *Gateway) HandleGetStatistics(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Extract user claims from context
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		g.sendErrorResponse(w, requestID, http.StatusUnauthorized,
 			"UNAUTHORIZED", "Failed to extract user claims", "")
@@ -345,7 +345,7 @@ func (g *Gateway) HandleGetAlertStatistics(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Extract user claims from context
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		g.sendErrorResponse(w, requestID, http.StatusUnauthorized,
 			"UNAUTHORIZED", "Failed to extract user claims", "")
@@ -447,9 +447,7 @@ func (g *Gateway) HandleInstallStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() {
-		if err := conn.Close(); err != nil {
-			// Failed to close conn
-		}
+		_ = conn.Close()
 	}()
 
 	logger.Info("[Suricata API] WebSocket connection established - User: %s, SessionID: %s",

@@ -47,9 +47,7 @@ func (h *SSLAPIHandler) GetEvents(w http.ResponseWriter, r *http.Request) {
 	}
 
 	query += " ORDER BY e.created_at DESC LIMIT $%d OFFSET $%d"
-	argCount++
 	args = append(args, limit)
-	argCount++
 	args = append(args, offset)
 
 	rows, err := h.getDB().QueryContext(r.Context(), query, args...)
@@ -59,9 +57,7 @@ func (h *SSLAPIHandler) GetEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	events := []map[string]interface{}{}

@@ -348,46 +348,6 @@ func (g *Gateway) enrichIPSecConnectionMtuWarnings(ctx context.Context, connecti
 	}
 }
 
-// enrichIPSecMtuWarnings adds mtu_warning to IPSec connection responses (map version)
-func (g *Gateway) enrichIPSecMtuWarnings(ctx context.Context, connections []map[string]interface{}) {
-	if g.mtuFragHandler == nil || len(connections) == 0 {
-		return
-	}
-	db := g.connectionPool.GetDB()
-	rows, err := repository.NewMTUSQL(db).ListIPSecOverlayClientIfaceInfoRows(ctx)
-	if err != nil {
-		return
-	}
-	defer rows.Close()
-
-	type ifInfo struct{ role, agentID string }
-	overlayIfaces := make(map[int]ifInfo)
-	for rows.Next() {
-		var id int
-		var role, agentID string
-		_ = rows.Scan(&id, &role, &agentID)
-		overlayIfaces[id] = ifInfo{role, agentID}
-	}
-
-	for i := range connections {
-		ifaceID, _ := connections[i]["interface_id"].(int)
-		info, ok := overlayIfaces[ifaceID]
-		if !ok {
-			continue
-		}
-		recommended := services.RecommendedMTUForProtocol("overlay_clients", "ipsec")
-		if stats := g.mtuFragHandler.GetFragStats(info.agentID); stats != nil {
-			if stats.IPFragFails > 0 {
-				severity := "critical"
-				connections[i]["mtu_warning"] = map[string]interface{}{
-					"severity": severity, "interface_mtu": 1420,
-					"recommended_mtu": recommended, "ip_frag_fails": stats.IPFragFails,
-				}
-			}
-		}
-	}
-}
-
 // handleGetFragmentationAnalytics returns fragmentation timeseries data for charts.
 // GET /api/v1/analytics/fragmentation?agent_id={id}&time_range=1h|1d|1w|1m
 func (g *Gateway) handleGetFragmentationAnalytics(w http.ResponseWriter, r *http.Request) {

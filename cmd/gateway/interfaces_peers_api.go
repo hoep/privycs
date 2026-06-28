@@ -684,34 +684,6 @@ func (g *Gateway) sendAddPeerCommand(ctx context.Context, agentID string, payloa
 	return nil
 }
 
-// waitForCommandCompletion waits for command to complete with success
-func (g *Gateway) waitForCommandCompletion(ctx context.Context, cmd *Command) error {
-	ticker := time.NewTicker(500 * time.Millisecond)
-	defer ticker.Stop()
-
-	timeout := time.After(30 * time.Second)
-
-	for {
-		select {
-		case <-timeout:
-			return fmt.Errorf("command timeout")
-		case <-ticker.C:
-			currentCmd, err := g.commandTracker.GetCommand(cmd.ID)
-			if err != nil {
-				return fmt.Errorf("failed to get command status: %w", err)
-			}
-			if currentCmd.State == CommandStateSuccess {
-				return nil
-			}
-			if currentCmd.State == CommandStateFailed || currentCmd.State == CommandStateTimedOut {
-				return fmt.Errorf("command failed with status: %s", currentCmd.State)
-			}
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
-}
-
 // rollbackPeerCreation deletes peer from DB if agent command failed
 func (g *Gateway) rollbackPeerCreation(ctx context.Context, peerID int) {
 	_, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).DeletePeer(ctx, peerID)

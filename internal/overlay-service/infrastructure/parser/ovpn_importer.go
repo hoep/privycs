@@ -399,11 +399,9 @@ func (i *Importer) CreateExitFromConfig(
 		return nil, err
 	}
 
-	// Set geo if available
+	// Set geo if available. Errors are non-fatal and intentionally ignored.
 	if result.CountryCode != "" {
-		if err := exit.SetGeoLocation(result.CountryCode, "", result.City, "", 0, 0); err != nil {
-			// Non-fatal, just log warning
-		}
+		_ = exit.SetGeoLocation(result.CountryCode, "", result.City, "", 0, 0)
 	}
 
 	// Set cipher/auth overrides if different from defaults

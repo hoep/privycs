@@ -45,9 +45,7 @@ func (h *SSLAPIHandler) GetDeploymentLogs(w http.ResponseWriter, r *http.Request
 	}
 
 	query += " ORDER BY created_at DESC LIMIT $%d OFFSET $%d"
-	argCount++
 	args = append(args, limit)
-	argCount++
 	args = append(args, offset)
 
 	rows, err := h.getDB().QueryContext(r.Context(), query, args...)
@@ -57,9 +55,7 @@ func (h *SSLAPIHandler) GetDeploymentLogs(w http.ResponseWriter, r *http.Request
 		return
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	logs := []map[string]interface{}{}
@@ -203,9 +199,7 @@ func (h *SSLAPIHandler) StreamDeploymentLogs(w http.ResponseWriter, r *http.Requ
 				fmt.Fprintf(w, "data: %s\n\n", data)
 				flusher.Flush()
 			}
-			if err := rows.Close(); err != nil {
-				// Failed to close rows
-			}
+			_ = rows.Close()
 		}
 	}
 }

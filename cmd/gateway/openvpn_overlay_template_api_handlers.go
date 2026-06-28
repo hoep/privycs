@@ -163,7 +163,7 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 
 	// Get user info from context
 	userEmail := "system"
-	if email := r.Context().Value("user_email"); email != nil {
+	if email := r.Context().Value(ctxKeyUserEmail); email != nil {
 		userEmail = email.(string)
 	}
 

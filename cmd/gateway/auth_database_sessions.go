@@ -34,9 +34,7 @@ func (as *AuthService) GetUserSessions(ctx context.Context, userID string) ([]ma
 		return nil, fmt.Errorf("failed to get user sessions: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var sessions []map[string]interface{}

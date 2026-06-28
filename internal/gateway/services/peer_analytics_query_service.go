@@ -69,7 +69,6 @@ func BuildPtmFilter(agentID, interfaceName string, baseArgIdx int) (string, []in
 	if interfaceName != "" {
 		fragment += fmt.Sprintf(" AND ptm.interface_name = $%d", idx)
 		args = append(args, interfaceName)
-		idx++
 	}
 	return fragment, args
 }

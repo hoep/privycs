@@ -250,7 +250,6 @@ func (c *PostureCollector) collectPosture() map[string]interface{} {
 	type labelled struct {
 		key    string
 		result checkResult
-		extra  map[string]interface{}
 	}
 	resultsCh := make(chan labelled, len(probes))
 	var wg sync.WaitGroup

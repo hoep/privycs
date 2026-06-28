@@ -59,11 +59,6 @@ type OvpnOverlayState struct {
 	syncOnce       sync.Once     // Ensures configSyncDone is closed exactly once
 }
 
-const (
-	// Same prefix as WireGuard for consistent naming
-	ovpnNamespacePrefix = "ns-"
-)
-
 // NewOvpnOverlayState creates a new OpenVPN overlay state manager
 func NewOvpnOverlayState(agentID string) *OvpnOverlayState {
 	return &OvpnOverlayState{

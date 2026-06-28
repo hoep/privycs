@@ -78,14 +78,10 @@ func (m *WireGuardMonitor) collectMetrics() error {
 		}
 
 		// Measure latency to connected peers
-		if err := m.measurePeerLatency(iface); err != nil {
-			// logger.Error("measuring latency for %s: %v", iface, err)
-		}
+		_ = m.measurePeerLatency(iface)
 
 		// Store time series metrics
-		if err := m.storeMetrics(iface, stats); err != nil {
-			// logger.Error("storing metrics for %s: %v", iface, err)
-		}
+		_ = m.storeMetrics(iface, stats)
 	}
 
 	return nil

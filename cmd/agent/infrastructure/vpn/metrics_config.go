@@ -2,7 +2,6 @@ package vpn
 
 import (
 	"encoding/json"
-	"io/ioutil"
 	"os"
 
 	"github.com/hoep/privycs/pkg/security"
@@ -32,7 +31,7 @@ func loadNetworkConstants() ([]string, error) {
 				continue // Skip invalid paths
 			}
 
-			data, err = ioutil.ReadFile(path) // #nosec G304 -- path validated by security.ValidatePath above
+			data, err = os.ReadFile(path) // #nosec G304 -- path validated by security.ValidatePath above
 			if err == nil {
 				break
 			}
@@ -75,7 +74,7 @@ func loadFallbackGateways() []string {
 			}
 
 			// #nosec G304 -- Path validated by security.ValidatePath above
-			if data, err := ioutil.ReadFile(path); err == nil {
+			if data, err := os.ReadFile(path); err == nil {
 				var fallbackTargets FallbackTargets
 				if err := json.Unmarshal(data, &fallbackTargets); err == nil && len(fallbackTargets.LatencyGateways) > 0 {
 					return fallbackTargets.LatencyGateways

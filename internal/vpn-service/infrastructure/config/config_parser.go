@@ -236,9 +236,7 @@ func (p *DefaultConfigParser) GenerateWireGuardPeerConfig(iface *entities.VPNInt
 
 	if len(iface.Config.DNS) > 0 {
 		dnsServers := make([]string, len(iface.Config.DNS))
-		for i, server := range iface.Config.DNS {
-			dnsServers[i] = server
-		}
+		copy(dnsServers, iface.Config.DNS)
 		config.WriteString(fmt.Sprintf("DNS = %s\n", strings.Join(dnsServers, ", ")))
 	}
 

@@ -225,7 +225,7 @@ func (g *Gateway) HandleCreateExitAssignment(w http.ResponseWriter, r *http.Requ
 
 	// Get user email for created_by
 	var createdBy *string
-	if email := r.Context().Value("user_email"); email != nil {
+	if email := r.Context().Value(ctxKeyUserEmail); email != nil {
 		e := email.(string)
 		createdBy = &e
 	}

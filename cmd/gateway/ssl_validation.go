@@ -43,9 +43,7 @@ func (h *SSLAPIHandler) testCloudflareConfig(credentials json.RawMessage) (bool,
 		return false, "Failed to connect to Cloudflare API: " + err.Error()
 	}
 	defer func() {
-		if err := verifyResp.Body.Close(); err != nil {
-			// Failed to close response body
-		}
+		_ = verifyResp.Body.Close()
 	}()
 
 	var verifyResult struct {
@@ -89,9 +87,7 @@ func (h *SSLAPIHandler) testCloudflareConfig(credentials json.RawMessage) (bool,
 			warnings = append(warnings, "Could not get user information")
 		} else {
 			defer func() {
-				if err := userResp.Body.Close(); err != nil {
-					// Failed to close response body
-				}
+				_ = userResp.Body.Close()
 			}()
 
 			var userResult struct {
@@ -133,9 +129,7 @@ func (h *SSLAPIHandler) testCloudflareConfig(credentials json.RawMessage) (bool,
 			warnings = append(warnings, "Zone permission test failed")
 		} else {
 			defer func() {
-				if err := zoneResp.Body.Close(); err != nil {
-					// Failed to close response body
-				}
+				_ = zoneResp.Body.Close()
 			}()
 
 			var zoneResult struct {
@@ -170,9 +164,7 @@ func (h *SSLAPIHandler) testCloudflareConfig(credentials json.RawMessage) (bool,
 				warnings = append(warnings, "Account ID verification failed")
 			} else {
 				defer func() {
-					if err := accountResp.Body.Close(); err != nil {
-						// Failed to close response body
-					}
+					_ = accountResp.Body.Close()
 				}()
 
 				var accountResult struct {

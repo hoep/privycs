@@ -592,28 +592,6 @@ func (g *Gateway) syncIPSecBypassNetworksToAgent(ctx context.Context, connection
 	go g.regenerateIPSecInterfaceConfig(ctx, interfaceID)
 }
 
-// getIPSecBypassNetworkStrings returns enabled bypass-type network CIDR strings
-// for a connection. Filtered to network_type='bypass' so callers (server-side
-// ip-rule installation, mobile-profile rendering) get only the rows that match
-// their semantic.
-//
-// Historical caveat: before 2026-05-06 this function returned ALL rows from
-// ipsec_bypass_networks regardless of network_type. The DB schema had carried
-// the network_type column since inception (with default 'bypass') but the
-// agent-side routing API was the only consumer that actually filtered on it.
-// All other call sites (mobile profiles, interface restart, etc.) treated
-// every row as bypass — which meant `network_type='excluded'` rows were
-// silently mis-routed: a row meant "exclude from VPN tunnel" got installed
-// server-side as "bypass overlay namespace, route via LAN" instead, and a
-// "bypass" row got pushed to the phone as "exclude from VPN" — exactly
-// inverted of intent. Symptom: Android-Shielded clients had LAN-targeted
-// pings dropped at the phone (split-tunneling exclude) instead of being
-// tunneled and bypassed at the gateway. Now strict filtering enforces that
-// each row only takes effect on its intended side.
-func (g *Gateway) getIPSecBypassNetworkStrings(ctx context.Context, connectionID int) ([]string, error) {
-	return g.getIPSecNetworksByType(ctx, connectionID, "bypass")
-}
-
 // getIPSecExcludedNetworkStrings returns enabled excluded-type network CIDR
 // strings for a connection. These are the networks that should bypass the VPN
 // tunnel entirely on the client side — pushed to mobile profiles as the

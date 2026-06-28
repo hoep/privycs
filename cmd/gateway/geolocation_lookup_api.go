@@ -141,9 +141,7 @@ func (g *Gateway) lookupIP(ipStr string) (GeolocationLookup, error) {
 		return GeolocationLookup{}, fmt.Errorf("failed to open geolocation database: %w", err)
 	}
 	defer func() {
-		if err := cityDB.Close(); err != nil {
-			// Failed to close cityDB
-		}
+		_ = cityDB.Close()
 	}()
 
 	// Lookup IP in City database
@@ -176,9 +174,7 @@ func (g *Gateway) lookupIP(ipStr string) (GeolocationLookup, error) {
 	// Try to lookup ASN information (non-critical - don't fail if ASN DB not available)
 	if asnDB, err := geoip2.Open(asnDBPath); err == nil {
 		defer func() {
-			if err := asnDB.Close(); err != nil {
-				// Failed to close asnDB
-			}
+			_ = asnDB.Close()
 		}()
 
 		if asnRecord, err := asnDB.ASN(ip); err == nil {

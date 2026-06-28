@@ -32,9 +32,7 @@ func (ps *PasskeyService) GetUserCredentials(ctx context.Context, userID string)
 		return nil, fmt.Errorf("failed to query user passkeys: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var credentials []webauthn.Credential

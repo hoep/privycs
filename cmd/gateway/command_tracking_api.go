@@ -391,12 +391,12 @@ func createCommandMessage(cmd *Command) ([]byte, error) {
 
 // getUserFromContext extracts user ID and username from request context
 func getUserFromContext(r *http.Request) (string, string, error) {
-	userID, ok := r.Context().Value("user_id").(string)
+	userID, ok := r.Context().Value(ctxKeyUserID).(string)
 	if !ok {
 		return "", "", fmt.Errorf("user_id not found in context")
 	}
 
-	username, ok := r.Context().Value("username").(string)
+	username, ok := r.Context().Value(ctxKeyUsername).(string)
 	if !ok {
 		return "", "", fmt.Errorf("username not found in context")
 	}

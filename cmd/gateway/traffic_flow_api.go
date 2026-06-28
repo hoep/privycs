@@ -162,7 +162,6 @@ func (h *TrafficFlowAPIHandler) handleListFlows(w http.ResponseWriter, r *http.R
 		if err == nil {
 			query += ` AND dst_port = $` + strconv.Itoa(argIdx)
 			args = append(args, port)
-			argIdx++
 		}
 	}
 
@@ -236,7 +235,6 @@ func (h *TrafficFlowAPIHandler) handleTopDestinations(w http.ResponseWriter, r *
 	if protocol != "" {
 		query += fmt.Sprintf(` AND protocol = $%d`, argIdx)
 		args = append(args, protocol)
-		argIdx++
 	}
 	query += ` GROUP BY dst_ip, dst_port ORDER BY total_connections DESC LIMIT 10`
 
@@ -399,7 +397,6 @@ func (h *TrafficFlowAPIHandler) handleFlowSummary(w http.ResponseWriter, r *http
 	if protocol != "" {
 		extraFilter += fmt.Sprintf(" AND protocol = $%d", argIdx)
 		summaryArgs = append(summaryArgs, protocol)
-		argIdx++
 	}
 
 	var totalFlows, totalRx, totalTx, uniqueDests int64

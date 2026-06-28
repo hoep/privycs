@@ -88,7 +88,7 @@ func (g *Gateway) HandleStartInterface(w http.ResponseWriter, r *http.Request) {
 	interfaceID := vars["id"]
 
 	// Get user info from context
-	userEmail := r.Context().Value("user_email")
+	userEmail := r.Context().Value(ctxKeyUserEmail)
 	if userEmail == nil {
 		userEmail = "unknown"
 	}
@@ -142,7 +142,7 @@ func (g *Gateway) HandleStartInterface(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Log system activity event for interface start
-	userID := r.Context().Value("user_id")
+	userID := r.Context().Value(ctxKeyUserID)
 	if userID == nil {
 		userID = "system"
 	}
@@ -260,7 +260,7 @@ func (g *Gateway) handleStartOverlayProviders(w http.ResponseWriter, r *http.Req
 		fmt.Sprintf("activated: %d, failed: %d", activated, failed), nil)
 
 	// Log system activity
-	userID := r.Context().Value("user_id")
+	userID := r.Context().Value(ctxKeyUserID)
 	if userID == nil {
 		userID = "system"
 	}
@@ -284,7 +284,7 @@ func (g *Gateway) HandleStopInterface(w http.ResponseWriter, r *http.Request) {
 	interfaceID := vars["id"]
 
 	// Get user info from context
-	userEmail := r.Context().Value("user_email")
+	userEmail := r.Context().Value(ctxKeyUserEmail)
 	if userEmail == nil {
 		userEmail = "unknown"
 	}
@@ -338,7 +338,7 @@ func (g *Gateway) HandleStopInterface(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Log system activity event for interface stop
-	userID := r.Context().Value("user_id")
+	userID := r.Context().Value(ctxKeyUserID)
 	if userID == nil {
 		userID = "system"
 	}
@@ -452,7 +452,7 @@ func (g *Gateway) handleStopOverlayProviders(w http.ResponseWriter, r *http.Requ
 		fmt.Sprintf("deactivated: %d, failed: %d", deactivated, failed), nil)
 
 	// Log system activity
-	userID := r.Context().Value("user_id")
+	userID := r.Context().Value(ctxKeyUserID)
 	if userID == nil {
 		userID = "system"
 	}
@@ -475,7 +475,7 @@ func (g *Gateway) HandleRestartInterface(w http.ResponseWriter, r *http.Request)
 	interfaceID := vars["id"]
 
 	// Get user info from context
-	userEmail := r.Context().Value("user_email")
+	userEmail := r.Context().Value(ctxKeyUserEmail)
 	if userEmail == nil {
 		userEmail = "unknown"
 	}
@@ -532,7 +532,7 @@ func (g *Gateway) HandleRestartInterface(w http.ResponseWriter, r *http.Request)
 	}
 
 	// Log system activity event for interface restart
-	userID := r.Context().Value("user_id")
+	userID := r.Context().Value(ctxKeyUserID)
 	if userID == nil {
 		userID = "system"
 	}
@@ -660,7 +660,7 @@ func (g *Gateway) handleRestartOverlayProviders(w http.ResponseWriter, r *http.R
 		fmt.Sprintf("restarted: %d, failed: %d", restarted, failed), nil)
 
 	// Log system activity
-	userID := r.Context().Value("user_id")
+	userID := r.Context().Value(ctxKeyUserID)
 	if userID == nil {
 		userID = "system"
 	}

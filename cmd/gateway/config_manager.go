@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"time"
 
@@ -24,7 +23,7 @@ func NewConfigManager(configPath string) *ConfigManager {
 
 // LoadDatabaseConfig loads database configuration from privycs.json
 func (cm *ConfigManager) LoadDatabaseConfig() (DatabaseConfig, error) {
-	configData, err := ioutil.ReadFile(cm.configPath)
+	configData, err := os.ReadFile(cm.configPath)
 	if err != nil {
 		return DatabaseConfig{}, fmt.Errorf("failed to read config file: %w", err)
 	}
@@ -66,7 +65,7 @@ func (cm *ConfigManager) SaveDatabasePassword(newPassword string) error {
 	logger.Info("Starting reliable save of database password")
 
 	// Step 1: Read current complete privycs.json structure
-	configData, err := ioutil.ReadFile(cm.configPath)
+	configData, err := os.ReadFile(cm.configPath)
 	if err != nil {
 		return fmt.Errorf("failed to read current config: %w", err)
 	}
@@ -79,7 +78,7 @@ func (cm *ConfigManager) SaveDatabasePassword(newPassword string) error {
 
 	// Step 3: Create backup of current file
 	backupPath := fmt.Sprintf("%s.backup.%s", cm.configPath, time.Now().Format("20060102-150405"))
-	if err := ioutil.WriteFile(backupPath, configData, 0600); err != nil {
+	if err := os.WriteFile(backupPath, configData, 0600); err != nil {
 		logger.Warning("Failed to create backup: %v", err)
 		// Continue anyway - backup failure shouldn't block operation
 	} else {
@@ -102,7 +101,7 @@ func (cm *ConfigManager) SaveDatabasePassword(newPassword string) error {
 
 	// Step 6: Write to temporary file first (atomic operation)
 	tempPath := cm.configPath + ".tmp"
-	if err := ioutil.WriteFile(tempPath, updatedData, 0600); err != nil {
+	if err := os.WriteFile(tempPath, updatedData, 0600); err != nil {
 		return fmt.Errorf("failed to write temporary config: %w", err)
 	}
 
@@ -114,7 +113,7 @@ func (cm *ConfigManager) SaveDatabasePassword(newPassword string) error {
 	}
 
 	// Step 8: Verify the write by reading back
-	verifyData, err := ioutil.ReadFile(cm.configPath)
+	verifyData, err := os.ReadFile(cm.configPath)
 	if err != nil {
 		return fmt.Errorf("failed to verify config write: %w", err)
 	}

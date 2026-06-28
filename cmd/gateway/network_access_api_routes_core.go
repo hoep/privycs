@@ -106,7 +106,7 @@ func (h *NetworkAccessAPIHandler) GrantUserNetworkAccess(w http.ResponseWriter, 
 	}
 
 	// Get authenticated user from context (set by auth middleware)
-	authenticatedUserID := r.Context().Value("user_id")
+	authenticatedUserID := r.Context().Value(ctxKeyUserID)
 	var createdBy *string
 	if authenticatedUserID != nil {
 		userIDStr := authenticatedUserID.(string)
@@ -322,7 +322,7 @@ func (h *NetworkAccessAPIHandler) BulkGrantNetworkAccess(w http.ResponseWriter, 
 	}
 
 	// Get authenticated user
-	authenticatedUserID := r.Context().Value("user_id")
+	authenticatedUserID := r.Context().Value(ctxKeyUserID)
 	var createdBy *string
 	if authenticatedUserID != nil {
 		userIDStr := authenticatedUserID.(string)

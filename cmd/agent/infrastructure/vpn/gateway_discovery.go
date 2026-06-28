@@ -1,7 +1,6 @@
 package vpn
 
 import (
-	"database/sql"
 	"net"
 	"os/exec"
 	"strconv"
@@ -154,8 +153,6 @@ func (ws *MetricsWebSocketService) getCachedGateway(interfaceName, subnetCIDR st
 	`, ws.agentID, interfaceName, subnetCIDR).Scan(&gatewayIP)
 
 	if err != nil {
-		if err != sql.ErrNoRows {
-		}
 		return ""
 	}
 
@@ -169,12 +166,9 @@ func (ws *MetricsWebSocketService) cacheGateway(interfaceName, subnetCIDR, gatew
 	}
 
 	latency := ws.pingTarget(gatewayIP)
-	_, err := ws.db.Exec(`
+	_, _ = ws.db.Exec(`
 		SELECT cache_discovered_gateway($1, $2, $3, $4, $5, $6)
 	`, ws.agentID, interfaceName, subnetCIDR, gatewayIP, int(latency), "ping")
-
-	if err != nil {
-	}
 }
 
 // updateGatewayStats updates gateway performance statistics
@@ -183,12 +177,9 @@ func (ws *MetricsWebSocketService) updateGatewayStats(interfaceName, subnetCIDR,
 		return
 	}
 
-	_, err := ws.db.Exec(`
+	_, _ = ws.db.Exec(`
 		SELECT update_gateway_stats($1, $2, $3, $4, $5)
 	`, ws.agentID, interfaceName, subnetCIDR, pingMs, success)
-
-	if err != nil {
-	}
 }
 
 // discoverSubnetGateway discovers gateway for a subnet using standard conventions

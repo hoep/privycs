@@ -297,9 +297,7 @@ func (e *PeerConfigEngine) ListPeerConfigs(ctx context.Context, interfaceID stri
 
 		// Extract peer ID from filename (assumes format: peer-{id}.conf)
 		peerID := strings.TrimSuffix(entry.Name(), ".conf")
-		if strings.HasPrefix(peerID, "peer-") {
-			peerID = strings.TrimPrefix(peerID, "peer-")
-		}
+		peerID = strings.TrimPrefix(peerID, "peer-")
 
 		configInfo := &PeerConfigInfo{
 			PeerID:      peerID,

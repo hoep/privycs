@@ -209,7 +209,7 @@ func twinConfirmKey(twinID int, protocol string, cloneEntityID int) string {
 // are all "handled"; anything else is a retryable failure.
 func (g *Gateway) twinInvokeDelete(ctx context.Context, protocol string, cloneEntityID int) bool {
 	ctx = WithTwinEngineWriter(ctx)
-	ctx = context.WithValue(ctx, "user_email", "system:twin-autosync")
+	ctx = context.WithValue(ctx, ctxKeyUserEmail, "system:twin-autosync")
 	req := httptest.NewRequest(http.MethodDelete, "/internal/twin-autosync/delete", nil).WithContext(ctx)
 	req = mux.SetURLVars(req, map[string]string{"id": strconv.Itoa(cloneEntityID)})
 	rec := httptest.NewRecorder()

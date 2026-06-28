@@ -161,11 +161,11 @@ func (psm *PeerStatusManager) UpdatePeerStatus(
 	peerKey := psm.getPeerKey(publicKey, peerName, isOverlay)
 
 	psm.peerStatesMu.Lock()
-	state, exists := psm.peerStates[peerKey]
+	_, exists := psm.peerStates[peerKey]
 
 	if !exists {
 		// New peer - create initial state
-		state = &PeerStatusState{
+		state := &PeerStatusState{
 			PublicKey:         publicKey,
 			PeerName:          peerName,
 			IsOverlay:         isOverlay,

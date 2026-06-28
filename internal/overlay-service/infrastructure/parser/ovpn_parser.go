@@ -6,6 +6,9 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 // OVPNConfig represents a parsed .ovpn configuration file
@@ -529,7 +532,7 @@ func ExtractGeoFromHostname(hostname string) (countryCode, city string) {
 	matches := hostnameGeoPattern.FindStringSubmatch(hostname)
 	if len(matches) >= 3 {
 		countryCode = strings.ToUpper(matches[1])
-		city = strings.Title(strings.ToLower(matches[2]))
+		city = cases.Title(language.Und, cases.NoLower).String(strings.ToLower(matches[2]))
 	}
 	return
 }
@@ -555,7 +558,7 @@ func ExtractGeoFromFilename(filename string) (countryCode, city string) {
 				"server": true, "client": true, "config": true,
 			}
 			if !excludeWords[strings.ToLower(cityCandidate)] {
-				city = strings.Title(strings.ToLower(cityCandidate))
+				city = cases.Title(language.Und, cases.NoLower).String(strings.ToLower(cityCandidate))
 			}
 		}
 	}

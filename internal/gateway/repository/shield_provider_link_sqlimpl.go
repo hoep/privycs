@@ -273,7 +273,6 @@ func (r *ShieldProviderLinkSQL) ListShieldProviderLinksRows(ctx context.Context,
 		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 		query += fmt.Sprintf(" AND shield_agent_id = $%d", argNum)
 		args = append(args, filter.AgentID)
-		argNum++
 	}
 	query += " ORDER BY created_at DESC"
 	return r.db.QueryContext(ctx, query, args...)
@@ -302,7 +301,6 @@ func (r *ShieldProviderLinkSQL) ListAvailableProvidersRows(ctx context.Context, 
 		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 		query += fmt.Sprintf(" AND agent_id = $%d", argNum)
 		args = append(args, filter.AgentID)
-		argNum++
 	}
 	query += " ORDER BY is_active DESC, latency_ms ASC NULLS LAST"
 	return r.db.QueryContext(ctx, query, args...)

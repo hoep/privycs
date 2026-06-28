@@ -15,7 +15,7 @@ var lastThroughputTime time.Time
 
 // calculateAverageLatency calculates average latency from peer latency data
 func (c *WSMetricsCollector) calculateAverageLatency(peerLatencies map[string]interface{}) float64 {
-	if peerLatencies == nil || len(peerLatencies) == 0 {
+	if len(peerLatencies) == 0 {
 		return 0.0
 	}
 
@@ -36,7 +36,6 @@ func (c *WSMetricsCollector) calculateAverageLatency(peerLatencies map[string]in
 				latenciesMap[key] = latency
 			}
 		}
-		ok = len(latenciesMap) > 0
 	}
 
 	if len(latenciesMap) == 0 {
@@ -62,7 +61,7 @@ func (c *WSMetricsCollector) calculateAverageLatency(peerLatencies map[string]in
 
 // calculatePacketLoss calculates packet loss percentage from interface data
 func (c *WSMetricsCollector) calculatePacketLoss(packetLossData map[string]interface{}) float64 {
-	if packetLossData == nil || len(packetLossData) == 0 {
+	if len(packetLossData) == 0 {
 		return 0.0
 	}
 
@@ -101,9 +100,7 @@ func (c *WSMetricsCollector) calculateRealThroughput() string {
 		return "0 B/s"
 	}
 	defer func() {
-		if err := file.Close(); err != nil {
-			// Failed to close file
-		}
+		_ = file.Close()
 	}()
 
 	currentBytes := make(map[string]uint64)

@@ -136,12 +136,6 @@ func (ws *MetricsWebSocketService) calculateBytesPerSecond(currentTime time.Time
 	}
 
 	byteDelta := currentTotal - prevTotal
-	if byteDelta < 0 {
-		// Counter reset or overflow - restart measurement
-		lastVPNTotal = currentTotal
-		lastVPNTimestamp = currentTime
-		return -1
-	}
 
 	return float64(byteDelta) / timeDelta
 }

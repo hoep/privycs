@@ -1497,9 +1497,7 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 			if len(req.PoolDNS) > 0 {
 				// Convert IPv4 DNS addresses to the server's global IPv6 address
 				// so clients can reach DNS over IPv6 tunnel
-				for _, dns := range req.PoolDNS {
-					ipv6DNS = append(ipv6DNS, dns)
-				}
+				ipv6DNS = append(ipv6DNS, req.PoolDNS...)
 			}
 			config.Pools[ipv6PoolName] = &SwanctlPool{
 				Name:       ipv6PoolName,

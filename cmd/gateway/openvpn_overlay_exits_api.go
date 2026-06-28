@@ -717,10 +717,10 @@ func (g *Gateway) HandleMultiDeleteOpenVPNOverlayExits(w http.ResponseWriter, r 
 	// Get user info from context for audit logging
 	userID := "system"
 	userEmail := "system"
-	if id := r.Context().Value("user_id"); id != nil {
+	if id := r.Context().Value(ctxKeyUserID); id != nil {
 		userID = id.(string)
 	}
-	if email := r.Context().Value("user_email"); email != nil {
+	if email := r.Context().Value(ctxKeyUserEmail); email != nil {
 		userEmail = email.(string)
 	}
 

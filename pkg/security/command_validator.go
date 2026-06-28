@@ -86,14 +86,14 @@ var safeCommands = map[string]bool{
 
 // Dangerous patterns that should never appear in commands or arguments
 var dangerousPatterns = []*regexp.Regexp{
-	regexp.MustCompile("[;&|><$`]"),        // Shell metacharacters
-	regexp.MustCompile("\\$\\{"),           // Variable expansion
-	regexp.MustCompile("\\$\\("),           // Command substitution
-	regexp.MustCompile("\\.\\./"),          // Path traversal
-	regexp.MustCompile("\\bsu\\s"),         // su command
-	regexp.MustCompile("\\bsudo\\s+su\\b"), // sudo su
-	regexp.MustCompile("\\beval\\b"),       // eval command
-	regexp.MustCompile("\\bexec\\b"),       // exec command
+	regexp.MustCompile("[;&|><$`]"),     // Shell metacharacters
+	regexp.MustCompile(`\$\{`),          // Variable expansion
+	regexp.MustCompile(`\$\(`),          // Command substitution
+	regexp.MustCompile(`\.\./`),         // Path traversal
+	regexp.MustCompile(`\bsu\s`),        // su command
+	regexp.MustCompile(`\bsudo\s+su\b`), // sudo su
+	regexp.MustCompile(`\beval\b`),      // eval command
+	regexp.MustCompile(`\bexec\b`),      // exec command
 }
 
 // ValidateCommand validates that a command is safe to execute

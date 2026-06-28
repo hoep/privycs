@@ -242,9 +242,7 @@ func (sag *SystemAlertsGenerator) createAlert(alertData AlertData) {
 		return
 	}
 	defer func() {
-		if err := resp.Body.Close(); err != nil {
-			// Failed to close response body
-		}
+		_ = resp.Body.Close()
 	}()
 
 	if resp.StatusCode != http.StatusOK {

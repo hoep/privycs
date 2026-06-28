@@ -242,12 +242,6 @@ func (h *AgentUpdatesAPIHandler) RegisterAgentUpdatesRoutes(router *mux.Router, 
 
 // Gateway methods for update listener management
 
-// updateListener represents a WebSocket connection listening for agent updates
-type updateListener struct {
-	conn    *websocket.Conn
-	agentID string
-}
-
 // registerUpdateListener registers a WebSocket connection for receiving agent updates
 func (g *Gateway) registerUpdateListener(agentID, wsID string, conn *websocket.Conn) {
 	g.updateListenersMutex.Lock()

@@ -376,7 +376,7 @@ func TestHandleGetAuditStats_AllQueriesFail_StillOKZeroed(t *testing.T) {
 // claims -> 401.
 
 func withUserClaims(req *http.Request, claims *JWTClaims) *http.Request {
-	return req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
+	return req.WithContext(context.WithValue(req.Context(), ctxKeyUserClaims, claims))
 }
 
 func TestHandleListMyConfigs_Unauthenticated_401(t *testing.T) {

@@ -73,9 +73,7 @@ func (s *OAuthProviderService) ExchangeCodeForToken(provider *OAuthProvider, cod
 		return nil, fmt.Errorf("failed to exchange code for token: %w", err)
 	}
 	defer func() {
-		if err := resp.Body.Close(); err != nil {
-			// Failed to close response body
-		}
+		_ = resp.Body.Close()
 	}()
 
 	body, err := io.ReadAll(resp.Body)
@@ -112,9 +110,7 @@ func (s *OAuthProviderService) GetUserInfo(provider *OAuthProvider, accessToken 
 		return nil, fmt.Errorf("failed to get user info: %w", err)
 	}
 	defer func() {
-		if err := resp.Body.Close(); err != nil {
-			// Failed to close response body
-		}
+		_ = resp.Body.Close()
 	}()
 
 	body, err := io.ReadAll(resp.Body)
@@ -184,9 +180,7 @@ func (s *OAuthProviderService) getGitHubUserEmails(accessToken string) ([]map[st
 		return nil, fmt.Errorf("failed to get GitHub emails: %w", err)
 	}
 	defer func() {
-		if err := resp.Body.Close(); err != nil {
-			// Failed to close response body
-		}
+		_ = resp.Body.Close()
 	}()
 
 	body, err := io.ReadAll(resp.Body)

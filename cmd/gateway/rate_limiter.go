@@ -190,9 +190,6 @@ func (rl *RateLimiter) cleanup() {
 		}
 		bucket.mutex.Unlock()
 	}
-
-	if removed > 0 {
-	}
 }
 
 // GetBucketInfo returns information about a specific bucket

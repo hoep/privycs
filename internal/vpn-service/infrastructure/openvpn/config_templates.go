@@ -448,7 +448,7 @@ func (ct *ConfigTemplates) GetAvailableAuthMethods() []string {
 
 // CreateEasyRSAConfig generates an easy-rsa configuration
 func (ct *ConfigTemplates) CreateEasyRSAConfig(caDir string) (string, error) {
-	config := fmt.Sprintf(`# Easy-RSA Configuration
+	config := `# Easy-RSA Configuration
 set_var EASYRSA_REQ_COUNTRY    "US"
 set_var EASYRSA_REQ_PROVINCE   "CA"
 set_var EASYRSA_REQ_CITY       "San Francisco"
@@ -461,7 +461,7 @@ set_var EASYRSA_CA_EXPIRE      3650
 set_var EASYRSA_CERT_EXPIRE    825
 set_var EASYRSA_CRL_DAYS       180
 set_var EASYRSA_DIGEST         "sha256"
-`)
+`
 	return config, nil
 }
 

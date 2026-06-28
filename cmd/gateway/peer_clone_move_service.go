@@ -94,60 +94,6 @@ type targetInterfaceInfo struct {
 	Protocol      string // "wireguard", "openvpn", "ipsec"
 }
 
-// executePeerCloneMove performs the clone/move operation for a set of peers
-func (g *Gateway) executePeerCloneMove(ctx context.Context, req PeerCloneMoveRequest) (*PeerCloneMoveResponse, error) {
-	db := g.dbManager.GetDB()
-
-	// 1. Load target interface info
-	target, err := g.loadTargetInterface(ctx, db, req.TargetInterfaceID)
-	if err != nil {
-		return nil, fmt.Errorf("target interface %d: %w", req.TargetInterfaceID, err)
-	}
-
-	// Verify target agent is connected
-	agent := g.GetAgentByID(target.AgentID)
-	if agent == nil {
-		return nil, fmt.Errorf("target agent %s is not connected", target.AgentID)
-	}
-
-	// 2. Collect used IPs on the target interface
-	usedIPs, usedIPv6s, err := g.collectUsedIPs(ctx, db, req.TargetInterfaceID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to collect used IPs: %w", err)
-	}
-
-	// 3. Parse target interface address for subnet mapping
-	targetV4Prefix, targetV6Prefix := parseInterfacePrefixes(target.Address)
-
-	// 4. Process each peer
-	resp := &PeerCloneMoveResponse{Mode: req.Mode}
-
-	for _, peerID := range req.PeerIDs {
-		result := g.processOnePeer(ctx, db, peerID, target, targetV4Prefix, targetV6Prefix, usedIPs, usedIPv6s, req.Mode)
-		resp.Results = append(resp.Results, result)
-		resp.Summary.Total++
-		if result.Status == "ok" {
-			resp.Summary.Success++
-			// Mark the mapped IPs as used for subsequent peers
-			if result.TargetIP != "" {
-				for _, ip := range strings.Split(result.TargetIP, ",") {
-					ip = strings.TrimSpace(ip)
-					ipOnly := strings.Split(ip, "/")[0]
-					if strings.Contains(ipOnly, ":") {
-						usedIPv6s[ipOnly] = true
-					} else {
-						usedIPs[ipOnly] = true
-					}
-				}
-			}
-		} else {
-			resp.Summary.Failed++
-		}
-	}
-
-	return resp, nil
-}
-
 // processOnePeer handles clone/move for a single peer (agent-first pattern)
 func (g *Gateway) processOnePeer(
 	ctx context.Context, db *sql.DB,

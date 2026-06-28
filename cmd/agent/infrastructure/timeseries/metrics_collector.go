@@ -138,9 +138,7 @@ func (mc *MetricsCollector) Start() {
 	for {
 		select {
 		case <-ticker.C:
-			if err := mc.collectAndStore(); err != nil {
-				// logger.Error("collecting metrics: %v", err)
-			}
+			_ = mc.collectAndStore()
 		case <-mc.stopChan:
 			// log.Printf("Stopping metrics collection for agent %s", mc.agentID)
 			return
@@ -168,9 +166,7 @@ func (mc *MetricsCollector) collectAndStore() error {
 		// logger.Error("collecting network metrics: %v", err)
 	} else {
 		for _, metric := range networkMetrics {
-			if err := mc.storeNetworkMetric(metric); err != nil {
-				// logger.Error("storing network metric: %v", err)
-			}
+			_ = mc.storeNetworkMetric(metric)
 		}
 	}
 
@@ -179,9 +175,7 @@ func (mc *MetricsCollector) collectAndStore() error {
 	if err != nil {
 		// logger.Error("collecting system metrics: %v", err)
 	} else {
-		if err := mc.storeSystemMetric(systemMetric); err != nil {
-			// logger.Error("storing system metric: %v", err)
-		}
+		_ = mc.storeSystemMetric(systemMetric)
 	}
 
 	return nil

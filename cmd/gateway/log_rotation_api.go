@@ -327,10 +327,10 @@ func (h *LogRotationAPIHandler) writeError(w http.ResponseWriter, message string
 }
 
 func getLogRotationUserFromContext(r *http.Request) string {
-	if user, ok := r.Context().Value("user").(string); ok && user != "" {
+	if user, ok := r.Context().Value(ctxKeyUser).(string); ok && user != "" {
 		return user
 	}
-	if userID, ok := r.Context().Value("user_id").(string); ok && userID != "" {
+	if userID, ok := r.Context().Value(ctxKeyUserID).(string); ok && userID != "" {
 		return userID
 	}
 	return "system"

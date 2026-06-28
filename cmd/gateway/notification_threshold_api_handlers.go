@@ -70,7 +70,7 @@ func (api *NotificationThresholdAPI) handleThresholds(w http.ResponseWriter, r *
 
 // GetThresholds returns the user's notification thresholds
 func (api *NotificationThresholdAPI) GetThresholds(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
@@ -89,7 +89,7 @@ func (api *NotificationThresholdAPI) GetThresholds(w http.ResponseWriter, r *htt
 
 // UpdateThresholds updates the user's notification thresholds
 func (api *NotificationThresholdAPI) UpdateThresholds(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
@@ -159,7 +159,7 @@ func (api *NotificationThresholdAPI) ApplyPreset(w http.ResponseWriter, r *http.
 		return
 	}
 
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
@@ -210,7 +210,7 @@ func (api *NotificationThresholdAPI) ResetToDefaults(w http.ResponseWriter, r *h
 		return
 	}
 
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return

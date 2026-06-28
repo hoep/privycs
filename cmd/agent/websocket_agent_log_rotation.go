@@ -426,24 +426,6 @@ func (w *WebSocketAgent) sendLogRotationConfigAckExtended(success bool, configVe
 	}
 }
 
-// sendLogRotationStatus sends current log rotation status to Gateway
-func (w *WebSocketAgent) sendLogRotationStatus() {
-	status := w.collectLogRotationStatus()
-
-	msg := GatewayMessage{
-		Type:      LogRotationMessageTypeStatus,
-		AgentID:   w.config.AgentID,
-		Timestamp: time.Now(),
-		Data:      status,
-	}
-
-	if err := w.sendMessage(msg); err != nil {
-		logger.Error("Failed to send log rotation status: %v", err)
-	} else {
-		logger.Debug("Log rotation status sent")
-	}
-}
-
 // collectLogRotationStatus collects the current log rotation status
 func (w *WebSocketAgent) collectLogRotationStatus() map[string]interface{} {
 	status := make(map[string]interface{})

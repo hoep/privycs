@@ -302,49 +302,6 @@ func (g *Gateway) checkSuricataAutoBan(agentID string, alert *SuricataAlert) {
 	// Both cases are valid - no action needed here
 }
 
-// executeSuricataAutoBan executes automatic IP ban via CrowdSec integration
-func (g *Gateway) executeSuricataAutoBan(agentID string, alert *SuricataAlert, banDuration string) {
-	// Create auto-ban record
-	autoBan := &SuricataAutoBan{
-		AlertID:        alert.AlertID,
-		AgentID:        agentID,
-		IPAddress:      alert.SrcIP,
-		BanDuration:    banDuration,
-		Severity:       alert.Severity,
-		Signature:      alert.Signature,
-		SignatureID:    alert.SignatureID,
-		Category:       alert.Category,
-		AlertTimestamp: alert.Timestamp,
-		SrcPort:        alert.SrcPort,
-		DestIP:         alert.DestIP,
-		DestPort:       alert.DestPort,
-		Protocol:       alert.Proto,
-		Payload:        alert.PayloadPrintable,
-		BanTimestamp:   time.Now(),
-	}
-
-	// Store auto-ban record
-	repo := g.getSuricataRepository()
-	if err := repo.RecordAutoBan(context.Background(), autoBan); err != nil {
-		logger.Error("Failed to store Suricata auto-ban for agent %s: %v", agentID, err)
-		return
-	}
-
-	// Create CrowdSec decision (integration with CrowdSec)
-	g.createCrowdSecDecisionFromSuricata(agentID, autoBan)
-
-	// Update alert record with auto-ban flag
-	alert.AutoBanTriggered = true
-
-	logger.Info("[SUCCESS] Auto-ban executed for IP %s (agent: %s, duration: %s)", alert.SrcIP, agentID, banDuration)
-
-	// Broadcast auto-ban event to admin clients
-	g.broadcastSuricataAutoBan(agentID, autoBan)
-
-	// Update active bans count
-	g.broadcastActiveBansCount()
-}
-
 // ============================================================================
 // INSTALLATION PROGRESS HANDLER
 // ============================================================================

@@ -633,13 +633,13 @@ func TestDNSCovUserFromContext(t *testing.T) {
 	}
 
 	// "user" key wins.
-	r1 := base.WithContext(context.WithValue(base.Context(), "user", "alice")) //nolint:staticcheck // mirrors production context key
+	r1 := base.WithContext(context.WithValue(base.Context(), ctxKeyUser, "alice")) //nolint:staticcheck // mirrors production context key
 	if got := getDNSUserFromContext(r1); got == nil || *got != "alice" {
 		t.Errorf("want alice, got %v", got)
 	}
 
 	// "user_id" fallback when "user" absent.
-	r2 := base.WithContext(context.WithValue(base.Context(), "user_id", "uid-9")) //nolint:staticcheck // mirrors production context key
+	r2 := base.WithContext(context.WithValue(base.Context(), ctxKeyUserID, "uid-9")) //nolint:staticcheck // mirrors production context key
 	if got := getDNSUserFromContext(r2); got == nil || *got != "uid-9" {
 		t.Errorf("want uid-9, got %v", got)
 	}

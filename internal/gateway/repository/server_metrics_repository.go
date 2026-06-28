@@ -192,9 +192,7 @@ func (r *ServerMetricsRepository) InsertBatch(ctx context.Context, metrics []*Se
 		return fmt.Errorf("failed to prepare statement: %w", err)
 	}
 	defer func() {
-		if err := stmt.Close(); err != nil {
-			// Failed to close stmt
-		}
+		_ = stmt.Close()
 	}()
 
 	for _, metric := range metrics {
@@ -297,9 +295,7 @@ func (r *ServerMetricsRepository) GetCPUMemoryHistory(ctx context.Context, serve
 		return nil, nil, fmt.Errorf("failed to query CPU/Memory history: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var cpuPoints, memoryPoints []*ServerMetricPoint
@@ -361,9 +357,7 @@ func (r *ServerMetricsRepository) GetTimeSeries(ctx context.Context, serverID st
 		return nil, fmt.Errorf("failed to query time series: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	series := &ServerMetricSeries{

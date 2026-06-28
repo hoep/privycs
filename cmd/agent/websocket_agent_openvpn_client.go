@@ -99,10 +99,6 @@ func validateClientName(name string) error {
 // - All openssl commands with sudo for proper permissions
 // - CCD files owned by privycs user
 
-const (
-	openVPNPKIDir = "/etc/openvpn/pki"
-)
-
 // cidrToOpenVPNRoute converts CIDR notation (e.g., "10.0.0.0/8") to OpenVPN route format
 // (e.g., "10.0.0.0 255.0.0.0"). Returns the original string if parsing fails.
 func cidrToOpenVPNRoute(cidr string) string {
@@ -553,10 +549,7 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 				continue
 			}
 			// Strip "route " prefix if already present (DB may store with or without prefix)
-			routeValue := route
-			if strings.HasPrefix(routeValue, "route ") {
-				routeValue = strings.TrimPrefix(routeValue, "route ")
-			}
+			routeValue := strings.TrimPrefix(route, "route ")
 			// Validate route to prevent config injection
 			if err := validateCIDROrRoute(routeValue); err != nil {
 				logger.Warning("Skipping invalid push route for client %s: %v", clientName, err)

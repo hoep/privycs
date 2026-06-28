@@ -393,7 +393,7 @@ func (g *Gateway) HandleCreateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 
 	// Get user from context
 	createdBy := "user"
-	if userID := r.Context().Value("user_id"); userID != nil {
+	if userID := r.Context().Value(ctxKeyUserID); userID != nil {
 		createdBy = userID.(string)
 	}
 

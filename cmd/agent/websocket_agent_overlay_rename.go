@@ -338,16 +338,6 @@ func (w *WebSocketAgent) verifyOverlayRenamed(namespace, configPath string, peer
 	return &CommandResult{Success: true}
 }
 
-// Helper to check if file content contains a pattern (for config validation)
-func fileContains(filePath, pattern string) bool {
-	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		return false
-	}
-	return strings.Contains(string(data), pattern)
-}
-
 // extractEndpointFromConfig reads the VPN endpoint from a WireGuard config file
 func extractEndpointFromConfig(configPath string) string {
 	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input

@@ -41,7 +41,6 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(ctx context.Context, fr
 	if agentID != "" {
 		agentFilter = fmt.Sprintf(" AND agent_id = $%d", argIdx)
 		args = append(args, agentID)
-		argIdx++
 	}
 	originFilter += agentFilter
 
@@ -147,9 +146,7 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(ctx context.Context, fr
 		return nil, fmt.Errorf("failed to query decisions history: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var history []map[string]interface{}

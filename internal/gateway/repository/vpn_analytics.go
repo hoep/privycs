@@ -173,11 +173,10 @@ func (r *VPNAnalyticsRepository) GetVPNMetrics(ctx context.Context, agentID stri
 		return nil, fmt.Errorf("failed to query VPN metrics: %w", err)
 	}
 
-	// Get latency and packet loss from wireguard_metrics table
-	if err := r.enrichSummaryWithMetrics(ctx, agentID, from, to, &summary); err != nil {
-		// Log error but don't fail - latency/packet loss are optional
-		// These values will remain at 0.0 if enrichment fails
-	}
+	// Get latency and packet loss from wireguard_metrics table.
+	// Errors are intentionally ignored - latency/packet loss are optional
+	// and these values will remain at 0.0 if enrichment fails.
+	_ = r.enrichSummaryWithMetrics(ctx, agentID, from, to, &summary)
 
 	// Calculate connection stability (100 - avg packet loss)
 	summary.ConnectionStability = 100.0 - summary.AvgPacketLoss

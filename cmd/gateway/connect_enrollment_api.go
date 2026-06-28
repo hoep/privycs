@@ -2,9 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -56,7 +53,7 @@ func (g *Gateway) HandleCreateConnectEnrollmentToken(w http.ResponseWriter, r *h
 
 	// Get user ID from context
 	var createdBy *string
-	if userID, ok := r.Context().Value("user_id").(string); ok && userID != "" {
+	if userID, ok := r.Context().Value(ctxKeyUserID).(string); ok && userID != "" {
 		createdBy = &userID
 	}
 
@@ -527,10 +524,3 @@ func (g *Gateway) resolveDNS(ctx context.Context, agentID, override string) stri
 
 // issueConnectJWT / extractPeerIDFromJWT / verifyConnectJWT moved to
 // internal/gateway/services (connect_token_service.go).
-
-// hmacSHA256 computes HMAC-SHA256 (used for TURN credential compatibility)
-func hmacSHA256(message, key string) string {
-	mac := hmac.New(sha256.New, []byte(key))
-	mac.Write([]byte(message))
-	return base64.StdEncoding.EncodeToString(mac.Sum(nil))
-}

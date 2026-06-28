@@ -42,7 +42,7 @@ func auditCovHandlers(t *testing.T) (*AuditAPIHandlers, sqlmock.Sqlmock, *sql.DB
 // logAuditQuery (called by the handlers) does not short-circuit.
 func auditCovReqWithClaims(r *http.Request) *http.Request {
 	claims := &JWTClaims{UserID: "u-1", Email: "admin@test.local", Role: "admin"}
-	return r.WithContext(context.WithValue(r.Context(), "user_claims", claims))
+	return r.WithContext(context.WithValue(r.Context(), ctxKeyUserClaims, claims))
 }
 
 // auditCovEventColumns mirrors the 24-column SELECT in GetEventByID/QueryEvents.

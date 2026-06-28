@@ -36,7 +36,7 @@ func tvCovGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 // tvCovWithClaims attaches authenticated JWTClaims to a request.
 func tvCovWithClaims(r *http.Request, userID string) *http.Request {
 	claims := &JWTClaims{UserID: userID, Email: "tv@test.com", Role: "user"}
-	return r.WithContext(context.WithValue(r.Context(), "user_claims", claims))
+	return r.WithContext(context.WithValue(r.Context(), ctxKeyUserClaims, claims))
 }
 
 // ===========================================================================

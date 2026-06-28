@@ -71,9 +71,7 @@ func (g *Gateway) getConfiguredAgentsFromDB(ctx context.Context) []map[string]in
 		return g.GetConnectedAgents()
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	agents := make([]map[string]interface{}, 0)
@@ -238,9 +236,7 @@ func (g *Gateway) GetNetworkInterfaces(ctx context.Context) []map[string]interfa
 		return []map[string]interface{}{}
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var interfaces []map[string]interface{}

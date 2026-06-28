@@ -208,7 +208,6 @@ func (g *Gateway) HandleGetAuditStats(w http.ResponseWriter, r *http.Request) {
 	if search := r.URL.Query().Get("search"); search != "" {
 		where = append(where, fmt.Sprintf("(email ILIKE $%d OR action ILIKE $%d OR error_message ILIKE $%d OR ip_address::text ILIKE $%d)", argIdx, argIdx, argIdx, argIdx))
 		args = append(args, "%"+search+"%")
-		argIdx++
 	}
 
 	whereClause := strings.Join(where, " AND ")

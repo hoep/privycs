@@ -353,7 +353,6 @@ func (w *WebSocketAgent) handleAutostartOverlayPeersResponse(msg GatewayMessage)
 				awgPath := fmt.Sprintf("/etc/amnezia/amneziawg/%s.conf", peerName)
 				if awgBytes, awgErr := execCommand("cat", awgPath).Output(); awgErr == nil {
 					configBytes = awgBytes
-					configPath = awgPath
 					err = nil
 				}
 			}

@@ -384,10 +384,8 @@ func (m *OpenVPNManager) getInstanceStatusInternal(instance *Instance) *Instance
 	}
 
 	// If management interface is configured, get detailed status
-	if instance.ManagementPort > 0 {
-		// TODO: Connect to management interface and get status
-		// This will be implemented in management.go
-	}
+	// TODO: Connect to management interface and get status when ManagementPort > 0
+	// This will be implemented in management.go
 
 	// Parse status file if available
 	if instance.StatusFile != "" {

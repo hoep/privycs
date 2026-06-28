@@ -138,7 +138,7 @@ func (sam *SuricataAuthMiddleware) AuthenticateAdmin(next http.Handler) http.Han
 			claims.UserID, claims.Email, r.URL.Path, elapsed.Milliseconds())
 
 		// Add user claims to request context for downstream handlers
-		ctx := context.WithValue(r.Context(), "user_claims", claims)
+		ctx := context.WithValue(r.Context(), ctxKeyUserClaims, claims)
 
 		// Proceed to next handler
 		next.ServeHTTP(w, r.WithContext(ctx))
@@ -274,7 +274,7 @@ func sanitizeQueryParams(r *http.Request) {
 func (rl *RateLimiter) RateLimitMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Extract user claims from context (set by AuthenticateAdmin)
-		claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+		claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 		if !ok || claims == nil {
 			// If no claims, rate limit by IP address (fallback)
 			claims = &JWTClaims{UserID: r.RemoteAddr}

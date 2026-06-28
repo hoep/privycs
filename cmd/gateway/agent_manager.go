@@ -210,9 +210,7 @@ func (g *Gateway) sendConfigBaselinesToAgent(agent *AgentConnection) {
 		return
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	baselinesSent := 0

@@ -422,14 +422,10 @@ func (w *WebSocketAgent) makeSysctlPersistent(params map[string]string) error {
 	defer func() { _ = os.Remove(tmpPath) }()
 
 	if _, err := tmpFile.Write(content.Bytes()); err != nil {
-		if err := tmpFile.Close(); err != nil {
-			// Failed to close tmpFile
-		}
+		_ = tmpFile.Close()
 		return fmt.Errorf("failed to write temp file: %w", err)
 	}
-	if err := tmpFile.Close(); err != nil {
-		// Failed to close tmpFile
-	}
+	_ = tmpFile.Close()
 
 	// Validate sudo command
 	if err := security.ValidateCommand("sudo"); err != nil {

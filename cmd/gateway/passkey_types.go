@@ -3,7 +3,6 @@ package main
 import (
 	"time"
 
-	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 )
 
@@ -62,4 +61,3 @@ func (u WebAuthnUser) WebAuthnCredentials() []webauthn.Credential {
 // In-memory session storage (production should use Redis/database)
 var registrationSessions = make(map[string]*webauthn.SessionData)
 var loginSessions = make(map[string]*webauthn.SessionData)
-var usernamelessSessions = make(map[string]*protocol.PublicKeyCredentialRequestOptions)

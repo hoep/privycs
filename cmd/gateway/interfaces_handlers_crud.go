@@ -276,8 +276,8 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 			logger.Warning("Failed to update interface in database: %v", dbErr)
 		}
 
-		userEmail := r.Context().Value("user_email")
-		userID := r.Context().Value("user_id")
+		userEmail := r.Context().Value(ctxKeyUserEmail)
+		userID := r.Context().Value(ctxKeyUserID)
 		if userEmail == nil {
 			userEmail = "system"
 		}
@@ -448,8 +448,8 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Log system activity event for interface update
-	userEmail := r.Context().Value("user_email")
-	userID := r.Context().Value("user_id")
+	userEmail := r.Context().Value(ctxKeyUserEmail)
+	userID := r.Context().Value(ctxKeyUserID)
 	if userEmail == nil {
 		userEmail = "system"
 	}
@@ -714,8 +714,8 @@ deleteFromDB:
 	logger.Info("Deleted interface %s from agent %s", interfaceName, agentID)
 
 	// Log system activity event for interface deletion
-	userEmail := r.Context().Value("user_email")
-	userID := r.Context().Value("user_id")
+	userEmail := r.Context().Value(ctxKeyUserEmail)
+	userID := r.Context().Value(ctxKeyUserID)
 	if userEmail == nil {
 		userEmail = "system"
 	}

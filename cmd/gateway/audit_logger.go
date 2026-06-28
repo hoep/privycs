@@ -350,7 +350,7 @@ func (l *AuditLogger) scanAuditEvent(scanner interface {
 // Helper functions for nullable types
 
 func toNullJSON(data map[string]interface{}) (sql.NullString, error) {
-	if data == nil || len(data) == 0 {
+	if len(data) == 0 {
 		return sql.NullString{Valid: false}, nil
 	}
 

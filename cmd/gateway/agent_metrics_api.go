@@ -245,15 +245,7 @@ func (h *AgentMetricsAPIHandler) HandleAgentStatus(w http.ResponseWriter, r *htt
 
 	agentDetails := make([]AgentStatusDetail, 0, len(agentStatus))
 	for _, agent := range agentStatus {
-		detail := AgentStatusDetail{
-			AgentID:          agent.AgentID,
-			Status:           agent.Status,
-			VPNEndpoints:     agent.VPNEndpoints,
-			ConnectedClients: agent.ConnectedClients,
-			BandwidthMbps:    agent.BandwidthMbps,
-			TrafficFormatted: agent.TrafficFormatted,
-			LastSeen:         agent.LastSeen,
-		}
+		detail := AgentStatusDetail(agent)
 		agentDetails = append(agentDetails, detail)
 	}
 

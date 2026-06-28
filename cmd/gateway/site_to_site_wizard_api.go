@@ -1486,26 +1486,6 @@ func (h *SiteToSiteWizardHandler) handleUpdateLink(w http.ResponseWriter, r *htt
 	})
 }
 
-// loadInterfaceDeployInfo returns a WireGuard interface's existing (decrypted)
-// private key, public key and listen port -- used on edit to RE-DEPLOY the
-// interface config (with the peer) using the SAME keys, so the peer persists in
-// the .conf and the tunnel stays up. Regenerating keys would orphan the peer.
-func (h *SiteToSiteWizardHandler) loadInterfaceDeployInfo(ctx context.Context, interfaceID int) (privKey, pubKey string, port int, err error) {
-	var encPriv string
-	err = repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).
-		GetInterfacePeerInfoRow(ctx, interfaceID).Scan(&encPriv, &pubKey, &port)
-	if err != nil {
-		return "", "", 0, err
-	}
-	privKey = encPriv
-	if h.gateway.agentKeyManager != nil {
-		if dec, derr := h.gateway.agentKeyManager.decryptKey(encPriv); derr == nil {
-			privKey = dec
-		}
-	}
-	return privKey, pubKey, port, nil
-}
-
 // redeployLink re-deploys both sides of an edited link (the routed subnets/LANs
 // changed) via deployLinkSide, reusing the EXISTING interface keys + ports so the
 // peer is PERSISTED in the .conf (a wg-set-only peer is dropped by the agent's

@@ -5,75 +5,10 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
 )
-
-// parallelPingWithTimeout - Execute pings in parallel with hard timeout
-func (c *WSMetricsCollector) parallelPingWithTimeout(peers []string) map[string]float64 {
-	results := make(map[string]float64)
-	resultsMu := sync.Mutex{}
-
-	// Limit concurrent pings
-	maxConcurrent := 20
-	if len(peers) < maxConcurrent {
-		maxConcurrent = len(peers)
-	}
-
-	sem := make(chan struct{}, maxConcurrent)
-	var wg sync.WaitGroup
-
-	// Create context with 2 second total timeout
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-
-	for _, peer := range peers {
-		wg.Add(1)
-		go func(ip string) {
-			defer wg.Done()
-
-			// Acquire semaphore
-			sem <- struct{}{}
-			defer func() { <-sem }()
-
-			// Create ping with 500ms timeout
-			pingCtx, pingCancel := context.WithTimeout(ctx, 500*time.Millisecond)
-			defer pingCancel()
-
-			// Use ping with context
-			// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-			cmd := exec.CommandContext(pingCtx, "ping", "-c", "1", "-W", "1", ip)
-			output, err := cmd.Output()
-
-			if err == nil {
-				// Parse latency
-				if latency := c.parseLatencyFromOutput(string(output)); latency > 0 {
-					resultsMu.Lock()
-					results[ip] = latency
-					resultsMu.Unlock()
-				}
-			}
-		}(peer)
-	}
-
-	// Wait for all or timeout
-	done := make(chan struct{})
-	go func() {
-		wg.Wait()
-		close(done)
-	}()
-
-	select {
-	case <-done:
-		// All completed
-	case <-ctx.Done():
-		// Timeout reached
-	}
-
-	return results
-}
 
 // parseLatencyFromOutput - Extract latency from ping output
 func (c *WSMetricsCollector) parseLatencyFromOutput(output string) float64 {
@@ -141,11 +76,6 @@ func (c *WSMetricsCollector) pingRouterGateway(ip string) float64 {
 		}
 	}
 	return 0.0
-}
-
-// collectPeerLatency pings a peer's IP to measure latency (legacy function - kept for compatibility)
-func (c *WSMetricsCollector) collectPeerLatency(allowedIPs string) float64 {
-	return c.collectPeerLatencyWithEndpoint(allowedIPs, "")
 }
 
 // pingIP pings an IP address and returns latency in milliseconds

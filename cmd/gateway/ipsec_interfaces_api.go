@@ -1265,7 +1265,6 @@ func (g *Gateway) getIPSecInterfaces(ctx context.Context, filter *IPSecInterface
 	if filter.InterfaceRole != nil {
 		countQuery += fmt.Sprintf(" AND i.interface_role = $%d", countIdx)
 		countArgs = append(countArgs, *filter.InterfaceRole)
-		countIdx++
 	}
 
 	var total int

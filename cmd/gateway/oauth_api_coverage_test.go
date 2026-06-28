@@ -57,7 +57,7 @@ func oaCovGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 // oaCovWithClaims attaches admin JWTClaims to the request context.
 func oaCovWithClaims(r *http.Request) *http.Request {
 	claims := &JWTClaims{UserID: "user-1", Role: "admin"}
-	return r.WithContext(context.WithValue(r.Context(), "user_claims", claims))
+	return r.WithContext(context.WithValue(r.Context(), ctxKeyUserClaims, claims))
 }
 
 func oaCovVars(r *http.Request, kv map[string]string) *http.Request {

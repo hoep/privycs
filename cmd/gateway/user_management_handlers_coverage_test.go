@@ -44,7 +44,7 @@ func umCovNewHandlers(t *testing.T) (*UserManagementHandlers, sqlmock.Sqlmock) {
 // not panic on a nil claims pointer.
 func umCovWithClaims(r *http.Request, userID string) *http.Request {
 	claims := &JWTClaims{UserID: userID, Role: "admin", Email: "admin@test.com"}
-	return r.WithContext(context.WithValue(r.Context(), "user_claims", claims))
+	return r.WithContext(context.WithValue(r.Context(), ctxKeyUserClaims, claims))
 }
 
 // --- GetUser -----------------------------------------------------------------

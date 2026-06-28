@@ -95,24 +95,6 @@ func (w *WebSocketAgent) pingGateway(gateway string, timeout time.Duration) bool
 	return false
 }
 
-// createRoutingSnapshot creates backup of current routing table
-// Used before applying changes to enable rollback on failure
-func (w *WebSocketAgent) createRoutingSnapshot() (*RouteRollbackSnapshot, error) {
-	currentRoutes, err := w.getCurrentKernelRoutes()
-	if err != nil {
-		return nil, fmt.Errorf("failed to create routing snapshot: %w", err)
-	}
-
-	snapshot := &RouteRollbackSnapshot{
-		Timestamp:    time.Now(),
-		Routes:       currentRoutes,
-		SnapshotHash: w.calculateSnapshotHash(currentRoutes),
-	}
-
-	logger.Info("Created routing snapshot: %d routes, hash: %s", len(currentRoutes), snapshot.SnapshotHash[:8])
-	return snapshot, nil
-}
-
 // rollbackToSnapshot restores routing table to previous snapshot
 // Called when route verification fails or critical error occurs
 func (w *WebSocketAgent) rollbackToSnapshot(snapshot *RouteRollbackSnapshot) error {
@@ -204,49 +186,4 @@ func (w *WebSocketAgent) calculateSnapshotHash(routes []RouteEntry) string {
 		}
 	}
 	return hash
-}
-
-// applyRoutingChangesWithVerification applies routes with verification and rollback
-// This is the safe version that creates snapshot before changes
-func (w *WebSocketAgent) applyRoutingChangesWithVerification(delta RouteDelta) (int, int, error) {
-	// Create snapshot before making changes
-	snapshot, err := w.createRoutingSnapshot()
-	if err != nil {
-		logger.Error("Failed to create routing snapshot: %v", err)
-		return 0, 0, fmt.Errorf("snapshot creation failed: %w", err)
-	}
-
-	// Apply routing changes
-	appliedCount, removedCount, err := w.applyRoutingChanges(delta)
-	if err != nil {
-		logger.Error("Failed to apply routing changes: %v", err)
-
-		// Attempt rollback
-		if rollbackErr := w.rollbackToSnapshot(snapshot); rollbackErr != nil {
-			logger.Error("CRITICAL: Rollback failed: %v", rollbackErr)
-			return appliedCount, removedCount, fmt.Errorf("apply failed and rollback failed: %w, rollback error: %v", err, rollbackErr)
-		}
-
-		logger.Info("Rollback successful after apply failure")
-		return 0, 0, fmt.Errorf("apply failed, rolled back: %w", err)
-	}
-
-	// Verify applied routes
-	verificationResult := w.verifyRoutesAfterApply(delta.RoutesToAdd, 10*time.Second)
-
-	if !verificationResult.Success {
-		logger.Warning("Route verification failed - %d routes unreachable", len(verificationResult.VerifiedFail))
-
-		// Rollback due to verification failure
-		if rollbackErr := w.rollbackToSnapshot(snapshot); rollbackErr != nil {
-			logger.Error("CRITICAL: Rollback after verification failure failed: %v", rollbackErr)
-			return appliedCount, removedCount, fmt.Errorf("verification failed and rollback failed: %v", rollbackErr)
-		}
-
-		logger.Info("Rolled back routes due to verification failure")
-		return 0, 0, fmt.Errorf("route verification failed for: %v", verificationResult.VerifiedFail)
-	}
-
-	logger.Info("Routing changes applied and verified successfully")
-	return appliedCount, removedCount, nil
 }

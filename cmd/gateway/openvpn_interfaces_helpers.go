@@ -271,7 +271,7 @@ func convertOpenVPNClientToResponse(client OpenVPNClient) OpenVPNClientResponse 
 
 func (g *Gateway) logOpenVPNControlEvent(agentID, interfaceName, eventType string, r *http.Request, success bool, errorMsg string) {
 	userEmail := ""
-	if email := r.Context().Value("user_email"); email != nil {
+	if email := r.Context().Value(ctxKeyUserEmail); email != nil {
 		userEmail = email.(string)
 	}
 

@@ -158,11 +158,11 @@ func (g *Gateway) mountRemoteStorage(config BackupMountConfig) error {
 // unmountRemoteStorage unmounts the backup share
 func (g *Gateway) unmountRemoteStorage(mountPoint string) error {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	output, err := exec.Command("sudo", "umount", mountPoint).CombinedOutput()
+	_, err := exec.Command("sudo", "umount", mountPoint).CombinedOutput()
 	if err != nil {
 		// Try lazy unmount as fallback
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		output, err = exec.Command("sudo", "umount", "-l", mountPoint).CombinedOutput()
+		output, err := exec.Command("sudo", "umount", "-l", mountPoint).CombinedOutput()
 		if err != nil {
 			return fmt.Errorf("umount failed: %v: %s", err, strings.TrimSpace(string(output)))
 		}

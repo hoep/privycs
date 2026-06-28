@@ -36,7 +36,7 @@ func taCovReq(t *testing.T, method, body string, claims *JWTClaims) *http.Reques
 	t.Helper()
 	r := httptest.NewRequest(method, "/api/v1/user/mfa/totp", bytes.NewBufferString(body))
 	if claims != nil {
-		r = r.WithContext(context.WithValue(r.Context(), "user_claims", claims))
+		r = r.WithContext(context.WithValue(r.Context(), ctxKeyUserClaims, claims))
 	}
 	return r
 }

@@ -41,11 +41,6 @@ func findBinary(name string) string {
 	return ""
 }
 
-// binaryExists checks if a binary exists in PATH or common locations
-func binaryExists(name string) bool {
-	return findBinary(name) != ""
-}
-
 // vpnSoftwareStatusCommand returns the installation status of all VPN software
 func (w *WebSocketAgent) vpnSoftwareStatusCommand(args map[string]interface{}) *CommandResult {
 	logger.Info("VPN Software: Checking status")
@@ -836,9 +831,8 @@ func installAmneziaWGDebian(output *strings.Builder, wantKernelModule, tools, in
 
 	// 3. Set up the Amnezia PPA keyring via keyserver.ubuntu.com.
 	//    Idempotent — overwrites the keyring file each run.
-	if err := writeFileWithSudo("/etc/apt/keyrings/.gitkeep", []byte{}, 0o644); err == nil {
-		// Ensure dir exists; the empty file is harmless and won't conflict.
-	}
+	// Ensure dir exists; the empty file is harmless and won't conflict.
+	_ = writeFileWithSudo("/etc/apt/keyrings/.gitkeep", []byte{}, 0o644)
 	keyURL := "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x" + gpgKeyID
 	keyOut, err := runCommand("bash", "-c",
 		"curl -fsSL '"+keyURL+"' | gpg --dearmor --yes -o "+keyring+

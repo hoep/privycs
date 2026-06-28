@@ -266,18 +266,14 @@ func (cpm *ConnectionPoolManager) gracefulShutdown(oldDB *sql.DB) {
 		select {
 		case <-timer.C:
 			logger.Warning("Graceful shutdown timeout reached, forcing close")
-			if err := oldDB.Close(); err != nil {
-				// Failed to close oldDB
-			}
+			_ = oldDB.Close()
 			return
 
 		case <-ticker.C:
 			stats := oldDB.Stats()
 			if stats.OpenConnections <= 0 {
 				logger.Info("All connections closed, shutting down old pool")
-				if err := oldDB.Close(); err != nil {
-					// Failed to close oldDB
-				}
+				_ = oldDB.Close()
 				return
 			}
 		}
@@ -371,9 +367,7 @@ func (cpm *ConnectionPoolManager) ForceConnectionTest() error {
 		return fmt.Errorf("connection test failed: %w", err)
 	}
 	defer func() {
-		if err := testDB.Close(); err != nil {
-			// Failed to close testDB
-		}
+		_ = testDB.Close()
 	}()
 
 	// Test the connection

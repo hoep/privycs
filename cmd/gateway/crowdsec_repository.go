@@ -120,9 +120,7 @@ func (r *CrowdSecRepository) GetActiveDecisions(ctx context.Context, agentID str
 		return nil, fmt.Errorf("failed to query active decisions: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var decisions []CrowdSecDecision
@@ -205,9 +203,7 @@ func (r *CrowdSecRepository) GetActiveDecisionsPaginated(ctx context.Context, ag
 		return nil, 0, fmt.Errorf("failed to query active decisions: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var decisions []CrowdSecDecision
@@ -325,9 +321,7 @@ func (r *CrowdSecRepository) GetExpiredDecisions(ctx context.Context) ([]CrowdSe
 		return nil, fmt.Errorf("failed to query expired decisions: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var decisions []CrowdSecDecision
@@ -599,9 +593,7 @@ func (r *CrowdSecRepository) GetAlerts(ctx context.Context, agentID string, limi
 		return nil, fmt.Errorf("failed to query alerts: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var alerts []CrowdSecAlert
@@ -789,9 +781,7 @@ func (r *CrowdSecRepository) GetStatistics(ctx context.Context, agentID string) 
 		return nil, fmt.Errorf("failed to get most blocked IPs: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	for rows.Next() {
@@ -816,9 +806,7 @@ func (r *CrowdSecRepository) GetStatistics(ctx context.Context, agentID string) 
 		return nil, fmt.Errorf("failed to get top scenarios: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	for rows.Next() {

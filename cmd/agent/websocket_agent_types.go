@@ -164,9 +164,6 @@ func (w *WebSocketAgent) SetTrafficFlowCollector(collector *TrafficFlowCollector
 func (w *WebSocketAgent) UpdateSecurityMetricsInterval(intervalSec int) {
 	if w.securityMetricsCollector != nil {
 		w.securityMetricsCollector.UpdateInterval(intervalSec)
-	} else if len(w.config.AgentID) > 0 {
-		// Log warning if collector not initialized
-		// Only log if agent is initialized
 	}
 }
 

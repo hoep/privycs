@@ -72,7 +72,7 @@ func newGatewayForAuthEndpoints(t *testing.T) (*AuthEndpoints, *AuthService, sql
 // middleware would, so GetUserClaims(r) succeeds.
 func reqWithClaims(r *http.Request, claims *JWTClaims) *http.Request {
 	//nolint:staticcheck // mirrors the production context key used in GetUserClaims
-	return r.WithContext(context.WithValue(r.Context(), "user_claims", claims))
+	return r.WithContext(context.WithValue(r.Context(), ctxKeyUserClaims, claims))
 }
 
 // findCookie returns the *http.Cookie with the given name from a response, or nil.

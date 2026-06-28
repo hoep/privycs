@@ -179,7 +179,7 @@ func (d *DNSConfig) SetServers(servers []net.IP) error {
 
 	// Validate each server
 	for _, server := range servers {
-		if server == nil || len(server) == 0 || server.IsUnspecified() {
+		if len(server) == 0 || server.IsUnspecified() {
 			return fmt.Errorf("invalid DNS server address")
 		}
 	}

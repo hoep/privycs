@@ -4,7 +4,6 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/hoep/privycs/pkg/security"
 )
@@ -46,41 +45,6 @@ func (ws *MetricsWebSocketService) calculateAverageLatency() int {
 
 	// Return current cached value immediately
 	return lastVPNLatency
-}
-
-// calculateLatencyAsync performs ping calculation in background
-func (ws *MetricsWebSocketService) calculateLatencyAsync(startTime time.Time) {
-	lastLatencyCheck = startTime
-
-	// Get active WireGuard peer IPs
-	peerIPs := ws.getActivePeerIPs()
-
-	// Add discovered subnet gateways for routing interfaces
-	routingGateways := ws.getSubnetGateways("wgRouter1", ws.getRoutingSubnets("wgRouter1"))
-	peerIPs = append(peerIPs, routingGateways...)
-
-	if len(peerIPs) == 0 {
-		// Load fallback targets from configuration
-		if fallbackTargets, err := vpnConfigLoader.LoadFallbackTargets(); err == nil {
-			peerIPs = fallbackTargets
-		}
-	}
-
-	var totalLatency float64
-	var count int
-
-	for _, target := range peerIPs {
-		latency := ws.pingTarget(target)
-		if latency > 0 {
-			totalLatency += latency
-			count++
-		}
-	}
-
-	if count > 0 {
-		lastVPNLatency = int(totalLatency / float64(count))
-	} else {
-	}
 }
 
 // pingTarget pings a single target and returns average latency
@@ -134,18 +98,6 @@ func (ws *MetricsWebSocketService) extractAverageLatency(statLine string) float6
 		}
 	}
 	return 0
-}
-
-// getActivePeerIPs extracts IP addresses from active WireGuard + AmneziaWG peers.
-// `wg` and `awg` use separate netlink families so we run both and merge output.
-func (ws *MetricsWebSocketService) getActivePeerIPs() []string {
-	wgOut, _ := privCommand("wg", "show", "all").Output()
-	awgOut, _ := privCommand("awg", "show", "all").Output()
-	combined := string(wgOut) + "\n" + string(awgOut)
-	if combined == "\n" {
-		return nil
-	}
-	return ws.parseActivePeerIPs(strings.Split(combined, "\n"))
 }
 
 // parseActivePeerIPs parses wg output to extract active peer IPs
@@ -215,7 +167,6 @@ func (ws *MetricsWebSocketService) extractAllowedIPs(line string) []string {
 
 		if subnet == "32" && (strings.HasPrefix(ip, "10.") || strings.HasPrefix(ip, "192.168.")) {
 			currentPeerIPs = append(currentPeerIPs, ip)
-		} else if subnet != "32" {
 		}
 	}
 

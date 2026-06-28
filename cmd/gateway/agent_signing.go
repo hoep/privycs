@@ -198,35 +198,6 @@ func parseAgentSigningSeed(s string) (ed25519.PrivateKey, bool) {
 	return ed25519.NewKeyFromSeed(seed), true
 }
 
-// persistAgentSigningSeed writes PRIVYCS_AGENT_SIGNING_KEY=<seedHex> to
-// /etc/privycs/secrets.env, preserving any existing entries. The file is
-// owned by root, so the write goes through writeFileWithSudo.
-func persistAgentSigningSeed(seedHex string) error {
-	// #nosec G304 -- agentSecretsFile is a static gateway secrets path
-	content, _ := os.ReadFile(agentSecretsFile)
-	lines := strings.Split(string(content), "\n")
-	found := false
-	for i, l := range lines {
-		if strings.HasPrefix(l, agentSigningKeyEnv+"=") {
-			lines[i] = agentSigningKeyEnv + "=" + seedHex
-			found = true
-			break
-		}
-	}
-	if !found {
-		// Keep a trailing newline; append the new line cleanly.
-		if len(lines) > 0 && lines[len(lines)-1] != "" {
-			lines = append(lines, "")
-		}
-		lines = append(lines, agentSigningKeyEnv+"="+seedHex)
-	}
-	out := strings.Join(lines, "\n")
-	if !strings.HasSuffix(out, "\n") {
-		out += "\n"
-	}
-	return writeFileWithSudo(agentSecretsFile, out, 0600)
-}
-
 // ensureAgentSigningPubFile mirrors the public key to /etc/privycs/agent_signing_pub.key
 // so `make agent` can embed it via ldflags. The pubkey is non-secret -- 0644 is intentional.
 func ensureAgentSigningPubFile(priv ed25519.PrivateKey) {

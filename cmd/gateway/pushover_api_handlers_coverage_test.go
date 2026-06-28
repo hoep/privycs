@@ -46,7 +46,7 @@ func povNewAPI(t *testing.T) (*PushoverAPI, sqlmock.Sqlmock) {
 // povWithUser attaches authenticated admin claims with the given user id.
 func povWithUser(r *http.Request, userID string) *http.Request {
 	claims := &JWTClaims{UserID: userID, Role: "admin"}
-	return r.WithContext(context.WithValue(r.Context(), "user_claims", claims))
+	return r.WithContext(context.WithValue(r.Context(), ctxKeyUserClaims, claims))
 }
 
 // povDecodeSuccess returns the "success" bool of a JSON body.

@@ -136,9 +136,7 @@ func (r *SuricataRepository) GetAutoBans(ctx context.Context, agentID string, li
 		return nil, fmt.Errorf("failed to query auto-bans for agent %s: %w", agentID, err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	// Scan results into ban slice
@@ -195,15 +193,12 @@ func (r *SuricataRepository) GetAutoBans(ctx context.Context, agentID string, li
 // - error: nil on success, wrapped error on failure
 func (r *SuricataRepository) GetStatistics(ctx context.Context, agentID, timeRange string) (*SuricataStatisticsData, error) {
 	// Create context with 30-second timeout for complex aggregation
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	_, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
 	// Validate required parameters
 	if agentID == "" {
 		return nil, fmt.Errorf("agent_id is required")
-	}
-	if timeRange == "" {
-		timeRange = "24h" // Default to last 24 hours
 	}
 
 	// Complex aggregation query for comprehensive statistics
@@ -319,9 +314,7 @@ func (r *SuricataRepository) GetTopAttackerIPs(ctx context.Context, agentID, tim
 		return nil, fmt.Errorf("failed to query top attacker IPs for agent %s: %w", agentID, err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	// Scan results
@@ -390,9 +383,7 @@ func (r *SuricataRepository) GetTopSignatures(ctx context.Context, agentID, time
 		return nil, fmt.Errorf("failed to query top signatures for agent %s: %w", agentID, err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	// Scan results

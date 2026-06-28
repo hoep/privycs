@@ -74,7 +74,7 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get user info from context
-	userEmail := r.Context().Value("user_email")
+	userEmail := r.Context().Value(ctxKeyUserEmail)
 	if userEmail == nil {
 		userEmail = "unknown"
 	}

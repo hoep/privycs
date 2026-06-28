@@ -262,9 +262,7 @@ func (g *Gateway) HandleInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() {
-		if err := r.Body.Close(); err != nil {
-			// Failed to close response body
-		}
+		_ = r.Body.Close()
 	}()
 
 	// Validate request fields
@@ -275,7 +273,7 @@ func (g *Gateway) HandleInstall(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Extract user claims from context (set by AuthMiddleware)
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		g.sendErrorResponse(w, requestID, http.StatusUnauthorized,
 			"UNAUTHORIZED", "Failed to extract user claims", "")

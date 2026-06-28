@@ -47,7 +47,7 @@ func dnsSettingsAuthedReq(method, target string, body []byte, userID, role strin
 		r = httptest.NewRequest(method, target, nil)
 	}
 	claims := &JWTClaims{UserID: userID, Email: "u@example.com", Role: role}
-	ctx := context.WithValue(r.Context(), "user_claims", claims) //nolint:staticcheck // mirrors production context key
+	ctx := context.WithValue(r.Context(), ctxKeyUserClaims, claims) //nolint:staticcheck // mirrors production context key
 	return r.WithContext(ctx)
 }
 

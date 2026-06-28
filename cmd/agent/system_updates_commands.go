@@ -618,9 +618,3 @@ func getAPKUpgradablePackages() ([]PackageInfo, error) {
 
 	return packages, nil
 }
-
-// Legacy function for backwards compatibility
-func getAgentUpgradablePackages() ([]PackageInfo, error) {
-	pm := detectPackageManager()
-	return getUpgradablePackages(pm)
-}

@@ -108,8 +108,8 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 			}
 
 			// Store scopes in context for optional scope-based checks
-			ctx := context.WithValue(r.Context(), "user_claims", claims)
-			ctx = context.WithValue(ctx, "api_key_scopes", scopes)
+			ctx := context.WithValue(r.Context(), ctxKeyUserClaims, claims)
+			ctx = context.WithValue(ctx, ctxKeyAPIKeyScopes, scopes)
 			next.ServeHTTP(w, r.WithContext(ctx))
 			return
 		}
@@ -135,7 +135,7 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 		}
 
 		// Add user claims to request context
-		ctx := context.WithValue(r.Context(), "user_claims", claims)
+		ctx := context.WithValue(r.Context(), ctxKeyUserClaims, claims)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	}
 }
@@ -145,7 +145,7 @@ func (am *AuthMiddleware) RequireRole(allowedRoles ...string) func(http.HandlerF
 	return func(next http.HandlerFunc) http.HandlerFunc {
 		return am.RequireAuthentication(func(w http.ResponseWriter, r *http.Request) {
 			// Get user claims from context
-			claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+			claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 			if !ok {
 				am.sendForbidden(w, "Failed to retrieve user claims")
 				return
@@ -199,7 +199,7 @@ func (am *AuthMiddleware) RequireAnyRole(next http.HandlerFunc) http.HandlerFunc
 func (am *AuthMiddleware) RequireMFA(next http.HandlerFunc) http.HandlerFunc {
 	return am.RequireAuthentication(func(w http.ResponseWriter, r *http.Request) {
 		// Get user claims from context
-		claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+		claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 		if !ok {
 			am.sendForbidden(w, "Failed to retrieve user claims")
 			return
@@ -241,9 +241,8 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 						}()
 					}
 					// Add valid claims to context
-					ctx := context.WithValue(r.Context(), "user_claims", claims)
+					ctx := context.WithValue(r.Context(), ctxKeyUserClaims, claims)
 					r = r.WithContext(ctx)
-				} else {
 				}
 				// Continue even if token validation fails for optional auth
 			}
@@ -268,12 +267,10 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 						}()
 					}
 					// Add valid claims to context
-					ctx := context.WithValue(r.Context(), "user_claims", claims)
+					ctx := context.WithValue(r.Context(), ctxKeyUserClaims, claims)
 					r = r.WithContext(ctx)
-				} else {
 				}
 				// Continue even if cookie token validation fails for optional auth
-			} else {
 			}
 		}
 
@@ -361,7 +358,7 @@ func (am *AuthMiddleware) LoggingMiddleware(next http.HandlerFunc) http.HandlerF
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Get user claims if available
 		var userID, userEmail string
-		if claims, ok := r.Context().Value("user_claims").(*JWTClaims); ok {
+		if claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims); ok {
 			userID = claims.UserID
 			userEmail = claims.Email
 		}
@@ -376,7 +373,7 @@ func (am *AuthMiddleware) LoggingMiddleware(next http.HandlerFunc) http.HandlerF
 
 // GetUserClaims extracts user claims from request context
 func GetUserClaims(r *http.Request) (*JWTClaims, bool) {
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	return claims, ok
 }
 

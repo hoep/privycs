@@ -95,7 +95,7 @@ func (api *PushoverAPI) RegisterPushoverRoutes(router *mux.Router) {
 
 // GetPushoverConfig retrieves user's Pushover configuration
 func (api *PushoverAPI) GetPushoverConfig(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		respondWithError(w, http.StatusUnauthorized, `{"success":false,"error":"Unauthorized"}`, nil)
 		return
@@ -121,7 +121,7 @@ func (api *PushoverAPI) GetPushoverConfig(w http.ResponseWriter, r *http.Request
 
 // SavePushoverConfig saves user's Pushover configuration
 func (api *PushoverAPI) SavePushoverConfig(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		respondWithError(w, http.StatusUnauthorized, `{"success":false,"error":"Unauthorized"}`, nil)
 		return
@@ -152,7 +152,7 @@ func (api *PushoverAPI) SavePushoverConfig(w http.ResponseWriter, r *http.Reques
 
 // ValidatePushoverCredentials validates Pushover credentials
 func (api *PushoverAPI) ValidatePushoverCredentials(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		respondWithError(w, http.StatusUnauthorized, `{"success":false,"error":"Unauthorized"}`, nil)
 		return
@@ -191,7 +191,7 @@ func (api *PushoverAPI) ValidatePushoverCredentials(w http.ResponseWriter, r *ht
 
 // SendTestNotification sends a test notification
 func (api *PushoverAPI) SendTestNotification(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		respondWithError(w, http.StatusUnauthorized, `{"success":false,"error":"Unauthorized"}`, nil)
 		return
@@ -223,7 +223,7 @@ func (api *PushoverAPI) SendTestNotification(w http.ResponseWriter, r *http.Requ
 
 // GetDecryptedKeys returns the decrypted user key and API token for display
 func (api *PushoverAPI) GetDecryptedKeys(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		respondWithError(w, http.StatusUnauthorized, `{"success":false,"error":"Unauthorized"}`, nil)
 		return
@@ -285,7 +285,7 @@ func (api *PushoverAPI) GetPushoverSounds(w http.ResponseWriter, r *http.Request
 
 // GetNotificationHistory returns the user's notification history
 func (api *PushoverAPI) GetNotificationHistory(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		respondWithError(w, http.StatusUnauthorized, `{"success":false,"error":"Unauthorized"}`, nil)
 		return
@@ -348,7 +348,7 @@ func (api *PushoverAPI) GetNotificationHistory(w http.ResponseWriter, r *http.Re
 
 // SaveEmailNotificationSettings saves user's email notification preferences
 func (api *PushoverAPI) SaveEmailNotificationSettings(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		respondWithError(w, http.StatusUnauthorized, `{"success":false,"error":"Unauthorized"}`, nil)
 		return

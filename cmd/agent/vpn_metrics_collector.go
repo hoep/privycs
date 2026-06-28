@@ -674,16 +674,6 @@ func calculatePacketLossForInterface(prefix string) map[string]float64 {
 	return interfacePacketLoss
 }
 
-// pingNamespace measures latency via ns-checker subprocess.
-func (v *VPNMetricsCollector) pingNamespace(namespace string) float64 {
-	ok, latency := GetNSChecker().Check(namespace, "1.1.1.1:443", 2*time.Second)
-	if ok {
-		return latency
-	}
-	logger.Debug("[VPNMetricsCollector] TCP dial failed for namespace %s", namespace)
-	return 0
-}
-
 // collectNamespaceLatenciesSync collects latency measurements SYNCHRONOUSLY with timeout
 // This is the BULLETPROOF version that ensures all pings complete before returning
 // This eliminates race conditions where metrics are sent before latencies are ready

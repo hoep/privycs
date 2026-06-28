@@ -44,7 +44,7 @@ func ugcovDo(h *NetworkAccessAPIHandler, method, path, body string, userID strin
 	}
 	req := httptest.NewRequest(method, path, rdr)
 	if userID != "" {
-		req = req.WithContext(context.WithValue(req.Context(), "user_id", userID))
+		req = req.WithContext(context.WithValue(req.Context(), ctxKeyUserID, userID))
 	}
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)

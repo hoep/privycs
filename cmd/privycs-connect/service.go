@@ -15,14 +15,6 @@ const serviceUnitPath = "/etc/systemd/system/privycs-connect.service"
 // generateServiceUnit creates the systemd unit file content
 func generateServiceUnit() string {
 	confPath := statePath("privycs0.conf")
-	binPath, err := os.Executable()
-	if err != nil {
-		binPath = "/usr/local/bin/privycs-connect"
-	}
-	// Resolve symlinks to get actual binary path
-	if resolved, err := resolveExecutablePath(binPath); err == nil {
-		binPath = resolved
-	}
 
 	return fmt.Sprintf(`[Unit]
 Description=Privycs Connect VPN Client
@@ -39,15 +31,6 @@ Environment=WG_QUICK_USERSPACE_IMPLEMENTATION=
 [Install]
 WantedBy=multi-user.target
 `, confPath, confPath)
-}
-
-// resolveExecutablePath resolves symlinks in the binary path
-func resolveExecutablePath(path string) (string, error) {
-	resolved, err := os.Readlink(path)
-	if err != nil {
-		return path, nil
-	}
-	return resolved, nil
 }
 
 // serviceInstall writes the systemd unit file

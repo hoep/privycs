@@ -320,16 +320,6 @@ func CleanupIptablesForPeer(peerID int) error {
 	return nil
 }
 
-// Legacy function for backward compatibility - redirects to new implementation
-func deleteNetworkNamespace(namespace string) error {
-	cmd := execCommand("ip", "netns", "delete", namespace)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("ip netns delete failed: %v (output: %s)", err, string(output))
-	}
-	return nil
-}
-
 // Legacy function for backward compatibility - validates payload
 func validateDeleteOverlayPayload(payload *DeleteOverlayNamespacePayload) error {
 	if payload.PeerID <= 0 {
@@ -354,32 +344,4 @@ type DeleteOverlayNamespacePayload struct {
 func extractInterfaceFromNamespace(namespace string) string {
 	// Remove ns- prefix - interface name equals peer name
 	return strings.TrimPrefix(namespace, "ns-")
-}
-
-// stopWireGuardInNamespace is a legacy wrapper
-func stopWireGuardInNamespace(namespace, interfaceName string) error {
-	cmd := execCommand("ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("wg-quick down failed: %v (output: %s)", err, string(output))
-	}
-	return nil
-}
-
-// removeConfigFile removes a WireGuard config file.
-// Tries the vanilla path first (overlay per-peer confs are almost always
-// vanilla-WG), falls back to the AmneziaWG path so a custom AWG-inside-
-// namespace deployment doesn't leak conf files. Both rm -f calls are
-// idempotent so the second call is a no-op if the file isn't there.
-func removeConfigFile(interfaceName string) error {
-	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
-	cmd := execCommand("rm", "-f", configPath)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("rm config failed: %v (output: %s)", err, string(output))
-	}
-	awgConfigPath := fmt.Sprintf("/etc/amnezia/amneziawg/%s.conf", interfaceName)
-	awgCmd := execCommand("rm", "-f", awgConfigPath)
-	_, _ = awgCmd.CombinedOutput() // best-effort; missing file is fine with rm -f
-	return nil
 }

@@ -539,10 +539,10 @@ func (h *DNSAPIHandler) HandleDNSTest(w http.ResponseWriter, r *http.Request) {
 
 func getDNSUserFromContext(r *http.Request) *string {
 	// Try to get user from context (set by auth middleware)
-	if user, ok := r.Context().Value("user").(string); ok && user != "" {
+	if user, ok := r.Context().Value(ctxKeyUser).(string); ok && user != "" {
 		return &user
 	}
-	if userID, ok := r.Context().Value("user_id").(string); ok && userID != "" {
+	if userID, ok := r.Context().Value(ctxKeyUserID).(string); ok && userID != "" {
 		return &userID
 	}
 	return nil

@@ -42,7 +42,7 @@ func newHandlerCovGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 // context so handlers gated by GetUserClaims proceed past the 401 branch.
 func covWithClaims(r *http.Request) *http.Request {
 	claims := &JWTClaims{Role: "admin"}
-	return r.WithContext(context.WithValue(r.Context(), "user_claims", claims))
+	return r.WithContext(context.WithValue(r.Context(), ctxKeyUserClaims, claims))
 }
 
 // ===========================================================================

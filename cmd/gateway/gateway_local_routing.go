@@ -222,47 +222,6 @@ func (g *Gateway) buildRouteKey(route RouteSpec) string {
 	return key
 }
 
-// isPrivycsRoute checks if a route was created by Privycs
-// For now, we use a simple heuristic - in future, we could add route comments/labels
-func (g *Gateway) isPrivycsRoute(routeKey string) bool {
-	// TODO: Implement more sophisticated route tracking
-	// Options:
-	// 1. Store route metadata in database
-	// 2. Use route comments (ip route add ... comment "privycs:route_id")
-	// 3. Use specific routing tables (e.g., table 100 for Privycs routes)
-
-	// For now, only remove routes from our managed networks
-	// This prevents accidental deletion of system routes
-	managedPrefixes := []string{
-		"10.",     // RFC1918 Class A
-		"172.16.", // RFC1918 Class B
-		"172.17.",
-		"172.18.",
-		"172.19.",
-		"172.20.",
-		"172.21.",
-		"172.22.",
-		"172.23.",
-		"172.24.",
-		"172.25.",
-		"172.26.",
-		"172.27.",
-		"172.28.",
-		"172.29.",
-		"172.30.",
-		"172.31.",
-		"192.168.", // RFC1918 Class C
-	}
-
-	for _, prefix := range managedPrefixes {
-		if strings.HasPrefix(routeKey, prefix) {
-			return true
-		}
-	}
-
-	return false
-}
-
 // RouteSpec represents a routing table entry
 type RouteSpec struct {
 	Destination string
@@ -282,24 +241,4 @@ func (g *Gateway) triggerGatewayRoutingSync() error {
 		}
 	}()
 	return nil
-}
-
-// watchGatewayRouteChanges starts a background goroutine that monitors for gateway route changes
-// This ensures gateway routes stay in sync when modified through the UI
-func (g *Gateway) watchGatewayRouteChanges() {
-	ticker := time.NewTicker(2 * time.Minute)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ticker.C:
-			// Periodic sync check for gateway routes
-			if err := g.applyGatewayRouting("gateway"); err != nil {
-				logger.Debug("Gateway routing sync check: %v", err)
-			}
-		case <-g.shutdownCh:
-			logger.Info("Gateway route watch stopped")
-			return
-		}
-	}
 }

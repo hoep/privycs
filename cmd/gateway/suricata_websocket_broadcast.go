@@ -106,30 +106,6 @@ func (g *Gateway) broadcastSuricataSecurityAlert(agentID string, alert *Suricata
 }
 
 // ============================================================================
-// AUTO-BAN BROADCASTS
-// ============================================================================
-
-// broadcastSuricataAutoBan broadcasts auto-ban event to admin clients
-func (g *Gateway) broadcastSuricataAutoBan(agentID string, autoBan *SuricataAutoBan) {
-	message := map[string]interface{}{
-		"type": "suricata_auto_ban",
-		"data": map[string]interface{}{
-			"agent_id":      agentID,
-			"alert_id":      autoBan.AlertID,
-			"ip_address":    autoBan.IPAddress,
-			"severity":      autoBan.Severity,
-			"signature":     autoBan.Signature,
-			"signature_id":  autoBan.SignatureID,
-			"category":      autoBan.Category,
-			"ban_duration":  autoBan.BanDuration,
-			"ban_timestamp": autoBan.BanTimestamp.Unix(),
-		},
-	}
-
-	g.BroadcastToFrontendClients(message)
-}
-
-// ============================================================================
 // INSTALLATION PROGRESS BROADCASTS
 // ============================================================================
 

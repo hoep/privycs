@@ -367,7 +367,6 @@ func (r *WebAccessRepository) ListResources(ctx context.Context, search, status 
 		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 		query += fmt.Sprintf(` AND (res.name ILIKE $%d OR res.subdomain ILIKE $%d OR res.target_host ILIKE $%d)`, argIdx, argIdx, argIdx)
 		args = append(args, "%"+search+"%")
-		argIdx++
 	}
 
 	switch status {

@@ -4,9 +4,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-	"net"
-	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
@@ -208,61 +205,6 @@ func extractSuricataAlertHTTPFields(alert *SuricataAlert, data map[string]interf
 // ============================================================================
 // SECURITY INTEGRATION HELPERS
 // ============================================================================
-
-// isIPWhitelisted checks if IP is in CrowdSec whitelist
-func (g *Gateway) isIPWhitelisted(ipAddress string) bool {
-	// Query CrowdSec whitelist
-	count, err := repository.NewSuricataAutoBanSQL(g.dbManager.GetDB()).
-		CountWhitelistMatches(context.Background(), ipAddress)
-	if err != nil {
-		logger.Error("Failed to check CrowdSec whitelist: %v", err)
-		return false
-	}
-
-	return count > 0
-}
-
-// createCrowdSecDecisionFromSuricata creates CrowdSec decision from Suricata auto-ban
-func (g *Gateway) createCrowdSecDecisionFromSuricata(agentID string, autoBan *SuricataAutoBan) {
-	// Parse ban duration
-	duration, err := time.ParseDuration(autoBan.BanDuration)
-	if err != nil {
-		logger.Error("Invalid ban duration: %s", autoBan.BanDuration)
-		return
-	}
-
-	// Calculate expiration
-	expiresAt := time.Now().Add(duration)
-
-	// Create decision
-	decision := &CrowdSecDecision{
-		AgentID:      agentID,
-		IPAddress:    net.ParseIP(autoBan.IPAddress),
-		DecisionType: "ban",
-		Origin:       "suricata",
-		Duration:     &duration,
-		ExpiresAt:    &expiresAt,
-		IsActive:     true,
-	}
-
-	// Set scenario
-	scenario := fmt.Sprintf("Suricata: %s", autoBan.Signature)
-	decision.Scenario = &scenario
-
-	// Store decision
-	repo := NewCrowdSecRepository(g.dbManager.GetDB)
-	if err := repo.CreateDecision(context.Background(), decision); err != nil {
-		logger.Error("Failed to create CrowdSec decision from Suricata: %v", err)
-		return
-	}
-
-	// NOTE: Do NOT broadcast security_ban_created here - Suricata already broadcasts
-	// its own suricata_auto_ban event via broadcastSuricataAutoBan() to avoid duplicate
-	// activity entries. The CrowdSec decision is created silently for enforcement only.
-
-	logger.Info("[SUCCESS] Created CrowdSec decision from Suricata auto-ban: IP=%s, duration=%s",
-		autoBan.IPAddress, autoBan.BanDuration)
-}
 
 // ============================================================================
 // AGENT STATUS HELPERS

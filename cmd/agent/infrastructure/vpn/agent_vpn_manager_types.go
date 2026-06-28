@@ -24,7 +24,6 @@ type AgentVPNManager struct {
 	healthCheck       *HealthChecker
 	deploymentStatus  DeploymentStatus
 	mutex             sync.RWMutex
-	metricsService    *MetricsWebSocketService
 }
 
 // DeploymentStatus represents the deployment status of VPN services

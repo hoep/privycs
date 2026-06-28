@@ -605,11 +605,9 @@ func (w *WebSocketAgent) reResolveDomainRouting() {
 		drState.mu.Lock()
 		oldGrouped := drState.resolvedIPs[group.ID]
 		oldIPs := make(map[string]bool)
-		if oldGrouped != nil {
-			for _, ips := range oldGrouped {
-				for ip := range ips {
-					oldIPs[ip] = true
-				}
+		for _, ips := range oldGrouped {
+			for ip := range ips {
+				oldIPs[ip] = true
 			}
 		}
 		drState.mu.Unlock()
@@ -3252,7 +3250,7 @@ func (w *WebSocketAgent) testDNSResolution(domain string) map[string]interface{}
 		// that only resolve as subdomains. dnsmasq catches them via wildcard ipset matching.
 		result["passed"] = true
 		result["status"] = "warning"
-		result["detail"] = fmt.Sprintf("Bare domain not resolvable (OK - dnsmasq catches subdomains via wildcard)")
+		result["detail"] = "Bare domain not resolvable (OK - dnsmasq catches subdomains via wildcard)"
 		return result
 	}
 

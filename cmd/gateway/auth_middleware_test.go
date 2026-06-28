@@ -40,7 +40,7 @@ func TestGetUserClaims_Present(t *testing.T) {
 	want := &JWTClaims{UserID: "u-1", Role: "admin"}
 	r := httptest.NewRequest("GET", "/x", nil)
 	//nolint:staticcheck // matches production code's untyped context key
-	r = r.WithContext(context.WithValue(r.Context(), "user_claims", want))
+	r = r.WithContext(context.WithValue(r.Context(), ctxKeyUserClaims, want))
 
 	got, ok := GetUserClaims(r)
 	if !ok {
@@ -64,7 +64,7 @@ func TestGetUserClaims_WrongType(t *testing.T) {
 	r := httptest.NewRequest("GET", "/x", nil)
 	// Some unrelated value under the same key -- the type-assertion must fail safely.
 	//nolint:staticcheck // matches production code's untyped context key
-	r = r.WithContext(context.WithValue(r.Context(), "user_claims", "not-claims"))
+	r = r.WithContext(context.WithValue(r.Context(), ctxKeyUserClaims, "not-claims"))
 	if _, ok := GetUserClaims(r); ok {
 		t.Error("expected ok=false for wrong-type context value")
 	}
@@ -77,7 +77,7 @@ func TestIsAuthenticated(t *testing.T) {
 		t.Error("plain request should not be authenticated")
 	}
 	//nolint:staticcheck // matches production code's untyped context key
-	r = r.WithContext(context.WithValue(r.Context(), "user_claims", &JWTClaims{UserID: "u"}))
+	r = r.WithContext(context.WithValue(r.Context(), ctxKeyUserClaims, &JWTClaims{UserID: "u"}))
 	if !IsAuthenticated(r) {
 		t.Error("request with claims should be authenticated")
 	}
@@ -95,7 +95,7 @@ func TestHasRoleAndIsAdmin(t *testing.T) {
 	}
 
 	//nolint:staticcheck // matches production code's untyped context key
-	r = r.WithContext(context.WithValue(r.Context(), "user_claims", &JWTClaims{Role: "admin"}))
+	r = r.WithContext(context.WithValue(r.Context(), ctxKeyUserClaims, &JWTClaims{Role: "admin"}))
 	if !HasRole(r, "admin") {
 		t.Error("HasRole(admin) for admin claim should be true")
 	}

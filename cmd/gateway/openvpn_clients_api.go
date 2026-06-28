@@ -747,7 +747,7 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		dbReq.UserID = existing.UserID
 	}
 
-	updated, err := repo.Update(r.Context(), id, dbReq)
+	_, err = repo.Update(r.Context(), id, dbReq)
 	if err != nil {
 		logger.Error("Failed to update client: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update client", nil)
@@ -865,7 +865,7 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Fetch updated client with regenerated config
-	updated, err = repo.GetByID(r.Context(), id)
+	updated, err := repo.GetByID(r.Context(), id)
 	if err != nil {
 		logger.Error("Failed to fetch updated client: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Client updated but failed to fetch updated data", nil)

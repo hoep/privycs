@@ -15,7 +15,6 @@ import (
 // LatencyMonitor measures network latency to gateway server
 type LatencyMonitor struct {
 	agent             *WebSocketAgent
-	ticker            *time.Ticker
 	stopCh            chan bool
 	measurementTicker *time.Ticker
 	interval          time.Duration

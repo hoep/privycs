@@ -19,7 +19,7 @@ func newPushoverAPI() *PushoverAPI {
 //
 //nolint:staticcheck // SA1029: must match auth_middleware untyped key
 func pushoverClaimsCtx(parent context.Context) context.Context {
-	return context.WithValue(parent, "user_claims", &JWTClaims{
+	return context.WithValue(parent, ctxKeyUserClaims, &JWTClaims{
 		UserID: "test-user",
 	})
 }

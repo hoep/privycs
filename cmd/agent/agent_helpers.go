@@ -8,19 +8,8 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/cmd/agent/infrastructure/timeseries"
-	"github.com/hoep/privycs/cmd/agent/infrastructure/vpn"
 	"github.com/hoep/privycs/pkg/logger"
 )
-
-// createMetricsService creates and initializes the metrics service
-func createMetricsService(vpnManager *vpn.AgentVPNManager, serverID string, port int) *vpn.MetricsWebSocketService {
-	service, err := vpn.NewMetricsWebSocketService(vpnManager, "", serverID, port)
-	if err != nil {
-		logger.Error("Failed to create metrics service: %v", err)
-		os.Exit(1)
-	}
-	return service
-}
 
 // initMetricsCollector initializes the metrics collector
 func initMetricsCollector(dbConnString, serverID string) *timeseries.MetricsCollector {

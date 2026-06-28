@@ -316,9 +316,7 @@ func (c *WSMetricsCollector) SendStatusUpdate() {
 		"num_goroutines": runtime.NumGoroutine(),
 	}
 
-	if err := c.wsAgent.SendStatus(status); err != nil {
-		// log.Printf("Failed to send status update: %v", err)
-	}
+	_ = c.wsAgent.SendStatus(status)
 }
 
 // getMemoryFromProc reads memory stats directly from /proc/meminfo

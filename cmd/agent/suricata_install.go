@@ -293,7 +293,8 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 		// Install EPEL
 		w.sendProgress("packages", 28, "Installing EPEL repository", "in_progress")
 		cmd = execCommand("yum", "install", "-y", "-q", "epel-release") // #nosec G204
-		output, err := cmd.CombinedOutput()
+		var output []byte
+		_, err := cmd.CombinedOutput()
 		if err != nil {
 			// Try dnf
 			cmd = execCommand("dnf", "install", "-y", "-q", "epel-release") // #nosec G204
@@ -307,7 +308,7 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 		// Install Suricata
 		w.sendProgress("packages", 35, "Installing Suricata", "in_progress")
 		cmd = execCommand("yum", "install", "-y", "-q", "suricata", "jq") // #nosec G204
-		output, err = cmd.CombinedOutput()
+		_, err = cmd.CombinedOutput()
 		if err != nil {
 			// Try dnf
 			cmd = execCommand("dnf", "install", "-y", "-q", "suricata", "jq") // #nosec G204

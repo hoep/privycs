@@ -197,7 +197,6 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 	if latencyMax != "" {
 		query += fmt.Sprintf(" AND latency_ms <= $%d", argCount)
 		args = append(args, latencyMax)
-		argCount++
 	}
 
 	query += " ORDER BY peer_id, updated_at DESC"

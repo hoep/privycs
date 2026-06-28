@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"strings"
 	"time"
 
@@ -932,25 +931,6 @@ func (ms *MigrationService) generateUniqueInterfaceName(ctx context.Context, db 
 
 	// Fallback
 	return fmt.Sprintf("wg%d", time.Now().Unix()%100000)
-}
-
-// generateWireGuardKeyPair generates a new WireGuard key pair using the wg command line tool.
-func generateWireGuardKeyPair() (privateKey, publicKey string, err error) {
-	privCmd := exec.Command("wg", "genkey")
-	privOut, err := privCmd.Output()
-	if err != nil {
-		return "", "", fmt.Errorf("wg genkey failed: %w", err)
-	}
-	privateKey = strings.TrimSpace(string(privOut))
-
-	pubCmd := exec.Command("wg", "pubkey")
-	pubCmd.Stdin = strings.NewReader(privateKey)
-	pubOut, err := pubCmd.Output()
-	if err != nil {
-		return "", "", fmt.Errorf("wg pubkey failed: %w", err)
-	}
-	publicKey = strings.TrimSpace(string(pubOut))
-	return privateKey, publicKey, nil
 }
 
 func (ms *MigrationService) cleanupSource(ctx context.Context, db *sql.DB, req MigrationRequest) error {

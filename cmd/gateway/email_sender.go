@@ -167,9 +167,7 @@ func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message
 			return fmt.Errorf("failed to connect with SSL: %w", err)
 		}
 		defer func() {
-			if err := conn.Close(); err != nil {
-				// Failed to close conn
-			}
+			_ = conn.Close()
 		}()
 
 		client, err = smtp.NewClient(conn, config.SMTPHost)
@@ -222,9 +220,7 @@ func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message
 	}
 
 	defer func() {
-		if err := client.Close(); err != nil {
-			// Failed to close client
-		}
+		_ = client.Close()
 	}()
 
 	// Authenticate if credentials provided

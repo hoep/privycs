@@ -98,9 +98,7 @@ func (s *OAuthProviderService) GetProviders(enabledOnly bool) ([]*OAuthProvider,
 		return nil, fmt.Errorf("failed to query OAuth providers: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var providers []*OAuthProvider

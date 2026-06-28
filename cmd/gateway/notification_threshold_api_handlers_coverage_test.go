@@ -72,7 +72,7 @@ func ntCovAPI(t *testing.T) (*NotificationThresholdAPI, sqlmock.Sqlmock) {
 // ntCovClaims attaches authenticated admin claims to a request.
 func ntCovClaims(r *http.Request) *http.Request {
 	claims := &JWTClaims{UserID: "u-nt", Role: "admin"}
-	return r.WithContext(context.WithValue(r.Context(), "user_claims", claims))
+	return r.WithContext(context.WithValue(r.Context(), ctxKeyUserClaims, claims))
 }
 
 // ntCovThresholdColumns mirrors the 32-column SELECT in GetThresholdsRow.

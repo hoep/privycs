@@ -70,9 +70,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 		return fmt.Errorf("failed to open profiles.yaml: %w", err)
 	}
 	defer func() {
-		if err := file.Close(); err != nil {
-			// Failed to close file
-		}
+		_ = file.Close()
 	}()
 
 	// Parse profiles and apply changes
@@ -309,13 +307,13 @@ func (w *WebSocketAgent) reloadCrowdSecService() error {
 
 	// Try reload first (if supported)
 	cmd := execCommand("systemctl", "reload", "crowdsec")
-	output, err := cmd.CombinedOutput()
+	_, err := cmd.CombinedOutput()
 
 	if err != nil {
 		// Reload not supported, try restart
 		logger.Warning("CrowdSec reload not supported, performing restart: %v", err)
 		cmd = execCommand("systemctl", "restart", "crowdsec")
-		output, err = cmd.CombinedOutput()
+		output, err := cmd.CombinedOutput()
 
 		if err != nil {
 			return fmt.Errorf("failed to restart CrowdSec service: %v - %s", err, string(output))

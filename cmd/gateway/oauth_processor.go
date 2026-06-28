@@ -224,9 +224,7 @@ func (g *Gateway) getUserOAuthAccounts(userID string) ([]map[string]interface{},
 		return nil, fmt.Errorf("failed to query OAuth accounts: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var accounts []map[string]interface{}

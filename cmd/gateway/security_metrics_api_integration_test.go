@@ -285,7 +285,7 @@ func TestHandleGetLatestMetricsValidation(t *testing.T) {
 				q.Add("source", tt.source)
 				req.URL.RawQuery = q.Encode()
 			}
-			req = req.WithContext(context.WithValue(req.Context(), "user_id", "test-user"))
+			req = req.WithContext(context.WithValue(req.Context(), ctxKeyUserID, "test-user"))
 
 			w := httptest.NewRecorder()
 

@@ -179,7 +179,6 @@ func buildDLQWhereClauses(filter *DLQFilter) ([]string, []interface{}) {
 	if filter.MaxPriority != nil {
 		clauses = append(clauses, fmt.Sprintf("priority <= $%d", paramIndex))
 		args = append(args, *filter.MaxPriority)
-		paramIndex++
 	}
 
 	return clauses, args
@@ -226,12 +225,10 @@ func buildDLQPagination(filter *DLQFilter, currentParamIndex int) string {
 	pagination := ""
 
 	if filter.Limit > 0 {
-		currentParamIndex++
 		pagination += fmt.Sprintf(" LIMIT %d", filter.Limit)
 	}
 
 	if filter.Offset > 0 {
-		currentParamIndex++
 		pagination += fmt.Sprintf(" OFFSET %d", filter.Offset)
 	}
 

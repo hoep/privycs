@@ -67,7 +67,7 @@ func newWS5FUserSettingsAPI(t *testing.T) (*UserSettingsAPI, sqlmock.Sqlmock) {
 }
 
 func ws5fWithClaims(req *http.Request, claims *JWTClaims) *http.Request {
-	return req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
+	return req.WithContext(context.WithValue(req.Context(), ctxKeyUserClaims, claims))
 }
 
 // --- AlertsHandler.GetActiveAlerts ------------------------------------------

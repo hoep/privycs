@@ -124,7 +124,7 @@ func TestIPPool_GetUsageStats(t *testing.T) {
 	pool := createTestIPPool(t)
 
 	// Get initial stats
-	used, available, total := pool.GetUsageStats()
+	used, available, _ := pool.GetUsageStats()
 	initialUsed := used
 	initialAvailable := available
 
@@ -135,7 +135,7 @@ func TestIPPool_GetUsageStats(t *testing.T) {
 	}
 
 	// Check updated stats
-	used, available, total = pool.GetUsageStats()
+	used, available, total := pool.GetUsageStats()
 
 	if used != initialUsed+1 {
 		t.Errorf("GetUsageStats() used = %v, want %v", used, initialUsed+1)

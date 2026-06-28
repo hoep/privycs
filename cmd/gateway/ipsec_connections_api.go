@@ -674,7 +674,6 @@ func (g *Gateway) getIPSecConnections(ctx context.Context, filter *IPSecConnecti
 	if filter.IsConnected != nil {
 		countQuery += fmt.Sprintf(" AND c.is_connected = $%d", countIdx)
 		countArgs = append(countArgs, *filter.IsConnected)
-		countIdx++
 	}
 
 	var total int

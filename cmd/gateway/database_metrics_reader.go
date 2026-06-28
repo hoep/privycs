@@ -32,9 +32,7 @@ func (dmr *DatabaseMetricsReader) GetLatestMetrics(ctx context.Context, agentID 
 		return nil, err
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	metrics := make([]map[string]interface{}, 0)
@@ -202,9 +200,7 @@ func (dmr *DatabaseMetricsReader) GetAgentStatusBreakdown(ctx context.Context) (
 		return nil, fmt.Errorf("failed to get agent status breakdown: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var agents []AgentStatusInfo

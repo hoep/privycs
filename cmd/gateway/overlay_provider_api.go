@@ -20,18 +20,6 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 )
 
-// joinStringArray joins string array with comma separator
-func joinStringArray(arr []string) string {
-	result := ""
-	for i, s := range arr {
-		if i > 0 {
-			result += ", "
-		}
-		result += s
-	}
-	return result
-}
-
 // OverlayProviderAPIHandler handles overlay provider HTTP API endpoints
 type OverlayProviderAPIHandler struct {
 	getDB                 func() *sql.DB
@@ -395,7 +383,7 @@ func (h *OverlayProviderAPIHandler) getAgentForInterface(ctx context.Context, in
 
 // getUserIDFromContext extracts user ID from request context
 func (h *OverlayProviderAPIHandler) getUserIDFromContext(r *http.Request) *string {
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		return nil
 	}

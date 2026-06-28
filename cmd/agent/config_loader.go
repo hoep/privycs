@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"path/filepath"
 	"time"
@@ -107,7 +106,7 @@ func loadPrivycsConfig() (*PrivycsConfig, error) {
 		return nil, fmt.Errorf("config path validation failed for '%s': %w", configPath, err)
 	}
 
-	data, err := ioutil.ReadFile(configPath) // #nosec G304 -- path validated by security.ValidatePath above
+	data, err := os.ReadFile(configPath) // #nosec G304 -- path validated by security.ValidatePath above
 	if err != nil {
 		return nil, fmt.Errorf("failed to read config file %s: %w", configPath, err)
 	}
@@ -198,7 +197,7 @@ func loadNetworkConstants() ([]string, error) {
 				continue // Skip invalid paths
 			}
 
-			data, err = ioutil.ReadFile(path) // #nosec G304 -- path validated by security.ValidatePath above
+			data, err = os.ReadFile(path) // #nosec G304 -- path validated by security.ValidatePath above
 			if err == nil {
 				break
 			}
@@ -241,28 +240,6 @@ func getMetricsCollectionInterval() time.Duration {
 	if err != nil {
 		// Fallback to 5 seconds if parsing fails
 		return 5 * time.Second
-	}
-
-	return interval
-}
-
-// getLatencyMonitorInterval returns the configured latency monitoring interval
-func getLatencyMonitorInterval() time.Duration {
-	config, err := loadPrivycsConfig()
-	if err != nil {
-		// Fallback to 5 minutes if config cannot be loaded
-		return 5 * time.Minute
-	}
-
-	if config.Agent.LatencyMonitorInterval == "" {
-		// Fallback to 5 minutes if not configured
-		return 5 * time.Minute
-	}
-
-	interval, err := time.ParseDuration(config.Agent.LatencyMonitorInterval)
-	if err != nil {
-		// Fallback to 5 minutes if parsing fails
-		return 5 * time.Minute
 	}
 
 	return interval

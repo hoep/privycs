@@ -5,13 +5,8 @@ import (
 	"time"
 )
 
-// Initialize config loader for fallback targets
-var vpnConfigLoader = NewConfigLoader()
-
 // Global variables for VPN metrics
 var (
-	lastTrafficBytes     = uint64(0)
-	lastTrafficTime      = time.Now()
 	globalMetricsService *MetricsWebSocketService
 )
 

@@ -116,9 +116,7 @@ func (s *UserManagementService) GetUsers(ctx context.Context, params UserQueryPa
 		return nil, fmt.Errorf("failed to query users: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var users []UserDetails
@@ -252,9 +250,7 @@ func (s *UserManagementService) GetUserStats(ctx context.Context) (*UserStatsRes
 	rows, err := s.db.QueryContext(ctx, `SELECT role, COUNT(*) FROM users GROUP BY role`)
 	if err == nil {
 		defer func() {
-			if err := rows.Close(); err != nil {
-				// Failed to close rows
-			}
+			_ = rows.Close()
 		}()
 		for rows.Next() {
 			var role string
@@ -335,9 +331,7 @@ func (s *UserManagementService) loadOAuthProvidersForUser(ctx context.Context, u
 		return nil, fmt.Errorf("failed to query OAuth providers: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var providers []OAuthProviderInfo

@@ -29,9 +29,7 @@ func (g *Gateway) HandleBrowserWebSocket(w http.ResponseWriter, r *http.Request)
 	}
 
 	defer func() {
-		if err := conn.Close(); err != nil {
-			// Failed to close conn
-		}
+		_ = conn.Close()
 	}()
 
 	client := &BrowserClient{
@@ -76,9 +74,6 @@ func (c *BrowserClient) handleConnection() {
 			var msg map[string]interface{}
 			err := c.conn.ReadJSON(&msg)
 			if err != nil {
-				if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
-					// logger.Info("Browser WebSocket error: %v", err)
-				}
 				done <- true
 				return
 			}
@@ -204,7 +199,7 @@ func (c *BrowserClient) sendMetricsUpdate() {
 	for agentID, agent := range c.gateway.agents {
 		// Send system metrics
 		systemMetrics := agent.GetSystemMetrics()
-		if systemMetrics != nil && len(systemMetrics) > 0 {
+		if len(systemMetrics) > 0 {
 			metricsMsg := map[string]interface{}{
 				"agent_id":  agentID,
 				"location":  agent.Location,
@@ -216,7 +211,7 @@ func (c *BrowserClient) sendMetricsUpdate() {
 
 		// Send VPN metrics separately
 		vpnMetrics := agent.GetVPNMetrics()
-		if vpnMetrics != nil && len(vpnMetrics) > 0 {
+		if len(vpnMetrics) > 0 {
 			vpnMsg := map[string]interface{}{
 				"agent_id":  agentID,
 				"location":  agent.Location,
@@ -263,7 +258,7 @@ func (c *BrowserClient) sendGatewayLatencyMetrics() {
 
 	// Get Gateway's latency data
 	latencyData := c.gateway.latencyMonitor.GetLatencyData()
-	if latencyData != nil && len(latencyData) > 0 {
+	if len(latencyData) > 0 {
 
 		// Format as system metrics with external_latency
 		latencyMetrics := map[string]interface{}{

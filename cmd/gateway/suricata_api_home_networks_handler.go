@@ -91,9 +91,7 @@ func (g *Gateway) HandleUpdateHomeNetworks(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	defer func() {
-		if err := r.Body.Close(); err != nil {
-			// Failed to close response body
-		}
+		_ = r.Body.Close()
 	}()
 
 	// Validate home_net is not empty
@@ -119,7 +117,7 @@ func (g *Gateway) HandleUpdateHomeNetworks(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Extract user claims from context for audit logging
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
 		g.sendErrorResponse(w, requestID, http.StatusUnauthorized,
 			"UNAUTHORIZED", "Failed to extract user claims", "")

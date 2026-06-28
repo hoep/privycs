@@ -597,12 +597,6 @@ func getGatewayAPKPackages() ([]Package, error) {
 	return packages, nil
 }
 
-// Legacy function for backwards compatibility
-func getUpgradablePackages() ([]Package, error) {
-	pm := detectGatewayPackageManager()
-	return getGatewayUpgradablePackages(pm)
-}
-
 // RegisterSystemUpdatesRoutes registers routes for local system updates
 func (h *SystemUpdatesAPIHandler) RegisterSystemUpdatesRoutes(router interface{}, authMiddleware *AuthMiddleware) {
 	// Type assert to mux.Router

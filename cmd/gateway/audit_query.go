@@ -193,7 +193,6 @@ func buildWhereClauses(filter *AuditEventFilter) ([]string, []interface{}) {
 	if filter.CreatedBefore != nil {
 		clauses = append(clauses, fmt.Sprintf("created_at <= $%d", paramIndex))
 		args = append(args, *filter.CreatedBefore)
-		paramIndex++
 	}
 
 	return clauses, args
@@ -238,12 +237,10 @@ func buildPagination(filter *AuditEventFilter, currentParamIndex int) string {
 	pagination := ""
 
 	if filter.Limit > 0 {
-		currentParamIndex++
 		pagination += fmt.Sprintf(" LIMIT %d", filter.Limit)
 	}
 
 	if filter.Offset > 0 {
-		currentParamIndex++
 		pagination += fmt.Sprintf(" OFFSET %d", filter.Offset)
 	}
 

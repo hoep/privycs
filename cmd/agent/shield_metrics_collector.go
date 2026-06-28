@@ -358,7 +358,6 @@ func (c *ShieldMetricsCollector) getOverlayClientInterfaces(ctx context.Context)
 			// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 			if awgData, awgErr := os.ReadFile(awgPath); awgErr == nil {
 				configData = awgData
-				configPath = awgPath
 				err = nil
 			}
 		}
@@ -649,43 +648,6 @@ func (c *ShieldMetricsCollector) collectNamespaceLatency(namespace string) float
 		return latency
 	}
 	return 0.0
-}
-
-// measureLatency measures latency to an endpoint via ping
-func (c *ShieldMetricsCollector) measureLatency(ctx context.Context, endpoint string) float64 {
-	if endpoint == "" || endpoint == "(none)" {
-		return 0
-	}
-
-	// Extract IP from endpoint (format: "IP:port")
-	ip := endpoint
-	if colonIdx := strings.LastIndex(endpoint, ":"); colonIdx > 0 {
-		ip = endpoint[:colonIdx]
-	}
-
-	// Simple ping measurement
-	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.CommandContext(ctx, "ping", "-c", "1", "-W", "1", ip)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return 0 // Endpoint not reachable
-	}
-
-	// Parse ping output for time
-	lines := strings.Split(string(output), "\n")
-	for _, line := range lines {
-		if strings.Contains(line, "time=") {
-			parts := strings.Split(line, "time=")
-			if len(parts) >= 2 {
-				timeStr := strings.Fields(parts[1])[0]
-				if latency, err := strconv.ParseFloat(timeStr, 64); err == nil {
-					return latency
-				}
-			}
-		}
-	}
-
-	return 0
 }
 
 // ============================================================================

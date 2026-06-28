@@ -140,9 +140,7 @@ func (w *WebSocketAgent) connect() error {
 	// Send authentication
 	if err := w.authenticate(); err != nil {
 		logger.Debug("connect() FAILED - Auth error: %v", err)
-		if err := conn.Close(); err != nil {
-			// Failed to close conn
-		}
+		_ = conn.Close()
 		return err
 	}
 
@@ -152,17 +150,13 @@ func (w *WebSocketAgent) connect() error {
 	case authResult := <-w.authResponseCh:
 		if !authResult {
 			logger.Error("Authentication failed - closing connection")
-			if err := conn.Close(); err != nil {
-				// Failed to close conn
-			}
+			_ = conn.Close()
 			return fmt.Errorf("authentication failed")
 		}
 		logger.Info("DEBUG: connect() - Authentication successful!")
 	case <-time.After(10 * time.Second):
 		logger.Error("Authentication timeout - closing connection")
-		if err := conn.Close(); err != nil {
-			// Failed to close conn
-		}
+		_ = conn.Close()
 		return fmt.Errorf("authentication timeout")
 	}
 

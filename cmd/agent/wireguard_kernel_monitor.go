@@ -79,7 +79,6 @@ var (
 
 	// Handshake initiation patterns
 	handshakeInitReceivedPattern = regexp.MustCompile(`(?:wireguard|amneziawg): ([\w-]+): Receiving handshake initiation from peer (\d+) \(([^)]+)\)`)
-	handshakeInitSentPattern     = regexp.MustCompile(`(?:wireguard|amneziawg): ([\w-]+): Sending handshake initiation to peer (\d+) \(([^)]+)\)`)
 
 	// Handshake response patterns - KEY CONNECTION INDICATOR
 	handshakeResponseReceivedPattern = regexp.MustCompile(`(?:wireguard|amneziawg): ([\w-]+): Receiving handshake response from peer (\d+) \(([^)]+)\)`)

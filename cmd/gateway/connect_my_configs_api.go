@@ -58,7 +58,7 @@ func (g *Gateway) registerMyConfigsRoutes(router *mux.Router, authMiddleware *Au
 
 // handleListMyConfigs returns all VPN configs belonging to the authenticated user
 func (g *Gateway) handleListMyConfigs(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims.UserID == "" {
 		respondWithError(w, http.StatusUnauthorized, "Authentication required", nil)
 		return
@@ -142,7 +142,7 @@ func (g *Gateway) handleListMyConfigs(w http.ResponseWriter, r *http.Request) {
 // handleDownloadMyConfig downloads a specific config with full secrets
 // The {id} parameter is in format: "wireguard-123", "openvpn-456", "ipsec-789"
 func (g *Gateway) handleDownloadMyConfig(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims.UserID == "" {
 		respondWithError(w, http.StatusUnauthorized, "Authentication required", nil)
 		return

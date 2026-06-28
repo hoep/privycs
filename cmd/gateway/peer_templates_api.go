@@ -67,7 +67,7 @@ func (g *Gateway) HandleCreatePeerTemplate(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Get authenticated user
-	userID := ctx.Value("user_id")
+	userID := ctx.Value(ctxKeyUserID)
 	if userID != nil {
 		req.CreatedBy = userID.(string)
 	}

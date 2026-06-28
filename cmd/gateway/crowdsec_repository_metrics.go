@@ -81,9 +81,7 @@ func (r *CrowdSecRepository) GetMetricsHistory(ctx context.Context, agentID stri
 		return nil, fmt.Errorf("failed to query metrics history: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var metrics []CrowdSecMetrics
@@ -186,9 +184,7 @@ func (r *CrowdSecRepository) GetAggregatedMetricsHistory(ctx context.Context, ag
 		return nil, fmt.Errorf("failed to query aggregated metrics history: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var metrics []CrowdSecMetrics

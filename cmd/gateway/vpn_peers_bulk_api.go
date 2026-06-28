@@ -133,7 +133,7 @@ func (g *Gateway) HandleBulkPeerOperation(w http.ResponseWriter, r *http.Request
 		}
 
 		// PHASE 2: Send cleanup commands to agent and wait for responses
-		successCount, failureCount, err := g.executeBulkPeerDeletion(ctx, db, interfaceID, peersToDelete)
+		successCount, failureCount, _ := g.executeBulkPeerDeletion(ctx, db, interfaceID, peersToDelete)
 
 		// Create result object
 		result = &usecases.BulkOperationResult{
@@ -247,108 +247,6 @@ type PeerDeleteInfo struct {
 	NetworkNamespace string
 	PublicKey        string
 	InterfaceName    string
-}
-
-// collectPeerInfoForDeletion collects peer names and IDs before they are deleted from DB
-func (g *Gateway) collectPeerInfoForDeletion(ctx context.Context, db interface{}, peers []usecases.PeerOperationItem) []PeerDeleteInfo {
-	var peerInfo []PeerDeleteInfo
-
-	type querier interface {
-		QueryRowContext(ctx context.Context, query string, args ...interface{}) interface {
-			Scan(dest ...interface{}) error
-		}
-	}
-
-	dbQuery, ok := db.(querier)
-	if !ok {
-		logger.Info("[BULK] Failed to get database querier for peer info collection")
-		return peerInfo
-	}
-
-	for _, peer := range peers {
-		if peer.ID == nil {
-			continue
-		}
-
-		var peerName string
-		err := dbQuery.QueryRowContext(ctx, `SELECT peer_name FROM wireguard_peers WHERE id = $1`, *peer.ID).Scan(&peerName)
-		if err != nil {
-			continue
-		}
-
-		if peerName != "" {
-			peerInfo = append(peerInfo, PeerDeleteInfo{
-				PeerID:   *peer.ID,
-				PeerName: peerName,
-			})
-		}
-	}
-
-	return peerInfo
-}
-
-// cleanupNamespacesViaAgent sends namespace cleanup commands to the agent
-func (g *Gateway) cleanupNamespacesViaAgent(ctx context.Context, db interface{}, interfaceID int, peerInfos []PeerDeleteInfo) {
-	// Get agent ID for this interface
-	type querier interface {
-		QueryRowContext(ctx context.Context, query string, args ...interface{}) interface {
-			Scan(dest ...interface{}) error
-		}
-	}
-
-	dbQuery, ok := db.(querier)
-	if !ok {
-		logger.Info("[BULK] Failed to get database querier for namespace cleanup")
-		return
-	}
-
-	var agentID string
-	err := dbQuery.QueryRowContext(ctx, `SELECT agent_id FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&agentID)
-	if err != nil {
-		logger.Info("[BULK] Failed to get agent ID for interface %d: %v", interfaceID, err)
-		return
-	}
-
-	if agentID == "" {
-		logger.Info("[BULK] No agent ID found for interface %d", interfaceID)
-		return
-	}
-
-	// Create namespace manager and delete namespaces via WebSocket commands to agent
-	getDB := func() *sql.DB { return g.dbManager.GetDB() }
-	namespaceManager := NewOverlayNamespaceManager(getDB, g)
-
-	for _, info := range peerInfos {
-		logger.Info("[BULK] Cleaning up namespace ns-%s (peer_id=%d) via agent %s", info.PeerName, info.PeerID, agentID)
-		if err := namespaceManager.DeleteNamespaceViaAgent(ctx, agentID, info.PeerName, info.PeerID); err != nil {
-			logger.Info("[BULK] Failed to delete namespace for peer %s: %v", info.PeerName, err)
-		} else {
-			logger.Info("[BULK] Successfully deleted namespace ns-%s", info.PeerName)
-		}
-
-		// Also delete any ghost overlay interface entries from database (cleanup for old entries)
-		g.cleanupOverlayInterface(ctx, info.PeerName)
-	}
-}
-
-// cleanupOverlayInterface removes overlay interface entries from the database
-// These are created when VPN exit points are activated and should be deleted when the peer is deleted
-func (g *Gateway) cleanupOverlayInterface(ctx context.Context, peerName string) {
-	db := g.dbManager.GetDB()
-	if db == nil {
-		return
-	}
-
-	result, err := repository.NewWireGuardSQL(db).DeleteOverlayInterfaceByName(ctx, peerName)
-	if err != nil {
-		logger.Info("[BULK] Failed to delete overlay interface %s: %v", peerName, err)
-		return
-	}
-
-	rowsAffected, _ := result.RowsAffected()
-	if rowsAffected > 0 {
-		logger.Info("[BULK] Deleted overlay interface entry for %s", peerName)
-	}
 }
 
 // markPeersForBulkDeletion marks peers as pending_deletion and collects their info

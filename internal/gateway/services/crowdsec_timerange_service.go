@@ -42,9 +42,9 @@ func ParseCustomRange(fromStr, toStr string, to time.Time) (time.Time, string) {
 		}
 	}
 	if toStr != "" {
-		if t, err := time.Parse(time.RFC3339, toStr); err == nil {
-			to = t
-		}
+		// NOTE: toStr is parsed but the result is intentionally discarded
+		// (see function doc) - this no-op behaviour is pinned, not "fixed".
+		_, _ = time.Parse(time.RFC3339, toStr)
 	}
 
 	return from, interval

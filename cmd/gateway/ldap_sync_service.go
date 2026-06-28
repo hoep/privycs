@@ -121,7 +121,7 @@ func dialLDAP(config *LDAPConfig) (*ldap.Conn, error) {
 	var conn *ldap.Conn
 	var err error
 
-	// Parse host:port from URL (use Dial instead of DialURL for better port handling)
+	// Parse host:port from URL, then dial via DialURL with the resolved scheme
 	serverURL := strings.TrimSpace(config.ServerURL)
 
 	switch {
@@ -131,7 +131,7 @@ func dialLDAP(config *LDAPConfig) (*ldap.Conn, error) {
 		if !strings.Contains(host, ":") {
 			host += ":636"
 		}
-		conn, err = ldap.DialTLS("tcp", host, tlsConfig)
+		conn, err = ldap.DialURL("ldaps://"+host, ldap.DialWithTLSConfig(tlsConfig))
 		if err != nil {
 			return nil, fmt.Errorf("failed to connect to LDAPS %s: %w", host, err)
 		}
@@ -141,7 +141,7 @@ func dialLDAP(config *LDAPConfig) (*ldap.Conn, error) {
 		if !strings.Contains(host, ":") {
 			host += ":389"
 		}
-		conn, err = ldap.Dial("tcp", host)
+		conn, err = ldap.DialURL("ldap://" + host)
 		if err != nil {
 			return nil, fmt.Errorf("failed to connect to LDAP %s: %w", host, err)
 		}
@@ -157,7 +157,7 @@ func dialLDAP(config *LDAPConfig) (*ldap.Conn, error) {
 		if !strings.Contains(host, ":") {
 			host += ":389"
 		}
-		conn, err = ldap.Dial("tcp", host)
+		conn, err = ldap.DialURL("ldap://" + host)
 		if err != nil {
 			return nil, fmt.Errorf("failed to connect to LDAP %s: %w", host, err)
 		}

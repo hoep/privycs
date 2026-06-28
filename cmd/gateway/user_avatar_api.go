@@ -1,12 +1,10 @@
 package main
 
 import (
-	"context"
 	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
-	"os"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -36,43 +34,11 @@ func NewUserAvatarAPIHandler(getDB func() *sql.DB) *UserAvatarAPIHandler {
 	}
 }
 
-// getCorsOrigins loads CORS origins from privycs.json (NO HARDCODING!)
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (h *UserAvatarAPIHandler) respondJSON(w http.ResponseWriter, data interface{}) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
 		logger.Error("Failed to encode JSON response: %v", err)
 	}
-}
-
-func (h *UserAvatarAPIHandler) getCorsOrigins() []string {
-	// Read privycs.json directly
-	data, err := os.ReadFile("config/privycs.json")
-	if err != nil {
-		logger.Error("Failed to read privycs.json for CORS origins: %v", err)
-		return []string{}
-	}
-
-	var config map[string]interface{}
-	if err := json.Unmarshal(data, &config); err != nil {
-		logger.Error("Failed to parse privycs.json for CORS origins: %v", err)
-		return []string{}
-	}
-
-	// Extract gateway.cors_origins from config
-	if gatewayConfig, ok := config["gateway"].(map[string]interface{}); ok {
-		if corsOrigins, ok := gatewayConfig["cors_origins"].([]interface{}); ok {
-			var origins []string
-			for _, origin := range corsOrigins {
-				if originStr, ok := origin.(string); ok {
-					origins = append(origins, originStr)
-				}
-			}
-			return origins
-		}
-	}
-
-	// Fallback: return empty slice - will allow any origin
-	return []string{}
 }
 
 func (h *UserAvatarAPIHandler) RegisterRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
@@ -231,13 +197,6 @@ func (h *UserAvatarAPIHandler) removeAvatar(w http.ResponseWriter, r *http.Reque
 		Success: true,
 		Message: "Avatar removed successfully",
 	})
-}
-
-func (h *UserAvatarAPIHandler) ensureUsersTable() {
-	err := repository.NewUserAvatarSQL(h.getDB()).EnsureUsersTable(context.Background())
-	if err != nil {
-		logger.Error("Failed to create users table: %v", err)
-	}
 }
 
 func (h *UserAvatarAPIHandler) getUserID(r *http.Request) string {

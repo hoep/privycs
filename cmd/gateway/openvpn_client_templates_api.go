@@ -67,7 +67,7 @@ func (g *Gateway) HandleCreateOpenVPNClientTemplate(w http.ResponseWriter, r *ht
 	}
 
 	// Get authenticated user
-	userID := ctx.Value("user_id")
+	userID := ctx.Value(ctxKeyUserID)
 	if userID != nil {
 		req.CreatedBy = userID.(string)
 	}

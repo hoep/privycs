@@ -237,8 +237,6 @@ func (jm *JWTManager) cleanupInvalidatedSessions() {
 		}
 	}
 
-	if removedCount > 0 {
-	}
 }
 
 // InvalidateUserSessions invalidates all sessions for a specific user

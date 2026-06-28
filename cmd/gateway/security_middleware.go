@@ -121,8 +121,6 @@ func formatInt(n int) string {
 // that cookie == header. This works because an attacker site cannot read
 // the cookie value (SameSite + HttpOnly=false for JS readability).
 
-var csrfTokenStore sync.Map // map[token]expiresAt
-
 // csrfWebAccessRepo is set during gateway bootstrap (registerServiceRoutes).
 // The CSRF middleware uses it to detect requests targeting web-access
 // reverse-proxy subdomains so they can be exempted - their backends are

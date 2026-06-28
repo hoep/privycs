@@ -121,7 +121,7 @@ func calculateMTURecommendation(name, role string, currentMTU int, protocol stri
 		rec.RecommendedMTU = 1420
 		rec.ClientMTU = 1420
 		rec.EncapsulationInfo = fmt.Sprintf("Single encapsulation (site-to-site %s)", protocol)
-		rec.Explanation = fmt.Sprintf("Site-to-site: MTU 1420. Both sides same MTU.")
+		rec.Explanation = "Site-to-site: MTU 1420. Both sides same MTU."
 
 	case protocol == "openvpn":
 		rec.RecommendedMTU = 1420

@@ -244,17 +244,6 @@ func getStringField(m map[string]interface{}, key string) string {
 	return ""
 }
 
-func getIntField(m map[string]interface{}, key string) int {
-	// Handle both float64 (JSON default) and int
-	if val, ok := m[key].(float64); ok {
-		return int(val)
-	}
-	if val, ok := m[key].(int); ok {
-		return val
-	}
-	return 0
-}
-
 func getFloatField(m map[string]interface{}, key string) float64 {
 	if val, ok := m[key].(float64); ok {
 		return val

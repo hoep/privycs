@@ -96,9 +96,7 @@ func (g *Gateway) queryActivityEvents(ctx context.Context, timeFilter string, li
 		return nil, err
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	return scanActivityEvents(rows)

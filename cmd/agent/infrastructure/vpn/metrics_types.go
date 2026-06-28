@@ -12,11 +12,9 @@ import (
 
 // Global variables for simple VPN throughput calculation
 var (
-	lastVPNTotal         uint64
-	lastVPNTimestamp     time.Time
-	lastVPNLatency       int
-	lastLatencyCheck     time.Time
-	latencyCheckInterval = 2 * time.Second // Check latency every 2 seconds for live updates
+	lastVPNTotal     uint64
+	lastVPNTimestamp time.Time
+	lastVPNLatency   int
 	// Cache for last known good VPN metrics to prevent falling to 0
 	lastKnownVPNMetrics *VPNMetrics
 	lastKnownTraffic    *VPNTrafficMetrics
@@ -54,10 +52,9 @@ type MetricsWebSocketService struct {
 
 // MetricsClient represents a connected WebSocket client
 type MetricsClient struct {
-	conn   *websocket.Conn
-	send   chan []byte
-	hub    *MetricsWebSocketService
-	userID string
+	conn *websocket.Conn
+	send chan []byte
+	hub  *MetricsWebSocketService
 }
 
 // MetricsMessage represents a real-time metrics message

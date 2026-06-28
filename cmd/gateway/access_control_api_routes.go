@@ -60,7 +60,7 @@ func (h *NetworkAccessAPIHandler) CreateNetworkGroup(w http.ResponseWriter, r *h
 	}
 
 	// Get authenticated user
-	authenticatedUserID := r.Context().Value("user_id")
+	authenticatedUserID := r.Context().Value(ctxKeyUserID)
 	var createdBy *string
 	if authenticatedUserID != nil {
 		userIDStr := authenticatedUserID.(string)
@@ -145,7 +145,7 @@ func (h *NetworkAccessAPIHandler) UpdateNetworkGroup(w http.ResponseWriter, r *h
 	}
 
 	// Get authenticated user
-	authenticatedUserID := r.Context().Value("user_id")
+	authenticatedUserID := r.Context().Value(ctxKeyUserID)
 	var updatedBy *string
 	if authenticatedUserID != nil {
 		userIDStr := authenticatedUserID.(string)
@@ -209,7 +209,7 @@ func (h *NetworkAccessAPIHandler) AddNetworkToGroup(w http.ResponseWriter, r *ht
 	}
 
 	// Get authenticated user
-	authenticatedUserID := r.Context().Value("user_id")
+	authenticatedUserID := r.Context().Value(ctxKeyUserID)
 	var createdBy *string
 	if authenticatedUserID != nil {
 		userIDStr := authenticatedUserID.(string)
@@ -308,7 +308,7 @@ func (h *NetworkAccessAPIHandler) GrantAccessFromMatrix(w http.ResponseWriter, r
 	}
 
 	// Get authenticated user
-	authenticatedUserID := r.Context().Value("user_id")
+	authenticatedUserID := r.Context().Value(ctxKeyUserID)
 	var createdBy *string
 	if authenticatedUserID != nil {
 		userIDStr := authenticatedUserID.(string)

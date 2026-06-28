@@ -44,7 +44,7 @@ import (
 // gated on the user_claims context value proceed past the 401 branch.
 func bksWithClaims(r *http.Request) *http.Request {
 	claims := &JWTClaims{Role: "admin", Email: "test@test.com"}
-	return r.WithContext(context.WithValue(r.Context(), "user_claims", claims))
+	return r.WithContext(context.WithValue(r.Context(), ctxKeyUserClaims, claims))
 }
 
 // bksNewGateway builds a Gateway whose dbManager / connectionPool both resolve to

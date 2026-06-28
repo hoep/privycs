@@ -59,7 +59,7 @@ func (g *Gateway) LogSystemEvent(event *SystemActivityEvent) error {
 	// Serialize metadata to JSON
 	var metadataJSON []byte
 	var err error
-	if event.Metadata != nil && len(event.Metadata) > 0 {
+	if len(event.Metadata) > 0 {
 		metadataJSON, err = json.Marshal(event.Metadata)
 		if err != nil {
 			logger.Error("Failed to marshal metadata: %v", err)

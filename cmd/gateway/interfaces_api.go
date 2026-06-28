@@ -81,7 +81,6 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 	if status != "" {
 		conditions = append(conditions, fmt.Sprintf("i.status = $%d", argPos))
 		args = append(args, status)
-		argPos++
 	}
 
 	if len(conditions) > 0 {
@@ -98,9 +97,7 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	interfaces := []InterfaceResponse{}
@@ -343,9 +340,7 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 		logger.Error("Failed to query peers: %v", err)
 	} else {
 		defer func() {
-			if err := peerRows.Close(); err != nil {
-				// Failed to close peerRows
-			}
+			_ = peerRows.Close()
 		}()
 
 		peers := []PeerResponse{}
@@ -546,8 +541,8 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	logger.Info("Agent %s created interface %s, storing in database", req.AgentID, req.InterfaceName)
 
 	// Log system activity event for interface creation
-	userEmail := r.Context().Value("user_email")
-	userID := r.Context().Value("user_id")
+	userEmail := r.Context().Value(ctxKeyUserEmail)
+	userID := r.Context().Value(ctxKeyUserID)
 	if userEmail == nil {
 		userEmail = "system"
 	}

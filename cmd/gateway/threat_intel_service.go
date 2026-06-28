@@ -654,7 +654,6 @@ func (s *ThreatIntelService) UpdateSettings(ctx context.Context, req *ThreatInte
 	if req.CacheTTLHours != nil {
 		updates = append(updates, fmt.Sprintf("cache_ttl_hours = $%d", argNum))
 		args = append(args, *req.CacheTTLHours)
-		argNum++
 	}
 
 	if len(updates) == 0 {
@@ -802,7 +801,6 @@ func (s *ThreatIntelService) BulkLookup(ctx context.Context, ips []string) *Bulk
 
 	// Deduplicate and validate IPs
 	uniqueIPs := make(map[string]bool)
-	validIPs := []string{}
 	uncachedIPs := []string{}
 
 	s.cacheMutex.RLock()
@@ -828,8 +826,6 @@ func (s *ThreatIntelService) BulkLookup(ctx context.Context, ips []string) *Bulk
 			result.SkippedIPs = append(result.SkippedIPs, ipStr)
 			continue
 		}
-
-		validIPs = append(validIPs, ipStr)
 
 		// Check if cached and not expired
 		if cached, ok := s.cache[ipStr]; ok && now.Before(cached.ExpiresAt) {

@@ -100,9 +100,7 @@ func (m *WireGuardMonitor) startMonitoring() {
 	}
 
 	// Initial sync (this also initializes lastSeenInterfaces)
-	if err := m.syncConfigurations(); err != nil {
-		// logger.Error("during initial sync: %v", err)
-	}
+	_ = m.syncConfigurations()
 
 	ticker := time.NewTicker(m.checkInterval)
 	defer ticker.Stop()
@@ -285,9 +283,7 @@ func (m *WireGuardMonitor) syncConfigurations() error {
 		}
 
 		// Send encrypted data to gateway (not direct database save)
-		if err := m.sendInterfaceToGateway(iface); err != nil {
-			// logger.Error("saving interface %s: %v", interfaceName, err)
-		}
+		_ = m.sendInterfaceToGateway(iface)
 	}
 
 	// Initialize lastSeenInterfaces with currently active interfaces ONLY
@@ -303,23 +299,5 @@ func (m *WireGuardMonitor) syncConfigurations() error {
 	// Skip cleanup in WebSocket-only mode (no database operations)
 	// Cleanup is handled by gateway when receiving interface sync data
 
-	return nil
-}
-
-// saveInterface saves an interface and its peers to the database
-// saveInterface - REMOVED: Agent operates in WebSocket-only mode
-// Interface data is sent to gateway via WebSocket (sendInterfaceToGateway)
-func (m *WireGuardMonitor) saveInterface(iface *Interface) error {
-	// WebSocket-only mode: no database operations
-	// Data is sent to gateway via sendInterfaceToGateway()
-	return nil
-}
-
-// cleanupDeletedInterfaces removes interfaces that no longer have config files
-// cleanupDeletedInterfaces - REMOVED: Agent operates in WebSocket-only mode
-// Gateway handles interface cleanup based on WebSocket sync data
-func (m *WireGuardMonitor) cleanupDeletedInterfaces(currentConfigFiles []string) error {
-	// WebSocket-only mode: no database operations
-	// Interface cleanup is handled by gateway when receiving sync data
 	return nil
 }

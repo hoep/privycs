@@ -39,9 +39,9 @@ func TestGetLogRotationUserFromContext_UserKeyWins(t *testing.T) {
 	t.Parallel()
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
 	//nolint:staticcheck // matches production code's untyped context key
-	ctx := context.WithValue(req.Context(), "user", "alice")
+	ctx := context.WithValue(req.Context(), ctxKeyUser, "alice")
 	//nolint:staticcheck
-	ctx = context.WithValue(ctx, "user_id", "u-42")
+	ctx = context.WithValue(ctx, ctxKeyUserID, "u-42")
 	req = req.WithContext(ctx)
 	if got := getLogRotationUserFromContext(req); got != "alice" {
 		t.Errorf("got %q want alice", got)
@@ -54,7 +54,7 @@ func TestGetLogRotationUserFromContext_UserIDFallback(t *testing.T) {
 	t.Parallel()
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
 	//nolint:staticcheck
-	ctx := context.WithValue(req.Context(), "user_id", "u-42")
+	ctx := context.WithValue(req.Context(), ctxKeyUserID, "u-42")
 	req = req.WithContext(ctx)
 	if got := getLogRotationUserFromContext(req); got != "u-42" {
 		t.Errorf("got %q want u-42", got)

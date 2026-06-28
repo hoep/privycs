@@ -38,9 +38,7 @@ func (s *EmailService) GetEmailTemplates(ctx context.Context, category string) (
 		return nil, fmt.Errorf("failed to query email templates: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
+		_ = rows.Close()
 	}()
 
 	var templates []*EmailTemplate

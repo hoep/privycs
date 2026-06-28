@@ -156,25 +156,6 @@ func (h *KillSwitchHandler) updateKillSwitchSetting(ctx context.Context, userID 
 	}
 }
 
-// dispatchKillSwitchToAgent is a helper to send kill switch commands from other parts of the gateway
-// (e.g., when VPN disconnects and kill switch is enabled for that user)
-func (g *Gateway) dispatchKillSwitchToAgent(agentID string, enable bool, serverIP string, allowedIPs []string) error {
-	var cmdType string
-	if enable {
-		cmdType = "killswitch.enable"
-	} else {
-		cmdType = "killswitch.disable"
-	}
-
-	commandData := map[string]interface{}{
-		"type":        cmdType,
-		"server_ip":   serverIP,
-		"allowed_ips": allowedIPs,
-	}
-
-	return g.SendCommandToAgent(agentID, commandData)
-}
-
 // GetFirstConnectedAgentID returns the first connected agent's ID, or empty string
 func (g *Gateway) GetFirstConnectedAgentID() string {
 	g.agentsMutex.RLock()

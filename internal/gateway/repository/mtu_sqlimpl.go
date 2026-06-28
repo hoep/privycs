@@ -107,7 +107,6 @@ func (r *MTUSQL) FragmentationAnalyticsRows(ctx context.Context, tableName strin
 	if agentID != "" {
 		query += ` AND agent_id = $` + fmt.Sprintf("%d", argIdx)
 		args = append(args, agentID)
-		argIdx++
 	}
 	query += ` ORDER BY time ASC`
 	return r.db.QueryContext(ctx, query, args...)

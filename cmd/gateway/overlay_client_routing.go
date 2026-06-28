@@ -7,7 +7,6 @@ import (
 	"net"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -19,7 +18,6 @@ type OverlayClientRoutingManager struct {
 	getDB            func() *sql.DB
 	gateway          *Gateway
 	geoIP            *GeoIPLookup
-	roundRobinMutex  sync.Mutex
 	roundRobinTimers map[int]*time.Timer // peerID -> rotation timer
 }
 

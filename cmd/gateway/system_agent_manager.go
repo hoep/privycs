@@ -534,10 +534,10 @@ func (sam *SystemAgentManager) updateLocalSuricataHomeNet(homeNet string) error 
 
 	// Reload Suricata service
 	cmd = exec.Command("sudo", "systemctl", "reload", "suricata") // #nosec G204
-	if output, err := cmd.CombinedOutput(); err != nil {
+	if _, err := cmd.CombinedOutput(); err != nil {
 		// Try restart as fallback
 		cmd = exec.Command("sudo", "systemctl", "restart", "suricata") // #nosec G204
-		if output, err = cmd.CombinedOutput(); err != nil {
+		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to reload/restart Suricata: %w\nOutput: %s", err, string(output))
 		}
 	}

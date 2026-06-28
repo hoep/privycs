@@ -250,9 +250,7 @@ func (wg *WireGuardIntegration) ListAllInterfaceServices(ctx context.Context) ([
 		}
 
 		interfaceName := strings.TrimPrefix(service.Name, "wg-quick@")
-		if strings.HasSuffix(interfaceName, ".service") {
-			interfaceName = strings.TrimSuffix(interfaceName, ".service")
-		}
+		interfaceName = strings.TrimSuffix(interfaceName, ".service")
 
 		status, err := wg.GetInterfaceServiceStatus(ctx, interfaceName)
 		if err != nil {

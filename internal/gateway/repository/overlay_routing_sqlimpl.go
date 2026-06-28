@@ -577,7 +577,6 @@ func (r *OverlayRoutingSQL) ListProviderPeersRows(ctx context.Context, filter Pr
 		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 		query += " AND provider_country_code = $" + strconv.Itoa(argPos)
 		args = append(args, filter.CountryCode)
-		argPos++
 	}
 	if filter.HealthyOnly {
 		query += " AND health_status = 'healthy'"

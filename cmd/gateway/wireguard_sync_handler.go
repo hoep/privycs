@@ -1,49 +1,8 @@
 package main
 
 import (
-	"encoding/json"
-	"fmt"
-	"net/http"
-	"strings"
 	"time"
-
-	"github.com/gorilla/mux"
 )
-
-// LEGACY: WireGuard sync endpoint to receive encrypted keys from agents
-// NOTE: This is now handled via WebSocket in websocket_agent.go
-func wireGuardSyncHandler(w http.ResponseWriter, r *http.Request) {
-	// Authenticate agent
-	agentID := r.Header.Get("X-Agent-ID")
-	if agentID == "" {
-		respondWithError(w, http.StatusBadRequest, "Missing agent ID", nil)
-		return
-	}
-
-	// Verify agent token
-	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !isValidAgentToken(agentID, token) {
-		respondWithError(w, http.StatusUnauthorized, "Invalid agent token", nil)
-		return
-	}
-
-	// Parse payload
-	var payload InterfaceSyncPayload
-	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid JSON payload", nil)
-		return
-	}
-
-	// Validate payload
-	if payload.AgentID != agentID {
-		respondWithError(w, http.StatusBadRequest, "Agent ID mismatch", nil)
-		return
-	}
-
-	// Store encrypted interface data in database
-	// NOTE: This now happens via WebSocket in handleWireGuardSync
-	respondWithError(w, http.StatusNotImplemented, "This endpoint is deprecated. Use WebSocket communication.", nil)
-}
 
 // InterfaceSyncPayload matches the agent payload structure
 type InterfaceSyncPayload struct {
@@ -86,52 +45,3 @@ type PeerSyncPayload struct {
 
 // Note: storeEncryptedInterface moved to websocket_agent.go as Gateway method
 // to properly access g.dbManager database connection
-
-// isValidAgentToken validates agent authentication token
-func isValidAgentToken(agentID, token string) bool {
-	// TODO: Implement proper token validation
-	// For now, check if token matches expected format and agent exists
-	expectedToken := fmt.Sprintf("agent_%s_token", agentID)
-	return token == expectedToken
-}
-
-// logInterfaceSync logs successful interface synchronization
-func logInterfaceSync(agentID, interfaceName string, peerCount int) {
-	// TODO: Implement proper audit logging
-	fmt.Printf("[SYNC] Agent %s synced interface %s with %d peers\n",
-		agentID, interfaceName, peerCount)
-}
-
-// addWireGuardSyncRoutes adds WireGuard sync endpoints to router
-func addWireGuardSyncRoutes(router *mux.Router) {
-	// Agent sync endpoint for encrypted keys
-	router.HandleFunc("/api/v1/agent/wireguard/sync", wireGuardSyncHandler).Methods("POST")
-
-	// Batch sync endpoint for multiple interfaces
-	router.HandleFunc("/api/v1/agent/wireguard/sync/batch", wireGuardBatchSyncHandler).Methods("POST")
-}
-
-// LEGACY: wireGuardBatchSyncHandler handles batch sync of multiple interfaces
-// NOTE: This is now handled via WebSocket in websocket_agent.go
-func wireGuardBatchSyncHandler(w http.ResponseWriter, r *http.Request) {
-	// Authenticate agent
-	agentID := r.Header.Get("X-Agent-ID")
-	if agentID == "" {
-		respondWithError(w, http.StatusBadRequest, "Missing agent ID", nil)
-		return
-	}
-
-	// Parse batch payload
-	var payload struct {
-		Interfaces []InterfaceSyncPayload `json:"interfaces"`
-	}
-
-	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid JSON payload", nil)
-		return
-	}
-
-	// Process each interface
-	// NOTE: This now happens via WebSocket in handleWireGuardSync
-	respondWithError(w, http.StatusNotImplemented, "This endpoint is deprecated. Use WebSocket communication.", nil)
-}

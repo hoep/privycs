@@ -55,7 +55,7 @@ func (h *NetworkAccessAPIHandler) CreateUserGroup(w http.ResponseWriter, r *http
 		return
 	}
 
-	authenticatedUserID := r.Context().Value("user_id")
+	authenticatedUserID := r.Context().Value(ctxKeyUserID)
 	var createdBy *string
 	if authenticatedUserID != nil {
 		userIDStr := authenticatedUserID.(string)
@@ -129,7 +129,7 @@ func (h *NetworkAccessAPIHandler) UpdateUserGroup(w http.ResponseWriter, r *http
 		return
 	}
 
-	authenticatedUserID := r.Context().Value("user_id")
+	authenticatedUserID := r.Context().Value(ctxKeyUserID)
 	var updatedBy *string
 	if authenticatedUserID != nil {
 		userIDStr := authenticatedUserID.(string)
@@ -190,7 +190,7 @@ func (h *NetworkAccessAPIHandler) AddGroupMember(w http.ResponseWriter, r *http.
 		return
 	}
 
-	authenticatedUserID := r.Context().Value("user_id")
+	authenticatedUserID := r.Context().Value(ctxKeyUserID)
 	var addedBy *string
 	if authenticatedUserID != nil {
 		userIDStr := authenticatedUserID.(string)
@@ -279,7 +279,7 @@ func (h *NetworkAccessAPIHandler) GrantGroupNetworkAccess(w http.ResponseWriter,
 		return
 	}
 
-	authenticatedUserID := r.Context().Value("user_id")
+	authenticatedUserID := r.Context().Value(ctxKeyUserID)
 	var createdBy *string
 	if authenticatedUserID != nil {
 		userIDStr := authenticatedUserID.(string)

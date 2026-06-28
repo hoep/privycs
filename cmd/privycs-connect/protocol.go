@@ -75,7 +75,7 @@ func (pm *ProtocolManager) Active() VPNProtocol {
 	if pm.activeProtocol == "" {
 		return nil
 	}
-	p, _ := pm.protocols[pm.activeProtocol]
+	p := pm.protocols[pm.activeProtocol]
 	return p
 }
 

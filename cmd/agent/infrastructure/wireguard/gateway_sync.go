@@ -200,9 +200,7 @@ func (m *WireGuardMonitor) syncAllInterfaces() error {
 		}
 
 		// Send to gateway
-		if err := m.sendInterfaceToGateway(iface); err != nil {
-			// log.Printf("Error syncing interface %s to gateway: %v", interfaceName, err)
-		}
+		_ = m.sendInterfaceToGateway(iface)
 	}
 
 	return nil

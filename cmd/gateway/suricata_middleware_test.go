@@ -187,7 +187,7 @@ func TestSuricataMW_AuthenticateAdmin_ValidAdmin_PassesThrough(t *testing.T) {
 	var gotClaims *JWTClaims
 	h := mw.AuthenticateAdmin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reached = true
-		if c, ok := r.Context().Value("user_claims").(*JWTClaims); ok {
+		if c, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims); ok {
 			gotClaims = c
 		}
 		w.WriteHeader(http.StatusOK)
@@ -300,7 +300,7 @@ func TestSuricataMW_RateLimit_AllowsThenBlocks(t *testing.T) {
 	// Share a single bucket key by injecting identical user_claims each time.
 	doReq := func() int {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/suricata/rules", nil)
-		ctx := context.WithValue(req.Context(), "user_claims", &JWTClaims{UserID: "rate-user"})
+		ctx := context.WithValue(req.Context(), ctxKeyUserClaims, &JWTClaims{UserID: "rate-user"})
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req.WithContext(ctx))
 		return rec.Code

@@ -63,9 +63,7 @@ func (r *PublicIPReporter) reportToGateway(ipv4, ipv6, hostname string) error {
 	// If endpoint config exists and is managed by gateway, don't auto-report
 	if err == nil && checkResp.StatusCode == http.StatusOK {
 		defer func() {
-			if err := checkResp.Body.Close(); err != nil {
-				// Failed to close response body
-			}
+			_ = checkResp.Body.Close()
 		}()
 		var existingConfig map[string]interface{}
 		if json.NewDecoder(checkResp.Body).Decode(&existingConfig) == nil {
@@ -118,9 +116,7 @@ func (r *PublicIPReporter) reportToGateway(ipv4, ipv6, hostname string) error {
 		return fmt.Errorf("failed to send request: %w", err)
 	}
 	defer func() {
-		if err := resp.Body.Close(); err != nil {
-			// Failed to close response body
-		}
+		_ = resp.Body.Close()
 	}()
 
 	if resp.StatusCode != http.StatusOK {

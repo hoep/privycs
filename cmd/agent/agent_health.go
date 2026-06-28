@@ -28,11 +28,8 @@ func (a *Agent) healthMonitoringLoop() {
 	ticker := time.NewTicker(60 * time.Second)
 	defer ticker.Stop()
 
-	for {
-		select {
-		case <-ticker.C:
-			a.logHealthStatus()
-		}
+	for range ticker.C {
+		a.logHealthStatus()
 	}
 }
 
