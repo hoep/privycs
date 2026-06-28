@@ -471,6 +471,9 @@ func TestDeleteUser(t *testing.T) {
 			currentUserID: "current_user",
 			setupMock: func(mock sqlmock.Sqlmock, userID string) {
 				mock.ExpectBegin()
+				mock.ExpectExec("DELETE FROM user_settings WHERE user_id").
+					WithArgs(userID).
+					WillReturnResult(sqlmock.NewResult(0, 1))
 				mock.ExpectExec("DELETE FROM users WHERE id").
 					WithArgs(userID).
 					WillReturnResult(sqlmock.NewResult(1, 1))
@@ -492,6 +495,9 @@ func TestDeleteUser(t *testing.T) {
 			currentUserID: "current_user",
 			setupMock: func(mock sqlmock.Sqlmock, userID string) {
 				mock.ExpectBegin()
+				mock.ExpectExec("DELETE FROM user_settings WHERE user_id").
+					WithArgs(userID).
+					WillReturnResult(sqlmock.NewResult(0, 1))
 				mock.ExpectExec("DELETE FROM users WHERE id").
 					WithArgs(userID).
 					WillReturnResult(sqlmock.NewResult(0, 0))
@@ -514,6 +520,9 @@ func TestDeleteUser(t *testing.T) {
 			currentUserID: "current_user",
 			setupMock: func(mock sqlmock.Sqlmock, userID string) {
 				mock.ExpectBegin()
+				mock.ExpectExec("DELETE FROM user_settings WHERE user_id").
+					WithArgs(userID).
+					WillReturnResult(sqlmock.NewResult(0, 1))
 				mock.ExpectExec("DELETE FROM users WHERE id").
 					WithArgs(userID).
 					WillReturnError(fmt.Errorf("delete error"))
