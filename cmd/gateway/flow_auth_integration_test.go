@@ -155,6 +155,20 @@ func TestFlowAuth(t *testing.T) {
 		t.Fatal("IsSessionValid accepted an unknown session identifier")
 	}
 
+	// ---- Step 3c: the full production ValidateToken accepts its own freshly
+	// issued token against the real DB. Regression guard for the fix: ValidateToken
+	// used to look the session up by the never-persisted random claims.SessionID
+	// instead of the token string, so it rejected every freshly minted token with
+	// "session is invalid or expired" against a real DB (sqlmock hid it). It now
+	// validates by the token, consistent with how the session is keyed. ----
+	vtClaims, err := as.ValidateToken(ctx, loginResp.Token)
+	if err != nil {
+		t.Fatalf("ValidateToken rejected its own freshly issued token: %v", err)
+	}
+	if vtClaims.UserID != seeded.ID || vtClaims.Email != email {
+		t.Fatalf("ValidateToken claims mismatch: got user=%q email=%q", vtClaims.UserID, vtClaims.Email)
+	}
+
 	// ---- Step 4: refresh -> new access token, old session revoked -----------
 	refreshResp, err := as.RefreshSession(ctx, loginResp.RefreshToken, ipAddress, userAgent)
 	if err != nil {

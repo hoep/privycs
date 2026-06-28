@@ -451,9 +451,14 @@ func (as *AuthService) ValidateToken(ctx context.Context, tokenString string) (*
 	}
 
 	if claims, ok := token.Claims.(*JWTClaims); ok && token.Valid {
-		// Validate session if SessionID is present
+		// Validate session if this is a full-session token (intermediate/MFA
+		// tokens carry no SessionID and skip this check). The session is keyed
+		// in user_sessions by session_token (the JWT string) -- see CreateSession,
+		// which persists the token, not the vestigial random SessionID claim. So
+		// look the session up by the token itself, consistent with how
+		// RefreshSession/RevokeSession key sessions (id::text OR session_token).
 		if claims.SessionID != "" {
-			if !as.IsSessionValid(ctx, claims.SessionID) {
+			if !as.IsSessionValid(ctx, tokenString) {
 				return nil, fmt.Errorf("session is invalid or expired")
 			}
 		}
