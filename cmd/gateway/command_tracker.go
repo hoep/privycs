@@ -77,23 +77,20 @@ func (ct *CommandTracker) SendCommand(ctx context.Context, cmd *Command) error {
 	}
 
 	logger.Info("[CommandTracker] Command created: id=%s type=%s agent=%s state=%s",
-		cmd.ID, cmd.CommandType, cmd.AgentID, cmd.State)
+		cmd.ID, cmd.CommandType, cmd.AgentID, cmd.GetState())
 
 	return nil
 }
 
 // AcknowledgeCommand marks command as acknowledged by agent
 func (ct *CommandTracker) AcknowledgeCommand(ctx context.Context, commandID uuid.UUID) error {
-	ct.mu.Lock()
-	cmd, exists := ct.commands[commandID]
-	ct.mu.Unlock()
-
-	if !exists {
-		return fmt.Errorf("command not found: %s", commandID)
-	}
-
-	if err := cmd.TransitionTo(CommandStateAcknowledged); err != nil {
-		return fmt.Errorf("state transition failed: %w", err)
+	// The in-memory state transition is performed while holding ct.mu so that
+	// readers synchronizing on ct.mu (e.g. GetCommand) observe a consistent
+	// state. The transition itself also takes the per-command lock, so callers
+	// using the per-command lock (timeout monitor) are synchronized too.
+	cmd, err := ct.transitionUnderLock(commandID, CommandStateAcknowledged, "", nil, false)
+	if err != nil {
+		return err
 	}
 
 	if err := ct.updateCommandInDB(ctx, cmd); err != nil {
@@ -119,25 +116,15 @@ func (ct *CommandTracker) CompleteCommand(
 	errorMsg string,
 	resultData map[string]interface{},
 ) error {
-	ct.mu.Lock()
-	cmd, exists := ct.commands[commandID]
-	ct.mu.Unlock()
-
-	if !exists {
-		return fmt.Errorf("command not found: %s", commandID)
-	}
-
 	newState := CommandStateSuccess
 	if !success {
 		newState = CommandStateFailed
 	}
 
-	if err := cmd.TransitionTo(newState); err != nil {
-		return fmt.Errorf("state transition failed: %w", err)
+	cmd, err := ct.transitionUnderLock(commandID, newState, errorMsg, resultData, true)
+	if err != nil {
+		return err
 	}
-
-	cmd.ErrorMessage = errorMsg
-	cmd.ResultData = resultData
 
 	if err := ct.updateCommandInDB(ctx, cmd); err != nil {
 		return fmt.Errorf("failed to update command in DB: %w", err)
@@ -198,22 +185,49 @@ func (ct *CommandTracker) GetActiveCommands() []*Command {
 	return commands
 }
 
+// transitionUnderLock looks up a command and performs its in-memory state
+// transition (and optional result update) while holding ct.mu. Holding ct.mu
+// across the mutation gives readers that synchronize on ct.mu (e.g.
+// GetCommand) a happens-before relationship with the mutation, while the
+// transition methods themselves take the per-command lock so readers that use
+// only the per-command lock (timeout monitor, DB writers) stay safe too.
+// Database I/O is intentionally performed by the caller AFTER ct.mu is
+// released, so the map lock is never held during I/O.
+func (ct *CommandTracker) transitionUnderLock(
+	commandID uuid.UUID,
+	newState CommandState,
+	errorMsg string,
+	resultData map[string]interface{},
+	setResult bool,
+) (*Command, error) {
+	ct.mu.Lock()
+	defer ct.mu.Unlock()
+
+	cmd, exists := ct.commands[commandID]
+	if !exists {
+		return nil, fmt.Errorf("command not found: %s", commandID)
+	}
+
+	if err := cmd.TransitionTo(newState); err != nil {
+		return nil, fmt.Errorf("state transition failed: %w", err)
+	}
+
+	if setResult {
+		cmd.SetResult(errorMsg, resultData)
+	}
+
+	return cmd, nil
+}
+
 // transitionCommand is a helper for simple state transitions
 func (ct *CommandTracker) transitionCommand(
 	ctx context.Context,
 	commandID uuid.UUID,
 	newState CommandState,
 ) error {
-	ct.mu.Lock()
-	cmd, exists := ct.commands[commandID]
-	ct.mu.Unlock()
-
-	if !exists {
-		return fmt.Errorf("command not found: %s", commandID)
-	}
-
-	if err := cmd.TransitionTo(newState); err != nil {
-		return fmt.Errorf("state transition failed: %w", err)
+	cmd, err := ct.transitionUnderLock(commandID, newState, "", nil, false)
+	if err != nil {
+		return err
 	}
 
 	if err := ct.updateCommandInDB(ctx, cmd); err != nil {
@@ -293,16 +307,9 @@ func (ct *CommandTracker) checkTimeouts() {
 
 // handleTimeout marks a command as timed out
 func (ct *CommandTracker) handleTimeout(ctx context.Context, commandID uuid.UUID) error {
-	ct.mu.Lock()
-	cmd, exists := ct.commands[commandID]
-	ct.mu.Unlock()
-
-	if !exists {
-		return fmt.Errorf("command not found: %s", commandID)
-	}
-
-	if err := cmd.TransitionTo(CommandStateTimedOut); err != nil {
-		return fmt.Errorf("state transition failed: %w", err)
+	cmd, err := ct.transitionUnderLock(commandID, CommandStateTimedOut, "", nil, false)
+	if err != nil {
+		return err
 	}
 
 	if err := ct.updateCommandInDB(ctx, cmd); err != nil {
@@ -331,18 +338,27 @@ func (ct *CommandTracker) insertCommandToDB(ctx context.Context, cmd *Command) e
 		return fmt.Errorf("failed to marshal metadata: %w", err)
 	}
 
-	err = repository.NewCommandTrackerSQL(ct.db).InsertCommand(ctx,
+	// Hold a read lock while reading the mutable state fields (State,
+	// UpdatedAt) so we do not race with the timeout monitor transitioning
+	// this freshly-added command concurrently.
+	cmd.mu.RLock()
+	defer cmd.mu.RUnlock()
+
+	return repository.NewCommandTrackerSQL(ct.db).InsertCommand(ctx,
 		cmd.ID, cmd.CommandType, payloadJSON, cmd.AgentID, cmd.InterfaceID, cmd.PeerID,
 		cmd.State, cmd.InitiatedByUserID, cmd.InitiatedByUsername,
 		cmd.CreatedAt, cmd.AcknowledgmentTimeoutMs, cmd.ExecutionTimeoutMs,
 		cmd.RetryCount, cmd.MaxRetries, cmd.ParentCommandID, metadataJSON, cmd.UpdatedAt,
 	)
-
-	return err
 }
 
 // updateCommandInDB updates an existing command in the database
 func (ct *CommandTracker) updateCommandInDB(ctx context.Context, cmd *Command) error {
+	// Hold a read lock while reading the mutable result/state fields so we do
+	// not race with a concurrent state transition (e.g. the timeout monitor).
+	cmd.mu.RLock()
+	defer cmd.mu.RUnlock()
+
 	resultDataJSON := toNullJSONString(cmd.ResultData)
 	preStateJSON := toNullJSONString(cmd.PreState)
 	postStateJSON := toNullJSONString(cmd.PostState)

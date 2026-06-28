@@ -455,7 +455,7 @@ func TestPerformanceMetrics(t *testing.T) {
 	status := stm.GetStatus()
 	duration := time.Since(start)
 
-	if duration > 100*time.Millisecond {
+	if !raceEnabled && duration > 100*time.Millisecond {
 		t.Errorf("Status retrieval took too long: %v", duration)
 	}
 

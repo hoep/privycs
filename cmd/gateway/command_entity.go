@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -148,6 +149,12 @@ type Command struct {
 	// Soft delete
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	UpdatedAt time.Time  `json:"updated_at"`
+
+	// mu protects the mutable fields of this command (state machine fields,
+	// timestamps and result data) from concurrent access by the timeout
+	// monitor goroutine and request handlers. It is unexported and tagged
+	// json:"-" so it is never serialized to the database or API responses.
+	mu sync.RWMutex `json:"-"`
 }
 
 // CommandPayload represents the command-specific payload
@@ -180,8 +187,18 @@ func NewCommand(
 	}
 }
 
-// CanTransitionTo checks if state transition is valid
+// CanTransitionTo checks if state transition is valid.
+// It acquires a read lock; callers that already hold the command lock must use
+// canTransitionToLocked instead to avoid deadlock.
 func (c *Command) CanTransitionTo(newState CommandState) bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.canTransitionToLocked(newState)
+}
+
+// canTransitionToLocked checks if state transition is valid without locking.
+// The caller MUST hold c.mu (read or write) when calling this method.
+func (c *Command) canTransitionToLocked(newState CommandState) bool {
 	validTransitions := map[CommandState][]CommandState{
 		CommandStatePending: {
 			CommandStateAcknowledged,
@@ -217,7 +234,10 @@ func (c *Command) CanTransitionTo(newState CommandState) bool {
 
 // TransitionTo changes command state with validation
 func (c *Command) TransitionTo(newState CommandState) error {
-	if !c.CanTransitionTo(newState) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if !c.canTransitionToLocked(newState) {
 		return fmt.Errorf("invalid state transition from %s to %s", c.State, newState)
 	}
 
@@ -240,8 +260,27 @@ func (c *Command) TransitionTo(newState CommandState) error {
 	return nil
 }
 
+// GetState returns the current command state under a read lock.
+func (c *Command) GetState() CommandState {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.State
+}
+
+// SetResult sets the command result fields (error message and result data)
+// under a write lock. Used after a terminal state transition.
+func (c *Command) SetResult(errorMsg string, resultData map[string]interface{}) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.ErrorMessage = errorMsg
+	c.ResultData = resultData
+}
+
 // IsTimedOut checks if command has exceeded its timeout deadline
 func (c *Command) IsTimedOut() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
 	now := time.Now()
 
 	switch c.State {
@@ -267,11 +306,15 @@ func (c *Command) IsTimedOut() bool {
 
 // CanRetry checks if command can be retried
 func (c *Command) CanRetry() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	return c.State == CommandStateFailed && c.RetryCount < c.MaxRetries
 }
 
 // IsTerminal checks if command is in terminal state
 func (c *Command) IsTerminal() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	return c.State == CommandStateSuccess ||
 		c.State == CommandStateFailed ||
 		c.State == CommandStateTimedOut
@@ -279,6 +322,8 @@ func (c *Command) IsTerminal() bool {
 
 // GetDurationMs returns command execution duration in milliseconds
 func (c *Command) GetDurationMs() int64 {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	if c.CompletedAt == nil {
 		return time.Since(c.CreatedAt).Milliseconds()
 	}
@@ -287,6 +332,8 @@ func (c *Command) GetDurationMs() int64 {
 
 // GetAcknowledgmentLatencyMs returns time from creation to acknowledgment
 func (c *Command) GetAcknowledgmentLatencyMs() int64 {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	if c.AcknowledgedAt == nil {
 		return 0
 	}
@@ -295,6 +342,8 @@ func (c *Command) GetAcknowledgmentLatencyMs() int64 {
 
 // GetExecutionDurationMs returns time from executing to completion
 func (c *Command) GetExecutionDurationMs() int64 {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	if c.ExecutingAt == nil || c.CompletedAt == nil {
 		return 0
 	}
@@ -303,6 +352,8 @@ func (c *Command) GetExecutionDurationMs() int64 {
 
 // ToJSON converts command to JSON bytes
 func (c *Command) ToJSON() ([]byte, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	return json.Marshal(c)
 }
 

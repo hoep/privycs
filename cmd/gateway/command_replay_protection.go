@@ -90,64 +90,71 @@ func (rp *ReplayProtection) ValidateCommand(
 		return fmt.Errorf("invalid command_id: cannot be nil UUID")
 	}
 
-	// Check for duplicate command ID
-	if rp.isCommandSeen(commandID) {
-		return fmt.Errorf("duplicate command detected: %s", commandID)
-	}
-
-	// Validate nonce if provided
-	if nonce != "" {
-		if rp.isNonceSeen(nonce) {
-			return fmt.Errorf("duplicate nonce detected: %s", nonce)
-		}
-	}
-
-	// Validate timestamp
+	// Validate timestamp BEFORE recording any state, so a command with an
+	// invalid timestamp is never recorded as "seen".
 	if err := rp.validateTimestamp(timestamp); err != nil {
 		return fmt.Errorf("timestamp validation failed: %w", err)
 	}
 
-	// Mark command and nonce as seen
-	rp.markCommandSeen(commandID)
+	// Atomically check-and-record the command ID. Holding the write lock across
+	// the check and the insert closes the time-of-check-to-time-of-use window:
+	// under concurrency exactly one caller with a given command ID observes it
+	// as new and records it; every other concurrent caller is rejected here as
+	// a duplicate (replay).
+	if seen := rp.markCommandSeenIfAbsent(commandID); seen {
+		return fmt.Errorf("duplicate command detected: %s", commandID)
+	}
+
+	// Atomically check-and-record the nonce if provided.
 	if nonce != "" {
-		rp.markNonceSeen(nonce)
+		if seen := rp.markNonceSeenIfAbsent(nonce); seen {
+			// Roll back the command record so the invariant is preserved: a
+			// command is only recorded when the entire validation succeeds.
+			rp.unmarkCommandSeen(commandID)
+			return fmt.Errorf("duplicate nonce detected: %s", nonce)
+		}
 	}
 
 	return nil
 }
 
-// isCommandSeen checks if a command ID has been seen
-func (rp *ReplayProtection) isCommandSeen(commandID uuid.UUID) bool {
-	rp.commandsMu.RLock()
-	defer rp.commandsMu.RUnlock()
-
-	_, seen := rp.seenCommands[commandID]
-	return seen
-}
-
-// markCommandSeen marks a command ID as seen
-func (rp *ReplayProtection) markCommandSeen(commandID uuid.UUID) {
+// markCommandSeenIfAbsent atomically checks whether a command ID has already
+// been seen and, if not, records it. It returns true if the command was
+// already present (a duplicate/replay) and false if it was newly recorded.
+// The write lock is held across both the check and the insert, making the
+// operation atomic with respect to other callers.
+func (rp *ReplayProtection) markCommandSeenIfAbsent(commandID uuid.UUID) bool {
 	rp.commandsMu.Lock()
 	defer rp.commandsMu.Unlock()
 
+	if _, seen := rp.seenCommands[commandID]; seen {
+		return true
+	}
 	rp.seenCommands[commandID] = time.Now()
+	return false
 }
 
-// isNonceSeen checks if a nonce has been seen
-func (rp *ReplayProtection) isNonceSeen(nonce string) bool {
-	rp.noncesMu.RLock()
-	defer rp.noncesMu.RUnlock()
+// unmarkCommandSeen removes a previously recorded command ID. Used to roll back
+// a command record when a later validation step (e.g. nonce) fails.
+func (rp *ReplayProtection) unmarkCommandSeen(commandID uuid.UUID) {
+	rp.commandsMu.Lock()
+	defer rp.commandsMu.Unlock()
 
-	_, seen := rp.seenNonces[nonce]
-	return seen
+	delete(rp.seenCommands, commandID)
 }
 
-// markNonceSeen marks a nonce as seen
-func (rp *ReplayProtection) markNonceSeen(nonce string) {
+// markNonceSeenIfAbsent atomically checks whether a nonce has already been seen
+// and, if not, records it. It returns true if the nonce was already present.
+// The write lock is held across both the check and the insert.
+func (rp *ReplayProtection) markNonceSeenIfAbsent(nonce string) bool {
 	rp.noncesMu.Lock()
 	defer rp.noncesMu.Unlock()
 
+	if _, seen := rp.seenNonces[nonce]; seen {
+		return true
+	}
 	rp.seenNonces[nonce] = time.Now()
+	return false
 }
 
 // validateTimestamp validates the command timestamp

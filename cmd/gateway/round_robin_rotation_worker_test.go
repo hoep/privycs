@@ -155,6 +155,9 @@ func TestSplitCommaSpace_MixedSeparators(t *testing.T) {
 
 func TestSplitCommaSpace_TimingNoSleep(t *testing.T) {
 	t.Parallel()
+	if raceEnabled {
+		t.Skip("wall-clock timing assertion is unreliable under the race detector")
+	}
 	start := time.Now()
 	for i := 0; i < 1000; i++ {
 		_ = splitCommaSpace("1.1.1.1,2.2.2.2,3.3.3.3,4.4.4.4")

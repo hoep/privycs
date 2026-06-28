@@ -412,6 +412,9 @@ func TestWireGuardSyncHelpers_EdgeCases(t *testing.T) {
 // TestWireGuardSyncHelpers_Performance tests performance characteristics
 func TestWireGuardSyncHelpers_Performance(t *testing.T) {
 	t.Run("conversion is fast", func(t *testing.T) {
+		if raceEnabled {
+			t.Skip("wall-clock timing assertion is unreliable under the race detector")
+		}
 		id := uuid.New()
 		templateID := uuid.New()
 
@@ -428,8 +431,10 @@ func TestWireGuardSyncHelpers_Performance(t *testing.T) {
 		}
 		duration := time.Since(start)
 
-		// 1000 conversions should take less than 10ms
-		if duration > 10*time.Millisecond {
+		// Generous bound: 1000 conversions finish in well under a millisecond
+		// normally; this only guards against a catastrophic (e.g. accidentally
+		// O(n^2)) regression and won't flake on a loaded CI runner.
+		if duration > 200*time.Millisecond {
 			t.Errorf("Conversion too slow: %v for 1000 operations", duration)
 		}
 	})

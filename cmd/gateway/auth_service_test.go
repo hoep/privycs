@@ -449,7 +449,7 @@ func TestLogin_FailedCases(t *testing.T) {
 			},
 			user:          createTestUser(),
 			password:      "password123",
-			expectedMsg:   "Account is temporarily locked",
+			expectedMsg:   "Account temporarily locked due to too many failed login attempts. Try again in about 10 minute(s).",
 			expectSuccess: false,
 		},
 		{
