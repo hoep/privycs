@@ -144,6 +144,22 @@ log_warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
 log_err() { echo -e "${RED}[ERROR]${NC} $1"; }
 log_step() { echo -e "\n${CYAN}=== $1 ===${NC}"; }
 
+# --- Non-interactive safety (curl | bash) ---
+# When piped (curl | bash) the script is read from stdin, so an interactive
+# `read` would consume the remaining script text and silently abort. If a
+# controlling terminal exists, route prompts to it so piped installs still work;
+# otherwise require --yes and fail loudly instead of breaking silently.
+if [ "$ARG_NONINTERACTIVE" != true ]; then
+    if [ -e /dev/tty ]; then
+        exec </dev/tty
+    else
+        log_err "Non-interactive run detected (piped, no terminal) but --yes was not given."
+        log_err "Re-run with --yes plus the required flags, e.g.:"
+        log_err "  curl ... | sudo bash -s -- --token TOKEN --fqdn FQDN --yes"
+        exit 1
+    fi
+fi
+
 check_root() {
     if [ "$EUID" -ne 0 ]; then
         log_err "This script must be run as root (use sudo)"

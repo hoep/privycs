@@ -31,6 +31,7 @@ DOWNLOAD_TOKEN=""
 CURL_AUTH=""
 SKIP_FRONTEND=false
 SKIP_CONNECT=false
+FORCE=false
 
 # --- Parse arguments ---
 while [ $# -gt 0 ]; do
@@ -49,6 +50,10 @@ while [ $# -gt 0 ]; do
             ;;
         --skip-connect)
             SKIP_CONNECT=true
+            shift
+            ;;
+        --force|-f)
+            FORCE=true
             shift
             ;;
         *)
@@ -163,11 +168,18 @@ echo ""
 if [ -n "$AVAILABLE_VERSION" ] && [ -n "$CURRENT_GW_VER" ]; then
     if [ "$CURRENT_GW_VER" = "$AVAILABLE_VERSION" ]; then
         log_ok "Already on latest version (v${CURRENT_GW_VER})"
-        echo ""
-        read -p "Continue anyway? [y/N] " -n 1 -r
-        echo ""
-        if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-            log_info "Update cancelled."
+        if [ "$FORCE" = true ]; then
+            log_info "--force given: re-applying anyway."
+        elif [ -e /dev/tty ]; then
+            echo ""
+            read -p "Continue anyway? [y/N] " -n 1 -r </dev/tty
+            echo ""
+            if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+                log_info "Update cancelled."
+                exit 0
+            fi
+        else
+            log_info "Already up to date; nothing to do. Re-run with --force to re-apply."
             exit 0
         fi
     else
