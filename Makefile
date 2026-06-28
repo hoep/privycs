@@ -226,10 +226,9 @@ publish-github-release: ## Download latest GitHub release assets from privycs + 
 				--pattern 'privycs-vpn-darwin-arm64-*' \
 				--pattern 'privycs-vpn-windows-amd64-*' \
 				--skip-existing; \
-		VER=$${VPN_TAG#v}; \
 		for f in /tmp/gh-release-download-vpn/*; do \
 			b=$$(basename "$$f"); \
-			stable=$$(echo "$$b" | sed "s/-$$VER//"); \
+			stable=$$(echo "$$b" | sed -E 's/-[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+//'); \
 			if [ "$$stable" != "$$b" ]; then cp -f "$$f" "/tmp/gh-release-download-vpn/$$stable"; fi; \
 		done; \
 		if [ -d /var/www/privycs/downloads ]; then \
