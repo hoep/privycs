@@ -241,6 +241,7 @@ publish-github-release: ## Download latest GitHub release assets from privycs + 
 		fi; \
 		rm -rf /tmp/gh-release-download-vpn; \
 	fi; \
+	cd "$(CURDIR)"; \
 	$(MAKE) --no-print-directory clean-downloads-prune; \
 	sudo chown -R www-data:www-data /var/www/privycs/downloads/ 2>/dev/null || true
 
