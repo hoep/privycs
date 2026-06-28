@@ -43,23 +43,25 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 
 		// Use proper name parsing: FirstName and LastName if available, otherwise split Name
 		var firstName, lastName string
-		if userInfo.FirstName != "" {
+		switch {
+		case userInfo.FirstName != "":
 			firstName = userInfo.FirstName
 			lastName = userInfo.LastName // may be empty, that's ok
-		} else if userInfo.Name != "" {
+		case userInfo.Name != "":
 			// Split full name intelligently
 			parts := strings.Fields(strings.TrimSpace(userInfo.Name))
-			if len(parts) >= 2 {
+			switch {
+			case len(parts) >= 2:
 				firstName = parts[0]
 				lastName = strings.Join(parts[1:], " ") // join remaining parts as last name
-			} else if len(parts) == 1 {
+			case len(parts) == 1:
 				firstName = parts[0]
 				lastName = ""
-			} else {
+			default:
 				firstName = userInfo.Email // fallback
 				lastName = ""
 			}
-		} else {
+		default:
 			firstName = userInfo.Email // ultimate fallback
 			lastName = ""
 		}
@@ -85,23 +87,25 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 
 		// Update user's name from OAuth data if needed (same logic as new user creation)
 		var firstName, lastName string
-		if userInfo.FirstName != "" {
+		switch {
+		case userInfo.FirstName != "":
 			firstName = userInfo.FirstName
 			lastName = userInfo.LastName // may be empty, that's ok
-		} else if userInfo.Name != "" {
+		case userInfo.Name != "":
 			// Split full name intelligently
 			parts := strings.Fields(strings.TrimSpace(userInfo.Name))
-			if len(parts) >= 2 {
+			switch {
+			case len(parts) >= 2:
 				firstName = parts[0]
 				lastName = strings.Join(parts[1:], " ") // join remaining parts as last name
-			} else if len(parts) == 1 {
+			case len(parts) == 1:
 				firstName = parts[0]
 				lastName = ""
-			} else {
+			default:
 				firstName = userInfo.Email // fallback
 				lastName = ""
 			}
-		} else {
+		default:
 			firstName = userInfo.Email // ultimate fallback
 			lastName = ""
 		}

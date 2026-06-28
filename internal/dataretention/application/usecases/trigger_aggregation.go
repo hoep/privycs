@@ -350,7 +350,8 @@ func (uc *TriggerAggregationUseCase) aggregateAll(ctx context.Context) (int64, [
 	}
 
 	totalRows := rows1 + rows2 + rows3
-	tables := append(tables1, tables2...)
+	tables := append([]string{}, tables1...)
+	tables = append(tables, tables2...)
 	tables = append(tables, tables3...)
 	return totalRows, tables, nil
 }

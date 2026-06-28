@@ -195,7 +195,8 @@ func ApplyExcludedNetworksToAllowedIPs(currentAllowed string, excludedNetworks [
 		}
 	}
 
-	combined := append(resultV4, resultV6...)
+	combined := append([]string{}, resultV4...)
+	combined = append(combined, resultV6...)
 	return strings.Join(combined, ", ")
 }
 
@@ -204,7 +205,7 @@ func ApplyExcludedNetworksToAllowedIPs(currentAllowed string, excludedNetworks [
 // excluded network from the corresponding address family.
 // Returns a comma-separated AllowedIPs string suitable for WireGuard config.
 //
-// DEPRECATED: prefer ApplyExcludedNetworksToAllowedIPs which respects
+// Deprecated: prefer ApplyExcludedNetworksToAllowedIPs which respects
 // existing split-tunnel AllowedIPs. Kept for callers that explicitly want
 // full-tunnel-minus-excluded as base.
 func CalculateExcludedAllowedIPs(excludedNetworks []string) string {

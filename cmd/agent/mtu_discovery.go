@@ -219,15 +219,16 @@ func (w *WebSocketAgent) pingWithSize(target MTUDiscoveryTarget, payloadSize int
 	args := []string{"-M", "do", "-s", strconv.Itoa(payloadSize), "-c", "1", "-W", "2", target.TargetIP}
 
 	var cmd *exec.Cmd
-	if target.Namespace != "" {
+	switch {
+	case target.Namespace != "":
 		// Ping inside network namespace
 		nsArgs := append([]string{"ip", "netns", "exec", target.Namespace, pingCmd}, args...)
 		cmd = execCommand(nsArgs[0], nsArgs[1:]...)
-	} else if target.SourceIF != "" {
+	case target.SourceIF != "":
 		// Ping from specific interface
 		args = append([]string{"-I", target.SourceIF}, args...)
 		cmd = execCommand(pingCmd, args...)
-	} else {
+	default:
 		cmd = execCommand(pingCmd, args...)
 	}
 

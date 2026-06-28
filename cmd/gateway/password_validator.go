@@ -82,13 +82,14 @@ func (pv *PasswordValidator) ValidatePassword(password string) *PasswordValidati
 	var hasUpper, hasLower, hasNumber, hasSymbol bool
 
 	for _, char := range password {
-		if unicode.IsUpper(char) {
+		switch {
+		case unicode.IsUpper(char):
 			hasUpper = true
-		} else if unicode.IsLower(char) {
+		case unicode.IsLower(char):
 			hasLower = true
-		} else if unicode.IsNumber(char) {
+		case unicode.IsNumber(char):
 			hasNumber = true
-		} else if unicode.IsPunct(char) || unicode.IsSymbol(char) {
+		case unicode.IsPunct(char) || unicode.IsSymbol(char):
 			hasSymbol = true
 		}
 	}
@@ -200,7 +201,7 @@ func (pv *PasswordValidator) hasSequentialChars(password string) bool {
 // hasRepeatingChars checks for excessive character repetition
 func (pv *PasswordValidator) hasRepeatingChars(password string) bool {
 	for i := 0; i < len(password)-2; i++ {
-		if password[i] == password[i+1] && password[i] == password[i+2] {
+		if password[i] == password[i+1] && password[i+1] == password[i+2] {
 			return true
 		}
 	}

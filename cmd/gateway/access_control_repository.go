@@ -539,19 +539,21 @@ func (r *AccessControlRepository) ListAllAccessGrants(ctx context.Context) ([]Ac
 		}
 
 		// Determine grant source and target
-		if grant.UserID != nil {
+		switch {
+		case grant.UserID != nil:
 			grant.GrantSource = "user"
-		} else if grant.UserGroupID != nil {
+		case grant.UserGroupID != nil:
 			grant.GrantSource = "user_group"
-		} else if grant.AppliesToAllUsers {
+		case grant.AppliesToAllUsers:
 			grant.GrantSource = "all_users"
 		}
 
-		if grant.NetworkID != nil {
+		switch {
+		case grant.NetworkID != nil:
 			grant.GrantTarget = "network"
-		} else if grant.NetworkGroupID != nil {
+		case grant.NetworkGroupID != nil:
 			grant.GrantTarget = "network_group"
-		} else if grant.AppliesToAllNetworks {
+		case grant.AppliesToAllNetworks:
 			grant.GrantTarget = "all_networks"
 		}
 

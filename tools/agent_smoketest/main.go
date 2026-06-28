@@ -62,6 +62,12 @@ func (s *safeConn) writeJSON(v interface{}) error {
 }
 
 func main() {
+	// run() owns all deferred cleanup and returns an exit code; os.Exit lives only
+	// here so deferred Close/Stop calls always run before the process exits.
+	os.Exit(run())
+}
+
+func run() int {
 	var (
 		gatewayURL  = flag.String("gateway", "ws://localhost:8090/ws/agent", "gateway WebSocket URL")
 		agentID     = flag.String("id", "agent-smoketest", "agent id to register as")
@@ -72,21 +78,24 @@ func main() {
 
 	dur, err := time.ParseDuration(*durationStr)
 	if err != nil {
-		log.Fatalf("invalid -duration: %v", err)
+		log.Printf("invalid -duration: %v", err)
+		return 1
 	}
 
 	var recorder *os.File
 	if *recordPath != "" {
 		recorder, err = os.OpenFile(*recordPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600) // #nosec G304 -- test fixture, path is operator-supplied
 		if err != nil {
-			log.Fatalf("open record file: %v", err)
+			log.Printf("open record file: %v", err)
+			return 1
 		}
 		defer func() { _ = recorder.Close() }()
 	}
 
 	conn, _, err := websocket.DefaultDialer.Dial(*gatewayURL, nil)
 	if err != nil {
-		log.Fatalf("dial %s: %v", *gatewayURL, err)
+		log.Printf("dial %s: %v", *gatewayURL, err)
+		return 1
 	}
 	sc := &safeConn{conn: conn}
 	defer func() { _ = conn.Close() }()
@@ -108,7 +117,8 @@ func main() {
 		},
 	}
 	if err := sc.writeJSON(auth); err != nil {
-		log.Fatalf("send auth: %v", err)
+		log.Printf("send auth: %v", err)
+		return 1
 	}
 	log.Printf("agent_smoketest: auth sent as %s -> %s", *agentID, *gatewayURL)
 
@@ -175,13 +185,13 @@ func main() {
 	for {
 		select {
 		case <-done:
-			return
+			return 0
 		case <-sig:
 			log.Printf("agent_smoketest: signal received, disconnecting")
-			return
+			return 0
 		case <-deadline:
 			log.Printf("agent_smoketest: duration elapsed, disconnecting")
-			return
+			return 0
 		case <-hb.C:
 			_ = sc.writeJSON(gatewayMessage{
 				Type:      "heartbeat",

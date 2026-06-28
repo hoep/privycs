@@ -268,13 +268,14 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 	if overview.CleanupOpportunityRows > 0 {
 		// Assume average 500 bytes per row for estimation
 		estimatedBytes := overview.CleanupOpportunityRows * 500
-		if estimatedBytes > 1024*1024*1024 {
+		switch {
+		case estimatedBytes > 1024*1024*1024:
 			overview.CleanupOpportunitySize = fmt.Sprintf("~%.1f GB", float64(estimatedBytes)/(1024*1024*1024))
-		} else if estimatedBytes > 1024*1024 {
+		case estimatedBytes > 1024*1024:
 			overview.CleanupOpportunitySize = fmt.Sprintf("~%.1f MB", float64(estimatedBytes)/(1024*1024))
-		} else if estimatedBytes > 1024 {
+		case estimatedBytes > 1024:
 			overview.CleanupOpportunitySize = fmt.Sprintf("~%.1f KB", float64(estimatedBytes)/1024)
-		} else {
+		default:
 			overview.CleanupOpportunitySize = fmt.Sprintf("%d bytes", estimatedBytes)
 		}
 	}

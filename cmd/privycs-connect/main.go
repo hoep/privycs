@@ -399,15 +399,16 @@ func cmdProxy(args []string) {
 
 	if *gatewayURL != "" && *peerID != "" {
 		apiCfg, err := FetchFromAPI(*gatewayURL, *token, *peerID)
-		if err != nil {
+		switch {
+		case err != nil:
 			log.Error("Failed to fetch config from API: %v", err)
 			if connCfg == nil {
 				os.Exit(1)
 			}
 			log.Warning("Continuing with local config only")
-		} else if connCfg == nil {
+		case connCfg == nil:
 			connCfg = apiCfg
-		} else {
+		default:
 			connCfg.NATTraversal = apiCfg.NATTraversal
 		}
 	}
@@ -471,8 +472,10 @@ func runWithProxy(cfg *EnrolledConfig, state *ConnectState, log *Logger) {
 func runProxyMode(connCfg *ConnectionConfig, localPort int, log *Logger) {
 	proxy := NewProxy(connCfg, localPort, log)
 
+	// cancel() is invoked explicitly on every exit path (signal goroutine,
+	// proxy-failure, and normal stop) rather than via defer, because the
+	// failure path calls os.Exit which would skip a deferred cancel.
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
@@ -485,8 +488,10 @@ func runProxyMode(connCfg *ConnectionConfig, localPort int, log *Logger) {
 
 	if err := proxy.Run(ctx); err != nil && ctx.Err() == nil {
 		log.Error("Proxy failed: %v", err)
+		cancel()
 		os.Exit(1)
 	}
 
+	cancel()
 	log.Info("privycs-connect stopped")
 }

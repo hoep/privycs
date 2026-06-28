@@ -48,11 +48,13 @@ func cmdUpdate(args []string) {
 		fmt.Fprintf(os.Stderr, "Error: Failed to check for updates: %v\n", err)
 		os.Exit(1)
 	}
-	defer resp.Body.Close()
+	// resp.Body is closed explicitly on every path below instead of via defer,
+	// because the error paths call os.Exit (which would skip a deferred Close).
 
 	if resp.StatusCode != 200 {
 		body, _ := io.ReadAll(resp.Body)
 		fmt.Fprintf(os.Stderr, "Error: Version check failed (HTTP %d): %s\n", resp.StatusCode, strings.TrimSpace(string(body)))
+		_ = resp.Body.Close()
 		os.Exit(1)
 	}
 
@@ -67,8 +69,10 @@ func cmdUpdate(args []string) {
 
 	if err := json.NewDecoder(resp.Body).Decode(&versionInfo); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: Failed to parse version response: %v\n", err)
+		_ = resp.Body.Close()
 		os.Exit(1)
 	}
+	_ = resp.Body.Close()
 
 	fmt.Printf("  Current: v%s\n", version.Version)
 	fmt.Printf("  Latest:  v%s\n", versionInfo.GatewayVersion)
@@ -92,10 +96,12 @@ func cmdUpdate(args []string) {
 		fmt.Fprintf(os.Stderr, "Error: Failed to download update: %v\n", err)
 		os.Exit(1)
 	}
-	defer resp2.Body.Close()
+	// resp2.Body is closed explicitly on every path below instead of via defer,
+	// because the error paths call os.Exit (which would skip a deferred Close).
 
 	if resp2.StatusCode != 200 {
 		fmt.Fprintf(os.Stderr, "Error: Download failed with status %d\n", resp2.StatusCode)
+		_ = resp2.Body.Close()
 		os.Exit(1)
 	}
 
@@ -103,6 +109,7 @@ func cmdUpdate(args []string) {
 	execPath, err := os.Executable()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: Cannot determine executable path: %v\n", err)
+		_ = resp2.Body.Close()
 		os.Exit(1)
 	}
 
@@ -111,6 +118,7 @@ func cmdUpdate(args []string) {
 	tmpFile, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0700)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: Cannot create temp file: %v\n", err)
+		_ = resp2.Body.Close()
 		os.Exit(1)
 	}
 
@@ -119,6 +127,7 @@ func cmdUpdate(args []string) {
 	writer := io.MultiWriter(tmpFile, hasher)
 	written, err := io.Copy(writer, resp2.Body)
 	_ = tmpFile.Close()
+	_ = resp2.Body.Close()
 
 	if err != nil {
 		_ = os.Remove(tmpPath)

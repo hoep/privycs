@@ -201,31 +201,33 @@ func (c *TrafficFlowCollector) parseConntrackLine(line string) *TrafficFlow {
 	if len(fields) > 2 {
 		// nf_conntrack format: "ipv4     2 tcp      6 431995 ESTABLISHED ..."
 		proto := fields[2]
-		if proto == "6" || strings.EqualFold(fields[2], "tcp") {
+		switch {
+		case proto == "6" || strings.EqualFold(fields[2], "tcp"):
 			flow.Protocol = "tcp"
-		} else if proto == "17" || strings.EqualFold(fields[2], "udp") {
+		case proto == "17" || strings.EqualFold(fields[2], "udp"):
 			flow.Protocol = "udp"
-		} else {
+		default:
 			flow.Protocol = proto
 		}
 	}
 
 	// Parse key=value pairs
 	for _, field := range fields {
-		if strings.HasPrefix(field, "src=") {
+		switch {
+		case strings.HasPrefix(field, "src="):
 			if flow.SrcIP == "" {
 				flow.SrcIP = normalizeIP(strings.TrimPrefix(field, "src="))
 			}
-		} else if strings.HasPrefix(field, "dst=") {
+		case strings.HasPrefix(field, "dst="):
 			if flow.DstIP == "" {
 				flow.DstIP = normalizeIP(strings.TrimPrefix(field, "dst="))
 			}
-		} else if strings.HasPrefix(field, "dport=") {
+		case strings.HasPrefix(field, "dport="):
 			if flow.DstPort == 0 {
 				port, _ := strconv.Atoi(strings.TrimPrefix(field, "dport="))
 				flow.DstPort = port
 			}
-		} else if strings.HasPrefix(field, "bytes=") {
+		case strings.HasPrefix(field, "bytes="):
 			bytes, _ := strconv.ParseInt(strings.TrimPrefix(field, "bytes="), 10, 64)
 			if flow.TxBytes == 0 {
 				flow.TxBytes = bytes

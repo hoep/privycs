@@ -389,11 +389,12 @@ func (r *PostgresPeerRoutingRuleRepository) DeleteByInterfaceAndType(
 ) (int, error) {
 	var query string
 
-	if ruleType == "country" {
+	switch ruleType {
+	case "country":
 		query = `DELETE FROM peer_routing_rules WHERE server_interface_id = $1 AND peer_country_code IS NOT NULL`
-	} else if ruleType == "peer" {
+	case "peer":
 		query = `DELETE FROM peer_routing_rules WHERE server_interface_id = $1 AND peer_id IS NOT NULL`
-	} else {
+	default:
 		return 0, fmt.Errorf("invalid rule_type: %s", ruleType)
 	}
 

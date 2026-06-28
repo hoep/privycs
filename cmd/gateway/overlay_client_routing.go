@@ -93,15 +93,16 @@ func (m *OverlayClientRoutingManager) SelectExitForPeerWithPool(
 	if clientInterfaceID > 0 && clientVPNType != "" {
 		logger.Debug("[RoutingManager] Checking exit pool for interface %d (%s)", clientInterfaceID, clientVPNType)
 		poolExits, err := m.getExitsFromInterfacePool(ctx, clientInterfaceID, clientVPNType)
-		if err != nil {
+		switch {
+		case err != nil:
 			logger.Error("[RoutingManager] Exit pool query failed: %v", err)
-		} else if len(poolExits) > 0 {
+		case len(poolExits) > 0:
 			logger.Info("[RoutingManager] Using exit pool for interface %d (%s), %d exits available",
 				clientInterfaceID, clientVPNType, len(poolExits))
 
 			// Select from pool based on policy
 			return m.selectExitFromPool(ctx, clientPeerID, policy, poolExits)
-		} else {
+		default:
 			logger.Debug("[RoutingManager] No exits found in pool for interface %d", clientInterfaceID)
 		}
 	} else {

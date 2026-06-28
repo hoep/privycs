@@ -81,7 +81,8 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 		&settings.UpdatedAt,
 	)
 
-	if err == sql.ErrNoRows {
+	switch {
+	case err == sql.ErrNoRows:
 		// Create default settings for user
 		err = repository.NewUserSettingsSQL(api.getDB()).InsertDefaultUserSettingsRow(r.Context(), userID).Scan(&settings.ID, &settings.CreatedAt, &settings.UpdatedAt)
 		if err != nil {
@@ -120,11 +121,11 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 		settings.UIMode = "dark"
 		settings.UICustomColors = make(map[string]interface{})
 		settings.UserUIThemes = make(map[string]interface{})
-	} else if err != nil {
+	case err != nil:
 		logger.Error("Failed to query settings: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve settings", nil)
 		return
-	} else {
+	default:
 		// Parse email notifications JSON
 		if len(emailNotificationsJSON) > 0 {
 			err = json.Unmarshal(emailNotificationsJSON, &settings.EmailNotifications)

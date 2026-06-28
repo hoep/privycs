@@ -243,11 +243,12 @@ func (s *OvpnOverlayState) ToSyncMessage() map[string]interface{} {
 		actualStatus := entry.Status
 		if actualStatus == "" {
 			// Fallback: determine status from namespace/OpenVPN state
-			if isRunning && ovpnUp {
+			switch {
+			case isRunning && ovpnUp:
 				actualStatus = "active"
-			} else if isRunning {
+			case isRunning:
 				actualStatus = "partial"
-			} else {
+			default:
 				actualStatus = "inactive"
 			}
 		}

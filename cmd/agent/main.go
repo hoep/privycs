@@ -390,9 +390,10 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Setup signal handling
+	// Setup signal handling. cancel() is invoked explicitly on every exit path
+	// below (start-failure and normal shutdown), so no deferred cancel is used --
+	// an os.Exit on the start-failure path would otherwise skip a deferred cancel.
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
@@ -400,6 +401,7 @@ func main() {
 	// Start agent
 	if err := agent.Start(ctx); err != nil {
 		logger.Error("Failed to start agent: %v", err)
+		cancel()
 		os.Exit(1)
 	}
 
@@ -417,8 +419,9 @@ func main() {
 
 	// Graceful shutdown with timeout
 	logger.Info("DEBUG: Creating shutdown context...")
+	// shutdownCancel() is invoked explicitly before each os.Exit below instead of
+	// via defer, since os.Exit would otherwise skip a deferred call.
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer shutdownCancel()
 
 	// Failsafe: Force exit after maximum wait time to prevent infinite hangs
 	fmt.Fprintf(os.Stderr, "[%s] DEBUG: Failsafe timer started (3 seconds)\n", time.Now().Format("2006-01-02T15:04:05.000"))
@@ -431,6 +434,7 @@ func main() {
 	logger.Info("DEBUG: Calling agent.Stop()...")
 	if err := agent.Stop(shutdownCtx); err != nil {
 		fmt.Fprintf(os.Stderr, "[%s] ERROR: during shutdown: %v\n", time.Now().Format("2006-01-02T15:04:05.000"), err)
+		shutdownCancel()
 		os.Exit(1)
 	}
 
@@ -439,5 +443,6 @@ func main() {
 
 	// Force exit to prevent hanging goroutines from blocking shutdown
 	// (e.g., latency measurements that are mid-execution)
+	shutdownCancel()
 	os.Exit(0)
 }

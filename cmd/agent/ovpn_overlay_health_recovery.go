@@ -316,11 +316,12 @@ func (r *OvpnOverlayHealthRecovery) identifyUnhealthyExits(exits []*OvpnOverlayE
 		namespaceExists := IsOvpnOverlayNamespaceRunning(entry.ExitName)
 		openvpnUp := IsOpenVPNRunningInNamespace(entry.ExitName)
 
-		if !namespaceExists {
+		switch {
+		case !namespaceExists:
 			unhealthyList = append(unhealthyList, ovpnUnhealthyEntry{entry, "namespace not running"})
-		} else if !openvpnUp {
+		case !openvpnUp:
 			unhealthyList = append(unhealthyList, ovpnUnhealthyEntry{entry, "openvpn not running"})
-		} else if !r.checkConnectivity(entry.ExitName) {
+		case !r.checkConnectivity(entry.ExitName):
 			unhealthyList = append(unhealthyList, ovpnUnhealthyEntry{entry, "connectivity failed (ICMP+TCP)"})
 		}
 	}

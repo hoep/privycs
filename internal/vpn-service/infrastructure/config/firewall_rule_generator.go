@@ -262,13 +262,14 @@ func (g *FirewallRuleGenerator) IntegrateWithPostUp(basePostUp, denyRules, proto
 	var natRules []string
 
 	for _, cmd := range basePostUp {
-		if strings.Contains(cmd, "sysctl") {
+		switch {
+		case strings.Contains(cmd, "sysctl"):
 			sysctl = append(sysctl, cmd)
-		} else if strings.Contains(cmd, "POSTROUTING") || strings.Contains(cmd, "MASQUERADE") || strings.Contains(cmd, "-t nat") {
+		case strings.Contains(cmd, "POSTROUTING") || strings.Contains(cmd, "MASQUERADE") || strings.Contains(cmd, "-t nat"):
 			natRules = append(natRules, cmd)
-		} else if strings.Contains(cmd, "FORWARD") {
+		case strings.Contains(cmd, "FORWARD"):
 			generalForward = append(generalForward, cmd)
-		} else {
+		default:
 			// Other commands (e.g., route additions)
 			integratedCommands = append(integratedCommands, cmd)
 		}
@@ -363,21 +364,22 @@ func (g *FirewallRuleGenerator) GeneratePostDownCleanup(peer *PeerInfo, deniedNe
 			rules = append(rules, rule)
 
 			// Remove specific ACCEPT rules based on type
-			if restriction.AccessType == "ssh_only" {
+			switch restriction.AccessType {
+			case "ssh_only":
 				rule = fmt.Sprintf("%s -D FORWARD -s %s -d %s -p tcp --dport 22 -j ACCEPT 2>/dev/null || true",
 					iptablesCmd, peerIP, network.NetworkCIDR)
 				rules = append(rules, rule)
-			} else if restriction.AccessType == "web_only" {
+			case "web_only":
 				for _, port := range []int{80, 443} {
 					rule = fmt.Sprintf("%s -D FORWARD -s %s -d %s -p tcp --dport %d -j ACCEPT 2>/dev/null || true",
 						iptablesCmd, peerIP, network.NetworkCIDR, port)
 					rules = append(rules, rule)
 				}
-			} else if restriction.AccessType == "rdp_only" {
+			case "rdp_only":
 				rule = fmt.Sprintf("%s -D FORWARD -s %s -d %s -p tcp --dport 3389 -j ACCEPT 2>/dev/null || true",
 					iptablesCmd, peerIP, network.NetworkCIDR)
 				rules = append(rules, rule)
-			} else if restriction.AccessType == "custom" {
+			case "custom":
 				// Remove custom protocol/port rules
 				for _, port := range restriction.DeniedPorts {
 					rule = fmt.Sprintf("%s -D FORWARD -s %s -d %s -p tcp --dport %d -j REJECT --reject-with %s 2>/dev/null || true",

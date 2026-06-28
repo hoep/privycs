@@ -272,19 +272,20 @@ func (h *StorageHandler) groupTablesByBaseName(perTableSizes map[string]interfac
 		tableType := "raw"
 
 		// Detect table type by suffix (check longest suffixes first)
-		if len(tableName) > 11 && tableName[len(tableName)-11:] == "_timeseries" {
+		switch {
+		case len(tableName) > 11 && tableName[len(tableName)-11:] == "_timeseries":
 			baseName = tableName[:len(tableName)-11]
 			tableType = "raw"
-		} else if len(tableName) > 7 && tableName[len(tableName)-7:] == "_hourly" {
+		case len(tableName) > 7 && tableName[len(tableName)-7:] == "_hourly":
 			baseName = tableName[:len(tableName)-7]
 			tableType = "hourly"
-		} else if len(tableName) > 6 && tableName[len(tableName)-6:] == "_daily" {
+		case len(tableName) > 6 && tableName[len(tableName)-6:] == "_daily":
 			baseName = tableName[:len(tableName)-6]
 			tableType = "daily"
-		} else if len(tableName) > 5 && tableName[len(tableName)-5:] == "_5min" {
+		case len(tableName) > 5 && tableName[len(tableName)-5:] == "_5min":
 			baseName = tableName[:len(tableName)-5]
 			tableType = "5min"
-		} else if len(tableName) > 5 && tableName[len(tableName)-5:] == "_1min" {
+		case len(tableName) > 5 && tableName[len(tableName)-5:] == "_1min":
 			baseName = tableName[:len(tableName)-5]
 			tableType = "1min"
 		}
@@ -340,12 +341,10 @@ func (h *StorageHandler) GetSnapshotConfig(w http.ResponseWriter, r *http.Reques
 			nextSnapshot := lastSnapshot.Add(time.Duration(config.IntervalMinutes) * time.Minute)
 			nextSnapshotAt = &nextSnapshot
 		}
-	} else {
+	} else if err.Error() != "sql: no rows in result set" {
 		// Log error for debugging (but don't fail the request)
-		if err != nil && err.Error() != "sql: no rows in result set" {
-			// Log unexpected errors but continue
-			_ = err // Suppress unused variable warning
-		}
+		// Log unexpected errors but continue
+		_ = err // Suppress unused variable warning
 	}
 
 	// Return response

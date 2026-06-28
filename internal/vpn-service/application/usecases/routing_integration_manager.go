@@ -474,7 +474,8 @@ func (r *RoutingIntegrationManager) addCIDRToPeerAllowedIPs(ctx context.Context,
 	}
 
 	// Add CIDR
-	updatedAllowedIPs := append(peer.AllowedIPs, cidr)
+	updatedAllowedIPs := append([]string{}, peer.AllowedIPs...)
+	updatedAllowedIPs = append(updatedAllowedIPs, cidr)
 
 	// Update in database
 	err := r.routingRepo.UpdatePeerAllowedIPs(ctx, peer.ID, updatedAllowedIPs)

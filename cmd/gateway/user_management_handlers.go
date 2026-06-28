@@ -83,11 +83,12 @@ func (h *UserManagementHandlers) UpdateUser(w http.ResponseWriter, r *http.Reque
 
 	err := h.service.UpdateUser(r.Context(), userID, updateReq)
 	if err != nil {
-		if err.Error() == "email already exists" {
+		switch {
+		case err.Error() == "email already exists":
 			h.sendJSONError(w, "Email already exists", http.StatusConflict)
-		} else if err.Error() == "invalid role: "+updateReq.Role {
+		case err.Error() == "invalid role: "+updateReq.Role:
 			h.sendJSONError(w, "Invalid role", http.StatusBadRequest)
-		} else {
+		default:
 			logger.Error("Failed to update user: %v", err)
 			h.sendJSONError(w, "Failed to update user", http.StatusInternalServerError)
 		}
@@ -113,13 +114,14 @@ func (h *UserManagementHandlers) UpdateUserRole(w http.ResponseWriter, r *http.R
 
 	err := h.service.UpdateUserRole(r.Context(), userID, req.Role, claims.UserID)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		switch {
+		case err == sql.ErrNoRows:
 			h.sendJSONError(w, "User not found", http.StatusNotFound)
-		} else if err.Error() == "invalid role: "+req.Role {
+		case err.Error() == "invalid role: "+req.Role:
 			h.sendJSONError(w, "Invalid role. Must be one of: admin, user, manager, viewer", http.StatusBadRequest)
-		} else if err.Error() == "cannot remove admin role from yourself" {
+		case err.Error() == "cannot remove admin role from yourself":
 			h.sendJSONError(w, "Cannot remove admin role from yourself", http.StatusForbidden)
-		} else {
+		default:
 			logger.Error("Failed to update user role: %v", err)
 			h.sendJSONError(w, "Failed to update user role", http.StatusInternalServerError)
 		}
@@ -142,11 +144,12 @@ func (h *UserManagementHandlers) ToggleUserActive(w http.ResponseWriter, r *http
 
 	newStatus, err := h.service.ToggleUserActive(r.Context(), userID, claims.UserID)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		switch {
+		case err == sql.ErrNoRows:
 			h.sendJSONError(w, "User not found", http.StatusNotFound)
-		} else if err.Error() == "cannot deactivate your own account" {
+		case err.Error() == "cannot deactivate your own account":
 			h.sendJSONError(w, "Cannot deactivate your own account", http.StatusForbidden)
-		} else {
+		default:
 			logger.Error("Failed to toggle user active status: %v", err)
 			h.sendJSONError(w, "Failed to update user status", http.StatusInternalServerError)
 		}
@@ -172,11 +175,12 @@ func (h *UserManagementHandlers) DeleteUser(w http.ResponseWriter, r *http.Reque
 
 	err := h.service.DeleteUser(r.Context(), userID, claims.UserID)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		switch {
+		case err == sql.ErrNoRows:
 			h.sendJSONError(w, "User not found", http.StatusNotFound)
-		} else if err.Error() == "cannot delete your own account" {
+		case err.Error() == "cannot delete your own account":
 			h.sendJSONError(w, "Cannot delete your own account", http.StatusForbidden)
-		} else {
+		default:
 			logger.Error("Failed to delete user: %v", err)
 			h.sendJSONError(w, "Failed to delete user", http.StatusInternalServerError)
 		}
@@ -217,13 +221,14 @@ func (h *UserManagementHandlers) CreateUser(w http.ResponseWriter, r *http.Reque
 
 	newUser, err := h.service.CreateUser(r.Context(), req)
 	if err != nil {
-		if err.Error() == "missing required fields: email, password, first_name, last_name" {
+		switch {
+		case err.Error() == "missing required fields: email, password, first_name, last_name":
 			h.sendJSONError(w, "Missing required fields: email, password, first_name, last_name", http.StatusBadRequest)
-		} else if err.Error() == "user with this email already exists" {
+		case err.Error() == "user with this email already exists":
 			h.sendJSONError(w, "User with this email already exists", http.StatusConflict)
-		} else if err.Error() == "invalid role: "+req.Role {
+		case err.Error() == "invalid role: "+req.Role:
 			h.sendJSONError(w, "Invalid role. Must be one of: admin, manager, user, viewer", http.StatusBadRequest)
-		} else {
+		default:
 			logger.Error("Failed to create user: %v", err)
 			h.sendJSONError(w, "Failed to create user", http.StatusInternalServerError)
 		}

@@ -385,10 +385,8 @@ func validateIPRule(rule *AgentIPRule) error {
 		if *rule.TableID < 0 || *rule.TableID > 252 {
 			return fmt.Errorf("table_id must be between 0 and 252")
 		}
-	} else {
-		if rule.TableID != nil {
-			return fmt.Errorf("action=%s must not set table_id", rule.Action)
-		}
+	} else if rule.TableID != nil {
+		return fmt.Errorf("action=%s must not set table_id", rule.Action)
 	}
 
 	// At least one selector.

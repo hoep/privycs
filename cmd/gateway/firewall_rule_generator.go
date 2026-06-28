@@ -111,15 +111,16 @@ func (g *FirewallRuleGenerator) GenerateRulesFromAccessMatrix(ctx context.Contex
 		// Check if grant applies to this user
 		appliesToUser := false
 
-		if grant.UserID != nil && *grant.UserID == userID {
+		switch {
+		case grant.UserID != nil && *grant.UserID == userID:
 			appliesToUser = true
-		} else if grant.UserGroupID != nil {
+		case grant.UserGroupID != nil:
 			// Check if user is member of this group
 			isMember, err := g.groupsRepo.IsUserInGroup(ctx, userID, *grant.UserGroupID)
 			if err == nil && isMember {
 				appliesToUser = true
 			}
-		} else if grant.AppliesToAllUsers {
+		case grant.AppliesToAllUsers:
 			appliesToUser = true
 		}
 
@@ -131,11 +132,12 @@ func (g *FirewallRuleGenerator) GenerateRulesFromAccessMatrix(ctx context.Contex
 		var networkCIDRs []string
 		var networkNames []string
 
-		if grant.NetworkID != nil {
+		switch {
+		case grant.NetworkID != nil:
 			// Single network grant
 			networkCIDRs = append(networkCIDRs, grant.NetworkCIDR)
 			networkNames = append(networkNames, grant.NetworkName)
-		} else if grant.NetworkGroupID != nil {
+		case grant.NetworkGroupID != nil:
 			// Network group grant - get all networks in group
 			networks, err := g.accessControlRepo.GetNetworkGroupMembers(ctx, *grant.NetworkGroupID)
 			if err != nil {
@@ -149,7 +151,7 @@ func (g *FirewallRuleGenerator) GenerateRulesFromAccessMatrix(ctx context.Contex
 					}
 				}
 			}
-		} else if grant.AppliesToAllNetworks {
+		case grant.AppliesToAllNetworks:
 			// All networks grant - get all active networks
 			networks, err := g.accessControlRepo.ListNetworks(ctx)
 			if err != nil {

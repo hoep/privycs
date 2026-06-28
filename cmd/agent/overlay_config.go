@@ -126,7 +126,8 @@ func CalculateVethSubnetFromIndex(encodedIndex int) (string, string, string, str
 }
 
 // GetVethBasePrefix returns the base prefix for overlay veth subnets (e.g., "10.")
-// DEPRECATED: This returns only the first octet which is too broad for route filtering.
+//
+// Deprecated: This returns only the first octet which is too broad for route filtering.
 // Use IsOverlayVethSubnet() for route filtering or GetVethAddressRange() for range info.
 // Kept for backwards compatibility with namespace gateway IP detection.
 func GetVethBasePrefix() string {

@@ -309,11 +309,12 @@ func getStrongSwanStatus() map[string]interface{} {
 	}
 
 	// Check if charon is available
-	if findBinary("charon-systemd") != "" {
+	switch {
+	case findBinary("charon-systemd") != "":
 		status["charon"] = true
-	} else if fileExists("/usr/lib/ipsec/charon") {
+	case fileExists("/usr/lib/ipsec/charon"):
 		status["charon"] = true
-	} else if fileExists("/usr/libexec/ipsec/charon") {
+	case fileExists("/usr/libexec/ipsec/charon"):
 		status["charon"] = true
 	}
 

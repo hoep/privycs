@@ -142,11 +142,12 @@ func DetectNAT(postUpRules []string) NATDetection {
 		}
 	}
 
-	if nat.HasIPv4NAT && nat.HasIPv6NAT {
+	switch {
+	case nat.HasIPv4NAT && nat.HasIPv6NAT:
 		nat.NATType = "both"
-	} else if nat.HasIPv4NAT {
+	case nat.HasIPv4NAT:
 		nat.NATType = "ipv4"
-	} else if nat.HasIPv6NAT {
+	case nat.HasIPv6NAT:
 		nat.NATType = "ipv6"
 	}
 
@@ -165,11 +166,12 @@ func DetectMode(config *WireGuardConfig) string {
 		}
 	}
 
-	if hasListenPort && hasEndpoints {
+	switch {
+	case hasListenPort && hasEndpoints:
 		return "hybrid" // Both listens and connects
-	} else if hasListenPort && !hasEndpoints {
+	case hasListenPort && !hasEndpoints:
 		return "server" // Only listens
-	} else if !hasListenPort && hasEndpoints {
+	case !hasListenPort && hasEndpoints:
 		return "client" // Only connects
 	}
 
@@ -207,13 +209,14 @@ func DetectRole(config *WireGuardConfig, nat NATDetection) string {
 	}
 
 	// Decision logic for role detection
-	if hasNAT && allSingleHosts && !hasEndpoints {
+	switch {
+	case hasNAT && allSingleHosts && !hasEndpoints:
 		// Classic VPN server with NAT: individual clients, no site-to-site
 		return "server"
-	} else if !hasNAT && hasNetworks && hasEndpoints {
+	case !hasNAT && hasNetworks && hasEndpoints:
 		// Site-to-site routing: networks, endpoints, no NAT
 		return "routing"
-	} else if hasNAT && hasNetworks {
+	case hasNAT && hasNetworks:
 		// Mixed: site-to-site with NAT (usually IPv6 only for specific use cases)
 		if nat.HasIPv4NAT {
 			// IPv4 NAT suggests server role
@@ -221,7 +224,7 @@ func DetectRole(config *WireGuardConfig, nat NATDetection) string {
 		}
 		// IPv6 only NAT for site-to-site is more routing-like
 		return "routing"
-	} else if hasEndpoints && !hasNAT {
+	case hasEndpoints && !hasNAT:
 		// Mesh/overlay: connects to peers, no NAT
 		return "overlay"
 	}

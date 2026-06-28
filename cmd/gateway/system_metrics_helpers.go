@@ -46,7 +46,7 @@ func (smc *SystemMetricsChecker) parseLatencyFromPingOutput(output string) float
 			if len(parts) > 1 {
 				timePart := strings.TrimSpace(parts[1])
 				// Remove "ms" suffix
-				timePart = strings.Replace(timePart, "ms", "", -1)
+				timePart = strings.ReplaceAll(timePart, "ms", "")
 				timePart = strings.TrimSpace(timePart)
 
 				if latency, err := strconv.ParseFloat(timePart, 64); err == nil {
@@ -100,7 +100,7 @@ func (smc *SystemMetricsChecker) getActiveNetworkConnections() int {
 	return connections
 }
 
-// DEPRECATED: Direct WireGuard access removed - VPN metrics come from agents only
+// Deprecated: Direct WireGuard access removed - VPN metrics come from agents only
 // The gateway should NEVER directly read WireGuard data
 // All VPN metrics are collected by agents and sent to gateway for DB storage
 func (smc *SystemMetricsChecker) getWireGuardPeerCount() int {

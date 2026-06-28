@@ -72,9 +72,10 @@ func (ws *MetricsWebSocketService) parseWGInterfaceOutput(lines []string, interf
 // processWGOutputLine processes a single line from wg command output
 func (ws *MetricsWebSocketService) processWGOutputLine(line string, activePeers, totalPeers int,
 	lastHandshake time.Time, rxBytes, txBytes uint64) (int, int, time.Time, uint64, uint64) {
-	if strings.HasPrefix(line, "peer: ") {
+	switch {
+	case strings.HasPrefix(line, "peer: "):
 		totalPeers++
-	} else if strings.HasPrefix(line, "latest handshake: ") {
+	case strings.HasPrefix(line, "latest handshake: "):
 		handshakeStr := strings.TrimPrefix(line, "latest handshake: ")
 		if ws.isRecentHandshake(handshakeStr) {
 			activePeers++
@@ -83,7 +84,7 @@ func (ws *MetricsWebSocketService) processWGOutputLine(line string, activePeers,
 		if peerHandshake.After(lastHandshake) {
 			lastHandshake = peerHandshake
 		}
-	} else if strings.HasPrefix(line, "transfer: ") {
+	case strings.HasPrefix(line, "transfer: "):
 		rxBytes, txBytes = ws.parseTransferBytes(line)
 	}
 	return activePeers, totalPeers, lastHandshake, rxBytes, txBytes

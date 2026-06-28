@@ -47,7 +47,7 @@ type VPNInterface struct {
 	LastStarted time.Time        `json:"last_started,omitempty"`
 	ErrorMsg    string           `json:"error_msg,omitempty"`
 
-	// DEPRECATED: Use Role instead
+	// Deprecated: Use Role instead
 	InterfaceType InterfaceType `json:"interface_type,omitempty"` // Kept for backward compatibility
 }
 

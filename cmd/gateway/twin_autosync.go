@@ -278,16 +278,17 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 		// update too, then triggerExcludedNetworkCCDUpdate per matched
 		// clone-client to push the new CCD to the agent (incremental,
 		// no full restart needed unlike IPSec).
-		if twin.Protocol == "wireguard" {
+		switch twin.Protocol {
+		case "wireguard":
 			resp := g.executePeerSync(ctx, PeerSyncRequest{BasePeerID: s.id, TargetPeerID: match.id})
 			if resp != nil && resp.Status == "synced" {
 				synced++
 			}
-		} else if twin.Protocol == "ipsec" {
+		case "ipsec":
 			if g.syncIPSecConnectionFields(ctx, db, s.id, match.id) {
 				synced++
 			}
-		} else if twin.Protocol == "openvpn" {
+		case "openvpn":
 			if g.syncOpenVPNClientFields(ctx, db, s.id, match.id) {
 				synced++
 				openvpnSyncedCloneClientIDs = append(openvpnSyncedCloneClientIDs, match.id)

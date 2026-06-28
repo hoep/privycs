@@ -152,16 +152,17 @@ func (ws *MetricsWebSocketService) formatThroughputUnits(bytesPerSecond float64)
 	var throughputUnit string
 	throughputMbps := bytesPerSecond / (1024 * 1024)
 
-	if bytesPerSecond < 1024 {
+	switch {
+	case bytesPerSecond < 1024:
 		throughputValue = bytesPerSecond
 		throughputUnit = "B/s"
-	} else if bytesPerSecond < 1024*1024 {
+	case bytesPerSecond < 1024*1024:
 		throughputValue = bytesPerSecond / 1024
 		throughputUnit = "KB/s"
-	} else if bytesPerSecond < 1024*1024*1024 {
+	case bytesPerSecond < 1024*1024*1024:
 		throughputValue = bytesPerSecond / (1024 * 1024)
 		throughputUnit = "MB/s"
-	} else {
+	default:
 		throughputValue = bytesPerSecond / (1024 * 1024 * 1024)
 		throughputUnit = "GB/s"
 	}

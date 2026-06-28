@@ -243,13 +243,14 @@ func (sv *SecurityValidator) validatePasswordStrength(password, username string)
 	hasSpecial := false
 
 	for _, char := range password {
-		if unicode.IsUpper(char) {
+		switch {
+		case unicode.IsUpper(char):
 			hasUpper = true
-		} else if unicode.IsLower(char) {
+		case unicode.IsLower(char):
 			hasLower = true
-		} else if unicode.IsNumber(char) {
+		case unicode.IsNumber(char):
 			hasNumber = true
-		} else if unicode.IsPunct(char) || unicode.IsSymbol(char) {
+		case unicode.IsPunct(char) || unicode.IsSymbol(char):
 			hasSpecial = true
 		}
 	}

@@ -673,7 +673,8 @@ func (m *CoreDNSManager) copyDoTCerts(srcDir, dstDir string) {
 		certData, certErr := readFileWithSudo(certSrc)
 		chainData, chainErr := readFileWithSudo(chainSrc)
 		if certErr == nil && chainErr == nil {
-			fullchain := append(certData, chainData...)
+			fullchain := append([]byte{}, certData...)
+			fullchain = append(fullchain, chainData...)
 			if writeErr := writeFileWithSudo(fullchainDst, fullchain, 0644); writeErr != nil {
 				logger.Warning("Failed to write fullchain cert: %v", writeErr)
 				// Fallback: copy cert only

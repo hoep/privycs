@@ -423,7 +423,8 @@ func (m *WireGuardMonitor) detectPeerConnections(interfaceName string, stats *In
 			(!lastRxSignal.IsZero() && now.Sub(lastRxSignal) < rxDisconnectGrace)
 
 		// Detect NEW connection (wasn't connected before, is connected now)
-		if isConnected && (!existed || !prevState.Connected) {
+		switch {
+		case isConnected && (!existed || !prevState.Connected):
 			logger.Info("Detected new peer connection: interface=%s, endpoint=%s",
 				interfaceName, peerStats.Endpoint)
 
@@ -444,7 +445,7 @@ func (m *WireGuardMonitor) detectPeerConnections(interfaceName string, stats *In
 			m.mu.Unlock()
 			m.sendPeerConnectedEvent(interfaceName, peerPublicKey, peerStats)
 			m.mu.Lock()
-		} else if !isConnected && existed && prevState.Connected {
+		case !isConnected && existed && prevState.Connected:
 			// Peer disconnected
 			logger.Info("Peer disconnected: interface=%s, public_key=%s, last_endpoint=%s",
 				interfaceName, peerPublicKey[:16], prevState.EndpointIP)
@@ -458,7 +459,7 @@ func (m *WireGuardMonitor) detectPeerConnections(interfaceName string, stats *In
 			m.mu.Unlock()
 			m.sendPeerDisconnectedEvent(interfaceName, peerPublicKey, prevState)
 			m.mu.Lock()
-		} else if isConnected && existed {
+		case isConnected && existed:
 			// Check if endpoint IP changed. We deliberately ignore port changes:
 			// mobile carrier NAT rotates source ports constantly (every few seconds
 			// on some networks) without any change in routing-relevant state. The

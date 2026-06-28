@@ -245,9 +245,10 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 
 	// Traditional user-specific passkey authentication
 	var userID string
-	if req.UserID != "" {
+	switch {
+	case req.UserID != "":
 		userID = req.UserID
-	} else if req.Email != "" {
+	case req.Email != "":
 		user, err := api.gateway.authManager.GetAuthService().GetUserByEmail(r.Context(), req.Email)
 		if err != nil {
 			logger.Error("User not found for passkey login: %s", req.Email)
@@ -255,7 +256,7 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		userID = user.ID
-	} else {
+	default:
 		logger.Error("Missing user identification in passkey login request")
 		api.sendJSONError(w, "User ID or email required", http.StatusBadRequest)
 		return

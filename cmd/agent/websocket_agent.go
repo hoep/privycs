@@ -262,23 +262,25 @@ func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, vpnMonitorInterval
 
 	// Notify CrowdSec reporter if interval changed
 	logger.Debug("Checking CrowdSec reporter notification: reporter=%v, oldInterval=%v, newInterval=%v", w.crowdsecReporter != nil, oldCrowdSecInterval, crowdsecInterval)
-	if w.crowdsecReporter != nil && crowdsecInterval != oldCrowdSecInterval {
+	switch {
+	case w.crowdsecReporter != nil && crowdsecInterval != oldCrowdSecInterval:
 		logger.Info("Notifying CrowdSec reporter of interval change: %v -> %v", oldCrowdSecInterval, crowdsecInterval)
 		w.crowdsecReporter.UpdateInterval(crowdsecInterval)
-	} else if w.crowdsecReporter == nil {
+	case w.crowdsecReporter == nil:
 		logger.Debug("CrowdSec reporter is nil, cannot notify")
-	} else if crowdsecInterval == oldCrowdSecInterval {
+	case crowdsecInterval == oldCrowdSecInterval:
 		logger.Debug("CrowdSec interval unchanged (%v), no notification needed", crowdsecInterval)
 	}
 
 	// Notify metrics collector if VPN Monitor interval changed
 	logger.Debug("Checking metrics collector notification: collector=%v, oldInterval=%v, newInterval=%v", w.metricsCollector != nil, oldVPNMonitorInterval, vpnMonitorInterval)
-	if w.metricsCollector != nil && vpnMonitorInterval != oldVPNMonitorInterval {
+	switch {
+	case w.metricsCollector != nil && vpnMonitorInterval != oldVPNMonitorInterval:
 		logger.Info("Notifying metrics collector of VPN Monitor interval change: %v -> %v", oldVPNMonitorInterval, vpnMonitorInterval)
 		w.metricsCollector.UpdateVPNInterval(vpnMonitorInterval)
-	} else if w.metricsCollector == nil {
+	case w.metricsCollector == nil:
 		logger.Debug("Metrics collector is nil, cannot notify")
-	} else if vpnMonitorInterval == oldVPNMonitorInterval {
+	case vpnMonitorInterval == oldVPNMonitorInterval:
 		logger.Debug("VPN Monitor interval unchanged (%v), no notification needed", vpnMonitorInterval)
 	}
 

@@ -143,7 +143,8 @@ func (r *OpenVPNInterfacesRepository) fetchInterfacesWithPagination(ctx context.
 	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 	fullQuery := openvpnInterfaceSelectQuery + qp.whereClause +
 		fmt.Sprintf(" ORDER BY oi.created_at DESC LIMIT $%d OFFSET $%d", qp.argIdx, qp.argIdx+1)
-	args := append(qp.args, filters.Limit, filters.Offset)
+	args := append([]interface{}{}, qp.args...)
+	args = append(args, filters.Limit, filters.Offset)
 
 	rows, err := r.db.QueryContext(ctx, fullQuery, args...)
 	if err != nil {

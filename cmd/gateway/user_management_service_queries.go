@@ -37,11 +37,10 @@ func (s *UserManagementService) GetUsers(ctx context.Context, params UserQueryPa
 	}
 
 	// Normalize sort order
-	if params.SortOrder == "asc" {
+	switch params.SortOrder {
+	case "asc":
 		params.SortOrder = "ASC"
-	} else if params.SortOrder == "desc" {
-		params.SortOrder = "DESC"
-	} else {
+	default:
 		params.SortOrder = "DESC"
 	}
 

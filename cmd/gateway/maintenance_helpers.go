@@ -74,11 +74,12 @@ func (g *Gateway) checkTierStatus(ctx context.Context, db *sql.DB, tierName, sou
 	criticalThreshold := expectedDuration * 8
 
 	// Determine status based on time since last run
-	if timeSince <= warningThreshold {
+	switch {
+	case timeSince <= warningThreshold:
 		tier.Status = "healthy"
-	} else if timeSince <= criticalThreshold {
+	case timeSince <= criticalThreshold:
 		tier.Status = "warning"
-	} else {
+	default:
 		tier.Status = "critical"
 	}
 
@@ -357,17 +358,15 @@ func calculateAnalysisStart(firstTime time.Time, interval time.Duration) time.Ti
 	// where aggregated data falls outside the analysis window
 	intervalMinutes := int(interval.Minutes())
 
-	if intervalMinutes == 1440 {
+	switch intervalMinutes {
+	case 1440:
 		// Daily aggregation: Truncate to start of day
 		analysisStart = time.Date(analysisStart.Year(), analysisStart.Month(), analysisStart.Day(), 0, 0, 0, 0, analysisStart.Location())
-	} else if intervalMinutes == 60 {
+	case 60:
 		// Hourly aggregation: Truncate to start of hour
 		analysisStart = time.Date(analysisStart.Year(), analysisStart.Month(), analysisStart.Day(), analysisStart.Hour(), 0, 0, 0, analysisStart.Location())
-	} else if intervalMinutes >= 5 {
-		// 5-minute or larger sub-hourly: Truncate to start of minute
-		analysisStart = time.Date(analysisStart.Year(), analysisStart.Month(), analysisStart.Day(), analysisStart.Hour(), analysisStart.Minute(), 0, 0, analysisStart.Location())
-	} else {
-		// 1-minute or smaller: Truncate to start of minute
+	default:
+		// Sub-hourly (5-minute, 1-minute, or smaller): Truncate to start of minute
 		analysisStart = time.Date(analysisStart.Year(), analysisStart.Month(), analysisStart.Day(), analysisStart.Hour(), analysisStart.Minute(), 0, 0, analysisStart.Location())
 	}
 
@@ -470,20 +469,21 @@ func (g *Gateway) detectGaps(ctx context.Context, db *sql.DB, tableName string, 
 		// Generate expected times from SOURCE data, rounded to target interval
 		var roundingExpression string
 
-		if intervalMinutes == 1 {
+		switch {
+		case intervalMinutes == 1:
 			// 1-minute aggregation: Round to minute
 			roundingExpression = fmt.Sprintf("date_trunc('minute', %s)", sourceTimeColumn)
-		} else if intervalMinutes < 60 {
+		case intervalMinutes < 60:
 			// Sub-hourly aggregation (5min, 15min, etc.): Round to interval within hour
 			roundingExpression = fmt.Sprintf(`date_trunc('hour', %s) + (EXTRACT(minute FROM %s)::integer / %d) * INTERVAL '%d minutes'`,
 				sourceTimeColumn, sourceTimeColumn, intervalMinutes, intervalMinutes)
-		} else if intervalMinutes == 60 {
+		case intervalMinutes == 60:
 			// Hourly aggregation: Round to hour
 			roundingExpression = fmt.Sprintf("date_trunc('hour', %s)", sourceTimeColumn)
-		} else if intervalMinutes == 1440 {
+		case intervalMinutes == 1440:
 			// Daily aggregation: Round to day
 			roundingExpression = fmt.Sprintf("date_trunc('day', %s)", sourceTimeColumn)
-		} else {
+		default:
 			// Default: Round to hour
 			roundingExpression = fmt.Sprintf("date_trunc('hour', %s)", sourceTimeColumn)
 		}

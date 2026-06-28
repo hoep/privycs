@@ -246,13 +246,14 @@ func (r *CrowdSecReporter) getDecisionCounts() map[string]interface{} {
 
 		// Count by scenario (only for CrowdSec decisions, not Suricata)
 		if isCrowdSecOnly && !isSuricataBan {
-			if strings.Contains(reasonLower, "ssh") || strings.Contains(reasonLower, "bruteforce") {
+			switch {
+			case strings.Contains(reasonLower, "ssh") || strings.Contains(reasonLower, "bruteforce"):
 				counts["ssh_bruteforce"] = counts["ssh_bruteforce"].(int) + 1
-			} else if strings.Contains(reasonLower, "http") && strings.Contains(reasonLower, "scan") {
+			case strings.Contains(reasonLower, "http") && strings.Contains(reasonLower, "scan"):
 				counts["http_scan"] = counts["http_scan"].(int) + 1
-			} else if strings.Contains(reasonLower, "exploit") || strings.Contains(reasonLower, "cve") {
+			case strings.Contains(reasonLower, "exploit") || strings.Contains(reasonLower, "cve"):
 				counts["http_exploit"] = counts["http_exploit"].(int) + 1
-			} else if reason != "" && reason != "manual" {
+			case reason != "" && reason != "manual":
 				counts["other_scenarios"] = counts["other_scenarios"].(int) + 1
 			}
 		}

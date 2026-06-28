@@ -74,13 +74,14 @@ func (g *Gateway) HandleListOpenVPNOverlayExits(w http.ResponseWriter, r *http.R
 	repo := persistence.NewPostgresOpenVPNOverlayExitRepository(g.dbManager.GetDB())
 	var exits []*entities.OpenVPNOverlayExit
 
-	if healthyOnly {
+	switch {
+	case healthyOnly:
 		exits, err = repo.GetHealthy(ctx, providerID)
-	} else if activeOnly {
+	case activeOnly:
 		exits, err = repo.GetActive(ctx, providerID)
-	} else if countryCode != "" {
+	case countryCode != "":
 		exits, err = repo.GetByCountry(ctx, providerID, countryCode)
-	} else {
+	default:
 		exits, err = repo.GetByProviderID(ctx, providerID)
 	}
 

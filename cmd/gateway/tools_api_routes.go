@@ -321,7 +321,8 @@ func (g *Gateway) HandleM365Endpoints(w http.ResponseWriter, r *http.Request) {
 	// Build AllCIDRs string for each service
 	servicesMap := make(map[string]M365ServiceInfo)
 	for name, svc := range services {
-		allCIDRs := append(svc.IPv4CIDRs, svc.IPv6CIDRs...)
+		allCIDRs := append([]string{}, svc.IPv4CIDRs...)
+		allCIDRs = append(allCIDRs, svc.IPv6CIDRs...)
 		svc.AllCIDRs = strings.Join(allCIDRs, ", ")
 		servicesMap[name] = *svc
 	}
@@ -415,14 +416,15 @@ func (g *Gateway) HandleM365EndpointsByService(w http.ResponseWriter, r *http.Re
 		match := false
 
 		// Check if filtering by category
-		if service == "optimize" || service == "allow" || service == "default" {
+		switch {
+		case service == "optimize" || service == "allow" || service == "default":
 			match = strings.ToLower(ep.Category) == service
-		} else if service == "all" {
+		case service == "all":
 			match = true
-		} else if service == "teams" {
+		case service == "teams":
 			// Teams is listed as "Skype" in the API
 			match = strings.ToLower(ep.ServiceArea) == "skype"
-		} else {
+		default:
 			match = strings.ToLower(ep.ServiceArea) == service
 		}
 
@@ -527,7 +529,8 @@ func (g *Gateway) HandleAWSIPRanges(w http.ResponseWriter, r *http.Request) {
 		ipv6 = append(ipv6, k)
 	}
 
-	all := append(ipv4, ipv6...)
+	all := append([]string{}, ipv4...)
+	all = append(all, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
@@ -584,7 +587,8 @@ func (g *Gateway) HandleAWSIPRangesByService(w http.ResponseWriter, r *http.Requ
 		ipv6 = append(ipv6, k)
 	}
 
-	all := append(ipv4, ipv6...)
+	all := append([]string{}, ipv4...)
+	all = append(all, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
@@ -659,7 +663,8 @@ func (g *Gateway) HandleGoogleIPRanges(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	all := append(ipv4, ipv6...)
+	all := append([]string{}, ipv4...)
+	all = append(all, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
@@ -710,7 +715,8 @@ func (g *Gateway) HandleCloudflareIPRanges(w http.ResponseWriter, r *http.Reques
 	bodyV6, _ := io.ReadAll(respV6.Body)
 	ipv6 := strings.Split(strings.TrimSpace(string(bodyV6)), "\n")
 
-	all := append(ipv4, ipv6...)
+	all := append([]string{}, ipv4...)
+	all = append(all, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
@@ -755,7 +761,8 @@ func (g *Gateway) HandleZoomIPRanges(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	all := append(ipv4, ipv6...)
+	all := append([]string{}, ipv4...)
+	all = append(all, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
@@ -844,7 +851,8 @@ func (g *Gateway) HandleGitHubIPRanges(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	all := append(ipv4, ipv6...)
+	all := append([]string{}, ipv4...)
+	all = append(all, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
@@ -899,7 +907,8 @@ func (g *Gateway) HandleNetflixIPRanges(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	all := append(ipv4, ipv6...)
+	all := append([]string{}, ipv4...)
+	all = append(all, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
@@ -972,7 +981,8 @@ func (g *Gateway) HandleAkamaiIPRanges(w http.ResponseWriter, r *http.Request) {
 		"2a02:26f0::/32", // Akamai EU
 	}
 
-	all := append(ipv4, ipv6...)
+	all := append([]string{}, ipv4...)
+	all = append(all, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
@@ -1015,7 +1025,8 @@ func (g *Gateway) HandleFastlyIPRanges(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	all := append(fastlyResp.Addresses, fastlyResp.IPv6Addresses...)
+	all := append([]string{}, fastlyResp.Addresses...)
+	all = append(all, fastlyResp.IPv6Addresses...)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
@@ -1057,7 +1068,8 @@ func (g *Gateway) HandleAppleIPRanges(w http.ResponseWriter, r *http.Request) {
 		"2403:300::/32",  // Apple APAC
 	}
 
-	all := append(ipv4, ipv6...)
+	all := append([]string{}, ipv4...)
+	all = append(all, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,

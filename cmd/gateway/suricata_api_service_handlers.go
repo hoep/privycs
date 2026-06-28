@@ -75,11 +75,12 @@ func (g *Gateway) HandleServiceControl(w http.ResponseWriter, r *http.Request) {
 	// Extract action from URL path
 	// Routes: /api/v1/admin/suricata/start, /api/v1/admin/suricata/stop, /api/v1/admin/suricata/restart
 	var action string
-	if strings.HasSuffix(r.URL.Path, "/start") {
+	switch {
+	case strings.HasSuffix(r.URL.Path, "/start"):
 		action = "start"
-	} else if strings.HasSuffix(r.URL.Path, "/stop") {
+	case strings.HasSuffix(r.URL.Path, "/stop"):
 		action = "stop"
-	} else if strings.HasSuffix(r.URL.Path, "/restart") {
+	case strings.HasSuffix(r.URL.Path, "/restart"):
 		action = "restart"
 	}
 

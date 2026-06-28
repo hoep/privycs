@@ -758,11 +758,12 @@ func (c *WSMetricsCollector) formatHandshakeAgo(handshakeTime time.Time) string 
 		return "never"
 	}
 	duration := time.Since(handshakeTime)
-	if duration < time.Minute {
+	switch {
+	case duration < time.Minute:
 		return fmt.Sprintf("%d seconds ago", int(duration.Seconds()))
-	} else if duration < time.Hour {
+	case duration < time.Hour:
 		return fmt.Sprintf("%d minutes ago", int(duration.Minutes()))
-	} else if duration < 24*time.Hour {
+	case duration < 24*time.Hour:
 		return fmt.Sprintf("%d hours ago", int(duration.Hours()))
 	}
 	return fmt.Sprintf("%d days ago", int(duration.Hours()/24))

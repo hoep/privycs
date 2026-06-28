@@ -1089,9 +1089,10 @@ func (w *WebSocketAgent) ipsecLoadCertCommand(args map[string]interface{}) *Comm
 	// If file path provided, load from file
 	// If data provided, write to appropriate swanctl directory
 	var targetFile string
-	if certFile != "" {
+	switch {
+	case certFile != "":
 		targetFile = certFile
-	} else if certData != "" {
+	case certData != "":
 		// Build filename: prefer name parameter, fall back to timestamp
 		fileName := fmt.Sprintf("cert_%d.pem", time.Now().UnixNano())
 		if certName != "" {
@@ -1111,7 +1112,7 @@ func (w *WebSocketAgent) ipsecLoadCertCommand(args map[string]interface{}) *Comm
 				Error:   fmt.Sprintf("failed to write certificate: %v", err),
 			}
 		}
-	} else {
+	default:
 		return &CommandResult{
 			Success: false,
 			Error:   "either 'file' or 'data' must be provided",
@@ -1171,9 +1172,10 @@ func (w *WebSocketAgent) ipsecLoadKeyCommand(args map[string]interface{}) *Comma
 	// If file path provided, use it
 	// If data provided, write to swanctl/private directory
 	var targetFile string
-	if keyFile != "" {
+	switch {
+	case keyFile != "":
 		targetFile = keyFile
-	} else if keyData != "" {
+	case keyData != "":
 		// Build filename: prefer name parameter, fall back to timestamp
 		fileName := fmt.Sprintf("key_%d.pem", time.Now().UnixNano())
 		if keyName != "" {
@@ -1194,7 +1196,7 @@ func (w *WebSocketAgent) ipsecLoadKeyCommand(args map[string]interface{}) *Comma
 				Error:   fmt.Sprintf("failed to write private key: %v", err),
 			}
 		}
-	} else {
+	default:
 		return &CommandResult{
 			Success: false,
 			Error:   "either 'file' or 'data' must be provided",
@@ -1723,11 +1725,9 @@ func sanitizeConnName(identity string) string {
 		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' {
 			result.WriteRune(r)
 			lastWasHyphen = (r == '-')
-		} else {
-			if !lastWasHyphen {
-				result.WriteRune('-')
-				lastWasHyphen = true
-			}
+		} else if !lastWasHyphen {
+			result.WriteRune('-')
+			lastWasHyphen = true
 		}
 	}
 	s := result.String()
@@ -1934,7 +1934,8 @@ func parseSwanctlSAOutput(output string) []map[string]interface{} {
 				value := strings.TrimSpace(parts[1])
 
 				// Check if this is a child SA line
-				if strings.HasPrefix(key, "  ") && !strings.HasPrefix(key, "    ") {
+				switch {
+				case strings.HasPrefix(key, "  ") && !strings.HasPrefix(key, "    "):
 					// This is a child SA
 					if currentChild != nil {
 						currentSA["child_sas"] = append(currentSA["child_sas"].([]map[string]interface{}), currentChild)
@@ -1943,10 +1944,10 @@ func parseSwanctlSAOutput(output string) []map[string]interface{} {
 						"name":  strings.TrimSpace(key),
 						"state": value,
 					}
-				} else if currentChild != nil && strings.HasPrefix(line, "    ") {
+				case currentChild != nil && strings.HasPrefix(line, "    "):
 					// Child SA property
 					currentChild[key] = value
-				} else {
+				default:
 					// IKE SA property
 					currentSA[strings.ReplaceAll(key, " ", "_")] = value
 				}

@@ -73,11 +73,12 @@ func (g *Gateway) handleOpenVPNClientConnect(agent *AgentConnection, msg Gateway
 	// OpenVPN sends formats like: "udp4:IP:PORT", "tcp4:IP:PORT", "udp6:[IPv6]:PORT", "IP:PORT"
 	realAddress := connectEvent.RealAddress
 	// 1. Remove protocol prefix (udp4:, tcp4:, udp6:, tcp6:, udp:, tcp:)
-	if strings.HasPrefix(realAddress, "udp4:") || strings.HasPrefix(realAddress, "tcp4:") {
+	switch {
+	case strings.HasPrefix(realAddress, "udp4:") || strings.HasPrefix(realAddress, "tcp4:"):
 		realAddress = realAddress[5:]
-	} else if strings.HasPrefix(realAddress, "udp6:") || strings.HasPrefix(realAddress, "tcp6:") {
+	case strings.HasPrefix(realAddress, "udp6:") || strings.HasPrefix(realAddress, "tcp6:"):
 		realAddress = realAddress[5:]
-	} else if strings.HasPrefix(realAddress, "udp:") || strings.HasPrefix(realAddress, "tcp:") {
+	case strings.HasPrefix(realAddress, "udp:") || strings.HasPrefix(realAddress, "tcp:"):
 		realAddress = realAddress[4:]
 	}
 	// 2. Handle IPv6 in brackets: [IPv6]:port -> IPv6

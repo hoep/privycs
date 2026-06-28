@@ -298,13 +298,14 @@ func (w *WebSocketAgent) parsePrometheusMetrics(output string) map[string]interf
 		// coredns_dns_responses_total with rcode
 		if containsString(line, "coredns_dns_responses_total") {
 			val := parseMetricValue(line)
-			if containsString(line, "rcode=\"NOERROR\"") {
+			switch {
+			case containsString(line, "rcode=\"NOERROR\""):
 				metrics["response_noerror"] = int64(val)
-			} else if containsString(line, "rcode=\"NXDOMAIN\"") {
+			case containsString(line, "rcode=\"NXDOMAIN\""):
 				metrics["response_nxdomain"] = int64(val)
-			} else if containsString(line, "rcode=\"SERVFAIL\"") {
+			case containsString(line, "rcode=\"SERVFAIL\""):
 				metrics["response_servfail"] = int64(val)
-			} else if containsString(line, "rcode=\"REFUSED\"") {
+			case containsString(line, "rcode=\"REFUSED\""):
 				metrics["response_refused"] = int64(val)
 			}
 		}

@@ -83,15 +83,16 @@ func (uc *RecordStorageSnapshotUseCase) Execute(ctx context.Context) (*RecordSto
 		totalBytes += sizeBytes
 
 		// Classify by suffix (check longer suffixes first)
-		if len(tableName) > 7 && tableName[len(tableName)-7:] == "_hourly" {
+		switch {
+		case len(tableName) > 7 && tableName[len(tableName)-7:] == "_hourly":
 			hourlyBytes += sizeBytes
-		} else if len(tableName) > 6 && tableName[len(tableName)-6:] == "_daily" {
+		case len(tableName) > 6 && tableName[len(tableName)-6:] == "_daily":
 			dailyBytes += sizeBytes
-		} else if len(tableName) > 5 && tableName[len(tableName)-5:] == "_5min" {
+		case len(tableName) > 5 && tableName[len(tableName)-5:] == "_5min":
 			fiveMinBytes += sizeBytes
-		} else if len(tableName) > 5 && tableName[len(tableName)-5:] == "_1min" {
+		case len(tableName) > 5 && tableName[len(tableName)-5:] == "_1min":
 			oneMinBytes += sizeBytes
-		} else {
+		default:
 			// No suffix = raw data (includes _timeseries suffix)
 			rawBytes += sizeBytes
 		}

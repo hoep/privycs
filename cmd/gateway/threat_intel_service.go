@@ -439,26 +439,28 @@ func (s *ThreatIntelService) generateThreatSummary(result *ThreatIntelResult) st
 	var parts []string
 
 	if result.AbuseIPDB != nil {
-		if result.AbuseIPDB.AbuseConfidenceScore >= 80 {
+		switch {
+		case result.AbuseIPDB.AbuseConfidenceScore >= 80:
 			parts = append(parts, fmt.Sprintf("High abuse confidence (%d%%) with %d reports",
 				result.AbuseIPDB.AbuseConfidenceScore, result.AbuseIPDB.TotalReports))
-		} else if result.AbuseIPDB.AbuseConfidenceScore >= 50 {
+		case result.AbuseIPDB.AbuseConfidenceScore >= 50:
 			parts = append(parts, fmt.Sprintf("Moderate abuse confidence (%d%%)",
 				result.AbuseIPDB.AbuseConfidenceScore))
-		} else if result.AbuseIPDB.TotalReports > 0 {
+		case result.AbuseIPDB.TotalReports > 0:
 			parts = append(parts, fmt.Sprintf("%d abuse reports", result.AbuseIPDB.TotalReports))
 		}
 	}
 
 	if result.GreyNoise != nil {
-		if result.GreyNoise.Classification == "malicious" {
+		switch {
+		case result.GreyNoise.Classification == "malicious":
 			parts = append(parts, "Known malicious scanner")
 			if result.GreyNoise.Name != "" {
 				parts = append(parts, fmt.Sprintf("(%s)", result.GreyNoise.Name))
 			}
-		} else if result.GreyNoise.Riot {
+		case result.GreyNoise.Riot:
 			parts = append(parts, "Known benign service")
-		} else if result.GreyNoise.Noise {
+		case result.GreyNoise.Noise:
 			parts = append(parts, "Detected as internet scanner")
 		}
 	}

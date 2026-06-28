@@ -108,12 +108,14 @@ func cmdIPC(args []string) {
 		fmt.Fprintf(os.Stderr, "Is the daemon running? Start with: sudo privycs-connect daemon\n")
 		os.Exit(1)
 	}
-	defer conn.Close()
+	// conn is closed explicitly on every exit path below instead of via defer,
+	// because the error paths call os.Exit (which would skip a deferred Close).
 
 	// Send request
 	encoder := json.NewEncoder(conn)
 	if err := encoder.Encode(req); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to send command: %v\n", err)
+		_ = conn.Close()
 		os.Exit(1)
 	}
 
@@ -122,6 +124,7 @@ func cmdIPC(args []string) {
 	decoder := json.NewDecoder(conn)
 	if err := decoder.Decode(&resp); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to read response: %v\n", err)
+		_ = conn.Close()
 		os.Exit(1)
 	}
 
@@ -130,8 +133,10 @@ func cmdIPC(args []string) {
 	fmt.Println(string(output))
 
 	if !resp.Success {
+		_ = conn.Close()
 		os.Exit(1)
 	}
+	_ = conn.Close()
 }
 
 // connectToDaemon establishes a connection to the running daemon

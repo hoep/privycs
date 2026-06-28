@@ -115,7 +115,8 @@ func (dhc *DirectHealthChecker) checkAllExits() {
 	}
 
 	// Combine all exits
-	allExits := append(wgExits, ovpnExits...)
+	allExits := append([]ExitHealth{}, wgExits...)
+	allExits = append(allExits, ovpnExits...)
 	allExits = append(allExits, ipsecExits...)
 
 	if len(allExits) == 0 {

@@ -376,13 +376,14 @@ func (r *ServerMetricsRepository) GetTimeSeries(ctx context.Context, serverID st
 	}
 
 	// Set unit based on metric type
-	if strings.Contains(metricName, "usage") {
+	switch {
+	case strings.Contains(metricName, "usage"):
 		series.Unit = "%"
-	} else if strings.Contains(metricName, "mb_per_sec") {
+	case strings.Contains(metricName, "mb_per_sec"):
 		series.Unit = "MB/s"
-	} else if strings.Contains(metricName, "latency") {
+	case strings.Contains(metricName, "latency"):
 		series.Unit = "ms"
-	} else {
+	default:
 		series.Unit = ""
 	}
 

@@ -124,7 +124,8 @@ func dialLDAP(config *LDAPConfig) (*ldap.Conn, error) {
 	// Parse host:port from URL (use Dial instead of DialURL for better port handling)
 	serverURL := strings.TrimSpace(config.ServerURL)
 
-	if strings.HasPrefix(serverURL, "ldaps://") {
+	switch {
+	case strings.HasPrefix(serverURL, "ldaps://"):
 		host := strings.TrimPrefix(serverURL, "ldaps://")
 		host = strings.TrimRight(host, "/")
 		if !strings.Contains(host, ":") {
@@ -134,7 +135,7 @@ func dialLDAP(config *LDAPConfig) (*ldap.Conn, error) {
 		if err != nil {
 			return nil, fmt.Errorf("failed to connect to LDAPS %s: %w", host, err)
 		}
-	} else if strings.HasPrefix(serverURL, "ldap://") {
+	case strings.HasPrefix(serverURL, "ldap://"):
 		host := strings.TrimPrefix(serverURL, "ldap://")
 		host = strings.TrimRight(host, "/")
 		if !strings.Contains(host, ":") {
@@ -150,7 +151,7 @@ func dialLDAP(config *LDAPConfig) (*ldap.Conn, error) {
 				return nil, fmt.Errorf("StartTLS failed: %w", err)
 			}
 		}
-	} else {
+	default:
 		// Treat as plain host:port
 		host := strings.TrimRight(serverURL, "/")
 		if !strings.Contains(host, ":") {
@@ -305,7 +306,8 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 		err := repository.NewLdapSQL(db).GetUserForSyncRow(ctx, email).
 			Scan(&existingID, &existingLDAPSource, &existingIsActive, &existingRole, &existingRoleOverride)
 
-		if err == sql.ErrNoRows {
+		switch {
+		case err == sql.ErrNoRows:
 			// Create new user with random password (LDAP users authenticate via LDAP bind)
 			randomBytes := make([]byte, 32)
 			if _, err := rand.Read(randomBytes); err != nil {
@@ -353,10 +355,10 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 			result.Created++
 			logger.Info("[LDAP] Created user: %s (role=%s, dn=%s)", email, role, lu.DN)
 
-		} else if err != nil {
+		case err != nil:
 			result.Errors = append(result.Errors, fmt.Sprintf("failed to query user %s: %v", email, err))
 			continue
-		} else if existingLDAPSource {
+		case existingLDAPSource:
 			// Update existing LDAP user
 			firstName := lu.FirstName
 			if firstName == "" {
@@ -373,7 +375,7 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 				continue
 			}
 			result.Updated++
-		} else {
+		default:
 			// User exists but is NOT ldap_source (local/OAuth user)
 			// Add LDAP as additional auth method without changing role or other data
 			err = repository.NewLdapSQL(db).AddLDAPAuthToUser(ctx, lu.DN, existingID)

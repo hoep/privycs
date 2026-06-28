@@ -45,25 +45,17 @@ func ComputeWGClientAllowedIPsBase(peerType string, isOverlayClient bool, server
 		return allowedIPs
 	}
 
-	if isOverlayClient {
-		if serverNetworks != "" {
-			allowedIPs = serverNetworks
-		} else {
-			allowedIPs = "0.0.0.0/0, ::/0"
-		}
+	if serverNetworks != "" {
+		allowedIPs = serverNetworks
 	} else {
-		if serverNetworks != "" {
-			allowedIPs = serverNetworks
-		} else {
-			allowedIPs = "0.0.0.0/0, ::/0"
-		}
+		allowedIPs = "0.0.0.0/0, ::/0"
 	}
 
 	if !strings.Contains(allowedIPs, "::/0") {
 		if allowedIPs == "" {
 			allowedIPs = "::/0"
 		} else {
-			allowedIPs = allowedIPs + ", ::/0"
+			allowedIPs += ", ::/0"
 		}
 	}
 

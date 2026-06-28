@@ -622,11 +622,12 @@ func GenerateLinuxShellProfile(p LinuxProfileParams) ([]byte, error) {
 	safeName := p.ConnectionSafe
 
 	var tunnelRemoteTS string
-	if len(p.BypassNetworks) > 0 {
+	switch {
+	case len(p.BypassNetworks) > 0:
 		tunnelRemoteTS = CalculateExcludedAllowedIPs(p.BypassNetworks)
-	} else if len(p.ServerNetworks) > 0 {
+	case len(p.ServerNetworks) > 0:
 		tunnelRemoteTS = strings.Join(p.ServerNetworks, ", ")
-	} else {
+	default:
 		tunnelRemoteTS = "0.0.0.0/0, ::/0"
 	}
 

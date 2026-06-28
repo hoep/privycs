@@ -89,13 +89,14 @@ func (h *ExitPoolHandler) ListPools(w http.ResponseWriter, r *http.Request) {
 	var pools []*entities.ExitPool
 	var err error
 
-	if poolType != "" {
+	switch {
+	case poolType != "":
 		pools, err = h.repository.ListByType(ctx, value_objects.PoolType(poolType))
-	} else if enabledOnly {
+	case enabledOnly:
 		pools, err = h.repository.ListEnabled(ctx)
-	} else if region != "" {
+	case region != "":
 		pools, err = h.repository.ListByRegion(ctx, region)
-	} else {
+	default:
 		pools, err = h.repository.ListAll(ctx)
 	}
 
@@ -345,13 +346,14 @@ func (h *ExitPoolHandler) ListPoolMembers(w http.ResponseWriter, r *http.Request
 
 	var members []*entities.ExitPoolMember
 
-	if healthyOnly {
+	switch {
+	case healthyOnly:
 		members, err = h.repository.ListHealthyMembers(ctx, poolID)
-	} else if enabledOnly {
+	case enabledOnly:
 		members, err = h.repository.ListEnabledMembers(ctx, poolID)
-	} else if country != "" {
+	case country != "":
 		members, err = h.repository.ListMembersByCountry(ctx, poolID, country)
-	} else {
+	default:
 		members, err = h.repository.ListMembers(ctx, poolID)
 	}
 

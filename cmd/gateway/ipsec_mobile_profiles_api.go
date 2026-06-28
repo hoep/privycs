@@ -193,11 +193,12 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 	//   1. public_fqdn from agent_configurations (e.g. "ipsShield1.vpn1.example.com")
 	//   2. local_id from ipsec_interfaces (often the server FQDN used in IKE)
 	//   3. Fallback: remote_address (only useful for site-to-site)
-	if publicFQDN.Valid && publicFQDN.String != "" {
+	switch {
+	case publicFQDN.Valid && publicFQDN.String != "":
 		data.RemoteAddress = publicFQDN.String
-	} else if localID.Valid && localID.String != "" && localID.String != "%any" {
+	case localID.Valid && localID.String != "" && localID.String != "%any":
 		data.RemoteAddress = localID.String
-	} else {
+	default:
 		data.RemoteAddress = nullStr(remoteAddress)
 	}
 

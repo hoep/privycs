@@ -30,11 +30,12 @@ func (m *WireGuardMonitor) determineInterfaceType(iface *Interface) string {
 		}
 	}
 
-	if hasRoutingPeers {
+	switch {
+	case hasRoutingPeers:
 		return "routing"
-	} else if hasListenPort {
+	case hasListenPort:
 		return "server"
-	} else {
+	default:
 		return "client"
 	}
 }
@@ -50,11 +51,12 @@ func (m *WireGuardMonitor) determinePeerType(peer *Peer) string {
 		}
 	}
 
-	if hasSubnets {
+	switch {
+	case hasSubnets:
 		return "routing"
-	} else if peer.Endpoint != "" {
+	case peer.Endpoint != "":
 		return "server"
-	} else {
+	default:
 		return "client"
 	}
 }

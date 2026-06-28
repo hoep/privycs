@@ -365,10 +365,8 @@ func (w *WebSocketAgent) handleTCPTunnelConfigSync(msg GatewayMessage) {
 			return
 		}
 		w.tcpTunnelServer = server
-	} else {
-		if w.tcpTunnelServer != nil && w.tcpTunnelServer.IsRunning() {
-			_ = w.tcpTunnelServer.Stop()
-			w.tcpTunnelServer = nil
-		}
+	} else if w.tcpTunnelServer != nil && w.tcpTunnelServer.IsRunning() {
+		_ = w.tcpTunnelServer.Stop()
+		w.tcpTunnelServer = nil
 	}
 }

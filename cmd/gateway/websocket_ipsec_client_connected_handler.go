@@ -469,16 +469,17 @@ func (g *Gateway) processIPSecAutoRouting(ctx context.Context, agentID string, c
 	}
 
 	// Manual policy: use the pre-stored exit from the routing rule
-	if routingProviderPeerID.Valid && routingProviderPeerID.Int64 > 0 {
+	switch {
+	case routingProviderPeerID.Valid && routingProviderPeerID.Int64 > 0:
 		// WireGuard exit - cross-protocol routing
 		g.setupIPSecRoutingViaWireGuardExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, int(routingProviderPeerID.Int64), connectionName)
-	} else if ipsecOverlayExitID.Valid && ipsecOverlayExitID.Int64 > 0 {
+	case ipsecOverlayExitID.Valid && ipsecOverlayExitID.Int64 > 0:
 		// IPSec exit - same-protocol routing
 		g.setupIPSecRoutingViaIPSecExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, int(ipsecOverlayExitID.Int64), connectionName)
-	} else if openvpnExitID.Valid && openvpnExitID.Int64 > 0 {
+	case openvpnExitID.Valid && openvpnExitID.Int64 > 0:
 		// OpenVPN exit - cross-protocol routing (similar to WireGuard)
 		g.setupIPSecRoutingViaOpenVPNExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, int(openvpnExitID.Int64), connectionName)
-	} else {
+	default:
 		logger.Warning("Routing rule %d for IPSec connection %d has no exit assigned", ruleID, connectionID)
 	}
 }
@@ -937,12 +938,13 @@ func (g *Gateway) autoCreateIPSecRoutingRule(ctx context.Context, agentID string
 	var ruleID int
 	err = ipsecRepo.InsertAutoRoutingRuleRow(ctx, providerInterfaceID, connectionID, exit.ExitPeerID, string(policy)).Scan(&ruleID)
 
-	if err == sql.ErrNoRows {
+	switch {
+	case err == sql.ErrNoRows:
 		logger.Info("autoCreateIPSec: lost INSERT race for connection %d — using existing rule", connectionID)
-	} else if err != nil {
+	case err != nil:
 		logger.Error("Auto-create routing: failed to store rule for IPSec connection %d: %v", connectionID, err)
 		return
-	} else {
+	default:
 		logger.Info("Auto-created routing rule %d for IPSec connection %d (policy=%s, exit=%d %s)",
 			ruleID, connectionID, policy, exit.ExitPeerID, exit.ExitPeerName)
 	}

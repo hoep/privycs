@@ -156,13 +156,14 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 
 	// If not explicitly provided, try to get the client's interface ID
 	if clientInterfaceID == 0 {
-		if clientProtocol == "wireguard" {
+		switch clientProtocol {
+		case "wireguard":
 			// Get the WireGuard interface the peer belongs to
 			clientInterfaceID, _ = repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, req.ClientPeerID)
-		} else if clientProtocol == "openvpn" {
+		case "openvpn":
 			// Get the OpenVPN interface the client belongs to
 			clientInterfaceID, _ = repository.NewOpenVPNSQL(db).GetClientInterfaceID(ctx, req.ClientPeerID)
-		} else if clientProtocol == "ipsec" {
+		case "ipsec":
 			// Get the IPSec interface the connection belongs to
 			clientInterfaceID, _ = repository.NewIPSecSQL(db).GetConnectionInterfaceID(ctx, req.ClientPeerID)
 		}
@@ -182,7 +183,8 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 	// Store the routing policy and selected exit in database
 	serverInterfaceID := req.ServerInterfaceID
 
-	if clientProtocol == "ipsec" {
+	switch clientProtocol {
+	case "ipsec":
 		// IPSec connection: get the overlay_provider_interface_id (WireGuard interface)
 		// because peer_routing_rules.server_interface_id has FK to wireguard_interfaces
 		var err error
@@ -237,7 +239,7 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 			go g.processIPSecAutoRouting(r.Context(), connAgentID, req.ClientPeerID, vip, vip6, connInterfaceName)
 		}
 
-	} else if clientProtocol == "openvpn" {
+	case "openvpn":
 		// OpenVPN client: ALWAYS get the overlay_provider_interface_id (WireGuard interface)
 		// because peer_routing_rules.server_interface_id has FK to wireguard_interfaces
 		// The frontend may send the OpenVPN interface ID, but we need the WireGuard provider ID
@@ -274,7 +276,7 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 
 		logger.Info("Stored routing policy '%s' for OpenVPN client %d with %s exit %d", policy, req.ClientPeerID, exitProtocol, exit.ExitPeerID)
 
-	} else {
+	default:
 		// WireGuard peer: original logic
 		if serverInterfaceID == 0 {
 			var err error
@@ -496,11 +498,12 @@ func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
 	// Build query based on client type
 	routingRepo := repository.NewOverlayClientRoutingSQL(db)
 	var ruleRow *sql.Row
-	if clientType == ClientTypeIPSec {
+	switch clientType {
+	case ClientTypeIPSec:
 		ruleRow = routingRepo.GetPeerRoutingRuleByIPSecRow(r.Context(), clientID)
-	} else if clientType == ClientTypeOpenVPN {
+	case ClientTypeOpenVPN:
 		ruleRow = routingRepo.GetPeerRoutingRuleByOpenVPNRow(r.Context(), clientID)
-	} else {
+	default:
 		ruleRow = routingRepo.GetPeerRoutingRuleByPeerRow(r.Context(), clientID)
 	}
 
@@ -1122,7 +1125,8 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 
 	var agentID, interfaceName, clientAllowedIPs string
 
-	if clientType == ClientTypeIPSec {
+	switch clientType {
+	case ClientTypeIPSec:
 		// Get IPSec connection details - use virtual_ip as clientAllowedIPs,
 		// and virtual_ip_ipv6 so IPv6 bypass rules get the correct source.
 		var clientIPv6Raw sql.NullString
@@ -1146,7 +1150,7 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 			g.sendIPSecBypassNetworksToAgent(ctx, clientID, clientAllowedIPs, clientV6, agentID)
 		}
 		return
-	} else if clientType == ClientTypeOpenVPN {
+	case ClientTypeOpenVPN:
 		// Get OpenVPN client details
 		err := repository.NewOpenVPNSQL(db).GetClientBypassUpdateDetailsRow(ctx, clientID).Scan(
 			&agentID, &interfaceName, &clientAllowedIPs,
@@ -1155,7 +1159,7 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 			logger.Error("Failed to get OpenVPN client details for bypass update: %v", err)
 			return
 		}
-	} else {
+	default:
 		// Get WireGuard peer details
 		err := repository.NewWireGuardSQL(db).GetPeerBypassUpdateDetailsRow(ctx, clientID).Scan(
 			&agentID, &interfaceName, &clientAllowedIPs,

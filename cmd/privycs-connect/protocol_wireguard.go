@@ -135,16 +135,17 @@ func parseBytes(s string) int64 {
 	s = strings.TrimSpace(s)
 
 	multiplier := int64(1)
-	if strings.HasSuffix(s, " KiB") {
+	switch {
+	case strings.HasSuffix(s, " KiB"):
 		multiplier = 1024
 		s = strings.TrimSuffix(s, " KiB")
-	} else if strings.HasSuffix(s, " MiB") {
+	case strings.HasSuffix(s, " MiB"):
 		multiplier = 1024 * 1024
 		s = strings.TrimSuffix(s, " MiB")
-	} else if strings.HasSuffix(s, " GiB") {
+	case strings.HasSuffix(s, " GiB"):
 		multiplier = 1024 * 1024 * 1024
 		s = strings.TrimSuffix(s, " GiB")
-	} else if strings.HasSuffix(s, " B") {
+	case strings.HasSuffix(s, " B"):
 		s = strings.TrimSuffix(s, " B")
 	}
 

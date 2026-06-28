@@ -985,16 +985,17 @@ func (w *WebSocketAgent) ovpnOverlayConfigSyncCommand(args map[string]interface{
 		}
 
 		// Check if namespace is already running
-		if IsOvpnOverlayNamespaceRunning(exitName) && IsOpenVPNRunningInNamespace(exitName) {
+		switch {
+		case IsOvpnOverlayNamespaceRunning(exitName) && IsOpenVPNRunningInNamespace(exitName):
 			entry.Status = "active"
 			// Set LastStart so the health recovery grace period applies.
 			// Exits from a previous session may have stale tunnels that need
 			// time to re-establish; without this, the first health check would
 			// immediately mark them unhealthy and trigger a recovery loop.
 			entry.LastStart = time.Now()
-		} else if IsOvpnOverlayNamespaceRunning(exitName) {
+		case IsOvpnOverlayNamespaceRunning(exitName):
 			entry.Status = "partial"
-		} else {
+		default:
 			entry.Status = "inactive"
 		}
 

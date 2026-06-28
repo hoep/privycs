@@ -139,11 +139,12 @@ func (s *IPSecOverlayState) ToSyncMessage() map[string]interface{} {
 
 		actualStatus := entry.Status
 		if actualStatus == "" {
-			if healthy {
+			switch {
+			case healthy:
 				actualStatus = "active"
-			} else if namespaceExists {
+			case namespaceExists:
 				actualStatus = "partial"
-			} else {
+			default:
 				actualStatus = "inactive"
 			}
 		}

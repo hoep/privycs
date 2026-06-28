@@ -71,15 +71,16 @@ const (
 )
 
 // InterfaceType is kept for backward compatibility
-// DEPRECATED: Use InterfaceRole instead
+//
+// Deprecated: Use InterfaceRole instead
 type InterfaceType = InterfaceRole
 
 const (
-	// DEPRECATED: Use InterfaceRoleServer
+	// Deprecated: Use InterfaceRoleServer
 	InterfaceTypeServer = InterfaceRoleServer
-	// DEPRECATED: Use InterfaceRoleRouting
+	// Deprecated: Use InterfaceRoleRouting
 	InterfaceTypeRouting = InterfaceRoleRouting
-	// DEPRECATED: Use InterfaceRoleOverlay
+	// Deprecated: Use InterfaceRoleOverlay
 	InterfaceTypeOverlay = InterfaceRoleOverlay
 )
 
@@ -225,7 +226,8 @@ func ValidateInterfaceMode(mode InterfaceMode) error {
 }
 
 // ValidateInterfaceType validates that the interface type is supported
-// DEPRECATED: Use ValidateInterfaceRole instead
+//
+// Deprecated: Use ValidateInterfaceRole instead
 func ValidateInterfaceType(interfaceType InterfaceType) error {
 	return ValidateInterfaceRole(interfaceType)
 }
@@ -311,11 +313,12 @@ func ValidateRoleModeCombination(role InterfaceRole, mode InterfaceMode, listenP
 func DetectInterfaceMode(listenPort int, hasEndpoints bool) InterfaceMode {
 	hasListenPort := listenPort > 0
 
-	if hasListenPort && hasEndpoints {
+	switch {
+	case hasListenPort && hasEndpoints:
 		return InterfaceModeHybrid
-	} else if hasListenPort {
+	case hasListenPort:
 		return InterfaceModeServer
-	} else {
+	default:
 		return InterfaceModeClient
 	}
 }

@@ -160,9 +160,10 @@ func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{}
 					break
 				}
 
-				if strings.Contains(nextLine, "endpoint:") {
+				switch {
+				case strings.Contains(nextLine, "endpoint:"):
 					peer["endpoint"] = strings.TrimSpace(strings.Split(nextLine, "endpoint:")[1])
-				} else if strings.Contains(nextLine, "allowed ips:") {
+				case strings.Contains(nextLine, "allowed ips:"):
 					allowedIPs := strings.TrimSpace(strings.Split(nextLine, "allowed ips:")[1])
 					peer["allowed_ips"] = strings.Split(allowedIPs, ",")
 
@@ -180,7 +181,7 @@ func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{}
 							}
 						}
 					}
-				} else if strings.Contains(nextLine, "latest handshake:") {
+				case strings.Contains(nextLine, "latest handshake:"):
 					handshake := strings.TrimSpace(strings.Split(nextLine, "latest handshake:")[1])
 					peer["last_handshake"] = handshake
 					peer["is_active"] = v.isHandshakeRecent(handshake)
@@ -199,7 +200,7 @@ func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{}
 							}
 						}
 					}
-				} else if strings.Contains(nextLine, "transfer:") {
+				case strings.Contains(nextLine, "transfer:"):
 					// Parse RX/TX data
 					transfer := strings.TrimSpace(strings.Split(nextLine, "transfer:")[1])
 					parts := strings.Split(transfer, ",")
@@ -833,16 +834,17 @@ func parseBytes(str string) int64 {
 	str = strings.TrimSpace(str)
 
 	multiplier := int64(1)
-	if strings.Contains(str, "KiB") {
+	switch {
+	case strings.Contains(str, "KiB"):
 		multiplier = 1024
 		str = strings.ReplaceAll(str, "KiB", "")
-	} else if strings.Contains(str, "MiB") {
+	case strings.Contains(str, "MiB"):
 		multiplier = 1024 * 1024
 		str = strings.ReplaceAll(str, "MiB", "")
-	} else if strings.Contains(str, "GiB") {
+	case strings.Contains(str, "GiB"):
 		multiplier = 1024 * 1024 * 1024
 		str = strings.ReplaceAll(str, "GiB", "")
-	} else if strings.Contains(str, "B") {
+	case strings.Contains(str, "B"):
 		str = strings.ReplaceAll(str, "B", "")
 	}
 

@@ -177,7 +177,8 @@ func (ws *MetricsWebSocketService) parseActivePeerIPs(lines []string) []string {
 // processPeerLine processes a single line from wg output for peer IP extraction
 func (ws *MetricsWebSocketService) processPeerLine(line string, peerIPs []string,
 	isActivePeer bool, currentPeerIPs []string) ([]string, bool, []string) {
-	if strings.HasPrefix(line, "peer: ") {
+	switch {
+	case strings.HasPrefix(line, "peer: "):
 		// When starting a new peer, add previous peer's IPs if it was active
 		if isActivePeer && len(currentPeerIPs) > 0 {
 			peerIPs = append(peerIPs, currentPeerIPs...)
@@ -186,9 +187,9 @@ func (ws *MetricsWebSocketService) processPeerLine(line string, peerIPs []string
 		}
 		isActivePeer = false
 		currentPeerIPs = nil
-	} else if strings.HasPrefix(line, "allowed ips: ") {
+	case strings.HasPrefix(line, "allowed ips: "):
 		currentPeerIPs = ws.extractAllowedIPs(line)
-	} else if strings.HasPrefix(line, "latest handshake: ") {
+	case strings.HasPrefix(line, "latest handshake: "):
 		handshakeStr := strings.TrimPrefix(line, "latest handshake: ")
 		if ws.isRecentHandshake(handshakeStr) {
 			isActivePeer = true

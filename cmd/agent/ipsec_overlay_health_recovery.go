@@ -269,11 +269,12 @@ func (r *IPSecOverlayHealthRecovery) identifyUnhealthyExits(exits []*IPSecOverla
 		namespaceExists := manager.NamespaceExists(entry.ExitName)
 		tunnelActive := IsIPSecTunnelActive(entry.ExitName)
 
-		if !namespaceExists {
+		switch {
+		case !namespaceExists:
 			unhealthyList = append(unhealthyList, ipsecUnhealthyEntry{entry, "namespace not running"})
-		} else if !tunnelActive {
+		case !tunnelActive:
 			unhealthyList = append(unhealthyList, ipsecUnhealthyEntry{entry, "ipsec tunnel not active"})
-		} else if !r.checkConnectivity(entry.ExitName) {
+		case !r.checkConnectivity(entry.ExitName):
 			unhealthyList = append(unhealthyList, ipsecUnhealthyEntry{entry, "ping failed - no connectivity"})
 		}
 	}

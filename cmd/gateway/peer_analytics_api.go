@@ -111,13 +111,14 @@ func (g *Gateway) HandleGetPeerAnalytics(w http.ResponseWriter, r *http.Request)
 	// Determine data source type
 	dataType := "raw"
 	isAggregated := false
-	if tableName == "peer_traffic_metrics_1min" {
+	switch tableName {
+	case "peer_traffic_metrics_1min":
 		dataType = "1min"
 		isAggregated = true
-	} else if tableName == "peer_traffic_metrics_hourly" {
+	case "peer_traffic_metrics_hourly":
 		dataType = "hourly"
 		isAggregated = true
-	} else if tableName == "peer_traffic_metrics_daily" {
+	case "peer_traffic_metrics_daily":
 		dataType = "daily"
 		isAggregated = true
 	}

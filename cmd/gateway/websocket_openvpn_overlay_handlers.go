@@ -66,7 +66,8 @@ func (g *Gateway) handleOvpnOverlayStatusUpdate(agent *AgentConnection, msg Gate
 	var previousHealthStatus string
 	var previousIsActive bool
 
-	if statusUpdate.ExitID > 0 {
+	switch {
+	case statusUpdate.ExitID > 0:
 		exitID = statusUpdate.ExitID
 		// Get current status from DB to detect changes
 		exit, err := exitRepo.GetByID(ctx, exitID)
@@ -74,7 +75,7 @@ func (g *Gateway) handleOvpnOverlayStatusUpdate(agent *AgentConnection, msg Gate
 			previousHealthStatus = string(exit.HealthStatus)
 			previousIsActive = exit.IsActive
 		}
-	} else if statusUpdate.ExitName != "" {
+	case statusUpdate.ExitName != "":
 		// Try to find by namespace name
 		exit, err := exitRepo.GetByNamespace(ctx, "ns-ovpn-"+statusUpdate.ExitName)
 		if err != nil {
@@ -84,7 +85,7 @@ func (g *Gateway) handleOvpnOverlayStatusUpdate(agent *AgentConnection, msg Gate
 		exitID = exit.ID
 		previousHealthStatus = string(exit.HealthStatus)
 		previousIsActive = exit.IsActive
-	} else {
+	default:
 		logger.Error("OpenVPN overlay status update missing exit_id or exit_name")
 		return
 	}
@@ -197,20 +198,18 @@ func (g *Gateway) handleOvpnOverlaySync(agent *AgentConnection, msg GatewayMessa
 					logger.Error("Failed to clear exit %d namespace: %v", dbExit.ID, err)
 				}
 			}
-		} else {
+		} else if dbExit.IsActive {
 			// Exit not on agent - mark as inactive if it was active
-			if dbExit.IsActive {
-				logger.Info("OpenVPN overlay exit %s not found on agent, marking inactive", dbExit.ExitName)
-				if err := exitRepo.SetActive(ctx, dbExit.ID, false); err != nil {
-					logger.Error("Failed to mark exit %d inactive: %v", dbExit.ID, err)
-				}
-				if err := exitRepo.UpdateHealth(ctx, dbExit.ID, 0, value_objects.Unknown); err != nil {
-					logger.Error("Failed to update exit %d health: %v", dbExit.ID, err)
-				}
-				// Clear namespace info when exit goes inactive
-				if err := exitRepo.ClearNamespace(ctx, dbExit.ID); err != nil {
-					logger.Error("Failed to clear exit %d namespace: %v", dbExit.ID, err)
-				}
+			logger.Info("OpenVPN overlay exit %s not found on agent, marking inactive", dbExit.ExitName)
+			if err := exitRepo.SetActive(ctx, dbExit.ID, false); err != nil {
+				logger.Error("Failed to mark exit %d inactive: %v", dbExit.ID, err)
+			}
+			if err := exitRepo.UpdateHealth(ctx, dbExit.ID, 0, value_objects.Unknown); err != nil {
+				logger.Error("Failed to update exit %d health: %v", dbExit.ID, err)
+			}
+			// Clear namespace info when exit goes inactive
+			if err := exitRepo.ClearNamespace(ctx, dbExit.ID); err != nil {
+				logger.Error("Failed to clear exit %d namespace: %v", dbExit.ID, err)
 			}
 		}
 	}
@@ -348,11 +347,12 @@ func (g *Gateway) handleOvpnOverlayHealthCheck(agent *AgentConnection, msg Gatew
 	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(g.dbManager.GetDB())
 
 	var healthStatus value_objects.HealthStatus
-	if healthResult.Healthy {
+	switch {
+	case healthResult.Healthy:
 		healthStatus = value_objects.Healthy
-	} else if healthResult.Error != "" {
+	case healthResult.Error != "":
 		healthStatus = value_objects.Unreachable
-	} else {
+	default:
 		healthStatus = value_objects.Degraded
 	}
 

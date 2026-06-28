@@ -90,11 +90,12 @@ func (r *PublicIPReporter) reportToGateway(ipv4, ipv6, hostname string) error {
 	}
 
 	// Auto-select preference based on what we have
-	if ipv4 != "" && ipv6 != "" {
+	switch {
+	case ipv4 != "" && ipv6 != "":
 		payload["endpoint_preference"] = "auto"
-	} else if ipv4 != "" {
+	case ipv4 != "":
 		payload["endpoint_preference"] = "ipv4"
-	} else if ipv6 != "" {
+	case ipv6 != "":
 		payload["endpoint_preference"] = "ipv6"
 	}
 

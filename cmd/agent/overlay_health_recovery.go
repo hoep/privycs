@@ -430,13 +430,14 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 			var vethGatewayIP string
 			// Try to get actual IP from running veth interface (most reliable)
 			vethGatewayIP = r.startup.getVethHostIPFromSystem(entry.PeerID)
-			if vethGatewayIP != "" {
+			switch {
+			case vethGatewayIP != "":
 				logger.Debug("Recovery: Using actual veth IP from system for %s: %s", peerName, vethGatewayIP)
-			} else if entry.VethSubnet != "" {
+			case entry.VethSubnet != "":
 				// Fallback: use state
 				_, _, vethGatewayIP, _ = parseSubnetToVethIPs(entry.VethSubnet)
 				logger.Warning("Recovery: veth not found, using state subnet %s for %s", entry.VethSubnet, peerName)
-			} else {
+			default:
 				// Last resort: calculate (may be wrong!)
 				_, _, vethGatewayIP, _ = CalculateVethSubnet(entry.PeerID)
 				logger.Warning("Recovery: No veth and no VethSubnet for %s, using calculated IP %s (may be incorrect!)", peerName, vethGatewayIP)

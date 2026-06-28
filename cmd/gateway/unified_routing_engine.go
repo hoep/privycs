@@ -827,19 +827,20 @@ func (e *UnifiedRoutingEngine) selectExitFromUnifiedPool(
 
 	// Filter by protocol preference if specified
 	var filtered []*UnifiedPoolExit
-	if protocolPref == PreferWireGuard {
+	switch protocolPref {
+	case PreferWireGuard:
 		for _, exit := range poolExits {
 			if exit.ExitVPNType == ExitProtocolWireGuard {
 				filtered = append(filtered, exit)
 			}
 		}
-	} else if protocolPref == PreferOpenVPN {
+	case PreferOpenVPN:
 		for _, exit := range poolExits {
 			if exit.ExitVPNType == ExitProtocolOpenVPN {
 				filtered = append(filtered, exit)
 			}
 		}
-	} else if protocolPref == PreferIPSec {
+	case PreferIPSec:
 		for _, exit := range poolExits {
 			if exit.ExitVPNType == ExitProtocolIPSec {
 				filtered = append(filtered, exit)

@@ -205,13 +205,14 @@ func (g *Gateway) calculateShieldStats(shields []ShieldConnection) map[string]in
 		totalLatency += shield.LatencyMs
 
 		// Categorize latency
-		if shield.LatencyMs < 50 {
+		switch {
+		case shield.LatencyMs < 50:
 			latencyBuckets["excellent"]++
-		} else if shield.LatencyMs < 100 {
+		case shield.LatencyMs < 100:
 			latencyBuckets["good"]++
-		} else if shield.LatencyMs < 200 {
+		case shield.LatencyMs < 200:
 			latencyBuckets["acceptable"]++
-		} else {
+		default:
 			latencyBuckets["poor"]++
 		}
 	}

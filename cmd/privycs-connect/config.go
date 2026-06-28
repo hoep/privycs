@@ -60,8 +60,7 @@ func LoadFromConfFile(path string) (*ConnectionConfig, error) {
 		key := strings.TrimSpace(parts[0])
 		value := strings.TrimSpace(parts[1])
 
-		switch key {
-		case "Endpoint":
+		if key == "Endpoint" {
 			cfg.ServerEndpoint = value
 			// Extract port
 			if colonIdx := strings.LastIndex(value, ":"); colonIdx != -1 {

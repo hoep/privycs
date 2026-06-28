@@ -126,11 +126,12 @@ func resolveAgentPublicEndpoints(ctx context.Context, db *sql.DB, agentIDs []str
 				endpoint = publicIPv6.String
 			}
 		default: // "auto" - FQDN > IPv4 > IPv6
-			if publicFQDN.Valid && publicFQDN.String != "" {
+			switch {
+			case publicFQDN.Valid && publicFQDN.String != "":
 				endpoint = publicFQDN.String
-			} else if publicIPv4.Valid && publicIPv4.String != "" {
+			case publicIPv4.Valid && publicIPv4.String != "":
 				endpoint = publicIPv4.String
-			} else if publicIPv6.Valid && publicIPv6.String != "" {
+			case publicIPv6.Valid && publicIPv6.String != "":
 				endpoint = publicIPv6.String
 			}
 		}
@@ -342,14 +343,15 @@ func validateOpenVPNRoleModeCombination(req OpenVPNInterfaceCreateRequest) (int,
 	// server mode: must have listen_port, no endpoints
 	// client mode: must have endpoints, typically no listen_port
 	// hybrid mode: must have both listen_port and endpoints
-	if req.InterfaceMode == "server" {
+	switch req.InterfaceMode {
+	case "server":
 		if req.ListenPort <= 0 {
 			return http.StatusBadRequest, "server mode requires a valid listen_port"
 		}
-	} else if req.InterfaceMode == "client" {
+	case "client":
 		// Client mode typically doesn't require listen_port for OpenVPN
 		// This is different from WireGuard where clients might still listen
-	} else if req.InterfaceMode == "hybrid" {
+	case "hybrid":
 		if req.ListenPort <= 0 {
 			return http.StatusBadRequest, "hybrid mode requires a valid listen_port"
 		}

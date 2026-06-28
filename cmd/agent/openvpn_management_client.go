@@ -311,11 +311,12 @@ func (c *OpenVPNManagementClient) GetLoadStats() (*LoadStats, error) {
 		parts := strings.Split(data, ",")
 		for _, part := range parts {
 			part = strings.TrimSpace(part)
-			if strings.HasPrefix(part, "nclients=") {
+			switch {
+			case strings.HasPrefix(part, "nclients="):
 				_, _ = fmt.Sscanf(part, "nclients=%d", &stats.NumClients)
-			} else if strings.HasPrefix(part, "bytesin=") {
+			case strings.HasPrefix(part, "bytesin="):
 				_, _ = fmt.Sscanf(part, "bytesin=%d", &stats.BytesIn)
-			} else if strings.HasPrefix(part, "bytesout=") {
+			case strings.HasPrefix(part, "bytesout="):
 				_, _ = fmt.Sscanf(part, "bytesout=%d", &stats.BytesOut)
 			}
 		}

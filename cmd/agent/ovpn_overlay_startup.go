@@ -475,11 +475,12 @@ func (m *OvpnOverlayStartupManager) SyncWithGatewayAndCleanup(ctx context.Contex
 	for _, exitName := range validExitNames {
 		if entry, ok := m.state.GetExit(exitName); ok {
 			// Update status based on actual state
-			if IsOvpnOverlayNamespaceRunning(exitName) && IsOpenVPNRunningInNamespace(exitName) {
+			switch {
+			case IsOvpnOverlayNamespaceRunning(exitName) && IsOpenVPNRunningInNamespace(exitName):
 				entry.Status = "active"
-			} else if IsOvpnOverlayNamespaceRunning(exitName) {
+			case IsOvpnOverlayNamespaceRunning(exitName):
 				entry.Status = "partial"
-			} else {
+			default:
 				entry.Status = "inactive"
 			}
 		}

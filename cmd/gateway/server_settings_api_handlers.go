@@ -71,7 +71,8 @@ func (h *ServerSettingsAPIHandler) GetSettings(w http.ResponseWriter, r *http.Re
 		&updatedAt,
 	)
 
-	if err == sql.ErrNoRows {
+	switch {
+	case err == sql.ErrNoRows:
 		// Return default settings if no configuration exists
 		settings = &ServerSettings{
 			System: &SystemSettings{
@@ -95,11 +96,11 @@ func (h *ServerSettingsAPIHandler) GetSettings(w http.ResponseWriter, r *http.Re
 				BackupLocation:   "/var/backups/privycs",
 			},
 		}
-	} else if err != nil {
+	case err != nil:
 		logger.Info("Error fetching server settings: %v", err)
 		h.sendError(w, "Failed to fetch server settings", http.StatusInternalServerError)
 		return
-	} else {
+	default:
 		// Convert nullable database values to struct
 		settings.System = &SystemSettings{
 			Hostname: systemHostname.String,

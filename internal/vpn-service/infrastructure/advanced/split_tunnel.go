@@ -645,11 +645,12 @@ func (stm *SplitTunnelManager) getInterfaceDetails(ifaceName string) (*TunnelInt
 	}
 
 	// Detect interface type
-	if strings.HasPrefix(ifaceName, "wg") {
+	switch {
+	case strings.HasPrefix(ifaceName, "wg"):
 		iface.Type = "wireguard"
-	} else if strings.HasPrefix(ifaceName, "tun") || strings.HasPrefix(ifaceName, "tap") {
+	case strings.HasPrefix(ifaceName, "tun") || strings.HasPrefix(ifaceName, "tap"):
 		iface.Type = "openvpn"
-	} else {
+	default:
 		iface.Type = "physical"
 	}
 

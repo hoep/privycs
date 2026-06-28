@@ -446,11 +446,12 @@ func (d *DaemonState) cmdImportConfig(params json.RawMessage) *IPCResponse {
 
 	if p.Protocol == "" {
 		// Auto-detect from content
-		if strings.Contains(p.Content, "[Interface]") {
+		switch {
+		case strings.Contains(p.Content, "[Interface]"):
 			p.Protocol = "wireguard"
-		} else if strings.Contains(p.Content, "remote ") || strings.Contains(p.Content, "<ca>") {
+		case strings.Contains(p.Content, "remote ") || strings.Contains(p.Content, "<ca>"):
 			p.Protocol = "openvpn"
-		} else {
+		default:
 			return &IPCResponse{Error: "cannot detect protocol from config content"}
 		}
 	}

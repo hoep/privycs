@@ -615,11 +615,12 @@ func (m *WireGuardKernelMonitor) GetStats() map[string]interface{} {
 	disconnectedCount := 0
 	unstableCount := 0
 	for _, state := range m.peerStates {
-		if state.IsConnected {
+		switch {
+		case state.IsConnected:
 			connectedCount++
-		} else if state.GaveUp {
+		case state.GaveUp:
 			disconnectedCount++
-		} else if state.LastHandshakeTry > 0 {
+		case state.LastHandshakeTry > 0:
 			unstableCount++
 		}
 	}

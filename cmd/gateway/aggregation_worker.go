@@ -423,13 +423,14 @@ func (w *AggregationWorker) runSiteLatencyAggregation(ctx context.Context, db *s
 	// Query for row count in aggregation table to log
 	var rows int64
 	tableSuffix := ""
-	if name == "Site Latency" {
+	switch name {
+	case "Site Latency":
 		tableSuffix = "_1min"
-	} else if name == "Site Latency 1min→5min" {
+	case "Site Latency 1min→5min":
 		tableSuffix = "_5min"
-	} else if name == "Site Latency 5min→hourly" {
+	case "Site Latency 5min→hourly":
 		tableSuffix = "_hourly"
-	} else if name == "Site Latency hourly→daily" {
+	case "Site Latency hourly→daily":
 		tableSuffix = "_daily"
 	}
 

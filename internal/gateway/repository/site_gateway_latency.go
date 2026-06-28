@@ -188,11 +188,12 @@ func (shs *ServerHealthScore) CalculateHealthScore() {
 
 // GetStatus returns status classification based on health score
 func (shs *ServerHealthScore) GetStatus() string {
-	if shs.HealthScore < 20 {
+	switch {
+	case shs.HealthScore < 20:
 		return "optimal"
-	} else if shs.HealthScore < 40 {
+	case shs.HealthScore < 40:
 		return "good"
-	} else if shs.HealthScore < 70 {
+	case shs.HealthScore < 70:
 		return "degraded"
 	}
 	return "unavailable"

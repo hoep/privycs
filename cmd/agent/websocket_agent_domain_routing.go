@@ -2352,13 +2352,15 @@ func (w *WebSocketAgent) ensureVPNSubnetRoutesInTable100() {
 		}
 
 		// Check if route already exists
-		checkArgs := append(ipFlag, "route", "show", "table", "100", subnet)
+		checkArgs := append([]string{}, ipFlag...)
+		checkArgs = append(checkArgs, "route", "show", "table", "100", subnet)
 		checkCmd := execCommand(ipCmd, checkArgs...)
 		if checkOutput, err := checkCmd.Output(); err == nil && strings.TrimSpace(string(checkOutput)) != "" {
 			continue
 		}
 
-		addArgs := append(ipFlag, "route", "add", subnet, "dev", ipsecDev, "table", "100")
+		addArgs := append([]string{}, ipFlag...)
+		addArgs = append(addArgs, "route", "add", subnet, "dev", ipsecDev, "table", "100")
 		addCmd := execCommand(ipCmd, addArgs...)
 		if addOutput, err := addCmd.CombinedOutput(); err != nil {
 			if !strings.Contains(string(addOutput), "File exists") {
@@ -2808,11 +2810,12 @@ func (w *WebSocketAgent) detectIPSecPoolSubnets() []string {
 			if ip.To4() != nil {
 				// IPv4
 				prefix := 24
-				if poolSize > 0 && poolSize <= 14 {
+				switch {
+				case poolSize > 0 && poolSize <= 14:
 					prefix = 28
-				} else if poolSize <= 30 {
+				case poolSize <= 30:
 					prefix = 27
-				} else if poolSize <= 62 {
+				case poolSize <= 62:
 					prefix = 26
 				}
 				masked := ip.Mask(net.CIDRMask(prefix, 32))
@@ -3443,13 +3446,14 @@ func (w *WebSocketAgent) testTraceroute(targetIP string, table int) map[string]i
 	// Build hop summary (e.g., "10.200.32.98 -> 185.1.2.3 -> 45.57.1.1")
 	hopSummary := strings.Join(hops, " -> ")
 
-	if expectedGW != "" && firstHop == expectedGW {
+	switch {
+	case expectedGW != "" && firstHop == expectedGW:
 		result["passed"] = true
 		result["detail"] = fmt.Sprintf("First hop %s matches VPN gateway. Path: %s", firstHop, hopSummary)
-	} else if expectedGW != "" {
+	case expectedGW != "":
 		result["passed"] = false
 		result["detail"] = fmt.Sprintf("First hop %s does NOT match expected VPN gateway %s. Path: %s", firstHop, expectedGW, hopSummary)
-	} else {
+	default:
 		result["passed"] = true
 		result["status"] = "warning"
 		result["detail"] = fmt.Sprintf("Path: %s (no gateway to compare)", hopSummary)

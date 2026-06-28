@@ -250,11 +250,12 @@ func generateIPSecCertKeyPair(caCertPEM, caKeyPEM string, req *CreateIPSecCertif
 			// Strip type prefixes (email:, dns:, ip:) if present -- callers
 			// sometimes include these for clarity, but x509 expects raw values.
 			sanLower := strings.ToLower(san)
-			if strings.HasPrefix(sanLower, "email:") {
+			switch {
+			case strings.HasPrefix(sanLower, "email:"):
 				san = san[6:]
-			} else if strings.HasPrefix(sanLower, "dns:") {
+			case strings.HasPrefix(sanLower, "dns:"):
 				san = san[4:]
-			} else if strings.HasPrefix(sanLower, "ip:") {
+			case strings.HasPrefix(sanLower, "ip:"):
 				san = san[3:]
 			}
 

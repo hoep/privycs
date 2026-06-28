@@ -316,13 +316,14 @@ func (psm *PeerStatusManager) handleStatusChange(
 
 	// Determine debounce duration based on change type
 	var debounceTime time.Duration
-	if connectionChanged && healthChanged {
+	switch {
+	case connectionChanged && healthChanged:
 		debounceTime = psm.healthDebounceTime // Use longer debounce for combined changes
 		psm.pendingChanges[peerKey].ChangeType = "both"
-	} else if connectionChanged {
+	case connectionChanged:
 		debounceTime = psm.connectionDebounceTime
 		psm.pendingChanges[peerKey].ChangeType = "connection"
-	} else {
+	default:
 		debounceTime = psm.healthDebounceTime
 		psm.pendingChanges[peerKey].ChangeType = "health"
 	}

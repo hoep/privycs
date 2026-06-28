@@ -559,11 +559,12 @@ func (s *OverlayState) ToSyncMessage() map[string]interface{} {
 		actualStatus := entry.Status
 		if actualStatus == "" {
 			// Fallback: determine status from namespace/WG state
-			if isRunning && wgUp {
+			switch {
+			case isRunning && wgUp:
 				actualStatus = "active"
-			} else if isRunning {
+			case isRunning:
 				actualStatus = "partial"
-			} else {
+			default:
 				actualStatus = "inactive"
 			}
 		}

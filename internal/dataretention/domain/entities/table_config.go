@@ -87,15 +87,16 @@ func NewTableConfig(tableName TableName, collectionFreq int) (*TableConfig, erro
 func (tc *TableConfig) ApplyIntelligentDefaults() {
 	freq := tc.CollectionFrequencyPerMin
 
-	if freq > 100 {
+	switch {
+	case freq > 100:
 		// High-frequency table: aggressive retention
 		rawRetention := 6
 		tc.RawRetentionHours = &rawRetention
-	} else if freq > 20 {
+	case freq > 20:
 		// Medium-frequency table: balanced retention
 		rawRetention := 12
 		tc.RawRetentionHours = &rawRetention
-	} else {
+	default:
 		// Low-frequency table: extended retention
 		rawRetention := 24
 		tc.RawRetentionHours = &rawRetention

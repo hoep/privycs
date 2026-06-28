@@ -531,11 +531,12 @@ func (m *OverlayStartupManager) SyncWithGatewayAndCleanup(ctx context.Context, v
 	for _, peerName := range validPeerNames {
 		if entry, ok := m.state.GetNamespace(peerName); ok {
 			// Update status based on actual state
-			if IsNamespaceRunning(peerName) && IsWireGuardRunningInNamespace(peerName) {
+			switch {
+			case IsNamespaceRunning(peerName) && IsWireGuardRunningInNamespace(peerName):
 				entry.Status = "active"
-			} else if IsNamespaceRunning(peerName) {
+			case IsNamespaceRunning(peerName):
 				entry.Status = "partial"
-			} else {
+			default:
 				entry.Status = "inactive"
 			}
 		}

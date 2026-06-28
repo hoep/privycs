@@ -683,11 +683,12 @@ func (ms *MigrationService) reEncryptKeysForTargetAgent(ctx context.Context, db 
 
 		if newPrivKey != "" || newPSK != "" {
 			wgRepo := repository.NewWireGuardSQL(db)
-			if newPrivKey != "" && newPSK != "" {
+			switch {
+			case newPrivKey != "" && newPSK != "":
 				_ = wgRepo.SetPeerEncryptedKeys(ctx, peerID, newPrivKey, newPSK)
-			} else if newPrivKey != "" {
+			case newPrivKey != "":
 				_ = wgRepo.SetPeerEncryptedPrivateKey(ctx, peerID, newPrivKey)
-			} else {
+			default:
 				_, _ = wgRepo.SetPeerEncryptedPresharedKey(ctx, peerID, newPSK)
 			}
 			reEncryptedCount++

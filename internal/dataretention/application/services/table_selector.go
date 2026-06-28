@@ -165,7 +165,8 @@ func (s *MetricsTableSelector) SelectOptimalTable(
 	// - 1Y: daily (~365 datapoints)
 
 	// For month+ queries (1M, 1Y), use daily aggregation for optimal chart readability
-	if timeRange >= 30*24*time.Hour {
+	switch {
+	case timeRange >= 30*24*time.Hour:
 		// For 1M/1Y queries, use daily (30-365 datapoints)
 		if time.Since(startTime) <= config.GetRetentionDuration("daily") {
 			return &TableSelection{
@@ -186,7 +187,7 @@ func (s *MetricsTableSelector) SelectOptimalTable(
 				Reason:      fmt.Sprintf("fallback for large time range (%s)", formatDuration(timeRange)),
 			}, nil
 		}
-	} else if timeRange >= 7*24*time.Hour {
+	case timeRange >= 7*24*time.Hour:
 		// For 1W queries, use hourly (168 datapoints)
 		if time.Since(startTime) <= config.GetRetentionDuration("hourly") {
 			return &TableSelection{
@@ -207,7 +208,7 @@ func (s *MetricsTableSelector) SelectOptimalTable(
 				Reason:      fmt.Sprintf("fallback for weekly time range (%s)", formatDuration(timeRange)),
 			}, nil
 		}
-	} else if timeRange > 1*time.Hour {
+	case timeRange > 1*time.Hour:
 		// For 1D queries (and anything between 1H and 1W), use 5min aggregation
 		if time.Since(startTime) <= config.GetRetentionDuration("5min") {
 			return &TableSelection{

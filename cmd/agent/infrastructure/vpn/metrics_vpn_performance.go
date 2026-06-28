@@ -178,11 +178,12 @@ func (ws *MetricsWebSocketService) calculateAvailability() float64 {
 
 // determineStability determines connection stability based on packet loss
 func (ws *MetricsWebSocketService) determineStability(packetLoss float64) string {
-	if packetLoss < 1.0 {
+	switch {
+	case packetLoss < 1.0:
 		return "excellent"
-	} else if packetLoss < 3.0 {
+	case packetLoss < 3.0:
 		return "good"
-	} else if packetLoss < 10.0 {
+	case packetLoss < 10.0:
 		return "fair"
 	}
 	return "poor"

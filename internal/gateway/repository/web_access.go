@@ -370,13 +370,14 @@ func (r *WebAccessRepository) ListResources(ctx context.Context, search, status 
 		argIdx++
 	}
 
-	if status == "active" {
+	switch status {
+	case "active":
 		query += ` AND res.is_active = true`
-	} else if status == "inactive" {
+	case "inactive":
 		query += ` AND res.is_active = false`
-	} else if status == "healthy" {
+	case "healthy":
 		query += ` AND res.health_status = 'healthy'`
-	} else if status == "unhealthy" {
+	case "unhealthy":
 		query += ` AND res.health_status = 'unhealthy'`
 	}
 

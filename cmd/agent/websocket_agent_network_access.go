@@ -215,7 +215,7 @@ func (w *WebSocketAgent) buildAccessRuleLines(rules []NetworkAccessRuleAgent, vp
 
 		// Normalize source IP to host CIDR if not already
 		if !strings.Contains(sourceIP, "/") {
-			sourceIP = sourceIP + hostSuffix
+			sourceIP += hostSuffix
 		}
 
 		// Explicit DENY rules FIRST (highest priority)
@@ -287,7 +287,8 @@ func (w *WebSocketAgent) appendNetworkRules(ruleLines *[]string, sourceIP string
 			fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 3389 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
 
 	case "custom":
-		if len(network.AllowedPorts) > 0 {
+		switch {
+		case len(network.AllowedPorts) > 0:
 			for _, port := range network.AllowedPorts {
 				if len(network.AllowedProtocols) > 0 {
 					for _, proto := range network.AllowedProtocols {
@@ -301,13 +302,13 @@ func (w *WebSocketAgent) appendNetworkRules(ruleLines *[]string, sourceIP string
 							privycsAccessChain, sourceIP, network.NetworkCIDR, port))
 				}
 			}
-		} else if len(network.AllowedProtocols) > 0 {
+		case len(network.AllowedProtocols) > 0:
 			for _, proto := range network.AllowedProtocols {
 				*ruleLines = append(*ruleLines,
 					fmt.Sprintf("-A %s -s %s -d %s -p %s -j ACCEPT",
 						privycsAccessChain, sourceIP, network.NetworkCIDR, proto))
 			}
-		} else {
+		default:
 			*ruleLines = append(*ruleLines,
 				fmt.Sprintf("-A %s -s %s -d %s -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
 		}
@@ -578,11 +579,12 @@ func (w *WebSocketAgent) ensureIPSecPoolForwarding(extIface string) {
 		if ip.To4() != nil {
 			// IPv4: determine prefix from pool size (253=/24, 14=/28, etc.)
 			prefix := 24 // default
-			if poolSize > 0 && poolSize <= 14 {
+			switch {
+			case poolSize > 0 && poolSize <= 14:
 				prefix = 28
-			} else if poolSize <= 30 {
+			case poolSize <= 30:
 				prefix = 27
-			} else if poolSize <= 62 {
+			case poolSize <= 62:
 				prefix = 26
 			}
 			masked := ip.Mask(net.CIDRMask(prefix, 32))

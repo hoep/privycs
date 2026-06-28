@@ -414,9 +414,9 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		// expects <addr>/<prefix>, so we rebuild the full form below.
 		addrPart := assignedIPv6
 		prefixPart := "64"
-		if slash := strings.Index(assignedIPv6, "/"); slash != -1 {
-			addrPart = assignedIPv6[:slash]
-			prefixPart = assignedIPv6[slash+1:]
+		if before, after, ok := strings.Cut(assignedIPv6, "/"); ok {
+			addrPart = before
+			prefixPart = after
 		}
 		if err := validateIPAddress(addrPart); err != nil {
 			logger.Warning("Skipping invalid assigned_ipv6 for client %s: %v", clientName, err)

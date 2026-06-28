@@ -67,13 +67,14 @@ func (avm *AgentVPNManager) updateDeploymentStatus() {
 		}
 	}
 
-	if totalEnabled == 0 {
+	switch {
+	case totalEnabled == 0:
 		avm.deploymentStatus.OverallState = "inactive"
-	} else if healthyCount == totalEnabled {
+	case healthyCount == totalEnabled:
 		avm.deploymentStatus.OverallState = "healthy"
-	} else if healthyCount > 0 {
+	case healthyCount > 0:
 		avm.deploymentStatus.OverallState = "degraded"
-	} else {
+	default:
 		avm.deploymentStatus.OverallState = "failed"
 	}
 

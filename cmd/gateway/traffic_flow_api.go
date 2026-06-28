@@ -77,7 +77,8 @@ func (h *TrafficFlowAPIHandler) parseTimeRange(r *http.Request) (time.Time, time
 	var since, until time.Time
 	until = now
 
-	if timeRange != "" {
+	switch {
+	case timeRange != "":
 		switch timeRange {
 		case "15m":
 			since = now.Add(-15 * time.Minute)
@@ -96,14 +97,14 @@ func (h *TrafficFlowAPIHandler) parseTimeRange(r *http.Request) (time.Time, time
 		default:
 			since = now.Add(-1 * time.Hour)
 		}
-	} else if sinceStr != "" {
+	case sinceStr != "":
 		parsed, err := time.Parse(time.RFC3339, sinceStr)
 		if err == nil {
 			since = parsed
 		} else {
 			since = now.Add(-1 * time.Hour)
 		}
-	} else {
+	default:
 		since = now.Add(-1 * time.Hour)
 	}
 

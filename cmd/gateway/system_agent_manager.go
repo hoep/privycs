@@ -560,12 +560,13 @@ func (sam *SystemAgentManager) updateHomeNetInYAML(yamlContent, homeNet string) 
 		trimmedLine := strings.TrimSpace(line)
 
 		// Track YAML sections
-		if strings.HasPrefix(trimmedLine, "vars:") {
+		switch {
+		case strings.HasPrefix(trimmedLine, "vars:"):
 			inVarsSection = true
 			inAddressGroupsSection = false
-		} else if inVarsSection && strings.HasPrefix(trimmedLine, "address-groups:") {
+		case inVarsSection && strings.HasPrefix(trimmedLine, "address-groups:"):
 			inAddressGroupsSection = true
-		} else if inVarsSection && !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t") {
+		case inVarsSection && !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t"):
 			// Exited vars section
 			inVarsSection = false
 			inAddressGroupsSection = false

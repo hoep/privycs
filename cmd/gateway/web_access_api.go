@@ -364,11 +364,12 @@ func (h *WebAccessAPIHandler) HandleGetCertStatus(w http.ResponseWriter, r *http
 	if domain.CertExpiry != nil {
 		remaining := domain.CertExpiry.Sub(timeNow())
 		daysRemaining = int(remaining.Hours() / 24)
-		if daysRemaining > 30 {
+		switch {
+		case daysRemaining > 30:
 			status = "valid"
-		} else if daysRemaining > 0 {
+		case daysRemaining > 0:
 			status = "expiring_soon"
-		} else {
+		default:
 			status = "expired"
 		}
 	}

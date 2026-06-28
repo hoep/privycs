@@ -105,7 +105,8 @@ func (h *SSLAPIHandler) executeWithStreaming(w http.ResponseWriter, cmd *exec.Cm
 	isRenewalNotDue := strings.Contains(fullOutput, "Certificate not yet due for renewal") ||
 		strings.Contains(fullOutput, "no action taken")
 
-	if cmdErr != nil {
+	switch {
+	case cmdErr != nil:
 		h.logDeployment(domain, "generation", "failed", "error", cmdErr.Error(), 100)
 
 		writeJSON(w, []byte(`{"type":"progress","message":"Certificate generation failed"}`+"\n"))
@@ -113,7 +114,7 @@ func (h *SSLAPIHandler) executeWithStreaming(w http.ResponseWriter, cmd *exec.Cm
 
 		writeJSON(w, []byte(fmt.Sprintf(`{"type":"error","success":false,"message":"Certificate generation failed: %s"}`+"\n",
 			cmdErr.Error())))
-	} else if isRenewalNotDue {
+	case isRenewalNotDue:
 		// Certificate exists and is not due for renewal
 		h.logDeployment(domain, "generation", "skipped", "info", "Certificate not yet due for renewal", 100)
 
@@ -121,7 +122,7 @@ func (h *SSLAPIHandler) executeWithStreaming(w http.ResponseWriter, cmd *exec.Cm
 		flushResponse(w)
 
 		writeJSON(w, []byte(`{"type":"info","success":true,"message":"Certificate not yet due for renewal - no action taken"}`+"\n"))
-	} else {
+	default:
 		// New certificate was generated
 		h.logDeployment(domain, "generation", "completed", "success", "Certificate generated successfully", 100)
 		h.logEvent(domain, "certificate_generated", "info", "New certificate generated", nil)

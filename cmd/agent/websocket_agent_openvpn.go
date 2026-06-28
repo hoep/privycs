@@ -1181,15 +1181,16 @@ func validateOpenVPNRoleMode(role, mode string, args map[string]interface{}) err
 
 	// Validate role+mode combinations
 	// All 9 combinations are valid, but log warnings for unusual cases
-	if role == "server" && mode == "client" {
+	switch {
+	case role == "server" && mode == "client":
 		logger.Info("Creating server+client interface (cascaded VPN client)")
-	} else if role == "routing" && mode == "client" {
+	case role == "routing" && mode == "client":
 		logger.Info("Creating routing+client interface (site spoke)")
-	} else if role == "overlay" && mode == "server" {
+	case role == "overlay" && mode == "server":
 		logger.Info("Creating overlay+server interface (chain entry)")
-	} else if role == "overlay" && mode == "client" {
+	case role == "overlay" && mode == "client":
 		logger.Info("Creating overlay+client interface (chain exit)")
-	} else if mode == "hybrid" {
+	case mode == "hybrid":
 		logger.Info("Creating hybrid mode interface (accepts connections AND connects to endpoints)")
 	}
 

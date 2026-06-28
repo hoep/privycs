@@ -277,7 +277,8 @@ func (dmw *DatabaseMetricsWriter) WriteNetworkMetrics(agentID string, metrics []
 		// Handle both legacy "network" type and new "agent_metrics" with nested network data
 		var networkInterfaces []interface{}
 
-		if metric.Data["metric_type"] == "network" {
+		switch metric.Data["metric_type"] {
+		case "network":
 			// Legacy flat structure - single interface
 			_, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), `
 				INSERT INTO network_metrics_timeseries (
@@ -300,7 +301,7 @@ func (dmw *DatabaseMetricsWriter) WriteNetworkMetrics(agentID string, metrics []
 				return fmt.Errorf("failed to write network metric: %w", err)
 			}
 			continue
-		} else if metric.Data["metric_type"] == "agent_metrics" {
+		case "agent_metrics":
 			// New nested structure - extract network interfaces array
 			if netRaw, ok := metric.Data["network"].(map[string]interface{}); ok {
 				if ifacesRaw, ifacesOk := netRaw["interfaces"].([]interface{}); ifacesOk {
@@ -311,7 +312,7 @@ func (dmw *DatabaseMetricsWriter) WriteNetworkMetrics(agentID string, metrics []
 			} else {
 				continue // No network data in this message
 			}
-		} else {
+		default:
 			continue // Not a network metric
 		}
 
@@ -359,17 +360,18 @@ func (dmw *DatabaseMetricsWriter) WriteSystemMetrics(agentID string, metrics []G
 		// Handle both legacy "system" type and new "agent_metrics" with nested system data
 		var systemData map[string]interface{}
 
-		if metric.Data["metric_type"] == "system" {
+		switch metric.Data["metric_type"] {
+		case "system":
 			// Legacy flat structure
 			systemData = metric.Data
-		} else if metric.Data["metric_type"] == "agent_metrics" {
+		case "agent_metrics":
 			// New nested structure - extract system data
 			if sysRaw, ok := metric.Data["system"].(map[string]interface{}); ok {
 				systemData = sysRaw
 			} else {
 				continue // No system data in this message
 			}
-		} else {
+		default:
 			continue // Not a system metric
 		}
 

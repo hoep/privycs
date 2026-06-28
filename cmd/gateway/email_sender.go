@@ -64,7 +64,8 @@ func (s *EmailService) buildEmailMessage(email *EmailQueueItem, smtpConfig *SMTP
 	buffer.WriteString("MIME-Version: 1.0\r\n")
 
 	// Content
-	if email.HTMLContent != "" && email.TextContent != "" {
+	switch {
+	case email.HTMLContent != "" && email.TextContent != "":
 		// When the HTML references the inline logo, wrap the alternative body in a
 		// multipart/related so the logo travels as a cid: inline image; otherwise
 		// emit a plain multipart/alternative.
@@ -84,12 +85,12 @@ func (s *EmailService) buildEmailMessage(email *EmailQueueItem, smtpConfig *SMTP
 			writeAltBody(&buffer, email.TextContent, email.HTMLContent)
 		}
 
-	} else if email.HTMLContent != "" {
+	case email.HTMLContent != "":
 		// HTML only
 		buffer.WriteString("Content-Type: text/html; charset=utf-8\r\n\r\n")
 		buffer.WriteString(email.HTMLContent)
 
-	} else {
+	default:
 		// Text only
 		buffer.WriteString("Content-Type: text/plain; charset=utf-8\r\n\r\n")
 		buffer.WriteString(email.TextContent)

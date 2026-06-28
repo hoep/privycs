@@ -717,7 +717,8 @@ func (g *InterfaceConfigGenerator) GeneratePostDownWithFirewall(ctx context.Cont
 	}
 
 	// Combine base PostDown with firewall cleanup
-	allCommands := append(cleanupCommands, basePostDown...)
+	allCommands := append([]string{}, cleanupCommands...)
+	allCommands = append(allCommands, basePostDown...)
 
 	return allCommands, nil
 }
