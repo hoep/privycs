@@ -156,6 +156,7 @@ privycs-connect-release: ## Cross-compile privycs-connect for all platforms (Lin
 	@$(MAKE) --no-print-directory publish-downloads
 
 publish-downloads: ## Copy release binaries to web server and connect-releases directory
+	$(eval VERSION := $(shell grep '"version"' frontend/package.json | head -1 | sed 's/.*"version": "\(.*\)".*/\1/'))
 	@echo "Publishing downloads to www.privycs.com/downloads/ ..."
 	@mkdir -p $(BIN_DIR)/connect-releases
 	@cp -f $(DIST_DIR)/privycs-connect-* $(BIN_DIR)/connect-releases/ 2>/dev/null || true
@@ -192,6 +193,8 @@ publish-downloads: ## Copy release binaries to web server and connect-releases d
 publish-github-release: ## Download latest GitHub release assets from privycs + privycs-vpn (desktop app) and publish to web server
 	@echo "Refreshing raw multi-arch self-update binaries (agent + gateway, amd64 + arm64)..."
 	@$(MAKE) --no-print-directory publish-server-multiarch
+	@echo "Refreshing server install.sh / update.sh / schema + seed + migrations..."
+	@$(MAKE) --no-print-directory publish-downloads
 	@TAG=$$(gh release list --repo hoep/privycs --limit 1 | awk '{print $$3}'); \
 	echo "Downloading GitHub release $$TAG assets from hoep/privycs..."; \
 	rm -rf /tmp/gh-release-download; \
