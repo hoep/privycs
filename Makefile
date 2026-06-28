@@ -163,8 +163,9 @@ publish-downloads: ## Copy release binaries to web server and connect-releases d
 	@if [ -d /var/www/privycs/downloads ]; then \
 		sudo mkdir -p /var/www/privycs/downloads; \
 		sudo cp -f $(DIST_DIR)/privycs-connect-* /var/www/privycs/downloads/ 2>/dev/null || true; \
-		sudo cp -f $(BIN_DIR)/agent /var/www/privycs/downloads/privycs-agent-linux-amd64 2>/dev/null || true; \
-		sudo cp -f $(BIN_DIR)/gateway /var/www/privycs/downloads/privycs-gateway-linux-amd64 2>/dev/null || true; \
+		for c in privycs-connect-linux-amd64 privycs-connect-linux-arm64; do \
+			if [ -f "/var/www/privycs/downloads/$$c" ]; then (cd /var/www/privycs/downloads && sudo sh -c "sha256sum $$c > $$c.sha256"); fi; \
+		done; \
 		sudo cp -f install.sh /var/www/privycs/downloads/install.sh 2>/dev/null || true; \
 		sudo cp -f update.sh /var/www/privycs/downloads/update.sh 2>/dev/null || true; \
 		echo "$(VERSION)" | sudo tee /var/www/privycs/downloads/version.txt >/dev/null 2>/dev/null || true; \
