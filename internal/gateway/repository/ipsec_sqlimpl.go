@@ -3,7 +3,9 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"net"
 	"time"
 
 	"github.com/lib/pq"
@@ -898,11 +900,51 @@ func (r *IPSecSQL) SetInterfaceCA(ctx context.Context, interfaceID, caID int) er
 // audit), distinct from IPSec's existing InsertConnectionEvent which
 // writes to ipsec_connection_events (per-SA lifecycle).
 func (r *IPSecSQL) InsertControlEvent(ctx context.Context, agentID, interfaceName, action string, success bool, details, userAgent, clientIP string) error {
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO ipsec_control_events (agent_id, interface_name, action, success, details, user_agent, client_ip)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+	// Map the control action to the table's CHECK-constrained event_type. The
+	// legacy columns this function used to target (interface_name/action/success/
+	// details/user_agent/client_ip) do not exist in ipsec_control_events, so every
+	// insert silently failed (swallowed as a warning) -- no control events were
+	// ever audited. Persist into the real columns instead.
+	eventType := "config_change" // covers update/autostart + any future action
+	switch action {
+	case "create":
+		eventType = "interface_created"
+	case "delete":
+		eventType = "interface_deleted"
+	case "start", "restart":
+		eventType = "interface_started"
+	case "stop":
+		eventType = "interface_stopped"
+	}
+
+	// The full action context lives in event_details (jsonb).
+	eventDetails, err := json.Marshal(map[string]interface{}{
+		"interface_name": interfaceName,
+		"action":         action,
+		"success":        success,
+		"details":        details,
+		"user_agent":     userAgent,
+	})
+	if err != nil {
+		return err
+	}
+
+	var errorMessage interface{}
+	if !success {
+		errorMessage = details
+	}
+
+	// ip_address is varchar(45); RemoteAddr is "host:port" -- store the host only.
+	ipHost := clientIP
+	if h, _, splitErr := net.SplitHostPort(clientIP); splitErr == nil {
+		ipHost = h
+	}
+
+	_, err = r.db.ExecContext(ctx, `
+		INSERT INTO ipsec_control_events (agent_id, event_type, event_details, error_message, ip_address)
+		VALUES ($1, $2, $3, $4, $5)
 	`,
-		agentID, interfaceName, action, success, details, userAgent, clientIP,
+		agentID, eventType, eventDetails, errorMessage, ipHost,
 	)
 	return err
 }

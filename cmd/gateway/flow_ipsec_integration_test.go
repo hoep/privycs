@@ -170,15 +170,23 @@ func TestFlowIPSec(t *testing.T) {
 		t.Fatalf("DB virtual_ip_pool: expected %q, got %q (valid=%v)", vipPool, dbVIPPool.String, dbVIPPool.Valid)
 	}
 
-	// NOTE on the audit leg: the create handler calls logIPSecControlEvent ->
-	// repository InsertControlEvent, which writes (interface_name, action,
-	// success, details, user_agent, client_ip). The baseline schema's
-	// ipsec_control_events table has a different shape (event_type, interface_id,
-	// event_details jsonb, ...), so that INSERT fails -- but logIPSecControlEvent
-	// swallows the error as a warning by design (the interface is created
-	// regardless). We therefore do not assert a control-event row here; doing so
-	// would assert behaviour the production code intentionally treats as
-	// best-effort.
+	// ---- Step 3b: the create handler's audit leg now lands a control-event row.
+	// Regression guard for the fix: logIPSecControlEvent -> InsertControlEvent used
+	// to INSERT non-existent columns (interface_name/action/success/details/...),
+	// so every insert silently failed (swallowed as a warning) and no IPSec control
+	// action was ever audited. It now writes the real ipsec_control_events schema
+	// (agent_id, event_type, event_details jsonb, error_message, ip_address); the
+	// "create" action maps to event_type 'interface_created'.
+	var ctrlEvents int
+	if err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM ipsec_control_events WHERE agent_id = $1 AND event_type = 'interface_created'`,
+		agentID,
+	).Scan(&ctrlEvents); err != nil {
+		t.Fatalf("query ipsec_control_events: %v", err)
+	}
+	if ctrlEvents < 1 {
+		t.Fatalf("expected >=1 'interface_created' control-event row for agent %q, got %d", agentID, ctrlEvents)
+	}
 
 	// ---- Step 4: duplicate name is rejected by the real duplicate check -----
 	dupReq := httptest.NewRequest(http.MethodPost, "/api/v1/ipsec/interfaces", bytes.NewReader(createBody))

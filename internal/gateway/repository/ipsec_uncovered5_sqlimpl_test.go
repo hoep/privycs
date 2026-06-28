@@ -857,14 +857,33 @@ func TestIPSecSQL_SetInterfaceCA(t *testing.T) {
 }
 
 func TestIPSecSQL_InsertControlEvent(t *testing.T) {
+	// success "start" -> event_type interface_started, nil error_message, ip host
+	// only (port stripped). event_details (jsonb) is opaque here.
 	db, mock := newIPSecMock(t)
 	defer func() { _ = db.Close() }()
 	mock.ExpectExec(`INSERT INTO ipsec_control_events`).
-		WithArgs("agent-1", "ipsec0", "start", true, "ok", "ua", "1.2.3.4").
+		WithArgs("agent-1", "interface_started", sqlmock.AnyArg(), nil, "1.2.3.4").
 		WillReturnResult(sqlmock.NewResult(0, 1))
-	err := NewIPSecSQL(db).InsertControlEvent(context.Background(), "agent-1", "ipsec0", "start", true, "ok", "ua", "1.2.3.4")
+	err := NewIPSecSQL(db).InsertControlEvent(context.Background(), "agent-1", "ipsec0", "start", true, "ok", "ua", "1.2.3.4:55")
 	if err != nil {
 		t.Fatalf("InsertControlEvent: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}
+
+func TestIPSecSQL_InsertControlEvent_FailureAndMapping(t *testing.T) {
+	// failure "delete" -> event_type interface_deleted, error_message = details,
+	// IPv6 host extracted from "[::1]:9".
+	db, mock := newIPSecMock(t)
+	defer func() { _ = db.Close() }()
+	mock.ExpectExec(`INSERT INTO ipsec_control_events`).
+		WithArgs("a2", "interface_deleted", sqlmock.AnyArg(), "boom", "::1").
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	err := NewIPSecSQL(db).InsertControlEvent(context.Background(), "a2", "ipsec1", "delete", false, "boom", "ua", "[::1]:9")
+	if err != nil {
+		t.Fatalf("InsertControlEvent failure path: %v", err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations: %v", err)
