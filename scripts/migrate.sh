@@ -4,6 +4,23 @@
 # golang-migrate CLI integration for native PostgreSQL deployments
 # Version: 1.0.0
 # ULTRATHINK Compliance: Enterprise-grade migration management
+#
+# ----------------------------------------------------------------------------
+# MIGRATION DISCIPLINE (read before adding any schema change) -- see also
+# docs/migrations.md:
+#
+#   * EVERY DB schema change = a NEW incremental migration created with
+#     `./scripts/migrate.sh create <name>` (produces a timestamped
+#     <ts>_<name>.up.sql + .down.sql). Both up and down MUST be filled in.
+#   * The baseline `migrations/000_baseline_*.up.sql` (golang-migrate version 0)
+#     is FROZEN. Do NOT edit or regenerate it casually -- it is the fresh-install
+#     schema and is recorded as version 0 via `migrate force 0`.
+#   * Fresh installs (install.sh): apply schema.sql (= baseline) -> `force 0`
+#     -> `up`. Updates (update.sh): `up` (force 0 first if version is unset).
+#   * Re-baselining (squashing the timestamped migrations back into a new
+#     baseline) is a RARE, deliberate act that requires a one-time `force 0`
+#     catch-up for every already-installed box. Coordinate it explicitly.
+# ----------------------------------------------------------------------------
 
 set -euo pipefail
 

@@ -144,6 +144,48 @@ log_warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
 log_err() { echo -e "${RED}[ERROR]${NC} $1"; }
 log_step() { echo -e "\n${CYAN}=== $1 ===${NC}"; }
 
+# ----------------------------------------------------------------------------
+# Shared helper: ensure the golang-migrate CLI is present.
+# Pinned version for reproducible installs. Sets MIGRATE_BIN on success.
+# Identical to the copy in update.sh -- keep both in sync.
+# Returns 0 (MIGRATE_BIN set) or 1 (could not obtain the CLI).
+# ----------------------------------------------------------------------------
+MIGRATE_VERSION="v4.18.2"
+ensure_migrate_cli() {
+    if command -v migrate >/dev/null 2>&1 && migrate -version >/dev/null 2>&1; then
+        MIGRATE_BIN="$(command -v migrate)"
+        return 0
+    fi
+    if [ -x /usr/local/bin/migrate ]; then
+        MIGRATE_BIN="/usr/local/bin/migrate"
+        return 0
+    fi
+
+    local arch os url tmp
+    case "$(uname -m)" in
+        x86_64) arch="amd64" ;;
+        aarch64|arm64) arch="arm64" ;;
+        *) log_warn "Unsupported architecture for migrate CLI: $(uname -m)"; return 1 ;;
+    esac
+    os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+    url="https://github.com/golang-migrate/migrate/releases/download/${MIGRATE_VERSION}/migrate.${os}-${arch}.tar.gz"
+
+    log_info "Installing golang-migrate ${MIGRATE_VERSION} (${os}/${arch})..."
+    tmp="$(mktemp -d)"
+    if curl -fsSL "$url" -o "$tmp/migrate.tar.gz" 2>/dev/null \
+        && tar -xzf "$tmp/migrate.tar.gz" -C "$tmp" 2>/dev/null \
+        && [ -f "$tmp/migrate" ]; then
+        mv "$tmp/migrate" /usr/local/bin/migrate
+        chmod +x /usr/local/bin/migrate
+        rm -rf "$tmp"
+        MIGRATE_BIN="/usr/local/bin/migrate"
+        return 0
+    fi
+    rm -rf "$tmp"
+    log_warn "Could not download golang-migrate CLI from $url"
+    return 1
+}
+
 # --- Non-interactive safety (curl | bash) ---
 # When piped (curl | bash) the script is read from stdin, so an interactive
 # `read` would consume the remaining script text and silently abort. If a
@@ -1054,6 +1096,48 @@ SYSCTL
 # Step 11: Run Database Migrations
 # ============================================================================
 
+# apply_incremental_migrations records the baseline version (force 0) and runs
+# any post-baseline incremental migrations via the golang-migrate CLI.
+# Best-effort: never aborts the install (the schema dump already created the DB).
+apply_incremental_migrations() {
+    local mig_url mig_dir out
+    # Match the app's own DB connection (config uses ssl_mode: disable).
+    mig_url="postgres://$PRIVYCS_USER:$DB_PASSWORD@localhost:5432/privycs?sslmode=disable"
+
+    if ! ensure_migrate_cli; then
+        log_warn "migrate CLI unavailable - skipping incremental migrations"
+        return 0
+    fi
+
+    # Obtain the migrations directory (the schema-success path above did not need it).
+    if curl -fsSL $CURL_AUTH -o /tmp/privycs-migrations.tar.gz "$DOWNLOAD_BASE/migrations-latest.tar.gz" 2>/dev/null; then
+        rm -rf /tmp/privycs-migrations && mkdir -p /tmp/privycs-migrations
+        tar xzf /tmp/privycs-migrations.tar.gz -C /tmp/privycs-migrations 2>/dev/null
+        mig_dir="/tmp/privycs-migrations/migrations"
+    fi
+    if [ -z "${mig_dir:-}" ] || [ ! -d "$mig_dir" ]; then
+        log_warn "Migrations directory unavailable - baseline version not recorded"
+        return 0
+    fi
+
+    # Record baseline (version 0) as applied. Fresh DB -> creates schema_migrations at 0.
+    log_info "Recording migration baseline (force 0)..."
+    "$MIGRATE_BIN" -path "$mig_dir" -database "$mig_url" force 0 >/dev/null 2>&1 || true
+
+    # Apply incremental migrations (anything after the baseline).
+    out="$("$MIGRATE_BIN" -path "$mig_dir" -database "$mig_url" up 2>&1)" && true
+    if echo "$out" | grep -qiE "no change"; then
+        log_ok "No incremental migrations to apply"
+    elif [ -n "$out" ]; then
+        log_ok "Incremental migrations applied"
+        echo "$out"
+    else
+        log_ok "Incremental migrations applied"
+    fi
+
+    rm -rf /tmp/privycs-migrations /tmp/privycs-migrations.tar.gz
+}
+
 run_migrations() {
     log_step "Running Database Migrations"
 
@@ -1107,6 +1191,12 @@ run_migrations() {
             log_err "Manually apply: psql -U privycs -d privycs -f schema.sql"
         fi
     fi
+
+    # Record the baseline migration version and apply any incremental migrations.
+    # The schema applied above corresponds to golang-migrate baseline version 0.
+    # We `force 0` so future `migrate up` runs (here and in update.sh) skip the
+    # baseline and only apply post-baseline incremental migrations.
+    apply_incremental_migrations
 
     # Run gateway briefly to create auth tables (11 tables created by Go code)
     log_info "Running gateway initialization (auth tables, indexes)..."

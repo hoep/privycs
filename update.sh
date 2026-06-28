@@ -73,6 +73,132 @@ log_warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
 log_err() { echo -e "${RED}[ERROR]${NC} $1"; }
 log_step() { echo -e "\n${CYAN}=== $1 ===${NC}"; }
 
+# ----------------------------------------------------------------------------
+# Shared helper: ensure the golang-migrate CLI is present.
+# Pinned version for reproducible upgrades. Sets MIGRATE_BIN on success.
+# Identical to the copy in install.sh -- keep both in sync.
+# Returns 0 (MIGRATE_BIN set) or 1 (could not obtain the CLI).
+# ----------------------------------------------------------------------------
+MIGRATE_VERSION="v4.18.2"
+ensure_migrate_cli() {
+    if command -v migrate >/dev/null 2>&1 && migrate -version >/dev/null 2>&1; then
+        MIGRATE_BIN="$(command -v migrate)"
+        return 0
+    fi
+    if [ -x /usr/local/bin/migrate ]; then
+        MIGRATE_BIN="/usr/local/bin/migrate"
+        return 0
+    fi
+
+    local arch os url tmp
+    case "$(uname -m)" in
+        x86_64) arch="amd64" ;;
+        aarch64|arm64) arch="arm64" ;;
+        *) log_warn "Unsupported architecture for migrate CLI: $(uname -m)"; return 1 ;;
+    esac
+    os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+    url="https://github.com/golang-migrate/migrate/releases/download/${MIGRATE_VERSION}/migrate.${os}-${arch}.tar.gz"
+
+    log_info "Installing golang-migrate ${MIGRATE_VERSION} (${os}/${arch})..."
+    tmp="$(mktemp -d)"
+    if curl -fsSL "$url" -o "$tmp/migrate.tar.gz" 2>/dev/null \
+        && tar -xzf "$tmp/migrate.tar.gz" -C "$tmp" 2>/dev/null \
+        && [ -f "$tmp/migrate" ]; then
+        mv "$tmp/migrate" /usr/local/bin/migrate
+        chmod +x /usr/local/bin/migrate
+        rm -rf "$tmp"
+        MIGRATE_BIN="/usr/local/bin/migrate"
+        return 0
+    fi
+    rm -rf "$tmp"
+    log_warn "Could not download golang-migrate CLI from $url"
+    return 1
+}
+
+# run_db_migrations applies any post-baseline incremental migrations to the
+# box's existing database via the golang-migrate CLI. It is intentionally
+# defensive: it never runs `down`, never drops, and never aborts the update.
+#
+# Existing-box safety -- schema_migrations state on already-installed boxes is
+# unknown. Three cases are handled:
+#   * version UNSET (no schema_migrations table/row): the box was provisioned
+#     from schema.sql == baseline, so we `force 0` to record the baseline, then
+#     `up`. Without this, a naive `up` would try to re-apply the baseline dump
+#     and fail (the baseline is a pg_dump with psql meta-commands).
+#   * version 0: already on the recorded baseline -> just `up`.
+#   * legacy numeric version (e.g. 125 from the old historical sequence): only
+#     migrations with a higher version (timestamped incrementals) are applied;
+#     the baseline (0) is skipped. -> just `up`.
+run_db_migrations() {
+    local cfg="$PRIVYCS_HOME/config/privycs.json"
+    if [ ! -f "$cfg" ]; then
+        log_warn "DB config not found ($cfg) - skipping migrations"
+        return 0
+    fi
+
+    local dbh dbp dbn dbu dbpass dbssl
+    dbh=$(grep -o '"host":[[:space:]]*"[^"]*"' "$cfg" | head -1 | cut -d'"' -f4)
+    dbp=$(grep -o '"port":[[:space:]]*[0-9]*' "$cfg" | head -1 | grep -o '[0-9]*')
+    dbn=$(grep -o '"name":[[:space:]]*"[^"]*"' "$cfg" | head -1 | cut -d'"' -f4)
+    dbu=$(grep -o '"username":[[:space:]]*"[^"]*"' "$cfg" | head -1 | cut -d'"' -f4)
+    dbpass=$(grep -o '"password":[[:space:]]*"[^"]*"' "$cfg" | head -1 | cut -d'"' -f4)
+    dbssl=$(grep -o '"ssl_mode":[[:space:]]*"[^"]*"' "$cfg" | head -1 | cut -d'"' -f4)
+    [ -n "$dbh" ] || dbh="localhost"
+    [ -n "$dbp" ] || dbp="5432"
+    [ -n "$dbssl" ] || dbssl="disable"
+    if [ -z "$dbn" ] || [ -z "$dbu" ]; then
+        log_warn "Could not read DB name/user from config - skipping migrations"
+        return 0
+    fi
+    local url="postgres://${dbu}:${dbpass}@${dbh}:${dbp}/${dbn}?sslmode=${dbssl}"
+
+    if ! ensure_migrate_cli; then
+        log_warn "migrate CLI unavailable - skipping migrations (schema not upgraded)"
+        return 0
+    fi
+
+    # Download + extract the migrations bundle (update.sh did not fetch it before).
+    if ! curl -fsSL $CURL_AUTH -o /tmp/privycs-migrations.tar.gz "$DOWNLOAD_BASE/migrations-latest.tar.gz" 2>/dev/null; then
+        log_warn "Could not download migrations bundle - skipping migrations"
+        return 0
+    fi
+    rm -rf /tmp/privycs-migrations && mkdir -p /tmp/privycs-migrations
+    tar xzf /tmp/privycs-migrations.tar.gz -C /tmp/privycs-migrations 2>/dev/null
+    local mdir="/tmp/privycs-migrations/migrations"
+    if [ ! -d "$mdir" ]; then
+        log_warn "Migrations directory missing in bundle - skipping migrations"
+        rm -rf /tmp/privycs-migrations /tmp/privycs-migrations.tar.gz
+        return 0
+    fi
+
+    # Probe the recorded version; if unset, record the baseline first.
+    local verout vrc
+    verout="$("$MIGRATE_BIN" -path "$mdir" -database "$url" version 2>&1)"; vrc=$?
+    if [ $vrc -ne 0 ] || echo "$verout" | grep -qiE "no migration|does not exist"; then
+        log_info "No migration version recorded - registering baseline (force 0)"
+        "$MIGRATE_BIN" -path "$mdir" -database "$url" force 0 >/dev/null 2>&1 || true
+    else
+        log_info "Current migration version: $verout"
+    fi
+
+    # Apply pending migrations. Treat "no change" as success.
+    local out rc
+    out="$("$MIGRATE_BIN" -path "$mdir" -database "$url" up 2>&1)"; rc=$?
+    if echo "$out" | grep -qiE "no change"; then
+        log_ok "Database already up to date (no change)"
+    elif [ $rc -eq 0 ]; then
+        log_ok "Database migrations applied"
+        [ -n "$out" ] && echo "$out"
+    else
+        log_err "Database migration FAILED - schema may be out of date:"
+        echo "$out"
+        log_err "Resolve and re-run, or apply manually with scripts/migrate.sh up"
+    fi
+
+    rm -rf /tmp/privycs-migrations /tmp/privycs-migrations.tar.gz
+    return 0
+}
+
 # verify_checksum downloads .sha256 sidecar and verifies binary integrity.
 # Usage: verify_checksum <binary_file> <download_url>
 # Returns 0 on success (or if no checksum available), 1 on mismatch.
@@ -315,9 +441,9 @@ fi
 # --- Database migrations ---
 log_step "Checking Database Migrations"
 
-log_info "Running gateway initialization (applies any new migrations)..."
-cd "$PRIVYCS_HOME/bin"
-sudo -u privycs timeout 20 ./gateway 2>&1 | grep -iE "migration|table|success|ready" | head -5 || true
+# Apply real incremental schema migrations via golang-migrate (set -e safe:
+# the function handles its own errors and always returns 0).
+run_db_migrations
 log_ok "Migration check complete"
 
 # --- Ensure dependencies ---
