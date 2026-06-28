@@ -4,7 +4,17 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.4.60 (2026-06-28) -- Current Release
+## v0.9.4.61 (2026-06-28) -- Current Release
+
+### Maintenance
+
+Internal code-quality and build-tooling improvements only -- no functional or
+user-facing changes since 0.9.4.60. The Go codebase is now fully clean under the
+project's linter suite, and a release-publishing script bug was fixed.
+
+---
+
+## v0.9.4.60 (2026-06-28)
 
 ### Fixes
 
