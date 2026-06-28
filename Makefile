@@ -218,19 +218,17 @@ publish-github-release: ## Download latest GitHub release assets from privycs + 
 		mkdir -p /tmp/gh-release-download-vpn; \
 		cd /tmp/gh-release-download-vpn && \
 			gh release download "$$VPN_TAG" --repo hoep/privycs-vpn \
-				--pattern 'privycs-vpn-linux-amd64' \
-				--pattern 'privycs-vpn-linux-amd64.sha256' \
-				--pattern 'privycs-vpn-linux-amd64.deb' \
-				--pattern 'privycs-vpn-linux-amd64.deb.sha256' \
-				--pattern 'privycs-vpn-darwin-amd64.zip' \
-				--pattern 'privycs-vpn-darwin-amd64.zip.sha256' \
-				--pattern 'privycs-vpn-darwin-arm64.zip' \
-				--pattern 'privycs-vpn-darwin-arm64.zip.sha256' \
-				--pattern 'privycs-vpn-windows-amd64.exe' \
-				--pattern 'privycs-vpn-windows-amd64.exe.sha256' \
-				--pattern 'privycs-vpn-windows-amd64-setup.exe' \
-				--pattern 'privycs-vpn-windows-amd64-setup.exe.sha256' \
+				--pattern 'privycs-vpn-linux-amd64-*' \
+				--pattern 'privycs-vpn-darwin-amd64-*' \
+				--pattern 'privycs-vpn-darwin-arm64-*' \
+				--pattern 'privycs-vpn-windows-amd64-*' \
 				--skip-existing; \
+		VER=$${VPN_TAG#v}; \
+		for f in /tmp/gh-release-download-vpn/*; do \
+			b=$$(basename "$$f"); \
+			stable=$$(echo "$$b" | sed "s/-$$VER//"); \
+			if [ "$$stable" != "$$b" ]; then cp -f "$$f" "/tmp/gh-release-download-vpn/$$stable"; fi; \
+		done; \
 		if [ -d /var/www/privycs/downloads ]; then \
 			sudo rm -f /var/www/privycs/downloads/privycs-vpn-linux-* 2>/dev/null; \
 			sudo rm -f /var/www/privycs/downloads/privycs-vpn-darwin-* 2>/dev/null; \
