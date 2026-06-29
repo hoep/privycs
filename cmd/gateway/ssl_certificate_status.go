@@ -14,15 +14,17 @@ func (h *SSLAPIHandler) GetCertificateStatus(w http.ResponseWriter, r *http.Requ
 	domain := vars["domain"]
 
 	helper := &SSLCertificateHelper{}
-	certPath := helper.getCertificatePath(domain)
-
-	certInfo, err := helper.parseCertificateFile(certPath)
+	// Resolve via wildcard-aware lookup: a subdomain (app.example.com) is served by the
+	// "*.example.com" cert whose certbot lineage is named "example.com", so an exact-name
+	// miss must fall back to the covering parent lineage before reporting "not found".
+	certInfo, certPath, err := helper.parseCertificateForDomain(domain)
 	if err != nil {
 		// No certificate found
 		w.Header().Set("Content-Type", "application/json")
 		h.respondJSON(w, map[string]interface{}{
 			"exists":   false,
 			"valid":    false,
+			"isValid":  false, // the frontend reads isValid; keep it consistent with `valid`
 			"expires":  nil,
 			"daysLeft": 0,
 			"issuer":   "",

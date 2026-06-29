@@ -214,3 +214,42 @@ func (h *SSLCertificateHelper) getCertificatePath(domain string) string {
 
 	return filepath.Join(config.SSL.Certbot.LiveDir, domain, "cert.pem")
 }
+
+// parseCertificateForDomain resolves the certificate that actually SERVES `domain`,
+// honoring wildcard lineages. certbot names a "*.example.com" cert by its base domain
+// "example.com", so a status request for a subdomain like "app.example.com" finds no
+// "app.example.com" lineage and would otherwise report "not found" -> the dashboard
+// renders a perfectly valid wildcard cert as "Invalid". This walks up the parent
+// domains and accepts a parent's cert ONLY if its SAN actually covers `domain`
+// (VerifyHostname does RFC-6125 wildcard matching), so an uncovered subdomain still
+// correctly reports not-found. Returns the resolved cert and the path it came from.
+func (h *SSLCertificateHelper) parseCertificateForDomain(domain string) (*x509.Certificate, string, error) {
+	// 1) exact lineage for the requested domain
+	exactPath := h.getCertificatePath(domain)
+	if certInfo, err := h.parseCertificateFile(exactPath); err == nil {
+		return certInfo, exactPath, nil
+	}
+
+	// 2) walk up parent domains; accept a parent cert only if it covers `domain`
+	parent := strings.TrimPrefix(domain, "*.")
+	for {
+		idx := strings.IndexByte(parent, '.')
+		if idx < 0 {
+			break
+		}
+		parent = parent[idx+1:]
+		if !strings.Contains(parent, ".") {
+			break // stop before a TLD-only lineage (e.g. "com")
+		}
+		parentPath := h.getCertificatePath(parent)
+		if certInfo, err := h.parseCertificateFile(parentPath); err == nil {
+			if certInfo.VerifyHostname(domain) == nil {
+				return certInfo, parentPath, nil
+			}
+		}
+	}
+
+	// 3) nothing covers it -> surface the original exact-path error
+	certInfo, err := h.parseCertificateFile(exactPath)
+	return certInfo, exactPath, err
+}
