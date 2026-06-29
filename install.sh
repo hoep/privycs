@@ -115,6 +115,9 @@ DB_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=' | head -c 24)
 JWT_SECRET=$(openssl rand -base64 48 | tr -d '/+=' | head -c 64)
 # Master key is now auto-derived from /etc/machine-id (no manual config needed)
 ADMIN_PASSWORD=$(openssl rand -base64 12 | tr -d '/+=' | head -c 16)
+# Agent enrollment token: provisioned into BOTH the agent config and the DB so the
+# local agent can authenticate on first start (and self-heal if its JWT is ever lost).
+ENROLL_TOKEN=$(openssl rand -hex 32)
 
 # Agent-update Ed25519 signing keypair. The gateway uses this to sign the
 # agent binary it publishes to the fleet; every deployed agent pins the
@@ -206,6 +209,24 @@ check_root() {
     if [ "$EUID" -ne 0 ]; then
         log_err "This script must be run as root (use sudo)"
         exit 1
+    fi
+}
+
+# ensure_dns guarantees name resolution works BEFORE any download. A box whose only
+# resolver was the local dnsmasq/CoreDNS (e.g. right after `uninstall.sh --purge-packages`)
+# is left with /etc/resolv.conf pointing at a dead 127.0.0.1, so every curl/apt then fails
+# silently ("failed silent"). Fall back to public resolvers so the install can proceed.
+ensure_dns() {
+    if getent hosts www.privycs.com >/dev/null 2>&1; then
+        return 0
+    fi
+    log_warn "DNS resolution is broken (no working resolver) -- setting public fallback (1.1.1.1 / 8.8.8.8)"
+    rm -f /etc/resolv.conf
+    printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf
+    if getent hosts www.privycs.com >/dev/null 2>&1; then
+        log_ok "DNS restored via public fallback resolvers"
+    else
+        log_warn "DNS still failing after fallback -- downloads may not work (check network)"
     fi
 }
 
@@ -680,6 +701,7 @@ create_config() {
 {
     "agent": {
         "api_port": 8080,
+        "enrollment_token": "$ENROLL_TOKEN",
         "gateway_url": "wss://$PRIVYCS_FQDN/ws/agent",
         "location": "$(hostname)",
         "metrics_collection_interval": "5s",
@@ -1216,6 +1238,33 @@ run_migrations() {
         log_info "Seed data applied"
     fi
 
+    # Provision a matching agent enrollment token in the DB so the LOCAL agent can
+    # authenticate. The same token is written into the agent config (agent.enrollment_token)
+    # at config-write time; on first start the agent enrolls, the gateway issues a per-agent
+    # JWT, and the agent comes online. Without this the agent has NO credential and fails auth
+    # on every fresh install. Long-lived + multi-use so the agent self-heals if its JWT is lost.
+    if sudo -u postgres psql -d privycs -c "INSERT INTO agent_enrollment_tokens (token, label, location, expires_at, max_uses, use_count, is_revoked) VALUES ('$ENROLL_TOKEN', 'auto-local-agent', '$(hostname)', now() + interval '365 days', 1000, 0, false) ON CONFLICT (token) DO NOTHING;" >/dev/null 2>&1; then
+        log_ok "Agent enrollment token provisioned"
+    else
+        log_warn "Could not provision agent enrollment token (agent may need manual enrollment)"
+    fi
+
+    # Grant the app DB user (privycs) access to ALL schema objects. schema.sql is applied
+    # as the postgres superuser, so objects it creates -- crucially the unified_vpn_* VIEWS
+    # -- are owned by postgres and NOT readable by privycs. Without this GRANT the gateway
+    # connects fine but every query against those views fails with
+    # "permission denied for view ...", surfacing as HTTP 500 across the VPN/connections UI.
+    # ALL TABLES includes views; ALTER DEFAULT PRIVILEGES covers anything postgres adds later.
+    sudo -u postgres psql -d privycs >/dev/null 2>&1 <<GRANTSQL
+GRANT USAGE ON SCHEMA public TO $PRIVYCS_USER;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO $PRIVYCS_USER;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO $PRIVYCS_USER;
+GRANT ALL PRIVILEGES ON ALL FUNCTIONS IN SCHEMA public TO $PRIVYCS_USER;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO $PRIVYCS_USER;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO $PRIVYCS_USER;
+GRANTSQL
+    log_ok "Granted $PRIVYCS_USER access to all schema objects (tables + views)"
+
     # Verify critical tables exist (use postgres user for reliability)
     CRITICAL_TABLES="users wireguard_interfaces wireguard_peers agent_configurations system_metrics_timeseries"
     MISSING=0
@@ -1401,6 +1450,7 @@ print_summary() {
 main() {
     check_root
     detect_os
+    ensure_dns
     collect_input
     install_dependencies
     setup_user_and_dirs
