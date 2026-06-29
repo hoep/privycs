@@ -452,14 +452,51 @@ if ! which resolvconf >/dev/null 2>&1; then
     apt-get install -y -qq openresolv 2>/dev/null || yum install -y -q openresolv 2>/dev/null || true
 fi
 
+# --- System maintenance: bring existing boxes up to the current standard ---
+log_step "System Maintenance"
+
+# Pin python3-cloudflare to 2.19.* if the apt-shipped 2.20.0 tripwire is active.
+# 2.20 force-shows a PendingDeprecationWarning on every API call (no PYTHONWARNINGS
+# can suppress it); 2.19 is API-identical and quiet. pip installs into /usr/local
+# which shadows the apt copy, so certbot renewals stop printing the banner.
+if python3 -c "import CloudFlare,sys; sys.exit(0 if CloudFlare.__version__>='2.20.0' else 1)" 2>/dev/null; then
+    log_info "Pinning python3-cloudflare to 2.19 (silences certbot 2.20 warning)..."
+    if command -v pip3 >/dev/null 2>&1 || apt-get install -y -qq python3-pip 2>/dev/null; then
+        pip3 install --break-system-packages --quiet 'cloudflare>=2.19,<2.20' 2>/dev/null \
+            || pip3 install --quiet 'cloudflare>=2.19,<2.20' 2>/dev/null || true
+    fi
+fi
+
+# Install/refresh the systemd-aware service-control wrappers under
+# $PRIVYCS_HOME/scripts (older installs predate them; the dev-tree scripts they
+# used kill PIDs and fight systemd). Same content install.sh now writes.
+mkdir -p "$PRIVYCS_HOME/scripts"
+PRIVYCS_SVC="privycs-gateway privycs-agent"
+cat > "$PRIVYCS_HOME/scripts/privycs-start.sh" <<START
+#!/bin/bash
+exec systemctl start $PRIVYCS_SVC
+START
+cat > "$PRIVYCS_HOME/scripts/privycs-stop.sh" <<STOP
+#!/bin/bash
+exec systemctl stop $PRIVYCS_SVC
+STOP
+cat > "$PRIVYCS_HOME/scripts/privycs-restart.sh" <<RESTART
+#!/bin/bash
+systemctl restart privycs-gateway && systemctl restart privycs-agent
+RESTART
+chmod +x "$PRIVYCS_HOME/scripts/"privycs-*.sh 2>/dev/null || true
+for s in start stop restart; do
+    ln -sf "$PRIVYCS_HOME/scripts/privycs-$s.sh" "/usr/local/bin/privycs-$s" 2>/dev/null || true
+done
+log_ok "System maintenance complete"
+
 # --- Start services ---
 log_step "Starting Privycs Services"
 
-# Use privycs-start.sh if available
-if [ -f "$PRIVYCS_HOME/../privycs-start.sh" ]; then
-    bash "$PRIVYCS_HOME/../privycs-start.sh" 2>/dev/null || true
-elif [ -f "/home/privycs/projects/privycs/privycs-start.sh" ]; then
-    bash /home/privycs/projects/privycs/privycs-start.sh 2>/dev/null || true
+# Prefer the installed systemd-aware wrapper; fall back to direct systemctl.
+# (Older dev-tree paths are gone on a real /opt install.)
+if [ -x "$PRIVYCS_HOME/scripts/privycs-start.sh" ]; then
+    bash "$PRIVYCS_HOME/scripts/privycs-start.sh" 2>/dev/null || true
 else
     systemctl start privycs-gateway 2>/dev/null || true
     sleep 3
