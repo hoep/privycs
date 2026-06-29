@@ -1306,6 +1306,12 @@ CF_INI
         chmod 0600 /etc/letsencrypt/cloudflare.ini
 
         log_info "Requesting SSL certificate via Cloudflare DNS challenge..."
+        # Silence the cosmetic PendingDeprecationWarning emitted by the apt-shipped
+        # python3-cloudflare 2.20.0 "tripwire" release (warns about a future 3.x
+        # break). The distro only ships 2.20 — pinning to 2.19 would fight apt — and
+        # the warning does not affect certbot's DNS-01 challenge. Scope it to this
+        # one invocation so genuine warnings elsewhere are unaffected.
+        PYTHONWARNINGS="ignore::PendingDeprecationWarning" \
         certbot certonly --dns-cloudflare \
             --dns-cloudflare-credentials /etc/letsencrypt/cloudflare.ini \
             -d "$PRIVYCS_FQDN" \
