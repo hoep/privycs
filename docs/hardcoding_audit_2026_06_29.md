@@ -25,28 +25,28 @@ Status legend: `[ ]` open · `[x]` fixed+verified.
 - **Test:** with `PRIVYCS_BASE_PATH` unset, assert the generated crontab line + logrotate path + SSL script path resolve to the install root, not `/home/privycs/...`.
 
 ### H3 — deployment-specific subnets hardcoded in a live code path
-- [ ] `cmd/agent/overlay_endpoint_routes.go:297` — `dnsNetworks = []string{"10.100.10.0/24","10.100.11.0/24"}` fallback for `ensureDNSRoutes` when `agent.GetDNSNetworks()` is empty.
+- [x] `cmd/agent/overlay_endpoint_routes.go:297` — `dnsNetworks = []string{"10.100.10.0/24","10.100.11.0/24"}` fallback for `ensureDNSRoutes` when `agent.GetDNSNetworks()` is empty.
 - **Impact:** on any deployment whose DNS lives elsewhere, this installs wrong namespace routes.
 - **Fix:** fail-closed (log + skip) when DNS networks aren't supplied, or derive from the agent's own interface subnets — never embed the dev site's `10.100.10/11`.
 - **Test:** with empty `GetDNSNetworks()`, assert no `10.100.10/11` routes are added.
 
 ### H4 — environment detection keyed to a specific dev box
-- [ ] `cmd/gateway/config.go:51` — `if hostname == "privycs-dev" { return "production" }`.
-- [ ] `cmd/gateway/config.go:45` — `os.Stat("/etc/nginx/sites-available/privycs.com")` probe to detect production.
+- [x] `cmd/gateway/config.go:51` — `if hostname == "privycs-dev" { return "production" }`.
+- [x] `cmd/gateway/config.go:45` — `os.Stat("/etc/nginx/sites-available/privycs.com")` probe to detect production.
 - **Impact:** "production" detection only fires on the dev box / a privycs.com nginx layout.
 - **Fix:** drive environment from a config field / `PRIVYCS_ENV` env var, not a literal hostname or brand-domain path probe.
 - **Test:** set `PRIVYCS_ENV=production` on a box not named privycs-dev; assert production mode.
 
 ### H5 — gateway's own metrics payload carries dev identifiers
-- [ ] `cmd/gateway/browser_client.go:243` — `"location": "privycs-dev"`.
-- [ ] `cmd/gateway/browser_client.go:270` — `"location": "privycs-dev"`, `"agent_id": "privycs-server"`.
+- [x] `cmd/gateway/browser_client.go:243` — `"location": "privycs-dev"`.
+- [x] `cmd/gateway/browser_client.go:270` — `"location": "privycs-dev"`, `"agent_id": "privycs-server"`.
 - **Fix:** derive `location`/`agent_id` from `os.Hostname()` / config.
 - **Test:** assert the emitted payload uses the real hostname.
 
 ### H6 — install root disagreement between code halves
-- [ ] `cmd/gateway/enrollment_install_script.go:17` — `INSTALL_DIR="/opt/privycs"`.
-- [ ] `cmd/gateway/connect_install_api.go:160` — `/opt/privycs/bin/connect-releases`.
-- [ ] `cmd/agent/config_loader.go:135` — `/opt/privycs/config/privycs.json`.
+- [x] `cmd/gateway/enrollment_install_script.go:17` — `INSTALL_DIR="/opt/privycs"`.
+- [x] `cmd/gateway/connect_install_api.go:160` — `/opt/privycs/bin/connect-releases`.
+- [x] `cmd/agent/config_loader.go:135` — `/opt/privycs/config/privycs.json`.
 - **Impact:** these assume `/opt/privycs` while gateway code (H2) assumes `/home/privycs/projects/privycs` — the two halves disagree on where the product lives.
 - **Fix:** one canonical install-root constant/env shared by enrollment, connect, config-loader, and the H2 paths.
 - **Test:** all path-deriving sites resolve from the same base.

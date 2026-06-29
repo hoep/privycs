@@ -57,19 +57,19 @@ func privycsBasePath() string {
 
 // detectEnvironment determines if we're running in production or development
 func detectEnvironment(jsonConfig map[string]interface{}) string {
-	// Check if environment is explicitly set
+	// Explicit config wins.
 	if env, ok := jsonConfig["environment"].(string); ok && env != "auto-detect" {
 		return env
 	}
 
-	// Auto-detect based on file existence and hostname
-	if _, err := os.Stat("/etc/nginx/sites-available/privycs.com"); err == nil {
-		return "production"
+	// Deployment-agnostic override.
+	if env := os.Getenv("PRIVYCS_ENV"); env != "" {
+		return env
 	}
 
-	// Check hostname
-	hostname, _ := os.Hostname()
-	if hostname == "privycs-dev" {
+	// Heuristic last resort: a real systemd install ships the gateway unit. No
+	// brand-domain probe, no specific dev-box hostname.
+	if _, err := os.Stat("/etc/systemd/system/privycs-gateway.service"); err == nil {
 		return "production"
 	}
 

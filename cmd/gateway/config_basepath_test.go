@@ -30,3 +30,19 @@ func TestPrivycsBasePath(t *testing.T) {
 		t.Fatal("privycsBasePath returned empty")
 	}
 }
+
+// TestDetectEnvironmentEnvVar verifies env detection is deployment-agnostic:
+// explicit config wins, then PRIVYCS_ENV — no dev-box hostname/brand-domain probe.
+func TestDetectEnvironmentEnvVar(t *testing.T) {
+	if got := detectEnvironment(map[string]interface{}{"environment": "staging"}); got != "staging" {
+		t.Fatalf("config override: got %q want staging", got)
+	}
+	t.Setenv("PRIVYCS_ENV", "production")
+	if got := detectEnvironment(map[string]interface{}{}); got != "production" {
+		t.Fatalf("env override: got %q want production", got)
+	}
+	t.Setenv("PRIVYCS_ENV", "development")
+	if got := detectEnvironment(map[string]interface{}{}); got != "development" {
+		t.Fatalf("env override dev: got %q want development", got)
+	}
+}

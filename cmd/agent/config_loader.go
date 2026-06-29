@@ -134,6 +134,12 @@ func getConfigPath() string {
 		"/etc/privycs/privycs.json",
 		"/opt/privycs/config/privycs.json",
 	}
+	// Prefer the install root derived from the running binary (<base>/bin/agent ->
+	// <base>/config/privycs.json) so a non-/opt install is found without env vars.
+	if exe, err := os.Executable(); err == nil {
+		derived := filepath.Join(filepath.Dir(filepath.Dir(exe)), "config", "privycs.json")
+		candidates = append([]string{derived}, candidates...)
+	}
 
 	for _, candidate := range candidates {
 		if _, err := os.Stat(candidate); err == nil {

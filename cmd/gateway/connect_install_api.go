@@ -155,8 +155,9 @@ func (g *Gateway) getConnectReleasesDir() string {
 		}
 	}
 
-	// Fallback: check common paths
+	// Fallback: check common paths (derived install root first, then conventions)
 	paths := []string{
+		filepath.Join(privycsBasePath(), "bin", "connect-releases"),
 		"/opt/privycs/bin/connect-releases",
 		"/usr/local/bin/connect-releases",
 		"bin/connect-releases",

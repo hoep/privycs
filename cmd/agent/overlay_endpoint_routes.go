@@ -293,8 +293,11 @@ func (m *OverlayStartupManager) ensureDNSRoutes(namespace, vethHostIPNoMask stri
 		dnsNetworks = m.agent.GetDNSNetworks()
 	}
 	if len(dnsNetworks) == 0 {
-		// Default DNS networks - these are the standard Privycs DNS server networks
-		dnsNetworks = []string{"10.100.10.0/24", "10.100.11.0/24"}
+		// Fail closed: the gateway has not supplied DNS networks for this agent.
+		// Baking in a specific deployment's subnets (the dev site's 10.100.10/11)
+		// would install wrong namespace routes on any other deployment, so skip.
+		logger.Warning("ensureDNSRoutes: no DNS networks provided by gateway for namespace %s; skipping DNS route setup", namespace)
+		return
 	}
 
 	for _, dnsNetwork := range dnsNetworks {

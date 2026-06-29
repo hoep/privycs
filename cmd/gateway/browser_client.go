@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"os"
 	"sync"
 	"time"
 
@@ -238,9 +239,10 @@ func (c *BrowserClient) sendGatewaySystemMetrics() {
 	// Get Gateway's current system metrics
 	systemMetrics := c.gateway.systemMetricsChecker.GetCurrentMetrics()
 	if systemMetrics != nil {
+		agentID, location := c.gatewayIdentity()
 		metricsMsg := map[string]interface{}{
-			"agent_id":        "privycs-server",
-			"location":        "privycs-dev",
+			"agent_id":        agentID,
+			"location":        location,
 			"timestamp":       time.Now(),
 			"metric_type":     "system",
 			"metric_category": "system_metrics",
@@ -248,6 +250,19 @@ func (c *BrowserClient) sendGatewaySystemMetrics() {
 		}
 		c.sendMessage("metrics", metricsMsg)
 	}
+}
+
+// gatewayIdentity returns the gateway host's own metrics identity — the system
+// agent id and hostname — derived dynamically instead of hardcoded dev values.
+func (c *BrowserClient) gatewayIdentity() (agentID, location string) {
+	location, _ = os.Hostname()
+	agentID = location
+	if c.gateway != nil && c.gateway.systemAgentManager != nil {
+		if id := c.gateway.systemAgentManager.GetSystemAgentID(); id != "" {
+			agentID = id
+		}
+	}
+	return agentID, location
 }
 
 // sendGatewayLatencyMetrics sends Gateway's own latency metrics
@@ -265,9 +280,10 @@ func (c *BrowserClient) sendGatewayLatencyMetrics() {
 			"external_latency": latencyData,
 		}
 
+		agentID, location := c.gatewayIdentity()
 		metricsMsg := map[string]interface{}{
-			"agent_id":        "privycs-server",
-			"location":        "privycs-dev",
+			"agent_id":        agentID,
+			"location":        location,
 			"timestamp":       time.Now(),
 			"metric_type":     "system",
 			"metric_category": "system_metrics",
