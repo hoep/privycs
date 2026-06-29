@@ -403,10 +403,12 @@ func TestAuthSeeder_PrivilegedAccountsHaveNoKnownDefaultPassword(t *testing.T) {
 			t.Errorf("getDefaultPassword(%q) = %q, want empty (privileged accounts have no known default)", email, got)
 		}
 	}
-	// Dev-only accounts keep fixed local credentials.
-	for email, want := range map[string]string{"test@privycs.com": "test123", "mod@privycs.com": "mod123"} {
-		if got := s.getDefaultPassword(email); got != want {
-			t.Errorf("getDefaultPassword(%q) = %q, want %q", email, got, want)
+	// Dev-only accounts no longer ship a weak literal (test123/mod123); their
+	// password derives from PRIVYCS_DEV_PASSWORD, so with it unset there is no
+	// retrievable default for them either.
+	for _, email := range []string{"test@privycs.com", "mod@privycs.com"} {
+		if got := s.getDefaultPassword(email); got != "" {
+			t.Errorf("getDefaultPassword(%q) = %q, want empty (no weak default baked in the binary)", email, got)
 		}
 	}
 	if got := s.getDefaultPassword("unknown@privycs.com"); got != "" {

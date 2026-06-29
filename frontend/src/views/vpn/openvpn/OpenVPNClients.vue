@@ -1966,7 +1966,7 @@
                       v-model="editFormData.client_name"
                       type="text"
                       class="inp mono"
-                      placeholder="e.g., Alices-Laptop"
+                      placeholder="e.g., My-Laptop"
                     />
                   </div>
 

@@ -101,25 +101,25 @@ Status legend: `[ ]` open · `[x]` fixed+verified.
 ## LOW — hygiene (strict no-personal-data rule; cosmetic)
 
 ### L1 — personal/customer/site names in comments
-- [ ] `cmd/gateway/ipsec_rename_cert_reissue.go:13-14` — `"Alice Laptop Acme"` / `"alice-laptop-acme@..."`.
-- [ ] `cmd/agent/ipsec_commands.go:535` — `edge2`.
-- [ ] `cmd/agent/websocket_agent_overlay_client_routing.go:993,995,1115,1124,1171,1173` — `edge2` / `privycs-dev`.
-- [ ] `cmd/agent/websocket_agent_domain_routing.go:2282` — `Homesite`.
-- [ ] `cmd/gateway/peer_status_manager.go:645` — `AT-PH-HOME`.
-- [ ] `cmd/gateway/web_pki_trust_packages.go:50` — `branchsite.vpn` / `Branchsite`.
-- [ ] `cmd/gateway/ipsec_interfaces_api.go:1966` — `homesite.vpn` / `cabinsite` / `Hetzner`.
+- [x] `cmd/gateway/ipsec_rename_cert_reissue.go:13-14` — `"Alice Laptop Acme"` / `"alice-laptop-acme@..."`.
+- [x] `cmd/agent/ipsec_commands.go:535` — `edge2`.
+- [x] `cmd/agent/websocket_agent_overlay_client_routing.go:993,995,1115,1124,1171,1173` — `edge2` / `privycs-dev`.
+- [x] `cmd/agent/websocket_agent_domain_routing.go:2282` — `Homesite`.
+- [x] `cmd/gateway/peer_status_manager.go:645` — `AT-PH-HOME`.
+- [x] `cmd/gateway/web_pki_trust_packages.go:50` — `branchsite.vpn` / `Branchsite`.
+- [x] `cmd/gateway/ipsec_interfaces_api.go:1966` — `homesite.vpn` / `cabinsite` / `Hetzner`.
 - **Fix:** replace with neutral placeholders (`siteA`/`siteB`, `host1`, `Example Device`).
 
 ### L2 — UI placeholders using the owner's first name
-- [ ] `frontend/src/components/vpn/ipsec/IPSecClientEditModal.vue:74` — `placeholder="e.g., Alices-iPhone"`.
-- [ ] `frontend/src/components/vpn/openvpn/OpenVPNClientEditModal.vue:77` — `"e.g., Alices-Laptop"`.
-- [ ] `frontend/src/views/vpn/openvpn/OpenVPNClients.vue:1969` — `"e.g., Alices-Laptop"`.
+- [x] `frontend/src/components/vpn/ipsec/IPSecClientEditModal.vue:74` — `placeholder="e.g., Alices-iPhone"`.
+- [x] `frontend/src/components/vpn/openvpn/OpenVPNClientEditModal.vue:77` — `"e.g., Alices-Laptop"`.
+- [x] `frontend/src/views/vpn/openvpn/OpenVPNClients.vue:1969` — `"e.g., Alices-Laptop"`.
 - **Fix:** `"e.g., My-Laptop"` / `"e.g., My-iPhone"`.
 
 ### L3 — dev/test credential constants in the prod binary
-- [ ] `cmd/gateway/auth_seeder.go:148,157` — `password: "test123"` / `"mod123"` in `SeedDevelopmentUsers()` (no caller).
-- [ ] `cmd/gateway/auth_seeder.go:238,240` — `getDefaultPassword` returns `"test123"`/`"mod123"`.
-- [ ] `cmd/gateway/auth_seeder.go:258` — `Password: "admin123"` in `CreateTestSession()` (reached only via `CreateTestAdminSession`, no callers — dead code).
+- [x] `cmd/gateway/auth_seeder.go:148,157` — `password: "test123"` / `"mod123"` in `SeedDevelopmentUsers()` (no caller).
+- [x] `cmd/gateway/auth_seeder.go:238,240` — `getDefaultPassword` returns `"test123"`/`"mod123"`.
+- [x] `cmd/gateway/auth_seeder.go:258` — `Password: "admin123"` in `CreateTestSession()` (reached only via `CreateTestAdminSession`, no callers — dead code).
 - **Impact:** not wired into any production path, but the literals ship in the prod binary.
 - **Fix:** build-tag-gate (`//go:build dev`) or delete the dead test-session path; move dev seeding behind `PRIVYCS_ENV=dev`.
 - **Test:** prod build contains no `test123`/`admin123`; dev seeding still works under the gate.

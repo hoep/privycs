@@ -10,8 +10,8 @@ import (
 )
 
 // deriveIPSecRemoteIDFromConnectionName converts a human-friendly connection
-// name (e.g. "Alice Laptop Acme") into the remote_id slug form used by
-// autoIssueClientCert (e.g. "alice-laptop-acme@<localID>"). Spaces are
+// name (e.g. "Example Device") into the remote_id slug form used by
+// autoIssueClientCert (e.g. "example-device@<localID>"). Spaces are
 // replaced with hyphens and the whole string is lower-cased; non-ASCII
 // alphanumerics are passed through unchanged because strongSwan tolerates
 // them inside identities.

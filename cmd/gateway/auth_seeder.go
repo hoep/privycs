@@ -4,10 +4,16 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"os"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
+
+// devSeedPassword is the password for development-only seeded accounts. It comes
+// from PRIVYCS_DEV_PASSWORD (empty -> those accounts are effectively disabled);
+// no weak literal (test123/admin123) ships in the production binary.
+func devSeedPassword() string { return os.Getenv("PRIVYCS_DEV_PASSWORD") }
 
 // AuthSeeder handles database seeding for authentication system
 type AuthSeeder struct {
@@ -145,7 +151,7 @@ func (s *AuthSeeder) SeedDevelopmentUsers() error {
 		{
 			id:        "testuser",
 			email:     "test@privycs.com",
-			password:  "test123",
+			password:  devSeedPassword(),
 			role:      "user",
 			firstName: "Test",
 			lastName:  "User",
@@ -154,7 +160,7 @@ func (s *AuthSeeder) SeedDevelopmentUsers() error {
 		{
 			id:        "moderator",
 			email:     "mod@privycs.com",
-			password:  "mod123",
+			password:  devSeedPassword(),
 			role:      "moderator",
 			firstName: "Moderator",
 			lastName:  "User",
@@ -235,9 +241,9 @@ func (s *AuthSeeder) getDefaultPassword(email string) string {
 	// Development-only accounts (seeded by SeedDevelopmentUsers, never on the
 	// production startup path) keep fixed dev credentials for local convenience.
 	case "test@privycs.com":
-		return "test123"
+		return devSeedPassword()
 	case "mod@privycs.com":
-		return "mod123"
+		return devSeedPassword()
 	default:
 		return ""
 	}
@@ -255,7 +261,7 @@ func (s *AuthSeeder) CreateTestSession() (*LoginResponse, error) {
 
 	testLogin := LoginRequest{
 		Email:    "admin@privycs.com",
-		Password: "admin123",
+		Password: devSeedPassword(),
 	}
 
 	loginResponse, err := s.authService.Login(context.Background(), testLogin, "127.0.0.1", "auth-seeder-test")

@@ -1963,7 +1963,7 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 		// its own full range. Previously the v6 family was always blanket
 		// ::/0, sending every IPv6 packet on the client into the tunnel
 		// regardless of the user's exclude list — the four v6 entries
-		// (Hetzner /64, Branchsite /64, cabinsite /56, Homesite
+		// (example per-site prefixes: /64, /64, /56,
 		// /56) were carried as iOS ExcludedRoutes only, but the server-side
 		// SA still advertised ::/0 so non-iOS clients tunneled them.
 		var v4Excludes, v6Excludes []string

@@ -642,7 +642,7 @@ func (psm *PeerStatusManager) writeRegularPeerStatus(update *PeerStatusUpdate) {
 	}
 
 	// CRITICAL: Use PeerID (unique) when available to avoid public key collision
-	// Same public key can exist on multiple interfaces (e.g., AT-PH-HOME on wgVPNProviders1 AND Homesite on wgRouter1)
+	// Same public key can exist on multiple interfaces (e.g., clientA on wgVPNProviders1 AND siteB on wgRouter1)
 	if update.PeerID > 0 {
 		query += ` WHERE id = $` + string(rune('0'+argIdx))
 		query += ` AND interface_id NOT IN (SELECT id FROM wireguard_interfaces WHERE interface_role = 'overlay_providers')`

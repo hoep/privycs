@@ -105,7 +105,7 @@ func generateWebCACertKeyPair() (certPEM, keyPEM string, expiresAt time.Time, er
 }
 
 // generateWebServerCert creates a wildcard TLS server certificate for a domain suffix.
-// SANs: *.suffix and suffix (e.g. *.branchsite.vpn + branchsite.vpn)
+// SANs: *.suffix and suffix (e.g. *.siteA.vpn + siteA.vpn)
 func generateWebServerCert(caCertPEM, caKeyPEM string, domainSuffix string, serial int64) (certPEM, keyPEM string, expiresAt time.Time, err error) {
 	caCert, err := parsePEMCertificate(caCertPEM)
 	if err != nil {

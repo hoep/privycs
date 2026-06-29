@@ -532,7 +532,7 @@ func (w *WebSocketAgent) ipsecStartInterfaceCommand(args map[string]interface{})
 		// --dport 53 -j DNAT --to 127.0.0.1:53 if push_dns is NOT a local IP.
 		// Necessary when the IPSec interface lives on a twin/clone agent that
 		// doesn't own the gateway's internal DNS IP (e.g. ipsShield2 on
-		// edge2 pushes 10.100.10.150, which lives on privycs-dev). Without
+		// a remote peer pushes a DNS IP that lives on the gateway host). Without
 		// this the client's DNS queries leave via eth0 toward the public
 		// internet and die on the RFC1918 destination. Installed once at
 		// interface-start (idempotent) so DNS works from the very first

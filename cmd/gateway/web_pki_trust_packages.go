@@ -47,7 +47,7 @@ func buildTrustPackageData(ca *WebCA, suffixes []string) trustPackageData {
 		derBase64 = base64.StdEncoding.EncodeToString(block.Bytes)
 	}
 
-	// PowerShell array: @("branchsite.vpn", "homesite.vpn")
+	// PowerShell array: @("siteA.vpn", "siteB.vpn")
 	quoted := make([]string, len(suffixes))
 	singleQuoted := make([]string, len(suffixes))
 	for i, s := range suffixes {

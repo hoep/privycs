@@ -2279,7 +2279,7 @@ func (w *WebSocketAgent) ensureVPNSubnetRoutesInTable100() {
 	// agent doesn't" symptom. Targeting by the /30|/31 point-to-point prefix
 	// EXCLUDES the /24 client/router interfaces (wgRouter*, wgShield*, ...), so
 	// external-router LANs are NOT pulled in (that was the regression that broke
-	// the Homesite site-to-site).
+	// a remote site-to-site).
 	p2pLinks := make(map[string]bool)
 	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
 		fields := strings.Fields(line)

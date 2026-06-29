@@ -992,7 +992,7 @@ func parsePinnedDNS(raw interface{}) []string {
 // (pinPushedDNSRoutes below) works only when the DNS IP is local to the
 // host — e.g. 10.100.10.150 IS a local IP on privycs-dev so a
 // `10.100.10.150 dev lo scope link` pin keeps DNS queries on-box. On a
-// twin-clone agent (edge2) the same IP routes via `eth0` toward
+// twin-clone agent (host-b) the same IP routes via `eth0` toward
 // the public internet, where a RFC1918 destination drops at the first
 // hop. The DNAT shortcut catches dst=<dnsIP> port 53 on PREROUTING and
 // rewrites it to 127.0.0.1:53 so the agent's local dnsmasq answers
@@ -1112,7 +1112,7 @@ func (w *WebSocketAgent) pinPushedDNSRoutes(table string, dnsIPs []string) {
 		// Walk tokens and take the value after "dev" AND "via". The next-hop
 		// (`via X.X.X.X`) is critical for the L3-routed case where the DNS
 		// server IP isn't on the same L2 segment as the local egress dev.
-		// Example on edge2: main table holds
+		// Example on the twin host: main table holds
 		//   10.100.10.0/24 via 10.100.11.254 dev eth1
 		// `ip route get 10.100.10.150` then returns
 		//   10.100.10.150 via 10.100.11.254 dev eth1 src ...
@@ -1170,7 +1170,7 @@ func (w *WebSocketAgent) pinPushedDNSRoutes(table string, dnsIPs []string) {
 		// this, the query egresses with src=<VIP-pool-IP> (e.g. 10.101.126.x)
 		// which the receiving host (privycs-dev) has no return route for —
 		// the response gets dropped. Source-NAT-rewriting on the way out
-		// makes the receiver see edge2' own interface IP, which it
+		// makes the receiver see the twin host's own interface IP, which it
 		// already knows how to route back to. Conntrack does the
 		// reverse-translation on the response. Idempotent (-C check).
 		// Scoped tightly: only traffic destined to THIS DNS IP, on the
