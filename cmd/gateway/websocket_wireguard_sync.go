@@ -185,7 +185,11 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 			interface_role = COALESCE(NULLIF(wireguard_interfaces.interface_role, ''), NULLIF(EXCLUDED.interface_role, ''), wireguard_interfaces.interface_role),
 			interface_mode = EXCLUDED.interface_mode,
 			listen_port = EXCLUDED.listen_port,
-			private_key_encrypted = EXCLUDED.private_key_encrypted,
+			-- NEVER overwrite a stored secret with an empty agent report: agents report
+			-- public state (pubkey, peers, handshakes) but do NOT send the private key back,
+			-- so EXCLUDED.private_key_encrypted is empty on every sync. Preserve the DB value
+			-- unless the agent genuinely supplied a non-empty one (mirrors public_key below).
+			private_key_encrypted = COALESCE(NULLIF(EXCLUDED.private_key_encrypted, ''), wireguard_interfaces.private_key_encrypted),
 			public_key = COALESCE(NULLIF(EXCLUDED.public_key, ''), wireguard_interfaces.public_key),
 			address = EXCLUDED.address,
 			dns = EXCLUDED.dns,
@@ -247,7 +251,10 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 			ON CONFLICT (interface_id, public_key)
 			DO UPDATE SET
 				peer_name = COALESCE(NULLIF(EXCLUDED.peer_name, ''), wireguard_peers.peer_name, ''),
-				preshared_key_encrypted = EXCLUDED.preshared_key_encrypted,
+				-- Same secret-preservation rule as the interface private key above: the agent
+				-- never reports per-peer PSKs, so EXCLUDED.preshared_key_encrypted is empty on
+				-- every sync. Keep the stored PSK unless the agent supplied a non-empty one.
+				preshared_key_encrypted = COALESCE(NULLIF(EXCLUDED.preshared_key_encrypted, ''), wireguard_peers.preshared_key_encrypted),
 				endpoint = CASE WHEN EXCLUDED.is_connected = true THEN EXCLUDED.endpoint ELSE wireguard_peers.endpoint END,
 				allowed_ips = EXCLUDED.allowed_ips,
 				persistent_keepalive = EXCLUDED.persistent_keepalive,
