@@ -694,8 +694,9 @@ func (h *WebAccessProxyHandler) buildLoginURL(redirectURL string) string {
 			GetSystemAgentPublicFQDNRow(context.Background()).Scan(&fqdn)
 	}
 
-	// Derive root domain: "vpn1.example.com" -> "privycs.com" -> "app.privycs.com"
-	appHost := "app.privycs.com"
+	// Derive root domain: "zerotrust.example.com" -> "example.com" -> "app.example.com".
+	// Fall back to this server's own hostname, never a foreign brand domain.
+	appHost := getHostname()
 	if fqdn != "" {
 		parts := strings.Split(fqdn, ".")
 		if len(parts) >= 2 {

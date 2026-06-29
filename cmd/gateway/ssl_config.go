@@ -184,7 +184,7 @@ func loadPrivycsConfig() (*PrivycsConfig, error) {
 		SystemConfig: SystemConfig{
 			Hostname:         getHostname(),
 			Domain:           getEnvOrDefault("PRIVYCS_DOMAIN", "privycs.local"),
-			ProductionDomain: getEnvOrDefault("PRIVYCS_PRODUCTION_DOMAIN", "privycs.com"),
+			ProductionDomain: getEnvOrDefault("PRIVYCS_PRODUCTION_DOMAIN", getHostname()),
 			Subdomains: SubdomainConfig{
 				App:     getEnvOrDefault("PRIVYCS_SUBDOMAIN_APP", "app"),
 				Gateway: getEnvOrDefault("PRIVYCS_SUBDOMAIN_GATEWAY", "gateway"),

@@ -72,9 +72,9 @@ Status legend: `[ ]` open · `[x]` fixed+verified.
 
 
 ### M4 — brand-domain hardcoded fallback defaults
-- [ ] `cmd/gateway/wireguard_client_config.go:341` — `serverEndpoint = "gateway.privycs.com"` last-resort fallback.
-- [ ] `cmd/gateway/web_access_proxy.go:698` — `appHost := "app.privycs.com"` login-URL fallback.
-- [ ] `cmd/gateway/oauth_api.go:543` — `defaultDomain := "privycs.com"` OAuth cookie-domain fallback (config-backed but literal default).
+- [x] `cmd/gateway/wireguard_client_config.go:341` — `serverEndpoint = "gateway.privycs.com"` last-resort fallback.
+- [x] `cmd/gateway/web_access_proxy.go:698` — `appHost := "app.privycs.com"` login-URL fallback.
+- [x] `cmd/gateway/oauth_api.go:543` — `defaultDomain := "privycs.com"` OAuth cookie-domain fallback (config-backed but literal default).
 - [ ] `frontend/src/views/settings/SSLConfiguration.vue:312` — `config.value.domain || 'privycs.com'` runtime fallback passed to the SSL API.
 - **Fix:** derive from system-agent FQDN / config; fail loudly or leave empty rather than baking a brand domain.
 - **Test:** with FQDN configured, assert it is used; with none, assert no brand default leaks.
@@ -88,12 +88,12 @@ Status legend: `[ ]` open · `[x]` fixed+verified.
 - **Test:** configure custom DNS; assert it propagates to client/dnsmasq/openvpn configs.
 
 ### M6 — single-literal deployment roots that should be env-overridable
-- [ ] `cmd/gateway/agent_self_update_service.go:88` — `const agentDownloadsDir = "/var/www/privycs/downloads"`.
+- [x] `cmd/gateway/agent_self_update_service.go:88` — `const agentDownloadsDir = "/var/www/privycs/downloads"`.
 - [ ] `/etc/privycs/signing-cert` repeated: `cmd/gateway/ipsec_mobile_profiles_api.go:1009-1011`, `gateway_backup_api.go:58`, `cmd/agent/coredns_corefile_generator.go:599`.
 - **Fix:** env-overridable base (`PRIVYCS_DOWNLOADS_DIR`) / single signing-cert base const.
 
 ### M7 — env-detection / SSL brand defaults (awareness)
-- [ ] `cmd/gateway/ssl_config.go:186-187` — `getEnvOrDefault("PRIVYCS_DOMAIN","privycs.local")` and `("PRIVYCS_PRODUCTION_DOMAIN","privycs.com")`. Env-overridable (acceptable pattern) but ships brand defaults.
+- [x] `cmd/gateway/ssl_config.go:186-187` — `getEnvOrDefault("PRIVYCS_DOMAIN","privycs.local")` and `("PRIVYCS_PRODUCTION_DOMAIN","privycs.com")`. Env-overridable (acceptable pattern) but ships brand defaults.
 - **Fix:** make defaults neutral/empty.
 
 ---

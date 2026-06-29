@@ -338,7 +338,9 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		// Fallback to request host if no agent endpoint configured
 		serverEndpoint = r.Host
 		if serverEndpoint == "" || strings.HasPrefix(serverEndpoint, "localhost") {
-			serverEndpoint = "gateway.privycs.com"
+			// Last resort: this server's own hostname, not a foreign brand domain
+			// (gateway.privycs.com would be wrong on every other deployment).
+			serverEndpoint = getHostname()
 		}
 		// Remove port from host if present
 		if colonIndex := strings.Index(serverEndpoint, ":"); colonIndex != -1 {

@@ -58,7 +58,7 @@ var gatewayBackupDirs = []string{
 	// Privycs application secrets
 	"/etc/privycs/keys",
 	"/etc/privycs/certs",
-	"/etc/privycs/signing-cert",
+	signingCertDir,
 	"/etc/privycs/web-pki",
 	"/etc/privycs/openvpn",
 	"/etc/privycs/ca",

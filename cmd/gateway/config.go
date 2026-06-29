@@ -151,6 +151,10 @@ func buildConfigFromJSON(
 	return config
 }
 
+// signingCertDir holds the agent-update / profile signing cert material under the
+// standard config dir. Single source for the gateway's signing-cert paths.
+const signingCertDir = "/etc/privycs/signing-cert"
+
 // defaultGatewayPort is the single source for the gateway's default listen port;
 // the env-overridable fallbacks (SSL proxy backend, web-access nginx) reference
 // this instead of re-literalling 8090.

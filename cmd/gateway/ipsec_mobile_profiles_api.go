@@ -1006,9 +1006,9 @@ func buildSignedMacOSMobileConfig(params services.MobileProfileParams, caCommonN
 // returned as-is — signing is a UX improvement, not a hard requirement.
 func signMobileConfig(unsignedProfile []byte) []byte {
 	// Signing certificate paths (copied from Let's Encrypt by certbot deploy hook)
-	certPath := "/etc/privycs/signing-cert/cert.pem"
-	keyPath := "/etc/privycs/signing-cert/privkey.pem"
-	chainPath := "/etc/privycs/signing-cert/chain.pem"
+	certPath := signingCertDir + "/cert.pem"
+	keyPath := signingCertDir + "/privkey.pem"
+	chainPath := signingCertDir + "/chain.pem"
 
 	// Verify cert files exist before attempting
 	for _, path := range []string{certPath, keyPath, chainPath} {

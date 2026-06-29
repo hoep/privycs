@@ -539,8 +539,9 @@ func (g *Gateway) UnlinkOAuthAccountHandler(w http.ResponseWriter, r *http.Reque
 
 // getCookieDomainFromConfig reads the domain from config/privycs.json for OAuth cookie domain
 func (g *Gateway) getCookieDomainFromConfig() string {
-	// Default fallback domain
-	defaultDomain := "privycs.com"
+	// No configured domain -> empty = host-only cookie (works on any deployment).
+	// Baking a brand domain here would set cookies for the wrong domain elsewhere.
+	defaultDomain := ""
 
 	// Read domain configuration from privycs.json
 	configData, err := os.ReadFile(privycsConfigPath())

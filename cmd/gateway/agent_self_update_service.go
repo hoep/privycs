@@ -85,7 +85,8 @@ func (g *Gateway) getLocalAgentVersion() (string, string) {
 
 // agentDownloadsDir is where the cross-built agent binaries are published
 // (privycs-agent-linux-<arch>); the gateway serves/signs the arch-matching one.
-const agentDownloadsDir = "/var/www/privycs/downloads"
+// PRIVYCS_DOWNLOADS_DIR relocates it for installs that serve downloads elsewhere.
+var agentDownloadsDir = getEnvOrDefault("PRIVYCS_DOWNLOADS_DIR", "/var/www/privycs/downloads")
 
 // normalizeGoArch maps common architecture spellings to Go's GOARCH vocabulary.
 func normalizeGoArch(a string) string {
