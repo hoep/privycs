@@ -14,12 +14,11 @@ package main
 //     role/name/active -- there is no password bind).
 //   - error paths propagate.
 //
-// SECURITY NOTE (flagged in the run summary, not masked here): the default
-// passwords ("admin123", "system_secure_password_2024", "test123", "mod123")
-// are HARDCODED WEAK CONSTANTS in auth_seeder.go. The tests below assert the
-// mitigating properties that DO hold (hashing + non-reset idempotency) and
-// additionally document the weak-constant exposure via
-// TestAuthSeeder_SECURITY_DefaultPasswordsAreWeakConstants.
+// SECURITY: the seeder no longer ships any weak default password. admin/system
+// are seeded with a cryptographically random initial password
+// (generateInitialPassword, asserted strong + non-deterministic below), and the
+// former dev-only weak constants (test123/mod123/admin123) plus their dead
+// helpers were removed.
 //
 // Column lists / bind args mirror:
 //   internal/gateway/repository/auth_sqlimpl.go  (authUserProjection)
@@ -321,41 +320,6 @@ func TestAuthSeeder_SeedDefaultUsers_AdminInsertError_Aborts(t *testing.T) {
 // SeedDevelopmentUsers -- continues past individual failures.
 // ---------------------------------------------------------------------------
 
-// TestAuthSeeder_SeedDevelopmentUsers_ContinuesOnError seeds the two dev users;
-// the first fails but the loop must continue to the second (best-effort) and
-// still return nil overall.
-func TestAuthSeeder_SeedDevelopmentUsers_ContinuesOnError(t *testing.T) {
-	t.Parallel()
-	s, mock := newAuthSeederForTest(t)
-
-	// testuser: existence check -> not found -> createNewUser insert error
-	mock.ExpectQuery(`FROM users\s+WHERE email = \$1`).
-		WithArgs("test@privycs.com").
-		WillReturnError(sql.ErrNoRows)
-	mock.ExpectExec(`INSERT INTO users`).
-		WillReturnError(errors.New("boom"))
-
-	// moderator: succeeds (proves the loop continued past the failure)
-	mock.ExpectQuery(`FROM users\s+WHERE email = \$1`).
-		WithArgs("mod@privycs.com").
-		WillReturnError(sql.ErrNoRows)
-	mock.ExpectExec(`INSERT INTO users`).
-		WithArgs("moderator", "mod@privycs.com",
-			newBcryptOfMatcher("mod123"),
-			exactRoleMatcher{"moderator"}, "Moderator", "User", true).
-		WillReturnResult(sqlmock.NewResult(1, 1))
-	mock.ExpectExec(`INSERT INTO auth_audit_log`).
-		WithArgs("moderator", "mod@privycs.com", "user_created", "127.0.0.1", "auth-seeder", true, sqlmock.AnyArg()).
-		WillReturnResult(sqlmock.NewResult(1, 1))
-
-	if err := s.SeedDevelopmentUsers(); err != nil {
-		t.Fatalf("SeedDevelopmentUsers should swallow per-user errors, got %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Error(err)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // CleanupOldAuditLogs -- audit-log retention.
 // ---------------------------------------------------------------------------
@@ -393,27 +357,9 @@ func TestAuthSeeder_CleanupOldAuditLogs_DBError(t *testing.T) {
 // getDefaultPassword returns NO retrievable default for them. The dev-only
 // accounts keep fixed local credentials -- they are never seeded on the
 // production startup path (SeedDefaultUsers seeds only admin/system).
-func TestAuthSeeder_PrivilegedAccountsHaveNoKnownDefaultPassword(t *testing.T) {
+func TestAuthSeeder_GeneratedInitialPasswordIsStrong(t *testing.T) {
 	t.Parallel()
 	s, _ := newAuthSeederForTest(t)
-
-	// Privileged accounts: no known default password.
-	for _, email := range []string{"admin@privycs.com", "system@privycs.com"} {
-		if got := s.getDefaultPassword(email); got != "" {
-			t.Errorf("getDefaultPassword(%q) = %q, want empty (privileged accounts have no known default)", email, got)
-		}
-	}
-	// Dev-only accounts no longer ship a weak literal (test123/mod123); their
-	// password derives from PRIVYCS_DEV_PASSWORD, so with it unset there is no
-	// retrievable default for them either.
-	for _, email := range []string{"test@privycs.com", "mod@privycs.com"} {
-		if got := s.getDefaultPassword(email); got != "" {
-			t.Errorf("getDefaultPassword(%q) = %q, want empty (no weak default baked in the binary)", email, got)
-		}
-	}
-	if got := s.getDefaultPassword("unknown@privycs.com"); got != "" {
-		t.Errorf("unknown email should yield empty default, got %q", got)
-	}
 
 	// The generated initial password must be strong and non-deterministic.
 	p1, err := s.generateInitialPassword()

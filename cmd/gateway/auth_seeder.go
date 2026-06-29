@@ -4,16 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"os"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
-
-// devSeedPassword is the password for development-only seeded accounts. It comes
-// from PRIVYCS_DEV_PASSWORD (empty -> those accounts are effectively disabled);
-// no weak literal (test123/admin123) ships in the production binary.
-func devSeedPassword() string { return os.Getenv("PRIVYCS_DEV_PASSWORD") }
 
 // AuthSeeder handles database seeding for authentication system
 type AuthSeeder struct {
@@ -135,146 +129,10 @@ func (s *AuthSeeder) updateExistingUser(userID, password, role, firstName, lastN
 	return nil
 }
 
-// SeedDevelopmentUsers creates additional users for development
-func (s *AuthSeeder) SeedDevelopmentUsers() error {
-	logger.Info("Starting development users seeding")
-
-	devUsers := []struct {
-		id        string
-		email     string
-		password  string
-		role      string
-		firstName string
-		lastName  string
-		isActive  bool
-	}{
-		{
-			id:        "testuser",
-			email:     "test@privycs.com",
-			password:  devSeedPassword(),
-			role:      "user",
-			firstName: "Test",
-			lastName:  "User",
-			isActive:  true,
-		},
-		{
-			id:        "moderator",
-			email:     "mod@privycs.com",
-			password:  devSeedPassword(),
-			role:      "moderator",
-			firstName: "Moderator",
-			lastName:  "User",
-			isActive:  true,
-		},
-	}
-
-	for _, userData := range devUsers {
-		err := s.createOrUpdateUser(userData.id, userData.email, userData.password,
-			userData.role, userData.firstName, userData.lastName, userData.isActive)
-		if err != nil {
-			logger.Info("Failed to seed development user %s: %v", userData.email, err)
-			continue // Continue with other users even if one fails
-		}
-		logger.Info("Successfully seeded development user: %s (%s)", userData.email, userData.role)
-	}
-
-	logger.Info("Development users seeding completed")
-	return nil
-}
-
-// VerifyDefaultUsers checks that all default users exist and are properly configured
-func (s *AuthSeeder) VerifyDefaultUsers() error {
-	logger.Info("Verifying default users configuration")
-
-	requiredUsers := []struct {
-		email string
-		role  string
-	}{
-		{"admin@privycs.com", "admin"},
-		{"system@privycs.com", "system"},
-	}
-
-	for _, userCheck := range requiredUsers {
-		user, err := s.authService.GetUserByEmail(context.Background(), userCheck.email)
-		if err != nil {
-			return fmt.Errorf("required user %s not found: %w", userCheck.email, err)
-		}
-
-		if user.Role != userCheck.role {
-			return fmt.Errorf("user %s has incorrect role: expected %s, got %s",
-				userCheck.email, userCheck.role, user.Role)
-		}
-
-		if !user.IsActive {
-			return fmt.Errorf("user %s is not active", userCheck.email)
-		}
-
-		// Verify password can be used (try a test authentication)
-		testLogin := LoginRequest{
-			Email:    userCheck.email,
-			Password: s.getDefaultPassword(userCheck.email),
-		}
-
-		loginResponse, err := s.authService.Login(context.Background(), testLogin, "127.0.0.1", "auth-seeder-verification")
-		if err != nil {
-			return fmt.Errorf("failed to verify login for %s: %w", userCheck.email, err)
-		}
-
-		if !loginResponse.Success {
-			return fmt.Errorf("login verification failed for %s: %s", userCheck.email, loginResponse.Message)
-		}
-
-		logger.Info("Successfully verified user: %s (%s)", userCheck.email, userCheck.role)
-	}
-
-	logger.Info("All default users verified successfully")
-	return nil
-}
-
-// getDefaultPassword returns the default password for a given email
-func (s *AuthSeeder) getDefaultPassword(email string) string {
-	switch email {
-	// admin/system are seeded with a generated random password (logged once at
-	// creation), so there is no retrievable known default for these accounts.
-	case "admin@privycs.com", "system@privycs.com":
-		return ""
-	// Development-only accounts (seeded by SeedDevelopmentUsers, never on the
-	// production startup path) keep fixed dev credentials for local convenience.
-	case "test@privycs.com":
-		return devSeedPassword()
-	case "mod@privycs.com":
-		return devSeedPassword()
-	default:
-		return ""
-	}
-}
-
 // generateInitialPassword returns a cryptographically random strong password used
 // to seed privileged default accounts instead of a hardcoded constant.
 func (s *AuthSeeder) generateInitialPassword() (string, error) {
 	return NewPasswordValidator().GenerateSecurePassword(20)
-}
-
-// CreateTestSession creates a test session for development purposes
-func (s *AuthSeeder) CreateTestSession() (*LoginResponse, error) {
-	logger.Info("Creating test session for admin user")
-
-	testLogin := LoginRequest{
-		Email:    "admin@privycs.com",
-		Password: devSeedPassword(),
-	}
-
-	loginResponse, err := s.authService.Login(context.Background(), testLogin, "127.0.0.1", "auth-seeder-test")
-	if err != nil {
-		return nil, fmt.Errorf("failed to create test session: %w", err)
-	}
-
-	if !loginResponse.Success {
-		return nil, fmt.Errorf("test session creation failed: %s", loginResponse.Message)
-	}
-
-	logger.Info("Test session created successfully. Token: %s...", loginResponse.Token[:20])
-	return loginResponse, nil
 }
 
 // CleanupOldAuditLogs removes old audit log entries to prevent database bloat

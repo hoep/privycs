@@ -702,33 +702,3 @@ func TestAE_AuthStatus_Authenticated(t *testing.T) {
 // =========================================================================
 // HandleCreateAdminSession -- dev-only gate
 // =========================================================================
-
-// SECURITY: the emergency admin-session endpoint must be unavailable unless the
-// gateway runs at LogLevel "debug". In any other mode it returns 403 and creates
-// no session.
-func TestAE_CreateAdminSession_NonDebug_403(t *testing.T) {
-	t.Parallel()
-	ae, _, _, gw := newGatewayForAuthEndpoints(t)
-	gw.config.LogLevel = "info" // non-debug
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/admin/session", nil)
-	w := httptest.NewRecorder()
-	ae.HandleCreateAdminSession(w, req)
-	if w.Code != http.StatusForbidden {
-		t.Errorf("SECURITY: admin session in non-debug mode must be 403, got %d", w.Code)
-	}
-	if strings.Contains(w.Body.String(), `"token"`) {
-		t.Errorf("SECURITY: no token must be minted in non-debug mode: %s", w.Body.String())
-	}
-}
-
-// HandleCreateAdminSession wrong method -> 405 (gate is method-first).
-func TestAE_CreateAdminSession_WrongMethod_405(t *testing.T) {
-	t.Parallel()
-	ae, _, _, _ := newGatewayForAuthEndpoints(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/admin/session", nil)
-	w := httptest.NewRecorder()
-	ae.HandleCreateAdminSession(w, req)
-	if w.Code != http.StatusMethodNotAllowed {
-		t.Errorf("want 405 on GET, got %d", w.Code)
-	}
-}

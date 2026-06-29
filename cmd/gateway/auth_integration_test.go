@@ -138,21 +138,6 @@ func TestUpdateJWTSecret_AppliesToBothFields(t *testing.T) {
 // CreateTestAdminSession -- early-return guard
 // ============================================================================
 
-// CONTRACT PIN: if the auth system isn't initialized, the test-admin
-// helper MUST refuse rather than fall through to the seeder (which
-// would panic on uninitialized internal state).
-func TestCreateTestAdminSession_RejectsWhenNotInitialized(t *testing.T) {
-	t.Parallel()
-	am := NewAuthManager(func() *sql.DB { return nil })
-	resp, err := am.CreateTestAdminSession()
-	if err == nil {
-		t.Fatal("expected error on uninitialized manager")
-	}
-	if resp != nil {
-		t.Errorf("response must be nil on error, got %+v", resp)
-	}
-}
-
 // ============================================================================
 // HealthCheck -- not-initialized branch
 // ============================================================================

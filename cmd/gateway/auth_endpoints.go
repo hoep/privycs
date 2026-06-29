@@ -363,33 +363,6 @@ func (ae *AuthEndpoints) HandleAuthStatus(w http.ResponseWriter, r *http.Request
 	ae.respondJSON(w, response)
 }
 
-// HandleCreateAdminSession creates emergency admin session (development only)
-func (ae *AuthEndpoints) HandleCreateAdminSession(w http.ResponseWriter, r *http.Request) {
-	if r.Method != "POST" {
-		ae.sendMethodNotAllowed(w)
-		return
-	}
-
-	// Only allow in development mode
-	if ae.gateway.config.LogLevel != "debug" {
-		ae.sendForbidden(w, "Admin session creation only available in debug mode")
-		return
-	}
-
-	// Create admin session
-	loginResp, err := ae.gateway.CreateAdminSession()
-	if err != nil {
-		logger.Info("Admin session creation failed: %v", err)
-		ae.sendInternalError(w, "Failed to create admin session")
-		return
-	}
-
-	// Return session response
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	ae.respondJSON(w, loginResp)
-}
-
 // HandleMe returns current authenticated user info for OAuth cookie detection
 func (ae *AuthEndpoints) HandleMe(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
@@ -499,12 +472,6 @@ func (ae *AuthEndpoints) RegisterAuthRoutes(router *mux.Router) {
 	router.HandleFunc("/api/v1/auth/health",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(ae.HandleAuthHealthCheck))).Methods("GET", "OPTIONS")
-
-	// Development-only endpoints
-	router.HandleFunc("/api/v1/auth/admin/session",
-		authMiddleware.CORSMiddleware(
-			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(ae.HandleCreateAdminSession)))).Methods("POST", "OPTIONS")
 
 	// Protected endpoints (authentication required)
 	router.HandleFunc("/api/v1/auth/logout",

@@ -75,13 +75,7 @@ func (am *AuthManager) Initialize() error {
 		// Don't fail startup for seeding issues
 	}
 
-	// Step 4: Verify default users (temporarily disabled for startup stability)
-	// logger.Info("Verifying default users")
-	// if err := am.authSeeder.VerifyDefaultUsers()
-	//	logger.Warning("Default user verification failed: %v", err)
-	// }
-
-	// Step 5: Run daily maintenance
+	// Run daily maintenance
 	if err := am.authSeeder.RunDailyMaintenance(); err != nil {
 		logger.Warning("Daily maintenance had issues: %v", err)
 	}
@@ -151,15 +145,6 @@ func (am *AuthManager) invalidateAllSessions(reason string) error {
 	logger.Info("Invalidated %d active sessions due to: %s", rowsAffected, reason)
 
 	return nil
-}
-
-// CreateTestAdminSession creates a test session for development
-func (am *AuthManager) CreateTestAdminSession() (*LoginResponse, error) {
-	if !am.initialized {
-		return nil, fmt.Errorf("authentication system not initialized")
-	}
-
-	return am.authSeeder.CreateTestSession()
 }
 
 // HealthCheck performs a health check on the authentication system
@@ -335,15 +320,6 @@ type Gateway struct {
 	authManager *AuthManager
 }
 */
-
-// CreateAdminSession creates an admin session for emergency access
-func (g *Gateway) CreateAdminSession() (*LoginResponse, error) {
-	if g.authManager == nil {
-		return nil, fmt.Errorf("authentication manager not initialized")
-	}
-
-	return g.authManager.CreateTestAdminSession()
-}
 
 // ValidateAuthToken validates a JWT token and returns claims with rotation support
 func (g *Gateway) ValidateAuthToken(ctx context.Context, tokenString string) (*JWTClaims, error) {
