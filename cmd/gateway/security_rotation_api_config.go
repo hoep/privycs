@@ -38,7 +38,7 @@ func (api *SecurityRotationAPI) updateConfigurationFile(newSecret string) error 
 	configPath := privycsConfigPath()
 
 	// Read current configuration
-	configData, err := os.ReadFile(configPath)
+	configData, err := os.ReadFile(configPath) // #nosec G304 -- configPath is privycsConfigPath(): a fixed config location, not user input
 	if err != nil {
 		return fmt.Errorf("failed to read config file: %w", err)
 	}

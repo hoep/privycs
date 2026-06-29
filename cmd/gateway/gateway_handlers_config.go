@@ -19,7 +19,7 @@ func (h *APIHandlers) HandleConfigPrivycs(w http.ResponseWriter, r *http.Request
 
 	// Read the configuration file
 	configPath := privycsConfigPath()
-	data, err := os.ReadFile(configPath)
+	data, err := os.ReadFile(configPath) // #nosec G304 -- configPath is privycsConfigPath(): a fixed config location (env override / /etc / in-tree), not user input
 	if err != nil {
 		h.sendJSON(w, map[string]interface{}{
 			"success": false,
@@ -64,7 +64,7 @@ func (h *APIHandlers) HandleConfigPrivycsSystem(w http.ResponseWriter, r *http.R
 
 	// Read existing configuration
 	configPath := privycsConfigPath()
-	data, err := os.ReadFile(configPath)
+	data, err := os.ReadFile(configPath) // #nosec G304 -- configPath is privycsConfigPath(): a fixed config location (env override / /etc / in-tree), not user input
 	if err != nil {
 		h.sendJSON(w, map[string]interface{}{
 			"success": false,
