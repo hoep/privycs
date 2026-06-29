@@ -514,6 +514,19 @@ chmod +x "$PRIVYCS_HOME/scripts/"privycs-*.sh 2>/dev/null || true
 for s in start stop restart; do
     ln -sf "$PRIVYCS_HOME/scripts/privycs-$s.sh" "/usr/local/bin/privycs-$s" 2>/dev/null || true
 done
+
+# Re-assert the RHEL-family SELinux/firewalld accommodations install.sh sets, so
+# an older box (or one whose policy was reset) keeps the nginx->gateway proxy and
+# open web/VPN ports. No-ops on Debian/Ubuntu; all non-fatal.
+if command -v getenforce >/dev/null 2>&1 && [ "$(getenforce 2>/dev/null)" = "Enforcing" ]; then
+    setsebool -P httpd_can_network_connect 1 2>/dev/null || true
+fi
+if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld 2>/dev/null; then
+    for fwarg in --add-service=http --add-service=https --add-port=51820/udp --add-port=1194/udp --add-port=500/udp --add-port=4500/udp; do
+        firewall-cmd --permanent $fwarg >/dev/null 2>&1 || true
+    done
+    firewall-cmd --reload >/dev/null 2>&1 || true
+fi
 log_ok "System maintenance complete"
 
 # --- Start services ---

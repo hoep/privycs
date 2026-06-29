@@ -1237,6 +1237,28 @@ NGINX_CONF
 
     nginx -t && systemctl enable nginx && systemctl restart nginx
     log_ok "nginx configured for $PRIVYCS_FQDN"
+
+    # Best-effort SELinux + firewalld accommodation. No-ops on Debian/Ubuntu
+    # (no enforcing SELinux, firewalld usually absent). On RHEL-family these are
+    # the two most common reasons a fresh install "works but the dashboard/API
+    # is unreachable": SELinux blocks the nginx->gateway proxy, and firewalld
+    # blocks 80/443. Everything here is non-fatal -- a missing tool, policy or
+    # rule must never abort the install.
+    if command -v getenforce >/dev/null 2>&1 && [ "$(getenforce 2>/dev/null)" = "Enforcing" ]; then
+        log_info "SELinux enforcing - allowing nginx to reach the gateway"
+        setsebool -P httpd_can_network_connect 1 2>/dev/null || true
+    fi
+    if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld 2>/dev/null; then
+        log_info "firewalld active - opening web + VPN ports"
+        firewall-cmd --permanent --add-service=http  >/dev/null 2>&1 || true
+        firewall-cmd --permanent --add-service=https >/dev/null 2>&1 || true
+        firewall-cmd --permanent --add-port=51820/udp >/dev/null 2>&1 || true  # WireGuard
+        firewall-cmd --permanent --add-port=1194/udp  >/dev/null 2>&1 || true  # OpenVPN
+        firewall-cmd --permanent --add-port=500/udp   >/dev/null 2>&1 || true  # IPSec IKE
+        firewall-cmd --permanent --add-port=4500/udp  >/dev/null 2>&1 || true  # IPSec NAT-T
+        firewall-cmd --reload >/dev/null 2>&1 || true
+        log_ok "firewalld: opened http/https + WireGuard/OpenVPN/IPSec ports"
+    fi
 }
 
 # ============================================================================
