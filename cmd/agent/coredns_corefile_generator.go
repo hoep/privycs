@@ -596,7 +596,7 @@ func (m *CoreDNSManager) autoDetectDoTCerts(config *CoreDNSConfig) {
 	//   1. /etc/coredns/tls/ (preferred - owned by coredns user)
 	//   2. /etc/privycs/signing-cert/ (source - owned by privycs user)
 	// If certs exist in the source but not the target, copy them with proper ownership.
-	srcDir := "/etc/privycs/signing-cert"
+	srcDir := privycsConfigDir + "/signing-cert"
 	dstDir := "/etc/coredns/tls"
 	certFile := dstDir + "/cert.pem"
 	keyFile := dstDir + "/privkey.pem"

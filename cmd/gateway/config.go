@@ -151,9 +151,14 @@ func buildConfigFromJSON(
 	return config
 }
 
+// privycsConfigDir is the product config directory; PRIVYCS_CONFIG_DIR relocates
+// it (install.sh's PRIVYCS_CONFIG). Single source for every /etc/privycs/* path
+// (secrets, signing keys, certs, web-pki, backup creds, ...).
+var privycsConfigDir = getEnvOrDefault("PRIVYCS_CONFIG_DIR", "/etc/privycs")
+
 // signingCertDir holds the agent-update / profile signing cert material under the
-// standard config dir. Single source for the gateway's signing-cert paths.
-const signingCertDir = "/etc/privycs/signing-cert"
+// config dir. Single source for the gateway's signing-cert paths.
+var signingCertDir = privycsConfigDir + "/signing-cert"
 
 // defaultGatewayPort is the single source for the gateway's default listen port;
 // the env-overridable fallbacks (SSL proxy backend, web-access nginx) reference

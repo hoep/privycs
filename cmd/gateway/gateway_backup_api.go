@@ -56,12 +56,12 @@ var gatewayBackupDirs = []string{
 	"/etc/letsencrypt/renewal",
 	"/etc/letsencrypt/accounts",
 	// Privycs application secrets
-	"/etc/privycs/keys",
-	"/etc/privycs/certs",
+	privycsConfigDir + "/keys",
+	privycsConfigDir + "/certs",
 	signingCertDir,
-	"/etc/privycs/web-pki",
-	"/etc/privycs/openvpn",
-	"/etc/privycs/ca",
+	privycsConfigDir + "/web-pki",
+	privycsConfigDir + "/openvpn",
+	privycsConfigDir + "/ca",
 	// DNS configuration
 	"/etc/coredns",
 	"/etc/dnsmasq.d",
@@ -79,8 +79,8 @@ var gatewayBackupFiles = []string{
 	// NGINX main config
 	"/etc/nginx/nginx.conf",
 	// Privycs application config + secrets
-	"/etc/privycs/agent-config.json",
-	"/etc/privycs/dkim-private.key",
+	privycsConfigDir + "/agent-config.json",
+	privycsConfigDir + "/dkim-private.key",
 	// Sysctl tuning
 	"/etc/sysctl.d/99-privycs-agent.conf",
 	"/etc/sysctl.d/99-privycs-ipv4-forward.conf",

@@ -23,8 +23,9 @@ import (
 //
 // All certs and configs are written locally on the gateway server.
 
+var webPKICertDir = privycsConfigDir + "/web-pki"
+
 const (
-	webPKICertDir   = "/etc/privycs/web-pki"
 	nginxSitesAvail = "/etc/nginx/sites-available"
 	nginxSitesEnabl = "/etc/nginx/sites-enabled"
 	nginxConfigName = "privycs-internal-domains"

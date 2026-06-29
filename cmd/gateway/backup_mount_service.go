@@ -22,9 +22,13 @@ var validMountOptionsRe = regexp.MustCompile(`^[a-zA-Z0-9,=._/:-]+$`)
 
 const (
 	// #nosec G101 -- filesystem path to the credentials file, not a credential value
-	cifsCredentialsPath = "/etc/privycs/backup-cifs-credentials"
-	sftpKeyPath         = "/etc/privycs/backup-sftp-key"
-	fstabMarker         = "# privycs-backup-mount"
+	fstabMarker = "# privycs-backup-mount"
+)
+
+// Backup mount credential paths under the (overridable) config dir.
+var (
+	cifsCredentialsPath = privycsConfigDir + "/backup-cifs-credentials" // #nosec G101 -- path, not a credential
+	sftpKeyPath         = privycsConfigDir + "/backup-sftp-key"         // #nosec G101 -- path, not a credential
 )
 
 // BackupMountConfig holds the mount configuration
@@ -47,7 +51,7 @@ type BackupMountConfig struct {
 // readMountConfig reads mount config from DB
 func (g *Gateway) readMountConfig(ctx context.Context) BackupMountConfig {
 	config := BackupMountConfig{
-		MountPoint: "/mnt/privycs-backup",
+		MountPoint: getEnvOrDefault("PRIVYCS_BACKUP_MOUNTPOINT", "/mnt/privycs-backup"),
 	}
 
 	db := g.connectionPool.GetDB()

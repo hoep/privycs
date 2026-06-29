@@ -45,7 +45,7 @@ func (g *Gateway) HandleGetEncryptionStatus(w http.ResponseWriter, r *http.Reque
 
 func getKeySource() string {
 	if os.Getenv("PRIVYCS_MASTER_KEY") != "" {
-		if _, err := os.Stat("/etc/privycs/secrets.env"); err == nil {
+		if _, err := os.Stat(agentSecretsFile); err == nil {
 			return "secrets.env (persistent)"
 		}
 		return "environment variable"
@@ -321,7 +321,7 @@ func (g *Gateway) HandleReReadKeysFromAgents(w http.ResponseWriter, r *http.Requ
 
 func saveMasterKeyToSecretsEnv(newKey string) error {
 	// #nosec G101 -- filesystem path to the secrets file, not a credential value
-	const secretsPath = "/etc/privycs/secrets.env"
+	secretsPath := agentSecretsFile
 
 	content, err := os.ReadFile(secretsPath)
 	if err != nil {

@@ -45,8 +45,12 @@ import (
 
 const (
 	agentSigningKeyEnv = "PRIVYCS_AGENT_SIGNING_KEY"
-	agentSecretsFile   = "/etc/privycs/secrets.env" // #nosec G101 -- file path constant, not a credential value
 )
+
+// agentSecretsFile is the secrets.env path under the (overridable) config dir;
+// single source reused by the encryption-management secrets handlers too.
+// #nosec G101 -- filesystem path, not a credential value
+var agentSecretsFile = privycsConfigDir + "/secrets.env"
 
 // agentSigningPubFile is the on-disk path that mirrors the public key derived
 // from the seed in secrets.env. It is a var (not a const) so the test in
@@ -58,7 +62,7 @@ const (
 //
 // Production paths never assign to this var; only TestAgentSigner_*  setups do,
 // and they restore the original value via t.Cleanup.
-var agentSigningPubFile = "/etc/privycs/agent_signing_pub.key"
+var agentSigningPubFile = privycsConfigDir + "/agent_signing_pub.key"
 
 // agentSigner owns the gateway-side Ed25519 signing key and the per-binary
 // signature cache.

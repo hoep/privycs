@@ -133,3 +133,18 @@ Status legend: `[ ]` open · `[x]` fixed+verified.
 - **Provider CIDR/ASN reference data** (`internal/gateway/repository/domain_routing.go`, `dns_config.go` provider presets) — legitimate routing data, not deployment config.
 - **DNS connectivity probes** (`8.8.8.8`/`1.1.1.1` dial-to-discover-source-IP / ping health checks) — functional targets, optionally hoisted to a shared constant (LOW).
 - `127.0.0.1`/`0.0.0.0` local binds, RFC-5737 example IPs, allocation-pool base subnets (`10.200/16`, `10.202/16`, `10.255/16`) as CIDR anchors — fine.
+
+---
+
+## D1 — `/etc/privycs` config dir + `/mnt/privycs-backup` (user-spotted, post-audit)
+
+The config dir `/etc/privycs` was repeated as a raw literal at ~18 sites
+(secrets.env, signing-cert, agent_signing_pub.key, keys, certs, ca, web-pki,
+openvpn, backup-cifs/sftp creds, dkim, agent-config.json; agent: suricata +
+dns-blocklist state). `/mnt/privycs-backup` was a hardcoded default mount point.
+- [x] Introduced `privycsConfigDir` (env `PRIVYCS_CONFIG_DIR` -> `/etc/privycs`)
+  in both cmd/gateway and cmd/agent; routed every `/etc/privycs/*` path through
+  it (const -> var where needed; secrets.env path shared via `agentSecretsFile`).
+- [x] `/mnt/privycs-backup` default is now `PRIVYCS_BACKUP_MOUNTPOINT`-overridable.
+- **Verified:** gateway restart reads secrets.env/master-key fine (login OK),
+  agent_signing test green, gateway+agent build.

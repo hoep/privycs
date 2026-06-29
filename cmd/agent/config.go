@@ -42,6 +42,10 @@ func getEnvOrDefault(envVar, defaultValue string) string {
 	return defaultValue
 }
 
+// privycsConfigDir is the product config directory; PRIVYCS_CONFIG_DIR relocates
+// it. Single source for the agent's /etc/privycs/* state/cert paths.
+var privycsConfigDir = getEnvOrDefault("PRIVYCS_CONFIG_DIR", "/etc/privycs")
+
 // generateSecureDefault generates a dynamic default value
 func generateSecureDefault() string {
 	return fmt.Sprintf("privycs_%d_%d", time.Now().UnixNano()%999999, os.Getpid()%9999)

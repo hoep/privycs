@@ -17,7 +17,7 @@ import (
 // dnsBlocklistStatePath persists the blocklist setting so the periodic refresh
 // timer survives an agent restart WITHOUT the gateway re-pushing the config.
 // Mirrors suricataAutoUpdateStatePath.
-const dnsBlocklistStatePath = "/etc/privycs/dns_blocklist.json"
+var dnsBlocklistStatePath = privycsConfigDir + "/dns_blocklist.json"
 
 // dnsBlocklistConfPath is the managed dnsmasq drop-in holding the downloaded
 // `local=/domain/` NXDOMAIN entries. Written/removed only by this manager.

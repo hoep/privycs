@@ -15,7 +15,7 @@ import (
 // suricataAutoUpdateStatePath persists the auto-update setting so the periodic
 // timer survives an agent restart WITHOUT the gateway re-pushing the config (the
 // main Suricata config is only pushed on user-save, not on connect).
-const suricataAutoUpdateStatePath = "/etc/privycs/suricata_autoupdate.json"
+var suricataAutoUpdateStatePath = privycsConfigDir + "/suricata_autoupdate.json"
 
 // minSuricataUpdateInterval is the floor for the configured frequency. ET Open
 // publishes roughly daily; anything below a minute is almost certainly a typo
