@@ -324,7 +324,7 @@ func (g *Gateway) HandleUnmountBackup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Reset backup_location to default
-	_ = repository.NewServerSettingsSQL(g.connectionPool.GetDB()).SetBackupLocation(r.Context(), defaultBackupPath)
+	_ = repository.NewServerSettingsSQL(g.connectionPool.GetDB()).SetBackupLocation(r.Context(), gatewayBackupDir)
 	g.updateMountStatus(r.Context(), "unmounted", "")
 
 	w.Header().Set("Content-Type", "application/json")
@@ -384,7 +384,7 @@ func (g *Gateway) HandleMigrateBackups(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	localDir := "/var/backups/privycs"
+	localDir := gatewayBackupDir
 	if config.MountPoint == localDir {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{

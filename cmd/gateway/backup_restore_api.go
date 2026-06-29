@@ -58,7 +58,7 @@ func (h *BackupRestoreHandler) getBackupLocation(ctx context.Context) string {
 	var location sql.NullString
 	err := repository.NewServerSettingsSQL(h.db).GetBackupLocationRow(ctx).Scan(&location)
 	if err != nil || !location.Valid || location.String == "" {
-		return "/var/backups/privycs"
+		return gatewayBackupDir
 	}
 	return location.String
 }
@@ -66,7 +66,7 @@ func (h *BackupRestoreHandler) getBackupLocation(ctx context.Context) string {
 // findBackupFile searches both active and local directories for a backup file
 func (h *BackupRestoreHandler) findBackupFile(ctx context.Context, name string) string {
 	activeDir := h.getBackupLocation(ctx)
-	localDir := "/var/backups/privycs"
+	localDir := gatewayBackupDir
 
 	// Check active location first
 	path := filepath.Join(activeDir, name)
@@ -237,7 +237,7 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 // HandleListBackups returns a list of available backups
 func (h *BackupRestoreHandler) HandleListBackups(w http.ResponseWriter, r *http.Request) {
 	activeDir := h.getBackupLocation(r.Context())
-	localDir := "/var/backups/privycs"
+	localDir := gatewayBackupDir
 
 	// Scan both local and remote (if different) for a consolidated view
 	dirs := []struct {

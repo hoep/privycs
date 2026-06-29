@@ -63,7 +63,7 @@ Status legend: `[ ]` open · `[x]` fixed+verified.
 - **Test:** set port to a non-default value in config; assert nginx config + proxy backend use it.
 
 ### M2 — `/var/backups/privycs` raw literal at 8+ sites
-- [ ] `cmd/agent/websocket_agent_backup.go:36`, `cmd/gateway/gateway_backup_api.go:43`, `backup_mount_service.go:28`, `backup_mount_api.go:387`, `backup_restore_api.go:61/69/240`, `backup_scheduler.go:106/168/172`, `server_settings_api_handlers.go:96`.
+- [x] `cmd/agent/websocket_agent_backup.go:36`, `cmd/gateway/gateway_backup_api.go:43`, `backup_mount_service.go:28`, `backup_mount_api.go:387`, `backup_restore_api.go:61/69/240`, `backup_scheduler.go:106/168/172`, `server_settings_api_handlers.go:96`.
 - **Fix:** one shared const (`PRIVYCS_BACKUP_DIR` env / single package var) consumed everywhere.
 - **Test:** changing the const redirects all backup read/write paths.
 

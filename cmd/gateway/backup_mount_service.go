@@ -25,7 +25,6 @@ const (
 	cifsCredentialsPath = "/etc/privycs/backup-cifs-credentials"
 	sftpKeyPath         = "/etc/privycs/backup-sftp-key"
 	fstabMarker         = "# privycs-backup-mount"
-	defaultBackupPath   = "/var/backups/privycs"
 )
 
 // BackupMountConfig holds the mount configuration

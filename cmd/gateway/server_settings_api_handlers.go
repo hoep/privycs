@@ -93,7 +93,7 @@ func (h *ServerSettingsAPIHandler) GetSettings(w http.ResponseWriter, r *http.Re
 			Backup: &BackupSettings{
 				AutomaticBackups: true,
 				BackupRetention:  "30",
-				BackupLocation:   "/var/backups/privycs",
+				BackupLocation:   gatewayBackupDir,
 			},
 		}
 	case err != nil:

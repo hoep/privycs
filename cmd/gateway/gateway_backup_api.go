@@ -40,7 +40,10 @@ import (
 // All operations run locally on the gateway server (no WebSocket needed).
 // Uses sudo for reading root-owned files (Let's Encrypt, PostgreSQL configs).
 
-const gatewayBackupDir = "/var/backups/privycs"
+// gatewayBackupDir is the local backup root; PRIVYCS_BACKUP_DIR relocates it
+// (e.g. onto a mounted volume). Single source for every gateway backup path.
+var gatewayBackupDir = getEnvOrDefault("PRIVYCS_BACKUP_DIR", "/var/backups/privycs")
+
 const gatewayBackupPrefix = "gateway_backup_"
 
 // gatewayBackupDirs are directories to include entirely in backups.

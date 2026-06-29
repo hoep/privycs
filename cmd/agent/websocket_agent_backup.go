@@ -33,7 +33,14 @@ import (
 //   - /etc/dnsmasq.d/ (all .conf files)
 //   - /var/lib/privycs/ (runtime state)
 
-const agentBackupDir = "/var/backups/privycs"
+// agentBackupDir is the local backup root; PRIVYCS_BACKUP_DIR relocates it
+// (parity with the gateway side).
+var agentBackupDir = func() string {
+	if d := os.Getenv("PRIVYCS_BACKUP_DIR"); d != "" {
+		return d
+	}
+	return "/var/backups/privycs"
+}()
 
 // agentBackupDirs are directories to include entirely in backups.
 // The tar command will skip non-existent directories gracefully.

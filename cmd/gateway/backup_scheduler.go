@@ -103,7 +103,7 @@ func (bs *BackupScheduler) getConfig() backupConfig {
 		retentionDaysDB:    30,
 		retentionDaysGW:    30,
 		retentionDaysAgent: 30,
-		location:           "/var/backups/privycs",
+		location:           gatewayBackupDir,
 		includeDB:          true,
 		includeGateway:     true,
 		includeAgents:      true,
@@ -165,11 +165,11 @@ func (bs *BackupScheduler) runBackup(config backupConfig) {
 	var errors []string
 
 	// Verify remote mount is still active if using non-default location
-	if config.location != "/var/backups/privycs" {
+	if config.location != gatewayBackupDir {
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		if err := exec.Command("mountpoint", "-q", config.location).Run(); err != nil {
 			logger.Info("[BackupScheduler] Remote mount unavailable at %s, falling back to local", config.location)
-			config.location = "/var/backups/privycs"
+			config.location = gatewayBackupDir
 		}
 	}
 
