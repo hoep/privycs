@@ -27,6 +27,7 @@ type ImportInterfaceRequest struct {
 	ConfigFile    string  `json:"config_file"`    // base64 encoded .conf file
 	InterfaceName *string `json:"interface_name"` // Optional override
 	ImportedBy    *string `json:"imported_by"`    // User ID
+	AgentID       string  `json:"agent_id"`       // target hosting agent (caller resolves the system agent; no dev default)
 }
 
 // ImportInterfaceResponse contains the import result
@@ -142,12 +143,12 @@ func (uc *ImportOverlayInterfaceUseCase) findOrCreateInterface(
 			private_key_encrypted, status,
 			obfuscation_enabled, obfuscation_config
 		) VALUES (
-			'agent-privycs-dev', $1, 'overlay', 'client',
-			$2, '', $3, $4, $5,
-			$6, 'inactive',
+			$1, $2, 'overlay', 'client',
+			$3, '', $4, $5, $6,
+			$7, 'inactive',
 			FALSE, NULL
 		) RETURNING id
-	`, interfaceName, iface.ListenPort, address, dns, mtu, iface.PrivateKey).Scan(&interfaceID)
+	`, req.AgentID, interfaceName, iface.ListenPort, address, dns, mtu, iface.PrivateKey).Scan(&interfaceID)
 
 	if err != nil {
 		return 0, false, fmt.Errorf("create interface failed: %w", err)

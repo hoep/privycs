@@ -26,8 +26,9 @@ func (r *OverlayImportSQL) FindOverlayInterfaceByKeyRow(ctx context.Context, pri
 	`, privateKey)
 }
 
-// InsertImportedOverlayInterfaceRow -- findOrCreateInterface insert. SQL
-// preserved verbatim (RETURNING id; literal import-path defaults).
+// InsertImportedOverlayInterfaceRow -- findOrCreateInterface insert. agent_id is
+// now passed by the caller ($1, the resolved system agent) instead of a literal
+// dev-agent id; remaining args follow ($2 name ... $7 private_key).
 func (r *OverlayImportSQL) InsertImportedOverlayInterfaceRow(ctx context.Context, args ...interface{}) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		INSERT INTO wireguard_interfaces (
@@ -36,8 +37,8 @@ func (r *OverlayImportSQL) InsertImportedOverlayInterfaceRow(ctx context.Context
 			private_key_encrypted, status,
 			obfuscation_enabled, obfuscation_config
 		) VALUES (
-			'agent-privycs-dev', $1, 'overlay', 'client',
-			$2, '', $3, $4, $5, $6, 'inactive',
+			$1, $2, 'overlay', 'client',
+			$3, '', $4, $5, $6, $7, 'inactive',
 			FALSE, NULL
 		) RETURNING id
 	`, args...)

@@ -206,8 +206,19 @@ func (h *OverlayInterfaceImportHandler) findOrCreateInterface(
 	// understands vanilla WireGuard. If AWG-fields appear in an imported .conf
 	// they are silently ignored here; the user can enable AWG explicitly via the
 	// admin UI after import.
+	// Resolve the hosting agent dynamically (the gateway-host system agent) rather
+	// than baking in a specific deployment's agent id. Fail closed if none is
+	// available so the interface is never silently assigned to a wrong/dev agent.
+	agentID := ""
+	if h.gateway != nil && h.gateway.systemAgentManager != nil {
+		agentID = h.gateway.systemAgentManager.GetSystemAgentID()
+	}
+	if agentID == "" {
+		return 0, false, fmt.Errorf("cannot import overlay interface: no system agent available to host it")
+	}
+
 	err = importRepo.InsertImportedOverlayInterfaceRow(ctx,
-		interfaceName, iface.ListenPort, address, dns, mtu, iface.PrivateKey).Scan(&interfaceID)
+		agentID, interfaceName, iface.ListenPort, address, dns, mtu, iface.PrivateKey).Scan(&interfaceID)
 
 	if err != nil {
 		return 0, false, fmt.Errorf("create interface failed: %w", err)

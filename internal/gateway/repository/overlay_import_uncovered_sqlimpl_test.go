@@ -14,12 +14,12 @@ func TestOverlayImportSQL_InsertImportedOverlayInterfaceRow(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
 	mock.ExpectQuery(`INSERT INTO wireguard_interfaces`).
-		WithArgs("wg-imp", 51820, "10.10.0.1/24", "1.1.1.1", 1420, "ENC").
+		WithArgs("privycs-system", "wg-imp", 51820, "10.10.0.1/24", "1.1.1.1", 1420, "ENC").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(33))
 
 	var id int
 	err := NewOverlayImportSQL(db).
-		InsertImportedOverlayInterfaceRow(context.Background(), "wg-imp", 51820, "10.10.0.1/24", "1.1.1.1", 1420, "ENC").
+		InsertImportedOverlayInterfaceRow(context.Background(), "privycs-system", "wg-imp", 51820, "10.10.0.1/24", "1.1.1.1", 1420, "ENC").
 		Scan(&id)
 	if err != nil {
 		t.Fatalf("scan: %v", err)
