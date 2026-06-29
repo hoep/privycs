@@ -25,10 +25,12 @@ describe('sslConfigApi', () => {
       expect(res).toEqual({ id: 1 })
     })
 
-    it('getConfiguration defaults the domain', async () => {
+    it('getConfiguration defaults the domain to the served host (never a hardcoded domain)', async () => {
       apiRequest.mockResolvedValue({})
       await sslConfigAPI.getConfiguration()
-      expect(apiRequest).toHaveBeenCalledWith(`${BASE}/config/privycs.com`, { method: 'GET' })
+      // Default is window.location.hostname (the FQDN the cert is provisioned for);
+      // under jsdom that is 'localhost'. The old hardcoded 'privycs.com' default is gone.
+      expect(apiRequest).toHaveBeenCalledWith(`${BASE}/config/localhost`, { method: 'GET' })
     })
 
     it('getConfiguration returns null on 404', async () => {
