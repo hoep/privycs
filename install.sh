@@ -1408,6 +1408,35 @@ FD
     systemctl daemon-reload
     systemctl enable privycs-gateway privycs-agent
     log_ok "systemd services created"
+
+    # Operator convenience: systemd-aware start/stop/restart wrappers under
+    # $PRIVYCS_HOME/scripts, named like the dev-tree scripts but backed by
+    # systemctl (the services are managed by systemd, so a PID-killing dev
+    # script would fight the unit). Symlinked into /usr/local/bin so an admin
+    # can run `privycs-restart` from anywhere.
+    mkdir -p "$PRIVYCS_HOME/scripts"
+    local svc="privycs-gateway privycs-agent"
+    cat > "$PRIVYCS_HOME/scripts/privycs-start.sh" << START
+#!/bin/bash
+# Start the Privycs services via systemd.
+exec systemctl start $svc
+START
+    cat > "$PRIVYCS_HOME/scripts/privycs-stop.sh" << STOP
+#!/bin/bash
+# Stop the Privycs services via systemd.
+exec systemctl stop $svc
+STOP
+    cat > "$PRIVYCS_HOME/scripts/privycs-restart.sh" << RESTART
+#!/bin/bash
+# Restart the Privycs services via systemd (gateway first, then agent).
+systemctl restart privycs-gateway && systemctl restart privycs-agent
+RESTART
+    chmod +x "$PRIVYCS_HOME/scripts/"privycs-*.sh
+    chown -R "$PRIVYCS_USER:$PRIVYCS_USER" "$PRIVYCS_HOME/scripts"
+    for s in start stop restart; do
+        ln -sf "$PRIVYCS_HOME/scripts/privycs-$s.sh" "/usr/local/bin/privycs-$s" 2>/dev/null || true
+    done
+    log_ok "Service control scripts installed ($PRIVYCS_HOME/scripts, privycs-{start,stop,restart})"
 }
 
 # ============================================================================
