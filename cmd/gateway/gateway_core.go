@@ -75,6 +75,11 @@ func (g *Gateway) startBackgroundServices() {
 	// trigger an immediate reconcile.
 	go g.StartS2SWhitelistReconciler()
 
+	// Same protection for live CLIENT endpoints (shielded/mobile/router): a shared
+	// carrier-NAT IP that trips a Suricata false-positive must not get the connected
+	// client banned. Whitelists active client endpoints and removes them on disconnect.
+	go g.StartWGClientWhitelistReconciler()
+
 	// Coalesce security_alert_count_update broadcasts to max 1 Hz —
 	// without this, ~17 Suricata events/s each trigger a full per-agent
 	// alert-count query and frontend broadcast (~132 DB queries/s).
