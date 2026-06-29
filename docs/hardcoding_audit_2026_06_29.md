@@ -18,9 +18,9 @@ Status legend: `[ ]` open · `[x]` fixed+verified.
 - **Test:** import an overlay interface targeting a non-dev agent; assert the row's `agent_id` matches the target.
 
 ### H2 — dev-tree `/home/privycs/projects/privycs` baked into installed cron + logrotate + base path
-- [ ] `cmd/gateway/ssl_certificate_autorenewal.go:103` — crontab entry `"%s /home/privycs/projects/privycs/scripts/ssl/auto-renew.sh %s"`. On a real install the cron job points at a non-existent script → **SSL auto-renew silently never runs**.
-- [ ] `cmd/gateway/log_rotation_types.go:191` — `LogPaths: []string{"/home/privycs/projects/privycs/logs/agent.log"}` default → logrotate watches a path that never exists → **agent logs never rotated**.
-- [ ] `cmd/gateway/ssl_config.go:128` — `basePath := getEnvOrDefault("PRIVYCS_BASE_PATH", "/home/privycs/projects/privycs")` → every derived SSL path (scripts, frontend dist, health-monitor) wrong unless the env var is set (only set on dev).
+- [x] `cmd/gateway/ssl_certificate_autorenewal.go:103` — crontab entry `"%s /home/privycs/projects/privycs/scripts/ssl/auto-renew.sh %s"`. On a real install the cron job points at a non-existent script → **SSL auto-renew silently never runs**.
+- [x] `cmd/gateway/log_rotation_types.go:191` — `LogPaths: []string{"/home/privycs/projects/privycs/logs/agent.log"}` default → logrotate watches a path that never exists → **agent logs never rotated**.
+- [x] `cmd/gateway/ssl_config.go:128` — `basePath := getEnvOrDefault("PRIVYCS_BASE_PATH", "/home/privycs/projects/privycs")` → every derived SSL path (scripts, frontend dist, health-monitor) wrong unless the env var is set (only set on dev).
 - **Fix:** derive base/scripts/log dirs from `os.Executable()` (install root) or a single configurable base, default to `/opt/privycs`, not the dev tree. Mirror the `privycsConfigPath()` resolver approach.
 - **Test:** with `PRIVYCS_BASE_PATH` unset, assert the generated crontab line + logrotate path + SSL script path resolve to the install root, not `/home/privycs/...`.
 

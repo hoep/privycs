@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/gorilla/mux"
@@ -100,7 +101,7 @@ func (h *SSLAPIHandler) GetAutoRenewalStatus(w http.ResponseWriter, r *http.Requ
 // addAutoRenewalCronJob adds a cron job for SSL auto-renewal
 func (h *SSLAPIHandler) addAutoRenewalCronJob(domain, schedule string) error {
 	// Create cron entry for the specific domain
-	cronEntry := fmt.Sprintf("%s /home/privycs/projects/privycs/scripts/ssl/auto-renew.sh %s", schedule, domain)
+	cronEntry := fmt.Sprintf("%s %s %s", schedule, filepath.Join(privycsBasePath(), "scripts", "ssl", "auto-renew.sh"), domain)
 	cronComment := fmt.Sprintf("# Privycs SSL Auto-Renewal for %s", domain)
 
 	// Read current crontab

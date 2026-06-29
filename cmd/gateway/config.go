@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"time"
 )
@@ -32,6 +33,26 @@ func privycsConfigPath() string {
 		return standard
 	}
 	return "config/privycs.json"
+}
+
+// privycsBasePath resolves the product install root WITHOUT a compiled-in dev
+// path. Order: PRIVYCS_BASE_PATH env override, then derive from the running
+// executable (the gateway binary lives at <base>/bin/gateway, so the root is two
+// dirs up — correct on both a dev checkout and an /opt install), then the
+// standard install root /opt/privycs. Replaces literals like
+// "/home/privycs/projects/privycs" that broke cron/logrotate/SSL paths on real
+// installs.
+func privycsBasePath() string {
+	if p := os.Getenv("PRIVYCS_BASE_PATH"); p != "" {
+		return p
+	}
+	if exe, err := os.Executable(); err == nil {
+		base := filepath.Dir(filepath.Dir(exe))
+		if base != "" && base != "." && base != "/" {
+			return base
+		}
+	}
+	return "/opt/privycs"
 }
 
 // detectEnvironment determines if we're running in production or development

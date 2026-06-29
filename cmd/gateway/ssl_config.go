@@ -125,7 +125,7 @@ func getEnvOrDefaultPath(key, basePath, relativePath string) string {
 
 // getDefaultSSLConfig returns default SSL configuration with environment variable support
 func getDefaultSSLConfig() SSLConfig {
-	basePath := getEnvOrDefault("PRIVYCS_BASE_PATH", "/home/privycs/projects/privycs")
+	basePath := privycsBasePath()
 	scriptsPath := getEnvOrDefaultPath("PRIVYCS_SSL_SCRIPTS_PATH", basePath, "scripts/ssl")
 
 	return SSLConfig{

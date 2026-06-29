@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"time"
 )
 
@@ -188,7 +189,7 @@ func DefaultPrivycsAgentLogConfig() *LogRotationServiceConfig {
 		CreateGroup:   "privycs",
 		PostrotateCmd: "", // copytruncate used — no postrotate needed
 		LogPaths: []string{
-			"/home/privycs/projects/privycs/logs/agent.log",
+			filepath.Join(privycsBasePath(), "logs", "agent.log"),
 		},
 	}
 }
