@@ -305,6 +305,15 @@ if [ -n "$AVAILABLE_VERSION" ] && [ -n "$CURRENT_GW_VER" ]; then
                 exit 0
             fi
         else
+            # Self-heal the agent version reference even when binaries are current:
+            # older installs never wrote these files, so the gateway's update-check
+            # would keep flagging a false "agent update available". Cheap + idempotent.
+            if [ -x "$PRIVYCS_HOME/bin/agent" ]; then
+                av=$("$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | awk '/^Version:/{print $2; exit}')
+                ab=$("$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | awk '/^Build:/{print $2; exit}')
+                [ -n "$av" ] && printf '%s' "$av" > "$PRIVYCS_HOME/.version-agent"
+                [ -n "$ab" ] && printf '%s' "$ab" > "$PRIVYCS_HOME/.build-number-agent"
+            fi
             log_info "Already up to date; nothing to do. Re-run with --force to re-apply."
             exit 0
         fi
