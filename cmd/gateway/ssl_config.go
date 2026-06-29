@@ -175,8 +175,8 @@ func getDefaultServicesConfig() ServicesConfig {
 
 // loadPrivycsConfig loads configuration from privycs.json with environment variable override support
 func loadPrivycsConfig() (*PrivycsConfig, error) {
-	// Try custom config path from environment variable
-	configPath := getEnvOrDefault("PRIVYCS_CONFIG_PATH", "/home/privycs/projects/privycs/config/privycs.json")
+	// Resolve dynamically (PRIVYCS_CONFIG[_PATH] env -> /etc/privycs -> in-tree)
+	configPath := privycsConfigPath()
 
 	// Create default config with dynamic values
 	defaultConfig := &PrivycsConfig{

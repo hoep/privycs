@@ -543,7 +543,7 @@ func (g *Gateway) getCookieDomainFromConfig() string {
 	defaultDomain := "privycs.com"
 
 	// Read domain configuration from privycs.json
-	configData, err := os.ReadFile("config/privycs.json")
+	configData, err := os.ReadFile(privycsConfigPath())
 	if err != nil {
 		logger.Warning("Could not read config/privycs.json for cookie domain: %v", err)
 		return defaultDomain
@@ -574,7 +574,7 @@ func (g *Gateway) getFrontendURLFromConfig() string {
 	defaultURL := "https://app.privycs.com"
 
 	// Read frontend configuration from privycs.json
-	configData, err := os.ReadFile("config/privycs.json")
+	configData, err := os.ReadFile(privycsConfigPath())
 	if err != nil {
 		logger.Warning("Could not read config/privycs.json for frontend URL: %v", err)
 		return defaultURL

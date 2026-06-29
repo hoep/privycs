@@ -9,6 +9,31 @@ import (
 	"time"
 )
 
+// privycsConfigPath resolves the path to privycs.json WITHOUT a compiled-in,
+// deployment-specific location. Resolution order:
+//  1. PRIVYCS_CONFIG env override (operator can point anywhere),
+//  2. the standard install location /etc/privycs/privycs.json (real installs),
+//  3. the in-tree ./config/privycs.json (dev source-tree fallback).
+//
+// This lets one binary serve a production install (/opt/privycs) and a dev
+// checkout alike; previously several call sites hardcoded the dev path
+// "/home/privycs/projects/privycs/config/privycs.json", so a real install read
+// a non-existent file and the settings UI (incl. the DB password) came up empty.
+func privycsConfigPath() string {
+	// PRIVYCS_CONFIG_PATH is the pre-existing override honored by ssl_config.go;
+	// accept both names so no deployment's env contract breaks.
+	for _, env := range []string{"PRIVYCS_CONFIG", "PRIVYCS_CONFIG_PATH"} {
+		if p := os.Getenv(env); p != "" {
+			return p
+		}
+	}
+	const standard = "/etc/privycs/privycs.json"
+	if _, err := os.Stat(standard); err == nil {
+		return standard
+	}
+	return "config/privycs.json"
+}
+
 // detectEnvironment determines if we're running in production or development
 func detectEnvironment(jsonConfig map[string]interface{}) string {
 	// Check if environment is explicitly set
@@ -69,7 +94,7 @@ func applySecretOverrides(config *GatewayConfig) {
 
 // loadConfigFromFile loads configuration from JSON file
 func loadConfigFromFile() (*GatewayConfig, error) {
-	configData, err := os.ReadFile("config/privycs.json")
+	configData, err := os.ReadFile(privycsConfigPath())
 	if err != nil {
 		return nil, err
 	}

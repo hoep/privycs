@@ -243,7 +243,7 @@ func (g *Gateway) InitializeGatewayAuth() error {
 
 	if g.config != nil {
 		// Read domain configuration from privycs.json
-		configData, err := os.ReadFile("config/privycs.json")
+		configData, err := os.ReadFile(privycsConfigPath())
 		if err != nil {
 			logger.Warning("Could not read config/privycs.json for WebAuthn: %v", err)
 		} else {

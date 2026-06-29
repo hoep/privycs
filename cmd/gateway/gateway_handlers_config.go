@@ -18,7 +18,7 @@ func (h *APIHandlers) HandleConfigPrivycs(w http.ResponseWriter, r *http.Request
 	}
 
 	// Read the configuration file
-	configPath := "/home/privycs/projects/privycs/config/privycs.json"
+	configPath := privycsConfigPath()
 	data, err := os.ReadFile(configPath)
 	if err != nil {
 		h.sendJSON(w, map[string]interface{}{
@@ -63,7 +63,7 @@ func (h *APIHandlers) HandleConfigPrivycsSystem(w http.ResponseWriter, r *http.R
 	}
 
 	// Read existing configuration
-	configPath := "/home/privycs/projects/privycs/config/privycs.json"
+	configPath := privycsConfigPath()
 	data, err := os.ReadFile(configPath)
 	if err != nil {
 		h.sendJSON(w, map[string]interface{}{

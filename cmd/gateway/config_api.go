@@ -20,7 +20,7 @@ type ConfigAPIHandler struct {
 
 func NewConfigAPIHandler() *ConfigAPIHandler {
 	return &ConfigAPIHandler{
-		configPath: "/home/privycs/projects/privycs/config/privycs.json",
+		configPath: privycsConfigPath(),
 	}
 }
 

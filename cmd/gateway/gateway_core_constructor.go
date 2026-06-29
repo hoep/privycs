@@ -66,7 +66,7 @@ var wsBufferPool = &sync.Pool{
 // NewGateway creates a new gateway instance
 func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Set WebSocket allowed origins from config CORS origins
-	if data, err := os.ReadFile("config/privycs.json"); err == nil {
+	if data, err := os.ReadFile(privycsConfigPath()); err == nil {
 		var raw map[string]interface{}
 		if json.Unmarshal(data, &raw) == nil {
 			if gw, ok := raw["gateway"].(map[string]interface{}); ok {
@@ -93,7 +93,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		return nil, fmt.Errorf("failed to extract database config from URL: %w", err)
 	}
 
-	connectionPool, err := NewConnectionPoolManager(*dbConfig, "./config/privycs.json")
+	connectionPool, err := NewConnectionPoolManager(*dbConfig, privycsConfigPath())
 	if err != nil {
 		return nil, fmt.Errorf("failed to initialize connection pool manager: %w", err)
 	}

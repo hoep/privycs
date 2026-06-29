@@ -35,7 +35,7 @@ func (api *SecurityRotationAPI) updateJWTSecret(newSecret string) error {
 
 // updateConfigurationFile updates the JWT secret in privycs.json
 func (api *SecurityRotationAPI) updateConfigurationFile(newSecret string) error {
-	configPath := "config/privycs.json"
+	configPath := privycsConfigPath()
 
 	// Read current configuration
 	configData, err := os.ReadFile(configPath)
@@ -77,8 +77,8 @@ func (api *SecurityRotationAPI) updateConfigurationFile(newSecret string) error 
 
 // updateDatabasePasswordInConfig updates the privycs.json file with new database password
 func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPassword string) error {
-	// First try to read from config/privycs.json, then privycs.json
-	configPaths := []string{"config/privycs.json", "privycs.json"}
+	// Resolve the canonical path first, then fall back to in-tree locations.
+	configPaths := []string{privycsConfigPath(), "config/privycs.json", "privycs.json"}
 	var configPath string
 	var configData []byte
 	var err error

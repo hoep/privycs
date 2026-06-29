@@ -16,7 +16,7 @@ type OAuthProviderService struct {
 func NewOAuthProviderService(connectionPool *ConnectionPoolManager) (*OAuthProviderService, error) {
 	// Load BaseURL from config
 	baseURL := "https://app.privycs.com" // fallback default
-	configData, err := os.ReadFile("config/privycs.json")
+	configData, err := os.ReadFile(privycsConfigPath())
 	if err == nil {
 		var jsonConfig map[string]interface{}
 		if err := json.Unmarshal(configData, &jsonConfig); err == nil {

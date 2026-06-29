@@ -85,7 +85,7 @@ func (h *BackupRestoreHandler) findBackupFile(ctx context.Context, name string) 
 
 // getDBConfig reads database configuration from privycs.json
 func getDBConfig() (host string, port int, user, password, dbname string, err error) {
-	configData, err := os.ReadFile("config/privycs.json")
+	configData, err := os.ReadFile(privycsConfigPath())
 	if err != nil {
 		return "", 0, "", "", "", fmt.Errorf("failed to read config file: %w", err)
 	}

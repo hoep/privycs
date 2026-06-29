@@ -46,7 +46,7 @@ func (h *APIHandlers) HandleConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Load and return the privycs.json configuration
-	configData, err := os.ReadFile("config/privycs.json")
+	configData, err := os.ReadFile(privycsConfigPath())
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Configuration not found", nil)
 		return

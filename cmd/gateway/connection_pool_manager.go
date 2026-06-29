@@ -70,7 +70,7 @@ type DatabaseConfig struct {
 func NewConnectionPoolManager(config DatabaseConfig, configPath string) (*ConnectionPoolManager, error) {
 	// Use default config path if empty
 	if configPath == "" {
-		configPath = "./config/privycs.json"
+		configPath = privycsConfigPath()
 	}
 
 	manager := &ConnectionPoolManager{

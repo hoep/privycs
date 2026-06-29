@@ -79,7 +79,7 @@ func notificationSeverityLabel(severity NotificationSeverity) string {
 // frontend.api_base_url). No hardcoded host: on miss it returns "" and callers
 // simply omit the dashboard link.
 func getDashboardBaseURL() string {
-	configData, err := os.ReadFile("config/privycs.json")
+	configData, err := os.ReadFile(privycsConfigPath())
 	if err != nil {
 		return ""
 	}
