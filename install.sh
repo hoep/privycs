@@ -360,10 +360,12 @@ collect_input() {
 
     # VPN protocols - install all in non-interactive mode
     INSTALL_WIREGUARD=false
+    INSTALL_AMNEZIAWG=false
     INSTALL_OPENVPN=false
     INSTALL_STRONGSWAN=false
     if [ "$ARG_NONINTERACTIVE" = true ]; then
         INSTALL_WIREGUARD=true
+        INSTALL_AMNEZIAWG=true
         INSTALL_OPENVPN=true
         INSTALL_STRONGSWAN=true
         log_info "Installing all VPN protocols (non-interactive mode)"
@@ -371,6 +373,7 @@ collect_input() {
         echo ""
         log_info "VPN Protocol Selection:"
         prompt_yes_no "  Install WireGuard?" "y" && INSTALL_WIREGUARD=true
+        prompt_yes_no "  Install AmneziaWG (obfuscated WireGuard, DPI bypass)?" "y" && INSTALL_AMNEZIAWG=true
         prompt_yes_no "  Install OpenVPN?" "y" && INSTALL_OPENVPN=true
         prompt_yes_no "  Install strongSwan (IPSec/IKEv2)?" "y" && INSTALL_STRONGSWAN=true
     fi
@@ -395,6 +398,7 @@ collect_input() {
     echo "  Admin:       $ADMIN_EMAIL"
     echo "  Cloudflare:  $([ "$USE_CLOUDFLARE" = true ] && echo 'Yes' || echo 'No')"
     echo "  WireGuard:   $([ "$INSTALL_WIREGUARD" = true ] && echo 'Yes' || echo 'No')"
+    echo "  AmneziaWG:   $([ "$INSTALL_AMNEZIAWG" = true ] && echo 'Yes' || echo 'No')"
     echo "  OpenVPN:     $([ "$INSTALL_OPENVPN" = true ] && echo 'Yes' || echo 'No')"
     echo "  strongSwan:  $([ "$INSTALL_STRONGSWAN" = true ] && echo 'Yes' || echo 'No')"
     echo "  CrowdSec:    $([ "$INSTALL_CROWDSEC" = true ] && echo 'Yes' || echo 'No')"
@@ -459,6 +463,27 @@ install_dependencies() {
         # resolvconf is required by wg-quick for DNS configuration
         which resolvconf >/dev/null 2>&1 || $PKG_INSTALL openresolv 2>/dev/null || true
         log_ok "WireGuard installed"
+    fi
+
+    if [ "$INSTALL_AMNEZIAWG" = true ]; then
+        log_info "Installing AmneziaWG (obfuscated WireGuard)..."
+        # Delegate to the distro-aware installer (Ubuntu PPA / Fedora COPR, DKMS
+        # kernel module on hosts, tools-only in containers). It is idempotent and
+        # self-elevates. AWG depends on the WireGuard userspace stack, so it is
+        # only meaningful alongside INSTALL_WIREGUARD. Non-fatal: a build failure
+        # (e.g. missing kernel headers) must not abort the whole install — the
+        # agent simply starts without AWG support.
+        if curl -fsSL $CURL_AUTH -o /tmp/install_amneziawg.sh "$DOWNLOAD_BASE/install_amneziawg.sh" 2>/dev/null; then
+            chmod +x /tmp/install_amneziawg.sh
+            if /tmp/install_amneziawg.sh; then
+                log_ok "AmneziaWG installed"
+            else
+                log_warn "AmneziaWG install did not complete (exit $?) - continuing without AWG"
+            fi
+            rm -f /tmp/install_amneziawg.sh
+        else
+            log_warn "Could not download AmneziaWG installer - skipping (agent runs without AWG)"
+        fi
     fi
 
     if [ "$INSTALL_OPENVPN" = true ]; then
@@ -1179,18 +1204,52 @@ run_migrations() {
         # Replace hardcoded role name from production dump with actual user
         sed -i "s/privycs_user/$PRIVYCS_USER/g" /tmp/privycs-schema.sql
 
-        # Apply schema as postgres via unix socket (most reliable for fresh installs)
-        sudo -u postgres psql -d privycs -f /tmp/privycs-schema.sql > /dev/null 2>&1
+        # Pre-create extensions as the superuser (privycs is not a superuser);
+        # the schema's own "CREATE EXTENSION IF NOT EXISTS" lines then become
+        # harmless no-ops when the schema is applied as privycs below.
+        grep -iE '^[[:space:]]*CREATE EXTENSION' /tmp/privycs-schema.sql \
+            | sudo -u postgres psql -d privycs > /dev/null 2>&1 || true
 
-        # Grant ownership of all tables to privycs user
+        # Apply the schema AS the app user so privycs OWNS every object from the
+        # start (tables, views, sequences, functions). This avoids the historical
+        # postgres/privycs two-owner split, where views stayed postgres-owned and
+        # later migrations (run as privycs) could not ALTER/DROP them.
+        PGPASSWORD="$DB_PASSWORD" psql -U "$PRIVYCS_USER" -h localhost -d privycs \
+            -f /tmp/privycs-schema.sql > /dev/null 2>&1
+
+        # Robustness: if the privycs-owned apply produced no tables (e.g. password
+        # auth not ready yet), fall back to applying as postgres so a fresh install
+        # is never left with an empty database.
+        APPLIED_TABLES=$(sudo -u postgres psql -d privycs -tAc \
+            "SELECT count(*) FROM pg_tables WHERE schemaname='public'" 2>/dev/null || echo 0)
+        if [ "${APPLIED_TABLES:-0}" -lt 1 ]; then
+            log_warn "Schema apply as $PRIVYCS_USER produced no tables; applying as postgres"
+            sudo -u postgres psql -d privycs -f /tmp/privycs-schema.sql > /dev/null 2>&1
+        fi
+
+        # Safety net: hand any object that still ended up postgres-owned (tables,
+        # views, materialized views; linked sequences follow their table) to the
+        # app user. Excludes extension-owned objects. Normally a no-op now that the
+        # schema is applied as privycs, but it also normalizes the postgres-apply
+        # fallback path above and covers VIEWS (which the old reassign missed).
         sudo -u postgres psql -d privycs -c "
             DO \$\$ DECLARE r RECORD;
             BEGIN
-                FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
-                    EXECUTE 'ALTER TABLE public.' || r.tablename || ' OWNER TO $PRIVYCS_USER';
-                END LOOP;
-                FOR r IN SELECT sequence_name FROM information_schema.sequences WHERE sequence_schema = 'public' LOOP
-                    EXECUTE 'ALTER SEQUENCE public.' || r.sequence_name || ' OWNER TO $PRIVYCS_USER';
+                FOR r IN
+                    SELECT c.relkind, c.relname FROM pg_class c
+                    JOIN pg_namespace n ON n.oid = c.relnamespace
+                    JOIN pg_roles o ON o.oid = c.relowner
+                    WHERE n.nspname = 'public' AND o.rolname = 'postgres'
+                      AND c.relkind IN ('r','p','v','m')
+                      AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype = 'e')
+                LOOP
+                    BEGIN
+                        EXECUTE format('ALTER %s public.%I OWNER TO $PRIVYCS_USER',
+                            CASE r.relkind WHEN 'v' THEN 'VIEW'
+                                           WHEN 'm' THEN 'MATERIALIZED VIEW'
+                                           ELSE 'TABLE' END, r.relname);
+                    EXCEPTION WHEN others THEN NULL;
+                    END;
                 END LOOP;
             END \$\$;" 2>/dev/null || true
 

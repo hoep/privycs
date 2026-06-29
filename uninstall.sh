@@ -396,6 +396,30 @@ remove_dns_config() {
         mark_removed "dnsmasq privycs drop-ins (/etc/dnsmasq.d/*privycs*, 0x-*.conf)"
         systemctl restart dnsmasq 2>/dev/null || true
     fi
+
+    # Restore name resolution. install.sh pointed /etc/resolv.conf at the local
+    # dnsmasq (127.0.0.1). If dnsmasq is being purged (or its only upstream was
+    # ours), that leaves the box with a dead loopback resolver and NO working DNS
+    # -- every later apt/curl fails. If resolv.conf still points only at loopback,
+    # repoint it at public resolvers so the machine can resolve after uninstall.
+    # "loopback-only" = at least one "nameserver 127.x" line AND no nameserver
+    # line pointing anywhere else. Count non-loopback nameservers via awk (ERE
+    # grep has no negative lookahead, so test the two conditions separately).
+    local has_loopback_ns non_loopback_ns
+    # grep -c always prints a count (and exits 1 on zero) -- swallow the exit so a
+    # zero match does not append a second "0"; awk always prints exactly one number.
+    has_loopback_ns=$(grep -cE '^[[:space:]]*nameserver[[:space:]]+127\.' /etc/resolv.conf 2>/dev/null) || true
+    non_loopback_ns=$(awk '/^[[:space:]]*nameserver[[:space:]]+/ && $2 !~ /^127\./ {c++} END{print c+0}' /etc/resolv.conf 2>/dev/null) || true
+    if [ "${has_loopback_ns:-0}" -ge 1 ] && [ "${non_loopback_ns:-0}" -eq 0 ]; then
+        if [ -L /etc/resolv.conf ]; then
+            log_info "/etc/resolv.conf is a symlink (systemd-resolved/NM) - leaving DNS to it"
+        else
+            rm -f /etc/resolv.conf 2>/dev/null || true
+            printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf 2>/dev/null || true
+            log_ok "Restored /etc/resolv.conf to public resolvers (was loopback-only)"
+            mark_removed "/etc/resolv.conf loopback -> public resolvers (DNS restore)"
+        fi
+    fi
 }
 
 # ============================================================================
