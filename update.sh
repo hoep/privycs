@@ -15,6 +15,12 @@ UPDATE_SCRIPT_VERSION="1.3.1"
 
 set -e
 
+# Move to a directory guaranteed to exist. When invoked from a now-deleted CWD
+# (e.g. the operator's shell was inside a path a prior uninstall removed), every
+# subshell otherwise spams "getcwd: cannot access parent directories". All real
+# work uses absolute paths, so the working directory itself is irrelevant.
+cd / 2>/dev/null || true
+
 # --- Colors ---
 RED='\033[0;31m'
 GREEN='\033[0;32m'

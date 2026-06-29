@@ -19,6 +19,10 @@ INSTALL_SCRIPT_VERSION="1.1.7"
 
 set -e
 
+# Move to a directory guaranteed to exist, so a now-deleted invoking CWD does not
+# spam "getcwd: cannot access parent directories". All work uses absolute paths.
+cd / 2>/dev/null || true
+
 # --- Colors ---
 RED='\033[0;31m'
 GREEN='\033[0;32m'
