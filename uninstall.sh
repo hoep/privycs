@@ -676,6 +676,18 @@ purge_packages() {
 
     detect_pkg_manager
 
+    # BUG GUARD: Debian's certbot package wipes the ENTIRE /etc/letsencrypt tree
+    # (live certs included) in its postrm on `apt-get purge` -- this runs inside
+    # dpkg, before any of our --keep-certs logic, so purging packages would delete
+    # Let's Encrypt certificates the operator asked to keep (and burn LE rate
+    # limits on the next install). When certs are being kept, snapshot the tree
+    # before the purge and restore whatever the package removal destroyed.
+    local le_snapshot=""
+    if [ "$KEEP_CERTS" = true ] && [ -d /etc/letsencrypt ]; then
+        le_snapshot="$(mktemp -d /tmp/privycs-le-keep.XXXXXX)"
+        cp -a /etc/letsencrypt/. "$le_snapshot/" 2>/dev/null || true
+    fi
+
     # Package list mirrors install.sh install_dependencies() + setup_database().
     # postgresql-contrib + the pg_cron package (postgresql-<ver>-cron) are
     # resolved dynamically since the version is host-specific.
@@ -761,6 +773,17 @@ purge_packages() {
     else
         log_warn "Unknown package manager - skipping package purge."
         return
+    fi
+
+    # Restore any /etc/letsencrypt content the package purge destroyed (see the
+    # certbot-postrm note above). Only refills what is now missing, so unrelated
+    # certs and our own --purge-certs removals are left as-is.
+    if [ -n "$le_snapshot" ] && [ -d "$le_snapshot" ]; then
+        mkdir -p /etc/letsencrypt 2>/dev/null || true
+        cp -a -n "$le_snapshot/." /etc/letsencrypt/ 2>/dev/null || true
+        rm -rf "$le_snapshot" 2>/dev/null || true
+        log_ok "Preserved /etc/letsencrypt across package purge (--keep-certs)"
+        mark_kept "/etc/letsencrypt (restored after certbot purge)"
     fi
 
     # CoreDNS is a downloaded BINARY (not a package). The service unit + the
