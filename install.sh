@@ -1594,6 +1594,21 @@ run_migrations() {
                     EXCEPTION WHEN others THEN NULL;
                     END;
                 END LOOP;
+                -- Same for functions/procedures (pg_proc): the schema's own
+                -- routines must be app-owned so later migrations can replace them;
+                -- extension routines (pgcrypto/pg_cron/...) are excluded.
+                FOR r IN
+                    SELECT p.oid::regprocedure AS sig FROM pg_proc p
+                    JOIN pg_namespace n ON n.oid = p.pronamespace
+                    JOIN pg_roles o ON o.oid = p.proowner
+                    WHERE n.nspname = 'public' AND o.rolname = 'postgres'
+                      AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.classid = 'pg_proc'::regclass AND d.deptype = 'e')
+                LOOP
+                    BEGIN
+                        EXECUTE format('ALTER ROUTINE %s OWNER TO $PRIVYCS_USER', r.sig);
+                    EXCEPTION WHEN others THEN NULL;
+                    END;
+                END LOOP;
             END \$\$;" 2>/dev/null || true
 
         rm -f /tmp/privycs-schema.sql
