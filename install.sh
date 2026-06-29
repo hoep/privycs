@@ -1305,13 +1305,19 @@ dns_cloudflare_api_token = $CF_API_TOKEN
 CF_INI
         chmod 0600 /etc/letsencrypt/cloudflare.ini
 
+        # The apt-shipped python3-cloudflare 2.20.0 is a "tripwire" release that
+        # FORCES a PendingDeprecationWarning on every API call via
+        # warnings.simplefilter('always', ...) -- no PYTHONWARNINGS or -W setting
+        # can suppress it. Pin to 2.19.* (API-identical, upstream's own recommended
+        # fix); pip installs into /usr/local which shadows the apt copy, so certbot,
+        # auto-renewal and the gateway all load the quiet 2.19. Best-effort: if pip
+        # or 2.19 is unavailable the install still proceeds (just with the warning).
+        if command -v pip3 >/dev/null 2>&1 || $PKG_INSTALL python3-pip 2>/dev/null; then
+            pip3 install --break-system-packages --quiet 'cloudflare>=2.19,<2.20' 2>/dev/null \
+                || pip3 install --quiet 'cloudflare>=2.19,<2.20' 2>/dev/null || true
+        fi
+
         log_info "Requesting SSL certificate via Cloudflare DNS challenge..."
-        # Silence the cosmetic PendingDeprecationWarning emitted by the apt-shipped
-        # python3-cloudflare 2.20.0 "tripwire" release (warns about a future 3.x
-        # break). The distro only ships 2.20 — pinning to 2.19 would fight apt — and
-        # the warning does not affect certbot's DNS-01 challenge. Scope it to this
-        # one invocation so genuine warnings elsewhere are unaffected.
-        PYTHONWARNINGS="ignore::PendingDeprecationWarning" \
         certbot certonly --dns-cloudflare \
             --dns-cloudflare-credentials /etc/letsencrypt/cloudflare.ini \
             -d "$PRIVYCS_FQDN" \
