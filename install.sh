@@ -1350,6 +1350,10 @@ CF_INI
         # Update nginx with real certificate
         sed -i "s|/etc/ssl/certs/ssl-cert-snakeoil.pem|/etc/letsencrypt/live/$PRIVYCS_FQDN/fullchain.pem|" /etc/nginx/sites-available/privycs.conf
         sed -i "s|/etc/ssl/private/ssl-cert-snakeoil.key|/etc/letsencrypt/live/$PRIVYCS_FQDN/privkey.pem|" /etc/nginx/sites-available/privycs.conf
+        # On distros without sites-enabled (RHEL/CentOS/Rocky) the ACTIVE config is
+        # the conf.d copy, not sites-available -- refresh it so the LE cert paths
+        # actually take effect there too.
+        [ -f /etc/nginx/conf.d/privycs.conf ] && cp -f /etc/nginx/sites-available/privycs.conf /etc/nginx/conf.d/privycs.conf
         nginx -t && systemctl reload nginx
 
         log_ok "SSL certificate installed for $PRIVYCS_FQDN"

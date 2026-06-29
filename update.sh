@@ -484,7 +484,10 @@ log_step "System Maintenance"
 # which shadows the apt copy, so certbot renewals stop printing the banner.
 if python3 -c "import CloudFlare,sys; sys.exit(0 if CloudFlare.__version__>='2.20.0' else 1)" 2>/dev/null; then
     log_info "Pinning python3-cloudflare to 2.19 (silences certbot 2.20 warning)..."
-    if command -v pip3 >/dev/null 2>&1 || apt-get install -y -qq python3-pip 2>/dev/null; then
+    if command -v pip3 >/dev/null 2>&1 \
+        || apt-get install -y -qq python3-pip 2>/dev/null \
+        || dnf install -y -q python3-pip 2>/dev/null \
+        || yum install -y -q python3-pip 2>/dev/null; then
         pip3 install --break-system-packages --quiet 'cloudflare>=2.19,<2.20' 2>/dev/null \
             || pip3 install --quiet 'cloudflare>=2.19,<2.20' 2>/dev/null || true
     fi
