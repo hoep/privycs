@@ -7,6 +7,17 @@
 
 import { buildApiUrl, apiRequest } from '@/config/api.js'
 
+// Default SSL domain: the host the dashboard is served on (the FQDN the Let's Encrypt
+// certificate is actually provisioned for) -- never a hardcoded domain. Only falls back
+// to the runtime-config domain / localhost when window is unavailable.
+function defaultSSLDomain() {
+  if (typeof window !== 'undefined' && window.location && window.location.hostname) {
+    return window.location.hostname
+  }
+  const cfg = (typeof window !== 'undefined' && window.PRIVYCS_CONFIG) || {}
+  return cfg.system_config?.production_domain || cfg.system_config?.domain || 'localhost'
+}
+
 // SSL Configuration API Service
 class SSLConfigAPI {
   constructor() {
@@ -21,7 +32,7 @@ class SSLConfigAPI {
   /**
    * Get SSL configuration
    */
-  async getConfiguration(domain = 'privycs.com') {
+  async getConfiguration(domain = defaultSSLDomain()) {
     try {
       const response = await apiRequest(`${this.basePath}/config/${domain}`, {
         method: 'GET'
@@ -87,7 +98,7 @@ class SSLConfigAPI {
   /**
    * Get certificate status
    */
-  async getCertificateStatus(domain = 'privycs.com') {
+  async getCertificateStatus(domain = defaultSSLDomain()) {
     try {
       const response = await apiRequest(`${this.basePath}/certificate/${domain}/status`, {
         method: 'GET'
@@ -194,7 +205,7 @@ class SSLConfigAPI {
   /**
    * Get service deployment status
    */
-  async getServiceStatus(domain = 'privycs.com') {
+  async getServiceStatus(domain = defaultSSLDomain()) {
     try {
       const response = await apiRequest(`${this.basePath}/services/${domain}/status`, {
         method: 'GET'
@@ -245,7 +256,7 @@ class SSLConfigAPI {
   /**
    * Get deployment logs
    */
-  async getDeploymentLogs(domain = 'privycs.com', options = {}) {
+  async getDeploymentLogs(domain = defaultSSLDomain(), options = {}) {
     try {
       const response = await apiRequest(`${this.basePath}/logs/${domain}`, {
         method: 'GET',
@@ -267,7 +278,7 @@ class SSLConfigAPI {
   /**
    * Clear deployment logs
    */
-  async clearDeploymentLogs(domain = 'privycs.com', olderThan = null) {
+  async clearDeploymentLogs(domain = defaultSSLDomain(), olderThan = null) {
     try {
       const response = await apiRequest(`${this.basePath}/logs/${domain}`, {
         method: 'DELETE',
@@ -283,7 +294,7 @@ class SSLConfigAPI {
    * Stream deployment logs in real-time
    * Note: EventSource doesn't support custom headers, so we append token as query param
    */
-  streamDeploymentLogs(domain = 'privycs.com', onMessage, onError) {
+  streamDeploymentLogs(domain = defaultSSLDomain(), onMessage, onError) {
     const token = localStorage.getItem('auth-token')
     const url = buildApiUrl(`${this.basePath}/logs/${domain}/stream${token ? `?token=${token}` : ''}`)
 
@@ -327,7 +338,7 @@ class SSLConfigAPI {
   /**
    * Get SSL health metrics
    */
-  async getHealthMetrics(domain = 'privycs.com', timeRange = '24h') {
+  async getHealthMetrics(domain = defaultSSLDomain(), timeRange = '24h') {
     try {
       const response = await apiRequest(`${this.basePath}/health/${domain}/metrics`, {
         method: 'GET',
@@ -342,7 +353,7 @@ class SSLConfigAPI {
   /**
    * Run health check
    */
-  async runHealthCheck(domain = 'privycs.com') {
+  async runHealthCheck(domain = defaultSSLDomain()) {
     try {
       const response = await apiRequest(`${this.basePath}/health/${domain}/check`, {
         method: 'POST'
@@ -356,7 +367,7 @@ class SSLConfigAPI {
   /**
    * Get SSL events
    */
-  async getEvents(domain = 'privycs.com', options = {}) {
+  async getEvents(domain = defaultSSLDomain(), options = {}) {
     try {
       const response = await apiRequest(`${this.basePath}/events/${domain}`, {
         method: 'GET',
