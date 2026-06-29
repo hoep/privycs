@@ -992,6 +992,21 @@ download_binaries() {
         log_ok "Frontend deployed"
     fi
 
+    # Record the agent's real version + build so the gateway's self-update check
+    # has a correct reference. getLocalAgentVersion() reads these from
+    # $PRIVYCS_HOME (one level up from the gateway binary); without them it falls
+    # back to the GATEWAY's build number -- a SEPARATE counter from the agent's --
+    # so the dashboard would show a permanent false "agent update available".
+    if [ -x "$PRIVYCS_HOME/bin/agent" ]; then
+        local agent_ver agent_build
+        agent_ver=$("$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | awk '/^Version:/{print $2; exit}')
+        agent_build=$("$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | awk '/^Build:/{print $2; exit}')
+        [ -n "$agent_ver" ]   && printf '%s' "$agent_ver"   > "$PRIVYCS_HOME/.version-agent"
+        [ -n "$agent_build" ] && printf '%s' "$agent_build" > "$PRIVYCS_HOME/.build-number-agent"
+        chown "$PRIVYCS_USER:$PRIVYCS_USER" "$PRIVYCS_HOME/.version-agent" "$PRIVYCS_HOME/.build-number-agent" 2>/dev/null || true
+        log_ok "Recorded agent version reference (${agent_ver:-?} build ${agent_build:-?})"
+    fi
+
     chown -R "$PRIVYCS_USER:$PRIVYCS_USER" "$PRIVYCS_HOME/bin"
 }
 

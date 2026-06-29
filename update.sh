@@ -369,6 +369,14 @@ if curl -fsSL $CURL_AUTH -o agent.new "$AG_URL" 2>/dev/null; then
             mv agent.new agent
             chmod +x agent
             log_ok "Agent updated ($(numfmt --to=iec $NEW_SIZE 2>/dev/null || echo "${NEW_SIZE} bytes"))"
+            # Refresh the agent version reference the gateway's self-update check
+            # reads ($PRIVYCS_HOME/.version-agent + .build-number-agent). Without
+            # this, a freshly updated agent is compared against the gateway's
+            # (separate) build number and falsely shown as "update available".
+            av=$("$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | awk '/^Version:/{print $2; exit}')
+            ab=$("$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | awk '/^Build:/{print $2; exit}')
+            [ -n "$av" ] && printf '%s' "$av" > "$PRIVYCS_HOME/.version-agent"
+            [ -n "$ab" ] && printf '%s' "$ab" > "$PRIVYCS_HOME/.build-number-agent"
         else
             rm -f agent.new
             log_err "Agent checksum verification failed - keeping old binary"
