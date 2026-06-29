@@ -164,10 +164,10 @@ func getDefaultServicesConfig() ServicesConfig {
 		if port, err := strconv.Atoi(portStr); err == nil && port > 0 {
 			config.Proxy.BackendPort = port
 		} else {
-			config.Proxy.BackendPort = 8090 // fallback on parse error
+			config.Proxy.BackendPort = defaultGatewayPort // fallback on parse error
 		}
 	} else {
-		config.Proxy.BackendPort = 8090
+		config.Proxy.BackendPort = defaultGatewayPort
 	}
 
 	return config

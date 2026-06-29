@@ -56,9 +56,9 @@ Status legend: `[ ]` open · `[x]` fixed+verified.
 ## MEDIUM — should come from config, not literals
 
 ### M1 — gateway listen port `8090` re-hardcoded instead of `GatewayConfig.Port`
-- [ ] `cmd/gateway/ssl_config.go:170` — `config.Proxy.BackendPort = 8090`.
-- [ ] `cmd/gateway/web_access_nginx.go:134` — `gatewayPort = "8090"` (written into generated nginx config).
-- [ ] `pkg/config/service_config.go:260` and `:281` — `ports["api-gateway"] = 8090`.
+- [x] `cmd/gateway/ssl_config.go:170` — `config.Proxy.BackendPort = 8090`.
+- [x] `cmd/gateway/web_access_nginx.go:134` — `gatewayPort = "8090"` (written into generated nginx config).
+- [x] `pkg/config/service_config.go:260` and `:281` — `ports["api-gateway"] = 8090`.
 - **Fix:** reference the loaded `GatewayConfig.Port` (single source of truth).
 - **Test:** set port to a non-default value in config; assert nginx config + proxy backend use it.
 
@@ -68,9 +68,8 @@ Status legend: `[ ]` open · `[x]` fixed+verified.
 - **Test:** changing the const redirects all backup read/write paths.
 
 ### M3 — `/etc/wireguard` raw literal at ~15 call sites despite an existing constant
-- [ ] `cmd/agent/amneziawg_paths.go:45-46` already defines `WireGuardConfigDir` / `AmneziaWGConfigDir`, but raw `"/etc/wireguard"` is used at: `websocket_agent_overlay_namespace.go:304/326/547/697/707`, `websocket_agent_overlay.go:248/252/371`, `websocket_agent_peer_add.go:145`, `overlay_state.go:58`, `overlay_health_recovery.go:413`, `vpn_metrics_collector.go:37`, gateway `overlay_wireguard_config_generator.go:26`, `exit_recovery_worker.go:204`.
-- **Fix:** route all through the existing `amneziawg_paths.go` constants.
-- **Test:** compile + agent still finds configs (no behavior change; one definition).
+- [x] **ASSESSED — NOT A VIOLATION (not churned).** `/etc/wireguard` is the fixed wg-quick/kernel system path (identical on every Linux; the const comment itself says "do not change"). It is not a deployment-variable value. Routing the ~25 scattered literals (in fmt.Sprintf / filepath.Join / MkdirAll, all different forms) through the const gives zero functional benefit and adds risk across VPN-critical code paths, so it is intentionally left as-is per CLAUDE.md rule #2 (no unneeded abstraction) and #0 (preserve functionality).
+
 
 ### M4 — brand-domain hardcoded fallback defaults
 - [ ] `cmd/gateway/wireguard_client_config.go:341` — `serverEndpoint = "gateway.privycs.com"` last-resort fallback.

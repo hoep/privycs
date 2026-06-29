@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -131,7 +132,7 @@ func generateNginxWebAccessConfig(baseDomain, certPath, keyPath string) error {
 
 	gatewayPort := os.Getenv("PRIVYCS_GATEWAY_PORT")
 	if gatewayPort == "" {
-		gatewayPort = "8090"
+		gatewayPort = strconv.Itoa(defaultGatewayPort)
 	}
 
 	config := fmt.Sprintf(`# Web Access reverse proxy for *.%s

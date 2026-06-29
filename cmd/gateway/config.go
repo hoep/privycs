@@ -151,11 +151,16 @@ func buildConfigFromJSON(
 	return config
 }
 
+// defaultGatewayPort is the single source for the gateway's default listen port;
+// the env-overridable fallbacks (SSL proxy backend, web-access nginx) reference
+// this instead of re-literalling 8090.
+const defaultGatewayPort = 8090
+
 // createDefaultConfig creates default configuration
 func createDefaultConfig() *GatewayConfig {
 	return &GatewayConfig{
 		Host:               "",
-		Port:               8090,
+		Port:               defaultGatewayPort,
 		TLSEnabled:         false,
 		HeartbeatInterval:  60 * time.Second,
 		MetricsWriteBuffer: 1,
