@@ -15,7 +15,7 @@ ENROLLMENT_TOKEN="%s"
 GATEWAY_URL="%s"
 WS_URL="%s"
 INSTALL_DIR="${PRIVYCS_HOME:-/opt/privycs}"
-CONFIG_DIR="/etc/privycs"
+CONFIG_DIR="${PRIVYCS_CONFIG_DIR:-/etc/privycs}"
 CONFIG_FILE="${CONFIG_DIR}/privycs.json"
 BINARY_NAME="privycs-agent"
 

@@ -462,6 +462,11 @@ set_var EASYRSA_CERT_EXPIRE    825
 set_var EASYRSA_CRL_DAYS       180
 set_var EASYRSA_DIGEST         "sha256"
 `
+	// CA cert contact email is env-overridable (PRIVYCS_CA_EMAIL), not a hardcoded
+	// brand value; the default above stays for backward compatibility.
+	if caEmail := os.Getenv("PRIVYCS_CA_EMAIL"); caEmail != "" {
+		config = strings.ReplaceAll(config, "admin@privycs.local", caEmail)
+	}
 	return config, nil
 }
 

@@ -3,6 +3,8 @@ package vpn
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/hoep/privycs/internal/vpn-service/infrastructure/advanced"
@@ -37,7 +39,15 @@ func (avm *AgentVPNManager) Initialize(ctx context.Context) error {
 	// Initialize OpenVPN manager if not already done
 	if avm.openvpnManager == nil {
 		var err error
-		avm.openvpnManager, err = openvpn.NewServerManager("/etc/privycs/openvpn", "/etc/privycs/ca", "/var/log/openvpn")
+		// Config dir is env-overridable (PRIVYCS_CONFIG_DIR), not a hardcoded /etc/privycs.
+		configDir := os.Getenv("PRIVYCS_CONFIG_DIR")
+		if configDir == "" {
+			configDir = "/etc/privycs"
+		}
+		avm.openvpnManager, err = openvpn.NewServerManager(
+			filepath.Join(configDir, "openvpn"),
+			filepath.Join(configDir, "ca"),
+			"/var/log/openvpn")
 		if err != nil {
 			return fmt.Errorf("failed to initialize OpenVPN manager: %w", err)
 		}

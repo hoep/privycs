@@ -24,6 +24,11 @@ const applyPreset = vi.fn()
 const updateConfig = vi.fn()
 const updateRetentionPolicy = vi.fn()
 
+// Auth store: the modal stamps the current user's email onto updated_by.
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => ({ user: { email: 'admin@example.com' } }),
+}))
+
 vi.mock('../../services/dataRetentionApi', () => ({
   applyPreset: (...a) => applyPreset(...a),
   updateConfig: (...a) => updateConfig(...a),

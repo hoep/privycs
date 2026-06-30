@@ -81,8 +81,8 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		}
 	}
 	if len(allowedWSOrigins) == 0 {
-		// Fallback: allow common origins
-		allowedWSOrigins = []string{"https://app.privycs.com", "https://gateway.privycs.com"}
+		// Fallback: derive the allowed origin from the host, not a brand domain.
+		allowedWSOrigins = []string{"https://" + getHostname()}
 		logger.Info("WARNING: No CORS origins configured, using defaults for WebSocket origin check")
 	}
 	logger.Info("WebSocket allowed origins: %v", allowedWSOrigins)

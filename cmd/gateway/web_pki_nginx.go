@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -256,6 +257,7 @@ server {
 // Serves the Privycs frontend and proxies /api/ and /ws/ to the gateway backend.
 // This handles requests to any *.suffix hostname that doesn't match a specific service.
 func generateDefaultServerBlock(suffix, certPath, keyPath string) string {
+	gwPort := strconv.Itoa(defaultGatewayPort)
 	return fmt.Sprintf(`# Default catch-all for *.%s
 server {
     listen 443 ssl;
@@ -289,7 +291,7 @@ server {
 
     # API
     location /api/ {
-        proxy_pass http://localhost:8090;
+        proxy_pass http://localhost:%s;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection 'upgrade';
@@ -303,7 +305,7 @@ server {
 
     # WebSocket
     location /ws/ {
-        proxy_pass http://localhost:8090;
+        proxy_pass http://localhost:%s;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
@@ -314,7 +316,7 @@ server {
         proxy_read_timeout 86400;
         proxy_send_timeout 86400;
     }
-}`, suffix, suffix, suffix, certPath, keyPath)
+}`, suffix, suffix, suffix, certPath, keyPath, gwPort, gwPort)
 }
 
 // mkdirWithSudo creates a directory with sudo if needed

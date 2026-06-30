@@ -15,7 +15,7 @@ type OAuthProviderService struct {
 // NewOAuthProviderService creates a new OAuth provider service
 func NewOAuthProviderService(connectionPool *ConnectionPoolManager) (*OAuthProviderService, error) {
 	// Load BaseURL from config
-	baseURL := "https://app.privycs.com" // fallback default
+	baseURL := "https://" + getHostname() // fallback default -- host-derived, not a brand domain
 	configData, err := os.ReadFile(privycsConfigPath())
 	if err == nil {
 		var jsonConfig map[string]interface{}

@@ -224,6 +224,9 @@ import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } fro
 import { CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/solid'
 import { applyPreset, updateConfig, updateRetentionPolicy } from '../../services/dataRetentionApi'
 import NumberInput from '@/components/ui/NumberInput.vue'
+import { useAuthStore } from '@/stores/auth'
+
+const authStore = useAuthStore()
 
 const props = defineProps({
   currentConfig: Object,
@@ -264,7 +267,7 @@ async function applyConfiguration() {
     if (mode.value === 'preset') {
       await applyPreset({
         preset: selectedPreset.value,
-        updated_by: 'admin@privycs.com', // TODO: Get from auth context
+        updated_by: authStore.user?.email || '',
         change_reason: `Applied ${selectedPreset.value} preset policy`
       })
       // Sync agent_logs per-table policy (30d for all presets)
@@ -279,7 +282,7 @@ async function applyConfiguration() {
       const { agent_logs_retention_days, ...globalConfig } = customConfig.value
       await updateConfig({
         ...globalConfig,
-        updated_by: 'admin@privycs.com', // TODO: Get from auth context
+        updated_by: authStore.user?.email || '',
         change_reason: changeReason.value
       })
       // Also update agent_logs per-table policy

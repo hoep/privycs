@@ -41,11 +41,9 @@ async function getAPIConfig() {
     if (domain && domain !== 'localhost' && (hostname.includes(domain) || hostname.includes('privycs'))) {
       // Use nginx proxy routing - stay on current host (app.privycs.com/api routes to gateway)
       gatewayURL = `${protocol}://${hostname}`
-    } else if (hostname === 'localhost' || hostname.startsWith('127.0.0.1') || hostname.startsWith('10.100.10.')) {
-      // Local development only
-      gatewayURL = `${protocol}://${hostname}:${gatewayPort}`
     } else {
-      // Other development scenarios
+      // Direct gateway access (localhost / dev / any host without nginx proxy):
+      // talk to the gateway port on the current host -- no hardcoded subnet.
       gatewayURL = `${protocol}://${hostname}:${gatewayPort}`
     }
 

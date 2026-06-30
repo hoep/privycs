@@ -571,8 +571,8 @@ func (g *Gateway) getCookieDomainFromConfig() string {
 
 // getFrontendURLFromConfig reads the frontend URL from config/privycs.json for OAuth redirects
 func (g *Gateway) getFrontendURLFromConfig() string {
-	// Default fallback URL
-	defaultURL := "https://app.privycs.com"
+	// Default fallback URL -- derive from the host, never a hardcoded brand domain.
+	defaultURL := "https://" + getHostname()
 
 	// Read frontend configuration from privycs.json
 	configData, err := os.ReadFile(privycsConfigPath())

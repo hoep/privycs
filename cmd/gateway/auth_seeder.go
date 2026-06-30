@@ -27,6 +27,10 @@ func NewAuthSeeder(getDB func() *sql.DB, authService *AuthService) *AuthSeeder {
 func (s *AuthSeeder) SeedDefaultUsers() error {
 	logger.Info("Starting default users seeding")
 
+	// Default account domain is env-overridable (PRIVYCS_DEFAULT_USER_DOMAIN),
+	// not a hardcoded brand domain; defaults to privycs.com for backward compat.
+	defaultDomain := getEnvOrDefault("PRIVYCS_DEFAULT_USER_DOMAIN", "privycs.com")
+
 	users := []struct {
 		id        string
 		email     string
@@ -37,7 +41,7 @@ func (s *AuthSeeder) SeedDefaultUsers() error {
 	}{
 		{
 			id:        "admin",
-			email:     "admin@privycs.com",
+			email:     "admin@" + defaultDomain,
 			role:      "admin",
 			firstName: "Admin",
 			lastName:  "User",
@@ -45,7 +49,7 @@ func (s *AuthSeeder) SeedDefaultUsers() error {
 		},
 		{
 			id:        "system",
-			email:     "system@privycs.com",
+			email:     "system@" + defaultDomain,
 			role:      "system",
 			firstName: "System",
 			lastName:  "Account",

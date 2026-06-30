@@ -42,7 +42,7 @@ func (g *Gateway) registerTVDeviceRoutes(router *mux.Router, authMiddleware *Aut
 // read from config (frontend.api_base_url, the same key oauth_service uses), no
 // hardcoded host.
 func tvVerificationBaseURL() string {
-	base := "https://app.privycs.com"
+	base := "https://" + getHostname()
 	if data, err := os.ReadFile(privycsConfigPath()); err == nil {
 		var cfg map[string]interface{}
 		if json.Unmarshal(data, &cfg) == nil {
