@@ -35,7 +35,7 @@ func (h *ServerMetricsAPIHandler) HandleLatestServerMetrics(w http.ResponseWrite
 	serverID := vars["serverID"]
 
 	if serverID == "" {
-		serverID = "privycs-server"
+		_, serverID = gatewayMetricsIdentity(h.gateway)
 	}
 
 	if h.gateway.dbManager == nil {
@@ -59,7 +59,7 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsHistory(w http.ResponseWrit
 	serverID := vars["serverID"]
 
 	if serverID == "" {
-		serverID = "privycs-server"
+		_, serverID = gatewayMetricsIdentity(h.gateway)
 	}
 
 	// Parse duration parameter (default: 1 hour)
@@ -100,7 +100,7 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsTimeSeries(w http.ResponseW
 	metricName := vars["metricName"]
 
 	if serverID == "" {
-		serverID = "privycs-server"
+		_, serverID = gatewayMetricsIdentity(h.gateway)
 	}
 
 	// Parse time range parameters
@@ -160,7 +160,8 @@ func (h *ServerMetricsAPIHandler) HandleServersList(w http.ResponseWriter, r *ht
 
 	// Get latest metrics for all servers (this would need a new repository method)
 	// For now, return the main server
-	metric, err := h.gateway.dbManager.GetLatestServerMetric("privycs-server")
+	_, mainServerID := gatewayMetricsIdentity(h.gateway)
+	metric, err := h.gateway.dbManager.GetLatestServerMetric(mainServerID)
 	if err != nil {
 		// Return empty list if no metrics available
 		w.Header().Set("Content-Type", "application/json")

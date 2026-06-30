@@ -163,33 +163,49 @@ func (smc *SystemMetricsChecker) UpdateConnectedAgents(count int) {
 	smc.connectedAgentsMu.Unlock()
 }
 
+// gatewayMetricsIdentity returns the gateway host's own metrics identity --
+// (agentID, location) derived from the system agent id / hostname, never a
+// hardcoded "privycs-server". The same key is used by the read endpoints so
+// written and queried metrics line up. Mirrors BrowserClient.gatewayIdentity.
+func gatewayMetricsIdentity(g *Gateway) (agentID, location string) {
+	location, _ = os.Hostname()
+	if location == "" {
+		location = "unknown"
+	}
+	agentID = location
+	if g != nil && g.systemAgentManager != nil {
+		if id := g.systemAgentManager.GetSystemAgentID(); id != "" {
+			agentID = id
+		}
+	}
+	return agentID, location
+}
+
 // collectAndSendMetrics collects all system metrics and sends to frontend
 func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 	ctx := context.Background()
 	timestamp := time.Now()
 
+	// Identity for this gateway host's own metrics -- never a hardcoded
+	// "privycs-server"; the same key is used by the read endpoints.
+	agentID, location := gatewayMetricsIdentity(smc.gateway)
+
 	// Create repository.ServerMetric for database storage
 	serverMetric := &repository.ServerMetric{
 		Timestamp:        timestamp,
-		ServerID:         "privycs-server",
+		ServerID:         location,
 		AgentID:          "gateway-agent",
 		CollectionSource: "system-metrics-checker",
 		DataQualityScore: 1.0,
-	}
-
-	// Get dynamic hostname
-	if hostname, err := os.Hostname(); err == nil {
-		serverMetric.Hostname = hostname
-	} else {
-		serverMetric.Hostname = "unknown"
+		Hostname:         location,
 	}
 
 	// Collect local system metrics (legacy structure for WebSocket)
 	systemData := &SystemMetricsData{
 		MetricType: "system",
 		Timestamp:  timestamp,
-		AgentID:    "privycs-server",
-		Location:   "privycs-frontend-server",
+		AgentID:    agentID,
+		Location:   location,
 	}
 
 	// CPU Metrics - read directly from /proc/stat for accuracy (like top/htop/Proxmox)
@@ -317,15 +333,15 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 		// Format as system metrics (not VPN metrics)
 		message := map[string]interface{}{
 			"type":      "metrics",
-			"agent_id":  "privycs-server",
-			"location":  "privycs-frontend-server",
+			"agent_id":  agentID,
+			"location":  location,
 			"timestamp": time.Now(),
 			"data": map[string]interface{}{
 				"source":                 "system_metrics_checker",
 				"metric_category":        "system_metrics",
 				"metric_type":            "system",
-				"agent_id":               "privycs-server",
-				"location":               "privycs-frontend-server",
+				"agent_id":               agentID,
+				"location":               location,
 				"cpu_usage":              systemData.CPUUsage,
 				"memory_usage":           systemData.MemoryUsage,
 				"memory_total":           systemData.MemoryTotal,

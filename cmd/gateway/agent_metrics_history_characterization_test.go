@@ -47,6 +47,13 @@ func newMetricsHistoryHandler(t *testing.T) (*AgentMetricsAPIHandler, sqlmock.Sq
 	return &AgentMetricsAPIHandler{gateway: gw}, mock
 }
 
+// expectedMetricsServerID mirrors the handler's default serverID (the host's own
+// metrics key) so the mock arg matches the dynamic identity, not "privycs-server".
+func expectedMetricsServerID(h *AgentMetricsAPIHandler) string {
+	_, id := gatewayMetricsIdentity(h.gateway)
+	return id
+}
+
 // ---------------------------------------------------------------------------
 // handleServerMetricsHistory
 // ---------------------------------------------------------------------------
@@ -59,7 +66,7 @@ func TestCharServerMetricsHistory_Happy_200(t *testing.T) {
 		AddRow(ts, 12.5, 34.0, 56.0).
 		AddRow(ts.Add(time.Second), 13.0, 35.0, 57.0)
 	mock.ExpectQuery("FROM server_metrics_timeseries").
-		WithArgs("privycs-server", 30).
+		WithArgs(expectedMetricsServerID(h), 30).
 		WillReturnRows(rows)
 
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
@@ -97,7 +104,7 @@ func TestCharServerMetricsHistory_Empty_200(t *testing.T) {
 
 	rows := sqlmock.NewRows([]string{"timestamp", "cpu_usage_percent", "memory_usage_percent", "disk_usage_percent"})
 	mock.ExpectQuery("FROM server_metrics_timeseries").
-		WithArgs("privycs-server", 30).
+		WithArgs(expectedMetricsServerID(h), 30).
 		WillReturnRows(rows)
 
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
@@ -120,7 +127,7 @@ func TestCharServerMetricsHistory_DBError_500(t *testing.T) {
 	h, mock := newMetricsHistoryHandler(t)
 
 	mock.ExpectQuery("FROM server_metrics_timeseries").
-		WithArgs("privycs-server", 30).
+		WithArgs(expectedMetricsServerID(h), 30).
 		WillReturnError(errCharDB)
 
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)

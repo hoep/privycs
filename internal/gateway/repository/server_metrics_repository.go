@@ -12,6 +12,16 @@ import (
 )
 
 // ServerMetricsRepository handles PostgreSQL operations for server metrics
+// defaultServerMetricID returns the host's own metrics key (its hostname),
+// used when a metric arrives without a ServerID -- never a hardcoded
+// "privycs-server" (matches the gateway's gatewayMetricsIdentity).
+func defaultServerMetricID() string {
+	if h, err := os.Hostname(); err == nil && h != "" {
+		return h
+	}
+	return "unknown"
+}
+
 type ServerMetricsRepository struct {
 	getDB func() *sql.DB // Function to get database connection from pool
 }
@@ -99,7 +109,7 @@ func (r *ServerMetricsRepository) Insert(ctx context.Context, metric *ServerMetr
 
 	// Set default values for required fields
 	if metric.ServerID == "" {
-		metric.ServerID = "privycs-server"
+		metric.ServerID = defaultServerMetricID()
 	}
 	if metric.AgentID == "" {
 		metric.AgentID = "gateway-agent"
@@ -205,7 +215,7 @@ func (r *ServerMetricsRepository) InsertBatch(ctx context.Context, metrics []*Se
 			}
 		}
 		if metric.ServerID == "" {
-			metric.ServerID = "privycs-server"
+			metric.ServerID = defaultServerMetricID()
 		}
 		if metric.AgentID == "" {
 			metric.AgentID = "gateway-agent"

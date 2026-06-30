@@ -85,7 +85,7 @@ func (h *AgentMetricsAPIHandler) handleServerMetricsHistory(w http.ResponseWrite
 	// working.
 	serverID := r.URL.Query().Get("server_id")
 	if serverID == "" {
-		serverID = "privycs-server"
+		_, serverID = gatewayMetricsIdentity(h.gateway)
 	}
 	rows, err := h.gateway.dbManager.GetDB().QueryContext(r.Context(), query, serverID, limit)
 	if err != nil {
