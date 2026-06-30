@@ -47,6 +47,24 @@ class SSLConfigAPI {
   }
 
   /**
+   * Get the most-recent active SSL configuration, domain-agnostic.
+   * Used on page load to DISCOVER the configured domain (the install seeds the
+   * row under the real FQDN, which the client cannot guess) without falling back
+   * to a hardcoded domain. Returns the raw default-config payload ({ config: {...} })
+   * or null when nothing is configured yet.
+   */
+  async getDefaultConfiguration() {
+    try {
+      return await apiRequest(`${this.basePath}/config`, { method: 'GET' })
+    } catch (error) {
+      if (error.status === 404) {
+        return null
+      }
+      throw error
+    }
+  }
+
+  /**
    * Save SSL configuration
    */
   async saveConfiguration(config) {

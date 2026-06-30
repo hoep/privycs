@@ -27,11 +27,13 @@ const router = createRouter({
 })
 
 const getConfiguration = vi.fn()
+const getDefaultConfiguration = vi.fn()
 const saveConfiguration = vi.fn()
 const getCertificateStatus = vi.fn()
 vi.mock('@/services/sslConfigApi', () => ({
   default: {
     getConfiguration: (...a) => getConfiguration(...a),
+    getDefaultConfiguration: (...a) => getDefaultConfiguration(...a),
     saveConfiguration: (...a) => saveConfiguration(...a),
     getCertificateStatus: (...a) => getCertificateStatus(...a)
   }
@@ -73,6 +75,7 @@ async function mountView() {
 describe('SSLConfiguration.vue', () => {
   beforeEach(() => {
     getConfiguration.mockReset().mockResolvedValue(null)
+    getDefaultConfiguration.mockReset().mockResolvedValue(null)
     saveConfiguration.mockReset().mockResolvedValue({ ok: true })
     getCertificateStatus.mockReset().mockResolvedValue({ exists: true, isValid: true, daysLeft: 60, notAfter: '2026-12-01' })
     apiRequest.mockReset().mockResolvedValue({})
@@ -86,6 +89,17 @@ describe('SSLConfiguration.vue', () => {
   it('loads configuration on mount', async () => {
     await mountView()
     expect(getConfiguration).toHaveBeenCalledOnce()
+  })
+
+  it('discovers the configured domain from the default endpoint, never a hardcoded one', async () => {
+    // The installer seeds the row under the real FQDN; the client cannot guess it.
+    // loadConfiguration must ask the default (domain-agnostic) endpoint first and
+    // then load BY that discovered domain -- not a literal like "privycs.com".
+    getDefaultConfiguration.mockResolvedValueOnce({ config: { domain: 'vpn.example.org' } })
+    await mountView()
+    expect(getDefaultConfiguration).toHaveBeenCalledOnce()
+    expect(getConfiguration).toHaveBeenCalledWith('vpn.example.org')
+    expect(getConfiguration).not.toHaveBeenCalledWith('privycs.com')
   })
 
   it('certificateStatusClass and dot react to the status value', async () => {

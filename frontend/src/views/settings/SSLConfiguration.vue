@@ -28,8 +28,8 @@
       </div>
       <div class="scard-b">
         <div class="sgrid2">
-          <div><label class="fl">Domain Name</label><input type="text" v-model="config.domain" class="inp mono" placeholder="privycs.com" /></div>
-          <div><label class="fl">Contact Email</label><input type="email" v-model="config.email" class="inp mono" placeholder="admin@privycs.com" /></div>
+          <div><label class="fl">Domain Name</label><input type="text" v-model="config.domain" class="inp mono" placeholder="vpn.example.com" /></div>
+          <div><label class="fl">Contact Email</label><input type="email" v-model="config.email" class="inp mono" placeholder="admin@example.com" /></div>
         </div>
       </div>
     </div>
@@ -309,7 +309,18 @@ const refreshStatus = async () => {
 
 const loadConfiguration = async () => {
   try {
-    const response = await sslConfigAPI.getConfiguration(config.value.domain || 'privycs.com')
+    // Discover the configured domain domain-agnostically: the installer seeds the
+    // ssl_configurations row under the real install FQDN, which the client cannot
+    // guess. The by-domain endpoint returns empty defaults (HTTP 200) for an
+    // unknown domain, so guessing a domain silently shows "not configured". Ask the
+    // default endpoint (most-recent active row) for the real domain first, then load
+    // it by domain (falls back to the served host when nothing is configured yet).
+    let domain = config.value.domain
+    if (!domain) {
+      const def = await sslConfigAPI.getDefaultConfiguration()
+      domain = def?.config?.domain || ''
+    }
+    const response = await sslConfigAPI.getConfiguration(domain || undefined)
     if (response) {
       // Extract basic fields
       Object.assign(config.value, response)
