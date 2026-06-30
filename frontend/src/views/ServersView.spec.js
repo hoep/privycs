@@ -81,7 +81,6 @@ function makeRouter() {
 const stubs = {
   ConnectedClientsChart: true,
   BandwidthEChart: true,
-  AgentConfigModal: true,
   SiteHealth: true,
   AgentEnrollment: true,
   SitesLatencyMiniChart: true,

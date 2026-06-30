@@ -576,7 +576,7 @@ import { useToast } from '@/composables/useToast'
 const { showConfirm } = useDialog()
 const { showToast } = useToast()
 
-// Mock data - replace with real API calls
+// State (populated by fetchData() on mount via the access-control / users / networks APIs)
 const loading = ref(false)
 const error = ref(null)
 const grants = ref([])

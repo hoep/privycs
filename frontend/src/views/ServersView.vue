@@ -230,13 +230,6 @@
       </div>
     </div>
 
-    <!-- Agent Configuration Modal -->
-    <AgentConfigModal
-      :is-open="isConfigModalOpen"
-      :agent-id="selectedAgentId"
-      @close="closeConfigModal"
-      @config-updated="handleConfigUpdated"
-    />
   </div>
 
 </template>
@@ -271,7 +264,6 @@ import ConnectedClientsChart from '@/components/charts/ConnectedClientsChart.vue
 
 const router = useRouter()
 import BandwidthEChart from '@/components/charts/BandwidthEChart.vue'
-import AgentConfigModal from '@/components/agent/AgentConfigModal.vue'
 import SiteHealth from './servers/SiteHealth.vue'
 import AgentEnrollment from './servers/AgentEnrollment.vue'
 import SitesLatencyMiniChart from '@/components/charts/SitesLatencyMiniChart.vue'
@@ -314,25 +306,6 @@ const siteTabs = computed(() => [
   { id: 'health', name: 'Health', icon: HeartIcon },
   { id: 'enrollment', name: 'Enrollment', icon: KeyIcon }
 ])
-
-// Agent configuration modal state
-const isConfigModalOpen = ref(false)
-const selectedAgentId = ref('')
-
-const openConfigModal = (agentId: string) => {
-  selectedAgentId.value = agentId
-  isConfigModalOpen.value = true
-}
-
-const closeConfigModal = () => {
-  isConfigModalOpen.value = false
-  selectedAgentId.value = ''
-}
-
-const handleConfigUpdated = () => {
-  // Reload servers data after configuration update
-  loadServersData()
-}
 
 // Disk usage from health ranking API (includes disk_usage_percent per agent)
 function getDiskUsagePercent(server) {
