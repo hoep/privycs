@@ -244,7 +244,7 @@
                     <input
                       type="email"
                       v-model="smtpConfig.fromEmail"
-                      placeholder="noreply@privycs.com"
+                      placeholder="noreply@example.com"
                       class="form-input"
                     />
                     <p class="text-xs text-text-muted mt-1">From email address</p>

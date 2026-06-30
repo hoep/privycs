@@ -52,7 +52,7 @@
             </div>
             <div>
               <label class="fl">From Address</label>
-              <input type="email" v-model="config.fromEmail" placeholder="noreply@privycs.com" class="inp mono" />
+              <input type="email" v-model="config.fromEmail" placeholder="noreply@example.com" class="inp mono" />
             </div>
             <div>
               <label class="fl">From Name</label>

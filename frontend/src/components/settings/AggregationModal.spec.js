@@ -28,6 +28,11 @@ vi.mock('../../services/dataRetentionApi', () => ({
   formatDuration: (...a) => formatDuration(...a),
 }))
 
+// Auth store: the modal stamps the current user's email onto the payload.
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => ({ user: { email: 'admin@example.com' } }),
+}))
+
 const passthrough = (name) => ({
   name,
   render() {

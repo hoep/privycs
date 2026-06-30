@@ -177,7 +177,7 @@
                     <input
                       v-model="newDomain.base_domain"
                       type="text"
-                      placeholder="vpn.privycs.com"
+                      placeholder="vpn.example.com"
                       class="inp mono"
                     />
                     <p class="fh">Wildcard certificate will be generated for *.{{ newDomain.base_domain || 'example.com' }}</p>

@@ -130,6 +130,9 @@ import AppSwitch from '@/components/ui/AppSwitch.vue'
 import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import { ExclamationTriangleIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
 import { triggerAggregation as triggerAggregationApi, formatDuration } from '../../services/dataRetentionApi'
+import { useAuthStore } from '@/stores/auth'
+
+const authStore = useAuthStore()
 
 const emit = defineEmits(['close', 'triggered'])
 
@@ -179,7 +182,7 @@ async function triggerAggregation() {
   try {
     const payload = {
       tier: selectedTier.value,
-      triggered_by_user: 'admin@privycs.com', // TODO: Get from auth context
+      triggered_by_user: authStore.user?.email || '',
       dry_run: dryRun.value
     }
     const result = await triggerAggregationApi(payload)

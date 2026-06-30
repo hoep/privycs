@@ -512,7 +512,7 @@
                           <input
                             type="email"
                             v-model="smtpConfig.fromEmail"
-                            placeholder="noreply@privycs.com"
+                            placeholder="noreply@example.com"
                             class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                           />
                           <p class="text-xs text-text-secondary mt-1">From email address</p>

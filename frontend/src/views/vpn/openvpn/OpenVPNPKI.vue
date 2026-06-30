@@ -347,7 +347,7 @@
                       <input
                         v-model="formData.email"
                         type="email"
-                        placeholder="admin@privycs.com"
+                        placeholder="admin@example.com"
                         class="inp"
                       />
                     </div>
