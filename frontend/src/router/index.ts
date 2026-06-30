@@ -38,6 +38,16 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/reset-password',
+    name: 'ResetPassword',
+    component: () => import('@/views/auth/ResetPasswordView.vue'),
+    meta: {
+      layout: 'auth',
+      requiresAuth: false,
+      title: 'Reset Password'
+    }
+  },
+  {
     path: '/oauth/callback',
     name: 'OAuthCallback',
     component: () => import('@/views/auth/OAuthCallbackView.vue'),

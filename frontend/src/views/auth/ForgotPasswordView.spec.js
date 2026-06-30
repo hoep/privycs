@@ -3,19 +3,24 @@
  * ForgotPasswordView — unit tests
  *
  * Logic under test (script-side, read from source):
- *   - email / isLoading / emailSent refs start empty/false
- *   - handleSubmit toggles isLoading true then false, and sets emailSent
- *   - the success block (emailSent) renders the entered email back to the user
+ *   - email / isLoading / emailSent / errorMsg refs start empty/false
+ *   - handleSubmit POSTs to /api/v1/auth/forgot-password and, on resolve, sets
+ *     emailSent (the backend always returns a generic success; no enumeration)
+ *   - a rejected request surfaces a generic errorMsg instead
  *   - the submit button label/disabled track isLoading
  *
- * No SHARED lib is vi.mock'd. A REAL memory router is installed so the
- * <router-link to="/login"> resolves. Timers are faked deterministically
- * (the view awaits a setTimeout) and restored in afterEach.
+ * @/config/api is APP-LOCAL → vi.mock'd. A REAL memory router is installed so
+ * the <router-link to="/login"> resolves.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import ForgotPasswordView from './ForgotPasswordView.vue'
+
+const apiRequest = vi.fn()
+vi.mock('@/config/api', () => ({
+  apiRequest: (...a) => apiRequest(...a),
+}))
 
 function makeRouter() {
   return createRouter({
@@ -31,23 +36,18 @@ async function mountView() {
   const router = makeRouter()
   router.push('/')
   await router.isReady()
-  const wrapper = mount(ForgotPasswordView, {
-    global: { plugins: [router] },
-  })
-  return wrapper
+  return mount(ForgotPasswordView, { global: { plugins: [router] } })
 }
 
 describe('ForgotPasswordView', () => {
   beforeEach(() => {
-    vi.useFakeTimers()
+    apiRequest.mockReset().mockResolvedValue({ success: true })
   })
   afterEach(() => {
-    vi.runOnlyPendingTimers()
-    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
-  it('renders the heading and the disabled-by-default-free submit button', async () => {
+  it('renders the heading and an enabled submit button', async () => {
     const wrapper = await mountView()
     expect(wrapper.text()).toContain('Forgot your password?')
     const btn = wrapper.get('button[type="submit"]')
@@ -58,7 +58,7 @@ describe('ForgotPasswordView', () => {
   it('does not show the success block before submitting', async () => {
     const wrapper = await mountView()
     expect(wrapper.vm.emailSent).toBe(false)
-    expect(wrapper.text()).not.toContain("We've sent a password reset link")
+    expect(wrapper.text()).not.toContain('a password reset link')
   })
 
   it('binds the email input to the email ref', async () => {
@@ -67,42 +67,46 @@ describe('ForgotPasswordView', () => {
     expect(wrapper.vm.email).toBe('user@example.com')
   })
 
-  it('sets isLoading during submit and clears it after the mock delay', async () => {
-    const wrapper = await mountView()
-    const promise = wrapper.vm.handleSubmit()
-    expect(wrapper.vm.isLoading).toBe(true)
-    await vi.advanceTimersByTimeAsync(1000)
-    await promise
-    expect(wrapper.vm.isLoading).toBe(false)
-  })
-
-  it('marks emailSent true after a successful submit', async () => {
+  it('POSTs the email to the forgot-password endpoint', async () => {
     const wrapper = await mountView()
     await wrapper.get('#email').setValue('reset@example.com')
-    const promise = wrapper.vm.handleSubmit()
-    await vi.advanceTimersByTimeAsync(1000)
-    await promise
+    await wrapper.vm.handleSubmit()
     await flushPromises()
-    expect(wrapper.vm.emailSent).toBe(true)
+    expect(apiRequest).toHaveBeenCalledWith('/api/v1/auth/forgot-password', {
+      method: 'POST',
+      data: { email: 'reset@example.com' },
+    })
   })
 
-  it('renders the submitted email back inside the success block', async () => {
+  it('marks emailSent true and shows the generic success block on resolve', async () => {
     const wrapper = await mountView()
     await wrapper.get('#email').setValue('shown@example.com')
-    const promise = wrapper.vm.handleSubmit()
-    await vi.advanceTimersByTimeAsync(1000)
-    await promise
+    await wrapper.vm.handleSubmit()
     await flushPromises()
-    expect(wrapper.text()).toContain("We've sent a password reset link")
+    expect(wrapper.vm.emailSent).toBe(true)
+    expect(wrapper.text()).toContain('If an account exists')
     expect(wrapper.text()).toContain('shown@example.com')
   })
 
-  it('shows the loading label while submitting', async () => {
+  it('surfaces a generic error and keeps emailSent false on a rejected request', async () => {
+    apiRequest.mockRejectedValueOnce(new Error('network'))
     const wrapper = await mountView()
-    const promise = wrapper.vm.handleSubmit()
+    await wrapper.get('#email').setValue('err@example.com')
+    await wrapper.vm.handleSubmit()
+    await flushPromises()
+    expect(wrapper.vm.emailSent).toBe(false)
+    expect(wrapper.vm.errorMsg).toBeTruthy()
+    expect(wrapper.text()).toContain('Could not send the reset link')
+  })
+
+  it('shows the loading label while the request is in flight', async () => {
+    let resolveReq
+    apiRequest.mockReturnValueOnce(new Promise((res) => { resolveReq = res }))
+    const wrapper = await mountView()
+    const p = wrapper.vm.handleSubmit()
     await flushPromises()
     expect(wrapper.get('button[type="submit"]').text()).toBe('Sending...')
-    await vi.advanceTimersByTimeAsync(1000)
-    await promise
+    resolveReq({ success: true })
+    await p
   })
 })

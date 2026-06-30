@@ -459,6 +459,19 @@ func (ae *AuthEndpoints) RegisterAuthRoutes(router *mux.Router) {
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(ae.HandleRegister)))).Methods("POST", "OPTIONS")
 
+	// Self-service password reset (public, rate-limited against abuse).
+	router.HandleFunc("/api/v1/auth/forgot-password",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.AuthRateLimitMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(ae.HandleForgotPassword))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/auth/reset-password",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.AuthRateLimitMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(ae.HandleResetPassword))))).Methods("POST", "OPTIONS")
+
 	router.HandleFunc("/api/v1/auth/status",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(

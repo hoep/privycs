@@ -233,6 +233,45 @@ func (r *UserSQL) UpdatePasswordHash(ctx context.Context, hash, userID string) e
 	return err
 }
 
+// SetPasswordResetToken stores a reset token with a fixed 1-hour expiry for an
+// ACTIVE user matched by email. Returns rows affected (0 = no such active user,
+// so callers can stay silent without leaking account existence).
+func (r *UserSQL) SetPasswordResetToken(ctx context.Context, token, email string) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE users
+		SET password_reset_token = $1,
+		    password_reset_expires = NOW() + interval '1 hour',
+		    updated_at = NOW()
+		WHERE LOWER(email) = LOWER($2) AND is_active = true
+	`, token, email)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// GetUserByValidResetToken returns the id+email of the user holding a non-expired
+// reset token (sql.ErrNoRows when none match).
+func (r *UserSQL) GetUserByValidResetToken(ctx context.Context, token string) (userID, email string, err error) {
+	err = r.db.QueryRowContext(ctx, `
+		SELECT id, email FROM users
+		WHERE password_reset_token = $1 AND password_reset_expires > NOW()
+	`, token).Scan(&userID, &email)
+	return userID, email, err
+}
+
+// ResetPasswordWithToken sets a new password hash and clears the reset token and
+// any lockout for the given user.
+func (r *UserSQL) ResetPasswordWithToken(ctx context.Context, hash, userID string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE users
+		SET password_hash = $1, password_reset_token = NULL, password_reset_expires = NULL,
+		    failed_attempts = 0, locked_until = NULL, password_changed_at = NOW(), updated_at = NOW()
+		WHERE id = $2
+	`, hash, userID)
+	return err
+}
+
 // GetUserProfileRow -- GetUserProfile. SQL preserved verbatim (correlated
 // oauth_enabled subquery included).
 func (r *UserSQL) GetUserProfileRow(ctx context.Context, userID string) *sql.Row {

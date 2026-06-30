@@ -49,28 +49,42 @@
     <!-- Success message -->
     <div v-if="emailSent" class="mt-6 rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
       <div class="text-sm text-primary-800 dark:text-primary-200">
-        We've sent a password reset link to <strong>{{ email }}</strong>.
-        Please check your inbox and follow the instructions.
+        If an account exists for <strong>{{ email }}</strong>, a password reset link
+        is on its way. Please check your inbox and follow the instructions.
       </div>
+    </div>
+
+    <!-- Error message -->
+    <div v-if="errorMsg" class="mt-6 rounded-md p-4" style="background:rgba(238,66,61,.08);border:1px solid rgba(238,66,61,.3)">
+      <div class="text-sm" style="color:var(--danger-fg)">{{ errorMsg }}</div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { apiRequest } from '@/config/api'
 
 const email = ref('')
 const isLoading = ref(false)
 const emailSent = ref(false)
+const errorMsg = ref('')
 
 const handleSubmit = async () => {
   isLoading.value = true
+  errorMsg.value = ''
 
   try {
-    // TODO: Implement forgot password logic
-    await new Promise(resolve => setTimeout(resolve, 1000)) // Mock delay
+    // The backend always returns a generic success (it never reveals whether the
+    // account exists); it stores a reset token and emails a reset link.
+    await apiRequest('/api/v1/auth/forgot-password', {
+      method: 'POST',
+      data: { email: email.value },
+    })
     emailSent.value = true
   } catch (error) {
+    // Only a transport/server error reaches here.
+    errorMsg.value = 'Could not send the reset link right now. Please try again later.'
     console.error('Forgot password error:', error)
   } finally {
     isLoading.value = false
