@@ -141,7 +141,7 @@ func (w *WebSocketAgent) setupIPSecOverlayClientRoutingCommand(args map[string]i
 	// pass a v6 VIP), a stale v6-default from a previous re-route survives
 	// and v4/v6 traffic leaves through different namespaces — the client
 	// sees asymmetric public IPs and apps that pin v4↔v6 (Cloudflare bot
-	// fight, banking, captcha) break. Observed 2026-05-06 with Alice-
+	// fight, banking, captcha) break. Observed 2026-05-06 with Client-
 	// Android-Shielded: v4 → MV-101, v6 → MV-102 → "no internet".
 	// Match the WG/OpenVPN setup pattern (websocket_agent_overlay_client_
 	// routing.go:139) which already does this unconditionally.

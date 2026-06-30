@@ -557,7 +557,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		//     ::/0 OUTSIDE the tunnel. AAAA lookups go nowhere, apps fall
 		//     back to v4. Without this directive the client falls through
 		//     to its native interface for any IPv6 traffic — that's the
-		//     home-network leak Alice-MacBook-Shielded reproduced on
+		//     home-network leak client-macbook-shielded reproduced on
 		//     ovnShield1 before this change.
 		if srvV6, ok := ccdData["server_ipv6"].(string); ok && srvV6 != "" {
 			ccdData["push_route_ipv6_default"] = "::/0"

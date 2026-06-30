@@ -86,8 +86,8 @@ var outBytesPattern = regexp.MustCompile(`out\s+[0-9a-f]+,\s+(\d+)\s+bytes`)
 // Actual swanctl output format (strongSwan 5.9+):
 //
 //	ipsShield1: #779, ESTABLISHED, IKEv2, ...
-//	  local  'ipsShield1.vpn1.example.com' @ 203.0.113.7[4500]
-//	  remote 'alice-iphone-shielded@privycs.com' @ 192.0.2.46[57000] [10.100.126.2]
+//	  local  'ipsShield1.siteA.example.com' @ 203.0.113.7[4500]
+//	  remote 'client-iphone-shielded@example.com' @ 192.0.2.46[57000] [10.100.126.2]
 //	  ...
 //	  ipsShield1-child: #362, reqid 2, INSTALLED, TUNNEL-in-UDP, ESP:AES_GCM_16-256
 //	    installed 567s ago, rekeying in 2737s, expires in 3393s

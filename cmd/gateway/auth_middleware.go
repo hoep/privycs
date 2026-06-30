@@ -279,7 +279,7 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 }
 
 // CORSMiddleware - DISABLED: nginx handles CORS headers
-// nginx configuration already sets proper CORS headers for app.privycs.com
+// nginx configuration already sets proper CORS headers for app.example.com
 func (am *AuthMiddleware) CORSMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// CORS is handled by nginx - do not set additional headers here

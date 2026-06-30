@@ -93,7 +93,7 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 
 	agent.ID = agentID
 	agent.Location = location
-	agent.Hostname = agentID // Use agent ID for notifications (e.g., agent-privycs-dev)
+	agent.Hostname = agentID // Use agent ID for notifications (e.g., agent-example)
 	agent.Version = version
 	agent.BuildNumber = buildNumber
 	agent.PinnedAgentSigningPubKeyHex = agentPinnedPubKey

@@ -51,15 +51,15 @@ func deriveTwinCAName(sourceCAName, sourceIfaceName, cloneIfaceName string) stri
 //
 // Preferred derivation (clonePublicFQDN known and a DNS name):
 //
-//	sourceLocalID="ipsShield1.vpn1.example.com", cloneIfaceName="ipsShield2",
-//	clonePublicFQDN="vpn2.example.com"  -> "ipsShield2.vpn2.example.com"
+//	sourceLocalID="ipsShield1.siteA.example.com", cloneIfaceName="ipsShield2",
+//	clonePublicFQDN="siteB.example.com"  -> "ipsShield2.siteB.example.com"
 //
 // Fallback (no public_fqdn, or an IP endpoint where "<iface>.<ip>" would be
 // malformed): substitute the source interface-name prefix only, keeping the
 // source domain (the legacy behaviour):
 //
-//	sourceLocalID="ipsShield1.vpn1.example.com", sourceIfaceName="ipsShield1",
-//	cloneIfaceName="ipsShield2"  -> "ipsShield2.vpn1.example.com"
+//	sourceLocalID="ipsShield1.siteA.example.com", sourceIfaceName="ipsShield1",
+//	cloneIfaceName="ipsShield2"  -> "ipsShield2.siteA.example.com"
 //
 // Why a distinct identity matters at all: Windows IKEv2 indexes IKE_SA state
 // by the server's IKE identity. A verbatim-cloned twin reusing the source's
@@ -96,8 +96,8 @@ func deriveTwinLocalID(sourceLocalID, sourceIfaceName, cloneIfaceName, clonePubl
 		return cloneIfaceName + "." + sourceLocalID[len(prefix):]
 	}
 	// No prefix match: prepend clone name so the resulting identity is
-	// at least distinct from the source's (e.g. "vpn.privycs.com" ->
-	// "ipsShield2.vpn.privycs.com"). Cosmetically odd but never collides.
+	// at least distinct from the source's (e.g. "vpn.example.com" ->
+	// "ipsShield2.vpn.example.com"). Cosmetically odd but never collides.
 	return cloneIfaceName + "." + sourceLocalID
 }
 

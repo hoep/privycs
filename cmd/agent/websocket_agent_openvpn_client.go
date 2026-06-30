@@ -463,7 +463,7 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		// IPv4 default; clients keep using their native IPv6 default and
 		// leak v6 traffic outside the tunnel — observed as
 		// "VPN public IP shows exit IP for v4 but home prefix for v6"
-		// on Alice-MacBook-Shielded with home v6 prefix
+		// on client-macbook-shielded with home v6 prefix
 		// 2001:db8:f604:8b00::/56. The DB stores the v4-only directive
 		// (`redirect-gateway def1 bypass-dhcp`); the agent enriches it
 		// here per-client based on whether v6 is actually assigned.
