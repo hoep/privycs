@@ -5,11 +5,17 @@
       <!-- Agent selector -->
       <Menu as="div" class="relative">
         <MenuButton class="an-sel">
-          {{ localSelectedAgent || 'Select Agent' }}
+          {{ localSelectedAgent === ALL_SITES ? 'All Sites' : (localSelectedAgent || 'Select Agent') }}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>
         </MenuButton>
         <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
           <MenuItems class="absolute z-10 mt-1 max-h-60 w-56 overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+            <MenuItem v-slot="{ active }">
+              <button
+                @click="handleAgentChange(ALL_SITES)"
+                :class="[active ? 'bg-surface-hover' : '', localSelectedAgent === ALL_SITES ? 'text-primary-600 font-medium' : 'text-text', 'px-3 py-2 w-full text-left text-xs border-b border-border']"
+              >All Sites</button>
+            </MenuItem>
             <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
               <button
                 @click="handleAgentChange(agent.id)"
@@ -191,7 +197,39 @@ import {
   CheckCircleIcon,
   ShieldExclamationIcon
 } from '@heroicons/vue/24/outline'
-import { getLatestMetrics, getBanStatistics, getBanReleaseStatistics } from '@/services/securityMetricsApi'
+import { getLatestMetrics, getAllAgentsMetrics, getBanStatistics, getBanReleaseStatistics } from '@/services/securityMetricsApi'
+
+// Sentinel agent id for the fleet-wide "All Sites" aggregation.
+const ALL_SITES = '__all_sites__'
+
+// Sum the numeric fields of several latest-metrics objects (fleet aggregation);
+// rate/percent fields take the max instead of summing. Returns null if empty.
+function aggregateLatest(items) {
+  const valid = (items || []).filter(Boolean)
+  if (!valid.length) return null
+  const maxFields = new Set(['cpu_usage_percent', 'cpu_percent', 'memory_usage_percent', 'processing_success_rate'])
+  const out = {}
+  for (const m of valid) {
+    for (const [k, v] of Object.entries(m)) {
+      if (typeof v !== 'number') continue
+      out[k] = maxFields.has(k) ? Math.max(out[k] || 0, v) : (out[k] || 0) + v
+    }
+  }
+  return out
+}
+
+// Merge ban-stat rows from multiple agents, summing ban_count per (timestamp,
+// source) so downstream bucketing (which assigns rather than adds per source)
+// stays correct.
+function mergeBanStats(rows) {
+  const m = new Map()
+  for (const s of rows || []) {
+    const key = `${s.timestamp}|${s.source || ''}`
+    if (!m.has(key)) m.set(key, { ...s })
+    else m.get(key).ban_count = (m.get(key).ban_count || 0) + (s.ban_count || 0)
+  }
+  return [...m.values()]
+}
 import { getAdaptiveSecurityMetricsHistory } from '@/services/adaptiveSecurityMetricsApi'
 import { useChartTheme } from '@/composables/useChartTheme'
 
@@ -389,34 +427,39 @@ async function loadMetrics() {
       }
     }
 
-    // Load metrics for both sources separately + ban statistics
-    // Use adaptive API for history queries to enable intelligent table selection
-    const [crowdsecLatest, suricataLatest, crowdsecHistoryData, suricataHistoryData, banStats, banReleaseStats] = await Promise.all([
-      getLatestMetrics(localSelectedAgent.value, 'crowdsec').catch(err => {
-        console.error('[loadMetrics] CrowdSec latest error:', err)
-        return null
-      }),
-      getLatestMetrics(localSelectedAgent.value, 'suricata').catch(err => {
-        console.error('[loadMetrics] Suricata latest error:', err)
-        return null
-      }),
-      getAdaptiveSecurityMetricsHistory(localSelectedAgent.value, from, to, 'crowdsec').catch(err => {
-        console.error('[loadMetrics] CrowdSec history error:', err)
-        return { metrics: [], metadata: null }
-      }),
-      getAdaptiveSecurityMetricsHistory(localSelectedAgent.value, from, to, 'suricata').catch(err => {
-        console.error('[loadMetrics] Suricata history error:', err)
-        return { metrics: [], metadata: null }
-      }),
-      getBanStatistics(localSelectedAgent.value, from, to, getBanInterval()).catch(err => {
-        console.error('[loadMetrics] Ban statistics error:', err)
-        return { statistics: [] }
-      }),
-      getBanReleaseStatistics(localSelectedAgent.value, from, to, getBanInterval()).catch(err => {
-        console.error('[loadMetrics] Ban release statistics error:', err)
-        return { statistics: [] }
-      })
-    ])
+    // "All Sites" aggregates the whole fleet; otherwise just the selected site.
+    const isAllSites = localSelectedAgent.value === ALL_SITES
+    const fleetIds = sortedAgents.value.map(a => a.id)
+    const interval = getBanInterval()
+
+    // Latest metrics: fleet-wide via getAllAgentsMetrics (summed), else single agent.
+    const [crowdsecLatest, suricataLatest] = isAllSites
+      ? await Promise.all([
+          getAllAgentsMetrics(fleetIds, 'crowdsec').then(aggregateLatest).catch(() => null),
+          getAllAgentsMetrics(fleetIds, 'suricata').then(aggregateLatest).catch(() => null),
+        ])
+      : await Promise.all([
+          getLatestMetrics(localSelectedAgent.value, 'crowdsec').catch(() => null),
+          getLatestMetrics(localSelectedAgent.value, 'suricata').catch(() => null),
+        ])
+
+    // Histories + ban stats per agent, then merged. Histories are concatenated
+    // (the timestamp merge below sums them per bucket); ban stats are pre-merged
+    // per (timestamp, source). For a single agent every merge is an identity.
+    const histAgents = isAllSites ? fleetIds : [localSelectedAgent.value]
+    const histPer = await Promise.all(histAgents.map(async (aid) => {
+      const [ch, sh, bs, brs] = await Promise.all([
+        getAdaptiveSecurityMetricsHistory(aid, from, to, 'crowdsec').catch(() => ({ metrics: [], metadata: null })),
+        getAdaptiveSecurityMetricsHistory(aid, from, to, 'suricata').catch(() => ({ metrics: [], metadata: null })),
+        getBanStatistics(aid, from, to, interval).catch(() => ({ statistics: [] })),
+        getBanReleaseStatistics(aid, from, to, interval).catch(() => ({ statistics: [] })),
+      ])
+      return { ch, sh, bs, brs }
+    }))
+    const crowdsecHistoryData = { metrics: histPer.flatMap(p => p.ch.metrics || []), metadata: histPer.find(p => p.ch.metadata)?.ch.metadata || null }
+    const suricataHistoryData = { metrics: histPer.flatMap(p => p.sh.metrics || []), metadata: histPer.find(p => p.sh.metadata)?.sh.metadata || null }
+    const banStats = { statistics: mergeBanStats(histPer.flatMap(p => p.bs.statistics || [])) }
+    const banReleaseStats = { statistics: mergeBanStats(histPer.flatMap(p => p.brs.statistics || [])) }
 
     // Store adaptive metadata (use CrowdSec metadata as representative)
     adaptiveMetadata.value = crowdsecHistoryData.metadata || suricataHistoryData.metadata

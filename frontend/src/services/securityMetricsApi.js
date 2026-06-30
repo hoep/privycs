@@ -32,21 +32,14 @@ export async function getSourceSpecificMetrics(agentId, source, from, to) {
   return await apiRequest(`/api/v1/security-metrics/source-specific/${agentId}/${source}`, { params })
 }
 
-// Get metrics for all agents (aggregated)
-export async function getAllAgentsMetrics(source = null) {
-  // This will fetch from multiple agents - in a real scenario
-  // you'd have an endpoint that aggregates all agents
-  // For now, we'll implement it client-side
-
-  // TODO: Implement proper multi-agent aggregation
-  // This is a placeholder that should be replaced with actual agent list
-  const mockAgents = []
-
-  const promises = mockAgents.map(agent =>
-    getLatestMetrics(agent.id, source).catch(() => null)
+// Get the latest security metrics for every given agent (fleet-wide).
+// Returns one latest-metrics object per agent that responded (nulls dropped);
+// the caller aggregates. agentIds is the fleet's agent id list.
+export async function getAllAgentsMetrics(agentIds = [], source = null) {
+  const ids = Array.isArray(agentIds) ? agentIds.filter(Boolean) : []
+  const results = await Promise.all(
+    ids.map(id => getLatestMetrics(id, source).catch(() => null))
   )
-
-  const results = await Promise.all(promises)
   return results.filter(r => r !== null)
 }
 
