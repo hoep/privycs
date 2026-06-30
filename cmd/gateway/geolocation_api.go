@@ -56,6 +56,13 @@ var (
 	asnVersionFile    = filepath.Join(geolocationDir, ".version-asn")
 )
 
+// geoReadFile wraps os.ReadFile for the geolocation dir. The path always derives
+// from privycsBasePath() (a fixed config dir), never user input; the #nosec sits
+// on the call's own line so gosec honours it (it does not on an if-init line).
+func geoReadFile(p string) ([]byte, error) {
+	return os.ReadFile(p) // #nosec G304 -- geolocation path derives from privycsBasePath()
+}
+
 // handleGetGeolocationStatus returns the current status of the geolocation database
 
 func (g *Gateway) handleGetGeolocationStatus(w http.ResponseWriter, r *http.Request) {
@@ -212,7 +219,7 @@ func (g *Gateway) handleCheckGeolocationUpdate(w http.ResponseWriter, r *http.Re
 
 	// Get current version
 	currentVersion := ""
-	if data, err := os.ReadFile(versionFile); err == nil {
+	if data, err := geoReadFile(versionFile); err == nil {
 		currentVersion = strings.TrimSpace(string(data))
 	}
 
@@ -256,7 +263,7 @@ func (g *Gateway) handleDownloadGeolocationUpdate(w http.ResponseWriter, r *http
 
 	// Get current version
 	currentVersion := ""
-	if data, err := os.ReadFile(versionFile); err == nil {
+	if data, err := geoReadFile(versionFile); err == nil {
 		currentVersion = strings.TrimSpace(string(data))
 	}
 
@@ -406,7 +413,7 @@ func (g *Gateway) getGeolocationStatus() GeolocationStatus {
 		status.LastUpdate = info.ModTime().Format(time.RFC3339)
 
 		// Read version if available
-		if data, err := os.ReadFile(versionFile); err == nil {
+		if data, err := geoReadFile(versionFile); err == nil {
 			status.Version = strings.TrimSpace(string(data))
 		}
 	}
@@ -418,7 +425,7 @@ func (g *Gateway) getGeolocationStatus() GeolocationStatus {
 		status.ASNLastUpdate = info.ModTime().Format(time.RFC3339)
 
 		// Read ASN version if available
-		if data, err := os.ReadFile(asnVersionFile); err == nil {
+		if data, err := geoReadFile(asnVersionFile); err == nil {
 			status.ASNVersion = strings.TrimSpace(string(data))
 		}
 	}
@@ -497,19 +504,19 @@ func ensureGeolocationDirectory() error {
 		logger.Info("Creating geolocation directory: %s", geolocationDir)
 
 		// Create directory with sudo if needed
-		cmd := exec.Command("sudo", "mkdir", "-p", geolocationDir)
+		cmd := exec.Command("sudo", "mkdir", "-p", geolocationDir) // #nosec G204 -- fixed argv; only geolocationDir (config-derived) varies
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to create directory: %v - %s", err, string(output))
 		}
 
 		// Set permissions
-		cmd = exec.Command("sudo", "chmod", "755", geolocationDir)
+		cmd = exec.Command("sudo", "chmod", "755", geolocationDir) // #nosec G204 -- fixed argv; only geolocationDir (config-derived) varies
 		if output, err := cmd.CombinedOutput(); err != nil {
 			logger.Warning("Failed to set directory permissions: %v - %s", err, string(output))
 		}
 
 		// Set ownership to privycs user
-		cmd = exec.Command("sudo", "chown", "-R", "privycs:privycs", geolocationDir)
+		cmd = exec.Command("sudo", "chown", "-R", "privycs:privycs", geolocationDir) // #nosec G204 -- fixed argv; only geolocationDir (config-derived) varies
 		if output, err := cmd.CombinedOutput(); err != nil {
 			logger.Warning("Failed to set directory ownership: %v - %s", err, string(output))
 		}
