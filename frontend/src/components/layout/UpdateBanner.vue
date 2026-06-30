@@ -2,19 +2,19 @@
   <transition name="ub-fade">
     <div v-if="visible" class="ub" role="status">
       <div class="ub-row">
-        <span class="ub-dot" aria-hidden="true"></span>
+        <span class="ub-badge">Update available</span>
         <span class="ub-main">
-          <strong>Privycs {{ release.latestVersion }}</strong> verfügbar
-          <span class="ub-cur">· läuft {{ release.currentVersion }}</span>
+          <strong>Privycs {{ release.latestVersion }}</strong>
+          <span class="ub-cur">· running {{ release.currentVersion }}</span>
         </span>
 
         <div class="ub-actions">
           <button class="ub-link" @click="showChanges = !showChanges">
-            Änderungen
+            Changes
             <ChevronDownIcon class="ub-chev" :class="{ open: showChanges }" />
           </button>
-          <button class="ub-link" @click="showCommand = !showCommand">Update-Befehl</button>
-          <button class="ub-x" aria-label="Hinweis ausblenden" @click="dismiss">
+          <button class="ub-link" @click="showCommand = !showCommand">Update command</button>
+          <button class="ub-x" aria-label="Dismiss" @click="dismiss">
             <XMarkIcon class="ub-xi" />
           </button>
         </div>
@@ -29,9 +29,9 @@
       <div v-if="showCommand" class="ub-panel">
         <div class="ub-cmd">
           <code>{{ updateCommand }}</code>
-          <button class="ub-copy" @click="copyCommand">{{ copied ? 'Kopiert' : 'Kopieren' }}</button>
+          <button class="ub-copy" @click="copyCommand">{{ copied ? 'Copied' : 'Copy' }}</button>
         </div>
-        <p class="ub-hint">Ersetze YOUR_DOWNLOAD_TOKEN durch dein Download-Token.</p>
+        <p class="ub-hint">Replace YOUR_DOWNLOAD_TOKEN with your download token.</p>
       </div>
     </div>
   </transition>
@@ -113,10 +113,11 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* Alert (amber) treatment -- matches the app-wide --warn-fg / rgba(245,158,11) palette. */
 .ub {
-  border-bottom: 1px solid var(--color-border, #e5e7eb);
-  background: var(--color-surface-secondary, #f8fafc);
-  border-left: 3px solid var(--color-primary, #6366f1);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.3);
+  background: rgba(245, 158, 11, 0.08);
+  border-left: 3px solid var(--warn-fg, #f59e0b);
   font-size: 0.8125rem;
 }
 .ub-row {
@@ -125,22 +126,26 @@ onMounted(async () => {
   gap: 0.75rem;
   padding: 0.5rem 1.5rem;
 }
-.ub-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 9999px;
-  background: var(--color-primary, #6366f1);
+.ub-badge {
   flex: 0 0 auto;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary, #6366f1) 20%, transparent);
+  color: var(--warn-fg, #f59e0b);
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  border-radius: 9999px;
+  padding: 0.12rem 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 .ub-main {
-  color: var(--color-text-primary, #111827);
+  color: var(--fg);
 }
 .ub-main strong {
   font-weight: 600;
 }
 .ub-cur {
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--fg-2);
   margin-left: 0.25rem;
 }
 .ub-actions {
@@ -155,11 +160,11 @@ onMounted(async () => {
   gap: 0.25rem;
   padding: 0.2rem 0.5rem;
   border-radius: 0.375rem;
-  color: var(--color-primary, #6366f1);
+  color: var(--warn-fg, #f59e0b);
   font-weight: 500;
 }
 .ub-link:hover {
-  background: color-mix(in srgb, var(--color-primary, #6366f1) 10%, transparent);
+  background: rgba(245, 158, 11, 0.12);
 }
 .ub-chev {
   width: 14px;
@@ -173,10 +178,11 @@ onMounted(async () => {
   display: inline-flex;
   padding: 0.25rem;
   border-radius: 0.375rem;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--fg-2);
 }
 .ub-x:hover {
-  background: var(--color-surface, #fff);
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--warn-fg, #f59e0b);
 }
 .ub-xi {
   width: 16px;
@@ -184,13 +190,13 @@ onMounted(async () => {
 }
 .ub-panel {
   padding: 0.25rem 1.5rem 0.75rem 1.5rem;
-  border-top: 1px dashed var(--color-border, #e5e7eb);
+  border-top: 1px dashed rgba(245, 158, 11, 0.3);
 }
 .ub-notes {
   margin: 0.5rem 0 0;
   padding-left: 1.1rem;
   list-style: disc;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--fg-2);
 }
 .ub-notes li {
   margin: 0.15rem 0;
@@ -200,15 +206,15 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: var(--color-surface, #fff);
-  border: 1px solid var(--color-border, #e5e7eb);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
   border-radius: 0.375rem;
   padding: 0.4rem 0.6rem;
 }
 .ub-cmd code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--mono);
   font-size: 0.75rem;
-  color: var(--color-text-primary, #111827);
+  color: var(--fg);
   overflow-x: auto;
   white-space: nowrap;
   flex: 1 1 auto;
@@ -219,16 +225,16 @@ onMounted(async () => {
   border-radius: 0.375rem;
   font-size: 0.75rem;
   font-weight: 500;
-  color: var(--color-primary, #6366f1);
-  border: 1px solid var(--color-border, #e5e7eb);
+  color: var(--warn-fg, #f59e0b);
+  border: 1px solid rgba(245, 158, 11, 0.32);
 }
 .ub-copy:hover {
-  background: color-mix(in srgb, var(--color-primary, #6366f1) 10%, transparent);
+  background: rgba(245, 158, 11, 0.12);
 }
 .ub-hint {
   margin: 0.4rem 0 0;
   font-size: 0.7rem;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--fg-2);
 }
 .ub-fade-enter-active,
 .ub-fade-leave-active {
