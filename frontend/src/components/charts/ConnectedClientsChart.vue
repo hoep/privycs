@@ -38,7 +38,9 @@ const { currentTheme, themeColors, tooltipColors } = useChartTheme()
 
 // Props
 interface Props {
-  currentValue?: number
+  // Current live connected-clients count (the card's big number). The delta badge
+  // is computed as this minus the last displayed bar. Undefined -> no delta.
+  connectedClients?: number
   autoRefresh?: boolean
   refreshInterval?: number
   // Externally controlled time range (the filter now lives in the parent card).
@@ -46,7 +48,6 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  currentValue: 0,
   autoRefresh: true,
   refreshInterval: 10000, // 10 seconds default
   range: '1d'
@@ -88,13 +89,14 @@ const displayData = computed(() => {
   return d.length > maxBars.value ? d.slice(d.length - maxBars.value) : d
 })
 
-// Difference between the latest and the previous data point, emitted to the
-// parent card so it can render a +N / -N delta badge next to the count.
+// Delta badge = the CURRENT live connected-clients count (the card's big number)
+// minus the LAST DISPLAYED bar value. Emitted to the parent as +N / -N.
 const emit = defineEmits<{ (e: 'delta', value: number): void }>()
 const delta = computed(() => {
   const d = displayData.value
-  if (d.length < 2) return 0
-  return (d[d.length - 1].connected_clients ?? 0) - (d[d.length - 2].connected_clients ?? 0)
+  if (!d.length || props.connectedClients == null) return 0
+  const lastBar = d[d.length - 1].connected_clients ?? 0
+  return props.connectedClients - lastBar
 })
 watch(delta, (v) => emit('delta', v), { immediate: true })
 

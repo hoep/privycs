@@ -113,22 +113,36 @@ describe('ConnectedClientsChart', () => {
     expect(opt.series[0].data[11]).toBe(19)
   })
 
-  it('emits the delta between the last two displayed buckets', async () => {
+  it('emits the current connectedClients minus the last displayed bar', async () => {
     apiRequest.mockResolvedValue({ data: buckets([10, 14, 17, 99]) })
-    const wrapper = mountChart()
+    // Trailing partial bucket (99) dropped -> displayData = [10,14,17], last bar 17.
+    const wrapper = mountChart({ connectedClients: 20 })
     await flushPromises()
     const events = wrapper.emitted('delta')
     expect(events).toBeTruthy()
-    // displayData = [10,14,17]; delta = 17 - 14 = 3.
+    // 20 (current live count) - 17 (last displayed bar) = 3.
     expect(events[events.length - 1]).toEqual([3])
   })
 
-  it('emits a zero delta when fewer than two buckets are displayed', async () => {
-    apiRequest.mockResolvedValue({ data: buckets([42]) })
-    const wrapper = mountChart()
+  it('emits a zero delta when no current value is provided', async () => {
+    apiRequest.mockResolvedValue({ data: buckets([10, 14, 17, 99]) })
+    const wrapper = mountChart() // no connectedClients prop
     await flushPromises()
     const events = wrapper.emitted('delta')
     expect(events[events.length - 1]).toEqual([0])
+  })
+
+  it('recomputes the delta against the new last bar when the range changes', async () => {
+    apiRequest.mockResolvedValue({ data: buckets([10, 14, 17, 99]) })
+    const wrapper = mountChart({ connectedClients: 20, range: '1d' })
+    await flushPromises()
+    // Range change -> refetch -> displayData = [22,25] (trailing 99 dropped), last bar 25.
+    apiRequest.mockResolvedValue({ data: buckets([22, 25, 99]) })
+    await wrapper.setProps({ range: '1mo' })
+    await flushPromises()
+    const events = wrapper.emitted('delta')
+    // Latest delta reflects the NEW last bar: 20 - 25 = -5.
+    expect(events[events.length - 1]).toEqual([-5])
   })
 
   it('refetches when the range prop changes', async () => {
