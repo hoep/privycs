@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -42,13 +43,17 @@ type GitHubRelease struct {
 	} `json:"assets"`
 }
 
-const (
-	geolocationDBPath = "/opt/privycs/data/geolocation/GeoLite2-City.mmdb"
-	asnDBPath         = "/opt/privycs/data/geolocation/GeoLite2-ASN.mmdb"
-	geolocationDir    = "/opt/privycs/data/geolocation"
-	githubAPIURL      = "https://api.github.com/repos/P3TERX/GeoLite.mmdb/releases/latest"
-	versionFile       = "/opt/privycs/data/geolocation/.version"
-	asnVersionFile    = "/opt/privycs/data/geolocation/.version-asn"
+const githubAPIURL = "https://api.github.com/repos/P3TERX/GeoLite.mmdb/releases/latest"
+
+// Geolocation DB paths derive from the install base (PRIVYCS_BASE_PATH env /
+// os.Executable derivation), never a hardcoded /opt/privycs. Go resolves the
+// var dependency order (geolocationDir first), so declaration order is fine.
+var (
+	geolocationDir    = filepath.Join(privycsBasePath(), "data", "geolocation")
+	geolocationDBPath = filepath.Join(geolocationDir, "GeoLite2-City.mmdb")
+	asnDBPath         = filepath.Join(geolocationDir, "GeoLite2-ASN.mmdb")
+	versionFile       = filepath.Join(geolocationDir, ".version")
+	asnVersionFile    = filepath.Join(geolocationDir, ".version-asn")
 )
 
 // handleGetGeolocationStatus returns the current status of the geolocation database
