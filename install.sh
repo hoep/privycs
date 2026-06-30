@@ -1346,6 +1346,9 @@ dns_cloudflare_api_token = $CF_API_TOKEN
 CF_INI
         chmod 0600 /etc/letsencrypt/cloudflare.ini
 
+        # NOTE: the ssl_configurations DB row is seeded later in run_migrations(),
+        # AFTER schema.sql is applied (the table does not exist yet at this point).
+
         # The apt-shipped python3-cloudflare 2.20.0 is a "tripwire" release that
         # FORCES a PendingDeprecationWarning on every API call via
         # warnings.simplefilter('always', ...) -- no PYTHONWARNINGS or -W setting
@@ -1692,6 +1695,43 @@ run_migrations() {
         log_warn "Could not provision agent enrollment token (agent may need manual enrollment)"
     fi
 
+    # Seed the SSL configuration so the dashboard shows it as CONFIGURED with the
+    # install-time data (domain, cloudflare provider + API token, email, auto-renew,
+    # wildcard, key size, cert paths) -- exactly the columns the SSL settings page
+    # reads. Persisted independently of whether certbot issuance (setup_ssl, runs
+    # earlier) succeeded, so an LE rate-limit does not leave SSL unconfigured.
+    # ON CONFLICT keeps re-installs idempotent. Must run here, after schema.sql is
+    # applied -- the ssl_configurations table does not exist during setup_ssl.
+    if [ -n "$CF_API_TOKEN" ]; then
+        if sudo -u postgres psql -d privycs -c "
+            INSERT INTO ssl_configurations
+                (domain, email, certificate_type, dns_provider, dns_credentials,
+                 auto_renewal, wildcard, key_size, certificate_path, private_key_path, is_active)
+            VALUES
+                ('$PRIVYCS_FQDN', '$ADMIN_EMAIL', 'rsa', 'cloudflare',
+                 jsonb_build_object('apiToken', '$CF_API_TOKEN'),
+                 true, true, 2048,
+                 '/etc/letsencrypt/live/$PRIVYCS_FQDN/fullchain.pem',
+                 '/etc/letsencrypt/live/$PRIVYCS_FQDN/privkey.pem', true)
+            ON CONFLICT (domain) DO UPDATE SET
+                email = EXCLUDED.email,
+                certificate_type = EXCLUDED.certificate_type,
+                dns_provider = EXCLUDED.dns_provider,
+                dns_credentials = EXCLUDED.dns_credentials,
+                auto_renewal = EXCLUDED.auto_renewal,
+                wildcard = EXCLUDED.wildcard,
+                key_size = EXCLUDED.key_size,
+                certificate_path = EXCLUDED.certificate_path,
+                private_key_path = EXCLUDED.private_key_path,
+                is_active = true,
+                updated_at = CURRENT_TIMESTAMP;
+        " >/dev/null 2>&1; then
+            log_ok "SSL configuration seeded in database ($PRIVYCS_FQDN)"
+        else
+            log_warn "Could not seed SSL configuration into the database"
+        fi
+    fi
+
     # Grant the app DB user (privycs) access to ALL schema objects. schema.sql is applied
     # as the postgres superuser, so objects it creates -- crucially the unified_vpn_* VIEWS
     # -- are owned by postgres and NOT readable by privycs. Without this GRANT the gateway
@@ -1782,22 +1822,13 @@ start_services() {
     if echo "$LOGIN_RESULT" | grep -q '"token"'; then
         log_ok "Admin user verified: $ADMIN_EMAIL"
     else
-        # Password mismatch from previous install - reset it
+        # Password mismatch from a previous install -- reset the password hash
+        # directly in the DB. Privileged default accounts now carry random
+        # passwords (no hardcoded seed credential exists), so there is no known
+        # account to log in with; the bcrypt-direct DB update is the recovery path.
         log_info "Resetting admin password..."
-        # Get a login token with the gateway's internal seeded admin
-        SEED_TOKEN=$(curl -s -X POST "http://127.0.0.1:8090/api/v1/auth/login" \
-            -H "Content-Type: application/json" \
-            -d '{"email":"admin@privycs.com","password":"admin123"}' 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('token',''))" 2>/dev/null || echo "")
 
-        if [ -n "$SEED_TOKEN" ]; then
-            # Use admin API to reset password
-            curl -s -X PUT "http://127.0.0.1:8090/api/v1/admin/users/password-reset" \
-                -H "Authorization: Bearer $SEED_TOKEN" \
-                -H "Content-Type: application/json" \
-                -d "{\"email\":\"$ADMIN_EMAIL\",\"new_password\":\"$ADMIN_PASSWORD\"}" 2>/dev/null || true
-        fi
-
-        # Fallback: generate bcrypt hash directly and update DB
+        # Generate a bcrypt hash directly and update the DB
         BCRYPT_HASH=$(python3 -c "
 try:
     import bcrypt
@@ -1814,10 +1845,6 @@ except:
         if [ -n "$BCRYPT_HASH" ]; then
             sudo -u postgres psql -d privycs -c "
                 UPDATE users SET password_hash = '$BCRYPT_HASH', failed_attempts = 0, locked_until = NULL WHERE email = '$ADMIN_EMAIL';
-            " 2>/dev/null || true
-            # Also reset lockout on the seeded admin account
-            sudo -u postgres psql -d privycs -c "
-                UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE email = 'admin@privycs.com';
             " 2>/dev/null || true
             log_ok "Admin password updated: $ADMIN_EMAIL"
         else
