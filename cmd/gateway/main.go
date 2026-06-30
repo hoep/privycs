@@ -184,6 +184,12 @@ func startGatewayAndWorkers(gateway *Gateway) *workerCollection {
 	dnsSyncWorker := NewDNSSyncWorker(gateway)
 	go dnsSyncWorker.Start()
 
+	// Release-update checker -- periodically reads downloads/release.json and
+	// compares against the running version so the dashboard can surface a
+	// "new release available" banner with the changelog. See
+	// cmd/gateway/release_update_checker.go.
+	go startReleaseUpdateChecker(gateway.shutdownCh)
+
 	return &workerCollection{
 		snapshot:     snapshotWorker,
 		aggregation:  aggregationWorker,

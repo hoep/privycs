@@ -438,6 +438,14 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleDashboardUpdates))))).Methods("GET", "OPTIONS")
 
+	// Release-update banner: is a newer Privycs release available in the downloads
+	// folder? Cheap local read of release.json + version compare (admin only).
+	router.HandleFunc("/api/v1/system/release-update",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleReleaseUpdate))))).Methods("GET", "OPTIONS")
+
 	// Read-only diagnostic: ask any connected agent for its live overlay
 	// routing inventory (ip rules + tables). Useful when SSH to the agent
 	// host is blocked but the WebSocket is up — see

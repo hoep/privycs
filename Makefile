@@ -170,6 +170,8 @@ publish-downloads: ## Copy release binaries to web server and connect-releases d
 		sudo cp -f update.sh /var/www/privycs/downloads/update.sh 2>/dev/null || true; \
 		sudo cp -f uninstall.sh /var/www/privycs/downloads/uninstall.sh 2>/dev/null || true; \
 		echo "$(VERSION)" | sudo tee /var/www/privycs/downloads/version.txt >/dev/null 2>/dev/null || true; \
+		bash scripts/gen_release_manifest.sh "$(VERSION)" "$$(cat .build-number-gateway 2>/dev/null || echo '')" /tmp/privycs-release.json 2>/dev/null \
+			&& sudo cp -f /tmp/privycs-release.json /var/www/privycs/downloads/release.json 2>/dev/null && rm -f /tmp/privycs-release.json || true; \
 		sudo cp -f migrations/000_baseline_*.up.sql /var/www/privycs/downloads/schema.sql 2>/dev/null || true; \
 		sudo cp -f database/seed_data.sql /var/www/privycs/downloads/seed_data.sql 2>/dev/null || true; \
 		tar czf /tmp/migrations-latest.tar.gz -C . migrations/ database/seed_data.sql 2>/dev/null && \

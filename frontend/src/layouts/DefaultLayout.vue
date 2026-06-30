@@ -82,6 +82,9 @@
         </div>
       </header>
 
+      <!-- New-release banner (admin only; surfaces downloads/release.json) -->
+      <UpdateBanner v-if="!hideSidebar" />
+
       <!-- Page Content -->
       <main class="flex-1 overflow-auto main-content">
         <div style="padding:20px 24px;max-width:1398px">
@@ -104,6 +107,7 @@ import {
 import Sidebar from '@/components/layout/Sidebar.vue'
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
 import UserMenu from '@/components/layout/UserMenu.vue'
+import UpdateBanner from '@/components/layout/UpdateBanner.vue'
 import { useTheme } from '@/composables/useTheme'
 import { useInactivityDetector } from '@/composables/useInactivityDetector'
 import { useAuthStore } from '@/stores/auth'
