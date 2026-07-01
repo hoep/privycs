@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -415,43 +414,23 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 
 // isProductionAgent determines if an agent is a production agent (not a test agent)
 func (g *Gateway) isProductionAgent(agent map[string]interface{}) bool {
-	id, ok := agent["id"].(string)
-	if !ok {
+	// Only guard against malformed rows. Every active agent in
+	// agent_configurations is a real site.
+	//
+	// A name-based test-agent blacklist used to live here (strings.Contains on
+	// "test-", "location-", "lifecycle-", ...). It filtered by SUBSTRING and so
+	// wrongly excluded legitimate hosts whose name merely contained one of those
+	// fragments -- e.g. a box named "privycs-test-rhel" (agent id
+	// "agent-privycs-test-rhel-local" contains "test-") vanished from /sites,
+	// while "privycs-test" did not. Automated tests no longer write synthetic
+	// agents into a shared database (they use sqlmock / isolated testcontainers),
+	// so the heuristic had no production purpose and only produced false
+	// negatives on real hostnames. Removed.
+	if _, ok := agent["id"].(string); !ok {
 		return false
 	}
-
-	location, ok := agent["location"].(string)
-	if !ok {
+	if _, ok := agent["location"].(string); !ok {
 		return false
 	}
-
-	// Filter out test agents by ID patterns
-	testIDPatterns := []string{
-		"test-", "lifecycle-", "agent-00", "location-", "error-",
-		"enterprise-location", "custom-location", "privycs-frontend-server",
-	}
-
-	for _, pattern := range testIDPatterns {
-		if strings.Contains(id, pattern) {
-
-			return false
-		}
-	}
-
-	// Filter out test agents by location patterns
-	testLocationPatterns := []string{
-		"test-location", "location-1", "location-2", "custom-location",
-		"privycs-frontend-server", "test-", "lifecycle-",
-	}
-
-	for _, pattern := range testLocationPatterns {
-		if strings.Contains(location, pattern) {
-
-			return false
-		}
-	}
-
-	// All agents in agent_configurations with status=active that passed the
-	// test-agent blacklist above are considered production agents.
 	return true
 }

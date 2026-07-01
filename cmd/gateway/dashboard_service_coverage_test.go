@@ -140,41 +140,38 @@ func TestDashCov_GetConfiguredAgentsFromDB_CapabilityQueryMissing(t *testing.T) 
 	}
 }
 
-func TestDashCov_GetServerList_FiltersTestAgents(t *testing.T) {
+func TestDashCov_GetServerList_ReturnsAllValidAgents(t *testing.T) {
 	t.Parallel()
 	g, mock := dashCovGatewayWithDB(t)
-	// One production agent + one test agent (filtered out by isProductionAgent).
+	// Two well-formed agents. The name-based test-agent blacklist was removed, so
+	// both are production sites -- even the one whose name contains "test".
 	rows := sqlmock.NewRows([]string{
 		"agent_id", "agent_hostname", "agent_public_ip", "status",
 		"last_seen", "public_ipv4", "public_ipv6", "public_fqdn", "location",
 	}).
 		AddRow("agent-prod-real", "prod-01.example.com", "1.2.3.4", "active",
 			time.Now(), "1.2.3.4", nil, nil, "").
-		AddRow("test-agent-xyz", "test-host", "5.6.7.8", "active",
-			time.Now(), "5.6.7.8", nil, nil, "")
+		AddRow("agent-privycs-test-rhel-local", "privycs-test-rhel.local", "5.6.7.8", "active",
+			time.Now(), "5.6.7.8", nil, nil, "privycs-test-rhel.local")
 	mock.ExpectQuery("SELECT agent_id, COALESCE").WillReturnRows(rows)
-	// Capability query runs per scanned agent (both rows, before production filtering).
+	// Capability query runs per scanned agent.
 	mock.ExpectQuery("SELECT dns_ipv4_primary").
 		WithArgs("agent-prod-real").
 		WillReturnRows(dashCovCapabilityRows(true))
 	mock.ExpectQuery("SELECT dns_ipv4_primary").
-		WithArgs("test-agent-xyz").
+		WithArgs("agent-privycs-test-rhel-local").
 		WillReturnRows(dashCovCapabilityRows(false))
-	// getAgentHealthStatus query for the surviving production agent (no health data).
+	// getAgentHealthStatus runs for every surviving production agent (no health data).
 	mock.ExpectQuery("SELECT healthy_services").
 		WithArgs("agent-prod-real").
 		WillReturnError(sql.ErrNoRows)
+	mock.ExpectQuery("SELECT healthy_services").
+		WithArgs("agent-privycs-test-rhel-local").
+		WillReturnError(sql.ErrNoRows)
 
 	servers := g.GetServerList(context.Background())
-	if len(servers) != 1 {
-		t.Fatalf("expected 1 production server after filtering, got %d", len(servers))
-	}
-	if servers[0]["id"] != "agent-prod-real" {
-		t.Fatalf("unexpected surviving agent: %v", servers[0]["id"])
-	}
-	// Not connected via WebSocket -> enrichWithConnectionStatus marks it false.
-	if servers[0]["connected"] != false {
-		t.Fatalf("expected connected=false, got %v", servers[0]["connected"])
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 production servers (no name filtering), got %d", len(servers))
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)

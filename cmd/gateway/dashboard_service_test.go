@@ -720,25 +720,42 @@ func TestIsProductionAgent(t *testing.T) {
 			expect: true,
 		},
 		{
-			name: "test agent should be excluded",
+			// The name-based test-agent blacklist was removed: a real host may
+			// legitimately contain "test" in its name (e.g. "privycs-test-rhel"),
+			// so such an agent is production, not filtered.
+			name: "agent whose name contains test is still production",
 			agent: map[string]interface{}{
-				"id":       "test-agent",
+				"id":       "agent-privycs-test-rhel-local",
 				"status":   "active",
-				"location": "test-server",
+				"location": "privycs-test-rhel.local",
 			},
-			expect: false,
+			expect: true,
 		},
 		{
-			// isProductionAgent now uses a test-pattern blacklist: any agent that
-			// is not matched by a known test id/location pattern is treated as
-			// production. "agent1"/"server1" carry no test marker -> production.
-			name: "agent without test pattern is production",
+			name: "any well-formed agent is production",
 			agent: map[string]interface{}{
 				"id":       "agent1",
 				"status":   "active",
 				"location": "server1",
 			},
 			expect: true,
+		},
+		{
+			name: "row with non-string id is rejected",
+			agent: map[string]interface{}{
+				"id":       123,
+				"status":   "active",
+				"location": "server1",
+			},
+			expect: false,
+		},
+		{
+			name: "row with missing location is rejected",
+			agent: map[string]interface{}{
+				"id":     "agent1",
+				"status": "active",
+			},
+			expect: false,
 		},
 	}
 
