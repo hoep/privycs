@@ -314,6 +314,10 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Run OpenVPN extended schema migration (tun_mtu, description)
 	ensureOpenVPNExtendedSchema(connectionPool.GetDB())
 
+	// Add the configurable site-to-site tunnel-network pool column so the subnet
+	// wizard reads an operator-settable /16 instead of a hardcoded 10.100.0.0/16.
+	ensureS2STunnelPoolSchema(connectionPool.GetDB())
+
 	// Backfill per-client IPv6 addresses for OpenVPN clients on IPv6-enabled
 	// interfaces. The agent-side CCD push has been deriving IPv6 from the IPv4
 	// last octet for some time; this writes the same value into

@@ -1838,11 +1838,32 @@ func (h *SiteToSiteWizardHandler) handleAvailableAgents(w http.ResponseWriter, r
 
 // --- Suggest Subnet ---
 
+// s2sTunnelPoolBase returns the first two octets of the operator-configured
+// site-to-site tunnel /16 pool (server_settings.s2s_tunnel_pool_cidr), e.g.
+// (10, 100) for "10.100.0.0/16". Falls back to the documented default pool when
+// no settings row exists yet or the stored value is unparseable.
+func (h *SiteToSiteWizardHandler) s2sTunnelPoolBase(ctx context.Context) (int, int) {
+	var stored sql.NullString
+	_ = h.gateway.connectionPool.GetDB().QueryRowContext(ctx,
+		"SELECT s2s_tunnel_pool_cidr FROM server_settings ORDER BY id LIMIT 1").Scan(&stored)
+	ip, _, err := net.ParseCIDR(strings.TrimSpace(stored.String))
+	if err != nil || ip.To4() == nil {
+		ip, _, _ = net.ParseCIDR(defaultS2STunnelPool) // const, always a valid /16
+	}
+	b := ip.To4()
+	return int(b[0]), int(b[1])
+}
+
 func (h *SiteToSiteWizardHandler) handleSuggestSubnet(w http.ResponseWriter, r *http.Request) {
-	// Find used subnets
+	// The tunnel-network pool is an operator-configurable /16 (no hardcoded
+	// 10.100); hand out one /24 within it.
+	o1, o2 := h.s2sTunnelPoolBase(r.Context())
+	poolPrefix := fmt.Sprintf("%d.%d", o1, o2)
+	firstSubnet := fmt.Sprintf("%s.50.0/24", poolPrefix)
+
 	rows, err := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).ListInterfaceAddressesRows(r.Context())
 	if err != nil {
-		h.sendJSON(w, http.StatusOK, map[string]interface{}{"success": true, "subnet": "10.100.50.0/24"})
+		h.sendJSON(w, http.StatusOK, map[string]interface{}{"success": true, "subnet": firstSubnet})
 		return
 	}
 	defer rows.Close()
@@ -1851,30 +1872,26 @@ func (h *SiteToSiteWizardHandler) handleSuggestSubnet(w http.ResponseWriter, r *
 	for rows.Next() {
 		var addr string
 		if err := rows.Scan(&addr); err == nil {
-			// Parse "10.100.X.0/24" to extract X
+			// Only track /24s that fall inside the configured tunnel /16.
 			parts := strings.Split(strings.Split(addr, "/")[0], ".")
-			if len(parts) >= 3 && parts[0] == "10" && parts[1] == "100" {
-				var octet int
-				if _, err := fmt.Sscanf(parts[2], "%d", &octet); err == nil {
+			if len(parts) >= 3 && parts[0] == strconv.Itoa(o1) && parts[1] == strconv.Itoa(o2) {
+				if octet, err := strconv.Atoi(parts[2]); err == nil {
 					usedThirdOctets[octet] = true
 				}
 			}
 		}
 	}
 
-	// Find next available in 10.100.x.0/24 range
+	// Find the next free /24 within the configured /16.
 	for i := 50; i < 250; i++ {
 		if !usedThirdOctets[i] {
 			h.sendJSON(w, http.StatusOK, map[string]interface{}{
 				"success": true,
-				"subnet":  fmt.Sprintf("10.100.%d.0/24", i),
+				"subnet":  fmt.Sprintf("%s.%d.0/24", poolPrefix, i),
 			})
 			return
 		}
 	}
 
-	h.sendJSON(w, http.StatusOK, map[string]interface{}{
-		"success": true,
-		"subnet":  "10.100.50.0/24",
-	})
+	h.sendJSON(w, http.StatusOK, map[string]interface{}{"success": true, "subnet": firstSubnet})
 }
