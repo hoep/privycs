@@ -12,7 +12,7 @@ export type EndpointType = 'agent' | 'standard' | 'fritzbox'
 
 export interface SiteConfig {
   agent_id: string
-  tunnel_address: string   // CIDR — the gateway's IP within the shared tunnel network, e.g. "10.100.50.254/24"
+  tunnel_address: string   // CIDR — the gateway's IP within the shared tunnel network, e.g. "10.0.0.254/24"
   lan_networks: string[]
 
   // External (non-agent) endpoints
@@ -115,7 +115,7 @@ export async function getAvailableAgents(): Promise<AvailableAgent[]> {
 
 export async function suggestSubnet(): Promise<string> {
   const response = await apiRequest(`${BASE}/suggest-subnet`)
-  return response.subnet || '10.100.50.0/24'
+  return response.subnet || ''
 }
 
 // downloadExternalConfig fetches the generated WireGuard .conf for an external link

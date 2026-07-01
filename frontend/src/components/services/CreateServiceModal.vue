@@ -352,7 +352,7 @@ const emit = defineEmits(['close', 'created'])
 const { addToast } = useToast()
 const submitting = ref(false)
 const networks = ref([])
-const domainSuffixes = ref(['privycs.internal'])
+const domainSuffixes = ref([])
 
 const form = reactive({
   network_id: '',
@@ -361,7 +361,7 @@ const form = reactive({
   internal_ip: '',
   port: 443,
   dns_hostname: '',
-  dns_suffix: 'privycs.internal',
+  dns_suffix: '',
   description: '',
   health_check_type: 'none',
   health_check_path: '/healthz',

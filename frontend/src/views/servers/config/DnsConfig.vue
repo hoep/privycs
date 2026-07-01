@@ -158,7 +158,7 @@
             <input
               v-model="config.upstream_servers[index]"
               type="text"
-              placeholder="10.100.10.8"
+              placeholder="10.0.0.53"
               class="inp mono"
             />
             <button @click="removeUpstreamServer(index)" class="del" aria-label="Remove server">
@@ -1094,7 +1094,7 @@ interface DnsConfig {
 }
 
 const config = ref<DnsConfig>({
-  upstream_servers: ['10.100.10.8', '10.100.11.8'],
+  upstream_servers: [],
   upstream_servers_ipv6: [],
   bind_mode: 'all',
   coredns_port: 5353,

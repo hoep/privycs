@@ -38,8 +38,8 @@ async function getAPIConfig() {
     // Build gateway URL using domains from privycs.json
     let gatewayURL
 
-    if (domain && domain !== 'localhost' && (hostname.includes(domain) || hostname.includes('privycs'))) {
-      // Use nginx proxy routing - stay on current host (app.privycs.com/api routes to gateway)
+    if (domain && domain !== 'localhost' && hostname.includes(domain)) {
+      // Served via nginx on the configured domain: stay on the current host (nginx proxies /api to the gateway)
       gatewayURL = `${protocol}://${hostname}`
     } else {
       // Direct gateway access (localhost / dev / any host without nginx proxy):

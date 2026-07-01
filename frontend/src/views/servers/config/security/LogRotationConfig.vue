@@ -336,7 +336,7 @@ const getDefaultConfig = () => ({
     create_owner: 'privycs',
     create_group: 'privycs',
     postrotate_command: '',
-    log_paths: ['/home/privycs/projects/privycs/logs/agent.log']
+    log_paths: []
   }
 })
 

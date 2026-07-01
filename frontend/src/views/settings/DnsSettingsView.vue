@@ -51,7 +51,7 @@
             <button @click="addSuffix" :disabled="!newSuffix.trim()" class="btn btn-primary btn-sm"><PlusIcon class="h-4 w-4" /> Add</button>
           </div>
           <p class="fh" style="margin-top:10px">
-            Service records will use the primary suffix (e.g., <code style="color:var(--fg-2)">gateway.{{ config.domain_suffixes[0] || 'privycs.internal' }}</code>).
+            Service records will use the primary suffix (e.g., <code style="color:var(--fg-2)">gateway.{{ config.domain_suffixes[0] || '' }}</code>).
             Additional suffixes create separate CoreDNS zones for custom DNS resolution.
           </p>
         </div>
@@ -67,11 +67,11 @@
           <div class="sgrid2">
             <div>
               <label class="fl">Primary Forwarder</label>
-              <input type="text" v-model="config.upstream_forward_servers[0]" placeholder="e.g., 10.100.10.8 or 8.8.8.8" class="inp mono" />
+              <input type="text" v-model="config.upstream_forward_servers[0]" placeholder="e.g., 10.0.0.53 or 8.8.8.8" class="inp mono" />
             </div>
             <div>
               <label class="fl">Secondary Forwarder</label>
-              <input type="text" v-model="config.upstream_forward_servers[1]" placeholder="e.g., 10.100.11.8 or 8.8.4.4" class="inp mono" />
+              <input type="text" v-model="config.upstream_forward_servers[1]" placeholder="e.g., 10.0.0.54 or 8.8.4.4" class="inp mono" />
             </div>
           </div>
           <p class="fh" style="margin-top:12px">Leave empty to use the per-agent upstream DNS server configuration. These global forwarders serve as defaults.</p>
@@ -109,7 +109,7 @@
                     type="text"
                     v-model="record.ip"
                     @input="onIpInput(record)"
-                    placeholder="10.100.10.150"
+                    placeholder="10.0.0.1"
                     :title="record.ip ? `Record type: ${record.type}` : ''"
                     class="inp mono"
                     style="padding:8px 10px"
@@ -154,7 +154,7 @@
                   </Listbox>
                 </td>
                 <td class="mono dim txt-xs" style="white-space:nowrap">
-                  {{ record.hostname ? record.hostname + '.' : '' }}{{ record.domain || config.domain_suffixes[0] || 'privycs.internal' }}
+                  {{ record.hostname ? record.hostname + '.' : '' }}{{ record.domain || config.domain_suffixes[0] || '' }}
                 </td>
                 <td class="r">
                   <div class="flex items-center justify-end gap-1">
@@ -424,8 +424,8 @@ const bindModes: { value: string; label: string; description: string; icon: Comp
 
 // Form state
 const config = reactive<DNSSettings>({
-  domain_suffix: 'privycs.internal',
-  domain_suffixes: ['privycs.internal'],
+  domain_suffix: '',
+  domain_suffixes: [],
   internal_dns_records: [],
   coredns_port: 53,
   bind_mode: 'internal',
@@ -506,10 +506,10 @@ const loadSettings = async () => {
   try {
     const data = await apiRequest('/api/v1/settings/dns')
     if (data && data.settings) {
-      config.domain_suffix = data.settings.domain_suffix || 'privycs.internal'
+      config.domain_suffix = data.settings.domain_suffix || ''
       config.domain_suffixes = data.settings.domain_suffixes || [config.domain_suffix]
       const records = data.settings.internal_dns_records || []
-      const defaultDomain = config.domain_suffixes[0] || 'privycs.internal'
+      const defaultDomain = config.domain_suffixes[0] || ''
       records.forEach((r: InternalDNSRecord) => {
         if (!r.domain) r.domain = defaultDomain
         r.type = r.ip ? detectRecordType(r.ip) : (r.type || 'A')
@@ -611,7 +611,7 @@ const addRecord = () => {
     hostname: '',
     ip: '',
     type: 'A',
-    domain: config.domain_suffixes[0] || 'privycs.internal'
+    domain: config.domain_suffixes[0] || ''
   })
 }
 
