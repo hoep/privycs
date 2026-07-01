@@ -85,7 +85,7 @@ func getSuricataVersion() string {
 func getSuricataConfig() map[string]interface{} {
 	config := map[string]interface{}{
 		"interface": "eth0",
-		"home_net":  "10.8.0.0/24",
+		"home_net":  "[192.168.0.0/16,10.0.0.0/8,172.16.0.0/12]",
 		"mode":      "ids",
 	}
 

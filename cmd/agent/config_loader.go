@@ -212,18 +212,18 @@ func loadNetworkConstants() ([]string, error) {
 
 	if err != nil {
 		// Return fallback gateways if config file not found
-		return []string{"10.30.10.254", "192.168.15.254", "10.40.10.254"}, nil
+		return []string{}, nil
 	}
 
 	var networkConstants NetworkConstants
 	if err := json.Unmarshal(data, &networkConstants); err != nil {
 		// Return fallback gateways if parsing fails
-		return []string{"10.30.10.254", "192.168.15.254", "10.40.10.254"}, nil
+		return []string{}, nil
 	}
 
 	if len(networkConstants.LatencyGateways) == 0 {
 		// Return fallback gateways if no gateways configured
-		return []string{"10.30.10.254", "192.168.15.254", "10.40.10.254"}, nil
+		return []string{}, nil
 	}
 
 	return networkConstants.LatencyGateways, nil

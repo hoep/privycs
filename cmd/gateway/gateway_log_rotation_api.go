@@ -199,7 +199,7 @@ func getLogDir() string {
 	// Use the same log dir as privycs-start.sh
 	execPath, err := os.Executable()
 	if err != nil {
-		return "/home/privycs/projects/privycs/logs"
+		return "/opt/privycs/logs"
 	}
 	// Binary is in bin/, logs are in logs/ (sibling directory)
 	dir := execPath

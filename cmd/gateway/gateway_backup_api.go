@@ -394,7 +394,7 @@ func (h *GatewayBackupHandler) HandleDeleteGatewayBackup(w http.ResponseWriter, 
 func getProjectDir() string {
 	dir, err := os.Getwd()
 	if err != nil {
-		return "/home/privycs/projects/privycs"
+		return "/opt/privycs"
 	}
 	return dir
 }

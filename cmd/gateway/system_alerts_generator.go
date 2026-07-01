@@ -23,7 +23,7 @@ func NewSystemAlertsGenerator(gateway *Gateway) *SystemAlertsGenerator {
 	return &SystemAlertsGenerator{
 		gateway:       gateway,
 		knownAgents:   make(map[string]time.Time),
-		alertEndpoint: "http://localhost:8090/api/v1/alerts/create",
+		alertEndpoint: fmt.Sprintf("http://localhost:%d/api/v1/alerts/create", defaultGatewayPort),
 	}
 }
 
