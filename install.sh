@@ -870,7 +870,20 @@ setup_database() {
     fi
 
     systemctl enable postgresql
-    systemctl start postgresql
+    if ! systemctl start postgresql 2>/dev/null; then
+        # Self-heal: a prior failed run may have written
+        # shared_preload_libraries = 'pg_cron' into postgresql.conf without the
+        # library present, which makes PostgreSQL refuse to start. Strip it and
+        # retry so re-running the installer recovers a poisoned box automatically
+        # (covers RHEL /var/lib/pgsql and Debian /etc/postgresql layouts).
+        for PGCONF in /var/lib/pgsql/data/postgresql.conf \
+                      /var/lib/postgresql/data/postgresql.conf \
+                      /etc/postgresql/*/main/postgresql.conf; do
+            [ -f "$PGCONF" ] || continue
+            sed -i "/shared_preload_libraries = 'pg_cron'/d; /cron.database_name = 'privycs'/d" "$PGCONF" 2>/dev/null || true
+        done
+        systemctl start postgresql
+    fi
 
     # Create database and user (always set password to match config)
     if sudo -u postgres psql -tc "SELECT 1 FROM pg_roles WHERE rolname='$PRIVYCS_USER'" | grep -q 1; then
