@@ -659,6 +659,21 @@ setup_repo_fedora() {
         warn "dnf-plugins-core install failed; copr enable may also fail."
     fi
     dnf -y copr enable "$FEDORA_COPR"
+
+    # The COPR only builds for epel-8/epel-9 (no epel-10 chroot yet). On EL10+
+    # the generated .repo points at a non-existent epel-10 dir, so pin it back to
+    # the epel-9 build: the userspace tools run as-is and the DKMS module is built
+    # from source against the running kernel regardless of the chroot it came from.
+    local el_major repo_file
+    el_major="$(rpm -E %rhel 2>/dev/null || echo 0)"
+    if [ "$el_major" -ge 10 ] 2>/dev/null; then
+        for repo_file in /etc/yum.repos.d/_copr*amneziawg*.repo; do
+            [ -f "$repo_file" ] || continue
+            log "EL$el_major has no COPR chroot; pinning $FEDORA_COPR to epel-9."
+            sed -i -E 's|epel-[0-9]+|epel-9|g; s|epel-\$releasever|epel-9|g' "$repo_file"
+        done
+        dnf -y clean metadata >/dev/null 2>&1 || true
+    fi
 }
 
 # ---------------------------------------------------------------------------
@@ -1170,8 +1185,18 @@ setup_nginx() {
     # Disable default site
     rm -f /etc/nginx/sites-enabled/default 2>/dev/null || true
 
+    # Config target differs per distro: Debian/Ubuntu use sites-available +
+    # a sites-enabled symlink; RHEL/AlmaLinux nginx.conf includes conf.d/*.conf
+    # only (no sites-available/ dirs exist) -- write straight into conf.d there.
+    if [ "$OS_FAMILY" = "rhel" ]; then
+        NGINX_SITE="/etc/nginx/conf.d/privycs.conf"
+    else
+        mkdir -p /etc/nginx/sites-available /etc/nginx/sites-enabled
+        NGINX_SITE="/etc/nginx/sites-available/privycs.conf"
+    fi
+
     # App server (frontend + API proxy)
-    cat > /etc/nginx/sites-available/privycs.conf << 'NGINX_CONF'
+    cat > "$NGINX_SITE" << 'NGINX_CONF'
 server {
     listen 80;
     server_name PRIVYCS_FQDN_PLACEHOLDER;
@@ -1279,11 +1304,13 @@ server {
 NGINX_CONF
 
     # Replace placeholder with actual FQDN
-    sed -i "s/PRIVYCS_FQDN_PLACEHOLDER/$PRIVYCS_FQDN/g" /etc/nginx/sites-available/privycs.conf
+    sed -i "s/PRIVYCS_FQDN_PLACEHOLDER/$PRIVYCS_FQDN/g" "$NGINX_SITE"
 
-    # Enable site
-    ln -sf /etc/nginx/sites-available/privycs.conf /etc/nginx/sites-enabled/privycs.conf 2>/dev/null || \
-        cp /etc/nginx/sites-available/privycs.conf /etc/nginx/conf.d/privycs.conf
+    # Enable site. On RHEL "$NGINX_SITE" is already the conf.d file nginx reads;
+    # on Debian it lives in sites-available and needs the sites-enabled symlink.
+    if [ "$OS_FAMILY" != "rhel" ]; then
+        ln -sf "$NGINX_SITE" /etc/nginx/sites-enabled/privycs.conf
+    fi
 
     nginx -t && systemctl enable nginx && systemctl restart nginx
     log_ok "nginx configured for $PRIVYCS_FQDN"
@@ -1422,13 +1449,11 @@ CF_INI
             return
         }
 
-        # Update nginx with real certificate
-        sed -i "s|/etc/ssl/certs/ssl-cert-snakeoil.pem|/etc/letsencrypt/live/$PRIVYCS_FQDN/fullchain.pem|" /etc/nginx/sites-available/privycs.conf
-        sed -i "s|/etc/ssl/private/ssl-cert-snakeoil.key|/etc/letsencrypt/live/$PRIVYCS_FQDN/privkey.pem|" /etc/nginx/sites-available/privycs.conf
-        # On distros without sites-enabled (RHEL/CentOS/Rocky) the ACTIVE config is
-        # the conf.d copy, not sites-available -- refresh it so the LE cert paths
-        # actually take effect there too.
-        [ -f /etc/nginx/conf.d/privycs.conf ] && cp -f /etc/nginx/sites-available/privycs.conf /etc/nginx/conf.d/privycs.conf
+        # Update nginx with real certificate. "$NGINX_SITE" is the active file on
+        # both distros (conf.d on RHEL, sites-available symlinked into sites-enabled
+        # on Debian), so editing it in place is all that is needed.
+        sed -i "s|/etc/ssl/certs/ssl-cert-snakeoil.pem|/etc/letsencrypt/live/$PRIVYCS_FQDN/fullchain.pem|" "$NGINX_SITE"
+        sed -i "s|/etc/ssl/private/ssl-cert-snakeoil.key|/etc/letsencrypt/live/$PRIVYCS_FQDN/privkey.pem|" "$NGINX_SITE"
         nginx -t && systemctl reload nginx
 
         log_ok "SSL certificate installed for $PRIVYCS_FQDN"

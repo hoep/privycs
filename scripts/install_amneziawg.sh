@@ -159,6 +159,21 @@ setup_repo_fedora() {
         warn "dnf-plugins-core install failed; copr enable may also fail."
     fi
     dnf -y copr enable "$FEDORA_COPR"
+
+    # The COPR only builds for epel-8/epel-9 (no epel-10 chroot yet). On EL10+
+    # the generated .repo points at a non-existent epel-10 dir, so pin it back to
+    # the epel-9 build: the userspace tools run as-is and the DKMS module is built
+    # from source against the running kernel regardless of the chroot it came from.
+    local el_major repo_file
+    el_major="$(rpm -E %rhel 2>/dev/null || echo 0)"
+    if [ "$el_major" -ge 10 ] 2>/dev/null; then
+        for repo_file in /etc/yum.repos.d/_copr*amneziawg*.repo; do
+            [ -f "$repo_file" ] || continue
+            log "EL$el_major has no COPR chroot; pinning $FEDORA_COPR to epel-9."
+            sed -i -E 's|epel-[0-9]+|epel-9|g; s|epel-\$releasever|epel-9|g' "$repo_file"
+        done
+        dnf -y clean metadata >/dev/null 2>&1 || true
+    fi
 }
 
 # ---------------------------------------------------------------------------
