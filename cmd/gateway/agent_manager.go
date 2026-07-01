@@ -315,6 +315,15 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 	agentIDs := make([]string, 0, len(g.agents))
 	agentMap := make(map[string]*AgentConnection)
 	for id, agent := range g.agents {
+		// Exclude the virtual standalone pseudo-agent (privycs-system, no WebSocket
+		// connection). It is not a selectable agent, so it must never surface in
+		// /api/agents -- which feeds every agent picker (s2s quick-link, external
+		// link, VPN interface create, routing, ...). A real hybrid gateway-host
+		// agent (Conn != nil) is kept. This is the single source of truth so new
+		// pickers cannot regress by forgetting a client-side is_system_agent filter.
+		if agent.IsSystemAgent && agent.Conn == nil {
+			continue
+		}
 		agentIDs = append(agentIDs, id)
 		agentMap[id] = agent
 	}

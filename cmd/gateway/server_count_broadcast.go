@@ -13,16 +13,23 @@ import (
 // sidebar as well as site cards and health indicators on /sites and /dashboard.
 func (g *Gateway) broadcastServerCount() {
 	g.agentsMutex.RLock()
-	connectedCount := len(g.agents)
 	connectedIDs := make([]string, 0, len(g.agents))
 	agentVersions := make(map[string]map[string]string, len(g.agents))
 	for id, agent := range g.agents {
+		// The virtual standalone pseudo-agent (privycs-system) has no WebSocket
+		// connection and is never in the DB-backed /api/servers list. Excluding it
+		// keeps the sidebar/dashboard "connected servers" count consistent with
+		// that list (was: sidebar showed N+1 until a hard refresh re-fetched N).
+		if agent.IsSystemAgent && agent.Conn == nil {
+			continue
+		}
 		connectedIDs = append(connectedIDs, id)
 		agentVersions[id] = map[string]string{
 			"version":      agent.Version,
 			"build_number": agent.BuildNumber,
 		}
 	}
+	connectedCount := len(connectedIDs)
 	g.agentsMutex.RUnlock()
 
 	// Query total configured agents from database (includes offline)
