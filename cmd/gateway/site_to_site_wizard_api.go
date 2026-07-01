@@ -1817,6 +1817,11 @@ func (h *SiteToSiteWizardHandler) handleAvailableAgents(w http.ResponseWriter, r
 		if agent == nil {
 			continue
 		}
+		// Skip the virtual standalone pseudo-agent (privycs-system, no WebSocket):
+		// it is not a real site and cannot be a site-to-site endpoint.
+		if agent.IsSystemAgent && agent.Conn == nil {
+			continue
+		}
 		hostname, publicIP, _ := s2s.GetAgentHostnameAndIP(r.Context(), id)
 
 		agents = append(agents, map[string]interface{}{
