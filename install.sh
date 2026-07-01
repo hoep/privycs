@@ -936,36 +936,34 @@ setup_database() {
         log_ok "pg_hba.conf updated for password authentication"
     fi
 
-    # Install pg_cron (scheduled aggregation/cleanup jobs) -- best-effort per distro.
-    PG_VERSION=$(pg_config --version 2>/dev/null | grep -oP '\d+' | head -1)
-    if [ "$OS_FAMILY" = "debian" ]; then
-        $PKG_INSTALL "postgresql-${PG_VERSION}-cron" 2>/dev/null || log_warn "pg_cron package not available"
+    # pg_cron (required by the app) is installed alongside PostgreSQL above: PGDG
+    # pg_cron_<major> on RHEL, distro postgresql-<major>-cron on Debian. Locate its
+    # shared library WITHOUT pg_config (which lives in a -devel package we do not
+    # install): PGDG puts it under /usr/pgsql-<major>/lib.
+    if [ "$OS_FAMILY" = "rhel" ]; then
+        PG_PKGLIB="/usr/pgsql-${PG_MAJOR}/lib"
     else
-        # RHEL/Fedora: pg_cron ships as pg_cron_<ver> (PGDG); often absent in base repos.
-        $PKG_INSTALL "pg_cron_${PG_VERSION}" 2>/dev/null || $PKG_INSTALL pg_cron 2>/dev/null || log_warn "pg_cron package not available"
+        PG_VERSION=$(ls /usr/lib/postgresql/ 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -1)
+        [ -n "$PG_VERSION" ] && { $PKG_INSTALL "postgresql-${PG_VERSION}-cron" 2>/dev/null || log_warn "pg_cron package not available"; }
+        PG_PKGLIB=$(ls -d /usr/lib/postgresql/*/lib 2>/dev/null | sort | tail -1)
     fi
 
-    # Enable pg_cron in shared_preload_libraries ONLY if the shared library is
-    # actually present. Adding it otherwise makes PostgreSQL fail to start
-    # ("could not access file pg_cron") -- e.g. on AlmaLinux where the base repos
-    # have no pg_cron. When absent we skip it and fall back to app-level jobs.
-    PG_CRON_LIB=""
-    PG_PKGLIB=$(pg_config --pkglibdir 2>/dev/null)
+    # Enable pg_cron in shared_preload_libraries ONLY if the library is present
+    # (adding it otherwise makes PostgreSQL fail to start, "could not access file
+    # pg_cron").
     if [ -n "$PG_PKGLIB" ] && [ -f "$PG_PKGLIB/pg_cron.so" ]; then
-        PG_CRON_LIB="present"
-    fi
-    PG_CONF=$(sudo -u postgres psql -t -c "SHOW config_file;" 2>/dev/null | tr -d ' ')
-    if [ -n "$PG_CRON_LIB" ] && [ -n "$PG_CONF" ] && [ -f "$PG_CONF" ]; then
-        if ! grep -q "pg_cron" "$PG_CONF" 2>/dev/null; then
+        PG_CONF=$(sudo -u postgres psql -t -c "SHOW config_file;" 2>/dev/null | tr -d ' ')
+        if [ -n "$PG_CONF" ] && [ -f "$PG_CONF" ] && ! grep -q "pg_cron" "$PG_CONF" 2>/dev/null; then
             echo "shared_preload_libraries = 'pg_cron'" >> "$PG_CONF"
             echo "cron.database_name = 'privycs'" >> "$PG_CONF"
             systemctl restart "$PG_SERVICE"
             sleep 2
         fi
         sudo -u postgres psql -d privycs -c "CREATE EXTENSION IF NOT EXISTS pg_cron;" 2>/dev/null || \
-            log_warn "pg_cron extension not available - scheduled cleanup will use application-level jobs"
+            log_warn "pg_cron extension not created (will retry on gateway start)"
+        log_ok "pg_cron enabled"
     else
-        log_warn "pg_cron not installed - scheduled cleanup will use application-level jobs"
+        log_warn "pg_cron library not found (looked in ${PG_PKGLIB:-unknown}) - scheduled jobs use app-level fallback"
     fi
 
     log_ok "PostgreSQL configured (user: $PRIVYCS_USER, db: privycs)"
