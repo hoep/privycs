@@ -111,9 +111,18 @@ func (w *WebSocketAgent) vpnSoftwareEnableCommand(args map[string]interface{}) *
 			},
 		}
 	case "openvpn":
+		// Debian ships a top-level openvpn.service; RHEL/Fedora ship only the
+		// openvpn-server@ template, so there is nothing global to enable there.
+		if !unitExists("openvpn") {
+			return &CommandResult{Success: true, Result: map[string]interface{}{
+				"message": "OpenVPN uses per-interface services here (openvpn-server@<name>); no global service to enable.",
+			}}
+		}
 		serviceName = "openvpn"
 	case "strongswan":
-		serviceName = "strongswan-starter"
+		// strongswan-starter (legacy Debian) vs strongswan (RHEL / modern) -- use
+		// whichever unit this host actually ships.
+		serviceName = firstAvailableUnit("strongswan", "strongswan-starter")
 	default:
 		return &CommandResult{
 			Success: false,
@@ -163,9 +172,14 @@ func (w *WebSocketAgent) vpnSoftwareDisableCommand(args map[string]interface{}) 
 			},
 		}
 	case "openvpn":
+		if !unitExists("openvpn") {
+			return &CommandResult{Success: true, Result: map[string]interface{}{
+				"message": "OpenVPN uses per-interface services here (openvpn-server@<name>); nothing global to disable.",
+			}}
+		}
 		serviceName = "openvpn"
 	case "strongswan":
-		serviceName = "strongswan-starter"
+		serviceName = firstAvailableUnit("strongswan", "strongswan-starter")
 	default:
 		return &CommandResult{
 			Success: false,
@@ -261,9 +275,18 @@ func getOpenVPNStatus() map[string]interface{} {
 		status["easyrsa"] = true
 	}
 
-	// Check service status
+	// Service enablement. Debian ships a top-level openvpn.service meta-unit;
+	// RHEL/Fedora ship ONLY the openvpn-server@.service / openvpn-client@.service
+	// templates (there is no plain openvpn.service), so `is-enabled openvpn` errors
+	// there and the UI wrongly reports OpenVPN "installed but not enabled",
+	// blocking deploys. On such template-only systems there is no global service to
+	// enable -- an installed openvpn is ready to use (each interface enables its
+	// own openvpn-server@<name> instance at deploy time), so treat installed as
+	// enabled rather than surfacing a false "not enabled".
 	if output, err := runCommand("systemctl", "is-enabled", "openvpn"); err == nil {
 		status["service_enabled"] = strings.TrimSpace(output) == "enabled"
+	} else if status["installed"] == true {
+		status["service_enabled"] = true
 	}
 	if output, err := runCommand("systemctl", "is-active", "openvpn"); err == nil {
 		status["service_running"] = strings.TrimSpace(output) == "active"
@@ -595,10 +618,12 @@ func installStrongSwan(options map[string]interface{}) *CommandResult {
 		}
 	}
 
-	// Enable and start the service
-	out, _ := runCommand("systemctl", "enable", "strongswan-starter")
+	// Enable and start the service (strongswan-starter on legacy Debian,
+	// strongswan on RHEL / modern installs -- pick whichever this host ships).
+	ssUnit := firstAvailableUnit("strongswan", "strongswan-starter")
+	out, _ := runCommand("systemctl", "enable", ssUnit)
 	output.WriteString(out)
-	out, _ = runCommand("systemctl", "start", "strongswan-starter")
+	out, _ = runCommand("systemctl", "start", ssUnit)
 	output.WriteString(out)
 
 	return &CommandResult{
