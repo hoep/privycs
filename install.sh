@@ -1338,6 +1338,15 @@ NGINX_CONF
     if command -v getenforce >/dev/null 2>&1 && [ "$(getenforce 2>/dev/null)" = "Enforcing" ]; then
         log_info "SELinux enforcing - allowing nginx to reach the gateway"
         setsebool -P httpd_can_network_connect 1 2>/dev/null || true
+        # Frontend files extracted into the web root inherit a non-web SELinux
+        # type (default_t) from the tarball, which nginx (httpd_t) cannot read ->
+        # 403 Forbidden. Relabel the web root to the policy default
+        # (httpd_sys_content_t) so nginx can serve the SPA.
+        if command -v restorecon >/dev/null 2>&1; then
+            restorecon -RF "$FRONTEND_DIR" 2>/dev/null \
+                || chcon -R -t httpd_sys_content_t "$FRONTEND_DIR" 2>/dev/null \
+                || log_warn "Could not relabel $FRONTEND_DIR for SELinux (nginx may return 403)"
+        fi
     fi
     if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld 2>/dev/null; then
         log_info "firewalld active - opening web + VPN ports"
