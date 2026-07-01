@@ -749,6 +749,19 @@ func installAmneziaWG(options map[string]interface{}) *CommandResult {
 		// the epel-9 build (userspace tools work, DKMS builds from source).
 		pinAmneziaCoprToEL9IfNeeded(&output)
 
+		// DKMS build prerequisites. dkms lives in EPEL (enabled above); without
+		// them amneziawg-dkms cannot build ('dkms: command not found') and no
+		// kernel module is produced. kernel-devel must match the running kernel;
+		// fall back to the generic package when the exact version is absent.
+		if wantKernelModule && !inContainer {
+			_, _ = runCommand(string(pm), "install", "-y", "gcc", "make", "dkms")
+			kernel := strings.TrimSpace(runtimeUname())
+			if _, err := runCommand(string(pm), "install", "-y", "kernel-devel-"+kernel); err != nil {
+				output.WriteString("[warn] kernel-devel-" + kernel + " unavailable; installing generic kernel-devel\n")
+				_, _ = runCommand(string(pm), "install", "-y", "kernel-devel")
+			}
+		}
+
 		var packages []string
 		if wantKernelModule {
 			packages = append(packages, "amneziawg-dkms")

@@ -200,8 +200,18 @@ install_host_debian() {
 install_host_fedora() {
     setup_repo_fedora
     log "Installing development tools, dkms, kernel-devel..."
-    dnf -y install gcc make dkms "kernel-devel-$(uname -r)" \
-        || die "Failed to install build prerequisites." 1
+    # dkms lives in EPEL -- enable it before pulling build deps, or the whole
+    # AWG install aborts here ('dkms: command not found', no kernel module built).
+    dnf -y install epel-release >/dev/null 2>&1 || true
+    dnf -y install gcc make dkms \
+        || die "Failed to install build prerequisites (gcc/make/dkms). Is EPEL reachable?" 1
+    # DKMS needs kernel headers matching the RUNNING kernel. The exact-version
+    # package is not always in the repos (kernel updated but not rebooted), so try
+    # the exact match, then fall back to the generic kernel-devel.
+    if ! dnf -y install "kernel-devel-$(uname -r)"; then
+        warn "kernel-devel-$(uname -r) unavailable; installing generic kernel-devel (a reboot may be needed to match the running kernel)."
+        dnf -y install kernel-devel || die "Failed to install kernel-devel." 1
+    fi
 
     log "Installing amneziawg-dkms + amneziawg-tools..."
     if ! dnf -y install amneziawg-dkms amneziawg-tools; then
