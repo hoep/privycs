@@ -51,28 +51,36 @@ func (w *WebSocketAgent) suricataCheckUpdate(args map[string]interface{}) *Comma
 	// Get current version
 	currentVersion := getSuricataVersion()
 
-	// Validate commands
-	if err := security.ValidateCommand("apt-cache"); err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("command validation failed: %v", err),
+	// Query the available version via the host's package manager. Debian uses
+	// apt-cache; RHEL/Fedora have no apt-cache and must use dnf/yum -- assuming
+	// apt-cache produced a hard "failed to query package manager" on RHEL.
+	availableVersion := "unknown"
+	switch pm := detectPackageManager(); pm {
+	case PackageManagerAPT:
+		if err := security.ValidateCommand("apt-cache"); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("command validation failed: %v", err)}
 		}
-	}
-
-	// Check available version via package manager
-	// apt-cache policy suricata shows current and available versions
-	cmd := execCommand("apt-cache", "policy", "suricata") // #nosec G204
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		logger.Error("Failed to check Suricata updates: %v", err)
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("failed to query package manager: %v", err),
+		out, err := execCommand("apt-cache", "policy", "suricata").CombinedOutput() // #nosec G204
+		if err != nil {
+			logger.Error("Failed to check Suricata updates: %v", err)
+			return &CommandResult{Success: false, Error: fmt.Sprintf("failed to query package manager: %v", err)}
 		}
+		availableVersion = parseAvailableVersion(string(out))
+	case PackageManagerDNF, PackageManagerYUM:
+		bin := "dnf"
+		if pm == PackageManagerYUM {
+			bin = "yum"
+		}
+		if err := security.ValidateCommand(bin); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("command validation failed: %v", err)}
+		}
+		// `<dnf|yum> -q list suricata` prints installed + available versions; a
+		// non-zero exit only means "no such package", which we tolerate.
+		out, _ := execCommand(bin, "-q", "list", "suricata").CombinedOutput() // #nosec G204
+		availableVersion = parseRPMAvailableVersion(string(out))
+	default:
+		return &CommandResult{Success: false, Error: fmt.Sprintf("unsupported package manager: %s", pm)}
 	}
-
-	// Parse output to find available version
-	availableVersion := parseAvailableVersion(string(output))
 	updateAvailable := currentVersion != availableVersion && availableVersion != "unknown"
 
 	logger.Info("Suricata version check: current=%s, available=%s, update_available=%v",
@@ -108,29 +116,34 @@ func (w *WebSocketAgent) suricataUpdate(args map[string]interface{}) *CommandRes
 		}
 	}
 
-	if err := security.ValidateCommand("apt-get"); err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("apt-get validation failed: %v", err),
+	// Upgrade Suricata via the host package manager (apt on Debian, dnf/yum on
+	// RHEL/Fedora). The old code was apt-only and failed on RHEL.
+	var output []byte
+	var err error
+	switch pm := detectPackageManager(); pm {
+	case PackageManagerAPT:
+		if verr := security.ValidateCommand("apt-get"); verr != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("apt-get validation failed: %v", verr)}
 		}
-	}
-
-	// Update package cache first
-	logger.Info("Updating package cache")
-	cmd := aptCommand("update", "-qq") // #nosec G204
-	if output, err := cmd.CombinedOutput(); err != nil {
-		logger.Error("Failed to update package cache: %v, output: %s", err, string(output))
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("failed to update package cache: %v", err),
-			Result:  string(output),
+		logger.Info("Updating package cache")
+		if out, uerr := aptCommand("update", "-qq").CombinedOutput(); uerr != nil { // #nosec G204
+			return &CommandResult{Success: false, Error: fmt.Sprintf("failed to update package cache: %v", uerr), Result: string(out)}
 		}
+		logger.Info("Upgrading Suricata package")
+		output, err = aptCommand("install", "--only-upgrade", "-y", "suricata").CombinedOutput() // #nosec G204
+	case PackageManagerDNF, PackageManagerYUM:
+		bin := "dnf"
+		if pm == PackageManagerYUM {
+			bin = "yum"
+		}
+		if verr := security.ValidateCommand(bin); verr != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("%s validation failed: %v", bin, verr)}
+		}
+		logger.Info("Upgrading Suricata package via %s", bin)
+		output, err = execCommand(bin, "upgrade", "-y", "suricata").CombinedOutput() // #nosec G204
+	default:
+		return &CommandResult{Success: false, Error: fmt.Sprintf("unsupported package manager: %s", pm)}
 	}
-
-	// Upgrade Suricata package
-	logger.Info("Upgrading Suricata package")
-	cmd = aptCommand("install", "--only-upgrade", "-y", "suricata") // #nosec G204
-	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Error("Failed to upgrade Suricata: %v, output: %s", err, string(output))
 		return &CommandResult{
@@ -323,6 +336,35 @@ func (w *WebSocketAgent) suricataUpdateRules(args map[string]interface{}) *Comma
 // ============================================================================
 // PARSING HELPER FUNCTIONS
 // ============================================================================
+
+// parseRPMAvailableVersion extracts the Suricata version from `dnf/yum list
+// suricata` output. Lines look like: "suricata.x86_64  7.0.7-1.el9  epel".
+// Prefers a version under "Available Packages"; otherwise the installed line;
+// the release suffix (-1.el9) is stripped to match getSuricataVersion().
+func parseRPMAvailableVersion(output string) string {
+	version := "unknown"
+	inAvailable := false
+	for _, line := range strings.Split(output, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "Available Packages") {
+			inAvailable = true
+		}
+		if strings.HasPrefix(trimmed, "suricata.") {
+			parts := strings.Fields(trimmed)
+			if len(parts) >= 2 {
+				v := parts[1]
+				if i := strings.Index(v, "-"); i > 0 {
+					v = v[:i]
+				}
+				if inAvailable {
+					return v
+				}
+				version = v
+			}
+		}
+	}
+	return version
+}
 
 // parseAvailableVersion parses apt-cache policy output to extract available version
 func parseAvailableVersion(output string) string {
