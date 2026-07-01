@@ -320,10 +320,19 @@ func getStrongSwanStatus() map[string]interface{} {
 	}
 
 	// Check if swanctl is available
-	if findBinary("swanctl") != "" {
+	if swanctlPath := findBinary("swanctl"); swanctlPath != "" {
 		status["swanctl"] = true
 		status["installed"] = true
 		status["status"] = "installed"
+
+		// On RHEL the legacy `ipsec` starter binary is often absent (swanctl +
+		// charon-systemd only), so the version stayed blank. Fall back to
+		// `swanctl --version` when the ipsec probe above did not set one.
+		if _, ok := status["version"]; !ok {
+			if output, err := runCommand(swanctlPath, "--version"); err == nil {
+				status["version"] = strings.TrimSpace(output)
+			}
+		}
 	}
 
 	// Check if charon is available
