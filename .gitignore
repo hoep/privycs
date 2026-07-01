@@ -154,3 +154,8 @@ frontend/package-lock.json
 *.backup
 desktop/desktop
 desktop/desktop.exe
+
+# certbot runtime state/logs (may contain PII, never commit)
+scripts/ssl/certbot/logs/
+scripts/ssl/logs/
+scripts/ssl/config/cloudflare.ini

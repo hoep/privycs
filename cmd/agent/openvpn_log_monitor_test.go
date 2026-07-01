@@ -185,8 +185,8 @@ func TestOLMConnectPattern(t *testing.T) {
 	}{
 		{
 			name:      "ipv4 connect",
-			line:      "[Alice-iPhone] Peer Connection Initiated with [AF_INET]192.168.1.100:12345",
-			wantMatch: true, wantCN: "Alice-iPhone", wantIP: "192.168.1.100", wantPort: "12345",
+			line:      "[client-device] Peer Connection Initiated with [AF_INET]192.168.1.100:12345",
+			wantMatch: true, wantCN: "client-device", wantIP: "192.168.1.100", wantPort: "12345",
 		},
 		{
 			name:      "cn with spaces",
@@ -226,7 +226,7 @@ func TestOLMConnectPattern(t *testing.T) {
 // detectClientConnect). This test documents that IPv6 is mis-handled; it does
 // NOT bake in a "correct" IPv6 parse because the code cannot produce one.
 func TestOLMConnectPattern_IPv6NotMatched(t *testing.T) {
-	line := "[Alice-iPhone] Peer Connection Initiated with [AF_INET6]2001:db8::1:12345"
+	line := "[client-device] Peer Connection Initiated with [AF_INET6]2001:db8::1:12345"
 	matches := connectPattern.FindStringSubmatch(line)
 	if len(matches) >= 4 {
 		// If this ever fully matches the IPv6 host, the bug is fixed -> update FLAG.
@@ -295,8 +295,8 @@ func TestOLMDisconnectPatterns(t *testing.T) {
 	}{
 		{
 			name:    "sigterm udp4",
-			line:    "Alice-iPhone/udp4:203.0.113.5:51820 SIGTERM[soft,delayed-exit] received, client-instance exiting",
-			pattern: "sigterm", wantMatch: true, wantCN: "Alice-iPhone",
+			line:    "client-device/udp4:203.0.113.5:51820 SIGTERM[soft,delayed-exit] received, client-instance exiting",
+			pattern: "sigterm", wantMatch: true, wantCN: "client-device",
 		},
 		{
 			name:    "sigterm tcp6",
@@ -305,8 +305,8 @@ func TestOLMDisconnectPatterns(t *testing.T) {
 		},
 		{
 			name:    "cceen udp4",
-			line:    "Alice-iPhone/udp4:203.0.113.5:51820 CC-EEN exit message received by peer",
-			pattern: "cceen", wantMatch: true, wantCN: "Alice-iPhone",
+			line:    "client-device/udp4:203.0.113.5:51820 CC-EEN exit message received by peer",
+			pattern: "cceen", wantMatch: true, wantCN: "client-device",
 		},
 		{
 			name:    "sigterm hard (not soft) does not match",

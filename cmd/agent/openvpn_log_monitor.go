@@ -635,18 +635,18 @@ func (m *OpenVPNLogMonitor) parseLine(line string) {
 // ============================================================================
 
 var (
-	// Pattern 1: "[Alice-iPhone] Peer Connection Initiated with [AF_INET]192.168.1.100:12345"
+	// Pattern 1: "[client-device] Peer Connection Initiated with [AF_INET]192.168.1.100:12345"
 	// This is the OpenVPN 2.6+ format for client connections
 	connectPattern = regexp.MustCompile(`\[([^\]]+)\] Peer Connection Initiated with \[AF_INET[46]?\]([^:]+):(\d+)`)
 
 	// Pattern 2: Legacy format "peer_id=1, real_address=192.168.1.100:12345, common_name=client1"
 	connectPatternLegacy = regexp.MustCompile(`peer_id=(\d+).*real_address=([\d\.:]+).*common_name=(\S+)`)
 
-	// Pattern: "Alice-iPhone/udp4:IP:PORT SIGTERM[soft,delayed-exit] received, client-instance exiting"
+	// Pattern: "client-device/udp4:IP:PORT SIGTERM[soft,delayed-exit] received, client-instance exiting"
 	// Captures client name at the beginning of the line
 	disconnectPattern = regexp.MustCompile(`^([^/]+)/(?:udp[46]?|tcp[46]?):[^:]+:\d+\s+SIGTERM\[soft,.*\].*client-instance exiting`)
 
-	// Pattern: "Alice-iPhone/udp4:IP:PORT CC-EEN exit message received by peer"
+	// Pattern: "client-device/udp4:IP:PORT CC-EEN exit message received by peer"
 	disconnectPatternCCEEN = regexp.MustCompile(`^([^/]+)/(?:udp[46]?|tcp[46]?):[^:]+:\d+\s+CC-EEN exit message received`)
 
 	// Pattern: "TLS: Initial packet from [AF_INET]192.168.1.100:12345"
@@ -661,7 +661,7 @@ var (
 
 // detectClientConnect detects client connection events
 func (m *OpenVPNLogMonitor) detectClientConnect(line string) bool {
-	// Try new pattern first: "[Alice-iPhone] Peer Connection Initiated with [AF_INET]192.168.1.100:12345"
+	// Try new pattern first: "[client-device] Peer Connection Initiated with [AF_INET]192.168.1.100:12345"
 	matches := connectPattern.FindStringSubmatch(line)
 	if len(matches) >= 4 {
 		commonName := matches[1]
@@ -741,13 +741,13 @@ func (m *OpenVPNLogMonitor) detectClientConnect(line string) bool {
 func (m *OpenVPNLogMonitor) detectClientDisconnect(line string) bool {
 	var commonName string
 
-	// Try SIGTERM pattern: "Alice-iPhone/udp4:IP:PORT SIGTERM[soft,...]"
+	// Try SIGTERM pattern: "client-device/udp4:IP:PORT SIGTERM[soft,...]"
 	matches := disconnectPattern.FindStringSubmatch(line)
 	if len(matches) >= 2 {
 		commonName = matches[1]
 	}
 
-	// Try CC-EEN pattern: "Alice-iPhone/udp4:IP:PORT CC-EEN exit message received"
+	// Try CC-EEN pattern: "client-device/udp4:IP:PORT CC-EEN exit message received"
 	if commonName == "" {
 		matches = disconnectPatternCCEEN.FindStringSubmatch(line)
 		if len(matches) >= 2 {

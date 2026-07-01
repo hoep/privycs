@@ -208,7 +208,7 @@ func TestSAMParseSAStatesEstablishedDualStack(t *testing.T) {
 	m := &ipsecSAMonitor{}
 	output := `ipsShield1: #469, ESTABLISHED, IKEv2, spi
   local  'ipsShield1.example' @ 2a01::1[4500]
-  remote 'alice-iphone@example' @ 2001:db8:f604::42[4500] [10.100.126.2 fd0a:6400:7e00::2]
+  remote 'client-device@example' @ 2001:db8:f604::42[4500] [10.100.126.2 fd0a:6400:7e00::2]
   ipsShield1-child: #335, reqid 2, INSTALLED, TUNNEL, ESP:AES_GCM_16-256
     in  c107b80f,    922 bytes,     6 packets,  4615s ago
     out d2e3f4a5,    100 bytes,     2 packets
@@ -219,7 +219,7 @@ func TestSAMParseSAStatesEstablishedDualStack(t *testing.T) {
 	if len(states) != 1 {
 		t.Fatalf("expected 1 SA, got %d: %+v", len(states), states)
 	}
-	key := "ipsShield1:alice-iphone@example"
+	key := "ipsShield1:client-device@example"
 	sa, ok := states[key]
 	if !ok {
 		t.Fatalf("missing key %q; got keys %v", key, keysOf(states))
@@ -227,7 +227,7 @@ func TestSAMParseSAStatesEstablishedDualStack(t *testing.T) {
 	if sa.ConnectionName != "ipsShield1" {
 		t.Errorf("ConnectionName = %q, want ipsShield1", sa.ConnectionName)
 	}
-	if sa.RemoteID != "alice-iphone@example" {
+	if sa.RemoteID != "client-device@example" {
 		t.Errorf("RemoteID = %q", sa.RemoteID)
 	}
 	if sa.VirtualIP != "10.100.126.2" {
