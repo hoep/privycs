@@ -19,8 +19,8 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Configuration
-DOMAIN="${PRIVYCS_DOMAIN:-privycs.com}"
-EMAIL="${PRIVYCS_EMAIL:-admin@privycs.com}"
+DOMAIN="${PRIVYCS_DOMAIN:?PRIVYCS_DOMAIN must be set (no brand default)}"
+EMAIL="${PRIVYCS_EMAIL:?PRIVYCS_EMAIL must be set}"
 DNS_PROVIDER="${DNS_PROVIDER:-cloudflare}"
 
 echo -e "${BLUE}🔒 Privycs DNS Challenge Setup${NC}"

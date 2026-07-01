@@ -124,7 +124,7 @@ compile_cert_watcher() {
     # Create privycs user if it doesn't exist
     if ! id "privycs" &>/dev/null; then
         log_message "INFO" "Creating privycs user..."
-        useradd -r -s /bin/false -d /home/privycs/projects/privycs privycs
+        useradd -r -s /bin/false -d "${PRIVYCS_HOME:-/opt/privycs}" privycs
         usermod -a -G privycs $(logname) 2>/dev/null || true
     fi
 
@@ -172,7 +172,7 @@ test_service() {
 
     # Run a dry-run test
     log_message "INFO" "Running dry-run test..."
-    if DRY_RUN=true /home/privycs/projects/privycs/scripts/ssl/renew-certificates.sh --dry-run; then
+    if DRY_RUN=true "$(dirname "$0")/renew-certificates.sh" --dry-run; then
         log_message "SUCCESS" "Dry-run test passed"
     else
         log_message "WARNING" "Dry-run test failed - check configuration"
@@ -233,8 +233,8 @@ setup_environment() {
 # This file contains environment variables for certificate renewal
 
 # Domain configuration
-PRIVYCS_DOMAIN=privycs.com
-PRIVYCS_EMAIL=admin@privycs.com
+PRIVYCS_DOMAIN=${PRIVYCS_DOMAIN:-}
+PRIVYCS_EMAIL=${PRIVYCS_EMAIL:-}
 
 # DNS provider (cloudflare, route53, digitalocean)
 DNS_PROVIDER=cloudflare

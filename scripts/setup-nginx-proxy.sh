@@ -108,7 +108,7 @@ log() {
 }
 
 # Check if certificates exist
-if [[ ! -f /etc/letsencrypt/live/privycs.com/fullchain.pem ]]; then
+if ! ls /etc/letsencrypt/live/*/fullchain.pem >/dev/null 2>&1; then
     log "ERROR: SSL certificates not found"
     exit 1
 fi
@@ -148,8 +148,8 @@ if [[ "${1:-}" == "--obtain-ssl" ]]; then
     log "Obtaining SSL certificates..."
 
     # Check if domain is properly configured
-    read -p "Enter your domain (default: privycs.com): " DOMAIN
-    DOMAIN=${DOMAIN:-privycs.com}
+    read -p "Enter your domain: " DOMAIN
+    DOMAIN=${DOMAIN:?set DOMAIN (no brand default)}
 
     read -p "Enter your email for Let's Encrypt: " EMAIL
 

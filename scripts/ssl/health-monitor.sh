@@ -19,7 +19,7 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Configuration
-DOMAIN="${PRIVYCS_DOMAIN:-privycs.com}"
+DOMAIN="${PRIVYCS_DOMAIN:?PRIVYCS_DOMAIN must be set (no brand default)}"
 GATEWAY_PORT="${GATEWAY_PORT:-8080}"
 GATEWAY_TLS_PORT="${GATEWAY_TLS_PORT:-8443}"
 WARNING_DAYS="${CERT_WARNING_DAYS:-14}"
@@ -498,7 +498,7 @@ while [[ $# -gt 0 ]]; do
             echo "Usage: $0 [OPTIONS]"
             echo ""
             echo "Options:"
-            echo "  --domain DOMAIN         Domain name (default: privycs.com)"
+            echo "  --domain DOMAIN         Domain name (required, or set PRIVYCS_DOMAIN)"
             echo "  --warning-days DAYS     Warning threshold in days (default: 14)"
             echo "  --critical-days DAYS    Critical threshold in days (default: 7)"
             echo "  --webhook-url URL       Webhook URL for notifications"

@@ -5,10 +5,13 @@
 # Usage: auto-renew.sh [domain] - if domain specified, renew only that domain
 
 DOMAIN="$1"
-LOG_FILE="/home/privycs/projects/privycs/scripts/ssl/logs/auto-renewal.log"
-CONFIG_DIR="/home/privycs/projects/privycs/scripts/ssl/certbot/config"
-WORK_DIR="/home/privycs/projects/privycs/scripts/ssl/certbot"
-CLOUDFLARE_INI="/home/privycs/projects/privycs/scripts/ssl/config/cloudflare.ini"
+# Paths are env-overridable, never the dev tree. Certbot state lives under the
+# config dir; the Cloudflare creds file is where install.sh writes it.
+PRIVYCS_CONFIG="${PRIVYCS_CONFIG:-/etc/privycs}"
+LOG_FILE="${PRIVYCS_LOG_DIR:-/var/log/privycs}/ssl-auto-renewal.log"
+CONFIG_DIR="${PRIVYCS_CERTBOT_CONFIG:-$PRIVYCS_CONFIG/certbot/config}"
+WORK_DIR="${PRIVYCS_CERTBOT_WORK:-$PRIVYCS_CONFIG/certbot}"
+CLOUDFLARE_INI="${PRIVYCS_CLOUDFLARE_INI:-/etc/letsencrypt/cloudflare.ini}"
 
 # Ensure log directory exists
 mkdir -p "$(dirname "$LOG_FILE")"

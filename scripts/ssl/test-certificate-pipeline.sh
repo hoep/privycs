@@ -20,8 +20,8 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Configuration
-DOMAIN="${PRIVYCS_DOMAIN:-privycs.com}"
-EMAIL="${PRIVYCS_EMAIL:-admin@privycs.com}"
+DOMAIN="${PRIVYCS_DOMAIN:-test.example.com}"
+EMAIL="${PRIVYCS_EMAIL:-admin@example.com}"
 DNS_PROVIDER="${DNS_PROVIDER:-cloudflare}"
 GATEWAY_PORT="${GATEWAY_PORT:-8080}"
 GATEWAY_TLS_PORT="${GATEWAY_TLS_PORT:-8443}"

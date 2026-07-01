@@ -4,7 +4,7 @@
 
 SECRETS=/etc/privycs/secrets.env
 PUB_FILE=/etc/privycs/agent_signing_pub.key
-AGENT_BIN=/home/privycs/projects/privycs/bin/agent
+AGENT_BIN=${PRIVYCS_HOME:-/opt/privycs}/bin/agent
 
 echo "[preflight] checking signing-key alignment ..."
 

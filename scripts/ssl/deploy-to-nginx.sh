@@ -6,7 +6,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DOMAIN="${1:-privycs.com}"
+DOMAIN="${1:?domain argument required}"
 NGINX_CERT_DIR="/etc/nginx/ssl"
 LETSENCRYPT_DIR="/etc/letsencrypt/live"
 
