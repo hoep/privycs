@@ -876,6 +876,12 @@ SUDOERS
     mkdir -p "$PRIVYCS_CONFIG"/{signing-cert,connect}
     mkdir -p "$PRIVYCS_LOG"
     mkdir -p "$PRIVYCS_DATA"/{agent-state,cache}
+    # The agent (running as $PRIVYCS_USER, not root) creates and reads OpenVPN
+    # status/logs under /var/log/openvpn on startup. Debian's openvpn package
+    # pre-creates this dir; the RHEL RPM does not, so the agent's mkdir fails
+    # with EACCES and crash-loops. Create it here and hand it to the agent user
+    # (openvpn itself runs as root and writes regardless of ownership).
+    mkdir -p /var/log/openvpn
     mkdir -p "$FRONTEND_DIR"
     mkdir -p "$WEB_DIR"/downloads
     mkdir -p /etc/wireguard
@@ -886,6 +892,7 @@ SUDOERS
     chown -R "$PRIVYCS_USER:$PRIVYCS_USER" "$PRIVYCS_CONFIG"
     chown -R "$PRIVYCS_USER:$PRIVYCS_USER" "$PRIVYCS_LOG"
     chown -R "$PRIVYCS_USER:$PRIVYCS_USER" "$PRIVYCS_DATA"
+    chown "$PRIVYCS_USER:$PRIVYCS_USER" /var/log/openvpn 2>/dev/null || true
     chown -R "$PRIVYCS_USER:$PRIVYCS_USER" "$WEB_DIR"
 
     log_ok "Directories created"
