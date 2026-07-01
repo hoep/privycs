@@ -323,14 +323,17 @@ func parseSubnetToVethIPs(subnetCIDR string) (string, string, string, string) {
 	// Parse the subnet CIDR
 	ip, ipNet, err := net.ParseCIDR(subnetCIDR)
 	if err != nil {
-		// Fallback to default calculation if parsing fails
-		return "10.100.0.1/28", "10.100.0.2/28", "10.100.0.1", "10.100.0.0/28"
+		// Do not fabricate a fallback subnet: a hardcoded 10.100.x would silently
+		// collide with a real overlay. Return empty so the caller's veth setup is a
+		// visible no-op instead of applying a bogus address.
+		return "", "", "", ""
 	}
 
 	// Get the network address as 4 bytes
 	networkIP := ip.To4()
 	if networkIP == nil {
-		return "10.100.0.1/28", "10.100.0.2/28", "10.100.0.1", "10.100.0.0/28"
+		// Non-IPv4 subnet: same rationale as above -- no fabricated fallback.
+		return "", "", "", ""
 	}
 
 	// Get prefix length
