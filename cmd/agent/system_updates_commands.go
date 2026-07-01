@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -460,9 +461,18 @@ func getPacmanUpgradablePackages() ([]PackageInfo, error) {
 // ============================================================================
 
 func getDNFUpgradablePackages() ([]PackageInfo, error) {
-	// dnf check-update lists packages that can be upgraded
-	cmd := exec.Command("dnf", "check-update", "-q")
+	// dnf check-update lists packages that can be upgraded. Bound it with a
+	// timeout so a slow/hanging metadata refresh cannot wedge the caller (the UI
+	// "check for updates" spinner never returned), and skip unavailable repos so
+	// one broken repo -- e.g. a COPR with no chroot for this EL version -- does
+	// not fail the whole check.
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "dnf", "check-update", "-q", "--setopt=*.skip_if_unavailable=1")
 	output, err := cmd.Output()
+	if ctx.Err() == context.DeadlineExceeded {
+		return nil, fmt.Errorf("dnf check-update timed out after 90s")
+	}
 	if err != nil {
 		// Exit code 100 means updates available, 0 means no updates
 		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 100 {
@@ -504,9 +514,16 @@ func getDNFUpgradablePackages() ([]PackageInfo, error) {
 // ============================================================================
 
 func getYUMUpgradablePackages() ([]PackageInfo, error) {
-	// yum check-update lists packages that can be upgraded
-	cmd := exec.Command("yum", "check-update", "-q")
+	// yum check-update lists packages that can be upgraded. Same guards as the DNF
+	// path: a timeout so a hanging repo cannot wedge the UI spinner, and
+	// skip_if_unavailable so a single broken repo does not fail the whole check.
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "yum", "check-update", "-q", "--setopt=*.skip_if_unavailable=1")
 	output, err := cmd.Output()
+	if ctx.Err() == context.DeadlineExceeded {
+		return nil, fmt.Errorf("yum check-update timed out after 90s")
+	}
 	if err != nil {
 		// Exit code 100 means updates available
 		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 100 {
