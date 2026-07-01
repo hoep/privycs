@@ -41,7 +41,7 @@ fi
 # regressions from reaching CI. Findings legitimately not-fixable must be
 # annotated with `// #nosec G<rule> -- <one-line rationale>` (the `#` is
 # mandatory). Runs in ~7s on this repo.
-echo "[ci-hard-gate] 3/3 gosec HIGH+MEDIUM gate ..."
+echo "[ci-hard-gate] 3/4 gosec HIGH+MEDIUM gate ..."
 GOBIN_DIR="$(go env GOPATH)/bin"
 if [ ! -x "$GOBIN_DIR/gosec" ] && ! command -v gosec >/dev/null 2>&1; then
   echo "[ci-hard-gate]   gosec not found -- installing to $GOBIN_DIR ..."
@@ -77,4 +77,13 @@ if [ "$issues" -gt 0 ]; then
 fi
 rm -f "$gosec_out"
 
-echo "[ci-hard-gate] PASS -- go vet, gofmt, gosec H+M clean"
+# --- 4/4: hardcoding regression gate -------------------------------------
+# Blocks the one unambiguous hardcoding (dev-tree checkout path) from re-entering
+# shipped source. Cheap grep; see scripts/check_hardcoding.sh for the rationale.
+echo "[ci-hard-gate] 4/4 hardcoding gate ..."
+if ! "$(dirname "$0")/check_hardcoding.sh"; then
+  echo "[ci-hard-gate] FAIL -- hardcoding gate found dev-tree path(s) in shipped source" >&2
+  exit 1
+fi
+
+echo "[ci-hard-gate] PASS -- go vet, gofmt, gosec H+M, hardcoding clean"
