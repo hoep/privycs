@@ -37,6 +37,9 @@ PRIVYCS_HOME="/opt/privycs"
 PRIVYCS_CONFIG="/etc/privycs"
 PRIVYCS_LOG="/var/log/privycs"
 PRIVYCS_DATA="/var/lib/privycs"
+# PostgreSQL major version installed on RHEL/AlmaLinux (from PGDG, so pg_cron is
+# available). On Debian the distro's default cluster is used instead.
+PG_MAJOR="16"
 DOWNLOAD_BASE="https://www.privycs.com/downloads"
 FRONTEND_DIR="/var/www/html"
 WEB_DIR="/var/www/privycs"
@@ -445,6 +448,23 @@ install_dependencies() {
 
     elif [ "$OS_FAMILY" = "rhel" ]; then
         $PKG_INSTALL epel-release 2>/dev/null || true
+
+        # PostgreSQL from PGDG, NOT the AppStream module -- the module has no
+        # pg_cron (which the app requires) and PGDG's pg_cron_<ver> is built
+        # against PGDG's postgresql<ver>. The AppStream module MUST be disabled
+        # first or dnf silently installs the AppStream build instead.
+        EL_MAJOR=$(rpm -E %rhel 2>/dev/null || echo "${OS_VERSION%%.*}")
+        $PKG_INSTALL "https://download.postgresql.org/pub/repos/yum/reporpms/EL-${EL_MAJOR}-x86_64/pgdg-redhat-repo-latest.noarch.rpm" 2>/dev/null || true
+        dnf -qy module disable postgresql 2>/dev/null || true
+        $PKG_INSTALL "postgresql${PG_MAJOR}-server" "postgresql${PG_MAJOR}-contrib" "pg_cron_${PG_MAJOR}" || \
+            log_warn "PGDG PostgreSQL/pg_cron install had issues -- check the pgdg repo"
+        # PGDG installs versioned binaries under /usr/pgsql-<ver>/bin, which is not
+        # on PATH (nor sudo's secure_path). Symlink the tools the installer calls
+        # bare into /usr/local/bin so psql/pg_config resolve everywhere.
+        for _b in psql pg_config pg_dump pg_restore createdb createuser; do
+            ln -sf "/usr/pgsql-${PG_MAJOR}/bin/${_b}" "/usr/local/bin/${_b}" 2>/dev/null || true
+        done
+
         $PKG_INSTALL \
             curl wget ca-certificates gnupg \
             iproute iptables ipset conntrack-tools \
@@ -452,7 +472,6 @@ install_dependencies() {
             openssl sudo bash jq tar gzip \
             logrotate procps-ng psmisc util-linux \
             dnsmasq nginx \
-            postgresql-server postgresql-contrib \
             certbot python3-certbot-dns-cloudflare \
             coreutils hostname kmod \
             cifs-utils nfs-utils sshfs
@@ -864,25 +883,31 @@ SUDOERS
 setup_database() {
     log_step "Setting Up PostgreSQL Database"
 
-    # Initialize DB if RHEL
+    # Service name differs: PGDG on RHEL is postgresql-<major>; Debian uses the
+    # distro cluster service 'postgresql'.
     if [ "$OS_FAMILY" = "rhel" ]; then
-        postgresql-setup --initdb 2>/dev/null || true
+        PG_SERVICE="postgresql-${PG_MAJOR}"
+        # PGDG requires an explicit versioned initdb (data dir /var/lib/pgsql/<major>/data).
+        "/usr/pgsql-${PG_MAJOR}/bin/postgresql-${PG_MAJOR}-setup" initdb 2>/dev/null || true
+    else
+        PG_SERVICE="postgresql"
     fi
 
-    systemctl enable postgresql
-    if ! systemctl start postgresql 2>/dev/null; then
+    systemctl enable "$PG_SERVICE"
+    if ! systemctl start "$PG_SERVICE" 2>/dev/null; then
         # Self-heal: a prior failed run may have written
         # shared_preload_libraries = 'pg_cron' into postgresql.conf without the
         # library present, which makes PostgreSQL refuse to start. Strip it and
         # retry so re-running the installer recovers a poisoned box automatically
-        # (covers RHEL /var/lib/pgsql and Debian /etc/postgresql layouts).
-        for PGCONF in /var/lib/pgsql/data/postgresql.conf \
+        # (covers PGDG /var/lib/pgsql/<major>/data and Debian /etc/postgresql layouts).
+        for PGCONF in /var/lib/pgsql/*/data/postgresql.conf \
+                      /var/lib/pgsql/data/postgresql.conf \
                       /var/lib/postgresql/data/postgresql.conf \
                       /etc/postgresql/*/main/postgresql.conf; do
             [ -f "$PGCONF" ] || continue
             sed -i "/shared_preload_libraries = 'pg_cron'/d; /cron.database_name = 'privycs'/d" "$PGCONF" 2>/dev/null || true
         done
-        systemctl start postgresql
+        systemctl start "$PG_SERVICE"
     fi
 
     # Create database and user (always set password to match config)
@@ -906,7 +931,7 @@ setup_database() {
         sed -i "1,/^[^#]/ { /^[^#]/i host    privycs         $PRIVYCS_USER       127.0.0.1/32            scram-sha-256
         }" "$PG_HBA" 2>/dev/null || \
             echo "host    privycs         $PRIVYCS_USER       127.0.0.1/32            scram-sha-256" >> "$PG_HBA"
-        systemctl reload postgresql
+        systemctl reload "$PG_SERVICE"
         sleep 1
         log_ok "pg_hba.conf updated for password authentication"
     fi
@@ -934,7 +959,7 @@ setup_database() {
         if ! grep -q "pg_cron" "$PG_CONF" 2>/dev/null; then
             echo "shared_preload_libraries = 'pg_cron'" >> "$PG_CONF"
             echo "cron.database_name = 'privycs'" >> "$PG_CONF"
-            systemctl restart postgresql
+            systemctl restart "$PG_SERVICE"
             sleep 2
         fi
         sudo -u postgres psql -d privycs -c "CREATE EXTENSION IF NOT EXISTS pg_cron;" 2>/dev/null || \
@@ -966,7 +991,7 @@ configure_database_ssl() {
             sudo -u postgres psql -c "ALTER SYSTEM SET ssl = 'on';" 2>/dev/null
             sudo -u postgres psql -c "ALTER SYSTEM SET ssl_cert_file = 'server.crt';" 2>/dev/null
             sudo -u postgres psql -c "ALTER SYSTEM SET ssl_key_file = 'server.key';" 2>/dev/null
-            systemctl restart postgresql
+            systemctl restart "$PG_SERVICE"
             sleep 1
 
             # Update privycs config to use SSL
@@ -1433,8 +1458,8 @@ create_services() {
     cat > /etc/systemd/system/privycs-gateway.service << SERVICE
 [Unit]
 Description=Privycs VPN Management Gateway
-After=network.target postgresql.service
-Wants=postgresql.service
+After=network.target ${PG_SERVICE:-postgresql}.service
+Wants=${PG_SERVICE:-postgresql}.service
 
 [Service]
 Type=simple
