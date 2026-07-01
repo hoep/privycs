@@ -1312,6 +1312,20 @@ NGINX_CONF
         ln -sf "$NGINX_SITE" /etc/nginx/sites-enabled/privycs.conf
     fi
 
+    # The 443 block points at the ssl-cert snakeoil pair, which exists on Debian
+    # (ssl-cert package) but NOT on RHEL -- without it nginx -t fails to load the
+    # cert and the service never starts. Generate a self-signed placeholder at
+    # those paths if absent so nginx comes up now; certbot (DNS-01) swaps in the
+    # real cert next. Harmless on Debian (the files already exist -> skipped).
+    if [ ! -f /etc/ssl/certs/ssl-cert-snakeoil.pem ] || [ ! -f /etc/ssl/private/ssl-cert-snakeoil.key ]; then
+        mkdir -p /etc/ssl/certs /etc/ssl/private
+        openssl req -x509 -nodes -newkey rsa:2048 -days 3650 \
+            -keyout /etc/ssl/private/ssl-cert-snakeoil.key \
+            -out /etc/ssl/certs/ssl-cert-snakeoil.pem \
+            -subj "/CN=$(hostname -f 2>/dev/null || hostname)" 2>/dev/null \
+            || log_warn "Could not generate self-signed placeholder certificate"
+    fi
+
     nginx -t && systemctl enable nginx && systemctl restart nginx
     log_ok "nginx configured for $PRIVYCS_FQDN"
 
@@ -1454,7 +1468,9 @@ CF_INI
         # on Debian), so editing it in place is all that is needed.
         sed -i "s|/etc/ssl/certs/ssl-cert-snakeoil.pem|/etc/letsencrypt/live/$PRIVYCS_FQDN/fullchain.pem|" "$NGINX_SITE"
         sed -i "s|/etc/ssl/private/ssl-cert-snakeoil.key|/etc/letsencrypt/live/$PRIVYCS_FQDN/privkey.pem|" "$NGINX_SITE"
-        nginx -t && systemctl reload nginx
+        # reload-or-restart, not reload: if nginx is not running yet (e.g. it
+        # could not start earlier), reload is a no-op that leaves it down.
+        nginx -t && systemctl reload-or-restart nginx
 
         log_ok "SSL certificate installed for $PRIVYCS_FQDN"
     else
