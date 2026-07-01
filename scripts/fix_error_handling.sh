@@ -88,7 +88,8 @@ echo "=== Fixing Error Handling Violations ==="
 echo ""
 
 # Find all Go files in cmd/agent and cmd/gateway
-GO_FILES=$(find /home/privycs/projects/privycs/cmd/agent /home/privycs/projects/privycs/cmd/gateway -name "*.go" -type f)
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+GO_FILES=$(find "$REPO_ROOT/cmd/agent" "$REPO_ROOT/cmd/gateway" -name "*.go" -type f)
 
 for file in $GO_FILES; do
     fix_close_errors "$file"

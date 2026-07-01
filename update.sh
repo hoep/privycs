@@ -334,8 +334,6 @@ log_step "Stopping Privycs Services"
 # Use privycs-stop.sh if available
 if [ -f "$PRIVYCS_HOME/../privycs-stop.sh" ]; then
     bash "$PRIVYCS_HOME/../privycs-stop.sh" 2>/dev/null || true
-elif [ -f "/home/privycs/projects/privycs/privycs-stop.sh" ]; then
-    bash /home/privycs/projects/privycs/privycs-stop.sh 2>/dev/null || true
 else
     systemctl stop privycs-gateway 2>/dev/null || true
     systemctl stop privycs-agent 2>/dev/null || true

@@ -489,11 +489,11 @@ deps-update: ## Update dependencies
 # Database
 migrate-up: ## Run database migrations up
 	@echo "Running migrations..."
-	migrate -path migrations -database "postgres://privycs:dev_password_change_in_prod@localhost:5432/privycs_dev?sslmode=disable" up
+	migrate -path migrations -database "$${DATABASE_URL:-postgres://privycs:dev_password_change_in_prod@localhost:5432/privycs_dev?sslmode=disable}" up
 
 migrate-down: ## Run database migrations down
 	@echo "Rolling back migrations..."
-	migrate -path migrations -database "postgres://privycs:dev_password_change_in_prod@localhost:5432/privycs_dev?sslmode=disable" down
+	migrate -path migrations -database "$${DATABASE_URL:-postgres://privycs:dev_password_change_in_prod@localhost:5432/privycs_dev?sslmode=disable}" down
 
 migrate-create: ## Create new migration (usage: make migrate-create NAME=migration_name)
 	@if [ -z "$(NAME)" ]; then \
