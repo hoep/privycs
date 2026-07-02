@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -98,15 +99,41 @@ func buildIsNewer(a, b string) bool {
 	return bi > ai
 }
 
-// readReleaseManifest reads and parses downloads/release.json (local file).
+// releaseManifestURL is the vendor's public release manifest. Fixed for every
+// install (the download host is the same for all customers), so hardcoding it is
+// correct -- it is a vendor endpoint, not deployment-specific config. Served
+// without auth (see the nginx download vhost) so any gateway can read it.
+const releaseManifestURL = "https://www.privycs.com/downloads/release.json"
+
+// readReleaseManifest returns the release manifest. On the build/download host it
+// is a cheap local read of the freshest self-published file; on every normal
+// install (which does not serve its own downloads) it falls back to fetching the
+// vendor's public manifest over HTTP -- otherwise the update notification never
+// fired anywhere but the dev host.
 func readReleaseManifest() (*ReleaseManifest, error) {
 	path := filepath.Join(agentDownloadsDir, "release.json")
-	data, err := os.ReadFile(path) // #nosec G304 -- agentDownloadsDir is a fixed config dir, not user input
+	if data, err := os.ReadFile(path); err == nil { // #nosec G304 -- agentDownloadsDir is a fixed config dir
+		var m ReleaseManifest
+		if jerr := json.Unmarshal(data, &m); jerr == nil {
+			return &m, nil
+		}
+	}
+	return fetchReleaseManifest(releaseManifestURL)
+}
+
+// fetchReleaseManifest fetches and parses the vendor release manifest over HTTP.
+func fetchReleaseManifest(url string) (*ReleaseManifest, error) {
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Get(url)
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("release manifest fetch %s: HTTP %d", url, resp.StatusCode)
+	}
 	var m ReleaseManifest
-	if err := json.Unmarshal(data, &m); err != nil {
+	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
 		return nil, err
 	}
 	return &m, nil
