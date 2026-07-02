@@ -119,6 +119,34 @@ func shSingleQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
+// dbBackupPrefixes returns the pg_dump and psql command prefixes for the
+// gateway's CURRENT database connection. For a LOCAL connection (the normal
+// case) it preserves the historical `sudo -u postgres ... -d <name>` peer-auth
+// form byte-for-byte. For a REMOTE primary -- e.g. after a failover repointed
+// the gateway to the promoted standby -- it connects over TCP as the configured
+// application user, so the dump always targets the primary the gateway actually
+// uses rather than a stale local (demoted) node. The password is NOT embedded
+// here; the caller supplies it via the PGPASSWORD environment variable so it
+// never appears in the process argument list.
+func dbBackupPrefixes(cfg DatabaseConfig) (pgDump, psql string, remote bool) {
+	name := cfg.Name
+	if !safeSQLIdent.MatchString(name) {
+		name = "privycs"
+	}
+	host := strings.ToLower(strings.TrimSpace(cfg.Host))
+	if host == "" || host == "localhost" || host == "127.0.0.1" || host == "::1" {
+		return "sudo -u postgres pg_dump -d " + name,
+			"sudo -u postgres psql -d " + name + " -X", false
+	}
+	port := cfg.Port
+	if port <= 0 {
+		port = 5432
+	}
+	conn := fmt.Sprintf(" -h %s -p %d -U %s -d %s",
+		shSingleQuote(cfg.Host), port, shSingleQuote(cfg.Username), name)
+	return "pg_dump" + conn, "psql" + conn + " -X", true
+}
+
 // buildDBBackupCommand returns a `bash -c` script that writes a gzipped pg_dump
 // of the privycs DB to outputPath honoring scope:
 //   - full:     entire DB (unchanged behavior)
@@ -127,12 +155,16 @@ func shSingleQuote(s string) string {
 //     table (as concatenated gzip members) so the backup keeps a
 //     recent metrics window. Schema and all security/audit data are
 //     always complete.
-func buildDBBackupCommand(ctx context.Context, db *sql.DB, scope, outputPath string) (string, error) {
+//
+// cfg is the gateway's live DB connection config; the dump follows it so a
+// post-failover backup targets the current primary (see dbBackupPrefixes).
+func buildDBBackupCommand(ctx context.Context, db *sql.DB, cfg DatabaseConfig, scope, outputPath string) (string, error) {
 	if !isValidBackupScope(scope) {
 		scope = backupScopeFull
 	}
 	out := shSingleQuote(outputPath)
-	base := "sudo -u postgres pg_dump -d privycs --format=plain --clean --if-exists"
+	pgDump, psql, _ := dbBackupPrefixes(cfg)
+	base := pgDump + " --format=plain --clean --if-exists"
 
 	if scope == backupScopeFull {
 		return fmt.Sprintf("set -o pipefail; %s | gzip > %s", base, out), nil
@@ -162,7 +194,7 @@ func buildDBBackupCommand(ctx context.Context, db *sql.DB, scope, outputPath str
 				bt.table, bt.tsCol, days)
 			hdr := "COPY public." + bt.table + " FROM stdin;"
 			b.WriteString(" && { echo " + shSingleQuote(hdr) +
-				"; sudo -u postgres psql -d privycs -X -c " + shSingleQuote(q) +
+				"; " + psql + " -c " + shSingleQuote(q) +
 				"; echo " + shSingleQuote(`\.`) + "; } | gzip >> " + out)
 		}
 	}

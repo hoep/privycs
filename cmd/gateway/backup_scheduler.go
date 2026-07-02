@@ -263,13 +263,17 @@ func (bs *BackupScheduler) backupDatabase(location, scope string) error {
 	filename := fmt.Sprintf("privycs_backup_%s_%s.sql.gz", timestamp, scope)
 	outputPath := filepath.Join(location, filename)
 
-	script, err := buildDBBackupCommand(context.Background(), bs.gateway.connectionPool.GetDB(), scope, outputPath)
+	dbCfg := bs.gateway.connectionPool.GetConfig()
+	script, err := buildDBBackupCommand(context.Background(), bs.gateway.connectionPool.GetDB(), dbCfg, scope, outputPath)
 	if err != nil {
 		return fmt.Errorf("build backup command: %w", err)
 	}
 	// #nosec G204 -- script is built from a constant pg_dump/psql pipeline plus
 	// allowlisted internal schema identifiers (safeSQLIdent), never user input
 	cmd := exec.Command("bash", "-c", script)
+	// Supply the DB password out-of-band (env, not argv) for the remote-primary
+	// path; ignored by the local sudo/peer-auth path (sudo resets env).
+	cmd.Env = append(os.Environ(), "PGPASSWORD="+dbCfg.Password)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("pg_dump failed: %v: %s", err, string(output))

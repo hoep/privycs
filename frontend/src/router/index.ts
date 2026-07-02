@@ -841,6 +841,12 @@ const routes: RouteRecordRaw[] = [
             meta: { requiresAuth: true, title: 'System Configuration', defaultTab: 'system' }
           },
           {
+            path: 'replication',
+            name: 'settings-replication',
+            component: () => import('@/views/settings/DatabaseReplication.vue'),
+            meta: { requiresAuth: true, title: 'Database Replication' }
+          },
+          {
             path: 'oauth',
             name: 'settings-oauth',
             component: () => import('@/views/settings/OAuthProviders.vue'),

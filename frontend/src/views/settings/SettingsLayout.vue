@@ -115,6 +115,8 @@ const groups: { name: string; items: NavItem[] }[] = [
     items: [
       { id: 'system', name: 'System Config', icon: Cog6ToothIcon, to: '/settings/system',
         keywords: ['environment', 'hostname', 'domain', 'production domain', 'database host', 'database port', 'database name', 'username', 'password', 'SSL mode', 'max connections', 'gateway host', 'gateway port', 'frontend port', 'frontend host', 'API base URL', 'WebSocket URL', 'agent auto-update', 'canary', 'rollout', 'stagger'] },
+      { id: 'replication', name: 'DB Replication', icon: CircleStackIcon, to: '/settings/replication',
+        keywords: ['replication', 'failover', 'standby', 'hot standby', 'promote', 'streaming replication', 'high availability', 'HA', 'primary', 'replica', 'disaster recovery', 'replay lag', 'replication slot'] },
       { id: 'updates', name: 'System Updates', icon: ArrowUpCircleIcon, to: '/settings/updates',
         keywords: ['system updates', 'packages', 'apt', 'upgrade', 'OS version', 'check for updates'] },
       { id: 'email', name: 'Email & SMTP', icon: EnvelopeIcon, to: '/settings/email',

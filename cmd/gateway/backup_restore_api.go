@@ -176,7 +176,8 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 		defer cancel()
 
-		script, err := buildDBBackupCommand(ctx, db, scope, backupPath)
+		dbCfg := h.gateway.connectionPool.GetConfig()
+		script, err := buildDBBackupCommand(ctx, db, dbCfg, scope, backupPath)
 		if err != nil {
 			setOperationCompleted("backup_create", false, "", fmt.Sprintf("Failed to build backup command: %v", err))
 			return
@@ -187,6 +188,9 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 		// #nosec G204 -- script is built from a constant pg_dump/psql pipeline
 		// plus allowlisted internal schema identifiers (safeSQLIdent), not user input
 		cmd := exec.CommandContext(ctx, "bash", "-c", script)
+		// Supply the DB password out-of-band (env, not argv) for the remote-primary
+		// path; ignored by the local sudo/peer-auth path (sudo resets env).
+		cmd.Env = append(os.Environ(), "PGPASSWORD="+dbCfg.Password)
 		var stderr strings.Builder
 		cmd.Stderr = &stderr
 
