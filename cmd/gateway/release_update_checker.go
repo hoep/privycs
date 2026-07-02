@@ -112,7 +112,8 @@ const releaseManifestURL = "https://www.privycs.com/downloads/release.json"
 // fired anywhere but the dev host.
 func readReleaseManifest() (*ReleaseManifest, error) {
 	path := filepath.Join(agentDownloadsDir, "release.json")
-	if data, err := os.ReadFile(path); err == nil { // #nosec G304 -- agentDownloadsDir is a fixed config dir
+	data, err := os.ReadFile(path) // #nosec G304 -- agentDownloadsDir is a fixed config dir, not user input
+	if err == nil {
 		var m ReleaseManifest
 		if jerr := json.Unmarshal(data, &m); jerr == nil {
 			return &m, nil
