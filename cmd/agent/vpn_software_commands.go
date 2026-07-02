@@ -741,13 +741,26 @@ func installAmneziaWG(options map[string]interface{}) *CommandResult {
 		// Set up the Amnezia COPR ourselves (mirrors scripts/install_amneziawg.sh)
 		// so a fresh RHEL/Fedora host installs AWG without manual prep.
 		_, _ = runCommand(string(pm), "install", "-y", "dnf-plugins-core", "epel-release")
-		if out, err := runCommand(string(pm), "copr", "enable", "-y", "amneziavpn/amneziawg"); err != nil {
+		// The COPR has no epel-10/rhel-10 chroot; on EL10+ 'copr enable' auto-
+		// detects epel-10 and fails (no repo file written). Enable the native
+		// CentOS Stream chroot explicitly there -- binary-compatible with
+		// AlmaLinux/RHEL 10. EL8/9 auto-detect works.
+		coprArgs := []string{"copr", "enable", "-y", "amneziavpn/amneziawg"}
+		elMajor := 0
+		if out, err := runCommand("rpm", "-E", "%rhel"); err == nil {
+			_, _ = fmt.Sscanf(strings.TrimSpace(out), "%d", &elMajor)
+		}
+		if elMajor >= 10 {
+			arch := "x86_64"
+			if out, err := runCommand("uname", "-m"); err == nil {
+				arch = strings.TrimSpace(out)
+			}
+			coprArgs = append(coprArgs, fmt.Sprintf("centos-stream-%d-%s", elMajor, arch))
+		}
+		if out, err := runCommand(string(pm), coprArgs...); err != nil {
 			output.WriteString(out)
 			output.WriteString("[warn] copr enable amneziavpn/amneziawg failed: " + err.Error() + "\n")
 		}
-		// The COPR has no epel-10 chroot yet; on EL10+ pin the generated .repo to
-		// the epel-9 build (userspace tools work, DKMS builds from source).
-		pinAmneziaCoprToEL9IfNeeded(&output)
 
 		// DKMS build prerequisites. dkms lives in EPEL (enabled above); without
 		// them amneziawg-dkms cannot build ('dkms: command not found') and no
@@ -769,6 +782,13 @@ func installAmneziaWG(options map[string]interface{}) *CommandResult {
 		if tools {
 			packages = append(packages, "amneziawg-tools")
 		}
+		// The amneziawg-dkms pre_build downloads the kernel source via dnf, which
+		// may prompt to import repo GPG keys -- interactive in a non-TTY build =>
+		// hang. Pre-import all repo keys so the source download runs unattended.
+		if keys, _ := filepath.Glob("/etc/pki/rpm-gpg/*"); len(keys) > 0 {
+			_, _ = runCommand("rpm", append([]string{"--import"}, keys...)...)
+		}
+
 		args := append([]string{"install", "-y"}, packages...)
 		out, err := runCommand(string(pm), args...)
 		output.WriteString(out)
@@ -811,36 +831,6 @@ func installAmneziaWG(options map[string]interface{}) *CommandResult {
 			"message": msg,
 			"output":  output.String(),
 		},
-	}
-}
-
-// pinAmneziaCoprToEL9IfNeeded rewrites the Amnezia COPR .repo to the epel-9 build
-// on EL10+ hosts, where the COPR has no epel-10 chroot yet. Mirrors
-// scripts/install_amneziawg.sh. Best-effort; notes into output.
-func pinAmneziaCoprToEL9IfNeeded(output *strings.Builder) {
-	elMajor := 0
-	if out, err := runCommand("rpm", "-E", "%rhel"); err == nil {
-		_, _ = fmt.Sscanf(strings.TrimSpace(out), "%d", &elMajor)
-	}
-	if elMajor < 10 {
-		return
-	}
-	matches, _ := filepath.Glob("/etc/yum.repos.d/_copr*amneziawg*.repo")
-	for _, repoFile := range matches {
-		data, err := readFileWithSudo(repoFile)
-		if err != nil {
-			continue
-		}
-		content := string(data)
-		fixed := content
-		for _, from := range []string{"epel-$releasever", fmt.Sprintf("epel-%d", elMajor)} {
-			fixed = strings.ReplaceAll(fixed, from, "epel-9")
-		}
-		if fixed != content {
-			if werr := writeFileWithSudo(repoFile, []byte(fixed), 0o644); werr == nil {
-				output.WriteString(fmt.Sprintf("[info] pinned Amnezia COPR to epel-9 (no epel-%d chroot)\n", elMajor))
-			}
-		}
 	}
 }
 

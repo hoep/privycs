@@ -671,21 +671,18 @@ setup_repo_fedora() {
     if ! dnf -y install dnf-plugins-core >/dev/null 2>&1; then
         warn "dnf-plugins-core install failed; copr enable may also fail."
     fi
-    dnf -y copr enable "$FEDORA_COPR"
-
-    # The COPR only builds for epel-8/epel-9 (no epel-10 chroot yet). On EL10+
-    # the generated .repo points at a non-existent epel-10 dir, so pin it back to
-    # the epel-9 build: the userspace tools run as-is and the DKMS module is built
-    # from source against the running kernel regardless of the chroot it came from.
-    local el_major repo_file
+    # The COPR has no epel-10 / rhel-10 chroot; on EL10+ dnf auto-detects epel-10,
+    # 'copr enable' errors ("repository epel-10-x86_64 does not exist") and writes
+    # NO repo file. Enable the native CentOS Stream 10 chroot explicitly -- it is
+    # binary-compatible with AlmaLinux/RHEL 10. EL8/9 auto-detect works as-is.
+    local el_major
     el_major="$(rpm -E %rhel 2>/dev/null || echo 0)"
     if [ "$el_major" -ge 10 ] 2>/dev/null; then
-        for repo_file in /etc/yum.repos.d/_copr*amneziawg*.repo; do
-            [ -f "$repo_file" ] || continue
-            log "EL$el_major has no COPR chroot; pinning $FEDORA_COPR to epel-9."
-            sed -i -E 's|epel-[0-9]+|epel-9|g; s|epel-\$releasever|epel-9|g' "$repo_file"
-        done
-        dnf -y clean metadata >/dev/null 2>&1 || true
+        log "EL$el_major: enabling $FEDORA_COPR centos-stream-${el_major}-$(uname -m) chroot"
+        dnf -y copr enable "$FEDORA_COPR" "centos-stream-${el_major}-$(uname -m)" \
+            || dnf -y copr enable "$FEDORA_COPR"
+    else
+        dnf -y copr enable "$FEDORA_COPR"
     fi
 }
 
@@ -725,6 +722,13 @@ install_host_fedora() {
         warn "kernel-devel-$(uname -r) unavailable; installing generic kernel-devel (a reboot may be needed to match the running kernel)."
         dnf -y install kernel-devel || die "Failed to install kernel-devel." 1
     fi
+
+    # The amneziawg-dkms pre_build downloads the kernel source via dnf, which may
+    # need to import repo GPG keys -- an interactive 'Is this ok [y/N]' prompt in
+    # the non-TTY DKMS build hangs forever (observed on EL10 with PGDG repos
+    # enabled). Pre-import all known repo keys so the source download runs
+    # unattended.
+    rpm --import /etc/pki/rpm-gpg/* 2>/dev/null || true
 
     log "Installing amneziawg-dkms + amneziawg-tools..."
     if ! dnf -y install amneziawg-dkms amneziawg-tools; then
