@@ -45,14 +45,19 @@ func configAPIHandlerWithTempFile(t *testing.T, content string) *ConfigAPIHandle
 // ============================================================================
 
 func TestNewConfigAPIHandler(t *testing.T) {
-	t.Parallel()
+	// Not parallel: pins PRIVYCS_CONFIG so the assertion is deterministic
+	// regardless of whether /etc/privycs/privycs.json happens to exist on the
+	// host. privycsConfigPath()'s consolidated default is that file (D1); when
+	// it is absent the lookup falls back to config/privycs.json, so asserting
+	// the bare default is env-dependent (green on a dev box, red in CI).
+	t.Setenv("PRIVYCS_CONFIG", "/etc/privycs/privycs.json")
 	h := NewConfigAPIHandler()
 	if h == nil {
 		t.Fatal("constructor returned nil")
 	}
-	// CONTRACT PIN: the default configPath points at the consolidated
-	// /etc/privycs config file (D1). A regression that drifted this would break
-	// the running gateway's /api/v1/config endpoints in production.
+	// CONTRACT PIN: the constructor delegates to privycsConfigPath(), which
+	// honors the consolidated /etc/privycs config file (D1). A regression that
+	// stopped delegating would break the gateway's /api/v1/config endpoints.
 	if !strings.HasSuffix(h.configPath, "privycs/privycs.json") {
 		t.Errorf("default configPath = %q (must end with privycs/privycs.json)", h.configPath)
 	}

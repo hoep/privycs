@@ -5,13 +5,17 @@ import (
 	"time"
 )
 
-// NewOAuthProviderService reads config/privycs.json relative to the working
-// directory. Under `go test` the working directory is cmd/gateway, where no
-// such file exists, so the constructor deterministically falls back to the
-// hard-coded default BaseURL. The connection pool is never dereferenced by the
-// constructor, so a nil pool is safe here.
+// NewOAuthProviderService derives BaseURL as "https://" + getHostname() unless
+// a config file supplies frontend.api_base_url. Not parallel: we pin
+// PRIVYCS_HOSTNAME for a deterministic host and point PRIVYCS_CONFIG at an
+// absent file so no config overrides the host-derived fallback (otherwise the
+// result depends on whichever privycs.json the host happens to have -- green on
+// a dev box with /etc/privycs/privycs.json, red in CI). The connection pool is
+// never dereferenced by the constructor, so a nil pool is safe here.
 func TestOAuthCoverage_NewOAuthProviderService_Defaults(t *testing.T) {
-	t.Parallel()
+	t.Setenv("PRIVYCS_HOSTNAME", "oauth-test-host")
+	t.Setenv("PRIVYCS_CONFIG", "/nonexistent/privycs-oauth-test/privycs.json")
+
 	svc, err := NewOAuthProviderService(nil)
 	if err != nil {
 		t.Fatalf("NewOAuthProviderService returned error: %v", err)
@@ -22,8 +26,8 @@ func TestOAuthCoverage_NewOAuthProviderService_Defaults(t *testing.T) {
 	if svc.config == nil {
 		t.Fatal("expected non-nil config")
 	}
-	if svc.config.BaseURL != "https://app.privycs.com" {
-		t.Errorf("BaseURL = %q, want fallback default", svc.config.BaseURL)
+	if svc.config.BaseURL != "https://oauth-test-host" {
+		t.Errorf("BaseURL = %q, want host-derived fallback https://oauth-test-host", svc.config.BaseURL)
 	}
 	if svc.config.StateExpiry != 10*time.Minute {
 		t.Errorf("StateExpiry = %v, want 10m", svc.config.StateExpiry)
