@@ -1909,6 +1909,13 @@ const loadSuricataData = async () => {
     // Update consolidated alert count (CrowdSec + Suricata)
     stats.value.recentAlerts = alerts.value.length + suricataAlerts.value.length
 
+    // Suricata alerts arrive asynchronously via the web worker -- after the
+    // initial decision-only geolocation lookup. Re-run the lookup now that the
+    // attacking IPs are known so that country flags show for ALL alert IPs, not
+    // just those that also triggered a ban. batchLookupIPs caches, so this only
+    // fetches the not-yet-resolved IPs.
+    await performGeoLookups()
+
   } catch (error) {
     console.error('Failed to load Suricata data:', error)
   }

@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-overlay transition-opacity" />
+        <div class="fixed inset-0 bg-overlay backdrop-blur-sm transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -24,7 +24,7 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg modal text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl">
+            <DialogPanel class="set-scope relative transform overflow-hidden text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-4xl" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
               <!-- Header -->
               <div class="px-6 py-5 border-b border-border">
                 <div class="flex items-center justify-between">
