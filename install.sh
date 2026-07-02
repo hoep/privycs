@@ -477,6 +477,19 @@ install_dependencies() {
             cifs-utils nfs-utils sshfs
     fi
 
+    # DKMS build toolchain -- a first-class prerequisite so any out-of-tree kernel
+    # module (AmneziaWG always; WireGuard when the kernel has no built-in module)
+    # can build regardless of VPN-install ordering or success. Best-effort on
+    # kernel headers: the exact running-kernel package is not always in the repos
+    # (kernel updated but not rebooted), and that must never abort the install.
+    if [ "$OS_FAMILY" = "debian" ]; then
+        $PKG_INSTALL build-essential dkms 2>/dev/null || log_warn "build-essential/dkms install had issues"
+        $PKG_INSTALL "linux-headers-$(uname -r)" 2>/dev/null || log_warn "linux-headers-$(uname -r) unavailable; DKMS modules may need matching headers"
+    elif [ "$OS_FAMILY" = "rhel" ]; then
+        $PKG_INSTALL dkms gcc make 2>/dev/null || log_warn "dkms/gcc/make install had issues (is EPEL reachable?)"
+        $PKG_INSTALL "kernel-devel-$(uname -r)" 2>/dev/null || $PKG_INSTALL kernel-devel 2>/dev/null || log_warn "kernel-devel unavailable; DKMS modules may need matching headers"
+    fi
+
     log_ok "Base dependencies installed"
 
     # VPN packages
