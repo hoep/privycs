@@ -16,6 +16,8 @@ package main
 import (
 	"testing"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/netutil"
 )
 
 // ============================================================================
@@ -130,7 +132,7 @@ func TestExtractFirstIP_StripsWhitespace(t *testing.T) {
 func TestSplitCommaSpace_EmptyAndWhitespace(t *testing.T) {
 	t.Parallel()
 	for _, in := range []string{"", "   ", "\t\n"} {
-		got := splitCommaSpace(in)
+		got := netutil.SplitCommaSpace(in)
 		if got != nil {
 			t.Errorf("input %q: expected nil, got %v", in, got)
 		}
@@ -139,7 +141,7 @@ func TestSplitCommaSpace_EmptyAndWhitespace(t *testing.T) {
 
 func TestSplitCommaSpace_CommaSeparated(t *testing.T) {
 	t.Parallel()
-	got := splitCommaSpace("1.1.1.1,9.9.9.9,8.8.8.8")
+	got := netutil.SplitCommaSpace("1.1.1.1,9.9.9.9,8.8.8.8")
 	if len(got) != 3 {
 		t.Errorf("got %v want 3 entries", got)
 	}
@@ -147,7 +149,7 @@ func TestSplitCommaSpace_CommaSeparated(t *testing.T) {
 
 func TestSplitCommaSpace_MixedSeparators(t *testing.T) {
 	t.Parallel()
-	got := splitCommaSpace("1.1.1.1 9.9.9.9, 8.8.8.8")
+	got := netutil.SplitCommaSpace("1.1.1.1 9.9.9.9, 8.8.8.8")
 	if len(got) != 3 {
 		t.Errorf("got %v want 3 entries", got)
 	}
@@ -160,7 +162,7 @@ func TestSplitCommaSpace_TimingNoSleep(t *testing.T) {
 	}
 	start := time.Now()
 	for i := 0; i < 1000; i++ {
-		_ = splitCommaSpace("1.1.1.1,2.2.2.2,3.3.3.3,4.4.4.4")
+		_ = netutil.SplitCommaSpace("1.1.1.1,2.2.2.2,3.3.3.3,4.4.4.4")
 	}
 	// 1000 iterations should complete well under 100ms; if it
 	// doesn't, the parser regressed to something quadratic.

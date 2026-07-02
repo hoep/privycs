@@ -29,6 +29,7 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/netutil"
 )
 
 // s2sCovNewGatewayMock builds a Gateway whose dbManager / connectionPool both
@@ -60,7 +61,7 @@ func s2sCovNewHandler(t *testing.T) (*SiteToSiteWizardHandler, sqlmock.Sqlmock) 
 // ===========================================================================
 
 func TestS2SCov_ValidateTunnelAddresses_OK(t *testing.T) {
-	net, err := validateTunnelAddresses("10.100.50.254/24", "10.100.50.1/24")
+	net, err := netutil.ValidateTunnelAddresses("10.100.50.254/24", "10.100.50.1/24")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -82,7 +83,7 @@ func TestS2SCov_ValidateTunnelAddresses_Errors(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			net, err := validateTunnelAddresses(c.a, c.b)
+			net, err := netutil.ValidateTunnelAddresses(c.a, c.b)
 			if err == nil {
 				t.Fatalf("expected error, got net=%q", net)
 			}
@@ -118,7 +119,7 @@ func TestS2SCov_IsExternalEndpoint(t *testing.T) {
 
 func TestS2SCov_PeerHostFromTransit(t *testing.T) {
 	// /30: agent at .1, the only other usable host is .2 (network .0 + broadcast .3 skipped).
-	got, err := peerHostFromTransit("10.255.0.1/30")
+	got, err := netutil.PeerHostFromTransit("10.255.0.1/30")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -127,7 +128,7 @@ func TestS2SCov_PeerHostFromTransit(t *testing.T) {
 	}
 
 	// /31 (RFC 3021): both addresses usable; agent at .0 -> peer is .1.
-	got, err = peerHostFromTransit("10.255.0.0/31")
+	got, err = netutil.PeerHostFromTransit("10.255.0.0/31")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -137,14 +138,14 @@ func TestS2SCov_PeerHostFromTransit(t *testing.T) {
 }
 
 func TestS2SCov_PeerHostFromTransit_Invalid(t *testing.T) {
-	if _, err := peerHostFromTransit("not-a-cidr"); err == nil {
+	if _, err := netutil.PeerHostFromTransit("not-a-cidr"); err == nil {
 		t.Error("expected error for invalid CIDR")
 	}
 }
 
 func TestS2SCov_PeerHostFromTransit_NoPeerAvailable(t *testing.T) {
 	// /32: only the agent's own address exists -> no peer host available.
-	if _, err := peerHostFromTransit("10.255.0.1/32"); err == nil {
+	if _, err := netutil.PeerHostFromTransit("10.255.0.1/32"); err == nil {
 		t.Error("expected error when no peer host is available in a /32")
 	}
 }
@@ -175,8 +176,8 @@ func TestS2SCov_S2SPeerName(t *testing.T) {
 		{"", "", "Site-to-Site Peer"},
 	}
 	for _, c := range cases {
-		if got := s2sPeerName(c.link, c.remote); got != c.want {
-			t.Errorf("s2sPeerName(%q,%q) = %q, want %q", c.link, c.remote, got, c.want)
+		if got := netutil.S2SPeerName(c.link, c.remote); got != c.want {
+			t.Errorf("netutil.S2SPeerName(%q,%q) = %q, want %q", c.link, c.remote, got, c.want)
 		}
 	}
 }

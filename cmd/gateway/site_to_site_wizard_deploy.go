@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/netutil"
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -265,12 +266,12 @@ func (h *SiteToSiteWizardHandler) deployQuickLinkMixed(linkID string, req quickL
 	// can come out empty, which `wg setconf` rejects ("Line unrecognized: AllowedIPs=").
 	// Derive it from the agent side's transit CIDR: the host the agent does not use.
 	if sideA.external && strings.TrimSpace(sideA.transitIP) == "" {
-		if ip, e := peerHostFromTransit(sideB.transitCIDR); e == nil {
+		if ip, e := netutil.PeerHostFromTransit(sideB.transitCIDR); e == nil {
 			sideA.transitIP = ip
 		}
 	}
 	if sideB.external && strings.TrimSpace(sideB.transitIP) == "" {
-		if ip, e := peerHostFromTransit(sideA.transitCIDR); e == nil {
+		if ip, e := netutil.PeerHostFromTransit(sideA.transitCIDR); e == nil {
 			sideB.transitIP = ip
 		}
 	}
@@ -483,7 +484,7 @@ func (h *SiteToSiteWizardHandler) deployLinkSide(ctx context.Context, p linkSide
 
 	// Upsert the peer (DB record + idempotent wg set) so status/finalize see it
 	// immediately, before the agent's async config sync reports it.
-	if err := h.addPeerOnAgent(p.localAgent, p.ifaceName, p.peerPubKey, p.peerEndpoint, allowedIPs, p.keepalive, ifaceID, s2sPeerName(p.linkName, p.remoteAgentID)); err != nil {
+	if err := h.addPeerOnAgent(p.localAgent, p.ifaceName, p.peerPubKey, p.peerEndpoint, allowedIPs, p.keepalive, ifaceID, netutil.S2SPeerName(p.linkName, p.remoteAgentID)); err != nil {
 		return 0, fmt.Errorf("peer apply failed: %w", err)
 	}
 

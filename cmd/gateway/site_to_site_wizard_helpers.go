@@ -71,65 +71,10 @@ func (h *SiteToSiteWizardHandler) allocateTransitSubnet(ctx context.Context) (st
 	return "", fmt.Errorf("transit pool %s exhausted", s2sTransitPool)
 }
 
-// validateTunnelAddresses checks that the two site tunnel addresses (host CIDRs
-// like "10.100.50.254/24") sit in the SAME virtual tunnel network, with the same
-// prefix length and distinct host IPs. Returns the shared tunnel network (the
-// masked prefix, e.g. "10.100.50.0/24") on success.
-func validateTunnelAddresses(aCIDR, bCIDR string) (string, error) {
-	aPfx, err := netip.ParsePrefix(strings.TrimSpace(aCIDR))
-	if err != nil {
-		return "", fmt.Errorf("invalid site A tunnel address %q: %v", aCIDR, err)
-	}
-	bPfx, err := netip.ParsePrefix(strings.TrimSpace(bCIDR))
-	if err != nil {
-		return "", fmt.Errorf("invalid site B tunnel address %q: %v", bCIDR, err)
-	}
-	if aPfx.Addr().Is4() != bPfx.Addr().Is4() {
-		return "", fmt.Errorf("tunnel addresses must be the same IP family")
-	}
-	if aPfx.Bits() != bPfx.Bits() {
-		return "", fmt.Errorf("tunnel prefix lengths differ (/%d vs /%d); both sides must share one network", aPfx.Bits(), bPfx.Bits())
-	}
-	if aPfx.Masked() != bPfx.Masked() {
-		return "", fmt.Errorf("tunnel addresses %s and %s are not in the same network", aCIDR, bCIDR)
-	}
-	if aPfx.Addr() == bPfx.Addr() {
-		return "", fmt.Errorf("both sides have the same tunnel IP %s; they must differ", aPfx.Addr())
-	}
-	return aPfx.Masked().String(), nil
-}
-
 // isExternalEndpoint reports whether an endpoint type is an external (non-agent)
 // device — a standard router or a FRITZ!Box.
 func isExternalEndpoint(t string) bool {
 	return t == extProfileStandard || t == extProfileFritzbox
-}
-
-// peerHostFromTransit returns the OTHER usable host (/32) in an agent side's
-// transit prefix — the address an external peer occupies when it kept its own
-// keypair (manual/ingest mode) and so supplied no device address of its own.
-// Handles /31 (both addresses usable, RFC 3021) and wider prefixes (skips the
-// network + broadcast addresses).
-func peerHostFromTransit(agentCIDR string) (string, error) {
-	p, err := netip.ParsePrefix(strings.TrimSpace(agentCIDR))
-	if err != nil {
-		return "", fmt.Errorf("invalid transit CIDR %q: %w", agentCIDR, err)
-	}
-	agent := p.Addr()
-	masked := p.Masked()
-	var last netip.Addr
-	for a := masked.Addr(); p.Contains(a); a = a.Next() {
-		last = a
-	}
-	for a := masked.Addr(); p.Contains(a); a = a.Next() {
-		if p.Bits() <= 30 && (a == masked.Addr() || a == last) {
-			continue // skip network + broadcast on /30 and wider
-		}
-		if a != agent {
-			return a.String() + "/32", nil
-		}
-	}
-	return "", fmt.Errorf("no peer host available in transit %s", agentCIDR)
 }
 
 // peerLabel returns a stable name fragment for the remote peer of a mixed link.
@@ -212,24 +157,6 @@ func buildIdempotentRoutingLines(peerConfig string, address []string, metric int
 		b.WriteString(d + "\n")
 	}
 	return b.String()
-}
-
-// s2sPeerName builds a human-readable name for a site-to-site routing peer from
-// the link name and the remote agent it connects to, e.g. "DC1-DC2 -> nbg".
-// Falls back gracefully when either part is empty.
-func s2sPeerName(linkName, remoteAgentID string) string {
-	remote := strings.TrimPrefix(remoteAgentID, "agent-privycs-")
-	remote = strings.TrimPrefix(remote, "agent-")
-	switch {
-	case linkName != "" && remote != "":
-		return fmt.Sprintf("%s → %s", linkName, remote)
-	case linkName != "":
-		return linkName
-	case remote != "":
-		return "S2S → " + remote
-	default:
-		return "Site-to-Site Peer"
-	}
 }
 
 func sanitizeInterfaceName(name string) string {

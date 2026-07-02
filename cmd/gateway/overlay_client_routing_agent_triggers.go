@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"strings"
 
+	"github.com/hoep/privycs/internal/gateway/netutil"
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -55,7 +56,7 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 	// through the exit veth (where the gateway DNS is unreachable) and
 	// see "DNS server unreachable / internet dead". The interface's `dns`
 	// column is the source of truth for what we tell the client to use.
-	pushedDNS := splitCommaSpace(interfaceDNS.String)
+	pushedDNS := netutil.SplitCommaSpace(interfaceDNS.String)
 
 	// For the single-IPv4 routing-setup command prefer wg_interface_ip,
 	// fall back to allowed_ips (matches the previous COALESCE behavior).
@@ -153,30 +154,6 @@ func (g *Gateway) triggerBypassNetworkUpdate(ctx context.Context, interfaceID in
 	}
 
 	g.sendOverlayRoutingCommand(agentID, cmd)
-}
-
-// splitCommaSpace splits a freeform list separator-tolerant: comma, whitespace,
-// or any mix. Used to normalise the WireGuard `dns` text column (which can be
-// "1.1.1.1, 8.8.8.8" or "1.1.1.1 8.8.8.8") into a clean []string for the
-// pushed-DNS pin arg. Empty input returns nil.
-func splitCommaSpace(s string) []string {
-	if strings.TrimSpace(s) == "" {
-		return nil
-	}
-	parts := strings.FieldsFunc(s, func(r rune) bool {
-		return r == ',' || r == ' ' || r == '\t' || r == '\n'
-	})
-	out := make([]string, 0, len(parts))
-	for _, p := range parts {
-		p = strings.TrimSpace(p)
-		if p != "" {
-			out = append(out, p)
-		}
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
 }
 
 // sendOverlayRoutingCommand sends a routing command to an agent via WebSocket

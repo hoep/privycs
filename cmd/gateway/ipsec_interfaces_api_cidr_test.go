@@ -4,6 +4,8 @@ package main
 
 import (
 	"testing"
+
+	"github.com/hoep/privycs/internal/gateway/netutil"
 )
 
 // CONTRACT PIN: a valid host CIDR (e.g. "10.0.0.5/24") MUST yield
@@ -20,7 +22,7 @@ func TestCidrToSubnet_HostToNetwork(t *testing.T) {
 		{"10.0.0.0/24", "10.0.0.0/24"}, // already-network passes through
 	}
 	for _, c := range cases {
-		got := cidrToSubnet(c.in)
+		got := netutil.CIDRToSubnet(c.in)
 		if got != c.want {
 			t.Errorf("input %q: got %q want %q", c.in, got, c.want)
 		}
@@ -33,7 +35,7 @@ func TestCidrToSubnet_HostToNetwork(t *testing.T) {
 func TestCidrToSubnet_InvalidReturnsEmpty(t *testing.T) {
 	t.Parallel()
 	for _, in := range []string{"", "not-a-cidr", "10.0.0.1", "10.0.0.1/99"} {
-		if got := cidrToSubnet(in); got != "" {
+		if got := netutil.CIDRToSubnet(in); got != "" {
 			t.Errorf("input %q: malformed must yield empty, got %q", in, got)
 		}
 	}
@@ -42,7 +44,7 @@ func TestCidrToSubnet_InvalidReturnsEmpty(t *testing.T) {
 // CONTRACT PIN: IPv6 CIDRs also pass through to network form.
 func TestCidrToSubnet_IPv6(t *testing.T) {
 	t.Parallel()
-	got := cidrToSubnet("2001:db8::42/64")
+	got := netutil.CIDRToSubnet("2001:db8::42/64")
 	if got != "2001:db8::/64" {
 		t.Errorf("got %q want 2001:db8::/64", got)
 	}

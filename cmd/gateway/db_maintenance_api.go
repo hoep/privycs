@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/pgutil"
 	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -516,7 +517,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunVacuum(w http.ResponseWriter, r *http
 	tableName := ""
 	if req.TableName != "" {
 		// Validate table name to prevent SQL injection
-		if !isValidTableName(req.TableName) {
+		if !pgutil.IsValidTableName(req.TableName) {
 			respondWithError(w, http.StatusBadRequest, "Invalid table name", nil)
 			return
 		}
@@ -602,7 +603,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunRepack(w http.ResponseWriter, r *http
 	args := []string{"-d", dbName}
 	tableName := ""
 	if req.TableName != "" {
-		if !isValidTableName(req.TableName) {
+		if !pgutil.IsValidTableName(req.TableName) {
 			respondWithError(w, http.StatusBadRequest, "Invalid table name", nil)
 			return
 		}
@@ -690,7 +691,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunReindex(w http.ResponseWriter, r *htt
 
 	var sqlCmd string
 	if tableName != "" {
-		if !isValidTableName(tableName) {
+		if !pgutil.IsValidTableName(tableName) {
 			respondWithError(w, http.StatusBadRequest, "Invalid table name", nil)
 			return
 		}
@@ -752,7 +753,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetPgRepackStatus(w http.ResponseWriter,
 	var fullVersion string
 	err := db.QueryRowContext(r.Context(), `SELECT version()`).Scan(&fullVersion)
 	if err == nil {
-		status.PostgresVersion = extractPgVersion(fullVersion)
+		status.PostgresVersion = pgutil.ExtractPgVersion(fullVersion)
 	}
 
 	// Check if pg_repack extension is created in database
@@ -773,7 +774,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetPgRepackStatus(w http.ResponseWriter,
 
 	// Determine install command based on OS
 	status.CanInstall = true
-	pgMajorVersion := extractMajorVersion(status.PostgresVersion)
+	pgMajorVersion := pgutil.ExtractMajorVersion(status.PostgresVersion)
 
 	switch runtime.GOOS {
 	case "linux":
@@ -884,7 +885,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunAnalyze(w http.ResponseWriter, r *htt
 
 	var cmd string
 	if tableName != "" {
-		if !isValidTableName(tableName) {
+		if !pgutil.IsValidTableName(tableName) {
 			respondWithError(w, http.StatusBadRequest, "Invalid table name", nil)
 			return
 		}
@@ -927,32 +928,5 @@ func (h *DBMaintenanceAPIHandler) HandleRunAnalyze(w http.ResponseWriter, r *htt
 
 // Helper functions
 // Note: formatBytes is defined in database_data_converters.go
-
-func isValidTableName(name string) bool {
-	// Allow schema.table format and prevent SQL injection
-	// Only allow alphanumeric, underscore, and dot
-	for _, c := range name {
-		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.') {
-			return false
-		}
-	}
-	return len(name) > 0 && len(name) < 128
-}
-
-func extractPgVersion(fullVersion string) string {
-	// Extract version from "PostgreSQL 17.0 on x86_64-pc-linux-gnu..."
-	parts := strings.Fields(fullVersion)
-	if len(parts) >= 2 {
-		return parts[1]
-	}
-	return "unknown"
-}
-
-func extractMajorVersion(version string) string {
-	// Extract major version from "17.0" -> "17"
-	parts := strings.Split(version, ".")
-	if len(parts) >= 1 {
-		return parts[0]
-	}
-	return "17" // Default to 17 if unknown
-}
+// Note: isValidTableName, extractPgVersion, extractMajorVersion moved to
+// internal/gateway/pgutil.

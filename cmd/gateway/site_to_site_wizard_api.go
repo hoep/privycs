@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/netutil"
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -361,7 +362,7 @@ func (h *SiteToSiteWizardHandler) handleUpdateLink(w http.ResponseWriter, r *htt
 		h.sendError(w, http.StatusBadRequest, "Both tunnel addresses are required (e.g. 10.100.50.254/24)")
 		return
 	}
-	if _, err := validateTunnelAddresses(req.SiteA.Subnet, req.SiteB.Subnet); err != nil {
+	if _, err := netutil.ValidateTunnelAddresses(req.SiteA.Subnet, req.SiteB.Subnet); err != nil {
 		h.sendError(w, http.StatusBadRequest, err.Error())
 		return
 	}

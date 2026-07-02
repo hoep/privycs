@@ -3,9 +3,9 @@ package main
 import (
 	"context"
 	"fmt"
-	"net"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/netutil"
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
@@ -250,7 +250,7 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 	if req.VirtualIPPool != nil && *req.VirtualIPPool != "" {
 		vpnSubnet = *req.VirtualIPPool
 	} else if req.Address != nil && *req.Address != "" {
-		vpnSubnet = cidrToSubnet(*req.Address)
+		vpnSubnet = netutil.CIDRToSubnet(*req.Address)
 	}
 	if vpnSubnet != "" {
 		go g.ensureVPNNetwork(ctx, "IPSec", req.InterfaceName, vpnSubnet, req.AgentID)
@@ -283,7 +283,7 @@ func (g *Gateway) updateIPSecInterface(ctx context.Context, id int, req *UpdateI
 	if req.VirtualIPPool != nil && *req.VirtualIPPool != "" {
 		vpnSubnet = *req.VirtualIPPool
 	} else if req.Address != nil && *req.Address != "" {
-		vpnSubnet = cidrToSubnet(*req.Address)
+		vpnSubnet = netutil.CIDRToSubnet(*req.Address)
 	}
 	if vpnSubnet != "" {
 		iface, _ := g.getIPSecInterfaceByID(ctx, id)
@@ -293,16 +293,6 @@ func (g *Gateway) updateIPSecInterface(ctx context.Context, id int, req *UpdateI
 	}
 
 	return g.getIPSecInterfaceByID(ctx, id)
-}
-
-// cidrToSubnet converts a host CIDR like "10.100.130.254/24" to the network CIDR "10.100.130.0/24"
-func cidrToSubnet(addr string) string {
-	ip, ipNet, err := net.ParseCIDR(addr)
-	if err != nil {
-		return ""
-	}
-	_ = ip
-	return ipNet.String()
 }
 
 // ensureVPNNetwork creates or updates a networks table entry for a VPN interface's subnet.

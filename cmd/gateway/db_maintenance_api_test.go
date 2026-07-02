@@ -21,6 +21,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/hoep/privycs/internal/gateway/pgutil"
 )
 
 // =========================================================================
@@ -237,7 +239,7 @@ func TestIsValidTableName_AcceptsValidNames(t *testing.T) {
 		"a", // 1-char edge
 	}
 	for _, name := range valid {
-		if !isValidTableName(name) {
+		if !pgutil.IsValidTableName(name) {
 			t.Errorf("%q should be valid", name)
 		}
 	}
@@ -257,7 +259,7 @@ func TestIsValidTableName_RejectsInjectionPayloads(t *testing.T) {
 		"очень_длинное_имя_таблицы", // non-ASCII
 	}
 	for _, name := range invalid {
-		if isValidTableName(name) {
+		if pgutil.IsValidTableName(name) {
 			t.Errorf("%q must be REJECTED -- SQL-injection guard failed", name)
 		}
 	}

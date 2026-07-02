@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/netutil"
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -31,7 +32,7 @@ func (w *RoundRobinRotationWorker) loadInterfacePushDNS(ctx context.Context, int
 		logger.Debug("loadInterfacePushDNS: lookup for interface %d failed: %v", interfaceID, err)
 		return nil
 	}
-	return splitCommaSpace(dns.String)
+	return netutil.SplitCommaSpace(dns.String)
 }
 
 // NewRoundRobinRotationWorker creates a new rotation worker

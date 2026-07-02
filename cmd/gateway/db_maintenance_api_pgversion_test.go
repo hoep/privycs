@@ -13,6 +13,8 @@ package main
 
 import (
 	"testing"
+
+	"github.com/hoep/privycs/internal/gateway/pgutil"
 )
 
 // ============================================================================
@@ -21,7 +23,7 @@ import (
 
 func TestExtractPgVersion_StandardFormat(t *testing.T) {
 	t.Parallel()
-	got := extractPgVersion("PostgreSQL 17.0 on x86_64-pc-linux-gnu, compiled by gcc")
+	got := pgutil.ExtractPgVersion("PostgreSQL 17.0 on x86_64-pc-linux-gnu, compiled by gcc")
 	if got != "17.0" {
 		t.Errorf("got %q want 17.0", got)
 	}
@@ -29,7 +31,7 @@ func TestExtractPgVersion_StandardFormat(t *testing.T) {
 
 func TestExtractPgVersion_ShortInput(t *testing.T) {
 	t.Parallel()
-	got := extractPgVersion("PostgreSQL 16.2")
+	got := pgutil.ExtractPgVersion("PostgreSQL 16.2")
 	if got != "16.2" {
 		t.Errorf("got %q want 16.2", got)
 	}
@@ -40,7 +42,7 @@ func TestExtractPgVersion_ShortInput(t *testing.T) {
 func TestExtractPgVersion_MalformedReturnsUnknown(t *testing.T) {
 	t.Parallel()
 	for _, in := range []string{"", "GarbageNoSpace"} {
-		got := extractPgVersion(in)
+		got := pgutil.ExtractPgVersion(in)
 		if got != "unknown" {
 			t.Errorf("input %q: got %q want unknown", in, got)
 		}
@@ -66,7 +68,7 @@ func TestExtractMajorVersion_StandardFormat(t *testing.T) {
 	// only test the well-formed cases.
 	cases = cases[:3]
 	for _, c := range cases {
-		got := extractMajorVersion(c.in)
+		got := pgutil.ExtractMajorVersion(c.in)
 		if got != c.want {
 			t.Errorf("input %q: got %q want %q", c.in, got, c.want)
 		}
@@ -78,7 +80,7 @@ func TestExtractMajorVersion_StandardFormat(t *testing.T) {
 // "version: " with no value.
 func TestExtractMajorVersion_EmptyReturnsDefault(t *testing.T) {
 	t.Parallel()
-	got := extractMajorVersion("")
+	got := pgutil.ExtractMajorVersion("")
 	// strings.Split("", ".") returns [""] (len 1), not [], so the
 	// `>= 1` branch hits and returns "". Pin this exact behaviour.
 	if got != "" {
