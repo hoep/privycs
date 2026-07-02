@@ -67,6 +67,7 @@ func ws5fBackupScheduleCols() []string {
 		"backup_retention_agents", "backup_location", "backup_schedule_hour",
 		"backup_schedule_minute", "backup_include_db", "backup_include_gateway",
 		"backup_include_agents", "backup_last_run", "backup_last_status", "backup_last_error",
+		"backup_db_scope",
 	}
 }
 
@@ -74,7 +75,7 @@ func TestWS5FSys_HandleGetBackupSchedule_Happy(t *testing.T) {
 	g, mock := newReadHandlerGateway(t)
 	rows := sqlmock.NewRows(ws5fBackupScheduleCols()).AddRow(
 		true, "30", "30", "30", "/var/backups/privycs", 3, 0,
-		true, true, true, nil, nil, nil,
+		true, true, true, nil, nil, nil, "full",
 	)
 	mock.ExpectQuery("FROM server_settings WHERE id = 1").WillReturnRows(rows)
 

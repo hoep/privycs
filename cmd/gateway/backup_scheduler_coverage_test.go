@@ -57,8 +57,8 @@ func TestBschCov_NewBackupScheduler(t *testing.T) {
 func TestBschCov_GetConfig_HappyOverridesDefaults(t *testing.T) {
 	g, mock := bschCovGateway(t)
 	mock.ExpectQuery(`(?s)SELECT backup_automatic_backups,.*FROM server_settings WHERE id = 1`).
-		WillReturnRows(sqlmock.NewRows([]string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"}).
-			AddRow(true, "7", "14", "21", "/mnt/remote", int64(5), int64(30), false, true, false))
+		WillReturnRows(sqlmock.NewRows([]string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"}).
+			AddRow(true, "7", "14", "21", "/mnt/remote", int64(5), int64(30), false, true, false, "standard"))
 
 	bs := &BackupScheduler{gateway: g}
 	cfg := bs.getConfig()
@@ -115,8 +115,8 @@ func TestBschCov_GetConfig_DBErrorReturnsDefaults(t *testing.T) {
 func TestBschCov_GetConfig_NullColumnsKeepDefaults(t *testing.T) {
 	g, mock := bschCovGateway(t)
 	mock.ExpectQuery(`(?s)SELECT backup_automatic_backups,.*FROM server_settings WHERE id = 1`).
-		WillReturnRows(sqlmock.NewRows([]string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"}).
-			AddRow(false, nil, nil, nil, nil, nil, nil, nil, nil, nil))
+		WillReturnRows(sqlmock.NewRows([]string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"}).
+			AddRow(false, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil))
 
 	bs := &BackupScheduler{gateway: g}
 	cfg := bs.getConfig()
@@ -138,8 +138,8 @@ func TestBschCov_GetConfig_NullColumnsKeepDefaults(t *testing.T) {
 func TestBschCov_GetConfig_NonNumericRetentionKeepsDefault(t *testing.T) {
 	g, mock := bschCovGateway(t)
 	mock.ExpectQuery(`(?s)SELECT backup_automatic_backups,.*FROM server_settings WHERE id = 1`).
-		WillReturnRows(sqlmock.NewRows([]string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"}).
-			AddRow(true, "notanumber", "abc", "x", "", int64(9), int64(15), true, false, true))
+		WillReturnRows(sqlmock.NewRows([]string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"}).
+			AddRow(true, "notanumber", "abc", "x", "", int64(9), int64(15), true, false, true, "standard"))
 
 	bs := &BackupScheduler{gateway: g}
 	cfg := bs.getConfig()
