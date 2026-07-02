@@ -50,11 +50,11 @@ func TestNewConfigAPIHandler(t *testing.T) {
 	if h == nil {
 		t.Fatal("constructor returned nil")
 	}
-	// CONTRACT PIN: the default configPath points at the project-root
-	// config file. A regression that drifted this would break the
-	// running gateway's /api/v1/config endpoints in production.
-	if !strings.HasSuffix(h.configPath, "config/privycs.json") {
-		t.Errorf("default configPath = %q (must end with config/privycs.json)", h.configPath)
+	// CONTRACT PIN: the default configPath points at the consolidated
+	// /etc/privycs config file (D1). A regression that drifted this would break
+	// the running gateway's /api/v1/config endpoints in production.
+	if !strings.HasSuffix(h.configPath, "privycs/privycs.json") {
+		t.Errorf("default configPath = %q (must end with privycs/privycs.json)", h.configPath)
 	}
 }
 

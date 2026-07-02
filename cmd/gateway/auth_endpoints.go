@@ -584,10 +584,6 @@ func (ae *AuthEndpoints) sendUnauthorized(w http.ResponseWriter, message string)
 	ae.sendErrorResponse(w, http.StatusUnauthorized, "unauthorized", message)
 }
 
-func (ae *AuthEndpoints) sendForbidden(w http.ResponseWriter, message string) {
-	ae.sendErrorResponse(w, http.StatusForbidden, "forbidden", message)
-}
-
 func (ae *AuthEndpoints) sendInternalError(w http.ResponseWriter, message string) {
 	ae.sendErrorResponse(w, http.StatusInternalServerError, "internal_error", message)
 }

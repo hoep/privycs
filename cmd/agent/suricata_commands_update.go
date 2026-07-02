@@ -54,7 +54,7 @@ func (w *WebSocketAgent) suricataCheckUpdate(args map[string]interface{}) *Comma
 	// Query the available version via the host's package manager. Debian uses
 	// apt-cache; RHEL/Fedora have no apt-cache and must use dnf/yum -- assuming
 	// apt-cache produced a hard "failed to query package manager" on RHEL.
-	availableVersion := "unknown"
+	var availableVersion string
 	switch pm := detectPackageManager(); pm {
 	case PackageManagerAPT:
 		if err := security.ValidateCommand("apt-cache"); err != nil {
