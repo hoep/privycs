@@ -468,7 +468,12 @@ func getDNFUpgradablePackages() ([]PackageInfo, error) {
 	// not fail the whole check.
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "dnf", "check-update", "-q", "--setopt=*.skip_if_unavailable=1")
+	// Skip *-source / *-debuginfo repos: they never provide binary package
+	// updates but massively slow the scan (the AmneziaWG DKMS build enables a pile
+	// of -source repos, and PGDG ships one repo per PG major -- 'check for
+	// updates' took "forever" otherwise).
+	cmd := exec.CommandContext(ctx, "dnf", "check-update", "-q",
+		"--setopt=*.skip_if_unavailable=1", "--disablerepo=*-source", "--disablerepo=*-debuginfo")
 	output, err := cmd.Output()
 	if ctx.Err() == context.DeadlineExceeded {
 		return nil, fmt.Errorf("dnf check-update timed out after 90s")
@@ -519,7 +524,9 @@ func getYUMUpgradablePackages() ([]PackageInfo, error) {
 	// skip_if_unavailable so a single broken repo does not fail the whole check.
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "yum", "check-update", "-q", "--setopt=*.skip_if_unavailable=1")
+	// Skip *-source / *-debuginfo repos (never binary updates; huge scan-time win).
+	cmd := exec.CommandContext(ctx, "yum", "check-update", "-q",
+		"--setopt=*.skip_if_unavailable=1", "--disablerepo=*-source", "--disablerepo=*-debuginfo")
 	output, err := cmd.Output()
 	if ctx.Err() == context.DeadlineExceeded {
 		return nil, fmt.Errorf("yum check-update timed out after 90s")
