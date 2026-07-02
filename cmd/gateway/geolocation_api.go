@@ -503,7 +503,19 @@ func ensureGeolocationDirectory() error {
 	if _, err := os.Stat(geolocationDir); os.IsNotExist(err) {
 		logger.Info("Creating geolocation directory: %s", geolocationDir)
 
-		// Create directory with sudo if needed
+		// Try a plain mkdir first. It succeeds whenever the base dir is writable
+		// by the current user -- a user-owned install, or a temp dir under
+		// `go test` (geolocationDir derives from the test binary's location via
+		// privycsBasePath()). In that case we are done and must NOT shell out to
+		// sudo: creating root-owned files inside the go build cache breaks its
+		// cleanup and fails `go test` with "unlinkat ... permission denied".
+		// #nosec G301 -- 0755 so the service user and nginx can traverse; matches mkdirWithSudo
+		if err := os.MkdirAll(geolocationDir, 0o755); err == nil {
+			return nil
+		}
+
+		// Root-owned system install (e.g. /opt/privycs owned by root): create
+		// the directory and hand ownership to the service user via sudo.
 		cmd := exec.Command("sudo", "mkdir", "-p", geolocationDir) // #nosec G204 -- fixed argv; only geolocationDir (config-derived) varies
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to create directory: %v - %s", err, string(output))
