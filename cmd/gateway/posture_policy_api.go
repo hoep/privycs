@@ -534,6 +534,9 @@ func (h *PosturePolicyAPIHandler) handleSetPostureInterval(w http.ResponseWriter
 	h.gateway.agentsMutex.RLock()
 	agents := make([]*AgentConnection, 0, len(h.gateway.agents))
 	for _, agent := range h.gateway.agents {
+		if agent.isVirtualSystemAgent() {
+			continue // no WebSocket -> cannot receive the config broadcast
+		}
 		agents = append(agents, agent)
 	}
 	h.gateway.agentsMutex.RUnlock()

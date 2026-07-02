@@ -61,6 +61,14 @@ type AgentConnection struct {
 	PinnedAgentSigningPubKeyHex string
 }
 
+// isVirtualSystemAgent reports whether this is the standalone virtual pseudo-agent
+// (privycs-system): a system agent with no live WebSocket. It cannot receive
+// commands and is not a real, selectable site -- callers building agent lists or
+// picking a command target should skip it.
+func (a *AgentConnection) isVirtualSystemAgent() bool {
+	return a != nil && a.IsSystemAgent && a.Conn == nil
+}
+
 // NewAgentConnection creates a new agent connection
 func NewAgentConnection(conn *websocket.Conn, remoteAddr string) *AgentConnection {
 	return &AgentConnection{

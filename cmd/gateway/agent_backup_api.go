@@ -80,8 +80,12 @@ func (h *AgentBackupHandler) getAgent(w http.ResponseWriter, agentID string) (*A
 		return agent, true
 	}
 
-	// No specific agent requested - return first connected
+	// No specific agent requested - return first connected (never the virtual
+	// pseudo-agent, which has no WebSocket and cannot run a backup).
 	for _, a := range h.gateway.agents {
+		if a.isVirtualSystemAgent() {
+			continue
+		}
 		return a, true
 	}
 
