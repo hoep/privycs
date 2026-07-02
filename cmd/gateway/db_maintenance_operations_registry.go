@@ -1,0 +1,85 @@
+package main
+
+import (
+	"fmt"
+	"sync"
+	"time"
+)
+
+// ============================================================================
+// GLOBAL MAINTENANCE OPERATION TRACKER
+// ============================================================================
+// Tracks running maintenance operations so status persists across page reloads
+
+var (
+	runningOperations = make(map[string]*RunningOperation)
+	operationsMutex   sync.RWMutex
+)
+
+// RunningOperation tracks a long-running maintenance operation
+type RunningOperation struct {
+	ID          string    `json:"id"`
+	Operation   string    `json:"operation"`
+	TableName   string    `json:"table_name,omitempty"`
+	Status      string    `json:"status"` // "running", "completed", "failed"
+	StartedAt   time.Time `json:"started_at"`
+	CompletedAt time.Time `json:"completed_at,omitempty"`
+	Progress    string    `json:"progress,omitempty"`
+	Message     string    `json:"message,omitempty"`
+	Error       string    `json:"error,omitempty"`
+}
+
+// setOperationRunning marks an operation as running
+func setOperationRunning(opType, tableName string) string {
+	operationsMutex.Lock()
+	defer operationsMutex.Unlock()
+
+	id := fmt.Sprintf("%s-%d", opType, time.Now().UnixNano())
+	runningOperations[opType] = &RunningOperation{
+		ID:        id,
+		Operation: opType,
+		TableName: tableName,
+		Status:    "running",
+		StartedAt: time.Now(),
+		Progress:  "Starting...",
+	}
+	return id
+}
+
+// setOperationCompleted marks an operation as completed
+func setOperationCompleted(opType string, success bool, message, errMsg string) {
+	operationsMutex.Lock()
+	defer operationsMutex.Unlock()
+
+	if op, exists := runningOperations[opType]; exists {
+		if success {
+			op.Status = "completed"
+		} else {
+			op.Status = "failed"
+		}
+		op.CompletedAt = time.Now()
+		op.Message = message
+		op.Error = errMsg
+		op.Progress = ""
+
+		// Keep completed operations for 5 minutes for UI to poll
+		go func(opType string) {
+			time.Sleep(5 * time.Minute)
+			operationsMutex.Lock()
+			delete(runningOperations, opType)
+			operationsMutex.Unlock()
+		}(opType)
+	}
+}
+
+// getRunningOperations returns all current operations
+func getRunningOperations() map[string]*RunningOperation {
+	operationsMutex.RLock()
+	defer operationsMutex.RUnlock()
+
+	result := make(map[string]*RunningOperation)
+	for k, v := range runningOperations {
+		result[k] = v
+	}
+	return result
+}
