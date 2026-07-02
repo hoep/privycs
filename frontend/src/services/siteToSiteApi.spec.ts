@@ -89,12 +89,15 @@ describe('siteToSiteApi', () => {
     expect(await api.getAvailableAgents()).toEqual([])
   })
 
-  it('suggestSubnet returns the suggested subnet or a sane default', async () => {
+  it('suggestSubnet returns the API subnet, or empty when none is provided', async () => {
     mockApiRequest.mockResolvedValueOnce({ subnet: '10.100.60.0/24' })
     expect(await api.suggestSubnet()).toBe('10.100.60.0/24')
 
+    // The gateway now derives the suggestion from the operator-configurable
+    // tunnel pool and always returns one, so the client does NOT fabricate a
+    // hardcoded default -- it returns '' when the API provides nothing.
     mockApiRequest.mockResolvedValueOnce({})
-    expect(await api.suggestSubnet()).toBe('10.100.50.0/24')
+    expect(await api.suggestSubnet()).toBe('')
   })
 
   it('downloadExternalConfig fetches a blob and triggers a browser download', async () => {
