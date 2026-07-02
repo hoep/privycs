@@ -38,10 +38,12 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { XMarkIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import { useAuthStore } from '@/stores/auth'
 
+const authStore = useAuthStore()
 const release = ref(null)
 const dismissed = ref(false)
 const showChanges = ref(false)
@@ -92,7 +94,7 @@ async function copyCommand() {
   }
 }
 
-onMounted(async () => {
+async function checkReleaseUpdate() {
   try {
     const r = await apiRequest('/api/v1/system/release-update', { method: 'GET' })
     if (r?.available) {
@@ -109,6 +111,26 @@ onMounted(async () => {
   } catch (e) {
     // 403 for non-admins / network errors -> simply show nothing.
   }
+}
+
+// The endpoint is admin-only (RequireAdmin). Firing it before auth is established
+// (component mounts in the shell right after login) returned a 401 that surfaced
+// as a console error. Only check once authenticated -- and if auth arrives after
+// mount, watch for it so the banner still appears on the first load.
+onMounted(() => {
+  if (authStore.isAuthenticated) {
+    checkReleaseUpdate()
+    return
+  }
+  const stop = watch(
+    () => authStore.isAuthenticated,
+    (ok) => {
+      if (ok) {
+        stop()
+        checkReleaseUpdate()
+      }
+    }
+  )
 })
 </script>
 
