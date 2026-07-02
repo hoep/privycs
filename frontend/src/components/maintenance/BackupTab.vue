@@ -129,7 +129,7 @@
             <div class="tret">
               Keep
               <AppListbox :model-value="schedule.retention_db" :options="retentionListOptions"
-                @update:model-value="schedule.retention_db = $event; saveSchedule()" />
+                @update:model-value="schedule.retention_db = $event; saveSchedule()" style="width:120px" />
             </div>
             <span class="tlast" v-if="schedule.last_run">
               <span class="pdot"></span>
@@ -150,7 +150,7 @@
             </div>
             <div class="time">
               <AppListbox :model-value="schedule.db_backup_scope" :options="dbScopeOptions"
-                @update:model-value="schedule.db_backup_scope = $event; saveSchedule()" />
+                @update:model-value="schedule.db_backup_scope = $event; saveSchedule()" style="width:230px" />
             </div>
           </div>
 
@@ -166,7 +166,7 @@
             <div class="tret">
               Keep
               <AppListbox :model-value="schedule.retention_gateway" :options="retentionListOptions"
-                @update:model-value="schedule.retention_gateway = $event; saveSchedule()" />
+                @update:model-value="schedule.retention_gateway = $event; saveSchedule()" style="width:120px" />
             </div>
             <span class="tlast" v-if="schedule.last_run">
               <span class="pdot"></span>
@@ -188,7 +188,7 @@
             <div class="tret">
               Keep
               <AppListbox :model-value="schedule.retention_agents" :options="retentionListOptions"
-                @update:model-value="schedule.retention_agents = $event; saveSchedule()" />
+                @update:model-value="schedule.retention_agents = $event; saveSchedule()" style="width:120px" />
             </div>
             <span class="tlast" v-if="schedule.last_run">
               <span class="pdot"></span>
@@ -819,7 +819,7 @@ const dbScopeOptions = [
   { value: 'last_1y', label: 'Metrics: last 12 months' },
   { value: 'last_1m', label: 'Metrics: last 1 month' },
   { value: 'last_1w', label: 'Metrics: last 1 week' },
-  { value: 'standard', label: 'Standard — no metrics (recommended for DR)' },
+  { value: 'standard', label: 'Standard — no metrics' },
 ]
 const dbScopeDescriptions = {
   full: 'Complete database — every table with its full history, including all traffic metrics and agent logs. Largest and slowest to create and restore. Use only if you need complete historical analytics inside the backup itself.',
@@ -1901,6 +1901,12 @@ details.avbox .avb{padding:0 22px 22px;border-top:1px solid var(--line)}
 .tgt .tlast{font-family:var(--mono);font-size:11px;color:var(--ok-fg);display:inline-flex;align-items:center;gap:6px;width:130px;justify-content:flex-end}
 .tgt .tlast .pdot{width:6px;height:6px;border-radius:50%;background:var(--ok-fg)}
 .tgt.off{opacity:.5}
+/* Compact AppListbox triggers in the auto-backup section so they match the
+   surrounding 12.5-13px density (the shared component defaults to 14px). The
+   teleported option menu keeps its own size. */
+.tgt .tret :deep(button),
+.sched .time :deep(button),
+.destrow :deep(button){font-size:13px;padding-top:7px;padding-bottom:7px}
 
 /* remote storage status */
 .rstat{display:flex;align-items:center;gap:16px;border:1px solid rgba(34,197,94,.28);background:rgba(34,197,94,.07);border-radius:14px;padding:16px 18px;margin-bottom:20px}
