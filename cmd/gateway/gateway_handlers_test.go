@@ -17,7 +17,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"testing"
 )
@@ -138,25 +137,17 @@ func TestAPIHandlers_HandleConfig_OPTIONSPreflight(t *testing.T) {
 }
 
 func TestAPIHandlers_HandleConfig_MissingFileReturns404(t *testing.T) {
-	// Sequential -- changes the process working directory.
+	// Sequential -- overrides config-path env vars.
 	h := NewAPIHandlers(nil)
 
-	// Force the open of config/privycs.json to fail by running from
-	// a directory that has no such file.
-	origWD, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	tmp := t.TempDir()
-	if err := os.Chdir(tmp); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chdir(origWD) })
-
-	// Sanity: file is genuinely absent in tmp.
-	if _, err := os.Stat(filepath.Join(tmp, "config/privycs.json")); !os.IsNotExist(err) {
-		t.Fatalf("test precondition: privycs.json should not exist in tmp, stat err=%v", err)
-	}
+	// Pin privycsConfigPath() to a guaranteed-absent file via the env override
+	// so the open fails deterministically. The default lookup falls back to
+	// /etc/privycs/privycs.json when present (real install / dev box), which
+	// would return 200 and make this test env-dependent -- it must not rely on
+	// that file being absent. Both env names are checked (PRIVYCS_CONFIG wins).
+	missing := filepath.Join(t.TempDir(), "does-not-exist", "privycs.json")
+	t.Setenv("PRIVYCS_CONFIG", missing)
+	t.Setenv("PRIVYCS_CONFIG_PATH", missing)
 
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/config", nil)
 	w := httptest.NewRecorder()

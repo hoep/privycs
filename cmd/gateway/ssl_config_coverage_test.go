@@ -69,9 +69,17 @@ func TestSslcfgGetDefaultSSLConfigDefaults(t *testing.T) {
 		}
 	}
 
+	// Pin the install root so the assertion is deterministic: without an env
+	// override, privycsBasePath() derives the base from os.Executable(), which
+	// under `go test` is the build temp dir (e.g. /tmp/go-build...). The old
+	// compiled-in "/home/privycs/projects/privycs" literal was removed by the
+	// no-dev-tree hardcoding sweep; the default sub-paths below are what this
+	// test actually pins, relative to the resolved base.
+	t.Setenv("PRIVYCS_BASE_PATH", "/opt/privycs")
+
 	cfg := getDefaultSSLConfig()
 
-	if cfg.BasePath != "/home/privycs/projects/privycs" {
+	if cfg.BasePath != "/opt/privycs" {
 		t.Errorf("BasePath = %q", cfg.BasePath)
 	}
 	wantScripts := filepath.Join(cfg.BasePath, "scripts/ssl")

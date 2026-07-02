@@ -55,7 +55,15 @@ func withTempManifest(t *testing.T, content string, fn func()) {
 	origDir := agentDownloadsDir
 	dir := t.TempDir()
 	agentDownloadsDir = dir
-	defer func() { agentDownloadsDir = origDir }()
+	// Neutralize the HTTP fallback so a missing local manifest resolves to
+	// "not available" instead of reaching the live vendor endpoint. An invalid
+	// scheme makes http.Client.Get fail synchronously -- no network, no flake.
+	origURL := releaseManifestURL
+	releaseManifestURL = "://release-manifest-unreachable-in-tests"
+	defer func() {
+		agentDownloadsDir = origDir
+		releaseManifestURL = origURL
+	}()
 	if content != "" {
 		if err := os.WriteFile(filepath.Join(dir, "release.json"), []byte(content), 0o600); err != nil {
 			t.Fatalf("write manifest: %v", err)

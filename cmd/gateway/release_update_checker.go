@@ -103,7 +103,9 @@ func buildIsNewer(a, b string) bool {
 // install (the download host is the same for all customers), so hardcoding it is
 // correct -- it is a vendor endpoint, not deployment-specific config. Served
 // without auth (see the nginx download vhost) so any gateway can read it.
-const releaseManifestURL = "https://www.privycs.com/downloads/release.json"
+// A var (not const) solely so unit tests can point the network fallback at an
+// unreachable URL to stay hermetic -- production never reassigns it.
+var releaseManifestURL = "https://www.privycs.com/downloads/release.json"
 
 // readReleaseManifest returns the release manifest. On the build/download host it
 // is a cheap local read of the freshest self-published file; on every normal
