@@ -1,17 +1,20 @@
 package vpn
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
 
 // TestLoadNetworkConstants tests the network constants loading behavior.
-// Note: Due to security.ValidatePath rejecting relative paths in test environments,
-// these tests verify the fallback behavior which is what happens in practice
-// when config files are not in validated paths.
+// Note: with no network-constants.json under the config dir (PRIVYCS_CONFIG_DIR,
+// default /etc/privycs), the loader degrades to the emergency fallback. The
+// positive read path is covered by TestLoadNetworkConstants_FromConfigDir.
 func TestLoadNetworkConstants(t *testing.T) {
 	t.Run("returns fallback gateways when config files are not accessible", func(t *testing.T) {
-		// When security.ValidatePath rejects the paths, we should get the emergency fallback
+		// No config file at the base dir -> emergency fallback.
 		gateways, err := loadNetworkConstants()
 		if err != nil {
 			t.Fatalf("Expected no error, got %v", err)
@@ -51,7 +54,7 @@ func TestLoadNetworkConstants(t *testing.T) {
 
 func TestLoadFallbackGateways(t *testing.T) {
 	t.Run("returns emergency fallback when no config files accessible", func(t *testing.T) {
-		// Due to security.ValidatePath, config files in test directories are rejected
+		// No fallback_targets.json at the base dir -> emergency public-DNS fallback.
 		gateways := loadFallbackGateways()
 
 		// Should get emergency fallback
@@ -74,6 +77,73 @@ func TestLoadFallbackGateways(t *testing.T) {
 			t.Error("Expected at least one fallback gateway")
 		}
 	})
+}
+
+// TestLoadNetworkConstants_FromConfigDir proves the read path actually works
+// now that config files are resolved against an absolute PRIVYCS_CONFIG_DIR
+// base (the previous cwd-relative lookups were always rejected by
+// security.ValidatePath, so configured gateways were silently ignored).
+func TestLoadNetworkConstants_FromConfigDir(t *testing.T) {
+	t.Run("reads configured latency gateways", func(t *testing.T) {
+		dir := t.TempDir()
+		t.Setenv("PRIVYCS_CONFIG_DIR", dir)
+
+		want := []string{"10.9.8.1", "172.16.0.1"}
+		writeJSON(t, filepath.Join(dir, "network-constants.json"),
+			NetworkConstants{LatencyGateways: want})
+
+		got, err := loadNetworkConstants()
+		if err != nil {
+			t.Fatalf("loadNetworkConstants: %v", err)
+		}
+		assertEqualSlice(t, "gateways", got, want)
+	})
+
+	t.Run("falls back to fallback_targets.json when constants absent", func(t *testing.T) {
+		dir := t.TempDir()
+		t.Setenv("PRIVYCS_CONFIG_DIR", dir)
+
+		want := []string{"203.0.113.5"}
+		writeJSON(t, filepath.Join(dir, "fallback_targets.json"),
+			FallbackTargets{LatencyGateways: want})
+
+		// No network-constants.json -> loader must consult fallback_targets.json.
+		got, err := loadNetworkConstants()
+		if err != nil {
+			t.Fatalf("loadNetworkConstants: %v", err)
+		}
+		assertEqualSlice(t, "fallback gateways", got, want)
+	})
+
+	t.Run("emergency fallback when config dir is empty", func(t *testing.T) {
+		t.Setenv("PRIVYCS_CONFIG_DIR", t.TempDir())
+
+		got := loadFallbackGateways()
+		assertEqualSlice(t, "emergency", got, []string{"8.8.8.8", "1.1.1.1"})
+	})
+}
+
+func writeJSON(t *testing.T, path string, v interface{}) {
+	t.Helper()
+	data, err := json.Marshal(v)
+	if err != nil {
+		t.Fatalf("marshal %s: %v", path, err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatalf("write %s: %v", path, err)
+	}
+}
+
+func assertEqualSlice(t *testing.T, label string, got, want []string) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("%s: got %v, want %v", label, got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("%s[%d] = %q, want %q", label, i, got[i], want[i])
+		}
+	}
 }
 
 func TestNetworkConstantsStructures(t *testing.T) {

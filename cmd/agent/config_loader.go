@@ -180,55 +180,6 @@ func getAgentConfigFromJSON() (string, string, int) {
 	return config.Agent.ServerID, config.Agent.Location, config.Agent.APIPort
 }
 
-// NetworkConstants represents network configuration structure
-type NetworkConstants struct {
-	LatencyGateways []string `json:"latency_gateways"`
-}
-
-// loadNetworkConstants loads network constants from configuration file
-func loadNetworkConstants() ([]string, error) {
-	configPaths := []string{
-		"config/network-constants.json",
-		"../config/network-constants.json",
-		"../../config/network-constants.json",
-	}
-
-	var data []byte
-	var err error
-
-	for _, path := range configPaths {
-		if _, statErr := os.Stat(path); statErr == nil {
-			// Validate path to prevent directory traversal
-			if verr := security.ValidatePath(path); verr != nil {
-				continue // Skip invalid paths
-			}
-
-			data, err = os.ReadFile(path) // #nosec G304 -- path validated by security.ValidatePath above
-			if err == nil {
-				break
-			}
-		}
-	}
-
-	if err != nil {
-		// Return fallback gateways if config file not found
-		return []string{}, nil
-	}
-
-	var networkConstants NetworkConstants
-	if err := json.Unmarshal(data, &networkConstants); err != nil {
-		// Return fallback gateways if parsing fails
-		return []string{}, nil
-	}
-
-	if len(networkConstants.LatencyGateways) == 0 {
-		// Return fallback gateways if no gateways configured
-		return []string{}, nil
-	}
-
-	return networkConstants.LatencyGateways, nil
-}
-
 // getMetricsCollectionInterval returns the configured metrics collection interval
 func getMetricsCollectionInterval() time.Duration {
 	config, err := loadPrivycsConfig()
