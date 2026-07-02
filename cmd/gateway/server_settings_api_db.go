@@ -36,6 +36,7 @@ func (h *ServerSettingsAPIHandler) ensureServerSettingsTable() error {
 			backup_retention_db TEXT DEFAULT '30',
 			backup_retention_gateway TEXT DEFAULT '30',
 			backup_retention_agents TEXT DEFAULT '30',
+			backup_db_scope VARCHAR(20) DEFAULT 'full',
 			backup_last_run TIMESTAMP,
 			backup_last_status TEXT,
 			backup_last_error TEXT,

@@ -128,9 +128,8 @@
             </div>
             <div class="tret">
               Keep
-              <select class="sel" :value="schedule.retention_db" @change="schedule.retention_db = $event.target.value; saveSchedule()">
-                <option v-for="d in retentionOptions" :key="d" :value="String(d)">{{ d }} days</option>
-              </select>
+              <AppListbox :model-value="schedule.retention_db" :options="retentionListOptions"
+                @update:model-value="schedule.retention_db = $event; saveSchedule()" />
             </div>
             <span class="tlast" v-if="schedule.last_run">
               <span class="pdot"></span>
@@ -138,6 +137,21 @@
               {{ new Date(schedule.last_run).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }}
             </span>
             <span class="tg" :class="{ on: schedule.include_db }" @click="schedule.include_db = !schedule.include_db; saveSchedule()"></span>
+          </div>
+
+          <!-- DB backup scope (how much metrics history the DB dump keeps) -->
+          <div class="sched" v-if="schedule.include_db">
+            <span class="si">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+            </span>
+            <div class="sl">
+              <b>Database backup scope</b>
+              {{ dbScopeDescription }}
+            </div>
+            <div class="time">
+              <AppListbox :model-value="schedule.db_backup_scope" :options="dbScopeOptions"
+                @update:model-value="schedule.db_backup_scope = $event; saveSchedule()" />
+            </div>
           </div>
 
           <!-- Gateway Config -->
@@ -151,9 +165,8 @@
             </div>
             <div class="tret">
               Keep
-              <select class="sel" :value="schedule.retention_gateway" @change="schedule.retention_gateway = $event.target.value; saveSchedule()">
-                <option v-for="d in retentionOptions" :key="d" :value="String(d)">{{ d }} days</option>
-              </select>
+              <AppListbox :model-value="schedule.retention_gateway" :options="retentionListOptions"
+                @update:model-value="schedule.retention_gateway = $event; saveSchedule()" />
             </div>
             <span class="tlast" v-if="schedule.last_run">
               <span class="pdot"></span>
@@ -174,9 +187,8 @@
             </div>
             <div class="tret">
               Keep
-              <select class="sel" :value="schedule.retention_agents" @change="schedule.retention_agents = $event.target.value; saveSchedule()">
-                <option v-for="d in retentionOptions" :key="d" :value="String(d)">{{ d }} days</option>
-              </select>
+              <AppListbox :model-value="schedule.retention_agents" :options="retentionListOptions"
+                @update:model-value="schedule.retention_agents = $event; saveSchedule()" />
             </div>
             <span class="tlast" v-if="schedule.last_run">
               <span class="pdot"></span>
@@ -281,9 +293,7 @@
           <div class="fgrid3">
             <div>
               <label class="fl">Protocol</label>
-              <select class="sel" v-model="mount.type">
-                <option v-for="t in mountTypes" :key="t.value" :value="t.value">{{ t.label }}</option>
-              </select>
+              <AppListbox v-model="mount.type" :options="mountTypes" />
             </div>
             <div>
               <label class="fl">Server</label>
@@ -331,10 +341,8 @@
               <b>New backups destination</b>
               <span>Where new scheduled DB &amp; gateway backups are stored</span>
             </div>
-            <select class="sel" :value="backupDestination" @change="setBackupDestination($event.target.value)" style="width:130px">
-              <option value="remote">Remote</option>
-              <option value="local">Local</option>
-            </select>
+            <AppListbox :model-value="backupDestination" :options="destinationOptions"
+              @update:model-value="setBackupDestination($event)" style="width:130px" />
           </div>
         </div>
 
@@ -443,6 +451,7 @@
                 </span>
                 {{ backup.name }}
               </span>
+              <span style="display:block;font-size:11px;color:var(--fg-4);margin-top:2px;margin-left:26px">{{ backupScopeLabel(backup.name) }}</span>
             </td>
             <td class="dbsize">{{ backup.size_human }}</td>
             <td>
@@ -794,13 +803,49 @@ const hourOptions = Array.from({ length: 24 }, (_, i) => ({
 
 // ===== AUTO-BACKUP SCHEDULE STATE =====
 const retentionOptions = [1, 3, 7, 14, 30, 60, 90, 180, 365]
+const retentionListOptions = retentionOptions.map(d => ({ value: String(d), label: `${d} days` }))
 
 const schedule = reactive({
   enabled: false, schedule_hour: 3, schedule_minute: 0,
   retention_db: '30', retention_gateway: '30', retention_agents: '30',
   include_db: true, include_gateway: true, include_agents: true,
+  db_backup_scope: 'full',
   last_run: null, last_status: null, last_error: null,
 })
+
+// Database backup scope options + their exact operator-facing explanations.
+const dbScopeOptions = [
+  { value: 'full', label: 'Full — all history' },
+  { value: 'last_1y', label: 'Metrics: last 12 months' },
+  { value: 'last_1m', label: 'Metrics: last 1 month' },
+  { value: 'last_1w', label: 'Metrics: last 1 week' },
+  { value: 'standard', label: 'Standard — no metrics (recommended for DR)' },
+]
+const dbScopeDescriptions = {
+  full: 'Complete database — every table with its full history, including all traffic metrics and agent logs. Largest and slowest to create and restore. Use only if you need complete historical analytics inside the backup itself.',
+  last_1y: 'Everything, but traffic metrics and agent logs are trimmed to the most recent 12 months. Config, keys, users, certificates, VPN definitions and all security/audit data are always kept in full. Older telemetry is dropped (it stays in the live database until retention removes it).',
+  last_1m: 'Same as above, keeping only the last 30 days of traffic metrics and agent logs. A good balance for routine backups.',
+  last_1w: 'Same as above, keeping only the last 7 days of traffic metrics and agent logs. Small and fast.',
+  standard: 'Config, keys, users, certificates, VPN definitions and all security/audit data — no traffic-metric history and no agent logs at all. Smallest and fastest backup, restores in minutes. Metrics and logs regenerate from the agents after a restore, so they are not needed for disaster recovery.',
+}
+const dbScopeDescription = computed(() => dbScopeDescriptions[schedule.db_backup_scope] || dbScopeDescriptions.full)
+
+// Parse the scope out of a backup filename: privycs_backup_<YYYYMMDD>_<HHMMSS>_<scope>.sql.gz
+// (scope may itself contain an underscore, e.g. last_1w). Legacy files without a
+// scope suffix read as "full".
+const dbScopeLabels = {
+  full: 'Full — all metrics',
+  standard: 'Standard — no metrics',
+  last_1w: 'Metrics: last week',
+  last_1m: 'Metrics: last month',
+  last_1y: 'Metrics: last 12 months',
+}
+function backupScopeLabel(name) {
+  const base = String(name || '').replace(/\.sql\.gz$/, '')
+  const parts = base.split('_')
+  const scope = parts.slice(4).join('_') || 'full'
+  return dbScopeLabels[scope] || scope
+}
 const runningNow = ref(false)
 const cleaningUp = ref(false)
 const savingSchedule = ref(false)
@@ -937,6 +982,7 @@ const mountingStorage = ref(false)
 const migratingBackups = ref(false)
 const remoteAgentBackups = reactive({})
 const backupDestination = ref('remote') // 'local' or 'remote'
+const destinationOptions = [{ value: 'remote', label: 'Remote' }, { value: 'local', label: 'Local' }]
 const showMountPassword = ref(false)
 const mountMessage = ref('')
 const mountMessageSuccess = ref(false)

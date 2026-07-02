@@ -26,13 +26,14 @@ func (g *Gateway) HandleGetBackupSchedule(w http.ResponseWriter, r *http.Request
 		LastRun          *string `json:"last_run"`
 		LastStatus       *string `json:"last_status"`
 		LastError        *string `json:"last_error"`
+		DBScope          string  `json:"db_backup_scope"`
 	}
 
 	err := repository.NewServerSettingsSQL(db).GetBackupScheduleRow(r.Context()).Scan(
 		&config.Enabled, &config.RetentionDB, &config.RetentionGateway, &config.RetentionAgents,
 		&config.Location, &config.Hour, &config.Minute,
 		&config.IncludeDB, &config.IncludeGateway, &config.IncludeAgents,
-		&config.LastRun, &config.LastStatus, &config.LastError)
+		&config.LastRun, &config.LastStatus, &config.LastError, &config.DBScope)
 	if err != nil {
 		logger.Info("[Backup] Failed to read schedule: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to read backup config", nil)
@@ -59,6 +60,7 @@ func (g *Gateway) HandleUpdateBackupSchedule(w http.ResponseWriter, r *http.Requ
 		IncludeGateway   *bool   `json:"include_gateway"`
 		IncludeAgents    *bool   `json:"include_agents"`
 		BackupLocation   *string `json:"backup_location"`
+		DBScope          *string `json:"db_backup_scope"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request", nil)
@@ -96,6 +98,9 @@ func (g *Gateway) HandleUpdateBackupSchedule(w http.ResponseWriter, r *http.Requ
 	}
 	if req.BackupLocation != nil {
 		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_location", *req.BackupLocation)
+	}
+	if req.DBScope != nil && isValidBackupScope(*req.DBScope) {
+		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_db_scope", *req.DBScope)
 	}
 
 	logger.Info("[Backup] Schedule updated")

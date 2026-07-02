@@ -1,7 +1,6 @@
 package main
 
 import (
-	"compress/gzip"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -155,54 +154,41 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 		return
 	}
 
-	// Generate filename with timestamp
+	// Backup scope: optional ?scope= override, else the persisted config.
+	db := h.gateway.connectionPool.GetDB()
+	scope := r.URL.Query().Get("scope")
+	if !isValidBackupScope(scope) {
+		scope = configuredBackupScope(r.Context(), db)
+	}
+
+	// Generate filename with timestamp + scope (scope is parsed back out of the
+	// filename by the list/UI; legacy files without a suffix read as "full").
 	timestamp := time.Now().Format("20060102_150405")
-	filename := fmt.Sprintf("privycs_backup_%s.sql.gz", timestamp)
+	filename := fmt.Sprintf("privycs_backup_%s_%s.sql.gz", timestamp, scope)
 	backupPath := filepath.Join(backupDir, filename)
 
 	// Start async backup operation
 	opID := setOperationRunning("backup_create", filename)
 
 	go func() {
-		_, _, _, _, dbname, err := getDBConfig()
-		if err != nil {
-			setOperationCompleted("backup_create", false, "", fmt.Sprintf("Failed to read DB config: %v", err))
-			return
-		}
-
-		// Create context with timeout (10 minutes for large databases)
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Minute)
+		// Decoupled context -- the HTTP request returns 202 immediately while
+		// this runs; generous timeout for a full-DB dump.
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 		defer cancel()
 
-		// Build pg_dump command using sudo -u postgres for full superuser access
-		// This bypasses table-level permission issues (e.g., compliance_violations owned by postgres)
-		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		cmd := exec.CommandContext(ctx, "sudo", "-u", "postgres",
-			"pg_dump",
-			"-d", dbname,
-			"--format=plain",
-			"--clean",
-			"--if-exists",
-		)
-
-		// Pipe pg_dump output through gzip to file
-		// #nosec G304 -- gateway-internal file path, not unsanitized external input
-		outFile, err := os.Create(backupPath)
+		script, err := buildDBBackupCommand(ctx, db, scope, backupPath)
 		if err != nil {
-			setOperationCompleted("backup_create", false, "", fmt.Sprintf("Failed to create backup file: %v", err))
+			setOperationCompleted("backup_create", false, "", fmt.Sprintf("Failed to build backup command: %v", err))
 			return
 		}
-		defer outFile.Close()
 
-		gzWriter := gzip.NewWriter(outFile)
-		defer func() { _ = gzWriter.Close() }()
+		logger.Info("[Backup] Starting %s backup to %s", scope, backupPath)
 
-		cmd.Stdout = gzWriter
-
+		// #nosec G204 -- script is built from a constant pg_dump/psql pipeline
+		// plus allowlisted internal schema identifiers (safeSQLIdent), not user input
+		cmd := exec.CommandContext(ctx, "bash", "-c", script)
 		var stderr strings.Builder
 		cmd.Stderr = &stderr
-
-		logger.Info("[Backup] Starting backup to %s", backupPath)
 
 		if err := cmd.Run(); err != nil {
 			setOperationCompleted("backup_create", false, "", fmt.Sprintf("pg_dump failed: %v - %s", err, stderr.String()))
@@ -210,10 +196,6 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 			_ = os.Remove(backupPath)
 			return
 		}
-
-		// Ensure gzip is flushed
-		_ = gzWriter.Close()
-		_ = outFile.Close()
 
 		// Get file size
 		info, _ := os.Stat(backupPath)

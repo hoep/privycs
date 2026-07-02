@@ -7,7 +7,7 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 )
 
-// TestServerSettingsSQL_GetBackupSchedulerConfigRow verifies the 10-col
+// TestServerSettingsSQL_GetBackupSchedulerConfigRow verifies the 11-col
 // scheduler config read off the id=1 singleton.
 func TestServerSettingsSQL_GetBackupSchedulerConfigRow(t *testing.T) {
 	db, mock, err := sqlmock.New()
@@ -17,19 +17,19 @@ func TestServerSettingsSQL_GetBackupSchedulerConfigRow(t *testing.T) {
 	defer func() { _ = db.Close() }()
 
 	mock.ExpectQuery(`(?s)SELECT backup_automatic_backups,.*FROM server_settings WHERE id = 1`).
-		WillReturnRows(sqlmock.NewRows([]string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"}).
-			AddRow(true, "30", "30", "30", "/var/backups/privycs", 3, 0, true, true, true))
+		WillReturnRows(sqlmock.NewRows([]string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"}).
+			AddRow(true, "30", "30", "30", "/var/backups/privycs", 3, 0, true, true, true, "standard"))
 
 	var enabled, inclDB, inclGW, inclAgent bool
-	var retDB, retGW, retAgent, location string
+	var retDB, retGW, retAgent, location, dbScope string
 	var hour, minute int
 	err = NewServerSettingsSQL(db).GetBackupSchedulerConfigRow(context.Background()).
-		Scan(&enabled, &retDB, &retGW, &retAgent, &location, &hour, &minute, &inclDB, &inclGW, &inclAgent)
+		Scan(&enabled, &retDB, &retGW, &retAgent, &location, &hour, &minute, &inclDB, &inclGW, &inclAgent, &dbScope)
 	if err != nil {
 		t.Fatalf("scan: %v", err)
 	}
-	if !enabled || hour != 3 || location != "/var/backups/privycs" {
-		t.Errorf("got enabled=%v hour=%d location=%q", enabled, hour, location)
+	if !enabled || hour != 3 || location != "/var/backups/privycs" || dbScope != "standard" {
+		t.Errorf("got enabled=%v hour=%d location=%q scope=%q", enabled, hour, location, dbScope)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations: %v", err)

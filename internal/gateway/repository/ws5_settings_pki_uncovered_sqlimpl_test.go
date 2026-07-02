@@ -215,19 +215,19 @@ func TestWS5ServerSettingsSQL_GetCleanupConfigRow(t *testing.T) {
 func TestWS5ServerSettingsSQL_GetBackupScheduleRow(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
-	cols := make([]string, 13)
+	cols := make([]string, 14)
 	for i := range cols {
 		cols[i] = "c" + string(rune('a'+i))
 	}
-	mock.ExpectQuery(`SELECT COALESCE\(backup_automatic_backups, true\),.*backup_last_run::text,\s+backup_last_status,\s+backup_last_error\s+FROM server_settings WHERE id = 1`).
+	mock.ExpectQuery(`SELECT COALESCE\(backup_automatic_backups, true\),.*backup_last_error,\s+COALESCE\(backup_db_scope.*FROM server_settings WHERE id = 1`).
 		WillReturnRows(sqlmock.NewRows(cols).AddRow(
-			true, "30", "30", "30", "/var/backups/privycs", 3, 0, true, true, true, "2026", "ok", "",
+			true, "30", "30", "30", "/var/backups/privycs", 3, 0, true, true, true, "2026", "ok", "", "full",
 		))
 
 	var auto bool
 	if err := NewServerSettingsSQL(db).GetBackupScheduleRow(context.Background()).Scan(
 		&auto, new(string), new(string), new(string), new(string), new(int),
-		new(int), new(bool), new(bool), new(bool), new(string), new(string), new(string)); err != nil {
+		new(int), new(bool), new(bool), new(bool), new(string), new(string), new(string), new(string)); err != nil {
 		t.Fatalf("scan: %v", err)
 	}
 	if !auto {

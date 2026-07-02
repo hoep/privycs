@@ -194,7 +194,8 @@ func (r *ServerSettingsSQL) GetBackupScheduleRow(ctx context.Context) *sql.Row {
 			COALESCE(backup_include_agents, true),
 			backup_last_run::text,
 			backup_last_status,
-			backup_last_error
+			backup_last_error,
+			COALESCE(backup_db_scope, 'full')
 		FROM server_settings WHERE id = 1
 	`)
 }
@@ -213,6 +214,7 @@ var backupScheduleUpdatableColumns = map[string]bool{
 	"backup_include_gateway":   true,
 	"backup_include_agents":    true,
 	"backup_location":          true,
+	"backup_db_scope":          true,
 }
 
 // UpdateBackupScheduleField migrated from
@@ -240,7 +242,8 @@ func (r *ServerSettingsSQL) GetBackupSchedulerConfigRow(ctx context.Context) *sq
 			COALESCE(backup_retention_agents, backup_retention, '30'),
 			backup_location,
 			backup_schedule_hour, backup_schedule_minute,
-			backup_include_db, backup_include_gateway, backup_include_agents
+			backup_include_db, backup_include_gateway, backup_include_agents,
+			COALESCE(backup_db_scope, 'full')
 		FROM server_settings WHERE id = 1`)
 }
 

@@ -93,6 +93,7 @@ type backupConfig struct {
 	includeDB          bool
 	includeGateway     bool
 	includeAgents      bool
+	dbScope            string
 }
 
 func (bs *BackupScheduler) getConfig() backupConfig {
@@ -107,16 +108,18 @@ func (bs *BackupScheduler) getConfig() backupConfig {
 		includeDB:          true,
 		includeGateway:     true,
 		includeAgents:      true,
+		dbScope:            backupScopeFull,
 	}
 
 	var enabled bool
 	var retDB, retGW, retAgent, location sql.NullString
 	var hour, minute sql.NullInt64
 	var inclDB, inclGW, inclAgent sql.NullBool
+	var dbScope sql.NullString
 
 	err := repository.NewServerSettingsSQL(bs.gateway.connectionPool.GetDB()).
 		GetBackupSchedulerConfigRow(context.Background()).Scan(
-		&enabled, &retDB, &retGW, &retAgent, &location, &hour, &minute, &inclDB, &inclGW, &inclAgent)
+		&enabled, &retDB, &retGW, &retAgent, &location, &hour, &minute, &inclDB, &inclGW, &inclAgent, &dbScope)
 	if err != nil {
 		logger.Info("[BackupScheduler] Failed to read config: %v", err)
 		return config
@@ -156,6 +159,9 @@ func (bs *BackupScheduler) getConfig() backupConfig {
 	if inclAgent.Valid {
 		config.includeAgents = inclAgent.Bool
 	}
+	if dbScope.Valid && dbScope.String != "" {
+		config.dbScope = dbScope.String
+	}
 
 	return config
 }
@@ -178,7 +184,7 @@ func (bs *BackupScheduler) runBackup(config backupConfig) {
 
 	// 1. Database backup
 	if config.includeDB {
-		if err := bs.backupDatabase(config.location); err != nil {
+		if err := bs.backupDatabase(config.location, config.dbScope); err != nil {
 			errors = append(errors, fmt.Sprintf("DB: %v", err))
 			logger.Info("[BackupScheduler] DB backup failed: %v", err)
 		} else {
@@ -249,14 +255,21 @@ func (bs *BackupScheduler) runBackup(config backupConfig) {
 	}
 }
 
-func (bs *BackupScheduler) backupDatabase(location string) error {
+func (bs *BackupScheduler) backupDatabase(location, scope string) error {
+	if !isValidBackupScope(scope) {
+		scope = backupScopeFull
+	}
 	timestamp := time.Now().Format("20060102_150405")
-	filename := fmt.Sprintf("privycs_backup_%s.sql.gz", timestamp)
+	filename := fmt.Sprintf("privycs_backup_%s_%s.sql.gz", timestamp, scope)
 	outputPath := filepath.Join(location, filename)
 
-	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("bash", "-c",
-		fmt.Sprintf("sudo -u postgres pg_dump -d privycs --format=plain --clean --if-exists | gzip > %s", outputPath))
+	script, err := buildDBBackupCommand(context.Background(), bs.gateway.connectionPool.GetDB(), scope, outputPath)
+	if err != nil {
+		return fmt.Errorf("build backup command: %w", err)
+	}
+	// #nosec G204 -- script is built from a constant pg_dump/psql pipeline plus
+	// allowlisted internal schema identifiers (safeSQLIdent), never user input
+	cmd := exec.Command("bash", "-c", script)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("pg_dump failed: %v: %s", err, string(output))
