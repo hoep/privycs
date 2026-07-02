@@ -268,6 +268,19 @@ func (w *WebSocketAgent) setSSHPortLegacy(port int) error {
 		return fmt.Errorf("sshd configuration test failed: %w (output: %s)", err, string(output))
 	}
 
+	// RHEL/SELinux: sshd cannot bind a non-standard port unless it is labelled
+	// ssh_port_t -- otherwise the reload below fails to bind and we roll back.
+	// Best-effort and harmless where semanage/SELinux is absent (Debian): try to
+	// add the label, fall back to modify if the port already carries one.
+	if err := execCommand("semanage", "port", "-a", "-t", "ssh_port_t", "-p", "tcp", strconv.Itoa(port)).Run(); err != nil {
+		_ = execCommand("semanage", "port", "-m", "-t", "ssh_port_t", "-p", "tcp", strconv.Itoa(port)).Run()
+	}
+	// firewalld: open the new port so changing it cannot lock the operator out.
+	// No-op where firewalld/firewall-cmd is absent.
+	if err := execCommand("firewall-cmd", "--permanent", "--add-port", fmt.Sprintf("%d/tcp", port)).Run(); err == nil {
+		_ = execCommand("firewall-cmd", "--reload").Run()
+	}
+
 	// Reload SSH service
 	cmd = execCommand("systemctl", "reload", "sshd")
 	if output, err := cmd.CombinedOutput(); err != nil {
