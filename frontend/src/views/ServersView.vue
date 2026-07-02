@@ -828,6 +828,7 @@ let latencyInterval = null
 // Live agent connect/disconnect updates via WebSocket
 const { on } = useWebSocket()
 let unsubServerCount: (() => void) | null = null
+let unsubBinaryUpdate: (() => void) | null = null
 
 onMounted(() => {
   loadServersData()
@@ -865,6 +866,27 @@ onMounted(() => {
     loadHealthRankingData()
     loadBinaryUpdateStatus()
   })
+
+  // Live agent binary-update progress via WebSocket. The gateway broadcasts every
+  // stage the agent reports (downloading/verifying/replacing/restarting + %), so
+  // the badge tracks it in real time instead of relying on polling, which missed
+  // fast transitions and the restart window (the "not reliable" symptom).
+  unsubBinaryUpdate = on('agent_binary_update_status', (data: any) => {
+    if (!data || !data.agent_id) return
+    const state = String(data.state || '')
+    if (state === 'completed' || state === 'complete') {
+      updatingAgents.value[data.agent_id] = 'done'
+      setTimeout(() => { delete updatingAgents.value[data.agent_id] }, 3000)
+      loadServersData() // pick up the new version after the update finishes
+    } else if (state === 'failed') {
+      updatingAgents.value[data.agent_id] = 'failed'
+      setTimeout(() => { delete updatingAgents.value[data.agent_id] }, 6000)
+    } else {
+      const pct = typeof data.progress === 'number' && data.progress > 0 && data.progress < 100
+        ? ` ${data.progress}%` : ''
+      updatingAgents.value[data.agent_id] = state + pct
+    }
+  })
 })
 
 onUnmounted(() => {
@@ -877,6 +899,9 @@ onUnmounted(() => {
   }
   if (unsubServerCount) {
     unsubServerCount()
+  }
+  if (unsubBinaryUpdate) {
+    unsubBinaryUpdate()
   }
 })
 </script>
