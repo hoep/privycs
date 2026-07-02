@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
@@ -858,33 +859,45 @@ func installCrowdSecDebian() error {
 
 // installCrowdSecRedHat installs CrowdSec on RedHat/CentOS/Rocky/Alma
 func installCrowdSecRedHat() error {
-	// Step 1: Install yum-utils
-	cmd := execCommand("yum", "install", "-y", "yum-utils")
-	if output, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("failed to install yum-utils: %v - %s", err, string(output))
+	// packagecloud publishes CrowdSec RPMs for el/7, el/8, el/9 -- there is no
+	// el/10 repo, and the old code hardcoded el/8. Use el/9 for EL9+ (ABI-
+	// compatible on EL10) and the exact major for el7/el8.
+	elVer := "9"
+	if out, e := execCommand("rpm", "-E", "%rhel").CombinedOutput(); e == nil {
+		if m := strings.TrimSpace(string(out)); m != "" {
+			if n, err := strconv.Atoi(m); err == nil && n < 9 {
+				elVer = m
+			}
+		}
 	}
-
-	// Step 2: Add CrowdSec repo (architecture-aware: x86_64 / aarch64, never hardcoded)
 	rpmArch := "x86_64"
 	if out, e := execCommand("uname", "-m").CombinedOutput(); e == nil {
 		if a := strings.TrimSpace(string(out)); a != "" {
 			rpmArch = a
 		}
 	}
-	cmd = execCommand("yum-config-manager", "--add-repo", "https://packagecloud.io/crowdsec/crowdsec/el/8/"+rpmArch)
-	if output, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("failed to add CrowdSec repo: %v - %s", err, string(output))
-	}
 
-	// Step 3: Download GPG key
-	curlCmd := execCommand("curl", "-fsSL", "-o", "/etc/pki/rpm-gpg/RPM-GPG-KEY-crowdsec", "https://packagecloud.io/crowdsec/crowdsec/gpgkey")
-	if output, err := curlCmd.CombinedOutput(); err != nil {
+	// GPG key.
+	if output, err := execCommand("curl", "-fsSL", "-o", "/etc/pki/rpm-gpg/RPM-GPG-KEY-crowdsec",
+		"https://packagecloud.io/crowdsec/crowdsec/gpgkey").CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to download CrowdSec GPG key: %v - %s", err, string(output))
 	}
 
-	// Step 4: Install CrowdSec
-	cmd = execCommand("yum", "install", "-y", "crowdsec")
-	if output, err := cmd.CombinedOutput(); err != nil {
+	// Write the .repo file directly instead of yum-config-manager, which depends
+	// on a plugin package that is not reliably present on dnf5 (EL10).
+	repo := fmt.Sprintf(`[crowdsec]
+name=CrowdSec
+baseurl=https://packagecloud.io/crowdsec/crowdsec/el/%s/%s
+enabled=1
+gpgcheck=1
+gpgkey=https://packagecloud.io/crowdsec/crowdsec/gpgkey
+`, elVer, rpmArch)
+	if err := writeFileWithSudo("/etc/yum.repos.d/crowdsec.repo", []byte(repo), 0644); err != nil {
+		return fmt.Errorf("failed to write CrowdSec repo file: %w", err)
+	}
+
+	// Install CrowdSec.
+	if output, err := execCommand("dnf", "install", "-y", "crowdsec").CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to install CrowdSec: %v - %s", err, string(output))
 	}
 
