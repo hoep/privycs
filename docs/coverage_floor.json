@@ -1,16 +1,16 @@
 {
   "_meta": {
-    "version": "1.1",
     "created": "2026-06-24",
+    "enforcement": "scripts/check_coverage_floor.sh; CI fails if measured < floor",
+    "note": "Floors = measured minus 1pp; vpn/wireguard recalibrated to CI coverage (env-only paths skip on the runner); node_modules excluded.",
+    "package_count": 39,
     "plan": "docs/test_coverage_plan.md",
     "regenerated_from": "ultracode organic rounds r1-r3 (2026-07-03): deterministic gateway/agent coverage + netutil/pgutil; env-dependent floors left at CI calibration",
-    "note": "Floors = measured minus 1pp; vpn/wireguard recalibrated to CI coverage (env-only paths skip on the runner); node_modules excluded.",
-    "enforcement": "scripts/check_coverage_floor.sh; CI fails if measured < floor",
     "total_baseline_pct": 27.3,
-    "package_count": 39
+    "version": "1.1"
   },
   "packages": {
-    "github.com/hoep/privycs/cmd/agent": 18.5,
+    "github.com/hoep/privycs/cmd/agent": 40.0,
     "github.com/hoep/privycs/cmd/agent/infrastructure/openvpn": 70.0,
     "github.com/hoep/privycs/cmd/agent/infrastructure/timeseries": 79.0,
     "github.com/hoep/privycs/cmd/agent/infrastructure/vpn": 60.0,
@@ -27,6 +27,8 @@
     "github.com/hoep/privycs/internal/dataretention/domain/repositories": 99.0,
     "github.com/hoep/privycs/internal/dataretention/infrastructure/persistence": 90.0,
     "github.com/hoep/privycs/internal/dataretention/interfaces/http": 88.0,
+    "github.com/hoep/privycs/internal/gateway/netutil": 95.0,
+    "github.com/hoep/privycs/internal/gateway/pgutil": 88.0,
     "github.com/hoep/privycs/internal/gateway/repository": 89.0,
     "github.com/hoep/privycs/internal/gateway/services": 93.7,
     "github.com/hoep/privycs/internal/overlay-service/application/services": 85.0,
@@ -48,8 +50,6 @@
     "github.com/hoep/privycs/pkg/logger": 90.0,
     "github.com/hoep/privycs/pkg/security": 87.1,
     "github.com/hoep/privycs/pkg/testutil": 77.4,
-    "github.com/hoep/privycs/tools/agent_smoketest": 0.0,
-    "github.com/hoep/privycs/internal/gateway/netutil": 95.0,
-    "github.com/hoep/privycs/internal/gateway/pgutil": 88.0
+    "github.com/hoep/privycs/tools/agent_smoketest": 0.0
   }
 }
