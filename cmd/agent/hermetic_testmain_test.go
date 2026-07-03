@@ -35,6 +35,12 @@ import (
 // make that one re-exec fail fast so start() returns immediately and the
 // latency goroutines are promptly joinable. Real system commands are untouched.
 func TestMain(m *testing.M) {
+	// A full WebSocketAgent constructed in a unit test must not spawn its
+	// long-lived overlay-startup / health-recovery goroutines: they block on a
+	// 60s config-sync wait and a 2-min sleep, then read the shared exec vars,
+	// leaking readers that race the DI-based var-swap tests.
+	startAgentBackgroundLoops = false
+
 	realRun := runCommand
 	runCommand = func(name string, args ...string) (string, error) {
 		if strings.Contains(name+" "+strings.Join(args, " "), "netns list") {

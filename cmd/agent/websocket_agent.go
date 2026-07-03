@@ -9,6 +9,13 @@ import (
 )
 
 // NewWebSocketAgent creates a new WebSocket agent
+// startAgentBackgroundLoops gates the long-lived background goroutines that
+// NewWebSocketAgent spawns (overlay startup + delayed health recovery). It is
+// always true in production; the hermetic unit-test TestMain sets it false so
+// constructing an agent to exercise synchronous methods does not leak
+// global-reading goroutines that race the DI-based var-swap tests.
+var startAgentBackgroundLoops = true
+
 func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 	agent := &WebSocketAgent{
 		config:         config,
@@ -80,6 +87,14 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 
 	// Run overlay startup sequences (restore autostart namespaces)
 	go func() {
+		// Unit tests construct a WebSocketAgent to exercise synchronous methods
+		// and must not spawn these long-lived, global-reading background loops
+		// (they block on a 60s config-sync wait and then read the shared exec
+		// primitive vars, racing the DI-based var-swap tests). The hermetic
+		// TestMain sets startAgentBackgroundLoops=false; production leaves it true.
+		if !startAgentBackgroundLoops {
+			return
+		}
 		// WireGuard overlay startup
 		if err := agent.overlayStartup.RunStartupSequence(agent.ctx); err != nil {
 			logger.Error("WireGuard overlay startup sequence failed: %v", err)
@@ -124,6 +139,12 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 
 	// Start health recovery services after initial delay (allows startup to complete)
 	go func() {
+		// Skipped under the hermetic unit-test TestMain (see startAgentBackgroundLoops):
+		// this goroutine sleeps 2 minutes then Start()s several collectors/reporters
+		// that read the shared exec vars, leaking readers into the test suite.
+		if !startAgentBackgroundLoops {
+			return
+		}
 		// Wait 2 minutes before starting health recovery
 		// This gives the startup sequence time to activate namespaces
 		time.Sleep(2 * time.Minute)
