@@ -70,5 +70,17 @@ export default defineConfig({
   },
   css: {
     devSourcemap: false
+  },
+  test: {
+    // Run the spec suite in a single forked process. Vitest's default
+    // multi-fork pool intermittently crashes in CI with "Worker forks emitted
+    // error / Worker exited unexpectedly", which flakes the required Frontend
+    // Build job (an unhandled worker crash, not a real test failure). A single
+    // fork is deterministic and the logic-layer suite is small, so the
+    // wall-clock cost is negligible.
+    pool: 'forks',
+    poolOptions: {
+      forks: { singleFork: true }
+    }
   }
 })
