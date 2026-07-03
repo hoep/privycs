@@ -853,7 +853,7 @@ var runCommand = func(name string, args ...string) (string, error) {
 	return string(output), err
 }
 
-var runCommandContext = func(ctx context.Context, name string, args ...string) *exec.Cmd {
+var runCommandContext = func(ctx context.Context, name string, args ...string) *exec.Cmd { //nolint:gocritic // DI seam: must stay a func literal so tests can swap it; unlambda's exec.CommandContext reference would also drop the #nosec below
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	return exec.CommandContext(ctx, name, args...)
 }

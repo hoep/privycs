@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"os"
@@ -263,28 +264,20 @@ func (m *IPSecNamespaceManager) ExecInNamespaceWithTimeout(exitName string, cmdA
 	// Build ip netns exec command
 	fullArgs := append([]string{"netns", "exec", namespace}, cmdArgs...)
 
+	// Enforce the timeout via context so os/exec owns the process lifecycle and
+	// kills it on deadline. This avoids the data race the previous manual
+	// goroutine+time.After pattern had: the timeout branch read cmd.Process
+	// while the worker goroutine was still writing it inside cmd.Start().
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
 	// #nosec G204 -- validated below
-	cmd := exec.Command("ip", fullArgs...)
-
-	// Use timeout
-	done := make(chan error, 1)
-	var output []byte
-	var cmdErr error
-
-	go func() {
-		output, cmdErr = cmd.CombinedOutput()
-		done <- cmdErr
-	}()
-
-	select {
-	case <-time.After(timeout):
-		if cmd.Process != nil {
-			_ = cmd.Process.Kill()
-		}
+	cmd := exec.CommandContext(ctx, "ip", fullArgs...)
+	output, err := cmd.CombinedOutput()
+	if ctx.Err() == context.DeadlineExceeded {
 		return nil, fmt.Errorf("command timed out after %v", timeout)
-	case err := <-done:
-		return output, err
 	}
+	return output, err
 }
 
 // ============================================================================

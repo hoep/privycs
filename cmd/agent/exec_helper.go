@@ -80,7 +80,7 @@ var execCommandContext = func(ctx context.Context, name string, args ...string) 
 
 // execCommandWithoutSudo is for rare cases where sudo should NOT be used.
 // Use this ONLY when you explicitly need to run without elevated privileges.
-var execCommandWithoutSudo = func(name string, args ...string) *exec.Cmd {
+var execCommandWithoutSudo = func(name string, args ...string) *exec.Cmd { //nolint:gocritic // DI seam: must stay a func literal so tests can swap it; unlambda's exec.Command reference would also drop the #nosec below
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	return exec.Command(name, args...)
 }

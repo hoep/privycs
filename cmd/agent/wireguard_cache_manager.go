@@ -526,6 +526,19 @@ collectLoop:
 		}
 	}
 
+	// Do not let ping goroutines outlive this call. On the soft timeout above we
+	// stop collecting NEW results, but the goroutines are still running and read
+	// the shared exec/file primitive vars (via the ns-checker / fallback exec
+	// path). Leaking them races with anything that swaps those vars (the
+	// DI-based unit tests) and, in production, would pile up subprocesses every
+	// collection interval. resultChan is buffered to len(jobs), so any late send
+	// never blocks; each check is independently time-bounded, so this join is
+	// bounded. A hard cap guards against a pathologically stuck check.
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+	}
+
 	return results
 }
 

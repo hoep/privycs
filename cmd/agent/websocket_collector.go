@@ -18,10 +18,11 @@ type WSMetricsCollector struct {
 	collectTicker *time.Ticker         // System + Network metrics ticker (sends system message)
 	vpnTicker     *time.Ticker         // VPN metrics ticker (sends VPN message, separate interval)
 	stopCh        chan bool
-	vpnStopCh     chan bool  // Separate stop channel for VPN ticker
-	stopped       bool       // Track if collector has been stopped to prevent double-close panic
-	started       bool       // Track if Start ran, so a second Start() is a safe no-op
-	mu            sync.Mutex // Guards started/stopped against concurrent Start/Stop
+	vpnStopCh     chan bool      // Separate stop channel for VPN ticker
+	stopped       bool           // Track if collector has been stopped to prevent double-close panic
+	started       bool           // Track if Start ran, so a second Start() is a safe no-op
+	mu            sync.Mutex     // Guards started/stopped against concurrent Start/Stop
+	wg            sync.WaitGroup // Tracks the collection goroutines so Stop() can drain them
 	// Cached WireGuard data to avoid multiple wg show calls
 	cachedWgData *WireGuardData
 	lastWgUpdate time.Time
@@ -67,7 +68,9 @@ func (c *WSMetricsCollector) Start() {
 	c.collectTicker = systemTicker
 	logger.Info("System metrics collection interval: %v", systemInterval)
 
+	c.wg.Add(1)
 	go func() {
+		defer c.wg.Done()
 		// CRITICAL FIX: Send initial metrics IMMEDIATELY on startup
 		// Don't wait for first ticker interval to avoid 30+ second delay in frontend
 		c.collectAndSendSystemMetrics()
@@ -92,7 +95,9 @@ func (c *WSMetricsCollector) Start() {
 	c.vpnTicker = vpnTicker
 	logger.Info("VPN metrics collection interval: %v (offset: 500ms)", vpnInterval)
 
+	c.wg.Add(1)
 	go func() {
+		defer c.wg.Done()
 		defer func() {
 			if r := recover(); r != nil {
 				logger.Error("VPN metrics goroutine PANIC: %v", r)
@@ -139,6 +144,24 @@ func (c *WSMetricsCollector) Stop() {
 	close(c.vpnStopCh)
 	if c.vpnTicker != nil {
 		c.vpnTicker.Stop()
+	}
+
+	// Best-effort drain of the collection goroutines before returning. This is
+	// bounded: an in-flight collectAndSend* may be parked on a channel send to
+	// the WebSocket agent (e.g. in a unit test whose agent does not drain), and
+	// waiting unconditionally would hang Stop() forever. The bounded wait is
+	// enough to let the startup exec/file-primitive reads complete, so a later
+	// caller that swaps those vars (the DI-based unit tests) does not race with
+	// this collector. After the bound, any surviving goroutine is parked on a
+	// send -- past its var reads -- so it no longer touches the swappable vars.
+	drained := make(chan struct{})
+	go func() {
+		c.wg.Wait()
+		close(drained)
+	}()
+	select {
+	case <-drained:
+	case <-time.After(2 * time.Second):
 	}
 }
 

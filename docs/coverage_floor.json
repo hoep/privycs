@@ -10,7 +10,7 @@
     "version": "1.1"
   },
   "packages": {
-    "github.com/hoep/privycs/cmd/agent": 40.0,
+    "github.com/hoep/privycs/cmd/agent": 45.0,
     "github.com/hoep/privycs/cmd/agent/infrastructure/openvpn": 70.0,
     "github.com/hoep/privycs/cmd/agent/infrastructure/timeseries": 79.0,
     "github.com/hoep/privycs/cmd/agent/infrastructure/vpn": 60.0,
