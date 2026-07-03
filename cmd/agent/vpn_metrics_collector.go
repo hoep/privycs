@@ -844,14 +844,16 @@ func parseBytes(str string) int64 {
 	return int64(value * float64(multiplier))
 }
 
-// Helper functions for command execution
-func runCommand(name string, args ...string) (string, error) {
+// Helper functions for command execution. Package-level vars (not plain funcs)
+// so tests can swap them to return canned output without touching call sites;
+// the default values preserve runtime behavior.
+var runCommand = func(name string, args ...string) (string, error) {
 	cmd := execCommand(name, args...)
 	output, err := cmd.Output()
 	return string(output), err
 }
 
-func runCommandContext(ctx context.Context, name string, args ...string) *exec.Cmd {
+var runCommandContext = func(ctx context.Context, name string, args ...string) *exec.Cmd {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	return exec.CommandContext(ctx, name, args...)
 }

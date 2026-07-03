@@ -38,7 +38,12 @@ import (
 //	cmd := execCommand("ip", "addr", "show")  // becomes: sudo ip addr show
 //	cmd := execCommand("wg", "show")          // becomes: sudo wg show
 //	cmd := execCommand("swanctl", "--load-all") // becomes: sudo swanctl --load-all
-func execCommand(name string, args ...string) *exec.Cmd {
+//
+// execCommand is a package-level var (not a plain func) so tests can swap it
+// (e.g. to return a Cmd that runs a TestHelperProcess) to exercise the ~1200
+// call sites that shell out, without touching any call site. The default value
+// is the real sudo-aware implementation, so runtime behavior is unchanged.
+var execCommand = func(name string, args ...string) *exec.Cmd {
 	// The agent may run as root OR as any sudo-capable user. When already root,
 	// run the command directly -- wrapping it in sudo is unnecessary and can
 	// inject sudo's own stderr (e.g. "unable to resolve host <name>") into
@@ -60,7 +65,7 @@ func execCommand(name string, args ...string) *exec.Cmd {
 //
 //	cmd := execCommandContext(ctx, "ping", "-c", "1", host)  // becomes: sudo ping -c 1 host
 //	cmd := execCommandContext(ctx, "wg", "show", "interfaces") // becomes: sudo wg show interfaces
-func execCommandContext(ctx context.Context, name string, args ...string) *exec.Cmd {
+var execCommandContext = func(ctx context.Context, name string, args ...string) *exec.Cmd {
 	// See execCommand: skip the sudo wrapper when already root so sudo's stderr
 	// cannot pollute command output, and so the agent works as root or any
 	// sudo-capable user (not only as the privycs user).
@@ -75,7 +80,7 @@ func execCommandContext(ctx context.Context, name string, args ...string) *exec.
 
 // execCommandWithoutSudo is for rare cases where sudo should NOT be used.
 // Use this ONLY when you explicitly need to run without elevated privileges.
-func execCommandWithoutSudo(name string, args ...string) *exec.Cmd {
+var execCommandWithoutSudo = func(name string, args ...string) *exec.Cmd {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	return exec.Command(name, args...)
 }
@@ -92,7 +97,7 @@ func execCommandWithoutSudo(name string, args ...string) *exec.Cmd {
 //
 //	err := writeFileWithSudo("/etc/swanctl/x509ca/ca.pem", certData, 0644)
 //	err := writeFileWithSudo("/etc/swanctl/private/key.pem", keyData, 0600)
-func writeFileWithSudo(path string, data []byte, perm os.FileMode) error {
+var writeFileWithSudo = func(path string, data []byte, perm os.FileMode) error {
 	// Write to temp file with unpredictable name (prevents TOCTOU symlink attacks)
 	tmpFileHandle, err := os.CreateTemp("", "privycs-sudo-*.tmp")
 	if err != nil {
@@ -128,7 +133,7 @@ func writeFileWithSudo(path string, data []byte, perm os.FileMode) error {
 // Usage:
 //
 //	data, err := readFileWithSudo("/etc/swanctl/private/key.pem")
-func readFileWithSudo(path string) ([]byte, error) {
+var readFileWithSudo = func(path string) ([]byte, error) {
 	cmd := execCommand("cat", path)
 	output, err := cmd.Output()
 	if err != nil {
@@ -143,7 +148,7 @@ func readFileWithSudo(path string) ([]byte, error) {
 //
 //	err := mkdirWithSudo("/etc/swanctl/x509ca", 0755)
 //	err := mkdirWithSudo("/etc/swanctl/private", 0700)
-func mkdirWithSudo(path string, perm os.FileMode) error {
+var mkdirWithSudo = func(path string, perm os.FileMode) error {
 	cmd := execCommand("mkdir", "-p", path)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("sudo mkdir -p %s failed: %v - %s", path, err, string(output))
@@ -159,7 +164,7 @@ func mkdirWithSudo(path string, perm os.FileMode) error {
 
 // appendFileWithSudo appends data to a file using sudo tee -a.
 // This avoids shell injection by passing the path as an argument (not interpolated in a shell string).
-func appendFileWithSudo(path string, data []byte) error {
+var appendFileWithSudo = func(path string, data []byte) error {
 	cmd := execCommand("tee", "-a", path)
 	cmd.Stdin = strings.NewReader(string(data))
 	// Discard stdout (tee echoes input to stdout)
