@@ -55,8 +55,31 @@ GOSEC_BIN="$(command -v gosec || echo "$GOBIN_DIR/gosec")"
 # Same -no-fail + parse-Issues pattern as CI's security-gate job.
 # gosec exits 1 on parser warnings even when Issues=0; we want a
 # clean pass when there are no real H+M findings.
+# Scope gosec to the packages this push actually touches (commits ahead of
+# origin/main + any working-tree/untracked Go changes). The full-module gosec
+# scan still runs in GitHub CI (.github/workflows/ci.yml security job); scoping
+# the *pre-push* copy keeps the local gate fast as the codebase grows. Falls
+# back to the whole module when the diff base is unavailable or nothing Go
+# changed (so a first push / detached state is still fully scanned).
+GOSEC_TARGETS="./..."
+if git rev-parse --verify -q origin/main >/dev/null 2>&1; then
+  changed_dirs="$(
+    {
+      git diff --name-only origin/main...HEAD -- '*.go' 2>/dev/null
+      git diff --name-only HEAD -- '*.go' 2>/dev/null
+      git ls-files --others --exclude-standard -- '*.go' 2>/dev/null
+    } | xargs -r -n1 dirname 2>/dev/null | sort -u | sed 's#^#./#;s#^\./\.$#.#'
+  )"
+  if [ -n "$changed_dirs" ]; then
+    # shellcheck disable=SC2086
+    set -- $changed_dirs
+    GOSEC_TARGETS="$*"
+    echo "[ci-hard-gate]   gosec scope: $# changed package(s) (full scan runs in CI)"
+  fi
+fi
 gosec_out="$(mktemp)"
-"$GOSEC_BIN" -severity=medium -confidence=medium -no-fail ./... > "$gosec_out" 2>&1 || true
+# shellcheck disable=SC2086
+"$GOSEC_BIN" -severity=medium -confidence=medium -no-fail $GOSEC_TARGETS > "$gosec_out" 2>&1 || true
 # Strip ANSI color codes before parsing (gosec adds them around the count).
 issues=$(sed -r 's/\x1B\[[0-9;]*[a-zA-Z]//g' "$gosec_out" 2>/dev/null \
   | grep -E '^[[:space:]]*Issues[[:space:]]*:[[:space:]]*[0-9]+' \
