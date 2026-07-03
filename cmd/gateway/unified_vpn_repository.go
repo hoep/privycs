@@ -41,7 +41,7 @@ func (r *UnifiedVPNRepository) ListInterfaces(ctx context.Context, filter Unifie
 	// "wireguard" in the same DB row).
 	baseQuery := `
 		SELECT protocol, id, agent_id, interface_name, interface_type,
-		       interface_role, interface_mode, listen_port, network_address,
+		       interface_role, interface_mode, COALESCE(listen_port, 0) AS listen_port, network_address,
 		       server_network, dns_servers, mtu, has_private_key, public_key,
 		       status, overlay_provider_interface_id, overlay_routing_policy,
 		       autostart, connection_count, connected_count, created_at, updated_at,
@@ -176,7 +176,7 @@ func (r *UnifiedVPNRepository) ListInterfaces(ctx context.Context, filter Unifie
 func (r *UnifiedVPNRepository) GetInterface(ctx context.Context, protocol string, id int) (*UnifiedVPNInterface, error) {
 	query := `
 		SELECT protocol, id, agent_id, interface_name, interface_type,
-		       interface_role, interface_mode, listen_port, network_address,
+		       interface_role, interface_mode, COALESCE(listen_port, 0) AS listen_port, network_address,
 		       server_network, dns_servers, mtu, has_private_key, public_key,
 		       status, overlay_provider_interface_id, overlay_routing_policy,
 		       autostart, connection_count, connected_count, created_at, updated_at,
