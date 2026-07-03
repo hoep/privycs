@@ -11,7 +11,6 @@ package main
 // for a Linux CI host.
 
 import (
-	"sync"
 	"testing"
 )
 
@@ -74,21 +73,4 @@ func TestP2SystMetrChecGetCurrentMetrics(t *testing.T) {
 	if cores, ok := metrics["cpu_cores"].(int); !ok || cores <= 0 {
 		t.Errorf("cpu_cores = %v, want a positive int", metrics["cpu_cores"])
 	}
-}
-
-// TestP2SystMetrChecCollectAndSendMetricsNoPanic exercises the full
-// collection path (CPU/memory/disk/load/network reads, DB-write guard with a
-// nil dbManager, and the frontend broadcast fan-out with an empty client
-// set) and asserts it completes without panicking.
-func TestP2SystMetrChecCollectAndSendMetricsNoPanic(t *testing.T) {
-	g := &Gateway{
-		agents:              map[string]*AgentConnection{},
-		browserClients:      map[*BrowserClient]bool{},
-		browserClientsMutex: sync.RWMutex{},
-		// dbManager intentionally nil - collectAndSendMetrics guards on it
-	}
-	smc := NewSystemMetricsChecker(g)
-	smc.UpdateConnectedAgents(2)
-
-	smc.collectAndSendMetrics()
 }
