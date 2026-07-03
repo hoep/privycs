@@ -983,6 +983,36 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
     return `${r} ${g} ${b}`
   }
 
+  // Resolve a theme colour to an "r g b" triplet for Tailwind's
+  // rgba(var(--color-*) / <alpha>) tokens. A hex value passes through hexToRgb;
+  // an rgb()/rgba() value is flattened over the given background hex so a
+  // translucent theme colour (e.g. a "rgba(255,255,255,.08)" hairline border)
+  // becomes a solid equivalent. This is required so switching to a theme whose
+  // border is defined as rgba still UPDATES --color-border (previously such
+  // values were skipped, leaving border-border stuck at the prior theme's
+  // colour -- i.e. light borders lingering after a light->dark switch).
+  function resolveColorRgb(value, bgHex) {
+    if (typeof value !== 'string') return null
+    const v = value.trim()
+    if (v.startsWith('rgb')) {
+      const m = v.match(/rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)(?:[\s,/]+([\d.]+))?/i)
+      if (!m) return null
+      let r = Number(m[1]), g = Number(m[2]), b = Number(m[3])
+      const a = m[4] !== undefined ? Number(m[4]) : 1
+      const bh = (bgHex || '').replace(/^#/, '')
+      if (a < 1 && /^[0-9a-f]{6}$/i.test(bh)) {
+        const br = parseInt(bh.slice(0, 2), 16)
+        const bg = parseInt(bh.slice(2, 4), 16)
+        const bb = parseInt(bh.slice(4, 6), 16)
+        r = Math.round(a * r + (1 - a) * br)
+        g = Math.round(a * g + (1 - a) * bg)
+        b = Math.round(a * b + (1 - a) * bb)
+      }
+      return `${r} ${g} ${b}`
+    }
+    return hexToRgb(v)
+  }
+
   // Apply theme colors to CSS variables
   function applyUIColors() {
     if (typeof document === 'undefined') return
@@ -1018,10 +1048,11 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
     }
 
     Object.entries(tailwindMappings).forEach(([cssVar, hexValue]) => {
-      if (hexValue && !hexValue.startsWith('rgba')) {
-        const rgbValue = hexToRgb(hexValue)
-        root.style.setProperty(cssVar, rgbValue)
-      }
+      // Resolve every mapping (including translucent rgba values, flattened over
+      // the card background) so the property is ALWAYS refreshed on a theme
+      // switch and never left stale from the previous theme.
+      const rgbValue = resolveColorRgb(hexValue, colors.card)
+      if (rgbValue) root.style.setProperty(cssVar, rgbValue)
     })
 
     // Text color defaults for themes that don't define them (user-created themes)
