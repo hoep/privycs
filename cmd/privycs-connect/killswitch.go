@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os/exec"
 	"runtime"
 	"sync"
 )
@@ -136,16 +135,16 @@ func (k *KillSwitch) applyLinux() {
 
 	for _, rule := range rules {
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		_ = exec.Command("iptables", rule...).Run()
+		_ = execCommand("iptables", rule...).Run()
 	}
 }
 
 func (k *KillSwitch) removeLinux() {
 	// Remove jump rule
-	_ = exec.Command("iptables", "-D", "OUTPUT", "-j", "PRIVYCS_KS").Run()
+	_ = execCommand("iptables", "-D", "OUTPUT", "-j", "PRIVYCS_KS").Run()
 	// Flush and delete chain
-	_ = exec.Command("iptables", "-F", "PRIVYCS_KS").Run()
-	_ = exec.Command("iptables", "-X", "PRIVYCS_KS").Run()
+	_ = execCommand("iptables", "-F", "PRIVYCS_KS").Run()
+	_ = execCommand("iptables", "-X", "PRIVYCS_KS").Run()
 }
 
 // ============================================================================
@@ -170,12 +169,12 @@ pass out on en0 proto udp from any to any port 67:68
 	}
 
 	// Load anchor
-	_ = exec.Command("pfctl", "-a", "privycs-killswitch", "-f", anchorPath).Run()
-	_ = exec.Command("pfctl", "-e").Run()
+	_ = execCommand("pfctl", "-a", "privycs-killswitch", "-f", anchorPath).Run()
+	_ = execCommand("pfctl", "-e").Run()
 }
 
 func (k *KillSwitch) removeMacOS() {
-	_ = exec.Command("pfctl", "-a", "privycs-killswitch", "-F", "all").Run()
+	_ = execCommand("pfctl", "-a", "privycs-killswitch", "-F", "all").Run()
 }
 
 // ============================================================================
@@ -194,11 +193,11 @@ New-NetFirewallRule -DisplayName "Privycs Kill Switch - Allow DHCP" -Direction O
 `, k.vpnIface)
 
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	_ = exec.Command("powershell", "-Command", ps).Run()
+	_ = execCommand("powershell", "-Command", ps).Run()
 }
 
 func (k *KillSwitch) removeWindows() {
-	_ = exec.Command("powershell", "-Command",
+	_ = execCommand("powershell", "-Command",
 		`Remove-NetFirewallRule -Group "PrivycsKS" -ErrorAction SilentlyContinue`).Run()
 }
 

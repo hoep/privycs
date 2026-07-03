@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"runtime"
 
 	"github.com/hoep/privycs/internal/version"
@@ -11,7 +10,7 @@ import (
 // execSimple runs a command and returns stdout, stderr, error
 func execSimple(name string, args ...string) (string, string, error) {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command(name, args...)
+	cmd := execCommand(name, args...)
 	out, err := cmd.CombinedOutput()
 	return string(out), "", err
 }

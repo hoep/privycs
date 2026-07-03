@@ -5,7 +5,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -28,10 +27,10 @@ func daemonServiceInstall(log *Logger) error {
 	binPath, _ = filepath.Abs(binPath)
 
 	// Remove existing task if any
-	exec.Command("schtasks", "/delete", "/tn", daemonTaskName, "/f").Run()
+	execCommand("schtasks", "/delete", "/tn", daemonTaskName, "/f").Run()
 
 	// Create scheduled task: run at system startup, highest privileges, restart on failure
-	cmd := exec.Command("schtasks", "/create",
+	cmd := execCommand("schtasks", "/create",
 		"/tn", daemonTaskName,
 		"/tr", fmt.Sprintf(`"%s" daemon`, binPath),
 		"/sc", "ONSTART",
@@ -54,9 +53,9 @@ func daemonServiceInstall(log *Logger) error {
 // daemonServiceUninstall removes the scheduled task and stops the daemon
 func daemonServiceUninstall(log *Logger) error {
 	// Kill any running daemon process
-	exec.Command("taskkill", "/f", "/im", "privycs-connect.exe").Run()
+	execCommand("taskkill", "/f", "/im", "privycs-connect.exe").Run()
 
-	cmd := exec.Command("schtasks", "/delete", "/tn", daemonTaskName, "/f")
+	cmd := execCommand("schtasks", "/delete", "/tn", daemonTaskName, "/f")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("schtasks delete failed: %s: %w", strings.TrimSpace(string(out)), err)
@@ -68,7 +67,7 @@ func daemonServiceUninstall(log *Logger) error {
 
 // daemonServiceStart runs the scheduled task (starts the daemon)
 func daemonServiceStart(log *Logger) error {
-	cmd := exec.Command("schtasks", "/run", "/tn", daemonTaskName)
+	cmd := execCommand("schtasks", "/run", "/tn", daemonTaskName)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("schtasks run failed: %s: %w", strings.TrimSpace(string(out)), err)
@@ -79,14 +78,14 @@ func daemonServiceStart(log *Logger) error {
 
 // daemonServiceStop stops the daemon process
 func daemonServiceStop(log *Logger) error {
-	exec.Command("taskkill", "/f", "/im", "privycs-connect.exe").Run()
+	execCommand("taskkill", "/f", "/im", "privycs-connect.exe").Run()
 	log.Info("Daemon process stopped")
 	return nil
 }
 
 // daemonServiceStatus checks if the daemon process is running
 func daemonServiceStatus(log *Logger) bool {
-	cmd := exec.Command("tasklist", "/fi", "imagename eq privycs-connect.exe", "/fo", "csv", "/nh")
+	cmd := execCommand("tasklist", "/fi", "imagename eq privycs-connect.exe", "/fo", "csv", "/nh")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return false

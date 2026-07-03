@@ -60,7 +60,7 @@ func serviceInstall(log *Logger) error {
 	}
 
 	// Reload systemd
-	cmd := exec.Command("systemctl", "daemon-reload")
+	cmd := execCommand("systemctl", "daemon-reload")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("systemctl daemon-reload failed: %s", strings.TrimSpace(string(out)))
 	}
@@ -77,14 +77,14 @@ func serviceUninstall(log *Logger) error {
 	}
 
 	// Stop and disable first
-	_ = exec.Command("systemctl", "stop", serviceUnitName).Run()
-	_ = exec.Command("systemctl", "disable", serviceUnitName).Run()
+	_ = execCommand("systemctl", "stop", serviceUnitName).Run()
+	_ = execCommand("systemctl", "disable", serviceUnitName).Run()
 
 	if err := os.Remove(serviceUnitPath); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("failed to remove service file: %w", err)
 	}
 
-	_ = exec.Command("systemctl", "daemon-reload").Run()
+	_ = execCommand("systemctl", "daemon-reload").Run()
 
 	log.Info("Service removed")
 	return nil
@@ -100,7 +100,7 @@ func serviceEnable(log *Logger) error {
 		return fmt.Errorf("service not installed. Run 'sudo privycs-connect service install' first")
 	}
 
-	cmd := exec.Command("systemctl", "enable", serviceUnitName)
+	cmd := execCommand("systemctl", "enable", serviceUnitName)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("systemctl enable failed: %s", strings.TrimSpace(string(out)))
 	}
@@ -115,7 +115,7 @@ func serviceDisable(log *Logger) error {
 		return fmt.Errorf("root/sudo privileges required")
 	}
 
-	cmd := exec.Command("systemctl", "disable", serviceUnitName)
+	cmd := execCommand("systemctl", "disable", serviceUnitName)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("systemctl disable failed: %s", strings.TrimSpace(string(out)))
 	}
@@ -134,7 +134,7 @@ func serviceStart(log *Logger) error {
 		return fmt.Errorf("service not installed. Run 'sudo privycs-connect service install' first")
 	}
 
-	cmd := exec.Command("systemctl", "start", serviceUnitName)
+	cmd := execCommand("systemctl", "start", serviceUnitName)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("systemctl start failed: %s", strings.TrimSpace(string(out)))
 	}
@@ -149,7 +149,7 @@ func serviceStop(log *Logger) error {
 		return fmt.Errorf("root/sudo privileges required")
 	}
 
-	cmd := exec.Command("systemctl", "stop", serviceUnitName)
+	cmd := execCommand("systemctl", "stop", serviceUnitName)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("systemctl stop failed: %s", strings.TrimSpace(string(out)))
 	}
@@ -166,7 +166,7 @@ func serviceStatus(log *Logger) {
 		return
 	}
 
-	cmd := exec.Command("systemctl", "status", serviceUnitName, "--no-pager")
+	cmd := execCommand("systemctl", "status", serviceUnitName, "--no-pager")
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	_ = cmd.Run() // Ignore exit code (systemctl status returns non-zero when stopped)
@@ -188,7 +188,7 @@ func ensureResolvconf(log *Logger) {
 	// Try to install automatically
 	if _, err := exec.LookPath("apt-get"); err == nil {
 		log.Info("Installing openresolv via apt...")
-		cmd := exec.Command("apt-get", "install", "-y", "-qq", "openresolv")
+		cmd := execCommand("apt-get", "install", "-y", "-qq", "openresolv")
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		if err := cmd.Run(); err != nil {
@@ -200,7 +200,7 @@ func ensureResolvconf(log *Logger) {
 
 	if _, err := exec.LookPath("dnf"); err == nil {
 		log.Info("Installing systemd-resolved via dnf...")
-		cmd := exec.Command("dnf", "install", "-y", "-q", "systemd-resolved")
+		cmd := execCommand("dnf", "install", "-y", "-q", "systemd-resolved")
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		if err := cmd.Run(); err != nil {
@@ -211,7 +211,7 @@ func ensureResolvconf(log *Logger) {
 
 	if _, err := exec.LookPath("yum"); err == nil {
 		log.Info("Installing systemd-resolved via yum...")
-		cmd := exec.Command("yum", "install", "-y", "-q", "systemd-resolved")
+		cmd := execCommand("yum", "install", "-y", "-q", "systemd-resolved")
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		if err := cmd.Run(); err != nil {
@@ -222,7 +222,7 @@ func ensureResolvconf(log *Logger) {
 
 	if _, err := exec.LookPath("pacman"); err == nil {
 		log.Info("Installing openresolv via pacman...")
-		cmd := exec.Command("pacman", "-S", "--noconfirm", "openresolv")
+		cmd := execCommand("pacman", "-S", "--noconfirm", "openresolv")
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		if err := cmd.Run(); err != nil {

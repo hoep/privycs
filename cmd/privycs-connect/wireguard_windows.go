@@ -23,7 +23,7 @@ func WireGuardUp(confPath, interfaceName string, log *Logger) error {
 
 	log.Info("Installing WireGuard tunnel service: %s", interfaceName)
 
-	cmd := exec.Command(wgExe, "/installtunnelservice", confPath)
+	cmd := execCommand(wgExe, "/installtunnelservice", confPath)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
@@ -47,7 +47,7 @@ func WireGuardDown(confPath, interfaceName string, log *Logger) error {
 
 	log.Info("Removing WireGuard tunnel service: %s", interfaceName)
 
-	cmd := exec.Command(wgExe, "/uninstalltunnelservice", interfaceName)
+	cmd := execCommand(wgExe, "/uninstalltunnelservice", interfaceName)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
@@ -61,7 +61,7 @@ func WireGuardDown(confPath, interfaceName string, log *Logger) error {
 // WireGuardStatus checks the WireGuard tunnel and returns transfer stats
 func WireGuardStatus(interfaceName string) (bool, string, error) {
 	// First check if the tunnel service is running
-	scCmd := exec.Command("sc", "query", "WireGuardTunnel$"+interfaceName)
+	scCmd := execCommand("sc", "query", "WireGuardTunnel$"+interfaceName)
 	scOut, err := scCmd.CombinedOutput()
 	if err != nil || !strings.Contains(string(scOut), "RUNNING") {
 		return false, "", nil
@@ -73,7 +73,7 @@ func WireGuardStatus(interfaceName string) (bool, string, error) {
 		return true, "running (no wg.exe for stats)", nil
 	}
 
-	cmd := exec.Command(wgExe, "show", interfaceName)
+	cmd := execCommand(wgExe, "show", interfaceName)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		// wg.exe might not have access or interface name differs
@@ -122,7 +122,7 @@ func findWgExe() string {
 
 // isRoot checks if the process is running with administrator privileges.
 func isRoot() bool {
-	cmd := exec.Command("net", "session")
+	cmd := execCommand("net", "session")
 	err := cmd.Run()
 	return err == nil
 }

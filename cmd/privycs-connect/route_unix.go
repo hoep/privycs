@@ -5,7 +5,6 @@ package main
 import (
 	"bufio"
 	"net"
-	"os/exec"
 	"runtime"
 	"strings"
 )
@@ -29,7 +28,7 @@ func DetectLocalRoutes() ([]LocalRoute, error) {
 
 // detectRoutesLinux parses `ip route` output
 func detectRoutesLinux() ([]LocalRoute, error) {
-	cmd := exec.Command("ip", "route", "show")
+	cmd := execCommand("ip", "route", "show")
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, err
@@ -102,7 +101,7 @@ func parseLinuxRouteLine(line string) *LocalRoute {
 
 // detectRoutesDarwin parses `netstat -rn` output on macOS
 func detectRoutesDarwin() ([]LocalRoute, error) {
-	cmd := exec.Command("netstat", "-rn", "-f", "inet")
+	cmd := execCommand("netstat", "-rn", "-f", "inet")
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, err

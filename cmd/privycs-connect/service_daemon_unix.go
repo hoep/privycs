@@ -5,7 +5,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"runtime"
 	"strings"
 )
@@ -59,13 +58,13 @@ func daemonServiceStart(log *Logger) error {
 
 	switch runtime.GOOS {
 	case "linux":
-		cmd := exec.Command("systemctl", "start", "privycs-connect-daemon")
+		cmd := execCommand("systemctl", "start", "privycs-connect-daemon")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			return fmt.Errorf("systemctl start failed: %s", strings.TrimSpace(string(out)))
 		}
 	case "darwin":
-		cmd := exec.Command("launchctl", "load", daemonLaunchdPath)
+		cmd := execCommand("launchctl", "load", daemonLaunchdPath)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			return fmt.Errorf("launchctl load failed: %s", strings.TrimSpace(string(out)))
@@ -79,9 +78,9 @@ func daemonServiceStart(log *Logger) error {
 func daemonServiceStop(log *Logger) error {
 	switch runtime.GOOS {
 	case "linux":
-		_ = exec.Command("systemctl", "stop", "privycs-connect-daemon").Run()
+		_ = execCommand("systemctl", "stop", "privycs-connect-daemon").Run()
 	case "darwin":
-		_ = exec.Command("launchctl", "unload", daemonLaunchdPath).Run()
+		_ = execCommand("launchctl", "unload", daemonLaunchdPath).Run()
 	}
 	log.Info("Daemon service stopped")
 	return nil
@@ -91,10 +90,10 @@ func daemonServiceStop(log *Logger) error {
 func daemonServiceStatus(log *Logger) bool {
 	switch runtime.GOOS {
 	case "linux":
-		cmd := exec.Command("systemctl", "is-active", "--quiet", "privycs-connect-daemon")
+		cmd := execCommand("systemctl", "is-active", "--quiet", "privycs-connect-daemon")
 		return cmd.Run() == nil
 	case "darwin":
-		cmd := exec.Command("launchctl", "list", "com.privycs.vpn-daemon")
+		cmd := execCommand("launchctl", "list", "com.privycs.vpn-daemon")
 		return cmd.Run() == nil
 	}
 	return false
@@ -132,8 +131,8 @@ WantedBy=multi-user.target
 		return fmt.Errorf("failed to write service file: %w", err)
 	}
 
-	_ = exec.Command("systemctl", "daemon-reload").Run()
-	_ = exec.Command("systemctl", "enable", "privycs-connect-daemon").Run()
+	_ = execCommand("systemctl", "daemon-reload").Run()
+	_ = execCommand("systemctl", "enable", "privycs-connect-daemon").Run()
 
 	log.Info("Daemon service installed and enabled: %s", daemonSystemdPath)
 	log.Info("Start with: sudo systemctl start privycs-connect-daemon")
@@ -141,10 +140,10 @@ WantedBy=multi-user.target
 }
 
 func daemonUninstallLinux(log *Logger) error {
-	_ = exec.Command("systemctl", "stop", "privycs-connect-daemon").Run()
-	_ = exec.Command("systemctl", "disable", "privycs-connect-daemon").Run()
+	_ = execCommand("systemctl", "stop", "privycs-connect-daemon").Run()
+	_ = execCommand("systemctl", "disable", "privycs-connect-daemon").Run()
 	_ = os.Remove(daemonSystemdPath)
-	_ = exec.Command("systemctl", "daemon-reload").Run()
+	_ = execCommand("systemctl", "daemon-reload").Run()
 	log.Info("Daemon service removed")
 	return nil
 }
@@ -187,7 +186,7 @@ func daemonInstallMacOS(log *Logger) error {
 		return fmt.Errorf("failed to write plist: %w", err)
 	}
 
-	_ = exec.Command("launchctl", "load", daemonLaunchdPath).Run()
+	_ = execCommand("launchctl", "load", daemonLaunchdPath).Run()
 
 	log.Info("Daemon LaunchDaemon installed: %s", daemonLaunchdPath)
 	log.Info("Daemon will start automatically on boot")
@@ -195,7 +194,7 @@ func daemonInstallMacOS(log *Logger) error {
 }
 
 func daemonUninstallMacOS(log *Logger) error {
-	_ = exec.Command("launchctl", "unload", daemonLaunchdPath).Run()
+	_ = execCommand("launchctl", "unload", daemonLaunchdPath).Run()
 	_ = os.Remove(daemonLaunchdPath)
 	log.Info("Daemon LaunchDaemon removed")
 	return nil

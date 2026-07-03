@@ -23,7 +23,7 @@ func WireGuardUp(confPath, interfaceName string, log *Logger) error {
 	log.Info("Bringing up WireGuard interface %s", interfaceName)
 
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("wg-quick", "up", confPath)
+	cmd := execCommand("wg-quick", "up", confPath)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
@@ -43,7 +43,7 @@ func WireGuardDown(confPath, interfaceName string, log *Logger) error {
 	log.Info("Bringing down WireGuard interface %s", interfaceName)
 
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("wg-quick", "down", confPath)
+	cmd := execCommand("wg-quick", "down", confPath)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
@@ -58,7 +58,7 @@ func WireGuardDown(confPath, interfaceName string, log *Logger) error {
 // WireGuardStatus returns the status of the WireGuard interface
 func WireGuardStatus(interfaceName string) (bool, string, error) {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("wg", "show", interfaceName)
+	cmd := execCommand("wg", "show", interfaceName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return false, "", nil // Not running
