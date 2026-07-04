@@ -3,12 +3,12 @@ package main
 // Coverage additions for cmd/gateway/openvpn_clients_lifecycle.go (batch T12C).
 //
 // Covers:
-//   - readRedirectGatewayFromConfig: pure file-read + directive-parse helper.
-//     Exercised by redirecting the hardcoded "/etc/openvpn/server/%s.conf"
-//     prefix into a t.TempDir() fixture via a relative interfaceName computed
-//     with filepath.Rel. os.ReadFile then succeeds directly against our own
-//     fixture file, so the sudo-cat fallback (a real exec.Command) is never
-//     reached and no host path is written.
+//   - readRedirectGatewayFromConfig: file-read + directive-parse helper.
+//     Made hermetic via the PRIVYCS_OPENVPN_SERVER_DIR env seam (t.Setenv)
+//     which points the config dir at a t.TempDir() fixture instead of the
+//     real /etc/openvpn/server. (An earlier filepath.Rel trick depended on
+//     /etc/openvpn/server existing, so it passed on the OpenVPN dev host but
+//     failed on the CI runner where that dir is absent.)
 //   - HandleCreateOpenVPNClient: the "interface not found" (404) and
 //     "interface lookup DB error" (500) branches reached AFTER client-name
 //     validation passes. openvpn_clients_api_validation_test.go only drives
@@ -37,21 +37,13 @@ import (
 
 func TestT12C1ReadRedirectGatewayFromConfig_FindsDirective(t *testing.T) {
 	tmpDir := t.TempDir()
-	confBase := filepath.Join(tmpDir, "t12ovpn-iface")
+	t.Setenv("PRIVYCS_OPENVPN_SERVER_DIR", tmpDir)
 	content := "verb 3\npush \"redirect-gateway def1 bypass-dhcp\"\nkeepalive 10 60\n"
-	if err := os.WriteFile(confBase+".conf", []byte(content), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, "t12ovpn-iface.conf"), []byte(content), 0o600); err != nil {
 		t.Fatalf("write tmp conf: %v", err)
 	}
 
-	// readRedirectGatewayFromConfig hardcodes the "/etc/openvpn/server/%s.conf"
-	// prefix; a relative interfaceName computed via filepath.Rel redirects the
-	// read into our tmp fixture instead of any real host path.
-	rel, err := filepath.Rel("/etc/openvpn/server", confBase)
-	if err != nil {
-		t.Fatalf("filepath.Rel: %v", err)
-	}
-
-	got := readRedirectGatewayFromConfig(rel)
+	got := readRedirectGatewayFromConfig("t12ovpn-iface")
 	want := "redirect-gateway def1 bypass-dhcp"
 	if got != want {
 		t.Fatalf("want %q, got %q", want, got)
@@ -60,18 +52,13 @@ func TestT12C1ReadRedirectGatewayFromConfig_FindsDirective(t *testing.T) {
 
 func TestT12C1ReadRedirectGatewayFromConfig_NoDirectiveReturnsEmpty(t *testing.T) {
 	tmpDir := t.TempDir()
-	confBase := filepath.Join(tmpDir, "t12ovpn-iface-nodir")
+	t.Setenv("PRIVYCS_OPENVPN_SERVER_DIR", tmpDir)
 	content := "verb 3\nkeepalive 10 60\n"
-	if err := os.WriteFile(confBase+".conf", []byte(content), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, "t12ovpn-iface-nodir.conf"), []byte(content), 0o600); err != nil {
 		t.Fatalf("write tmp conf: %v", err)
 	}
 
-	rel, err := filepath.Rel("/etc/openvpn/server", confBase)
-	if err != nil {
-		t.Fatalf("filepath.Rel: %v", err)
-	}
-
-	got := readRedirectGatewayFromConfig(rel)
+	got := readRedirectGatewayFromConfig("t12ovpn-iface-nodir")
 	if got != "" {
 		t.Fatalf("want empty string when no push redirect-gateway line present, got %q", got)
 	}
@@ -79,16 +66,10 @@ func TestT12C1ReadRedirectGatewayFromConfig_NoDirectiveReturnsEmpty(t *testing.T
 
 func TestT12C1ReadRedirectGatewayFromConfig_MissingFileReturnsEmpty(t *testing.T) {
 	tmpDir := t.TempDir()
-	// Never written -- os.ReadFile fails; the sudo-cat fallback then also
-	// fails (no such file via sudo either), so the function returns "".
-	missingBase := filepath.Join(tmpDir, "does-not-exist")
-
-	rel, err := filepath.Rel("/etc/openvpn/server", missingBase)
-	if err != nil {
-		t.Fatalf("filepath.Rel: %v", err)
-	}
-
-	got := readRedirectGatewayFromConfig(rel)
+	t.Setenv("PRIVYCS_OPENVPN_SERVER_DIR", tmpDir)
+	// File never written -- os.ReadFile fails; the sudo-cat fallback then also
+	// fails fast (no such file), so the function returns "".
+	got := readRedirectGatewayFromConfig("does-not-exist")
 	if got != "" {
 		t.Fatalf("want empty string for missing file, got %q", got)
 	}

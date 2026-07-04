@@ -24,8 +24,19 @@ import (
 // readRedirectGatewayFromConfig reads the server config file and extracts the
 // redirect-gateway push directive. This is needed because push-reset in CCD
 // clears all server-level push directives including redirect-gateway.
+// openvpnServerConfigDir returns the directory holding per-interface OpenVPN
+// server .conf files. Default is the production path; an env override lets
+// hermetic tests point it at a temp dir (the default keeps runtime behavior
+// byte-identical). Mirrors the ipsecCertDir()/stateDir() seam pattern.
+func openvpnServerConfigDir() string {
+	if d := os.Getenv("PRIVYCS_OPENVPN_SERVER_DIR"); d != "" {
+		return d
+	}
+	return "/etc/openvpn/server"
+}
+
 func readRedirectGatewayFromConfig(interfaceName string) string {
-	confPath := fmt.Sprintf("/etc/openvpn/server/%s.conf", interfaceName)
+	confPath := fmt.Sprintf("%s/%s.conf", openvpnServerConfigDir(), interfaceName)
 	// #nosec G304 -- gateway-internal file path, not unsanitized external input
 	data, err := os.ReadFile(confPath)
 	if err != nil {
