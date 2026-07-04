@@ -1068,11 +1068,11 @@ router.beforeEach(async (to, from, next) => {
       await authStore.initAuth()
     }
 
-    // Simple session check - auth rides the httpOnly cookie; presence detected
-    // via the JS-readable csrf-token cookie (set at login), preferring store state
-    const hasToken = !!authStore.token || document.cookie.includes('csrf-token=')
-
-    if (!hasToken) {
+    // initAuth() above hydrated the user from the httpOnly auth-token cookie via
+    // /api/v1/auth/me. isAuthenticated is keyed off user.value, so this reliably
+    // distinguishes a real cookie-backed session from a logged-out visitor (a
+    // csrf-token cookie alone is set for everyone and must NOT gate access).
+    if (!authStore.isAuthenticated) {
       return next({
         name: 'Login',
         query: { redirect: to.fullPath }

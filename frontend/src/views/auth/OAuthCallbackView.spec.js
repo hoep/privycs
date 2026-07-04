@@ -7,7 +7,8 @@
  *     pending-approval panel (no redirect, no token write)
  *   - any other error query param surfaces the decoded message as an error
  *   - a missing token (no ?token, no #token) produces the "no token" error
- *   - a valid ?token writes localStorage, calls loadUserFromToken and flips
+ *   - a valid ?token sets the auth-method hint, calls loadUserFromToken (which
+ *     hydrates the user from the httpOnly cookie via /api/v1/auth/me) and flips
  *     success true; the validated redirect target is pushed after the timer
  *   - an open-redirect attempt (//evil) is rejected -> falls back to /dashboard
  *   - redirectToLogin() pushes /login
@@ -100,12 +101,15 @@ describe('OAuthCallbackView', () => {
     expect(loadSpy).not.toHaveBeenCalled()
   })
 
-  it('stores a valid token, loads the profile and flips success', async () => {
+  it('hydrates the user from the cookie via loadUserFromToken and flips success', async () => {
     const { wrapper, loadSpy } = await mountAt(
       '/oauth/callback?token=abc123&auth_method=oauth'
     )
+    // The JWT is NOT written to localStorage; the httpOnly cookie carries auth
+    // and loadUserFromToken() hydrates the user from /api/v1/auth/me.
     expect(loadSpy).toHaveBeenCalledTimes(1)
-    expect(localStorage.getItem('auth-token')).toBe('abc123')
+    expect(localStorage.getItem('auth-token')).toBeNull()
+    // auth-method is a non-credential UI hint and is still written.
     expect(localStorage.getItem('auth-method')).toBe('oauth')
     expect(wrapper.vm.success).toBe(true)
     expect(wrapper.vm.isLoading).toBe(false)

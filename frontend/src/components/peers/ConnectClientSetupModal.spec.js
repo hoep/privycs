@@ -6,7 +6,9 @@
  * Logic under test (pure computed/methods in <script setup>), asserted through
  * the RENDERED DOM (script-setup bindings are not exposed on vm):
  *   - connectCommand   assembles the multi-line privycs-connect invocation
- *   - tokenPreview     masks the auth token (first 20 + ... + last 8)
+ *                      (shows a placeholder until a token is generated)
+ *   - generateConnectToken  mints a scoped API key via POST /api/v1/auth/api-keys
+ *   - tokenPreview     masks the generated token (first 12 + … + last 6)
  *   - configContent    renders a WireGuard .conf string from configData,
  *                      including conditional DNS/MTU/PresharedKey/keepalive lines
  *   - peerFilename     used in the privycs-connect usage hint
@@ -93,27 +95,48 @@ describe('ConnectClientSetupModal', () => {
     expect(wrapper.find('pre').exists()).toBe(true)
   })
 
-  it('builds the connect command embedding token and peer id', async () => {
-    localStorage.setItem('auth-token', 'TOKENVALUE')
+  it('shows a placeholder in the connect command before a token is generated', async () => {
     const wrapper = mountModal({ id: 7, peer_name: 'box' })
     await flushPromises()
     const text = wrapper.text()
-    expect(text).toContain('-token "TOKENVALUE"')
+    expect(text).toContain('-token "<GENERATE A TOKEN FIRST>"')
     expect(text).toContain('-peer 7')
   })
 
-  it('previews "not authenticated" when no token is stored', async () => {
+  it('previews the generate-token prompt when no token is generated', async () => {
     const wrapper = mountModal()
     await flushPromises()
-    expect(wrapper.text()).toContain('not authenticated')
+    expect(wrapper.text()).toContain('Click "Generate token" to create a revocable API key')
   })
 
-  it('masks a long auth token in the preview (first 20 + ... + last 8)', async () => {
-    const token = 'abcdefghijklmnopqrstuvwxyz0123456789ZZZZ'
-    localStorage.setItem('auth-token', token)
+  it('generates a connect token via POST /api/v1/auth/api-keys and embeds it in the command', async () => {
+    const wrapper = mountModal({ id: 7, peer_name: 'box' })
+    await flushPromises()
+    apiRequest.mockResolvedValueOnce({ key: 'pvcs_abcdef1234567890' })
+    const genBtn = wrapper.findAll('button').find((b) => b.text() === 'Generate token')
+    await genBtn.trigger('click')
+    await flushPromises()
+
+    const postCall = apiRequest.mock.calls.find((c) => c[0] === '/api/v1/auth/api-keys')
+    expect(postCall).toBeTruthy()
+    expect(postCall[1].method).toBe('POST')
+    expect(postCall[1].data.scopes).toEqual(['read'])
+    expect(postCall[1].data.expires_in_days).toBe(30)
+
+    const text = wrapper.text()
+    expect(text).toContain('-token "pvcs_abcdef1234567890"')
+    expect(text).toContain('-peer 7')
+  })
+
+  it('masks a generated token in the preview (first 12 + … + last 6)', async () => {
+    const token = 'pvcs_abcdefghijklmnopqrstuvwxyz012345'
     const wrapper = mountModal()
     await flushPromises()
-    const expected = token.substring(0, 20) + '...' + token.substring(token.length - 8)
+    apiRequest.mockResolvedValueOnce({ key: token })
+    const genBtn = wrapper.findAll('button').find((b) => b.text() === 'Generate token')
+    await genBtn.trigger('click')
+    await flushPromises()
+    const expected = token.substring(0, 12) + '…' + token.substring(token.length - 6)
     expect(wrapper.text()).toContain(expected)
   })
 

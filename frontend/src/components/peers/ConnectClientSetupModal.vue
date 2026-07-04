@@ -125,13 +125,20 @@
                       </div>
                     </div>
                     <div>
-                      <label class="fl">Auth Token</label>
+                      <label class="fl">Client API Token</label>
                       <div class="flex items-center gap-1">
                         <code class="codebox flex-1 truncate" style="padding:6px 8px">{{ tokenPreview }}</code>
-                        <button @click="copyText(authToken, 'Token copied')" class="p-1 text-text-tertiary hover:text-text">
+                        <button v-if="!connectToken" @click="generateConnectToken" :disabled="generatingToken"
+                          class="btn btn-ghost btn-sm whitespace-nowrap">
+                          {{ generatingToken ? '…' : 'Generate token' }}
+                        </button>
+                        <button v-else @click="copyText(connectToken, 'Token copied')" class="p-1 text-text-tertiary hover:text-text">
                           <ClipboardDocumentIcon class="w-3.5 h-3.5" />
                         </button>
                       </div>
+                      <p v-if="connectToken" class="txt-xs text-text-tertiary mt-1">
+                        Revocable API key (scope: read, expires 30d). Shown once — copy it now.
+                      </p>
                     </div>
                   </div>
 
@@ -320,12 +327,41 @@ const tabs = [
   { id: 'config', label: 'WireGuard Config', icon: ComputerDesktopIcon }
 ]
 
-const authToken = computed(() => localStorage.getItem('auth-token') || '')
+// Client credential for the connect command. We no longer expose the admin's
+// session JWT (it can't be read from the httpOnly cookie and was over-privileged on
+// a CLI anyway). Instead the admin explicitly mints a scoped, revocable API key that
+// the privycs-connect client uses as its -token. Shown once, never persisted.
+const connectToken = ref('')
+const generatingToken = ref(false)
 const tokenPreview = computed(() => {
-  const t = authToken.value
-  if (!t) return 'not authenticated'
-  return t.substring(0, 20) + '...' + t.substring(t.length - 8)
+  const t = connectToken.value
+  if (!t) return 'Click "Generate token" to create a revocable API key'
+  return t.substring(0, 12) + '…' + t.substring(t.length - 6)
 })
+
+async function generateConnectToken() {
+  if (generatingToken.value) return
+  generatingToken.value = true
+  try {
+    const res = await apiRequest('/api/v1/auth/api-keys', {
+      method: 'POST',
+      data: {
+        name: `connect-${peerFilename.value}-${new Date().toISOString().slice(0, 10)}`,
+        scopes: ['read'],
+        expires_in_days: 30,
+      },
+    })
+    if (res?.key) {
+      connectToken.value = res.key
+    } else {
+      showToast('Token generation returned no value', 'error')
+    }
+  } catch (e) {
+    showToast('Failed to generate connect token', 'error')
+  } finally {
+    generatingToken.value = false
+  }
+}
 
 const gatewayUrl = computed(() => window.location.origin)
 
@@ -335,7 +371,8 @@ const peerFilename = computed(() => {
 })
 
 const connectCommand = computed(() => {
-  return `privycs-connect \\\n  -gateway ${gatewayUrl.value} \\\n  -token "${authToken.value}" \\\n  -peer ${props.peer.id}`
+  const tok = connectToken.value || '<GENERATE A TOKEN FIRST>'
+  return `privycs-connect \\\n  -gateway ${gatewayUrl.value} \\\n  -token "${tok}" \\\n  -peer ${props.peer.id}`
 })
 
 const latestVersion = ref('')
@@ -385,6 +422,7 @@ const configContent = computed(() => {
 // Fetch config when modal opens
 watch(() => props.isOpen, async (isOpen) => {
   if (isOpen) {
+    connectToken.value = '' // require explicit generation each open (no stale token / key sprawl)
     await fetchConfigData()
   }
 }, { immediate: true })

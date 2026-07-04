@@ -21,7 +21,11 @@ export const useAuthStore = defineStore('auth', () => {
   const router = useRouter()
 
   // Computed
-  const isAuthenticated = computed(() => !!token.value && !!user.value)
+  // Auth is proven by the httpOnly auth-token cookie plus a user hydrated from the
+  // cookie-authenticated /api/v1/auth/me probe (initAuth). token.value is only an
+  // in-session convenience and is null after a hard reload, so isAuthenticated keys
+  // off user.value alone -- the JWT is never persisted to localStorage.
+  const isAuthenticated = computed(() => !!user.value)
 
   const userRoles = computed(() => {
     if (!user.value) return []
@@ -230,10 +234,13 @@ export const useAuthStore = defineStore('auth', () => {
     const redirect = router.currentRoute.value.query.redirect as string
     // Security: only allow same-origin redirects to prevent open redirect attacks
     if (redirect && redirect.startsWith('/') && !redirect.startsWith('//')) {
-      // Store credentials then navigate to internal path
-      localStorage.setItem('auth-token', response.token)
-      if (response.refresh_token) localStorage.setItem('refresh-token', response.refresh_token)
-      if (response.user) localStorage.setItem('user', JSON.stringify(response.user))
+      // Set in-memory state then navigate to the internal path. The httpOnly
+      // auth-token cookie (already set by the login response) carries auth; nothing
+      // sensitive is written to localStorage.
+      token.value = response.token
+      refreshToken.value = response.refresh_token
+      user.value = response.user
+      isInitialized.value = true
       router.push(redirect)
       return
     }
@@ -246,24 +253,24 @@ export const useAuthStore = defineStore('auth', () => {
     // has Domain=.{base}, so anything in-scope for the cookie is in-scope
     // for the redirect. Arbitrary external redirects still rejected.
     if (redirect && isSameBaseDomainRedirect(redirect)) {
-      localStorage.setItem('auth-token', response.token)
-      if (response.refresh_token) localStorage.setItem('refresh-token', response.refresh_token)
-      if (response.user) localStorage.setItem('user', JSON.stringify(response.user))
+      // Full-page navigation to an in-scope subdomain. The auth-token cookie has
+      // Domain=.{base}, so the target loads authenticated and bootstraps its user
+      // via /api/v1/auth/me -- no token needs to cross in localStorage.
       window.location.replace(redirect)
       await new Promise(() => {})
     }
 
-    // Store tokens (triggers Vue reactivity -- only for internal redirects)
+    // Store session state in-memory only (triggers Vue reactivity). The httpOnly
+    // auth-token + refresh-token cookies set by the login response carry auth across
+    // requests and reloads; the JWT is never written to localStorage.
     token.value = response.token
     refreshToken.value = response.refresh_token
     user.value = response.user
+    isInitialized.value = true
 
-    // Save to localStorage
-    localStorage.setItem('auth-token', response.token)
-    localStorage.setItem('refresh-token', response.refresh_token)
-    localStorage.setItem('user', JSON.stringify(response.user))
-
-    // Set up automatic logout timer based on token expiration
+    // In-session proactive-logout timer based on token expiration. After a reload
+    // there is no JS token to decode, so expiry is instead caught by the API 401
+    // handler (which redirects to /login).
     if (response.token) {
       setTokenExpirationTimer(response.token)
     }
@@ -378,12 +385,10 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const response = await authService.refreshToken(refreshToken.value)
 
+      // In-memory only; the rotated auth-token + refresh-token cookies (set by the
+      // refresh response) are what actually carry auth.
       token.value = response.token
       refreshToken.value = response.refresh_token
-
-      // Update localStorage
-      localStorage.setItem('auth-token', response.token)
-      localStorage.setItem('refresh-token', response.refresh_token)
 
       // Set up new expiration timer for refreshed token
       if (response.token) {
@@ -406,7 +411,6 @@ export const useAuthStore = defineStore('auth', () => {
       // Update local user data immediately for UI responsiveness
       if (user.value) {
         user.value = { ...user.value, ...profileData }
-        localStorage.setItem('user', JSON.stringify(user.value))
       }
 
       return true
@@ -438,7 +442,9 @@ export const useAuthStore = defineStore('auth', () => {
 
   // Load user avatar from API
   async function loadUserAvatar() {
-    if (!user.value || !token.value) return
+    // Cookie-authenticated (apiRequest sends the auth-token cookie); no JS token
+    // needed, so gate on the hydrated user, not token.value (null after reload).
+    if (!user.value) return
 
     try {
       // Use standardized apiRequest for authenticated API calls
@@ -447,44 +453,31 @@ export const useAuthStore = defineStore('auth', () => {
 
       if (data.success && data.avatar && user.value) {
         user.value.avatar = data.avatar
-        localStorage.setItem('user', JSON.stringify(user.value))
       }
     } catch (error) {
       console.error('Failed to load user avatar:', error)
     }
   }
 
-  // Initialize from localStorage only - NO API CALLS
-  // Load user from token for OAuth callback
+  // Hydrate the user from the httpOnly auth-token cookie. Used by the OAuth
+  // callback after the backend (oauth_api.go) has set the auth-token cookie -- no
+  // JWT is read from JS storage. Throws when the cookie is missing/invalid.
   async function loadUserFromToken() {
-    const storedToken = localStorage.getItem('auth-token')
-    if (!storedToken) {
-      throw new Error('No token found')
+    const res = await fetch('/api/v1/auth/me', {
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    })
+    if (!res.ok) {
+      user.value = null
+      throw new Error('Not authenticated (no valid auth-token cookie)')
     }
-
-    token.value = storedToken
-
-    try {
-      // Try to get user profile from API
-      const { apiRequest } = await import('@/config/api')
-      const response = await apiRequest('/api/v1/user/profile')
-
-      if (response.success && response.profile) {
-        user.value = response.profile
-        localStorage.setItem('user', JSON.stringify(response.profile))
-
-        // Set up expiration timer for loaded token
-        setTokenExpirationTimer(storedToken)
-      } else {
-        throw new Error('Failed to load user profile')
-      }
-    } catch (error) {
-      console.error('Failed to load user from token:', error)
-      // Clear invalid token
-      localStorage.removeItem('auth-token')
-      localStorage.removeItem('user')
-      token.value = null
-      throw error
+    const data = await res.json()
+    if (data?.user) {
+      user.value = data.user
+      isInitialized.value = true
+      loadUserAvatar().catch(() => {})
+    } else {
+      throw new Error('Failed to load user')
     }
   }
 
@@ -493,37 +486,31 @@ export const useAuthStore = defineStore('auth', () => {
       return // Already initialized, don't run again
     }
 
-    const storedToken = localStorage.getItem('auth-token')
-    const storedRefreshToken = localStorage.getItem('refresh-token')
-    const storedUser = localStorage.getItem('user')
-
-
-    if (storedToken && storedUser) {
-      token.value = storedToken
-      refreshToken.value = storedRefreshToken
-
-      try {
-        user.value = JSON.parse(storedUser)
-
-        // Set up expiration timer for existing token
-        setTokenExpirationTimer(storedToken)
-
-        // Refresh avatar in background (non-blocking) — ensures avatar is current
-        // even if it was uploaded in another session or the localStorage is stale
-        loadUserAvatar().catch(() => {})
-      } catch (err) {
-        console.error('Failed to parse stored user:', err)
-        // Clear local state without API call
-        user.value = null
-        token.value = null
-        refreshToken.value = null
-        localStorage.removeItem('auth-token')
-        localStorage.removeItem('refresh-token')
-        localStorage.removeItem('user')
+    // Bootstrap the session from the httpOnly auth-token cookie: a GET to the
+    // cookie-authenticated /api/v1/auth/me rehydrates the user on a hard reload.
+    // Nothing is read from localStorage -- the JWT never lives there. A raw fetch
+    // is used (not apiRequest) so a 401 for a logged-out visitor does not trigger
+    // the global silent-logout redirect; the router guard handles redirection.
+    try {
+      const res = await fetch('/api/v1/auth/me', {
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+      })
+      if (res.ok) {
+        const data = await res.json()
+        if (data?.user) {
+          user.value = data.user
+          // Refresh avatar in the background (non-blocking).
+          loadUserAvatar().catch(() => {})
+        }
       }
+    } catch (err) {
+      // Network error or not authenticated -> leave user null; the router guard
+      // redirects unauthenticated navigations to /login.
+      user.value = null
+    } finally {
+      isInitialized.value = true
     }
-
-    isInitialized.value = true
   }
 
   // NOTE: initAuth() is called by router, not on store creation to prevent loops

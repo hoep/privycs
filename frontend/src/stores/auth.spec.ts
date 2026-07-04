@@ -149,7 +149,7 @@ describe('auth store', () => {
   })
 
   describe('login - happy path (no MFA, role-based redirect)', () => {
-    it('completes login, persists tokens and routes by role', async () => {
+    it('completes login in-memory and routes by role', async () => {
       vi.useFakeTimers()
       const token = makeJWT({ exp: Math.floor(Date.now() / 1000) + 3600 })
       ;(authService.login as any).mockResolvedValue({
@@ -161,11 +161,11 @@ describe('auth store', () => {
       })
       const store = useAuthStore()
       await store.login({ email: 'a@b.c', password: 'x' } as any)
+      // Session state lives in-memory; auth is carried by the httpOnly cookie, so
+      // nothing is written to localStorage anymore.
       expect(store.token).toBe(token)
       expect(store.user?.email).toBe('a@b.c')
       expect(store.isAuthenticated).toBe(true)
-      expect(localStorage.getItem('auth-token')).toBe(token)
-      expect(localStorage.getItem('refresh-token')).toBe('refresh-1')
       expect(routerPush).toHaveBeenCalledWith('/dashboard')
     })
   })
@@ -221,13 +221,12 @@ describe('auth store', () => {
   })
 
   describe('updateProfile', () => {
-    it('merges into the current user and persists', async () => {
+    it('merges into the current user in-memory', async () => {
       const store = useAuthStore()
       store.user = { id: '1', email: 'a@b.c', role: 'admin' } as any
       const ok = await store.updateProfile({ email: 'new@b.c' } as any)
       expect(ok).toBe(true)
       expect(store.user?.email).toBe('new@b.c')
-      expect(JSON.parse(localStorage.getItem('user') as string).email).toBe('new@b.c')
     })
 
     it('returns true even with no current user (no-op merge)', async () => {
@@ -242,105 +241,108 @@ describe('auth store', () => {
       await expect(store.refreshAccessToken()).rejects.toThrow('No refresh token available')
     })
 
-    it('updates tokens on a successful refresh', async () => {
+    it('updates tokens in-memory on a successful refresh', async () => {
       vi.useFakeTimers()
+      const token = makeJWT({ exp: Math.floor(Date.now() / 1000) + 3600 })
       const newToken = makeJWT({ exp: Math.floor(Date.now() / 1000) + 3600 })
+      ;(authService.login as any).mockResolvedValue({
+        success: true,
+        requires_mfa: false,
+        token,
+        refresh_token: 'r-old',
+        user: { id: '1', email: 'a@b.c', role: 'admin', avatar: 'x' }
+      })
       ;(authService.refreshToken as any).mockResolvedValue({ token: newToken, refresh_token: 'r-new' })
       const store = useAuthStore()
-      // refreshToken is an internal ref; hydrate it via initAuth from localStorage.
-      localStorage.setItem('auth-token', 'old')
-      localStorage.setItem('refresh-token', 'r-old')
-      localStorage.setItem('user', JSON.stringify({ id: '1', role: 'admin' }))
-      await store.initAuth()
+      // refreshToken is an internal ref; hydrate it in-memory via a login flow.
+      await store.login({ email: 'a@b.c', password: 'x' } as any)
       const res = await store.refreshAccessToken()
       expect(res.token).toBe(newToken)
       expect(store.token).toBe(newToken)
-      expect(localStorage.getItem('auth-token')).toBe(newToken)
-      expect(localStorage.getItem('refresh-token')).toBe('r-new')
     })
   })
 
   describe('initAuth', () => {
-    it('hydrates user/token from localStorage and marks initialized', async () => {
-      vi.useFakeTimers()
-      ;(apiRequest as any).mockResolvedValue({ success: false })
-      const token = makeJWT({ exp: Math.floor(Date.now() / 1000) + 3600 })
-      localStorage.setItem('auth-token', token)
-      localStorage.setItem('refresh-token', 'r')
-      localStorage.setItem('user', JSON.stringify({ id: '1', email: 'a@b.c', role: 'admin' }))
+    it('hydrates the user from /api/v1/auth/me and marks initialized', async () => {
+      // Cookie-authenticated probe: the httpOnly auth-token cookie carries auth, so
+      // initAuth rehydrates the user from /api/v1/auth/me -- not from localStorage.
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ success: true, user: { id: '1', email: 'a@b.c', role: 'admin' } })
+      }) as any
       const store = useAuthStore()
       await store.initAuth()
-      expect(store.token).toBe(token)
       expect(store.user?.email).toBe('a@b.c')
+      expect(store.isAuthenticated).toBe(true)
       expect(store.isInitialized).toBe(true)
     })
 
-    it('clears state when the stored user JSON is corrupt', async () => {
-      localStorage.setItem('auth-token', 'tok')
-      localStorage.setItem('user', '{not-json')
+    it('leaves the user null when /api/v1/auth/me is not ok (logged out)', async () => {
+      global.fetch = vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) }) as any
       const store = useAuthStore()
       await store.initAuth()
       expect(store.user).toBeNull()
-      expect(store.token).toBeNull()
-      expect(localStorage.getItem('auth-token')).toBeNull()
+      expect(store.isAuthenticated).toBe(false)
       expect(store.isInitialized).toBe(true)
     })
 
     it('is idempotent once initialized', async () => {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) })
+      global.fetch = fetchMock as any
       const store = useAuthStore()
       await store.initAuth()
       expect(store.isInitialized).toBe(true)
-      // A second call returns early without touching localStorage again.
-      localStorage.setItem('auth-token', 'late')
-      localStorage.setItem('user', JSON.stringify({ id: 'x' }))
+      const callsAfterFirst = fetchMock.mock.calls.length
+      // A second call returns early without probing /api/v1/auth/me again.
       await store.initAuth()
-      expect(store.token).toBeNull()
+      expect(fetchMock.mock.calls.length).toBe(callsAfterFirst)
+      expect(store.user).toBeNull()
     })
   })
 
   describe('loadUserAvatar', () => {
-    it('does nothing without an authenticated user/token', async () => {
+    it('does nothing without an authenticated user', async () => {
       const store = useAuthStore()
       await store.loadUserAvatar()
       expect(apiRequest).not.toHaveBeenCalled()
     })
 
     it('writes the avatar onto the user when the API returns one', async () => {
-      // Hydrate token + user via initAuth, then resolve the avatar fetch.
-      localStorage.setItem('auth-token', 'tok')
-      localStorage.setItem('user', JSON.stringify({ id: '1', email: 'a@b.c' }))
+      // The guard is on the hydrated user (not a JS token); set it in-memory.
       ;(apiRequest as any).mockResolvedValue({ success: true, avatar: 'data:img' })
       const store = useAuthStore()
-      await store.initAuth()
+      store.user = { id: '1', email: 'a@b.c' } as any
       await store.loadUserAvatar()
       expect(store.user?.avatar).toBe('data:img')
     })
   })
 
   describe('loadUserFromToken', () => {
-    it('throws when no token is stored', async () => {
+    it('throws and nulls the user when /api/v1/auth/me is not ok', async () => {
+      global.fetch = vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) }) as any
       const store = useAuthStore()
-      await expect(store.loadUserFromToken()).rejects.toThrow('No token found')
+      await expect(store.loadUserFromToken()).rejects.toThrow()
+      expect(store.user).toBeNull()
     })
 
-    it('loads the profile and sets the user on success', async () => {
-      vi.useFakeTimers()
-      const token = makeJWT({ exp: Math.floor(Date.now() / 1000) + 3600 })
-      localStorage.setItem('auth-token', token)
-      ;(apiRequest as any).mockResolvedValue({ success: true, profile: { id: '9', email: 'p@q.r' } })
+    it('loads the user from /api/v1/auth/me on success', async () => {
+      // OAuth callback path: the backend set the auth-token cookie, so the user is
+      // hydrated from the cookie-authenticated probe, not from localStorage.
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ success: true, user: { id: '9', email: 'p@q.r' } })
+      }) as any
       const store = useAuthStore()
       await store.loadUserFromToken()
       expect(store.user?.email).toBe('p@q.r')
-      expect(store.token).toBe(token)
+      expect(store.isInitialized).toBe(true)
     })
 
-    it('clears the invalid token when the profile load fails', async () => {
-      localStorage.setItem('auth-token', 'bad')
-      ;(apiRequest as any).mockResolvedValue({ success: false })
+    it('throws when the probe is ok but carries no user', async () => {
+      global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true }) }) as any
       const store = useAuthStore()
       await expect(store.loadUserFromToken()).rejects.toThrow()
-      expect(localStorage.getItem('auth-token')).toBeNull()
-      expect(store.token).toBeNull()
+      expect(store.user).toBeNull()
     })
   })
 })

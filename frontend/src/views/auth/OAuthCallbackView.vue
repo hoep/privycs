@@ -139,12 +139,12 @@ onMounted(async () => {
       throw new Error('No authentication token received from OAuth provider. Check backend OAuth callback implementation.')
     }
 
-    // Use existing auth store methods to handle the token
-    // This preserves all existing authentication logic
-    localStorage.setItem('auth-token', finalToken)
+    // The backend OAuth callback (oauth_api.go) has already set the httpOnly
+    // auth-token cookie; hydrate the user from it via /api/v1/auth/me. The JWT is
+    // never written to localStorage. auth-method is a non-credential UI hint.
     localStorage.setItem('auth-method', authMethod)
 
-    // Load user profile using existing auth store method
+    // Load user profile from the auth-token cookie.
     await authStore.loadUserFromToken()
 
     success.value = true
