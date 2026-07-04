@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -19,6 +20,11 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	if err := os.Setenv("PRIVYCS_CONNECT_STATE_DIR", dir); err != nil {
+		panic(err)
+	}
+	// Redirect the strongSwan config dir into the throwaway temp dir too, so no
+	// test can ever write to (or delete) a live /etc/swanctl on the host/CI runner.
+	if err := os.Setenv("PRIVYCS_CONNECT_SWANCTL_DIR", filepath.Join(dir, "swanctl")); err != nil {
 		panic(err)
 	}
 	code := m.Run()

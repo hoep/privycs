@@ -149,9 +149,19 @@ func (i *IPSecProtocol) Configure(cfg []byte) error {
 // Linux: strongSwan swanctl
 // ============================================================================
 
+// ipsecCertDir returns the strongSwan config directory. Honors the
+// PRIVYCS_CONNECT_SWANCTL_DIR override so tests (and constrained deployments) can
+// point it away from a live /etc/swanctl; defaults to the system path.
+func ipsecCertDir() string {
+	if d := os.Getenv("PRIVYCS_CONNECT_SWANCTL_DIR"); d != "" {
+		return d
+	}
+	return "/etc/swanctl"
+}
+
 func (i *IPSecProtocol) configureLinux(cfg *IPSecConfig) error {
 	// Write certificates
-	certDir := "/etc/swanctl"
+	certDir := ipsecCertDir()
 	_ = os.MkdirAll(certDir+"/x509ca", 0750)
 	_ = os.MkdirAll(certDir+"/x509", 0750)
 	_ = os.MkdirAll(certDir+"/private", 0700)
