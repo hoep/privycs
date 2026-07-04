@@ -11,7 +11,7 @@
 -- and 81381 bytes_out over 78 minutes (last actual inbound traffic 78
 -- min ago), yet last_byte_delta_at was only 4 seconds old because the
 -- gateway kept sending DPD probes that bumped bytes_out. Result: UI
--- showed Alice-Android-Shielded as "active" via both IPSec AND OpenVPN
+-- showed test-android-shielded as "active" via both IPSec AND OpenVPN
 -- simultaneously, even though only the OpenVPN tunnel was carrying real
 -- user traffic.
 --
