@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-overlay backdrop-blur-sm transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -24,241 +24,230 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
+            <DialogPanel class="dlg dlg--lg">
               <!-- Header -->
-              <div class="px-6 py-4 border-b border-border">
-                <div class="flex items-start justify-between">
-                  <div>
-                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ NETWORK CALCULATOR ]</div>
-                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                      {{ mode === 'openvpn' ? 'Generate Push Routes' : 'Generate Allowed IPs' }}
-                    </DialogTitle>
-                    <p class="mt-1 text-sm" style="color:var(--fg-3)">
-                      {{ mode === 'openvpn'
-                        ? 'Calculate OpenVPN push routes by excluding specific networks'
-                        : 'Calculate Allowed IPs by excluding specific networks from base networks'
-                      }}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
-                    style="color:var(--fg-3)"
-                    @click="handleClose"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
-                </div>
-              </div>
-
-              <div class="px-6 py-5 space-y-5">
-                <!-- Quick Presets -->
+              <div class="dlg-head">
+                <span class="gi">
+                  <CalculatorIcon aria-hidden="true" />
+                </span>
                 <div>
-                  <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Quick Presets</label>
-                  <div class="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      @click="applyPreset('fullTunnel')"
-                      class="inline-flex items-center rounded-[8px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--fg-2)] hover:border-[var(--line-teal)] hover:text-[var(--teal)] transition-colors"
-                    >
-                      Full Tunnel
-                    </button>
-                    <button
-                      type="button"
-                      @click="applyPreset('splitTunnelExcludeLocal')"
-                      class="inline-flex items-center rounded-[8px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--fg-2)] hover:border-[var(--line-teal)] hover:text-[var(--teal)] transition-colors"
-                    >
-                      Split Tunnel (Exclude Local)
-                    </button>
-                    <button
-                      type="button"
-                      @click="applyPreset('splitTunnelComprehensive')"
-                      class="inline-flex items-center rounded-[8px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--fg-2)] hover:border-[var(--line-teal)] hover:text-[var(--teal)] transition-colors"
-                    >
-                      Comprehensive Exclusion
-                    </button>
-                    <button
-                      type="button"
-                      @click="applyPreset('serverOnly')"
-                      class="inline-flex items-center rounded-[8px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--fg-2)] hover:border-[var(--line-teal)] hover:text-[var(--teal)] transition-colors"
-                    >
-                      Server Network Only
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Allowed IPs (Base) -->
-                <div>
-                  <label for="allowedIPs" class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                    {{ mode === 'openvpn' ? 'Base Routes (Networks to Route)' : 'Allowed IPs (Base Networks)' }}
-                  </label>
-                  <textarea
-                    id="allowedIPs"
-                    v-model="allowedIPs"
-                    rows="2"
-                    class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                    :placeholder="mode === 'openvpn' ? '0.0.0.0/0' : '0.0.0.0/0, ::/0'"
-                  ></textarea>
-                  <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">
+                  <span class="k"><span class="br">[</span> NETWORK CALCULATOR <span class="br">]</span></span>
+                  <DialogTitle as="h3">
+                    {{ mode === 'openvpn' ? 'Generate Push Routes' : 'Generate Allowed IPs' }}
+                  </DialogTitle>
+                  <p class="sub">
                     {{ mode === 'openvpn'
-                      ? 'Networks to route through VPN (e.g., 0.0.0.0/0 for all traffic, IPv4 only for OpenVPN)'
-                      : 'Networks to include (e.g., 0.0.0.0/0 for all IPv4, ::/0 for all IPv6)'
+                      ? 'Calculate OpenVPN push routes by excluding specific networks'
+                      : 'Calculate Allowed IPs by excluding specific networks from base networks'
                     }}
                   </p>
                 </div>
+                <button type="button" class="x" aria-label="Close" @click="handleClose">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
+              </div>
 
-                <!-- Excluded IPs -->
-                <div>
-                  <div class="flex items-center justify-between mb-1.5">
-                    <label for="excludedIPs" class="block text-[12.5px] font-medium text-[var(--fg-2)]">
-                      Excluded IPs (Networks to Exclude)
+              <div class="dlg-body">
+                <div class="dlg-sec" style="margin:0;padding:0;border:0">
+                  <!-- Quick Presets -->
+                  <div>
+                    <label class="flabel">Quick Presets</label>
+                    <div class="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        @click="applyPreset('fullTunnel')"
+                        class="ag-preset"
+                      >
+                        Full Tunnel
+                      </button>
+                      <button
+                        type="button"
+                        @click="applyPreset('splitTunnelExcludeLocal')"
+                        class="ag-preset"
+                      >
+                        Split Tunnel (Exclude Local)
+                      </button>
+                      <button
+                        type="button"
+                        @click="applyPreset('splitTunnelComprehensive')"
+                        class="ag-preset"
+                      >
+                        Comprehensive Exclusion
+                      </button>
+                      <button
+                        type="button"
+                        @click="applyPreset('serverOnly')"
+                        class="ag-preset"
+                      >
+                        Server Network Only
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Allowed IPs (Base) -->
+                  <div style="margin-top:18px">
+                    <label for="allowedIPs" class="flabel">
+                      {{ mode === 'openvpn' ? 'Base Routes (Networks to Route)' : 'Allowed IPs (Base Networks)' }}
                     </label>
-                    <div class="relative">
-                      <button
-                        type="button"
-                        @click="showExclusionMenu = !showExclusionMenu"
-                        class="inline-flex items-center gap-1 text-xs font-medium text-[var(--teal)] hover:opacity-80"
-                      >
-                        <PlusIcon class="h-4 w-4" />
-                        Add Common Exclusion
-                      </button>
-                      <div
-                        v-if="showExclusionMenu"
-                        class="absolute right-0 z-[9999] mt-2 w-56 origin-top-right rounded-[10px] bg-surface border border-border shadow-lg focus:outline-none"
-                      >
-                        <div class="py-1">
-                          <div class="px-3 py-1 text-[11px] font-semibold text-[var(--fg-4)] uppercase">Dual-Stack</div>
-                          <button type="button" @click="addExclusionAndClose('privateNetworks')" class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-[rgba(0,205,171,0.08)]">Private Networks (RFC1918 + ULA)</button>
-                          <button type="button" @click="addExclusionAndClose('allLocal')" class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-[rgba(0,205,171,0.08)]">All Local Networks</button>
-                          <button type="button" @click="addExclusionAndClose('loopback')" class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-[rgba(0,205,171,0.08)]">Loopback</button>
-                          <button type="button" @click="addExclusionAndClose('linkLocal')" class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-[rgba(0,205,171,0.08)]">Link-Local</button>
-                          <button type="button" @click="addExclusionAndClose('multicast')" class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-[rgba(0,205,171,0.08)]">Multicast</button>
-                          <div class="border-t border-border my-1"></div>
-                          <div class="px-3 py-1 text-[11px] font-semibold text-[var(--fg-4)] uppercase">IPv4 Only</div>
-                          <button type="button" @click="addExclusionAndClose('privateNetworksIPv4')" class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-[rgba(0,205,171,0.08)]">Private Networks (RFC1918)</button>
-                          <button type="button" @click="addExclusionAndClose('allLocalIPv4')" class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-[rgba(0,205,171,0.08)]">All Local (IPv4)</button>
-                          <div class="border-t border-border my-1"></div>
-                          <div class="px-3 py-1 text-[11px] font-semibold text-[var(--fg-4)] uppercase">IPv6 Only</div>
-                          <button type="button" @click="addExclusionAndClose('privateNetworksIPv6')" class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-[rgba(0,205,171,0.08)]">ULA (fc00::/7)</button>
-                          <button type="button" @click="addExclusionAndClose('allLocalIPv6')" class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-[rgba(0,205,171,0.08)]">All Local (IPv6)</button>
-                          <button type="button" @click="addExclusionAndClose('comprehensiveIPv6')" class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-[rgba(0,205,171,0.08)]">All Special-Use (IPv6)</button>
-                        </div>
-                      </div>
-                    </div>
+                    <textarea
+                      id="allowedIPs"
+                      v-model="allowedIPs"
+                      rows="2"
+                      class="inp mono"
+                      :placeholder="mode === 'openvpn' ? '0.0.0.0/0' : '0.0.0.0/0, ::/0'"
+                    ></textarea>
+                    <p class="fhint">
+                      {{ mode === 'openvpn'
+                        ? 'Networks to route through VPN (e.g., 0.0.0.0/0 for all traffic, IPv4 only for OpenVPN)'
+                        : 'Networks to include (e.g., 0.0.0.0/0 for all IPv4, ::/0 for all IPv6)'
+                      }}
+                    </p>
                   </div>
-                  <textarea
-                    id="excludedIPs"
-                    v-model="excludedIPs"
-                    rows="3"
-                    class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                    placeholder="10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16"
-                  ></textarea>
-                  <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">
-                    Networks to exclude from allowed IPs (e.g., local networks for split tunneling)
-                  </p>
 
-                  <!-- Defined Networks Selector -->
-                  <div v-if="definedNetworks.length > 0" class="mt-3">
-                    <span class="text-[11.5px] font-medium text-[var(--fg-3)] flex items-center gap-1 mb-1.5">
-                      <GlobeAltIcon class="h-3.5 w-3.5" />
-                      Add from Defined Networks
-                    </span>
-                    <div class="flex flex-wrap gap-1.5">
-                      <button
-                        v-for="net in definedNetworks"
-                        :key="net.id"
-                        type="button"
-                        @click="toggleDefinedNetwork(net)"
-                        :class="[
-                          'inline-flex items-center gap-1 px-2 py-1 rounded-[8px] text-xs font-mono transition-colors',
-                          selectedDefinedNetworks.includes(net.network_cidr)
-                            ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)] ring-1 ring-[rgba(0,205,171,0.3)]'
-                            : 'bg-[var(--surface-2)] text-[var(--fg-3)] ring-1 ring-[var(--line-2)] hover:ring-[var(--line-teal)] hover:text-text'
-                        ]"
-                        :title="net.network_name"
-                      >
-                        <span class="text-[var(--fg-4)] text-[10px] max-w-[60px] truncate">{{ net.network_name }}</span>
-                        <span>{{ net.network_cidr }}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Calculate Button -->
-                <div class="flex justify-center">
-                  <button
-                    type="button"
-                    @click="calculate"
-                    class="btn btn-primary btn-sm inline-flex items-center gap-2"
-                  >
-                    <CalculatorIcon class="h-5 w-5" />
-                    Calculate
-                  </button>
-                </div>
-
-                <!-- Error Message -->
-                <div v-if="error" class="rounded-[10px] border border-[rgba(220,38,38,0.3)] bg-[rgba(220,38,38,0.08)] p-4">
-                  <div class="flex">
-                    <ExclamationCircleIcon class="h-5 w-5 text-[var(--danger-fg)]" aria-hidden="true" />
-                    <div class="ml-3">
-                      <p class="text-sm text-[var(--danger-fg)]">{{ error }}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Result -->
-                <div v-if="result" class="rounded-[10px] border border-[var(--line-teal)] bg-[rgba(0,205,171,0.06)] p-4">
-                  <div class="flex items-start justify-between">
-                    <div class="flex-1">
-                      <div class="flex items-center justify-between mb-2">
-                        <div class="flex items-center gap-2">
-                          <CheckCircleIcon class="h-5 w-5 text-[var(--ok-fg)]" />
-                          <h4 class="text-sm font-semibold text-text">
-                            {{ mode === 'openvpn' ? 'Calculated Push Routes' : 'Calculated Allowed IPs' }}
-                          </h4>
-                          <span class="inline-flex items-center rounded-full bg-[rgba(0,205,171,0.16)] px-2 py-0.5 text-xs font-medium text-[var(--teal)]">
-                            {{ networkCount }} {{ mode === 'openvpn' ? 'routes' : 'networks' }}
-                          </span>
-                        </div>
+                  <!-- Excluded IPs -->
+                  <div style="margin-top:18px">
+                    <div class="flex items-center justify-between" style="margin-bottom:8px">
+                      <label for="excludedIPs" class="flabel" style="margin:0">
+                        Excluded IPs (Networks to Exclude)
+                      </label>
+                      <div class="relative">
                         <button
                           type="button"
-                          @click="copyResult"
-                          class="inline-flex items-center gap-1 rounded-[8px] bg-[rgba(0,205,171,0.16)] px-2 py-1 text-xs font-semibold text-[var(--teal)] hover:bg-[rgba(0,205,171,0.24)] transition-colors"
+                          @click="showExclusionMenu = !showExclusionMenu"
+                          class="ag-addexcl"
                         >
-                          <ClipboardDocumentIcon class="h-4 w-4" />
-                          {{ copySuccess ? 'Copied!' : 'Copy' }}
+                          <PlusIcon class="h-4 w-4" />
+                          Add Common Exclusion
+                        </button>
+                        <div
+                          v-if="showExclusionMenu"
+                          class="seldrop ag-exclmenu"
+                        >
+                          <div class="ag-exclgroup">Dual-Stack</div>
+                          <button type="button" @click="addExclusionAndClose('privateNetworks')" class="selopt">Private Networks (RFC1918 + ULA)</button>
+                          <button type="button" @click="addExclusionAndClose('allLocal')" class="selopt">All Local Networks</button>
+                          <button type="button" @click="addExclusionAndClose('loopback')" class="selopt">Loopback</button>
+                          <button type="button" @click="addExclusionAndClose('linkLocal')" class="selopt">Link-Local</button>
+                          <button type="button" @click="addExclusionAndClose('multicast')" class="selopt">Multicast</button>
+                          <div class="ag-exclsep"></div>
+                          <div class="ag-exclgroup">IPv4 Only</div>
+                          <button type="button" @click="addExclusionAndClose('privateNetworksIPv4')" class="selopt">Private Networks (RFC1918)</button>
+                          <button type="button" @click="addExclusionAndClose('allLocalIPv4')" class="selopt">All Local (IPv4)</button>
+                          <div class="ag-exclsep"></div>
+                          <div class="ag-exclgroup">IPv6 Only</div>
+                          <button type="button" @click="addExclusionAndClose('privateNetworksIPv6')" class="selopt">ULA (fc00::/7)</button>
+                          <button type="button" @click="addExclusionAndClose('allLocalIPv6')" class="selopt">All Local (IPv6)</button>
+                          <button type="button" @click="addExclusionAndClose('comprehensiveIPv6')" class="selopt">All Special-Use (IPv6)</button>
+                        </div>
+                      </div>
+                    </div>
+                    <textarea
+                      id="excludedIPs"
+                      v-model="excludedIPs"
+                      rows="3"
+                      class="inp mono"
+                      placeholder="10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16"
+                    ></textarea>
+                    <p class="fhint">
+                      Networks to exclude from allowed IPs (e.g., local networks for split tunneling)
+                    </p>
+
+                    <!-- Defined Networks Selector -->
+                    <div v-if="definedNetworks.length > 0" style="margin-top:12px">
+                      <span class="fhint" style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
+                        <GlobeAltIcon class="h-3.5 w-3.5" />
+                        Add from Defined Networks
+                      </span>
+                      <div class="flex flex-wrap gap-1.5">
+                        <button
+                          v-for="net in definedNetworks"
+                          :key="net.id"
+                          type="button"
+                          @click="toggleDefinedNetwork(net)"
+                          :class="['ag-netchip', selectedDefinedNetworks.includes(net.network_cidr) ? 'ag-netchip--sel' : '']"
+                          :title="net.network_name"
+                        >
+                          <span class="ag-netchip-name">{{ net.network_name }}</span>
+                          <span>{{ net.network_cidr }}</span>
                         </button>
                       </div>
-                      <!-- OpenVPN mode hint -->
-                      <p v-if="mode === 'openvpn'" class="text-xs text-[var(--fg-4)] mb-2">
-                        Format: route &lt;network&gt; &lt;netmask&gt; (ready for OpenVPN config)
-                      </p>
-                      <textarea
-                        :value="result"
-                        readonly
-                        :rows="mode === 'openvpn' ? 6 : 4"
-                        class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text resize-none focus:outline-none"
-                      ></textarea>
+                    </div>
+                  </div>
+
+                  <!-- Calculate Button -->
+                  <div class="flex justify-center" style="margin-top:18px">
+                    <button
+                      type="button"
+                      @click="calculate"
+                      class="btn btn-primary"
+                    >
+                      <CalculatorIcon class="h-5 w-5" />
+                      Calculate
+                    </button>
+                  </div>
+
+                  <!-- Error Message -->
+                  <div v-if="error" class="ag-note ag-note--danger" style="margin-top:18px">
+                    <ExclamationCircleIcon class="h-5 w-5" aria-hidden="true" />
+                    <p class="fhint fhint-err" style="margin:0">{{ error }}</p>
+                  </div>
+
+                  <!-- Result -->
+                  <div v-if="result" class="ag-note ag-note--ok" style="margin-top:18px;display:block">
+                    <div class="flex items-start justify-between">
+                      <div class="flex-1">
+                        <div class="flex items-center justify-between" style="margin-bottom:8px">
+                          <div class="flex items-center gap-2">
+                            <CheckCircleIcon class="h-5 w-5" style="color:var(--ok-fg)" />
+                            <h4 class="sec-t" style="margin:0;font-size:14px">
+                              {{ mode === 'openvpn' ? 'Calculated Push Routes' : 'Calculated Allowed IPs' }}
+                            </h4>
+                            <span class="ag-countchip">
+                              {{ networkCount }} {{ mode === 'openvpn' ? 'routes' : 'networks' }}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            @click="copyResult"
+                            class="ag-copybtn"
+                          >
+                            <ClipboardDocumentIcon class="h-4 w-4" />
+                            {{ copySuccess ? 'Copied!' : 'Copy' }}
+                          </button>
+                        </div>
+                        <!-- OpenVPN mode hint -->
+                        <p v-if="mode === 'openvpn'" class="fhint" style="margin-bottom:8px">
+                          Format: route &lt;network&gt; &lt;netmask&gt; (ready for OpenVPN config)
+                        </p>
+                        <textarea
+                          :value="result"
+                          readonly
+                          :rows="mode === 'openvpn' ? 6 : 4"
+                          class="inp mono"
+                          style="resize:none"
+                        ></textarea>
+                      </div>
                     </div>
 
                     <!-- Excluded Networks (net_gateway) - shown in OpenVPN mode when exclusions are configured -->
-                    <div v-if="mode === 'openvpn' && excludedIPs.trim() && result" class="mt-4">
-                      <div class="flex items-center justify-between mb-2">
-                        <h4 class="text-sm font-medium text-text">
+                    <div v-if="mode === 'openvpn' && excludedIPs.trim() && result" style="margin-top:16px">
+                      <div class="flex items-center justify-between" style="margin-bottom:8px">
+                        <h4 class="sec-t" style="margin:0;font-size:14px">
                           Excluded Networks (net_gateway)
                         </h4>
-                        <span class="text-xs text-[var(--fg-4)]">
+                        <span class="fhint" style="margin:0">
                           {{ excludedIPs.split(',').filter(s => s.trim()).length }} networks bypass VPN
                         </span>
                       </div>
-                      <p class="text-xs text-[var(--warn-fg)] mb-2">
+                      <p class="fhint fhint-err" style="margin-bottom:8px">
                         These networks will be routed via the client's local gateway, bypassing the VPN tunnel.
                       </p>
                       <textarea
                         :value="excludedIPs.split(',').map(s => s.trim()).filter(s => s).join('\n')"
                         readonly
                         rows="3"
-                        class="w-full rounded-[10px] border border-[rgba(245,158,11,0.3)] bg-[rgba(245,158,11,0.08)] px-3.5 py-2.5 text-sm font-mono text-[var(--warn-fg)] resize-none focus:outline-none"
+                        class="inp mono"
+                        style="resize:none;border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.08);color:var(--warn-fg)"
                       ></textarea>
                     </div>
                   </div>
@@ -266,24 +255,26 @@
               </div>
 
               <!-- Action Buttons -->
-              <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
-                <button
-                  type="button"
-                  @click="handleClose"
-                  class="btn btn-ghost btn-sm"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  @click="applyResult"
-                  :disabled="!result"
-                  class="btn btn-primary btn-sm inline-flex items-center gap-2"
-                  :style="!result ? 'opacity:0.5;cursor:not-allowed' : ''"
-                >
-                  <ArrowDownTrayIcon class="h-4 w-4" />
-                  {{ mode === 'openvpn' ? 'Apply Push Routes' : 'Apply to Allowed IPs' }}
-                </button>
+              <div class="dlg-foot dlg-foot--end">
+                <div class="foot-btns">
+                  <button
+                    type="button"
+                    @click="handleClose"
+                    class="btn btn-ghost"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    @click="applyResult"
+                    :disabled="!result"
+                    class="btn btn-primary"
+                    :class="!result ? 'btn-disabled' : ''"
+                  >
+                    <ArrowDownTrayIcon class="h-4 w-4" />
+                    {{ mode === 'openvpn' ? 'Apply Push Routes' : 'Apply to Allowed IPs' }}
+                  </button>
+                </div>
               </div>
             </DialogPanel>
           </TransitionChild>
@@ -539,3 +530,149 @@ const handleClose = () => {
   emit('close')
 }
 </script>
+
+<style scoped>
+.ag-preset {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-2);
+  cursor: pointer;
+  transition: .16s;
+}
+
+.ag-preset:hover {
+  border-color: var(--line-teal);
+  color: var(--teal);
+}
+
+.ag-addexcl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--teal);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.ag-addexcl:hover {
+  opacity: .8;
+}
+
+.ag-exclmenu {
+  position: absolute;
+  right: 0;
+  left: auto;
+  width: 224px;
+  padding: 6px;
+}
+
+.ag-exclgroup {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg-4);
+  text-transform: uppercase;
+}
+
+.ag-exclsep {
+  border-top: 1px solid var(--line);
+  margin: 4px 0;
+}
+
+.ag-netchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-family: var(--mono);
+  background: var(--surface-2);
+  color: var(--fg-3);
+  border: 1px solid var(--line-2);
+  cursor: pointer;
+  transition: .16s;
+}
+
+.ag-netchip:hover {
+  border-color: var(--line-teal);
+  color: var(--fg);
+}
+
+.ag-netchip--sel {
+  background: rgba(0, 205, 171, .12);
+  color: var(--teal);
+  border-color: rgba(0, 205, 171, .3);
+}
+
+.ag-netchip-name {
+  color: var(--fg-4);
+  font-size: 10px;
+  max-width: 60px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ag-note {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+
+.ag-note--danger {
+  border-color: rgba(220, 38, 38, .3);
+  background: rgba(220, 38, 38, .08);
+}
+
+.ag-note--danger svg {
+  color: var(--danger-fg);
+  flex-shrink: 0;
+}
+
+.ag-note--ok {
+  border-color: var(--line-teal);
+  background: rgba(0, 205, 171, .06);
+}
+
+.ag-countchip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  background: rgba(0, 205, 171, .16);
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--teal);
+}
+
+.ag-copybtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 8px;
+  background: rgba(0, 205, 171, .16);
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--teal);
+  border: 0;
+  cursor: pointer;
+  transition: .16s;
+}
+
+.ag-copybtn:hover {
+  background: rgba(0, 205, 171, .24);
+}
+</style>

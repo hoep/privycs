@@ -11,6 +11,12 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import WebAccessResourceDialog from './WebAccessResourceDialog.vue'
 
+// Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+}
+
+
 // ── Stubs for Headless UI & Heroicons ──────────────────────────────────────
 // These components render DOM, not logic, so simple pass-through stubs are
 // sufficient for our payload / visibility tests.

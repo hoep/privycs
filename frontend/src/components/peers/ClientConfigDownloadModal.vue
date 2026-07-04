@@ -24,33 +24,27 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="set-scope relative w-full sm:max-w-4xl rounded-2xl bg-surface border border-border shadow-2xl text-left transition-all sm:my-8 max-h-[88vh] overflow-y-auto scrollbar-hide p-6">
+            <DialogPanel class="dlg dlg--lg set-scope">
               <!-- Header -->
-              <div class="flex items-start justify-between mb-6">
-                <div class="flex items-center space-x-3">
-                  <div class="flex-shrink-0">
-                    <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(0,205,171,.1);color:var(--teal)">
-                      <ArrowDownTrayIcon class="w-6 h-6" />
-                    </div>
-                  </div>
-                  <div>
-                    <div class="kick" style="margin-bottom:4px">[ CLIENT CONFIG ]</div>
-                    <DialogTitle class="text-[17px] font-semibold text-text">
-                      Client Configuration Download
-                    </DialogTitle>
-                    <p class="txt-xs text-text-secondary mt-1">
-                      {{ peer.peer_name || peer.name || peer.public_key.substring(0, 12) }}
-                    </p>
-                  </div>
+              <div class="dlg-head">
+                <span class="gi">
+                  <ArrowDownTrayIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> CLIENT CONFIG <span class="br">]</span></span>
+                  <DialogTitle as="h3">
+                    Client Configuration Download
+                  </DialogTitle>
+                  <p class="sub">
+                    {{ peer.peer_name || peer.name || peer.public_key.substring(0, 12) }}
+                  </p>
                 </div>
-                <button
-                  @click="$emit('close')"
-                  class="rounded-md text-text-tertiary hover:text-text-secondary focus:outline-none"
-                >
-                  <XMarkIcon class="h-6 w-6" />
+                <button type="button" class="x" aria-label="Close" @click="$emit('close')">
+                  <XMarkIcon aria-hidden="true" />
                 </button>
               </div>
 
+              <div class="dlg-body">
               <!-- Loading State -->
               <div v-if="loading" class="flex items-center justify-center py-12">
                 <div class="animate-spin rounded-full h-12 w-12 border-b-2" style="border-color:var(--teal)"></div>
@@ -94,7 +88,7 @@
                     </p>
                     <button
                       @click="showImportKeyForm = true"
-                      class="btn btn-ghost btn-sm"
+                      class="btn btn-ghost"
                     >
                       Import Private Key
                     </button>
@@ -113,7 +107,7 @@
                   <h5 class="ttl mb-3">Import Private Key</h5>
                   <div class="space-y-3">
                     <div>
-                      <label class="fl">
+                      <label class="flabel">
                         Private Key (base64, 44 characters)
                       </label>
                       <input
@@ -124,7 +118,7 @@
                       />
                     </div>
                     <div>
-                      <label class="fl">
+                      <label class="flabel">
                         Preshared Key (optional)
                       </label>
                       <input
@@ -138,14 +132,14 @@
                       <span class="sp"></span>
                       <button
                         @click="showImportKeyForm = false; importPrivateKey = ''; importPresharedKey = ''"
-                        class="btn btn-ghost btn-sm"
+                        class="btn btn-ghost"
                       >
                         Cancel
                       </button>
                       <button
                         @click="importKey"
                         :disabled="!importPrivateKey || importPrivateKey.length !== 44"
-                        class="btn btn-primary btn-sm"
+                        class="btn btn-primary"
                       >
                         Import & Save
                       </button>
@@ -192,7 +186,7 @@
 
                 <!-- Platform Selection -->
                 <div class="mb-6">
-                  <label class="fl">
+                  <label class="flabel">
                     Platform
                   </label>
                   <div class="grid grid-cols-4 gap-2">
@@ -213,7 +207,7 @@
                 </div>
 
                 <!-- Config Preview / QR Code -->
-                <div class="grid grid-cols-2 gap-4 mb-6">
+                <div class="grid grid-cols-2 gap-4">
                   <!-- Config Preview -->
                   <div>
                     <h4 class="ttl mb-2">
@@ -269,13 +263,16 @@
                     </div>
                   </div>
                 </div>
+              </template>
+              </div>
 
-                <!-- Actions -->
-                <div class="btnbar pt-4 border-t border-border">
+              <!-- Actions -->
+              <div v-if="!loading && !error && configData" class="dlg-foot">
+                <div class="btnbar" style="flex:1">
                   <button
                     @click="$emit('close')"
                     type="button"
-                    class="btn btn-ghost btn-sm"
+                    class="btn btn-ghost"
                   >
                     Cancel
                   </button>
@@ -283,7 +280,7 @@
                   <button
                     @click="copyToClipboard"
                     type="button"
-                    class="btn btn-ghost btn-sm"
+                    class="btn btn-ghost"
                   >
                     <ClipboardDocumentIcon class="h-4 w-4" />
                     Copy Config
@@ -292,7 +289,7 @@
                   <button
                     @click="deleteKeys"
                     type="button"
-                    class="btn btn-danger btn-sm"
+                    class="btn btn-danger"
                   >
                     <TrashIcon class="h-4 w-4" />
                     Delete Keys
@@ -301,13 +298,13 @@
                   <button
                     @click="downloadConfiguration"
                     type="button"
-                    class="btn btn-primary btn-sm"
+                    class="btn btn-primary"
                   >
                     <ArrowDownTrayIcon class="h-4 w-4" />
                     Download .conf
                   </button>
                 </div>
-              </template>
+              </div>
             </DialogPanel>
           </TransitionChild>
         </div>

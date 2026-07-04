@@ -34,6 +34,12 @@ vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 
 import IPSecClientEditModal from './IPSecClientEditModal.vue'
 
+// Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+}
+
+
 const stubs = {
   TransitionRoot: { template: '<div><slot /></div>' },
   TransitionChild: { template: '<div><slot /></div>' },

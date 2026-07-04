@@ -1,129 +1,155 @@
 <template>
-  <div v-if="isOpen" class="fixed inset-0 z-50 overflow-y-auto">
-    <div class="flex min-h-screen items-center justify-center p-4">
-      <div class="fixed inset-0 bg-overlay" @click="closeIfNotRunning"></div>
-      <div class="set-scope relative card rounded-xl shadow-xl w-full max-w-lg">
-        <!-- Header -->
-        <div class="px-6 py-4 border-b border-border flex items-center justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-              <ShieldCheckIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-            </div>
-            <div>
-              <h3 class="text-lg font-semibold text-text">Deploy CrowdSec</h3>
-              <p class="text-xs text-text-secondary">Community-powered IPS with real-time threat blocking</p>
-            </div>
-          </div>
-          <button v-if="!isRunning" @click="close" class="text-text-secondary hover:text-text transition-colors">
-            <XMarkIcon class="h-5 w-5" />
-          </button>
-        </div>
+  <TransitionRoot as="template" :show="isOpen">
+    <Dialog as="div" class="relative z-50" @close="closeIfNotRunning">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
+      </TransitionChild>
 
-        <!-- Configuration Phase -->
-        <div v-if="phase === 'config'" class="p-6 space-y-4">
-          <!-- IPSet Mode Toggle -->
-          <div class="flex items-center justify-between p-4 bg-surface-secondary rounded-lg">
-            <div>
-              <p class="text-sm font-medium text-text">IPSet Mode</p>
-              <p class="text-xs text-text-secondary">Use ipset for efficient IP blocking (recommended)</p>
-            </div>
-            <AppSwitch v-model="configureIPSet" />
-          </div>
-
-          <!-- Auto-Start Toggle -->
-          <div class="flex items-center justify-between p-4 bg-surface-secondary rounded-lg">
-            <div>
-              <p class="text-sm font-medium text-text">Start Service</p>
-              <p class="text-xs text-text-secondary">Automatically start CrowdSec after installation</p>
-            </div>
-            <AppSwitch v-model="startService" />
-          </div>
-
-          <!-- Collections Info -->
-          <div class="p-4 bg-info-50 dark:bg-info-900/10 border border-info-200 dark:border-info-800 rounded-lg">
-            <p class="text-sm font-medium text-info-700 dark:text-info-300">Collections to install:</p>
-            <ul class="mt-1 text-xs text-info-600 dark:text-info-400 space-y-0.5">
-              <li>crowdsecurity/linux -- Linux system log parsing</li>
-              <li>crowdsecurity/sshd -- SSH brute-force detection</li>
-              <li>crowdsecurity/iptables -- Firewall log analysis</li>
-              <li>crowdsecurity/base-http-scenarios -- HTTP attack detection</li>
-            </ul>
-          </div>
-
-          <!-- Start Button -->
-          <div class="flex justify-end space-x-3 pt-2">
-            <button @click="close" class="btn btn-ghost btn-sm">
-              Cancel
-            </button>
-            <button @click="startDeploy" class="btn btn-primary btn-sm">
-              Start Deployment
-            </button>
-          </div>
-        </div>
-
-        <!-- Progress Phase -->
-        <div v-else-if="phase === 'progress'" class="p-6 space-y-4">
-          <!-- Progress Bar -->
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-sm font-medium text-text">{{ progressLabel }}</span>
-              <span class="text-sm text-text-secondary tabular-nums">{{ progress }}%</span>
-            </div>
-            <div class="h-2.5 bg-surface-tertiary rounded-full overflow-hidden">
-              <div class="h-full rounded-full transition-all duration-300"
-                :class="installStatus === 'error' ? 'bg-error-500' : 'bg-primary-600'"
-                :style="{ width: progress + '%' }"></div>
-            </div>
-          </div>
-
-          <!-- Installation Steps -->
-          <div class="space-y-2">
-            <div v-for="step in installationSteps" :key="step.id"
-              class="flex items-center space-x-3 py-1.5">
-              <!-- Step Icon -->
-              <CheckCircleIcon v-if="step.status === 'success'" class="h-5 w-5 text-success-500 flex-shrink-0" />
-              <ArrowPathIcon v-else-if="step.status === 'in_progress'" class="h-5 w-5 text-primary-500 animate-spin flex-shrink-0" />
-              <ExclamationCircleIcon v-else-if="step.status === 'error'" class="h-5 w-5 text-error-500 flex-shrink-0" />
-              <div v-else class="h-5 w-5 rounded-full border-2 border-border flex-shrink-0"></div>
-              <!-- Step Info -->
-              <div class="flex-1 min-w-0">
-                <p :class="[
-                  'text-sm font-medium truncate',
-                  step.status === 'in_progress' ? 'text-text' :
-                  step.status === 'success' ? 'text-success-600 dark:text-success-400' :
-                  step.status === 'error' ? 'text-error-600 dark:text-error-400' :
-                  'text-text-tertiary'
-                ]">{{ step.name }}</p>
-                <p v-if="step.message" class="text-xs text-text-secondary truncate">{{ step.message }}</p>
+      <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="dlg dlg--md">
+              <!-- ================= HEADER ================= -->
+              <div class="dlg-head">
+                <span class="gi">
+                  <ShieldCheckIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> SECURITY · CROWDSEC <span class="br">]</span></span>
+                  <DialogTitle as="h3">Deploy CrowdSec</DialogTitle>
+                  <p class="sub">Community-powered IPS with real-time threat blocking.</p>
+                </div>
+                <button v-if="!isRunning" type="button" class="x" aria-label="Close" @click="close">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
               </div>
-            </div>
-          </div>
 
-          <!-- Log Output -->
-          <div class="mt-3">
-            <p class="text-xs font-medium text-text-secondary mb-1">Installation Log</p>
-            <pre ref="logContainer"
-              class="bg-surface-secondary text-xs text-text-secondary p-3 rounded-lg max-h-40 overflow-y-auto font-mono whitespace-pre-wrap">{{ logOutput || 'Waiting for progress...' }}</pre>
-          </div>
+              <!-- ================= BODY ================= -->
+              <div class="dlg-body">
+                <!-- Configuration Phase -->
+                <div v-if="phase === 'config'" class="dlg-sec" style="margin:0;padding:0;border:0">
+                  <!-- IPSet Mode Toggle -->
+                  <div class="flex items-center justify-between p-4 rounded-lg" style="background:var(--surface-2);border:1px solid var(--line-2)">
+                    <div>
+                      <p class="text-sm font-medium text-text">IPSet Mode</p>
+                      <p class="text-xs text-text-secondary">Use ipset for efficient IP blocking (recommended)</p>
+                    </div>
+                    <AppSwitch v-model="configureIPSet" />
+                  </div>
 
-          <!-- Completion -->
-          <div v-if="isCompleted" class="flex justify-end pt-2">
-            <button @click="close"
-              :class="[
-                'btn btn-sm',
-                installStatus === 'error' ? 'btn-danger' : 'btn-primary'
-              ]">
-              {{ installStatus === 'error' ? 'Close' : 'Done' }}
-            </button>
-          </div>
+                  <!-- Auto-Start Toggle -->
+                  <div class="flex items-center justify-between p-4 rounded-lg mt-4" style="background:var(--surface-2);border:1px solid var(--line-2)">
+                    <div>
+                      <p class="text-sm font-medium text-text">Start Service</p>
+                      <p class="text-xs text-text-secondary">Automatically start CrowdSec after installation</p>
+                    </div>
+                    <AppSwitch v-model="startService" />
+                  </div>
+
+                  <!-- Collections Info -->
+                  <div class="p-4 rounded-lg mt-4" style="background:rgba(0,205,171,.06);border:1px solid var(--line-teal)">
+                    <p class="text-sm font-medium" style="color:var(--teal)">Collections to install:</p>
+                    <ul class="mt-1 text-xs text-text-secondary space-y-0.5">
+                      <li>crowdsecurity/linux -- Linux system log parsing</li>
+                      <li>crowdsecurity/sshd -- SSH brute-force detection</li>
+                      <li>crowdsecurity/iptables -- Firewall log analysis</li>
+                      <li>crowdsecurity/base-http-scenarios -- HTTP attack detection</li>
+                    </ul>
+                  </div>
+                </div>
+
+                <!-- Progress Phase -->
+                <div v-else-if="phase === 'progress'" class="dlg-sec" style="margin:0;padding:0;border:0">
+                  <!-- Progress Bar -->
+                  <div>
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-sm font-medium text-text">{{ progressLabel }}</span>
+                      <span class="text-sm text-text-secondary tabular-nums">{{ progress }}%</span>
+                    </div>
+                    <div class="h-2.5 bg-surface-tertiary rounded-full overflow-hidden">
+                      <div class="h-full rounded-full transition-all duration-300"
+                        :class="installStatus === 'error' ? 'bg-error-500' : 'bg-primary-600'"
+                        :style="{ width: progress + '%' }"></div>
+                    </div>
+                  </div>
+
+                  <!-- Installation Steps -->
+                  <div class="space-y-2 mt-4">
+                    <div v-for="step in installationSteps" :key="step.id"
+                      class="flex items-center space-x-3 py-1.5">
+                      <!-- Step Icon -->
+                      <CheckCircleIcon v-if="step.status === 'success'" class="h-5 w-5 text-success-500 flex-shrink-0" />
+                      <ArrowPathIcon v-else-if="step.status === 'in_progress'" class="h-5 w-5 text-primary-500 animate-spin flex-shrink-0" />
+                      <ExclamationCircleIcon v-else-if="step.status === 'error'" class="h-5 w-5 text-error-500 flex-shrink-0" />
+                      <div v-else class="h-5 w-5 rounded-full border-2 border-border flex-shrink-0"></div>
+                      <!-- Step Info -->
+                      <div class="flex-1 min-w-0">
+                        <p :class="[
+                          'text-sm font-medium truncate',
+                          step.status === 'in_progress' ? 'text-text' :
+                          step.status === 'success' ? 'text-success-600 dark:text-success-400' :
+                          step.status === 'error' ? 'text-error-600 dark:text-error-400' :
+                          'text-text-tertiary'
+                        ]">{{ step.name }}</p>
+                        <p v-if="step.message" class="text-xs text-text-secondary truncate">{{ step.message }}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Log Output -->
+                  <div class="mt-3">
+                    <p class="text-xs font-medium text-text-secondary mb-1">Installation Log</p>
+                    <pre ref="logContainer"
+                      class="bg-surface-secondary text-xs text-text-secondary p-3 rounded-lg max-h-40 overflow-y-auto font-mono whitespace-pre-wrap">{{ logOutput || 'Waiting for progress...' }}</pre>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ================= FOOTER ================= -->
+              <div class="dlg-foot dlg-foot--end">
+                <div class="foot-btns">
+                  <template v-if="phase === 'config'">
+                    <button type="button" class="btn btn-ghost" @click="close">Cancel</button>
+                    <button type="button" class="btn btn-primary" @click="startDeploy">Start Deployment</button>
+                  </template>
+                  <template v-else-if="phase === 'progress' && isCompleted">
+                    <button
+                      type="button"
+                      :class="['btn', installStatus === 'error' ? 'btn-danger' : 'btn-primary']"
+                      @click="close"
+                    >
+                      {{ installStatus === 'error' ? 'Close' : 'Done' }}
+                    </button>
+                  </template>
+                </div>
+              </div>
+            </DialogPanel>
+          </TransitionChild>
         </div>
       </div>
-    </div>
-  </div>
+    </Dialog>
+  </TransitionRoot>
 </template>
 
 <script setup lang="ts">
 import { ref, nextTick, watch } from 'vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
   ShieldCheckIcon,
   XMarkIcon,

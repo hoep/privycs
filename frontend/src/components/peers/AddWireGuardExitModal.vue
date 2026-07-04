@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 ax-backdrop transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -24,187 +24,187 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="set-scope ax-panel relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg">
-              <div>
-                <div class="ax-head">
-                  <div class="ax-icon">
-                    <!-- WireGuard logo -->
-                    <svg class="ax-proto-wg" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z"/>
-                    </svg>
-                  </div>
-                  <div class="ax-headtext">
-                    <span class="kick">WireGuard Overlay</span>
-                    <DialogTitle as="h3" class="ttl ax-title">
-                      Add WireGuard Exit Point
-                    </DialogTitle>
-                  </div>
-                  <button
-                    @click="$emit('close')"
-                    type="button"
-                    class="ax-close"
-                  >
-                    <XMarkIcon class="h-5 w-5" />
-                  </button>
+            <DialogPanel class="dlg dlg--md">
+              <div class="dlg-head">
+                <span class="gi">
+                  <!-- WireGuard logo -->
+                  <svg class="ax-proto-wg" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z"/>
+                  </svg>
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> WIREGUARD OVERLAY <span class="br">]</span></span>
+                  <DialogTitle as="h3">Add WireGuard Exit Point</DialogTitle>
                 </div>
+                <button type="button" class="x" aria-label="Close" @click="$emit('close')">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
+              </div>
 
-                <!-- No interfaces -->
-                <div v-if="props.interfaces.length === 0" class="ax-state">
+              <!-- No interfaces -->
+              <div v-if="props.interfaces.length === 0" class="dlg-body">
+                <div class="ax-state">
                   No WireGuard overlay provider interfaces configured. Create one first.
                 </div>
+              </div>
 
-                <form v-else @submit.prevent="handleSubmit" class="ax-body">
+              <form v-else @submit.prevent="handleSubmit">
+                <div class="dlg-body">
+                  <div class="dlg-sec" style="margin:0;padding:0;border:0">
 
-                  <!-- 1. Provider Interface -->
-                  <div>
-                    <label class="fl">
-                      Provider Interface <span class="ax-req">*</span>
-                    </label>
-                    <AppListbox
-                      :model-value="form.interface_id"
-                      :options="sortedInterfaces.map(i => ({ value: i.id, label: i.interface_name }))"
-                      placeholder="Select Interface"
-                      @update:model-value="val => form.interface_id = val"
-                    />
-                  </div>
-
-                  <!-- 2. .conf Import drop-zone (shown first, above the fields it fills) -->
-                  <div class="ax-section">
-                    <div class="ax-section-head">
-                      <h4 class="ttl">.conf Import</h4>
-                      <span class="txt-xs">Fills all key fields automatically</span>
+                    <!-- 1. Provider Interface -->
+                    <div>
+                      <label class="flabel">
+                        Provider Interface <span class="req">*</span>
+                      </label>
+                      <AppListbox
+                        :model-value="form.interface_id"
+                        :options="sortedInterfaces.map(i => ({ value: i.id, label: i.interface_name }))"
+                        placeholder="Select Interface"
+                        @update:model-value="val => form.interface_id = val"
+                      />
                     </div>
 
-                    <input ref="configFileInput" type="file" accept=".conf" class="hidden" @change="handleProviderConfigUpload" />
-                    <div
-                      @dragover.prevent="dragOver = true"
-                      @dragleave.prevent="dragOver = false"
-                      @drop.prevent="handleConfigDrop"
-                      @click="configFileInput?.click()"
-                      :class="['ax-dropzone', dragOver ? 'ax-dropzone--active' : '']"
-                    >
-                      <div class="text-center">
-                        <ArrowUpTrayIcon class="mx-auto ax-drop-icon" />
-                        <p class="ax-drop-label">
-                          <span class="ax-drop-cta">Click to upload</span> or drag and drop
-                        </p>
-                        <p class="ax-drop-hint">.conf file from Mullvad, NordVPN, Surfshark, etc.</p>
+                    <!-- 2. .conf Import drop-zone (shown first, above the fields it fills) -->
+                    <div class="ax-section" style="margin-top:18px">
+                      <div class="ax-section-head">
+                        <h4 class="sec-t" style="margin:0">.conf Import</h4>
+                        <span class="fhint" style="margin:0">Fills all key fields automatically</span>
+                      </div>
+
+                      <input ref="configFileInput" type="file" accept=".conf" class="hidden" @change="handleProviderConfigUpload" />
+                      <div
+                        @dragover.prevent="dragOver = true"
+                        @dragleave.prevent="dragOver = false"
+                        @drop.prevent="handleConfigDrop"
+                        @click="configFileInput?.click()"
+                        :class="['ax-dropzone', dragOver ? 'ax-dropzone--active' : '']"
+                      >
+                        <div class="text-center">
+                          <ArrowUpTrayIcon class="mx-auto ax-drop-icon" />
+                          <p class="ax-drop-label">
+                            <span class="ax-drop-cta">Click to upload</span> or drag and drop
+                          </p>
+                          <p class="ax-drop-hint">.conf file from Mullvad, NordVPN, Surfshark, etc.</p>
+                        </div>
+                      </div>
+                      <div v-if="configFileName" class="ax-drop-ok">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                        </svg>
+                        <span>{{ configFileName }}</span>
                       </div>
                     </div>
-                    <div v-if="configFileName" class="ax-drop-ok">
-                      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                      </svg>
-                      <span>{{ configFileName }}</span>
-                    </div>
-                  </div>
 
-                  <!-- 3. Exit Name -->
-                  <div>
-                    <label class="fl">
-                      Exit Name <span class="ax-req">*</span>
-                    </label>
-                    <input
-                      v-model="form.exit_name"
-                      @input="validateExitName"
-                      type="text"
-                      required
-                      class="inp"
-                      :class="{ 'ax-inp-error': exitNameError }"
-                      placeholder="e.g., US-East, Germany-Frankfurt"
-                    />
-                    <p v-if="exitNameError" class="fh ax-error">{{ exitNameError }}</p>
-                  </div>
-
-                  <!-- 4. Public Key — read-only, filled from .conf -->
-                  <div>
-                    <label class="fl">
-                      Public Key
-                    </label>
-                    <input
-                      :value="parsed.publicKey"
-                      type="text"
-                      readonly
-                      class="inp mono ax-readonly"
-                      placeholder="Imported from the .conf"
-                    />
-                    <p class="fh" style="color:var(--fg-4)">Imported from the .conf</p>
-                  </div>
-
-                  <!-- 5. Endpoint — read-only, filled from .conf -->
-                  <div>
-                    <label class="fl">
-                      Endpoint
-                    </label>
-                    <input
-                      :value="parsed.endpoint"
-                      type="text"
-                      readonly
-                      class="inp mono ax-readonly"
-                      placeholder="Imported from the .conf (e.g. 146.70.116.98:51820)"
-                    />
-                  </div>
-
-                  <!-- 6. Location -->
-                  <div class="sgrid2">
-                    <div>
-                      <label class="fl">
-                        Country Code <span class="ax-req">*</span>
+                    <!-- 3. Exit Name -->
+                    <div style="margin-top:18px">
+                      <label class="flabel">
+                        Exit Name <span class="req">*</span>
                       </label>
                       <input
-                        v-model="form.country_code"
+                        v-model="form.exit_name"
+                        @input="validateExitName"
                         type="text"
-                        maxlength="2"
-                        class="inp ax-upper"
-                        placeholder="US"
-                        @input="form.country_code = form.country_code.toUpperCase()"
+                        required
+                        :class="['inp', exitNameError ? 'inp-err' : '']"
+                        placeholder="e.g., US-East, Germany-Frankfurt"
                       />
+                      <p v-if="exitNameError" class="fhint fhint-err">{{ exitNameError }}</p>
                     </div>
-                    <div>
-                      <label class="fl">
-                        City <span class="opt">(optional)</span>
+
+                    <!-- 4. Public Key — read-only, filled from .conf -->
+                    <div style="margin-top:18px">
+                      <label class="flabel">
+                        Public Key
                       </label>
                       <input
-                        v-model="form.city"
+                        :value="parsed.publicKey"
                         type="text"
-                        class="inp"
-                        placeholder="New York"
+                        readonly
+                        class="inp mono ax-readonly"
+                        placeholder="Imported from the .conf"
+                      />
+                      <p class="fhint">Imported from the .conf</p>
+                    </div>
+
+                    <!-- 5. Endpoint — read-only, filled from .conf -->
+                    <div style="margin-top:18px">
+                      <label class="flabel">
+                        Endpoint
+                      </label>
+                      <input
+                        :value="parsed.endpoint"
+                        type="text"
+                        readonly
+                        class="inp mono ax-readonly"
+                        placeholder="Imported from the .conf (e.g. 146.70.116.98:51820)"
                       />
                     </div>
-                  </div>
 
-                  <!-- 7. Autostart -->
-                  <div class="ax-switch-row">
-                    <AppSwitch v-model="form.autostart" size="md" />
-                    <span class="txt">Autostart on agent boot</span>
-                  </div>
+                    <!-- 6. Location -->
+                    <div class="f2" style="margin-top:18px">
+                      <div>
+                        <label class="flabel">
+                          Country Code <span class="req">*</span>
+                        </label>
+                        <input
+                          v-model="form.country_code"
+                          type="text"
+                          maxlength="2"
+                          class="inp ax-upper"
+                          placeholder="US"
+                          @input="form.country_code = form.country_code.toUpperCase()"
+                        />
+                      </div>
+                      <div>
+                        <label class="flabel">
+                          City <span class="opt">(optional)</span>
+                        </label>
+                        <input
+                          v-model="form.city"
+                          type="text"
+                          class="inp"
+                          placeholder="New York"
+                        />
+                      </div>
+                    </div>
 
-                  <!-- 8. DNS only -->
-                  <div class="ax-switch-row">
-                    <AppSwitch v-model="form.dns_only" size="md" />
-                    <span class="txt">DNS only — used only for DNS routing rules, excluded from overlay routing (geo, latency, round-robin, failover)</span>
-                  </div>
+                    <!-- 7. Autostart -->
+                    <div class="ax-switch-row" style="margin-top:18px">
+                      <AppSwitch v-model="form.autostart" size="md" />
+                      <span class="fhint" style="margin:0">Autostart on agent boot</span>
+                    </div>
 
-                  <!-- Error -->
-                  <div v-if="error" class="ax-note ax-note--danger">
-                    <ExclamationCircleIcon class="ax-note-icon" />
-                    <p class="txt ax-note-text">{{ error }}</p>
-                  </div>
+                    <!-- 8. DNS only -->
+                    <div class="ax-switch-row" style="margin-top:12px">
+                      <AppSwitch v-model="form.dns_only" size="md" />
+                      <span class="fhint" style="margin:0">DNS only — used only for DNS routing rules, excluded from overlay routing (geo, latency, round-robin, failover)</span>
+                    </div>
 
-                  <!-- Actions -->
-                  <div class="ax-btnbar">
+                    <!-- Error -->
+                    <div v-if="error" class="ax-note ax-note--danger" style="margin-top:18px">
+                      <ExclamationCircleIcon class="ax-note-icon" />
+                      <p class="fhint ax-note-text" style="margin:0">{{ error }}</p>
+                    </div>
+
+                  </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
                     <button
                       type="button"
                       @click="$emit('close')"
-                      class="btn btn-ghost btn-sm"
+                      class="btn btn-ghost"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       :disabled="submitting || !isFormValid"
-                      class="btn btn-primary btn-sm"
-                      :style="(!isFormValid && !submitting) ? 'opacity:.5;cursor:not-allowed' : ''"
+                      class="btn btn-primary"
+                      :class="(!isFormValid && !submitting) ? 'btn-disabled' : ''"
                     >
                       <span v-if="submitting" class="ax-loading">
                         <svg class="ax-spin-sm" fill="none" viewBox="0 0 24 24">
@@ -216,8 +216,8 @@
                       <span v-else>Add Exit</span>
                     </button>
                   </div>
-                </form>
-              </div>
+                </div>
+              </form>
             </DialogPanel>
           </TransitionChild>
         </div>
@@ -460,68 +460,13 @@ async function handleSubmit() {
 </script>
 
 <style scoped>
-.ax-backdrop {
-  background: rgba(0, 0, 0, .55);
-}
-
-.ax-panel {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 22px;
-  box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.45);
-}
-
-.ax-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-}
-
-.ax-icon {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: rgb(var(--color-proto-wireguard) / 0.10);
-  border: 1px solid rgb(var(--color-proto-wireguard) / 0.30);
-}
-
 .ax-proto-wg {
   width: 22px;
   height: 22px;
   fill: rgb(var(--color-proto-wireguard) / 1);
 }
 
-.ax-headtext {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.ax-title {
-  color: var(--fg);
-}
-
-.ax-close {
-  margin-left: auto;
-  color: var(--fg-3);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  transition: .16s;
-}
-
-.ax-close:hover {
-  color: var(--fg);
-}
-
 .ax-state {
-  margin-top: 22px;
   padding: 24px 0;
   text-align: center;
   font-size: 13px;
@@ -540,27 +485,8 @@ async function handleSubmit() {
   to { transform: rotate(360deg); }
 }
 
-.ax-body {
-  margin-top: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.ax-req {
-  color: var(--danger-fg);
-}
-
 .ax-upper {
   text-transform: uppercase;
-}
-
-.ax-inp-error {
-  border-color: var(--danger-fg) !important;
-}
-
-.ax-error {
-  color: var(--danger-fg);
 }
 
 .ax-readonly {
@@ -667,15 +593,6 @@ async function handleSubmit() {
 
 .ax-note--danger .ax-note-icon {
   color: var(--danger-fg);
-}
-
-.ax-btnbar {
-  margin-top: 4px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
 }
 
 .ax-loading {

@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 ip-backdrop transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -24,25 +24,23 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="set-scope ip-panel w-full max-w-2xl transform transition-all">
-              <div class="ip-body">
-                <button
-                  type="button"
-                  class="ip-close"
-                  @click="handleClose"
-                >
-                  <span class="sr-only">Close</span>
-                  <XMarkIcon class="h-5 w-5" />
+            <DialogPanel class="dlg dlg--md">
+              <!-- ================= HEADER ================= -->
+              <div class="dlg-head">
+                <span class="gi">
+                  <DocumentArrowUpIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> OVERLAY · IMPORT PROVIDER <span class="br">]</span></span>
+                  <DialogTitle as="h3">Import VPN Provider</DialogTitle>
+                  <p class="sub">Upload a WireGuard configuration file to add a new overlay provider.</p>
+                </div>
+                <button type="button" class="x" aria-label="Close" @click="handleClose">
+                  <XMarkIcon aria-hidden="true" />
                 </button>
+              </div>
 
-                <div class="kick" style="margin-bottom:6px">[ IMPORT PROVIDER ]</div>
-                <DialogTitle as="h3" class="ttl ip-title">
-                  Import VPN Provider
-                </DialogTitle>
-                <p class="txt ip-sub">
-                  Upload a WireGuard configuration file to add a new overlay provider.
-                </p>
-
+              <div class="dlg-body">
                 <!-- File Upload Area -->
                 <div class="ip-section">
                   <div
@@ -68,7 +66,7 @@
                         </label>
                         <span>or drag and drop</span>
                       </div>
-                      <p class="fh">WireGuard .conf files only</p>
+                      <p class="fhint">WireGuard .conf files only</p>
                     </div>
                   </div>
 
@@ -93,8 +91,8 @@
 
                 <!-- Configuration Override Fields -->
                 <div v-if="selectedFile" class="ip-section">
-                  <label for="country-code" class="fl">
-                    Country Code <span class="ip-req">*</span>
+                  <label for="country-code" class="flabel">
+                    Country Code <span class="req">*</span>
                   </label>
                   <input
                     type="text"
@@ -105,26 +103,28 @@
                     required
                     class="inp ip-cc"
                   />
-                  <p class="fh">
+                  <p class="fhint">
                     ISO 3166-1 alpha-2 country code for this peer. Each peer will run in an isolated network namespace.
                   </p>
                 </div>
+              </div>
 
-                <!-- Action Buttons -->
-                <div class="ip-actions">
+              <!-- ================= FOOTER ================= -->
+              <div class="dlg-foot dlg-foot--end">
+                <div class="foot-btns">
                   <button
                     type="button"
                     :disabled="uploading"
                     @click="handleClose"
-                    class="btn btn-ghost btn-sm"
+                    class="btn btn-ghost"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     :disabled="!selectedFile || uploading"
+                    :class="['btn btn-primary', (!selectedFile || uploading) ? 'btn-disabled' : '']"
                     @click="handleImport"
-                    class="btn btn-primary btn-sm"
                   >
                     <span v-if="uploading" class="flex items-center">
                       <svg class="animate-spin -ml-1 mr-2 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -300,45 +300,12 @@ const formatFileSize = (bytes) => {
 </script>
 
 <style scoped>
-/* Dim backdrop (per console modal spec). */
-.ip-backdrop { background: rgba(0, 0, 0, .55); }
-
-/* Panel surface — console token styling. */
-.ip-panel {
-  position: relative;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .65);
-  max-height: 88vh;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-.ip-panel::-webkit-scrollbar { width: 0; height: 0; display: none; }
-.ip-body { padding: 24px; }
-.ip-title { font-size: 16px; margin-bottom: 6px; }
-.ip-sub { margin-bottom: 18px; }
-
-.ip-close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  color: var(--fg-3);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  transition: .16s;
-}
-.ip-close:hover { color: var(--fg); background: var(--surface-2); }
+/* Content typography for this modal's body — see ImportOpenVPNProviderModal
+   for rationale (scoped isolates these generic-looking names). */
+.ttl { font-size: 14px; font-weight: 600; color: var(--fg); }
+.txt-xs { font-size: 12px; color: var(--fg-3); }
 
 .ip-section { margin-top: 18px; }
-.ip-req { color: var(--danger-fg); }
 .ip-cc { text-transform: uppercase; }
 
 /* Drag-and-drop zone */
@@ -403,12 +370,4 @@ const formatFileSize = (bytes) => {
 }
 .ip-error-icon { color: var(--danger-fg); flex: none; }
 .ip-error-text { color: var(--danger-fg); }
-
-/* Footer */
-.ip-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 22px;
-}
 </style>

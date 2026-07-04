@@ -17,6 +17,16 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
+// Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver for its
+// focus/scroll management; jsdom has none. Same stub the view specs use.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+}
+
 const apiRequest = vi.fn()
 vi.mock('@/config/api.js', () => ({
   apiRequest: (...a) => apiRequest(...a),

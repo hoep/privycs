@@ -1,147 +1,172 @@
 <template>
-  <TransitionRoot :show="open" as="template">
+  <TransitionRoot as="template" :show="open">
     <Dialog as="div" class="relative z-50" @close="close">
-      <TransitionChild as="template" enter="duration-150 ease-out" enter-from="opacity-0" enter-to="opacity-100" leave="duration-100 ease-in" leave-from="opacity-100" leave-to="opacity-0">
-        <div class="fixed inset-0 bg-overlay" />
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
-      <div class="fixed inset-0 flex items-center justify-center p-4">
-        <TransitionChild as="template" enter="duration-150 ease-out" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100" leave="duration-100 ease-in" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95">
-          <DialogPanel class="w-full max-w-xl rounded-2xl bg-surface border border-border shadow-2xl overflow-hidden">
-            <!-- Header -->
-            <div class="px-6 py-4 border-b border-border">
-              <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ DIGITAL TWIN ]</div>
-              <DialogTitle class="text-[17px] font-semibold text-text">Add Digital Twin</DialogTitle>
-              <p class="mt-1.5 text-[13px] leading-relaxed" style="color:var(--fg-3)">
-                Clone an existing interface (incl. all peers) onto another agent. Addresses
-                are re-homed into the target subnet; the clone becomes a managed read-only
-                mirror of the source.
-              </p>
-            </div>
-            <div class="px-6 py-5 space-y-5">
 
-              <!-- Source interface -->
-              <div class="field">
-                <label>Source interface</label>
-                <Listbox v-model="sourceId">
-                  <div class="relative">
-                    <ListboxButton class="relative w-full cursor-pointer rounded-[10px] bg-[var(--surface-2)] border border-[var(--line-2)] py-2.5 pl-3 pr-10 text-left text-sm text-text transition-colors hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:shadow-[0_0_0_3px_rgba(0,205,171,0.16)]">
-                      <span class="block truncate">{{ sourceLabel || 'Select source interface…' }}</span>
-                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-3)" /></span>
-                    </ListboxButton>
-                    <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                      <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-[10px] bg-surface border border-border py-1 shadow-lg focus:outline-none">
-                        <ListboxOption v-for="i in sourceOptions" :key="i.key" :value="i.key" v-slot="{ active, selected }">
-                          <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4 text-sm']">
-                            <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ i.label }}</span>
-                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]"><CheckIcon class="h-5 w-5" /></span>
-                          </li>
-                        </ListboxOption>
-                        <li v-if="sourceOptions.length === 0" class="py-2 pl-4 text-sm" style="color:var(--fg-3)">No interfaces available.</li>
-                      </ListboxOptions>
-                    </transition>
-                  </div>
-                </Listbox>
-              </div>
-
-              <!-- Target agent -->
-              <div class="field">
-                <label>Target agent</label>
-                <Listbox v-model="targetAgentId" :disabled="!sourceId">
-                  <div class="relative">
-                    <ListboxButton class="relative w-full cursor-pointer rounded-[10px] bg-[var(--surface-2)] border border-[var(--line-2)] py-2.5 pl-3 pr-10 text-left text-sm text-text transition-colors hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:shadow-[0_0_0_3px_rgba(0,205,171,0.16)] disabled:opacity-50">
-                      <span class="block truncate">{{ targetAgentId || (sourceId ? 'Select target agent…' : 'Pick a source first') }}</span>
-                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-3)" /></span>
-                    </ListboxButton>
-                    <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                      <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-[10px] bg-surface border border-border py-1 shadow-lg focus:outline-none">
-                        <ListboxOption v-for="a in targetAgentOptions" :key="a" :value="a" v-slot="{ active, selected }">
-                          <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4 text-sm']">
-                            <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ a }}</span>
-                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]"><CheckIcon class="h-5 w-5" /></span>
-                          </li>
-                        </ListboxOption>
-                        <li v-if="targetAgentOptions.length === 0" class="py-2 pl-4 text-sm" style="color:var(--fg-3)">No other agent available.</li>
-                      </ListboxOptions>
-                    </transition>
-                  </div>
-                </Listbox>
-              </div>
-
-              <!-- New interface name -->
-              <div class="field">
-                <label>New interface name</label>
-                <input v-model="nameOverride" type="text" placeholder="Leave empty to keep the source name" />
-                <p class="hint">The cloned interface is created with this name on the target agent.</p>
-              </div>
-
-              <!-- Optional subnet overrides -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div class="field">
-                  <label>IPv4 subnet override</label>
-                  <input v-model="addressOverride" type="text" placeholder="e.g. 10.101.114.0/24" />
+      <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="dlg dlg--md">
+              <!-- ================= HEADER ================= -->
+              <div class="dlg-head">
+                <span class="gi">
+                  <Square2StackIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> DIGITAL TWIN <span class="br">]</span></span>
+                  <DialogTitle as="h3">Add Digital Twin</DialogTitle>
+                  <p class="sub">
+                    Clone an existing interface (incl. all peers) onto another agent. Addresses
+                    are re-homed into the target subnet; the clone becomes a managed read-only
+                    mirror of the source.
+                  </p>
                 </div>
-                <div class="field">
-                  <label>IPv6 subnet override</label>
-                  <input v-model="ipv6Override" type="text" placeholder="e.g. fd55:43:45::/64" />
+                <button type="button" class="x" aria-label="Close" @click="close">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
+              </div>
+
+              <div class="dlg-body">
+                <!-- Source interface -->
+                <div>
+                  <label class="flabel">Source interface</label>
+                  <Listbox v-model="sourceId">
+                    <div class="relative">
+                      <ListboxButton class="sel selbtn">
+                        <span class="truncate">{{ sourceLabel || 'Select source interface…' }}</span>
+                        <ChevronUpDownIcon class="selchev" aria-hidden="true" />
+                      </ListboxButton>
+                      <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                        <ListboxOptions class="seldrop">
+                          <ListboxOption v-for="i in sourceOptions" :key="i.key" :value="i.key" v-slot="{ active, selected }">
+                            <li :class="['selopt', active ? 'selopt-active' : '', selected ? 'selopt-sel' : '']">
+                              <span class="truncate">{{ i.label }}</span>
+                              <CheckIcon v-if="selected" class="selopt-check" aria-hidden="true" />
+                            </li>
+                          </ListboxOption>
+                          <li v-if="sourceOptions.length === 0" class="fhint" style="padding:9px 11px">No interfaces available.</li>
+                        </ListboxOptions>
+                      </transition>
+                    </div>
+                  </Listbox>
+                </div>
+
+                <!-- Target agent -->
+                <div style="margin-top:18px">
+                  <label class="flabel">Target agent</label>
+                  <Listbox v-model="targetAgentId" :disabled="!sourceId">
+                    <div class="relative">
+                      <ListboxButton class="sel selbtn" :class="!sourceId ? 'opacity-50' : ''">
+                        <span class="truncate">{{ targetAgentId || (sourceId ? 'Select target agent…' : 'Pick a source first') }}</span>
+                        <ChevronUpDownIcon class="selchev" aria-hidden="true" />
+                      </ListboxButton>
+                      <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                        <ListboxOptions class="seldrop">
+                          <ListboxOption v-for="a in targetAgentOptions" :key="a" :value="a" v-slot="{ active, selected }">
+                            <li :class="['selopt', active ? 'selopt-active' : '', selected ? 'selopt-sel' : '']">
+                              <span class="truncate">{{ a }}</span>
+                              <CheckIcon v-if="selected" class="selopt-check" aria-hidden="true" />
+                            </li>
+                          </ListboxOption>
+                          <li v-if="targetAgentOptions.length === 0" class="fhint" style="padding:9px 11px">No other agent available.</li>
+                        </ListboxOptions>
+                      </transition>
+                    </div>
+                  </Listbox>
+                </div>
+
+                <!-- New interface name -->
+                <div style="margin-top:18px">
+                  <label class="flabel">New interface name</label>
+                  <input v-model="nameOverride" type="text" class="inp mono" placeholder="Leave empty to keep the source name" />
+                  <div class="fhint">The cloned interface is created with this name on the target agent.</div>
+                </div>
+
+                <!-- Optional subnet overrides -->
+                <div class="f2" style="margin-top:18px">
+                  <div>
+                    <label class="flabel">IPv4 subnet override</label>
+                    <input v-model="addressOverride" type="text" class="inp mono" placeholder="e.g. 10.101.114.0/24" />
+                  </div>
+                  <div>
+                    <label class="flabel">IPv6 subnet override</label>
+                    <input v-model="ipv6Override" type="text" class="inp mono" placeholder="e.g. fd55:43:45::/64" />
+                  </div>
+                </div>
+
+                <!-- Overlay-provider override (only when target has 2+ candidates) -->
+                <div v-if="overlayProviderOptions.length > 0" style="margin-top:18px">
+                  <label class="flabel">
+                    Overlay provider on target
+                    <span class="opt">(auto-detected — override only if ambiguous)</span>
+                  </label>
+                  <Listbox v-model="overlayProviderId">
+                    <div class="relative">
+                      <ListboxButton class="sel selbtn">
+                        <span class="truncate">{{ overlayProviderLabel || 'Auto-detect (recommended)' }}</span>
+                        <ChevronUpDownIcon class="selchev" aria-hidden="true" />
+                      </ListboxButton>
+                      <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                        <ListboxOptions class="seldrop">
+                          <ListboxOption :value="0" v-slot="{ active, selected }">
+                            <li :class="['selopt', active ? 'selopt-active' : '', selected ? 'selopt-sel' : '']">
+                              <span class="truncate">Auto-detect (recommended)</span>
+                              <CheckIcon v-if="selected" class="selopt-check" aria-hidden="true" />
+                            </li>
+                          </ListboxOption>
+                          <ListboxOption v-for="p in overlayProviderOptions" :key="p.id" :value="p.id" v-slot="{ active, selected }">
+                            <li :class="['selopt', active ? 'selopt-active' : '', selected ? 'selopt-sel' : '']">
+                              <span class="truncate">{{ p.label }}</span>
+                              <CheckIcon v-if="selected" class="selopt-check" aria-hidden="true" />
+                            </li>
+                          </ListboxOption>
+                        </ListboxOptions>
+                      </transition>
+                    </div>
+                  </Listbox>
+                </div>
+
+                <div class="flex items-center gap-3" style="margin-top:18px">
+                  <AppSwitch v-model="autosync" />
+                  <span class="text-sm text-text">Autosync (keep the clone continuously matching the source)</span>
+                </div>
+
+                <p v-if="errorMessage" class="fhint fhint-err" style="margin-top:14px">{{ errorMessage }}</p>
+              </div>
+
+              <!-- ================= FOOTER ================= -->
+              <div class="dlg-foot dlg-foot--end">
+                <div class="foot-btns">
+                  <button type="button" :disabled="busy" class="btn btn-ghost" :class="busy ? 'btn-disabled' : ''" @click="close">
+                    Cancel
+                  </button>
+                  <button type="button" :disabled="busy || !canSubmit" class="btn btn-primary" :class="(busy || !canSubmit) ? 'btn-disabled' : ''" @click="submit">
+                    <ArrowPathIcon v-if="busy" class="h-4 w-4 animate-spin" />
+                    {{ busy ? 'Starting clone…' : 'Create twin' }}
+                  </button>
                 </div>
               </div>
-
-              <!-- Overlay-provider override (only when target has 2+ candidates) -->
-              <div v-if="overlayProviderOptions.length > 0" class="field">
-                <label>
-                  Overlay provider on target
-                  <span class="text-xs font-normal" style="color:var(--fg-3)">(auto-detected — override only if ambiguous)</span>
-                </label>
-                <Listbox v-model="overlayProviderId">
-                  <div class="relative">
-                    <ListboxButton class="relative w-full cursor-pointer rounded-[10px] bg-[var(--surface-2)] border border-[var(--line-2)] py-2.5 pl-3 pr-10 text-left text-sm text-text transition-colors hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:shadow-[0_0_0_3px_rgba(0,205,171,0.16)]">
-                      <span class="block truncate">{{ overlayProviderLabel || 'Auto-detect (recommended)' }}</span>
-                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-3)" /></span>
-                    </ListboxButton>
-                    <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                      <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-[10px] bg-surface border border-border py-1 shadow-lg focus:outline-none">
-                        <ListboxOption :value="0" v-slot="{ active, selected }">
-                          <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4 text-sm']">
-                            <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">Auto-detect (recommended)</span>
-                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]"><CheckIcon class="h-5 w-5" /></span>
-                          </li>
-                        </ListboxOption>
-                        <ListboxOption v-for="p in overlayProviderOptions" :key="p.id" :value="p.id" v-slot="{ active, selected }">
-                          <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4 text-sm']">
-                            <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ p.label }}</span>
-                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]"><CheckIcon class="h-5 w-5" /></span>
-                          </li>
-                        </ListboxOption>
-                      </ListboxOptions>
-                    </transition>
-                  </div>
-                </Listbox>
-              </div>
-
-              <div class="flex items-center gap-3">
-                <AppSwitch v-model="autosync" />
-                <span class="text-sm text-text">Autosync (keep the clone continuously matching the source)</span>
-              </div>
-
-              <p v-if="errorMessage" class="text-sm" style="color:var(--danger-fg)">{{ errorMessage }}</p>
-            </div>
-
-            <!-- Footer -->
-            <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
-              <button type="button" :disabled="busy" @click="close"
-                class="btn btn-ghost btn-sm"
-                :style="busy ? 'opacity:.5;cursor:not-allowed' : ''">
-                Cancel
-              </button>
-              <button type="button" :disabled="busy || !canSubmit" @click="submit"
-                class="btn btn-primary btn-sm"
-                :style="(busy || !canSubmit) ? 'opacity:.5;cursor:not-allowed' : ''">
-                <ArrowPathIcon v-if="busy" class="h-4 w-4 mr-1 animate-spin" />
-                {{ busy ? 'Starting clone…' : 'Create twin' }}
-              </button>
-            </div>
-          </DialogPanel>
-        </TransitionChild>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
       </div>
     </Dialog>
   </TransitionRoot>
@@ -153,7 +178,7 @@ import {
   Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild,
   Listbox, ListboxButton, ListboxOptions, ListboxOption,
 } from '@headlessui/vue'
-import { CheckIcon, ChevronUpDownIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
+import { CheckIcon, ChevronUpDownIcon, ArrowPathIcon, Square2StackIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 import AppSwitch from '@/components/ui/AppSwitch.vue'

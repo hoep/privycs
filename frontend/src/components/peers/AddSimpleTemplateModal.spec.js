@@ -17,10 +17,26 @@
  * headlessui Menu primitives are stubbed mount-scoped via global.stubs (never
  * vi.mock a shared lib). NumberInput is stubbed to a plain number input so we
  * can drive keepalive deterministically.
+ *
+ * The modal itself is built on the real Headless-UI TransitionRoot/Dialog/
+ * DialogPanel/DialogTitle (the ".dlg" design system) — those are NOT stubbed,
+ * so Headless-UI teleports the whole DialogPanel subtree (including the
+ * stubbed Menu) into document.body. All rendered-DOM lookups below therefore
+ * query document.body directly instead of the @vue/test-utils wrapper, and
+ * Dialog's internal ResizeObserver usage needs a jsdom polyfill.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { h } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
+
+// Headless-UI Dialog (the .dlg modal shell) needs ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+}
 
 const getInterfaces = vi.fn()
 const createPeerTemplate = vi.fn()
@@ -62,11 +78,6 @@ const NumberInputStub = {
 }
 
 const stubs = {
-  TransitionRoot: slotScopeStub('TransitionRoot'),
-  TransitionChild: slotScopeStub('TransitionChild'),
-  Dialog: slotScopeStub('Dialog'),
-  DialogPanel: slotScopeStub('DialogPanel'),
-  DialogTitle: slotScopeStub('DialogTitle'),
   Menu: slotScopeStub('Menu'),
   MenuButton: slotScopeStub('MenuButton'),
   MenuItems: slotScopeStub('MenuItems'),
@@ -80,24 +91,35 @@ const stubs = {
 
 async function mountModal(props = {}) {
   getInterfaces.mockResolvedValue(INTERFACES)
+  // attachTo body so Headless-UI's Dialog can teleport its panel into a real
+  // DOM node (the .dlg panel renders in document.body, not inside the wrapper).
   const wrapper = mount(AddSimpleTemplateModal, {
     props: { open: true, ...props },
     global: { stubs },
+    attachTo: document.body,
   })
   await flushPromises()
   return wrapper
 }
 
-function nameInput(wrapper) {
-  return wrapper.find('input[placeholder="Mobile Full Tunnel"]')
+// Native <input>/<select> value setter — teleported nodes are plain DOM
+// elements, not @vue/test-utils DOMWrappers, so drive them by hand.
+function setInputValue(el, value) {
+  el.value = value
+  el.dispatchEvent(new Event('input'))
 }
-function createBtn(wrapper) {
-  return wrapper.findAll('button').find((b) => b.text().includes('Create Template'))
+
+function nameInput() {
+  return document.body.querySelector('input[placeholder="Mobile Full Tunnel"]')
 }
-async function pickInterface(wrapper, ifaceName) {
+function createBtn() {
+  return [...document.body.querySelectorAll('button')].find((b) => b.textContent.includes('Create Template'))
+}
+async function pickInterface(ifaceName) {
   // The dropdown menu items render the bare interface name as their text.
-  const item = wrapper.findAll('button').find((b) => b.text().trim() === ifaceName)
-  await item.trigger('click')
+  const item = [...document.body.querySelectorAll('button')].find((b) => b.textContent.trim() === ifaceName)
+  item.click()
+  await flushPromises()
 }
 
 beforeEach(() => {
@@ -109,69 +131,77 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  // Remove any teleported Headless-UI dialog nodes left in body between tests.
+  document.body.innerHTML = ''
 })
 
 describe('AddSimpleTemplateModal', () => {
   it('loads interfaces on open and lists them sorted A->Z', async () => {
-    const wrapper = await mountModal()
+    await mountModal()
     expect(getInterfaces).toHaveBeenCalled()
-    const items = wrapper.findAll('button').filter((b) => /^wg-[a-z]$/.test(b.text().trim()))
-    const order = items.map((b) => b.text().trim())
+    const items = [...document.body.querySelectorAll('button')].filter((b) => /^wg-[a-z]$/.test(b.textContent.trim()))
+    const order = items.map((b) => b.textContent.trim())
     expect(order).toEqual(['wg-a', 'wg-m', 'wg-z'])
   })
 
   it('keeps the Create button disabled until name and interface are set', async () => {
-    const wrapper = await mountModal()
-    expect(createBtn(wrapper).attributes('disabled')).toBeDefined()
-    await nameInput(wrapper).setValue('Mobile Full')
+    await mountModal()
+    expect(createBtn().hasAttribute('disabled')).toBe(true)
+    setInputValue(nameInput(), 'Mobile Full')
+    await flushPromises()
     // Name alone is not enough — interface still missing.
-    expect(createBtn(wrapper).attributes('disabled')).toBeDefined()
-    await pickInterface(wrapper, 'wg-a')
-    expect(createBtn(wrapper).attributes('disabled')).toBeUndefined()
+    expect(createBtn().hasAttribute('disabled')).toBe(true)
+    await pickInterface('wg-a')
+    expect(createBtn().hasAttribute('disabled')).toBe(false)
   })
 
   it('shows the recommended keepalive description for the default 25s', async () => {
-    const wrapper = await mountModal()
-    expect(wrapper.text()).toContain('recommended for mobile devices and NAT traversal')
+    await mountModal()
+    expect(document.body.textContent).toContain('recommended for mobile devices and NAT traversal')
   })
 
   it('reports keepalive disabled when set to 0', async () => {
-    const wrapper = await mountModal()
-    await wrapper.find('input[type="number"]').setValue(0)
-    expect(wrapper.text()).toContain('Disabled (no keepalive packets)')
+    await mountModal()
+    setInputValue(document.body.querySelector('input[type="number"]'), 0)
+    await flushPromises()
+    expect(document.body.textContent).toContain('Disabled (no keepalive packets)')
   })
 
   it('reports a custom keepalive interval above 25s', async () => {
-    const wrapper = await mountModal()
-    await wrapper.find('input[type="number"]').setValue(40)
-    expect(wrapper.text()).toContain('custom keepalive interval')
+    await mountModal()
+    setInputValue(document.body.querySelector('input[type="number"]'), 40)
+    await flushPromises()
+    expect(document.body.textContent).toContain('custom keepalive interval')
   })
 
   it('renders the split-tunnel server-networks field only for routing-like interfaces in split mode', async () => {
-    const wrapper = await mountModal()
-    await pickInterface(wrapper, 'wg-a') // routing role
-    // Switch to split tunnel.
-    const splitBtn = wrapper.findAll('button').find((b) => b.text().includes('Split'))
-    await splitBtn.trigger('click')
+    await mountModal()
+    await pickInterface('wg-a') // routing role
+    // Switch to split tunnel (the tunnel-type toggle is a clickable "ocard" div, not a button).
+    const splitCard = [...document.body.querySelectorAll('.ocard')].find((el) => el.textContent.includes('Split'))
+    splitCard.click()
+    await flushPromises()
     // The routing-only field is identified by its "Networks Behind Server" label.
-    expect(wrapper.text()).toContain('Networks Behind Server')
+    expect(document.body.textContent).toContain('Networks Behind Server')
   })
 
   it('does not render the split server-networks field for an overlay_clients interface', async () => {
-    const wrapper = await mountModal()
-    await pickInterface(wrapper, 'wg-z') // overlay_clients role -> not routing-like
-    const splitBtn = wrapper.findAll('button').find((b) => b.text().includes('Split'))
-    await splitBtn.trigger('click')
-    expect(wrapper.text()).not.toContain('Networks Behind Server')
+    await mountModal()
+    await pickInterface('wg-z') // overlay_clients role -> not routing-like
+    const splitCard = [...document.body.querySelectorAll('.ocard')].find((el) => el.textContent.includes('Split'))
+    splitCard.click()
+    await flushPromises()
+    expect(document.body.textContent).not.toContain('Networks Behind Server')
   })
 
   it('submits a parsed templateData and emits created on success', async () => {
     createPeerTemplate.mockResolvedValue({ success: true })
     const wrapper = await mountModal()
-    await nameInput(wrapper).setValue('Mobile Full')
-    await pickInterface(wrapper, 'wg-a')
+    setInputValue(nameInput(), 'Mobile Full')
+    await flushPromises()
+    await pickInterface('wg-a')
     // saveTemplate is wired to the form's @submit.prevent, not the button click.
-    await wrapper.find('form').trigger('submit.prevent')
+    document.body.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }))
     await flushPromises()
     expect(createPeerTemplate).toHaveBeenCalledTimes(1)
     const payload = createPeerTemplate.mock.calls[0][0]
@@ -183,11 +213,12 @@ describe('AddSimpleTemplateModal', () => {
   it('surfaces the server-side error when creation reports failure', async () => {
     createPeerTemplate.mockResolvedValue({ success: false, error: 'name already taken' })
     const wrapper = await mountModal()
-    await nameInput(wrapper).setValue('Dup')
-    await pickInterface(wrapper, 'wg-a')
-    await wrapper.find('form').trigger('submit.prevent')
+    setInputValue(nameInput(), 'Dup')
     await flushPromises()
-    expect(wrapper.text()).toContain('name already taken')
+    await pickInterface('wg-a')
+    document.body.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+    expect(document.body.textContent).toContain('name already taken')
     expect(wrapper.emitted('created')).toBeFalsy()
   })
 })

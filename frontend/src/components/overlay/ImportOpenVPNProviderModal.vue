@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 ovp-backdrop transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -24,27 +24,23 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="set-scope ovp-panel w-full max-w-3xl transform transition-all">
-              <div class="ovp-body">
-                <!-- Close Button -->
-                <button
-                  type="button"
-                  class="ovp-close"
-                  @click="handleClose"
-                >
-                  <span class="sr-only">Close</span>
-                  <XMarkIcon class="h-5 w-5" />
+            <DialogPanel class="dlg dlg--lg">
+              <!-- ================= HEADER ================= -->
+              <div class="dlg-head">
+                <span class="gi">
+                  <DocumentArrowUpIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> OVERLAY · IMPORT PROVIDER <span class="br">]</span></span>
+                  <DialogTitle as="h3">Import OpenVPN Provider</DialogTitle>
+                  <p class="sub">Upload an OpenVPN configuration file (.ovpn) to add a new overlay provider.</p>
+                </div>
+                <button type="button" class="x" aria-label="Close" @click="handleClose">
+                  <XMarkIcon aria-hidden="true" />
                 </button>
+              </div>
 
-                <!-- Header -->
-                <div class="kick" style="margin-bottom:6px">[ IMPORT OPENVPN PROVIDER ]</div>
-                <DialogTitle as="h3" class="ttl ovp-title">
-                  Import OpenVPN Provider
-                </DialogTitle>
-                <p class="txt ovp-sub">
-                  Upload an OpenVPN configuration file (.ovpn) to add a new overlay provider.
-                </p>
-
+              <div class="dlg-body">
                 <!-- Step Indicator -->
                 <nav class="ovp-steps" aria-label="Progress">
                   <ol class="ovp-steps-row">
@@ -64,283 +60,284 @@
                   </ol>
                 </nav>
 
-              <!-- Step 1: File Upload -->
-              <div v-if="step === 1" class="ovp-stepbody">
-                <div
-                  class="ovp-drop"
-                  :class="{ 'is-drag': isDragging }"
-                  @drop.prevent="handleDrop"
-                  @dragover.prevent="isDragging = true"
-                  @dragleave="isDragging = false"
-                >
-                  <div class="ovp-drop-inner">
-                    <DocumentArrowUpIcon class="ovp-drop-icon" />
-                    <div class="ovp-drop-cta">
-                      <label for="ovpn-file-upload" class="ovp-drop-link">
-                        <span>Upload .ovpn file</span>
-                        <input
-                          id="ovpn-file-upload"
-                          name="ovpn-file-upload"
-                          type="file"
-                          accept=".ovpn,.conf"
-                          class="sr-only"
-                          @change="handleFileSelect"
+                <!-- Step 1: File Upload -->
+                <div v-if="step === 1" class="ovp-stepbody">
+                  <div
+                    class="ovp-drop"
+                    :class="{ 'is-drag': isDragging }"
+                    @drop.prevent="handleDrop"
+                    @dragover.prevent="isDragging = true"
+                    @dragleave="isDragging = false"
+                  >
+                    <div class="ovp-drop-inner">
+                      <DocumentArrowUpIcon class="ovp-drop-icon" />
+                      <div class="ovp-drop-cta">
+                        <label for="ovpn-file-upload" class="ovp-drop-link">
+                          <span>Upload .ovpn file</span>
+                          <input
+                            id="ovpn-file-upload"
+                            name="ovpn-file-upload"
+                            type="file"
+                            accept=".ovpn,.conf"
+                            class="sr-only"
+                            @change="handleFileSelect"
+                          />
+                        </label>
+                        <span>or drag and drop</span>
+                      </div>
+                      <p class="fhint">OpenVPN .ovpn or .conf files</p>
+                    </div>
+                  </div>
+
+                  <!-- Selected File Info -->
+                  <div v-if="selectedFile" class="ovp-file">
+                    <CheckCircleIcon class="h-5 w-5 ovp-file-icon" />
+                    <div class="ovp-file-meta">
+                      <p class="ttl">{{ selectedFile.name }}</p>
+                      <p class="txt-xs">{{ formatFileSize(selectedFile.size) }}</p>
+                    </div>
+                    <button type="button" class="ovp-file-x" @click="clearFile">
+                      <XMarkIcon class="h-5 w-5" />
+                    </button>
+                  </div>
+
+                  <!-- Analysis Result -->
+                  <div v-if="analysis" class="ovp-analysis">
+                    <div class="ttl ovp-analysis-title">Configuration Analysis</div>
+                    <dl class="ovp-analysis-grid">
+                      <div>
+                        <dt class="txt-xs">Provider</dt>
+                        <dd class="ttl">{{ analysis.provider.name }}</dd>
+                      </div>
+                      <div>
+                        <dt class="txt-xs">Server</dt>
+                        <dd class="ttl">{{ analysis.config.remotes[0]?.host || 'N/A' }}</dd>
+                      </div>
+                      <div>
+                        <dt class="txt-xs">Protocol</dt>
+                        <dd class="ttl">{{ analysis.summary.protocol.toUpperCase() }} {{ analysis.summary.port }}</dd>
+                      </div>
+                      <div>
+                        <dt class="txt-xs">Cipher</dt>
+                        <dd class="ttl">{{ analysis.summary.cipher || 'Default' }}</dd>
+                      </div>
+                      <div v-if="analysis.geo.countryName">
+                        <dt class="txt-xs">Location</dt>
+                        <dd class="ttl">
+                          {{ analysis.geo.city ? analysis.geo.city + ', ' : '' }}{{ analysis.geo.countryName }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt class="txt-xs">Auth Type</dt>
+                        <dd class="ttl">{{ analysis.summary.authType }}</dd>
+                      </div>
+                    </dl>
+
+                    <!-- Warnings -->
+                    <div v-if="analysis.validation.warnings.length > 0" class="ovp-warn">
+                      <p class="ovp-warn-title">Notes:</p>
+                      <ul class="ovp-warn-list">
+                        <li v-for="warning in analysis.validation.warnings" :key="warning">{{ warning }}</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Step 2: External Files & Credentials -->
+                <div v-if="step === 2" class="ovp-stepbody ovp-stack">
+                  <!-- External Files Upload (if needed) -->
+                  <div v-if="analysis?.validation.hasExternalFiles" class="ovp-stack-sm">
+                    <div class="ttl">Upload External Files</div>
+                    <p class="txt">
+                      Your configuration references external files. Please upload them:
+                    </p>
+
+                    <!-- CA Certificate -->
+                    <div v-if="analysis.config.ca.file && !analysis.config.ca.inline">
+                      <label class="flabel">
+                        CA Certificate ({{ analysis.config.ca.file }}) <span class="req">*</span>
+                      </label>
+                      <div class="flex items-center gap-2">
+                        <AppFileButton
+                          accept=".crt,.pem,.cer"
+                          @change="handleCaFileSelect"
+                          label="Choose CA certificate"
                         />
+                        <CheckCircleIcon v-if="form.caCertificate" class="h-5 w-5 ovp-ok-icon" />
+                      </div>
+                    </div>
+
+                    <!-- TLS Auth Key -->
+                    <div v-if="analysis.config.tlsAuth.file && !analysis.config.tlsAuth.inline">
+                      <label class="flabel">
+                        TLS Auth Key ({{ analysis.config.tlsAuth.file }})
                       </label>
-                      <span>or drag and drop</span>
-                    </div>
-                    <p class="fh">OpenVPN .ovpn or .conf files</p>
-                  </div>
-                </div>
-
-                <!-- Selected File Info -->
-                <div v-if="selectedFile" class="ovp-file">
-                  <CheckCircleIcon class="h-5 w-5 ovp-file-icon" />
-                  <div class="ovp-file-meta">
-                    <p class="ttl">{{ selectedFile.name }}</p>
-                    <p class="txt-xs">{{ formatFileSize(selectedFile.size) }}</p>
-                  </div>
-                  <button type="button" class="ovp-file-x" @click="clearFile">
-                    <XMarkIcon class="h-5 w-5" />
-                  </button>
-                </div>
-
-                <!-- Analysis Result -->
-                <div v-if="analysis" class="ovp-analysis">
-                  <div class="ttl ovp-analysis-title">Configuration Analysis</div>
-                  <dl class="ovp-analysis-grid">
-                    <div>
-                      <dt class="txt-xs">Provider</dt>
-                      <dd class="ttl">{{ analysis.provider.name }}</dd>
-                    </div>
-                    <div>
-                      <dt class="txt-xs">Server</dt>
-                      <dd class="ttl">{{ analysis.config.remotes[0]?.host || 'N/A' }}</dd>
-                    </div>
-                    <div>
-                      <dt class="txt-xs">Protocol</dt>
-                      <dd class="ttl">{{ analysis.summary.protocol.toUpperCase() }} {{ analysis.summary.port }}</dd>
-                    </div>
-                    <div>
-                      <dt class="txt-xs">Cipher</dt>
-                      <dd class="ttl">{{ analysis.summary.cipher || 'Default' }}</dd>
-                    </div>
-                    <div v-if="analysis.geo.countryName">
-                      <dt class="txt-xs">Location</dt>
-                      <dd class="ttl">
-                        {{ analysis.geo.city ? analysis.geo.city + ', ' : '' }}{{ analysis.geo.countryName }}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt class="txt-xs">Auth Type</dt>
-                      <dd class="ttl">{{ analysis.summary.authType }}</dd>
-                    </div>
-                  </dl>
-
-                  <!-- Warnings -->
-                  <div v-if="analysis.validation.warnings.length > 0" class="ovp-warn">
-                    <p class="ovp-warn-title">Notes:</p>
-                    <ul class="ovp-warn-list">
-                      <li v-for="warning in analysis.validation.warnings" :key="warning">{{ warning }}</li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Step 2: External Files & Credentials -->
-              <div v-if="step === 2" class="ovp-stepbody ovp-stack">
-                <!-- External Files Upload (if needed) -->
-                <div v-if="analysis?.validation.hasExternalFiles" class="ovp-stack-sm">
-                  <div class="ttl">Upload External Files</div>
-                  <p class="txt">
-                    Your configuration references external files. Please upload them:
-                  </p>
-
-                  <!-- CA Certificate -->
-                  <div v-if="analysis.config.ca.file && !analysis.config.ca.inline">
-                    <label class="fl">
-                      CA Certificate ({{ analysis.config.ca.file }}) <span class="ovp-req">*</span>
-                    </label>
-                    <div class="flex items-center gap-2">
-                      <AppFileButton
-                        accept=".crt,.pem,.cer"
-                        @change="handleCaFileSelect"
-                        label="Choose CA certificate"
-                      />
-                      <CheckCircleIcon v-if="form.caCertificate" class="h-5 w-5 ovp-ok-icon" />
-                    </div>
-                  </div>
-
-                  <!-- TLS Auth Key -->
-                  <div v-if="analysis.config.tlsAuth.file && !analysis.config.tlsAuth.inline">
-                    <label class="fl">
-                      TLS Auth Key ({{ analysis.config.tlsAuth.file }})
-                    </label>
-                    <div class="flex items-center gap-2">
-                      <AppFileButton
-                        accept=".key,.pem"
-                        @change="handleTlsAuthFileSelect"
-                        label="Choose TLS auth key"
-                      />
-                      <CheckCircleIcon v-if="form.tlsAuthKey" class="h-5 w-5 ovp-ok-icon" />
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Credentials -->
-                <div class="ovp-stack-sm">
-                  <div class="ovp-cred-head">
-                    <div class="ttl">Authentication Credentials</div>
-                    <a
-                      v-if="authHints.helpUrl"
-                      :href="authHints.helpUrl"
-                      target="_blank"
-                      class="ovp-cred-link"
-                    >
-                      Get credentials <ArrowTopRightOnSquareIcon class="h-3 w-3" />
-                    </a>
-                  </div>
-
-                  <!-- Provider-specific hint box -->
-                  <div v-if="authHints.example" class="ovp-hint">
-                    <InformationCircleIcon class="h-5 w-5 ovp-hint-icon" />
-                    <div class="ovp-hint-text">
-                      <p>
-                        <strong>{{ authHints.name }}</strong>: {{ authHints.usernameHint }}
-                      </p>
-                      <p class="ovp-hint-example">
-                        Example: Username = <code>{{ authHints.example.username }}</code>,
-                        Password = <code>{{ authHints.example.password }}</code>
-                      </p>
-                    </div>
-                  </div>
-
-                  <div class="sgrid2">
-                    <div>
-                      <label class="fl">
-                        {{ authHints.usernameLabel || 'Username' }} <span class="ovp-req">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        v-model="form.username"
-                        :placeholder="authHints.usernameHint"
-                        class="inp"
-                      />
-                    </div>
-                    <div>
-                      <label class="fl">
-                        {{ authHints.passwordLabel || 'Password' }} <span class="ovp-req">*</span>
-                      </label>
-                      <div class="ovp-pw">
-                        <input
-                          :type="showPassword ? 'text' : 'password'"
-                          v-model="form.password"
-                          :placeholder="authHints.passwordHint"
-                          class="inp ovp-pw-input"
+                      <div class="flex items-center gap-2">
+                        <AppFileButton
+                          accept=".key,.pem"
+                          @change="handleTlsAuthFileSelect"
+                          label="Choose TLS auth key"
                         />
-                        <button
-                          type="button"
-                          @click="showPassword = !showPassword"
-                          class="ovp-pw-toggle"
-                        >
-                          <EyeIcon v-if="!showPassword" class="h-5 w-5" />
-                          <EyeSlashIcon v-else class="h-5 w-5" />
-                        </button>
+                        <CheckCircleIcon v-if="form.tlsAuthKey" class="h-5 w-5 ovp-ok-icon" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Credentials -->
+                  <div class="ovp-stack-sm">
+                    <div class="ovp-cred-head">
+                      <div class="ttl">Authentication Credentials</div>
+                      <a
+                        v-if="authHints.helpUrl"
+                        :href="authHints.helpUrl"
+                        target="_blank"
+                        class="ovp-cred-link"
+                      >
+                        Get credentials <ArrowTopRightOnSquareIcon class="h-3 w-3" />
+                      </a>
+                    </div>
+
+                    <!-- Provider-specific hint box -->
+                    <div v-if="authHints.example" class="ovp-hint">
+                      <InformationCircleIcon class="h-5 w-5 ovp-hint-icon" />
+                      <div class="ovp-hint-text">
+                        <p>
+                          <strong>{{ authHints.name }}</strong>: {{ authHints.usernameHint }}
+                        </p>
+                        <p class="ovp-hint-example">
+                          Example: Username = <code>{{ authHints.example.username }}</code>,
+                          Password = <code>{{ authHints.example.password }}</code>
+                        </p>
+                      </div>
+                    </div>
+
+                    <div class="f2">
+                      <div>
+                        <label class="flabel">
+                          {{ authHints.usernameLabel || 'Username' }} <span class="req">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          v-model="form.username"
+                          :placeholder="authHints.usernameHint"
+                          class="inp"
+                        />
+                      </div>
+                      <div>
+                        <label class="flabel">
+                          {{ authHints.passwordLabel || 'Password' }} <span class="req">*</span>
+                        </label>
+                        <div class="ovp-pw">
+                          <input
+                            :type="showPassword ? 'text' : 'password'"
+                            v-model="form.password"
+                            :placeholder="authHints.passwordHint"
+                            class="inp ovp-pw-input"
+                          />
+                          <button
+                            type="button"
+                            @click="showPassword = !showPassword"
+                            class="ovp-pw-toggle"
+                          >
+                            <EyeIcon v-if="!showPassword" class="h-5 w-5" />
+                            <EyeSlashIcon v-else class="h-5 w-5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
 
-              <!-- Step 3: Provider Settings -->
-              <div v-if="step === 3" class="ovp-stepbody">
-                <div class="sgrid2">
-                  <div class="ovp-col2">
-                    <label class="fl">
-                      Provider Name <span class="ovp-req">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      v-model="form.providerName"
-                      placeholder="e.g., Mullvad Vienna"
-                      class="inp"
-                    />
-                  </div>
+                <!-- Step 3: Provider Settings -->
+                <div v-if="step === 3" class="ovp-stepbody">
+                  <div class="f2">
+                    <div class="ovp-col2">
+                      <label class="flabel">
+                        Provider Name <span class="req">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        v-model="form.providerName"
+                        placeholder="e.g., Mullvad Vienna"
+                        class="inp"
+                      />
+                    </div>
 
-                  <div class="ovp-col2">
-                    <label class="fl">Description</label>
-                    <input
-                      type="text"
-                      v-model="form.description"
-                      placeholder="Optional description"
-                      class="inp"
-                    />
-                  </div>
+                    <div class="ovp-col2">
+                      <label class="flabel">Description <span class="opt">(optional)</span></label>
+                      <input
+                        type="text"
+                        v-model="form.description"
+                        placeholder="Optional description"
+                        class="inp"
+                      />
+                    </div>
 
-                  <div>
-                    <label class="fl">
-                      Country Code <span class="ovp-req">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      v-model="form.countryCode"
-                      maxlength="2"
-                      placeholder="DE, US, AT..."
-                      class="inp ovp-cc"
-                    />
-                  </div>
+                    <div>
+                      <label class="flabel">
+                        Country Code <span class="req">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        v-model="form.countryCode"
+                        maxlength="2"
+                        placeholder="DE, US, AT..."
+                        class="inp ovp-cc"
+                      />
+                    </div>
 
-                  <div>
-                    <label class="fl">City</label>
-                    <input
-                      type="text"
-                      v-model="form.city"
-                      placeholder="Vienna, Frankfurt..."
-                      class="inp"
-                    />
-                  </div>
+                    <div>
+                      <label class="flabel">City <span class="opt">(optional)</span></label>
+                      <input
+                        type="text"
+                        v-model="form.city"
+                        placeholder="Vienna, Frankfurt..."
+                        class="inp"
+                      />
+                    </div>
 
-                  <div>
-                    <label class="fl">Agent</label>
-                    <AppListbox
-                      v-model="form.agentId"
-                      :options="agents.map(a => ({ value: a.agent_id, label: a.agent_id }))"
-                      placeholder="Select agent..."
-                    />
-                  </div>
+                    <div>
+                      <label class="flabel">Agent</label>
+                      <AppListbox
+                        v-model="form.agentId"
+                        :options="agents.map(a => ({ value: a.agent_id, label: a.agent_id }))"
+                        placeholder="Select agent..."
+                      />
+                    </div>
 
-                  <div class="ovp-switches">
-                    <AppSwitch v-model="form.useDco" label="Enable DCO" />
-                    <AppSwitch v-model="form.autostart" label="Autostart Exit" />
+                    <div class="ovp-switches">
+                      <AppSwitch v-model="form.useDco" label="Enable DCO" />
+                      <AppSwitch v-model="form.autostart" label="Autostart Exit" />
+                    </div>
                   </div>
+                </div>
+
+                <!-- Error Display -->
+                <div v-if="error" class="ovp-error">
+                  <ExclamationCircleIcon class="h-5 w-5 ovp-error-icon" />
+                  <p class="txt ovp-error-text">{{ error }}</p>
                 </div>
               </div>
 
-              <!-- Error Display -->
-              <div v-if="error" class="ovp-error">
-                <ExclamationCircleIcon class="h-5 w-5 ovp-error-icon" />
-                <p class="txt ovp-error-text">{{ error }}</p>
-              </div>
-
-              <!-- Action Buttons -->
-              <div class="ovp-actions">
+              <!-- ================= FOOTER ================= -->
+              <div class="dlg-foot">
                 <button
                   v-if="step > 1"
                   type="button"
+                  class="btn btn-ghost"
                   @click="step--"
-                  class="btn btn-ghost btn-sm"
                 >
-                  <ArrowLeftIcon class="h-4 w-4 mr-1" />
+                  <ArrowLeftIcon aria-hidden="true" />
                   Back
                 </button>
                 <div v-else></div>
 
-                <div class="ovp-actions-r">
+                <div class="foot-btns">
                   <button
                     type="button"
                     :disabled="importing"
                     @click="handleClose"
-                    class="btn btn-ghost btn-sm"
+                    class="btn btn-ghost"
                   >
                     Cancel
                   </button>
@@ -348,18 +345,18 @@
                     v-if="step < 3"
                     type="button"
                     :disabled="!canProceed"
+                    :class="['btn btn-primary', !canProceed ? 'btn-disabled' : '']"
                     @click="step++"
-                    class="btn btn-primary btn-sm"
                   >
                     Next
-                    <ArrowRightIcon class="h-4 w-4 ml-1" />
+                    <ArrowRightIcon aria-hidden="true" />
                   </button>
                   <button
                     v-else
                     type="button"
                     :disabled="!canImport || importing"
+                    :class="['btn btn-primary', (!canImport || importing) ? 'btn-disabled' : '']"
                     @click="handleImport"
-                    class="btn btn-primary btn-sm"
                   >
                     <span v-if="importing" class="flex items-center">
                       <svg class="animate-spin -ml-1 mr-2 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -371,7 +368,6 @@
                     <span v-else>Import Provider</span>
                   </button>
                 </div>
-              </div>
               </div>
             </DialogPanel>
           </TransitionChild>
@@ -709,50 +705,19 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* Dim backdrop (per console modal spec). */
-.ovp-backdrop { background: rgba(0, 0, 0, .55); }
+/* Content typography for this modal's body — the shared `.dlg` shell
+   (dlg-kit.css) only styles form controls, not free-form summary/analysis
+   copy, so the small type-scale used here is kept local. Vue's `scoped`
+   attribute isolates these generic-looking class names to this component's
+   own template only. */
+.ttl { font-size: 14px; font-weight: 600; color: var(--fg); }
+.txt { font-size: 13px; color: var(--fg-2); }
+.txt-xs { font-size: 12px; color: var(--fg-3); }
 
-/* Panel surface — console token styling (no overflow:hidden so the
-   AppListbox dropdown is not clipped). */
-.ovp-panel {
-  position: relative;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .65);
-  max-height: 90vh;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-.ovp-panel::-webkit-scrollbar { width: 0; height: 0; display: none; }
-.ovp-body { padding: 24px; }
-.ovp-title { font-size: 16px; margin-bottom: 6px; }
-.ovp-sub { margin-bottom: 4px; }
-
-.ovp-close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  color: var(--fg-3);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  transition: .16s;
-  z-index: 1;
-}
-.ovp-close:hover { color: var(--fg); background: var(--surface-2); }
-
-.ovp-req { color: var(--danger-fg); }
 .ovp-ok-icon { color: var(--ok-fg); flex: none; }
 
 /* Step indicator */
-.ovp-steps { margin-top: 22px; }
+.ovp-steps { margin-bottom: 22px; }
 .ovp-steps-row { display: flex; align-items: center; gap: 0; }
 .ovp-step {
   position: relative;
@@ -795,7 +760,7 @@ onMounted(() => {
 .ovp-step.done .ovp-step-name { color: var(--fg); }
 
 /* Step bodies */
-.ovp-stepbody { margin-top: 26px; }
+.ovp-stepbody { margin-top: 4px; }
 .ovp-stack { display: flex; flex-direction: column; gap: 24px; }
 .ovp-stack-sm { display: flex; flex-direction: column; gap: 14px; }
 .ovp-col2 { grid-column: 1 / -1; }
@@ -931,16 +896,6 @@ onMounted(() => {
 }
 .ovp-error-icon { color: var(--danger-fg); flex: none; }
 .ovp-error-text { color: var(--danger-fg); }
-
-/* Footer */
-.ovp-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 26px;
-}
-.ovp-actions-r { display: flex; gap: 12px; }
 
 @media (max-width: 640px) {
   .ovp-analysis-grid { grid-template-columns: 1fr; }

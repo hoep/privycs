@@ -24,33 +24,25 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="set-scope relative w-full sm:max-w-3xl rounded-2xl bg-surface border border-border shadow-2xl text-left transition-all sm:my-8 max-h-[88vh] overflow-y-auto scrollbar-hide p-6">
+            <DialogPanel class="dlg dlg--lg">
               <!-- Header -->
-              <div class="flex items-start justify-between mb-6">
-                <div class="flex items-center space-x-3">
-                  <div class="flex-shrink-0">
-                    <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(0,205,171,.1);color:var(--teal)">
-                      <CommandLineIcon class="w-6 h-6" />
-                    </div>
-                  </div>
-                  <div>
-                    <div class="kick" style="margin-bottom:4px">[ CONNECT CLIENT ]</div>
-                    <DialogTitle class="text-[17px] font-semibold text-text">
-                      Connect Client Setup
-                    </DialogTitle>
-                    <p class="txt-xs text-text-secondary mt-1">
-                      {{ peer.peer_name || peer.name || peer.public_key?.substring(0, 12) }}
-                    </p>
-                  </div>
+              <div class="dlg-head">
+                <span class="gi">
+                  <CommandLineIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> CONNECT CLIENT <span class="br">]</span></span>
+                  <DialogTitle as="h3">Connect Client Setup</DialogTitle>
+                  <p class="sub">
+                    {{ peer.peer_name || peer.name || peer.public_key?.substring(0, 12) }}
+                  </p>
                 </div>
-                <button
-                  @click="$emit('close')"
-                  class="rounded-md text-text-tertiary hover:text-text-secondary focus:outline-none"
-                >
-                  <XMarkIcon class="h-6 w-6" />
+                <button type="button" class="x" aria-label="Close" @click="$emit('close')">
+                  <XMarkIcon aria-hidden="true" />
                 </button>
               </div>
 
+              <div class="dlg-body">
               <!-- Loading State -->
               <div v-if="loading" class="flex items-center justify-center py-12">
                 <div class="animate-spin rounded-full h-12 w-12 border-b-2" style="border-color:var(--teal)"></div>
@@ -266,16 +258,19 @@ sudo mv privycs-connect-* /usr/local/bin/privycs-connect</pre>
                   </div>
                 </div>
               </template>
+              </div>
 
               <!-- Footer -->
-              <div class="flex items-center justify-end gap-3 pt-5 mt-5 border-t border-border">
-                <button
-                  @click="$emit('close')"
-                  type="button"
-                  class="btn btn-ghost btn-sm"
-                >
-                  Close
-                </button>
+              <div class="dlg-foot dlg-foot--end">
+                <div class="foot-btns">
+                  <button
+                    @click="$emit('close')"
+                    type="button"
+                    class="btn btn-ghost"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
             </DialogPanel>
           </TransitionChild>

@@ -42,6 +42,12 @@ vi.mock('@/composables/useToast', () => ({
 
 import IPSecTemplateModal from './IPSecTemplateModal.vue'
 
+// Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+}
+
+
 const passthrough = (name) => ({
   name,
   props: ['options', 'modelValue', 'text', 'parentDefaults'],

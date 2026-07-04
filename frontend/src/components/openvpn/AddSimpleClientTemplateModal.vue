@@ -24,215 +24,156 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
+            <DialogPanel class="dlg dlg--md">
               <!-- Header -->
-              <div class="px-6 py-4 border-b border-border">
-                <div class="flex items-start justify-between">
-                  <div>
-                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ OPENVPN TEMPLATE ]</div>
-                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                      Create Simple OpenVPN Template
-                    </DialogTitle>
-                    <p class="mt-1 text-sm" style="color:var(--fg-3)">
-                      Quick template creation with essential configuration only
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
-                    style="color:var(--fg-3)"
-                    @click="$emit('close')"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
+              <div class="dlg-head">
+                <span class="gi">
+                  <DocumentDuplicateIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> OPENVPN TEMPLATE <span class="br">]</span></span>
+                  <DialogTitle as="h3">Create Simple OpenVPN Template</DialogTitle>
+                  <p class="sub">Quick template creation with essential configuration only</p>
                 </div>
+                <button type="button" class="x" aria-label="Close" @click="$emit('close')">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
               </div>
 
               <form @submit.prevent="saveTemplate">
-                <div class="px-6 py-5 space-y-4">
+                <div class="dlg-body">
                   <!-- Template Name -->
                   <div>
-                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                      Template Name <span class="text-error-500">*</span>
-                    </label>
-                    <div class="mt-1">
-                      <input
-                        v-model="formData.template_name"
-                        type="text"
-                        required
-                        class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                        placeholder="Remote Access Template"
-                      />
-                    </div>
-                    <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">A descriptive name for this template</p>
+                    <label class="flabel">Template Name <span class="req">*</span></label>
+                    <input
+                      v-model="formData.template_name"
+                      type="text"
+                      required
+                      class="inp"
+                      placeholder="Remote Access Template"
+                    />
+                    <div class="fhint">A descriptive name for this template</div>
                   </div>
 
                   <!-- Description -->
-                  <div>
-                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                      Description <span class="text-xs text-text-tertiary">(Optional)</span>
-                    </label>
-                    <div class="mt-1">
-                      <textarea
-                        v-model="formData.description"
-                        rows="2"
-                        class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                        placeholder="Template for remote access clients with full tunnel routing"
-                      ></textarea>
-                    </div>
+                  <div style="margin-top:18px">
+                    <label class="flabel">Description <span class="opt">(Optional)</span></label>
+                    <textarea
+                      v-model="formData.description"
+                      rows="2"
+                      class="inp"
+                      placeholder="Template for remote access clients with full tunnel routing"
+                    ></textarea>
                   </div>
 
                   <!-- Interface Selection -->
-                  <div>
-                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                      Interface <span class="text-error-500">*</span>
-                    </label>
-                    <div class="mt-1">
-                      <Menu as="div" class="relative">
-                        <MenuButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                          <span class="block truncate">{{ selectedInterfaceName || 'Select Interface' }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                          </span>
-                        </MenuButton>
-                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                            <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
-                              <button
-                                type="button"
-                                @click="formData.interface_id = iface.id"
-                                :class="[
-                                  active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text',
-                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
-                                ]"
-                              >
-                                {{ iface.interface_name }}
-                              </button>
-                            </MenuItem>
-                            <div v-if="interfaces.length === 0" class="px-4 py-2 text-sm text-text-secondary">
-                              No OpenVPN interfaces available
-                            </div>
-                          </MenuItems>
-                        </transition>
-                      </Menu>
-                    </div>
+                  <div style="margin-top:18px">
+                    <label class="flabel">Interface <span class="req">*</span></label>
+                    <Menu as="div" class="relative">
+                      <MenuButton class="sel selbtn">
+                        <span class="truncate">{{ selectedInterfaceName || 'Select Interface' }}</span>
+                        <ChevronDownIcon class="selchev" aria-hidden="true" />
+                      </MenuButton>
+                      <transition
+                        enter-active-class="transition ease-out duration-100"
+                        enter-from-class="transform opacity-0 scale-95"
+                        enter-to-class="transform opacity-100 scale-100"
+                        leave-active-class="transition ease-in duration-75"
+                        leave-from-class="transform opacity-100 scale-100"
+                        leave-to-class="transform opacity-0 scale-95"
+                      >
+                        <MenuItems class="seldrop">
+                          <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
+                            <button
+                              type="button"
+                              @click="formData.interface_id = iface.id"
+                              :class="['selopt', active ? 'selopt-active' : '', formData.interface_id === iface.id ? 'selopt-sel' : '']"
+                            >
+                              <span class="truncate">{{ iface.interface_name }}</span>
+                            </button>
+                          </MenuItem>
+                          <div v-if="interfaces.length === 0" class="fhint" style="padding:9px 11px">
+                            No OpenVPN interfaces available
+                          </div>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
                   </div>
 
                   <!-- Tunnel Type Selector -->
-                  <div>
-                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5 mb-2">
-                      Tunnel Type <span class="text-error-500">*</span>
-                    </label>
-                    <div class="grid grid-cols-2 gap-4">
-                      <button
-                        type="button"
+                  <div style="margin-top:18px">
+                    <div class="flabel">Tunnel Type <span class="req">*</span></div>
+                    <div class="opt-col">
+                      <div
+                        :class="['ocard', formData.tunnel_type === 'full' ? 'sel' : '']"
                         @click="formData.tunnel_type = 'full'"
-                        :class="[
-                          formData.tunnel_type === 'full'
-                            ? 'border-[var(--teal)] bg-[rgba(0,205,171,0.08)] text-[var(--teal)]'
-                            : 'border-border hover:border-[var(--line-teal)] text-text-secondary',
-                          'relative p-4 border-2 rounded-lg transition-all cursor-pointer'
-                        ]"
                       >
-                        <div class="flex items-center justify-between">
-                          <h3 class="text-sm font-semibold">Full Tunnel</h3>
-                          <div v-if="formData.tunnel_type === 'full'" class="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--teal)]">
-                            <CheckIcon class="h-3 w-3 text-white" />
-                          </div>
-                        </div>
-                        <p class="mt-1 text-xs text-left">Route all traffic</p>
-                      </button>
-
-                      <button
-                        type="button"
+                        <span class="radio"></span>
+                        <h4>Full Tunnel</h4>
+                        <p>Route all traffic</p>
+                      </div>
+                      <div
+                        :class="['ocard', formData.tunnel_type === 'split' ? 'sel' : '']"
                         @click="formData.tunnel_type = 'split'"
-                        :class="[
-                          formData.tunnel_type === 'split'
-                            ? 'border-[var(--teal)] bg-[rgba(0,205,171,0.08)] text-[var(--teal)]'
-                            : 'border-border hover:border-[var(--line-teal)] text-text-secondary',
-                          'relative p-4 border-2 rounded-lg transition-all cursor-pointer'
-                        ]"
                       >
-                        <div class="flex items-center justify-between">
-                          <h3 class="text-sm font-semibold">Split Tunnel</h3>
-                          <div v-if="formData.tunnel_type === 'split'" class="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--teal)]">
-                            <CheckIcon class="h-3 w-3 text-white" />
-                          </div>
-                        </div>
-                        <p class="mt-1 text-xs text-left">Specific networks only</p>
-                      </button>
+                        <span class="radio"></span>
+                        <h4>Split Tunnel</h4>
+                        <p>Specific networks only</p>
+                      </div>
                     </div>
                   </div>
 
                   <!-- Push Routes (for split tunnel) -->
-                  <div v-if="formData.tunnel_type === 'split'">
-                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                      Push Routes <span class="text-xs text-text-tertiary">(Comma-separated CIDR)</span>
-                    </label>
-                    <div class="mt-1">
-                      <input
-                        v-model="formData.push_routes"
-                        type="text"
-                        class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                        placeholder="10.0.0.0/8, 192.168.0.0/16"
-                      />
-                    </div>
-                    <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Networks to push to clients (routed through VPN)</p>
+                  <div v-if="formData.tunnel_type === 'split'" style="margin-top:18px">
+                    <label class="flabel">Push Routes <span class="opt">(Comma-separated CIDR)</span></label>
+                    <input
+                      v-model="formData.push_routes"
+                      type="text"
+                      class="inp mono"
+                      placeholder="10.0.0.0/8, 192.168.0.0/16"
+                    />
+                    <div class="fhint">Networks to push to clients (routed through VPN)</div>
                   </div>
 
                   <!-- DNS Settings -->
-                  <div>
-                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                      Push DNS Servers <span class="text-xs text-text-tertiary">(Optional, comma-separated)</span>
-                    </label>
-                    <div class="mt-1">
-                      <input
-                        v-model="formData.push_dns"
-                        type="text"
-                        class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                        placeholder="8.8.8.8, 1.1.1.1"
-                      />
-                    </div>
-                    <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">DNS servers to push to clients</p>
+                  <div style="margin-top:18px">
+                    <label class="flabel">Push DNS Servers <span class="opt">(Optional, comma-separated)</span></label>
+                    <input
+                      v-model="formData.push_dns"
+                      type="text"
+                      class="inp mono"
+                      placeholder="8.8.8.8, 1.1.1.1"
+                    />
+                    <div class="fhint">DNS servers to push to clients</div>
                   </div>
 
                   <!-- Keepalive Settings -->
-                  <div class="grid grid-cols-2 gap-4">
+                  <div class="f2" style="margin-top:18px">
                     <div>
-                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                        Keepalive Ping <span class="text-xs text-text-tertiary">(seconds)</span>
-                      </label>
-                      <div class="mt-1">
-                        <NumberInput
-                          v-model="formData.keepalive_ping"
-                          :min="0"
-                          :max="300"
-                          placeholder="10"
-                          inputClass="w-full"
-                        />
-                      </div>
+                      <label class="flabel">Keepalive Ping <span class="opt">(seconds)</span></label>
+                      <NumberInput
+                        v-model="formData.keepalive_ping"
+                        :min="0"
+                        :max="300"
+                        placeholder="10"
+                        inputClass="w-full"
+                      />
                     </div>
                     <div>
-                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                        Keepalive Timeout <span class="text-xs text-text-tertiary">(seconds)</span>
-                      </label>
-                      <div class="mt-1">
-                        <NumberInput
-                          v-model="formData.keepalive_timeout"
-                          :min="0"
-                          :max="3600"
-                          placeholder="120"
-                          inputClass="w-full"
-                        />
-                      </div>
+                      <label class="flabel">Keepalive Timeout <span class="opt">(seconds)</span></label>
+                      <NumberInput
+                        v-model="formData.keepalive_timeout"
+                        :min="0"
+                        :max="3600"
+                        placeholder="120"
+                        inputClass="w-full"
+                      />
                     </div>
                   </div>
-                  <p class="text-xs text-text-tertiary">
-                    {{ keepaliveDescription }}
-                  </p>
+                  <div class="fhint">{{ keepaliveDescription }}</div>
 
                   <!-- Error Message -->
-                  <div v-if="formError" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
+                  <div v-if="formError" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4" style="margin-top:18px">
                     <div class="flex">
                       <ExclamationCircleIcon class="h-5 w-5 text-error-400" aria-hidden="true" />
                       <div class="ml-3">
@@ -242,24 +183,19 @@
                   </div>
                 </div>
 
-                <!-- Action Buttons -->
-                <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
-                  <button
-                    type="button"
-                    @click="$emit('close')"
-                    class="btn btn-ghost btn-sm"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    :disabled="saving || !isFormValid"
-                    class="btn btn-primary btn-sm"
-                    :style="(saving || !isFormValid) ? 'opacity:.5;cursor:not-allowed' : ''"
-                  >
-                    <span v-if="saving" class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-current border-r-transparent"></span>
-                    {{ saving ? 'Creating...' : 'Create Template' }}
-                  </button>
+                <!-- Footer -->
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="$emit('close')">Cancel</button>
+                    <button
+                      type="submit"
+                      :disabled="saving || !isFormValid"
+                      :class="['btn', 'btn-primary', (saving || !isFormValid) ? 'btn-disabled' : '']"
+                    >
+                      <span v-if="saving" class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-current border-r-transparent"></span>
+                      {{ saving ? 'Creating...' : 'Create Template' }}
+                    </button>
+                  </div>
                 </div>
               </form>
             </DialogPanel>
@@ -273,9 +209,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
-import { ChevronDownIcon, ExclamationCircleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { ChevronDownIcon, ExclamationCircleIcon, XMarkIcon, DocumentDuplicateIcon } from '@heroicons/vue/24/outline'
 import NumberInput from '@/components/ui/NumberInput.vue'
-import { CheckIcon } from '@heroicons/vue/20/solid'
 import { getOpenVPNInterfaces } from '@/services/openvpnApi'
 import { createClientTemplate } from '@/services/openvpnClientTemplatesApi'
 import { useToast } from '@/composables/useToast'

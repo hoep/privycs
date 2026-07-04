@@ -24,278 +24,266 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="set-scope relative w-full sm:max-w-xl rounded-2xl bg-surface border border-border shadow-2xl text-left transition-all sm:my-8 max-h-[88vh] overflow-y-auto scrollbar-hide p-6">
-
+            <DialogPanel class="dlg dlg--md">
               <!-- Header -->
-              <div class="flex items-start justify-between mb-6">
-                <div class="flex items-center space-x-3">
-                  <div class="flex-shrink-0">
-                    <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(0,205,171,.1);color:var(--teal)">
-                      <ArrowUpTrayIcon class="w-5 h-5" />
-                    </div>
-                  </div>
-                  <div>
-                    <div class="kick" style="margin-bottom:4px">[ BULK IMPORT ]</div>
-                    <DialogTitle as="h3" class="text-[17px] font-semibold text-text">
-                      Import Exit Points from ZIP
-                    </DialogTitle>
-                  </div>
+              <div class="dlg-head">
+                <span class="gi">
+                  <ArrowUpTrayIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> BULK IMPORT <span class="br">]</span></span>
+                  <DialogTitle as="h3">Import Exit Points from ZIP</DialogTitle>
                 </div>
-                <button
-                  type="button"
-                  class="rounded-md text-text-tertiary hover:text-text-secondary focus:outline-none"
-                  aria-label="Close dialog"
-                  @click="handleDialogClose"
-                >
-                  <XMarkIcon class="h-6 w-6" />
+                <button type="button" class="x" aria-label="Close dialog" @click="handleDialogClose">
+                  <XMarkIcon aria-hidden="true" />
                 </button>
               </div>
 
-              <!-- === FORM VIEW === -->
-              <div v-if="phase === 'form'" class="space-y-5">
+              <div class="dlg-body">
+                <!-- === FORM VIEW === -->
+                <div v-if="phase === 'form'" class="space-y-5">
 
-                <!-- Provider Interface Select -->
-                <div>
-                  <label class="fl">
-                    Provider Interface <span style="color:var(--danger-fg)">*</span>
-                  </label>
-                  <AppListbox
-                    :model-value="selectedInterfaceId"
-                    :options="sortedInterfaces.map(i => ({ value: i.id, label: `${i.interface_name} · ${i.agent_id || 'unknown agent'} (${protocolLabel(i.protocol || i.interface_protocol)})` }))"
-                    placeholder="Select provider interface"
-                    @update:model-value="selectedInterfaceId = $event"
-                  />
-                  <p v-if="interfaces.length === 0" class="fh mt-1" style="color:var(--warn-fg)">
-                    No provider interfaces found. Create one first.
-                  </p>
-                </div>
-
-                <!-- ZIP Drop Zone -->
-                <div>
-                  <label class="fl">
-                    ZIP Archive <span style="color:var(--danger-fg)">*</span>
-                  </label>
-                  <div
-                    class="relative rounded-2xl cursor-pointer outline-none transition-colors"
-                    :class="isDragging
-                      ? 'border-2 border-dashed border-[color:var(--teal)]'
-                      : 'border-2 border-dashed border-border hover:border-[color:var(--teal)]'"
-                    :style="isDragging ? 'background:rgba(0,205,171,.08)' : ''"
-                    style="padding:22px 18px"
-                    @dragover.prevent="isDragging = true"
-                    @dragleave.prevent="isDragging = false"
-                    @drop.prevent="handleDrop"
-                    role="button"
-                    tabindex="0"
-                    aria-label="Drop ZIP file here or click to browse"
-                    @keydown.enter.prevent="triggerFilePicker"
-                    @keydown.space.prevent="triggerFilePicker"
-                    @click="triggerFilePicker"
-                  >
-                    <div class="text-center pointer-events-none">
-                      <DocumentArrowUpIcon class="w-10 h-10 mx-auto text-text-tertiary" />
-                      <div class="mt-3 flex justify-center items-center gap-1 text-sm text-text-secondary">
-                        <span class="font-semibold" style="color:var(--teal)">Choose ZIP file</span>
-                        <span>or drag and drop</span>
-                      </div>
-                      <p class="fh mt-1">.zip archive containing WireGuard .conf, OpenVPN .ovpn, or IPSec .sswan files</p>
-                    </div>
-                    <input
-                      ref="fileInputRef"
-                      type="file"
-                      accept=".zip"
-                      class="sr-only"
-                      tabindex="-1"
-                      @change="handleFileSelect"
+                  <!-- Provider Interface Select -->
+                  <div>
+                    <label class="flabel">
+                      Provider Interface <span class="req">*</span>
+                    </label>
+                    <AppListbox
+                      :model-value="selectedInterfaceId"
+                      :options="sortedInterfaces.map(i => ({ value: i.id, label: `${i.interface_name} · ${i.agent_id || 'unknown agent'} (${protocolLabel(i.protocol || i.interface_protocol)})` }))"
+                      placeholder="Select provider interface"
+                      @update:model-value="selectedInterfaceId = $event"
                     />
+                    <p v-if="interfaces.length === 0" class="fhint fhint-err">
+                      No provider interfaces found. Create one first.
+                    </p>
                   </div>
 
-                  <!-- Selected File Chip -->
-                  <div
-                    v-if="selectedFile"
-                    class="flex items-center gap-3 mt-3 px-4 py-3 rounded-xl"
-                    style="background:var(--surface-2);border:1px solid var(--line)"
-                  >
-                    <CheckCircleIcon class="h-5 w-5 flex-none" style="color:var(--ok-fg)" />
-                    <div class="flex-1 min-w-0">
-                      <p class="ttl truncate" style="font-size:13px">{{ selectedFile.name }}</p>
-                      <p class="fh">{{ formatFileSize(selectedFile.size) }}</p>
+                  <!-- ZIP Drop Zone -->
+                  <div>
+                    <label class="flabel">
+                      ZIP Archive <span class="req">*</span>
+                    </label>
+                    <div
+                      class="relative rounded-2xl cursor-pointer outline-none transition-colors"
+                      :class="isDragging
+                        ? 'border-2 border-dashed border-[color:var(--teal)]'
+                        : 'border-2 border-dashed border-border hover:border-[color:var(--teal)]'"
+                      :style="isDragging ? 'background:rgba(0,205,171,.08)' : ''"
+                      style="padding:22px 18px"
+                      @dragover.prevent="isDragging = true"
+                      @dragleave.prevent="isDragging = false"
+                      @drop.prevent="handleDrop"
+                      role="button"
+                      tabindex="0"
+                      aria-label="Drop ZIP file here or click to browse"
+                      @keydown.enter.prevent="triggerFilePicker"
+                      @keydown.space.prevent="triggerFilePicker"
+                      @click="triggerFilePicker"
+                    >
+                      <div class="text-center pointer-events-none">
+                        <DocumentArrowUpIcon class="w-10 h-10 mx-auto text-text-tertiary" />
+                        <div class="mt-3 flex justify-center items-center gap-1 text-sm text-text-secondary">
+                          <span class="font-semibold" style="color:var(--teal)">Choose ZIP file</span>
+                          <span>or drag and drop</span>
+                        </div>
+                        <p class="fhint">.zip archive containing WireGuard .conf, OpenVPN .ovpn, or IPSec .sswan files</p>
+                      </div>
+                      <input
+                        ref="fileInputRef"
+                        type="file"
+                        accept=".zip"
+                        class="sr-only"
+                        tabindex="-1"
+                        @change="handleFileSelect"
+                      />
                     </div>
-                    <button
-                      type="button"
-                      class="flex-none inline-flex p-1.5 rounded-lg text-text-tertiary hover:text-text transition-colors"
-                      style="background:transparent;border:0"
-                      aria-label="Remove file"
-                      @click.stop="clearFile"
+
+                    <!-- Selected File Chip -->
+                    <div
+                      v-if="selectedFile"
+                      class="flex items-center gap-3 mt-3 px-4 py-3 rounded-xl"
+                      style="background:var(--surface-2);border:1px solid var(--line)"
                     >
-                      <XMarkIcon class="h-5 w-5" />
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Inline Error Banner -->
-                <div
-                  v-if="formError"
-                  class="flex items-start gap-3 rounded-xl px-4 py-3"
-                  style="background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.3)"
-                  role="alert"
-                >
-                  <ExclamationCircleIcon class="h-5 w-5 flex-none mt-0.5" style="color:var(--danger-fg)" />
-                  <p class="txt" style="color:var(--danger-fg);margin:0">{{ formError }}</p>
-                </div>
-
-                <!-- Actions -->
-                <div class="flex items-center justify-end gap-3 pt-5 mt-1 border-t border-border">
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-sm"
-                    @click="handleDialogClose"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-primary btn-sm"
-                    :disabled="!canSubmit || submitting"
-                    @click="handleSubmit"
-                  >
-                    <svg v-if="submitting" class="animate-spin h-4 w-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                    <span>{{ submitting ? 'Uploading...' : 'Import' }}</span>
-                  </button>
-                </div>
-              </div>
-
-              <!-- === PROGRESS VIEW === -->
-              <div v-else-if="phase === 'progress'" class="space-y-5">
-
-                <!-- Job Header -->
-                <div
-                  class="flex items-center justify-between gap-3 rounded-xl px-4 py-3"
-                  style="background:var(--surface-2);border:1px solid var(--line)"
-                >
-                  <div class="flex items-center gap-3 min-w-0">
-                    <!-- Protocol badge -->
-                    <span
-                      class="flex-none font-mono text-[11px] font-bold tracking-widest uppercase rounded-md px-2 py-0.5"
-                      style="color:var(--teal);background:rgba(0,205,171,.1);border:1px solid rgba(0,205,171,.28)"
-                    >{{ jobData.protocol || '?' }}</span>
-                    <!-- Counts -->
-                    <span class="font-mono text-xs flex items-center gap-0.5">
-                      <span style="color:var(--ok-fg)">{{ jobData.succeeded ?? 0 }}</span>
-                      <span style="color:var(--fg-4)"> / </span>
-                      <span :style="jobData.failed > 0 ? 'color:var(--danger-fg)' : 'color:var(--fg-3)'">{{ jobData.failed ?? 0 }}</span>
-                      <span style="color:var(--fg-4)"> / {{ jobData.total ?? 0 }}</span>
-                      <span class="fh ml-1.5">done / failed / total</span>
-                    </span>
+                      <CheckCircleIcon class="h-5 w-5 flex-none" style="color:var(--ok-fg)" />
+                      <div class="flex-1 min-w-0">
+                        <p class="truncate" style="font-size:13px;font-weight:600;color:var(--fg)">{{ selectedFile.name }}</p>
+                        <p class="fhint">{{ formatFileSize(selectedFile.size) }}</p>
+                      </div>
+                      <button
+                        type="button"
+                        class="flex-none inline-flex p-1.5 rounded-lg text-text-tertiary hover:text-text transition-colors"
+                        style="background:transparent;border:0"
+                        aria-label="Remove file"
+                        @click.stop="clearFile"
+                      >
+                        <XMarkIcon class="h-5 w-5" />
+                      </button>
+                    </div>
                   </div>
 
-                  <!-- Overall job status pill -->
-                  <span class="pill" :class="jobStatusPillClass">
-                    <span class="pdot"></span>
-                    {{ jobStatusLabel }}
-                  </span>
-                </div>
-
-                <!-- Job-level error (status="error") -->
-                <div
-                  v-if="jobData.status === 'error' && jobData.error"
-                  class="flex items-start gap-3 rounded-xl px-4 py-3"
-                  style="background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.3)"
-                  role="alert"
-                >
-                  <ExclamationCircleIcon class="h-5 w-5 flex-none mt-0.5" style="color:var(--danger-fg)" />
-                  <p class="txt" style="color:var(--danger-fg);margin:0">{{ jobData.error }}</p>
-                </div>
-
-                <!-- Per-file progress list -->
-                <div
-                  class="flex flex-col gap-1.5 max-h-72 overflow-y-auto"
-                  style="scrollbar-width:thin;scrollbar-color:var(--line-2) transparent"
-                  role="list"
-                  aria-label="Import progress per file"
-                >
+                  <!-- Inline Error Banner -->
                   <div
-                    v-for="item in jobData.items || []"
-                    :key="item.id"
-                    class="flex items-start gap-2.5 rounded-xl px-3 py-2"
-                    style="background:var(--surface-2);border:1px solid var(--line)"
-                    role="listitem"
+                    v-if="formError"
+                    class="flex items-start gap-3 rounded-xl px-4 py-3"
+                    style="background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.3)"
+                    role="alert"
                   >
-                    <!-- Status chip -->
-                    <span
-                      class="pill flex-none mt-0.5"
-                      :class="itemPillClass(item.status)"
-                      :aria-label="item.status"
-                    >
-                      <span
-                        class="pdot"
-                        :class="{ 'animate-pulse': item.status === 'running' }"
-                      ></span>
-                    </span>
+                    <ExclamationCircleIcon class="h-5 w-5 flex-none mt-0.5" style="color:var(--danger-fg)" />
+                    <p style="color:var(--danger-fg);margin:0;font-size:13px">{{ formError }}</p>
+                  </div>
+                </div>
 
-                    <!-- File & exit info -->
-                    <div class="flex-1 min-w-0 flex flex-col gap-0.5">
-                      <span class="font-mono text-xs font-medium truncate" style="color:var(--fg)">{{ item.file_name }}</span>
-                      <span v-if="item.exit_name" class="font-mono text-[11px] truncate" style="color:var(--fg-3)">
-                        <span style="color:var(--fg-4);margin-right:3px">&#8594;</span>{{ item.exit_name }}
+                <!-- === PROGRESS VIEW === -->
+                <div v-else-if="phase === 'progress'" class="space-y-5">
+
+                  <!-- Job Header -->
+                  <div
+                    class="flex items-center justify-between gap-3 rounded-xl px-4 py-3"
+                    style="background:var(--surface-2);border:1px solid var(--line)"
+                  >
+                    <div class="flex items-center gap-3 min-w-0">
+                      <!-- Protocol badge -->
+                      <span
+                        class="flex-none font-mono text-[11px] font-bold tracking-widest uppercase rounded-md px-2 py-0.5"
+                        style="color:var(--teal);background:rgba(0,205,171,.1);border:1px solid rgba(0,205,171,.28)"
+                      >{{ jobData.protocol || '?' }}</span>
+                      <!-- Counts -->
+                      <span class="font-mono text-xs flex items-center gap-0.5">
+                        <span style="color:var(--ok-fg)">{{ jobData.succeeded ?? 0 }}</span>
+                        <span style="color:var(--fg-4)"> / </span>
+                        <span :style="jobData.failed > 0 ? 'color:var(--danger-fg)' : 'color:var(--fg-3)'">{{ jobData.failed ?? 0 }}</span>
+                        <span style="color:var(--fg-4)"> / {{ jobData.total ?? 0 }}</span>
+                        <span class="fhint ml-1.5" style="margin-top:0">done / failed / total</span>
                       </span>
                     </div>
 
-                    <!-- Per-item error -->
-                    <span
-                      v-if="item.status === 'failed' && item.error"
-                      class="flex-none self-center font-mono text-[11px] max-w-[180px] truncate"
-                      style="color:var(--danger-fg)"
-                      :title="item.error"
-                    >{{ item.error }}</span>
+                    <!-- Overall job status pill -->
+                    <span class="pill" :class="jobStatusPillClass">
+                      <span class="pdot"></span>
+                      {{ jobStatusLabel }}
+                    </span>
                   </div>
 
-                  <!-- Empty state while job hasn't produced items yet -->
+                  <!-- Job-level error (status="error") -->
                   <div
-                    v-if="!jobData.items || jobData.items.length === 0"
-                    class="flex items-center justify-center gap-2 py-6 text-sm text-text-tertiary"
+                    v-if="jobData.status === 'error' && jobData.error"
+                    class="flex items-start gap-3 rounded-xl px-4 py-3"
+                    style="background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.3)"
+                    role="alert"
                   >
-                    <svg class="animate-spin h-4 w-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                    Waiting for job to start...
+                    <ExclamationCircleIcon class="h-5 w-5 flex-none mt-0.5" style="color:var(--danger-fg)" />
+                    <p style="color:var(--danger-fg);margin:0;font-size:13px">{{ jobData.error }}</p>
                   </div>
-                </div>
 
-                <!-- Actions -->
-                <div class="flex items-center justify-end gap-3 pt-5 border-t border-border">
-                  <button
-                    v-if="jobDone && (jobData.failed ?? 0) > 0"
-                    type="button"
-                    class="btn btn-secondary btn-sm"
-                    :disabled="retrying"
-                    @click="retryFailed"
+                  <!-- Per-file progress list -->
+                  <div
+                    class="flex flex-col gap-1.5 max-h-72 overflow-y-auto"
+                    style="scrollbar-width:thin;scrollbar-color:var(--line-2) transparent"
+                    role="list"
+                    aria-label="Import progress per file"
                   >
-                    {{ retrying ? 'Retrying…' : 'Retry failed' }}
-                  </button>
-                  <button
-                    v-if="jobDone"
-                    type="button"
-                    class="btn btn-primary btn-sm"
-                    @click="handleClose"
-                  >
-                    Close
-                  </button>
-                  <button
-                    v-else
-                    type="button"
-                    class="btn btn-ghost btn-sm"
-                    @click="handleDialogClose"
-                  >
-                    Close (running in background)
-                  </button>
+                    <div
+                      v-for="item in jobData.items || []"
+                      :key="item.id"
+                      class="flex items-start gap-2.5 rounded-xl px-3 py-2"
+                      style="background:var(--surface-2);border:1px solid var(--line)"
+                      role="listitem"
+                    >
+                      <!-- Status chip -->
+                      <span
+                        class="pill flex-none mt-0.5"
+                        :class="itemPillClass(item.status)"
+                        :aria-label="item.status"
+                      >
+                        <span
+                          class="pdot"
+                          :class="{ 'animate-pulse': item.status === 'running' }"
+                        ></span>
+                      </span>
+
+                      <!-- File & exit info -->
+                      <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+                        <span class="font-mono text-xs font-medium truncate" style="color:var(--fg)">{{ item.file_name }}</span>
+                        <span v-if="item.exit_name" class="font-mono text-[11px] truncate" style="color:var(--fg-3)">
+                          <span style="color:var(--fg-4);margin-right:3px">&#8594;</span>{{ item.exit_name }}
+                        </span>
+                      </div>
+
+                      <!-- Per-item error -->
+                      <span
+                        v-if="item.status === 'failed' && item.error"
+                        class="flex-none self-center font-mono text-[11px] max-w-[180px] truncate"
+                        style="color:var(--danger-fg)"
+                        :title="item.error"
+                      >{{ item.error }}</span>
+                    </div>
+
+                    <!-- Empty state while job hasn't produced items yet -->
+                    <div
+                      v-if="!jobData.items || jobData.items.length === 0"
+                      class="flex items-center justify-center gap-2 py-6 text-sm text-text-tertiary"
+                    >
+                      <svg class="animate-spin h-4 w-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                      </svg>
+                      Waiting for job to start...
+                    </div>
+                  </div>
                 </div>
               </div>
 
+              <!-- Actions -->
+              <div class="dlg-foot dlg-foot--end">
+                <div class="foot-btns">
+                  <template v-if="phase === 'form'">
+                    <button type="button" class="btn btn-ghost" @click="handleDialogClose">
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-primary"
+                      :disabled="!canSubmit || submitting"
+                      :class="(!canSubmit || submitting) ? 'btn-disabled' : ''"
+                      @click="handleSubmit"
+                    >
+                      <svg v-if="submitting" class="animate-spin h-4 w-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                      </svg>
+                      <span>{{ submitting ? 'Uploading...' : 'Import' }}</span>
+                    </button>
+                  </template>
+                  <template v-else>
+                    <button
+                      v-if="jobDone && (jobData.failed ?? 0) > 0"
+                      type="button"
+                      class="btn btn-ghost"
+                      :disabled="retrying"
+                      @click="retryFailed"
+                    >
+                      {{ retrying ? 'Retrying…' : 'Retry failed' }}
+                    </button>
+                    <button
+                      v-if="jobDone"
+                      type="button"
+                      class="btn btn-primary"
+                      @click="handleClose"
+                    >
+                      Close
+                    </button>
+                    <button
+                      v-else
+                      type="button"
+                      class="btn btn-ghost"
+                      @click="handleDialogClose"
+                    >
+                      Close (running in background)
+                    </button>
+                  </template>
+                </div>
+              </div>
             </DialogPanel>
           </TransitionChild>
         </div>

@@ -18,6 +18,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
+// Headless-UI Dialog (the .dlg modal shell) needs ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+}
+
 const apiRequest = vi.fn()
 const addToast = vi.fn()
 
@@ -38,9 +47,12 @@ const AppListboxStub = {
 }
 
 function mountModal(props = {}) {
+  // attachTo body so Headless-UI's Dialog can teleport its panel into a real
+  // DOM node (the .dlg panel renders in document.body, not inside the wrapper).
   return mount(CreateTokenModal, {
     props: { open: true, ...props },
     global: { stubs: { AppListbox: AppListboxStub } },
+    attachTo: document.body,
   })
 }
 
@@ -51,30 +63,40 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks()
+  // Remove any teleported Headless-UI dialog nodes left in body between tests.
+  document.body.innerHTML = ''
 })
 
 describe('CreateTokenModal', () => {
-  it('renders nothing when open is false', () => {
-    const wrapper = mountModal({ open: false })
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  it('renders nothing when open is false', async () => {
+    mountModal({ open: false })
+    await flushPromises()
+    // Headless-UI teleports the panel to document.body; nothing when closed.
+    expect(document.body.querySelector('.dlg')).toBeNull()
   })
 
-  it('renders the dialog when open is true', () => {
-    const wrapper = mountModal()
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('Create Enrollment Token')
+  it('renders the dialog when open is true', async () => {
+    mountModal()
+    await flushPromises()
+    expect(document.body.querySelector('.dlg')).not.toBeNull()
+    expect(document.body.textContent).toContain('Create Enrollment Token')
   })
 
-  it('disables the create button while the label is empty', () => {
-    const wrapper = mountModal()
-    const createBtn = wrapper.findAll('button').find((b) => b.text().includes('Create Token'))
-    expect(createBtn.attributes('disabled')).toBeDefined()
+  it('disables the create button while the label is empty', async () => {
+    mountModal()
+    await flushPromises()
+    const createBtn = [...document.body.querySelectorAll('button')].find((b) => b.textContent.includes('Create Token'))
+    expect(createBtn).toBeTruthy()
+    expect(createBtn.hasAttribute('disabled')).toBe(true)
   })
 
   it('emits close when the cancel button is clicked', async () => {
     const wrapper = mountModal()
-    const cancel = wrapper.findAll('button').find((b) => b.text() === 'Cancel')
-    await cancel.trigger('click')
+    await flushPromises()
+    const cancel = [...document.body.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancel')
+    expect(cancel).toBeTruthy()
+    cancel.click()
+    await flushPromises()
     expect(wrapper.emitted('close')).toBeTruthy()
   })
 

@@ -15,10 +15,24 @@
  * AppSwitch (app-local child) is stubbed via mount-scoped global.stubs so the
  * v-model wiring is observable; heroicons are stubbed the same way. The
  * deployment path (WebSocket/apiRequest) is never triggered.
+ *
+ * Headless-UI's <Dialog> teleports its panel (and backdrop) to document.body
+ * (not inside the @vue/test-utils wrapper) and needs ResizeObserver, which
+ * jsdom doesn't provide. See CreateTokenModal.spec.js for the reference
+ * pattern this file mirrors.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
 import CrowdSecDeploymentModal from './CrowdSecDeploymentModal.vue'
+
+// Headless-UI Dialog (the .dlg modal shell) needs ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+}
 
 const AppSwitchStub = {
   name: 'AppSwitch',
@@ -38,80 +52,108 @@ const STUBS = {
 }
 
 function mountModal(props = {}) {
+  // attachTo body so Headless-UI's Dialog can teleport its panel/backdrop into
+  // a real DOM node (they render in document.body, not inside the wrapper).
   return mount(CrowdSecDeploymentModal, {
     props: { isOpen: true, serverId: 'agent-xyz', ...props },
     global: { stubs: STUBS },
+    attachTo: document.body,
   })
 }
 
 afterEach(() => {
   vi.restoreAllMocks()
+  // Remove any teleported Headless-UI dialog nodes left in body between tests.
+  document.body.innerHTML = ''
 })
 
 describe('CrowdSecDeploymentModal', () => {
-  it('renders nothing when isOpen is false', () => {
-    const wrapper = mountModal({ isOpen: false })
-    expect(wrapper.find('.fixed.inset-0').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('Deploy CrowdSec')
+  it('renders nothing when isOpen is false', async () => {
+    mountModal({ isOpen: false })
+    await flushPromises()
+    expect(document.body.querySelector('.dlg')).toBeNull()
+    expect(document.body.textContent).not.toContain('Deploy CrowdSec')
   })
 
-  it('renders the config phase with title and Start Deployment action', () => {
-    const wrapper = mountModal()
-    expect(wrapper.text()).toContain('Deploy CrowdSec')
-    expect(wrapper.text()).toContain('Start Deployment')
-    expect(wrapper.text()).toContain('Cancel')
+  it('renders the config phase with title and Start Deployment action', async () => {
+    mountModal()
+    await flushPromises()
+    expect(document.body.textContent).toContain('Deploy CrowdSec')
+    expect(document.body.textContent).toContain('Start Deployment')
+    expect(document.body.textContent).toContain('Cancel')
   })
 
-  it('renders exactly two AppSwitch toggles enabled by default', () => {
-    const wrapper = mountModal()
-    const switches = wrapper.findAllComponents(AppSwitchStub)
+  it('renders exactly two AppSwitch toggles enabled by default', async () => {
+    mountModal()
+    await flushPromises()
+    const switches = [...document.body.querySelectorAll('.sw-stub')]
     expect(switches).toHaveLength(2)
     // configureIPSet + startService both default to true
-    expect(switches.every((s) => s.props('modelValue') === true)).toBe(true)
+    expect(switches.every((s) => s.getAttribute('aria-pressed') === 'true')).toBe(true)
   })
 
   it('toggling a switch flips its bound value', async () => {
-    const wrapper = mountModal()
-    const first = wrapper.findAllComponents(AppSwitchStub)[0]
-    await first.trigger('click')
-    expect(first.props('modelValue')).toBe(false)
+    mountModal()
+    await flushPromises()
+    const first = document.body.querySelectorAll('.sw-stub')[0]
+    first.click()
+    await flushPromises()
+    expect(first.getAttribute('aria-pressed')).toBe('false')
   })
 
   it('Cancel emits close', async () => {
     const wrapper = mountModal()
-    const cancel = wrapper.findAll('button').find((b) => b.text() === 'Cancel')
-    await cancel.trigger('click')
+    await flushPromises()
+    const cancel = [...document.body.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancel')
+    expect(cancel).toBeTruthy()
+    cancel.click()
+    await flushPromises()
     expect(wrapper.emitted('close')).toBeTruthy()
   })
 
   it('the header X button is present while not running and emits close', async () => {
     const wrapper = mountModal()
-    // header close button is the first button in the modal (X icon, empty text)
-    const xBtn = wrapper.findAll('button').find((b) => b.text() === '')
+    await flushPromises()
+    const xBtn = document.body.querySelector('button[aria-label="Close"]')
     expect(xBtn).toBeTruthy()
-    await xBtn.trigger('click')
+    xBtn.click()
+    await flushPromises()
     expect(wrapper.emitted('close')).toBeTruthy()
   })
 
-  it('backdrop click emits close when not running', async () => {
+  it('is dismissable (emits close) when not running', async () => {
     const wrapper = mountModal()
-    await wrapper.find('.bg-overlay').trigger('click')
+    await flushPromises()
+    // The backdrop is present (Headless-UI closes on outside-click too, but
+    // jsdom can't faithfully replay that gesture). Exercise the same close()
+    // path via the header X button, which is only shown when not running.
+    expect(document.body.querySelector('.bg-overlay')).toBeTruthy()
+    const x = document.body.querySelector('button.x')
+    expect(x).toBeTruthy()
+    x.click()
+    await flushPromises()
     expect(wrapper.emitted('close')).toBeTruthy()
   })
 
-  it('hides the progress step list while in the config phase', () => {
-    const wrapper = mountModal()
+  it('hides the progress step list while in the config phase', async () => {
+    mountModal()
+    await flushPromises()
     // step rows only render under phase === 'progress'
-    expect(wrapper.text()).not.toContain('System Requirements')
-    expect(wrapper.text()).not.toContain('Hub Collections')
+    expect(document.body.textContent).not.toContain('System Requirements')
+    expect(document.body.textContent).not.toContain('Hub Collections')
   })
 
   it('re-renders cleanly when reopened (open -> closed -> open)', async () => {
     const wrapper = mountModal({ isOpen: true })
+    await flushPromises()
     await wrapper.setProps({ isOpen: false })
-    expect(wrapper.find('.bg-overlay').exists()).toBe(false)
+    await flushPromises()
     await wrapper.setProps({ isOpen: true })
-    expect(wrapper.text()).toContain('Deploy CrowdSec')
-    expect(wrapper.text()).toContain('Start Deployment')
+    await flushPromises()
+    // After a close/open cycle the panel renders fresh and exactly once
+    // (no stale/duplicate teleported content).
+    expect(document.body.querySelectorAll('.dlg').length).toBe(1)
+    expect(document.body.textContent).toContain('Deploy CrowdSec')
+    expect(document.body.textContent).toContain('Start Deployment')
   })
 })

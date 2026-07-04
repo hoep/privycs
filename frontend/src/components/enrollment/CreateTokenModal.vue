@@ -1,64 +1,99 @@
 <template>
-  <div v-if="open" class="fixed inset-0 z-50 overflow-y-auto" role="dialog">
-    <div class="fixed inset-0 bg-overlay" @click="$emit('close')"></div>
-    <div class="flex min-h-full items-center justify-center p-4">
-      <div class="relative w-full max-w-lg rounded-2xl bg-surface border border-border shadow-2xl overflow-hidden">
-        <!-- Header -->
-        <div class="px-6 py-4 border-b border-border">
-          <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ ENROLLMENT ]</div>
-          <h3 class="text-lg font-semibold text-text">Create Enrollment Token</h3>
-          <p class="mt-1 text-sm text-text-secondary">Generate a token for automated agent installation</p>
-        </div>
+  <TransitionRoot as="template" :show="open">
+    <Dialog as="div" class="relative z-50" @close="$emit('close')">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
+      </TransitionChild>
 
-        <!-- Form -->
-        <form @submit.prevent="handleSubmit" class="px-6 py-5 space-y-4">
-          <div class="field">
-            <label>Label *</label>
-            <input v-model="form.label" type="text" required placeholder="e.g., NYC Edge Server" />
-          </div>
-
-          <div class="field">
-            <label>Pre-assigned Location (optional)</label>
-            <input v-model="form.location" type="text" placeholder="e.g., NYC, EU-West, Data Center 1" />
-          </div>
-
-          <div class="grid grid-cols-2 gap-4">
-            <div class="field">
-              <label>Token Validity</label>
-              <AppListbox v-model="form.expiry_hours" :options="expiryOptions" />
-            </div>
-            <div class="field">
-              <label>Max Uses</label>
-              <AppListbox v-model="form.max_uses" :options="maxUsesOptions" />
-            </div>
-          </div>
-
-          <div class="field">
-            <label>Tags (optional, comma-separated)</label>
-            <input v-model="form.tagsInput" type="text" placeholder="e.g., production, edge, vpn" />
-          </div>
-        </form>
-
-        <!-- Footer -->
-        <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
-          <button type="button" @click="$emit('close')" class="btn btn-ghost btn-sm">Cancel</button>
-          <button
-            type="button"
-            @click="handleSubmit"
-            :disabled="!form.label || submitting"
-            class="btn btn-primary btn-sm"
-            :style="(!form.label || submitting) ? 'opacity:.5;cursor:not-allowed' : ''"
+      <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            {{ submitting ? 'Creating...' : 'Create Token' }}
-          </button>
+            <DialogPanel class="dlg dlg--sm">
+              <div class="dlg-head">
+                <span class="gi">
+                  <TicketIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> ENROLLMENT <span class="br">]</span></span>
+                  <DialogTitle as="h3">Create Enrollment Token</DialogTitle>
+                  <p class="sub">Generate a token for automated agent installation</p>
+                </div>
+                <button type="button" class="x" aria-label="Close" @click="$emit('close')">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
+              </div>
+
+              <form @submit.prevent="handleSubmit">
+                <div class="dlg-body">
+                  <div>
+                    <label class="flabel">Label <span class="req">*</span></label>
+                    <input v-model="form.label" type="text" required class="inp" placeholder="e.g., NYC Edge Server" />
+                  </div>
+
+                  <div style="margin-top:18px">
+                    <label class="flabel">Pre-assigned Location <span class="opt">(optional)</span></label>
+                    <input v-model="form.location" type="text" class="inp" placeholder="e.g., NYC, EU-West, Data Center 1" />
+                  </div>
+
+                  <div class="f2" style="margin-top:18px">
+                    <div>
+                      <label class="flabel">Token Validity</label>
+                      <AppListbox v-model="form.expiry_hours" :options="expiryOptions" />
+                    </div>
+                    <div>
+                      <label class="flabel">Max Uses</label>
+                      <AppListbox v-model="form.max_uses" :options="maxUsesOptions" />
+                    </div>
+                  </div>
+
+                  <div style="margin-top:18px">
+                    <label class="flabel">Tags <span class="opt">(optional, comma-separated)</span></label>
+                    <input v-model="form.tagsInput" type="text" class="inp" placeholder="e.g., production, edge, vpn" />
+                  </div>
+                </div>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="$emit('close')">Cancel</button>
+                    <button
+                      type="submit"
+                      class="btn btn-primary"
+                      :disabled="!form.label || submitting"
+                      :class="(!form.label || submitting) ? 'btn-disabled' : ''"
+                    >
+                      {{ submitting ? 'Creating...' : 'Create Token' }}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </DialogPanel>
+          </TransitionChild>
         </div>
       </div>
-    </div>
-  </div>
+    </Dialog>
+  </TransitionRoot>
 </template>
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import { TicketIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import { apiRequest } from '@/config/api.js'
 import { useToast } from '@/composables/useToast'

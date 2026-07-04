@@ -10,77 +10,67 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
-        <div class="flex min-h-full items-center justify-center p-4">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
           <TransitionChild
             as="template"
             enter="ease-out duration-300"
-            enter-from="opacity-0 scale-95"
-            enter-to="opacity-100 scale-100"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
             leave="ease-in duration-200"
-            leave-from="opacity-100 scale-100"
-            leave-to="opacity-0 scale-95"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-3xl">
-              <!-- Header -->
-              <div class="px-6 py-4 border-b border-border">
-                <div class="flex items-start justify-between">
-                  <div>
-                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ IPSEC CONNECTION ]</div>
-                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                      Add IPSec Connection (Extended)
-                    </DialogTitle>
-                    <p class="mt-1 text-sm" style="color:var(--fg-3)">Full configuration options for IPSec/IKEv2 connection</p>
-                  </div>
-                  <button
-                    type="button"
-                    class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
-                    style="color:var(--fg-3)"
-                    @click="handleClose"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
+            <DialogPanel class="dlg dlg--lg">
+              <div class="dlg-head">
+                <span class="gi">
+                  <LockClosedIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> IPSEC CONNECTION <span class="br">]</span></span>
+                  <DialogTitle as="h3">Add IPSec Connection (Extended)</DialogTitle>
+                  <p class="sub">Full configuration options for IPSec/IKEv2 connection</p>
                 </div>
+                <button type="button" class="x" aria-label="Close" @click="handleClose">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
               </div>
 
               <form @submit.prevent="saveConnection">
-                <div class="px-6 pt-5">
+                <div class="dlg-body">
                   <div class="tabs2">
                     <button type="button" :class="{ active: page === 0 }" @click="page = 0">Basic &amp; Identity</button>
                     <button type="button" :class="{ active: page === 1 }" @click="page = 1">Network &amp; Auth</button>
                     <button type="button" :class="{ active: page === 2 }" @click="page = 2">Options</button>
                     <button type="button" :class="{ active: page === 3 }" @click="page = 3">Connectivity</button>
                   </div>
-                </div>
-                <div class="px-6 pb-5 max-h-[75vh] overflow-y-auto">
+
                   <div v-show="page === 0" class="space-y-4">
                   <!-- Template-First Mode: Select Template First -->
                   <div v-if="isTemplateFirstMode && templates.length > 0" class="p-4 rounded-lg bg-[rgba(0,205,171,0.08)] border border-[var(--teal)]">
-                    <label class="block text-sm font-medium text-[var(--teal)]">
-                      Select Template <span class="text-error-500">*</span>
+                    <label class="flabel" style="color:var(--teal)">
+                      Select Template <span class="req">*</span>
                     </label>
-                    <p class="text-xs text-[var(--teal)] mb-3">Choose a template to auto-fill configuration</p>
+                    <p class="fhint" style="margin:0 0 12px">Choose a template to auto-fill configuration</p>
                     <Menu as="div" class="relative">
-                      <MenuButton class="relative w-full cursor-pointer rounded-[10px] border-2 border-[var(--teal)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                        <span class="block truncate">{{ selectedTemplate ? selectedTemplate.template_name : 'Select a template to start' }}</span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronDownIcon class="h-5 w-5 text-[var(--teal)]" />
-                        </span>
+                      <MenuButton class="sel selbtn">
+                        <span class="truncate">{{ selectedTemplate ? selectedTemplate.template_name : 'Select a template to start' }}</span>
+                        <ChevronDownIcon class="selchev" aria-hidden="true" />
                       </MenuButton>
                       <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                        <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                        <MenuItems class="seldrop">
                           <MenuItem v-for="template in sortedTemplates" :key="template.id" v-slot="{ active }">
                             <button
                               type="button"
                               @click="applyTemplateAndExitFirstMode(template)"
-                              :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
+                              :class="['selopt', active ? 'selopt-active' : '']"
                             >
-                              <span class="block truncate font-medium">{{ template.template_name }}</span>
-                              <span class="block truncate text-xs" :class="active ? 'text-[var(--teal)]' : 'text-text-secondary'">
-                                {{ getTemplateTypeLabel(template.template_type) }} - {{ getAuthMethodLabel(template.auth_method) }}
+                              <span class="truncate">
+                                <span style="display:block;font-weight:600">{{ template.template_name }}</span>
+                                <span style="display:block;font-size:11px;color:var(--fg-3)">{{ getTemplateTypeLabel(template.template_type) }} - {{ getAuthMethodLabel(template.auth_method) }}</span>
                               </span>
                             </button>
                           </MenuItem>
@@ -93,97 +83,83 @@
                   <div v-else-if="isTemplateFirstMode && templates.length === 0" class="p-4 rounded-lg bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 text-center">
                     <p class="text-sm text-warning-700 dark:text-warning-300">No IPSec templates available</p>
                     <p class="text-xs text-warning-600 dark:text-warning-400 mt-1">Create a template first or continue with manual configuration</p>
-                    <button type="button" @click="isTemplateFirstMode = false" class="mt-2 text-xs text-[var(--teal)] hover:text-[var(--teal)]">
+                    <button type="button" @click="isTemplateFirstMode = false" class="mt-2 text-xs" style="color:var(--teal)">
                       Continue without template
                     </button>
                   </div>
 
                   <!-- Interface Selection -->
                   <div>
-                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                      IPSec Interface <span class="text-error-500">*</span>
+                    <label class="flabel">
+                      IPSec Interface <span class="req">*</span>
                     </label>
-                    <div class="mt-1">
-                      <Menu as="div" class="relative">
-                        <MenuButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                          <span v-if="selectedInterface" class="flex items-center">
-                            <span class="truncate">{{ selectedInterface.interface_name }}</span>
-                            <span class="ml-2 text-text-secondary text-xs">({{ selectedInterface.agent_id }})</span>
-                          </span>
-                          <span v-else class="text-text-tertiary">Select an interface...</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                          </span>
-                        </MenuButton>
-                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                            <MenuItem v-if="interfaces.length === 0" disabled>
-                              <div class="px-4 py-2 text-sm text-text-secondary">No IPSec interfaces available</div>
-                            </MenuItem>
-                            <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
-                              <button
-                                type="button"
-                                @click="selectInterface(iface)"
-                                :class="[
-                                  active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text',
-                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
-                                ]"
-                              >
-                                <div class="flex items-center justify-between">
-                                  <span class="truncate">{{ iface.interface_name }}</span>
-                                  <span :class="[active ? 'text-[var(--teal)]' : 'text-text-tertiary', 'text-xs ml-2']">
-                                    {{ iface.agent_id }}
-                                  </span>
-                                </div>
-                              </button>
-                            </MenuItem>
-                          </MenuItems>
-                        </transition>
-                      </Menu>
-                    </div>
-                    <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">The IPSec interface to add this connection to</p>
+                    <Menu as="div" class="relative">
+                      <MenuButton class="sel selbtn">
+                        <span v-if="selectedInterface" class="truncate">
+                          {{ selectedInterface.interface_name }}
+                          <span style="color:var(--fg-3);font-size:12px">({{ selectedInterface.agent_id }})</span>
+                        </span>
+                        <span v-else class="truncate" style="color:var(--fg-4)">Select an interface...</span>
+                        <ChevronDownIcon class="selchev" aria-hidden="true" />
+                      </MenuButton>
+                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                        <MenuItems class="seldrop">
+                          <MenuItem v-if="interfaces.length === 0" disabled>
+                            <div class="fhint" style="padding:9px 11px">No IPSec interfaces available</div>
+                          </MenuItem>
+                          <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
+                            <button
+                              type="button"
+                              @click="selectInterface(iface)"
+                              :class="['selopt', active ? 'selopt-active' : '']"
+                            >
+                              <span class="truncate">{{ iface.interface_name }}</span>
+                              <span style="font-size:11px;color:var(--fg-4);margin-left:8px">{{ iface.agent_id }}</span>
+                            </button>
+                          </MenuItem>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
+                    <div class="fhint">The IPSec interface to add this connection to</div>
                   </div>
 
                   <!-- Optional Template Selector (manual mode) -->
                   <div v-if="!isTemplateFirstMode && availableTemplates.length > 0">
-                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                      Use Template <span class="text-xs text-text-tertiary">(Optional)</span>
+                    <label class="flabel">
+                      Use Template <span class="opt">(Optional)</span>
                     </label>
-                    <div class="mt-1">
-                      <Menu as="div" class="relative">
-                        <MenuButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                          <span class="block truncate">{{ selectedTemplate ? selectedTemplate.template_name : 'No template (manual)' }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                          </span>
-                        </MenuButton>
-                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                            <MenuItem v-slot="{ active }">
-                              <button
-                                type="button"
-                                @click="clearTemplate"
-                                :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left italic']"
-                              >
-                                No template (manual configuration)
-                              </button>
-                            </MenuItem>
-                            <MenuItem v-for="template in sortedAvailableTemplates" :key="template.id" v-slot="{ active }">
-                              <button
-                                type="button"
-                                @click="applyTemplate(template)"
-                                :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
-                              >
-                                <span class="block truncate">{{ template.template_name }}</span>
-                                <span class="block truncate text-xs" :class="active ? 'text-[var(--teal)]' : 'text-text-secondary'">
-                                  {{ getTemplateTypeLabel(template.template_type) }} - {{ getAuthMethodLabel(template.auth_method) }}
-                                </span>
-                              </button>
-                            </MenuItem>
-                          </MenuItems>
-                        </transition>
-                      </Menu>
-                    </div>
+                    <Menu as="div" class="relative">
+                      <MenuButton class="sel selbtn">
+                        <span class="truncate">{{ selectedTemplate ? selectedTemplate.template_name : 'No template (manual)' }}</span>
+                        <ChevronDownIcon class="selchev" aria-hidden="true" />
+                      </MenuButton>
+                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                        <MenuItems class="seldrop">
+                          <MenuItem v-slot="{ active }">
+                            <button
+                              type="button"
+                              @click="clearTemplate"
+                              :class="['selopt', active ? 'selopt-active' : '']"
+                              style="font-style:italic"
+                            >
+                              No template (manual configuration)
+                            </button>
+                          </MenuItem>
+                          <MenuItem v-for="template in sortedAvailableTemplates" :key="template.id" v-slot="{ active }">
+                            <button
+                              type="button"
+                              @click="applyTemplate(template)"
+                              :class="['selopt', active ? 'selopt-active' : '']"
+                            >
+                              <span class="truncate">
+                                <span style="display:block">{{ template.template_name }}</span>
+                                <span style="display:block;font-size:11px;color:var(--fg-3)">{{ getTemplateTypeLabel(template.template_type) }} - {{ getAuthMethodLabel(template.auth_method) }}</span>
+                              </span>
+                            </button>
+                          </MenuItem>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
                   </div>
 
                   <!-- Template Info Badge -->
@@ -191,17 +167,17 @@
                     <div class="flex items-center justify-between">
                       <div>
                         <div class="flex items-center gap-2">
-                          <span class="text-sm font-medium text-[var(--teal)]">{{ selectedTemplate.template_name }}</span>
-                          <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-[rgba(0,205,171,0.12)] text-[var(--teal)]">
+                          <span class="text-sm font-medium" style="color:var(--teal)">{{ selectedTemplate.template_name }}</span>
+                          <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-[rgba(0,205,171,0.12)]" style="color:var(--teal)">
                             {{ getTemplateTypeLabel(selectedTemplate.template_type) }}
                           </span>
                           <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-surface-secondary text-text-secondary">
                             {{ getAuthMethodLabel(selectedTemplate.auth_method) }}
                           </span>
                         </div>
-                        <p v-if="selectedTemplate.description" class="text-xs text-[var(--teal)] mt-1">{{ selectedTemplate.description }}</p>
+                        <p v-if="selectedTemplate.description" class="text-xs mt-1" style="color:var(--teal)">{{ selectedTemplate.description }}</p>
                       </div>
-                      <button type="button" @click="clearTemplate" class="text-[var(--teal)] hover:text-[var(--teal)]">
+                      <button type="button" @click="clearTemplate" style="color:var(--teal)">
                         <XMarkIcon class="h-4 w-4" />
                       </button>
                     </div>
@@ -209,138 +185,128 @@
 
                   <!-- Connection Name -->
                   <div>
-                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                      Connection Name <span class="text-error-500">*</span>
+                    <label class="flabel">
+                      Connection Name <span class="req">*</span>
                     </label>
-                    <div class="mt-1">
-                      <input
-                        v-model="formData.connection_name"
-                        type="text"
-                        required
-                        placeholder="site-to-site-office"
-                        class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                      />
-                    </div>
-                    <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Unique name for this IPSec connection (Child SA)</p>
+                    <input
+                      v-model="formData.connection_name"
+                      type="text"
+                      required
+                      placeholder="site-to-site-office"
+                      class="inp"
+                    />
+                    <div class="fhint">Unique name for this IPSec connection (Child SA)</div>
                   </div>
 
                   <!-- Remote ID (IKE identity) -->
                   <div>
-                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Remote ID</label>
-                    <div class="mt-1">
-                      <input
-                        v-model="formData.remote_id"
-                        type="text"
-                        placeholder="remote@example.com"
-                        class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                      />
-                    </div>
-                    <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">IKE identity of the remote peer</p>
+                    <label class="flabel">Remote ID</label>
+                    <input
+                      v-model="formData.remote_id"
+                      type="text"
+                      placeholder="remote@example.com"
+                      class="inp"
+                    />
+                    <div class="fhint">IKE identity of the remote peer</div>
                   </div>
                   </div>
 
                   <div v-show="page === 1" class="space-y-4">
                   <!-- Remote Address -->
                   <div>
-                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Remote Address</label>
-                    <div class="mt-1">
-                      <input
-                        v-model="formData.remote_address"
-                        type="text"
-                        :placeholder="selectedTemplate?.template_type === 'roadwarrior' ? '%any' : '203.0.113.1'"
-                        class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                      />
-                    </div>
-                    <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">IP address or hostname of remote peer (%any for roadwarrior)</p>
+                    <label class="flabel">Remote Address</label>
+                    <input
+                      v-model="formData.remote_address"
+                      type="text"
+                      :placeholder="selectedTemplate?.template_type === 'roadwarrior' ? '%any' : '203.0.113.1'"
+                      class="inp"
+                    />
+                    <div class="fhint">IP address or hostname of remote peer (%any for roadwarrior)</div>
                   </div>
 
                   <!-- User Assignment -->
                   <div>
-                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                      Assigned User <span class="text-xs text-text-tertiary">(Optional)</span>
+                    <label class="flabel">
+                      Assigned User <span class="opt">(Optional)</span>
                     </label>
-                    <div class="mt-1">
-                      <Menu as="div" class="relative">
-                        <MenuButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                          <span class="block truncate">{{ selectedUserEmail || 'No user assigned' }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                          </span>
-                        </MenuButton>
-                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                            <MenuItem v-slot="{ active }">
-                              <button
-                                type="button"
-                                @click="formData.user_id = ''"
-                                :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left italic']"
-                              >
-                                No user assigned
-                              </button>
-                            </MenuItem>
-                            <MenuItem v-for="user in sortedUsers" :key="user.id" v-slot="{ active }">
-                              <button
-                                type="button"
-                                @click="formData.user_id = user.id"
-                                :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
-                              >
-                                <span class="block truncate">{{ user.email }}</span>
-                                <span v-if="user.full_name" class="block truncate text-xs" :class="active ? 'text-[var(--teal)]' : 'text-text-secondary'">{{ user.full_name }}</span>
-                              </button>
-                            </MenuItem>
-                          </MenuItems>
-                        </transition>
-                      </Menu>
-                    </div>
+                    <Menu as="div" class="relative">
+                      <MenuButton class="sel selbtn">
+                        <span class="truncate">{{ selectedUserEmail || 'No user assigned' }}</span>
+                        <ChevronDownIcon class="selchev" aria-hidden="true" />
+                      </MenuButton>
+                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                        <MenuItems class="seldrop">
+                          <MenuItem v-slot="{ active }">
+                            <button
+                              type="button"
+                              @click="formData.user_id = ''"
+                              :class="['selopt', active ? 'selopt-active' : '']"
+                              style="font-style:italic"
+                            >
+                              No user assigned
+                            </button>
+                          </MenuItem>
+                          <MenuItem v-for="user in sortedUsers" :key="user.id" v-slot="{ active }">
+                            <button
+                              type="button"
+                              @click="formData.user_id = user.id"
+                              :class="['selopt', active ? 'selopt-active' : '']"
+                            >
+                              <span class="truncate">
+                                <span style="display:block">{{ user.email }}</span>
+                                <span v-if="user.full_name" style="display:block;font-size:11px;color:var(--fg-3)">{{ user.full_name }}</span>
+                              </span>
+                            </button>
+                          </MenuItem>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
                   </div>
 
                   <!-- Certificate Selection (shown when auth_method requires certs) -->
                   <div v-if="showCertificateSelector" class="space-y-4 rounded-lg bg-surface-secondary p-4">
                     <h4 class="text-sm font-semibold text-text">Certificate Authentication</h4>
-                    <p class="text-xs text-text-secondary -mt-2">
+                    <p class="fhint" style="margin-top:-8px">
                       Template uses {{ getAuthMethodLabel(selectedTemplate?.auth_method) }} - select a client certificate
                     </p>
 
                     <div>
-                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Client Certificate</label>
-                      <div class="mt-1">
-                        <Menu as="div" class="relative">
-                          <MenuButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                            <span class="block truncate">{{ selectedCertificateLabel }}</span>
-                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                              <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                            </span>
-                          </MenuButton>
-                          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                            <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                              <MenuItem v-slot="{ active }">
-                                <button
-                                  type="button"
-                                  @click="formData.certificate_id = ''"
-                                  :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left italic']"
-                                >
-                                  Auto-detect (use interface CA)
-                                </button>
-                              </MenuItem>
-                              <MenuItem v-for="cert in sortedAvailableCertificates" :key="cert.id" v-slot="{ active }">
-                                <button
-                                  type="button"
-                                  @click="formData.certificate_id = cert.id"
-                                  :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
-                                >
-                                  <span class="block truncate">{{ cert.common_name || cert.subject }}</span>
-                                  <span class="block truncate text-xs" :class="active ? 'text-[var(--teal)]' : 'text-text-secondary'">
-                                    CA: {{ cert.ca_name || 'Unknown' }} | Expires: {{ formatDate(cert.not_after) }}
-                                  </span>
-                                </button>
-                              </MenuItem>
-                              <MenuItem v-if="availableCertificates.length === 0" disabled>
-                                <div class="px-4 py-2 text-sm text-text-secondary">No client certificates available</div>
-                              </MenuItem>
-                            </MenuItems>
-                          </transition>
-                        </Menu>
-                      </div>
+                      <label class="flabel">Client Certificate</label>
+                      <Menu as="div" class="relative">
+                        <MenuButton class="sel selbtn">
+                          <span class="truncate">{{ selectedCertificateLabel }}</span>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                          <MenuItems class="seldrop">
+                            <MenuItem v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="formData.certificate_id = ''"
+                                :class="['selopt', active ? 'selopt-active' : '']"
+                                style="font-style:italic"
+                              >
+                                Auto-detect (use interface CA)
+                              </button>
+                            </MenuItem>
+                            <MenuItem v-for="cert in sortedAvailableCertificates" :key="cert.id" v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="formData.certificate_id = cert.id"
+                                :class="['selopt', active ? 'selopt-active' : '']"
+                              >
+                                <span class="truncate">
+                                  <span style="display:block">{{ cert.common_name || cert.subject }}</span>
+                                  <span style="display:block;font-size:11px;color:var(--fg-3)">CA: {{ cert.ca_name || 'Unknown' }} | Expires: {{ formatDate(cert.not_after) }}</span>
+                                </span>
+                              </button>
+                            </MenuItem>
+                            <MenuItem v-if="availableCertificates.length === 0" disabled>
+                              <div class="fhint" style="padding:9px 11px">No client certificates available</div>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
                     </div>
                   </div>
 
@@ -349,67 +315,63 @@
                   <div v-show="page === 2" class="space-y-4">
                   <!-- Access Duration -->
                   <div>
-                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                      Access Duration <span class="text-xs text-text-tertiary">(Optional)</span>
+                    <label class="flabel">
+                      Access Duration <span class="opt">(Optional)</span>
                     </label>
-                    <div class="mt-1">
-                      <Menu as="div" class="relative">
-                        <MenuButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                          <span class="block truncate">{{ selectedDurationLabel }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                          </span>
-                        </MenuButton>
-                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                            <MenuItem v-slot="{ active }">
-                              <button type="button" @click="formData.expires_in_hours = 0"
-                                :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']">
-                                Permanent (no expiry)
-                              </button>
-                            </MenuItem>
-                            <MenuItem v-for="opt in durationOptions" :key="opt.value" v-slot="{ active }">
-                              <button type="button" @click="formData.expires_in_hours = opt.value"
-                                :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']">
-                                {{ opt.label }}
-                              </button>
-                            </MenuItem>
-                          </MenuItems>
-                        </transition>
-                      </Menu>
-                    </div>
-                    <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Connection will be automatically terminated after this duration</p>
+                    <Menu as="div" class="relative">
+                      <MenuButton class="sel selbtn">
+                        <span class="truncate">{{ selectedDurationLabel }}</span>
+                        <ChevronDownIcon class="selchev" aria-hidden="true" />
+                      </MenuButton>
+                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                        <MenuItems class="seldrop">
+                          <MenuItem v-slot="{ active }">
+                            <button type="button" @click="formData.expires_in_hours = 0"
+                              :class="['selopt', active ? 'selopt-active' : '']">
+                              Permanent (no expiry)
+                            </button>
+                          </MenuItem>
+                          <MenuItem v-for="opt in durationOptions" :key="opt.value" v-slot="{ active }">
+                            <button type="button" @click="formData.expires_in_hours = opt.value"
+                              :class="['selopt', active ? 'selopt-active' : '']">
+                              {{ opt.label }}
+                            </button>
+                          </MenuItem>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
+                    <div class="fhint">Connection will be automatically terminated after this duration</div>
                   </div>
                   </div>
 
                   <!-- PAGE 4: Connectivity -->
                   <div v-show="page === 3" class="space-y-4">
                   <!-- Traffic Selectors -->
-                  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div class="f2">
                     <div>
-                      <AppTooltip text="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8)."><label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Traffic Selectors (Local)</label></AppTooltip>
-                      <div class="mt-1">
-                        <input
-                          v-model="formData.local_ts"
-                          type="text"
-                          placeholder="10.0.0.0/24, 192.168.1.0/24"
-                          class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                        />
-                      </div>
-                      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Local subnets (comma-separated CIDR)</p>
+                      <AppTooltip text="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8).">
+                        <label class="flabel">Traffic Selectors (Local)</label>
+                      </AppTooltip>
+                      <input
+                        v-model="formData.local_ts"
+                        type="text"
+                        placeholder="10.0.0.0/24, 192.168.1.0/24"
+                        class="inp mono"
+                      />
+                      <div class="fhint">Local subnets (comma-separated CIDR)</div>
                     </div>
 
                     <div>
-                      <AppTooltip text="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8)."><label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Traffic Selectors (Remote)</label></AppTooltip>
-                      <div class="mt-1">
-                        <input
-                          v-model="formData.remote_ts"
-                          type="text"
-                          placeholder="10.1.0.0/24, 172.16.0.0/16"
-                          class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                        />
-                      </div>
-                      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Remote subnets (comma-separated CIDR)</p>
+                      <AppTooltip text="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8).">
+                        <label class="flabel">Traffic Selectors (Remote)</label>
+                      </AppTooltip>
+                      <input
+                        v-model="formData.remote_ts"
+                        type="text"
+                        placeholder="10.1.0.0/24, 172.16.0.0/16"
+                        class="inp mono"
+                      />
+                      <div class="fhint">Remote subnets (comma-separated CIDR)</div>
                     </div>
                   </div>
 
@@ -427,7 +389,7 @@
                     />
                   </div>
 
-                  <p v-if="!isOverlayClientInterface" class="text-[11.5px] text-[var(--fg-4)] py-2">No connectivity options for this configuration.</p>
+                  <p v-if="!isOverlayClientInterface" class="fhint" style="padding:8px 0">No connectivity options for this configuration.</p>
                   </div>
 
                   <!-- Error Message (always visible) -->
@@ -442,16 +404,16 @@
                 </div>
 
                 <!-- Action Buttons -->
-                <div class="px-6 py-4 border-t border-border flex items-center justify-between gap-3">
-                  <span class="text-[11.5px] font-mono text-[var(--fg-4)]">step {{ page + 1 }} of 4</span>
-                  <div class="flex gap-3">
-                    <button v-if="page === 0" type="button" @click="handleClose" class="btn btn-ghost btn-sm">Cancel</button>
-                    <button v-else type="button" @click="page--" class="btn btn-ghost btn-sm">Back</button>
+                <div class="dlg-foot">
+                  <span class="foot-hint">step {{ page + 1 }} of 4</span>
+                  <div class="foot-btns">
+                    <button v-if="page === 0" type="button" @click="handleClose" class="btn btn-ghost">Cancel</button>
+                    <button v-else type="button" @click="page--" class="btn btn-ghost">Back</button>
                     <button
                       v-if="page < 3"
                       type="button"
                       @click="page++"
-                      class="btn btn-primary btn-sm"
+                      class="btn btn-primary"
                     >
                       Continue
                     </button>
@@ -459,10 +421,10 @@
                       v-else
                       type="submit"
                       :disabled="isSubmitting || !isFormValid"
-                      class="btn btn-primary btn-sm"
-                      :style="(isSubmitting || !isFormValid) ? 'opacity:.5;cursor:not-allowed' : ''"
+                      class="btn btn-primary"
+                      :class="(isSubmitting || !isFormValid) ? 'btn-disabled' : ''"
                     >
-                      <ArrowPathIcon v-if="isSubmitting" class="h-4 w-4 mr-2 animate-spin" />
+                      <ArrowPathIcon v-if="isSubmitting" class="h-4 w-4 animate-spin" />
                       {{ isSubmitting ? 'Creating...' : 'Create Connection' }}
                     </button>
                   </div>
@@ -479,7 +441,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
-import { XMarkIcon, ChevronDownIcon, ArrowPathIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline'
+import { XMarkIcon, ChevronDownIcon, ArrowPathIcon, ExclamationCircleIcon, LockClosedIcon } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import { listIPSecTemplates, TEMPLATE_TYPES, AUTH_METHODS } from '@/services/ipsecTemplatesApi'
@@ -862,10 +824,3 @@ onMounted(async () => {
   }
 })
 </script>
-
-<style scoped>
-.tabs2 { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface-2); margin-bottom: 18px; flex-wrap: wrap; }
-.tabs2 button { font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--fg-3); background: transparent; border: 0; border-radius: 9px; padding: 8px 16px; cursor: pointer; transition: .2s; }
-.tabs2 button:hover { color: var(--fg); }
-.tabs2 button.active { color: #04231d; background: var(--teal); }
-</style>

@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 lp-backdrop transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -24,20 +24,29 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="set-scope lp-panel w-full max-w-lg transform transition-all">
-              <div class="lp-body">
-                <div class="kick" style="margin-bottom:6px">[ LINK PROVIDER ]</div>
-                <DialogTitle as="h3" class="ttl lp-title">
-                  Link Provider to Interface
-                </DialogTitle>
-                <p class="txt lp-sub">
-                  Link <span class="lp-name">{{ provider.provider_name }}</span> to a WireGuard interface and configure routing strategy.
-                </p>
+            <DialogPanel class="dlg dlg--sm">
+              <!-- ================= HEADER ================= -->
+              <div class="dlg-head">
+                <span class="gi">
+                  <LinkIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> OVERLAY · LINK PROVIDER <span class="br">]</span></span>
+                  <DialogTitle as="h3">Link Provider to Interface</DialogTitle>
+                  <p class="sub">
+                    Link <span class="lp-name">{{ provider.provider_name }}</span> to a WireGuard interface and configure routing strategy.
+                  </p>
+                </div>
+                <button type="button" class="x" aria-label="Close" @click="$emit('close')">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
+              </div>
 
+              <div class="dlg-body">
                 <div class="lp-form">
                   <!-- Interface Selection -->
                   <div>
-                    <label class="fl">Select Interface</label>
+                    <label class="flabel">Select Interface</label>
                     <AppListbox
                       v-model="selectedInterface"
                       :options="sortedInterfaces.map(iface => ({ value: iface, label: iface.interface_name }))"
@@ -47,35 +56,38 @@
 
                   <!-- Routing Strategy -->
                   <div>
-                    <label class="fl">Routing Strategy</label>
+                    <label class="flabel">Routing Strategy</label>
                     <AppListbox
                       v-model="routingStrategy"
                       :options="strategies.map(s => ({ value: s.value, label: s.label }))"
                       placeholder="Select strategy..."
                     />
-                    <p class="fh">{{ strategies.find(s => s.value === routingStrategy)?.description }}</p>
+                    <p class="fhint">{{ strategies.find(s => s.value === routingStrategy)?.description }}</p>
                   </div>
 
                   <!-- Error Message -->
                   <div v-if="error" class="lp-error">
                     <ExclamationCircleIcon class="h-5 w-5 lp-error-icon" />
-                    <p class="txt lp-error-text">{{ error }}</p>
+                    <p class="lp-error-text">{{ error }}</p>
                   </div>
                 </div>
+              </div>
 
-                <div class="lp-actions">
+              <!-- ================= FOOTER ================= -->
+              <div class="dlg-foot dlg-foot--end">
+                <div class="foot-btns">
                   <button
                     type="button"
                     @click="$emit('close')"
-                    class="btn btn-ghost btn-sm"
+                    class="btn btn-ghost"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     :disabled="!selectedInterface || linking"
+                    :class="['btn btn-primary', (!selectedInterface || linking) ? 'btn-disabled' : '']"
                     @click="handleLink"
-                    class="btn btn-primary btn-sm"
                   >
                     <span v-if="linking">Linking...</span>
                     <span v-else>Link Provider</span>
@@ -93,7 +105,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue';
-import { ExclamationCircleIcon } from '@heroicons/vue/24/outline';
+import { ExclamationCircleIcon, XMarkIcon, LinkIcon } from '@heroicons/vue/24/outline';
 import { apiRequest } from '@/config/api';
 import { linkRoutingInterfaces } from '@/services/overlayRoutingApi';
 import AppListbox from '@/components/ui/AppListbox.vue';
@@ -173,24 +185,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* Dim backdrop (per console modal spec). */
-.lp-backdrop { background: rgba(0, 0, 0, .55); }
-
-/* Panel surface — console token styling (no overflow:hidden so the
-   AppListbox dropdown is not clipped). */
-.lp-panel {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .65);
-  max-height: 88vh;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-.lp-panel::-webkit-scrollbar { width: 0; height: 0; display: none; }
-.lp-body { padding: 24px; }
-.lp-title { font-size: 16px; margin-bottom: 6px; }
-.lp-sub { margin-bottom: 18px; }
 .lp-name { font-weight: 600; color: var(--teal); }
 
 .lp-form { display: flex; flex-direction: column; gap: 18px; }
@@ -206,13 +200,5 @@ onMounted(() => {
   background: rgba(239, 68, 68, .08);
 }
 .lp-error-icon { color: var(--danger-fg); flex: none; }
-.lp-error-text { color: var(--danger-fg); }
-
-/* Footer */
-.lp-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 22px;
-}
+.lp-error-text { font-size: 13px; color: var(--danger-fg); }
 </style>

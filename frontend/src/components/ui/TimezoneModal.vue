@@ -10,10 +10,10 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-black/70 transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
-      <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+      <div class="fixed inset-0 z-10 overflow-y-auto">
         <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
           <TransitionChild
             as="template"
@@ -24,28 +24,25 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="set-scope tz-panel relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg">
-              <div class="tz-head">
-                <div class="tz-icon">
+            <DialogPanel class="dlg dlg--sm">
+              <div class="dlg-head">
+                <span class="gi">
                   <GlobeAltIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> TIMEZONE <span class="br">]</span></span>
+                  <DialogTitle as="h3">Select Timezone</DialogTitle>
+                  <p class="sub">Choose your geographic region and timezone for accurate time display.</p>
                 </div>
-                <div class="tz-head-text">
-                  <span class="kick">[ TIMEZONE ]</span>
-                  <DialogTitle as="h3" class="ttl tz-title">
-                    Select Timezone
-                  </DialogTitle>
-                  <p class="txt tz-sub">
-                    Choose your geographic region and timezone for accurate time display.
-                  </p>
-                </div>
+                <button type="button" class="x" aria-label="Close" @click="closeModal">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
               </div>
 
-              <div class="tz-body">
+              <div class="dlg-body">
                 <!-- Geographic Area Selection -->
-                <div class="tz-field">
-                  <label class="fl">
-                    Geographic Region
-                  </label>
+                <div>
+                  <label class="flabel">Geographic Region</label>
                   <ThemedSelect
                     v-model="selectedArea"
                     :options="geographicAreaOptions"
@@ -55,10 +52,8 @@
                 </div>
 
                 <!-- Timezone Selection -->
-                <div v-if="selectedArea && availableTimezones.length > 0" class="tz-field">
-                  <label class="fl">
-                    Timezone
-                  </label>
+                <div v-if="selectedArea && availableTimezones.length > 0" style="margin-top:18px">
+                  <label class="flabel">Timezone</label>
                   <ThemedSelect
                     v-model="selectedTimezone"
                     :options="timezoneSelectOptions"
@@ -67,33 +62,39 @@
                 </div>
 
                 <!-- Current Selection Display -->
-                <div v-if="selectedTimezone" class="prow tz-selected">
-                  <div class="pi">
-                    <GlobeAltIcon aria-hidden="true" />
+                <div
+                  v-if="selectedTimezone"
+                  class="flex items-center gap-3 rounded-xl px-4 py-3"
+                  style="margin-top:18px;background:rgba(0,205,171,.06);border:1px solid var(--line-teal)"
+                >
+                  <div
+                    class="flex-none rounded-lg flex items-center justify-center"
+                    style="width:38px;height:38px;background:rgba(0,205,171,.12);color:var(--teal)"
+                  >
+                    <GlobeAltIcon class="h-5 w-5" aria-hidden="true" />
                   </div>
-                  <div class="pm">
-                    <b class="ttl">{{ selectedTimezone }}</b>
-                    <span class="txt-xs tz-selected-meta">Current time: <span class="mono">{{ currentTimeInTimezone }}</span></span>
+                  <div class="flex-1 min-w-0">
+                    <b class="block" style="font-size:14.5px;font-weight:600;color:var(--teal)">{{ selectedTimezone }}</b>
+                    <span class="fhint">Current time: <span style="font-family:var(--mono)">{{ currentTimeInTimezone }}</span></span>
                   </div>
                 </div>
               </div>
 
-              <div class="tz-foot">
-                <button
-                  type="button"
-                  @click="closeModal"
-                  class="btn btn-ghost btn-sm"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  :disabled="!selectedTimezone"
-                  @click="confirmSelection"
-                  class="btn btn-primary btn-sm"
-                >
-                  Confirm
-                </button>
+              <div class="dlg-foot dlg-foot--end">
+                <div class="foot-btns">
+                  <button type="button" class="btn btn-ghost" @click="closeModal">
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-primary"
+                    :disabled="!selectedTimezone"
+                    :class="!selectedTimezone ? 'btn-disabled' : ''"
+                    @click="confirmSelection"
+                  >
+                    Confirm
+                  </button>
+                </div>
               </div>
             </DialogPanel>
           </TransitionChild>
@@ -106,7 +107,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
-import { GlobeAltIcon } from '@heroicons/vue/24/outline'
+import { GlobeAltIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 
 // Props
@@ -327,89 +328,3 @@ watch(
   }
 )
 </script>
-
-<style scoped>
-.tz-panel {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 22px;
-}
-
-.tz-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-}
-
-.tz-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: rgba(0, 205, 171, .1);
-  color: var(--teal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-}
-
-.tz-icon :deep(svg) {
-  width: 22px;
-  height: 22px;
-}
-
-.tz-head-text {
-  min-width: 0;
-}
-
-.tz-title {
-  margin: 6px 0 0;
-}
-
-.tz-sub {
-  margin: 6px 0 0;
-}
-
-.tz-body {
-  margin-top: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.tz-selected {
-  padding: 14px;
-  border: 1px solid var(--line-teal);
-  border-radius: 12px;
-  background: rgba(0, 205, 171, .06);
-}
-
-.tz-selected .pi {
-  color: var(--teal);
-  background: rgba(0, 205, 171, .12);
-}
-
-.tz-selected .pi :deep(svg) {
-  width: 20px;
-  height: 20px;
-}
-
-.tz-selected .ttl {
-  display: block;
-  color: var(--teal);
-}
-
-.tz-selected-meta {
-  display: block;
-  margin-top: 3px;
-  color: var(--fg-3);
-}
-
-.tz-foot {
-  margin-top: 22px;
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-</style>

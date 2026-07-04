@@ -24,40 +24,35 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-4xl">
+            <DialogPanel class="dlg dlg--lg">
               <!-- Header -->
-              <div class="px-6 py-4 border-b border-border">
-                <div class="flex items-start justify-between">
-                  <div>
-                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ WIREGUARD TEMPLATE ]</div>
-                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                      {{ isEditMode ? 'Edit Peer Template' : 'Create Peer Template' }}
-                    </DialogTitle>
-                    <p class="mt-1 text-sm" style="color:var(--fg-3)">
-                      {{ isEditMode ? 'Update template configuration for WireGuard peers' : 'Create a reusable configuration template for WireGuard peers' }}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
-                    style="color:var(--fg-3)"
-                    @click="closeModal"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
+              <div class="dlg-head">
+                <span class="gi">
+                  <Cog6ToothIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> WIREGUARD TEMPLATE <span class="br">]</span></span>
+                  <DialogTitle as="h3">
+                    {{ isEditMode ? 'Edit Peer Template' : 'Create Peer Template' }}
+                  </DialogTitle>
+                  <p class="sub">
+                    {{ isEditMode ? 'Update template configuration for WireGuard peers' : 'Create a reusable configuration template for WireGuard peers' }}
+                  </p>
                 </div>
+                <button type="button" class="x" aria-label="Close" @click="closeModal">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
               </div>
 
               <!-- Form -->
-              <form @submit.prevent="handleSubmit" class="mt-0">
-                <div class="px-6 py-5 space-y-6">
+              <form @submit.prevent="handleSubmit">
+                <div class="dlg-body">
                   <!-- Template Name & Interface -->
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div class="f2">
                     <!-- Template Name -->
                     <div>
-                      <label for="template-name" class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                        Template Name
-                        <span class="text-error-500">*</span>
+                      <label for="template-name" class="flabel">
+                        Template Name <span class="req">*</span>
                       </label>
                       <input
                         id="template-name"
@@ -66,23 +61,22 @@
                         required
                         maxlength="100"
                         placeholder="e.g., Mobile Device Template"
-                        class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                        class="inp"
                       />
-                      <p class="mt-1 text-xs text-text-secondary">
+                      <div class="fhint">
                         Descriptive name for this template (max 100 characters)
-                      </p>
+                      </div>
                     </div>
 
                     <!-- Interface Selection (Headless UI Menu) -->
                     <div>
-                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5 mb-1">
-                        Interface
-                        <span class="text-error-500">*</span>
+                      <label class="flabel">
+                        Interface <span class="req">*</span>
                       </label>
                       <Menu as="div" class="relative">
-                        <MenuButton :disabled="isEditMode" class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)] disabled:opacity-50 disabled:cursor-not-allowed">
+                        <MenuButton :disabled="isEditMode" class="sel selbtn">
                           <span class="truncate">{{ selectedInterfaceName || 'Select an interface' }}</span>
-                          <ChevronDownIcon class="-mr-1 h-5 w-5 text-text-tertiary" aria-hidden="true" />
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
                         </MenuButton>
                         <transition
                           enter-active-class="transition ease-out duration-100"
@@ -92,37 +86,34 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-surface border border-border shadow-lg focus:outline-none">
-                            <div class="py-1">
-                              <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
-                                <button
-                                  type="button"
-                                  @click="formData.interface_id = iface.id"
-                                  :class="[
-                                    active ? 'bg-surface-secondary text-text' : 'text-text',
-                                    formData.interface_id === iface.id ? 'font-semibold' : 'font-normal',
-                                    'flex items-center px-4 py-2 text-sm w-full text-left'
-                                  ]"
-                                >
-                                  <GlobeAltIcon class="mr-3 h-5 w-5 text-text-tertiary" aria-hidden="true" />
-                                  {{ iface.interface_name }}
-                                </button>
-                              </MenuItem>
-                              <div v-if="interfaces.length === 0" class="px-4 py-2 text-sm text-text-secondary">
-                                No interfaces available
-                              </div>
+                          <MenuItems class="seldrop">
+                            <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="formData.interface_id = iface.id"
+                                :class="['selopt', active ? 'selopt-active' : '', formData.interface_id === iface.id ? 'selopt-sel' : '']"
+                              >
+                                <span class="flex items-center gap-2 truncate">
+                                  <GlobeAltIcon class="h-4 w-4 flex-none" aria-hidden="true" />
+                                  <span class="truncate">{{ iface.interface_name }}</span>
+                                </span>
+                                <CheckIcon v-if="formData.interface_id === iface.id" class="selopt-check" aria-hidden="true" />
+                              </button>
+                            </MenuItem>
+                            <div v-if="interfaces.length === 0" class="px-3 py-2 text-sm text-text-secondary">
+                              No interfaces available
                             </div>
                           </MenuItems>
                         </transition>
                       </Menu>
-                      <p class="mt-1 text-xs text-text-secondary">
+                      <div class="fhint">
                         {{ isEditMode ? 'Interface cannot be changed after creation' : 'Select the interface for this template' }}
-                      </p>
+                      </div>
                     </div>
                   </div>
 
                   <!-- Tunnel Type -->
-                  <div>
+                  <div style="margin-top:20px">
                     <AppRadioGroup
                       v-model="formData.tunnel_type"
                       label="Tunnel Type *"
@@ -135,7 +126,7 @@
                   </div>
 
                   <!-- Networks behind server / peer (routing, server, client roles — split tunnel only) -->
-                  <div v-if="formData.tunnel_type === 'split' && isRoutingLikeInterface" class="space-y-6">
+                  <div v-if="formData.tunnel_type === 'split' && isRoutingLikeInterface" class="space-y-6" style="margin-top:20px">
                     <NetworkSelector
                       v-model:server-networks="formData.server_networks"
                       v-model:peer-networks="formData.peer_networks"
@@ -153,8 +144,8 @@
                   </div>
 
                   <!-- Persistent Keepalive -->
-                  <div>
-                    <label for="keepalive" class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
+                  <div style="margin-top:20px">
+                    <label for="keepalive" class="flabel">
                       Persistent Keepalive (seconds)
                     </label>
                     <div class="mt-2 flex items-center gap-4">
@@ -174,16 +165,16 @@
                         input-class="w-20"
                       />
                     </div>
-                    <p class="mt-1 text-xs text-text-secondary">
+                    <div class="fhint">
                       {{ keepaliveDescription }}
-                    </p>
+                    </div>
                   </div>
 
                   <!-- Overlay Client Settings (only shown for overlay_clients interfaces) -->
-                  <div v-if="isOverlayClientInterface" class="space-y-6 border-t border-border pt-6">
-                    <div class="flex items-center gap-2">
-                      <ShieldCheckIcon class="h-5 w-5 text-[var(--teal)]" />
-                      <h4 class="text-sm font-semibold text-text">VPN Exit Routing Settings</h4>
+                  <div v-if="isOverlayClientInterface" class="dlg-sec">
+                    <div class="flex items-center gap-2 mb-2">
+                      <ShieldCheckIcon class="h-5 w-5" style="color:var(--teal)" />
+                      <h4 class="sec-t" style="margin:0">VPN Exit Routing Settings</h4>
                     </div>
 
                     <!-- Routing Policy -->
@@ -195,16 +186,16 @@
                     />
 
                     <!-- Round Robin Settings (only shown when round_robin is selected) -->
-                    <div v-if="formData.routing_policy === 'round_robin'" class="grid grid-cols-2 gap-4">
+                    <div v-if="formData.routing_policy === 'round_robin'" class="f2" style="margin-top:16px">
                       <div>
-                        <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5 mb-1">Region</label>
+                        <label class="flabel">Region</label>
                         <ThemedSelect
                           v-model="formData.round_robin_region"
                           :options="regionOptions"
                         />
                       </div>
                       <div>
-                        <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5 mb-1">Rotation Interval</label>
+                        <label class="flabel">Rotation Interval</label>
                         <ThemedSelect
                           v-model="formData.round_robin_interval"
                           :options="rotationIntervalOptions"
@@ -213,23 +204,27 @@
                     </div>
 
                     <!-- Bypass Networks -->
-                    <BypassNetworkSelector
-                      v-model="formData.bypass_networks"
-                      label="Bypass Networks"
-                      helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content."
-                    />
+                    <div style="margin-top:16px">
+                      <BypassNetworkSelector
+                        v-model="formData.bypass_networks"
+                        label="Bypass Networks"
+                        helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content."
+                      />
+                    </div>
 
                     <!-- Excluded Networks -->
-                    <ExcludedNetworkSelector
-                      v-model="formData.excluded_networks"
-                      label="Excluded Networks"
-                      helpText="Networks excluded from the VPN tunnel. Traffic for these networks uses the client's local gateway instead of the VPN."
-                    />
+                    <div style="margin-top:16px">
+                      <ExcludedNetworkSelector
+                        v-model="formData.excluded_networks"
+                        label="Excluded Networks"
+                        helpText="Networks excluded from the VPN tunnel. Traffic for these networks uses the client's local gateway instead of the VPN."
+                      />
+                    </div>
                   </div>
 
                   <!-- Description -->
-                  <div>
-                    <label for="description" class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
+                  <div style="margin-top:20px">
+                    <label for="description" class="flabel">
                       Description
                     </label>
                     <textarea
@@ -237,38 +232,40 @@
                       v-model="formData.description"
                       rows="3"
                       placeholder="Template description and use case..."
-                      class="mt-1 block w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder-text-tertiary focus:border-[var(--teal)] focus:outline-none focus:ring-1 focus:ring-[var(--teal)]"
+                      class="inp"
                     ></textarea>
-                    <p class="mt-1 text-xs text-text-secondary">
+                    <div class="fhint">
                       Optional description to help identify this template's purpose
-                    </p>
+                    </div>
                   </div>
                 </div>
 
                 <!-- Actions -->
-                <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
-                  <button
-                    type="button"
-                    @click="closeModal"
-                    class="btn btn-ghost btn-sm"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    :disabled="!isFormValid || isSubmitting"
-                    class="btn btn-primary btn-sm"
-                    :style="(!isFormValid || isSubmitting) ? 'opacity:.5;cursor:not-allowed' : ''"
-                  >
-                    <span v-if="!isSubmitting">{{ isEditMode ? 'Update Template' : 'Create Template' }}</span>
-                    <span v-else class="flex items-center gap-2">
-                      <svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
-                      Saving...
-                    </span>
-                  </button>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button
+                      type="button"
+                      @click="closeModal"
+                      class="btn btn-ghost"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      :disabled="!isFormValid || isSubmitting"
+                      class="btn btn-primary"
+                      :class="(!isFormValid || isSubmitting) ? 'btn-disabled' : ''"
+                    >
+                      <span v-if="!isSubmitting">{{ isEditMode ? 'Update Template' : 'Create Template' }}</span>
+                      <span v-else class="flex items-center gap-2">
+                        <svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Saving...
+                      </span>
+                    </button>
+                  </div>
                 </div>
               </form>
             </DialogPanel>
@@ -296,6 +293,8 @@ import {
 } from '@headlessui/vue'
 import {
   ChevronDownIcon,
+  CheckIcon,
+  Cog6ToothIcon,
   GlobeAltIcon,
   ShieldCheckIcon,
   XMarkIcon

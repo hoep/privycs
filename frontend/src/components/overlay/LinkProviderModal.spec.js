@@ -27,6 +27,12 @@ vi.mock('@/services/overlayRoutingApi', () => ({
 
 import LinkProviderModal from './LinkProviderModal.vue'
 
+// Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+}
+
+
 const headless = ['Dialog', 'DialogPanel', 'DialogTitle', 'TransitionRoot', 'TransitionChild']
 const stubs = { AppListbox: { template: '<div><slot /></div>' } }
 for (const h of headless) stubs[h] = { template: '<div><slot /></div>' }

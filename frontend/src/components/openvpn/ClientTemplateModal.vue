@@ -24,41 +24,32 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-4xl">
+            <DialogPanel class="dlg dlg--lg">
               <!-- Header -->
-              <div class="px-6 py-4 border-b border-border">
-                <div class="flex items-start justify-between">
-                  <div>
-                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ OPENVPN TEMPLATE ]</div>
-                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                      {{ isEditMode ? 'Edit Client Template' : 'Create Client Template' }}
-                    </DialogTitle>
-                    <p class="mt-1 text-sm" style="color:var(--fg-3)">
-                      {{ isEditMode ? 'Update template configuration for OpenVPN clients' : 'Create a reusable configuration template for OpenVPN clients' }}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
-                    style="color:var(--fg-3)"
-                    @click="closeModal"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
+              <div class="dlg-head">
+                <span class="gi">
+                  <Cog6ToothIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> OPENVPN TEMPLATE <span class="br">]</span></span>
+                  <DialogTitle as="h3">{{ isEditMode ? 'Edit Client Template' : 'Create Client Template' }}</DialogTitle>
+                  <p class="sub">
+                    {{ isEditMode ? 'Update template configuration for OpenVPN clients' : 'Create a reusable configuration template for OpenVPN clients' }}
+                  </p>
                 </div>
+                <button type="button" class="x" aria-label="Close" @click="closeModal">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
               </div>
 
               <!-- Form -->
-              <form @submit.prevent="handleSubmit" class="mt-0">
-                <div class="px-6 py-5 space-y-6">
+              <form @submit.prevent="handleSubmit">
+                <div class="dlg-body">
                   <!-- Template Name & Interface -->
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div class="f2">
                     <!-- Template Name -->
                     <div>
-                      <label for="template-name" class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                        Template Name
-                        <span class="text-error-500">*</span>
-                      </label>
+                      <label for="template-name" class="flabel">Template Name <span class="req">*</span></label>
                       <input
                         id="template-name"
                         v-model="formData.template_name"
@@ -66,23 +57,18 @@
                         required
                         maxlength="100"
                         placeholder="e.g., Remote Access Template"
-                        class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                        class="inp"
                       />
-                      <p class="mt-1 text-xs text-text-secondary">
-                        Descriptive name for this template (max 100 characters)
-                      </p>
+                      <div class="fhint">Descriptive name for this template (max 100 characters)</div>
                     </div>
 
                     <!-- Interface Selection -->
                     <div>
-                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5 mb-1">
-                        Interface
-                        <span class="text-error-500">*</span>
-                      </label>
+                      <label class="flabel">Interface <span class="req">*</span></label>
                       <Menu as="div" class="relative">
-                        <MenuButton :disabled="isEditMode" class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)] disabled:opacity-50 disabled:cursor-not-allowed">
+                        <MenuButton :disabled="isEditMode" :class="['sel', 'selbtn', isEditMode ? 'opacity-50 cursor-not-allowed' : '']">
                           <span class="truncate">{{ selectedInterfaceName || 'Select an interface' }}</span>
-                          <ChevronDownIcon class="-mr-1 h-5 w-5 text-text-tertiary" aria-hidden="true" />
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
                         </MenuButton>
                         <transition
                           enter-active-class="transition ease-out duration-100"
@@ -92,114 +78,103 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-surface border border-border shadow-lg focus:outline-none max-h-60 overflow-y-auto">
-                            <div class="py-1">
-                              <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
-                                <button
-                                  type="button"
-                                  @click="formData.interface_id = iface.id"
-                                  :class="[
-                                    active ? 'bg-surface-secondary text-text' : 'text-text',
-                                    formData.interface_id === iface.id ? 'font-semibold' : 'font-normal',
-                                    'flex items-center px-4 py-2 text-sm w-full text-left'
-                                  ]"
-                                >
+                          <MenuItems class="seldrop">
+                            <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="formData.interface_id = iface.id"
+                                :class="['selopt', active ? 'selopt-active' : '', formData.interface_id === iface.id ? 'selopt-sel' : '']"
+                              >
+                                <span class="flex items-center gap-2 truncate">
                                   <component
                                     :is="iface.interface_role === 'overlay_providers' ? GlobeAltIcon : ServerIcon"
-                                    class="mr-3 h-5 w-5 text-text-tertiary"
+                                    class="h-4 w-4 flex-none"
+                                    style="color:var(--fg-4)"
                                     aria-hidden="true"
                                   />
-                                  <span class="flex-1">{{ iface.interface_name }}</span>
-                                  <span v-if="iface.interface_role === 'overlay_providers'" class="ml-2 text-xs text-[var(--teal)]">VPN Provider</span>
-                                </button>
-                              </MenuItem>
-                              <div v-if="interfaces.length === 0" class="px-4 py-2 text-sm text-text-secondary">
-                                No OpenVPN interfaces available
-                              </div>
+                                  <span class="truncate">{{ iface.interface_name }}</span>
+                                </span>
+                                <span v-if="iface.interface_role === 'overlay_providers'" style="font-size:11px;color:var(--teal)">VPN Provider</span>
+                              </button>
+                            </MenuItem>
+                            <div v-if="interfaces.length === 0" class="fhint" style="padding:9px 11px">
+                              No OpenVPN interfaces available
                             </div>
                           </MenuItems>
                         </transition>
                       </Menu>
-                      <p class="mt-1 text-xs text-text-secondary">
+                      <div class="fhint">
                         {{ isEditMode ? 'Interface cannot be changed after creation' : 'Select the OpenVPN interface for this template' }}
-                      </p>
+                      </div>
                     </div>
                   </div>
 
                   <!-- VPN Provider Exit Point Template Settings (for overlay_providers interfaces) -->
-                  <div v-if="isProviderInterface" class="space-y-6">
-                    <div class="p-4 rounded-lg border border-[var(--teal)] bg-[rgba(0,205,171,0.08)]">
-                      <h4 class="text-sm font-semibold text-text flex items-center gap-2 mb-2">
-                        <GlobeAltIcon class="h-5 w-5 text-[var(--teal)]" />
+                  <div v-if="isProviderInterface" class="dlg-sec" style="margin-top:22px;padding-top:22px;border-top:1px solid var(--line)">
+                    <div class="p-4 rounded-lg" style="border:1px solid var(--line-teal);background:rgba(0,205,171,.08)">
+                      <h4 class="flex items-center gap-2" style="font-size:14px;font-weight:600;color:var(--fg);margin:0 0 8px">
+                        <GlobeAltIcon class="h-5 w-5" style="color:var(--teal)" />
                         VPN Provider Exit Point Template
                       </h4>
-                      <p class="text-xs text-text-secondary mb-4">
+                      <p class="fhint" style="margin:0 0 16px">
                         Define default settings for VPN exit points. These values will be pre-filled when creating new exit points.
                       </p>
 
                       <!-- Default Provider Credentials -->
-                      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div class="f2">
                         <div>
-                          <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5 mb-1">
-                            Default Username
-                            <span class="text-xs text-text-tertiary">(Optional)</span>
-                          </label>
+                          <label class="flabel">Default Username <span class="opt">(Optional)</span></label>
                           <input
                             v-model="providerFormData.username"
                             type="text"
                             placeholder="VPN provider username"
-                            class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                            class="inp"
                           />
-                          <p class="mt-1 text-xs text-text-secondary">
-                            Pre-filled when creating new exit points
-                          </p>
+                          <div class="fhint">Pre-filled when creating new exit points</div>
                         </div>
                         <div>
-                          <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5 mb-1">
-                            Default Password
-                            <span class="text-xs text-text-tertiary">(Optional)</span>
-                          </label>
+                          <label class="flabel">Default Password <span class="opt">(Optional)</span></label>
                           <input
                             v-model="providerFormData.password"
                             type="password"
                             placeholder="VPN provider password"
-                            class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                            class="inp"
                           />
-                          <p class="mt-1 text-xs text-text-secondary">
-                            Pre-filled when creating new exit points
-                          </p>
+                          <div class="fhint">Pre-filled when creating new exit points</div>
                         </div>
                       </div>
                     </div>
                   </div>
 
                   <!-- Client Type & Tunnel Type (hidden for overlay_providers) -->
-                  <div v-if="!isProviderInterface" class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <!-- Client Type -->
-                    <div>
-                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5 mb-2">
-                        Client Type
-                      </label>
-                      <ThemedSelect
-                        v-model="formData.client_type"
-                        :options="clientTypeOptions"
-                      />
-                    </div>
+                  <div v-if="!isProviderInterface" class="dlg-sec" style="margin-top:22px;padding-top:22px;border-top:1px solid var(--line)">
+                    <div class="f2">
+                      <!-- Client Type -->
+                      <div>
+                        <label class="flabel">Client Type</label>
+                        <ThemedSelect
+                          v-model="formData.client_type"
+                          :options="clientTypeOptions"
+                        />
+                      </div>
 
-                    <!-- Tunnel Type -->
-                    <AppRadioGroup
-                      v-model="formData.tunnel_type"
-                      label="Tunnel Type *"
-                      :columns="2"
-                      :options="[
-                        { value: 'full', label: 'Full' },
-                        { value: 'split', label: 'Split' },
-                      ]"
-                    />
+                      <!-- Tunnel Type -->
+                      <div>
+                        <AppRadioGroup
+                          v-model="formData.tunnel_type"
+                          label="Tunnel Type *"
+                          :columns="2"
+                          :options="[
+                            { value: 'full', label: 'Full' },
+                            { value: 'split', label: 'Split' },
+                          ]"
+                        />
+                      </div>
+                    </div>
                   </div>
 
                   <!-- Redirect Gateway (for full tunnel, hidden for overlay_providers) -->
-                  <div v-if="formData.tunnel_type === 'full' && !isProviderInterface">
+                  <div v-if="formData.tunnel_type === 'full' && !isProviderInterface" style="margin-top:18px">
                     <AppSwitch
                       v-model="formData.redirect_gateway"
                       label="Push redirect-gateway to client (route all traffic through VPN)"
@@ -207,17 +182,14 @@
                   </div>
 
                   <!-- Networks (for split tunnel, hidden for overlay_providers) -->
-                  <div v-if="formData.tunnel_type === 'split' && !isProviderInterface" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div v-if="formData.tunnel_type === 'split' && !isProviderInterface" class="f2" style="margin-top:18px">
                     <!-- Push Routes -->
                     <div>
-                      <div class="flex items-center justify-between mb-1">
+                      <div class="flex items-center justify-between" style="margin-bottom:8px">
                         <AppTooltip text="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
-                        <label for="push-routes" class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                          Push Routes
-                        </label>
+                          <label for="push-routes" class="flabel" style="margin-bottom:0">Push Routes</label>
                         </AppTooltip>
-                        <button type="button" @click.stop="showCalculator = true"
-                          class="inline-flex items-center gap-1 text-xs text-[var(--teal)] hover:text-[var(--line-teal)]">
+                        <button type="button" @click.stop="showCalculator = true" class="flex items-center gap-1" style="font-size:12px;color:var(--teal)">
                           <CalculatorIcon class="h-4 w-4" />
                           Calculator
                         </button>
@@ -226,49 +198,39 @@
                         v-model="formData.push_routes"
                         placeholder="e.g., 10.0.0.0/8, 192.168.0.0/16"
                       />
-                      <p class="mt-1 text-xs text-text-secondary">
-                        Networks accessible through the VPN (push "route ...")
-                      </p>
+                      <div class="fhint">Networks accessible through the VPN (push "route ...")</div>
                     </div>
 
                     <!-- Networks Behind Peer -->
                     <div>
                       <AppTooltip text="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel.">
-                      <label for="iroute" class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                        Networks Behind Peer
-                      </label>
+                        <label for="iroute" class="flabel">Networks Behind Peer</label>
                       </AppTooltip>
                       <NetworkSelector
                         v-model="formData.iroute"
                         placeholder="e.g., 192.168.100.0/24"
                       />
-                      <p class="mt-1 text-xs text-text-secondary">
-                        Networks behind the client (internal routing)
-                      </p>
+                      <div class="fhint">Networks behind the client (internal routing)</div>
                     </div>
                   </div>
 
                   <!-- DNS Servers (hidden for overlay_providers) -->
-                  <div v-if="!isProviderInterface">
+                  <div v-if="!isProviderInterface" style="margin-top:18px">
                     <AppTooltip text="DNS servers pushed to the client for name resolution through the VPN tunnel.">
-                    <label for="push-dns" class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                      DNS Servers
-                    </label>
+                      <label for="push-dns" class="flabel">DNS Servers</label>
                     </AppTooltip>
                     <input
                       id="push-dns"
                       v-model="formData.push_dns"
                       type="text"
                       placeholder="e.g., 10.100.10.8, 10.100.11.8"
-                      class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                      class="inp mono"
                     />
-                    <p class="mt-1 text-xs text-text-secondary">
-                      Comma-separated DNS servers to push to client
-                    </p>
+                    <div class="fhint">Comma-separated DNS servers to push to client</div>
                   </div>
 
                   <!-- Bypass Networks (only for overlay_clients interfaces) -->
-                  <div v-if="isOverlayClientInterface" class="p-4 rounded-lg border border-warning-200 dark:border-warning-700 bg-[rgba(0,205,171,0.08)]">
+                  <div v-if="isOverlayClientInterface" class="p-4 rounded-lg" style="margin-top:18px;border:1px solid var(--warn-fg);background:rgba(0,205,171,.08)">
                     <BypassNetworkSelector
                       v-model="formData.bypass_networks"
                       label="Bypass Networks"
@@ -277,41 +239,36 @@
                   </div>
 
                   <!-- Excluded Networks (for all non-provider templates) -->
-                  <ExcludedNetworkSelector
-                    v-if="!isProviderInterface"
-                    v-model="formData.excluded_networks"
-                    label="Excluded Networks"
-                    helpText="Networks routed via the client's local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local."
-                  />
+                  <div v-if="!isProviderInterface" style="margin-top:18px">
+                    <ExcludedNetworkSelector
+                      v-model="formData.excluded_networks"
+                      label="Excluded Networks"
+                      helpText="Networks routed via the client's local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local."
+                    />
+                  </div>
 
                   <!-- Keepalive (hidden for overlay_providers) -->
-                  <div v-if="!isProviderInterface" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div v-if="!isProviderInterface" class="f2" style="margin-top:18px">
                     <div>
-                      <label for="keepalive-ping" class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                        Keepalive Ping (seconds)
-                      </label>
+                      <label for="keepalive-ping" class="flabel">Keepalive Ping (seconds)</label>
                       <NumberInput
                         v-model="formData.keepalive_ping"
                         :min="0"
                         :max="300"
-                        class="mt-1"
                       />
                     </div>
                     <div>
-                      <label for="keepalive-timeout" class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                        Keepalive Timeout (seconds)
-                      </label>
+                      <label for="keepalive-timeout" class="flabel">Keepalive Timeout (seconds)</label>
                       <NumberInput
                         v-model="formData.keepalive_timeout"
                         :min="0"
                         :max="3600"
-                        class="mt-1"
                       />
                     </div>
                   </div>
 
                   <!-- Push Reset (hidden for overlay_providers) -->
-                  <div v-if="!isProviderInterface">
+                  <div v-if="!isProviderInterface" style="margin-top:18px">
                     <AppSwitch
                       v-model="formData.push_reset"
                       label="Push Reset (reset server push options for this client)"
@@ -319,47 +276,38 @@
                   </div>
 
                   <!-- Description -->
-                  <div>
-                    <label for="description" class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                      Description
-                    </label>
+                  <div style="margin-top:18px">
+                    <label for="description" class="flabel">Description</label>
                     <textarea
                       id="description"
                       v-model="formData.description"
                       rows="3"
                       placeholder="Template description and use case..."
-                      class="mt-1 block w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder-text-secondary focus:border-[var(--teal)] focus:outline-none focus:ring-1 focus:ring-[var(--teal)]"
+                      class="inp"
                     ></textarea>
-                    <p class="mt-1 text-xs text-text-secondary">
-                      Optional description to help identify this template's purpose
-                    </p>
+                    <div class="fhint">Optional description to help identify this template's purpose</div>
                   </div>
                 </div>
 
                 <!-- Actions -->
-                <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
-                  <button
-                    type="button"
-                    @click="closeModal"
-                    class="btn btn-ghost btn-sm"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    :disabled="!isFormValid || isSubmitting"
-                    class="btn btn-primary btn-sm"
-                    :style="(!isFormValid || isSubmitting) ? 'opacity:.5;cursor:not-allowed' : ''"
-                  >
-                    <span v-if="!isSubmitting">{{ isEditMode ? 'Update Template' : 'Create Template' }}</span>
-                    <span v-else class="flex items-center gap-2">
-                      <svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
-                      Saving...
-                    </span>
-                  </button>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="closeModal">Cancel</button>
+                    <button
+                      type="submit"
+                      :disabled="!isFormValid || isSubmitting"
+                      :class="['btn', 'btn-primary', (!isFormValid || isSubmitting) ? 'btn-disabled' : '']"
+                    >
+                      <span v-if="!isSubmitting">{{ isEditMode ? 'Update Template' : 'Create Template' }}</span>
+                      <span v-else class="flex items-center gap-2">
+                        <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Saving...
+                      </span>
+                    </button>
+                  </div>
                 </div>
               </form>
 
@@ -397,7 +345,8 @@ import {
   ChevronDownIcon,
   ServerIcon,
   GlobeAltIcon,
-  XMarkIcon
+  XMarkIcon,
+  Cog6ToothIcon
 } from '@heroicons/vue/24/outline'
 import { CalculatorIcon } from '@heroicons/vue/24/solid'
 import AppSwitch from '@/components/ui/AppSwitch.vue'

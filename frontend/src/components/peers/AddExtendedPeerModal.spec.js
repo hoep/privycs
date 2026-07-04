@@ -38,6 +38,12 @@ vi.mock('@/services/peerTemplatesApi.js', () => ({
 
 import AddExtendedPeerModal from './AddExtendedPeerModal.vue'
 
+// Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+}
+
+
 const passThroughStub = (name) => ({
   name,
   render() {

@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 ax-backdrop transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -24,173 +24,177 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="set-scope ax-panel relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg">
-              <div class="ax-head">
-                <div class="ax-icon">
+            <DialogPanel class="dlg dlg--md">
+              <div class="dlg-head">
+                <span class="gi">
                   <svg class="ax-proto-ipsec" viewBox="0 0 80 50" aria-hidden="true">
                     <path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/>
                   </svg>
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> IPSEC OVERLAY <span class="br">]</span></span>
+                  <DialogTitle as="h3">Add IPSec Overlay Exit</DialogTitle>
                 </div>
-                <div class="ax-headtext">
-                  <span class="kick">IPSec Overlay</span>
-                  <DialogTitle as="h3" class="ttl ax-title">
-                    Add IPSec Overlay Exit
-                  </DialogTitle>
-                </div>
-                <button
-                  @click="$emit('close')"
-                  type="button"
-                  class="ax-close"
-                >
-                  <XMarkIcon class="h-5 w-5" />
+                <button type="button" class="x" aria-label="Close" @click="$emit('close')">
+                  <XMarkIcon aria-hidden="true" />
                 </button>
               </div>
 
               <!-- Loading -->
-              <div v-if="loading" class="ax-state">
-                <div class="inline-flex items-center gap-2">
-                  <svg class="ax-spin" viewBox="0 0 24 24" fill="none">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                  </svg>
-                  Loading interfaces...
+              <div v-if="loading" class="dlg-body">
+                <div class="ax-state">
+                  <div class="inline-flex items-center gap-2">
+                    <svg class="ax-spin" viewBox="0 0 24 24" fill="none">
+                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                    Loading interfaces...
+                  </div>
                 </div>
               </div>
 
               <!-- No providers -->
-              <div v-else-if="providers.length === 0" class="ax-state">
-                No IPSec overlay providers configured. Create a provider first.
+              <div v-else-if="providers.length === 0" class="dlg-body">
+                <div class="ax-state">
+                  No IPSec overlay providers configured. Create a provider first.
+                </div>
               </div>
 
-              <form v-else @submit.prevent="handleSubmit" class="ax-body">
-                <!-- Interface Selection Dropdown -->
-                <div v-if="overlayInterfaces.length > 0">
-                  <label class="fl">
-                    Provider Interface <span class="ax-req">*</span>
-                  </label>
-                  <AppListbox
-                    :model-value="selectedInterfaceId"
-                    :options="sortedOverlayInterfaces.map(i => ({ value: i.id, label: `${i.interface_name} (${i.agent_id})` }))"
-                    placeholder="Select Interface"
-                    @update:model-value="onSelectInterface"
-                  />
-                </div>
+              <form v-else @submit.prevent="handleSubmit">
+                <div class="dlg-body">
+                  <div class="dlg-sec" style="margin:0;padding:0;border:0">
+                    <!-- Interface Selection Dropdown -->
+                    <div v-if="overlayInterfaces.length > 0">
+                      <label class="flabel">
+                        Provider Interface <span class="req">*</span>
+                      </label>
+                      <AppListbox
+                        :model-value="selectedInterfaceId"
+                        :options="sortedOverlayInterfaces.map(i => ({ value: i.id, label: `${i.interface_name} (${i.agent_id})` }))"
+                        placeholder="Select Interface"
+                        @update:model-value="onSelectInterface"
+                      />
+                    </div>
 
-                <!-- Provider info (fallback when no overlay_providers interfaces exist) -->
-                <div v-else-if="providers.length > 1">
-                  <label class="fl">
-                    Provider <span class="ax-req">*</span>
-                  </label>
-                  <AppListbox
-                    v-model="selectedProviderId"
-                    :options="sortedProviders.map(p => ({ value: p.id, label: `${p.name || p.provider_name} (${p.agent_id})` }))"
-                    placeholder="Select Provider"
-                  />
-                </div>
-                <div v-else class="ax-providerline">
-                  <span class="txt">Provider:</span>
-                  <span class="ttl">{{ providers[0].name || providers[0].provider_name }}</span>
-                  <span class="fh ax-providerline-id">({{ providers[0].agent_id }})</span>
-                </div>
+                    <!-- Provider info (fallback when no overlay_providers interfaces exist) -->
+                    <div v-else-if="providers.length > 1">
+                      <label class="flabel">
+                        Provider <span class="req">*</span>
+                      </label>
+                      <AppListbox
+                        v-model="selectedProviderId"
+                        :options="sortedProviders.map(p => ({ value: p.id, label: `${p.name || p.provider_name} (${p.agent_id})` }))"
+                        placeholder="Select Provider"
+                      />
+                    </div>
+                    <div v-else class="ax-providerline">
+                      <span class="fhint" style="margin:0">Provider:</span>
+                      <span style="font-weight:600;color:var(--fg)">{{ providers[0].name || providers[0].provider_name }}</span>
+                      <span class="fhint" style="margin:0">({{ providers[0].agent_id }})</span>
+                    </div>
 
-                <!-- Exit Name -->
-                <div>
-                  <label class="fl">
-                    Exit Name <span class="ax-req">*</span>
-                  </label>
-                  <input
-                    v-model="form.exit_name"
-                    type="text"
-                    required
-                    class="inp"
-                    placeholder="e.g., US-NYC-Exit-01"
-                  />
-                </div>
+                    <!-- Exit Name -->
+                    <div style="margin-top:18px">
+                      <label class="flabel">
+                        Exit Name <span class="req">*</span>
+                      </label>
+                      <input
+                        v-model="form.exit_name"
+                        type="text"
+                        required
+                        class="inp"
+                        placeholder="e.g., US-NYC-Exit-01"
+                      />
+                    </div>
 
-                <!-- Server Hostname & Port -->
-                <div class="sgrid2">
-                  <div>
-                    <label class="fl">
-                      Server Hostname <span class="ax-req">*</span>
-                    </label>
-                    <input
-                      v-model="form.server_hostname"
-                      type="text"
-                      required
-                      class="inp"
-                      placeholder="vpn.example.com"
-                    />
+                    <!-- Server Hostname & Port -->
+                    <div class="f2" style="margin-top:18px">
+                      <div>
+                        <label class="flabel">
+                          Server Hostname <span class="req">*</span>
+                        </label>
+                        <input
+                          v-model="form.server_hostname"
+                          type="text"
+                          required
+                          class="inp mono"
+                          placeholder="vpn.example.com"
+                        />
+                      </div>
+                      <div>
+                        <label class="flabel">
+                          Server Port
+                        </label>
+                        <NumberInput
+                          v-model="form.server_port"
+                          :min="1"
+                          :max="65535"
+                          placeholder="500"
+                        />
+                      </div>
+                    </div>
+
+                    <!-- Country & City -->
+                    <div class="f2" style="margin-top:18px">
+                      <div>
+                        <label class="flabel">
+                          Country Code
+                        </label>
+                        <input
+                          v-model="form.country_code"
+                          type="text"
+                          maxlength="2"
+                          class="inp ax-upper"
+                          placeholder="US"
+                        />
+                      </div>
+                      <div>
+                        <label class="flabel">
+                          City
+                        </label>
+                        <input
+                          v-model="form.city"
+                          type="text"
+                          class="inp"
+                          placeholder="New York"
+                        />
+                      </div>
+                    </div>
+
+                    <!-- Weight -->
+                    <div style="margin-top:18px">
+                      <label class="flabel">
+                        Weight
+                      </label>
+                      <NumberInput
+                        v-model="form.weight"
+                        :min="0"
+                        :max="1000"
+                      />
+                      <div class="fhint">Higher weight = more traffic (0-1000)</div>
+                    </div>
                   </div>
-                  <div>
-                    <label class="fl">
-                      Server Port
-                    </label>
-                    <NumberInput
-                      v-model="form.server_port"
-                      :min="1"
-                      :max="65535"
-                      placeholder="500"
-                    />
-                  </div>
-                </div>
-
-                <!-- Country & City -->
-                <div class="sgrid2">
-                  <div>
-                    <label class="fl">
-                      Country Code
-                    </label>
-                    <input
-                      v-model="form.country_code"
-                      type="text"
-                      maxlength="2"
-                      class="inp ax-upper"
-                      placeholder="US"
-                    />
-                  </div>
-                  <div>
-                    <label class="fl">
-                      City
-                    </label>
-                    <input
-                      v-model="form.city"
-                      type="text"
-                      class="inp"
-                      placeholder="New York"
-                    />
-                  </div>
-                </div>
-
-                <!-- Weight -->
-                <div>
-                  <label class="fl">
-                    Weight
-                  </label>
-                  <NumberInput
-                    v-model="form.weight"
-                    :min="0"
-                    :max="1000"
-                  />
-                  <p class="fh">Higher weight = more traffic (0-1000)</p>
                 </div>
 
                 <!-- Actions -->
-                <div class="ax-btnbar">
-                  <button
-                    type="button"
-                    @click="$emit('close')"
-                    class="btn btn-ghost btn-sm"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    :disabled="submitting || !form.exit_name || !form.server_hostname"
-                    class="btn btn-primary btn-sm"
-                  >
-                    <span v-if="submitting">Creating...</span>
-                    <span v-else>Create Exit</span>
-                  </button>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button
+                      type="button"
+                      @click="$emit('close')"
+                      class="btn btn-ghost"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      :disabled="submitting || !form.exit_name || !form.server_hostname"
+                      class="btn btn-primary"
+                    >
+                      <span v-if="submitting">Creating...</span>
+                      <span v-else>Create Exit</span>
+                    </button>
+                  </div>
                 </div>
               </form>
             </DialogPanel>
@@ -331,68 +335,13 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.ax-backdrop {
-  background: rgba(0, 0, 0, .55);
-}
-
-.ax-panel {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 22px;
-  box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.45);
-}
-
-.ax-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-}
-
-.ax-icon {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: rgb(var(--color-proto-ipsec) / 0.10);
-  border: 1px solid rgb(var(--color-proto-ipsec) / 0.30);
-}
-
 .ax-proto-ipsec {
   width: 22px;
   height: 22px;
   fill: rgb(var(--color-proto-ipsec) / 1);
 }
 
-.ax-headtext {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.ax-title {
-  color: var(--fg);
-}
-
-.ax-close {
-  margin-left: auto;
-  color: var(--fg-3);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  transition: .16s;
-}
-
-.ax-close:hover {
-  color: var(--fg);
-}
-
 .ax-state {
-  margin-top: 22px;
   padding: 24px 0;
   text-align: center;
   font-size: 13px;
@@ -409,17 +358,6 @@ onMounted(() => {
   to { transform: rotate(360deg); }
 }
 
-.ax-body {
-  margin-top: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.ax-req {
-  color: var(--danger-fg);
-}
-
 .ax-upper {
   text-transform: uppercase;
 }
@@ -428,18 +366,5 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.ax-providerline-id {
-  margin-top: 0;
-}
-
-.ax-btnbar {
-  margin-top: 4px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
 }
 </style>

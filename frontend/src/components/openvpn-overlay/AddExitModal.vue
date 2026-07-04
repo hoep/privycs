@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 ax-backdrop transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -24,50 +24,45 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="set-scope ax-panel relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg">
-              <div>
-                <div class="ax-head">
-                  <div class="ax-icon">
-                    <svg class="ax-proto-openvpn" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                    </svg>
-                  </div>
-                  <div class="ax-headtext">
-                    <span class="kick">OpenVPN Overlay</span>
-                    <DialogTitle as="h3" class="ttl ax-title">
-                      {{ isEditing ? 'Edit Exit Point' : 'Add OpenVPN Overlay Exit' }}
-                    </DialogTitle>
-                  </div>
-                  <button
-                    @click="$emit('close')"
-                    type="button"
-                    class="ax-close"
-                  >
-                    <XMarkIcon class="h-5 w-5" />
-                  </button>
+            <DialogPanel class="dlg dlg--sm">
+              <!-- ================= HEADER ================= -->
+              <div class="dlg-head">
+                <span class="gi" style="background:rgb(var(--color-proto-openvpn) / .10);border-color:rgb(var(--color-proto-openvpn) / .30)">
+                  <svg class="ax-proto-openvpn" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
+                  </svg>
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> OPENVPN OVERLAY <span class="br">]</span></span>
+                  <DialogTitle as="h3">{{ isEditing ? 'Edit Exit Point' : 'Add OpenVPN Overlay Exit' }}</DialogTitle>
                 </div>
+                <button type="button" class="x" aria-label="Close" @click="$emit('close')">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
+              </div>
 
-                <!-- Loading State -->
-                <div v-if="!provider && !isEditing && loadingProviders" class="ax-state">
-                  <div class="inline-flex items-center gap-2">
-                    <svg class="ax-spin" viewBox="0 0 24 24" fill="none">
-                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                    Loading interfaces...
-                  </div>
+              <!-- Loading State -->
+              <div v-if="!provider && !isEditing && loadingProviders" class="dlg-body ax-state">
+                <div class="inline-flex items-center gap-2">
+                  <svg class="ax-spin" viewBox="0 0 24 24" fill="none">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  Loading interfaces...
                 </div>
+              </div>
 
-                <!-- No Providers -->
-                <div v-else-if="!provider && !isEditing && availableProviders.length === 0 && !loadingProviders" class="ax-state">
-                  No OpenVPN overlay providers configured. Create a provider first.
-                </div>
+              <!-- No Providers -->
+              <div v-else-if="!provider && !isEditing && availableProviders.length === 0 && !loadingProviders" class="dlg-body ax-state">
+                No OpenVPN overlay providers configured. Create a provider first.
+              </div>
 
-                <form v-else-if="!loadingProviders && (provider || activeProvider)" @submit.prevent="handleSubmit" class="ax-body">
+              <form v-else-if="!loadingProviders && (provider || activeProvider)" @submit.prevent="handleSubmit">
+                <div class="dlg-body ax-body">
                   <!-- Interface Selection Dropdown -->
                   <div v-if="!provider && !isEditing && overlayInterfaces.length > 0">
-                    <label class="fl">
-                      Provider Interface <span class="ax-req">*</span>
+                    <label class="flabel">
+                      Provider Interface <span class="req">*</span>
                     </label>
                     <AppListbox
                       :model-value="selectedInterfaceId"
@@ -78,7 +73,7 @@
                   </div>
                   <!-- Exit Name -->
                   <div>
-                    <label class="fl">
+                    <label class="flabel">
                       Exit Name
                     </label>
                     <input
@@ -86,17 +81,16 @@
                       @input="validateExitName"
                       type="text"
                       required
-                      class="inp"
-                      :class="{ 'ax-inp-error': exitNameError }"
+                      :class="['inp', exitNameError ? 'inp-err' : '']"
                       placeholder="e.g., US-East, Germany-Frankfurt"
                     />
-                    <p v-if="exitNameError" class="fh ax-error">{{ exitNameError }}</p>
+                    <p v-if="exitNameError" class="fhint fhint-err">{{ exitNameError }}</p>
                   </div>
 
                   <!-- Remote Host & Port -->
-                  <div class="sgrid2">
+                  <div class="f2">
                     <div>
-                      <label class="fl">
+                      <label class="flabel">
                         Remote Host
                       </label>
                       <input
@@ -108,7 +102,7 @@
                       />
                     </div>
                     <div>
-                      <label class="fl">
+                      <label class="flabel">
                         Remote Port
                       </label>
                       <NumberInput
@@ -123,7 +117,7 @@
 
                   <!-- Protocol -->
                   <div>
-                    <label class="fl">
+                    <label class="flabel">
                       Protocol
                     </label>
                     <AppListbox
@@ -139,12 +133,12 @@
                   <!-- Authentication (Optional - overrides provider auth) -->
                   <div class="ax-section">
                     <div class="ax-section-head">
-                      <h4 class="ttl">Authentication</h4>
-                      <span class="txt-xs">Optional - overrides provider credentials</span>
+                      <h4 class="sec-t" style="margin:0">Authentication</h4>
+                      <span class="fhint" style="margin:0">Optional - overrides provider credentials</span>
                     </div>
-                    <div class="sgrid2">
+                    <div class="f2">
                       <div>
-                        <label class="fl">
+                        <label class="flabel">
                           Username
                         </label>
                         <input
@@ -156,7 +150,7 @@
                         />
                       </div>
                       <div>
-                        <label class="fl">
+                        <label class="flabel">
                           Password
                         </label>
                         <div class="ax-pw">
@@ -184,23 +178,23 @@
                             <CheckIcon class="h-4 w-4" />
                           </span>
                         </div>
-                        <p v-if="isEditing && hasExistingPassword && !form.auth_password" class="fh ax-ok">
+                        <p v-if="isEditing && hasExistingPassword && !form.auth_password" class="fhint ax-ok">
                           Password already set. Leave empty to keep current.
                         </p>
-                        <p v-else-if="isEditing && hasExistingPassword && form.auth_password" class="fh ax-warn">
+                        <p v-else-if="isEditing && hasExistingPassword && form.auth_password" class="fhint ax-warn">
                           New password will replace the existing one.
                         </p>
                       </div>
                     </div>
-                    <p class="fh">
+                    <p class="fhint">
                       {{ isEditing ? 'Leave both empty to use provider-level authentication.' : 'Leave empty to use provider-level authentication. Required for most commercial VPN providers.' }}
                     </p>
                   </div>
 
                   <!-- Location -->
-                  <div class="sgrid3">
+                  <div class="f3">
                     <div>
-                      <label class="fl">
+                      <label class="flabel">
                         Country Code
                       </label>
                       <input
@@ -213,7 +207,7 @@
                       />
                     </div>
                     <div>
-                      <label class="fl">
+                      <label class="flabel">
                         City <span class="opt">(optional)</span>
                       </label>
                       <input
@@ -224,7 +218,7 @@
                       />
                     </div>
                     <div>
-                      <label class="fl">
+                      <label class="flabel">
                         Region <span class="opt">(optional)</span>
                       </label>
                       <input
@@ -238,13 +232,13 @@
 
                   <!-- Extra Config -->
                   <div>
-                    <label class="fl">
+                    <label class="flabel">
                       Extra Configuration <span class="opt">(optional)</span>
                     </label>
                     <textarea
                       v-model="form.extra_config"
                       rows="3"
-                      class="inp mono ax-textarea"
+                      class="inp mono"
                       placeholder="Additional OpenVPN directives, one per line"
                     ></textarea>
                   </div>
@@ -254,20 +248,22 @@
                     <ExclamationCircleIcon class="ax-note-icon" />
                     <p class="txt ax-note-text">{{ error }}</p>
                   </div>
+                </div>
 
-                  <!-- Actions -->
-                  <div class="ax-btnbar">
+                <!-- ================= FOOTER ================= -->
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
                     <button
                       type="button"
                       @click="$emit('close')"
-                      class="btn btn-ghost btn-sm"
+                      class="btn btn-ghost"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       :disabled="submitting"
-                      class="btn btn-primary btn-sm"
+                      class="btn btn-primary"
                     >
                       <span v-if="submitting" class="ax-loading">
                         <svg class="ax-spin-sm" fill="none" viewBox="0 0 24 24">
@@ -279,8 +275,8 @@
                       <span v-else>{{ isEditing ? 'Save Changes' : 'Add Exit' }}</span>
                     </button>
                   </div>
-                </form>
-              </div>
+                </div>
+              </form>
             </DialogPanel>
           </TransitionChild>
         </div>
@@ -529,68 +525,13 @@ async function handleSubmit() {
 </script>
 
 <style scoped>
-.ax-backdrop {
-  background: rgba(0, 0, 0, .55);
-}
-
-.ax-panel {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 22px;
-  box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.45);
-}
-
-.ax-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-}
-
-.ax-icon {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: rgb(var(--color-proto-openvpn) / 0.10);
-  border: 1px solid rgb(var(--color-proto-openvpn) / 0.30);
-}
-
 .ax-proto-openvpn {
   width: 22px;
   height: 22px;
   fill: rgb(var(--color-proto-openvpn) / 1);
 }
 
-.ax-headtext {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.ax-title {
-  color: var(--fg);
-}
-
-.ax-close {
-  margin-left: auto;
-  color: var(--fg-3);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  transition: .16s;
-}
-
-.ax-close:hover {
-  color: var(--fg);
-}
-
 .ax-state {
-  margin-top: 22px;
   padding: 24px 0;
   text-align: center;
   font-size: 13px;
@@ -616,26 +557,13 @@ async function handleSubmit() {
 }
 
 .ax-body {
-  margin-top: 20px;
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
 
-.ax-req {
-  color: var(--danger-fg);
-}
-
 .ax-upper {
   text-transform: uppercase;
-}
-
-.ax-inp-error {
-  border-color: var(--danger-fg) !important;
-}
-
-.ax-error {
-  color: var(--danger-fg);
 }
 
 .ax-ok {
@@ -697,12 +625,6 @@ async function handleSubmit() {
   color: var(--ok-fg);
 }
 
-.ax-textarea {
-  resize: vertical;
-  min-height: 72px;
-  line-height: 1.55;
-}
-
 .ax-note {
   display: flex;
   gap: 12px;
@@ -729,15 +651,6 @@ async function handleSubmit() {
 
 .ax-note--danger .ax-note-icon {
   color: var(--danger-fg);
-}
-
-.ax-btnbar {
-  margin-top: 4px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
 }
 
 .ax-loading {

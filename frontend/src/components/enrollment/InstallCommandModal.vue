@@ -1,80 +1,110 @@
 <template>
-  <div v-if="open" class="fixed inset-0 z-50 overflow-y-auto" role="dialog">
-    <div class="fixed inset-0 bg-overlay" @click="$emit('close')"></div>
-    <div class="flex min-h-full items-center justify-center p-4">
-      <div class="relative w-full max-w-2xl transform rounded-lg bg-surface shadow-xl border border-border">
-        <!-- Header -->
-        <div class="px-6 py-4 border-b border-border">
-          <h3 class="text-lg font-semibold text-text">Agent Installation Command</h3>
-          <p class="mt-1 text-sm text-text-secondary">
-            Token: <span class="font-medium text-text">{{ token?.label }}</span>
-          </p>
-          <p v-if="token" class="text-xs text-text-tertiary mt-1">
-            Expires: {{ formatExpiry(token.expires_at) }}
-          </p>
-        </div>
+  <TransitionRoot as="template" :show="open">
+    <Dialog as="div" class="relative z-50" @close="$emit('close')">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
+      </TransitionChild>
 
-        <!-- Content -->
-        <div class="px-6 py-4 space-y-4">
-          <!-- One-liner -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">One-liner Install:</label>
-            <div class="relative">
-              <pre class="bg-surface-tertiary border border-border rounded-lg p-4 text-sm text-text font-mono overflow-x-auto whitespace-pre-wrap break-all">{{ installCommand }}</pre>
-              <button
-                @click="copyToClipboard(installCommand)"
-                class="absolute top-2 right-2 px-3 py-1 text-xs font-medium text-primary-600 bg-primary-50 dark:bg-primary-900/20 rounded-md hover:bg-[rgba(0,205,171,0.12)] hover:bg-[rgba(0,205,171,0.12)] transition-colors"
-              >
-                {{ copied ? 'Copied' : 'Copy' }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Manual setup (collapsible) -->
-          <div>
-            <button
-              @click="showManual = !showManual"
-              class="flex items-center space-x-2 text-sm text-text-secondary hover:text-text transition-colors"
-            >
-              <svg :class="['h-4 w-4 transition-transform', showManual ? 'rotate-90' : '']" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-              </svg>
-              <span>Or manual setup</span>
-            </button>
-
-            <div v-if="showManual" class="mt-3 space-y-3 pl-6">
-              <div>
-                <p class="text-sm font-medium text-text">1. Download agent binary</p>
-                <p class="text-xs text-text-secondary mt-1">Place at /opt/privycs/bin/privycs-agent</p>
-              </div>
-              <div>
-                <p class="text-sm font-medium text-text">2. Write /etc/privycs/privycs.json:</p>
-                <pre class="mt-1 bg-surface-tertiary border border-border rounded-lg p-3 text-xs text-text font-mono overflow-x-auto">{{ manualConfig }}</pre>
-              </div>
-              <div>
-                <p class="text-sm font-medium text-text">3. Enable and start:</p>
-                <pre class="mt-1 bg-surface-tertiary border border-border rounded-lg p-3 text-xs text-text font-mono">systemctl enable --now privycs-agent</pre>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Footer -->
-        <div class="px-6 py-4 border-t border-border flex justify-end">
-          <button
-            @click="$emit('close')"
-            class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 transition-colors"
+      <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            Done
-          </button>
+            <DialogPanel class="dlg dlg--lg">
+              <div class="dlg-head">
+                <span class="gi">
+                  <CommandLineIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> ENROLLMENT <span class="br">]</span></span>
+                  <DialogTitle as="h3">Agent Installation Command</DialogTitle>
+                  <p class="sub">
+                    Token: <b>{{ token?.label }}</b>
+                    <template v-if="token"> &middot; Expires: {{ formatExpiry(token.expires_at) }}</template>
+                  </p>
+                </div>
+                <button type="button" class="x" aria-label="Close" @click="$emit('close')">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
+              </div>
+
+              <div class="dlg-body">
+                <!-- One-liner -->
+                <div>
+                  <label class="flabel">One-liner Install</label>
+                  <div class="relative">
+                    <pre class="inp mono" style="white-space:pre-wrap;word-break:break-all;overflow-x:auto;margin:0">{{ installCommand }}</pre>
+                    <button
+                      type="button"
+                      class="absolute top-2 right-2 px-3 py-1 text-xs font-medium rounded-md transition-colors"
+                      style="color:var(--teal);background:rgba(0,205,171,.12)"
+                      @click="copyToClipboard(installCommand)"
+                    >
+                      {{ copied ? 'Copied' : 'Copy' }}
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Manual setup (collapsible) -->
+                <div style="margin-top:20px">
+                  <button
+                    type="button"
+                    class="flex items-center gap-2 text-sm"
+                    style="color:var(--fg-3);background:transparent;border:0;cursor:pointer;padding:0"
+                    @click="showManual = !showManual"
+                  >
+                    <ChevronRightIcon :class="['h-4 w-4 transition-transform', showManual ? 'rotate-90' : '']" aria-hidden="true" />
+                    <span>Or manual setup</span>
+                  </button>
+
+                  <div v-if="showManual" class="space-y-3" style="margin-top:14px;padding-left:22px">
+                    <div>
+                      <p class="flabel" style="margin-bottom:4px">1. Download agent binary</p>
+                      <p class="fhint">Place at /opt/privycs/bin/privycs-agent</p>
+                    </div>
+                    <div>
+                      <p class="flabel" style="margin-bottom:4px">2. Write /etc/privycs/privycs.json:</p>
+                      <pre class="inp mono" style="overflow-x:auto">{{ manualConfig }}</pre>
+                    </div>
+                    <div>
+                      <p class="flabel" style="margin-bottom:4px">3. Enable and start:</p>
+                      <pre class="inp mono">systemctl enable --now privycs-agent</pre>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="dlg-foot dlg-foot--end">
+                <div class="foot-btns">
+                  <button type="button" class="btn btn-primary" @click="$emit('close')">Done</button>
+                </div>
+              </div>
+            </DialogPanel>
+          </TransitionChild>
         </div>
       </div>
-    </div>
-  </div>
+    </Dialog>
+  </TransitionRoot>
 </template>
 
 <script setup>
 import { ref, computed } from 'vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import { CommandLineIcon, XMarkIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
 
 const props = defineProps({

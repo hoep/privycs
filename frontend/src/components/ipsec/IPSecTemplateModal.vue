@@ -10,232 +10,174 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
-        <div class="flex min-h-full items-center justify-center p-4">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
           <TransitionChild
             as="template"
             enter="ease-out duration-300"
-            enter-from="opacity-0 scale-95"
-            enter-to="opacity-100 scale-100"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
             leave="ease-in duration-200"
-            leave-from="opacity-100 scale-100"
-            leave-to="opacity-0 scale-95"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-3xl">
-              <!-- Header -->
-              <div class="px-6 py-4 border-b border-border">
-                <div class="flex items-start justify-between">
-                  <div>
-                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ IPSEC TEMPLATE ]</div>
-                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                      {{ isEditMode ? 'Edit IPSec Template' : 'Create IPSec Template' }}
-                    </DialogTitle>
-                    <p class="mt-1 text-sm" style="color:var(--fg-3)">Reusable configuration for IPSec connections</p>
-                  </div>
-                  <button
-                    type="button"
-                    class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
-                    style="color:var(--fg-3)"
-                    @click="handleClose"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
+            <DialogPanel class="dlg dlg--lg">
+              <!-- ================= HEADER ================= -->
+              <div class="dlg-head">
+                <span class="gi">
+                  <DocumentDuplicateIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> IPSEC TEMPLATE <span class="br">]</span></span>
+                  <DialogTitle as="h3">{{ isEditMode ? 'Edit IPSec Template' : 'Create IPSec Template' }}</DialogTitle>
+                  <p class="sub">Reusable configuration for IPSec connections</p>
                 </div>
+                <button type="button" class="x" aria-label="Close" @click="handleClose">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
               </div>
 
-              <!-- Scrollable Content -->
-              <div class="px-6 py-5 max-h-[70vh] overflow-y-auto">
-                <form @submit.prevent="submitForm" class="space-y-6">
+              <form @submit.prevent="submitForm">
+                <div class="dlg-body">
                   <!-- Section 1: Interface & Basic Info -->
-                  <div class="space-y-4">
-                    <h3 class="text-sm font-semibold text-text uppercase tracking-wider flex items-center gap-2">
-                      <DocumentTextIcon class="h-4 w-4 text-[var(--teal)]" />
+                  <div class="dlg-sec">
+                    <div class="sec-t" style="display:flex;align-items:center;gap:8px">
+                      <DocumentTextIcon style="width:15px;height:15px;color:var(--teal)" aria-hidden="true" />
                       Interface & Basic Information
-                    </h3>
+                    </div>
 
-                    <!-- Interface Selection -->
-                    <div>
-                      <Listbox v-model="selectedInterface" @update:model-value="onInterfaceSelected">
-                        <ListboxLabel class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                          IPSec Interface <span class="text-error-500">*</span>
-                        </ListboxLabel>
-                        <div class="relative mt-1">
-                          <ListboxButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                            <span v-if="selectedInterface" class="flex items-center">
-                              <span class="block truncate">{{ selectedInterface.interface_name }}</span>
-                              <span class="ml-2 text-text-tertiary text-xs">({{ selectedInterface.agent_id }})</span>
-                            </span>
-                            <span v-else class="text-text-tertiary">Select an interface...</span>
-                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                              <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
-                            </span>
-                          </ListboxButton>
-                          <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                            <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                              <div v-if="loadingInterfaces" class="px-4 py-2 text-sm text-text-secondary">
-                                <ArrowPathIcon class="h-4 w-4 animate-spin inline mr-2" />
-                                Loading interfaces...
-                              </div>
-                              <div v-else-if="interfaces.length === 0" class="px-4 py-2 text-sm text-text-secondary">
-                                No IPSec interfaces available
-                              </div>
-                              <ListboxOption v-for="iface in sortedInterfaces" :key="iface.id" :value="iface" v-slot="{ active, selected }">
-                                <li :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-10 pr-4']">
-                                  <div class="flex items-center justify-between">
-                                    <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ iface.interface_name }}</span>
-                                    <span :class="[active ? 'text-[var(--teal)]' : 'text-text-tertiary', 'text-xs ml-2']">
-                                      {{ iface.agent_id }}
-                                    </span>
-                                  </div>
-                                  <span v-if="selected" :class="[active ? 'text-[var(--teal)]' : 'text-[var(--teal)]', 'absolute inset-y-0 left-0 flex items-center pl-3']">
-                                    <CheckIcon class="h-5 w-5" />
-                                  </span>
-                                </li>
-                              </ListboxOption>
-                            </ListboxOptions>
-                          </transition>
-                        </div>
-                      </Listbox>
-                      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Connections from this template will be added to this interface</p>
+                    <div style="margin-top:16px">
+                      <label class="flabel">IPSec Interface <span class="req">*</span></label>
+                      <AppListbox
+                        :model-value="selectedInterface"
+                        :options="sortedInterfaces.map(i => ({ value: i, label: `${i.interface_name} (${i.agent_id})` }))"
+                        placeholder="Select an interface..."
+                        :disabled="loadingInterfaces"
+                        @update:model-value="onInterfaceSelected"
+                      />
+                      <div v-if="loadingInterfaces" class="fhint">Loading interfaces...</div>
+                      <div v-else class="fhint">Connections from this template will be added to this interface</div>
                     </div>
 
                     <!-- Inherited Settings Info -->
-                    <div v-if="selectedInterface" class="rounded-lg bg-[rgba(0,205,171,0.08)] p-3 border border-[var(--line-teal)]">
-                      <p class="text-xs font-medium text-[var(--teal)] mb-2">Settings inherited from interface (can be overridden below):</p>
-                      <div class="grid grid-cols-3 gap-2 text-xs" style="color:var(--fg-3)">
-                        <div>Auth: <span class="font-medium">{{ getAuthLabel(selectedInterface.auth_method) }}</span></div>
-                        <div>IKE: <span class="font-medium">v{{ getIkeVersion(selectedInterface.interface_mode) }}</span></div>
-                        <div>DPD: <span class="font-medium">{{ selectedInterface.dpd_delay || 30 }}s</span></div>
+                    <div v-if="selectedInterface" style="margin-top:14px;border-radius:11px;background:rgba(0,205,171,.08);border:1px solid var(--line-teal);padding:12px 14px">
+                      <p style="font-size:12px;font-weight:600;color:var(--teal);margin:0 0 8px">Settings inherited from interface (can be overridden below):</p>
+                      <div class="f3" style="gap:8px;font-size:12px;color:var(--fg-3)">
+                        <div>Auth: <b style="color:var(--fg)">{{ getAuthLabel(selectedInterface.auth_method) }}</b></div>
+                        <div>IKE: <b style="color:var(--fg)">v{{ getIkeVersion(selectedInterface.interface_mode) }}</b></div>
+                        <div>DPD: <b style="color:var(--fg)">{{ selectedInterface.dpd_delay || 30 }}s</b></div>
                       </div>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <!-- Template Name -->
+                    <div class="f2" style="margin-top:16px">
                       <div>
-                        <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                          Template Name <span class="text-error-500">*</span>
-                        </label>
+                        <label class="flabel">Template Name <span class="req">*</span></label>
                         <input
                           v-model="formData.template_name"
                           type="text"
                           required
                           maxlength="100"
                           placeholder="My IPSec Template"
-                          class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                          class="inp"
                         />
                       </div>
 
-                      <!-- Template Type -->
                       <div>
-                        <Listbox v-model="formData.template_type">
-                          <ListboxLabel class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Template Type</ListboxLabel>
-                          <div class="relative mt-1">
-                            <ListboxButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                              <span class="block truncate">{{ selectedTemplateType?.label || 'Select type...' }}</span>
-                              <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                                <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
-                              </span>
-                            </ListboxButton>
-                            <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                                <ListboxOption v-for="type in templateTypes" :key="type.value" :value="type.value" v-slot="{ active, selected }">
-                                  <li :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-10 pr-4']">
-                                    <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ type.label }}</span>
-                                    <span v-if="selected" :class="[active ? 'text-[var(--teal)]' : 'text-[var(--teal)]', 'absolute inset-y-0 left-0 flex items-center pl-3']">
-                                      <CheckIcon class="h-5 w-5" />
-                                    </span>
-                                  </li>
-                                </ListboxOption>
-                              </ListboxOptions>
-                            </transition>
-                          </div>
-                        </Listbox>
-                        <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">{{ currentTypeDescription }}</p>
+                        <label class="flabel">Template Type</label>
+                        <AppListbox v-model="formData.template_type" :options="templateTypes" placeholder="Select type..." />
+                        <div class="fhint">{{ currentTypeDescription }}</div>
                       </div>
                     </div>
 
-                    <!-- Description -->
-                    <div>
-                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Description</label>
+                    <div style="margin-top:16px">
+                      <label class="flabel">Description</label>
                       <textarea
                         v-model="formData.description"
                         rows="2"
                         placeholder="Describe the use case for this template..."
-                        class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                        class="inp"
                       ></textarea>
                     </div>
                   </div>
 
                   <!-- Section 2: Traffic Selectors -->
-                  <div class="space-y-4">
-                    <h3 class="text-sm font-semibold text-text uppercase tracking-wider flex items-center gap-2">
-                      <GlobeAltIcon class="h-4 w-4 text-success-500" />
+                  <div class="dlg-sec">
+                    <div class="sec-t" style="display:flex;align-items:center;gap:8px">
+                      <GlobeAltIcon style="width:15px;height:15px;color:var(--ok-fg)" aria-hidden="true" />
                       Traffic Selectors
-                    </h3>
+                    </div>
 
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div class="f2" style="margin-top:16px">
                       <!-- Local Traffic Selectors -->
                       <div>
-                        <AppTooltip text="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8)."><label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Traffic Selectors (Local)</label></AppTooltip>
+                        <AppTooltip text="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8).">
+                          <label class="flabel">Traffic Selectors (Local)</label>
+                        </AppTooltip>
                         <input
                           v-model="localTsInput"
                           type="text"
                           placeholder="10.0.0.0/24, 192.168.1.0/24"
-                          class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                          class="inp"
                         />
-                        <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Networks behind local endpoint (CIDR)</p>
+                        <div class="fhint">Networks behind local endpoint (CIDR)</div>
                       </div>
 
                       <!-- Remote Traffic Selectors -->
                       <div>
-                        <AppTooltip text="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8)."><label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Traffic Selectors (Remote)</label></AppTooltip>
+                        <AppTooltip text="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8).">
+                          <label class="flabel">Traffic Selectors (Remote)</label>
+                        </AppTooltip>
                         <input
                           v-model="remoteTsInput"
                           type="text"
                           placeholder="10.1.0.0/24, 172.16.0.0/16"
-                          class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                          class="inp"
                         />
-                        <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Networks behind remote endpoint (CIDR)</p>
+                        <div class="fhint">Networks behind remote endpoint (CIDR)</div>
                       </div>
                     </div>
 
                     <!-- Bypass Networks (only for overlay_clients interfaces) -->
-                    <div v-if="isOverlayClientInterface" class="p-4 rounded-lg border border-warning-200 dark:border-warning-700 bg-[rgba(0,205,171,0.08)]">
+                    <div v-if="isOverlayClientInterface" style="margin-top:16px;padding:14px;border-radius:11px;border:1px solid var(--line-teal);background:rgba(0,205,171,.08)">
                       <BypassNetworkSelector v-model="formData.bypass_networks" />
                     </div>
 
                     <!-- Server Networks (push_routes) -->
-                    <div v-if="isOverlayClientInterface">
-                      <AppTooltip text="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."><label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Push Routes</label></AppTooltip>
+                    <div v-if="isOverlayClientInterface" style="margin-top:16px">
+                      <AppTooltip text="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
+                        <label class="flabel">Push Routes</label>
+                      </AppTooltip>
                       <textarea
                         v-model="formData.push_routes"
                         rows="2"
                         placeholder="10.10.10.0/24, 10.10.20.0/24"
-                        class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)] font-mono"
+                        class="inp mono"
                       ></textarea>
-                      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">CIDR networks reachable through VPN server (comma-separated). Routes only these networks through the tunnel.</p>
+                      <div class="fhint">CIDR networks reachable through VPN server (comma-separated). Routes only these networks through the tunnel.</div>
                     </div>
 
                     <!-- Peer Networks -->
-                    <div>
-                      <AppTooltip text="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel."><label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Networks Behind Peer</label></AppTooltip>
+                    <div style="margin-top:16px">
+                      <AppTooltip text="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel.">
+                        <label class="flabel">Networks Behind Peer</label>
+                      </AppTooltip>
                       <textarea
                         v-model="formData.peer_networks"
                         rows="2"
                         placeholder="192.168.1.0/24, 172.16.0.0/16"
-                        class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)] font-mono"
+                        class="inp mono"
                       ></textarea>
-                      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">CIDR networks reachable behind this peer (comma-separated). Used for site-to-site routing.</p>
+                      <div class="fhint">CIDR networks reachable behind this peer (comma-separated). Used for site-to-site routing.</div>
                     </div>
 
                     <!-- Full Tunnel Toggle -->
                     <SwitchGroup>
-                      <div class="flex items-center">
+                      <div style="margin-top:16px;display:flex;align-items:center">
                         <AppSwitch v-model="fullTunnel" size="md" />
-                        <SwitchLabel class="ml-3 text-sm text-text cursor-pointer">
+                        <SwitchLabel style="margin-left:12px;font-size:13.5px;color:var(--fg);cursor:pointer">
                           Full Tunnel (route all traffic: 0.0.0.0/0)
                         </SwitchLabel>
                       </div>
@@ -243,330 +185,157 @@
                   </div>
 
                   <!-- Section 3: Authentication -->
-                  <div class="space-y-4">
-                    <h3 class="text-sm font-semibold text-text uppercase tracking-wider flex items-center gap-2">
-                      <KeyIcon class="h-4 w-4 text-warning-500" />
+                  <div class="dlg-sec">
+                    <div class="sec-t" style="display:flex;align-items:center;gap:8px">
+                      <KeyIcon style="width:15px;height:15px;color:var(--warn-fg)" aria-hidden="true" />
                       Authentication
-                    </h3>
+                    </div>
 
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div class="f2" style="margin-top:16px">
                       <!-- Auth Method -->
                       <div>
-                        <Listbox v-model="formData.auth_method">
-                          <ListboxLabel class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Authentication Method</ListboxLabel>
-                          <div class="relative mt-1">
-                            <ListboxButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                              <span class="block truncate">{{ selectedAuthMethod?.label || 'Select method...' }}</span>
-                              <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                                <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
-                              </span>
-                            </ListboxButton>
-                            <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                                <ListboxOption v-for="method in authMethods" :key="method.value" :value="method.value" v-slot="{ active, selected }">
-                                  <li :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-10 pr-4']">
-                                    <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ method.label }}</span>
-                                    <span v-if="selected" :class="[active ? 'text-[var(--teal)]' : 'text-[var(--teal)]', 'absolute inset-y-0 left-0 flex items-center pl-3']">
-                                      <CheckIcon class="h-5 w-5" />
-                                    </span>
-                                  </li>
-                                </ListboxOption>
-                              </ListboxOptions>
-                            </transition>
-                          </div>
-                        </Listbox>
-                        <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">{{ currentAuthDescription }}</p>
+                        <label class="flabel">Authentication Method</label>
+                        <AppListbox v-model="formData.auth_method" :options="authMethods" placeholder="Select method..." />
+                        <div class="fhint">{{ currentAuthDescription }}</div>
                       </div>
 
                       <!-- IKE Version -->
                       <div>
-                        <RadioGroup v-model="formData.ike_version">
-                          <RadioGroupLabel class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">IKE Version</RadioGroupLabel>
-                          <div class="mt-2 flex gap-3">
-                            <RadioGroupOption :value="2" v-slot="{ checked }">
-                              <div
-                                :class="[
-                                  checked ? 'border-[var(--teal)] bg-[rgba(0,205,171,0.08)]' : 'border-border',
-                                  'relative flex cursor-pointer rounded-lg border px-4 py-2.5 focus:outline-none'
-                                ]"
-                              >
-                                <div class="flex items-center">
-                                  <span
-                                    :class="[
-                                      checked ? 'bg-[var(--teal)] border-transparent' : 'bg-white dark:bg-surface-tertiary border-border',
-                                      'h-4 w-4 rounded-full border flex items-center justify-center'
-                                    ]"
-                                  >
-                                    <span v-if="checked" class="h-1.5 w-1.5 rounded-full bg-white" />
-                                  </span>
-                                  <RadioGroupLabel as="span" class="ml-2.5 text-sm font-medium text-text">
-                                    IKEv2 <span class="text-success-600 dark:text-success-400">(Recommended)</span>
-                                  </RadioGroupLabel>
-                                </div>
-                              </div>
-                            </RadioGroupOption>
-                            <RadioGroupOption :value="1" v-slot="{ checked }">
-                              <div
-                                :class="[
-                                  checked ? 'border-[var(--teal)] bg-[rgba(0,205,171,0.08)]' : 'border-border',
-                                  'relative flex cursor-pointer rounded-lg border px-4 py-2.5 focus:outline-none'
-                                ]"
-                              >
-                                <div class="flex items-center">
-                                  <span
-                                    :class="[
-                                      checked ? 'bg-[var(--teal)] border-transparent' : 'bg-white dark:bg-surface-tertiary border-border',
-                                      'h-4 w-4 rounded-full border flex items-center justify-center'
-                                    ]"
-                                  >
-                                    <span v-if="checked" class="h-1.5 w-1.5 rounded-full bg-white" />
-                                  </span>
-                                  <RadioGroupLabel as="span" class="ml-2.5 text-sm font-medium text-text">
-                                    IKEv1 <span class="text-text-tertiary">(Legacy)</span>
-                                  </RadioGroupLabel>
-                                </div>
-                              </div>
-                            </RadioGroupOption>
+                        <div class="flabel">IKE Version</div>
+                        <div class="opt-col">
+                          <div :class="['ocard', formData.ike_version === 2 ? 'sel' : '']" @click="formData.ike_version = 2">
+                            <span class="radio"></span>
+                            <h4>IKEv2 <span style="color:var(--ok-fg);font-weight:400">(Recommended)</span></h4>
                           </div>
-                        </RadioGroup>
+                          <div :class="['ocard', formData.ike_version === 1 ? 'sel' : '']" @click="formData.ike_version = 1">
+                            <span class="radio"></span>
+                            <h4>IKEv1 <span style="color:var(--fg-4);font-weight:400">(Legacy)</span></h4>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
 
                   <!-- Section 4: Encryption Proposals -->
-                  <div class="space-y-4">
-                    <h3 class="text-sm font-semibold text-text uppercase tracking-wider flex items-center gap-2">
-                      <ShieldCheckIcon class="h-4 w-4 text-[var(--teal)]" />
+                  <div class="dlg-sec">
+                    <div class="sec-t" style="display:flex;align-items:center;gap:8px">
+                      <ShieldCheckIcon style="width:15px;height:15px;color:var(--teal)" aria-hidden="true" />
                       Encryption Settings
-                    </h3>
+                    </div>
 
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div class="f2" style="margin-top:16px">
                       <!-- IKE Proposals -->
                       <div>
-                        <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">IKE Proposals (Phase 1)</label>
+                        <label class="flabel">IKE Proposals (Phase 1)</label>
                         <AppListbox
                           v-model="formData.ike_proposals"
                           :options="ikeProposals"
                           placeholder="Select proposals..."
                           multiple
-                          button-class="mt-1"
                         />
-                        <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Pick multiple proposals from the dropdown.</p>
+                        <div class="fhint">Pick multiple proposals from the dropdown.</div>
                       </div>
 
                       <!-- ESP Proposals -->
                       <div>
-                        <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">ESP Proposals (Phase 2)</label>
+                        <label class="flabel">ESP Proposals (Phase 2)</label>
                         <AppListbox
                           v-model="formData.esp_proposals"
                           :options="espProposals"
                           placeholder="Select proposals..."
                           multiple
-                          button-class="mt-1"
                         />
-                        <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Pick multiple proposals from the dropdown.</p>
+                        <div class="fhint">Pick multiple proposals from the dropdown.</div>
                       </div>
                     </div>
 
                     <!-- Lifetimes -->
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div class="f2" style="margin-top:16px">
                       <div>
-                        <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">IKE Lifetime</label>
-                        <input
-                          v-model="formData.ike_lifetime"
-                          type="text"
-                          placeholder="4h"
-                          class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                        />
-                        <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">IKE SA lifetime (e.g., 4h, 8h, 1d)</p>
+                        <label class="flabel">IKE Lifetime</label>
+                        <input v-model="formData.ike_lifetime" type="text" placeholder="4h" class="inp" />
+                        <div class="fhint">IKE SA lifetime (e.g., 4h, 8h, 1d)</div>
                       </div>
 
                       <div>
-                        <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Child SA Lifetime</label>
-                        <input
-                          v-model="formData.child_lifetime"
-                          type="text"
-                          placeholder="1h"
-                          class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                        />
-                        <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">ESP SA lifetime (e.g., 1h, 2h)</p>
+                        <label class="flabel">Child SA Lifetime</label>
+                        <input v-model="formData.child_lifetime" type="text" placeholder="1h" class="inp" />
+                        <div class="fhint">ESP SA lifetime (e.g., 1h, 2h)</div>
                       </div>
                     </div>
                   </div>
 
                   <!-- Section 5: DPD & Behavior -->
-                  <div class="space-y-4">
-                    <h3 class="text-sm font-semibold text-text uppercase tracking-wider flex items-center gap-2">
-                      <Cog6ToothIcon class="h-4 w-4 text-text-secondary" />
+                  <div class="dlg-sec">
+                    <div class="sec-t" style="display:flex;align-items:center;gap:8px">
+                      <Cog6ToothIcon style="width:15px;height:15px;color:var(--fg-3)" aria-hidden="true" />
                       Connection Behavior
-                    </h3>
+                    </div>
 
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div class="f3" style="margin-top:16px">
                       <!-- DPD Delay -->
                       <div>
-                        <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">DPD Delay</label>
-                        <input
-                          v-model="formData.dpd_delay"
-                          type="text"
-                          placeholder="30s"
-                          class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                        />
+                        <label class="flabel">DPD Delay</label>
+                        <input v-model="formData.dpd_delay" type="text" placeholder="30s" class="inp" />
                       </div>
 
                       <!-- DPD Timeout -->
                       <div>
-                        <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">DPD Timeout</label>
-                        <input
-                          v-model="formData.dpd_timeout"
-                          type="text"
-                          placeholder="120s"
-                          class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                        />
+                        <label class="flabel">DPD Timeout</label>
+                        <input v-model="formData.dpd_timeout" type="text" placeholder="120s" class="inp" />
                       </div>
 
                       <!-- DPD Action -->
                       <div>
-                        <Listbox v-model="formData.dpd_action">
-                          <ListboxLabel class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">DPD Action</ListboxLabel>
-                          <div class="relative mt-1">
-                            <ListboxButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                              <span class="block truncate">{{ selectedDpdAction?.label || 'Select...' }}</span>
-                              <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                                <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
-                              </span>
-                            </ListboxButton>
-                            <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                                <ListboxOption v-for="action in dpdActions" :key="action.value" :value="action.value" v-slot="{ active, selected }">
-                                  <li :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-10 pr-4']">
-                                    <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ action.label }}</span>
-                                    <span v-if="selected" :class="[active ? 'text-[var(--teal)]' : 'text-[var(--teal)]', 'absolute inset-y-0 left-0 flex items-center pl-3']">
-                                      <CheckIcon class="h-5 w-5" />
-                                    </span>
-                                  </li>
-                                </ListboxOption>
-                              </ListboxOptions>
-                            </transition>
-                          </div>
-                        </Listbox>
+                        <label class="flabel">DPD Action</label>
+                        <AppListbox v-model="formData.dpd_action" :options="dpdActions" placeholder="Select..." />
                       </div>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div class="f3" style="margin-top:16px">
                       <!-- Start Action -->
                       <div>
-                        <Listbox v-model="formData.start_action">
-                          <ListboxLabel class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Start Action</ListboxLabel>
-                          <div class="relative mt-1">
-                            <ListboxButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                              <span class="block truncate">{{ startActionLabels[formData.start_action] }}</span>
-                              <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                                <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
-                              </span>
-                            </ListboxButton>
-                            <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                                <ListboxOption v-for="opt in startActionOptions" :key="opt.value" :value="opt.value" v-slot="{ active, selected }">
-                                  <li :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-10 pr-4']">
-                                    <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ opt.label }}</span>
-                                    <span v-if="selected" :class="[active ? 'text-[var(--teal)]' : 'text-[var(--teal)]', 'absolute inset-y-0 left-0 flex items-center pl-3']">
-                                      <CheckIcon class="h-5 w-5" />
-                                    </span>
-                                  </li>
-                                </ListboxOption>
-                              </ListboxOptions>
-                            </transition>
-                          </div>
-                        </Listbox>
+                        <label class="flabel">Start Action</label>
+                        <AppListbox v-model="formData.start_action" :options="startActionOptions" />
                       </div>
 
                       <!-- Close Action -->
                       <div>
-                        <Listbox v-model="formData.close_action">
-                          <ListboxLabel class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Close Action</ListboxLabel>
-                          <div class="relative mt-1">
-                            <ListboxButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                              <span class="block truncate">{{ closeActionLabels[formData.close_action] }}</span>
-                              <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                                <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
-                              </span>
-                            </ListboxButton>
-                            <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                                <ListboxOption v-for="opt in closeActionOptions" :key="opt.value" :value="opt.value" v-slot="{ active, selected }">
-                                  <li :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-10 pr-4']">
-                                    <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ opt.label }}</span>
-                                    <span v-if="selected" :class="[active ? 'text-[var(--teal)]' : 'text-[var(--teal)]', 'absolute inset-y-0 left-0 flex items-center pl-3']">
-                                      <CheckIcon class="h-5 w-5" />
-                                    </span>
-                                  </li>
-                                </ListboxOption>
-                              </ListboxOptions>
-                            </transition>
-                          </div>
-                        </Listbox>
+                        <label class="flabel">Close Action</label>
+                        <AppListbox v-model="formData.close_action" :options="closeActionOptions" />
                       </div>
 
                       <!-- Mode -->
                       <div>
-                        <Listbox v-model="formData.mode">
-                          <ListboxLabel class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Mode</ListboxLabel>
-                          <div class="relative mt-1">
-                            <ListboxButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                              <span class="block truncate">{{ modeLabels[formData.mode] }}</span>
-                              <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                                <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
-                              </span>
-                            </ListboxButton>
-                            <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                                <ListboxOption v-for="opt in modeOptions" :key="opt.value" :value="opt.value" v-slot="{ active, selected }">
-                                  <li :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-10 pr-4']">
-                                    <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ opt.label }}</span>
-                                    <span v-if="selected" :class="[active ? 'text-[var(--teal)]' : 'text-[var(--teal)]', 'absolute inset-y-0 left-0 flex items-center pl-3']">
-                                      <CheckIcon class="h-5 w-5" />
-                                    </span>
-                                  </li>
-                                </ListboxOption>
-                              </ListboxOptions>
-                            </transition>
-                          </div>
-                        </Listbox>
+                        <label class="flabel">Mode</label>
+                        <AppListbox v-model="formData.mode" :options="modeOptions" />
                       </div>
                     </div>
                   </div>
 
                   <!-- Error Message -->
-                  <div v-if="errorMessage" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
-                    <div class="flex">
-                      <ExclamationCircleIcon class="h-5 w-5 text-error-400" />
-                      <div class="ml-3">
-                        <p class="text-sm text-error-700 dark:text-error-400">{{ errorMessage }}</p>
-                      </div>
-                    </div>
+                  <div v-if="errorMessage" class="fhint fhint-err" style="display:flex;gap:8px;align-items:flex-start;margin-top:18px;padding:12px 14px;border:1px solid var(--warn-fg);border-radius:11px;background:rgba(245,158,11,.08)">
+                    <ExclamationCircleIcon style="width:18px;height:18px;flex:none" aria-hidden="true" />
+                    <span>{{ errorMessage }}</span>
                   </div>
-                </form>
-              </div>
+                </div>
 
-              <!-- Footer Actions -->
-              <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
-                <button
-                  type="button"
-                  @click="handleClose"
-                  class="btn btn-ghost btn-sm"
-                >
-                  Cancel
-                </button>
-                <button
-                  @click="submitForm"
-                  :disabled="isSubmitting || !isFormValid"
-                  class="btn btn-primary btn-sm"
-                  :style="(isSubmitting || !isFormValid) ? 'opacity:.5;cursor:not-allowed' : ''"
-                >
-                  <ArrowPathIcon v-if="isSubmitting" class="h-4 w-4 mr-2 animate-spin" />
-                  {{ isSubmitting ? 'Saving...' : (isEditMode ? 'Update Template' : 'Create Template') }}
-                </button>
-              </div>
+                <!-- ================= FOOTER ================= -->
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="handleClose">Cancel</button>
+                    <button
+                      type="submit"
+                      class="btn btn-primary"
+                      :disabled="isSubmitting || !isFormValid"
+                      :class="(isSubmitting || !isFormValid) ? 'btn-disabled' : ''"
+                    >
+                      <ArrowPathIcon v-if="isSubmitting" class="animate-spin" style="width:16px;height:16px" aria-hidden="true" />
+                      {{ isSubmitting ? 'Saving...' : (isEditMode ? 'Update Template' : 'Create Template') }}
+                    </button>
+                  </div>
+                </div>
+              </form>
             </DialogPanel>
           </TransitionChild>
         </div>
@@ -583,14 +352,6 @@ import {
   DialogTitle,
   TransitionRoot,
   TransitionChild,
-  Listbox,
-  ListboxButton,
-  ListboxOptions,
-  ListboxOption,
-  ListboxLabel,
-  RadioGroup,
-  RadioGroupOption,
-  RadioGroupLabel,
   SwitchGroup,
   SwitchLabel
 } from '@headlessui/vue'
@@ -599,12 +360,11 @@ import {
   ArrowPathIcon,
   ExclamationCircleIcon,
   DocumentTextIcon,
+  DocumentDuplicateIcon,
   GlobeAltIcon,
   KeyIcon,
   ShieldCheckIcon,
-  Cog6ToothIcon,
-  ChevronUpDownIcon,
-  CheckIcon
+  Cog6ToothIcon
 } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
 import AppListbox from '@/components/ui/AppListbox.vue'

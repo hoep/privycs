@@ -11,14 +11,27 @@
  *     or surfaces err.response.data.error / err.message on reject
  *
  * The `../../services/dataRetentionApi` module is APP-LOCAL → vi.mock'd
- * (triggerAggregation + formatDuration) and reset per-test. Headless
- * Dialog/Transition and the AppSwitch/AppRadioGroup children are pass-through
- * stubs via global.stubs. Fake timers cover the setTimeout('triggered') path.
+ * (triggerAggregation + formatDuration) and reset per-test.
+ *
+ * The modal uses Headless-UI's <Dialog> (the ".dlg" modal shell), which
+ * TELEPORTS its panel to document.body (not inside the @vue/test-utils
+ * wrapper) and needs ResizeObserver (absent in jsdom). Nothing is stubbed
+ * here — the real Dialog/TransitionRoot/TransitionChild render, so DOM
+ * assertions query document.body instead of the wrapper, and mounts use
+ * attachTo: document.body so the teleport target exists.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { h } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import AggregationModal from './AggregationModal.vue'
+
+// Headless-UI Dialog (the .dlg modal shell) needs ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+}
 
 const triggerAggregation = vi.fn()
 const formatDuration = vi.fn((ms) => `${ms}ms`)
@@ -33,47 +46,11 @@ vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({ user: { email: 'admin@example.com' } }),
 }))
 
-const passthrough = (name) => ({
-  name,
-  render() {
-    return h('div', this.$slots.default ? this.$slots.default({}) : [])
-  },
-})
-
-// AppRadioGroup / AppSwitch v-model stubs we can drive from tests.
-const RadioGroupStub = {
-  name: 'AppRadioGroup',
-  props: ['modelValue', 'options', 'label'],
-  emits: ['update:modelValue'],
-  render() {
-    return h('div', { class: 'rg-stub' }, this.modelValue)
-  },
-}
-const SwitchStub = {
-  name: 'AppSwitch',
-  props: ['modelValue'],
-  emits: ['update:modelValue'],
-  render() {
-    return h('button', {
-      class: 'sw-stub',
-      onClick: () => this.$emit('update:modelValue', !this.modelValue),
-    })
-  },
-}
-
 function mountModal() {
+  // attachTo body so Headless-UI's Dialog can teleport its panel into a real
+  // DOM node (the .dlg panel renders in document.body, not inside the wrapper).
   return mount(AggregationModal, {
-    global: {
-      stubs: {
-        TransitionRoot: passthrough('TransitionRoot'),
-        TransitionChild: passthrough('TransitionChild'),
-        Dialog: passthrough('Dialog'),
-        DialogPanel: passthrough('DialogPanel'),
-        DialogTitle: passthrough('DialogTitle'),
-        AppRadioGroup: RadioGroupStub,
-        AppSwitch: SwitchStub,
-      },
-    },
+    attachTo: document.body,
   })
 }
 
@@ -84,21 +61,30 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  // Remove any teleported Headless-UI dialog nodes left in body between tests.
+  document.body.innerHTML = ''
 })
 
 describe('AggregationModal', () => {
-  it('defaults the selected tier to "all" and enables the trigger button', () => {
-    const wrapper = mountModal()
-    expect(wrapper.find('.rg-stub').text()).toBe('all')
-    const trigger = wrapper.findAll('button').find((b) => b.text().includes('Start Aggregation'))
-    expect(trigger.attributes('disabled')).toBeUndefined()
+  it('defaults the selected tier to "all" and enables the trigger button', async () => {
+    mountModal()
+    await flushPromises()
+    const selectedCard = document.body.querySelector('.ocard.sel')
+    expect(selectedCard?.textContent).toContain('All Tiers')
+    const trigger = [...document.body.querySelectorAll('button')].find((b) => b.textContent.includes('Start Aggregation'))
+    expect(trigger).toBeTruthy()
+    expect(trigger.hasAttribute('disabled')).toBe(false)
   })
 
   it('warns about permanent aggregation unless dry-run is enabled', async () => {
-    const wrapper = mountModal()
-    expect(wrapper.text()).toContain('permanently aggregate raw data')
-    await wrapper.find('.sw-stub').trigger('click') // toggle dryRun → true
-    expect(wrapper.text()).not.toContain('permanently aggregate raw data')
+    mountModal()
+    await flushPromises()
+    expect(document.body.textContent).toContain('permanently aggregate raw data')
+    const toggle = document.body.querySelector('button.tg')
+    expect(toggle).toBeTruthy()
+    toggle.click() // toggle dryRun → true
+    await flushPromises()
+    expect(document.body.textContent).not.toContain('permanently aggregate raw data')
   })
 
   it('triggerAggregation sends the tier + dryRun payload and emits triggered after the delay', async () => {
@@ -125,16 +111,17 @@ describe('AggregationModal', () => {
     const wrapper = mountModal()
     await wrapper.vm.triggerAggregation()
     await flushPromises()
-    expect(wrapper.text()).toContain('Aggregation Started')
-    expect(wrapper.text()).toContain('Job ID: 7')
+    expect(document.body.textContent).toContain('Aggregation Started')
+    expect(document.body.textContent).toContain('Job ID: 7')
   })
 
   it('swaps the footer to a single Close button after success (no trigger button)', async () => {
     const wrapper = mountModal()
     await wrapper.vm.triggerAggregation()
     await flushPromises()
-    expect(wrapper.findAll('button').some((b) => b.text().includes('Start Aggregation'))).toBe(false)
-    expect(wrapper.findAll('button').some((b) => b.text().trim() === 'Close')).toBe(true)
+    const buttons = [...document.body.querySelectorAll('button')]
+    expect(buttons.some((b) => b.textContent.includes('Start Aggregation'))).toBe(false)
+    expect(buttons.some((b) => b.textContent.trim() === 'Close')).toBe(true)
   })
 
   it('prefers err.response.data.error for the error message on failure', async () => {
@@ -142,7 +129,7 @@ describe('AggregationModal', () => {
     const wrapper = mountModal()
     await wrapper.vm.triggerAggregation()
     await flushPromises()
-    expect(wrapper.text()).toContain('tier busy')
+    expect(document.body.textContent).toContain('tier busy')
     expect(wrapper.vm.success).toBe(false)
   })
 
@@ -151,12 +138,16 @@ describe('AggregationModal', () => {
     const wrapper = mountModal()
     await wrapper.vm.triggerAggregation()
     await flushPromises()
-    expect(wrapper.text()).toContain('network down')
+    expect(document.body.textContent).toContain('network down')
   })
 
   it('emits close when Cancel is clicked', async () => {
     const wrapper = mountModal()
-    await wrapper.findAll('button').find((b) => b.text().trim() === 'Cancel').trigger('click')
+    await flushPromises()
+    const cancel = [...document.body.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancel')
+    expect(cancel).toBeTruthy()
+    cancel.click()
+    await flushPromises()
     expect(wrapper.emitted('close')).toBeTruthy()
   })
 })

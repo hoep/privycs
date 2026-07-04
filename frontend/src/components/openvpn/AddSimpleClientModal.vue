@@ -10,96 +10,124 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
-        <div class="flex min-h-full items-center justify-center p-4">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
           <TransitionChild
             as="template"
             enter="ease-out duration-300"
-            enter-from="opacity-0 scale-95"
-            enter-to="opacity-100 scale-100"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
             leave="ease-in duration-200"
-            leave-from="opacity-100 scale-100"
-            leave-to="opacity-0 scale-95"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-3xl">
+            <DialogPanel class="dlg dlg--lg">
               <!-- Header -->
-              <div class="px-6 py-4 border-b border-border">
-                <div class="flex items-start justify-between">
-                  <div>
-                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ OPENVPN CLIENT ]</div>
-                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                      Add OpenVPN Client
-                    </DialogTitle>
-                    <p class="mt-1 text-sm" style="color:var(--fg-3)">Create a new OpenVPN client connection</p>
-                  </div>
-                  <button
-                    type="button"
-                    class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
-                    style="color:var(--fg-3)"
-                    @click="handleClose"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
+              <div class="dlg-head">
+                <span class="gi">
+                  <UserPlusIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> OPENVPN CLIENT <span class="br">]</span></span>
+                  <DialogTitle as="h3">Add OpenVPN Client</DialogTitle>
+                  <p class="sub">Create a new OpenVPN client connection</p>
                 </div>
+                <button type="button" class="x" aria-label="Close" @click="handleClose">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
               </div>
 
               <form @submit.prevent="submitCreate">
-              <div class="px-6 pt-5">
-                <div class="tabs2">
-                  <button type="button" :class="{ active: page === 0 }" @click="page = 0">Basics</button>
-                  <button type="button" :class="{ active: page === 1 }" @click="page = 1">Configuration</button>
-                  <button type="button" :class="{ active: page === 2 }" @click="page = 2">Options</button>
-                </div>
-              </div>
-              <div class="px-6 pb-5 max-h-[75vh] overflow-y-auto">
-                <div v-show="page === 0" class="space-y-4">
-                <!-- Row 1: Client Name + Device Type -->
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                      Client Name <span class="text-error-500">*</span>
-                    </label>
-                    <div class="mt-1">
-                      <input
-                        v-model="formData.client_name"
-                        type="text"
-                        required
-                        placeholder="John's Laptop"
-                        class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                      />
-                    </div>
-                    <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Friendly name for this client</p>
+                <div class="dlg-body">
+                  <div class="tabs2">
+                    <button type="button" :class="{ active: page === 0 }" @click="page = 0">Basics</button>
+                    <button type="button" :class="{ active: page === 1 }" @click="page = 1">Configuration</button>
+                    <button type="button" :class="{ active: page === 2 }" @click="page = 2">Options</button>
                   </div>
 
-                  <div>
-                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Device Type</label>
-                    <div class="mt-1">
+                  <!-- PAGE 0: Basics -->
+                  <div v-show="page === 0" class="pg">
+                    <div class="f2">
+                      <div>
+                        <label class="flabel">Client Name <span class="req">*</span></label>
+                        <input
+                          v-model="formData.client_name"
+                          type="text"
+                          required
+                          placeholder="John's Laptop"
+                          class="inp"
+                        />
+                        <div class="fhint">Friendly name for this client</div>
+                      </div>
+
+                      <div>
+                        <label class="flabel">Device Type</label>
+                        <Menu as="div" class="relative">
+                          <MenuButton class="sel selbtn">
+                            <span class="flex items-center gap-2 truncate">
+                              <PeerAvatar :peer-type="formData.client_type" size="sm" />
+                              <span class="truncate">{{ getClientTypeLabel(formData.client_type) }}</span>
+                            </span>
+                            <ChevronDownIcon class="selchev" aria-hidden="true" />
+                          </MenuButton>
+                          <transition
+                            enter-active-class="transition ease-out duration-100"
+                            enter-from-class="transform opacity-0 scale-95"
+                            enter-to-class="transform opacity-100 scale-100"
+                            leave-active-class="transition ease-in duration-75"
+                            leave-from-class="transform opacity-100 scale-100"
+                            leave-to-class="transform opacity-0 scale-95"
+                          >
+                            <MenuItems class="seldrop">
+                              <MenuItem v-for="type in clientTypes" :key="type.value" v-slot="{ active }">
+                                <button
+                                  type="button"
+                                  @click="formData.client_type = type.value"
+                                  :class="['selopt', active ? 'selopt-active' : '', formData.client_type === type.value ? 'selopt-sel' : '']"
+                                >
+                                  <span class="flex items-center gap-2 truncate">
+                                    <PeerAvatar :peer-type="type.value" size="sm" />
+                                    <span class="truncate">{{ type.label }}</span>
+                                  </span>
+                                </button>
+                              </MenuItem>
+                            </MenuItems>
+                          </transition>
+                        </Menu>
+                      </div>
+                    </div>
+
+                    <div style="margin-top:18px">
+                      <label class="flabel">Interface <span class="req">*</span></label>
                       <Menu as="div" class="relative">
-                        <MenuButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                          <span class="flex items-center">
-                            <PeerAvatar :peer-type="formData.client_type" size="sm" class="mr-2" />
-                            <span>{{ getClientTypeLabel(formData.client_type) }}</span>
-                          </span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                          </span>
+                        <MenuButton class="sel selbtn">
+                          <span class="truncate">{{ selectedInterface ? selectedInterface.interface_name : 'Select an interface' }}</span>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
                         </MenuButton>
-                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                            <MenuItem v-for="type in clientTypes" :key="type.value" v-slot="{ active }">
+                        <transition
+                          enter-active-class="transition ease-out duration-100"
+                          enter-from-class="transform opacity-0 scale-95"
+                          enter-to-class="transform opacity-100 scale-100"
+                          leave-active-class="transition ease-in duration-75"
+                          leave-from-class="transform opacity-100 scale-100"
+                          leave-to-class="transform opacity-0 scale-95"
+                        >
+                          <MenuItems class="seldrop">
+                            <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
                               <button
                                 type="button"
-                                @click="formData.client_type = type.value"
-                                :class="[
-                                  active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text',
-                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left flex items-center'
-                                ]"
+                                @click="formData.interface_id = iface.id"
+                                :class="['selopt', active ? 'selopt-active' : '', formData.interface_id === iface.id ? 'selopt-sel' : '']"
                               >
-                                <PeerAvatar :peer-type="type.value" size="sm" class="mr-2" />
-                                {{ type.label }}
+                                <span class="flex flex-col items-start truncate">
+                                  <span class="truncate">{{ iface.interface_name }}</span>
+                                  <span class="truncate" style="font-size:11px;color:var(--fg-4)">
+                                    {{ iface.interface_role || 'server' }} - {{ iface.server_network || 'No network' }}
+                                  </span>
+                                </span>
                               </button>
                             </MenuItem>
                           </MenuItems>
@@ -107,175 +135,124 @@
                       </Menu>
                     </div>
                   </div>
-                </div>
 
-                <!-- Row 3: Interface Selection -->
-                <div>
-                  <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                    Interface <span class="text-error-500">*</span>
-                  </label>
-                  <div class="mt-1">
-                    <Menu as="div" class="relative">
-                      <MenuButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                        <span class="block truncate">
-                          {{ selectedInterface ? selectedInterface.interface_name : 'Select an interface' }}
-                        </span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                        </span>
-                      </MenuButton>
-                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                        <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
-                            <button
-                              type="button"
-                              @click="formData.interface_id = iface.id"
-                              :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
-                            >
-                              <span class="block truncate">{{ iface.interface_name }}</span>
-                              <span class="block truncate text-xs" :class="active ? 'text-[var(--teal)]' : 'text-text-secondary'">
-                                {{ iface.interface_role || 'server' }} - {{ iface.server_network || 'No network' }}
-                              </span>
-                            </button>
-                          </MenuItem>
-                        </MenuItems>
-                      </transition>
-                    </Menu>
-                  </div>
-                </div>
-                </div>
-
-                <div v-show="page === 1" class="space-y-4">
-                <!-- Row 2: Template Selection -->
-                <div v-if="availableTemplates.length > 0">
-                  <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                    Select Template <span class="text-xs text-text-tertiary">(Optional)</span>
-                  </label>
-                  <div class="mt-1">
-                    <Menu as="div" class="relative">
-                      <MenuButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
-                        <span class="block truncate">{{ selectedTemplate ? selectedTemplate.template_name : 'No template (manual)' }}</span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                        </span>
-                      </MenuButton>
-                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                        <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-slot="{ active }">
-                            <button
-                              type="button"
-                              @click="clearTemplate"
-                              :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left italic']"
-                            >
-                              No template (manual configuration)
-                            </button>
-                          </MenuItem>
-                          <MenuItem v-for="template in sortedAvailableTemplates" :key="template.id" v-slot="{ active }">
-                            <button
-                              type="button"
-                              @click="applyTemplate(template)"
-                              :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
-                            >
-                              <span class="block truncate">{{ template.template_name }}</span>
-                              <span class="block truncate text-xs" :class="active ? 'text-[var(--teal)]' : 'text-text-secondary'">
-                                {{ template.tunnel_type === 'full' ? 'Full tunnel' : 'Split tunnel' }}
-                              </span>
-                            </button>
-                          </MenuItem>
-                        </MenuItems>
-                      </transition>
-                    </Menu>
-                  </div>
-                </div>
-
-                <!-- Row 4: Tunnel Type -->
-                <div>
-                  <AppRadioGroup
-                    v-model="formData.tunnel_type"
-                    label="Tunnel Type"
-                    layout="inline"
-                    :options="[
-                      { value: 'full', label: 'Full Tunnel' },
-                      { value: 'split', label: 'Split Tunnel' },
-                    ]"
-                  />
-                  <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">
-                    {{ formData.tunnel_type === 'full' ? 'All traffic routed through VPN' : 'Only specific networks routed through VPN' }}
-                  </p>
-                </div>
-
-                <!-- Client IP Address (next-free auto-suggested from the selected interface) -->
-                <div class="space-y-4 rounded-lg bg-surface-secondary p-4">
-                  <h4 class="text-sm font-semibold text-text">Client IP Address</h4>
-                  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div>
-                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                        IP Address (IPv4) <span class="text-xs text-text-tertiary">(Optional)</span>
-                      </label>
-                      <div class="mt-1">
-                        <input
-                          v-model="formData.static_ip"
-                          type="text"
-                          class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                          :placeholder="suggestedIP || '10.8.0.50'"
-                        />
-                      </div>
-                      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Leave blank to auto-assign the next free address</p>
+                  <!-- PAGE 1: Configuration -->
+                  <div v-show="page === 1" class="pg">
+                    <div v-if="availableTemplates.length > 0">
+                      <label class="flabel">Select Template <span class="opt">(Optional)</span></label>
+                      <Menu as="div" class="relative">
+                        <MenuButton class="sel selbtn">
+                          <span class="truncate">{{ selectedTemplate ? selectedTemplate.template_name : 'No template (manual)' }}</span>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
+                        </MenuButton>
+                        <transition
+                          enter-active-class="transition ease-out duration-100"
+                          enter-from-class="transform opacity-0 scale-95"
+                          enter-to-class="transform opacity-100 scale-100"
+                          leave-active-class="transition ease-in duration-75"
+                          leave-from-class="transform opacity-100 scale-100"
+                          leave-to-class="transform opacity-0 scale-95"
+                        >
+                          <MenuItems class="seldrop">
+                            <MenuItem v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="clearTemplate"
+                                :class="['selopt', active ? 'selopt-active' : '']"
+                                style="font-style:italic"
+                              >
+                                No template (manual configuration)
+                              </button>
+                            </MenuItem>
+                            <MenuItem v-for="template in sortedAvailableTemplates" :key="template.id" v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="applyTemplate(template)"
+                                :class="['selopt', active ? 'selopt-active' : '', selectedTemplate?.id === template.id ? 'selopt-sel' : '']"
+                              >
+                                <span class="flex flex-col items-start truncate">
+                                  <span class="truncate">{{ template.template_name }}</span>
+                                  <span class="truncate" style="font-size:11px;color:var(--fg-4)">
+                                    {{ template.tunnel_type === 'full' ? 'Full tunnel' : 'Split tunnel' }}
+                                  </span>
+                                </span>
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
                     </div>
 
-                    <div v-if="selectedInterfaceHasIPv6">
-                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                        IP Address (IPv6) <span class="text-xs text-text-tertiary">(Optional)</span>
-                      </label>
-                      <div class="mt-1">
-                        <input
-                          v-model="formData.static_ip_ipv6"
-                          type="text"
-                          class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
-                          :placeholder="suggestedIPv6 || 'fd00::2'"
-                        />
+                    <div :style="availableTemplates.length > 0 ? 'margin-top:18px' : ''">
+                      <div class="flabel">Tunnel Type</div>
+                      <AppRadioGroup
+                        v-model="formData.tunnel_type"
+                        layout="inline"
+                        :options="[
+                          { value: 'full', label: 'Full Tunnel' },
+                          { value: 'split', label: 'Split Tunnel' },
+                        ]"
+                      />
+                      <div class="fhint">
+                        {{ formData.tunnel_type === 'full' ? 'All traffic routed through VPN' : 'Only specific networks routed through VPN' }}
                       </div>
-                      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Client's IPv6 address in the VPN tunnel</p>
+                    </div>
+
+                    <div class="dlg-sec">
+                      <div class="sec-t">Client IP Address</div>
+                      <div class="sec-d">Leave blank to auto-assign the next free address.</div>
+                      <div class="f2">
+                        <div>
+                          <label class="flabel">IP Address (IPv4) <span class="opt">(Optional)</span></label>
+                          <input
+                            v-model="formData.static_ip"
+                            type="text"
+                            class="inp mono"
+                            :placeholder="suggestedIP || '10.8.0.50'"
+                          />
+                        </div>
+
+                        <div v-if="selectedInterfaceHasIPv6">
+                          <label class="flabel">IP Address (IPv6) <span class="opt">(Optional)</span></label>
+                          <input
+                            v-model="formData.static_ip_ipv6"
+                            type="text"
+                            class="inp mono"
+                            :placeholder="suggestedIPv6 || 'fd00::2'"
+                          />
+                        </div>
+                      </div>
+
+                      <div v-if="selectedInterfaceNetwork" class="fhint">
+                        <span class="teal">Network: {{ selectedInterfaceNetwork }} | Next Free: {{ suggestedIP }}</span>
+                      </div>
                     </div>
                   </div>
 
-                  <div v-if="selectedInterfaceNetwork" class="text-xs text-[var(--teal)] bg-[rgba(0,205,171,0.08)] p-2 rounded">
-                    <p><span class="font-medium">Network:</span> {{ selectedInterfaceNetwork }} | <span class="font-medium">Next Free:</span> {{ suggestedIP }}</p>
+                  <!-- PAGE 2: Options -->
+                  <div v-show="page === 2" class="pg">
+                    <label class="flabel">Access Duration <span class="opt">(Optional)</span></label>
+                    <AppListbox
+                      v-model="formData.expires_in_hours"
+                      :options="EXPIRES_OPTIONS"
+                      placeholder="Select duration..."
+                    />
+                    <div class="fhint">Client will be automatically disconnected after this duration</div>
                   </div>
                 </div>
-                </div>
 
-                <div v-show="page === 2" class="space-y-4">
-                <!-- Access Duration -->
-                <div>
-                  <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
-                    Access Duration <span class="text-xs text-text-tertiary">(Optional)</span>
-                  </label>
-                  <AppListbox
-                    v-model="formData.expires_in_hours"
-                    :options="EXPIRES_OPTIONS"
-                    placeholder="Select duration..."
-                    button-class="mt-1"
-                  />
-                  <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Client will be automatically disconnected after this duration</p>
-                </div>
-                </div>
-
-              </div>
-
-                <!-- Actions -->
-                <div class="px-6 py-4 border-t border-border flex items-center justify-between gap-3">
-                  <span class="text-[11.5px] font-mono text-[var(--fg-4)]">step {{ page + 1 }} of 3</span>
-                  <div class="flex gap-3">
-                    <button v-if="page === 0" type="button" @click="handleClose" class="btn btn-ghost btn-sm">Cancel</button>
-                    <button v-else type="button" @click="page--" class="btn btn-ghost btn-sm">Back</button>
-                    <button v-if="page < 2" type="button" @click="page++" class="btn btn-primary btn-sm">Continue</button>
+                <!-- Footer -->
+                <div class="dlg-foot">
+                  <span class="foot-hint">step {{ page + 1 }} of 3</span>
+                  <div class="foot-btns">
+                    <button v-if="page === 0" type="button" class="btn btn-ghost" @click="handleClose">Cancel</button>
+                    <button v-else type="button" class="btn btn-ghost" @click="page--">Back</button>
+                    <button v-if="page < 2" type="button" class="btn btn-primary" @click="page++">Continue</button>
                     <button
                       v-else
                       type="submit"
                       :disabled="creating || !formData.client_name || !formData.interface_id"
-                      :style="(creating || !formData.client_name || !formData.interface_id) ? 'opacity:0.5;cursor:not-allowed' : ''"
-                      class="btn btn-primary btn-sm flex items-center gap-2"
+                      :class="['btn', 'btn-primary', (creating || !formData.client_name || !formData.interface_id) ? 'btn-disabled' : '']"
                     >
                       <span v-if="creating" class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
                       {{ creating ? 'Creating...' : 'Create Client' }}
@@ -294,7 +271,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
-import { XMarkIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
+import { XMarkIcon, ChevronDownIcon, UserPlusIcon } from '@heroicons/vue/24/outline'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import { useToast } from '@/composables/useToast'
 import { getOpenVPNInterfaces, createOpenVPNClient } from '@/services/openvpnApi'
@@ -547,10 +524,3 @@ onMounted(() => {
   }
 })
 </script>
-
-<style scoped>
-.tabs2 { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface-2); margin-bottom: 18px; flex-wrap: wrap; }
-.tabs2 button { font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--fg-3); background: transparent; border: 0; border-radius: 9px; padding: 8px 16px; cursor: pointer; transition: .2s; }
-.tabs2 button:hover { color: var(--fg); }
-.tabs2 button.active { color: #04231d; background: var(--teal); }
-</style>
