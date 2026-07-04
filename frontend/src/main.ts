@@ -8,6 +8,9 @@ import router from './router'
 
 // Import styles
 import './styles/main.css'
+// Shared console "expert dialog" design system (.dlg modal kit) — global so it
+// reaches Headless-UI panels rendered at the app root.
+import './assets/dlg-kit.css'
 
 // Register ECharts Wonderland themes globally
 import { registerWonderlandThemes } from './utils/echarts-theme'
