@@ -26,7 +26,7 @@ func TestMBNewMetricsBatcher(t *testing.T) {
 	assert.NotNil(t, b.metricsQueue)
 	assert.NotNil(t, b.shutdownCh)
 	// Buffered queue, large capacity per implementation.
-	assert.Equal(t, 10000, cap(b.metricsQueue))
+	assert.Equal(t, 50000, cap(b.metricsQueue))
 }
 
 // TestMBAddMetricsEmptyIsNoOp asserts an empty slice never enqueues anything.

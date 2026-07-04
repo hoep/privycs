@@ -1,13 +1,20 @@
 package main
 
-// Coverage tests for peer_event_batcher.go (batch T12F).
+// Coverage tests for peer_event_batcher.go flushBatch (batch T12F, rewritten for
+// the multi-row implementation).
 //
-// p2peerevenbatc_p2_test.go already covers NewPeerEventBatcher, AddEvent
-// (both branches), and Stop() without a prior Start(). processBatches is a
-// goroutine loop with an internal ticker/select and is intentionally SKIPPED
-// per the hard rules. flushBatch, however, is a plain method (no goroutine,
-// no select loop) that processBatches merely calls -- it is fully safe to
-// invoke directly with a sqlmock-backed Gateway.dbManager.
+// p2peerevenbatc_p2_test.go covers NewPeerEventBatcher, AddEvent (both branches),
+// and Stop() without a prior Start(). processBatches is a goroutine loop and is
+// intentionally skipped. flushBatch is a plain method safe to invoke directly
+// with a sqlmock-backed Gateway.dbManager.
+//
+// The current flushBatch is MULTI-ROW and ATOMIC:
+//   1. batchResolvePeerIDs runs ONE lookup query on the DB (before Begin); a
+//      lookup error is non-fatal -- every tuple keeps its "unknown_<key>"
+//      fallback and the flush proceeds.
+//   2. one multi-row INSERT into peer_activity_events (ON CONFLICT DO NOTHING)
+//   3. one multi-row UPSERT into peer_connection_state
+//   4. Commit. An error in step 2 OR 3 rolls the whole batch back.
 
 import (
 	"testing"
@@ -16,9 +23,14 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 )
 
-// t12PebGateway builds a *Gateway whose dbManager is backed by a sqlmock
-// *sql.DB, so flushBatch's tx.Begin/Prepare/Exec/Commit calls (and the
-// getPeerIDFromDatabase lookup they trigger) can be scripted.
+const (
+	t12PebLookupRe = `SELECT p\.public_key, i\.interface_name, i\.agent_id, p\.id FROM wireguard_peers`
+	t12PebEventRe  = `INSERT INTO peer_activity_events`
+	t12PebStateRe  = `INSERT INTO peer_connection_state`
+)
+
+// t12PebGateway builds a *Gateway whose dbManager is backed by a sqlmock *sql.DB
+// so flushBatch's lookup query, Begin/Exec/Commit calls can be scripted.
 func t12PebGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 	t.Helper()
 	db, mock, err := sqlmock.New()
@@ -34,158 +46,108 @@ func t12PebGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 	return g, mock
 }
 
+func t12PebBatch() []*PeerActivityEventBatch {
+	now := time.Now()
+	return []*PeerActivityEventBatch{
+		{EventType: "connected", PeerPublicKey: "peer-key-one", PeerEndpoint: "10.0.0.5:51820", AllowedIPs: "10.0.0.5/32", InterfaceName: "wg0", AgentID: "agent-1", Timestamp: now},
+		{EventType: "disconnected", PeerPublicKey: "peer-key-two", InterfaceName: "wg0", AgentID: "agent-1", Timestamp: now.Add(time.Second), DisconnectReason: "timeout"},
+	}
+}
+
+func t12PebEmptyLookupRows() *sqlmock.Rows {
+	return sqlmock.NewRows([]string{"public_key", "interface_name", "agent_id", "id"})
+}
+
 func TestT12F_FlushBatch_EmptyBatchIsNoOp(t *testing.T) {
 	t.Parallel()
-	// gateway is a zero-value Gateway: if flushBatch touched dbManager before
-	// the len(batch)==0 guard, this would panic (nil dbManager dereference).
+	// zero-value Gateway: if flushBatch touched dbManager before the len==0
+	// guard, this would panic (nil dbManager dereference).
 	b := &PeerEventBatcher{gateway: &Gateway{}}
 	b.flushBatch(nil)
 	b.flushBatch([]*PeerActivityEventBatch{})
 }
 
+func TestT12F_FlushBatch_PeerLookupErrorFallsBackAndStillCommits(t *testing.T) {
+	t.Parallel()
+	g, mock := t12PebGateway(t)
+	// Lookup fails -> non-fatal: tuples keep the unknown_ fallback and the flush
+	// proceeds to a full commit.
+	mock.ExpectQuery(t12PebLookupRe).WillReturnError(sqlErrForTest)
+	mock.ExpectBegin()
+	mock.ExpectExec(t12PebEventRe).WillReturnResult(sqlmock.NewResult(1, 2))
+	mock.ExpectExec(t12PebStateRe).WillReturnResult(sqlmock.NewResult(0, 2))
+	mock.ExpectCommit()
+
+	b := &PeerEventBatcher{gateway: g}
+	b.flushBatch(t12PebBatch())
+
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("unmet expectations: %v", err)
+	}
+}
+
 func TestT12F_FlushBatch_BeginTransactionErrorReturnsEarly(t *testing.T) {
 	t.Parallel()
 	g, mock := t12PebGateway(t)
+	mock.ExpectQuery(t12PebLookupRe).WillReturnRows(t12PebEmptyLookupRows())
 	mock.ExpectBegin().WillReturnError(sqlErrForTest)
 
 	b := &PeerEventBatcher{gateway: g}
-	batch := []*PeerActivityEventBatch{
-		{EventType: "connected", PeerPublicKey: "abcdefgh12", InterfaceName: "wg0", AgentID: "agent-1", Timestamp: time.Now()},
-	}
-
-	// Must not panic; must return without attempting any further DB calls.
-	b.flushBatch(batch)
+	b.flushBatch(t12PebBatch()) // must not panic; no Exec/Commit attempted
 
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("unmet expectations: %v", err)
 	}
 }
 
-func TestT12F_FlushBatch_PrepareEventStatementErrorRollsBack(t *testing.T) {
+func TestT12F_FlushBatch_EventInsertErrorRollsBack(t *testing.T) {
 	t.Parallel()
 	g, mock := t12PebGateway(t)
+	mock.ExpectQuery(t12PebLookupRe).WillReturnRows(t12PebEmptyLookupRows())
 	mock.ExpectBegin()
-	mock.ExpectPrepare(`INSERT INTO peer_activity_events`).WillReturnError(sqlErrForTest)
+	mock.ExpectExec(t12PebEventRe).WillReturnError(sqlErrForTest)
 	mock.ExpectRollback()
 
 	b := &PeerEventBatcher{gateway: g}
-	batch := []*PeerActivityEventBatch{
-		{EventType: "connected", PeerPublicKey: "abcdefgh12", InterfaceName: "wg0", AgentID: "agent-1", Timestamp: time.Now()},
-	}
-	b.flushBatch(batch)
+	b.flushBatch(t12PebBatch())
 
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("unmet expectations: %v", err)
 	}
 }
 
-func TestT12F_FlushBatch_PrepareStateStatementErrorRollsBack(t *testing.T) {
+func TestT12F_FlushBatch_StateUpsertErrorRollsBack(t *testing.T) {
 	t.Parallel()
 	g, mock := t12PebGateway(t)
+	// New behavior: a state-upsert error is FATAL (a failed Exec poisons the tx
+	// in Postgres anyway), so the whole batch rolls back.
+	mock.ExpectQuery(t12PebLookupRe).WillReturnRows(t12PebEmptyLookupRows())
 	mock.ExpectBegin()
-	mock.ExpectPrepare(`INSERT INTO peer_activity_events`)
-	mock.ExpectPrepare(`INSERT INTO peer_connection_state`).WillReturnError(sqlErrForTest)
+	mock.ExpectExec(t12PebEventRe).WillReturnResult(sqlmock.NewResult(1, 2))
+	mock.ExpectExec(t12PebStateRe).WillReturnError(sqlErrForTest)
 	mock.ExpectRollback()
 
 	b := &PeerEventBatcher{gateway: g}
-	batch := []*PeerActivityEventBatch{
-		{EventType: "connected", PeerPublicKey: "abcdefgh12", InterfaceName: "wg0", AgentID: "agent-1", Timestamp: time.Now()},
-	}
-	b.flushBatch(batch)
+	b.flushBatch(t12PebBatch())
 
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("unmet expectations: %v", err)
 	}
 }
 
-func TestT12F_FlushBatch_FullSuccessCommitsAndReportsSuccessCount(t *testing.T) {
+func TestT12F_FlushBatch_FullSuccessCommits(t *testing.T) {
 	t.Parallel()
 	g, mock := t12PebGateway(t)
-
+	// Lookup resolves one real peer (peer-key-one) and misses the other.
+	mock.ExpectQuery(t12PebLookupRe).WillReturnRows(
+		t12PebEmptyLookupRows().AddRow("peer-key-one", "wg0", "agent-1", "42"))
 	mock.ExpectBegin()
-	eventStmt := mock.ExpectPrepare(`INSERT INTO peer_activity_events`)
-	stateStmt := mock.ExpectPrepare(`INSERT INTO peer_connection_state`)
-
-	// One event: getPeerIDFromDatabase's lookup query, then the two prepared
-	// statement execs.
-	mock.ExpectQuery(`SELECT p\.id FROM wireguard_peers`).
-		WillReturnError(sqlErrForTest) // not found -> falls back to "unknown_..." id
-	eventStmt.ExpectExec().WillReturnResult(sqlmock.NewResult(1, 1))
-	stateStmt.ExpectExec().WillReturnResult(sqlmock.NewResult(0, 1))
-
+	mock.ExpectExec(t12PebEventRe).WillReturnResult(sqlmock.NewResult(1, 2))
+	mock.ExpectExec(t12PebStateRe).WillReturnResult(sqlmock.NewResult(0, 2))
 	mock.ExpectCommit()
 
 	b := &PeerEventBatcher{gateway: g}
-	now := time.Now()
-	batch := []*PeerActivityEventBatch{
-		{
-			EventType:     "connected",
-			PeerPublicKey: "abcdefgh12",
-			PeerEndpoint:  "10.0.0.5:51820",
-			AllowedIPs:    "10.0.0.5/32",
-			InterfaceName: "wg0",
-			AgentID:       "agent-1",
-			Timestamp:     now,
-		},
-	}
-	b.flushBatch(batch)
-
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("unmet expectations: %v", err)
-	}
-}
-
-func TestT12F_FlushBatch_EventInsertErrorContinuesToNextEventThenCommits(t *testing.T) {
-	t.Parallel()
-	g, mock := t12PebGateway(t)
-
-	mock.ExpectBegin()
-	eventStmt := mock.ExpectPrepare(`INSERT INTO peer_activity_events`)
-	stateStmt := mock.ExpectPrepare(`INSERT INTO peer_connection_state`)
-
-	// Two events: first event's INSERT fails (skipped, state update NOT
-	// attempted for it); second event succeeds fully.
-	mock.ExpectQuery(`SELECT p\.id FROM wireguard_peers`).WillReturnError(sqlErrForTest)
-	eventStmt.ExpectExec().WillReturnError(sqlErrForTest)
-
-	mock.ExpectQuery(`SELECT p\.id FROM wireguard_peers`).WillReturnError(sqlErrForTest)
-	eventStmt.ExpectExec().WillReturnResult(sqlmock.NewResult(1, 1))
-	stateStmt.ExpectExec().WillReturnResult(sqlmock.NewResult(0, 1))
-
-	mock.ExpectCommit()
-
-	b := &PeerEventBatcher{gateway: g}
-	now := time.Now()
-	batch := []*PeerActivityEventBatch{
-		{EventType: "disconnected", PeerPublicKey: "firstpeer1", InterfaceName: "wg0", AgentID: "agent-1", Timestamp: now, DisconnectReason: "timeout"},
-		{EventType: "connected", PeerPublicKey: "secondpeer", InterfaceName: "wg0", AgentID: "agent-1", Timestamp: now.Add(time.Second)},
-	}
-	b.flushBatch(batch)
-
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("unmet expectations: %v", err)
-	}
-}
-
-func TestT12F_FlushBatch_StateUpdateErrorIsNonFatalAndStillCommits(t *testing.T) {
-	t.Parallel()
-	g, mock := t12PebGateway(t)
-
-	mock.ExpectBegin()
-	eventStmt := mock.ExpectPrepare(`INSERT INTO peer_activity_events`)
-	stateStmt := mock.ExpectPrepare(`INSERT INTO peer_connection_state`)
-
-	mock.ExpectQuery(`SELECT p\.id FROM wireguard_peers`).WillReturnError(sqlErrForTest)
-	eventStmt.ExpectExec().WillReturnResult(sqlmock.NewResult(1, 1))
-	stateStmt.ExpectExec().WillReturnError(sqlErrForTest)
-
-	mock.ExpectCommit()
-
-	b := &PeerEventBatcher{gateway: g}
-	batch := []*PeerActivityEventBatch{
-		{EventType: "connected", PeerPublicKey: "abcdefgh12", InterfaceName: "wg0", AgentID: "agent-1", Timestamp: time.Now()},
-	}
-	b.flushBatch(batch)
+	b.flushBatch(t12PebBatch())
 
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("unmet expectations: %v", err)
@@ -195,27 +157,17 @@ func TestT12F_FlushBatch_StateUpdateErrorIsNonFatalAndStillCommits(t *testing.T)
 func TestT12F_FlushBatch_CommitErrorIsHandled(t *testing.T) {
 	t.Parallel()
 	g, mock := t12PebGateway(t)
-
+	mock.ExpectQuery(t12PebLookupRe).WillReturnRows(t12PebEmptyLookupRows())
 	mock.ExpectBegin()
-	eventStmt := mock.ExpectPrepare(`INSERT INTO peer_activity_events`)
-	stateStmt := mock.ExpectPrepare(`INSERT INTO peer_connection_state`)
-
-	mock.ExpectQuery(`SELECT p\.id FROM wireguard_peers`).WillReturnError(sqlErrForTest)
-	eventStmt.ExpectExec().WillReturnResult(sqlmock.NewResult(1, 1))
-	stateStmt.ExpectExec().WillReturnResult(sqlmock.NewResult(0, 1))
-
+	mock.ExpectExec(t12PebEventRe).WillReturnResult(sqlmock.NewResult(1, 2))
+	mock.ExpectExec(t12PebStateRe).WillReturnResult(sqlmock.NewResult(0, 2))
 	mock.ExpectCommit().WillReturnError(sqlErrForTest)
-	// NOTE: no ExpectRollback() here -- database/sql's Tx.Commit marks the
-	// transaction "done" before it even talks to the driver, win or lose, so
-	// the deferred tx.Rollback() in flushBatch returns sql.ErrTxDone locally
-	// and never reaches the mock driver (mirrors the existing
-	// TestAgentConfigAdminMutate_RollbackConfig_CommitError pattern).
+	// No ExpectRollback: database/sql marks the tx done in Commit before talking
+	// to the driver, so the deferred Rollback returns sql.ErrTxDone locally and
+	// never reaches the mock driver.
 
 	b := &PeerEventBatcher{gateway: g}
-	batch := []*PeerActivityEventBatch{
-		{EventType: "connected", PeerPublicKey: "abcdefgh12", InterfaceName: "wg0", AgentID: "agent-1", Timestamp: time.Now()},
-	}
-	b.flushBatch(batch)
+	b.flushBatch(t12PebBatch())
 
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("unmet expectations: %v", err)

@@ -9,7 +9,7 @@ package main
 // upsert all exercise the real query path under a burst.
 //
 // What this pins:
-//   - No data loss under a burst that fits the 5000-event buffer: every event
+//   - No data loss under a burst that fits the queue buffer: every event
 //     enqueued is persisted to peer_activity_events.
 //   - The connection-state upsert collapses repeated events per (peer,iface)
 //     to exactly one peer_connection_state row.
@@ -19,9 +19,11 @@ package main
 // testcontainers CI job and `make test-integration`.
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -44,14 +46,12 @@ func TestLoadPeerEventBatcher_BurstNoLossAndThroughput(t *testing.T) {
 		batchSize     = 50                       // production PeerEventBatcher batch size
 		flushInterval = 500 * time.Millisecond   // production flush interval
 	)
-	// NOTE on burst capacity: the flusher is single-threaded and stalls the queue
-	// during each ~50-event DB transaction, so an *instantaneous* burst at/above
-	// the 5000-event channel buffer drops a few events (AddEvent's non-blocking
-	// send, by design). 4000 stays comfortably under the buffer with >1000 slots
-	// of headroom, so even if the flusher drains nothing during the enqueue burst
-	// every event is retained -- a deterministic no-loss assertion. In production
-	// this margin is never approached: peer events pass a 30s debounce before
-	// reaching the batcher, so the real arrival rate is far below buffer capacity.
+	// 4000 events sit far under the peerEventQueueBuffer channel capacity, so even
+	// if the single-threaded flusher drains nothing during the enqueue burst every
+	// event is retained -- a deterministic no-loss assertion. (Only an
+	// instantaneous burst at/above the buffer would exercise AddEvent's
+	// by-design non-blocking drop; in production peer events pass a 30s debounce
+	// first, so the real arrival rate stays far below buffer capacity.)
 
 	batcher := NewPeerEventBatcher(g, batchSize, flushInterval)
 	batcher.Start()
@@ -73,7 +73,7 @@ func TestLoadPeerEventBatcher_BurstNoLossAndThroughput(t *testing.T) {
 				PeerPublicKey: loadTestPeerKey(peer),
 				PeerEndpoint:  "203.0.113.7:51820",
 				AllowedIPs:    "10.0.0.2/32",
-				InterfaceName: fmt.Sprintf("wg%d", peer%20),                 // fixed per peer -> 500 (peer,iface) pairs
+				InterfaceName: fmt.Sprintf("wg%d", peer%20),                 // fixed per peer -> numPeers (peer,iface) pairs
 				AgentID:       "loadtest-agent",                             // -> server_id (NOT NULL)
 				Timestamp:     base.Add(time.Duration(k) * time.Nanosecond), // unique -> unique event_id
 			})
@@ -111,4 +111,55 @@ func TestLoadPeerEventBatcher_BurstNoLossAndThroughput(t *testing.T) {
 	throughput := float64(totalEvents) / totalDur.Seconds()
 	t.Logf("PeerEventBatcher load: %d events, enqueue %v, total (incl. flush+drain) %v, throughput %.0f events/sec (batch=%d, flush=%v)",
 		totalEvents, enqueueDur, totalDur, throughput, batchSize, flushInterval)
+}
+
+// TestPeerEventBatcher_ResolvesRealPeerID verifies the batched peer-id lookup
+// (batchResolvePeerIDs) resolves a REAL peer to its actual id, not the
+// "unknown_<key>" fallback. The load test above only uses synthetic peers (all
+// fallback), so this guards the correctness of the multi-row refactor for the
+// production path where the peer exists in wireguard_peers.
+func TestPeerEventBatcher_ResolvesRealPeerID(t *testing.T) {
+	g, db := newIntegrationGateway(t)
+	ctx := context.Background()
+
+	const agentID = "agent-real"
+	const ifaceName = "wgreal0"
+	peerKey := loadTestPeerKey(999001)
+
+	var ifaceID int
+	if err := db.QueryRowContext(ctx,
+		`INSERT INTO wireguard_interfaces (agent_id, interface_name, interface_type, public_key)
+		 VALUES ($1, $2, 'server', 'iface-pub-key') RETURNING id`,
+		agentID, ifaceName).Scan(&ifaceID); err != nil {
+		t.Fatalf("seed interface: %v", err)
+	}
+	var wantPeerID int
+	if err := db.QueryRowContext(ctx,
+		`INSERT INTO wireguard_peers (interface_id, public_key, allowed_ips)
+		 VALUES ($1, $2, '10.0.0.2/32') RETURNING id`,
+		ifaceID, peerKey).Scan(&wantPeerID); err != nil {
+		t.Fatalf("seed peer: %v", err)
+	}
+
+	batcher := NewPeerEventBatcher(g, 50, 500*time.Millisecond)
+	batcher.Start()
+	batcher.AddEvent(&PeerActivityEventBatch{
+		EventType:     "connected",
+		PeerPublicKey: peerKey,
+		PeerEndpoint:  "203.0.113.9:51820",
+		AllowedIPs:    "10.0.0.2/32",
+		InterfaceName: ifaceName,
+		AgentID:       agentID,
+		Timestamp:     time.Now().Add(-time.Minute),
+	})
+	batcher.Stop()
+
+	var gotPeerID string
+	if err := db.QueryRowContext(ctx,
+		`SELECT peer_id FROM peer_activity_events WHERE peer_public_key = $1`, peerKey).Scan(&gotPeerID); err != nil {
+		t.Fatalf("read event: %v", err)
+	}
+	if want := strconv.Itoa(wantPeerID); gotPeerID != want {
+		t.Fatalf("peer_id = %q, want real id %q (batched lookup must resolve real peers, not the unknown_ fallback)", gotPeerID, want)
+	}
 }

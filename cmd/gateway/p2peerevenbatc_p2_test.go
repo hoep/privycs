@@ -60,9 +60,9 @@ func TestP2PeerEvenBatcAddEvent_EnqueuesToQueue(t *testing.T) {
 }
 
 func TestP2PeerEvenBatcAddEvent_QueueFullDropsSilently(t *testing.T) {
-	// batchSize is irrelevant to queue capacity (fixed at 5000 internally);
-	// exercise the "queue full" default branch by filling a tiny custom
-	// queue directly rather than allocating 5000 events.
+	// batchSize is irrelevant to queue capacity (fixed at peerEventQueueBuffer
+	// internally); exercise the "queue full" default branch by filling a tiny
+	// custom queue directly rather than allocating the full buffer.
 	b := &PeerEventBatcher{
 		eventQueue: make(chan *PeerActivityEventBatch, 1),
 		shutdownCh: make(chan struct{}),

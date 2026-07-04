@@ -45,7 +45,7 @@ type MetricsBatcher struct {
 func NewMetricsBatcher(gateway *Gateway, batchSize int, flushInterval time.Duration) *MetricsBatcher {
 	return &MetricsBatcher{
 		gateway:       gateway,
-		metricsQueue:  make(chan *MetricsBatch, 10000), // Large buffer for high-load
+		metricsQueue:  make(chan *MetricsBatch, 50000), // Large buffer for high-load bursts (each entry is small; ~ a few MB)
 		batchSize:     batchSize,
 		flushInterval: flushInterval,
 		shutdownCh:    make(chan struct{}),
