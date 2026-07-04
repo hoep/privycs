@@ -214,9 +214,13 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 				agentIP = "127.0.0.1" // Fallback for disconnected agents
 			}
 
+			agentShort := agentID
+			if len(agentShort) > 8 {
+				agentShort = agentShort[:8]
+			}
 			nodes = append(nodes, GeoGraphNode{
 				ID:         "agent-" + agentID,
-				Name:       "Agent " + agentID[:8],
+				Name:       "Agent " + agentShort,
 				Type:       "agent",
 				IP:         agentIP,
 				SymbolSize: 40,
