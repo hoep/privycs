@@ -78,7 +78,7 @@ func (g *Gateway) updateMountStatus(ctx context.Context, status, lastError strin
 func (g *Gateway) mountRemoteStorage(config BackupMountConfig) error {
 	// Ensure mount point directory exists
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	if err := exec.Command("sudo", "mkdir", "-p", config.MountPoint).Run(); err != nil {
+	if err := execCommand("sudo", "mkdir", "-p", config.MountPoint).Run(); err != nil {
 		return fmt.Errorf("failed to create mount point %s: %w", config.MountPoint, err)
 	}
 
@@ -86,7 +86,7 @@ func (g *Gateway) mountRemoteStorage(config BackupMountConfig) error {
 	currentUser, _ := user.Current()
 	if currentUser != nil {
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		_ = exec.Command("sudo", "chown", currentUser.Username+":"+currentUser.Username, config.MountPoint).Run()
+		_ = execCommand("sudo", "chown", currentUser.Username+":"+currentUser.Username, config.MountPoint).Run()
 	}
 
 	var cmd *exec.Cmd
@@ -122,7 +122,7 @@ func (g *Gateway) mountRemoteStorage(config BackupMountConfig) error {
 		}
 		source := fmt.Sprintf("//%s/%s", config.Server, share)
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		cmd = exec.Command("sudo", "mount", "-t", "cifs", source, config.MountPoint, "-o", opts)
+		cmd = execCommand("sudo", "mount", "-t", "cifs", source, config.MountPoint, "-o", opts)
 
 	case "nfs":
 		source := fmt.Sprintf("%s:%s", config.Server, share)
@@ -131,7 +131,7 @@ func (g *Gateway) mountRemoteStorage(config BackupMountConfig) error {
 			args = append(args, "-o", options)
 		}
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		cmd = exec.Command("sudo", args...)
+		cmd = execCommand("sudo", args...)
 
 	case "sftp":
 		if err := g.writeSFTPKey(config.SSHKey); err != nil {
@@ -143,7 +143,7 @@ func (g *Gateway) mountRemoteStorage(config BackupMountConfig) error {
 			opts += "," + options
 		}
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		cmd = exec.Command("sudo", "sshfs", source, config.MountPoint, "-o", opts)
+		cmd = execCommand("sudo", "sshfs", source, config.MountPoint, "-o", opts)
 
 	default:
 		return fmt.Errorf("unsupported mount type: %s", config.Type)
@@ -161,19 +161,19 @@ func (g *Gateway) mountRemoteStorage(config BackupMountConfig) error {
 // unmountRemoteStorage unmounts the backup share
 func (g *Gateway) unmountRemoteStorage(mountPoint string) error {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	_, err := exec.Command("sudo", "umount", mountPoint).CombinedOutput()
+	_, err := execCommand("sudo", "umount", mountPoint).CombinedOutput()
 	if err != nil {
 		// Try lazy unmount as fallback
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		output, err := exec.Command("sudo", "umount", "-l", mountPoint).CombinedOutput()
+		output, err := execCommand("sudo", "umount", "-l", mountPoint).CombinedOutput()
 		if err != nil {
 			return fmt.Errorf("umount failed: %v: %s", err, strings.TrimSpace(string(output)))
 		}
 	}
 
 	// Cleanup credential files
-	_ = exec.Command("sudo", "rm", "-f", cifsCredentialsPath).Run()
-	_ = exec.Command("sudo", "rm", "-f", sftpKeyPath).Run()
+	_ = execCommand("sudo", "rm", "-f", cifsCredentialsPath).Run()
+	_ = execCommand("sudo", "rm", "-f", sftpKeyPath).Run()
 
 	logger.Info("[BackupMount] Unmounted %s", mountPoint)
 	return nil
@@ -185,7 +185,7 @@ func (g *Gateway) writeCIFSCredentials(username, password string) error {
 	content := fmt.Sprintf("username=%s\npassword=%s\n", username, password)
 
 	// Write via tee (path as argument, content via stdin — no shell interpolation)
-	cmd := exec.Command("sudo", "tee", cifsCredentialsPath)
+	cmd := execCommand("sudo", "tee", cifsCredentialsPath)
 	cmd.Stdin = strings.NewReader(content)
 	cmd.Stdout = nil // Discard tee stdout echo
 	if output, err := cmd.CombinedOutput(); err != nil {
@@ -193,7 +193,7 @@ func (g *Gateway) writeCIFSCredentials(username, password string) error {
 	}
 
 	// Set restrictive permissions (only root can read)
-	if output, err := exec.Command("sudo", "chmod", "600", cifsCredentialsPath).CombinedOutput(); err != nil {
+	if output, err := execCommand("sudo", "chmod", "600", cifsCredentialsPath).CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to set credentials permissions: %v: %s", err, string(output))
 	}
 	return nil
@@ -202,7 +202,7 @@ func (g *Gateway) writeCIFSCredentials(username, password string) error {
 // writeSFTPKey writes SSH private key file securely.
 // Uses tee with stdin to avoid key material in process arguments.
 func (g *Gateway) writeSFTPKey(key string) error {
-	cmd := exec.Command("sudo", "tee", sftpKeyPath)
+	cmd := execCommand("sudo", "tee", sftpKeyPath)
 	cmd.Stdin = strings.NewReader(key)
 	cmd.Stdout = nil
 	if output, err := cmd.CombinedOutput(); err != nil {
@@ -210,7 +210,7 @@ func (g *Gateway) writeSFTPKey(key string) error {
 	}
 
 	// Set restrictive permissions
-	if output, err := exec.Command("sudo", "chmod", "600", sftpKeyPath).CombinedOutput(); err != nil {
+	if output, err := execCommand("sudo", "chmod", "600", sftpKeyPath).CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to set key permissions: %v: %s", err, string(output))
 	}
 	return nil
@@ -262,7 +262,7 @@ func (g *Gateway) writeFstabEntry(config BackupMountConfig) error {
 	newContent := strings.Join(filtered, "\n")
 
 	// Write via sudo
-	cmd := exec.Command("sudo", "tee", "/etc/fstab")
+	cmd := execCommand("sudo", "tee", "/etc/fstab")
 	cmd.Stdin = strings.NewReader(newContent)
 	cmd.Stdout = nil
 	if output, err := cmd.CombinedOutput(); err != nil {
@@ -301,7 +301,7 @@ WantedBy=multi-user.target
 `, config.Username, config.Server, config.Share, config.MountPoint, opts)
 
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("sudo", "tee", unitPath)
+	cmd := execCommand("sudo", "tee", unitPath)
 	cmd.Stdin = strings.NewReader(unit)
 	cmd.Stdout = nil
 	if output, err := cmd.CombinedOutput(); err != nil {
@@ -309,9 +309,9 @@ WantedBy=multi-user.target
 	}
 
 	// Enable the unit
-	_ = exec.Command("sudo", "systemctl", "daemon-reload").Run()
+	_ = execCommand("sudo", "systemctl", "daemon-reload").Run()
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	_ = exec.Command("sudo", "systemctl", "enable", unitName).Run()
+	_ = execCommand("sudo", "systemctl", "enable", unitName).Run()
 
 	return nil
 }
@@ -340,7 +340,7 @@ func (g *Gateway) removeFstabEntry(mountPoint string) error {
 	}
 
 	newContent := strings.Join(filtered, "\n")
-	cmd := exec.Command("sudo", "tee", "/etc/fstab")
+	cmd := execCommand("sudo", "tee", "/etc/fstab")
 	cmd.Stdin = strings.NewReader(newContent)
 	cmd.Stdout = nil
 	if output, err := cmd.CombinedOutput(); err != nil {
@@ -352,10 +352,10 @@ func (g *Gateway) removeFstabEntry(mountPoint string) error {
 	unitPath := "/etc/systemd/system/" + unitName
 	if _, err := os.Stat(unitPath); err == nil {
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		_ = exec.Command("sudo", "systemctl", "disable", unitName).Run()
+		_ = execCommand("sudo", "systemctl", "disable", unitName).Run()
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		_ = exec.Command("sudo", "rm", "-f", unitPath).Run()
-		_ = exec.Command("sudo", "systemctl", "daemon-reload").Run()
+		_ = execCommand("sudo", "rm", "-f", unitPath).Run()
+		_ = execCommand("sudo", "systemctl", "daemon-reload").Run()
 	}
 
 	return nil
@@ -364,14 +364,14 @@ func (g *Gateway) removeFstabEntry(mountPoint string) error {
 // checkMountStatus checks if a path is a mountpoint and returns free space
 func (g *Gateway) checkMountStatus(mountPoint string) (mounted bool, freeSpace string, err error) {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	err = exec.Command("mountpoint", "-q", mountPoint).Run()
+	err = execCommand("mountpoint", "-q", mountPoint).Run()
 	if err != nil {
 		return false, "", nil
 	}
 
 	// Get free space via df
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	output, err := exec.Command("df", "-h", "--output=avail", mountPoint).CombinedOutput()
+	output, err := execCommand("df", "-h", "--output=avail", mountPoint).CombinedOutput()
 	if err != nil {
 		return true, "unknown", nil
 	}
@@ -389,11 +389,11 @@ func (g *Gateway) checkMountStatus(mountPoint string) (mounted bool, freeSpace s
 // the path is not a mountpoint or df fails, so callers can treat it as "unknown".
 func (g *Gateway) getMountUsage(mountPoint string) (total, used, avail string, usedPercent int) {
 	// #nosec G204 -- command name is a constant; mountPoint is an internally-derived path, not unsanitized end-user input
-	if err := exec.Command("mountpoint", "-q", mountPoint).Run(); err != nil {
+	if err := execCommand("mountpoint", "-q", mountPoint).Run(); err != nil {
 		return "", "", "", 0
 	}
 	// #nosec G204 -- command name is a constant; mountPoint is an internally-derived path, not unsanitized end-user input
-	output, err := exec.Command("df", "-h", "--output=size,used,avail,pcent", mountPoint).CombinedOutput()
+	output, err := execCommand("df", "-h", "--output=size,used,avail,pcent", mountPoint).CombinedOutput()
 	if err != nil {
 		return "", "", "", 0
 	}

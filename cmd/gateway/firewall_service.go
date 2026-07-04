@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"os/exec"
 	"strings"
 	"time"
 
@@ -80,7 +79,7 @@ func (s *FirewallService) ApplyRulesAtomic(ctx context.Context, userID string, r
 	restoreInput := services.GenerateIPTablesRestoreFormat(userID, rules)
 
 	// Execute iptables-restore with --noflush to preserve existing rules
-	cmd := exec.CommandContext(ctx, "iptables-restore", "--noflush")
+	cmd := execCommandContext(ctx, "iptables-restore", "--noflush")
 	cmd.Stdin = strings.NewReader(restoreInput)
 
 	output, err := cmd.CombinedOutput()
@@ -201,7 +200,7 @@ func (s *FirewallService) TestUserAccess(ctx context.Context, userID string, des
 
 func (s *FirewallService) createChain(chainName string) error {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("iptables", "-N", chainName)
+	cmd := execCommand("iptables", "-N", chainName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		// Chain might already exist
@@ -215,7 +214,7 @@ func (s *FirewallService) createChain(chainName string) error {
 
 func (s *FirewallService) deleteChain(chainName string) error {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("iptables", "-X", chainName)
+	cmd := execCommand("iptables", "-X", chainName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to delete chain %s: %w, output: %s", chainName, err, string(output))
@@ -225,7 +224,7 @@ func (s *FirewallService) deleteChain(chainName string) error {
 
 func (s *FirewallService) flushChain(chainName string) error {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("iptables", "-F", chainName)
+	cmd := execCommand("iptables", "-F", chainName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to flush chain %s: %w, output: %s", chainName, err, string(output))
@@ -235,7 +234,7 @@ func (s *FirewallService) flushChain(chainName string) error {
 
 func (s *FirewallService) addJumpRule(chainName string) error {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("iptables", "-A", "FORWARD", "-j", chainName)
+	cmd := execCommand("iptables", "-A", "FORWARD", "-j", chainName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to add jump rule to %s: %w, output: %s", chainName, err, string(output))
@@ -245,7 +244,7 @@ func (s *FirewallService) addJumpRule(chainName string) error {
 
 func (s *FirewallService) removeJumpRule(chainName string) error {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("iptables", "-D", "FORWARD", "-j", chainName)
+	cmd := execCommand("iptables", "-D", "FORWARD", "-j", chainName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to remove jump rule from %s: %w, output: %s", chainName, err, string(output))
@@ -263,7 +262,7 @@ func (s *FirewallService) addRulesToChain(chainName string, rules []services.Fir
 			return fmt.Errorf("invalid iptables arguments: %w", err)
 		}
 
-		cmd := exec.Command("iptables", args...) // #nosec G204 -- all args validated by security.ValidateArguments above
+		cmd := execCommand("iptables", args...) // #nosec G204 -- all args validated by security.ValidateArguments above
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			return fmt.Errorf("failed to add rule to chain %s: %w, output: %s", chainName, err, string(output))
@@ -297,7 +296,7 @@ func (s *FirewallService) atomicSwapChains(oldChainName, newChainName string) er
 
 func (s *FirewallService) renameChain(oldName, newName string) error {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("iptables", "-E", oldName, newName)
+	cmd := execCommand("iptables", "-E", oldName, newName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to rename chain from %s to %s: %w, output: %s", oldName, newName, err, string(output))

@@ -290,18 +290,18 @@ func updateGatewayPackageDatabase(pm GatewayPackageManager) error {
 
 	switch pm {
 	case GatewayPMAPT:
-		cmd = exec.Command("sudo", "apt-get", "update", "-qq")
+		cmd = execCommand("sudo", "apt-get", "update", "-qq")
 		cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
 	case GatewayPMPacman:
-		cmd = exec.Command("sudo", "pacman", "-Sy", "--noconfirm")
+		cmd = execCommand("sudo", "pacman", "-Sy", "--noconfirm")
 	case GatewayPMDNF:
-		cmd = exec.Command("sudo", "dnf", "makecache", "-y")
+		cmd = execCommand("sudo", "dnf", "makecache", "-y")
 	case GatewayPMYUM:
-		cmd = exec.Command("sudo", "yum", "makecache", "-y")
+		cmd = execCommand("sudo", "yum", "makecache", "-y")
 	case GatewayPMZypper:
-		cmd = exec.Command("sudo", "zypper", "--non-interactive", "refresh")
+		cmd = execCommand("sudo", "zypper", "--non-interactive", "refresh")
 	case GatewayPMAPK:
-		cmd = exec.Command("sudo", "apk", "update")
+		cmd = execCommand("sudo", "apk", "update")
 	default:
 		return fmt.Errorf("unsupported package manager: %s", pm)
 	}
@@ -335,18 +335,18 @@ func getGatewayUpgradeCommand(pm GatewayPackageManager) (*exec.Cmd, error) {
 
 	switch pm {
 	case GatewayPMAPT:
-		cmd = exec.Command("sudo", "apt-get", "upgrade", "-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold")
+		cmd = execCommand("sudo", "apt-get", "upgrade", "-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold")
 		cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
 	case GatewayPMPacman:
-		cmd = exec.Command("sudo", "pacman", "-Syu", "--noconfirm")
+		cmd = execCommand("sudo", "pacman", "-Syu", "--noconfirm")
 	case GatewayPMDNF:
-		cmd = exec.Command("sudo", "dnf", "upgrade", "-y")
+		cmd = execCommand("sudo", "dnf", "upgrade", "-y")
 	case GatewayPMYUM:
-		cmd = exec.Command("sudo", "yum", "update", "-y")
+		cmd = execCommand("sudo", "yum", "update", "-y")
 	case GatewayPMZypper:
-		cmd = exec.Command("sudo", "zypper", "--non-interactive", "update")
+		cmd = execCommand("sudo", "zypper", "--non-interactive", "update")
 	case GatewayPMAPK:
-		cmd = exec.Command("sudo", "apk", "upgrade")
+		cmd = execCommand("sudo", "apk", "upgrade")
 	default:
 		return nil, fmt.Errorf("unsupported package manager: %s", pm)
 	}
@@ -359,7 +359,7 @@ func getGatewayUpgradeCommand(pm GatewayPackageManager) (*exec.Cmd, error) {
 // ============================================================================
 
 func getGatewayAPTPackages() ([]Package, error) {
-	cmd := exec.Command("apt", "list", "--upgradable")
+	cmd := execCommand("apt", "list", "--upgradable")
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to list upgradable packages: %w", err)
@@ -397,7 +397,7 @@ func getGatewayAPTPackages() ([]Package, error) {
 
 func getGatewayPacmanPackages() ([]Package, error) {
 	// pacman -Qu lists packages that can be upgraded
-	cmd := exec.Command("pacman", "-Qu")
+	cmd := execCommand("pacman", "-Qu")
 	output, err := cmd.Output()
 	if err != nil {
 		// Exit code 1 means no updates available
@@ -439,7 +439,7 @@ func getGatewayPacmanPackages() ([]Package, error) {
 
 func getGatewayDNFPackages() ([]Package, error) {
 	// dnf check-update lists packages that can be upgraded
-	cmd := exec.Command("dnf", "check-update", "-q")
+	cmd := execCommand("dnf", "check-update", "-q")
 	output, err := cmd.Output()
 	if err != nil {
 		// Exit code 100 means updates available, 0 means no updates
@@ -483,7 +483,7 @@ func getGatewayDNFPackages() ([]Package, error) {
 
 func getGatewayYUMPackages() ([]Package, error) {
 	// yum check-update lists packages that can be upgraded
-	cmd := exec.Command("yum", "check-update", "-q")
+	cmd := execCommand("yum", "check-update", "-q")
 	output, err := cmd.Output()
 	if err != nil {
 		// Exit code 100 means updates available
@@ -525,7 +525,7 @@ func getGatewayYUMPackages() ([]Package, error) {
 
 func getGatewayZypperPackages() ([]Package, error) {
 	// zypper list-updates shows available updates
-	cmd := exec.Command("zypper", "--non-interactive", "list-updates")
+	cmd := execCommand("zypper", "--non-interactive", "list-updates")
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to list updates: %w", err)
@@ -564,7 +564,7 @@ func getGatewayZypperPackages() ([]Package, error) {
 
 func getGatewayAPKPackages() ([]Package, error) {
 	// apk list -u shows upgradable packages
-	cmd := exec.Command("apk", "list", "-u")
+	cmd := execCommand("apk", "list", "-u")
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to list upgradable packages: %w", err)

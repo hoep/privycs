@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"os/exec"
 	"strconv"
 	"strings"
 
@@ -75,11 +74,11 @@ func (m *PolicyRoutingManager) createRoutingTable(ctx context.Context, tableID i
 
 	// Check if already exists
 	// #nosec G204 -- tableName is constructed from controlled tableID integer
-	checkCmd := exec.CommandContext(ctx, "grep", "-q", tableName, "/etc/iproute2/rt_tables")
+	checkCmd := execCommandContext(ctx, "grep", "-q", tableName, "/etc/iproute2/rt_tables")
 	if err := checkCmd.Run(); err != nil {
 		// Doesn't exist, add it (requires root)
 		// #nosec G204 -- tableID and tableName are controlled values from baseTableID calculation
-		appendCmd := exec.CommandContext(ctx, "sudo", "sh", "-c",
+		appendCmd := execCommandContext(ctx, "sudo", "sh", "-c",
 			fmt.Sprintf("echo '%d %s' >> /etc/iproute2/rt_tables", tableID, tableName))
 		if err := appendCmd.Run(); err != nil {
 			logger.Error("Failed to add routing table name: %v", err)
@@ -98,13 +97,13 @@ func (m *PolicyRoutingManager) addDefaultRouteViaNamespace(ctx context.Context, 
 
 	// Delete existing default route in table (if any) - requires root
 	// #nosec G204 -- tableID is controlled integer from baseTableID calculation
-	delCmd := exec.CommandContext(ctx, "sudo", "ip", "route", "del", "default", "table", strconv.Itoa(tableID))
+	delCmd := execCommandContext(ctx, "sudo", "ip", "route", "del", "default", "table", strconv.Itoa(tableID))
 	_ = delCmd.Run() // Ignore error - route might not exist
 
 	// Add default route via veth in this table (requires root)
 	// Traffic will go through veth0-p{id} (host side) → veth1-p{id} (namespace side) → overlay0 (in namespace)
 	// #nosec G204 -- vethHost and tableID are controlled values from peerID calculation
-	addCmd := exec.CommandContext(ctx, "sudo", "ip", "route", "add", "default", "dev", vethHost, "table", strconv.Itoa(tableID))
+	addCmd := execCommandContext(ctx, "sudo", "ip", "route", "add", "default", "dev", vethHost, "table", strconv.Itoa(tableID))
 	if err := addCmd.Run(); err != nil {
 		return fmt.Errorf("failed to add default route: %w", err)
 	}
@@ -120,7 +119,7 @@ func (m *PolicyRoutingManager) addPolicyRule(ctx context.Context, priority int, 
 
 	// Check if rule already exists (requires root)
 	// #nosec G204 -- standard ip rule command with no dynamic arguments
-	listCmd := exec.CommandContext(ctx, "sudo", "ip", "rule", "list")
+	listCmd := execCommandContext(ctx, "sudo", "ip", "rule", "list")
 	output, err := listCmd.Output()
 	if err != nil {
 		logger.Error("Failed to list ip rules: %v", err)
@@ -135,7 +134,7 @@ func (m *PolicyRoutingManager) addPolicyRule(ctx context.Context, priority int, 
 	// Add rule: from interface → lookup table (requires root)
 	// ip rule add iif wg-server0 table 101 priority 1001
 	// #nosec G204 -- sourceInterface, tableID, and priority are controlled values from function parameters and baseTableID calculation
-	cmd := exec.CommandContext(ctx, "sudo", "ip", "rule", "add",
+	cmd := execCommandContext(ctx, "sudo", "ip", "rule", "add",
 		"iif", sourceInterface,
 		"table", strconv.Itoa(tableID),
 		"priority", strconv.Itoa(priority))
@@ -162,7 +161,7 @@ func (m *PolicyRoutingManager) DeletePeerRouting(ctx context.Context, peerID int
 
 	// Flush routing table (requires root)
 	// #nosec G204 -- tableID is controlled integer from baseTableID calculation
-	flushCmd := exec.CommandContext(ctx, "sudo", "ip", "route", "flush", "table", strconv.Itoa(tableID))
+	flushCmd := execCommandContext(ctx, "sudo", "ip", "route", "flush", "table", strconv.Itoa(tableID))
 	if err := flushCmd.Run(); err != nil {
 		logger.Error("Failed to flush routing table %d: %v", tableID, err)
 	}
@@ -175,7 +174,7 @@ func (m *PolicyRoutingManager) DeletePeerRouting(ctx context.Context, peerID int
 func (m *PolicyRoutingManager) deletePolicyRule(ctx context.Context, priority int) error {
 	// ip rule del priority {priority} (requires root)
 	// #nosec G204 -- priority is controlled integer from basePriority calculation
-	cmd := exec.CommandContext(ctx, "sudo", "ip", "rule", "del", "priority", strconv.Itoa(priority))
+	cmd := execCommandContext(ctx, "sudo", "ip", "rule", "del", "priority", strconv.Itoa(priority))
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to delete policy rule: %w", err)
 	}
@@ -217,7 +216,7 @@ func (m *PolicyRoutingManager) UpdateRoutingPolicyForInterface(
 
 // ListActivePolicyRules lists all active policy routing rules
 func (m *PolicyRoutingManager) ListActivePolicyRules(ctx context.Context) ([]string, error) {
-	cmd := exec.CommandContext(ctx, "sudo", "ip", "rule", "list")
+	cmd := execCommandContext(ctx, "sudo", "ip", "rule", "list")
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to list rules: %w", err)
