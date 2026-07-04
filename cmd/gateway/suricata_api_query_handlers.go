@@ -412,21 +412,15 @@ func (g *Gateway) HandleInstallStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// For WebSocket, extract JWT token from query parameter (WebSocket doesn't support custom headers)
-	tokenString := r.URL.Query().Get("token")
-	if tokenString == "" {
-		g.sendErrorResponse(w, requestID, http.StatusUnauthorized,
-			"UNAUTHORIZED", "Missing authentication token in query parameter", "")
-		return
-	}
-
-	// Validate JWT token manually
-	claims, err := g.ValidateAuthToken(r.Context(), tokenString)
+	// Authenticate the WebSocket handshake via the httpOnly auth-token cookie (the
+	// browser sends it automatically on the same-origin upgrade), falling back to a
+	// ?token= query param for backward compatibility.
+	claims, err := g.validateStreamAuth(r)
 	if err != nil {
-		logger.Error("[Suricata API] Invalid JWT token for WebSocket - SessionID: %s, Error: %v",
+		logger.Error("[Suricata API] WebSocket authentication failed - SessionID: %s, Error: %v",
 			sessionID, err)
 		g.sendErrorResponse(w, requestID, http.StatusUnauthorized,
-			"UNAUTHORIZED", "Invalid authentication token", err.Error())
+			"UNAUTHORIZED", "Invalid or missing authentication", err.Error())
 		return
 	}
 

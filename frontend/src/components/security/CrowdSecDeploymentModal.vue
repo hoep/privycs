@@ -209,10 +209,11 @@ const startDeploy = async () => {
       throw new Error('No session_id returned from deploy API')
     }
 
-    // Connect to WebSocket progress stream
-    const token = localStorage.getItem('auth-token')
+    // Connect to WebSocket progress stream. Auth is the httpOnly auth-token cookie,
+    // sent automatically by the browser on the same-origin handshake; no token in
+    // the URL (avoids leaking the JWT into access logs / browser history).
     const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const wsUrl = `${wsProtocol}//${window.location.host}/api/v1/admin/crowdsec/stream/${sessionId}?token=${encodeURIComponent(token || '')}`
+    const wsUrl = `${wsProtocol}//${window.location.host}/api/v1/admin/crowdsec/stream/${sessionId}`
     const ws = new WebSocket(wsUrl)
 
     ws.onmessage = (event) => {

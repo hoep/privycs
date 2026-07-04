@@ -362,13 +362,14 @@ describe('suricataApi', () => {
       window.localStorage.removeItem('auth-token')
     })
 
-    it('should open a WebSocket whose URL contains the session id and token', () => {
+    it('should open a WebSocket whose URL contains the session id and NO token', () => {
       connectToInstallProgress('session-123')
 
       expect(global.WebSocket).toHaveBeenCalledTimes(1)
       const wsUrl = global.WebSocket.mock.calls[0][0]
       expect(wsUrl).toContain('session-123')
-      expect(wsUrl).toContain('token=jwt-test-token')
+      // Auth is the httpOnly cookie sent on the handshake; the JWT must NOT be in the URL.
+      expect(wsUrl).not.toContain('token=')
       // Either ws: or wss: depending on test env protocol.
       expect(wsUrl).toMatch(/^wss?:\/\//)
     })
@@ -377,11 +378,11 @@ describe('suricataApi', () => {
       expect(() => connectToInstallProgress()).toThrow('Session ID is required')
     })
 
-    it('should throw when no auth token is in localStorage', () => {
+    it('should open the WebSocket even with no localStorage token (cookie-based auth)', () => {
       window.localStorage.removeItem('auth-token')
-      expect(() => connectToInstallProgress('session-123')).toThrow(
-        'Authentication token not found'
-      )
+      expect(() => connectToInstallProgress('session-123')).not.toThrow()
+      expect(global.WebSocket).toHaveBeenCalledTimes(1)
+      expect(global.WebSocket.mock.calls[0][0]).not.toContain('token=')
     })
   })
 })

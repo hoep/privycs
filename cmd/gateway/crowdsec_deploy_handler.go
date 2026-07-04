@@ -162,15 +162,11 @@ func (g *Gateway) handleCrowdSecInstallStream(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// Validate JWT from query parameter (WebSocket can't send custom headers)
-	token := r.URL.Query().Get("token")
-	if token == "" {
-		respondWithError(w, http.StatusUnauthorized, "token required", nil)
-		return
-	}
-
-	if _, err := g.ValidateAuthToken(r.Context(), token); err != nil {
-		respondWithError(w, http.StatusUnauthorized, "invalid token", nil)
+	// Authenticate the WebSocket handshake via the httpOnly auth-token cookie (the
+	// browser sends it automatically on the same-origin upgrade), falling back to a
+	// ?token= query param for backward compatibility.
+	if _, err := g.validateStreamAuth(r); err != nil {
+		respondWithError(w, http.StatusUnauthorized, "authentication required", nil)
 		return
 	}
 

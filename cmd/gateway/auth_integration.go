@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -13,6 +14,24 @@ import (
 	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
+
+// validateStreamAuth authenticates a browser stream handshake (WebSocket or SSE)
+// that cannot carry an Authorization header. It prefers the httpOnly auth-token
+// cookie -- the browser attaches it automatically on same-origin handshakes -- and
+// falls back to a ?token= query param for backward compatibility. Preferring the
+// cookie lets the frontend stop putting the JWT in the URL (which leaks into nginx
+// access logs and browser history). Returns validated claims or an error.
+func (g *Gateway) validateStreamAuth(r *http.Request) (*JWTClaims, error) {
+	if c, err := r.Cookie("auth-token"); err == nil && c.Value != "" {
+		if claims, err := g.ValidateAuthToken(r.Context(), c.Value); err == nil {
+			return claims, nil
+		}
+	}
+	if tok := r.URL.Query().Get("token"); tok != "" {
+		return g.ValidateAuthToken(r.Context(), tok)
+	}
+	return nil, fmt.Errorf("no authentication token (auth-token cookie or token query param)")
+}
 
 // AuthManager manages the authentication system for the gateway
 type AuthManager struct {

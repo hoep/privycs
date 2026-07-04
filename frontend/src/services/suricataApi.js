@@ -306,14 +306,11 @@ export function connectToInstallProgress(sessionId) {
     throw new Error('Session ID is required')
   }
 
-  // Get JWT token from localStorage
-  const token = localStorage.getItem('auth-token')
-  if (!token) {
-    throw new Error('Authentication token not found')
-  }
-
+  // Auth is carried by the httpOnly auth-token cookie, which the browser sends
+  // automatically on the same-origin WebSocket handshake. No token in the URL,
+  // so the JWT is never leaked into access logs or browser history.
   const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const wsUrl = `${wsProtocol}//${window.location.host}${API_BASE}/stream/${sessionId}?token=${encodeURIComponent(token)}`
+  const wsUrl = `${wsProtocol}//${window.location.host}${API_BASE}/stream/${sessionId}`
 
   return new WebSocket(wsUrl)
 }

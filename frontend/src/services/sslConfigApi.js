@@ -309,14 +309,15 @@ class SSLConfigAPI {
   }
 
   /**
-   * Stream deployment logs in real-time
-   * Note: EventSource doesn't support custom headers, so we append token as query param
+   * Stream deployment logs in real-time.
+   * Auth is the httpOnly auth-token cookie: the endpoint is behind RequireAdmin and
+   * EventSource sends the cookie automatically (withCredentials) on the same-origin
+   * request. No token in the URL, so the JWT is not leaked into logs / history.
    */
   streamDeploymentLogs(domain = defaultSSLDomain(), onMessage, onError) {
-    const token = localStorage.getItem('auth-token')
-    const url = buildApiUrl(`${this.basePath}/logs/${domain}/stream${token ? `?token=${token}` : ''}`)
+    const url = buildApiUrl(`${this.basePath}/logs/${domain}/stream`)
 
-    const eventSource = new EventSource(url)
+    const eventSource = new EventSource(url, { withCredentials: true })
 
     eventSource.onmessage = function(event) {
       try {
