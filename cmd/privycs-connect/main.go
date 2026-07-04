@@ -416,6 +416,7 @@ func cmdProxy(args []string) {
 	if connCfg == nil {
 		log.Error("No valid configuration loaded")
 		osExit(1)
+		return // osExit is a test seam (not noreturn like os.Exit); guard the deref below
 	}
 
 	connCfg.Timeout = time.Duration(*timeout) * time.Second

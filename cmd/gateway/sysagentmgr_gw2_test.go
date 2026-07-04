@@ -389,6 +389,9 @@ func TestGw2SysAgentMgrHandleLocalWhitelistConfig_DBError(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestGw2SysAgentMgrWriteLocalWhitelistParser_Success(t *testing.T) {
+	if _, err := os.Stat("/etc/crowdsec/parsers/s02-enrich"); err != nil {
+		t.Skip("no /etc/crowdsec/parsers/s02-enrich on this host; writeLocalWhitelistParser writes there (mv is mocked)")
+	}
 	gw, _ := samgw2Gateway(t)
 	sam := NewSystemAgentManager(gw)
 	samgw2AlwaysOK(t)
@@ -412,6 +415,9 @@ func TestGw2SysAgentMgrWriteLocalWhitelistParser_Success(t *testing.T) {
 }
 
 func TestGw2SysAgentMgrWriteLocalWhitelistParser_MvFails(t *testing.T) {
+	if _, err := os.Stat("/etc/crowdsec/parsers/s02-enrich"); err != nil {
+		t.Skip("no /etc/crowdsec/parsers/s02-enrich on this host; writeLocalWhitelistParser writes there (mv is mocked)")
+	}
 	gw, _ := samgw2Gateway(t)
 	sam := NewSystemAgentManager(gw)
 	samgw2AlwaysFail(t)
