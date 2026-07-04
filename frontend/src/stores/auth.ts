@@ -301,9 +301,11 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function logout(skipApiCall = false) {
     try {
-      // Call logout API only if not skipping and token exists
-      if (!skipApiCall && token.value) {
-        await authService.logout(token.value)
+      // Always call the logout API (unless explicitly skipped) so the server
+      // clears the httpOnly auth-token cookie -- gating this on token.value meant a
+      // post-reload logout (token.value null) silently left the session cookie alive.
+      if (!skipApiCall) {
+        await authService.logout(token.value || undefined)
       }
     } catch (err) {
       console.error('Logout error:', err)

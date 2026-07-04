@@ -25,12 +25,13 @@ class AuthService {
     })
   }
 
-  async logout(token: string): Promise<void> {
+  async logout(token?: string): Promise<void> {
+    // Auth rides the httpOnly auth-token cookie (+ CSRF) via apiRequest, which is
+    // what the server clears on logout. A Bearer header is only added when an
+    // in-session token is available (token.value is null after a hard reload).
     await apiRequest('/api/v1/auth/logout', {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-      },
+      ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
     })
   }
 
