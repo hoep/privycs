@@ -303,12 +303,11 @@ async function saveThemeToServer(themeId, userThemes) {
 
 // Load theme settings from server
 async function loadThemeFromServer() {
-  // Skip the server fetch when there is no session. The user-settings endpoint
-  // requires auth, so calling it on the (logged-out) login page only 401s -- which
-  // previously triggered an auto-logout/reload loop. localStorage still applies.
-  // The JS-readable csrf-token cookie is set alongside the httpOnly auth-token
-  // cookie on login, so its presence is a proxy for "is there a session".
-  if (!document.cookie.includes('csrf-token=')) {
+  // Skip the server fetch on the logged-out login page: the user-settings endpoint
+  // requires auth and would only 401. The csrf-token cookie is NOT a session signal
+  // (set for every visitor), so we gate on the route instead. On authenticated pages
+  // the httpOnly auth-token cookie carries auth via apiRequest.
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/login')) {
     return { themeId: null, userThemes: null }
   }
   try {

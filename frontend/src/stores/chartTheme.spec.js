@@ -283,10 +283,13 @@ describe('chartTheme store', () => {
       expect(store.activeThemeId).toBe('walden')
     })
 
-    it('skips the server call entirely when no auth token is present', async () => {
+    it('skips the server call entirely on the logged-out login page', async () => {
       const store = useChartThemeStore()
       apiRequest.mockClear()
+      const orig = window.location
+      Object.defineProperty(window, 'location', { configurable: true, value: new URL('http://localhost/login') })
       await store.syncFromServer()
+      Object.defineProperty(window, 'location', { configurable: true, value: orig })
       expect(apiRequest).not.toHaveBeenCalled()
     })
 

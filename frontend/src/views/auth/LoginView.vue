@@ -227,13 +227,15 @@ onMounted(async () => {
   // redirect immediately. The HttpOnly auth-token cookie was set by the backend.
   const redirect = route.query.redirect as string
   if (redirect && isSafeRedirect(redirect)) {
-    // Auto-redirect only when a session already exists. Prefer the reactive
-    // authStore state; otherwise fall back to the JS-readable csrf-token
-    // cookie, which the backend sets alongside the HttpOnly auth-token
-    // cookie on login. We never read auth-token directly: it is HttpOnly and
-    // invisible to JavaScript, so document.cookie can only observe csrf-token.
-    const hasToken = authStore.isAuthenticated || document.cookie.includes('csrf-token=')
-    if (hasToken) {
+    // Auto-redirect only when a REAL session exists. Determine that from the
+    // httpOnly auth-token cookie via initAuth() (a /api/v1/auth/me probe) -- NOT
+    // from the csrf-token cookie, which is set for every visitor (including logged
+    // out) and therefore caused a redirect loop after logout: /dashboard -> guard
+    // -> /login?redirect=/dashboard -> here -> /dashboard -> ...
+    if (!authStore.isInitialized) {
+      await authStore.initAuth()
+    }
+    if (authStore.isAuthenticated) {
       window.location.href = redirect
       return
     }
