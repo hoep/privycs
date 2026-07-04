@@ -168,7 +168,7 @@ func TestWebPKIPropServerCertVerifiesAgainstCA(t *testing.T) {
 	}
 	caCert := wpDecodeCert(t, caCertPEM)
 
-	const suffix = "branchsite.vpn"
+	const suffix = "zone-a.vpn"
 	certPEM, keyPEM, expiresAt, err := generateWebServerCert(caCertPEM, caKeyPEM, suffix, 42)
 	if err != nil {
 		t.Fatalf("generateWebServerCert: %v", err)

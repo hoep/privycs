@@ -31,7 +31,7 @@ func wptpTestCA(t *testing.T) *WebCA {
 
 func TestWptpBuildTrustPackageData(t *testing.T) {
 	ca := wptpTestCA(t)
-	suffixes := []string{"branchsite.vpn", "homesite.vpn"}
+	suffixes := []string{"zone-a.vpn", "zone-b.vpn"}
 
 	data := buildTrustPackageData(ca, suffixes)
 
@@ -44,13 +44,13 @@ func TestWptpBuildTrustPackageData(t *testing.T) {
 	if data.Fingerprint != "AA:BB:CC:DD" {
 		t.Errorf("Fingerprint = %q", data.Fingerprint)
 	}
-	if data.SuffixesJoined != "branchsite.vpn homesite.vpn" {
+	if data.SuffixesJoined != "zone-a.vpn zone-b.vpn" {
 		t.Errorf("SuffixesJoined = %q", data.SuffixesJoined)
 	}
-	if data.SuffixesQuoted != `"branchsite.vpn", "homesite.vpn"` {
+	if data.SuffixesQuoted != `"zone-a.vpn", "zone-b.vpn"` {
 		t.Errorf("SuffixesQuoted = %q", data.SuffixesQuoted)
 	}
-	if data.SuffixesSingleQuoted != `'branchsite.vpn', 'homesite.vpn'` {
+	if data.SuffixesSingleQuoted != `'zone-a.vpn', 'zone-b.vpn'` {
 		t.Errorf("SuffixesSingleQuoted = %q", data.SuffixesSingleQuoted)
 	}
 	if len(data.DomainSuffixes) != 2 {
@@ -116,7 +116,7 @@ func TestWptpBuildTrustPackageDataEmptySuffixes(t *testing.T) {
 
 func TestWptpGenerateIOSTrustPackage(t *testing.T) {
 	ca := wptpTestCA(t)
-	out, err := GenerateIOSTrustPackage(ca, []string{"branchsite.vpn"})
+	out, err := GenerateIOSTrustPackage(ca, []string{"zone-a.vpn"})
 	if err != nil {
 		t.Fatalf("GenerateIOSTrustPackage returned error: %v", err)
 	}
@@ -132,14 +132,14 @@ func TestWptpGenerateIOSTrustPackage(t *testing.T) {
 	if !strings.Contains(s, "Privycs Web CA Test") {
 		t.Errorf("expected CA common name in output")
 	}
-	if !strings.Contains(s, "*.branchsite.vpn") {
+	if !strings.Contains(s, "*.zone-a.vpn") {
 		t.Errorf("expected suffix reference in output")
 	}
 }
 
 func TestWptpGenerateWindowsTrustPackageCRLF(t *testing.T) {
 	ca := wptpTestCA(t)
-	out, err := GenerateWindowsTrustPackage(ca, []string{"branchsite.vpn"})
+	out, err := GenerateWindowsTrustPackage(ca, []string{"zone-a.vpn"})
 	if err != nil {
 		t.Fatalf("GenerateWindowsTrustPackage returned error: %v", err)
 	}
@@ -160,14 +160,14 @@ func TestWptpGenerateWindowsTrustPackageCRLF(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(s, "'branchsite.vpn'") {
+	if !strings.Contains(s, "'zone-a.vpn'") {
 		t.Errorf("expected single-quoted suffix for DNS suffix list")
 	}
 }
 
 func TestWptpGenerateLinuxTrustPackage(t *testing.T) {
 	ca := wptpTestCA(t)
-	out, err := GenerateLinuxTrustPackage(ca, []string{"branchsite.vpn", "homesite.vpn"})
+	out, err := GenerateLinuxTrustPackage(ca, []string{"zone-a.vpn", "zone-b.vpn"})
 	if err != nil {
 		t.Fatalf("GenerateLinuxTrustPackage returned error: %v", err)
 	}
@@ -180,7 +180,7 @@ func TestWptpGenerateLinuxTrustPackage(t *testing.T) {
 		t.Errorf("expected CA PEM embedded in Linux script")
 	}
 	// Space-joined suffixes feed the DNS search Domains= line.
-	if !strings.Contains(s, "branchsite.vpn homesite.vpn") {
+	if !strings.Contains(s, "zone-a.vpn zone-b.vpn") {
 		t.Errorf("expected space-joined suffixes in Linux script")
 	}
 }
