@@ -105,7 +105,7 @@ func TestDeriveTwinLocalID_DistinctFromClientIDs(t *testing.T) {
 	localID := deriveTwinLocalID("ipsShield1.vpn1.example.com",
 		"ipsShield1", "ipsShield2", "vpn2.example.com")
 	for _, clientID := range []string{
-		"alice-android-shielded@privycs.com",
+		"test-android-shielded@example.com",
 		"workstation-shielded@privycs.com",
 	} {
 		if localID == clientID {
@@ -283,7 +283,7 @@ func TestCloneIPSecCertUnderCA_VerbatimCopy(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{
 			"certificate_pem", "private_key_encrypted", "certificate_type",
 			"common_name", "fingerprint_sha256", "agent_id",
-		}).AddRow(srcCertPEM, srcKeyPEM, "client", "alice-android-shielded@privycs.com", fp, "src-agent"))
+		}).AddRow(srcCertPEM, srcKeyPEM, "client", "test-android-shielded@example.com", fp, "src-agent"))
 
 	// ipsecAgentIDForCA: resolve owning agent of newCAID -> empty (passthrough).
 	mock.ExpectQuery(`SELECT agent_id FROM ipsec_certificate_authorities WHERE id = \$1`).
@@ -316,8 +316,8 @@ func TestCloneIPSecCertUnderCA_VerbatimCopy(t *testing.T) {
 	if keyPEM != srcKeyPEM {
 		t.Errorf("deploy key not the source key: got %q want %q (verbatim client-cert clone is the documented contract)", keyPEM, srcKeyPEM)
 	}
-	if certType != "client" || cn != "alice-android-shielded@privycs.com" {
-		t.Errorf("type/cn = %q/%q, want client/alice-android-shielded@privycs.com", certType, cn)
+	if certType != "client" || cn != "test-android-shielded@example.com" {
+		t.Errorf("type/cn = %q/%q, want client/test-android-shielded@example.com", certType, cn)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("unmet DB expectations: %v", err)

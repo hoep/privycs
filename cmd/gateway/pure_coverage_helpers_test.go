@@ -68,7 +68,7 @@ func TestDeriveIPSecRemoteIDFromConnectionName(t *testing.T) {
 		localID string
 		want    string
 	}{
-		{"basic with localid", "Alice Laptop Acme", "vpn.example.com", "alice-laptop-acme@vpn.example.com"},
+		{"basic with localid", "Test Laptop Client", "vpn.example.com", "test-laptop-client@vpn.example.com"},
 		{"underscores converted", "host_a_b", "id", "host-a-b@id"},
 		{"trim and lower", "  Foo Bar ", "ID", "foo-bar@ID"},
 		{"empty connection", "", "id", ""},
