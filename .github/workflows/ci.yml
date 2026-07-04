@@ -133,7 +133,18 @@ jobs:
           go-version: '1.25'
           cache: false
       - name: Run integration tests (real PostgreSQL via testcontainers)
-        run: go test -tags=integration -count=1 ./internal/test/containers/...
+        # Scope to the packages that actually carry //go:build integration flow
+        # tests (cmd/gateway critical flows, data-retention, and the harness
+        # self-test). NOT ./internal/... wholesale -- unrelated vpn-service unit
+        # tests fail independently of these flows and would mask the signal.
+        run: go test -tags=integration -covermode=atomic -coverprofile=integration.out -count=1 ./cmd/gateway/ ./internal/dataretention/... ./internal/test/containers/...
+      - name: Report integration coverage (informational, not gated)
+        if: always()
+        run: |
+          if [ -f integration.out ]; then
+            echo "cmd/gateway integration+unit coverage (real PostgreSQL):"
+            go tool cover -func=integration.out | tail -1
+          fi
 
   coverage-floor:
     name: Go Coverage Floor (blocking -- WS4 ratchet)

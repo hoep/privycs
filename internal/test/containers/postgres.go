@@ -158,7 +158,21 @@ func applyMigrations(t *testing.T, db *sql.DB) error {
 		if readErr != nil {
 			return fmt.Errorf("read migration %q: %w", name, readErr)
 		}
-		if _, execErr := db.Exec(stripPsqlMetaCommands(string(sqlBytes))); execErr != nil {
+		// The pg_dump baseline contains
+		//   SELECT pg_catalog.set_config('search_path', '', false);
+		// which pins the connection's search_path to EMPTY for the rest of the
+		// session. Because database/sql pools connections, a later migration may
+		// reuse that connection and inherit the empty search_path. Migrations
+		// that reference tables by UNQUALIFIED name via `ALTER TABLE IF EXISTS
+		// <t>` then fail to resolve <t> and -- crucially -- `IF EXISTS` swallows
+		// the "relation does not exist" as a silent no-op, so the migration
+		// appears to succeed while adding nothing (observed: backup_db_scope
+		// never created -> integration handlers 500). Prepend an explicit
+		// search_path reset to every file's Exec so unqualified names always
+		// resolve to public, matching how migrations run in production. Runs in
+		// the same Exec (one connection), so it is immune to pool reuse.
+		stmt := `SET search_path TO "$user", public;` + "\n" + stripPsqlMetaCommands(string(sqlBytes))
+		if _, execErr := db.Exec(stmt); execErr != nil {
 			return fmt.Errorf("migration %q failed: %w", name, execErr)
 		}
 		t.Logf("applied migration %s", name)
