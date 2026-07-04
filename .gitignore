@@ -159,3 +159,23 @@ desktop/desktop.exe
 scripts/ssl/certbot/logs/
 scripts/ssl/logs/
 scripts/ssl/config/cloudflare.ini
+
+# Repo-root build artifacts & scan outputs (regenerated; never commit) - added 2026-07-04 cleanup
+/gateway
+/agent
+/gateway-new
+/privycs-agent
+/privycs-connect
+/privycs-connect.exe
+go.mod.broken
+gosec-results.json
+gosec-high-medium.json
+govulncheck-results.txt
+npm-audit-results.txt
+ANALYSIS_SUMMARY.txt
+GOD_OBJECTS_DETAILED.csv
+complete.out
+unit_coverage.out
+.start-*.log
+.obsolete/
+root@*

@@ -87,8 +87,6 @@ make privycs-connect-release  # Cross-compile all platforms
 
 ## Security
 
-See [SECURITY.md](SECURITY.md) for the security audit report and [SECURITY-FIXPLAN.md](SECURITY-FIXPLAN.md) for the remediation plan.
-
 - Secrets managed via environment variables (`/etc/privycs/secrets.env`)
 - WebSocket origin validation against configured CORS origins
 - httpOnly cookies for browser authentication with CSRF protection

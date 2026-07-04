@@ -100,7 +100,8 @@ func (g *Gateway) handleAWGRecommended(w http.ResponseWriter, r *http.Request) {
 }
 
 // generateRecommendedAWGConfig produces a fresh recommended parameter
-// set. Numeric ranges follow the AmneziaWG spec (see obsfuscation.md).
+// set. Numeric ranges follow the AmneziaWG spec (see docs.amnezia.org; the
+// obfuscation spec table is archived in the privycs-vpn-private-docs repo).
 // Pure function — no I/O — so callers (handler + tests) can invoke it
 // freely without setup.
 func generateRecommendedAWGConfig() (*entities.AWGObfuscationConfig, error) {

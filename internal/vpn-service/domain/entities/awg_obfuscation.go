@@ -58,7 +58,8 @@ type AWGObfuscationConfig struct {
 
 // Validate checks all fields against the AmneziaWG specification ranges.
 // Returns the first violation as a human-readable error or nil on success.
-// Spec source: docs.amnezia.org and obsfuscation.md table.
+// Spec source: docs.amnezia.org (obfuscation table archived in the
+// privycs-vpn-private-docs repo).
 func (c AWGObfuscationConfig) Validate() error {
 	if c.Jc < 0 || c.Jc > 128 {
 		return fmt.Errorf("Jc out of range [0,128]: %d", c.Jc)
