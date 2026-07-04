@@ -1330,6 +1330,18 @@ server {
         proxy_pass http://127.0.0.1:8090;
     }
 
+    # privycs-connect install + update scripts (proxied to gateway).
+    # Named *-connect.sh so they never collide with the server's own
+    # install.sh / update.sh ops scripts. One regex covers both.
+    location ~ ^/(install|update)-connect\.sh$ {
+        proxy_pass http://127.0.0.1:8090;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     # Gzip
     gzip on;
     gzip_types text/plain text/css application/json application/javascript text/xml application/xml text/markdown;

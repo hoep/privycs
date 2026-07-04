@@ -525,6 +525,45 @@ if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewa
     done
     firewall-cmd --reload >/dev/null 2>&1 || true
 fi
+
+# Ensure nginx routes the privycs-connect install/update scripts to the gateway.
+# Fresh installs get this from install.sh; this keeps EXISTING boxes working after
+# an upgrade -- older configs had only the /install.sh route (now renamed) or none.
+# Idempotent and non-fatal.
+ensure_connect_nginx_route() {
+    local changed=0 site
+    for site in /etc/nginx/sites-available/privycs.conf /etc/nginx/conf.d/privycs.conf /etc/nginx/sites-enabled/privycs.com; do
+        [ -f "$site" ] || continue
+        grep -qE 'location ~ \^/\(install\|update\)-connect' "$site" && continue
+        if grep -qE 'location = /install\.sh' "$site"; then
+            # rename the legacy exact /install.sh block to the regex covering both
+            sed -i 's#location = /install\.sh {#location ~ ^/(install|update)-connect\\.sh$ {#' "$site"
+            changed=1
+        elif grep -qE 'location +/downloads/' "$site"; then
+            # no connect-script route at all: inject one before the /downloads/ block
+            awk '/location +\/downloads\/ \{/ && !ins {
+                    print "    location ~ ^/(install|update)-connect\\.sh$ {";
+                    print "        proxy_pass http://127.0.0.1:8090;";
+                    print "        proxy_http_version 1.1;";
+                    print "        proxy_set_header Host $host;";
+                    print "        proxy_set_header X-Real-IP $remote_addr;";
+                    print "        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;";
+                    print "        proxy_set_header X-Forwarded-Proto $scheme;";
+                    print "    }"; print "";
+                    ins=1
+                 } { print }' "$site" > "$site.tmp" && mv "$site.tmp" "$site"
+            changed=1
+        fi
+    done
+    if [ "$changed" = 1 ] && command -v nginx >/dev/null 2>&1; then
+        if nginx -t >/dev/null 2>&1; then
+            systemctl reload nginx 2>/dev/null || true
+            log_ok "nginx: privycs-connect install/update routes ensured"
+        fi
+    fi
+}
+ensure_connect_nginx_route
+
 log_ok "System maintenance complete"
 
 # --- Start services ---
