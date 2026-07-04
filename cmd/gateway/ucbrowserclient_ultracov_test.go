@@ -47,8 +47,9 @@ func ucBrowserClientPair(t *testing.T) (*BrowserClient, *websocket.Conn) {
 	t.Cleanup(func() { _ = serverConn.Close() })
 
 	bc := &BrowserClient{
-		conn:    serverConn,
-		gateway: &Gateway{},
+		conn:          serverConn,
+		gateway:       &Gateway{},
+		authenticated: true, // broadcasts/status are gated on authentication
 	}
 	return bc, clientConn
 }
@@ -113,6 +114,7 @@ func TestUcBrowserClientHandleMessagePing(t *testing.T) {
 
 func TestUcBrowserClientHandleMessageAuthNoToken(t *testing.T) {
 	bc, client := ucBrowserClientPair(t)
+	bc.authenticated = false // exercise the auth-failure path from an unauthenticated start
 
 	bc.handleBrowserMessage(map[string]interface{}{"type": "auth"})
 
@@ -126,6 +128,7 @@ func TestUcBrowserClientHandleMessageAuthNoToken(t *testing.T) {
 
 func TestUcBrowserClientHandleMessageAuthServiceUnavailable(t *testing.T) {
 	bc, client := ucBrowserClientPair(t)
+	bc.authenticated = false // exercise the auth-failure path from an unauthenticated start
 	// gateway.authManager is nil -> "Authentication service not available" branch.
 
 	bc.handleBrowserMessage(map[string]interface{}{"type": "auth", "token": "some-token"})

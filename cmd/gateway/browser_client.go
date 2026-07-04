@@ -21,8 +21,30 @@ type BrowserClient struct {
 	writeMutex    sync.Mutex // Protects concurrent writes to WebSocket
 }
 
+// authenticateBrowserFromCookie validates the httpOnly auth-token cookie carried
+// on the WebSocket upgrade request. The browser attaches this cookie automatically
+// on the same-origin handshake, so realtime auth no longer depends on a JS-readable
+// token (which would be exposed to XSS). Returns the user's email and true on success.
+func (g *Gateway) authenticateBrowserFromCookie(r *http.Request) (string, bool) {
+	cookie, err := r.Cookie("auth-token")
+	if err != nil || cookie.Value == "" {
+		return "", false
+	}
+	claims, err := g.ValidateAuthToken(r.Context(), cookie.Value)
+	if err != nil || claims == nil {
+		return "", false
+	}
+	return claims.Email, true
+}
+
 // HandleBrowserWebSocket handles WebSocket connections from browsers
 func (g *Gateway) HandleBrowserWebSocket(w http.ResponseWriter, r *http.Request) {
+	// Authenticate at the handshake via the httpOnly auth-token cookie. The browser
+	// sends it automatically on the same-origin upgrade; cross-site origins are already
+	// rejected by the upgrader's checkOrigin. The in-band "auth" message remains a
+	// transitional fallback. Until a client is authenticated, no data is broadcast to it.
+	email, authed := g.authenticateBrowserFromCookie(r)
+
 	conn, err := g.upgrader.Upgrade(w, r, nil)
 	if err != nil {
 
@@ -33,10 +55,16 @@ func (g *Gateway) HandleBrowserWebSocket(w http.ResponseWriter, r *http.Request)
 		_ = conn.Close()
 	}()
 
+	clientID := r.Header.Get("X-Client-Id")
+	if authed {
+		clientID = email
+	}
+
 	client := &BrowserClient{
-		conn:     conn,
-		gateway:  g,
-		clientID: r.Header.Get("X-Client-Id"),
+		conn:          conn,
+		gateway:       g,
+		authenticated: authed,
+		clientID:      clientID,
 	}
 
 	// Register client for broadcasts
@@ -134,6 +162,9 @@ func (c *BrowserClient) handleBrowserMessage(msg map[string]interface{}) {
 						"timestamp":     time.Now(),
 					})
 					logger.Info("Browser client %s authenticated via WebSocket", claims.Email)
+					// Push initial data immediately now that the client is authenticated,
+					// rather than waiting for the next periodic metrics tick.
+					c.sendStatus()
 				} else {
 					c.sendMessage("auth_failed", map[string]interface{}{
 						"authenticated": false,
@@ -177,18 +208,27 @@ func (c *BrowserClient) handleBrowserMessage(msg map[string]interface{}) {
 
 // sendStatus sends current status to browser
 func (c *BrowserClient) sendStatus() {
+	if !c.authenticated {
+		return
+	}
 	status := c.gateway.GetDashboardStats(context.Background())
 	c.sendMessage("status", status)
 }
 
 // sendAgentList sends agent list to browser
 func (c *BrowserClient) sendAgentList() {
+	if !c.authenticated {
+		return
+	}
 	agents := c.gateway.GetConnectedAgents()
 	c.sendMessage("agents", agents)
 }
 
 // sendMetricsUpdate sends latest metrics to browser
 func (c *BrowserClient) sendMetricsUpdate() {
+	if !c.authenticated {
+		return
+	}
 	// Send Gateway's own system metrics (with correct structure to avoid nesting)
 	c.sendGatewaySystemMetrics()
 	c.sendGatewayLatencyMetrics()

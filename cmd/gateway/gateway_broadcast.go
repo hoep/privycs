@@ -51,6 +51,13 @@ func (g *Gateway) BroadcastToFrontendClients(message map[string]interface{}) {
 
 // SendMessage sends a message to the browser client
 func (c *BrowserClient) SendMessage(message map[string]interface{}) {
+	// Do not push broadcast data (metrics, logs, security events) to a client that
+	// has not authenticated via the auth-token cookie or the in-band auth message.
+	// This is the single choke point for every hub broadcast to browser clients.
+	if !c.authenticated {
+		return
+	}
+
 	// Protect against concurrent writes to the same WebSocket connection
 	c.writeMutex.Lock()
 	defer c.writeMutex.Unlock()

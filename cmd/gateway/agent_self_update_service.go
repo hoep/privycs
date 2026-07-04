@@ -750,7 +750,7 @@ func (g *Gateway) broadcastBinaryUpdateStatus(agentID, state string, progress in
 	defer g.browserClientsMutex.RUnlock()
 
 	for client := range g.browserClients {
-		if client != nil && client.conn != nil {
+		if client != nil && client.conn != nil && client.authenticated {
 			client.writeMutex.Lock()
 			err := client.conn.WriteJSON(update)
 			client.writeMutex.Unlock()

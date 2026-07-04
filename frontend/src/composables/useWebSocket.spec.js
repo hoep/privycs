@@ -66,17 +66,18 @@ describe('useWebSocket singleton', () => {
     expect(FakeWebSocket.instances[0].url).toBe('ws://test.local/ws/metrics')
   })
 
-  it('marks connected and sends an auth frame on open when a token exists', () => {
+  it('marks connected on open without sending any auth frame (cookie handshake auth)', () => {
+    // Auth is carried by the httpOnly auth-token cookie on the WS handshake; the
+    // client must NOT read a JS-readable token or send an in-band auth frame.
     localStorage.setItem('auth-token', 'tok-123')
     const ws = useWebSocket()
     ws.connect()
     FakeWebSocket.instances[0].onopen()
     expect(ws.connected.value).toBe(true)
-    const auth = JSON.parse(FakeWebSocket.instances[0].sent[0])
-    expect(auth).toEqual({ type: 'auth', token: 'tok-123' })
+    expect(FakeWebSocket.instances[0].sent).toHaveLength(0)
   })
 
-  it('does not send an auth frame when no token is present', () => {
+  it('sends no auth frame on open when no token is present either', () => {
     const ws = useWebSocket()
     ws.connect()
     FakeWebSocket.instances[0].onopen()
