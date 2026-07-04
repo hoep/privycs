@@ -16,7 +16,7 @@ import (
 )
 
 // HandleConnectInstallScript serves the one-liner install script
-// GET /install.sh (NO AUTH)
+// GET /install-connect.sh (NO AUTH)
 func (g *Gateway) HandleConnectInstallScript(w http.ResponseWriter, r *http.Request) {
 	// Determine the gateway URL from the request
 	scheme := "https"
@@ -30,7 +30,7 @@ func (g *Gateway) HandleConnectInstallScript(w http.ResponseWriter, r *http.Requ
 	script := generateConnectInstallScript(gatewayURL)
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("Content-Disposition", "inline; filename=install.sh")
+	w.Header().Set("Content-Disposition", "inline; filename=install-connect.sh")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(script))
 }
@@ -176,8 +176,8 @@ func generateConnectInstallScript(gatewayURL string) string {
 	return fmt.Sprintf(`#!/bin/sh
 # privycs-connect installer
 # Usage:
-#   sudo curl -fsSL %s/install.sh | bash
-#   sudo curl -fsSL %s/install.sh | bash -s -- <enrollment-token>
+#   sudo curl -fsSL %s/install-connect.sh | bash
+#   sudo curl -fsSL %s/install-connect.sh | bash -s -- <enrollment-token>
 #
 set -e
 

@@ -46,9 +46,14 @@ func (g *Gateway) registerConnectEnrollmentRoutes(router *mux.Router, authMiddle
 	router.HandleFunc("/api/v1/connect/gateways",
 		g.HandleConnectGetGateways).Methods(http.MethodGet, http.MethodOptions)
 
-	// Install script and binary download (NO AUTH - public endpoints)
-	router.HandleFunc("/install.sh",
+	// Install/update scripts and binary download (NO AUTH - public endpoints).
+	// Named *-connect.sh so they never collide with the server's own
+	// install.sh/update.sh ops scripts.
+	router.HandleFunc("/install-connect.sh",
 		g.HandleConnectInstallScript).Methods(http.MethodGet, http.MethodOptions)
+
+	router.HandleFunc("/update-connect.sh",
+		g.HandleConnectUpdateScript).Methods(http.MethodGet, http.MethodOptions)
 
 	router.HandleFunc("/api/v1/connect/download/{os}/{arch}",
 		g.HandleConnectBinaryDownload).Methods(http.MethodGet, http.MethodOptions)

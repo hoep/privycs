@@ -843,10 +843,10 @@
                     <h4 class="text-sm font-semibold text-text mb-2">Option 1: One-liner install + enroll</h4>
                     <p class="text-xs text-text-secondary mb-2">Downloads and installs privycs-connect, then enrolls this device automatically.</p>
                     <div class="relative group">
-                      <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">sudo curl -fsSL {{ gatewayUrl }}/install.sh | bash -s -- {{ setupToken?.token }}</pre>
+                      <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">sudo curl -fsSL {{ gatewayUrl }}/install-connect.sh | bash -s -- {{ setupToken?.token }}</pre>
                       <AppTooltip text="Copy to clipboard">
                       <button
-                        @click="copyToClipboard(`sudo curl -fsSL ${gatewayUrl}/install.sh | bash -s -- ${setupToken?.token}`)"
+                        @click="copyToClipboard(`sudo curl -fsSL ${gatewayUrl}/install-connect.sh | bash -s -- ${setupToken?.token}`)"
                         class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
                        
                       >
@@ -896,10 +896,10 @@
                     <h4 class="text-sm font-semibold text-text mb-2">Option 1: One-liner install + enroll</h4>
                     <p class="text-xs text-text-secondary mb-2">Downloads and installs privycs-connect, then enrolls this device automatically.</p>
                     <div class="relative group">
-                      <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">sudo curl -fsSL {{ gatewayUrl }}/install.sh | bash -s -- {{ setupToken?.token }}</pre>
+                      <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">sudo curl -fsSL {{ gatewayUrl }}/install-connect.sh | bash -s -- {{ setupToken?.token }}</pre>
                       <AppTooltip text="Copy to clipboard">
                       <button
-                        @click="copyToClipboard(`sudo curl -fsSL ${gatewayUrl}/install.sh | bash -s -- ${setupToken?.token}`)"
+                        @click="copyToClipboard(`sudo curl -fsSL ${gatewayUrl}/install-connect.sh | bash -s -- ${setupToken?.token}`)"
                         class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
                        
                       >
@@ -1607,7 +1607,7 @@ const copyEnrollCommand = (token: EnrollmentToken) => {
 }
 
 const copyInstallCommand = (tokenValue: string) => {
-  const cmd = `sudo curl -fsSL ${props.gatewayUrl}/install.sh | bash -s -- ${tokenValue}`
+  const cmd = `sudo curl -fsSL ${props.gatewayUrl}/install-connect.sh | bash -s -- ${tokenValue}`
   navigator.clipboard.writeText(cmd).catch(() => {
     const ta = document.createElement('textarea')
     ta.value = cmd

@@ -14,7 +14,7 @@ Zero-touch VPN client for Privycs networks. Enrolls a device with a single comma
 ### One-liner install + enroll
 
 ```bash
-sudo curl -fsSL https://vpn.example.com/install.sh | bash -s -- <enrollment-token>
+sudo curl -fsSL https://vpn.example.com/install-connect.sh | bash -s -- <enrollment-token>
 ```
 
 This downloads the binary, installs dependencies (wireguard-tools, openresolv), enrolls the device, and sets up the systemd service for auto-start.
