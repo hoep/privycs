@@ -121,6 +121,27 @@ ensure_migrate_cli() {
     return 1
 }
 
+# resolve_db_password prints the database password, preferring the authoritative
+# /etc/privycs/secrets.env (PRIVYCS_DB_PASSWORD) that the gateway itself uses at
+# runtime (config.go applySecretOverrides overrides the JSON), and only falling
+# back to the password embedded in privycs.json. This keeps the migration step's
+# credentials in sync with the running gateway even after a password rotation or
+# a secrets-at-rest change that leaves the JSON password stale/empty. The env
+# file is read by field, never `source`d, to avoid shell pollution/injection.
+resolve_db_password() {
+    local cfg="$1" secrets line pw
+    for secrets in /etc/privycs/secrets.env "$PRIVYCS_HOME/config/secrets.env"; do
+        [ -f "$secrets" ] || continue
+        line=$(grep -E '^[[:space:]]*(export[[:space:]]+)?PRIVYCS_DB_PASSWORD=' "$secrets" | head -1)
+        [ -n "$line" ] || continue
+        pw=${line#*PRIVYCS_DB_PASSWORD=}   # value after '='; tolerant of '=' inside the value
+        pw=${pw%\"}; pw=${pw#\"}            # strip optional surrounding double quotes
+        pw=${pw%\'}; pw=${pw#\'}            # strip optional surrounding single quotes
+        [ -n "$pw" ] && { printf '%s' "$pw"; return 0; }
+    done
+    grep -o '"password":[[:space:]]*"[^"]*"' "$cfg" | head -1 | cut -d'"' -f4
+}
+
 # run_db_migrations applies any post-baseline incremental migrations to the
 # box's existing database via the golang-migrate CLI. It is intentionally
 # defensive: it never runs `down`, never drops, and never aborts the update.
@@ -147,7 +168,7 @@ run_db_migrations() {
     dbp=$(grep -o '"port":[[:space:]]*[0-9]*' "$cfg" | head -1 | grep -o '[0-9]*')
     dbn=$(grep -o '"name":[[:space:]]*"[^"]*"' "$cfg" | head -1 | cut -d'"' -f4)
     dbu=$(grep -o '"username":[[:space:]]*"[^"]*"' "$cfg" | head -1 | cut -d'"' -f4)
-    dbpass=$(grep -o '"password":[[:space:]]*"[^"]*"' "$cfg" | head -1 | cut -d'"' -f4)
+    dbpass=$(resolve_db_password "$cfg")   # secrets.env first, privycs.json fallback
     dbssl=$(grep -o '"ssl_mode":[[:space:]]*"[^"]*"' "$cfg" | head -1 | cut -d'"' -f4)
     [ -n "$dbh" ] || dbh="localhost"
     [ -n "$dbp" ] || dbp="5432"
