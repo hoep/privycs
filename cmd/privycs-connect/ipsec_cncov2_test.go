@@ -124,24 +124,44 @@ func TestCN2IPSecConfigureLinuxWritesToOverrideDir(t *testing.T) {
 	}
 }
 
+// cn2WithFakeSwanctlOnPath prepends a temp dir containing a no-op "swanctl" stub to
+// PATH so IsAvailable() succeeds and Up() reaches upLinux deterministically,
+// regardless of whether a real swanctl is installed. exec is still mocked so no real
+// command runs.
+func cn2WithFakeSwanctlOnPath(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "swanctl"), []byte("#!/bin/sh\nexit 0\n"), 0755); err != nil { //nolint:gosec // test stub
+		t.Fatalf("write fake swanctl: %v", err)
+	}
+	orig := os.Getenv("PATH")
+	t.Cleanup(func() { _ = os.Setenv("PATH", orig) })
+	if err := os.Setenv("PATH", dir+string(os.PathListSeparator)+orig); err != nil {
+		t.Fatalf("set PATH: %v", err)
+	}
+}
+
 func TestCN2IPSecUpDown(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("linux-only up/down branch")
 	}
+	cn2WithFakeSwanctlOnPath(t) // makes IsAvailable() true so Up() -> upLinux runs
 	p := NewIPSecProtocol(NewLogger(false))
 	cn2SwapExecCtx(t, func(ctx context.Context, name string, args ...string) *exec.Cmd {
 		return exec.Command("true")
 	})
 
-	// Up: only reachable when swanctl is available; otherwise it returns the
-	// not-found error before touching execCommandContext.
-	err := p.Up(context.Background())
-	if _, look := exec.LookPath("swanctl"); look == nil {
-		if err != nil {
-			t.Errorf("Up() = %v, want nil (swanctl available + mocked initiate)", err)
-		}
-	} else if err == nil {
-		t.Error("Up() = nil, want not-found error when swanctl absent")
+	// swanctl present + mocked initiate -> upLinux success path.
+	if err := p.Up(context.Background()); err != nil {
+		t.Errorf("Up() = %v, want nil (swanctl available + mocked initiate)", err)
+	}
+
+	// upLinux failure branch: mocked command fails.
+	cn2SwapExecCtx(t, func(ctx context.Context, name string, args ...string) *exec.Cmd {
+		return exec.Command("false")
+	})
+	if err := p.Up(context.Background()); err == nil {
+		t.Error("Up() = nil, want error when swanctl initiate fails")
 	}
 
 	// Down: mocked terminate -> no error.

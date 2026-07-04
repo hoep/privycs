@@ -19,7 +19,7 @@
     "github.com/hoep/privycs/cmd/gateway": 54.0,
     "github.com/hoep/privycs/cmd/gateway/workers": 46.0,
     "github.com/hoep/privycs/cmd/hashgen": 0.0,
-    "github.com/hoep/privycs/cmd/privycs-connect": 44.0,
+    "github.com/hoep/privycs/cmd/privycs-connect": 47.0,
     "github.com/hoep/privycs/cmd/test_geo": 0.0,
     "github.com/hoep/privycs/internal/dataretention/application/services": 90.7,
     "github.com/hoep/privycs/internal/dataretention/application/usecases": 75.0,

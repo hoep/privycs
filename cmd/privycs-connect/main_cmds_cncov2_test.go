@@ -77,7 +77,7 @@ func cn2CaptureStdout(t *testing.T, fn func()) string {
 // traversal fields set, hitting the "Connection: Active" and "NAT Traversal"
 // print blocks. cmdStatus never calls os.Exit, so it is always safe to
 // invoke directly.
-func CN2MainTestCmdStatus_EnrolledActiveConnection(t *testing.T) {
+func TestCN2MainCmdStatus_EnrolledActiveConnection(t *testing.T) {
 	restore := cn2BackupStateFiles(t)
 	t.Cleanup(restore)
 
@@ -140,7 +140,7 @@ func CN2MainTestCmdStatus_EnrolledActiveConnection(t *testing.T) {
 // enrollment state exists but the enrolled config file does not (LoadEnrolledConfig
 // fails, cfg stays nil) and the mocked "wg show" fails, hitting the
 // "Connection: Inactive" branch and skipping the config/NAT print blocks.
-func CN2MainTestCmdStatus_EnrolledNoConfigInactive(t *testing.T) {
+func TestCN2MainCmdStatus_EnrolledNoConfigInactive(t *testing.T) {
 	restore := cn2BackupStateFiles(t)
 	t.Cleanup(restore)
 
@@ -181,7 +181,7 @@ func CN2MainTestCmdStatus_EnrolledNoConfigInactive(t *testing.T) {
 // CN2MainTestCmdStatus_CorruptState exercises the "Error reading state"
 // branch of cmdStatus, hit when connect.json exists (so HasEnrollment is
 // true) but contains invalid JSON.
-func CN2MainTestCmdStatus_CorruptState(t *testing.T) {
+func TestCN2MainCmdStatus_CorruptState(t *testing.T) {
 	restore := cn2BackupStateFiles(t)
 	t.Cleanup(restore)
 
@@ -201,7 +201,7 @@ func CN2MainTestCmdStatus_CorruptState(t *testing.T) {
 // by the caller so this is safe regardless of root privileges) and then
 // ClearState, which unconditionally returns nil -- so this whole path never
 // reaches the os.Exit(1) guard, making it safe to call directly in-process.
-func CN2MainTestCmdUnenroll_EnrolledClearsState(t *testing.T) {
+func TestCN2MainCmdUnenroll_EnrolledClearsState(t *testing.T) {
 	restore := cn2BackupStateFiles(t)
 	t.Cleanup(restore)
 
@@ -241,7 +241,7 @@ func CN2MainTestCmdUnenroll_EnrolledClearsState(t *testing.T) {
 // process every other branch of cmdDown calls os.Exit(1), which would kill
 // the whole test binary, so this test skips itself when not running as root
 // rather than exercising those guard branches.
-func CN2MainTestCmdDown_EnrolledSuccess(t *testing.T) {
+func TestCN2MainCmdDown_EnrolledSuccess(t *testing.T) {
 	if !isRoot() {
 		t.Skip("cmdDown only avoids os.Exit(1) when WireGuardDown passes its isRoot() gate; skipping under non-root test process")
 	}
