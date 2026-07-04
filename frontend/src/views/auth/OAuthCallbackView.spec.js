@@ -108,9 +108,10 @@ describe('OAuthCallbackView', () => {
     // The JWT is NOT written to localStorage; the httpOnly cookie carries auth
     // and loadUserFromToken() hydrates the user from /api/v1/auth/me.
     expect(loadSpy).toHaveBeenCalledTimes(1)
+    // Nothing auth-related is written to localStorage anymore -- auth lives
+    // entirely in the httpOnly cookie (auth-token) set by the backend callback.
     expect(localStorage.getItem('auth-token')).toBeNull()
-    // auth-method is a non-credential UI hint and is still written.
-    expect(localStorage.getItem('auth-method')).toBe('oauth')
+    expect(localStorage.getItem('auth-method')).toBeNull()
     expect(wrapper.vm.success).toBe(true)
     expect(wrapper.vm.isLoading).toBe(false)
   })

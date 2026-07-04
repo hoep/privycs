@@ -104,7 +104,6 @@ onMounted(async () => {
 
     // Get token from URL parameters (Backend should pass this as query param)
     const token = route.query.token as string
-    const authMethod = route.query.auth_method as string || 'oauth'
     const errorParam = route.query.error as string
 
     // Also check URL hash for token (some OAuth implementations use hash)
@@ -115,14 +114,9 @@ onMounted(async () => {
     if (errorParam) {
       // Check for pending approval status
       if (errorParam === 'pending_approval') {
-        // Clear any existing auth tokens/cookies to prevent auto-login
-        // DO NOT call authStore.logout() as it redirects to /login
-        localStorage.removeItem('auth-token')
-        localStorage.removeItem('auth-method')
-        localStorage.removeItem('refresh-token')
-        localStorage.removeItem('user')
-
-        // Clear auth store state directly without redirect
+        // Clear auth store state directly without redirect to prevent
+        // auto-login. No client-side token store to clear (auth is httpOnly-
+        // cookie based). DO NOT call authStore.logout() -- it redirects to /login.
         authStore.user = null
         authStore.token = null
         authStore.refreshToken = null
@@ -141,8 +135,7 @@ onMounted(async () => {
 
     // The backend OAuth callback (oauth_api.go) has already set the httpOnly
     // auth-token cookie; hydrate the user from it via /api/v1/auth/me. The JWT is
-    // never written to localStorage. auth-method is a non-credential UI hint.
-    localStorage.setItem('auth-method', authMethod)
+    // never written to localStorage.
 
     // Load user profile from the auth-token cookie.
     await authStore.loadUserFromToken()

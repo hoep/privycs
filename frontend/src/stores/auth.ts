@@ -321,12 +321,8 @@ export const useAuthStore = defineStore('auth', () => {
       token.value = null
       refreshToken.value = null
 
-      // Clear localStorage
-      localStorage.removeItem('auth-token')
-      localStorage.removeItem('refresh-token')
-      localStorage.removeItem('user')
-
       // Force page refresh to ensure clean state for WebAuthn
+      // (auth lives in httpOnly cookies cleared by the server /logout)
       window.location.href = '/login'
     }
   }
@@ -344,12 +340,8 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = null
     refreshToken.value = null
 
-    // Clear localStorage
-    localStorage.removeItem('auth-token')
-    localStorage.removeItem('refresh-token')
-    localStorage.removeItem('user')
-
     // Force page refresh to ensure clean state for WebAuthn
+    // (auth lives in httpOnly cookies invalidated server-side on rotation)
     window.location.href = '/login'
   }
 

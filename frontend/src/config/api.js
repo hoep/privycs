@@ -267,15 +267,11 @@ export const apiRequest = async (url, options = {}) => {
 
         // If we're already on the login page, a redirect/reload here would create
         // an INFINITE reload loop whenever an unauthenticated boot request (e.g. a
-        // theme/user-settings fetch fired on module load) returns 401. Clear any
-        // stale token and stop -- never redirect while already on /login.
+        // theme/user-settings fetch fired on module load) returns 401. Just stop --
+        // never redirect while already on /login. (Auth lives in httpOnly cookies;
+        // there is no client-side token to clear.)
         const currentPath = typeof window !== 'undefined' ? window.location.pathname : ''
         if (currentPath.startsWith('/login')) {
-          try {
-            localStorage.removeItem('auth-token')
-            localStorage.removeItem('refresh-token')
-            localStorage.removeItem('user')
-          } catch (_) { /* ignore */ }
           return
         }
 
@@ -286,10 +282,7 @@ export const apiRequest = async (url, options = {}) => {
           authStore.silentLogout()
         } catch (importError) {
           console.error('Failed to import auth store for logout:', importError)
-          // Fallback: clear local storage and redirect manually
-          localStorage.removeItem('auth-token')
-          localStorage.removeItem('refresh-token')
-          localStorage.removeItem('user')
+          // Fallback: redirect manually (auth is cookie-based; nothing to clear client-side)
           window.location.href = '/login'
         }
 

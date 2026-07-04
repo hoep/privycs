@@ -43,10 +43,7 @@ export function useAvatar() {
       if (data.success) {
         // Update auth store with new avatar
         if (authStore.user) {
-          authStore.user.avatar = base64
-          // Update localStorage as well
-          localStorage.setItem('user', JSON.stringify(authStore.user))
-        }
+          authStore.user.avatar = base64        }
 
         showToast('Avatar updated', 'Your profile picture has been updated successfully', 'success')
         return base64
@@ -72,10 +69,7 @@ export function useAvatar() {
       if (data.success) {
         // Update auth store
         if (authStore.user) {
-          authStore.user.avatar = null
-          // Update localStorage as well
-          localStorage.setItem('user', JSON.stringify(authStore.user))
-        }
+          authStore.user.avatar = null        }
         showToast('Avatar removed', 'Your profile picture has been removed', 'success')
         return true
       }
