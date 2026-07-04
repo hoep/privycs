@@ -29,7 +29,7 @@ func main() {
 
 	if len(args) < 1 {
 		printUsage()
-		os.Exit(1)
+		osExit(1)
 	}
 
 	command := args[0]
@@ -38,10 +38,10 @@ func main() {
 	switch command {
 	case "-version", "--version", "version":
 		version.PrintVersion("Connect")
-		os.Exit(0)
+		osExit(0)
 	case "-help", "--help", "help":
 		printUsage()
-		os.Exit(0)
+		osExit(0)
 	}
 
 	cmdArgs := args[1:]
@@ -71,7 +71,7 @@ func main() {
 	default:
 		fmt.Fprintf(os.Stderr, "Unknown command: %s\n\n", command)
 		printUsage()
-		os.Exit(1)
+		osExit(1)
 	}
 }
 
@@ -116,7 +116,7 @@ func cmdEnroll(args []string) {
 	if len(remaining) < 2 {
 		fmt.Fprintf(os.Stderr, "Usage: sudo privycs-connect enroll <gateway-url> <token>\n")
 		fmt.Fprintf(os.Stderr, "\nExample: sudo privycs-connect enroll https://vpn.example.com a1b2c3d4e5f6...\n")
-		os.Exit(1)
+		osExit(1)
 	}
 
 	gatewayURL := remaining[0]
@@ -132,12 +132,12 @@ func cmdEnroll(args []string) {
 
 	if HasEnrollment() {
 		log.Warning("Device is already enrolled. Use 'privycs-connect unenroll' first to re-enroll.")
-		os.Exit(1)
+		osExit(1)
 	}
 
 	if err := RunEnroll(gatewayURL, token, log); err != nil {
 		log.Error("Enrollment failed: %v", err)
-		os.Exit(1)
+		osExit(1)
 	}
 }
 
@@ -152,19 +152,19 @@ func cmdUp(args []string) {
 
 	if !HasEnrollment() {
 		log.Error("Not enrolled. Run 'privycs-connect enroll <gateway-url> <token>' first.")
-		os.Exit(1)
+		osExit(1)
 	}
 
 	state, err := LoadState()
 	if err != nil {
 		log.Error("Failed to load state: %v", err)
-		os.Exit(1)
+		osExit(1)
 	}
 
 	cfg, err := LoadEnrolledConfig()
 	if err != nil {
 		log.Error("Failed to load config: %v", err)
-		os.Exit(1)
+		osExit(1)
 	}
 
 	confPath := statePath("privycs0.conf")
@@ -190,7 +190,7 @@ func cmdUp(args []string) {
 	if err := WireGuardUp(confPath, state.InterfName, log); err != nil {
 		log.Error("Failed to bring up WireGuard: %v", err)
 		log.Info("Tip: Run with sudo/administrator privileges, or use 'privycs-connect up --proxy' for userspace mode")
-		os.Exit(1)
+		osExit(1)
 	}
 
 	// Update last connect time
@@ -214,20 +214,20 @@ func cmdDown(args []string) {
 
 	if !HasEnrollment() {
 		log.Error("Not enrolled.")
-		os.Exit(1)
+		osExit(1)
 	}
 
 	state, err := LoadState()
 	if err != nil {
 		log.Error("Failed to load state: %v", err)
-		os.Exit(1)
+		osExit(1)
 	}
 
 	confPath := statePath("privycs0.conf")
 
 	if err := WireGuardDown(confPath, state.InterfName, log); err != nil {
 		log.Error("Failed to bring down WireGuard: %v", err)
-		os.Exit(1)
+		osExit(1)
 	}
 
 	log.Info("Disconnected")
@@ -320,7 +320,7 @@ func cmdUnenroll(args []string) {
 
 	if err := ClearState(); err != nil {
 		log.Error("Failed to clear state: %v", err)
-		os.Exit(1)
+		osExit(1)
 	}
 
 	log.Info("Enrollment removed. Device is no longer configured.")
@@ -330,7 +330,7 @@ func cmdUnenroll(args []string) {
 func cmdService(args []string) {
 	if len(args) < 1 {
 		fmt.Fprintf(os.Stderr, "Usage: sudo privycs-connect service <install|uninstall|enable|disable|start|stop|status>\n")
-		os.Exit(1)
+		osExit(1)
 	}
 
 	action := args[0]
@@ -356,12 +356,12 @@ func cmdService(args []string) {
 	default:
 		fmt.Fprintf(os.Stderr, "Unknown service action: %s\n", action)
 		fmt.Fprintf(os.Stderr, "Available: install, uninstall, enable, disable, start, stop, status\n")
-		os.Exit(1)
+		osExit(1)
 	}
 
 	if err != nil {
 		log.Error("%v", err)
-		os.Exit(1)
+		osExit(1)
 	}
 }
 
@@ -380,7 +380,7 @@ func cmdProxy(args []string) {
 	if *configFile == "" && (*gatewayURL == "" || *peerID == "") {
 		fmt.Fprintf(os.Stderr, "Usage: privycs-connect proxy -config peer.conf\n")
 		fmt.Fprintf(os.Stderr, "   or: privycs-connect proxy -gateway <url> -token <token> -peer <id>\n")
-		os.Exit(1)
+		osExit(1)
 	}
 
 	log := NewLogger(*verbose)
@@ -393,7 +393,7 @@ func cmdProxy(args []string) {
 		connCfg, err = LoadFromConfFile(*configFile)
 		if err != nil {
 			log.Error("Failed to load config file: %v", err)
-			os.Exit(1)
+			osExit(1)
 		}
 	}
 
@@ -403,7 +403,7 @@ func cmdProxy(args []string) {
 		case err != nil:
 			log.Error("Failed to fetch config from API: %v", err)
 			if connCfg == nil {
-				os.Exit(1)
+				osExit(1)
 			}
 			log.Warning("Continuing with local config only")
 		case connCfg == nil:
@@ -415,7 +415,7 @@ func cmdProxy(args []string) {
 
 	if connCfg == nil {
 		log.Error("No valid configuration loaded")
-		os.Exit(1)
+		osExit(1)
 	}
 
 	connCfg.Timeout = time.Duration(*timeout) * time.Second
@@ -446,13 +446,13 @@ func runWithProxy(cfg *EnrolledConfig, state *ConnectState, log *Logger) {
 	proxyConfPath := statePath("privycs0-proxy.conf")
 	if err := WriteWireGuardConf(&proxyCfg, proxyConfPath); err != nil {
 		log.Error("Failed to write proxy config: %v", err)
-		os.Exit(1)
+		osExit(1)
 	}
 
 	// Bring up WireGuard pointing to local proxy
 	if err := WireGuardUp(proxyConfPath, state.InterfName, log); err != nil {
 		log.Error("Failed to bring up WireGuard: %v", err)
-		os.Exit(1)
+		osExit(1)
 	}
 
 	state.LastConnect = time.Now()
@@ -489,7 +489,7 @@ func runProxyMode(connCfg *ConnectionConfig, localPort int, log *Logger) {
 	if err := proxy.Run(ctx); err != nil && ctx.Err() == nil {
 		log.Error("Proxy failed: %v", err)
 		cancel()
-		os.Exit(1)
+		osExit(1)
 	}
 
 	cancel()

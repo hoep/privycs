@@ -21,13 +21,13 @@ import (
 func cmdUpdate(args []string) {
 	if os.Geteuid() != 0 {
 		fmt.Fprintf(os.Stderr, "Error: 'update' requires root privileges. Use sudo.\n")
-		os.Exit(1)
+		osExit(1)
 	}
 
 	state, err := LoadState()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: Not enrolled. Run 'privycs-connect enroll' first.\n")
-		os.Exit(1)
+		osExit(1)
 	}
 
 	gatewayURL := strings.TrimSuffix(state.GatewayURL, "/")
@@ -46,7 +46,7 @@ func cmdUpdate(args []string) {
 	resp, err := httpGet(checkURL)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: Failed to check for updates: %v\n", err)
-		os.Exit(1)
+		osExit(1)
 	}
 	// resp.Body is closed explicitly on every path below instead of via defer,
 	// because the error paths call os.Exit (which would skip a deferred Close).
@@ -55,7 +55,7 @@ func cmdUpdate(args []string) {
 		body, _ := io.ReadAll(resp.Body)
 		fmt.Fprintf(os.Stderr, "Error: Version check failed (HTTP %d): %s\n", resp.StatusCode, strings.TrimSpace(string(body)))
 		_ = resp.Body.Close()
-		os.Exit(1)
+		osExit(1)
 	}
 
 	var versionInfo struct {
@@ -70,7 +70,7 @@ func cmdUpdate(args []string) {
 	if err := json.NewDecoder(resp.Body).Decode(&versionInfo); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: Failed to parse version response: %v\n", err)
 		_ = resp.Body.Close()
-		os.Exit(1)
+		osExit(1)
 	}
 	_ = resp.Body.Close()
 
@@ -94,7 +94,7 @@ func cmdUpdate(args []string) {
 	resp2, err := httpGet(downloadURL)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: Failed to download update: %v\n", err)
-		os.Exit(1)
+		osExit(1)
 	}
 	// resp2.Body is closed explicitly on every path below instead of via defer,
 	// because the error paths call os.Exit (which would skip a deferred Close).
@@ -102,7 +102,7 @@ func cmdUpdate(args []string) {
 	if resp2.StatusCode != 200 {
 		fmt.Fprintf(os.Stderr, "Error: Download failed with status %d\n", resp2.StatusCode)
 		_ = resp2.Body.Close()
-		os.Exit(1)
+		osExit(1)
 	}
 
 	// Write to temp file next to current binary
@@ -110,7 +110,7 @@ func cmdUpdate(args []string) {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: Cannot determine executable path: %v\n", err)
 		_ = resp2.Body.Close()
-		os.Exit(1)
+		osExit(1)
 	}
 
 	tmpPath := execPath + ".update"
@@ -119,7 +119,7 @@ func cmdUpdate(args []string) {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: Cannot create temp file: %v\n", err)
 		_ = resp2.Body.Close()
-		os.Exit(1)
+		osExit(1)
 	}
 
 	// Download with checksum verification
@@ -132,7 +132,7 @@ func cmdUpdate(args []string) {
 	if err != nil {
 		_ = os.Remove(tmpPath)
 		fmt.Fprintf(os.Stderr, "Error: Download interrupted: %v\n", err)
-		os.Exit(1)
+		osExit(1)
 	}
 
 	fmt.Printf("  Downloaded: %d bytes\n", written)
@@ -143,12 +143,12 @@ func cmdUpdate(args []string) {
 	if versionInfo.Checksum == "" {
 		_ = os.Remove(tmpPath)
 		fmt.Fprintf(os.Stderr, "Error: Server did not provide a checksum — refusing to install unverified binary\n")
-		os.Exit(1)
+		osExit(1)
 	}
 	if versionInfo.Checksum != downloadChecksum {
 		_ = os.Remove(tmpPath)
 		fmt.Fprintf(os.Stderr, "Error: Checksum mismatch!\n  Expected: %s\n  Got:      %s\n", versionInfo.Checksum, downloadChecksum)
-		os.Exit(1)
+		osExit(1)
 	}
 	fmt.Println("  Checksum: verified")
 
@@ -159,14 +159,14 @@ func cmdUpdate(args []string) {
 	if err := os.Rename(execPath, backupPath); err != nil {
 		_ = os.Remove(tmpPath)
 		fmt.Fprintf(os.Stderr, "Error: Cannot backup current binary: %v\n", err)
-		os.Exit(1)
+		osExit(1)
 	}
 
 	if err := os.Rename(tmpPath, execPath); err != nil {
 		// Rollback
 		_ = os.Rename(backupPath, execPath)
 		fmt.Fprintf(os.Stderr, "Error: Cannot install new binary: %v\n", err)
-		os.Exit(1)
+		osExit(1)
 	}
 
 	// Cleanup backup

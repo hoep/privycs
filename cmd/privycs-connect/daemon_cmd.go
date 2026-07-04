@@ -19,12 +19,12 @@ func cmdDaemonStart(args []string) {
 
 	if !isRoot() {
 		log.Error("Daemon must run as root (use sudo)")
-		os.Exit(1)
+		osExit(1)
 	}
 
 	if err := RunDaemon(log); err != nil {
 		log.Error("Daemon failed: %v", err)
-		os.Exit(1)
+		osExit(1)
 	}
 }
 
@@ -38,7 +38,7 @@ func cmdDaemonService(args []string) {
 		fmt.Fprintf(os.Stderr, "  start     Start the daemon service\n")
 		fmt.Fprintf(os.Stderr, "  stop      Stop the daemon service\n")
 		fmt.Fprintf(os.Stderr, "  status    Check if daemon service is running\n")
-		os.Exit(1)
+		osExit(1)
 	}
 
 	log := NewLogger(false)
@@ -67,12 +67,12 @@ func cmdDaemonService(args []string) {
 		return
 	default:
 		fmt.Fprintf(os.Stderr, "Unknown action: %s\n", action)
-		os.Exit(1)
+		osExit(1)
 	}
 
 	if err != nil {
 		log.Error("%v", err)
-		os.Exit(1)
+		osExit(1)
 	}
 }
 
@@ -87,7 +87,7 @@ func cmdIPC(args []string) {
 		fmt.Fprintf(os.Stderr, "  privycs-connect ipc connect '{\"protocol\":\"wireguard\"}'\n")
 		fmt.Fprintf(os.Stderr, "  privycs-connect ipc set_protocol '{\"protocol\":\"openvpn\"}'\n")
 		fmt.Fprintf(os.Stderr, "  privycs-connect ipc enroll '{\"gateway_url\":\"https://vpn.example.com\",\"token\":\"abc123\"}'\n")
-		os.Exit(1)
+		osExit(1)
 	}
 
 	command := args[0]
@@ -106,7 +106,7 @@ func cmdIPC(args []string) {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to connect to daemon: %v\n", err)
 		fmt.Fprintf(os.Stderr, "Is the daemon running? Start with: sudo privycs-connect daemon\n")
-		os.Exit(1)
+		osExit(1)
 	}
 	// conn is closed explicitly on every exit path below instead of via defer,
 	// because the error paths call os.Exit (which would skip a deferred Close).
@@ -116,7 +116,7 @@ func cmdIPC(args []string) {
 	if err := encoder.Encode(req); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to send command: %v\n", err)
 		_ = conn.Close()
-		os.Exit(1)
+		osExit(1)
 	}
 
 	// Read response
@@ -125,7 +125,7 @@ func cmdIPC(args []string) {
 	if err := decoder.Decode(&resp); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to read response: %v\n", err)
 		_ = conn.Close()
-		os.Exit(1)
+		osExit(1)
 	}
 
 	// Pretty-print response
@@ -134,7 +134,7 @@ func cmdIPC(args []string) {
 
 	if !resp.Success {
 		_ = conn.Close()
-		os.Exit(1)
+		osExit(1)
 	}
 	_ = conn.Close()
 }

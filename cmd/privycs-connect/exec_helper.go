@@ -1,6 +1,16 @@
 package main
 
-import "os/exec"
+import (
+	"os"
+	"os/exec"
+)
+
+// osExit is a seam over os.Exit so tests can exercise the CLI command handlers
+// (cmdUp/cmdDown/cmdEnroll/cmdStatus/cmdUnenroll/cmdService/cmdProxy/cmdUpdate),
+// which os.Exit their error paths. Default is os.Exit, so production behavior is
+// identical. A test swaps it for a func that panics with a sentinel and recovers,
+// which stops execution at the exit point the same way os.Exit would.
+var osExit = os.Exit
 
 // execCommand and execCommandContext wrap the stdlib constructors as
 // package-level vars so unit tests can swap them to exercise the ~65 shell-out
