@@ -451,15 +451,17 @@ func TestContextHandling(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond)
 		defer cancel()
 
-		time.Sleep(2 * time.Millisecond)
-
+		// Block until the context actually fires rather than sleeping and polling
+		// with a non-blocking default -- under load the timer goroutine may not have
+		// been scheduled yet after a plain Sleep, which flaked on CI runners. The
+		// 1s safety net keeps a broken timeout from hanging the test.
 		select {
 		case <-ctx.Done():
 			if ctx.Err() != context.DeadlineExceeded {
 				t.Errorf("Expected DeadlineExceeded, got %v", ctx.Err())
 			}
-		default:
-			t.Error("Context should have timed out")
+		case <-time.After(time.Second):
+			t.Error("Context should have timed out within 1s")
 		}
 	})
 
