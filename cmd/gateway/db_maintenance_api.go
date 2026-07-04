@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os/exec"
 	"runtime"
 	"strings"
 	"time"
@@ -626,7 +625,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunRepack(w http.ResponseWriter, r *http
 		// Execute pg_repack with sudo -u postgres (required for superuser access)
 		sudoArgs := append([]string{"-u", "postgres", "pg_repack"}, args...)
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		cmd := exec.Command("sudo", sudoArgs...)
+		cmd := execCommand("sudo", sudoArgs...)
 		output, err := cmd.CombinedOutput()
 
 		duration := time.Since(startTime)
@@ -711,7 +710,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunReindex(w http.ResponseWriter, r *htt
 
 		// Execute via sudo -u postgres psql (required for owner privileges)
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		cmd := exec.Command("sudo", "-u", "postgres", "psql", "-d", dbName, "-c", sqlCmd)
+		cmd := execCommand("sudo", "-u", "postgres", "psql", "-d", dbName, "-c", sqlCmd)
 		output, err := cmd.CombinedOutput()
 
 		duration := time.Since(startTime)
@@ -762,11 +761,11 @@ func (h *DBMaintenanceAPIHandler) HandleGetPgRepackStatus(w http.ResponseWriter,
 	status.ExtensionCreated = err == nil && extCount > 0
 
 	// Check if pg_repack binary is available
-	cmd := exec.Command("which", "pg_repack")
+	cmd := execCommand("which", "pg_repack")
 	if err := cmd.Run(); err == nil {
 		status.Installed = true
 		// Get version
-		versionCmd := exec.Command("pg_repack", "--version")
+		versionCmd := execCommand("pg_repack", "--version")
 		if output, err := versionCmd.Output(); err == nil {
 			status.Version = strings.TrimSpace(string(output))
 		}
@@ -779,12 +778,12 @@ func (h *DBMaintenanceAPIHandler) HandleGetPgRepackStatus(w http.ResponseWriter,
 	switch runtime.GOOS {
 	case "linux":
 		// Check if it's Debian/Ubuntu based
-		if _, err := exec.Command("which", "apt-get").Output(); err == nil {
+		if _, err := execCommand("which", "apt-get").Output(); err == nil {
 			status.InstallCommand = fmt.Sprintf("sudo apt-get update && sudo apt-get install -y postgresql-%s-repack", pgMajorVersion)
-		} else if _, err := exec.Command("which", "dnf").Output(); err == nil {
+		} else if _, err := execCommand("which", "dnf").Output(); err == nil {
 			// Fedora/RHEL 8+
 			status.InstallCommand = fmt.Sprintf("sudo dnf install -y pg_repack_%s", pgMajorVersion)
-		} else if _, err := exec.Command("which", "yum").Output(); err == nil {
+		} else if _, err := execCommand("which", "yum").Output(); err == nil {
 			// CentOS/RHEL 7
 			status.InstallCommand = fmt.Sprintf("sudo yum install -y pg_repack_%s", pgMajorVersion)
 		} else {
@@ -829,7 +828,7 @@ func (h *DBMaintenanceAPIHandler) HandleInstallPgRepack(w http.ResponseWriter, r
 	}
 
 	// Check if pg_repack package is installed
-	cmd := exec.Command("which", "pg_repack")
+	cmd := execCommand("which", "pg_repack")
 	if err := cmd.Run(); err != nil {
 		result.Success = false
 		result.Error = "pg_repack binary not found"

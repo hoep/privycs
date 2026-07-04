@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -95,7 +94,7 @@ func getHostname() string {
 	}
 
 	// Try hostname command
-	if cmd := exec.Command("hostname"); cmd != nil {
+	if cmd := execCommand("hostname"); cmd != nil {
 		if output, err := cmd.Output(); err == nil {
 			if hostname := strings.TrimSpace(string(output)); hostname != "" {
 				return hostname
@@ -356,7 +355,7 @@ func (h *SSLAPIHandler) discoverCertificateDomains() []string {
 	liveDir := sslConfig.Certbot.LiveDir
 
 	// Use sudo ls because the live directory is root-only
-	cmd := exec.Command("sudo", "ls", "-1", liveDir) // #nosec G204 -- liveDir from config
+	cmd := execCommand("sudo", "ls", "-1", liveDir) // #nosec G204 -- liveDir from config
 	output, err := cmd.Output()
 	if err != nil {
 		logger.Warning("Cannot list certificate directory %s: %v", liveDir, err)
@@ -374,7 +373,7 @@ func (h *SSLAPIHandler) discoverCertificateDomains() []string {
 			continue
 		}
 		certPath := filepath.Join(liveDir, name, "cert.pem")
-		checkCmd := exec.Command("sudo", "test", "-f", certPath) // #nosec G204 -- path from config
+		checkCmd := execCommand("sudo", "test", "-f", certPath) // #nosec G204 -- path from config
 		if checkCmd.Run() == nil {
 			domains = append(domains, name)
 		}

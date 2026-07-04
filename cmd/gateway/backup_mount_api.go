@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -198,7 +197,7 @@ func (g *Gateway) HandleTestBackupMount(w http.ResponseWriter, r *http.Request) 
 	// Test write access
 	testFile := tmpDir + "/.privycs-mount-test"
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	writeErr := exec.Command("sudo", "bash", "-c",
+	writeErr := execCommand("sudo", "bash", "-c",
 		fmt.Sprintf("echo test > %s && rm -f %s", testFile, testFile)).Run()
 
 	// Unmount
@@ -426,13 +425,13 @@ func (g *Gateway) HandleMigrateBackups(w http.ResponseWriter, r *http.Request) {
 			// Already on remote -- for move, delete the local copy
 			if deleteSource {
 				// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-				_ = exec.Command("sudo", "rm", "-f", src).Run()
+				_ = execCommand("sudo", "rm", "-f", src).Run()
 			}
 			skipped++
 			continue
 		}
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		output, err := exec.Command("cp", "-p", src, dst).CombinedOutput()
+		output, err := execCommand("cp", "-p", src, dst).CombinedOutput()
 		if err != nil {
 			logger.Info("[BackupMount] Failed to migrate %s: %v: %s", name, err, string(output))
 			failed++
@@ -441,7 +440,7 @@ func (g *Gateway) HandleMigrateBackups(w http.ResponseWriter, r *http.Request) {
 		migrated++
 		if deleteSource {
 			// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-			if err := exec.Command("sudo", "rm", "-f", src).Run(); err != nil {
+			if err := execCommand("sudo", "rm", "-f", src).Run(); err != nil {
 				logger.Info("[BackupMount] Copied %s but failed to delete source: %v", name, err)
 			} else {
 				logger.Info("[BackupMount] Moved %s to remote storage", name)

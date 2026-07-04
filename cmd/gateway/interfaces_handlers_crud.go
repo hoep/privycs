@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -558,14 +557,14 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 
 					// Stop WireGuard interface in namespace
 					// #nosec G204 -- namespace and peerInterfaceName are controlled values from database
-					stopCmd := exec.Command("sudo", "ip", "netns", "exec", namespace.String, "wg-quick", "down", peerInterfaceName)
+					stopCmd := execCommand("sudo", "ip", "netns", "exec", namespace.String, "wg-quick", "down", peerInterfaceName)
 					if err := stopCmd.Run(); err != nil {
 						logger.Warning("Failed to stop WireGuard in namespace %s: %v", namespace.String, err)
 					}
 
 					// Delete namespace
 					// #nosec G204 -- namespace is validated string from database
-					nsDelCmd := exec.Command("sudo", "ip", "netns", "del", namespace.String)
+					nsDelCmd := execCommand("sudo", "ip", "netns", "del", namespace.String)
 					if err := nsDelCmd.Run(); err != nil {
 						logger.Warning("Failed to delete namespace %s: %v", namespace.String, err)
 					}
@@ -573,7 +572,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 					// Delete veth pair
 					vethName := fmt.Sprintf("veth0-p%d", peerID)
 					// #nosec G204 -- vethName is constructed from validated peerID integer
-					vethDelCmd := exec.Command("sudo", "ip", "link", "del", vethName)
+					vethDelCmd := execCommand("sudo", "ip", "link", "del", vethName)
 					_ = vethDelCmd.Run() // Ignore error - might already be gone
 
 					// Delete config file (use sudo rm for permission).
@@ -586,7 +585,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 					}
 					for _, configPath := range configPaths {
 						// #nosec G204 -- configPath is constructed from validated peerID integer
-						rmCmd := exec.Command("sudo", "rm", "-f", configPath)
+						rmCmd := execCommand("sudo", "rm", "-f", configPath)
 						if err := rmCmd.Run(); err != nil {
 							logger.Warning("Failed to remove config file %s: %v", configPath, err)
 						}
@@ -618,7 +617,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 				}
 				// Config exists, try to stop interface first
 				// #nosec G204 -- interfaceName is validated string from database, quickBin is a fixed allowlist
-				stopCmd := exec.Command("sudo", quickBin, "down", interfaceName)
+				stopCmd := execCommand("sudo", quickBin, "down", interfaceName)
 				if err := stopCmd.Run(); err != nil {
 					logger.Warning("Failed to stop overlay interface %s with %s: %v", interfaceName, quickBin, err)
 					// Best-effort fallback: try the other variant. The
@@ -629,14 +628,14 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 						altBin = "wg-quick"
 					}
 					// #nosec G204 -- altBin is from a fixed allowlist, interfaceName is validated
-					altStopCmd := exec.Command("sudo", altBin, "down", interfaceName)
+					altStopCmd := execCommand("sudo", altBin, "down", interfaceName)
 					if altErr := altStopCmd.Run(); altErr != nil {
 						logger.Warning("Fallback %s down also failed for %s: %v", altBin, interfaceName, altErr)
 					}
 				}
 				// Remove config file (use sudo rm for permission)
 				// #nosec G204 -- configPath is constructed from predefined paths and validated interfaceName
-				rmCmd := exec.Command("sudo", "rm", "-f", configPath)
+				rmCmd := execCommand("sudo", "rm", "-f", configPath)
 				if err := rmCmd.Run(); err != nil {
 					logger.Warning("Failed to remove config file %s: %v", configPath, err)
 				} else {

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 
 	"github.com/gorilla/mux"
@@ -112,7 +111,7 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	cmd := exec.Command("sudo", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("sudo", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	h.logDeployment(domain, "generation", "in_progress", "info", "Executing certbot command", 50)
 
 	// Execute certificate generation
@@ -186,7 +185,7 @@ func (h *SSLAPIHandler) RenewCertificate(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	cmd := exec.Command("bash", bashArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("bash", bashArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	cmd.Env = append(os.Environ(),
 		fmt.Sprintf("PRIVYCS_DOMAIN=%s", domain),
 	)
@@ -261,7 +260,7 @@ func (h *SSLAPIHandler) DeployCertificate(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	cmd := exec.Command("bash", deployArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("bash", deployArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	cmd.Env = append(os.Environ(),
 		fmt.Sprintf("PRIVYCS_DOMAIN=%s", domain),
 	)

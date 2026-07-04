@@ -8,7 +8,6 @@ import (
 	"encoding/pem"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -43,7 +42,7 @@ func generateWildcardCertWithGateway(g *Gateway, baseDomain string) (certPath, k
 	logger.Info("[WebAccess] Generating wildcard certificate for *.%s using SSL infrastructure", baseDomain)
 
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("sudo", "certbot", "certonly",
+	cmd := execCommand("sudo", "certbot", "certonly",
 		"--dns-cloudflare",
 		"--dns-cloudflare-credentials", cloudflareIniPath,
 		"-d", fmt.Sprintf("*.%s", baseDomain),
@@ -188,7 +187,7 @@ server {
 
 	// Write config using sudo tee (gateway runs as privycs user, nginx dirs are root-owned)
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	writeCmd := exec.Command("sudo", "tee", confPath)
+	writeCmd := execCommand("sudo", "tee", confPath)
 	writeCmd.Stdin = strings.NewReader(config)
 	if output, err := writeCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to write nginx config: %v\nOutput: %s", err, string(output))
@@ -196,22 +195,22 @@ server {
 
 	// Create symlink in sites-enabled using sudo
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	_ = exec.Command("sudo", "rm", "-f", enabledPath).Run()
+	_ = execCommand("sudo", "rm", "-f", enabledPath).Run()
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	if output, err := exec.Command("sudo", "ln", "-s", confPath, enabledPath).CombinedOutput(); err != nil {
+	if output, err := execCommand("sudo", "ln", "-s", confPath, enabledPath).CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to create symlink: %v\nOutput: %s", err, string(output))
 	}
 
 	// Test nginx config using sudo
-	testCmd := exec.Command("sudo", "nginx", "-t")
+	testCmd := execCommand("sudo", "nginx", "-t")
 	if output, err := testCmd.CombinedOutput(); err != nil {
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		_ = exec.Command("sudo", "rm", "-f", enabledPath).Run()
+		_ = execCommand("sudo", "rm", "-f", enabledPath).Run()
 		return fmt.Errorf("nginx config test failed: %v\nOutput: %s", err, string(output))
 	}
 
 	// Reload nginx using sudo
-	reloadCmd := exec.Command("sudo", "systemctl", "reload", "nginx")
+	reloadCmd := execCommand("sudo", "systemctl", "reload", "nginx")
 	if output, err := reloadCmd.CombinedOutput(); err != nil {
 		logger.Info("[WebAccess] Warning: nginx reload failed: %v\nOutput: %s", err, string(output))
 	}
@@ -227,12 +226,12 @@ func removeNginxWebAccessConfig(baseDomain string) error {
 	enabledPath := filepath.Join("/etc/nginx/sites-enabled", confName)
 
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	_ = exec.Command("sudo", "rm", "-f", enabledPath).Run()
+	_ = execCommand("sudo", "rm", "-f", enabledPath).Run()
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	_ = exec.Command("sudo", "rm", "-f", confPath).Run()
+	_ = execCommand("sudo", "rm", "-f", confPath).Run()
 
 	// Reload nginx after removing config
-	reloadCmd := exec.Command("sudo", "systemctl", "reload", "nginx")
+	reloadCmd := execCommand("sudo", "systemctl", "reload", "nginx")
 	if output, err := reloadCmd.CombinedOutput(); err != nil {
 		logger.Info("[WebAccess] Warning: nginx reload after config removal failed: %v\nOutput: %s", err, string(output))
 	}

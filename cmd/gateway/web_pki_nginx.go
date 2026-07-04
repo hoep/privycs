@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -176,18 +175,18 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 	if err := security.ValidateArguments(lnArgs); err != nil {
 		return fmt.Errorf("argument validation failed: %w", err)
 	}
-	cmd := exec.Command("sudo", lnArgs...) // #nosec G204 -- validated above
+	cmd := execCommand("sudo", lnArgs...) // #nosec G204 -- validated above
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to enable nginx site: %w", err)
 	}
 
 	// 9. Test and reload Nginx
-	testCmd := exec.Command("sudo", "nginx", "-t")
+	testCmd := execCommand("sudo", "nginx", "-t")
 	if output, err := testCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("nginx config test failed: %w — %s", err, string(output))
 	}
 
-	reloadCmd := exec.Command("sudo", "systemctl", "reload", "nginx")
+	reloadCmd := execCommand("sudo", "systemctl", "reload", "nginx")
 	if err := reloadCmd.Run(); err != nil {
 		return fmt.Errorf("failed to reload nginx: %w", err)
 	}
@@ -325,7 +324,7 @@ func mkdirWithSudo(path string) error {
 	if err := os.MkdirAll(path, 0755); err != nil {
 		// Try with sudo
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		cmd := exec.Command("sudo", "mkdir", "-p", path)
+		cmd := execCommand("sudo", "mkdir", "-p", path)
 		return cmd.Run()
 	}
 	return nil
@@ -335,7 +334,7 @@ func mkdirWithSudo(path string) error {
 func writeFileWithSudo(path, content string, perm os.FileMode) error {
 	if err := os.WriteFile(path, []byte(content), perm); err != nil {
 		// Try with sudo tee
-		cmd := exec.Command("sudo", "tee", path) // #nosec G204
+		cmd := execCommand("sudo", "tee", path) // #nosec G204
 		cmd.Stdin = strings.NewReader(content)
 		cmd.Stdout = nil // suppress tee stdout
 		if err := cmd.Run(); err != nil {
@@ -343,7 +342,7 @@ func writeFileWithSudo(path, content string, perm os.FileMode) error {
 		}
 		// Set permissions
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		chmodCmd := exec.Command("sudo", "chmod", fmt.Sprintf("%o", perm), path)
+		chmodCmd := execCommand("sudo", "chmod", fmt.Sprintf("%o", perm), path)
 		_ = chmodCmd.Run() // best effort
 	}
 	return nil

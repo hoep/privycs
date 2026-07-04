@@ -223,6 +223,11 @@ func TestRenewCertificate(t *testing.T) {
 	if testing.Short() {
 		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
 	}
+	// Hermetic script dir: loadPrivycsConfig() resolves the renew/deploy script
+	// paths under PRIVYCS_SSL_SCRIPTS_PATH, so point it at a writable temp dir.
+	// Otherwise the default relative "scripts/ssl/..." path is resolved against the
+	// test CWD (absent under `go test`), and setupScript's WriteFile fails.
+	t.Setenv("PRIVYCS_SSL_SCRIPTS_PATH", t.TempDir())
 	tests := []struct {
 		name           string
 		domain         string
@@ -339,6 +344,8 @@ func TestDeployCertificate(t *testing.T) {
 	if testing.Short() {
 		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
 	}
+	// Hermetic script dir (see TestRenewCertificate).
+	t.Setenv("PRIVYCS_SSL_SCRIPTS_PATH", t.TempDir())
 	tests := []struct {
 		name           string
 		domain         string

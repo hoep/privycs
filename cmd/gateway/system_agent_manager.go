@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 	"time"
 
@@ -118,14 +117,14 @@ func (sam *SystemAgentManager) createVirtualSystemAgent(hostname string) error {
 // isCrowdSecInstalled checks if CrowdSec is installed on the local system
 func (sam *SystemAgentManager) isCrowdSecInstalled() bool {
 	// Check for cscli binary (CrowdSec CLI tool)
-	cmd := exec.Command("which", "cscli")
+	cmd := execCommand("which", "cscli")
 	if err := cmd.Run(); err == nil {
 		logger.Debug("CrowdSec detected: cscli binary found")
 		return true
 	}
 
 	// Check for crowdsec service
-	cmd = exec.Command("systemctl", "is-active", "crowdsec")
+	cmd = execCommand("systemctl", "is-active", "crowdsec")
 	output, err := cmd.CombinedOutput()
 	if err == nil && strings.TrimSpace(string(output)) == "active" {
 		logger.Debug("CrowdSec detected: systemd service active")
@@ -333,14 +332,14 @@ func (sam *SystemAgentManager) writeLocalWhitelistParser(entries []LocalWhitelis
 
 	// Move to final location with sudo
 	// #nosec G204 -- tempPath is constructed from os.Getpid(), parserPath is predefined constant path
-	cmd := exec.Command("sudo", "mv", tempPath, parserPath)
+	cmd := execCommand("sudo", "mv", tempPath, parserPath)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return "", 0, fmt.Errorf("sudo mv failed: %w - output: %s", err, string(output))
 	}
 
 	// Set correct permissions
 	// #nosec G204 -- parserPath is predefined constant path
-	cmd = exec.Command("sudo", "chmod", "644", parserPath)
+	cmd = execCommand("sudo", "chmod", "644", parserPath)
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to chmod parser file: %v", err)
 	}
@@ -356,7 +355,7 @@ func (sam *SystemAgentManager) writeLocalWhitelistParser(entries []LocalWhitelis
 
 // reloadLocalCrowdSecService reloads CrowdSec service to apply parser changes
 func (sam *SystemAgentManager) reloadLocalCrowdSecService() error {
-	cmd := exec.Command("sudo", "systemctl", "reload", "crowdsec")
+	cmd := execCommand("sudo", "systemctl", "reload", "crowdsec")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("systemctl reload failed: %w - output: %s", err, string(output))
 	}
@@ -451,13 +450,13 @@ func (sam *SystemAgentManager) GetDeploymentMode() string {
 // isSuricataInstalled checks if Suricata is installed on the local system
 func (sam *SystemAgentManager) isSuricataInstalled() bool {
 	// Check if suricata binary exists
-	cmd := exec.Command("which", "suricata") // #nosec G204
+	cmd := execCommand("which", "suricata") // #nosec G204
 	if err := cmd.Run(); err != nil {
 		return false
 	}
 
 	// Check if suricata service exists
-	cmd = exec.Command("systemctl", "list-unit-files", "suricata.service") // #nosec G204
+	cmd = execCommand("systemctl", "list-unit-files", "suricata.service") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return false
@@ -527,16 +526,16 @@ func (sam *SystemAgentManager) updateLocalSuricataHomeNet(homeNet string) error 
 	}()
 
 	// Move to final location with sudo
-	cmd := exec.Command("sudo", "cp", tempPath, suricataConfigPath) // #nosec G204
+	cmd := execCommand("sudo", "cp", tempPath, suricataConfigPath) // #nosec G204
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to copy config with sudo: %w\nOutput: %s", err, string(output))
 	}
 
 	// Reload Suricata service
-	cmd = exec.Command("sudo", "systemctl", "reload", "suricata") // #nosec G204
+	cmd = execCommand("sudo", "systemctl", "reload", "suricata") // #nosec G204
 	if _, err := cmd.CombinedOutput(); err != nil {
 		// Try restart as fallback
-		cmd = exec.Command("sudo", "systemctl", "restart", "suricata") // #nosec G204
+		cmd = execCommand("sudo", "systemctl", "restart", "suricata") // #nosec G204
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to reload/restart Suricata: %w\nOutput: %s", err, string(output))
 		}
@@ -614,7 +613,7 @@ func (sam *SystemAgentManager) syncWhitelistToLocalBouncerExcludeCIDRs(entries [
 	data, err := os.ReadFile(bouncerConfig)
 	if err != nil {
 		// Try with sudo
-		cmd := exec.Command("sudo", "cat", bouncerConfig)
+		cmd := execCommand("sudo", "cat", bouncerConfig)
 		out, cmdErr := cmd.CombinedOutput()
 		if cmdErr != nil {
 			return fmt.Errorf("failed to read bouncer config: %w", err)
@@ -684,13 +683,13 @@ func (sam *SystemAgentManager) syncWhitelistToLocalBouncerExcludeCIDRs(entries [
 	}
 
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	mvCmd := exec.Command("sudo", "mv", tempPath, bouncerConfig)
+	mvCmd := execCommand("sudo", "mv", tempPath, bouncerConfig)
 	if err := mvCmd.Run(); err != nil {
 		return fmt.Errorf("failed to move bouncer config: %w", err)
 	}
 
 	// Restart bouncer
-	restartCmd := exec.Command("sudo", "systemctl", "restart", "crowdsec-firewall-bouncer")
+	restartCmd := execCommand("sudo", "systemctl", "restart", "crowdsec-firewall-bouncer")
 	if err := restartCmd.Run(); err != nil {
 		logger.Warning("Failed to restart bouncer: %v", err)
 	}

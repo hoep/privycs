@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"os/exec"
 	"strings"
 	"time"
 
@@ -110,7 +109,7 @@ func (w *WireGuardIntegration) AddPeerToInterface(ctx context.Context, interface
 	}
 
 	// Execute wg set command - arguments are validated above
-	cmd := exec.CommandContext(ctx, "wg", "set", interfaceName, "peer", publicKey, "allowed-ips", allowedIPsStr) // #nosec G204 -- interfaceName, publicKey, vpnIP, and allowedIPs validated by security.Validate* functions above
+	cmd := execCommandContext(ctx, "wg", "set", interfaceName, "peer", publicKey, "allowed-ips", allowedIPsStr) // #nosec G204 -- interfaceName, publicKey, vpnIP, and allowedIPs validated by security.Validate* functions above
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to add peer to interface: %w, output: %s", err, string(output))
@@ -127,7 +126,7 @@ func (w *WireGuardIntegration) RemovePeerFromInterface(ctx context.Context, inte
 	}
 
 	// Execute wg set command - arguments are validated above
-	cmd := exec.CommandContext(ctx, "wg", "set", interfaceName, "peer", publicKey, "remove") // #nosec G204 -- interfaceName validated by security.ValidateInterface above
+	cmd := execCommandContext(ctx, "wg", "set", interfaceName, "peer", publicKey, "remove") // #nosec G204 -- interfaceName validated by security.ValidateInterface above
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to remove peer from interface: %w, output: %s", err, string(output))
@@ -250,7 +249,7 @@ func (w *WireGuardIntegration) HandlePeerDisconnect(ctx context.Context, interfa
 // GenerateKeyPair generates a WireGuard private/public key pair
 func (w *WireGuardIntegration) GenerateKeyPair(ctx context.Context) (privateKey, publicKey string, err error) {
 	// Generate private key
-	privateKeyCmd := exec.CommandContext(ctx, "wg", "genkey")
+	privateKeyCmd := execCommandContext(ctx, "wg", "genkey")
 	privateKeyBytes, err := privateKeyCmd.Output()
 	if err != nil {
 		return "", "", fmt.Errorf("failed to generate private key: %w", err)
@@ -258,7 +257,7 @@ func (w *WireGuardIntegration) GenerateKeyPair(ctx context.Context) (privateKey,
 	privateKey = strings.TrimSpace(string(privateKeyBytes))
 
 	// Generate public key from private key
-	publicKeyCmd := exec.CommandContext(ctx, "wg", "pubkey")
+	publicKeyCmd := execCommandContext(ctx, "wg", "pubkey")
 	publicKeyCmd.Stdin = strings.NewReader(privateKey)
 	publicKeyBytes, err := publicKeyCmd.Output()
 	if err != nil {
@@ -272,7 +271,7 @@ func (w *WireGuardIntegration) GenerateKeyPair(ctx context.Context) (privateKey,
 // GetInterfaceStatus gets the status of a WireGuard interface
 func (w *WireGuardIntegration) GetInterfaceStatus(ctx context.Context, interfaceName string) (map[string]interface{}, error) {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.CommandContext(ctx, "wg", "show", interfaceName, "dump")
+	cmd := execCommandContext(ctx, "wg", "show", interfaceName, "dump")
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get interface status: %w", err)
@@ -335,7 +334,7 @@ func (w *WireGuardIntegration) getInterfaceName(interfaceID int) string {
 
 func (w *WireGuardIntegration) getCurrentWireGuardPeers(ctx context.Context, interfaceName string) (map[string]bool, error) {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.CommandContext(ctx, "wg", "show", interfaceName, "peers")
+	cmd := execCommandContext(ctx, "wg", "show", interfaceName, "peers")
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get current peers: %w", err)

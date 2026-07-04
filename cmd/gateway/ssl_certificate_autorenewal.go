@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -105,7 +104,7 @@ func (h *SSLAPIHandler) addAutoRenewalCronJob(domain, schedule string) error {
 	cronComment := fmt.Sprintf("# Privycs SSL Auto-Renewal for %s", domain)
 
 	// Read current crontab
-	cmd := exec.Command("crontab", "-l")
+	cmd := execCommand("crontab", "-l")
 	output, err := cmd.Output()
 	if err != nil {
 		// If no crontab exists, create empty one
@@ -128,7 +127,7 @@ func (h *SSLAPIHandler) addAutoRenewalCronJob(domain, schedule string) error {
 	newCrontab += cronEntry + "\n"
 
 	// Write updated crontab
-	cmd = exec.Command("crontab", "-")
+	cmd = execCommand("crontab", "-")
 	cmd.Stdin = strings.NewReader(newCrontab)
 	return cmd.Run()
 }
@@ -136,7 +135,7 @@ func (h *SSLAPIHandler) addAutoRenewalCronJob(domain, schedule string) error {
 // removeAutoRenewalCronJob removes the cron job for SSL auto-renewal
 func (h *SSLAPIHandler) removeAutoRenewalCronJob(domain string) error {
 	// Read current crontab
-	cmd := exec.Command("crontab", "-l")
+	cmd := execCommand("crontab", "-l")
 	output, err := cmd.Output()
 	if err != nil {
 		return fmt.Errorf("no crontab found")
@@ -169,14 +168,14 @@ func (h *SSLAPIHandler) removeAutoRenewalCronJob(domain string) error {
 		newCrontab += "\n"
 	}
 
-	cmd = exec.Command("crontab", "-")
+	cmd = execCommand("crontab", "-")
 	cmd.Stdin = strings.NewReader(newCrontab)
 	return cmd.Run()
 }
 
 // checkAutoRenewalStatus checks if auto-renewal is configured for a domain
 func (h *SSLAPIHandler) checkAutoRenewalStatus(domain string) (bool, string, error) {
-	cmd := exec.Command("crontab", "-l")
+	cmd := execCommand("crontab", "-l")
 	output, err := cmd.Output()
 	if err != nil {
 		return false, "", nil // No crontab means not enabled
