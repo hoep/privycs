@@ -252,14 +252,18 @@ const upgradeAll = async () => {
   scrollTerminalToBottom()
 
   try {
-    const token = localStorage.getItem('auth-token')
+    // Streaming response is read incrementally via response.body.getReader(),
+    // which apiRequest cannot support, so keep raw fetch and cookie-ify auth.
+    const csrfToken = document.cookie.split('; ').find(c => c.startsWith('csrf-token='))?.split('=')[1] || ''
 
     // Use fetch with streaming response for real-time output
     const response = await fetch('/api/v1/system/updates/upgrade', {
       method: 'POST',
+      credentials: 'include',
       headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-CSRF-Token': csrfToken
       }
     })
 

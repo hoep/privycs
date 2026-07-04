@@ -86,24 +86,14 @@ class GatewayService {
 
   /**
    * Create WebSocket connection to gateway
-   * Token will be sent in first message after connection opens
+   * Auth rides the httpOnly auth-token cookie sent on the same-origin
+   * WebSocket handshake; no in-band auth message is required.
    */
   createWebSocket(endpoint = '/metrics') {
     const wsUrl = buildWSUrl(endpoint)
 
     try {
       const ws = new WebSocket(wsUrl)
-
-      ws.onopen = () => {
-        // Send authentication token as first message
-        const token = localStorage.getItem('auth-token')
-        if (token) {
-          ws.send(JSON.stringify({
-            type: 'auth',
-            token: token
-          }))
-        }
-      }
 
       ws.onerror = (error) => {
         console.error('Gateway WebSocket error:', error)

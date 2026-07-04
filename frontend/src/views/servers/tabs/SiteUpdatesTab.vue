@@ -179,6 +179,7 @@ import {
   CheckCircleIcon
 } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
+import { apiRequest } from '@/config/api'
 
 interface Package {
   name: string
@@ -349,18 +350,9 @@ const checkForUpdates = async () => {
   upgradeOutput.value = []
 
   try {
-    const token = localStorage.getItem('auth-token')
-    const response = await fetch(`/api/v1/sites/${props.serverId}/updates/check`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      }
+    await apiRequest(`/api/v1/sites/${props.serverId}/updates/check`, {
+      method: 'POST'
     })
-
-    if (!response.ok) {
-      throw new Error('Failed to initiate update check')
-    }
 
     // Result will come via WebSocket
   } catch (error: any) {
@@ -377,18 +369,9 @@ const upgradeAll = async () => {
   scrollTerminalToBottom()
 
   try {
-    const token = localStorage.getItem('auth-token')
-    const response = await fetch(`/api/v1/sites/${props.serverId}/updates/upgrade`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      }
+    await apiRequest(`/api/v1/sites/${props.serverId}/updates/upgrade`, {
+      method: 'POST'
     })
-
-    if (!response.ok) {
-      throw new Error('Failed to initiate upgrade')
-    }
 
     // Progress updates will come via WebSocket
   } catch (error: any) {

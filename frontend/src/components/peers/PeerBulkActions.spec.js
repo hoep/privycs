@@ -25,7 +25,7 @@ import { setActivePinia, createPinia } from 'pinia'
 
 const showToast = vi.fn()
 vi.mock('@/config/api', () => ({
-  buildApiUrl: (p) => `http://test.local${p}`,
+  apiRequest: vi.fn(),
 }))
 vi.mock('@/composables/useToast', () => ({
   useToast: () => ({ showToast }),

@@ -412,24 +412,17 @@ export async function downloadOpenVPNClientConfig(id) {
     throw new Error('Client ID is required')
   }
 
-  // Use fetch directly for file download
-  const token = localStorage.getItem('auth-token')
-  const baseUrl = import.meta.env.VITE_API_URL || ''
-  const response = await fetch(`${baseUrl}${API_BASE}/clients/${id}/config`, {
+  // Config endpoint returns raw .ovpn text (not JSON). Fetch as a blob so
+  // apiRequest skips its default JSON parsing, letting auth ride the httpOnly
+  // auth-token cookie (credentials: 'include'); return its text to preserve
+  // the string return contract.
+  const blob = await apiRequest(`${API_BASE}/clients/${id}/config`, {
     method: 'GET',
-    headers: {
-      'Authorization': `Bearer ${token}`
-    }
+    responseType: 'blob'
   })
 
-  if (!response.ok) {
-    const error = new Error(`Failed to download config: ${response.statusText}`)
-    error.status = response.status
-    throw error
-  }
-
   // Return as text for .ovpn file download
-  return await response.text()
+  return await blob.text()
 }
 
 /**

@@ -227,17 +227,12 @@ onMounted(async () => {
   // redirect immediately. The HttpOnly auth-token cookie was set by the backend.
   const redirect = route.query.redirect as string
   if (redirect && isSafeRedirect(redirect)) {
-    // Auto-redirect only when localStorage ALREADY has the token. The
-    // previous logic also auto-redirected when the `/auth/status`
-    // endpoint confirmed a valid HttpOnly cookie but localStorage was
-    // empty - that created an infinite loop: LoginView saw cookie auth
-    // and redirected to /dashboard, but the dashboard navigation guard
-    // checks `localStorage.getItem('auth-token')` which was still empty,
-    // so it bounced back to /login. Dropping the cookie-only auto-
-    // redirect keeps the user on the login form in that edge case; once
-    // they log in explicitly, localStorage gets populated and the
-    // dashboard guard stops rejecting them.
-    const hasToken = !!localStorage.getItem('auth-token')
+    // Auto-redirect only when a session already exists. Prefer the reactive
+    // authStore state; otherwise fall back to the JS-readable csrf-token
+    // cookie, which the backend sets alongside the HttpOnly auth-token
+    // cookie on login. We never read auth-token directly: it is HttpOnly and
+    // invisible to JavaScript, so document.cookie can only observe csrf-token.
+    const hasToken = authStore.isAuthenticated || document.cookie.includes('csrf-token=')
     if (hasToken) {
       window.location.href = redirect
       return

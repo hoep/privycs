@@ -126,31 +126,20 @@ describe('sslConfigApi', () => {
     })
   })
 
-  describe('exportCertificate (blob via fetch)', () => {
-    let originalFetch
-    beforeEach(() => {
-      originalFetch = global.fetch
-      window.localStorage.setItem('auth-token', 'jwt-token')
-    })
-    afterEach(() => {
-      global.fetch = originalFetch
-      window.localStorage.removeItem('auth-token')
-    })
-
-    it('fetches the built export URL with bearer token and returns a blob', async () => {
+  describe('exportCertificate (blob via apiRequest)', () => {
+    it('requests the export path as a blob (cookie auth) and returns the blob', async () => {
       const blob = new Blob(['cert'])
-      global.fetch = vi.fn().mockResolvedValue({ ok: true, blob: vi.fn().mockResolvedValue(blob) })
+      apiRequest.mockResolvedValue(blob)
       const res = await sslConfigAPI.exportCertificate('x.com', 'p12')
-      expect(buildApiUrl).toHaveBeenCalledWith(`${BASE}/certificate/x.com/export?format=p12`)
-      expect(global.fetch).toHaveBeenCalledWith(
-        `https://gw.test${BASE}/certificate/x.com/export?format=p12`,
-        expect.objectContaining({ method: 'GET', headers: { Authorization: 'Bearer jwt-token' } })
+      expect(apiRequest).toHaveBeenCalledWith(
+        `${BASE}/certificate/x.com/export?format=p12`,
+        { method: 'GET', responseType: 'blob' }
       )
       expect(res).toBe(blob)
     })
 
-    it('throws a friendly error on non-ok response', async () => {
-      global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, statusText: 'Server Error' })
+    it('throws a friendly error when the request fails', async () => {
+      apiRequest.mockRejectedValue(new Error('Server Error'))
       await expect(sslConfigAPI.exportCertificate('x.com')).rejects.toThrow('Certificate export failed')
     })
   })

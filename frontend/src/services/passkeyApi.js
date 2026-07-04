@@ -420,11 +420,6 @@ class PasskeyAPI {
     }
   }
 
-  // Get current auth token from localStorage
-  getAuthToken() {
-    return localStorage.getItem('auth-token') || sessionStorage.getItem('auth-token')
-  }
-
   // Helper function to convert base64 to ArrayBuffer
   base64ToArrayBuffer(base64) {
     if (!base64 || typeof base64 !== 'string') {

@@ -43,7 +43,7 @@ self.onmessage = async function(e) {
 /**
  * Load Suricata alerts for an agent
  */
-async function loadSuricataAlerts({ agentId, token, apiUrl, limit = 0, timeRange = '1d' }) {
+async function loadSuricataAlerts({ agentId, apiUrl, limit = 0, timeRange = '1d' }) {
   try {
     self.postMessage({
       type: 'LOADING',
@@ -52,8 +52,8 @@ async function loadSuricataAlerts({ agentId, token, apiUrl, limit = 0, timeRange
 
     const url = `${apiUrl}/api/v1/admin/suricata/alerts?agent_id=${agentId}&limit=${limit}&time_range=${timeRange}`
     const response = await fetch(url, {
+      credentials: 'include', // send the httpOnly auth-token cookie (workers share the origin cookie jar)
       headers: {
-        'Authorization': `Bearer ${token}`,
         'Accept': 'application/json'
       }
     })
@@ -86,7 +86,7 @@ async function loadSuricataAlerts({ agentId, token, apiUrl, limit = 0, timeRange
 /**
  * Load CrowdSec alerts for an agent
  */
-async function loadCrowdSecAlerts({ agentId, token, apiUrl, limit = 0 }) {
+async function loadCrowdSecAlerts({ agentId, apiUrl, limit = 0 }) {
   try {
     self.postMessage({
       type: 'LOADING',
@@ -98,8 +98,8 @@ async function loadCrowdSecAlerts({ agentId, token, apiUrl, limit = 0 }) {
     const url = `${apiUrl}/api/v1/admin/agent/${agentId}/crowdsec/alerts${effectiveLimit > 0 ? `?limit=${effectiveLimit}` : '?limit=500'}`
 
     const response = await fetch(url, {
+      credentials: 'include', // send the httpOnly auth-token cookie (workers share the origin cookie jar)
       headers: {
-        'Authorization': `Bearer ${token}`,
         'Accept': 'application/json'
       }
     })
@@ -144,7 +144,7 @@ async function loadCrowdSecAlerts({ agentId, token, apiUrl, limit = 0 }) {
 /**
  * Load CrowdSec decisions for an agent
  */
-async function loadCrowdSecDecisions({ agentId, token, apiUrl, limit = 0 }) {
+async function loadCrowdSecDecisions({ agentId, apiUrl, limit = 0 }) {
   try {
     self.postMessage({
       type: 'LOADING',
@@ -153,8 +153,8 @@ async function loadCrowdSecDecisions({ agentId, token, apiUrl, limit = 0 }) {
 
     const url = `${apiUrl}/api/v1/admin/agent/${agentId}/crowdsec/decisions`
     const response = await fetch(url, {
+      credentials: 'include', // send the httpOnly auth-token cookie (workers share the origin cookie jar)
       headers: {
-        'Authorization': `Bearer ${token}`,
         'Accept': 'application/json'
       }
     })

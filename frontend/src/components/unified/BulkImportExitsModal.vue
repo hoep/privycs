@@ -498,10 +498,6 @@ async function handleSubmit() {
     }
     if (csrfToken) {
       headers['X-CSRF-Token'] = csrfToken
-    } else {
-      // Legacy Bearer fallback for pre-cookie sessions.
-      const token = localStorage.getItem('auth-token')
-      if (token) headers['Authorization'] = `Bearer ${token}`
     }
     // NOTE: Do NOT set Content-Type — the browser sets it including the
     // multipart boundary when the body is a FormData instance.

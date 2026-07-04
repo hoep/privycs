@@ -194,23 +194,12 @@ class SSLConfigAPI {
    */
   async exportCertificate(domain, format = 'pem') {
     try {
-      // For blob responses, we need to use fetch directly with proper headers
-      const token = localStorage.getItem('auth-token')
-      const url = buildApiUrl(`${this.basePath}/certificate/${domain}/export?format=${format}`)
-
-      const response = await fetch(url, {
+      // Blob response: apiRequest returns a Blob directly (responseType: 'blob') and
+      // authenticates via the httpOnly auth-token cookie (credentials: 'include').
+      return await apiRequest(`${this.basePath}/certificate/${domain}/export?format=${format}`, {
         method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
+        responseType: 'blob'
       })
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-      }
-
-      // Return blob for download
-      return await response.blob()
     } catch (error) {
       throw new Error(`Certificate export failed: ${error.message}`)
     }

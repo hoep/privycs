@@ -359,9 +359,8 @@ import {
   ClockIcon,
   XCircleIcon
 } from '@heroicons/vue/24/outline'
-import axios from 'axios'
 import NumberInput from '@/components/ui/NumberInput.vue'
-import { buildApiUrl } from '@/config/api'
+import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 import { useMassDeleteStore } from '@/stores/massDelete'
 
@@ -427,21 +426,13 @@ const executeBulkDelete = async () => {
     }
 
     // Execute bulk delete
-    const token = localStorage.getItem('auth-token')
-    const apiUrl = buildApiUrl(`/api/v1/vpn/interfaces/${props.interfaceId}/peers/bulk`)
-    const response = await axios.post(
-      apiUrl,
-      requestData,
-      {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      }
-    )
+    const response = await apiRequest(`/api/v1/vpn/interfaces/${props.interfaceId}/peers/bulk`, {
+      method: 'POST',
+      body: requestData
+    })
 
     // Store results
-    bulkResults.value = response.data
+    bulkResults.value = response
 
     // Close confirmation modal
     showDeleteConfirmation.value = false
@@ -453,7 +444,7 @@ const executeBulkDelete = async () => {
     }, 5000)
 
     // Emit completion event
-    emit('bulk-operation-complete', response.data)
+    emit('bulk-operation-complete', response)
 
     // Clear selection
     clearSelection()
@@ -478,22 +469,16 @@ const exportSelectedConfigs = async () => {
       processed: 0
     }
 
-    const token = localStorage.getItem('auth-token')
     let configs = ''
     let exportedCount = 0
 
     for (const peer of props.selectedPeers) {
       try {
-        const apiUrl = buildApiUrl(`/api/v1/wireguard/peers/${peer.id}/client-config`)
-        const response = await axios.get(apiUrl, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        })
+        const response = await apiRequest(`/api/v1/wireguard/peers/${peer.id}/client-config`)
 
-        if (response.data?.config) {
+        if (response?.config) {
           const peerLabel = peer.peer_name || `Peer ${peer.id}`
-          configs += `# --- ${peerLabel} ---\n${response.data.config}\n\n`
+          configs += `# --- ${peerLabel} ---\n${response.config}\n\n`
           exportedCount++
         }
       } catch (err) {
@@ -549,25 +534,17 @@ const executeKeepAliveUpdate = async () => {
       })
     }
 
-    const token = localStorage.getItem('auth-token')
     let totalSuccess = 0
     let totalFailed = 0
 
     for (const [interfaceId, peerList] of Object.entries(peersByInterface)) {
       try {
-        const apiUrl = buildApiUrl(`/api/v1/vpn/interfaces/${interfaceId}/peers/bulk`)
-        const response = await axios.post(
-          apiUrl,
-          { type: 'update', peers: peerList },
-          {
-            headers: {
-              'Authorization': `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            }
-          }
-        )
-        totalSuccess += response.data?.success_count || peerList.length
-        totalFailed += response.data?.failure_count || 0
+        const response = await apiRequest(`/api/v1/vpn/interfaces/${interfaceId}/peers/bulk`, {
+          method: 'POST',
+          body: { type: 'update', peers: peerList }
+        })
+        totalSuccess += response?.success_count || peerList.length
+        totalFailed += response?.failure_count || 0
       } catch (err) {
         console.error(`Bulk keep-alive update failed for interface ${interfaceId}:`, err)
         totalFailed += peerList.length

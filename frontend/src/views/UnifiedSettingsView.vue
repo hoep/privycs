@@ -1248,23 +1248,17 @@ const testSmtpConfiguration = async () => {
   smtpMessage.value = ''
 
   try {
-    const response = await fetch(buildApiUrl('/api/v1/email/test'), {
+    const data = await apiRequest('/api/v1/email/test', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('auth-token')}`
-      },
       body: JSON.stringify(smtpConfig)
     })
 
-    const data = await response.json()
-
-    if (response.ok && data.success) {
+    if (data.success) {
       smtpMessage.value = 'Test email sent successfully! Check your inbox.'
       smtpMessageType.value = 'success'
     } else {
       // Extract the actual error message from the backend response
-      const errorMessage = data.error || data.message || `HTTP ${response.status}: ${response.statusText}`
+      const errorMessage = data.error || data.message || 'SMTP test failed'
       smtpMessage.value = errorMessage
       smtpMessageType.value = 'error'
     }

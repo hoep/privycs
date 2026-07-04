@@ -1298,21 +1298,24 @@ async function restoreFromExisting(name) {
     message: `Restoring from ${name}...`,
   }
   try {
-    const token = localStorage.getItem('auth-token')
-
-    const downloadResponse = await fetch(`/api/v1/backup/download/${encodeURIComponent(name)}`, {
-      headers: { Authorization: `Bearer ${token}` },
+    const blob = await apiRequest(`/api/v1/backup/download/${encodeURIComponent(name)}`, {
+      responseType: 'blob',
     })
 
-    if (!downloadResponse.ok) throw new Error('Failed to fetch backup for restore')
-
-    const blob = await downloadResponse.blob()
     const formData = new FormData()
     formData.append('backup', blob, name)
 
+    const csrfToken = document.cookie.split('; ')
+      .find(row => row.startsWith('csrf-token='))
+      ?.split('=')[1] || ''
+
     const restoreResponse = await fetch(`/api/v1/backup/restore`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+        ...(csrfToken && { 'X-CSRF-Token': csrfToken }),
+      },
+      credentials: 'include',
       body: formData,
     })
 
@@ -1360,13 +1363,20 @@ async function handleFileUpload(event) {
         message: `Uploading and restoring ${file.name}...`,
       }
       try {
-        const token = localStorage.getItem('auth-token')
         const formData = new FormData()
         formData.append('backup', file)
 
+        const csrfToken = document.cookie.split('; ')
+          .find(row => row.startsWith('csrf-token='))
+          ?.split('=')[1] || ''
+
         const response = await fetch(`/api/v1/backup/restore`, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            ...(csrfToken && { 'X-CSRF-Token': csrfToken }),
+          },
+          credentials: 'include',
           body: formData,
         })
 

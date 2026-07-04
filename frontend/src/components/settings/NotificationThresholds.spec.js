@@ -62,7 +62,6 @@ const originalFetch = global.fetch
 
 beforeEach(() => {
   showToast.mockReset()
-  localStorage.setItem('auth-token', 'test-token')
   // Default: loadThresholds() succeeds with an empty merge
   global.fetch = vi.fn().mockResolvedValue(okJson({}))
 })
@@ -79,7 +78,7 @@ describe('NotificationThresholds', () => {
     const wrapper = mountNT()
     await flushPromises()
     const [url] = global.fetch.mock.calls[0]
-    expect(url).toBe('/api/v1/user/notifications/thresholds')
+    expect(url).toContain('/api/v1/user/notifications/thresholds')
     expect(wrapper.vm.isLoading).toBe(false)
     expect(wrapper.vm.thresholds.cert_warning_days).toBe(99)
     expect(wrapper.vm.thresholds.preset_name).toBe('aggressive')
@@ -119,7 +118,7 @@ describe('NotificationThresholds', () => {
     await wrapper.vm.saveThresholds()
     await flushPromises()
     const [url, opts] = global.fetch.mock.calls[0]
-    expect(url).toBe('/api/v1/user/notifications/thresholds')
+    expect(url).toContain('/api/v1/user/notifications/thresholds')
     expect(opts.method).toBe('PUT')
     expect(wrapper.vm.thresholds.cert_critical_days).toBe(3)
     expect(showToast).toHaveBeenCalledWith('Notification thresholds saved', 'success')
@@ -133,7 +132,7 @@ describe('NotificationThresholds', () => {
     await wrapper.vm.applyPreset('relaxed')
     await flushPromises()
     const [url, opts] = global.fetch.mock.calls[0]
-    expect(url).toBe('/api/v1/user/notifications/thresholds/apply-preset')
+    expect(url).toContain('/api/v1/user/notifications/thresholds/apply-preset')
     expect(opts.method).toBe('POST')
     expect(JSON.parse(opts.body)).toEqual({ preset: 'relaxed' })
     expect(wrapper.vm.thresholds.preset_name).toBe('relaxed')
@@ -147,7 +146,7 @@ describe('NotificationThresholds', () => {
     await wrapper.vm.resetToDefaults()
     await flushPromises()
     const [url, opts] = global.fetch.mock.calls[0]
-    expect(url).toBe('/api/v1/user/notifications/thresholds/reset')
+    expect(url).toContain('/api/v1/user/notifications/thresholds/reset')
     expect(opts.method).toBe('POST')
     expect(showToast).toHaveBeenCalledWith('Thresholds reset to defaults', 'success')
     expect(wrapper.vm.isSaving).toBe(false)

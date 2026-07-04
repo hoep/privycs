@@ -1068,8 +1068,9 @@ router.beforeEach(async (to, from, next) => {
       await authStore.initAuth()
     }
 
-    // Simple token check - if token exists, allow access
-    const hasToken = !!authStore.token || !!localStorage.getItem('auth-token')
+    // Simple session check - auth rides the httpOnly cookie; presence detected
+    // via the JS-readable csrf-token cookie (set at login), preferring store state
+    const hasToken = !!authStore.token || document.cookie.includes('csrf-token=')
 
     if (!hasToken) {
       return next({

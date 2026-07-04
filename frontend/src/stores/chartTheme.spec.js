@@ -25,6 +25,9 @@ describe('chartTheme store', () => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
     localStorage.clear()
+    // Guard now reads the csrf-token cookie; clear it so a prior test's cookie
+    // does not leak into the 'no auth' skip test.
+    document.cookie = 'csrf-token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
     // Remove any user-created themes that previous tests injected into the
     // shared CHART_THEMES module singleton, so each test sees a clean catalog.
     Object.keys(CHART_THEMES).forEach((id) => {
@@ -274,7 +277,7 @@ describe('chartTheme store', () => {
   describe('syncFromServer', () => {
     it('applies a server-provided theme preference', async () => {
       apiRequest.mockResolvedValueOnce({ success: true, settings: { color_theme: 'walden' } })
-      localStorage.setItem('auth-token', 'jwt')
+      document.cookie = 'csrf-token=test'
       const store = useChartThemeStore()
       await store.syncFromServer()
       expect(store.activeThemeId).toBe('walden')
@@ -288,7 +291,7 @@ describe('chartTheme store', () => {
     })
 
     it('swallows a server error without throwing', async () => {
-      localStorage.setItem('auth-token', 'jwt')
+      document.cookie = 'csrf-token=test'
       apiRequest.mockRejectedValueOnce(new Error('boom'))
       const store = useChartThemeStore()
       await expect(store.syncFromServer()).resolves.toBeUndefined()

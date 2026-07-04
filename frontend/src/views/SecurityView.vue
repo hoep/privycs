@@ -1881,13 +1881,13 @@ const loadSuricataData = async () => {
       total_alerts: 0
     }
 
-    // Get auth token from localStorage (using correct key 'auth-token')
-    const token = localStorage.getItem('auth-token')
+    // Auth rides the httpOnly auth-token cookie, sent automatically by the
+    // worker's same-origin fetch via credentials:'include'; no bearer token needed.
     const apiUrl = import.meta.env.VITE_API_URL || window.location.origin
 
     // Use Web Worker for background loading (non-blocking)
     const apiTimeRange = mapTimeRangeToAPI(selectedTimeRangeIntrusion.value)
-    await loadSuricataAlertsForAgents(filteredAgents.value, token, apiUrl, 0, apiTimeRange)
+    await loadSuricataAlertsForAgents(filteredAgents.value, null, apiUrl, 0, apiTimeRange)
 
     // Web Worker populates workerSuricataAlerts - copy to local suricataAlerts
     // Add agent_name to each alert for display

@@ -361,7 +361,6 @@ async function loadData() {
 }
 
 function exportCSV() {
-  const token = localStorage.getItem('auth-token')
   const start = getDateParams()
   let url = '/api/v1/audit/export'
   if (start) url += '?start=' + start

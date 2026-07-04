@@ -194,16 +194,15 @@ export const apiRequest = async (url, options = {}) => {
       }
     }
 
-    // Authentication strategy (plan 0.5):
-    //   - Cookie path (HttpOnly auth-token): automatic via credentials: 'include'.
-    //   - csrf-token cookie (NOT HttpOnly) is set alongside auth-token by every
-    //     login/refresh and is a reliable JS-readable signal that this browser
-    //     session already lives on the cookie path.
-    //   - The legacy Bearer header (from localStorage) is attached ONLY when the
-    //     csrf-token signal is ABSENT -- i.e. for pre-cookie-migration sessions
-    //     that still need the fallback. After all active sessions have rotated
-    //     onto cookies, this fallback (and every other
-    //     `localStorage.getItem('auth-token')` in the codebase) can go.
+    // Authentication strategy: cookie-only.
+    //   - The HttpOnly auth-token cookie authenticates every request (credentials:
+    //     'include' below). It is never readable by JS.
+    //   - The csrf-token cookie (JS-readable, set alongside auth-token at every
+    //     login/refresh) is echoed back in X-CSRF-Token for the server's
+    //     double-submit CSRF check.
+    // The legacy Bearer-from-localStorage fallback was removed: no JWT is read from
+    // localStorage anymore, closing the XSS token-extraction vector. A stale pre-
+    // migration session (cookie absent) simply 401s once and is bounced to re-login.
     const csrfToken = document.cookie.split('; ')
       .find(row => row.startsWith('csrf-token='))
       ?.split('=')[1] || ''
@@ -213,14 +212,6 @@ export const apiRequest = async (url, options = {}) => {
       'X-Requested-With': 'XMLHttpRequest', // CSRF protection: browsers enforce CORS preflight for custom headers
       ...(csrfToken && { 'X-CSRF-Token': csrfToken }), // Double-submit CSRF token
       ...options.headers
-    }
-
-    // Legacy Bearer fallback: only for sessions that pre-date the cookie migration.
-    if (!csrfToken) {
-      const token = localStorage.getItem('auth-token')
-      if (token) {
-        headers.Authorization = `Bearer ${token}`
-      }
     }
 
     // Merge options but ensure headers are not overwritten

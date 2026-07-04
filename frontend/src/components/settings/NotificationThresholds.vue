@@ -344,6 +344,7 @@ import AppSlider from '@/components/ui/AppSlider.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import { useToast } from '@/composables/useToast'
+import { apiRequest } from '@/config/api'
 
 // Severity options for dropdown
 const severityOptions = [
@@ -420,29 +421,6 @@ const presets = [
     description: 'More alerts'
   }
 ]
-
-// Helper function for API requests
-const apiRequest = async (url, options = {}) => {
-  const token = localStorage.getItem('auth-token')
-  const headers = {
-    'Content-Type': 'application/json',
-    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-  }
-
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      ...headers,
-      ...options.headers
-    }
-  })
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`)
-  }
-
-  return response.json()
-}
 
 // Format duration for display
 const formatDuration = (seconds) => {

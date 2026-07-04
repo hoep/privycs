@@ -167,19 +167,4 @@ describe('passkeyApi', () => {
       expect(r.label).toBe('Passkey')
     })
   })
-
-  describe('getAuthToken', () => {
-    it('should prefer localStorage over sessionStorage', () => {
-      window.localStorage.setItem('auth-token', 'local-tok')
-      expect(passkeyApi.getAuthToken()).toBe('local-tok')
-      window.localStorage.removeItem('auth-token')
-    })
-
-    it('should fall back to sessionStorage when localStorage is empty', () => {
-      window.localStorage.removeItem('auth-token')
-      window.sessionStorage.setItem('auth-token', 'sess-tok')
-      expect(passkeyApi.getAuthToken()).toBe('sess-tok')
-      window.sessionStorage.removeItem('auth-token')
-    })
-  })
 })

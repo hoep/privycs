@@ -250,39 +250,25 @@ describe('openvpnApi', () => {
   })
 
   describe('downloadOpenVPNClientConfig', () => {
-    let originalFetch
-    beforeEach(() => {
-      originalFetch = global.fetch
-      window.localStorage.setItem('auth-token', 'jwt-token')
-    })
-    afterEach(() => {
-      global.fetch = originalFetch
-      window.localStorage.removeItem('auth-token')
-    })
-
     it('requires id', async () => {
       await expect(downloadOpenVPNClientConfig()).rejects.toThrow('Client ID is required')
     })
 
-    it('fetches config with bearer token and returns text', async () => {
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        text: vi.fn().mockResolvedValue('client\nremote ...')
-      })
+    it('fetches config via apiRequest (cookie auth) and returns text', async () => {
+      apiRequest.mockResolvedValue({ text: vi.fn().mockResolvedValue('client\nremote ...') })
       const result = await downloadOpenVPNClientConfig('c1')
-      expect(global.fetch).toHaveBeenCalledWith(
+      expect(apiRequest).toHaveBeenCalledWith(
         `${API_BASE}/clients/c1/config`,
-        expect.objectContaining({
-          method: 'GET',
-          headers: { Authorization: 'Bearer jwt-token' }
-        })
+        { method: 'GET', responseType: 'blob' }
       )
       expect(result).toBe('client\nremote ...')
     })
 
-    it('throws with status on non-ok response', async () => {
-      global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 404, statusText: 'Not Found' })
-      await expect(downloadOpenVPNClientConfig('c1')).rejects.toThrow('Failed to download config: Not Found')
+    it('propagates errors from apiRequest', async () => {
+      const err = new Error('HTTP 404: Not Found')
+      err.status = 404
+      apiRequest.mockRejectedValue(err)
+      await expect(downloadOpenVPNClientConfig('c1')).rejects.toThrow('HTTP 404: Not Found')
     })
   })
 

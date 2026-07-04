@@ -654,18 +654,10 @@ const loadWebCAStatus = async () => {
 
 const downloadTrustPackage = async (platform: string) => {
   try {
-    const token = localStorage.getItem('auth-token')
-    const response = await fetch(`/api/v1/settings/dns/trust-package/${platform}`, {
-      headers: { 'Authorization': `Bearer ${token}` }
+    const blob = await apiRequest(`/api/v1/settings/dns/trust-package/${platform}`, {
+      responseType: 'blob'
     })
-    if (!response.ok) {
-      showMessage(`Failed to download ${platform} trust package`, 'error')
-      return
-    }
-    const blob = await response.blob()
-    const disposition = response.headers.get('Content-Disposition')
-    const filenameMatch = disposition?.match(/filename="(.+)"/)
-    const filename = filenameMatch ? filenameMatch[1] : `privycs-trust-${platform}`
+    const filename = `privycs-trust-${platform}`
 
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')

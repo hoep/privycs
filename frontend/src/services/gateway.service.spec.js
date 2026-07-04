@@ -93,12 +93,10 @@ describe('gateway.service', () => {
         this.onerror = null
         this.send = vi.fn()
       })
-      window.localStorage.setItem('auth-token', 'jwt-test-token')
     })
 
     afterEach(() => {
       global.WebSocket = originalWebSocket
-      window.localStorage.removeItem('auth-token')
     })
 
     it('should open a WebSocket at the default /metrics endpoint', () => {
@@ -108,18 +106,11 @@ describe('gateway.service', () => {
       expect(ws).toBeInstanceOf(global.WebSocket)
     })
 
-    it('should send an auth message on open when a token exists', () => {
+    it('should not send an in-band auth message (auth rides the httpOnly cookie)', () => {
       const ws = gatewayService.createWebSocket('/ws/custom')
-      ws.onopen()
-      expect(ws.send).toHaveBeenCalledWith(
-        JSON.stringify({ type: 'auth', token: 'jwt-test-token' })
-      )
-    })
-
-    it('should not send an auth message when no token exists', () => {
-      window.localStorage.removeItem('auth-token')
-      const ws = gatewayService.createWebSocket()
-      ws.onopen()
+      // No onopen auth handler is installed; the browser sends the
+      // httpOnly auth-token cookie on the same-origin WS handshake.
+      expect(ws.onopen).toBeNull()
       expect(ws.send).not.toHaveBeenCalled()
     })
   })

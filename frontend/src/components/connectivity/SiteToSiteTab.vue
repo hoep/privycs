@@ -700,6 +700,7 @@ import SiteToSiteLinkWizard from '@/components/connectivity/SiteToSiteLinkWizard
 import SiteToSiteExternalLinkWizard from '@/components/connectivity/SiteToSiteExternalLinkWizard.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import { listLinksMeta, deleteLink, updateLink, type SiteToSiteLink } from '@/services/siteToSiteApi'
+import { apiRequest } from '@/config/api'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
@@ -921,19 +922,9 @@ const downloadLinkConfig = async (link: SiteToSiteLink) => {
   const side = externalSide(link)
   if (!side) return
   try {
-    const token = localStorage.getItem('auth-token')
-    const res = await fetch(`/api/v1/site-to-site/links/${link.id}/config/${side}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      credentials: 'include',
+    const blob = await apiRequest(`/api/v1/site-to-site/links/${link.id}/config/${side}`, {
+      responseType: 'blob',
     })
-    if (!res.ok) {
-      let reason = `HTTP ${res.status}`
-      try { const j = await res.json(); reason = j?.error || j?.message || reason } catch { /* not json */ }
-      toastError(`Cannot download config: ${reason}`)
-      return
-    }
-    const text = await res.text()
-    const blob = new Blob([text], { type: 'text/plain' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
