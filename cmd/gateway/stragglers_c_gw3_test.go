@@ -39,14 +39,11 @@ func TestGw3IsExitAssignmentUniqueViolation(t *testing.T) {
 			true,
 		},
 		{
-			// Latent off-by-one in the source: the fallback branch slices
-			// err.Error()[:24] (24 chars) and compares it to the 23-char
-			// literal "pq: duplicate key value", so it can never match. Only
-			// the exact-constraint branch above fires. This asserts the real
-			// (current) behavior, NOT the presumably-intended prefix match.
-			"generic duplicate key prefix (dead fallback -> false)",
+			// Any pq unique-violation on the exit-assignment insert is a
+			// conflict, not just the exact named constraint (HasPrefix fix).
+			"generic duplicate key prefix",
 			errors.New("pq: duplicate key value violates unique constraint \"some_other_constraint\""),
-			false,
+			true,
 		},
 		{"unrelated error", errors.New("connection refused"), false},
 		{"short error shorter than prefix", errors.New("pq: dup"), false},

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -558,6 +559,8 @@ func isExitAssignmentUniqueViolation(err error) bool {
 	if err == nil {
 		return false
 	}
-	return err.Error() == "pq: duplicate key value violates unique constraint \"unique_interface_exit_assignment\"" ||
-		(len(err.Error()) > 24 && err.Error()[:24] == "pq: duplicate key value")
+	// Any Postgres unique-violation on the exit-assignment insert is a conflict.
+	// (Previously a manual err.Error()[:24] slice was compared to a 23-char
+	// literal, so this prefix branch never matched; HasPrefix fixes that.)
+	return strings.HasPrefix(err.Error(), "pq: duplicate key value")
 }
