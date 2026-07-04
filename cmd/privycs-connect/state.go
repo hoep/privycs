@@ -41,6 +41,10 @@ type EnrolledConfig struct {
 // On Linux/macOS: uses /etc/privycs/connect/ (system-wide, sudo-safe)
 // On Windows: uses %APPDATA%\privycs\ (per-user, admin-safe)
 func stateDir() string {
+	// Explicit override (ops relocation + hermetic tests). Honored on every platform.
+	if d := os.Getenv("PRIVYCS_CONNECT_STATE_DIR"); d != "" {
+		return d
+	}
 	switch runtime.GOOS {
 	case "windows":
 		appdata := os.Getenv("APPDATA")
