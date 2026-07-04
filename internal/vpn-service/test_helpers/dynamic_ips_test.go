@@ -120,7 +120,9 @@ func TestTestIPConfigMethods(t *testing.T) {
 	})
 
 	t.Run("GetEndpoint", func(t *testing.T) {
-		endpoint, err := config.GetEndpoint("peer_endpoint")
+		// server_1 is one of the endpoint keys defined by getDefaultTestIPs
+		// (server_1/2/3, ovpn_server); there is no "peer_endpoint" key.
+		endpoint, err := config.GetEndpoint("server_1")
 		if err != nil {
 			t.Errorf("Expected no error, got: %v", err)
 		}
@@ -163,7 +165,7 @@ func TestDefaultTestIPsContent(t *testing.T) {
 	config := getDefaultTestIPs()
 
 	t.Run("VPNNetworksContent", func(t *testing.T) {
-		expectedNetworks := []string{"wg_interface_1", "wg_interface_2", "ovpn_interface_1", "wg_interface_main"}
+		expectedNetworks := []string{"wg_interface_1", "wg_interface_2", "ovpn_interface_1", "wg_interface_3"}
 
 		for _, networkKey := range expectedNetworks {
 			if _, exists := config.VPNNetworks[networkKey]; !exists {

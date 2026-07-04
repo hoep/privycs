@@ -45,16 +45,20 @@ func TestHelperFunctions(t *testing.T) {
 	})
 
 	t.Run("getFirstSubnet with invalid CIDR", func(t *testing.T) {
+		// Unparseable entries are skipped; with no valid IPv4 CIDR the function
+		// falls back to the 0.0.0.0/0 default (it never echoes the raw input).
 		subnet := generator.getFirstSubnet([]string{"invalid"})
-		if subnet != "invalid" {
-			t.Errorf("getFirstSubnet() with invalid = %s, want invalid", subnet)
+		if subnet != "0.0.0.0/0" {
+			t.Errorf("getFirstSubnet() with invalid = %s, want 0.0.0.0/0", subnet)
 		}
 	})
 
 	t.Run("getFirstIPv6Subnet with valid IPv6", func(t *testing.T) {
+		// getFirstIPv6Subnet returns the NETWORK address (ipNet.String()), not
+		// the host address -- fd00::1/64 masks to fd00::/64.
 		subnet := generator.getFirstIPv6Subnet([]string{"10.0.0.1/24", "fd00::1/64"})
-		if subnet != "fd00::1/64" {
-			t.Errorf("getFirstIPv6Subnet() = %s, want fd00::1/64", subnet)
+		if subnet != "fd00::/64" {
+			t.Errorf("getFirstIPv6Subnet() = %s, want fd00::/64", subnet)
 		}
 	})
 
