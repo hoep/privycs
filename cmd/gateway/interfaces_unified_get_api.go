@@ -82,6 +82,15 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 		// route `/api/v1/interfaces/{id}` actually dispatches to THIS
 		// unified handler, so the legacy detection never ran.
 		NATConfig *NATConfigResponse `json:"nat_config,omitempty"`
+		// Overlay exit counts. For an overlay_providers interface these are the
+		// exit points the provider offers; the ExitPoolConfigModal reads them to
+		// render Total / Connected / Offline. The list endpoints already compute
+		// these, but this unified single-GET historically omitted them, so the
+		// modal always showed 0 exits even when the provider had many connected.
+		PeerCount        int `json:"peer_count,omitempty"`
+		ConnectedPeers   int `json:"connected_peers,omitempty"`
+		ClientCount      int `json:"client_count,omitempty"`
+		ConnectedClients int `json:"connected_clients,omitempty"`
 	}
 
 	// Probe wireguard first. WG has fewer columns than OpenVPN — no
@@ -161,6 +170,16 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 				iface.ObfuscationConfig = json.RawMessage(obfuscationConfig)
 			}
 
+			// Exit counts (mirrors the interfaces-list computation in
+			// interfaces_api.go): every WG peer on an overlay_providers
+			// interface is an exit point; is_connected marks the live ones.
+			if cErr := db.QueryRowContext(ctx,
+				`SELECT COUNT(id), COUNT(CASE WHEN is_connected = true THEN 1 END) FROM wireguard_peers WHERE interface_id = $1`,
+				iface.ID,
+			).Scan(&iface.PeerCount, &iface.ConnectedPeers); cErr != nil {
+				logger.Warning("HandleGetInterfaceByID: WG exit count for id=%d failed: %v", id, cErr)
+			}
+
 			// Derive NAT state from PostUp content. ip4tables/ip6tables
 			// MASQUERADE rules are the source of truth — there's no DB
 			// column for the v4/v6 toggles. Mirrors the same detection in
@@ -213,6 +232,16 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 			iface.OverlayProviderVPNType = opvpn.String
 			iface.OverlayRoutingPolicy = opol.String
 			iface.Status = status.String
+
+			// Exit counts (mirrors openvpn_interfaces_repository_queries.go):
+			// clients on this interface, and the is_connected subset.
+			if cErr := db.QueryRowContext(ctx,
+				`SELECT COUNT(*), COUNT(CASE WHEN is_connected = true THEN 1 END) FROM openvpn_clients WHERE interface_id = $1`,
+				iface.ID,
+			).Scan(&iface.ClientCount, &iface.ConnectedClients); cErr != nil {
+				logger.Warning("HandleGetInterfaceByID: OpenVPN client count for id=%d failed: %v", id, cErr)
+			}
+
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(iface)
 			return

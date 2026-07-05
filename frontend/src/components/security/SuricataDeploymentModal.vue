@@ -24,26 +24,26 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="set-scope w-full max-w-2xl transform overflow-hidden rounded-2xl modal shadow-xl transition-all">
-              <!-- Header -->
-              <div class="px-6 py-4 border-b border-border">
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center space-x-3">
-                    <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                      <ShieldExclamationIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-                    </div>
-                    <div>
-                      <DialogTitle class="text-lg font-semibold text-text">
-                        Deploy Suricata IDS/IPS
-                      </DialogTitle>
-                      <p class="text-sm text-text-secondary">Install and configure Suricata on agent</p>
-                    </div>
-                  </div>
+            <DialogPanel class="dlg dlg--md">
+              <!-- ================= HEADER ================= -->
+              <div class="dlg-head">
+                <span class="gi">
+                  <ShieldExclamationIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> SECURITY · SURICATA IDS/IPS <span class="br">]</span></span>
+                  <DialogTitle as="h3">Deploy Suricata IDS/IPS</DialogTitle>
+                  <p class="sub">Install and configure Suricata on agent</p>
                 </div>
+                <button type="button" class="x" aria-label="Close" @click="handleClose">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
               </div>
 
-              <!-- Configuration Form (if not installing) -->
-              <div v-if="!isInstalling && !isCompleted" class="p-6 space-y-6">
+              <!-- ================= BODY ================= -->
+              <div class="dlg-body">
+                <!-- Configuration Form (if not installing) -->
+                <div v-if="!isInstalling && !isCompleted" class="space-y-6">
                 <!-- Interface Selection -->
                 <div>
                   <label class="fl">Network Interface *</label>
@@ -124,27 +124,10 @@
                     </div>
                   </div>
                 </div>
-
-                <!-- Actions -->
-                <div class="flex justify-end space-x-3">
-                  <button
-                    @click="handleClose"
-                    class="btn btn-ghost btn-sm"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    @click="startInstallation"
-                    :disabled="!isConfigValid"
-                    class="btn btn-primary btn-sm"
-                  >
-                    Start Installation
-                  </button>
-                </div>
               </div>
 
-              <!-- Installation Progress -->
-              <div v-if="isInstalling || isCompleted" class="p-6 space-y-6">
+                <!-- Installation Progress -->
+                <div v-if="isInstalling || isCompleted" class="space-y-6">
                 <!-- Progress Bar -->
                 <div>
                   <div class="flex items-center justify-between mb-2">
@@ -210,12 +193,28 @@
                   </div>
                 </div>
 
-                <!-- Actions -->
-                <div class="flex justify-end">
+                </div>
+              </div>
+
+              <!-- ================= FOOTER ================= -->
+              <div class="dlg-foot dlg-foot--end">
+                <div class="foot-btns">
+                  <template v-if="!isInstalling && !isCompleted">
+                    <button type="button" class="btn btn-ghost" @click="handleClose">Cancel</button>
+                    <button
+                      type="button"
+                      class="btn btn-primary"
+                      :disabled="!isConfigValid"
+                      @click="startInstallation"
+                    >
+                      Start Installation
+                    </button>
+                  </template>
                   <button
-                    v-if="isCompleted"
+                    v-else-if="isCompleted"
+                    type="button"
+                    class="btn btn-primary"
                     @click="handleComplete"
-                    class="btn btn-primary btn-sm"
                   >
                     Close
                   </button>
@@ -246,7 +245,8 @@ import {
   ExclamationCircleIcon,
   CheckCircleIcon,
   ClockIcon,
-  ArrowPathIcon
+  ArrowPathIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import { installSuricata, connectToInstallProgress } from '@/services/suricataApi'
 import { useToast } from '@/composables/useToast'
@@ -267,6 +267,7 @@ export default {
     CheckCircleIcon,
     ClockIcon,
     ArrowPathIcon,
+    XMarkIcon,
     AppRadioGroup,
     AppListbox
   },

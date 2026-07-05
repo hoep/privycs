@@ -391,44 +391,36 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel
-                class="set-scope relative text-left transition-all sm:my-8 sm:w-full sm:max-w-lg p-6"
-                style="background:var(--card);border:1px solid var(--line);border-radius:16px"
-              >
-                <div class="sm:flex sm:items-start">
-                  <div :class="[
-                    'mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10',
-                    dialogConfig.variant === 'danger' ? 'bg-error-100 dark:bg-error-900/20' : 'bg-warning-100 dark:bg-warning-900/20'
-                  ]">
-                    <ExclamationTriangleIcon :class="[
-                      'h-6 w-6',
-                      dialogConfig.variant === 'danger' ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400'
-                    ]" />
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ExclamationTriangleIcon class="h-5 w-5" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> CONFIRM <span class="br">]</span></span>
+                    <DialogTitle as="h2">{{ dialogConfig.title }}</DialogTitle>
                   </div>
-                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                    <div class="kick" :class="{ danger: dialogConfig.variant === 'danger' }" style="margin-bottom:6px">[ {{ dialogConfig.variant === 'danger' ? 'CONFIRM' : 'CONFIRM' }} ]</div>
-                    <DialogTitle as="h3" class="text-[16px] font-bold text-text">
-                      {{ dialogConfig.title }}
-                    </DialogTitle>
-                    <div class="mt-2">
-                      <p class="txt">
-                        {{ dialogConfig.message }}
-                      </p>
-                    </div>
-                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showConfirmDialog = false">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
                 </div>
-                <div class="flex justify-end gap-3 pt-5" style="margin-top:6px;border-top:1px solid var(--line)">
+                <div class="dlg-body">
+                  <p style="font-size:14px;line-height:1.55;color:var(--fg-2);margin:0">
+                    {{ dialogConfig.message }}
+                  </p>
+                </div>
+                <div class="dlg-foot dlg-foot--end">
                   <button
                     type="button"
                     @click="showConfirmDialog = false"
-                    class="btn btn-ghost btn-sm"
+                    class="btn btn-ghost"
                   >
                     {{ dialogConfig.cancelText }}
                   </button>
                   <button
                     type="button"
                     @click="handleConfirm"
-                    :class="['btn btn-sm', dialogConfig.variant === 'danger' ? 'btn-danger' : 'btn-primary']"
+                    :class="['btn', dialogConfig.variant === 'danger' ? 'btn-danger' : 'btn-primary']"
                   >
                     {{ dialogConfig.confirmText }}
                   </button>
@@ -466,34 +458,30 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel
-                class="set-scope relative text-left transition-all sm:my-8 sm:w-full sm:max-w-sm p-6"
-                style="background:var(--card);border:1px solid var(--line);border-radius:16px"
-              >
-                <div>
-                  <div :class="[
-                    'mx-auto flex h-12 w-12 items-center justify-center rounded-full',
-                    alertConfig.variant === 'success' ? 'bg-success-100 dark:bg-success-900/20' : 'bg-error-100 dark:bg-error-900/20'
-                  ]">
-                    <CheckCircleIcon v-if="alertConfig.variant === 'success'" class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-                    <XCircleIcon v-else class="h-6 w-6 text-primary-600 dark:text-primary-400" />
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <CheckCircleIcon v-if="alertConfig.variant === 'success'" class="h-5 w-5" />
+                    <XCircleIcon v-else class="h-5 w-5" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> {{ alertConfig.variant === 'success' ? 'SUCCESS' : 'ERROR' }} <span class="br">]</span></span>
+                    <DialogTitle as="h2">{{ alertConfig.title }}</DialogTitle>
                   </div>
-                  <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="h3" class="text-[16px] font-bold text-text">
-                      {{ alertConfig.title }}
-                    </DialogTitle>
-                    <div class="mt-2">
-                      <p class="txt">
-                        {{ alertConfig.message }}
-                      </p>
-                    </div>
-                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showAlertDialog = false">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
                 </div>
-                <div class="flex justify-center pt-5" style="margin-top:6px;border-top:1px solid var(--line)">
+                <div class="dlg-body">
+                  <p style="font-size:14px;line-height:1.55;color:var(--fg-2);margin:0">
+                    {{ alertConfig.message }}
+                  </p>
+                </div>
+                <div class="dlg-foot dlg-foot--end">
                   <button
                     type="button"
                     @click="showAlertDialog = false"
-                    class="btn btn-primary btn-sm"
+                    class="btn btn-primary"
                   >
                     OK
                   </button>
@@ -531,43 +519,42 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel
-                class="set-scope relative text-left transition-all sm:my-8 sm:w-full sm:max-w-md p-6"
-                style="background:var(--card);border:1px solid var(--line);border-radius:16px"
-              >
-                <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/20">
-                    <PencilIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <PencilIcon class="h-5 w-5" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> RENAME CA <span class="br">]</span></span>
+                    <DialogTitle as="h2">Rename Certificate Authority</DialogTitle>
                   </div>
-                  <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="h3" class="text-[16px] font-bold text-text">
-                      Rename Certificate Authority
-                    </DialogTitle>
-                    <div class="mt-4 text-left">
-                      <label for="ca-name" class="fl">
-                        New Name
-                      </label>
-                      <input
-                        id="ca-name"
-                        v-model="newCAName"
-                        type="text"
-                        class="inp"
-                        placeholder="Enter new CA name"
-                        maxlength="64"
-                        @keyup.enter="handleRename"
-                      />
-                      <p class="fh">
-                        This only changes the display name in the database. It does not affect any certificate files.
-                      </p>
-                    </div>
-                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeRenameModal">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
                 </div>
-                <div class="flex justify-end gap-3 pt-5" style="margin-top:6px;border-top:1px solid var(--line)">
+                <div class="dlg-body">
+                  <label for="ca-name" class="flabel">
+                    New Name
+                  </label>
+                  <input
+                    id="ca-name"
+                    v-model="newCAName"
+                    type="text"
+                    class="inp"
+                    placeholder="Enter new CA name"
+                    maxlength="64"
+                    @keyup.enter="handleRename"
+                  />
+                  <p class="fhint">
+                    This only changes the display name in the database. It does not affect any certificate files.
+                  </p>
+                </div>
+                <div class="dlg-foot dlg-foot--end">
                   <button
                     type="button"
                     @click="closeRenameModal"
                     :disabled="renaming"
-                    class="btn btn-ghost btn-sm"
+                    class="btn btn-ghost"
                   >
                     Cancel
                   </button>
@@ -575,7 +562,7 @@
                     type="button"
                     @click="handleRename"
                     :disabled="renaming || !newCAName.trim()"
-                    class="btn btn-primary btn-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="btn btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {{ renaming ? 'Renaming...' : 'Rename' }}
                   </button>
@@ -606,7 +593,8 @@ import {
   KeyIcon,
   ShieldCheckIcon,
   TrashIcon,
-  PencilIcon
+  PencilIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import {
   getOpenVPNCA,

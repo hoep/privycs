@@ -99,38 +99,45 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="set-scope relative w-full sm:max-w-2xl rounded-2xl bg-surface border border-border shadow-2xl text-left transition-all sm:my-8 max-h-[88vh] overflow-y-auto scrollbar-hide">
-                <form @submit.prevent="saveProvider" class="p-6">
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <GlobeAltIcon aria-hidden="true" class="h-5 w-5" />
+                  </span>
                   <div>
-                    <div>
-                      <div class="kick" style="margin-bottom:6px">[ {{ isEditMode ? 'EDIT' : 'ADD' }} OAUTH PROVIDER ]</div>
-                      <DialogTitle as="h3" class="text-[17px] font-semibold text-text" style="margin-bottom:18px">
-                        {{ isEditMode ? 'Edit OAuth Provider' : 'Add OAuth Provider' }}
-                      </DialogTitle>
+                    <span class="k"><span class="br">[</span> {{ isEditMode ? 'EDIT' : 'ADD' }} OAUTH PROVIDER <span class="br">]</span></span>
+                    <DialogTitle as="h2">{{ isEditMode ? 'Edit OAuth Provider' : 'Add OAuth Provider' }}</DialogTitle>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeModal">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
+                </div>
 
+                <form @submit.prevent="saveProvider">
+                  <div class="dlg-body">
                       <!-- modal tabs -->
-                      <div class="tabs" style="margin-bottom:18px">
-                        <button type="button" class="tab" :class="{ active: modalTab === 'connection' }" @click="modalTab = 'connection'">Connection</button>
-                        <button type="button" class="tab" :class="{ active: modalTab === 'appearance' }" @click="modalTab = 'appearance'">Appearance</button>
-                        <button type="button" class="tab" :class="{ active: modalTab === 'settings' }" @click="modalTab = 'settings'">Settings</button>
+                      <div class="tabs2" style="margin-bottom:18px">
+                        <button type="button" :class="{ active: modalTab === 'connection' }" @click="modalTab = 'connection'">Connection</button>
+                        <button type="button" :class="{ active: modalTab === 'appearance' }" @click="modalTab = 'appearance'">Appearance</button>
+                        <button type="button" :class="{ active: modalTab === 'settings' }" @click="modalTab = 'settings'">Settings</button>
                       </div>
 
                       <div v-show="modalTab === 'connection'" class="space-y-6">
                         <!-- Provider Type -->
                         <div>
-                          <label for="provider-type" class="fl">Provider Type</label>
+                          <label for="provider-type" class="flabel">Provider Type</label>
                           <Menu as="div" class="relative w-full">
                             <MenuButton
                               :disabled="isEditMode"
-                              class="sel"
-                              :style="isEditMode ? 'display:flex;align-items:center;justify-content:space-between;opacity:.55;cursor:not-allowed' : 'display:flex;align-items:center;justify-content:space-between'"
+                              class="sel selbtn"
+                              :style="isEditMode ? 'opacity:.55;cursor:not-allowed' : ''"
                             >
                               <span class="flex items-center gap-x-2">
                                 <span v-if="providerForm.provider_type" v-html="DOMPurify.sanitize(getProviderIconSVG(providerForm.provider_type), { USE_PROFILES: { svg: true } })" class="flex-shrink-0"></span>
-                                <GlobeAltIcon v-else class="h-5 w-5 flex-shrink-0 text-text-tertiary" />
+                                <GlobeAltIcon v-else class="h-5 w-5 flex-shrink-0" style="color:var(--fg-3)" />
                                 {{ selectedProviderLabel }}
                               </span>
-                              <ChevronDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
+                              <ChevronDownIcon class="selchev" aria-hidden="true" />
                             </MenuButton>
                             <transition
                               enter-active-class="transition ease-out duration-100"
@@ -140,27 +147,22 @@
                               leave-from-class="transform opacity-100 scale-100"
                               leave-to-class="transform opacity-0 scale-95"
                             >
-                              <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left divide-y divide-border rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
-                                <div class="py-1">
-                                  <MenuItem v-for="option in providerOptions" :key="option.value" v-slot="{ active }">
-                                    <button
-                                      @click="providerForm.provider_type = option.value"
-                                      :class="[
-                                        active ? 'bg-surface-secondary text-text' : 'text-text-secondary',
-                                        'flex items-center px-4 py-2 txt w-full text-left'
-                                      ]"
-                                    >
+                              <MenuItems class="seldrop">
+                                <MenuItem v-for="option in providerOptions" :key="option.value" v-slot="{ active }">
+                                  <button
+                                    type="button"
+                                    @click="providerForm.provider_type = option.value"
+                                    :class="['selopt', active ? 'selopt-active' : '']"
+                                  >
+                                    <span class="flex items-center gap-x-2">
                                       <span
                                         v-html="DOMPurify.sanitize(getProviderIconSVG(option.value), { USE_PROFILES: { svg: true } })"
-                                        :class="[
-                                          active ? 'text-text' : 'text-text-tertiary',
-                                          'mr-3 flex-shrink-0'
-                                        ]"
+                                        class="flex-shrink-0"
                                       ></span>
                                       {{ option.label }}
-                                    </button>
-                                  </MenuItem>
-                                </div>
+                                    </span>
+                                  </button>
+                                </MenuItem>
                               </MenuItems>
                             </transition>
                           </Menu>
@@ -168,7 +170,7 @@
 
                         <!-- Provider Name -->
                         <div>
-                          <label for="provider-name" class="fl">
+                          <label for="provider-name" class="flabel">
                             Provider Name
                           </label>
                           <input
@@ -184,7 +186,7 @@
                         <!-- OAuth Credentials -->
                         <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                           <div>
-                            <label for="client-id" class="fl">
+                            <label for="client-id" class="flabel">
                               Client ID
                             </label>
                             <input
@@ -197,7 +199,7 @@
                           </div>
 
                           <div>
-                            <label for="client-secret" class="fl">
+                            <label for="client-secret" class="flabel">
                               Client Secret
                             </label>
                             <div class="mt-2 relative">
@@ -223,20 +225,20 @@
 
                         <!-- Redirect URI Information (for ALL providers) -->
                         <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4 border border-primary-200 dark:border-primary-800">
-                          <h4 class="ttl text-info-900 dark:text-info-200 mb-2">
+                          <h4 class="text-sm font-semibold text-info-900 dark:text-info-200 mb-2">
                             OAuth Configuration Instructions
                           </h4>
-                          <p class="txt text-primary-700 dark:text-primary-300 mb-3">
+                          <p class="text-[13px] text-primary-700 dark:text-primary-300 mb-3">
                             Configure this redirect URI in your OAuth provider settings:
                           </p>
                           <div class="bg-surface rounded border border-info-300 dark:border-info-700 p-2">
-                            <code class="txt text-text dark:text-text break-all">
+                            <code class="text-[13px] text-text break-all" style="font-family:var(--mono)">
                               {{ isEditMode && providerForm.id
                                 ? `${locationOrigin}/api/v1/oauth/callback/${providerForm.id}`
                                 : `${locationOrigin}/api/v1/oauth/callback/{provider_id}` }}
                             </code>
                           </div>
-                          <p v-if="!isEditMode" class="txt-xs text-primary-600 dark:text-primary-400 mt-2">
+                          <p v-if="!isEditMode" class="text-xs text-primary-600 dark:text-primary-400 mt-2">
                             The provider ID will be generated after creating this provider.
                           </p>
                         </div>
@@ -244,7 +246,7 @@
                         <!-- OAuth URLs (for custom providers) -->
                         <div v-if="providerForm.provider_type === 'custom'" class="space-y-4">
                           <div>
-                            <label for="auth-url" class="fl">
+                            <label for="auth-url" class="flabel">
                               Authorization URL
                             </label>
                             <input
@@ -258,7 +260,7 @@
                           </div>
 
                           <div>
-                            <label for="token-url" class="fl">
+                            <label for="token-url" class="flabel">
                               Token URL
                             </label>
                             <input
@@ -272,7 +274,7 @@
                           </div>
 
                           <div>
-                            <label for="user-info-url" class="fl">
+                            <label for="user-info-url" class="flabel">
                               User Info URL
                             </label>
                             <input
@@ -286,7 +288,7 @@
                           </div>
 
                           <div>
-                            <label for="scopes" class="fl">
+                            <label for="scopes" class="flabel">
                               OAuth Scopes
                             </label>
                             <input
@@ -296,7 +298,7 @@
                               placeholder="openid email profile"
                               class="inp mono"
                             />
-                            <p class="fh">
+                            <p class="fhint">
                               Space-separated list of OAuth scopes to request
                             </p>
                           </div>
@@ -308,7 +310,7 @@
                         <!-- UI Configuration -->
                         <div class="space-y-4">
                           <div>
-                            <label for="button-text" class="fl">
+                            <label for="button-text" class="flabel">
                               Button Text
                             </label>
                             <input
@@ -322,7 +324,7 @@
 
                           <div class="space-y-4">
                             <div class="flex items-center justify-between">
-                              <h4 class="ttl text-text">Button Appearance</h4>
+                              <h4 class="text-sm font-semibold text-text">Button Appearance</h4>
                               <button
                                 v-if="providerForm.provider_type && providerForm.provider_type !== 'custom'"
                                 @click="applyDefaultColors"
@@ -338,14 +340,14 @@
 
                             <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                               <div>
-                                <label for="button-color" class="fl">
+                                <label for="button-color" class="flabel">
                                   Button Color
                                 </label>
                                 <AppColorPicker id="button-color" v-model="providerForm.button_color" class="mt-2" />
                               </div>
 
                               <div>
-                                <label for="button-opacity" class="fl">
+                                <label for="button-opacity" class="flabel">
                                   Button Opacity ({{ providerForm.button_opacity }}%)
                                 </label>
                                 <AppSlider
@@ -356,32 +358,32 @@
                                   :step="5"
                                   class="mt-2"
                                 />
-                                <p class="fh">Transparency: 0% = transparent, 100% = opaque</p>
+                                <p class="fhint">Transparency: 0% = transparent, 100% = opaque</p>
                               </div>
                             </div>
 
                             <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 mt-4">
                               <div>
-                                <label for="button-text-color" class="fl">
+                                <label for="button-text-color" class="flabel">
                                   Text Color (Light Mode)
                                 </label>
                                 <AppColorPicker id="button-text-color" v-model="providerForm.button_text_color" class="mt-2" />
-                                <p class="fh">Text color for light theme</p>
+                                <p class="fhint">Text color for light theme</p>
                               </div>
 
                               <div>
-                                <label for="button-text-color-dark" class="fl">
+                                <label for="button-text-color-dark" class="flabel">
                                   Text Color (Dark Mode)
                                 </label>
                                 <AppColorPicker id="button-text-color-dark" v-model="providerForm.button_text_color_dark" class="mt-2" />
-                                <p class="fh">Text color for dark theme</p>
+                                <p class="fhint">Text color for dark theme</p>
                               </div>
                             </div>
                           </div>
 
                           <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                             <div>
-                              <label for="icon-url" class="fl">
+                              <label for="icon-url" class="flabel">
                                 Icon URL (Light Mode)
                               </label>
                               <input
@@ -391,11 +393,11 @@
                                 placeholder="https://example.com/icon-light.svg"
                                 class="inp mono"
                               />
-                              <p class="fh">URL to provider logo (recommended: SVG, 48x48px)</p>
+                              <p class="fhint">URL to provider logo (recommended: SVG, 48x48px)</p>
                             </div>
 
                             <div>
-                              <label for="icon-dark-url" class="fl">
+                              <label for="icon-dark-url" class="flabel">
                                 Icon URL (Dark Mode)
                               </label>
                               <input
@@ -405,12 +407,12 @@
                                 placeholder="https://example.com/icon-dark.svg"
                                 class="inp mono"
                               />
-                              <p class="fh">Optional: Different icon for dark mode</p>
+                              <p class="fhint">Optional: Different icon for dark mode</p>
                             </div>
                           </div>
 
                           <div>
-                            <label for="display-order" class="fl">
+                            <label for="display-order" class="flabel">
                               Display Order
                             </label>
                             <NumberInput
@@ -427,7 +429,7 @@
                       <div v-show="modalTab === 'settings'" class="space-y-6">
                         <!-- Settings -->
                         <fieldset>
-                          <legend class="fl" style="margin-bottom:0">Settings</legend>
+                          <legend class="flabel" style="margin-bottom:0">Settings</legend>
                           <div class="mt-4 space-y-4">
                             <AppSwitch v-model="providerForm.enabled" label="Enabled" />
                             <AppSwitch v-model="providerForm.allow_registration" label="Allow new user registration" />
@@ -436,17 +438,17 @@
                           </div>
                         </fieldset>
                       </div>
-                    </div>
                   </div>
 
                   <!-- Modal Actions -->
-                  <div class="btnbar" style="margin-top:22px">
-                    <button type="button" @click="closeModal" class="btn btn-ghost btn-sm">Cancel</button>
-                    <span class="sp"></span>
-                    <button type="submit" :disabled="isSaving" class="btn btn-primary btn-sm">
-                      <ArrowPathIcon v-if="isSaving" class="w-4 h-4 animate-spin" />
-                      {{ isSaving ? 'Saving…' : (isEditMode ? 'Update Provider' : 'Create Provider') }}
-                    </button>
+                  <div class="dlg-foot dlg-foot--end">
+                    <div class="foot-btns">
+                      <button type="button" @click="closeModal" class="btn btn-ghost">Cancel</button>
+                      <button type="submit" :disabled="isSaving" class="btn btn-primary" :class="isSaving ? 'btn-disabled' : ''">
+                        <ArrowPathIcon v-if="isSaving" class="w-4 h-4 animate-spin" />
+                        {{ isSaving ? 'Saving…' : (isEditMode ? 'Update Provider' : 'Create Provider') }}
+                      </button>
+                    </div>
                   </div>
                 </form>
               </DialogPanel>
@@ -482,28 +484,30 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="set-scope relative w-full sm:max-w-lg rounded-2xl bg-surface border border-border shadow-2xl text-left transition-all sm:my-8 p-6">
-                <div class="kick danger" style="margin-bottom:10px">[ DELETE OAUTH PROVIDER ]</div>
-                <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-error-100 sm:mx-0 dark:bg-error-900/20">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
-                  </div>
-                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                    <DialogTitle as="h3" class="text-[17px] font-semibold text-text">
-                      Delete “{{ providerToDelete?.name }}”?
-                    </DialogTitle>
-                    <p class="txt text-text-secondary mt-2">
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ExclamationTriangleIcon aria-hidden="true" class="h-5 w-5" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> DELETE OAUTH PROVIDER <span class="br">]</span></span>
+                    <DialogTitle as="h2">Delete “{{ providerToDelete?.name }}”?</DialogTitle>
+                    <p class="sub">
                       This action cannot be undone and may affect users who rely on this provider for authentication.
                     </p>
                   </div>
-                </div>
-                <div class="btnbar" style="margin-top:22px">
-                  <button type="button" @click="showDeleteModal = false" class="btn btn-ghost btn-sm">Cancel</button>
-                  <span class="sp"></span>
-                  <button type="button" @click="deleteProvider" :disabled="isDeleting" class="btn btn-danger btn-sm">
-                    <ArrowPathIcon v-if="isDeleting" class="w-4 h-4 animate-spin" />
-                    {{ isDeleting ? 'Deleting…' : 'Delete' }}
+                  <button type="button" class="x" aria-label="Close" @click="showDeleteModal = false">
+                    <XMarkIcon class="h-5 w-5" />
                   </button>
+                </div>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" @click="showDeleteModal = false" class="btn btn-ghost">Cancel</button>
+                    <button type="button" @click="deleteProvider" :disabled="isDeleting" class="btn btn-primary" :class="isDeleting ? 'btn-disabled' : ''">
+                      <ArrowPathIcon v-if="isDeleting" class="w-4 h-4 animate-spin" />
+                      {{ isDeleting ? 'Deleting…' : 'Delete' }}
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -534,7 +538,8 @@ import {
   ArrowPathIcon,
   ClockIcon,
   ChevronDownIcon,
-  GlobeAltIcon
+  GlobeAltIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import DOMPurify from 'dompurify'

@@ -906,47 +906,55 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md sm:p-6">
-                <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
+              <DialogPanel class="dlg dlg--sm">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ExclamationTriangleIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> VPN · DELETE INTERFACE <span class="br">]</span></span>
+                    <DialogTitle as="h2">Delete Interface</DialogTitle>
+                    <p class="sub">This stops the interface and removes it from the system. This action cannot be undone.</p>
                   </div>
-                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                    <DialogTitle class="text-base font-semibold leading-6 text-text">
-                      Delete Interface
-                    </DialogTitle>
-                    <div class="mt-2">
-                      <p class="text-sm text-text-secondary">
-                        Are you sure you want to delete the interface
-                        <span class="font-medium text-text">{{ interfaceToDelete?.interface_name }}</span>?
-                        This will stop the interface and remove it from the system. This action cannot be undone.
-                      </p>
-                    </div>
-                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeDeleteModal">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
                 </div>
-                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse gap-3">
+
+                <!-- ================= BODY ================= -->
+                <div class="dlg-body">
+                  <p style="font-size:14px;color:var(--fg-2);line-height:1.5">
+                    Are you sure you want to delete the interface
+                    <span style="font-weight:600;color:var(--fg)">{{ interfaceToDelete?.interface_name }}</span>?
+                    This will stop the interface and remove it from the system. This action cannot be undone.
+                  </p>
+                </div>
+
+                <!-- ================= FOOTER ================= -->
+                <div class="dlg-foot dlg-foot--end">
+                  <button
+                    type="button"
+                    :disabled="deleteLoading"
+                    @click="closeDeleteModal"
+                    class="btn btn-ghost"
+                  >
+                    Cancel
+                  </button>
                   <button
                     type="button"
                     :disabled="deleteLoading"
                     @click="executeDeleteInterface"
-                    class="inline-flex w-full justify-center rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 disabled:opacity-50 disabled:cursor-not-allowed sm:w-auto"
+                    class="btn btn-primary"
                   >
                     <span v-if="deleteLoading" class="flex items-center">
-                      <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <svg class="animate-spin -ml-1 mr-2 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                       </svg>
                       Deleting...
                     </span>
                     <span v-else>Delete Interface</span>
-                  </button>
-                  <button
-                    type="button"
-                    :disabled="deleteLoading"
-                    @click="closeDeleteModal"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary disabled:opacity-50 sm:mt-0 sm:w-auto"
-                  >
-                    Cancel
                   </button>
                 </div>
               </DialogPanel>
@@ -1011,7 +1019,8 @@ import {
   ShareIcon,
   ShieldCheckIcon,
   PlusIcon,
-  ExclamationTriangleIcon
+  ExclamationTriangleIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import AmneziaWGIcon from '@/components/ui/AmneziaWGIcon.vue'

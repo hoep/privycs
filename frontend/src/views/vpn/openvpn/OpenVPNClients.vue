@@ -1492,625 +1492,24 @@
       <!-- End Templates Tab Content -->
     </div>
 
-    <!-- Add Client Modal -->
-    <TransitionRoot appear :show="showCreateModal" as="template">
-      <Dialog as="div" class="relative z-50" @close="closeCreateModal">
-        <TransitionChild
-          as="template"
-          enter="ease-out duration-300"
-          enter-from="opacity-0"
-          enter-to="opacity-100"
-          leave="ease-in duration-200"
-          leave-from="opacity-100"
-          leave-to="opacity-0"
-        >
-          <div class="fixed inset-0 bg-overlay transition-opacity" />
-        </TransitionChild>
+    <!-- Add Client Modal (Manual or Template-First) - shared multi-page .dlg component -->
+    <AddExtendedClientModal
+      v-if="showAddExtendedClientModal"
+      :open="showAddExtendedClientModal"
+      :users="users"
+      :template-first-mode="templateFirstMode"
+      @close="showAddExtendedClientModal = false; templateFirstMode = false"
+      @created="handleClientCreated"
+    />
 
-        <div class="fixed inset-0 z-10 overflow-y-auto">
-          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-            <TransitionChild
-              as="template"
-              enter="ease-out duration-300"
-              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-              enter-to="opacity-100 translate-y-0 sm:scale-100"
-              leave="ease-in duration-200"
-              leave-from="opacity-100 translate-y-0 sm:scale-100"
-              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-            >
-              <DialogPanel class="dlg dlg--md">
-                <div class="dlg-head">
-                  <span class="gi"><PlusIcon aria-hidden="true" /></span>
-                  <div>
-                    <span class="k"><span class="br">[</span> NEW CLIENT <span class="br">]</span></span>
-                    <DialogTitle as="h3">Add OpenVPN Client</DialogTitle>
-                  </div>
-                  <button type="button" class="x" aria-label="Close" @click="closeCreateModal">
-                    <XMarkIcon aria-hidden="true" />
-                  </button>
-                </div>
-
-                <form @submit.prevent="submitCreate">
-                  <div class="dlg-body">
-                  <!-- Row 1: Client Name + Device Type (2 columns like WireGuard) -->
-                  <div class="f2">
-                    <div>
-                      <label class="flabel">
-                        Client Name <span class="req">*</span>
-                      </label>
-                      <input
-                        v-model="formData.client_name"
-                        @input="validateClientName"
-                        type="text"
-                        required
-                        placeholder="John's Laptop"
-                        :class="['inp', 'mono', clientNameError ? 'inp-err' : '']"
-                      />
-                      <p v-if="clientNameError" class="fhint fhint-err">{{ clientNameError }}</p>
-                      <p v-else class="fhint">Friendly name for this client</p>
-                    </div>
-
-                    <PeerTypeSelector
-                      v-model="formData.client_type"
-                      label="Device Type"
-                      :show-preview="false"
-                    />
-                  </div>
-
-                  <!-- Row 2: Template Selection (optional) -->
-                  <div style="margin-top:18px">
-                    <label class="flabel">
-                      Select Template <span class="opt">(Optional)</span>
-                    </label>
-                    <div>
-                      <div v-if="loadingTemplates" class="flex items-center gap-2 text-text-secondary text-sm py-2">
-                        <div class="h-4 w-4 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"></div>
-                        Loading templates...
-                      </div>
-                      <Menu v-else as="div" class="relative">
-                        <MenuButton class="sel selbtn">
-                          <span class="truncate">{{ selectedTemplateId ? (availableTemplates.find(t => t.id === selectedTemplateId)?.template_name || 'Template') : 'Select a template to start' }}</span>
-                          <ChevronDownIcon class="selchev" aria-hidden="true" />
-                        </MenuButton>
-                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                          <MenuItems class="seldrop">
-                            <MenuItem v-slot="{ active }">
-                              <button
-                                type="button"
-                                @click="clearTemplate"
-                                :class="['selopt', active ? 'selopt-active' : '', !selectedTemplateId ? 'selopt-sel' : '']"
-                              >
-                                <span class="truncate" style="font-style:italic">No template (manual configuration)</span>
-                              </button>
-                            </MenuItem>
-                            <MenuItem v-for="template in sortedTemplateOptions" :key="template.id" v-slot="{ active }">
-                              <button
-                                type="button"
-                                @click="applyTemplate(template)"
-                                :class="['selopt', active ? 'selopt-active' : '', template.id === selectedTemplateId ? 'selopt-sel' : '']"
-                              >
-                                <span class="truncate">
-                                  {{ template.template_name }}
-                                  <span style="display:block;font-size:11px;color:var(--fg-4)">{{ template.tunnel_type === 'full' ? 'Full tunnel' : 'Split tunnel' }}</span>
-                                </span>
-                                <CheckIcon v-if="template.id === selectedTemplateId" class="selopt-check" aria-hidden="true" />
-                              </button>
-                            </MenuItem>
-                          </MenuItems>
-                        </transition>
-                      </Menu>
-                    </div>
-                    <p class="fhint">Choose a template to auto-fill configuration</p>
-                  </div>
-
-                  <!-- Row 3: Interface Selection -->
-                  <div style="margin-top:18px">
-                    <label class="flabel">
-                      Interface <span class="req">*</span>
-                    </label>
-                    <div>
-                      <Menu as="div" class="relative">
-                        <MenuButton class="sel selbtn">
-                          <span class="truncate">{{ selectedInterfaceLabel || 'Select Interface' }}</span>
-                          <ChevronDownIcon class="selchev" aria-hidden="true" />
-                        </MenuButton>
-                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                          <MenuItems class="seldrop">
-                            <MenuItem v-for="iface in sortedInterfaceOptions" :key="iface.id" v-slot="{ active }">
-                              <button
-                                type="button"
-                                @click="selectInterface(iface)"
-                                :class="['selopt', active ? 'selopt-active' : '', formData.interface_id === iface.id ? 'selopt-sel' : '']"
-                              >
-                                <span class="truncate">
-                                  {{ iface.interface_name }}
-                                  <span v-if="iface.interface_role === 'overlay_providers'" class="ml-2 text-xs text-primary-500">(VPN Provider)</span>
-                                  <span v-else-if="iface.interface_role === 'overlay_clients'" class="ml-2 text-xs text-primary-500">(Overlay)</span>
-                                </span>
-                                <CheckIcon v-if="formData.interface_id === iface.id" class="selopt-check" aria-hidden="true" />
-                              </button>
-                            </MenuItem>
-                          </MenuItems>
-                        </transition>
-                      </Menu>
-                    </div>
-                  </div>
-
-                  <!-- VPN Provider Configuration (only for overlay_providers interfaces) -->
-                  <div v-if="isCreatingOverlayProvider" class="rounded-lg border border-primary-500/30 bg-primary-500/5 p-4" style="margin-top:18px">
-                    <div class="flex items-center gap-2 mb-3">
-                      <CloudArrowUpIcon class="h-5 w-5 text-primary-500" />
-                      <span class="text-sm font-medium text-primary-600 dark:text-primary-400">VPN Provider Configuration</span>
-                    </div>
-
-                    <!-- .ovpn File Upload with Drag & Drop -->
-                    <div class="mb-4">
-                      <label class="flabel">
-                        Import from .ovpn file <span class="req">*</span>
-                      </label>
-                      <input
-                        ref="providerConfigFileInput"
-                        type="file"
-                        accept=".ovpn"
-                        class="hidden"
-                        @change="handleProviderOvpnUpload"
-                      />
-                      <div class="flex items-center gap-3">
-                        <!-- Drag & Drop Zone -->
-                        <div
-                          @dragover.prevent="providerDragOver = true"
-                          @dragleave.prevent="providerDragOver = false"
-                          @drop.prevent="handleProviderOvpnDrop"
-                          @click="providerConfigFileInput?.click()"
-                          :class="[
-                            'flex-1 flex items-center justify-center px-4 py-6 border-2 border-dashed rounded-lg cursor-pointer transition-colors',
-                            providerDragOver ? 'border-primary-500 bg-primary-500/10' : 'border-border hover:border-[var(--line-teal)] hover:bg-primary-700/5'
-                          ]"
-                        >
-                          <div class="text-center">
-                            <CloudArrowUpIcon class="mx-auto h-8 w-8 text-text-tertiary" />
-                            <p class="mt-1 text-sm text-text-secondary">
-                              <span class="font-medium text-primary-600">Click to upload</span> or drag and drop
-                            </p>
-                            <p class="text-xs text-text-tertiary">.ovpn file from Mullvad, NordVPN, Surfshark, etc.</p>
-                          </div>
-                        </div>
-                      </div>
-                      <!-- Show uploaded filename -->
-                      <div v-if="providerOvpnFileName" class="mt-2 flex items-center gap-2 text-sm text-success-600">
-                        <CheckCircleIcon class="h-4 w-4" />
-                        <span>{{ providerOvpnFileName }}</span>
-                      </div>
-                    </div>
-
-                    <!-- Username & Password -->
-                    <div class="f2 mb-4">
-                      <div>
-                        <label class="flabel">
-                          Username <span class="opt">(if required)</span>
-                        </label>
-                        <input
-                          v-model="providerFormData.username"
-                          type="text"
-                          class="inp mono"
-                          placeholder="VPN username"
-                        />
-                      </div>
-                      <div>
-                        <label class="flabel">
-                          Password <span class="opt">(if required)</span>
-                        </label>
-                        <div class="relative">
-                          <input
-                            v-model="providerFormData.password"
-                            :type="showProviderPassword ? 'text' : 'password'"
-                            class="inp mono"
-                            style="padding-right:38px"
-                            placeholder="VPN password"
-                          />
-                          <button
-                            type="button"
-                            @click="showProviderPassword = !showProviderPassword"
-                            class="absolute inset-y-0 right-0 flex items-center pr-3 text-text-tertiary hover:text-text"
-                          >
-                            <EyeSlashIcon v-if="showProviderPassword" class="h-5 w-5" />
-                            <EyeIcon v-else class="h-5 w-5" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Provider Location -->
-                    <div class="f2 mb-4">
-                      <div>
-                        <label class="flabel">
-                          Country Code <span class="opt">(e.g., DE, US)</span>
-                        </label>
-                        <input
-                          v-model="providerFormData.country_code"
-                          type="text"
-                          maxlength="2"
-                          class="inp mono uppercase"
-                          placeholder="DE"
-                        />
-                      </div>
-                      <div>
-                        <label class="flabel">
-                          City <span class="opt">(Optional)</span>
-                        </label>
-                        <input
-                          v-model="providerFormData.city"
-                          type="text"
-                          class="inp mono"
-                          placeholder="Berlin"
-                        />
-                      </div>
-                    </div>
-
-                    <!-- Autostart Toggle -->
-                    <div class="flex items-center justify-between">
-                      <div>
-                        <span class="text-sm font-medium text-text">Autostart on Boot</span>
-                        <p class="text-xs text-text-tertiary">Start this exit point automatically when agent starts</p>
-                      </div>
-                      <AppSwitch v-model="providerFormData.autostart" />
-                    </div>
-
-                    <p class="mt-3 text-xs text-primary-600 dark:text-primary-400">
-                      VPN Provider exit points route traffic through external VPN services. Configuration will be parsed from the .ovpn file.
-                    </p>
-                  </div>
-
-                  <!-- Row 4: Assigned User (Optional) - hide for overlay_providers -->
-                  <div v-if="!isCreatingOverlayProvider" style="margin-top:18px">
-                    <label class="flabel">
-                      Assigned User <span class="opt">(Optional)</span>
-                    </label>
-                    <div>
-                      <Menu as="div" class="relative">
-                        <MenuButton class="sel selbtn">
-                          <span class="truncate">{{ selectedUserLabel || 'No user assigned' }}</span>
-                          <ChevronDownIcon class="selchev" aria-hidden="true" />
-                        </MenuButton>
-                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                          <MenuItems class="seldrop">
-                            <MenuItem v-slot="{ active }">
-                              <button
-                                type="button"
-                                @click="formData.user_id = ''"
-                                :class="['selopt', active ? 'selopt-active' : '', !formData.user_id ? 'selopt-sel' : '']"
-                              >
-                                <span class="truncate" style="font-style:italic">No user assigned</span>
-                              </button>
-                            </MenuItem>
-                            <MenuItem v-for="user in sortedUserOptions" :key="user.id" v-slot="{ active }">
-                              <button
-                                type="button"
-                                @click="formData.user_id = user.id"
-                                :class="['selopt', active ? 'selopt-active' : '', formData.user_id === user.id ? 'selopt-sel' : '']"
-                              >
-                                <span class="truncate">
-                                  {{ user.display_name || user.email }}
-                                  <span style="display:block;font-size:11px;color:var(--fg-4)">{{ user.role }}</span>
-                                </span>
-                                <CheckIcon v-if="formData.user_id === user.id" class="selopt-check" aria-hidden="true" />
-                              </button>
-                            </MenuItem>
-                          </MenuItems>
-                        </transition>
-                      </Menu>
-                    </div>
-                    <p class="fhint">Assign this client to a specific user</p>
-                  </div>
-
-                  <!-- IP Addresses Section (like WireGuard Keys section) - hide for overlay_providers -->
-                  <div v-if="!isCreatingOverlayProvider" class="space-y-4 rounded-lg p-4" style="margin-top:18px;background:var(--surface-2);border:1px solid var(--line)">
-                    <h4 class="text-sm font-semibold text-text">Client IP Address</h4>
-
-                    <!-- IP Addresses Row (2 columns like WireGuard) -->
-                    <div class="f2">
-                      <div>
-                        <label class="flabel">
-                          IP Address (IPv4) <span class="req">*</span>
-                        </label>
-                        <input
-                          v-model="formData.static_ip"
-                          @input="validateStaticIP"
-                          type="text"
-                          required
-                          :placeholder="suggestedIP || '10.8.0.50'"
-                          :class="['inp', 'mono', staticIPError ? 'inp-err' : '']"
-                        />
-                        <p v-if="staticIPError" class="fhint fhint-err">{{ staticIPError }}</p>
-                        <p v-else class="fhint">Client's IPv4 address in the VPN tunnel</p>
-                      </div>
-
-                      <div v-if="selectedInterfaceNetworkIPv6">
-                        <label class="flabel">
-                          IP Address (IPv6) <span class="opt">(Optional)</span>
-                        </label>
-                        <input
-                          v-model="formData.static_ip_ipv6"
-                          @input="validateStaticIPv6"
-                          type="text"
-                          :placeholder="suggestedIPv6 || 'fd00::2'"
-                          class="inp mono"
-                        />
-                        <p class="fhint">Client's IPv6 address in the VPN tunnel</p>
-                      </div>
-                    </div>
-
-                    <!-- Network info box -->
-                    <div v-if="selectedInterfaceNetwork" class="text-xs text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-900/30 p-2 rounded">
-                      <p><span class="font-medium">Network:</span> {{ selectedInterfaceNetwork.network }} | <span class="font-medium">Next Free:</span> {{ suggestedIP }}</p>
-                    </div>
-                  </div>
-
-                  <!-- Persistent Tunnel (simplified) - hide for overlay_providers -->
-                  <div v-if="!isCreatingOverlayProvider" class="flex items-center justify-between py-2" style="margin-top:18px">
-                    <div>
-                      <label class="text-sm font-medium text-text">Persistent Tunnel</label>
-                      <p class="text-xs text-text-tertiary">Keep connection active when device sleeps</p>
-                    </div>
-                    <AppSwitch v-model="formData.persistent_tunnel" />
-                  </div>
-
-                  <!-- Network Configuration (only for non-overlay_clients interfaces) -->
-                  <NetworkSelector
-                    v-if="!isCreatingOverlayClient"
-                    v-model:serverNetworks="formData.server_networks"
-                    v-model:peerNetworks="formData.peer_networks"
-                    serverLabel="Push Routes"
-                    peerLabel="Networks Behind Peer"
-                    serverHelpText="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."
-                    peerHelpText="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel."
-                    style="margin-top:18px"
-                  />
-
-                  <!-- Bypass Networks (only for overlay_clients interfaces) -->
-                  <BypassNetworkSelector
-                    v-if="isCreatingOverlayClient"
-                    v-model="formData.bypass_networks"
-                    label="Bypass Networks"
-                    helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content."
-                    style="margin-top:18px"
-                  />
-
-                  <!-- Excluded Networks (client-side local routing) -->
-                  <ExcludedNetworkSelector
-                    v-model="formData.excluded_networks"
-                    :vpn-subnet="createVpnSubnet"
-                    label="Excluded Networks"
-                    helpText="Networks routed via the client's local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local."
-                    style="margin-top:18px"
-                  />
-                  </div>
-
-                  <div class="dlg-foot dlg-foot--end">
-                    <div class="foot-btns">
-                      <button
-                        type="button"
-                        @click="closeCreateModal"
-                        class="btn btn-ghost"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        :disabled="creating || !formData.interface_id || !formData.client_name"
-                        class="btn btn-primary"
-                      >
-                        <span v-if="creating" class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-current border-r-transparent"></span>
-                        {{ creating ? 'Adding...' : 'Add Client' }}
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              </DialogPanel>
-            </TransitionChild>
-          </div>
-        </div>
-      </Dialog>
-    </TransitionRoot>
-
-    <!-- Edit Client Modal -->
-    <TransitionRoot appear :show="showEditModal" as="template">
-      <Dialog as="div" class="relative z-50" @close="handleEditDialogClose">
-        <TransitionChild
-          as="template"
-          enter="ease-out duration-300"
-          enter-from="opacity-0"
-          enter-to="opacity-100"
-          leave="ease-in duration-200"
-          leave-from="opacity-100"
-          leave-to="opacity-0"
-        >
-          <div class="fixed inset-0 bg-overlay transition-opacity" />
-        </TransitionChild>
-
-        <div class="fixed inset-0 z-10 overflow-y-auto">
-          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-            <TransitionChild
-              as="template"
-              enter="ease-out duration-300"
-              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-              enter-to="opacity-100 translate-y-0 sm:scale-100"
-              leave="ease-in duration-200"
-              leave-from="opacity-100 translate-y-0 sm:scale-100"
-              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-            >
-              <DialogPanel class="dlg dlg--md">
-                <div class="dlg-head">
-                  <span class="gi"><PencilIcon aria-hidden="true" /></span>
-                  <div>
-                    <span class="k"><span class="br">[</span> EDIT CLIENT <span class="br">]</span></span>
-                    <DialogTitle as="h3">Edit Client: {{ editFormData.client_name }}</DialogTitle>
-                  </div>
-                  <button type="button" class="x" aria-label="Close" @click="closeEditModal">
-                    <XMarkIcon aria-hidden="true" />
-                  </button>
-                </div>
-
-                <form @submit.prevent="submitEdit">
-                  <div class="dlg-body">
-                  <!-- Client Name -->
-                  <div>
-                    <label class="flabel">
-                      Client Name
-                    </label>
-                    <input
-                      v-model="editFormData.client_name"
-                      type="text"
-                      class="inp mono"
-                      placeholder="e.g., My-Laptop"
-                    />
-                  </div>
-
-                  <!-- Device Type -->
-                  <PeerTypeSelector
-                    v-model="editFormData.client_type"
-                    label="Device Type"
-                    :show-preview="false"
-                    style="margin-top:18px"
-                  />
-
-                  <!-- Network Configuration (only for non-overlay_clients interfaces) -->
-                  <NetworkSelector
-                    v-if="!isEditingOverlayClient"
-                    v-model:serverNetworks="editFormData.server_networks"
-                    v-model:peerNetworks="editFormData.peer_networks"
-                    serverLabel="Push Routes"
-                    peerLabel="Networks Behind Peer"
-                    serverHelpText="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."
-                    peerHelpText="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel."
-                    style="margin-top:18px"
-                  />
-
-                  <!-- User Assignment -->
-                  <div style="margin-top:18px">
-                    <label class="flabel">
-                      Assign to User
-                    </label>
-                    <AppListbox
-                      v-model="editFormData.user_id"
-                      :options="[{ value: '', label: 'No user assigned' }, ...sortedUserOptions.map(u => ({ value: u.id, label: `${u.display_name || u.email} — ${u.role}` }))]"
-                      placeholder="No user assigned"
-                    />
-                  </div>
-
-                  <!-- Persistent Tunnel Toggle -->
-                  <div class="flex items-start justify-between p-4 rounded-lg" style="margin-top:18px;background:var(--surface-2);border:1px solid var(--line)">
-                    <div class="flex-1 mr-4">
-                      <label for="edit-persistent-tunnel" class="text-sm font-medium text-text">
-                        Persistent Tunnel
-                      </label>
-                      <p class="mt-1 text-xs text-text-secondary">
-                        Keeps the VPN connection active when the device goes to sleep (recommended for mobile devices like iPhone/Android).
-                      </p>
-                    </div>
-                    <AppSwitch v-model="editFormData.persistent_tunnel" />
-                  </div>
-
-                  <!-- Static IP Assignment -->
-                  <div style="margin-top:18px">
-                    <label class="flabel">
-                      Static IP Address
-                    </label>
-                    <input
-                      v-model="editFormData.static_ip"
-                      @input="validateEditStaticIP"
-                      type="text"
-                      placeholder="e.g. 10.8.0.10"
-                      :class="['inp', 'mono', editStaticIPError ? 'inp-err' : '']"
-                    />
-                    <p v-if="editStaticIPError" class="fhint fhint-err">{{ editStaticIPError }}</p>
-                    <p v-else class="fhint">Optional: Leave empty for automatic IP assignment</p>
-                  </div>
-
-                  <!-- Bypass Networks (only for overlay_clients interfaces) -->
-                  <BypassNetworkSelector
-                    v-if="isEditingOverlayClient"
-                    v-model="editFormData.bypass_networks"
-                    label="Bypass Networks"
-                    helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content."
-                    style="margin-top:18px"
-                  />
-
-                  <!-- Excluded Networks (client-side local routing) -->
-                  <ExcludedNetworkSelector
-                    v-model="editFormData.excluded_networks"
-                    :vpn-subnet="editVpnSubnet"
-                    label="Excluded Networks"
-                    helpText="Networks routed via the client's local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local."
-                    style="margin-top:18px"
-                  />
-
-                  <!-- Push Routes -->
-                  <div style="margin-top:18px">
-                    <div class="flex items-center justify-between mb-2">
-                      <AppTooltip text="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
-                      <label class="flabel" style="margin-bottom:0">
-                        Push Routes
-                      </label>
-                      </AppTooltip>
-                      <button
-                        type="button"
-                        @click.stop="showClientPushRoutesCalculator = true"
-                        class="inline-flex items-center gap-1 text-xs text-primary-600 hover:text-[var(--teal)]"
-                      >
-                        <CalculatorIcon class="h-4 w-4" />
-                        Calculator
-                      </button>
-                    </div>
-                    <textarea
-                      v-model="editFormData.push_routes"
-                      rows="3"
-                      placeholder="route 192.168.1.0 255.255.255.0&#10;route 10.0.0.0 255.0.0.0"
-                      class="inp mono"
-                    ></textarea>
-                    <p class="fhint">
-                      Client-specific routes (one per line, format: route &lt;network&gt; &lt;netmask&gt;)
-                    </p>
-                  </div>
-                  </div>
-
-                  <div class="dlg-foot dlg-foot--end">
-                    <div class="foot-btns">
-                      <button
-                        type="button"
-                        @click="closeEditModal"
-                        class="btn btn-ghost"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        :disabled="saving"
-                        class="btn btn-primary"
-                      >
-                        {{ saving ? 'Saving...' : 'Save Changes' }}
-                      </button>
-                    </div>
-                  </div>
-                </form>
-
-                <!-- Client Push Routes Calculator — child of Edit Modal's
-                     DialogPanel so the parent's outside-click check recognises
-                     clicks inside the calculator as "inside" and doesn't fire
-                     @close (which would unmount both modals). -->
-                <AllowedIpsGeneratorModal
-                  :open="showClientPushRoutesCalculator"
-                  mode="openvpn"
-                  @close="showClientPushRoutesCalculator = false"
-                  @apply="applyClientPushRoutes"
-                  @apply-excluded="applyClientExcludedNetworks"
-                />
-              </DialogPanel>
-            </TransitionChild>
-          </div>
-        </div>
-      </Dialog>
-    </TransitionRoot>
+    <!-- Edit Client Modal - shared multi-page .dlg component -->
+    <OpenVPNClientEditModal
+      :open="showOpenVPNEditModal"
+      :client="editingClient"
+      :interface-role="editingInterfaceRole"
+      @close="closeOpenVPNEditModal"
+      @updated="handleOpenVPNClientUpdated"
+    />
 
     <!-- Delete Confirmation Modal -->
     <TransitionRoot appear :show="showDeleteModal" as="template">
@@ -2346,6 +1745,8 @@ import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
+import AddExtendedClientModal from '@/components/openvpn/AddExtendedClientModal.vue'
+import OpenVPNClientEditModal from '@/components/vpn/openvpn/OpenVPNClientEditModal.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import OverlayExitPointsGeoGraph from '@/components/overlay/OverlayExitPointsGeoGraph.vue'
 import OpenVPNClientsGeoGraph from '@/components/openvpn/OpenVPNClientsGeoGraph.vue'
@@ -2754,6 +2155,11 @@ async function bulkDeleteClients() {
   }
 }
 const showEditModal = ref(false)
+// Shared multi-page .dlg OpenVPN modals (same components the unified view uses).
+const showAddExtendedClientModal = ref(false)
+const showOpenVPNEditModal = ref(false)
+const editingClient = ref(null)
+const editingInterfaceRole = ref('')
 const showDeleteModal = ref(false)
 const showConfigModal = ref(false)
 const creating = ref(false)
@@ -3583,19 +2989,18 @@ const clearTemplate = () => {
 
 // Create Modal
 const openCreateModal = async () => {
+  // Add Manually -> shared multi-page AddExtendedClientModal (no template-first).
   templateFirstMode.value = false
-  selectedTemplateId.value = null
-  availableTemplates.value = []
-  await Promise.all([loadInterfaces(), loadUsers()])
-  showCreateModal.value = true
+  await loadUsers()
+  showAddExtendedClientModal.value = true
 }
 
 const openCreateFromTemplate = async () => {
+  // Add from Template -> same AddExtendedClientModal in template-first mode
+  // (the modal loads its own template catalog).
   templateFirstMode.value = true
-  selectedTemplateId.value = null
-  availableTemplates.value = []
-  await Promise.all([loadInterfaces(), loadUsers(), loadAllTemplates()])
-  showCreateModal.value = true
+  await loadUsers()
+  showAddExtendedClientModal.value = true
 }
 
 const closeCreateModal = () => {
@@ -3977,56 +3382,35 @@ const parseOvpnConfig = (content) => {
 
 // Edit Modal
 const openEditModal = async (client) => {
-  await loadUsers()
-  clientToEdit.value = client
-
-  // Check if this is an overlay_clients interface
+  // Edit -> shared multi-page OpenVPNClientEditModal (fetches its own detail).
+  await loadInterfaces()
   const iface = interfaces.value.find(i => i.id === client.interface_id)
-  const isOverlay = iface?.interface_role === 'overlay_clients'
-
-  editFormData.value = {
-    client_name: client.client_name || '',
-    client_type: client.client_type || 'laptop',
-    user_id: client.user_id || '',
-    static_ip: client.static_ip || client.assigned_ip || '',
-    server_networks: (client.push_routes || []).join(', '),
-    peer_networks: (client.iroutes || []).join(', '),
-    persistent_tunnel: client.persistent_tunnel !== false, // Default to true if undefined
-    bypass_networks: '',
-    excluded_networks: '',
-    // Show push_routes in multi-line format for all client types
-    push_routes: (client.push_routes || []).join('\n')
-  }
-
-  // Load bypass networks for overlay_clients interfaces
-  if (isOverlay) {
-    try {
-      const bypassData = await listPeerBypassNetworks(client.id)
-      if (bypassData && bypassData.networks && bypassData.networks.length > 0) {
-        editFormData.value.bypass_networks = bypassData.networks.map(n => n.network).join(', ')
-      }
-    } catch (error) {
-      console.error('Failed to load bypass networks:', error)
-    }
-  }
-
-  // Load excluded networks (for all OpenVPN clients)
-  try {
-    const excludedData = await listPeerExcludedNetworks(client.id)
-    if (excludedData && excludedData.networks && excludedData.networks.length > 0) {
-      editFormData.value.excluded_networks = excludedData.networks.map(n => n.network).join(', ')
-    }
-  } catch (error) {
-    console.error('Failed to load excluded networks:', error)
-  }
-
-  showEditModal.value = true
+  editingInterfaceRole.value = iface?.interface_role || ''
+  editingClient.value = client
+  showOpenVPNEditModal.value = true
 }
-
 const closeEditModal = () => {
   showEditModal.value = false
   clientToEdit.value = null
   editStaticIPError.value = ''
+}
+
+// Extended (manual/template) client created -> close shared modal + reload
+const handleClientCreated = () => {
+  showAddExtendedClientModal.value = false
+  templateFirstMode.value = false
+  loadClients()
+}
+
+// Shared OpenVPN client edit modal handlers
+const closeOpenVPNEditModal = () => {
+  showOpenVPNEditModal.value = false
+  editingClient.value = null
+  editingInterfaceRole.value = ''
+}
+const handleOpenVPNClientUpdated = () => {
+  closeOpenVPNEditModal()
+  loadClients()
 }
 
 // Handle Dialog close event - only close if calculator is not open

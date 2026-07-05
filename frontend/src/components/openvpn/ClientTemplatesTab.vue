@@ -333,39 +333,42 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
-                <div class="bg-surface px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
-                  <div class="flex items-start">
-                    <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                      <DocumentTextIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
-                    </div>
-                    <div class="ml-4 text-left flex-1">
-                      <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                        CCD Configuration Preview
-                      </DialogTitle>
-                      <p class="mt-1 text-sm text-text-secondary">
-                        {{ selectedCCDTemplate?.template_name }}
-                      </p>
-                    </div>
+              <DialogPanel class="dlg dlg--md">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <DocumentTextIcon class="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> OPENVPN · CCD PREVIEW <span class="br">]</span></span>
+                    <DialogTitle as="h2">CCD Configuration Preview</DialogTitle>
+                    <p class="sub">{{ selectedCCDTemplate?.template_name }}</p>
                   </div>
-                  <div class="mt-4">
-                    <pre class="bg-surface-secondary rounded-lg p-4 text-sm font-mono text-text overflow-x-auto whitespace-pre-wrap">{{ ccdContent }}</pre>
-                  </div>
-                </div>
-                <div class="bg-surface-tertiary px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-3">
-                  <button
-                    type="button"
-                    class="btn btn-primary btn-sm w-full sm:w-auto"
-                    @click="copyCCD"
-                  >
-                    Copy to Clipboard
+                  <button type="button" class="x" aria-label="Close" @click="showCCDModal = false">
+                    <XMarkIcon class="h-5 w-5" aria-hidden="true" />
                   </button>
+                </div>
+
+                <!-- ================= BODY ================= -->
+                <div class="dlg-body">
+                  <pre class="rounded-lg p-4 text-sm font-mono overflow-x-auto whitespace-pre-wrap" style="background:var(--surface-2);color:var(--fg);border:1px solid var(--line)">{{ ccdContent }}</pre>
+                </div>
+
+                <!-- ================= FOOTER ================= -->
+                <div class="dlg-foot dlg-foot--end">
                   <button
                     type="button"
-                    class="btn btn-ghost btn-sm mt-3 w-full sm:mt-0 sm:w-auto"
+                    class="btn btn-ghost"
                     @click="showCCDModal = false"
                   >
                     Close
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-primary"
+                    @click="copyCCD"
+                  >
+                    Copy to Clipboard
                   </button>
                 </div>
               </DialogPanel>
@@ -390,7 +393,8 @@ import {
   PlusIcon,
   PencilIcon,
   TrashIcon,
-  DocumentTextIcon
+  DocumentTextIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import ClientTemplateModal from './ClientTemplateModal.vue'
 import { listClientTemplates, deleteClientTemplate, generateCCDFromTemplate } from '../../services/openvpnClientTemplatesApi'

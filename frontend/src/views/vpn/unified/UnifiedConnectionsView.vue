@@ -1394,63 +1394,58 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl sm:p-6">
+              <DialogPanel class="dlg dlg--lg">
                 <!-- Header -->
-                <div class="flex items-start justify-between mb-4">
-                  <div class="flex items-center space-x-3">
-                    <div class="flex-shrink-0">
-                      <div class="w-10 h-10 rounded-lg bg-proto-openvpn flex items-center justify-center">
-                        <svg class="h-6 w-6 text-white" viewBox="0 0 24 24" fill="currentColor">
-                          <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                        </svg>
-                      </div>
-                    </div>
-                    <div>
-                      <DialogTitle class="text-lg font-semibold text-text">
-                        OpenVPN Configuration
-                      </DialogTitle>
-                      <p class="text-sm text-text-secondary mt-0.5">
-                        {{ openVPNConfigClientName }} - {{ openVPNConfigFilename }}
-                      </p>
-                    </div>
+                <div class="dlg-head">
+                  <span class="gi">
+                    <DocumentDuplicateIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> VPN · OPENVPN CONFIG <span class="br">]</span></span>
+                    <DialogTitle as="h2">OpenVPN Configuration</DialogTitle>
+                    <p class="sub">{{ openVPNConfigClientName }} - {{ openVPNConfigFilename }}</p>
                   </div>
-                  <div class="flex items-center space-x-2">
+                  <button type="button" class="x" aria-label="Close" @click="closeOpenVPNConfigModal">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
+                </div>
+
+                <!-- Config Content -->
+                <div class="dlg-body">
+                  <div style="background:var(--surface-2);border:1px solid var(--line);border-radius:11px;overflow:hidden">
+                    <div v-if="openVPNConfigLoading" class="flex items-center justify-center py-12">
+                      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+                      <span class="ml-3" style="color:var(--fg-3)">Loading configuration...</span>
+                    </div>
+                    <pre v-else class="p-4 text-xs font-mono overflow-x-auto max-h-96 whitespace-pre-wrap" style="color:var(--fg)">{{ openVPNConfigContent }}</pre>
+                  </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
                     <!-- Copy Button -->
                     <button
+                      type="button"
                       @click="copyOpenVPNConfig"
                       :disabled="openVPNConfigLoading"
-                      class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md border border-border text-text-secondary hover:text-text hover:bg-surface-secondary transition-colors disabled:opacity-50"
+                      :class="['btn btn-ghost', openVPNConfigLoading ? 'btn-disabled' : '']"
                     >
-                      <ClipboardDocumentCheckIcon v-if="openVPNConfigCopied" class="h-4 w-4 mr-1.5 text-success-500" />
-                      <ClipboardIcon v-else class="h-4 w-4 mr-1.5" />
+                      <ClipboardDocumentCheckIcon v-if="openVPNConfigCopied" class="h-4 w-4" />
+                      <ClipboardIcon v-else class="h-4 w-4" />
                       {{ openVPNConfigCopied ? 'Copied!' : 'Copy' }}
                     </button>
                     <!-- Download Button -->
                     <button
+                      type="button"
                       @click="downloadOpenVPNConfigFromModal"
                       :disabled="openVPNConfigLoading"
-                      class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md bg-primary-600 text-white hover:bg-primary-700 transition-colors disabled:opacity-50"
+                      :class="['btn btn-primary', openVPNConfigLoading ? 'btn-disabled' : '']"
                     >
-                      <ArrowDownTrayIcon class="h-4 w-4 mr-1.5" />
+                      <ArrowDownTrayIcon class="h-4 w-4" />
                       Download
                     </button>
-                    <!-- Close Button -->
-                    <button
-                      @click="closeOpenVPNConfigModal"
-                      class="rounded-md text-text-tertiary hover:text-text-secondary focus:outline-none"
-                    >
-                      <XMarkIcon class="h-6 w-6" />
-                    </button>
                   </div>
-                </div>
-
-                <!-- Config Content -->
-                <div class="bg-surface-secondary border border-border rounded-lg overflow-hidden">
-                  <div v-if="openVPNConfigLoading" class="flex items-center justify-center py-12">
-                    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
-                    <span class="ml-3 text-text-secondary">Loading configuration...</span>
-                  </div>
-                  <pre v-else class="p-4 text-xs font-mono text-text overflow-x-auto max-h-96 whitespace-pre-wrap">{{ openVPNConfigContent }}</pre>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -1485,136 +1480,130 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="dlg dlg--sm">
                 <!-- Header -->
-                <div class="flex items-start justify-between mb-5">
-                  <div class="flex items-center space-x-3">
-                    <div class="flex-shrink-0">
-                      <div class="w-10 h-10 rounded-lg bg-info-600 flex items-center justify-center">
-                        <ArrowDownTrayIcon class="h-6 w-6 text-white" />
-                      </div>
-                    </div>
-                    <div>
-                      <DialogTitle class="text-lg font-semibold text-text">
-                        Download VPN Profile
-                      </DialogTitle>
-                      <p class="text-sm text-text-secondary mt-0.5">
-                        {{ ipsecProfileConnection?.connection_name }}
-                      </p>
-                    </div>
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ArrowDownTrayIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> VPN · DOWNLOAD PROFILE <span class="br">]</span></span>
+                    <DialogTitle as="h2">Download VPN Profile</DialogTitle>
+                    <p class="sub">{{ ipsecProfileConnection?.connection_name }}</p>
                   </div>
-                  <button
-                    @click="closeIPSecProfileModal"
-                    class="rounded-md text-text-tertiary hover:text-text-secondary focus:outline-none"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
+                  <button type="button" class="x" aria-label="Close" @click="closeIPSecProfileModal">
+                    <XMarkIcon class="h-5 w-5" />
                   </button>
                 </div>
 
-                <!-- Platform Download Buttons -->
-                <div class="space-y-3">
-                  <!-- iOS / macOS -->
-                  <button
-                    @click="downloadIPSecProfile('ios')"
-                    :disabled="ipsecProfileDownloading"
-                    class="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:bg-surface-secondary transition-colors disabled:opacity-50"
-                  >
-                    <div class="flex items-center space-x-3">
-                      <div class="w-10 h-10 rounded-lg bg-surface-tertiary dark:bg-surface-tertiary flex items-center justify-center">
-                        <svg class="w-6 h-6 text-text dark:text-text-tertiary" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
+                <div class="dlg-body">
+                  <!-- Platform Download Buttons -->
+                  <div class="space-y-3">
+                    <!-- iOS / macOS -->
+                    <button
+                      @click="downloadIPSecProfile('ios')"
+                      :disabled="ipsecProfileDownloading"
+                      class="w-full flex items-center justify-between p-4 rounded-lg transition-colors disabled:opacity-50"
+                      style="border:1px solid var(--line-2);background:var(--surface-2)"
+                    >
+                      <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 rounded-lg bg-surface-tertiary dark:bg-surface-tertiary flex items-center justify-center">
+                          <svg class="w-6 h-6 text-text dark:text-text-tertiary" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
+                        </div>
+                        <div class="text-left">
+                          <p class="text-sm font-medium" style="color:var(--fg)">iPhone / iPad / macOS</p>
+                          <p class="text-xs" style="color:var(--fg-3)">.mobileconfig profile</p>
+                        </div>
                       </div>
-                      <div class="text-left">
-                        <p class="text-sm font-medium text-text">iPhone / iPad / macOS</p>
-                        <p class="text-xs text-text-secondary">.mobileconfig profile</p>
-                      </div>
-                    </div>
-                    <div v-if="ipsecProfileDownloading === 'ios'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
-                    <ArrowDownTrayIcon v-else class="h-5 w-5 text-text-tertiary" />
-                  </button>
+                      <div v-if="ipsecProfileDownloading === 'ios'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
+                      <ArrowDownTrayIcon v-else class="h-5 w-5" style="color:var(--fg-3)" />
+                    </button>
 
-                  <!-- Android -->
-                  <button
-                    @click="downloadIPSecProfile('android')"
-                    :disabled="ipsecProfileDownloading"
-                    class="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:bg-surface-secondary transition-colors disabled:opacity-50"
-                  >
-                    <div class="flex items-center space-x-3">
-                      <div class="w-10 h-10 rounded-lg bg-success-100 dark:bg-success-900/30 flex items-center justify-center">
-                        <svg class="w-6 h-6 text-success-600 dark:text-success-400" viewBox="0 0 24 24" fill="currentColor"><path d="M17.523 15.341a.947.947 0 0 0 0-1.887.947.947 0 0 0 0 1.887zm-11.046 0a.947.947 0 0 0 0-1.887.947.947 0 0 0 0 1.887zm11.405-6.02l1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152l-2.024 3.505A12.24 12.24 0 0 0 12 7.739c-1.836 0-3.573.415-5.135 1.152L4.84 5.446a.416.416 0 0 0-.567-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.688 0 18.84h24c-.344-4.152-2.689-7.654-6.118-9.519z"/></svg>
+                    <!-- Android -->
+                    <button
+                      @click="downloadIPSecProfile('android')"
+                      :disabled="ipsecProfileDownloading"
+                      class="w-full flex items-center justify-between p-4 rounded-lg transition-colors disabled:opacity-50"
+                      style="border:1px solid var(--line-2);background:var(--surface-2)"
+                    >
+                      <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 rounded-lg bg-success-100 dark:bg-success-900/30 flex items-center justify-center">
+                          <svg class="w-6 h-6 text-success-600 dark:text-success-400" viewBox="0 0 24 24" fill="currentColor"><path d="M17.523 15.341a.947.947 0 0 0 0-1.887.947.947 0 0 0 0 1.887zm-11.046 0a.947.947 0 0 0 0-1.887.947.947 0 0 0 0 1.887zm11.405-6.02l1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152l-2.024 3.505A12.24 12.24 0 0 0 12 7.739c-1.836 0-3.573.415-5.135 1.152L4.84 5.446a.416.416 0 0 0-.567-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.688 0 18.84h24c-.344-4.152-2.689-7.654-6.118-9.519z"/></svg>
+                        </div>
+                        <div class="text-left">
+                          <p class="text-sm font-medium" style="color:var(--fg)">Android</p>
+                          <p class="text-xs" style="color:var(--fg-3)">.sswan strongSwan profile</p>
+                        </div>
                       </div>
-                      <div class="text-left">
-                        <p class="text-sm font-medium text-text">Android</p>
-                        <p class="text-xs text-text-secondary">.sswan strongSwan profile</p>
-                      </div>
-                    </div>
-                    <div v-if="ipsecProfileDownloading === 'android'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
-                    <ArrowDownTrayIcon v-else class="h-5 w-5 text-text-tertiary" />
-                  </button>
+                      <div v-if="ipsecProfileDownloading === 'android'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
+                      <ArrowDownTrayIcon v-else class="h-5 w-5" style="color:var(--fg-3)" />
+                    </button>
 
-                  <!-- Windows -->
-                  <button
-                    @click="downloadIPSecProfile('windows')"
-                    :disabled="ipsecProfileDownloading"
-                    class="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:bg-surface-secondary transition-colors disabled:opacity-50"
-                  >
-                    <div class="flex items-center space-x-3">
-                      <div class="w-10 h-10 rounded-lg bg-info-100 dark:bg-info-900/30 flex items-center justify-center">
-                        <svg class="w-6 h-6 text-info-600 dark:text-info-400" viewBox="0 0 24 24" fill="currentColor"><path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/></svg>
+                    <!-- Windows -->
+                    <button
+                      @click="downloadIPSecProfile('windows')"
+                      :disabled="ipsecProfileDownloading"
+                      class="w-full flex items-center justify-between p-4 rounded-lg transition-colors disabled:opacity-50"
+                      style="border:1px solid var(--line-2);background:var(--surface-2)"
+                    >
+                      <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 rounded-lg bg-info-100 dark:bg-info-900/30 flex items-center justify-center">
+                          <svg class="w-6 h-6 text-info-600 dark:text-info-400" viewBox="0 0 24 24" fill="currentColor"><path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/></svg>
+                        </div>
+                        <div class="text-left">
+                          <p class="text-sm font-medium" style="color:var(--fg)">Windows</p>
+                          <p class="text-xs" style="color:var(--fg-3)">.cmd auto-setup (double-click to install)</p>
+                        </div>
                       </div>
-                      <div class="text-left">
-                        <p class="text-sm font-medium text-text">Windows</p>
-                        <p class="text-xs text-text-secondary">.cmd auto-setup (double-click to install)</p>
-                      </div>
-                    </div>
-                    <div v-if="ipsecProfileDownloading === 'windows'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
-                    <ArrowDownTrayIcon v-else class="h-5 w-5 text-text-tertiary" />
-                  </button>
+                      <div v-if="ipsecProfileDownloading === 'windows'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
+                      <ArrowDownTrayIcon v-else class="h-5 w-5" style="color:var(--fg-3)" />
+                    </button>
 
-                  <!-- Linux -->
-                  <button
-                    @click="downloadIPSecProfile('linux')"
-                    :disabled="ipsecProfileDownloading"
-                    class="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:bg-surface-secondary transition-colors disabled:opacity-50"
-                  >
-                    <div class="flex items-center space-x-3">
-                      <div class="w-10 h-10 rounded-lg bg-warning-100 dark:bg-warning-900/30 flex items-center justify-center">
-                        <svg class="w-6 h-6 text-warning-700 dark:text-warning-400" viewBox="0 0 24 24" fill="currentColor"><path d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807-3.17 6.298-.076 1.092-.3 1.953-1.05 3.02-.885 1.051-2.127 2.75-2.716 4.521-.278.832-.41 1.684-.287 2.489a.424.424 0 0 0-.11.135c-.26.268-.45.6-.663.839-.199.199-.485.267-.797.4-.313.136-.658.269-.864.68-.09.189-.136.394-.132.602 0 .199.027.4.055.536.058.399.116.728.04.97-.249.68-.28 1.145-.106 1.484.174.334.535.47.94.601.81.2 1.91.135 2.774.6.926.466 1.866.67 2.616.47.526-.116.97-.464 1.208-.946.587-.003 1.23-.269 2.26-.334.699-.058 1.574.267 2.577.2.025.134.063.198.114.333l.003.003c.391.778 1.113 1.368 1.884 1.43.868.074 1.741-.07 2.51-.603.24-.16.45-.378.663-.544.213-.163.45-.343.762-.534.311-.2.677-.396.9-.665.24-.287.367-.648.268-1.07-.06-.258-.202-.529-.396-.734.098-.663.166-1.347-.003-1.964-.092-.33-.263-.6-.466-.798a.654.654 0 0 0-.074-.077c.396-.59.573-1.164.588-1.734.024-.6-.189-1.2-.57-1.8-.396-.6-.93-1.2-1.528-1.8-.546-.546-.97-1.146-1.238-1.8-.27-.66-.37-1.37-.37-2.1 0-2.25.37-5.1-2.26-6.45A4.322 4.322 0 0 0 12.504 0zm-.253 1.066a3.24 3.24 0 0 1 1.447.396c2.062 1.062 1.758 3.564 1.758 5.738 0 .837.116 1.655.451 2.437.33.78.831 1.455 1.433 2.055.578.578 1.082 1.137 1.437 1.69.359.555.53 1.062.51 1.524-.012.33-.1.66-.34.98-.002-.336-.128-.676-.372-.953-.382-.437-.93-.67-1.532-.839-.598-.165-1.247-.25-1.832-.53a3.99 3.99 0 0 1-1.07-.768c-.12.06-.236.134-.36.194-.497.236-.97.335-1.45.422-.48.088-.96.16-1.431.315a4.84 4.84 0 0 0-1.266.672c-.267-.11-.518-.244-.754-.4-.473-.314-.86-.715-1.162-1.183.223-.066.476-.114.71-.243.463-.252.726-.685.83-1.255.104-.574.037-1.277-.17-2.097-.429-1.702-1.587-3.316-2.426-4.308-.674-.797-.893-1.602-.867-2.543.027-.94.328-2 .837-2.893a5.93 5.93 0 0 1 1.72-1.947A3.67 3.67 0 0 1 12.25 1.066z"/></svg>
+                    <!-- Linux -->
+                    <button
+                      @click="downloadIPSecProfile('linux')"
+                      :disabled="ipsecProfileDownloading"
+                      class="w-full flex items-center justify-between p-4 rounded-lg transition-colors disabled:opacity-50"
+                      style="border:1px solid var(--line-2);background:var(--surface-2)"
+                    >
+                      <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 rounded-lg bg-warning-100 dark:bg-warning-900/30 flex items-center justify-center">
+                          <svg class="w-6 h-6 text-warning-700 dark:text-warning-400" viewBox="0 0 24 24" fill="currentColor"><path d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807-3.17 6.298-.076 1.092-.3 1.953-1.05 3.02-.885 1.051-2.127 2.75-2.716 4.521-.278.832-.41 1.684-.287 2.489a.424.424 0 0 0-.11.135c-.26.268-.45.6-.663.839-.199.199-.485.267-.797.4-.313.136-.658.269-.864.68-.09.189-.136.394-.132.602 0 .199.027.4.055.536.058.399.116.728.04.97-.249.68-.28 1.145-.106 1.484.174.334.535.47.94.601.81.2 1.91.135 2.774.6.926.466 1.866.67 2.616.47.526-.116.97-.464 1.208-.946.587-.003 1.23-.269 2.26-.334.699-.058 1.574.267 2.577.2.025.134.063.198.114.333l.003.003c.391.778 1.113 1.368 1.884 1.43.868.074 1.741-.07 2.51-.603.24-.16.45-.378.663-.544.213-.163.45-.343.762-.534.311-.2.677-.396.9-.665.24-.287.367-.648.268-1.07-.06-.258-.202-.529-.396-.734.098-.663.166-1.347-.003-1.964-.092-.33-.263-.6-.466-.798a.654.654 0 0 0-.074-.077c.396-.59.573-1.164.588-1.734.024-.6-.189-1.2-.57-1.8-.396-.6-.93-1.2-1.528-1.8-.546-.546-.97-1.146-1.238-1.8-.27-.66-.37-1.37-.37-2.1 0-2.25.37-5.1-2.26-6.45A4.322 4.322 0 0 0 12.504 0zm-.253 1.066a3.24 3.24 0 0 1 1.447.396c2.062 1.062 1.758 3.564 1.758 5.738 0 .837.116 1.655.451 2.437.33.78.831 1.455 1.433 2.055.578.578 1.082 1.137 1.437 1.69.359.555.53 1.062.51 1.524-.012.33-.1.66-.34.98-.002-.336-.128-.676-.372-.953-.382-.437-.93-.67-1.532-.839-.598-.165-1.247-.25-1.832-.53a3.99 3.99 0 0 1-1.07-.768c-.12.06-.236.134-.36.194-.497.236-.97.335-1.45.422-.48.088-.96.16-1.431.315a4.84 4.84 0 0 0-1.266.672c-.267-.11-.518-.244-.754-.4-.473-.314-.86-.715-1.162-1.183.223-.066.476-.114.71-.243.463-.252.726-.685.83-1.255.104-.574.037-1.277-.17-2.097-.429-1.702-1.587-3.316-2.426-4.308-.674-.797-.893-1.602-.867-2.543.027-.94.328-2 .837-2.893a5.93 5.93 0 0 1 1.72-1.947A3.67 3.67 0 0 1 12.25 1.066z"/></svg>
+                        </div>
+                        <div class="text-left">
+                          <p class="text-sm font-medium" style="color:var(--fg)">Linux</p>
+                          <p class="text-xs" style="color:var(--fg-3)">.sh auto-setup script (strongSwan/swanctl)</p>
+                        </div>
                       </div>
-                      <div class="text-left">
-                        <p class="text-sm font-medium text-text">Linux</p>
-                        <p class="text-xs text-text-secondary">.sh auto-setup script (strongSwan/swanctl)</p>
-                      </div>
-                    </div>
-                    <div v-if="ipsecProfileDownloading === 'linux'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
-                    <ArrowDownTrayIcon v-else class="h-5 w-5 text-text-tertiary" />
-                  </button>
+                      <div v-if="ipsecProfileDownloading === 'linux'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
+                      <ArrowDownTrayIcon v-else class="h-5 w-5" style="color:var(--fg-3)" />
+                    </button>
 
-                  <!-- PKCS#12 Certificate Bundle -->
-                  <button
-                    @click="downloadIPSecProfile('pkcs12')"
-                    :disabled="ipsecProfileDownloading"
-                    class="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:bg-surface-secondary transition-colors disabled:opacity-50"
-                  >
-                    <div class="flex items-center space-x-3">
-                      <div class="w-10 h-10 rounded-lg bg-proto-ipsec-100-900/30 flex items-center justify-center">
-                        <svg class="w-6 h-6 text-proto-ipsec-600-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <!-- PKCS#12 Certificate Bundle -->
+                    <button
+                      @click="downloadIPSecProfile('pkcs12')"
+                      :disabled="ipsecProfileDownloading"
+                      class="w-full flex items-center justify-between p-4 rounded-lg transition-colors disabled:opacity-50"
+                      style="border:1px solid var(--line-2);background:var(--surface-2)"
+                    >
+                      <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 rounded-lg bg-proto-ipsec-100-900/30 flex items-center justify-center">
+                          <svg class="w-6 h-6 text-proto-ipsec-600-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        </div>
+                        <div class="text-left">
+                          <p class="text-sm font-medium" style="color:var(--fg)">PKCS#12 Certificate</p>
+                          <p class="text-xs" style="color:var(--fg-3)">.p12 bundle (manual setup)</p>
+                        </div>
                       </div>
-                      <div class="text-left">
-                        <p class="text-sm font-medium text-text">PKCS#12 Certificate</p>
-                        <p class="text-xs text-text-secondary">.p12 bundle (manual setup)</p>
-                      </div>
-                    </div>
-                    <div v-if="ipsecProfileDownloading === 'pkcs12'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
-                    <ArrowDownTrayIcon v-else class="h-5 w-5 text-text-tertiary" />
-                  </button>
+                      <div v-if="ipsecProfileDownloading === 'pkcs12'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
+                      <ArrowDownTrayIcon v-else class="h-5 w-5" style="color:var(--fg-3)" />
+                    </button>
+                  </div>
                 </div>
 
                 <!-- Footer -->
-                <div class="mt-5 flex justify-end">
-                  <button
-                    @click="closeIPSecProfileModal"
-                    class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text border border-border rounded-md hover:bg-surface-secondary transition-colors"
-                  >
+                <div class="dlg-foot dlg-foot--end">
+                  <button type="button" class="btn btn-ghost" @click="closeIPSecProfileModal">
                     Close
                   </button>
                 </div>
@@ -1651,50 +1640,60 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md sm:p-6">
-                <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <TrashIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
-                  </div>
-                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                    <DialogTitle class="text-base font-semibold leading-6 text-text">
+              <DialogPanel class="dlg dlg--sm">
+                <!-- Header -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <TrashIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> VPN · DELETE CONNECTION <span class="br">]</span></span>
+                    <DialogTitle as="h2">
                       Delete {{ connectionToDelete?.protocol === 'wireguard' ? 'Peer' : 'Client' }}
                     </DialogTitle>
-                    <div class="mt-2">
-                      <p class="text-sm text-text-secondary">
-                        Are you sure you want to delete <span class="font-medium text-text">{{ connectionToDelete?.connection_name }}</span>?
-                        This action cannot be undone.
-                      </p>
-                      <p v-if="connectionToDelete?.protocol === 'wireguard'" class="mt-2 text-xs text-text-tertiary">
-                        The WireGuard interface will be restarted to apply changes.
-                      </p>
-                    </div>
                   </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeDeleteModal">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
                 </div>
-                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse gap-3">
-                  <button
-                    type="button"
-                    :disabled="deleteLoading"
-                    @click="executeDelete"
-                    class="inline-flex w-full justify-center rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 disabled:opacity-50 sm:w-auto"
-                  >
-                    <span v-if="deleteLoading" class="flex items-center">
-                      <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
-                      Deleting...
-                    </span>
-                    <span v-else>Delete</span>
-                  </button>
-                  <button
-                    type="button"
-                    :disabled="deleteLoading"
-                    @click="closeDeleteModal"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary disabled:opacity-50 sm:mt-0 sm:w-auto"
-                  >
-                    Cancel
-                  </button>
+
+                <div class="dlg-body">
+                  <p class="text-sm" style="color:var(--fg-2)">
+                    Are you sure you want to delete <span class="font-semibold" style="color:var(--fg)">{{ connectionToDelete?.connection_name }}</span>?
+                    This action cannot be undone.
+                  </p>
+                  <p v-if="connectionToDelete?.protocol === 'wireguard'" class="mt-2 text-xs" style="color:var(--fg-4)">
+                    The WireGuard interface will be restarted to apply changes.
+                  </p>
+                </div>
+
+                <!-- Footer -->
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button
+                      type="button"
+                      :disabled="deleteLoading"
+                      @click="closeDeleteModal"
+                      :class="['btn btn-ghost', deleteLoading ? 'btn-disabled' : '']"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      :disabled="deleteLoading"
+                      @click="executeDelete"
+                      :class="['btn btn-primary', deleteLoading ? 'btn-disabled' : '']"
+                    >
+                      <span v-if="deleteLoading" class="flex items-center">
+                        <svg class="animate-spin -ml-1 mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24">
+                          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Deleting...
+                      </span>
+                      <span v-else>Delete</span>
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>

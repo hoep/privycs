@@ -120,28 +120,31 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pt-5 pb-4 text-left shadow-xl ring-1 ring-border transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
-              <div>
-                <div class="mx-auto flex size-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
-                  <LockClosedIcon class="size-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+            <DialogPanel class="dlg dlg--sm">
+              <!-- ================= HEADER ================= -->
+              <div class="dlg-head">
+                <span class="gi">
+                  <LockClosedIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> ACCOUNT · DISABLED <span class="br">]</span></span>
+                  <DialogTitle as="h2">Account Disabled</DialogTitle>
                 </div>
-                <div class="mt-3 text-center sm:mt-5">
-                  <DialogTitle as="h3" class="text-base font-semibold text-text">
-                    Account Disabled
-                  </DialogTitle>
-                  <div class="mt-2">
-                    <p class="text-sm text-text-secondary">
-                      Your account has been disabled by an administrator. Please contact support for assistance.
-                    </p>
-                  </div>
-                </div>
+                <button type="button" class="x" aria-label="Close" @click="closeDisabledModal">
+                  <XMarkIcon class="h-5 w-5" />
+                </button>
               </div>
-              <div class="mt-5 sm:mt-6">
-                <button
-                  type="button"
-                  class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
-                  @click="closeDisabledModal"
-                >
+
+              <!-- ================= BODY ================= -->
+              <div class="dlg-body">
+                <p style="margin:0;color:var(--fg-2);font-size:14px;line-height:1.55">
+                  Your account has been disabled by an administrator. Please contact support for assistance.
+                </p>
+              </div>
+
+              <!-- ================= FOOTER ================= -->
+              <div class="dlg-foot dlg-foot--end">
+                <button type="button" class="btn btn-primary" @click="closeDisabledModal">
                   OK
                 </button>
               </div>
@@ -156,7 +159,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { EyeIcon, EyeSlashIcon, ExclamationTriangleIcon, LockClosedIcon } from '@heroicons/vue/24/outline'
+import { EyeIcon, EyeSlashIcon, ExclamationTriangleIcon, LockClosedIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { useAuthStore } from '@/stores/auth'
 import type { LoginCredentials } from '@/types/auth'

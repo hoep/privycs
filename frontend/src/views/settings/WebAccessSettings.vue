@@ -169,35 +169,43 @@
               enter="ease-out duration-300" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100"
               leave="ease-in duration-200" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="set-scope w-full max-w-md transform overflow-hidden rounded-xl p-6 shadow-xl transition-all" style="background: var(--card); border: 1px solid var(--line)">
-                <DialogTitle class="text-lg font-semibold mb-4" style="color: var(--fg)">Add Domain</DialogTitle>
-                <div class="space-y-4">
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi"><GlobeAltIcon aria-hidden="true" /></span>
                   <div>
-                    <label class="fl">Base Domain</label>
-                    <input
-                      v-model="newDomain.base_domain"
-                      type="text"
-                      placeholder="vpn.example.com"
-                      class="inp mono"
-                    />
-                    <p class="fh">Wildcard certificate will be generated for *.{{ newDomain.base_domain || 'example.com' }}</p>
+                    <span class="k"><span class="br">[</span> WEB ACCESS <span class="br">]</span></span>
+                    <DialogTitle as="h2">Add Domain</DialogTitle>
                   </div>
-                  <div class="setrow">
-                    <div class="t">
-                      <b>Auto-renew certificate</b>
+                  <button type="button" class="x" aria-label="Close" @click="showAddDomain = false">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
+                </div>
+                <div class="dlg-body">
+                  <div class="space-y-4">
+                    <div>
+                      <label class="flabel">Base Domain</label>
+                      <input
+                        v-model="newDomain.base_domain"
+                        type="text"
+                        placeholder="vpn.example.com"
+                        class="inp mono"
+                      />
+                      <p class="fhint">Wildcard certificate will be generated for *.{{ newDomain.base_domain || 'example.com' }}</p>
                     </div>
-                    <AppSwitch v-model="newDomain.auto_renew" size="md" />
+                    <div class="flex items-center justify-between gap-3">
+                      <b style="color: var(--fg); font-size: 14px; font-weight: 600">Auto-renew certificate</b>
+                      <AppSwitch v-model="newDomain.auto_renew" size="md" />
+                    </div>
                   </div>
                 </div>
-                <div class="btnbar" style="margin-top:24px">
-                  <span class="sp"></span>
-                  <button @click="showAddDomain = false" class="btn btn-ghost btn-sm">
+                <div class="dlg-foot dlg-foot--end">
+                  <button @click="showAddDomain = false" class="btn btn-ghost">
                     Cancel
                   </button>
                   <button
                     @click="handleCreateDomain"
                     :disabled="!newDomain.base_domain || saving"
-                    class="btn btn-primary btn-sm"
+                    class="btn btn-primary"
                   >
                     {{ saving ? 'Creating...' : 'Create Domain' }}
                   </button>
@@ -224,18 +232,28 @@
               enter="ease-out duration-300" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100"
               leave="ease-in duration-200" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="set-scope w-full max-w-md transform overflow-hidden rounded-xl p-6 shadow-xl transition-all" style="background: var(--card); border: 1px solid var(--line)">
-                <DialogTitle class="text-lg font-semibold mb-2" style="color: var(--fg)">Delete Domain</DialogTitle>
-                <p class="txt" style="color: var(--fg-3)">
-                  Are you sure you want to delete <strong style="color: var(--fg)">{{ domainToDelete?.base_domain }}</strong>?
-                  This will also delete all associated resources.
-                </p>
-                <div class="btnbar" style="margin-top:24px">
-                  <span class="sp"></span>
-                  <button @click="showDeleteConfirm = false" class="btn btn-ghost btn-sm">
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi"><TrashIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> WEB ACCESS <span class="br">]</span></span>
+                    <DialogTitle as="h2">Delete Domain</DialogTitle>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showDeleteConfirm = false">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
+                </div>
+                <div class="dlg-body">
+                  <p style="color: var(--fg-2); font-size: 14px; line-height: 1.5">
+                    Are you sure you want to delete <strong style="color: var(--fg)">{{ domainToDelete?.base_domain }}</strong>?
+                    This will also delete all associated resources.
+                  </p>
+                </div>
+                <div class="dlg-foot dlg-foot--end">
+                  <button @click="showDeleteConfirm = false" class="btn btn-ghost">
                     Cancel
                   </button>
-                  <button @click="handleDeleteDomain" class="btn btn-danger btn-sm">
+                  <button @click="handleDeleteDomain" class="btn btn-danger">
                     Delete
                   </button>
                 </div>
@@ -263,7 +281,8 @@ import {
   ShieldCheckIcon,
   TrashIcon,
   ArrowPathIcon,
-  GlobeAmericasIcon
+  GlobeAmericasIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import { getDomains, createDomain, updateDomain, deleteDomain, generateCert, setupDNS, checkDNSStatus } from '@/services/webAccessApi'
 import type { WebAccessDomain } from '@/services/webAccessApi'

@@ -24,26 +24,24 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="set-scope relative transform overflow-hidden modal text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
+            <DialogPanel class="dlg dlg--sm">
               <!-- Header -->
-              <div class="px-6 py-4 border-b border-border">
-                <div class="flex items-center space-x-3">
-                  <div class="flex-shrink-0 w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-                    <ArrowPathRoundedSquareIcon class="w-6 h-6 text-white" />
-                  </div>
-                  <div>
-                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                      Change Exit Point
-                    </DialogTitle>
-                    <p class="text-sm text-text-secondary">
-                      Select a new VPN exit point for this peer
-                    </p>
-                  </div>
+              <div class="dlg-head">
+                <span class="gi">
+                  <ArrowPathRoundedSquareIcon class="h-5 w-5" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> SHIELD · EXIT POINT <span class="br">]</span></span>
+                  <DialogTitle as="h2">Change Exit Point</DialogTitle>
+                  <p class="sub">Select a new VPN exit point for this peer</p>
                 </div>
+                <button type="button" class="x" aria-label="Close" @click="$emit('close')">
+                  <XMarkIcon class="h-5 w-5" />
+                </button>
               </div>
 
               <!-- Body -->
-              <div class="px-6 py-4">
+              <div class="dlg-body">
                 <!-- Current Connection Info -->
                 <div v-if="connection" class="mb-6 p-4 bg-surface-secondary rounded-lg border border-border">
                   <div class="flex items-start space-x-3">
@@ -74,7 +72,7 @@
 
                 <!-- Exit Point Selection -->
                 <div class="space-y-3">
-                  <label class="fl">
+                  <label class="flabel">
                     Select New Exit Point
                   </label>
 
@@ -191,11 +189,11 @@
               </div>
 
               <!-- Footer -->
-              <div class="bg-surface-secondary px-6 py-4 flex items-center justify-end space-x-3 border-t border-border">
+              <div class="dlg-foot dlg-foot--end">
                 <button
                   type="button"
                   @click="$emit('close')"
-                  class="btn btn-ghost btn-sm"
+                  class="btn btn-ghost"
                 >
                   Cancel
                 </button>
@@ -203,7 +201,7 @@
                   type="button"
                   @click="handleConfirm"
                   :disabled="!selectedExitPoint || submitting"
-                  class="btn btn-primary btn-sm"
+                  class="btn btn-primary"
                 >
                   <span v-if="submitting" class="flex items-center">
                     <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">

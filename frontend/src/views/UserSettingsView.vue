@@ -1355,17 +1355,21 @@
         <div class="fixed inset-0 z-50 overflow-y-auto">
           <div class="flex min-h-full items-center justify-center p-4">
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="set-scope relative transform rounded-xl bg-surface shadow-xl transition-all sm:w-full sm:max-w-lg border border-border">
-                <div class="px-6 py-5 border-b border-border">
-                  <DialogTitle as="div">
-                    <span class="kick">[ CREATE API KEY ]</span>
-                    <div class="ttl" style="margin-top:6px">Create API Key</div>
-                  </DialogTitle>
-                  <p class="txt" style="margin-top:6px">API keys provide programmatic access to the Privycs API.</p>
-                </div>
-                <div class="px-6 py-5 space-y-4">
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi"><KeyIcon aria-hidden="true" /></span>
                   <div>
-                    <label class="fl">Name</label>
+                    <span class="k"><span class="br">[</span> CREATE API KEY <span class="br">]</span></span>
+                    <DialogTitle as="h2">Create API Key</DialogTitle>
+                    <p class="sub">API keys provide programmatic access to the Privycs API.</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showCreateKeyModal = false">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
+                </div>
+                <div class="dlg-body space-y-4">
+                  <div>
+                    <label class="flabel">Name</label>
                     <input v-model="newKeyName" type="text" placeholder="e.g. CI/CD Pipeline, Monitoring Script"
                       class="inp" />
                   </div>
@@ -1376,15 +1380,15 @@
                     :options="['read', 'write', 'admin']"
                   />
                   <div>
-                    <label class="fl">Expires in (days)</label>
+                    <label class="flabel">Expires in (days)</label>
                     <NumberInput v-model="newKeyExpiry" :min="1" :max="365" class="w-32" />
                   </div>
                 </div>
-                <div class="px-6 py-4 border-t border-border btnbar" style="justify-content:flex-end">
-                  <button @click="showCreateKeyModal = false" class="btn btn-ghost btn-sm">
+                <div class="dlg-foot dlg-foot--end">
+                  <button @click="showCreateKeyModal = false" class="btn btn-ghost">
                     Cancel
                   </button>
-                  <button @click="createApiKey" :disabled="!newKeyName.trim()" class="btn btn-primary btn-sm">
+                  <button @click="createApiKey" :disabled="!newKeyName.trim()" :class="['btn btn-primary', !newKeyName.trim() ? 'btn-disabled' : '']">
                     Create Key
                   </button>
                 </div>
@@ -1421,47 +1425,48 @@
               leave-from=" translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="set-scope relative transform overflow-hidden rounded-lg bg-surface px-4 pt-5 pb-4 text-left shadow-xl ring-1 ring-border transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
-                <div>
-                  <div class="mx-auto flex size-12 items-center justify-center rounded-full" :class="passwordCheckResult?.secure ? 'bg-success-500/10' : 'bg-error-500/10'">
-                    <CheckIcon v-if="passwordCheckResult?.secure" class="size-6 text-success-400" aria-hidden="true" />
-                    <ExclamationTriangleIcon v-else class="size-6 text-error-400" aria-hidden="true" />
-                  </div>
-                  <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="div">
-                      <span class="kick" :class="{ danger: !passwordCheckResult?.secure }">[ PASSWORD CHECK ]</span>
-                      <div class="ttl" style="margin-top:6px">
-                        {{ passwordCheckResult?.secure ? 'Password Secure' : 'Password Compromised' }}
-                      </div>
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <CheckIcon v-if="passwordCheckResult?.secure" aria-hidden="true" />
+                    <ExclamationTriangleIcon v-else aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> PASSWORD CHECK <span class="br">]</span></span>
+                    <DialogTitle as="h2">
+                      {{ passwordCheckResult?.secure ? 'Password Secure' : 'Password Compromised' }}
                     </DialogTitle>
-                    <div class="mt-2">
-                      <p class="txt">
-                        {{ passwordCheckResult?.message || 'Checking password security...' }}
-                      </p>
-                      <div v-if="!passwordCheckResult?.secure && passwordCheckResult?.breachCount" class="mt-3 p-3 bg-primary-50 dark:bg-primary-900/20 rounded-md">
-                        <p class="text-sm text-primary-700 dark:text-primary-300">
-                          This password has been found {{ passwordCheckResult.breachCount.toLocaleString() }} times in data breaches.
-                        </p>
-                      </div>
-                    </div>
+                    <p class="sub">
+                      {{ passwordCheckResult?.message || 'Checking password security...' }}
+                    </p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showPasswordModal = false">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
+                </div>
+                <div class="dlg-body">
+                  <div v-if="!passwordCheckResult?.secure && passwordCheckResult?.breachCount"
+                    class="p-3 rounded-lg"
+                    style="background:var(--surface-2);border:1px solid var(--line)">
+                    <p class="text-sm" style="color:var(--fg-2)">
+                      This password has been found {{ passwordCheckResult.breachCount.toLocaleString() }} times in data breaches.
+                    </p>
                   </div>
                 </div>
-                <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
+                <div class="dlg-foot dlg-foot--end">
                   <button
                     type="button"
-                    class="btn btn-primary btn-sm sm:col-start-2"
-                    style="width:100%;justify-content:center"
-                    @click="showPasswordModal = false"
-                  >
-                    Got it
-                  </button>
-                  <button
-                    type="button"
-                    class="mt-3 btn btn-ghost btn-sm sm:col-start-1 sm:mt-0"
-                    style="width:100%;justify-content:center"
+                    class="btn btn-ghost"
                     @click="showPasswordModal = false"
                   >
                     Close
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-primary"
+                    @click="showPasswordModal = false"
+                  >
+                    Got it
                   </button>
                 </div>
               </DialogPanel>
@@ -1497,25 +1502,23 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="set-scope relative transform overflow-hidden rounded-lg px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background-color: var(--ui-modal);">
-                <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
-                    <SwatchIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi"><SwatchIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> NEW UI THEME <span class="br">]</span></span>
+                    <DialogTitle as="h2">Create Custom UI Theme</DialogTitle>
+                    <p class="sub">Customize the background colors for your interface</p>
                   </div>
-                  <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="div">
-                      <span class="kick">[ NEW UI THEME ]</span>
-                      <div class="ttl" style="margin-top:6px">Create Custom UI Theme</div>
-                    </DialogTitle>
-                    <p class="txt" style="margin-top:6px">
-                      Customize the background colors for your interface
-                    </p>
-                  </div>
-
-                  <div class="mt-6 space-y-4">
+                  <button type="button" class="x" aria-label="Close" @click="showCreateUIThemeModal = false">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
+                </div>
+                <div class="dlg-body">
+                  <div class="space-y-4">
                     <!-- Theme Name -->
                     <div>
-                      <label for="ui-theme-name" class="fl">
+                      <label for="ui-theme-name" class="flabel">
                         Theme Name
                       </label>
                       <input
@@ -1529,7 +1532,7 @@
 
                     <!-- Theme Mode -->
                     <div>
-                      <label class="fl">
+                      <label class="flabel">
                         Theme Mode
                       </label>
                       <div class="flex gap-3">
@@ -1564,32 +1567,32 @@
 
                     <!-- Color Pickers -->
                     <div>
-                      <label class="fl">
+                      <label class="flabel">
                         Colors
                       </label>
                       <div class="grid grid-cols-3 gap-3">
                         <div>
-                          <label class="txt-xs" style="display:block;margin-bottom:4px">Sidebar</label>
+                          <label class="flabel" style="font-size:12px;margin-bottom:4px">Sidebar</label>
                           <AppColorPicker v-model="newUIThemeColors.sidebar" />
                         </div>
                         <div>
-                          <label class="txt-xs" style="display:block;margin-bottom:4px">Content</label>
+                          <label class="flabel" style="font-size:12px;margin-bottom:4px">Content</label>
                           <AppColorPicker v-model="newUIThemeColors.content" />
                         </div>
                         <div>
-                          <label class="txt-xs" style="display:block;margin-bottom:4px">Header</label>
+                          <label class="flabel" style="font-size:12px;margin-bottom:4px">Header</label>
                           <AppColorPicker v-model="newUIThemeColors.header" />
                         </div>
                         <div>
-                          <label class="txt-xs" style="display:block;margin-bottom:4px">Card</label>
+                          <label class="flabel" style="font-size:12px;margin-bottom:4px">Card</label>
                           <AppColorPicker v-model="newUIThemeColors.card" />
                         </div>
                         <div>
-                          <label class="txt-xs" style="display:block;margin-bottom:4px">Stat Card</label>
+                          <label class="flabel" style="font-size:12px;margin-bottom:4px">Stat Card</label>
                           <AppColorPicker v-model="newUIThemeColors.statCard" />
                         </div>
                         <div>
-                          <label class="txt-xs" style="display:block;margin-bottom:4px">Subcard</label>
+                          <label class="flabel" style="font-size:12px;margin-bottom:4px">Subcard</label>
                           <AppColorPicker v-model="newUIThemeColors.subcard" />
                         </div>
                       </div>
@@ -1597,11 +1600,12 @@
 
                     <!-- Preview -->
                     <div>
-                      <label class="fl">
+                      <label class="flabel">
                         Preview
                       </label>
                       <div
-                        class="w-full h-20 rounded-lg overflow-hidden flex border border-border"
+                        class="w-full h-20 rounded-lg overflow-hidden flex"
+                        style="border:1px solid var(--line)"
                         :style="{ backgroundColor: newUIThemeColors.content }"
                       >
                         <div
@@ -1629,22 +1633,20 @@
                   </div>
                 </div>
 
-                <div class="mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
+                <div class="dlg-foot dlg-foot--end">
                   <button
                     type="button"
-                    class="btn btn-primary btn-sm sm:col-start-2"
-                    style="width:100%;justify-content:center"
-                    @click="handleCreateUITheme"
-                  >
-                    Create Theme
-                  </button>
-                  <button
-                    type="button"
-                    class="mt-3 btn btn-ghost btn-sm sm:col-start-1 sm:mt-0"
-                    style="width:100%;justify-content:center"
+                    class="btn btn-ghost"
                     @click="showCreateUIThemeModal = false"
                   >
                     Cancel
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-primary"
+                    @click="handleCreateUITheme"
+                  >
+                    Create Theme
                   </button>
                 </div>
               </DialogPanel>
@@ -1680,39 +1682,36 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="set-scope relative transform overflow-hidden rounded-xl px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md sm:p-6 bg-surface border border-border">
-                <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-danger-100 dark:bg-danger-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-danger-600 dark:text-danger-400" aria-hidden="true" />
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi"><ExclamationTriangleIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> DELETE THEME <span class="br">]</span></span>
+                    <DialogTitle as="h2">Delete Theme</DialogTitle>
                   </div>
-                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                    <DialogTitle as="div">
-                      <span class="kick danger">[ DELETE THEME ]</span>
-                      <div class="ttl" style="margin-top:6px">Delete Theme</div>
-                    </DialogTitle>
-                    <div class="mt-2">
-                      <p class="txt">
-                        Are you sure you want to delete the theme "<span class="font-medium text-text">{{ themeToDelete?.name }}</span>"? This action cannot be undone.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse gap-3">
-                  <button
-                    type="button"
-                    class="btn btn-danger btn-sm sm:w-auto"
-                    style="width:100%;justify-content:center"
-                    @click="confirmDeleteUITheme"
-                  >
-                    Delete
+                  <button type="button" class="x" aria-label="Close" @click="showDeleteUIThemeModal = false">
+                    <XMarkIcon class="h-5 w-5" />
                   </button>
+                </div>
+                <div class="dlg-body">
+                  <p class="text-sm" style="color:var(--fg-2)">
+                    Are you sure you want to delete the theme "<span class="font-medium" style="color:var(--fg)">{{ themeToDelete?.name }}</span>"? This action cannot be undone.
+                  </p>
+                </div>
+                <div class="dlg-foot dlg-foot--end">
                   <button
                     type="button"
-                    class="mt-3 btn btn-ghost btn-sm sm:mt-0 sm:w-auto"
-                    style="width:100%;justify-content:center"
+                    class="btn btn-ghost"
                     @click="showDeleteUIThemeModal = false"
                   >
                     Cancel
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-danger"
+                    @click="confirmDeleteUITheme"
+                  >
+                    Delete
                   </button>
                 </div>
               </DialogPanel>
@@ -1748,25 +1747,23 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="set-scope relative transform overflow-hidden rounded-xl px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 bg-surface border border-border">
-                <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
-                    <SwatchIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi"><SwatchIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> EDIT THEME <span class="br">]</span></span>
+                    <DialogTitle as="h2">Edit Theme</DialogTitle>
+                    <p class="sub">Modify your custom theme colors</p>
                   </div>
-                  <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="div">
-                      <span class="kick">[ EDIT THEME ]</span>
-                      <div class="ttl" style="margin-top:6px">Edit Theme</div>
-                    </DialogTitle>
-                    <p class="txt" style="margin-top:6px">
-                      Modify your custom theme colors
-                    </p>
-                  </div>
-
-                  <div class="mt-6 space-y-4">
+                  <button type="button" class="x" aria-label="Close" @click="showEditUIThemeModal = false">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
+                </div>
+                <div class="dlg-body">
+                  <div class="space-y-4">
                     <!-- Theme Name -->
                     <div>
-                      <label for="edit-ui-theme-name" class="fl">
+                      <label for="edit-ui-theme-name" class="flabel">
                         Theme Name
                       </label>
                       <input
@@ -1780,45 +1777,45 @@
 
                     <!-- Theme Mode (Read-only) -->
                     <div>
-                      <label class="fl">
+                      <label class="flabel">
                         Theme Mode
                       </label>
-                      <div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-surface-secondary border border-border">
-                        <MoonIcon v-if="editUIThemeMode === 'dark'" class="w-4 h-4 text-text-secondary" />
-                        <SunIcon v-else class="w-4 h-4 text-text-secondary" />
-                        <span class="txt">{{ editUIThemeMode === 'dark' ? 'Dark' : 'Light' }}</span>
-                        <span class="txt-xs ml-auto">(cannot be changed)</span>
+                      <div class="flex items-center gap-2 px-3 py-2 rounded-lg" style="background:var(--surface-2);border:1px solid var(--line)">
+                        <MoonIcon v-if="editUIThemeMode === 'dark'" class="w-4 h-4" style="color:var(--fg-2)" />
+                        <SunIcon v-else class="w-4 h-4" style="color:var(--fg-2)" />
+                        <span class="text-sm" style="color:var(--fg-2)">{{ editUIThemeMode === 'dark' ? 'Dark' : 'Light' }}</span>
+                        <span class="ml-auto" style="font-size:12px;color:var(--fg-4)">(cannot be changed)</span>
                       </div>
                     </div>
 
                     <!-- Color Pickers -->
                     <div>
-                      <label class="fl">
+                      <label class="flabel">
                         Colors
                       </label>
                       <div class="grid grid-cols-3 gap-3">
                         <div>
-                          <label class="txt-xs" style="display:block;margin-bottom:4px">Sidebar</label>
+                          <label class="flabel" style="font-size:12px;margin-bottom:4px">Sidebar</label>
                           <AppColorPicker v-model="editUIThemeColors.sidebar" />
                         </div>
                         <div>
-                          <label class="txt-xs" style="display:block;margin-bottom:4px">Content</label>
+                          <label class="flabel" style="font-size:12px;margin-bottom:4px">Content</label>
                           <AppColorPicker v-model="editUIThemeColors.content" />
                         </div>
                         <div>
-                          <label class="txt-xs" style="display:block;margin-bottom:4px">Header</label>
+                          <label class="flabel" style="font-size:12px;margin-bottom:4px">Header</label>
                           <AppColorPicker v-model="editUIThemeColors.header" />
                         </div>
                         <div>
-                          <label class="txt-xs" style="display:block;margin-bottom:4px">Card</label>
+                          <label class="flabel" style="font-size:12px;margin-bottom:4px">Card</label>
                           <AppColorPicker v-model="editUIThemeColors.card" />
                         </div>
                         <div>
-                          <label class="txt-xs" style="display:block;margin-bottom:4px">Stat Card</label>
+                          <label class="flabel" style="font-size:12px;margin-bottom:4px">Stat Card</label>
                           <AppColorPicker v-model="editUIThemeColors.statCard" />
                         </div>
                         <div>
-                          <label class="txt-xs" style="display:block;margin-bottom:4px">Subcard</label>
+                          <label class="flabel" style="font-size:12px;margin-bottom:4px">Subcard</label>
                           <AppColorPicker v-model="editUIThemeColors.subcard" />
                         </div>
                       </div>
@@ -1826,11 +1823,12 @@
 
                     <!-- Preview -->
                     <div>
-                      <label class="fl">
+                      <label class="flabel">
                         Preview
                       </label>
                       <div
-                        class="w-full h-20 rounded-lg overflow-hidden flex border border-border"
+                        class="w-full h-20 rounded-lg overflow-hidden flex"
+                        style="border:1px solid var(--line)"
                         :style="{ backgroundColor: editUIThemeColors.content }"
                       >
                         <div
@@ -1858,22 +1856,20 @@
                   </div>
                 </div>
 
-                <div class="mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
+                <div class="dlg-foot dlg-foot--end">
                   <button
                     type="button"
-                    class="btn btn-primary btn-sm sm:col-start-2"
-                    style="width:100%;justify-content:center"
-                    @click="confirmEditUITheme"
-                  >
-                    Save Changes
-                  </button>
-                  <button
-                    type="button"
-                    class="mt-3 btn btn-ghost btn-sm sm:col-start-1 sm:mt-0"
-                    style="width:100%;justify-content:center"
+                    class="btn btn-ghost"
                     @click="showEditUIThemeModal = false"
                   >
                     Cancel
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-primary"
+                    @click="confirmEditUITheme"
+                  >
+                    Save Changes
                   </button>
                 </div>
               </DialogPanel>
@@ -1928,7 +1924,8 @@ import {
   LanguageIcon,
   KeyIcon,
   PlusIcon,
-  TrashIcon
+  TrashIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import { ChevronDownIcon } from '@heroicons/vue/16/solid'
 

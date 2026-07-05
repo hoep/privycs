@@ -222,41 +222,50 @@
           as="template" enter="duration-150 ease-out" enter-from="opacity-0" enter-to="opacity-100"
           leave="duration-100 ease-in" leave-from="opacity-100" leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/40" />
+          <div class="fixed inset-0 bg-overlay" />
         </TransitionChild>
         <div class="fixed inset-0 flex items-center justify-center p-4">
           <TransitionChild
             as="template" enter="duration-150 ease-out" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100"
             leave="duration-100 ease-in" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-full max-w-md rounded-lg bg-surface border border-border shadow-xl">
-              <div class="p-6">
-                <div class="flex items-start gap-3">
-                  <div :class="['flex-shrink-0 rounded-full p-2', pending && pending.kind === 'rollback' ? 'bg-warning-100 dark:bg-warning-900/30' : 'bg-error-100 dark:bg-error-900/30']">
-                    <ExclamationTriangleIcon :class="['h-5 w-5', pending && pending.kind === 'rollback' ? 'text-warning-600 dark:text-warning-400' : 'text-error-600 dark:text-error-400']" />
-                  </div>
-                  <div class="min-w-0">
-                    <DialogTitle class="text-base font-semibold text-text">{{ dialogTitle }}</DialogTitle>
-                    <p class="mt-1 text-sm text-text-secondary">{{ dialogBody }}</p>
-                  </div>
+            <DialogPanel class="dlg dlg--sm">
+              <!-- ================= HEADER ================= -->
+              <div class="dlg-head">
+                <span class="gi">
+                  <ExclamationTriangleIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> {{ pending && pending.kind === 'rollback' ? 'MIGRATION · ROLLBACK' : 'MIGRATION · DELETE' }} <span class="br">]</span></span>
+                  <DialogTitle as="h2">{{ dialogTitle }}</DialogTitle>
                 </div>
-                <div class="mt-6 flex justify-end gap-3">
-                  <button
-                    type="button" :disabled="acting" @click="closeConfirm"
-                    class="btn btn-ghost btn-sm disabled:opacity-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button" :disabled="acting" @click="confirmAction"
-                    class="btn btn-sm disabled:opacity-50"
-                    :class="pending && pending.kind === 'rollback' ? '' : 'btn-danger'"
-                    :style="pending && pending.kind === 'rollback' ? 'background:rgba(245,158,11,.14);color:var(--warn-fg);border:1px solid rgba(245,158,11,.32)' : ''"
-                  >
-                    <ArrowPathIcon v-if="acting" class="h-4 w-4 mr-2 animate-spin" />
-                    {{ pending && pending.kind === 'rollback' ? 'Roll back' : 'Delete' }}
-                  </button>
-                </div>
+                <button type="button" class="x" aria-label="Close" :disabled="acting" @click="closeConfirm">
+                  <XMarkIcon class="h-5 w-5" />
+                </button>
+              </div>
+
+              <!-- ================= BODY ================= -->
+              <div class="dlg-body">
+                <p class="text-sm" style="color:var(--fg-2)">{{ dialogBody }}</p>
+              </div>
+
+              <!-- ================= FOOTER ================= -->
+              <div class="dlg-foot dlg-foot--end">
+                <button
+                  type="button" :disabled="acting" @click="closeConfirm"
+                  class="btn btn-ghost disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button" :disabled="acting" @click="confirmAction"
+                  class="btn disabled:opacity-50"
+                  :class="pending && pending.kind === 'rollback' ? '' : 'btn-danger'"
+                  :style="pending && pending.kind === 'rollback' ? 'background:rgba(245,158,11,.14);color:var(--warn-fg);border:1px solid rgba(245,158,11,.32)' : ''"
+                >
+                  <ArrowPathIcon v-if="acting" class="h-4 w-4 mr-2 animate-spin" />
+                  {{ pending && pending.kind === 'rollback' ? 'Roll back' : 'Delete' }}
+                </button>
               </div>
             </DialogPanel>
           </TransitionChild>
@@ -276,7 +285,7 @@ import {
 import {
   ArrowsRightLeftIcon, ArrowPathIcon, CheckCircleIcon, XCircleIcon, ClockIcon,
   EllipsisVerticalIcon, TrashIcon, ArrowUturnLeftIcon, ChevronUpDownIcon, CheckIcon,
-  ExclamationTriangleIcon,
+  ExclamationTriangleIcon, XMarkIcon,
 } from '@heroicons/vue/24/outline'
 import { getMigrationJobs, rollbackMigration, cancelMigration } from '@/services/migrationApi'
 import { useToast } from '@/composables/useToast'

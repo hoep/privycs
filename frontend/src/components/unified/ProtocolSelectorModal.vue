@@ -24,29 +24,24 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-surface border border-border shadow-2xl transition-all">
-              <!-- Header -->
-              <div class="px-6 py-4 border-b border-border">
-                <div class="flex items-start justify-between">
-                  <div>
-                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ VPN CONNECTION ]</div>
-                    <DialogTitle class="text-lg font-semibold text-text">{{ title }}</DialogTitle>
-                    <p class="mt-1 text-sm" style="color:var(--fg-3)">{{ subtitle }}</p>
-                  </div>
-                  <button
-                    @click="$emit('close')"
-                    class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
-                    style="color:var(--fg-3)"
-                    @mouseover="$event.currentTarget.style.color='var(--fg)'"
-                    @mouseout="$event.currentTarget.style.color='var(--fg-3)'"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
+            <DialogPanel class="dlg dlg--md">
+              <!-- ================= HEADER ================= -->
+              <div class="dlg-head">
+                <span class="gi">
+                  <ShieldCheckIcon aria-hidden="true" class="h-5 w-5" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> VPN CONNECTION <span class="br">]</span></span>
+                  <DialogTitle as="h2">{{ title }}</DialogTitle>
+                  <p class="sub">{{ subtitle }}</p>
                 </div>
+                <button type="button" class="x" aria-label="Close" @click="$emit('close')">
+                  <XMarkIcon class="h-5 w-5" />
+                </button>
               </div>
 
-              <!-- Protocol cards -->
-              <div class="px-6 py-6">
+              <!-- ================= BODY ================= -->
+              <div class="dlg-body">
                 <h4 class="mb-4" style="font-size:13px;font-weight:600;color:var(--fg)">Select VPN Protocol</h4>
                 <div class="grid grid-cols-3 gap-4">
                   <!-- WireGuard -->
@@ -93,7 +88,7 @@
 
 <script setup>
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
-import { XMarkIcon } from '@heroicons/vue/24/outline'
+import { XMarkIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 
 defineProps({

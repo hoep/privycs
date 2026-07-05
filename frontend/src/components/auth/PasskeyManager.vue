@@ -98,78 +98,78 @@
     </div>
 
     <!-- Add Passkey Modal -->
-    <div v-if="showAddPasskey" class="fixed inset-0 z-50 bg-overlay dark:bg-overlay backdrop-blur-sm">
+    <div v-if="showAddPasskey" class="fixed inset-0 z-50 bg-overlay backdrop-blur-sm">
       <div class="flex items-center justify-center min-h-screen p-4">
-        <div class="set-scope p-6 max-w-md w-full" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
-          <div class="flex items-start" style="margin-bottom:18px">
-            <div class="flex-shrink-0">
-              <div style="padding:8px;border-radius:11px;background:rgba(0,205,171,.1);color:var(--teal)">
-                <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
-                </svg>
-              </div>
+        <div class="dlg dlg--sm">
+          <div class="dlg-head">
+            <span class="gi">
+              <KeyIcon />
+            </span>
+            <div>
+              <span class="k"><span class="br">[</span> ADD PASSKEY <span class="br">]</span></span>
+              <h2>Add New Passkey</h2>
+              <p class="sub">Create a secure passkey for passwordless authentication</p>
             </div>
-            <div class="ml-4">
-              <div class="kick" style="margin-bottom:6px">[ ADD PASSKEY ]</div>
-              <h3 class="ttl">Add New Passkey</h3>
-              <p class="txt" style="margin-top:4px">Create a secure passkey for passwordless authentication</p>
-            </div>
+            <button type="button" class="x" aria-label="Close" @click="closeAddPasskey">
+              <XMarkIcon class="h-5 w-5" />
+            </button>
           </div>
 
-          <div style="margin-bottom:18px">
-            <label for="passkey-name" class="fl">
-              Passkey Name
-            </label>
-            <input
-              id="passkey-name"
-              v-model="newPasskeyName"
-              type="text"
-              placeholder="e.g., YubiKey, iPhone, Windows Hello"
-              class="inp"
-              :disabled="registering"
-            />
-            <p class="fh">Give your passkey a recognizable name</p>
-          </div>
+          <div class="dlg-body">
+            <div>
+              <label for="passkey-name" class="flabel">
+                Passkey Name
+              </label>
+              <input
+                id="passkey-name"
+                v-model="newPasskeyName"
+                type="text"
+                placeholder="e.g., YubiKey, iPhone, Windows Hello"
+                class="inp"
+                :disabled="registering"
+              />
+              <p class="fhint">Give your passkey a recognizable name</p>
+            </div>
 
-          <!-- Error display -->
-          <div
-            v-if="registrationError"
-            style="margin-bottom:18px;padding:14px 16px;border-radius:12px;border:1px solid rgba(239,68,68,.3);background:rgba(239,68,68,.08)"
-          >
-            <div class="flex">
-              <div class="flex-shrink-0">
-                <svg class="h-5 w-5" style="color:var(--danger-fg)" fill="currentColor" viewBox="0 0 20 20">
-                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
-                </svg>
-              </div>
-              <div class="ml-3">
-                <p class="txt" style="color:var(--danger-fg)">{{ registrationError }}</p>
+            <!-- Error display -->
+            <div
+              v-if="registrationError"
+              style="margin-top:18px;padding:14px 16px;border-radius:12px;border:1px solid rgba(239,68,68,.3);background:rgba(239,68,68,.08)"
+            >
+              <div class="flex">
+                <div class="flex-shrink-0">
+                  <svg class="h-5 w-5" style="color:var(--danger-fg)" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
+                  </svg>
+                </div>
+                <div class="ml-3">
+                  <p style="color:var(--danger-fg);font-size:13px;line-height:1.5;margin:0">{{ registrationError }}</p>
+                </div>
               </div>
             </div>
           </div>
 
           <!-- Actions -->
-          <div class="flex" style="gap:12px">
+          <div class="dlg-foot dlg-foot--end">
+            <button
+              type="button"
+              @click="closeAddPasskey"
+              :disabled="registering"
+              class="btn btn-ghost"
+            >
+              Cancel
+            </button>
             <button
               type="button"
               @click="addPasskey"
               :disabled="registering || !newPasskeyName.trim()"
-              class="btn btn-primary btn-sm"
-              style="flex:1;justify-content:center"
+              class="btn btn-primary"
             >
               <svg v-if="registering" class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
               </svg>
               {{ registering ? 'Creating...' : 'Create Passkey' }}
-            </button>
-            <button
-              type="button"
-              @click="closeAddPasskey"
-              :disabled="registering"
-              class="btn btn-ghost btn-sm"
-            >
-              Cancel
             </button>
           </div>
         </div>
@@ -178,44 +178,43 @@
 
     <!-- Delete Confirmation Modal -->
     <div v-if="passkeyToDelete" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:items-center sm:p-0">
-        <div class="fixed inset-0 bg-overlay dark:bg-overlay backdrop-blur-sm transition-opacity" @click="passkeyToDelete = null"></div>
+      <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="fixed inset-0 bg-overlay backdrop-blur-sm transition-opacity" @click="passkeyToDelete = null"></div>
 
-        <div class="set-scope relative inline-block align-bottom text-left transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
-          <div class="px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-            <div class="sm:flex sm:items-start">
-              <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(239,68,68,.12);color:var(--danger-fg)">
-                <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.732 15.5c-.77.833.192 2.5 1.732 2.5z"/>
-                </svg>
-              </div>
-              <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
-                <div class="kick danger" style="margin-bottom:6px">[ DELETE PASSKEY ]</div>
-                <h3 class="ttl">Delete Passkey</h3>
-                <div class="mt-2">
-                  <p class="txt">
-                    Are you sure you want to delete "{{ passkeyToDelete.name }}"? This action cannot be undone.
-                  </p>
-                </div>
-              </div>
+        <div class="dlg dlg--sm">
+          <div class="dlg-head">
+            <span class="gi">
+              <ExclamationTriangleIcon />
+            </span>
+            <div>
+              <span class="k"><span class="br">[</span> DELETE PASSKEY <span class="br">]</span></span>
+              <h2>Delete Passkey</h2>
             </div>
-          </div>
-          <div class="px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse" style="border-top:1px solid var(--line);gap:12px">
-            <button
-              @click="confirmDelete"
-              :disabled="deleting"
-              class="btn btn-danger btn-sm w-full sm:w-auto"
-              style="justify-content:center"
-            >
-              {{ deleting ? 'Deleting...' : 'Delete' }}
+            <button type="button" class="x" aria-label="Close" @click="passkeyToDelete = null">
+              <XMarkIcon class="h-5 w-5" />
             </button>
+          </div>
+
+          <div class="dlg-body">
+            <p style="font-size:14px;line-height:1.55;color:var(--fg-2);margin:0">
+              Are you sure you want to delete "{{ passkeyToDelete.name }}"? This action cannot be undone.
+            </p>
+          </div>
+
+          <div class="dlg-foot dlg-foot--end">
             <button
               @click="passkeyToDelete = null"
               :disabled="deleting"
-              class="btn btn-ghost btn-sm w-full sm:w-auto mt-3 sm:mt-0"
-              style="justify-content:center"
+              class="btn btn-ghost"
             >
               Cancel
+            </button>
+            <button
+              @click="confirmDelete"
+              :disabled="deleting"
+              class="btn btn-danger"
+            >
+              {{ deleting ? 'Deleting...' : 'Delete' }}
             </button>
           </div>
         </div>
@@ -228,7 +227,7 @@
 import { ref, onMounted, computed, watch } from 'vue'
 import { passkeyApi } from '../../services/passkeyApi.js'
 import { useToast } from '../../composables/useToast.js'
-import { KeyIcon, FingerPrintIcon, ComputerDesktopIcon, DevicePhoneMobileIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
+import { KeyIcon, FingerPrintIcon, ComputerDesktopIcon, DevicePhoneMobileIcon, ShieldCheckIcon, XMarkIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 
 const { addToast } = useToast()
 

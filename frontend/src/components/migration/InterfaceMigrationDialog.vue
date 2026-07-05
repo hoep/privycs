@@ -239,21 +239,24 @@ const statusColor = computed(() => {
     <Dialog @close="close" class="relative z-50">
       <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
       <div class="fixed inset-0 flex items-center justify-center p-4">
-        <DialogPanel class="w-full max-w-2xl bg-surface rounded-2xl border border-border shadow-xl">
+        <DialogPanel class="dlg dlg--md">
           <!-- Header -->
-          <div class="flex items-center justify-between px-6 py-4 border-b border-border">
-            <DialogTitle class="text-lg font-semibold text-text flex items-center gap-2">
-              <ArrowsRightLeftIcon class="w-5 h-5 text-primary-600" />
-              Clone / Move Interface
-            </DialogTitle>
-            <button @click="close" class="p-1 rounded-lg text-text-tertiary hover:bg-surface-hover">
-              <XMarkIcon class="w-5 h-5" />
+          <div class="dlg-head">
+            <span class="gi">
+              <ArrowsRightLeftIcon aria-hidden="true" class="h-5 w-5" />
+            </span>
+            <div>
+              <span class="k"><span class="br">[</span> INTERFACE · MIGRATION <span class="br">]</span></span>
+              <DialogTitle as="h2">Clone / Move Interface</DialogTitle>
+            </div>
+            <button type="button" class="x" aria-label="Close" @click="close">
+              <XMarkIcon class="h-5 w-5" />
             </button>
           </div>
 
-          <!-- Step indicator -->
-          <div class="px-6 pt-4">
-            <div class="flex items-center gap-2 text-xs text-text-tertiary">
+          <div class="dlg-body" :style="step === 1 ? 'overflow: visible' : ''">
+            <!-- Step indicator -->
+            <div class="flex items-center gap-2 text-xs text-text-tertiary mb-4">
               <span :class="step >= 1 ? 'text-primary-600 font-medium' : ''">1. Target</span>
               <span class="text-border">></span>
               <span :class="step >= 2 ? 'text-primary-600 font-medium' : ''">2. Options</span>
@@ -264,9 +267,8 @@ const statusColor = computed(() => {
               <span class="text-border">></span>
               <span :class="step >= 5 ? 'text-primary-600 font-medium' : ''">5. Execute</span>
             </div>
-          </div>
 
-          <div class="px-6 py-5 space-y-4 max-h-[75vh]" :class="step === 1 ? 'overflow-visible' : 'overflow-y-auto'">
+            <div class="space-y-4">
             <!-- Error -->
             <div v-if="error" class="rounded-lg bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-800 p-3">
               <p class="text-sm text-error-700 dark:text-error-300">{{ error }}</p>
@@ -322,7 +324,7 @@ const statusColor = computed(() => {
             <div v-if="step === 2" class="space-y-5">
               <!-- Mode selection -->
               <div>
-                <label class="text-sm font-medium text-text mb-2 block">Migration Mode</label>
+                <label class="flabel">Migration Mode</label>
                 <RadioGroup v-model="mode" class="grid grid-cols-2 gap-3">
                   <RadioGroupOption v-for="opt in modeOptions" :key="opt.value" :value="opt.value" v-slot="{ checked }">
                     <div class="cursor-pointer rounded-lg border p-3 transition-colors"
@@ -339,10 +341,10 @@ const statusColor = computed(() => {
 
               <!-- Interface Name -->
               <div>
-                <label class="text-sm font-medium text-text mb-1.5 block">Interface Name</label>
+                <label class="flabel">Interface Name</label>
                 <input v-model="nameOverride" type="text" maxlength="15" placeholder="Auto-generated if empty"
-                  class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-background text-sm font-mono" />
-                <p class="mt-1 text-xs text-text-tertiary">Max 15 characters (Linux limit). Leave empty for auto-generated name.</p>
+                  class="inp mono" />
+                <p class="fhint">Max 15 characters (Linux limit). Leave empty for auto-generated name.</p>
               </div>
 
               <!-- Toggles -->
@@ -429,26 +431,27 @@ const statusColor = computed(() => {
 
               <!-- IPv4 Address -->
               <div>
-                <label class="text-sm font-medium text-text mb-1.5 block">IPv4 Address</label>
+                <label class="flabel">IPv4 Address</label>
                 <input v-model="addressOverride" type="text" placeholder="Keep source address"
-                  class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-background text-sm font-mono" />
-                <p class="mt-1 text-xs text-text-tertiary">CIDR notation, e.g. 10.100.115.254/24. Leave empty to keep source address.</p>
+                  class="inp mono" />
+                <p class="fhint">CIDR notation, e.g. 10.100.115.254/24. Leave empty to keep source address.</p>
               </div>
 
               <!-- IPv6 Address -->
               <div>
-                <label class="text-sm font-medium text-text mb-1.5 block">IPv6 Address <span class="text-text-tertiary font-normal">(optional)</span></label>
+                <label class="flabel">IPv6 Address <span class="opt">(optional)</span></label>
                 <input v-model="ipv6AddressOverride" type="text" placeholder="No IPv6 address"
-                  class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-background text-sm font-mono" />
-                <p class="mt-1 text-xs text-text-tertiary">CIDR notation, e.g. fd42:42:45::1/64. Appended as secondary address.</p>
+                  class="inp mono" />
+                <p class="fhint">CIDR notation, e.g. fd42:42:45::1/64. Appended as secondary address.</p>
               </div>
 
               <!-- Port -->
               <div>
-                <label class="text-sm font-medium text-text mb-1.5 block">Listen Port</label>
+                <label class="flabel">Listen Port</label>
                 <div class="relative">
                   <input v-model.number="portOverride" type="number" min="0" max="65535" placeholder="0 = auto-detect"
-                    class="block w-full rounded-lg border-0 py-2.5 pl-3 pr-16 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-background text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
+                    style="padding-right:3.25rem"
+                    class="inp [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
                   <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
                     <button type="button" @click="portOverride = Math.min(65535, (portOverride || 0) + 1)"
                       class="flex-1 flex items-center justify-center px-2 text-text-tertiary hover:text-text hover:bg-surface-hover rounded-tr-lg transition-colors">
@@ -461,7 +464,7 @@ const statusColor = computed(() => {
                     </button>
                   </div>
                 </div>
-                <p class="mt-1 text-xs text-text-tertiary">Leave at 0 to auto-detect the next available port</p>
+                <p class="fhint">Leave at 0 to auto-detect the next available port</p>
               </div>
             </div>
 
@@ -476,15 +479,15 @@ const statusColor = computed(() => {
               <!-- Summary cards -->
               <div class="grid grid-cols-3 gap-3">
                 <div class="rounded-lg border border-border p-3 text-center">
-                  <p class="text-2xl font-bold text-text">{{ preview.peers_count }}</p>
+                  <p class="text-base font-bold text-text">{{ preview.peers_count }}</p>
                   <p class="text-xs text-text-tertiary">Peers</p>
                 </div>
                 <div class="rounded-lg border border-border p-3 text-center">
-                  <p class="text-2xl font-bold text-text">{{ preview.overlay_providers_count }}</p>
+                  <p class="text-base font-bold text-text">{{ preview.overlay_providers_count }}</p>
                   <p class="text-xs text-text-tertiary">Overlay Providers</p>
                 </div>
                 <div class="rounded-lg border border-border p-3 text-center">
-                  <p class="text-2xl font-bold text-text">{{ preview.enrollment_tokens_count }}</p>
+                  <p class="text-base font-bold text-text">{{ preview.enrollment_tokens_count }}</p>
                   <p class="text-xs text-text-tertiary">Tokens</p>
                 </div>
               </div>
@@ -550,40 +553,39 @@ const statusColor = computed(() => {
                 <span class="text-sm font-medium">Migration rolled back</span>
               </div>
             </div>
+            <!-- /step content -->
+            </div>
           </div>
+          <!-- /dlg-body -->
 
           <!-- Footer -->
-          <div class="flex justify-between px-6 py-4 border-t border-border">
-            <button v-if="step > 1 && step < 4" @click="step--"
-              class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text rounded-lg border border-border hover:bg-surface-hover">
+          <div class="dlg-foot">
+            <button v-if="step > 1 && step < 4" type="button" class="btn btn-ghost" @click="step--">
               Back
             </button>
             <div v-else />
 
-            <div class="flex gap-2">
-              <button @click="close"
-                class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text rounded-lg border border-border hover:bg-surface-hover">
+            <div class="foot-btns">
+              <button type="button" class="btn btn-ghost" @click="close">
                 {{ step === 5 ? 'Close' : 'Cancel' }}
               </button>
 
-              <button v-if="step === 1" @click="step = 2" :disabled="!selectedAgent"
-                class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg disabled:opacity-50">
+              <button v-if="step === 1" type="button" @click="step = 2" :disabled="!selectedAgent"
+                class="btn btn-primary" :class="!selectedAgent ? 'btn-disabled' : ''">
                 Next
               </button>
 
-              <button v-if="step === 2" @click="step = 3"
-                class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg">
+              <button v-if="step === 2" type="button" @click="step = 3" class="btn btn-primary">
                 Next
               </button>
 
-              <button v-if="step === 3" @click="loadPreview" :disabled="isLoading"
-                class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg disabled:opacity-50">
+              <button v-if="step === 3" type="button" @click="loadPreview" :disabled="isLoading"
+                class="btn btn-primary" :class="isLoading ? 'btn-disabled' : ''">
                 {{ isLoading ? 'Loading...' : 'Preview' }}
               </button>
 
-              <button v-if="step === 4" @click="startMigration" :disabled="isLoading"
-                class="px-4 py-2 text-sm font-medium text-white rounded-lg disabled:opacity-50"
-                :class="mode === 'move' ? 'bg-warning-600 hover:bg-warning-700' : 'bg-primary-600 hover:bg-primary-700'">
+              <button v-if="step === 4" type="button" @click="startMigration" :disabled="isLoading"
+                class="btn btn-primary" :class="isLoading ? 'btn-disabled' : ''">
                 {{ isLoading ? 'Starting...' : (mode === 'move' ? 'Move Interface' : 'Clone Interface') }}
               </button>
             </div>

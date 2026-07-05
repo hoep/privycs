@@ -239,7 +239,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -253,142 +253,153 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel
-                class="set-scope relative w-full sm:max-w-2xl text-left transition-all sm:my-8 max-h-[88vh] overflow-y-auto scrollbar-hide"
-                style="background:var(--card);border:1px solid var(--line);border-radius:16px"
-              >
-                <form @submit.prevent="submitCreate" class="p-6">
-                  <div class="kick" style="margin-bottom:6px">[ CREATE CERTIFICATE AUTHORITY ]</div>
-                  <DialogTitle as="h3" class="text-[16px] font-bold text-text" style="margin-bottom:18px">
-                    Create Certificate Authority
-                  </DialogTitle>
-
-                  <div class="space-y-6">
-                    <!-- Agent Selection -->
+              <DialogPanel class="dlg dlg--md">
+                <form @submit.prevent="submitCreate">
+                  <!-- ================= HEADER ================= -->
+                  <div class="dlg-head">
+                    <span class="gi">
+                      <LockClosedIcon aria-hidden="true" />
+                    </span>
                     <div>
-                      <label class="fl">Agent <span class="opt">*</span></label>
-                      <AppListbox
-                        v-model="selectedAgent"
-                        :options="availableAgents"
-                        placeholder="Select agent..."
-                      />
+                      <span class="k"><span class="br">[</span> CREATE CERTIFICATE AUTHORITY <span class="br">]</span></span>
+                      <DialogTitle as="h2">Create Certificate Authority</DialogTitle>
                     </div>
+                    <button type="button" class="x" aria-label="Close" @click="closeCreateModal">
+                      <XMarkIcon class="h-5 w-5" />
+                    </button>
+                  </div>
 
-                    <!-- CA Name -->
-                    <div>
-                      <label class="fl">CA Name <span class="opt">*</span></label>
-                      <input
-                        v-model="formData.name"
-                        type="text"
-                        required
-                        placeholder="Privycs OpenVPN CA"
-                        class="inp"
-                      />
-                    </div>
-
-                    <!-- Organization Details -->
-                    <div class="sgrid2">
+                  <div class="dlg-body">
+                    <div class="space-y-6">
+                      <!-- Agent Selection -->
                       <div>
-                        <label class="fl">Organization</label>
-                        <input
-                          v-model="formData.organization"
-                          type="text"
-                          placeholder="Privycs Inc"
-                          class="inp"
-                        />
-                      </div>
-                      <div>
-                        <label class="fl">Organizational Unit</label>
-                        <input
-                          v-model="formData.organizational_unit"
-                          type="text"
-                          placeholder="IT Security"
-                          class="inp"
-                        />
-                      </div>
-                    </div>
-
-                    <!-- Location -->
-                    <div class="sgrid3">
-                      <div>
-                        <label class="fl">Country</label>
-                        <input
-                          v-model="formData.country"
-                          type="text"
-                          maxlength="2"
-                          placeholder="US"
-                          class="inp"
-                        />
-                        <p class="fh">2-letter code</p>
-                      </div>
-                      <div>
-                        <label class="fl">State/Province</label>
-                        <input
-                          v-model="formData.state"
-                          type="text"
-                          placeholder="California"
-                          class="inp"
-                        />
-                      </div>
-                      <div>
-                        <label class="fl">City</label>
-                        <input
-                          v-model="formData.city"
-                          type="text"
-                          placeholder="San Francisco"
-                          class="inp"
-                        />
-                      </div>
-                    </div>
-
-                    <!-- Email -->
-                    <div>
-                      <label class="fl">Email</label>
-                      <input
-                        v-model="formData.email"
-                        type="email"
-                        placeholder="admin@example.com"
-                        class="inp"
-                      />
-                    </div>
-
-                    <!-- Key Settings -->
-                    <div class="sgrid2">
-                      <div>
-                        <label class="fl">Key Size <span class="opt">*</span></label>
+                        <label class="flabel">Agent <span class="req">*</span></label>
                         <AppListbox
-                          v-model="formData.key_size"
-                          :options="keySizeOptions"
+                          v-model="selectedAgent"
+                          :options="availableAgents"
+                          placeholder="Select agent..."
                         />
                       </div>
+
+                      <!-- CA Name -->
                       <div>
-                        <label class="fl">Validity (days) <span class="opt">*</span></label>
-                        <NumberInput
-                          v-model="formData.validity_days"
-                          :min="1"
-                          placeholder="3650"
+                        <label class="flabel">CA Name <span class="req">*</span></label>
+                        <input
+                          v-model="formData.name"
+                          type="text"
+                          required
+                          placeholder="Privycs OpenVPN CA"
+                          class="inp"
                         />
-                        <p class="fh">Default: 10 years</p>
+                      </div>
+
+                      <!-- Organization Details -->
+                      <div class="f2">
+                        <div>
+                          <label class="flabel">Organization</label>
+                          <input
+                            v-model="formData.organization"
+                            type="text"
+                            placeholder="Privycs Inc"
+                            class="inp"
+                          />
+                        </div>
+                        <div>
+                          <label class="flabel">Organizational Unit</label>
+                          <input
+                            v-model="formData.organizational_unit"
+                            type="text"
+                            placeholder="IT Security"
+                            class="inp"
+                          />
+                        </div>
+                      </div>
+
+                      <!-- Location -->
+                      <div class="f3">
+                        <div>
+                          <label class="flabel">Country</label>
+                          <input
+                            v-model="formData.country"
+                            type="text"
+                            maxlength="2"
+                            placeholder="US"
+                            class="inp"
+                          />
+                          <p class="fhint">2-letter code</p>
+                        </div>
+                        <div>
+                          <label class="flabel">State/Province</label>
+                          <input
+                            v-model="formData.state"
+                            type="text"
+                            placeholder="California"
+                            class="inp"
+                          />
+                        </div>
+                        <div>
+                          <label class="flabel">City</label>
+                          <input
+                            v-model="formData.city"
+                            type="text"
+                            placeholder="San Francisco"
+                            class="inp"
+                          />
+                        </div>
+                      </div>
+
+                      <!-- Email -->
+                      <div>
+                        <label class="flabel">Email</label>
+                        <input
+                          v-model="formData.email"
+                          type="email"
+                          placeholder="admin@example.com"
+                          class="inp"
+                        />
+                      </div>
+
+                      <!-- Key Settings -->
+                      <div class="f2">
+                        <div>
+                          <label class="flabel">Key Size <span class="req">*</span></label>
+                          <AppListbox
+                            v-model="formData.key_size"
+                            :options="keySizeOptions"
+                          />
+                        </div>
+                        <div>
+                          <label class="flabel">Validity (days) <span class="req">*</span></label>
+                          <NumberInput
+                            v-model="formData.validity_days"
+                            :min="1"
+                            placeholder="3650"
+                          />
+                          <p class="fhint">Default: 10 years</p>
+                        </div>
                       </div>
                     </div>
                   </div>
 
-                  <!-- Actions -->
-                  <div class="flex justify-end gap-3 pt-5" style="margin-top:6px;border-top:1px solid var(--line)">
-                    <button
-                      type="button"
-                      @click="closeCreateModal"
-                      class="btn btn-ghost btn-sm"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      :disabled="creating || !formData.name || !formData.agent_id"
-                      class="btn btn-primary btn-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {{ creating ? 'Creating CA...' : 'Create CA' }}
-                    </button>
+                  <!-- ================= FOOTER ================= -->
+                  <div class="dlg-foot dlg-foot--end">
+                    <div class="foot-btns">
+                      <button
+                        type="button"
+                        @click="closeCreateModal"
+                        class="btn btn-ghost"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        :disabled="creating || !formData.name || !formData.agent_id"
+                        class="btn btn-primary"
+                        :class="(creating || !formData.name || !formData.agent_id) ? 'btn-disabled' : ''"
+                      >
+                        {{ creating ? 'Creating CA...' : 'Create CA' }}
+                      </button>
+                    </div>
                   </div>
                 </form>
               </DialogPanel>
@@ -410,7 +421,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -424,157 +435,162 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel
-                class="set-scope relative text-left transition-all sm:my-8 sm:w-full sm:max-w-2xl"
-                style="background:var(--card);border:1px solid var(--line);border-radius:16px"
-              >
-                <!-- Header -->
-                <div class="p-6" style="border-bottom:1px solid var(--line)">
-                  <div class="kick" style="margin-bottom:6px">[ CERTIFICATE AUTHORITY DETAILS ]</div>
-                  <DialogTitle as="h3" class="text-[16px] font-bold text-text">
-                    {{ selectedCA?.name }}
-                  </DialogTitle>
+              <DialogPanel class="dlg dlg--lg">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <LockClosedIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> CERTIFICATE AUTHORITY DETAILS <span class="br">]</span></span>
+                    <DialogTitle as="h2">{{ selectedCA?.name }}</DialogTitle>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeCADetail">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
                 </div>
 
-                <!-- Content -->
-                <div class="p-6 space-y-6 max-h-[60vh] overflow-y-auto">
+                <!-- ================= BODY ================= -->
+                <div class="dlg-body space-y-6">
                   <!-- Basic Information -->
                   <div>
-                    <h4 class="ttl" style="margin-bottom:12px">Basic Information</h4>
-                    <dl class="sgrid2">
+                    <div class="sec-t" style="margin-bottom:12px">Basic Information</div>
+                    <dl class="f2">
                       <div>
-                        <dt class="fl" style="margin-bottom:4px">CA Name</dt>
-                        <dd class="txt">{{ selectedCA?.name }}</dd>
+                        <dt class="flabel" style="margin-bottom:4px">CA Name</dt>
+                        <dd style="color:var(--fg);font-size:14px">{{ selectedCA?.name }}</dd>
                       </div>
                       <div>
-                        <dt class="fl" style="margin-bottom:4px">Agent ID</dt>
-                        <dd class="txt">{{ selectedCA?.agent_id }}</dd>
+                        <dt class="flabel" style="margin-bottom:4px">Agent ID</dt>
+                        <dd style="color:var(--fg);font-size:14px">{{ selectedCA?.agent_id }}</dd>
                       </div>
                       <div>
-                        <dt class="fl" style="margin-bottom:4px">Serial Number</dt>
-                        <dd class="txt" style="font-family:var(--mono)">#{{ selectedCA?.ca_serial }}</dd>
+                        <dt class="flabel" style="margin-bottom:4px">Serial Number</dt>
+                        <dd style="color:var(--fg);font-size:14px;font-family:var(--mono)">#{{ selectedCA?.ca_serial }}</dd>
                       </div>
                       <div>
-                        <dt class="fl" style="margin-bottom:4px">Key Size</dt>
-                        <dd class="txt">{{ selectedCA?.key_size }} bit</dd>
+                        <dt class="flabel" style="margin-bottom:4px">Key Size</dt>
+                        <dd style="color:var(--fg);font-size:14px">{{ selectedCA?.key_size }} bit</dd>
                       </div>
                       <div v-if="selectedCA?.key_algorithm">
-                        <dt class="fl" style="margin-bottom:4px">Algorithm</dt>
-                        <dd class="txt">{{ selectedCA.key_algorithm }}</dd>
+                        <dt class="flabel" style="margin-bottom:4px">Algorithm</dt>
+                        <dd style="color:var(--fg);font-size:14px">{{ selectedCA.key_algorithm }}</dd>
                       </div>
                       <div v-if="selectedCA?.digest_algorithm">
-                        <dt class="fl" style="margin-bottom:4px">Digest</dt>
-                        <dd class="txt">{{ selectedCA.digest_algorithm }}</dd>
+                        <dt class="flabel" style="margin-bottom:4px">Digest</dt>
+                        <dd style="color:var(--fg);font-size:14px">{{ selectedCA.digest_algorithm }}</dd>
                       </div>
                     </dl>
                   </div>
 
                   <!-- Certificate Statistics -->
                   <div>
-                    <h4 class="ttl" style="margin-bottom:12px">Certificate Statistics</h4>
+                    <div class="sec-t" style="margin-bottom:12px">Certificate Statistics</div>
                     <div v-if="loadingStats" class="flex items-center justify-center py-4">
                       <div class="h-5 w-5 animate-spin rounded-full border-2 border-secondary-600 border-r-transparent"></div>
-                      <span class="ml-2 txt">Loading statistics...</span>
+                      <span class="ml-2" style="color:var(--fg-2);font-size:14px">Loading statistics...</span>
                     </div>
-                    <dl v-else class="stiles" style="margin-bottom:0">
-                      <div class="stile">
-                        <dt class="l">Interfaces</dt>
-                        <dd class="v">{{ caStats.interfaces }}</dd>
+                    <dl v-else class="f2" style="grid-template-columns:repeat(4,1fr)">
+                      <div style="border:1px solid var(--line);border-radius:11px;background:var(--surface-2);padding:12px 14px">
+                        <dt style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-3)">Interfaces</dt>
+                        <dd style="font-size:20px;font-weight:700;color:var(--fg);margin-top:4px">{{ caStats.interfaces }}</dd>
                       </div>
-                      <div class="stile">
-                        <dt class="l">Clients Issued</dt>
-                        <dd class="v teal">{{ caStats.clientsIssued }}</dd>
+                      <div style="border:1px solid var(--line);border-radius:11px;background:var(--surface-2);padding:12px 14px">
+                        <dt style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-3)">Clients Issued</dt>
+                        <dd style="font-size:20px;font-weight:700;color:var(--teal);margin-top:4px">{{ caStats.clientsIssued }}</dd>
                       </div>
-                      <div class="stile">
-                        <dt class="l">Active</dt>
-                        <dd class="v teal">{{ caStats.clientsActive }}</dd>
+                      <div style="border:1px solid var(--line);border-radius:11px;background:var(--surface-2);padding:12px 14px">
+                        <dt style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-3)">Active</dt>
+                        <dd style="font-size:20px;font-weight:700;color:var(--teal);margin-top:4px">{{ caStats.clientsActive }}</dd>
                       </div>
-                      <div class="stile">
-                        <dt class="l">Revoked</dt>
-                        <dd class="v">{{ caStats.clientsRevoked }}</dd>
+                      <div style="border:1px solid var(--line);border-radius:11px;background:var(--surface-2);padding:12px 14px">
+                        <dt style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-3)">Revoked</dt>
+                        <dd style="font-size:20px;font-weight:700;color:var(--fg);margin-top:4px">{{ caStats.clientsRevoked }}</dd>
                       </div>
                     </dl>
                   </div>
 
                   <!-- Organization Details -->
                   <div v-if="selectedCA?.organization || selectedCA?.country">
-                    <h4 class="ttl" style="margin-bottom:12px">Organization</h4>
-                    <dl class="sgrid2">
+                    <div class="sec-t" style="margin-bottom:12px">Organization</div>
+                    <dl class="f2">
                       <div v-if="selectedCA?.organization">
-                        <dt class="fl" style="margin-bottom:4px">Organization</dt>
-                        <dd class="txt">{{ selectedCA.organization }}</dd>
+                        <dt class="flabel" style="margin-bottom:4px">Organization</dt>
+                        <dd style="color:var(--fg);font-size:14px">{{ selectedCA.organization }}</dd>
                       </div>
                       <div v-if="selectedCA?.organizational_unit">
-                        <dt class="fl" style="margin-bottom:4px">Organizational Unit</dt>
-                        <dd class="txt">{{ selectedCA.organizational_unit }}</dd>
+                        <dt class="flabel" style="margin-bottom:4px">Organizational Unit</dt>
+                        <dd style="color:var(--fg);font-size:14px">{{ selectedCA.organizational_unit }}</dd>
                       </div>
                       <div v-if="selectedCA?.country">
-                        <dt class="fl" style="margin-bottom:4px">Country</dt>
-                        <dd class="txt">{{ selectedCA.country }}</dd>
+                        <dt class="flabel" style="margin-bottom:4px">Country</dt>
+                        <dd style="color:var(--fg);font-size:14px">{{ selectedCA.country }}</dd>
                       </div>
                       <div v-if="selectedCA?.state">
-                        <dt class="fl" style="margin-bottom:4px">State/Province</dt>
-                        <dd class="txt">{{ selectedCA.state }}</dd>
+                        <dt class="flabel" style="margin-bottom:4px">State/Province</dt>
+                        <dd style="color:var(--fg);font-size:14px">{{ selectedCA.state }}</dd>
                       </div>
                       <div v-if="selectedCA?.locality">
-                        <dt class="fl" style="margin-bottom:4px">City/Locality</dt>
-                        <dd class="txt">{{ selectedCA.locality }}</dd>
+                        <dt class="flabel" style="margin-bottom:4px">City/Locality</dt>
+                        <dd style="color:var(--fg);font-size:14px">{{ selectedCA.locality }}</dd>
                       </div>
                       <div v-if="selectedCA?.email">
-                        <dt class="fl" style="margin-bottom:4px">Email</dt>
-                        <dd class="txt">{{ selectedCA.email }}</dd>
+                        <dt class="flabel" style="margin-bottom:4px">Email</dt>
+                        <dd style="color:var(--fg);font-size:14px">{{ selectedCA.email }}</dd>
                       </div>
                     </dl>
                   </div>
 
                   <!-- Validity Period -->
                   <div>
-                    <h4 class="ttl" style="margin-bottom:12px">Validity Period</h4>
-                    <dl class="sgrid2">
+                    <div class="sec-t" style="margin-bottom:12px">Validity Period</div>
+                    <dl class="f2">
                       <div v-if="selectedCA?.not_before">
-                        <dt class="fl" style="margin-bottom:4px">Valid From</dt>
-                        <dd class="txt">{{ new Date(selectedCA.not_before).toLocaleString() }}</dd>
+                        <dt class="flabel" style="margin-bottom:4px">Valid From</dt>
+                        <dd style="color:var(--fg);font-size:14px">{{ new Date(selectedCA.not_before).toLocaleString() }}</dd>
                       </div>
                       <div v-if="selectedCA?.not_after">
-                        <dt class="fl" style="margin-bottom:4px">Valid Until</dt>
-                        <dd class="txt">{{ new Date(selectedCA.not_after).toLocaleString() }}</dd>
+                        <dt class="flabel" style="margin-bottom:4px">Valid Until</dt>
+                        <dd style="color:var(--fg);font-size:14px">{{ new Date(selectedCA.not_after).toLocaleString() }}</dd>
                       </div>
                       <div v-if="selectedCA?.created_at">
-                        <dt class="fl" style="margin-bottom:4px">Created At</dt>
-                        <dd class="txt">{{ new Date(selectedCA.created_at).toLocaleString() }}</dd>
+                        <dt class="flabel" style="margin-bottom:4px">Created At</dt>
+                        <dd style="color:var(--fg);font-size:14px">{{ new Date(selectedCA.created_at).toLocaleString() }}</dd>
                       </div>
                       <div v-if="selectedCA?.updated_at">
-                        <dt class="fl" style="margin-bottom:4px">Last Updated</dt>
-                        <dd class="txt">{{ new Date(selectedCA.updated_at).toLocaleString() }}</dd>
+                        <dt class="flabel" style="margin-bottom:4px">Last Updated</dt>
+                        <dd style="color:var(--fg);font-size:14px">{{ new Date(selectedCA.updated_at).toLocaleString() }}</dd>
                       </div>
                     </dl>
                   </div>
 
                   <!-- File Paths -->
                   <div v-if="selectedCA?.ca_cert_path || selectedCA?.ca_key_path">
-                    <h4 class="ttl" style="margin-bottom:12px">File Locations</h4>
+                    <div class="sec-t" style="margin-bottom:12px">File Locations</div>
                     <dl class="grid grid-cols-1 gap-y-3">
                       <div v-if="selectedCA?.ca_cert_path">
-                        <dt class="fl" style="margin-bottom:6px">Certificate Path</dt>
-                        <dd class="codebox">{{ selectedCA.ca_cert_path }}</dd>
+                        <dt class="flabel" style="margin-bottom:6px">Certificate Path</dt>
+                        <dd style="font-family:var(--mono);font-size:12px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:9px 11px;word-break:break-all">{{ selectedCA.ca_cert_path }}</dd>
                       </div>
                       <div v-if="selectedCA?.ca_key_path">
-                        <dt class="fl" style="margin-bottom:6px">Private Key Path</dt>
-                        <dd class="codebox">{{ selectedCA.ca_key_path }}</dd>
+                        <dt class="flabel" style="margin-bottom:6px">Private Key Path</dt>
+                        <dd style="font-family:var(--mono);font-size:12px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:9px 11px;word-break:break-all">{{ selectedCA.ca_key_path }}</dd>
                       </div>
                     </dl>
                   </div>
                 </div>
 
-                <!-- Footer -->
-                <div class="flex justify-end p-6" style="border-top:1px solid var(--line)">
-                  <button
-                    type="button"
-                    @click="closeCADetail"
-                    class="btn btn-ghost btn-sm"
-                  >
-                    Close
-                  </button>
+                <!-- ================= FOOTER ================= -->
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button
+                      type="button"
+                      @click="closeCADetail"
+                      class="btn btn-ghost"
+                    >
+                      Close
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -587,7 +603,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { PlusIcon, EyeIcon, ArrowLeftIcon, LockClosedIcon, CheckCircleIcon, XCircleIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, EyeIcon, ArrowLeftIcon, LockClosedIcon, CheckCircleIcon, XCircleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { ChevronUpDownIcon, ChevronDownIcon, ChevronUpIcon } from '@heroicons/vue/20/solid'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { getOpenVPNCAs, createOpenVPNCA, getOpenVPNInterfaces, getOpenVPNClients } from '@/services/openvpnApi'

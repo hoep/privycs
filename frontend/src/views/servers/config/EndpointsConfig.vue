@@ -128,62 +128,70 @@
         <div class="fixed inset-0 z-10 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="cfg-scope relative transform overflow-hidden rounded-lg px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background:var(--card);border:1px solid var(--line)">
-                <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full" style="background:rgba(245,158,11,.14);color:var(--warn-fg)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:24px;height:24px"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>
+              <DialogPanel class="dlg dlg--md cfg-scope">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <GlobeAltIcon class="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> ENDPOINTS · DNS MISMATCH <span class="br">]</span></span>
+                    <DialogTitle as="h2">DNS Lookup Mismatch Detected</DialogTitle>
+                    <p class="sub">Resolved addresses differ from the configured endpoint values.</p>
                   </div>
-                  <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="h3" class="text-base font-semibold leading-6" style="color:var(--fg)">
-                      DNS Lookup Mismatch Detected
-                    </DialogTitle>
-                    <div class="mt-4 text-left">
-                      <div class="calc" style="margin-top:0">
-                        <div class="ch" style="margin-bottom:9px">DNS Resolution Results</div>
-                        <div v-if="dnsLookupResult?.ipv4" class="crow">
-                          <span>IPv4</span>
-                          <b>
-                            {{ dnsLookupResult.ipv4 }}
-                            <span v-if="endpoints.ipv4 && dnsLookupResult.ipv4 !== endpoints.ipv4" style="color:var(--warn-fg)">
-                              (Current: {{ endpoints.ipv4 }})
-                            </span>
-                          </b>
-                        </div>
-                        <div v-if="dnsLookupResult?.ipv6" class="crow">
-                          <span>IPv6</span>
-                          <b>
-                            {{ dnsLookupResult.ipv6 }}
-                            <span v-if="endpoints.ipv6 && dnsLookupResult.ipv6 !== endpoints.ipv6" style="color:var(--warn-fg)">
-                              (Current: {{ endpoints.ipv6 }})
-                            </span>
-                          </b>
-                        </div>
-                      </div>
-                      <p class="mt-4 text-sm" style="color:var(--fg-3)">
-                        The DNS lookup results do not match the configured IP addresses. Do you want to continue saving with the current values, or update them to match the DNS lookup?
-                      </p>
+                  <button type="button" class="x" aria-label="Close" @click="showDNSMismatchModal = false">
+                    <XMarkIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <!-- ================= BODY ================= -->
+                <div class="dlg-body">
+                  <div class="calc" style="margin-top:0">
+                    <div class="ch" style="margin-bottom:9px">DNS Resolution Results</div>
+                    <div v-if="dnsLookupResult?.ipv4" class="crow">
+                      <span>IPv4</span>
+                      <b>
+                        {{ dnsLookupResult.ipv4 }}
+                        <span v-if="endpoints.ipv4 && dnsLookupResult.ipv4 !== endpoints.ipv4" style="color:var(--warn-fg)">
+                          (Current: {{ endpoints.ipv4 }})
+                        </span>
+                      </b>
+                    </div>
+                    <div v-if="dnsLookupResult?.ipv6" class="crow">
+                      <span>IPv6</span>
+                      <b>
+                        {{ dnsLookupResult.ipv6 }}
+                        <span v-if="endpoints.ipv6 && dnsLookupResult.ipv6 !== endpoints.ipv6" style="color:var(--warn-fg)">
+                          (Current: {{ endpoints.ipv6 }})
+                        </span>
+                      </b>
                     </div>
                   </div>
+                  <p class="mt-4 text-sm" style="color:var(--fg-3)">
+                    The DNS lookup results do not match the configured IP addresses. Do you want to continue saving with the current values, or update them to match the DNS lookup?
+                  </p>
                 </div>
-                <div class="btnrow mt-5" style="justify-content:flex-end">
+
+                <!-- ================= FOOTER ================= -->
+                <div class="dlg-foot dlg-foot--end">
                   <button
                     type="button"
                     @click="showDNSMismatchModal = false"
-                    class="btn btn-ghost btn-sm"
+                    class="btn btn-ghost"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     @click="confirmManualOverride"
-                    class="btn btn-ghost btn-sm"
+                    class="btn btn-ghost"
                   >
                     Keep Manual Values
                   </button>
                   <button
                     type="button"
                     @click="updateFromDNS"
-                    class="btn btn-primary btn-sm"
+                    class="btn btn-primary"
                   >
                     Update from DNS
                   </button>
@@ -204,7 +212,8 @@ import {
   GlobeAltIcon,
   HashtagIcon,
   Square3Stack3DIcon,
-  SparklesIcon
+  SparklesIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import { apiRequest } from '@/config/api.js'

@@ -884,7 +884,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -898,43 +898,49 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="set-scope relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
-              <div class="sm:flex sm:items-start">
-                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(239,68,68,.14)">
-                  <TrashIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
+            <DialogPanel class="dlg dlg--sm">
+              <!-- ================= HEADER ================= -->
+              <div class="dlg-head">
+                <span class="gi">
+                  <TrashIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> DELETE INTERFACE <span class="br">]</span></span>
+                  <DialogTitle as="h3">Delete Interface</DialogTitle>
                 </div>
-                <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                  <div class="kick danger" style="margin-bottom:6px">[ DELETE INTERFACE ]</div>
-                  <DialogTitle as="h3" class="text-[16px] font-semibold text-text">
-                    Delete Interface
-                  </DialogTitle>
-                  <div class="mt-2">
-                    <p v-if="!forceDeleteMode" class="text-sm text-text-secondary">
-                      Are you sure you want to delete the interface <strong class="text-text">{{ interfaceToDelete?.interface_name }}</strong>?
-                      This will also remove it physically from the VPN server. This action cannot be undone.
+                <button type="button" class="x" aria-label="Close" @click="cancelDelete">
+                  <XMarkIcon class="h-5 w-5" />
+                </button>
+              </div>
+
+              <!-- ================= BODY ================= -->
+              <div class="dlg-body">
+                <p v-if="!forceDeleteMode" class="text-sm" style="color:var(--fg-2);line-height:1.55">
+                  Are you sure you want to delete the interface <strong style="color:var(--fg)">{{ interfaceToDelete?.interface_name }}</strong>?
+                  This will also remove it physically from the VPN server. This action cannot be undone.
+                </p>
+                <!-- Force delete mode -->
+                <div v-else class="space-y-3">
+                  <div class="rounded-md p-3" style="background:rgba(239,68,68,.08);border:1px solid var(--line)">
+                    <p class="text-sm" style="color:var(--fg-2)">
+                      {{ deleteErrorMessage }}
                     </p>
-                    <!-- Force delete mode -->
-                    <div v-else class="space-y-3">
-                      <div class="rounded-md p-3" style="background:rgba(239,68,68,.08);border:1px solid var(--line)">
-                        <p class="text-sm text-text-secondary">
-                          {{ deleteErrorMessage }}
-                        </p>
-                      </div>
-                      <p class="text-sm text-text-secondary">
-                        Do you want to <strong class="text-error-600 dark:text-error-400">force delete</strong> the interface
-                        <strong class="text-text">{{ interfaceToDelete?.interface_name }}</strong>
-                        from the database only? The config file on the server may need to be removed manually.
-                      </p>
-                    </div>
                   </div>
+                  <p class="text-sm" style="color:var(--fg-2);line-height:1.55">
+                    Do you want to <strong class="text-error-600 dark:text-error-400">force delete</strong> the interface
+                    <strong style="color:var(--fg)">{{ interfaceToDelete?.interface_name }}</strong>
+                    from the database only? The config file on the server may need to be removed manually.
+                  </p>
                 </div>
               </div>
-              <div class="mt-6 flex justify-end gap-3">
+
+              <!-- ================= FOOTER ================= -->
+              <div class="dlg-foot dlg-foot--end">
                 <button
                   type="button"
                   :disabled="deleting"
                   @click="cancelDelete"
-                  class="btn btn-ghost btn-sm"
+                  class="btn btn-ghost"
                 >
                   Cancel
                 </button>
@@ -944,7 +950,8 @@
                   type="button"
                   :disabled="deleting"
                   @click="deleteInterface(false)"
-                  class="btn btn-danger btn-sm"
+                  class="btn btn-primary"
+                  style="background:#ef4444;color:#fff;box-shadow:0 10px 24px -10px rgba(239,68,68,.6)"
                 >
                   {{ deleting ? 'Deleting...' : 'Delete' }}
                 </button>
@@ -954,7 +961,8 @@
                   type="button"
                   :disabled="deleting"
                   @click="deleteInterface(true)"
-                  class="btn btn-danger btn-sm"
+                  class="btn btn-primary"
+                  style="background:#ef4444;color:#fff;box-shadow:0 10px 24px -10px rgba(239,68,68,.6)"
                 >
                   {{ deleting ? 'Deleting...' : 'Force Delete from Database' }}
                 </button>
@@ -978,7 +986,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -992,34 +1000,40 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="set-scope relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
-              <div class="sm:flex sm:items-start">
-                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(245,158,11,.14)">
-                  <ExclamationTriangleIcon class="h-6 w-6 text-warning-600 dark:text-warning-400" aria-hidden="true" />
+            <DialogPanel class="dlg dlg--sm">
+              <!-- ================= HEADER ================= -->
+              <div class="dlg-head">
+                <span class="gi">
+                  <ExclamationTriangleIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> CANNOT DELETE <span class="br">]</span></span>
+                  <DialogTitle as="h3">Cannot Delete Interface</DialogTitle>
                 </div>
-                <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                  <div class="kick" style="margin-bottom:6px">[ CANNOT DELETE ]</div>
-                  <DialogTitle as="h3" class="text-[16px] font-semibold text-text">
-                    Cannot Delete Interface
-                  </DialogTitle>
-                  <div class="mt-2">
-                    <p class="text-sm text-text-secondary">
-                      The interface <strong class="text-text">{{ interfaceToDelete?.interface_name }}</strong>
-                      cannot be deleted because it has
-                      <strong class="text-text">{{ blockedInterfacePeerCount }} {{ blockedInterfacePeerCount === 1 ? 'peer' : 'peers' }}</strong>
-                      configured.
-                    </p>
-                    <p class="mt-3 text-sm text-text-secondary">
-                      Please remove all peers from this interface before attempting to delete it.
-                    </p>
-                  </div>
-                </div>
+                <button type="button" class="x" aria-label="Close" @click="closeDeleteBlockedModal">
+                  <XMarkIcon class="h-5 w-5" />
+                </button>
               </div>
-              <div class="mt-6 flex justify-end gap-3">
+
+              <!-- ================= BODY ================= -->
+              <div class="dlg-body">
+                <p class="text-sm" style="color:var(--fg-2);line-height:1.55">
+                  The interface <strong style="color:var(--fg)">{{ interfaceToDelete?.interface_name }}</strong>
+                  cannot be deleted because it has
+                  <strong style="color:var(--fg)">{{ blockedInterfacePeerCount }} {{ blockedInterfacePeerCount === 1 ? 'peer' : 'peers' }}</strong>
+                  configured.
+                </p>
+                <p class="mt-3 text-sm" style="color:var(--fg-2);line-height:1.55">
+                  Please remove all peers from this interface before attempting to delete it.
+                </p>
+              </div>
+
+              <!-- ================= FOOTER ================= -->
+              <div class="dlg-foot dlg-foot--end">
                 <button
                   type="button"
                   @click="closeDeleteBlockedModal"
-                  class="btn btn-primary btn-sm"
+                  class="btn btn-primary"
                 >
                   OK
                 </button>
@@ -1094,6 +1108,7 @@ import {
   CubeTransparentIcon,
   ShieldCheckIcon,
   ExclamationTriangleIcon,
+  XMarkIcon,
 } from '@heroicons/vue/24/outline'
 import InterfaceSetupWizard from '@/components/interfaces/InterfaceSetupWizard.vue'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'

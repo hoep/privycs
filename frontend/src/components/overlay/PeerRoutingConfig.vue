@@ -24,285 +24,302 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="modal px-4 pb-4 pt-5 sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
+            <DialogPanel class="dlg dlg--md">
               <!-- Header -->
-              <div class="flex items-center gap-3 border-b border-border pb-4 mb-4">
-                <div class="flex h-10 w-10 items-center justify-center rounded-full bg-secondary-500/10">
-                  <GlobeAltIcon class="h-6 w-6 text-secondary-400" />
-                </div>
+              <div class="dlg-head">
+                <span class="gi">
+                  <GlobeAltIcon aria-hidden="true" />
+                </span>
                 <div>
-                  <DialogTitle class="text-lg font-semibold text-white">
+                  <span class="k"><span class="br">[</span> VPN EXIT ROUTING <span class="br">]</span></span>
+                  <DialogTitle as="h2">
                     VPN Exit Routing
                   </DialogTitle>
-                  <p class="text-sm text-text-secondary">{{ peer?.peer_name }}</p>
+                  <p class="sub">{{ peer?.peer_name }}</p>
                 </div>
+                <button type="button" class="x" aria-label="Close" @click="close">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
               </div>
 
-              <!-- Loading -->
-              <div v-if="loading" class="flex items-center justify-center py-12">
-                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
-              </div>
+              <div class="dlg-body">
+                <!-- Loading -->
+                <div v-if="loading" class="flex items-center justify-center py-12">
+                  <div class="inline-block h-8 w-8 animate-spin rounded-full border-2 border-solid border-[var(--teal)] border-r-transparent"></div>
+                </div>
 
-              <!-- Content -->
-              <div v-else class="space-y-6">
-                <!-- Routing Policy Selection -->
-                <div>
-                  <label class="text-sm font-medium text-text-secondary mb-2 block">Routing Policy</label>
-                  <RadioGroup v-model="selectedPolicy">
-                    <div class="grid grid-cols-2 gap-3">
-                      <RadioGroupOption
-                        v-for="policy in policies"
-                        :key="policy.value"
-                        :value="policy.value"
-                        v-slot="{ checked }"
-                      >
-                        <div
-                          :class="[
-                            checked ? 'border-primary-500 bg-primary-500/10' : 'border-border bg-surface-tertiary',
-                            'relative flex cursor-pointer rounded-lg border p-4 focus:outline-none'
-                          ]"
+                <!-- Content -->
+                <div v-else class="space-y-6">
+                  <!-- Routing Policy Selection -->
+                  <div>
+                    <label class="flabel">Routing Policy</label>
+                    <RadioGroup v-model="selectedPolicy">
+                      <div class="f2">
+                        <RadioGroupOption
+                          v-for="policy in policies"
+                          :key="policy.value"
+                          :value="policy.value"
+                          v-slot="{ checked }"
                         >
-                          <div class="flex w-full items-center justify-between">
-                            <div class="flex items-center">
-                              <component :is="policy.icon" class="h-5 w-5 mr-3" :class="checked ? 'text-primary-400' : 'text-text-tertiary'" />
+                          <div :class="['ocard', checked ? 'sel' : '']">
+                            <span class="radio"></span>
+                            <div class="flex items-center gap-2.5">
+                              <component
+                                :is="policy.icon"
+                                class="h-5 w-5 flex-none"
+                                :style="checked ? 'color:var(--teal)' : 'color:var(--fg-4)'"
+                              />
                               <div>
-                                <p :class="checked ? 'text-white' : 'text-text-secondary'" class="text-sm font-medium">
-                                  {{ policy.name }}
-                                </p>
-                                <p class="text-xs text-text-tertiary">{{ policy.description }}</p>
+                                <h4>{{ policy.name }}</h4>
+                                <p>{{ policy.description }}</p>
                               </div>
                             </div>
-                            <CheckCircleIcon v-if="checked" class="h-5 w-5 text-primary-400" />
                           </div>
-                        </div>
-                      </RadioGroupOption>
-                    </div>
-                  </RadioGroup>
-                </div>
-
-                <!-- Manual Exit Selection -->
-                <div v-if="selectedPolicy === 'manual'" class="space-y-3">
-                  <label class="text-sm font-medium text-text-secondary block">Select VPN Exit</label>
-
-                  <!-- Selected exit display -->
-                  <div v-if="selectedExit" class="flex items-center justify-between rounded-lg bg-primary-900/20 border border-primary-700/30 px-4 py-2.5">
-                    <div class="flex items-center gap-2">
-                      <span class="text-lg">{{ getCountryFlag(selectedExit.exit_country_code) }}</span>
-                      <span class="text-sm font-medium text-text">{{ selectedExit.exit_peer_name }}</span>
-                      <span class="text-xs text-text-secondary">{{ selectedExit.exit_city }}</span>
-                      <span class="text-xs text-text-tertiary">{{ selectedExit.exit_latency_ms?.toFixed(1) }}ms</span>
-                    </div>
-                    <button @click="selectedExit = null" class="text-text-tertiary hover:text-text">
-                      <XMarkIcon class="h-4 w-4" />
-                    </button>
+                        </RadioGroupOption>
+                      </div>
+                    </RadioGroup>
                   </div>
 
-                  <!-- Search and list -->
-                  <div v-else class="space-y-2">
-                    <input
-                      v-model="exitSearchQuery"
-                      type="text"
-                      placeholder="Search exits by name, country, city..."
-                      class="block w-full rounded-lg border-0 py-2.5 pl-3 pr-3 text-sm text-text bg-surface-tertiary ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-primary-500"
-                    />
-                    <div class="max-h-52 overflow-y-auto rounded-lg bg-surface-tertiary ring-1 ring-inset ring-border">
-                      <div
-                        v-for="exit in sortedFilteredExits"
-                        :key="exit.exit_peer_id"
-                        @click="selectedExit = exit"
-                        class="flex items-center justify-between px-4 py-2 cursor-pointer hover:bg-primary-600/20 transition-colors"
-                      >
-                        <div class="flex items-center gap-2">
-                          <span class="text-base">{{ getCountryFlag(exit.exit_country_code) }}</span>
-                          <span class="text-sm text-text">{{ exit.exit_peer_name }}</span>
-                          <span class="text-xs text-text-secondary">{{ exit.exit_city }}</span>
-                        </div>
-                        <span class="text-xs text-text-tertiary tabular-nums">{{ exit.exit_latency_ms?.toFixed(1) }}ms</span>
+                  <!-- Manual Exit Selection -->
+                  <div v-if="selectedPolicy === 'manual'" class="space-y-3">
+                    <label class="flabel">Select VPN Exit</label>
+
+                    <!-- Selected exit display -->
+                    <div
+                      v-if="selectedExit"
+                      class="flex items-center justify-between rounded-lg px-4 py-2.5"
+                      style="background:rgba(0,205,171,.08);border:1px solid var(--line-teal)"
+                    >
+                      <div class="flex items-center gap-2">
+                        <span class="text-lg">{{ getCountryFlag(selectedExit.exit_country_code) }}</span>
+                        <span class="text-sm font-medium" style="color:var(--fg)">{{ selectedExit.exit_peer_name }}</span>
+                        <span class="text-xs" style="color:var(--fg-3)">{{ selectedExit.exit_city }}</span>
+                        <span class="text-xs" style="color:var(--fg-4)">{{ selectedExit.exit_latency_ms?.toFixed(1) }}ms</span>
                       </div>
-                      <div v-if="sortedFilteredExits.length === 0" class="px-4 py-6 text-center text-sm text-text-tertiary">
-                        No exits found
-                      </div>
+                      <button type="button" @click="selectedExit = null" class="x" style="position:static;width:28px;height:28px">
+                        <XMarkIcon class="h-4 w-4" />
+                      </button>
                     </div>
-                  </div>
-                </div>
 
-                <!-- Round Robin Configuration -->
-                <div v-if="selectedPolicy === 'round_robin'" class="space-y-4">
-                  <div>
-                    <label class="text-sm font-medium text-text-secondary block mb-2">Region</label>
-                    <Listbox v-model="roundRobinRegion">
-                      <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface-tertiary py-3 pl-4 pr-10 text-left shadow-sm ring-1 ring-inset border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
-                          <span class="text-white">{{ getRegionName(roundRobinRegion) }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                            <ChevronUpDownIconMini class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-                          </span>
-                        </ListboxButton>
-                        <ListboxOptions class="absolute z-10 mt-1 w-full overflow-auto rounded-lg bg-surface-tertiary py-1 shadow-lg">
-                          <ListboxOption
-                            v-for="region in sortedAvailableRegions"
-                            :key="region.region_code"
-                            :value="region.region_code"
-                            v-slot="{ active, selected }"
-                          >
-                            <li :class="[
-                              active ? 'bg-primary-600 text-white' : 'text-text',
-                              'relative cursor-pointer select-none py-2 pl-10 pr-4'
-                            ]">
-                              <div class="flex justify-between">
-                                <span>{{ region.region_name }}</span>
-                                <span class="text-sm opacity-70">{{ region.exit_count }} exits</span>
-                              </div>
-                              <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-400">
-                                <CheckIcon class="h-5 w-5" />
-                              </span>
-                            </li>
-                          </ListboxOption>
-                        </ListboxOptions>
-                      </div>
-                    </Listbox>
-                  </div>
-
-                  <div>
-                    <label class="text-sm font-medium text-text-secondary block mb-2">Rotation Interval</label>
-                    <div class="flex items-center gap-3">
-                      <NumberInput
-                        v-model="roundRobinInterval"
-                        :min="60"
-                        :max="86400"
-                        :step="60"
-                        size="sm"
-                        input-class="w-28"
+                    <!-- Search and list -->
+                    <div v-else class="space-y-2">
+                      <input
+                        v-model="exitSearchQuery"
+                        type="text"
+                        placeholder="Search exits by name, country, city..."
+                        class="inp"
                       />
-                      <span class="text-text-secondary">seconds</span>
-                      <span class="text-text-tertiary text-sm">({{ formatDuration(roundRobinInterval) }})</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Current Assignment Info -->
-                <div v-if="currentRouting?.configured" class="rounded-lg bg-surface-tertiary p-4">
-                  <h4 class="text-sm font-medium text-text-secondary mb-2">Current Configuration</h4>
-                  <div class="grid grid-cols-2 gap-2 text-sm">
-                    <div class="text-text-secondary">Policy:</div>
-                    <div class="text-white">{{ getRoutingPolicyName(currentRouting.routing_policy) }}</div>
-                    <div v-if="currentRouting.exit_peer_name" class="text-text-secondary">Exit:</div>
-                    <div v-if="currentRouting.exit_peer_name" class="text-white">{{ currentRouting.exit_peer_name }}</div>
-                    <div v-if="currentRouting.region" class="text-text-secondary">Region:</div>
-                    <div v-if="currentRouting.region" class="text-white">{{ getRegionName(currentRouting.region) }}</div>
-                  </div>
-                </div>
-
-                <!-- Bypass Networks (Split Tunneling) -->
-                <div class="space-y-3">
-                  <div class="flex items-center justify-between">
-                    <label class="text-sm font-medium text-text-secondary">Bypass Networks</label>
-                    <span class="text-xs text-text-tertiary">Networks NOT routed through VPN</span>
-                  </div>
-
-                  <!-- Selected bypass networks -->
-                  <div v-if="bypassNetworks.length > 0" class="flex flex-wrap gap-2">
-                    <span
-                      v-for="network in bypassNetworks"
-                      :key="getNetworkCidr(network)"
-                      class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-warning-500/20 text-warning-300 rounded-md"
-                    >
-                      <span v-if="getNetworkName(network)" class="font-medium">{{ getNetworkName(network) }}</span>
-                      <span class="font-mono" :class="getNetworkName(network) ? 'text-warning-400/70' : ''">{{ getNetworkCidr(network) }}</span>
-                      <button
-                        @click="removeBypassNetwork(getNetworkCidr(network))"
-                        class="ml-1 hover:text-error-400"
-                      >
-                        <XMarkIcon class="h-3 w-3" />
-                      </button>
-                    </span>
-                  </div>
-                  <div v-else class="text-sm text-text-tertiary italic">
-                    No bypass networks configured
-                  </div>
-
-                  <!-- Available networks to add -->
-                  <div class="border-t border-border pt-3">
-                    <button
-                      @click="showNetworkPicker = !showNetworkPicker"
-                      class="text-sm text-secondary-400 hover:text-secondary-300 flex items-center gap-1"
-                    >
-                      <PlusIcon class="h-4 w-4" />
-                      <span>{{ showNetworkPicker ? 'Hide' : 'Add' }} Networks</span>
-                    </button>
-                  </div>
-
-                  <!-- Network Picker -->
-                  <div v-if="showNetworkPicker" class="bg-surface-tertiary rounded-lg p-3 space-y-2 max-h-48 overflow-y-auto">
-                    <div v-if="loadingNetworks" class="text-center py-2">
-                      <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-500 mx-auto"></div>
-                    </div>
-                    <div v-else-if="availableNetworksToAdd.length === 0" class="text-sm text-text-tertiary text-center py-2">
-                      All networks already added
-                    </div>
-                    <div v-else class="space-y-1">
-                      <button
-                        v-for="network in sortedAvailableNetworksToAdd"
-                        :key="network.id"
-                        @click="addBypassNetworkFromPicker(network)"
-                        class="w-full flex items-center justify-between p-2 rounded hover:bg-surface-secondary text-left"
-                      >
-                        <div>
-                          <p class="text-sm text-white">{{ network.network_name }}</p>
-                          <p class="text-xs text-text-tertiary font-mono">{{ network.network_cidr }}</p>
-                        </div>
-                        <PlusCircleIcon class="h-5 w-5 text-success-400" />
-                      </button>
-                    </div>
-
-                    <!-- Manual input -->
-                    <div class="border-t border-border pt-2 mt-2">
-                      <p class="text-xs text-text-tertiary mb-2">Or enter custom CIDR:</p>
-                      <div class="flex gap-2">
-                        <input
-                          v-model="newBypassNetwork"
-                          type="text"
-                          placeholder="192.168.1.0/24"
-                          class="flex-1 rounded bg-surface-tertiary border-border text-white px-2 py-1 text-sm font-mono focus:ring-primary-500 focus:border-primary-500"
-                          @keyup.enter="addBypassNetwork"
-                        />
-                        <button
-                          @click="addBypassNetwork"
-                          :disabled="!newBypassNetwork"
-                          class="rounded bg-primary-600 px-2 py-1 text-xs text-white hover:bg-primary-500 disabled:opacity-50"
+                      <div class="max-h-52 overflow-y-auto rounded-lg" style="background:var(--surface-2);border:1px solid var(--line-2)">
+                        <div
+                          v-for="exit in sortedFilteredExits"
+                          :key="exit.exit_peer_id"
+                          @click="selectedExit = exit"
+                          class="flex items-center justify-between px-4 py-2 cursor-pointer transition-colors hover:bg-[rgba(0,205,171,.08)]"
                         >
-                          Add
+                          <div class="flex items-center gap-2">
+                            <span class="text-base">{{ getCountryFlag(exit.exit_country_code) }}</span>
+                            <span class="text-sm" style="color:var(--fg)">{{ exit.exit_peer_name }}</span>
+                            <span class="text-xs" style="color:var(--fg-3)">{{ exit.exit_city }}</span>
+                          </div>
+                          <span class="text-xs tabular-nums" style="color:var(--fg-4)">{{ exit.exit_latency_ms?.toFixed(1) }}ms</span>
+                        </div>
+                        <div v-if="sortedFilteredExits.length === 0" class="px-4 py-6 text-center text-sm" style="color:var(--fg-4)">
+                          No exits found
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Round Robin Configuration -->
+                  <div v-if="selectedPolicy === 'round_robin'" class="space-y-4">
+                    <div>
+                      <label class="flabel">Region</label>
+                      <Listbox v-model="roundRobinRegion">
+                        <div class="relative">
+                          <ListboxButton class="sel selbtn">
+                            <span class="truncate">{{ getRegionName(roundRobinRegion) }}</span>
+                            <ChevronUpDownIconMini class="selchev" aria-hidden="true" />
+                          </ListboxButton>
+                          <transition
+                            enter-active-class="transition ease-out duration-100"
+                            enter-from-class="transform opacity-0 scale-95"
+                            enter-to-class="transform opacity-100 scale-100"
+                            leave-active-class="transition ease-in duration-75"
+                            leave-from-class="transform opacity-100 scale-100"
+                            leave-to-class="transform opacity-0 scale-95"
+                          >
+                            <ListboxOptions class="seldrop">
+                              <ListboxOption
+                                v-for="region in sortedAvailableRegions"
+                                :key="region.region_code"
+                                :value="region.region_code"
+                                v-slot="{ active, selected }"
+                                as="template"
+                              >
+                                <li :class="['selopt', active ? 'selopt-active' : '', selected ? 'selopt-sel' : '']">
+                                  <span class="min-w-0 flex justify-between flex-1">
+                                    <span class="truncate">{{ region.region_name }}</span>
+                                    <span class="text-xs opacity-70">{{ region.exit_count }} exits</span>
+                                  </span>
+                                  <CheckIcon v-if="selected" class="selopt-check" aria-hidden="true" />
+                                </li>
+                              </ListboxOption>
+                            </ListboxOptions>
+                          </transition>
+                        </div>
+                      </Listbox>
+                    </div>
+
+                    <div>
+                      <label class="flabel">Rotation Interval</label>
+                      <div class="flex items-center gap-3">
+                        <NumberInput
+                          v-model="roundRobinInterval"
+                          :min="60"
+                          :max="86400"
+                          :step="60"
+                          size="sm"
+                          input-class="w-28"
+                        />
+                        <span style="color:var(--fg-3)">seconds</span>
+                        <span class="text-sm" style="color:var(--fg-4)">({{ formatDuration(roundRobinInterval) }})</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Current Assignment Info -->
+                  <div v-if="currentRouting?.configured" class="rounded-lg p-4" style="background:var(--surface-2);border:1px solid var(--line-2)">
+                    <h4 class="text-sm font-medium mb-2" style="color:var(--fg-3)">Current Configuration</h4>
+                    <div class="grid grid-cols-2 gap-2 text-sm">
+                      <div style="color:var(--fg-3)">Policy:</div>
+                      <div style="color:var(--fg)">{{ getRoutingPolicyName(currentRouting.routing_policy) }}</div>
+                      <div v-if="currentRouting.exit_peer_name" style="color:var(--fg-3)">Exit:</div>
+                      <div v-if="currentRouting.exit_peer_name" style="color:var(--fg)">{{ currentRouting.exit_peer_name }}</div>
+                      <div v-if="currentRouting.region" style="color:var(--fg-3)">Region:</div>
+                      <div v-if="currentRouting.region" style="color:var(--fg)">{{ getRegionName(currentRouting.region) }}</div>
+                    </div>
+                  </div>
+
+                  <!-- Bypass Networks (Split Tunneling) -->
+                  <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                      <label class="flabel" style="margin-bottom:0">Bypass Networks</label>
+                      <span class="fhint" style="margin-top:0">Networks NOT routed through VPN</span>
+                    </div>
+
+                    <!-- Selected bypass networks -->
+                    <div v-if="bypassNetworks.length > 0" class="flex flex-wrap gap-2">
+                      <span
+                        v-for="network in bypassNetworks"
+                        :key="getNetworkCidr(network)"
+                        class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-warning-500/20 text-warning-300 rounded-md"
+                      >
+                        <span v-if="getNetworkName(network)" class="font-medium">{{ getNetworkName(network) }}</span>
+                        <span class="font-mono" :class="getNetworkName(network) ? 'text-warning-400/70' : ''">{{ getNetworkCidr(network) }}</span>
+                        <button
+                          type="button"
+                          @click="removeBypassNetwork(getNetworkCidr(network))"
+                          class="ml-1 hover:text-error-400"
+                        >
+                          <XMarkIcon class="h-3 w-3" />
+                        </button>
+                      </span>
+                    </div>
+                    <div v-else class="text-sm italic" style="color:var(--fg-4)">
+                      No bypass networks configured
+                    </div>
+
+                    <!-- Available networks to add -->
+                    <div style="border-top:1px solid var(--line);padding-top:12px">
+                      <button
+                        type="button"
+                        @click="showNetworkPicker = !showNetworkPicker"
+                        class="text-sm flex items-center gap-1"
+                        style="color:var(--teal)"
+                      >
+                        <PlusIcon class="h-4 w-4" />
+                        <span>{{ showNetworkPicker ? 'Hide' : 'Add' }} Networks</span>
+                      </button>
+                    </div>
+
+                    <!-- Network Picker -->
+                    <div v-if="showNetworkPicker" class="rounded-lg p-3 space-y-2 max-h-48 overflow-y-auto" style="background:var(--surface-2);border:1px solid var(--line-2)">
+                      <div v-if="loadingNetworks" class="text-center py-2">
+                        <div class="inline-block h-5 w-5 animate-spin rounded-full border-2 border-solid border-[var(--teal)] border-r-transparent"></div>
+                      </div>
+                      <div v-else-if="availableNetworksToAdd.length === 0" class="text-sm text-center py-2" style="color:var(--fg-4)">
+                        All networks already added
+                      </div>
+                      <div v-else class="space-y-1">
+                        <button
+                          type="button"
+                          v-for="network in sortedAvailableNetworksToAdd"
+                          :key="network.id"
+                          @click="addBypassNetworkFromPicker(network)"
+                          class="w-full flex items-center justify-between p-2 rounded text-left hover:bg-[rgba(0,205,171,.08)]"
+                        >
+                          <div>
+                            <p class="text-sm" style="color:var(--fg)">{{ network.network_name }}</p>
+                            <p class="text-xs font-mono" style="color:var(--fg-4)">{{ network.network_cidr }}</p>
+                          </div>
+                          <PlusCircleIcon class="h-5 w-5 text-success-400" />
                         </button>
                       </div>
+
+                      <!-- Manual input -->
+                      <div style="border-top:1px solid var(--line);padding-top:8px;margin-top:8px">
+                        <p class="text-xs mb-2" style="color:var(--fg-4)">Or enter custom CIDR:</p>
+                        <div class="flex gap-2">
+                          <input
+                            v-model="newBypassNetwork"
+                            type="text"
+                            placeholder="192.168.1.0/24"
+                            class="inp mono flex-1"
+                            style="padding:7px 10px;font-size:13px"
+                            @keyup.enter="addBypassNetwork"
+                          />
+                          <button
+                            type="button"
+                            @click="addBypassNetwork"
+                            :disabled="!newBypassNetwork"
+                            class="btn btn-primary"
+                            style="padding:7px 14px;font-size:12px"
+                            :class="!newBypassNetwork ? 'btn-disabled' : ''"
+                          >
+                            Add
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <!-- Error Message -->
-                <div v-if="error" class="rounded-lg bg-error-500/10 border border-error-500/20 p-4">
-                  <p class="text-sm text-error-400">{{ error }}</p>
+                  <!-- Error Message -->
+                  <div v-if="error" class="rounded-lg p-4" style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2)">
+                    <p class="text-sm text-error-400">{{ error }}</p>
+                  </div>
                 </div>
               </div>
 
               <!-- Footer -->
-              <div class="mt-6 flex justify-end gap-3">
-                <button
-                  @click="close"
-                  class="rounded-lg bg-surface-tertiary px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface-secondary"
-                >
-                  Cancel
-                </button>
-                <button
-                  @click="saveRouting"
-                  :disabled="saving"
-                  class="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-500 disabled:opacity-50"
-                >
-                  <span v-if="saving" class="flex items-center gap-2">
-                    <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                    Saving...
-                  </span>
-                  <span v-else>Save Configuration</span>
-                </button>
+              <div class="dlg-foot dlg-foot--end">
+                <div class="foot-btns">
+                  <button type="button" @click="close" class="btn btn-ghost">
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    @click="saveRouting"
+                    :disabled="saving"
+                    class="btn btn-primary"
+                    :class="saving ? 'btn-disabled' : ''"
+                  >
+                    <span v-if="saving" class="flex items-center gap-2">
+                      <div class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-white border-r-transparent"></div>
+                      Saving...
+                    </span>
+                    <span v-else>Save Configuration</span>
+                  </button>
+                </div>
               </div>
             </DialogPanel>
           </TransitionChild>
@@ -331,7 +348,6 @@ import {
   GlobeAltIcon,
   XMarkIcon,
   CheckIcon,
-  CheckCircleIcon,
   ChevronUpDownIcon,
   ChevronDownIcon,
   MapPinIcon,

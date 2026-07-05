@@ -738,40 +738,45 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="set-scope relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
-                <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(239,68,68,.14)">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ExclamationTriangleIcon class="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> DELETE INTERFACE <span class="br">]</span></span>
+                    <DialogTitle as="h2">Delete Interface</DialogTitle>
                   </div>
-                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                    <div class="kick" style="margin-bottom:6px">[ DELETE INTERFACE ]</div>
-                    <DialogTitle as="h3" class="text-[16px] font-semibold text-text">Delete Interface</DialogTitle>
-                    <div class="mt-2">
-                      <p class="text-sm text-text-secondary">
-                        Are you sure you want to delete the interface <strong>{{ interfaceToDelete?.interface_name }}</strong>?
-                        This will terminate all active connections and remove the configuration.
-                      </p>
-                    </div>
-                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showDeleteModal = false">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
                 </div>
-                <div class="mt-6 flex justify-end gap-3">
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-sm"
-                    @click="showDeleteModal = false"
-                    :disabled="deleting"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-danger btn-sm"
-                    @click="deleteInterface"
-                    :disabled="deleting"
-                  >
-                    <span v-if="deleting">Deleting...</span>
-                    <span v-else>Delete</span>
-                  </button>
+                <div class="dlg-body">
+                  <p style="font-size:14px;color:var(--fg-2);line-height:1.5;margin:0">
+                    Are you sure you want to delete the interface <strong style="color:var(--fg)">{{ interfaceToDelete?.interface_name }}</strong>?
+                    This will terminate all active connections and remove the configuration.
+                  </p>
+                </div>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button
+                      type="button"
+                      class="btn btn-ghost"
+                      @click="showDeleteModal = false"
+                      :disabled="deleting"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-danger"
+                      @click="deleteInterface"
+                      :disabled="deleting"
+                    >
+                      <span v-if="deleting">Deleting...</span>
+                      <span v-else>Delete</span>
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -830,7 +835,8 @@ import {
   UsersIcon,
   SignalIcon,
   GlobeAltIcon,
-  ArrowsRightLeftIcon
+  ArrowsRightLeftIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import IPSecEditModal from '@/components/vpn/ipsec/IPSecEditModal.vue'

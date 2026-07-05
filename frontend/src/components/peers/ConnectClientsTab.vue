@@ -543,19 +543,30 @@
               enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100"
               leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
-                <DialogTitle as="h3" class="text-lg font-semibold text-text mb-4">Create Enrollment Token</DialogTitle>
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi"><KeyIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> CONNECT · ENROLLMENT <span class="br">]</span></span>
+                    <DialogTitle as="h2">Create Enrollment Token</DialogTitle>
+                    <p class="sub">Generate a one-command enrollment token for privycs-connect clients.</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showCreateTokenModal = false">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
+                </div>
 
+                <div class="dlg-body">
                 <div class="space-y-4">
                   <!-- Label -->
-                  <div class="field">
-                    <label>Label</label>
-                    <input v-model="newToken.label" type="text" placeholder="e.g. Office Laptops" />
+                  <div>
+                    <label class="flabel">Label</label>
+                    <input v-model="newToken.label" type="text" class="inp" placeholder="e.g. Office Laptops" />
                   </div>
 
                   <!-- Interface (HeadlessUI Listbox) -->
-                  <div class="field">
-                    <label>WireGuard Interface</label>
+                  <div>
+                    <label class="flabel">WireGuard Interface</label>
                     <Listbox v-model="newToken.interface_id" class="mt-1">
                       <div class="relative">
                         <ListboxButton class="if-sel" style="width:100%;justify-content:space-between">
@@ -596,9 +607,9 @@
                   </div>
 
                   <!-- Tunnel Type (HeadlessUI RadioGroup) -->
-                  <div class="field">
+                  <div>
                     <RadioGroup v-model="newToken.tunnel_type">
-                      <RadioGroupLabel as="label">Tunnel Type</RadioGroupLabel>
+                      <RadioGroupLabel as="label" class="flabel">Tunnel Type</RadioGroupLabel>
                       <div class="mt-2 grid grid-cols-2 gap-3">
                         <RadioGroupOption v-for="opt in tunnelTypeOptions" :key="opt.value" :value="opt.value" v-slot="{ checked, active }" as="template">
                           <div :class="[
@@ -632,17 +643,17 @@
                     leave-from-class="opacity-100 translate-y-0"
                     leave-to-class="opacity-0 -translate-y-1"
                   >
-                    <div v-if="newToken.tunnel_type === 'split'" class="field">
-                      <label>Server Networks</label>
-                      <input v-model="newToken.server_networks" type="text" placeholder="10.0.0.0/8, 192.168.0.0/16" />
-                      <p class="hint">Comma-separated networks to route through VPN</p>
+                    <div v-if="newToken.tunnel_type === 'split'">
+                      <label class="flabel">Server Networks</label>
+                      <input v-model="newToken.server_networks" type="text" class="inp" placeholder="10.0.0.0/8, 192.168.0.0/16" />
+                      <p class="fhint">Comma-separated networks to route through VPN</p>
                     </div>
                   </transition>
 
                   <!-- Expires & Max Uses (HeadlessUI Listbox) -->
                   <div class="grid grid-cols-2 gap-4">
-                    <div class="field">
-                      <label>Expires In</label>
+                    <div>
+                      <label class="flabel">Expires In</label>
                       <Listbox v-model="newToken.expires_in_hours" class="mt-1">
                         <div class="relative">
                           <ListboxButton class="if-sel" style="width:100%;justify-content:space-between">
@@ -679,8 +690,8 @@
                         </div>
                       </Listbox>
                     </div>
-                    <div class="field">
-                      <label>Max Uses</label>
+                    <div>
+                      <label class="flabel">Max Uses</label>
                       <Listbox v-model="newToken.max_uses" class="mt-1">
                         <div class="relative">
                           <ListboxButton class="if-sel" style="width:100%;justify-content:space-between">
@@ -720,9 +731,9 @@
                   </div>
 
                   <!-- DNS Override -->
-                  <div class="field">
-                    <label>DNS Override (optional)</label>
-                    <input v-model="newToken.dns_override" type="text" placeholder="Leave empty for default" />
+                  <div>
+                    <label class="flabel">DNS Override (optional)</label>
+                    <input v-model="newToken.dns_override" type="text" class="inp" placeholder="Leave empty for default" />
                   </div>
                 </div>
 
@@ -739,14 +750,15 @@
                     Click "View Setup Instructions" for platform-specific enrollment commands.
                   </p>
                 </div>
+                </div>
 
                 <!-- Actions -->
-                <div class="mt-6 flex justify-end space-x-3">
-                  <button @click="showCreateTokenModal = false; createdToken = null" class="btn btn-ghost btn-sm">
+                <div class="dlg-foot dlg-foot--end">
+                  <button @click="showCreateTokenModal = false; createdToken = null" class="btn btn-ghost">
                     {{ createdToken ? 'Close' : 'Cancel' }}
                   </button>
                   <button v-if="!createdToken" @click="createToken" :disabled="!newToken.label || !newToken.interface_id"
-                    class="btn btn-primary btn-sm" :class="{ 'opacity-50 cursor-not-allowed': !newToken.label || !newToken.interface_id }">
+                    class="btn btn-primary" :class="{ 'btn-disabled': !newToken.label || !newToken.interface_id }">
                     Create Token
                   </button>
                 </div>
@@ -772,32 +784,21 @@
               enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100"
               leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
+              <DialogPanel class="dlg dlg--lg">
                 <!-- Header -->
-                <div class="flex items-start justify-between mb-6">
-                  <div class="flex items-center space-x-3">
-                    <div class="flex-shrink-0">
-                      <div class="w-10 h-10 rounded-lg bg-primary-600 flex items-center justify-center">
-                        <CommandLineIcon class="w-6 h-6 text-white" />
-                      </div>
-                    </div>
-                    <div>
-                      <DialogTitle class="text-lg font-semibold text-text">
-                        Setup Instructions
-                      </DialogTitle>
-                      <p class="text-sm text-text-secondary mt-1">
-                        {{ setupToken?.label }}
-                      </p>
-                    </div>
+                <div class="dlg-head">
+                  <span class="gi"><CommandLineIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> CONNECT · SETUP <span class="br">]</span></span>
+                    <DialogTitle as="h2">Setup Instructions</DialogTitle>
+                    <p class="sub">{{ setupToken?.label }}</p>
                   </div>
-                  <button
-                    @click="showSetupModal = false"
-                    class="rounded-md text-text-tertiary hover:text-text-secondary focus:outline-none"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
+                  <button type="button" class="x" aria-label="Close" @click="showSetupModal = false">
+                    <XMarkIcon class="h-5 w-5" />
                   </button>
                 </div>
 
+                <div class="dlg-body">
                 <!-- Platform Tabs -->
                 <div class="border-b border-border mb-6">
                   <nav class="flex space-x-6" aria-label="Platform">
@@ -1003,9 +1004,11 @@
                   </div>
                 </div>
 
+                </div>
+
                 <!-- Close Button -->
-                <div class="mt-6 flex justify-end">
-                  <button @click="showSetupModal = false" class="btn btn-ghost btn-sm">
+                <div class="dlg-foot dlg-foot--end">
+                  <button @click="showSetupModal = false" class="btn btn-ghost">
                     Close
                   </button>
                 </div>

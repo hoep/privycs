@@ -1475,581 +1475,26 @@
       <!-- End Templates Tab Content -->
     </div>
 
-    <!-- Add/Edit Peer Modal -->
-    <div v-if="modalOpen" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-      <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow: visible;">
-        <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" aria-hidden="true" @click="closeModal"></div>
-        <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
-        <div class="set-scope relative inline-block transform px-4 pb-4 pt-5 text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6 sm:align-middle" style="overflow: visible; background:var(--card); border:1px solid var(--line); border-radius:16px;">
-          <div>
-            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full" style="background:rgba(0,205,171,.1)">
-              <UsersIcon class="h-6 w-6 text-primary-600" aria-hidden="true" />
-            </div>
-            <div class="mt-3 text-center sm:mt-5">
-              <div class="kick" style="margin-bottom:6px">[ {{ modalMode === 'add' ? 'ADD PEER' : 'EDIT PEER' }} ]</div>
-              <h3 class="text-[16px] font-semibold text-text" id="modal-title">
-                {{ modalMode === 'add' ? 'Add New Peer' : 'Edit Peer' }}
-              </h3>
-              <div class="mt-2">
-                <p class="text-sm text-text-secondary">
-                  {{ modalMode === 'add' ? 'Create a new WireGuard peer configuration' : `Update peer configuration for ${selectedPeer?.peer_name || 'peer'}` }}
-                </p>
-              </div>
-            </div>
-          </div>
+    <!-- Add Peer Modal (Manual or Template-First) - shared multi-page .dlg component -->
+    <AddExtendedPeerModal
+      v-if="showAddExtendedPeerModal"
+      :open="showAddExtendedPeerModal"
+      :interfaces="availableInterfacesForSelect"
+      :users="users"
+      :template-first-mode="templateFirstMode"
+      :default-interface-id="defaultInterfaceIdForModal"
+      @close="showAddExtendedPeerModal = false; templateFirstMode = false"
+      @created="handleExtendedPeerCreated"
+    />
 
-          <form @submit.prevent="savePeer" class="mt-5 sm:mt-6">
-            <div class="space-y-4">
-              <!-- Peer Name & Peer Type -->
-              <div class="sgrid2">
-                <div>
-                  <label class="fl">
-                    Peer Name <span class="opt">(Optional)</span>
-                  </label>
-                  <div class="relative">
-                    <input
-                      v-model="formData.peer_name"
-                      type="text"
-                      :maxlength="isProviderInterface ? 20 : 255"
-                      class="inp"
-                      :style="!peerNameValidation.valid ? 'border-color:var(--danger-fg)' : ''"
-                      placeholder="John's Laptop"
-                    />
-                    <!-- Byte counter (only for overlay_providers interfaces) -->
-                    <span
-                      v-if="formData.peer_name && isProviderInterface"
-                      :class="[
-                        'absolute right-3 top-1/2 -translate-y-1/2 text-xs',
-                        peerNameByteCount > 15 ? 'text-error-500' : peerNameByteCount > 12 ? 'text-warning-500' : 'text-text-tertiary'
-                      ]"
-                    >
-                      {{ peerNameByteCount }}/15
-                    </span>
-                  </div>
-                  <!-- Validation error message -->
-                  <p v-if="!peerNameValidation.valid" class="fh" style="color:var(--danger-fg)">
-                    {{ peerNameValidation.error }}
-                  </p>
-                  <p v-else-if="isProviderInterface" class="fh">
-                    Max 15 bytes (special chars like umlauts count as 2 bytes) - required for namespace interface names
-                  </p>
-                  <p v-else class="fh">
-                    Friendly name for this peer (no strict format required)
-                  </p>
-                </div>
-
-                <div>
-                  <PeerTypeSelector
-                    v-model="formData.peer_type"
-                    label="Device Type"
-                    :show-preview="false"
-                  />
-                  <p class="fh">Select device type for icon display</p>
-                </div>
-              </div>
-
-              <!-- Template Selection (Template-First Mode) -->
-              <div v-if="templateFirstMode && modalMode === 'add'">
-                <div>
-                  <label class="fl">
-                    Select Template <span style="color:var(--danger-fg)">*</span>
-                  </label>
-                  <AppListbox
-                    :model-value="selectedTemplateId"
-                    @update:model-value="(id) => { const t = sortedAllTemplates.find(x => x.id === id); if (t) applyTemplate(t) }"
-                    :options="sortedAllTemplates.map(t => ({ value: t.id, label: `${t.template_name} — ${t.interface_name || 'Interface'} · ${t.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel'}` }))"
-                    placeholder="Select a template to start"
-                  />
-                  <p class="fh">Choose a template to auto-fill configuration</p>
-                </div>
-              </div>
-
-              <!-- Interface Selection -->
-              <div>
-                <div>
-                  <label class="fl">
-                    Interface <span style="color:var(--danger-fg)">*</span>
-                  </label>
-                  <AppListbox
-                    :model-value="formData.interface_id ? parseInt(formData.interface_id) : ''"
-                    @update:model-value="(id) => { const iface = availableInterfacesForSelect?.find(i => i.id === id); if (iface) selectInterfaceForManualAdd(iface) }"
-                    :options="(availableInterfacesForSelect || []).map(i => ({ value: i.id, label: i.interface_name }))"
-                    placeholder="Select Interface"
-                  />
-                </div>
-              </div>
-
-              <!-- Template Selection (Add mode only) -->
-              <div v-if="modalMode === 'add' && formData.interface_id">
-                <div>
-                  <label class="fl">
-                    Use Template <span class="opt">(Optional)</span>
-                  </label>
-                  <AppListbox
-                    :model-value="selectedTemplateId || ''"
-                    @update:model-value="(id) => { if (!id) { clearTemplate() } else { const t = sortedAvailableTemplates.find(x => x.id === id); if (t) applyTemplate(t) } }"
-                    :options="[{ value: '', label: 'No template (manual configuration)' }, ...sortedAvailableTemplates.map(t => ({ value: t.id, label: `${t.template_name} · ${t.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel'}` }))]"
-                    placeholder="No template (manual configuration)"
-                  />
-                  <p class="fh">Auto-fill configuration from a template</p>
-                </div>
-              </div>
-
-              <!-- VPN Provider Config Import (only for overlay_providers interfaces) -->
-              <div v-if="isProviderInterface && modalMode === 'add'" class="rounded-lg border border-primary-500/30 bg-info-500/5 p-4">
-                <div class="flex items-center gap-2 mb-3">
-                  <CloudArrowUpIcon class="h-5 w-5 text-info-500" />
-                  <span class="text-sm font-medium text-primary-600">VPN Provider Configuration</span>
-                </div>
-
-                <!-- Config File Upload with Drag & Drop -->
-                <div class="mb-4">
-                  <label class="fl">
-                    Import from .conf file <span class="opt">(Optional)</span>
-                  </label>
-                  <input
-                    ref="configFileInput"
-                    type="file"
-                    accept=".conf"
-                    class="hidden"
-                    @change="handleProviderConfigUpload"
-                  />
-                  <div class="flex items-center gap-3">
-                    <!-- Drag & Drop Zone -->
-                    <div
-                      @dragover.prevent="dragOver = true"
-                      @dragleave.prevent="dragOver = false"
-                      @drop.prevent="handleConfigDrop"
-                      @click="($refs.configFileInput as HTMLInputElement)?.click()"
-                      :class="[
-                        'flex-1 flex items-center justify-center px-4 py-6 border-2 border-dashed rounded-lg cursor-pointer transition-colors',
-                        dragOver ? 'border-primary-500 bg-info-500/10' : 'border-border hover:border-info-400 hover:bg-primary-700/5'
-                      ]"
-                    >
-                      <div class="text-center">
-                        <CloudArrowUpIcon class="mx-auto h-8 w-8 text-text-tertiary" />
-                        <p class="mt-1 text-sm text-text-secondary">
-                          <span class="font-medium text-primary-600">Click to upload</span> or drag and drop
-                        </p>
-                        <p class="text-xs text-text-tertiary">.conf file from Mullvad, NordVPN, etc.</p>
-                      </div>
-                    </div>
-                  </div>
-                  <!-- Show uploaded filename -->
-                  <div v-if="providerConfigFileName" class="mt-2 flex items-center gap-2 text-sm text-success-600">
-                    <CheckCircleIcon class="h-4 w-4" />
-                    <span>{{ providerConfigFileName }}</span>
-                  </div>
-                </div>
-
-                <!-- Provider Location -->
-                <div class="sgrid2">
-                  <div>
-                    <label class="fl">
-                      Country Code <span class="opt">(e.g., DE, US)</span>
-                    </label>
-                    <input
-                      v-model="formData.provider_country_code"
-                      type="text"
-                      maxlength="2"
-                      class="inp mono uppercase"
-                      placeholder="DE"
-                    />
-                  </div>
-
-                  <div>
-                    <label class="fl">
-                      City <span class="opt">(Optional)</span>
-                    </label>
-                    <input
-                      v-model="formData.provider_city"
-                      type="text"
-                      class="inp"
-                      placeholder="Berlin"
-                    />
-                  </div>
-                </div>
-
-                <!-- Autostart Toggle -->
-                <div class="setrow mt-4">
-                  <AppSwitch
-                    v-model="formData.overlay_autostart"
-                    label="Autostart on Boot"
-                    description="Start namespace automatically when agent starts"
-                  />
-                </div>
-
-                <p class="mt-3 text-xs text-primary-600">
-                  VPN Provider peers route traffic through external VPN services. The public key and endpoint will be filled from the .conf file.
-                </p>
-              </div>
-
-              <!-- User Assignment (hide for provider interfaces) -->
-              <div v-if="!isProviderInterface">
-                <div>
-                  <label class="fl">
-                    Assigned User <span class="opt">(Optional)</span>
-                  </label>
-                  <AppListbox
-                    :model-value="formData.user_id || ''"
-                    @update:model-value="(id) => { formData.user_id = id || '' }"
-                    :options="[{ value: '', label: 'No user assigned' }, ...sortedUsers.map(u => ({ value: u.id, label: u.full_name ? `${u.email} · ${u.full_name}` : u.email }))]"
-                    placeholder="No user assigned"
-                  />
-                  <p class="fh">Assign this peer to a specific user</p>
-                </div>
-              </div>
-
-              <!-- Tunnel Type Selector (Full Tunnel vs Split Tunnel) -->
-              <!-- For overlay_clients: Full = all traffic through VPN exit, Split = only specific networks through VPN exit -->
-              <div>
-                <label class="fl">
-                  Tunnel Type <span style="color:var(--danger-fg)">*</span>
-                </label>
-                <div class="grid grid-cols-2 gap-4">
-                  <button
-                    type="button"
-                    @click="formData.tunnel_type = 'full'"
-                    :class="[
-                      formData.tunnel_type === 'full'
-                        ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300'
-                        : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] text-text-secondary',
-                      'relative p-4 border-2 rounded-lg transition-all cursor-pointer'
-                    ]"
-                  >
-                    <div class="flex items-center justify-between">
-                      <h3 class="text-sm font-semibold">Full Client</h3>
-                      <div v-if="formData.tunnel_type === 'full'" class="flex h-5 w-5 items-center justify-center rounded-full bg-primary-600 dark:bg-primary-500">
-                        <CheckIcon class="h-3 w-3 text-white" />
-                      </div>
-                    </div>
-                    <p class="mt-1 text-xs text-left">Route all traffic through VPN</p>
-                    <p class="mt-1 text-xs text-left font-mono text-text-tertiary">AllowedIPs: 0.0.0.0/0, ::/0</p>
-                  </button>
-
-                  <button
-                    type="button"
-                    @click="formData.tunnel_type = 'split'"
-                    :class="[
-                      formData.tunnel_type === 'split'
-                        ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300'
-                        : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] text-text-secondary',
-                      'relative p-4 border-2 rounded-lg transition-all cursor-pointer'
-                    ]"
-                  >
-                    <div class="flex items-center justify-between">
-                      <h3 class="text-sm font-semibold">Split Client</h3>
-                      <div v-if="formData.tunnel_type === 'split'" class="flex h-5 w-5 items-center justify-center rounded-full bg-primary-600 dark:bg-primary-500">
-                        <CheckIcon class="h-3 w-3 text-white" />
-                      </div>
-                    </div>
-                    <p class="mt-1 text-xs text-left">Route to networks behind server</p>
-                    <p class="mt-1 text-xs text-left font-mono text-text-tertiary">Server Networks: Define below</p>
-                  </button>
-                </div>
-                <p class="fh">
-                  {{ formData.tunnel_type === 'full' ? 'All peer traffic will be routed through the VPN.' : 'Only traffic to networks behind the server will use the VPN.' }}
-                </p>
-              </div>
-
-              <!-- Overlay Client Info (shown instead of tunnel type selector for overlay_clients) -->
-              <div v-if="isOverlayClientInterfaceSelected" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4 border border-primary-200 dark:border-primary-800">
-                <div class="flex items-start gap-3">
-                  <div class="flex-shrink-0">
-                    <GlobeAltIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                  </div>
-                  <div>
-                    <h3 class="text-sm font-medium text-secondary-800 dark:text-secondary-200">VPN Exit Routing Client</h3>
-                    <p class="mt-1 text-sm text-secondary-700 dark:text-secondary-300">
-                      This peer uses VPN exit routing. All traffic is routed through a selected VPN exit node.
-                      Configure routing policy and bypass networks via the routing config button.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Key Generation Section -->
-              <div class="space-y-4 rounded-lg p-4" style="background:var(--surface-2);border:1px solid var(--line)">
-                <div class="flex items-center justify-between">
-                  <h4 class="ttl">WireGuard Keys</h4>
-                  <button
-                    v-if="modalMode === 'add'"
-                    type="button"
-                    @click="generateKeyPair"
-                    class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 transition-colors"
-                  >
-                    <KeyIcon class="h-4 w-4" />
-                    Generate Key Pair
-                  </button>
-                </div>
-
-                <!-- Public Key -->
-                <div>
-                  <label class="fl">
-                    Public Key <span style="color:var(--danger-fg)">*</span>
-                  </label>
-                  <textarea
-                    v-model="formData.public_key"
-                    rows="2"
-                    required
-                    :readonly="modalMode === 'edit'"
-                    :disabled="modalMode === 'edit'"
-                    class="inp mono"
-                    :class="modalMode === 'edit' ? 'cursor-not-allowed opacity-75' : ''"
-                    placeholder="7fW3dQXBwXQdL..."
-                  ></textarea>
-                  <p class="fh">
-                    {{ modalMode === 'edit' ? 'Public key cannot be changed for security reasons' : 'Peer\'s WireGuard public key' }}
-                  </p>
-                </div>
-
-                <!-- Private Key (shown only when generated) -->
-                <div v-if="generatedPrivateKey" class="rounded-md p-3" style="background:rgba(245,158,11,.08);border:1px solid var(--line)">
-                  <div class="flex items-start justify-between">
-                    <div class="flex-1">
-                      <label class="fl">
-                        Private Key (Client-Side Only)
-                      </label>
-                      <textarea
-                        :value="generatedPrivateKey"
-                        readonly
-                        rows="2"
-                        class="inp mono"
-                      ></textarea>
-                      <p class="fh">
-                        Stored encrypted for config download and QR code generation.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      @click="copyPrivateKey"
-                      class="ml-2 inline-flex items-center gap-1 rounded-md bg-warning-600 px-2 py-1 text-xs font-semibold text-white shadow-sm hover:bg-warning-500 transition-colors"
-                    >
-                      <ClipboardDocumentIcon class="h-4 w-4" />
-                      Copy
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Preshared Key -->
-                <div>
-                  <div class="flex items-center justify-between">
-                    <label class="fl">
-                      Preshared Key <span class="opt">(Optional - Extra Security)</span>
-                    </label>
-                    <button
-                      v-if="modalMode === 'add'"
-                      type="button"
-                      @click="generatePresharedKey"
-                      class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 transition-colors"
-                    >
-                      <KeyIcon class="h-4 w-4" />
-                      Generate Preshared Key
-                    </button>
-                  </div>
-                  <textarea
-                    v-model="formData.preshared_key"
-                    rows="2"
-                    :readonly="modalMode === 'edit'"
-                    :disabled="modalMode === 'edit'"
-                    class="inp mono"
-                    :class="modalMode === 'edit' ? 'cursor-not-allowed opacity-75' : ''"
-                    :placeholder="modalMode === 'edit' ? 'Preshared key is set but cannot be displayed for security reasons' : 'Optional preshared key for post-quantum security'"
-                  ></textarea>
-                  <p class="fh">
-                    {{ modalMode === 'edit' ? 'For security, preshared keys cannot be viewed or modified after creation' : 'Adds an additional layer of symmetric encryption (recommended for high-security environments)' }}
-                  </p>
-                </div>
-              </div>
-
-              <!-- WireGuard Interface IP & Endpoint -->
-              <div class="sgrid2">
-                <div>
-                  <label class="fl">
-                    Peer IP Address (IPv4) <span style="color:var(--danger-fg)">*</span>
-                  </label>
-                  <input
-                    v-model="formData.wg_interface_ip"
-                    type="text"
-                    required
-                    class="inp mono"
-                    placeholder="10.100.10.50/32"
-                  />
-                  <p class="fh">Peer's IPv4 address in the VPN tunnel</p>
-                </div>
-
-                <div>
-                  <label class="fl">
-                    Endpoint <span class="opt">(Optional)</span>
-                  </label>
-                  <input
-                    v-model="formData.endpoint"
-                    type="text"
-                    class="inp mono"
-                    placeholder="192.168.1.100:51820"
-                  />
-                  <p class="fh">IP:Port for peer endpoint</p>
-                </div>
-              </div>
-
-              <!-- IPv6 Address (Optional) -->
-              <div>
-                <label class="fl">
-                  Peer IP Address (IPv6) <span class="opt">(Optional)</span>
-                </label>
-                <input
-                  v-model="formData.wg_interface_ipv6"
-                  type="text"
-                  class="inp mono"
-                  placeholder="fd00::2/128"
-                />
-                <p class="fh">Peer's IPv6 address in the VPN tunnel</p>
-              </div>
-
-              <!-- Network Selector - Only shown for routing interfaces with Split Tunnel -->
-              <div v-if="formData.tunnel_type === 'split' && isRoutingInterface">
-                <NetworkSelector
-                  v-model:serverNetworks="formData.server_networks"
-                  v-model:peerNetworks="formData.peer_networks"
-                  serverLabel="Server Networks"
-                  peerLabel="Networks Behind Peer"
-                  serverHelpText="Networks accessible through the VPN server. Added to the peer's AllowedIPs so traffic for these networks is routed through the WireGuard tunnel."
-                  peerHelpText="Networks that exist behind this peer (e.g., a branch office LAN). Added to the server's routing table so traffic for these networks is sent through this peer's tunnel."
-                />
-              </div>
-
-              <!-- Allowed IPs — editable in BOTH full and split tunnel modes.
-                   Edit changes which networks the client routes through the
-                   tunnel. Saved to peer.server_networks; specific networks
-                   switch the peer to split tunnel on next config generation. -->
-              <div v-if="!isRoutingInterface && !isProviderInterface">
-                <div class="flex items-center justify-between">
-                  <AppTooltip text="The [Peer] AllowedIPs string the client's downloaded .conf file contains — what the client routes through the tunnel. Edit to change which networks are tunneled. Saved to peer.server_networks; the runtime config generator combines this with the v0.8.1.185 ::/0 default-claim to produce the final .conf value.">
-                  <label class="fl" style="margin-bottom:0">
-                    Allowed IPs (in client .conf)
-                    <span class="opt">(Comma-separated)</span>
-                  </label>
-                  </AppTooltip>
-                  <button
-                    type="button"
-                    @click="showAllowedIpsGenerator = true"
-                    class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 transition-colors"
-                  >
-                    <SparklesIcon class="h-4 w-4" />
-                    Generate
-                  </button>
-                </div>
-                <div class="mt-2">
-                  <input
-                    v-model="formData.allowed_ips"
-                    type="text"
-                    class="inp mono"
-                    placeholder="0.0.0.0/0, ::/0"
-                  />
-                </div>
-                <p class="fh">
-                  Edit to change which networks the client routes through the tunnel.
-                  An empty value or "0.0.0.0/0, ::/0" yields full tunnel; specific
-                  networks switch the peer to split tunnel automatically.
-                  Cryptokey routing IPs (peer's own host IPs) come from the IPv4/IPv6 fields above.
-                </p>
-              </div>
-
-              <!-- Full Tunnel Info - shown for full tunnel mode (and not for overlay_providers) -->
-              <div v-if="formData.tunnel_type === 'full' && !isProviderInterface" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4 border border-primary-200 dark:border-primary-800">
-                <div class="flex items-start gap-3">
-                  <div class="flex-shrink-0">
-                    <svg class="h-5 w-5 text-primary-600 dark:text-primary-400" fill="currentColor" viewBox="0 0 20 20">
-                      <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
-                    </svg>
-                  </div>
-                  <div>
-                    <h3 class="text-sm font-medium text-info-800 dark:text-info-200">Full Tunnel Mode</h3>
-                    <p v-if="isOverlayClientInterfaceSelected" class="mt-1 text-sm text-primary-700 dark:text-primary-300">
-                      All traffic from this peer will be routed through the VPN exit provider for maximum anonymity.
-                      Bypass networks (configured separately) will still be routed directly.
-                    </p>
-                    <p v-else class="mt-1 text-sm text-primary-700 dark:text-primary-300">
-                      All traffic from this peer will be routed through the VPN. No network selection needed.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Bypass Networks (only for overlay_clients interfaces) -->
-              <BypassNetworkSelector
-                v-if="isOverlayClientInterfaceSelected"
-                v-model="formData.bypass_networks"
-              />
-
-              <!-- Persistent Keepalive -->
-              <div>
-                <label class="fl">
-                  Persistent Keepalive <span class="opt">(seconds)</span>
-                </label>
-                <div class="mt-1">
-                  <NumberInput
-                    v-model="formData.persistent_keepalive"
-                    :min="0"
-                    :max="65535"
-                    placeholder="25"
-                    size="md"
-                  />
-                </div>
-                <p class="fh">Recommended: 25 for NAT traversal</p>
-              </div>
-
-              <!-- DNS Only flag (overlay routing exclusion) -->
-              <!-- Mirrors the toggle in WireGuardPeerEditModal so both edit
-                   surfaces can flip the flag and stay in sync with the
-                   exit-point row badges. -->
-              <div v-if="modalMode === 'edit'" class="setrow p-3 rounded-md" style="background:var(--surface-2);border:1px solid var(--line)">
-                <AppSwitch
-                  v-model="formData.dns_only"
-                  label="DNS Only"
-                  description="Exclude this exit from standard overlay routing (geo, latency, round-robin, failover). It will still be available for DNS routing policies."
-                />
-              </div>
-
-              <!-- Error Message -->
-              <div v-if="formError" class="rounded-md p-4" style="background:rgba(239,68,68,.08);border:1px solid var(--line)">
-                <div class="flex">
-                  <div class="flex-shrink-0">
-                    <XCircleIcon class="h-5 w-5 text-error-400" aria-hidden="true" />
-                  </div>
-                  <div class="ml-3">
-                    <h3 class="text-sm font-medium" style="color:var(--danger-fg)">{{ formError }}</h3>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Form Actions -->
-            <div class="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                @click="closeModal"
-                :disabled="saving"
-                class="btn btn-ghost btn-sm"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                :disabled="saving"
-                class="btn btn-primary btn-sm"
-              >
-                <span v-if="!saving">{{ modalMode === 'add' ? 'Add Peer' : 'Save Changes' }}</span>
-                <span v-else class="flex items-center">
-                  <div class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-white border-r-transparent mr-2"></div>
-                  Saving...
-                </span>
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+    <!-- Edit Peer Modal - shared multi-page .dlg component -->
+    <WireGuardPeerEditModal
+      :open="showWireGuardEditModal"
+      :peer="editingConnection"
+      :interface-role="editingInterfaceRole"
+      @close="closeWireGuardEditModal"
+      @updated="handleWireGuardPeerUpdated"
+    />
   </div>
 
   <!-- Delete Confirmation Modal -->
@@ -2078,58 +1523,68 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
-              <div>
-                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/20">
-                  <ExclamationCircleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+            <DialogPanel class="dlg dlg--sm">
+              <!-- ================= HEADER ================= -->
+              <div class="dlg-head">
+                <span class="gi">
+                  <TrashIcon class="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> PEER · DELETE <span class="br">]</span></span>
+                  <DialogTitle as="h2">Delete Peer</DialogTitle>
+                  <p class="sub">This action cannot be undone.</p>
                 </div>
-                <div class="mt-3 text-center sm:mt-5">
-                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
-                    Delete Peer
-                  </DialogTitle>
-                  <div class="mt-2">
-                    <p class="text-sm text-text-secondary">
-                      Are you sure you want to delete peer
-                      <span class="font-semibold text-text">
-                        {{ peerToDelete?.peer_name || peerToDelete?.public_key?.substring(0, 12) }}
-                      </span>?
-                      This action cannot be undone. The peer will be removed from the WireGuard interface and will no longer be able to connect.
-                    </p>
-                  </div>
+                <button type="button" class="x" aria-label="Close" @click="cancelDelete">
+                  <XMarkIcon class="h-5 w-5" />
+                </button>
+              </div>
 
-                  <!-- Error Message -->
-                  <div v-if="formError" class="mt-4 rounded-md bg-primary-50 dark:bg-primary-900/20 p-3">
-                    <div class="flex">
-                      <div class="flex-shrink-0">
-                        <ExclamationCircleIcon class="h-5 w-5 text-error-400 dark:text-error-500" aria-hidden="true" />
-                      </div>
-                      <div class="ml-3">
-                        <p class="text-sm text-error-700 dark:text-error-400">{{ formError }}</p>
-                      </div>
+              <!-- ================= BODY ================= -->
+              <div class="dlg-body">
+                <p class="text-sm" style="color:var(--fg-2)">
+                  Are you sure you want to delete peer
+                  <span class="font-semibold" style="color:var(--fg)">
+                    {{ peerToDelete?.peer_name || peerToDelete?.public_key?.substring(0, 12) }}
+                  </span>?
+                  This action cannot be undone. The peer will be removed from the WireGuard interface and will no longer be able to connect.
+                </p>
+
+                <!-- Error Message -->
+                <div v-if="formError" class="mt-4 rounded-md bg-primary-50 dark:bg-primary-900/20 p-3">
+                  <div class="flex">
+                    <div class="flex-shrink-0">
+                      <ExclamationCircleIcon class="h-5 w-5 text-error-400 dark:text-error-500" aria-hidden="true" />
+                    </div>
+                    <div class="ml-3">
+                      <p class="text-sm text-error-700 dark:text-error-400">{{ formError }}</p>
                     </div>
                   </div>
                 </div>
               </div>
-              <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
+
+              <!-- ================= FOOTER ================= -->
+              <div class="dlg-foot dlg-foot--end">
                 <button
                   type="button"
+                  class="btn btn-ghost"
+                  @click="cancelDelete"
+                  :disabled="deleting"
+                  :class="deleting ? 'btn-disabled' : ''"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-primary"
                   @click="confirmDeletePeer"
                   :disabled="deleting"
-                  class="inline-flex w-full justify-center rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-600 disabled:opacity-50 disabled:cursor-not-allowed sm:col-start-2"
+                  :class="deleting ? 'btn-disabled' : ''"
                 >
                   <span v-if="!deleting">Delete</span>
                   <span v-else class="flex items-center">
                     <div class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-white border-r-transparent mr-2"></div>
                     Deleting...
                   </span>
-                </button>
-                <button
-                  type="button"
-                  @click="cancelDelete"
-                  :disabled="deleting"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed sm:col-start-1 sm:mt-0"
-                >
-                  Cancel
                 </button>
               </div>
             </DialogPanel>
@@ -2201,14 +1656,6 @@
     @created="handleSimplePeerCreated"
   />
 
-  <!-- Allowed IPs Generator Modal (for Add Manually dialog) -->
-  <AllowedIpsGeneratorModal
-    :open="showAllowedIpsGenerator"
-    :initial-allowed-ips="formData.allowed_ips"
-    :tunnel-type="formData.tunnel_type"
-    @close="showAllowedIpsGenerator = false"
-    @apply="handleAllowedIpsGenerated"
-  />
 
 </template>
 
@@ -2277,6 +1724,8 @@ import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import PeerRoutingConfig from '@/components/overlay/PeerRoutingConfig.vue'
 import ConnectClientsTab from '@/components/peers/ConnectClientsTab.vue'
 import AddSimplePeerModal from '@/components/peers/AddSimplePeerModal.vue'
+import AddExtendedPeerModal from '@/components/peers/AddExtendedPeerModal.vue'
+import WireGuardPeerEditModal from '@/components/peers/WireGuardPeerEditModal.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
 import { useToast } from '@/composables/useToast'
@@ -2442,6 +1891,12 @@ const exitPointsPerPage = ref(20)
 // Modal state
 const modalOpen = ref(false)
 const modalMode = ref<'add' | 'edit'>('add')
+// Shared multi-page .dlg peer modals (same components the unified view uses).
+// Add Manually / Add from Template -> AddExtendedPeerModal; Edit -> WireGuardPeerEditModal.
+const showAddExtendedPeerModal = ref(false)
+const showWireGuardEditModal = ref(false)
+const editingConnection = ref<Peer | null>(null)
+const editingInterfaceRole = ref('')
 const selectedPeer = ref<Peer | null>(null)
 const saving = ref(false)
 const formError = ref('')
@@ -3599,65 +3054,18 @@ const hideTooltip = () => {
 
 // Modal functions
 const openAddModal = () => {
-  modalMode.value = 'add'
-  selectedPeer.value = null
-  formError.value = ''
-  generatedPrivateKey.value = ''
-
-  // Reset template state
-  selectedTemplateId.value = null
-  availableTemplates.value = []
-
-  // Reset form
-  formData.value = {
-    peer_name: '',
-    peer_type: 'other',
-    interface_id: '',
-    public_key: '',
-    wg_interface_ip: '',
-    wg_interface_ipv6: '',
-    tunnel_type: 'full',
-    peer_networks: '',
-    server_networks: '',
-    allowed_ips: '',  // For server/standard/overlay_clients split tunnel
-    endpoint: '',
-    persistent_keepalive: 0,
-    preshared_key: '',
-    user_id: '',
-    // VPN Provider specific fields
-    provider_country_code: '',
-    provider_city: '',
-    provider_private_key: '',  // Private key from VPN provider .conf file
-    overlay_autostart: true,   // Auto-start namespace on boot (for overlay_providers)
-    // VPN Exit Networks fields (for overlay_clients)
-    bypass_networks: '',
-    routing_policy: null,
-    round_robin_region: null,
-    round_robin_interval: null,
-    dns_only: false
-  }
-
-  modalOpen.value = true
-
-  // Pre-fill interface if a default is available, then trigger IP suggestion
-  if (defaultInterfaceIdForModal.value) {
-    formData.value.interface_id = defaultInterfaceIdForModal.value.toString()
-    suggestNextAvailableIPForInlineModal(defaultInterfaceIdForModal.value)
-  }
+  // Add Manually -> shared multi-page AddExtendedPeerModal (no template-first mode).
+  // The component owns its own form/keys/IP-suggestion; PeersView only opens it.
+  templateFirstMode.value = false
+  showAddExtendedPeerModal.value = true
 }
 
 // Open Add Peer modal with focus on template selection
 const openAddModalWithTemplate = async () => {
-  // Use same setup as regular add modal
-  openAddModal()
-
-  // Enable template-first mode
+  // Add from Template -> same shared AddExtendedPeerModal in template-first mode.
+  // The modal loads the template catalog itself (analogous to the unified view).
   templateFirstMode.value = true
-
-  // Load all available templates
-  await loadAllTemplates()
-
-  // User workflow: Select template → Interface auto-filled → Complete remaining fields
+  showAddExtendedPeerModal.value = true
 }
 
 // Select interface in inline "Add Manually" modal and auto-suggest IPs
@@ -3748,6 +3156,24 @@ const openSimpleAddModal = () => {
 // Handle peer created from Simple Add Modal
 const handleSimplePeerCreated = () => {
   simpleAddModalOpen.value = false
+  loadPeers()
+}
+
+// Extended (manual/template) peer created -> close shared modal + reload list
+const handleExtendedPeerCreated = () => {
+  showAddExtendedPeerModal.value = false
+  templateFirstMode.value = false
+  loadPeers()
+}
+
+// Shared WireGuard peer edit modal handlers
+const closeWireGuardEditModal = () => {
+  showWireGuardEditModal.value = false
+  editingConnection.value = null
+  editingInterfaceRole.value = ''
+}
+const handleWireGuardPeerUpdated = () => {
+  closeWireGuardEditModal()
   loadPeers()
 }
 
@@ -4059,91 +3485,14 @@ watch(() => formData.value.interface_id, (newInterfaceId) => {
   }
 })
 
-const openEditModal = async (peer: Peer) => {
-  modalMode.value = 'edit'
-  selectedPeer.value = peer
-  formError.value = ''
-  generatedPrivateKey.value = ''
-
-  // Determine client type from server_networks
-  // For overlay_clients interfaces:
-  //   - peer_bypass_networks (separate table) = server-side routing (IP rules for direct access)
-  //   - server_networks (peer field) = client-side split-tunnel AllowedIPs
-  //   - If server_networks is empty: Full tunnel (0.0.0.0/0, ::/0) - all traffic through VPN exit
-  //   - If server_networks is set: Split tunnel - only these networks through VPN exit
-  // For other interfaces: server_networks defines split tunnel networks
-  const isOverlayClient = isOverlayClientInterface(peer.interface_id)
-
-  // Split tunnel if server_networks is defined (now works for ALL interface types including overlay_clients)
-  const isSplitClient = peer.server_networks && peer.server_networks.trim().length > 0
-
-  // Extract IPv4 and IPv6 from allowed_ips ONLY
-  // Peers do NOT have wg_interface_ip - only allowed_ips
-  // allowed_ips stores as ["10.100.110.5/32", "fd42:42:42::5/128"] (array) or "10.100.110.5/32,fd42:42:42::5/128" (comma-separated string)
-  let ipv4 = ''
-  let ipv6 = ''
-
-
-  // Parse allowed_ips to extract IPv4 and IPv6
-  if (peer.allowed_ips && peer.allowed_ips.length > 0) {
-    const allowedIpsArray = Array.isArray(peer.allowed_ips)
-      ? peer.allowed_ips
-      : peer.allowed_ips.split(',').map(ip => ip.trim())
-
-
-    for (const ip of allowedIpsArray) {
-      const trimmedIp = ip.trim()
-      if (trimmedIp.includes(':') && !ipv6) {
-        ipv6 = trimmedIp
-      } else if (trimmedIp.includes('.') && !ipv4) {
-        ipv4 = trimmedIp
-      }
-    }
-  }
-
-
-  // Populate form with peer data. allowed_ips reflects the client-side
-  // [Peer] AllowedIPs from the API's computed client_allowed_ips field, so
-  // the user sees what's actually in their downloaded .conf — NOT the
-  // server-side cryptokey IPs (which are already shown in the wg_interface_ip
-  // / wg_interface_ipv6 fields above and would just duplicate). The displayed
-  // input is read-only; to change tunneled networks, the user edits Server
-  // Networks (NetworkSelector) or Excluded Networks below.
-  formData.value = {
-    peer_name: peer.peer_name || '',
-    peer_type: peer.peer_type || 'other',
-    interface_id: peer.interface_id.toString(),
-    public_key: peer.public_key,
-    wg_interface_ip: ipv4,
-    wg_interface_ipv6: ipv6,
-    tunnel_type: isSplitClient ? 'split' : 'full',
-    peer_networks: peer.peer_networks || '',
-    server_networks: peer.server_networks || '',
-    allowed_ips: peer.client_allowed_ips || '',
-    endpoint: peer.endpoint || '',
-    persistent_keepalive: peer.persistent_keepalive || 0,
-    preshared_key: '', // Not editable through UI for security
-    user_id: peer.user_id || '',
-    bypass_networks: '',
-    dns_only: peer.dns_only === true
-  }
-
-  // Load bypass networks for overlay_clients interfaces
-  if (isOverlayClient) {
-    try {
-      const bypassData = await listPeerBypassNetworks(peer.id)
-      if (bypassData && bypassData.networks && bypassData.networks.length > 0) {
-        formData.value.bypass_networks = bypassData.networks.map((n: any) => n.network).join(', ')
-      }
-    } catch (error) {
-      console.error('Failed to load bypass networks:', error)
-    }
-  }
-
-
-  modalOpen.value = true
+const openEditModal = (peer: Peer) => {
+  // Edit -> shared multi-page WireGuardPeerEditModal (same component the
+  // unified view uses). It fetches full peer/interface detail by id itself,
+  // so we only hand it the list row plus its interface role.
+  editingConnection.value = peer
+  editingInterfaceRole.value = peer.interface_role || ''
+  showWireGuardEditModal.value = true
 }
-
 const closeModal = () => {
   modalOpen.value = false
   selectedPeer.value = null

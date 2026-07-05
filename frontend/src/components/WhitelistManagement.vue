@@ -192,111 +192,105 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="cfg-scope relative transform overflow-hidden rounded-xl border border-border px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background:var(--card)">
-                <div class="absolute right-0 top-0 pr-4 pt-4">
-                  <button
-                    type="button"
-                    @click="closeEntryModal"
-                    class="rounded-md text-text-secondary hover:text-text focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
-                    style="background:transparent"
-                  >
-                    <span class="sr-only">Close</span>
-                    <XMarkIcon class="h-6 w-6" aria-hidden="true" />
+              <DialogPanel class="dlg dlg--sm">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ShieldCheckIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> CROWDSEC · WHITELIST <span class="br">]</span></span>
+                    <DialogTitle as="h3">
+                      {{ isEditMode ? 'Edit Whitelist Entry' : 'Add Whitelist Entry' }}
+                    </DialogTitle>
+                    <p class="sub">
+                      {{ isEditMode ? 'Update whitelist entry details.' : 'Whitelist an IP address or CIDR subnet to allow traffic through CrowdSec.' }}
+                    </p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeEntryModal">
+                    <XMarkIcon class="h-5 w-5" aria-hidden="true" />
                   </button>
                 </div>
 
-                <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(0,205,171,.1)">
-                    <ShieldCheckIcon class="h-6 w-6" style="color:var(--teal)" aria-hidden="true" />
-                  </div>
-                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                    <DialogTitle as="h3" class="text-xl font-semibold leading-6" style="color:var(--fg)">
-                      {{ isEditMode ? 'Edit Whitelist Entry' : 'Add Whitelist Entry' }}
-                    </DialogTitle>
-                    <div class="mt-2">
-                      <p class="text-sm" style="color:var(--fg-3)">
-                        {{ isEditMode ? 'Update whitelist entry details.' : 'Whitelist an IP address or CIDR subnet to allow traffic through CrowdSec.' }}
-                      </p>
-                    </div>
-                  </div>
-                </div>
+                <form @submit.prevent="saveEntry">
+                  <div class="dlg-body">
+                    <div class="space-y-5">
+                      <!-- Agent Selector (only for add mode) -->
+                      <div v-if="!isEditMode">
+                        <label class="flabel">Target Agent <span class="req">*</span></label>
+                        <AppListbox
+                          v-model="formData.agent_id"
+                          :options="agentOptions"
+                          placeholder="Select an agent"
+                        />
+                      </div>
 
-                <form @submit.prevent="saveEntry" class="mt-6 space-y-5">
-                  <!-- Agent Selector (only for add mode) -->
-                  <div v-if="!isEditMode">
-                    <label class="fl">Target Agent <span style="color:var(--danger-fg)">*</span></label>
-                    <AppListbox
-                      v-model="formData.agent_id"
-                      :options="agentOptions"
-                      placeholder="Select an agent"
-                    />
-                  </div>
+                      <!-- IP Address or CIDR Input -->
+                      <div>
+                        <label for="cidr" class="flabel">IP Address or CIDR Subnet <span class="req">*</span></label>
+                        <input
+                          id="cidr"
+                          v-model="formData.cidr_notation"
+                          type="text"
+                          required
+                          @input="validateCIDRInput"
+                          :disabled="isEditMode"
+                          placeholder="e.g., 192.168.1.100 or 192.168.1.0/24"
+                          :class="['inp', 'mono', validationError ? 'inp-err' : '']"
+                        />
+                        <p v-if="validationError" class="fhint fhint-err">
+                          {{ validationError }}
+                        </p>
+                        <p v-else-if="formData.cidr_notation && !validationError" class="fhint">
+                          <span class="teal">Valid {{ cidrValidationStatus === 'cidr' ? 'CIDR subnet' : 'IP address' }}</span>
+                        </p>
+                        <p class="fhint">
+                          Enter a single IP (e.g., 192.168.1.100) or CIDR subnet (e.g., 192.168.1.0/24)
+                        </p>
+                      </div>
 
-                  <!-- IP Address or CIDR Input -->
-                  <div>
-                    <label for="cidr" class="fl">IP Address or CIDR Subnet <span style="color:var(--danger-fg)">*</span></label>
-                    <div class="space-y-2">
-                      <input
-                        id="cidr"
-                        v-model="formData.cidr_notation"
-                        type="text"
-                        required
-                        @input="validateCIDRInput"
-                        :disabled="isEditMode"
-                        placeholder="e.g., 192.168.1.100 or 192.168.1.0/24"
-                        class="inp mono"
-                        :style="validationError ? 'border-color:var(--danger-fg)' : ''"
-                      />
-                      <p v-if="validationError" class="text-sm" style="color:var(--danger-fg)">
-                        {{ validationError }}
-                      </p>
-                      <p v-else-if="formData.cidr_notation && !validationError" class="text-sm" style="color:var(--teal)">
-                        Valid {{ cidrValidationStatus === 'cidr' ? 'CIDR subnet' : 'IP address' }}
-                      </p>
-                      <p class="text-xs" style="color:var(--fg-4)">
-                        Enter a single IP (e.g., 192.168.1.100) or CIDR subnet (e.g., 192.168.1.0/24)
-                      </p>
+                      <!-- Reason Textarea -->
+                      <div>
+                        <label for="reason" class="flabel">Reason <span class="opt">(Optional)</span></label>
+                        <textarea
+                          id="reason"
+                          v-model="formData.reason"
+                          rows="3"
+                          placeholder="e.g., Trusted internal network, office IP range..."
+                          class="inp"
+                        ></textarea>
+                      </div>
                     </div>
                   </div>
 
-                  <!-- Reason Textarea -->
-                  <div>
-                    <label for="reason" class="fl">Reason <span class="opt">(Optional)</span></label>
-                    <textarea
-                      id="reason"
-                      v-model="formData.reason"
-                      rows="3"
-                      placeholder="e.g., Trusted internal network, office IP range..."
-                      class="inp"
-                    ></textarea>
-                  </div>
-
-                  <!-- Action Buttons -->
-                  <div class="btnrow">
-                    <button
-                      type="button"
-                      @click="closeEntryModal"
-                      class="btn btn-ghost btn-sm"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      :disabled="saving"
-                      class="btn btn-primary btn-sm"
-                    >
-                      <span v-if="!saving" class="flex items-center">
-                        <ShieldCheckIcon class="h-5 w-5 mr-2" />
-                        {{ isEditMode ? 'Update Entry' : 'Add Entry' }}
-                      </span>
-                      <span v-else class="flex items-center">
-                        <svg class="animate-spin h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                        {{ isEditMode ? 'Updating...' : 'Adding...' }}
-                      </span>
-                    </button>
+                  <!-- ================= FOOTER ================= -->
+                  <div class="dlg-foot dlg-foot--end">
+                    <div class="foot-btns">
+                      <button
+                        type="button"
+                        @click="closeEntryModal"
+                        class="btn btn-ghost"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        :disabled="saving"
+                        :class="['btn', 'btn-primary', saving ? 'btn-disabled' : '']"
+                      >
+                        <span v-if="!saving" class="flex items-center">
+                          <ShieldCheckIcon class="h-5 w-5 mr-2" />
+                          {{ isEditMode ? 'Update Entry' : 'Add Entry' }}
+                        </span>
+                        <span v-else class="flex items-center">
+                          <svg class="animate-spin h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                          </svg>
+                          {{ isEditMode ? 'Updating...' : 'Adding...' }}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </form>
               </DialogPanel>
@@ -324,41 +318,48 @@
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild>
-              <DialogPanel class="cfg-scope relative transform overflow-hidden rounded-xl border border-border px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background:var(--card)">
-                <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(238,66,61,.12)">
-                    <ExclamationTriangleIcon class="h-6 w-6" style="color:var(--danger-fg)" />
-                  </div>
-                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                    <DialogTitle as="h3" class="text-xl font-semibold leading-6" style="color:var(--fg)">
+              <DialogPanel class="dlg dlg--sm">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ExclamationTriangleIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> CROWDSEC · WHITELIST <span class="br">]</span></span>
+                    <DialogTitle as="h3">
                       Delete Whitelist Entry
                     </DialogTitle>
-                    <div class="mt-2">
-                      <p class="text-sm" style="color:var(--fg-3)">
-                        Are you sure you want to delete the whitelist entry for
-                        <span class="font-semibold" style="color:var(--fg)">{{ entryToDelete?.cidr_notation }}</span>
-                        on agent
-                        <span class="font-semibold" style="color:var(--fg)">{{ entryToDelete?.agent_id }}</span>?
-                        This action cannot be undone.
-                      </p>
-                    </div>
+                    <p class="sub">
+                      Are you sure you want to delete the whitelist entry for
+                      <span class="font-semibold" style="color:var(--fg)">{{ entryToDelete?.cidr_notation }}</span>
+                      on agent
+                      <span class="font-semibold" style="color:var(--fg)">{{ entryToDelete?.agent_id }}</span>?
+                      This action cannot be undone.
+                    </p>
                   </div>
+                  <button type="button" class="x" aria-label="Close" @click="showDeleteModal = false">
+                    <XMarkIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
                 </div>
-                <div class="btnrow">
-                  <button
-                    @click="showDeleteModal = false; entryToDelete = null"
-                    :disabled="deleting"
-                    class="btn btn-ghost btn-sm"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    @click="confirmDelete"
-                    :disabled="deleting"
-                    class="btn btn-danger btn-sm"
-                  >
-                    {{ deleting ? 'Deleting...' : 'Delete' }}
-                  </button>
+
+                <!-- ================= FOOTER ================= -->
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button
+                      @click="showDeleteModal = false; entryToDelete = null"
+                      :disabled="deleting"
+                      class="btn btn-ghost"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      @click="confirmDelete"
+                      :disabled="deleting"
+                      class="btn btn-danger"
+                    >
+                      {{ deleting ? 'Deleting...' : 'Delete' }}
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>

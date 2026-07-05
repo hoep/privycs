@@ -24,43 +24,34 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="set-scope relative transform overflow-hidden rounded-xl bg-surface shadow-xl transition-all w-full max-w-3xl">
+            <DialogPanel class="dlg dlg--lg">
               <!-- Header -->
-              <div class="px-6 py-4 border-b border-border flex items-center justify-between">
-                <div class="flex items-center space-x-3">
-                  <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <LinkIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                  </div>
-                  <div>
-                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                      Exit Pool Configuration
-                    </DialogTitle>
-                    <p class="text-sm text-text-secondary">
-                      {{ interfaceData?.interface_name || 'Loading...' }}
-                    </p>
-                  </div>
+              <div class="dlg-head">
+                <span class="gi">
+                  <LinkIcon aria-hidden="true" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> EXIT POOL <span class="br">]</span></span>
+                  <DialogTitle as="h2">Exit Pool Configuration</DialogTitle>
+                  <p class="sub">{{ interfaceData?.interface_name || 'Loading...' }}</p>
                 </div>
-                <button
-                  type="button"
-                  class="rounded-md text-text-tertiary hover:text-text-secondary transition-colors"
-                  @click="$emit('close')"
-                >
-                  <XMarkIcon class="h-6 w-6" />
+                <button type="button" class="x" aria-label="Close" @click="$emit('close')">
+                  <XMarkIcon aria-hidden="true" />
                 </button>
               </div>
 
               <!-- Content -->
-              <div class="p-6 max-h-[70vh] overflow-y-auto space-y-6">
+              <div class="dlg-body">
                 <!-- Loading State -->
                 <div v-if="loading" class="flex items-center justify-center py-12">
-                  <div class="animate-spin h-8 w-8 border-4 border-primary-500 border-t-transparent rounded-full"></div>
+                  <div class="inline-block h-8 w-8 animate-spin rounded-full border-2 border-solid border-[var(--teal)] border-r-transparent"></div>
                 </div>
 
                 <!-- Error State -->
                 <div v-else-if="error" class="text-center py-8">
-                  <ExclamationTriangleIcon class="h-12 w-12 text-error-500 mx-auto mb-4" />
-                  <p class="text-error-600 dark:text-error-400">{{ error }}</p>
-                  <button @click="loadInterface" class="mt-4 text-primary-600 hover:underline">
+                  <ExclamationTriangleIcon class="h-12 w-12 mx-auto mb-4" style="color:var(--warn-fg)" />
+                  <p style="color:var(--warn-fg)">{{ error }}</p>
+                  <button @click="loadInterface" class="mt-4 text-sm font-medium hover:underline" style="color:var(--teal)">
                     Try Again
                   </button>
                 </div>
@@ -68,55 +59,59 @@
                 <!-- Content -->
                 <template v-else-if="interfaceData">
                   <!-- Primary Provider Section -->
-                  <div class="bg-surface-secondary rounded-xl border border-border">
-                    <div class="px-5 py-4 border-b border-border">
-                      <div class="flex items-center space-x-3">
-                        <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                          <GlobeAltIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                        </div>
-                        <div>
-                          <h3 class="text-base font-semibold text-text">Primary Provider</h3>
-                          <p class="text-sm text-text-secondary">
-                            All exits from this provider are automatically available
-                          </p>
-                        </div>
+                  <div class="rounded-[13px] border overflow-hidden" style="border-color:var(--line-2);background:var(--surface-2)">
+                    <div class="px-5 py-4 flex items-center gap-3" style="border-bottom:1px solid var(--line)">
+                      <span
+                        class="inline-flex items-center justify-center rounded-[10px] flex-none"
+                        style="width:38px;height:38px;background:rgba(0,205,171,.1);border:1px solid var(--line-teal);color:var(--teal)"
+                      >
+                        <GlobeAltIcon class="h-5 w-5" />
+                      </span>
+                      <div>
+                        <h3 class="text-sm font-semibold" style="color:var(--fg)">Primary Provider</h3>
+                        <p class="text-sm" style="color:var(--fg-2)">
+                          All exits from this provider are automatically available
+                        </p>
                       </div>
                     </div>
 
                     <div class="p-5">
                       <!-- Loading state -->
                       <div v-if="primaryProviderLoading" class="flex items-center justify-center py-4">
-                        <div class="animate-spin h-6 w-6 border-2 border-primary-500 border-t-transparent rounded-full"></div>
+                        <div class="inline-block h-6 w-6 animate-spin rounded-full border-2 border-solid border-[var(--teal)] border-r-transparent"></div>
                       </div>
 
                       <!-- No provider linked -->
                       <div v-else-if="!interfaceData.overlay_provider_interface_id" class="text-center py-4">
-                        <GlobeAltIcon class="h-10 w-10 text-text-tertiary mx-auto mb-2" />
-                        <p class="text-sm text-text-secondary">No primary provider configured</p>
-                        <p class="text-xs text-text-tertiary mt-1">
+                        <GlobeAltIcon class="h-10 w-10 mx-auto mb-2" style="color:var(--fg-4)" />
+                        <p class="text-sm" style="color:var(--fg-2)">No primary provider configured</p>
+                        <p class="text-xs mt-1" style="color:var(--fg-4)">
                           Link this client interface to a provider interface to access exits
                         </p>
                       </div>
 
                       <!-- Provider info -->
                       <div v-else-if="primaryProvider" class="space-y-4">
-                        <div class="flex items-center justify-between">
-                          <div class="flex items-center space-x-4">
-                            <div class="w-12 h-12 bg-primary-600 rounded-lg flex items-center justify-center">
-                              <GlobeAltIcon class="w-7 h-7 text-white" />
+                        <div class="flex items-center justify-between gap-4">
+                          <div class="flex items-center gap-4 min-w-0">
+                            <div
+                              class="w-12 h-12 rounded-[10px] flex items-center justify-center flex-none"
+                              style="background:var(--teal)"
+                            >
+                              <GlobeAltIcon class="w-7 h-7" style="color:#04231d" />
                             </div>
-                            <div>
-                              <div class="font-medium text-text text-lg">{{ primaryProvider.interface_name }}</div>
-                              <div class="flex items-center space-x-3 text-sm text-text-secondary">
+                            <div class="min-w-0">
+                              <div class="font-semibold text-base truncate" style="color:var(--fg)">{{ primaryProvider.interface_name }}</div>
+                              <div class="flex items-center gap-3 text-sm" style="color:var(--fg-2)">
                                 <span>{{ primaryProvider.agent_id }}</span>
-                                <span class="text-text-tertiary">|</span>
+                                <span style="color:var(--fg-4)">|</span>
                                 <span>{{ getProviderType() }}</span>
                               </div>
                             </div>
                           </div>
                           <button
                             @click="navigateToProvider"
-                            class="btn btn-ghost btn-sm"
+                            class="btn btn-ghost flex-none"
                           >
                             <ArrowTopRightOnSquareIcon class="h-4 w-4" />
                             View Provider
@@ -124,25 +119,25 @@
                         </div>
 
                         <!-- Provider stats -->
-                        <div class="grid grid-cols-3 gap-4 pt-4 border-t border-border">
+                        <div class="f3 pt-4" style="border-top:1px solid var(--line)">
                           <div class="text-center">
-                            <div class="text-2xl font-bold text-text">{{ getTotalExits() }}</div>
-                            <div class="text-xs text-text-secondary">Total Exits</div>
+                            <div class="text-xl font-bold" style="color:var(--fg)">{{ getTotalExits() }}</div>
+                            <div class="text-xs" style="color:var(--fg-2)">Total Exits</div>
                           </div>
                           <div class="text-center">
-                            <div class="text-2xl font-bold text-success-600">{{ getConnectedExits() }}</div>
-                            <div class="text-xs text-text-secondary">Connected</div>
+                            <div class="text-xl font-bold" style="color:var(--ok-fg)">{{ getConnectedExits() }}</div>
+                            <div class="text-xs" style="color:var(--fg-2)">Connected</div>
                           </div>
                           <div class="text-center">
-                            <div class="text-2xl font-bold text-text-tertiary">{{ getTotalExits() - getConnectedExits() }}</div>
-                            <div class="text-xs text-text-secondary">Offline</div>
+                            <div class="text-xl font-bold" style="color:var(--fg-4)">{{ getTotalExits() - getConnectedExits() }}</div>
+                            <div class="text-xs" style="color:var(--fg-2)">Offline</div>
                           </div>
                         </div>
 
                         <!-- Routing policy -->
-                        <div v-if="interfaceData.overlay_routing_policy" class="pt-4 border-t border-border">
+                        <div v-if="interfaceData.overlay_routing_policy" class="pt-4" style="border-top:1px solid var(--line)">
                           <div class="flex items-center justify-between">
-                            <span class="text-sm text-text-secondary">Routing Policy</span>
+                            <span class="text-sm" style="color:var(--fg-2)">Routing Policy</span>
                             <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-info-50 text-info-700 dark:bg-info-900/20 dark:text-info-400">
                               {{ interfaceData.overlay_routing_policy }}
                             </span>
@@ -153,12 +148,12 @@
                   </div>
 
                   <!-- Cross-Protocol Additional Exits Section -->
-                  <div class="space-y-3">
-                    <div class="flex items-center space-x-2 px-1">
-                      <h3 class="text-sm font-medium text-text-secondary">Additional Cross-Protocol Exits</h3>
-                      <div class="flex-1 h-px bg-border"></div>
+                  <div class="space-y-3" style="margin-top:22px">
+                    <div class="flex items-center gap-2">
+                      <h3 class="text-sm font-medium" style="color:var(--fg-2)">Additional Cross-Protocol Exits</h3>
+                      <div class="flex-1 h-px" style="background:var(--line)"></div>
                     </div>
-                    <p class="text-xs text-text-tertiary px-1">
+                    <p class="text-xs" style="color:var(--fg-4)">
                       Assign exits from other providers or protocols to extend your exit pool beyond the primary provider.
                     </p>
 
@@ -175,12 +170,8 @@
               </div>
 
               <!-- Footer -->
-              <div class="px-6 py-4 border-t border-border flex justify-end">
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm"
-                  @click="$emit('close')"
-                >
+              <div class="dlg-foot dlg-foot--end">
+                <button type="button" class="btn btn-ghost" @click="$emit('close')">
                   Close
                 </button>
               </div>

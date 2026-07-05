@@ -24,31 +24,24 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="set-scope relative transform overflow-hidden text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-4xl" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
+            <DialogPanel class="dlg dlg--lg">
               <!-- Header -->
-              <div class="px-6 py-5 border-b border-border">
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center space-x-4">
-                    <div :class="[
-                      'flex h-12 w-12 items-center justify-center rounded-full',
-                      severityBgClass
-                    ]">
-                      <component :is="severityIcon" class="h-6 w-6" :class="severityIconClass" />
-                    </div>
-                    <div>
-                      <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                        Security Alert Details
-                      </DialogTitle>
-                      <p class="text-sm text-text-secondary mt-0.5">
-                        {{ alert.signature }}
-                      </p>
-                    </div>
-                  </div>
+              <div class="dlg-head">
+                <span class="gi">
+                  <component :is="severityIcon" class="h-5 w-5" />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> SECURITY · SURICATA ALERT <span class="br">]</span></span>
+                  <DialogTitle as="h2">Security Alert Details</DialogTitle>
+                  <p class="sub">{{ alert.signature }}</p>
                 </div>
+                <button type="button" class="x" aria-label="Close" @click="$emit('close')">
+                  <XMarkIcon class="h-5 w-5" />
+                </button>
               </div>
 
               <!-- Content -->
-              <div class="px-6 py-5 max-h-[calc(100vh-16rem)] overflow-y-auto">
+              <div class="dlg-body">
                 <div class="space-y-6">
                   <!-- Alert Information -->
                   <div>
@@ -226,33 +219,29 @@
               </div>
 
               <!-- Footer Actions -->
-              <div class="px-6 py-4 border-t border-border">
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center space-x-3">
-                    <button
-                      v-if="!isIpBanned"
-                      @click="banIP"
-                      :disabled="isBanning"
-                      class="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg transition-colors bg-error-600 hover:bg-error-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <ShieldExclamationIcon class="h-4 w-4 mr-2" />
-                      {{ isBanning ? 'Banning...' : 'Ban Source IP' }}
-                    </button>
-                    <button
-                      @click="copyAlertJSON"
-                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-text bg-surface border border-border hover:bg-surface-tertiary rounded-lg transition-colors"
-                    >
-                      <ClipboardDocumentIcon class="h-4 w-4 mr-2" />
-                      Copy JSON
-                    </button>
-                  </div>
-                  <button
-                    @click="$emit('close')"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-text bg-surface border border-border hover:bg-surface-tertiary rounded-lg transition-colors"
-                  >
-                    Close
-                  </button>
-                </div>
+              <div class="dlg-foot dlg-foot--end">
+                <button
+                  @click="$emit('close')"
+                  class="btn btn-ghost"
+                >
+                  Close
+                </button>
+                <button
+                  @click="copyAlertJSON"
+                  class="btn btn-ghost"
+                >
+                  <ClipboardDocumentIcon class="h-4 w-4 mr-2" />
+                  Copy JSON
+                </button>
+                <button
+                  v-if="!isIpBanned"
+                  @click="banIP"
+                  :disabled="isBanning"
+                  class="btn btn-primary"
+                >
+                  <ShieldExclamationIcon class="h-4 w-4 mr-2" />
+                  {{ isBanning ? 'Banning...' : 'Ban Source IP' }}
+                </button>
               </div>
             </DialogPanel>
           </TransitionChild>
@@ -276,7 +265,8 @@ import {
   ShieldExclamationIcon,
   ExclamationCircleIcon,
   ExclamationTriangleIcon,
-  InformationCircleIcon
+  InformationCircleIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import { formatCategory as formatCategoryHelper } from '@/services/suricataApi'
 import { useToast } from '@/composables/useToast'
@@ -295,6 +285,7 @@ export default {
     ExclamationCircleIcon,
     ExclamationTriangleIcon,
     InformationCircleIcon,
+    XMarkIcon,
     ThreatCategoryBadge
   },
   props: {

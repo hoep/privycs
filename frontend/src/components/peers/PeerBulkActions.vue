@@ -137,59 +137,69 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel
-                class="set-scope relative w-full sm:max-w-lg rounded-2xl bg-surface border border-border shadow-2xl text-left transition-all sm:my-8 p-6"
-              >
-                <div class="kick danger" style="margin-bottom:10px">[ DELETE PEERS ]</div>
-                <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-error-100 dark:bg-error-900/20 sm:mx-0">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
-                  </div>
-                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                    <DialogTitle as="h3" class="text-[17px] font-semibold text-text">
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ExclamationTriangleIcon class="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> DELETE PEERS <span class="br">]</span></span>
+                    <DialogTitle as="h2">
                       Delete {{ selectedPeers.length }} peer{{ selectedPeers.length !== 1 ? 's' : '' }}
                     </DialogTitle>
-                    <div class="mt-2">
-                      <p class="txt text-text-secondary">
-                        Are you sure you want to delete these {{ selectedPeers.length }} peer{{ selectedPeers.length !== 1 ? 's' : '' }}? This action cannot be undone.
-                      </p>
-                      <!-- Progress Indicator -->
-                      <div v-if="processing" class="mt-4 space-y-2">
-                        <div class="flex items-center justify-between txt-xs">
-                          <span class="text-text-secondary">Processing...</span>
-                          <span class="font-medium text-text">
-                            {{ bulkProgress.processed }} / {{ bulkProgress.total }}
-                          </span>
-                        </div>
-                        <div class="w-full bg-surface-secondary rounded-full h-2">
-                          <div
-                            class="h-2 rounded-full transition-all duration-300"
-                            style="background:var(--teal)"
-                            :style="{ width: `${(bulkProgress.processed / bulkProgress.total) * 100}%` }"
-                          ></div>
-                        </div>
-                      </div>
+                    <p class="sub">This action cannot be undone.</p>
+                  </div>
+                  <button
+                    type="button"
+                    class="x"
+                    aria-label="Close"
+                    @click="showDeleteConfirmation = false"
+                  >
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
+                </div>
+
+                <div class="dlg-body">
+                  <p style="font-size:14px;color:var(--fg-2);line-height:1.5;margin:0">
+                    Are you sure you want to delete these {{ selectedPeers.length }} peer{{ selectedPeers.length !== 1 ? 's' : '' }}? This action cannot be undone.
+                  </p>
+                  <!-- Progress Indicator -->
+                  <div v-if="processing" class="mt-4 space-y-2">
+                    <div class="flex items-center justify-between txt-xs">
+                      <span class="text-text-secondary">Processing...</span>
+                      <span class="font-medium text-text">
+                        {{ bulkProgress.processed }} / {{ bulkProgress.total }}
+                      </span>
+                    </div>
+                    <div class="w-full bg-surface-secondary rounded-full h-2">
+                      <div
+                        class="h-2 rounded-full transition-all duration-300"
+                        style="background:var(--teal)"
+                        :style="{ width: `${(bulkProgress.processed / bulkProgress.total) * 100}%` }"
+                      ></div>
                     </div>
                   </div>
                 </div>
-                <div class="btnbar" style="margin-top:22px">
-                  <button
-                    @click="showDeleteConfirmation = false"
-                    type="button"
-                    class="btn btn-ghost btn-sm"
-                    :disabled="processing"
-                  >
-                    Cancel
-                  </button>
-                  <span class="sp"></span>
-                  <button
-                    @click="executeBulkDelete"
-                    type="button"
-                    class="btn btn-danger btn-sm"
-                    :disabled="processing"
-                  >
-                    {{ processing ? 'Deleting...' : 'Delete' }}
-                  </button>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button
+                      @click="showDeleteConfirmation = false"
+                      type="button"
+                      class="btn btn-ghost"
+                      :disabled="processing"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      @click="executeBulkDelete"
+                      type="button"
+                      class="btn btn-primary"
+                      :disabled="processing"
+                    >
+                      {{ processing ? 'Deleting...' : 'Delete' }}
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -224,73 +234,82 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel
-                class="set-scope relative w-full sm:max-w-md rounded-2xl bg-surface border border-border shadow-2xl text-left transition-all sm:my-8 p-6"
-              >
-                <div>
-                  <div class="kick" style="margin-bottom:10px">[ KEEP-ALIVE ]</div>
-                  <div class="mx-auto flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl" style="background:rgba(0,205,171,.1);color:var(--teal)">
-                    <ClockIcon class="h-6 w-6" aria-hidden="true" />
-                  </div>
-                  <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="h3" class="text-[17px] font-semibold text-text">
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ClockIcon class="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> KEEP-ALIVE <span class="br">]</span></span>
+                    <DialogTitle as="h2">
                       Update Persistent Keep-Alive
                     </DialogTitle>
-                    <div class="mt-2">
-                      <p class="txt text-text-secondary">
-                        Set the persistent keep-alive interval for {{ selectedPeers.length }} selected peer{{ selectedPeers.length !== 1 ? 's' : '' }}.
-                      </p>
-                    </div>
-                    <div class="mt-4 text-left">
-                      <label for="keepalive-value" class="fl">
-                        Keep-Alive Interval (seconds)
-                      </label>
-                      <NumberInput
-                        v-model="keepAliveValue"
-                        :min="0"
-                        :max="65535"
-                        placeholder="25"
-                      />
-                      <p class="fh">
-                        Set to 0 to disable. Recommended: 25 seconds for NAT traversal.
-                      </p>
-                    </div>
+                    <p class="sub">
+                      Set the persistent keep-alive interval for {{ selectedPeers.length }} selected peer{{ selectedPeers.length !== 1 ? 's' : '' }}.
+                    </p>
                   </div>
-                </div>
-                <!-- Progress Indicator -->
-                <div v-if="processing" class="mt-4 space-y-2">
-                  <div class="flex items-center justify-between txt-xs">
-                    <span class="text-text-secondary">Updating peers...</span>
-                    <span class="font-medium text-text">
-                      {{ bulkProgress.processed }} / {{ bulkProgress.total }}
-                    </span>
-                  </div>
-                  <div class="w-full bg-surface-secondary rounded-full h-2">
-                    <div
-                      class="h-2 rounded-full transition-all duration-300"
-                      style="background:var(--teal)"
-                      :style="{ width: `${(bulkProgress.processed / bulkProgress.total) * 100}%` }"
-                    ></div>
-                  </div>
-                </div>
-                <div class="btnbar" style="margin-top:22px">
                   <button
+                    type="button"
+                    class="x"
+                    aria-label="Close"
                     @click="showKeepAliveModal = false"
-                    type="button"
-                    class="btn btn-ghost btn-sm"
-                    :disabled="processing"
                   >
-                    Cancel
+                    <XMarkIcon class="h-5 w-5" />
                   </button>
-                  <span class="sp"></span>
-                  <button
-                    @click="executeKeepAliveUpdate"
-                    type="button"
-                    class="btn btn-primary btn-sm"
-                    :disabled="processing"
-                  >
-                    {{ processing ? 'Updating...' : 'Update' }}
-                  </button>
+                </div>
+
+                <div class="dlg-body">
+                  <div>
+                    <label for="keepalive-value" class="flabel">
+                      Keep-Alive Interval (seconds)
+                    </label>
+                    <NumberInput
+                      v-model="keepAliveValue"
+                      :min="0"
+                      :max="65535"
+                      placeholder="25"
+                    />
+                    <p class="fhint">
+                      Set to 0 to disable. Recommended: 25 seconds for NAT traversal.
+                    </p>
+                  </div>
+                  <!-- Progress Indicator -->
+                  <div v-if="processing" class="mt-4 space-y-2">
+                    <div class="flex items-center justify-between txt-xs">
+                      <span class="text-text-secondary">Updating peers...</span>
+                      <span class="font-medium text-text">
+                        {{ bulkProgress.processed }} / {{ bulkProgress.total }}
+                      </span>
+                    </div>
+                    <div class="w-full bg-surface-secondary rounded-full h-2">
+                      <div
+                        class="h-2 rounded-full transition-all duration-300"
+                        style="background:var(--teal)"
+                        :style="{ width: `${(bulkProgress.processed / bulkProgress.total) * 100}%` }"
+                      ></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button
+                      @click="showKeepAliveModal = false"
+                      type="button"
+                      class="btn btn-ghost"
+                      :disabled="processing"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      @click="executeKeepAliveUpdate"
+                      type="button"
+                      class="btn btn-primary"
+                      :disabled="processing"
+                    >
+                      {{ processing ? 'Updating...' : 'Update' }}
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>

@@ -164,7 +164,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-border/75 dark:bg-surface-secondary/75 transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -178,17 +178,28 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform rounded-lg bg-surface text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
-                <div class="px-6 py-4 border-b border-border">
-                  <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                    Assign Exit to Provider Interface
-                  </DialogTitle>
-                  <p class="mt-1 text-sm text-text-secondary">
-                    Select exits to assign to this provider interface. Supports cross-protocol assignment.
-                  </p>
+              <DialogPanel class="dlg dlg--md">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <GlobeAltIcon class="h-5 w-5" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> ASSIGN EXITS <span class="br">]</span></span>
+                    <DialogTitle as="h2">
+                      Assign Exit to Provider Interface
+                    </DialogTitle>
+                    <p class="sub">
+                      Select exits to assign to this provider interface. Supports cross-protocol assignment.
+                    </p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showAssignModal = false">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
                 </div>
 
-                <div class="px-6 py-4 max-h-[60vh] overflow-y-auto">
+                <!-- ================= BODY ================= -->
+                <div class="dlg-body">
                   <!-- Filter -->
                   <div class="flex items-center space-x-4 mb-4">
                     <div class="flex-1">
@@ -196,15 +207,15 @@
                         v-model="exitFilter"
                         type="text"
                         placeholder="Search exits..."
-                        class="w-full rounded-md border-border bg-background text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
+                        class="inp"
                       />
                     </div>
 
                     <!-- VPN Type Filter Dropdown -->
                     <Menu as="div" class="relative inline-block">
-                      <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                        {{ vpnTypeFilterLabel }}
-                        <ChevronDownIcon class="-mr-1 h-5 w-5 text-text-tertiary" aria-hidden="true" />
+                      <MenuButton class="sel selbtn">
+                        <span class="truncate">{{ vpnTypeFilterLabel }}</span>
+                        <ChevronDownIcon class="selchev" aria-hidden="true" />
                       </MenuButton>
                       <transition
                         enter-active-class="transition ease-out duration-100"
@@ -214,53 +225,56 @@
                         leave-from-class="transform scale-100"
                         leave-to-class="transform opacity-0 scale-95"
                       >
-                        <MenuItems class="absolute right-0 z-10 mt-2 w-44 origin-top-right rounded-md bg-surface border border-border shadow-lg">
-                          <div class="py-1">
-                            <MenuItem v-slot="{ active }">
-                              <button
-                                @click="vpnTypeFilter = 'all'"
-                                :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
-                              >
-                                <Squares2X2Icon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 h-5 w-5']" aria-hidden="true" />
+                        <MenuItems class="seldrop" style="right:0;left:auto;width:11rem">
+                          <MenuItem v-slot="{ active }">
+                            <button
+                              type="button"
+                              @click="vpnTypeFilter = 'all'"
+                              :class="['selopt', active ? 'selopt-active' : '', vpnTypeFilter === 'all' ? 'selopt-sel' : '']"
+                            >
+                              <span class="flex items-center gap-2">
+                                <Squares2X2Icon class="h-4 w-4" aria-hidden="true" />
                                 All Types
-                              </button>
-                            </MenuItem>
-                            <MenuItem v-slot="{ active }">
-                              <button
-                                @click="vpnTypeFilter = 'wireguard'"
-                                :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
-                              >
-                                <ShieldCheckIcon :class="[active ? 'text-text' : 'text-primary-500', 'mr-3 h-5 w-5']" aria-hidden="true" />
+                              </span>
+                            </button>
+                          </MenuItem>
+                          <MenuItem v-slot="{ active }">
+                            <button
+                              type="button"
+                              @click="vpnTypeFilter = 'wireguard'"
+                              :class="['selopt', active ? 'selopt-active' : '', vpnTypeFilter === 'wireguard' ? 'selopt-sel' : '']"
+                            >
+                              <span class="flex items-center gap-2">
+                                <ShieldCheckIcon class="h-4 w-4" aria-hidden="true" />
                                 WireGuard
-                              </button>
-                            </MenuItem>
-                            <MenuItem v-slot="{ active }">
-                              <button
-                                @click="vpnTypeFilter = 'openvpn'"
-                                :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
-                              >
-                                <GlobeAltIcon :class="[active ? 'text-text' : 'text-success-500', 'mr-3 h-5 w-5']" aria-hidden="true" />
+                              </span>
+                            </button>
+                          </MenuItem>
+                          <MenuItem v-slot="{ active }">
+                            <button
+                              type="button"
+                              @click="vpnTypeFilter = 'openvpn'"
+                              :class="['selopt', active ? 'selopt-active' : '', vpnTypeFilter === 'openvpn' ? 'selopt-sel' : '']"
+                            >
+                              <span class="flex items-center gap-2">
+                                <GlobeAltIcon class="h-4 w-4" aria-hidden="true" />
                                 OpenVPN
-                              </button>
-                            </MenuItem>
-                          </div>
+                              </span>
+                            </button>
+                          </MenuItem>
                         </MenuItems>
                       </transition>
                     </Menu>
                   </div>
 
                   <!-- Available Exits List -->
-                  <div class="space-y-2">
+                  <div class="opt-col">
                     <div
                       v-for="exit in filteredAvailableExits"
                       :key="`${exit.exit_vpn_type}-${exit.exit_id}`"
                       @click="toggleExitSelection(exit)"
-                      :class="[
-                        'p-3 rounded-lg border cursor-pointer transition-all',
-                        isExitSelected(exit)
-                          ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                          : 'border-border hover:border-[var(--line-teal)] hover:bg-surface-secondary'
-                      ]"
+                      :class="['ocard', isExitSelected(exit) ? 'sel' : '']"
+                      style="padding-left:16px"
                     >
                       <div class="flex items-center justify-between">
                         <div class="flex items-center space-x-3">
@@ -288,12 +302,12 @@
                             />
                           </div>
                           <div>
-                            <span class="font-medium text-text">{{ exit.exit_name }}</span>
-                            <div class="flex items-center space-x-2 text-xs text-text-secondary mt-0.5">
+                            <h4>{{ exit.exit_name }}</h4>
+                            <p class="flex items-center space-x-2 mt-0.5">
                               <span>{{ exit.exit_vpn_type === 'wireguard' ? 'WireGuard' : 'OpenVPN' }}</span>
                               <span v-if="exit.country_code">{{ exit.country_code }}</span>
                               <span v-if="exit.latency_ms">{{ exit.latency_ms }}ms</span>
-                            </div>
+                            </p>
                           </div>
                         </div>
                         <span
@@ -308,26 +322,30 @@
                     </div>
 
                     <div v-if="filteredAvailableExits.length === 0" class="text-center py-8">
-                      <p class="text-sm text-text-secondary">No available exits found</p>
+                      <p class="fhint">No available exits found</p>
                     </div>
                   </div>
                 </div>
 
-                <div class="px-6 py-4 border-t border-border flex justify-between">
-                  <span class="text-sm text-text-secondary">
+                <!-- ================= FOOTER ================= -->
+                <div class="dlg-foot dlg-foot--end">
+                  <span class="foot-hint">
                     {{ selectedExits.length }} exit{{ selectedExits.length !== 1 ? 's' : '' }} selected
                   </span>
-                  <div class="flex space-x-3">
+                  <div class="foot-btns">
                     <button
+                      type="button"
+                      class="btn btn-ghost"
                       @click="showAssignModal = false"
-                      class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary"
                     >
                       Cancel
                     </button>
                     <button
-                      @click="assignSelectedExits"
+                      type="button"
+                      class="btn btn-primary"
                       :disabled="selectedExits.length === 0 || assigning"
-                      class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                      :class="selectedExits.length === 0 || assigning ? 'btn-disabled' : ''"
+                      @click="assignSelectedExits"
                     >
                       {{ assigning ? 'Assigning...' : 'Assign Selected' }}
                     </button>
@@ -377,7 +395,8 @@ import {
   ServerIcon,
   ClockIcon,
   ChevronDownIcon,
-  Squares2X2Icon
+  Squares2X2Icon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import {
   getExitAssignments,
