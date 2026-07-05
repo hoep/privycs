@@ -215,14 +215,19 @@ publish-github-release: ## Download latest GitHub release assets from privycs + 
 		echo "Published $$(ls /tmp/gh-release-download | wc -l) hoep/privycs assets to /var/www/privycs/downloads/"; \
 	fi; \
 	rm -rf /tmp/gh-release-download; \
-	echo "Downloading desktop app assets from hoep/privycs-vpn..."; \
+	$(MAKE) -C "$(CURDIR)" --no-print-directory publish-vpn-client-downloads; \
+	cd "$(CURDIR)"; \
+	$(MAKE) --no-print-directory clean-downloads-prune; \
+	sudo chown -R www-data:www-data /var/www/privycs/downloads/ 2>/dev/null || true
+
+publish-vpn-client-downloads: ## Download-only: mirror latest hoep/privycs-vpn desktop assets + install-linux-client.sh to /var/www/privycs/downloads (NO build)
+	@echo "Downloading desktop app assets from hoep/privycs-vpn (download-only, no build)..."; \
 	VPN_TAG=$$(gh release list --repo hoep/privycs-vpn --limit 1 | awk '{print $$3}'); \
 	if [ -z "$$VPN_TAG" ]; then \
 		echo "No release found in hoep/privycs-vpn, skipping desktop app publish"; \
 	else \
 		echo "Desktop app release: $$VPN_TAG"; \
-		rm -rf /tmp/gh-release-download-vpn; \
-		mkdir -p /tmp/gh-release-download-vpn; \
+		rm -rf /tmp/gh-release-download-vpn; mkdir -p /tmp/gh-release-download-vpn; \
 		cd /tmp/gh-release-download-vpn && \
 			gh release download "$$VPN_TAG" --repo hoep/privycs-vpn \
 				--pattern 'privycs-vpn-linux-amd64-*' \
@@ -236,18 +241,25 @@ publish-github-release: ## Download latest GitHub release assets from privycs + 
 			if [ "$$stable" != "$$b" ]; then cp -f "$$f" "/tmp/gh-release-download-vpn/$$stable"; fi; \
 		done; \
 		if [ -d /var/www/privycs/downloads ]; then \
-			sudo rm -f /var/www/privycs/downloads/privycs-vpn-linux-* 2>/dev/null; \
-			sudo rm -f /var/www/privycs/downloads/privycs-vpn-darwin-* 2>/dev/null; \
-			sudo rm -f /var/www/privycs/downloads/privycs-vpn-windows-* 2>/dev/null; \
+			sudo rm -f /var/www/privycs/downloads/privycs-vpn-linux-* /var/www/privycs/downloads/privycs-vpn-darwin-* /var/www/privycs/downloads/privycs-vpn-windows-* 2>/dev/null; \
 			sudo cp -f /tmp/gh-release-download-vpn/* /var/www/privycs/downloads/ 2>/dev/null || true; \
 			echo "$$VPN_TAG" | sudo tee /var/www/privycs/downloads/desktop-version.txt >/dev/null 2>/dev/null || true; \
 			echo "Published $$(ls /tmp/gh-release-download-vpn 2>/dev/null | wc -l) desktop app assets to /var/www/privycs/downloads/"; \
+			LINUX_DEB=$$(ls /tmp/gh-release-download-vpn/ 2>/dev/null | grep -E '^privycs-vpn-linux-amd64-[0-9].*\.deb$$' | head -1); \
+			if [ -n "$$LINUX_DEB" ]; then \
+				LINUX_VER=$$(echo "$$LINUX_DEB" | sed -E 's/^privycs-vpn-linux-amd64-(.+)\.deb$$/\1/'); \
+				echo "$$LINUX_VER" | sudo tee /var/www/privycs/downloads/latest_version_linux.txt >/dev/null 2>/dev/null || true; \
+				echo "  latest_version_linux.txt = $$LINUX_VER"; \
+			fi; \
+			VPN_SRC=$${PRIVYCS_VPN_DIR:-$(CURDIR)/../privycs-vpn}; \
+			if [ -f "$$VPN_SRC/desktop/scripts/install-linux.sh" ]; then \
+				sudo cp -f "$$VPN_SRC/desktop/scripts/install-linux.sh" /var/www/privycs/downloads/install-linux-client.sh; \
+				echo "  install-linux-client.sh published"; \
+			else echo "  WARNING: install-linux.sh not found at $$VPN_SRC/desktop/scripts/ - skipped"; fi; \
+			sudo chown -R www-data:www-data /var/www/privycs/downloads/ 2>/dev/null || true; \
 		fi; \
 		rm -rf /tmp/gh-release-download-vpn; \
-	fi; \
-	cd "$(CURDIR)"; \
-	$(MAKE) --no-print-directory clean-downloads-prune; \
-	sudo chown -R www-data:www-data /var/www/privycs/downloads/ 2>/dev/null || true
+	fi
 
 # Retention policy for /var/www/privycs/downloads/. Each publish-github-release
 # call prunes the directory to keep only:

@@ -188,6 +188,13 @@
               <h3>Users</h3>
               <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ users.length }} user(s)</div>
             </div>
+            <div class="flex items-center" style="gap:12px">
+              <template v-if="users.length > usersPageSize">
+                <button @click="usersPage = Math.max(1, usersPage - 1)" :disabled="usersPage === 1" class="btn btn-ghost btn-sm" :class="{ 'opacity-40 cursor-not-allowed': usersPage === 1 }"><ChevronLeftIcon class="h-4 w-4" /></button>
+                <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">{{ ((usersPage - 1) * usersPageSize) + 1 }}-{{ Math.min(usersPage * usersPageSize, users.length) }} of {{ users.length }}</span>
+                <button @click="usersPage = Math.min(usersTotalPages, usersPage + 1)" :disabled="usersPage === usersTotalPages" class="btn btn-ghost btn-sm" :class="{ 'opacity-40 cursor-not-allowed': usersPage === usersTotalPages }"><ChevronRightIcon class="h-4 w-4" /></button>
+              </template>
+            </div>
         </div>
 
         <div class="overflow-x-auto" id="users-table-area">
@@ -232,7 +239,7 @@
                 </tr>
               </thead>
                 <tbody>
-                <tr v-for="(user, index) in users" :key="user.id">
+                <tr v-for="(user, index) in paginatedUsers" :key="user.id">
                   <td>
                     <div class="uent">
                       <div class="av">
@@ -371,13 +378,13 @@
 
         <!-- Users Table Footer -->
         <div v-if="users.length > 0" class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
-          <span class="mono" style="font-size:11px;color:var(--fg-4)">Showing 1 to {{ users.length }} of {{ users.length }} user(s)</span>
+          <span class="mono" style="font-size:11px;color:var(--fg-4)">Showing {{ ((usersPage-1)*usersPageSize)+1 }} to {{ Math.min(usersPage*usersPageSize, users.length) }} of {{ users.length }} user(s)</span>
         </div>
     </div>
 
     <!-- Card View -->
     <div v-else-if="viewMode === 'cards'" class="dx-cards" style="margin-top:18px">
-        <div v-for="user in users" :key="user.id" class="ucard">
+        <div v-for="user in paginatedUsers" :key="user.id" class="ucard">
           <div class="uh">
             <div class="av">
               <UserAvatar
@@ -1876,6 +1883,16 @@ const searchQuery = ref('')
 const roleFilter = ref('')
 const sortColumn = ref<string | null>(null)
 const sortOrder = ref<'asc' | 'desc' | null>(null)
+const usersPage = ref(1)
+const usersPageSize = ref(20)
+const usersTotalPages = computed(() => Math.max(1, Math.ceil(users.value.length / usersPageSize.value)))
+const paginatedUsers = computed(() => {
+  const start = (usersPage.value - 1) * usersPageSize.value
+  return users.value.slice(start, start + usersPageSize.value)
+})
+watch(() => users.value.length, () => {
+  if ((usersPage.value - 1) * usersPageSize.value >= users.value.length) usersPage.value = 1
+})
 // Active tab (URL-synced via child route path)
 const route = useRoute()
 const router = useRouter()
@@ -2230,6 +2247,7 @@ let searchTimeout: ReturnType<typeof setTimeout>
 const debouncedSearch = () => {
   clearTimeout(searchTimeout)
   searchTimeout = setTimeout(() => {
+    usersPage.value = 1
     fetchUsers()
   }, 300)
 }
@@ -2279,6 +2297,7 @@ const sortBy = (column: string) => {
     sortColumn.value = column
     sortOrder.value = 'asc'
   }
+  usersPage.value = 1
   fetchUsers()
 }
 

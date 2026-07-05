@@ -478,9 +478,9 @@ func TestDNSSyncRepository_ListMergedRecordsForAgent(t *testing.T) {
 
 		mock.ExpectQuery(`FROM dns_synced_records rec`).
 			WithArgs("agent-1").
-			WillReturnRows(sqlmock.NewRows([]string{"domain", "record_type", "value", "is_wildcard"}).
-				AddRow("keep.example", "A", "1.1.1.1", false).
-				AddRow("a.routed.example", "A", "2.2.2.2", false))
+			WillReturnRows(sqlmock.NewRows([]string{"domain", "record_type", "value", "is_wildcard", "id"}).
+				AddRow("keep.example", "A", "1.1.1.1", false, 1).
+				AddRow("a.routed.example", "A", "2.2.2.2", false, 1))
 		// routing pattern "routed.example" covers "a.routed.example".
 		mock.ExpectQuery(`FROM domain_routing_rules rule`).
 			WithArgs("agent-1").
@@ -521,8 +521,8 @@ func TestDNSSyncRepository_ListMergedRecordsForAgent(t *testing.T) {
 
 		mock.ExpectQuery(`FROM dns_synced_records rec`).
 			WithArgs("agent-1").
-			WillReturnRows(sqlmock.NewRows([]string{"domain", "record_type", "value", "is_wildcard"}).
-				AddRow("keep.example", "A", "1.1.1.1", false))
+			WillReturnRows(sqlmock.NewRows([]string{"domain", "record_type", "value", "is_wildcard", "id"}).
+				AddRow("keep.example", "A", "1.1.1.1", false, 1))
 		mock.ExpectQuery(`FROM domain_routing_rules rule`).
 			WithArgs("agent-1").
 			WillReturnError(errors.New("boom"))

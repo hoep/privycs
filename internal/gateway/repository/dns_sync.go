@@ -50,6 +50,11 @@ type DNSSyncedRecord struct {
 	RecordType string `json:"type"`  // A | AAAA | CNAME
 	Value      string `json:"value"` // IP or target hostname
 	IsWildcard bool   `json:"is_wildcard"`
+	// SourceID identifies which sync source this record came from. The merged
+	// records list is per-domain (DISTINCT ON domain), so this is the winning
+	// (highest-priority) source. Exposed so the UI can label each record with
+	// its source (without it the frontend showed "source #undefined").
+	SourceID int `json:"source_id,omitempty"`
 }
 
 // DNSSyncRepository handles database operations for custom DNS record sync.
@@ -293,7 +298,7 @@ func (r *DNSSyncRepository) ListMergedRecordsForAgent(ctx context.Context, agent
 	// then keeps that first row per domain.
 	query := `
 		SELECT DISTINCT ON (rec.domain)
-		       rec.domain, COALESCE(rec.record_type, ''), COALESCE(rec.value, ''), COALESCE(rec.is_wildcard, false)
+		       rec.domain, COALESCE(rec.record_type, ''), COALESCE(rec.value, ''), COALESCE(rec.is_wildcard, false), src.id
 		FROM dns_synced_records rec
 		JOIN dns_sync_sources src ON src.id = rec.source_id
 		WHERE rec.agent_id = $1 AND src.enabled = true
@@ -308,7 +313,7 @@ func (r *DNSSyncRepository) ListMergedRecordsForAgent(ctx context.Context, agent
 	candidates := make([]DNSSyncedRecord, 0)
 	for rows.Next() {
 		var rec DNSSyncedRecord
-		if err := rows.Scan(&rec.Domain, &rec.RecordType, &rec.Value, &rec.IsWildcard); err != nil {
+		if err := rows.Scan(&rec.Domain, &rec.RecordType, &rec.Value, &rec.IsWildcard, &rec.SourceID); err != nil {
 			return nil, fmt.Errorf("failed to scan merged record: %w", err)
 		}
 		candidates = append(candidates, rec)

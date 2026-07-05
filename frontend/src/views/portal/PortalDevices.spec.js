@@ -125,7 +125,7 @@ describe('PortalDevices.vue', () => {
     expect(wrapper.vm.showDeleteConfirm).toBe(false)
   })
 
-  it('downloadConfig fetches the per-device config and triggers a blob download', async () => {
+  it('opens the config modal (fetches the per-device config) and downloads it as a blob', async () => {
     const wrapper = await mountView()
     const origCreate = URL.createObjectURL
     const origRevoke = URL.revokeObjectURL
@@ -135,8 +135,13 @@ describe('PortalDevices.vue', () => {
     try {
       apiRequest.mockClear()
       apiRequest.mockResolvedValueOnce({ config: '[Interface]\nPrivateKey=x' })
-      await wrapper.vm.downloadConfig(wgDevice)
+      // Open modal -> fetches the config into configText (QR render is a no-op
+      // in jsdom: the teleported canvas ref is null so renderDeviceQR bails).
+      await wrapper.vm.openConfigModal(wgDevice)
       expect(apiRequest).toHaveBeenCalledWith('/api/v1/self/devices/1/config?type=wireguard')
+      expect(wrapper.vm.configText).toContain('[Interface]')
+      // Download button blob-downloads the fetched config.
+      wrapper.vm.downloadConfigFile()
       expect(URL.createObjectURL).toHaveBeenCalled()
       expect(clickSpy).toHaveBeenCalled()
       expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:fake')

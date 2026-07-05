@@ -380,16 +380,15 @@ func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Decrypt private key
+	// Decrypt the private key with the TOLERANT accessor. Shielded / digital-twin
+	// clones are sealed with the clone's own agent key (the cross-agent clone
+	// path), which the master-only decryptKey() cannot open — it fails with
+	// "cipher: message authentication failed". decryptKeyMaterial tries the
+	// master-key AND agent-key envelopes (and passes legacy plaintext through),
+	// so an overlay/shielded device's config downloads like any other.
 	privateKey := ""
-	if privateKeyEnc.Valid && privateKeyEnc.String != "" && g.agentKeyManager != nil {
-		decrypted, decErr := g.agentKeyManager.decryptKey(privateKeyEnc.String)
-		if decErr != nil {
-			logger.Info("[SelfService] Failed to decrypt private key for peer %d: %v", deviceID, decErr)
-			respondWithError(w, http.StatusInternalServerError, "Config not available (key encrypted)", nil)
-			return
-		}
-		privateKey = decrypted
+	if privateKeyEnc.Valid && privateKeyEnc.String != "" {
+		privateKey = g.decryptKeyMaterial(agentID, privateKeyEnc.String)
 	}
 
 	if privateKey == "" {
@@ -410,8 +409,11 @@ func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request)
 		config += fmt.Sprintf("PublicKey = %s\n", serverPubKey)
 	}
 	// Add preshared key if available
-	if presharedKeyEnc.Valid && presharedKeyEnc.String != "" && g.agentKeyManager != nil {
-		if psk, pskErr := g.agentKeyManager.decryptKey(presharedKeyEnc.String); pskErr == nil && psk != "" {
+	if presharedKeyEnc.Valid && presharedKeyEnc.String != "" {
+		// Same tolerant accessor as the private key: an overlay/twin clone's PSK
+		// is agent-key sealed, so a master-only decrypt would silently drop it
+		// and hand the client a PSK-less config that cannot handshake.
+		if psk := g.decryptKeyMaterial(agentID, presharedKeyEnc.String); psk != "" {
 			config += fmt.Sprintf("PresharedKey = %s\n", psk)
 		}
 	}

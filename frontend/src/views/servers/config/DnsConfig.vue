@@ -588,6 +588,27 @@
             <span>Merged DNS record view from all enabled sources — read-only</span>
           </div>
           <div class="ph-act">
+            <template v-if="sortedSyncedRecords.length > recPageSize">
+              <button
+                @click="recPage = Math.max(1, recPage - 1)"
+                :disabled="recPage === 1"
+                class="btn btn-ghost btn-sm"
+                :class="{ 'opacity-40 cursor-not-allowed': recPage === 1 }"
+              >
+                <ChevronLeftIcon class="h-4 w-4" />
+              </button>
+              <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
+                {{ ((recPage - 1) * recPageSize) + 1 }}-{{ Math.min(recPage * recPageSize, sortedSyncedRecords.length) }} of {{ sortedSyncedRecords.length }}
+              </span>
+              <button
+                @click="recPage = Math.min(recTotalPages, recPage + 1)"
+                :disabled="recPage === recTotalPages"
+                class="btn btn-ghost btn-sm"
+                :class="{ 'opacity-40 cursor-not-allowed': recPage === recTotalPages }"
+              >
+                <ChevronRightIcon class="h-4 w-4" />
+              </button>
+            </template>
             <button
               @click="loadSyncedRecords"
               :disabled="isRecordsLoading"
@@ -623,32 +644,76 @@
 
           <!-- Records table -->
           <div v-else style="overflow-x:auto;margin:0 -4px">
-            <table style="width:100%;border-collapse:collapse;font-size:13px">
+            <table class="tbl">
               <thead>
-                <tr style="border-bottom:1px solid var(--line)">
-                  <th style="text-align:left;padding:6px 8px;font-weight:600;color:var(--fg2);white-space:nowrap">Domain</th>
-                  <th style="text-align:left;padding:6px 8px;font-weight:600;color:var(--fg2)">Type</th>
-                  <th style="text-align:left;padding:6px 8px;font-weight:600;color:var(--fg2)">Value</th>
-                  <th style="text-align:center;padding:6px 8px;font-weight:600;color:var(--fg2)">Wildcard</th>
-                  <th style="text-align:left;padding:6px 8px;font-weight:600;color:var(--fg2)">Source</th>
+                <tr>
+                  <th>
+                    <button @click="sortRecords('domain')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                      Domain
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="recSortColumn === 'domain' && recSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="recSortColumn === 'domain' && recSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th>
+                    <button @click="sortRecords('type')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                      Type
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="recSortColumn === 'type' && recSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="recSortColumn === 'type' && recSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th>
+                    <button @click="sortRecords('value')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                      Value
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="recSortColumn === 'value' && recSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="recSortColumn === 'value' && recSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th style="text-align:center">
+                    <button @click="sortRecords('is_wildcard')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                      Wildcard
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="recSortColumn === 'is_wildcard' && recSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="recSortColumn === 'is_wildcard' && recSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th>
+                    <button @click="sortRecords('source')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                      Source
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="recSortColumn === 'source' && recSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="recSortColumn === 'source' && recSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 <tr
-                  v-for="(rec, idx) in syncedRecords"
-                  :key="idx"
-                  style="border-bottom:1px solid var(--border0)"
+                  v-for="rec in paginatedSyncedRecords"
+                  :key="`${rec.source_id}-${rec.domain}-${rec.type}-${rec.value}`"
                 >
-                  <td class="mono" style="padding:6px 8px;color:var(--fg1);word-break:break-all">{{ rec.domain }}</td>
-                  <td style="padding:6px 8px">
-                    <span class="pill off" style="font-size:11px;text-transform:uppercase">{{ rec.record_type }}</span>
+                  <td class="mono" style="word-break:break-all">{{ rec.domain }}</td>
+                  <td>
+                    <span class="pill off" style="font-size:11px;text-transform:uppercase">{{ rec.type }}</span>
                   </td>
-                  <td class="mono" style="padding:6px 8px;color:var(--fg2);word-break:break-all">{{ rec.value }}</td>
-                  <td style="padding:6px 8px;text-align:center">
+                  <td class="mono" style="word-break:break-all">{{ rec.value }}</td>
+                  <td style="text-align:center">
                     <CheckIcon v-if="rec.is_wildcard" class="h-4 w-4" style="color:var(--teal);display:inline-block" />
                     <span v-else style="color:var(--fg4)">—</span>
                   </td>
-                  <td style="padding:6px 8px;color:var(--fg3);font-size:12px">
+                  <td style="color:var(--fg3);font-size:12px">
                     {{ sourceLabel(rec.source_id) }}
                   </td>
                 </tr>
@@ -941,7 +1006,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
@@ -975,7 +1040,12 @@ import {
   XCircleIcon,
   PencilIcon,
   ListBulletIcon,
-  XMarkIcon
+  XMarkIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChevronUpDownIcon,
+  ChevronDownIcon,
+  ChevronUpIcon
 } from '@heroicons/vue/24/outline'
 
 const { showToast } = useToast()
@@ -1197,7 +1267,7 @@ interface SyncSource {
 
 interface SyncedRecord {
   domain: string
-  record_type: string
+  type: string
   value: string
   is_wildcard: boolean
   source_id: number
@@ -1208,6 +1278,47 @@ const syncedRecords     = ref<SyncedRecord[]>([])
 const isSyncLoading     = ref(false)
 const isRecordsLoading  = ref(false)
 const syncingSourceId   = ref<number | null>(null)
+
+// Synced Records table — pagination + sorting
+const recPage = ref(1)
+const recPageSize = ref(20)
+const recSortColumn = ref<string | null>('domain')
+const recSortOrder = ref<'asc' | 'desc' | null>('asc')
+
+const sortedSyncedRecords = computed(() => {
+  const list = syncedRecords.value
+  if (!recSortColumn.value || !recSortOrder.value) return list
+  return [...list].sort((a, b) => {
+    let aVal: any, bVal: any
+    if (recSortColumn.value === 'source') { aVal = sourceLabel(a.source_id); bVal = sourceLabel(b.source_id) }
+    else { aVal = (a as any)[recSortColumn.value!]; bVal = (b as any)[recSortColumn.value!] }
+    if (aVal == null) aVal = ''
+    if (bVal == null) bVal = ''
+    if (typeof aVal === 'boolean') aVal = aVal ? 1 : 0
+    if (typeof bVal === 'boolean') bVal = bVal ? 1 : 0
+    if (typeof aVal === 'string') aVal = aVal.toLowerCase()
+    if (typeof bVal === 'string') bVal = bVal.toLowerCase()
+    if (aVal < bVal) return recSortOrder.value === 'asc' ? -1 : 1
+    if (aVal > bVal) return recSortOrder.value === 'asc' ? 1 : -1
+    return 0
+  })
+})
+const recTotalPages = computed(() => Math.max(1, Math.ceil(sortedSyncedRecords.value.length / recPageSize.value)))
+const paginatedSyncedRecords = computed(() => {
+  const start = (recPage.value - 1) * recPageSize.value
+  return sortedSyncedRecords.value.slice(start, start + recPageSize.value)
+})
+function sortRecords(column: string) {
+  if (recSortColumn.value === column) {
+    if (recSortOrder.value === 'asc') recSortOrder.value = 'desc'
+    else if (recSortOrder.value === 'desc') { recSortColumn.value = null; recSortOrder.value = null }
+    else recSortOrder.value = 'asc'
+  } else { recSortColumn.value = column; recSortOrder.value = 'asc' }
+  recPage.value = 1
+}
+watch(() => sortedSyncedRecords.value.length, () => {
+  if ((recPage.value - 1) * recPageSize.value >= sortedSyncedRecords.value.length) recPage.value = 1
+})
 
 // Source modal state
 const showSourceModal   = ref(false)
