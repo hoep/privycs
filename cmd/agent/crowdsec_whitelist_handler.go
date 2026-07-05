@@ -214,24 +214,17 @@ func (w *WebSocketAgent) sendWhitelistSyncResponseToGateway(response WhitelistSy
 		responseData["error"] = *response.Error
 	}
 
-	// Wrap in Gateway message format
-	message := map[string]interface{}{
-		"type": "whitelist_sync_response",
-		"data": responseData,
-	}
-
-	jsonData, err := json.Marshal(message)
-	if err != nil {
-		return fmt.Errorf("failed to marshal response: %w", err)
-	}
-
-	if w.conn != nil {
-		if err := w.conn.WriteMessage(1, jsonData); err != nil {
-			return fmt.Errorf("failed to write message: %w", err)
-		}
-	}
-
-	return nil
+	// Send through the serialized queue (sendMessage -> prioritySendCh -> the
+	// single writerLoop goroutine, which holds writeMutex). Writing to w.conn
+	// directly here raced the writerLoop and crashed the agent with
+	// "panic: concurrent write to websocket connection" — gorilla/websocket
+	// forbids concurrent writers, so every send MUST go through sendMessage.
+	return w.sendMessage(GatewayMessage{
+		Type:      "whitelist_sync_response",
+		AgentID:   w.config.AgentID,
+		Timestamp: time.Now(),
+		Data:      responseData,
+	})
 }
 
 // ============================================================================
