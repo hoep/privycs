@@ -29,14 +29,13 @@ func TestNewWireGuardKernelMonitor(t *testing.T) {
 }
 
 func TestNewWireGuardKernelMonitor_DefaultInterval(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A; default-interval and security-event-parse drift")
-	}
 	wsAgent := &WebSocketAgent{}
 
 	monitor := NewWireGuardKernelMonitor(wsAgent, 0)
 
-	expectedInterval := 30 * time.Second
+	// NewWireGuardKernelMonitor defaults to a 5s poll for real-time detection
+	// when passed 0 (see the constructor).
+	expectedInterval := 5 * time.Second
 	if monitor.checkInterval != expectedInterval {
 		t.Errorf("Expected default interval %v, got %v", expectedInterval, monitor.checkInterval)
 	}
@@ -113,9 +112,6 @@ func TestWireGuardKernelMonitor_ParseInterfaceEvents(t *testing.T) {
 }
 
 func TestWireGuardKernelMonitor_ParseSecurityEvents(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A; default-interval and security-event-parse drift")
-	}
 	monitor := &WireGuardKernelMonitor{}
 
 	tests := []struct {
@@ -129,8 +125,10 @@ func TestWireGuardKernelMonitor_ParseSecurityEvents(t *testing.T) {
 			expected: true,
 		},
 		{
+			// The DoS-protection security event is THIS node SENDING a cookie
+			// reply under load (matches cookieReplyPattern) — not receiving one.
 			name:     "under load",
-			line:     "wireguard: wg0: Receiving cookie response from peer 1",
+			line:     "wireguard: wg0: Sending cookie reply to 203.0.113.5:51820",
 			expected: true,
 		},
 		{
