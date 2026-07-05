@@ -1009,7 +1009,7 @@
                 leave-from="opacity-100"
                 leave-to="opacity-0"
               >
-                <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
+                <div class="fixed inset-0 bg-overlay transition-opacity" />
               </TransitionChild>
 
               <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -1023,41 +1023,44 @@
                     leave-from="opacity-100 translate-y-0 sm:scale-100"
                     leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
                   >
-                    <DialogPanel class="set-scope relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
-                      <div class="sm:flex sm:items-start">
-                        <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(244,63,94,.12)">
-                          <ExclamationTriangleIcon class="h-6 w-6" style="color:var(--danger-fg)" aria-hidden="true" />
-                        </div>
-                        <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                          <div class="kick danger" style="margin-bottom:4px">[ CONFIRM DELETE ]</div>
-                          <DialogTitle as="h3" class="text-[16px] font-semibold leading-6 text-text">
+                    <DialogPanel class="dlg dlg--sm">
+                      <div class="dlg-head">
+                        <span class="gi"><ExclamationTriangleIcon aria-hidden="true" /></span>
+                        <div>
+                          <span class="k"><span class="br">[</span> CONFIRM DELETE <span class="br">]</span></span>
+                          <DialogTitle as="h3">
                             Delete {{ selectedExitPoints.length }} exit point{{ selectedExitPoints.length !== 1 ? 's' : '' }}
                           </DialogTitle>
-                          <div class="mt-2">
-                            <p class="text-sm text-text-secondary">
-                              Are you sure you want to delete these {{ selectedExitPoints.length }} exit point{{ selectedExitPoints.length !== 1 ? 's' : '' }}?
-                              Active exit points will be automatically deactivated before deletion. This action cannot be undone.
-                            </p>
-                          </div>
                         </div>
+                        <button type="button" class="x" aria-label="Close" @click="showBulkDeleteConfirmation = false">
+                          <XMarkIcon aria-hidden="true" />
+                        </button>
                       </div>
-                      <div class="mt-5 sm:mt-4 flex sm:flex-row-reverse justify-end gap-2">
-                        <button
-                          @click="executeBulkDeleteExitPoints"
-                          type="button"
-                          class="btn btn-danger btn-sm"
-                          :disabled="processingBulkDelete"
-                        >
-                          {{ processingBulkDelete ? 'Deleting...' : 'Delete' }}
-                        </button>
-                        <button
-                          @click="showBulkDeleteConfirmation = false"
-                          type="button"
-                          class="btn btn-ghost btn-sm"
-                          :disabled="processingBulkDelete"
-                        >
-                          Cancel
-                        </button>
+                      <div class="dlg-body">
+                        <p class="fhint" style="margin-top:0;font-size:13px;color:var(--fg-2)">
+                          Are you sure you want to delete these {{ selectedExitPoints.length }} exit point{{ selectedExitPoints.length !== 1 ? 's' : '' }}?
+                          Active exit points will be automatically deactivated before deletion. This action cannot be undone.
+                        </p>
+                      </div>
+                      <div class="dlg-foot dlg-foot--end">
+                        <div class="foot-btns">
+                          <button
+                            @click="showBulkDeleteConfirmation = false"
+                            type="button"
+                            class="btn btn-ghost"
+                            :disabled="processingBulkDelete"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            @click="executeBulkDeleteExitPoints"
+                            type="button"
+                            class="btn btn-danger"
+                            :disabled="processingBulkDelete"
+                          >
+                            {{ processingBulkDelete ? 'Deleting...' : 'Delete' }}
+                          </button>
+                        </div>
                       </div>
                     </DialogPanel>
                   </TransitionChild>
@@ -1501,41 +1504,39 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0" style="background:rgba(0,0,0,.55)" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
               enter="ease-out duration-300"
-              enter-from="opacity-0 scale-95"
-              enter-to="opacity-100 scale-100"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
               leave="ease-in duration-200"
-              leave-from="opacity-100 scale-100"
-              leave-to="opacity-0 scale-95"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="set-scope w-full max-w-2xl transform shadow-2xl transition-all max-h-[90vh] overflow-y-auto" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
-                <div class="px-6 py-4 sticky top-0 z-10" style="background:var(--card);border-bottom:1px solid var(--line)">
-                  <div class="flex items-center justify-between">
-                    <div>
-                      <div class="kick" style="margin-bottom:4px">[ NEW CLIENT ]</div>
-                      <DialogTitle class="text-[16px] font-semibold text-text">
-                        Add OpenVPN Client
-                      </DialogTitle>
-                    </div>
-                    <button @click="closeCreateModal" class="text-text-secondary hover:text-text">
-                      <XMarkIcon class="h-6 w-6" />
-                    </button>
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi"><PlusIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> NEW CLIENT <span class="br">]</span></span>
+                    <DialogTitle as="h3">Add OpenVPN Client</DialogTitle>
                   </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeCreateModal">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
 
-                <form @submit.prevent="submitCreate" class="p-6 space-y-4">
+                <form @submit.prevent="submitCreate">
+                  <div class="dlg-body">
                   <!-- Row 1: Client Name + Device Type (2 columns like WireGuard) -->
-                  <div class="sgrid2">
+                  <div class="f2">
                     <div>
-                      <label class="fl">
-                        Client Name <span class="text-error-500">*</span>
+                      <label class="flabel">
+                        Client Name <span class="req">*</span>
                       </label>
                       <input
                         v-model="formData.client_name"
@@ -1543,11 +1544,10 @@
                         type="text"
                         required
                         placeholder="John's Laptop"
-                        class="inp mono"
-                        :style="clientNameError ? 'border-color:var(--danger-fg)' : ''"
+                        :class="['inp', 'mono', clientNameError ? 'inp-err' : '']"
                       />
-                      <p v-if="clientNameError" class="fh" style="color:var(--danger-fg)">{{ clientNameError }}</p>
-                      <p v-else class="fh">Friendly name for this client</p>
+                      <p v-if="clientNameError" class="fhint fhint-err">{{ clientNameError }}</p>
+                      <p v-else class="fhint">Friendly name for this client</p>
                     </div>
 
                     <PeerTypeSelector
@@ -1558,9 +1558,9 @@
                   </div>
 
                   <!-- Row 2: Template Selection (optional) -->
-                  <div>
-                    <label class="fl">
-                      Select Template <span class="text-xs text-text-tertiary">(Optional)</span>
+                  <div style="margin-top:18px">
+                    <label class="flabel">
+                      Select Template <span class="opt">(Optional)</span>
                     </label>
                     <div>
                       <div v-if="loadingTemplates" class="flex items-center gap-2 text-text-secondary text-sm py-2">
@@ -1568,69 +1568,66 @@
                         Loading templates...
                       </div>
                       <Menu v-else as="div" class="relative">
-                        <MenuButton class="sel" style="display:flex;align-items:center;justify-content:space-between;text-align:left">
-                          <span class="block truncate">{{ selectedTemplateId ? (availableTemplates.find(t => t.id === selectedTemplateId)?.template_name || 'Template') : 'Select a template to start' }}</span>
-                          <ChevronDownIcon class="h-5 w-5 text-text-tertiary flex-shrink-0" />
+                        <MenuButton class="sel selbtn">
+                          <span class="truncate">{{ selectedTemplateId ? (availableTemplates.find(t => t.id === selectedTemplateId)?.template_name || 'Template') : 'Select a template to start' }}</span>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                          <MenuItems class="seldrop">
                             <MenuItem v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="clearTemplate"
-                                :class="[
-                                  active ? 'bg-primary-600 text-white' : 'text-text',
-                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left italic'
-                                ]"
+                                :class="['selopt', active ? 'selopt-active' : '', !selectedTemplateId ? 'selopt-sel' : '']"
                               >
-                                No template (manual configuration)
+                                <span class="truncate" style="font-style:italic">No template (manual configuration)</span>
                               </button>
                             </MenuItem>
                             <MenuItem v-for="template in sortedTemplateOptions" :key="template.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="applyTemplate(template)"
-                                :class="[
-                                  active ? 'bg-primary-600 text-white' : 'text-text',
-                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
-                                ]"
+                                :class="['selopt', active ? 'selopt-active' : '', template.id === selectedTemplateId ? 'selopt-sel' : '']"
                               >
-                                <span class="block truncate">{{ template.template_name }}</span>
-                                <span class="block truncate text-xs" :class="active ? 'text-info-200' : 'text-text-secondary'">{{ template.tunnel_type === 'full' ? 'Full tunnel' : 'Split tunnel' }}</span>
+                                <span class="truncate">
+                                  {{ template.template_name }}
+                                  <span style="display:block;font-size:11px;color:var(--fg-4)">{{ template.tunnel_type === 'full' ? 'Full tunnel' : 'Split tunnel' }}</span>
+                                </span>
+                                <CheckIcon v-if="template.id === selectedTemplateId" class="selopt-check" aria-hidden="true" />
                               </button>
                             </MenuItem>
                           </MenuItems>
                         </transition>
                       </Menu>
                     </div>
-                    <p class="fh">Choose a template to auto-fill configuration</p>
+                    <p class="fhint">Choose a template to auto-fill configuration</p>
                   </div>
 
                   <!-- Row 3: Interface Selection -->
-                  <div>
-                    <label class="fl">
-                      Interface <span class="text-error-500">*</span>
+                  <div style="margin-top:18px">
+                    <label class="flabel">
+                      Interface <span class="req">*</span>
                     </label>
                     <div>
                       <Menu as="div" class="relative">
-                        <MenuButton class="sel" style="display:flex;align-items:center;justify-content:space-between;text-align:left">
-                          <span class="block truncate">{{ selectedInterfaceLabel || 'Select Interface' }}</span>
-                          <ChevronDownIcon class="h-5 w-5 text-text-tertiary flex-shrink-0" />
+                        <MenuButton class="sel selbtn">
+                          <span class="truncate">{{ selectedInterfaceLabel || 'Select Interface' }}</span>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                          <MenuItems class="seldrop">
                             <MenuItem v-for="iface in sortedInterfaceOptions" :key="iface.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="selectInterface(iface)"
-                                :class="[
-                                  active ? 'bg-primary-600 text-white' : 'text-text',
-                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
-                                ]"
+                                :class="['selopt', active ? 'selopt-active' : '', formData.interface_id === iface.id ? 'selopt-sel' : '']"
                               >
-                                {{ iface.interface_name }}
-                                <span v-if="iface.interface_role === 'overlay_providers'" class="ml-2 text-xs text-primary-500">(VPN Provider)</span>
-                                <span v-else-if="iface.interface_role === 'overlay_clients'" class="ml-2 text-xs text-primary-500">(Overlay)</span>
+                                <span class="truncate">
+                                  {{ iface.interface_name }}
+                                  <span v-if="iface.interface_role === 'overlay_providers'" class="ml-2 text-xs text-primary-500">(VPN Provider)</span>
+                                  <span v-else-if="iface.interface_role === 'overlay_clients'" class="ml-2 text-xs text-primary-500">(Overlay)</span>
+                                </span>
+                                <CheckIcon v-if="formData.interface_id === iface.id" class="selopt-check" aria-hidden="true" />
                               </button>
                             </MenuItem>
                           </MenuItems>
@@ -1640,7 +1637,7 @@
                   </div>
 
                   <!-- VPN Provider Configuration (only for overlay_providers interfaces) -->
-                  <div v-if="isCreatingOverlayProvider" class="rounded-lg border border-primary-500/30 bg-primary-500/5 p-4">
+                  <div v-if="isCreatingOverlayProvider" class="rounded-lg border border-primary-500/30 bg-primary-500/5 p-4" style="margin-top:18px">
                     <div class="flex items-center gap-2 mb-3">
                       <CloudArrowUpIcon class="h-5 w-5 text-primary-500" />
                       <span class="text-sm font-medium text-primary-600 dark:text-primary-400">VPN Provider Configuration</span>
@@ -1648,8 +1645,8 @@
 
                     <!-- .ovpn File Upload with Drag & Drop -->
                     <div class="mb-4">
-                      <label class="fl">
-                        Import from .ovpn file <span class="text-error-500">*</span>
+                      <label class="flabel">
+                        Import from .ovpn file <span class="req">*</span>
                       </label>
                       <input
                         ref="providerConfigFileInput"
@@ -1687,10 +1684,10 @@
                     </div>
 
                     <!-- Username & Password -->
-                    <div class="sgrid2 mb-4">
+                    <div class="f2 mb-4">
                       <div>
-                        <label class="fl">
-                          Username <span class="text-xs text-text-tertiary">(if required)</span>
+                        <label class="flabel">
+                          Username <span class="opt">(if required)</span>
                         </label>
                         <input
                           v-model="providerFormData.username"
@@ -1700,8 +1697,8 @@
                         />
                       </div>
                       <div>
-                        <label class="fl">
-                          Password <span class="text-xs text-text-tertiary">(if required)</span>
+                        <label class="flabel">
+                          Password <span class="opt">(if required)</span>
                         </label>
                         <div class="relative">
                           <input
@@ -1724,10 +1721,10 @@
                     </div>
 
                     <!-- Provider Location -->
-                    <div class="sgrid2 mb-4">
+                    <div class="f2 mb-4">
                       <div>
-                        <label class="fl">
-                          Country Code <span class="text-xs text-text-tertiary">(e.g., DE, US)</span>
+                        <label class="flabel">
+                          Country Code <span class="opt">(e.g., DE, US)</span>
                         </label>
                         <input
                           v-model="providerFormData.country_code"
@@ -1738,8 +1735,8 @@
                         />
                       </div>
                       <div>
-                        <label class="fl">
-                          City <span class="text-xs text-text-tertiary">(Optional)</span>
+                        <label class="flabel">
+                          City <span class="opt">(Optional)</span>
                         </label>
                         <input
                           v-model="providerFormData.city"
@@ -1765,59 +1762,56 @@
                   </div>
 
                   <!-- Row 4: Assigned User (Optional) - hide for overlay_providers -->
-                  <div v-if="!isCreatingOverlayProvider">
-                    <label class="fl">
-                      Assigned User <span class="text-xs text-text-tertiary">(Optional)</span>
+                  <div v-if="!isCreatingOverlayProvider" style="margin-top:18px">
+                    <label class="flabel">
+                      Assigned User <span class="opt">(Optional)</span>
                     </label>
                     <div>
                       <Menu as="div" class="relative">
-                        <MenuButton class="sel" style="display:flex;align-items:center;justify-content:space-between;text-align:left">
-                          <span class="block truncate">{{ selectedUserLabel || 'No user assigned' }}</span>
-                          <ChevronDownIcon class="h-5 w-5 text-text-tertiary flex-shrink-0" />
+                        <MenuButton class="sel selbtn">
+                          <span class="truncate">{{ selectedUserLabel || 'No user assigned' }}</span>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                          <MenuItems class="seldrop">
                             <MenuItem v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="formData.user_id = ''"
-                                :class="[
-                                  active ? 'bg-primary-600 text-white' : 'text-text',
-                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left italic'
-                                ]"
+                                :class="['selopt', active ? 'selopt-active' : '', !formData.user_id ? 'selopt-sel' : '']"
                               >
-                                No user assigned
+                                <span class="truncate" style="font-style:italic">No user assigned</span>
                               </button>
                             </MenuItem>
                             <MenuItem v-for="user in sortedUserOptions" :key="user.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="formData.user_id = user.id"
-                                :class="[
-                                  active ? 'bg-primary-600 text-white' : 'text-text',
-                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
-                                ]"
+                                :class="['selopt', active ? 'selopt-active' : '', formData.user_id === user.id ? 'selopt-sel' : '']"
                               >
-                                <span class="block truncate">{{ user.display_name || user.email }}</span>
-                                <span class="block truncate text-xs" :class="active ? 'text-info-200' : 'text-text-secondary'">{{ user.role }}</span>
+                                <span class="truncate">
+                                  {{ user.display_name || user.email }}
+                                  <span style="display:block;font-size:11px;color:var(--fg-4)">{{ user.role }}</span>
+                                </span>
+                                <CheckIcon v-if="formData.user_id === user.id" class="selopt-check" aria-hidden="true" />
                               </button>
                             </MenuItem>
                           </MenuItems>
                         </transition>
                       </Menu>
                     </div>
-                    <p class="fh">Assign this client to a specific user</p>
+                    <p class="fhint">Assign this client to a specific user</p>
                   </div>
 
                   <!-- IP Addresses Section (like WireGuard Keys section) - hide for overlay_providers -->
-                  <div v-if="!isCreatingOverlayProvider" class="space-y-4 rounded-lg p-4" style="background:var(--surface-2);border:1px solid var(--line)">
+                  <div v-if="!isCreatingOverlayProvider" class="space-y-4 rounded-lg p-4" style="margin-top:18px;background:var(--surface-2);border:1px solid var(--line)">
                     <h4 class="text-sm font-semibold text-text">Client IP Address</h4>
 
                     <!-- IP Addresses Row (2 columns like WireGuard) -->
-                    <div class="sgrid2">
+                    <div class="f2">
                       <div>
-                        <label class="fl">
-                          IP Address (IPv4) <span class="text-error-500">*</span>
+                        <label class="flabel">
+                          IP Address (IPv4) <span class="req">*</span>
                         </label>
                         <input
                           v-model="formData.static_ip"
@@ -1825,16 +1819,15 @@
                           type="text"
                           required
                           :placeholder="suggestedIP || '10.8.0.50'"
-                          class="inp mono"
-                          :style="staticIPError ? 'border-color:var(--danger-fg)' : ''"
+                          :class="['inp', 'mono', staticIPError ? 'inp-err' : '']"
                         />
-                        <p v-if="staticIPError" class="fh" style="color:var(--danger-fg)">{{ staticIPError }}</p>
-                        <p v-else class="fh">Client's IPv4 address in the VPN tunnel</p>
+                        <p v-if="staticIPError" class="fhint fhint-err">{{ staticIPError }}</p>
+                        <p v-else class="fhint">Client's IPv4 address in the VPN tunnel</p>
                       </div>
 
                       <div v-if="selectedInterfaceNetworkIPv6">
-                        <label class="fl">
-                          IP Address (IPv6) <span class="text-xs text-text-tertiary">(Optional)</span>
+                        <label class="flabel">
+                          IP Address (IPv6) <span class="opt">(Optional)</span>
                         </label>
                         <input
                           v-model="formData.static_ip_ipv6"
@@ -1843,7 +1836,7 @@
                           :placeholder="suggestedIPv6 || 'fd00::2'"
                           class="inp mono"
                         />
-                        <p class="fh">Client's IPv6 address in the VPN tunnel</p>
+                        <p class="fhint">Client's IPv6 address in the VPN tunnel</p>
                       </div>
                     </div>
 
@@ -1854,7 +1847,7 @@
                   </div>
 
                   <!-- Persistent Tunnel (simplified) - hide for overlay_providers -->
-                  <div v-if="!isCreatingOverlayProvider" class="flex items-center justify-between py-2">
+                  <div v-if="!isCreatingOverlayProvider" class="flex items-center justify-between py-2" style="margin-top:18px">
                     <div>
                       <label class="text-sm font-medium text-text">Persistent Tunnel</label>
                       <p class="text-xs text-text-tertiary">Keep connection active when device sleeps</p>
@@ -1871,6 +1864,7 @@
                     peerLabel="Networks Behind Peer"
                     serverHelpText="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."
                     peerHelpText="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel."
+                    style="margin-top:18px"
                   />
 
                   <!-- Bypass Networks (only for overlay_clients interfaces) -->
@@ -1879,6 +1873,7 @@
                     v-model="formData.bypass_networks"
                     label="Bypass Networks"
                     helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content."
+                    style="margin-top:18px"
                   />
 
                   <!-- Excluded Networks (client-side local routing) -->
@@ -1887,25 +1882,28 @@
                     :vpn-subnet="createVpnSubnet"
                     label="Excluded Networks"
                     helpText="Networks routed via the client's local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local."
+                    style="margin-top:18px"
                   />
+                  </div>
 
-                  <!-- Actions -->
-                  <div class="mt-6 flex justify-end gap-2">
-                    <button
-                      type="button"
-                      @click="closeCreateModal"
-                      class="btn btn-ghost btn-sm"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      :disabled="creating || !formData.interface_id || !formData.client_name"
-                      class="btn btn-primary btn-sm"
-                    >
-                      <span v-if="creating" class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-current border-r-transparent"></span>
-                      {{ creating ? 'Adding...' : 'Add Client' }}
-                    </button>
+                  <div class="dlg-foot dlg-foot--end">
+                    <div class="foot-btns">
+                      <button
+                        type="button"
+                        @click="closeCreateModal"
+                        class="btn btn-ghost"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        :disabled="creating || !formData.interface_id || !formData.client_name"
+                        class="btn btn-primary"
+                      >
+                        <span v-if="creating" class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-current border-r-transparent"></span>
+                        {{ creating ? 'Adding...' : 'Add Client' }}
+                      </button>
+                    </div>
                   </div>
                 </form>
               </DialogPanel>
@@ -1927,39 +1925,37 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0" style="background:rgba(0,0,0,.55)" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
               enter="ease-out duration-300"
-              enter-from="opacity-0 scale-95"
-              enter-to="opacity-100 scale-100"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
               leave="ease-in duration-200"
-              leave-from="opacity-100 scale-100"
-              leave-to="opacity-0 scale-95"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="set-scope w-full max-w-2xl transform shadow-2xl transition-all max-h-[90vh] overflow-y-auto" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
-                <div class="px-6 py-4 sticky top-0 z-10" style="background:var(--card);border-bottom:1px solid var(--line)">
-                  <div class="flex items-center justify-between">
-                    <div>
-                      <div class="kick" style="margin-bottom:4px">[ EDIT CLIENT ]</div>
-                      <DialogTitle class="text-[16px] font-semibold text-text">
-                        Edit Client: {{ editFormData.client_name }}
-                      </DialogTitle>
-                    </div>
-                    <button @click="closeEditModal" class="text-text-secondary hover:text-text">
-                      <XMarkIcon class="h-6 w-6" />
-                    </button>
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi"><PencilIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> EDIT CLIENT <span class="br">]</span></span>
+                    <DialogTitle as="h3">Edit Client: {{ editFormData.client_name }}</DialogTitle>
                   </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeEditModal">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
 
-                <form @submit.prevent="submitEdit" class="p-6 space-y-6">
+                <form @submit.prevent="submitEdit">
+                  <div class="dlg-body">
                   <!-- Client Name -->
                   <div>
-                    <label class="fl">
+                    <label class="flabel">
                       Client Name
                     </label>
                     <input
@@ -1975,6 +1971,7 @@
                     v-model="editFormData.client_type"
                     label="Device Type"
                     :show-preview="false"
+                    style="margin-top:18px"
                   />
 
                   <!-- Network Configuration (only for non-overlay_clients interfaces) -->
@@ -1986,11 +1983,12 @@
                     peerLabel="Networks Behind Peer"
                     serverHelpText="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."
                     peerHelpText="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel."
+                    style="margin-top:18px"
                   />
 
                   <!-- User Assignment -->
-                  <div>
-                    <label class="fl">
+                  <div style="margin-top:18px">
+                    <label class="flabel">
                       Assign to User
                     </label>
                     <AppListbox
@@ -2001,7 +1999,7 @@
                   </div>
 
                   <!-- Persistent Tunnel Toggle -->
-                  <div class="flex items-start justify-between p-4 rounded-lg" style="background:var(--surface-2);border:1px solid var(--line)">
+                  <div class="flex items-start justify-between p-4 rounded-lg" style="margin-top:18px;background:var(--surface-2);border:1px solid var(--line)">
                     <div class="flex-1 mr-4">
                       <label for="edit-persistent-tunnel" class="text-sm font-medium text-text">
                         Persistent Tunnel
@@ -2014,8 +2012,8 @@
                   </div>
 
                   <!-- Static IP Assignment -->
-                  <div>
-                    <label class="fl">
+                  <div style="margin-top:18px">
+                    <label class="flabel">
                       Static IP Address
                     </label>
                     <input
@@ -2023,11 +2021,10 @@
                       @input="validateEditStaticIP"
                       type="text"
                       placeholder="e.g. 10.8.0.10"
-                      class="inp mono"
-                      :style="editStaticIPError ? 'border-color:var(--danger-fg)' : ''"
+                      :class="['inp', 'mono', editStaticIPError ? 'inp-err' : '']"
                     />
-                    <p v-if="editStaticIPError" class="fh" style="color:var(--danger-fg)">{{ editStaticIPError }}</p>
-                    <p v-else class="fh">Optional: Leave empty for automatic IP assignment</p>
+                    <p v-if="editStaticIPError" class="fhint fhint-err">{{ editStaticIPError }}</p>
+                    <p v-else class="fhint">Optional: Leave empty for automatic IP assignment</p>
                   </div>
 
                   <!-- Bypass Networks (only for overlay_clients interfaces) -->
@@ -2036,6 +2033,7 @@
                     v-model="editFormData.bypass_networks"
                     label="Bypass Networks"
                     helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content."
+                    style="margin-top:18px"
                   />
 
                   <!-- Excluded Networks (client-side local routing) -->
@@ -2044,13 +2042,14 @@
                     :vpn-subnet="editVpnSubnet"
                     label="Excluded Networks"
                     helpText="Networks routed via the client's local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local."
+                    style="margin-top:18px"
                   />
 
                   <!-- Push Routes -->
-                  <div>
+                  <div style="margin-top:18px">
                     <div class="flex items-center justify-between mb-2">
                       <AppTooltip text="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
-                      <label class="fl" style="margin-bottom:0">
+                      <label class="flabel" style="margin-bottom:0">
                         Push Routes
                       </label>
                       </AppTooltip>
@@ -2069,27 +2068,29 @@
                       placeholder="route 192.168.1.0 255.255.255.0&#10;route 10.0.0.0 255.0.0.0"
                       class="inp mono"
                     ></textarea>
-                    <p class="fh">
+                    <p class="fhint">
                       Client-specific routes (one per line, format: route &lt;network&gt; &lt;netmask&gt;)
                     </p>
                   </div>
+                  </div>
 
-                  <!-- Actions -->
-                  <div class="flex justify-end gap-2 pt-4" style="border-top:1px solid var(--line)">
-                    <button
-                      type="button"
-                      @click="closeEditModal"
-                      class="btn btn-ghost btn-sm"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      :disabled="saving"
-                      class="btn btn-primary btn-sm"
-                    >
-                      {{ saving ? 'Saving...' : 'Save Changes' }}
-                    </button>
+                  <div class="dlg-foot dlg-foot--end">
+                    <div class="foot-btns">
+                      <button
+                        type="button"
+                        @click="closeEditModal"
+                        class="btn btn-ghost"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        :disabled="saving"
+                        class="btn btn-primary"
+                      >
+                        {{ saving ? 'Saving...' : 'Save Changes' }}
+                      </button>
+                    </div>
                   </div>
                 </form>
 
@@ -2123,39 +2124,42 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0" style="background:rgba(0,0,0,.55)" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
               enter="ease-out duration-300"
-              enter-from="opacity-0 scale-95"
-              enter-to="opacity-100 scale-100"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
               leave="ease-in duration-200"
-              leave-from="opacity-100 scale-100"
-              leave-to="opacity-0 scale-95"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="set-scope w-full max-w-md transform overflow-hidden shadow-2xl transition-all" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
-                <div class="p-6">
-                  <div class="flex items-center justify-center w-12 h-12 mx-auto rounded-full" style="background:rgba(244,63,94,.12)">
-                    <ExclamationTriangleIcon class="h-6 w-6" style="color:var(--danger-fg)" />
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi"><TrashIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> CONFIRM DELETE <span class="br">]</span></span>
+                    <DialogTitle as="h3">Delete Client</DialogTitle>
                   </div>
-                  <div class="mt-4 text-center">
-                    <div class="kick danger" style="margin-bottom:4px">[ CONFIRM DELETE ]</div>
-                    <DialogTitle class="text-[16px] font-semibold text-text">
-                      Delete Client
-                    </DialogTitle>
-                    <p class="mt-2 text-sm text-text-secondary">
-                      Are you sure you want to delete <span class="font-semibold text-text">{{ clientToDelete?.client_name }}</span>? This action cannot be undone. The certificate will be revoked and the client will lose VPN access.
-                    </p>
-                  </div>
-                  <div class="mt-6 flex justify-center gap-2">
+                  <button type="button" class="x" aria-label="Close" @click="closeDeleteModal">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
+                <div class="dlg-body">
+                  <p class="fhint" style="margin-top:0;font-size:13px;color:var(--fg-2)">
+                    Are you sure you want to delete <span class="font-semibold text-text">{{ clientToDelete?.client_name }}</span>? This action cannot be undone. The certificate will be revoked and the client will lose VPN access.
+                  </p>
+                </div>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
                     <button
                       type="button"
                       @click="closeDeleteModal"
-                      class="btn btn-ghost btn-sm"
+                      class="btn btn-ghost"
                     >
                       Cancel
                     </button>
@@ -2163,7 +2167,7 @@
                       type="button"
                       @click="confirmDelete"
                       :disabled="deleting"
-                      class="btn btn-danger btn-sm"
+                      class="btn btn-danger"
                     >
                       {{ deleting ? 'Deleting...' : 'Delete Client' }}
                     </button>
@@ -2188,36 +2192,38 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0" style="background:rgba(0,0,0,.55)" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
               enter="ease-out duration-300"
-              enter-from="opacity-0 scale-95"
-              enter-to="opacity-100 scale-100"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
               leave="ease-in duration-200"
-              leave-from="opacity-100 scale-100"
-              leave-to="opacity-0 scale-95"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="set-scope w-full max-w-4xl transform overflow-hidden shadow-2xl transition-all" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
-                <!-- Header -->
-                <div class="flex items-center justify-between px-6 py-4" style="border-bottom:1px solid var(--line)">
+              <DialogPanel class="dlg dlg--lg">
+                <div class="dlg-head">
+                  <span class="gi"><EyeIcon aria-hidden="true" /></span>
                   <div>
-                    <div class="kick" style="margin-bottom:4px">[ CLIENT CONFIG ]</div>
-                    <DialogTitle class="text-[16px] font-semibold text-text">
-                      OpenVPN Configuration
-                    </DialogTitle>
-                    <p class="text-sm text-text-secondary">
-                      {{ configViewClient?.client_name }}.ovpn
-                    </p>
+                    <span class="k"><span class="br">[</span> CLIENT CONFIG <span class="br">]</span></span>
+                    <DialogTitle as="h3">OpenVPN Configuration</DialogTitle>
+                    <p class="sub">{{ configViewClient?.client_name }}.ovpn</p>
                   </div>
-                  <div class="flex items-center gap-2">
+                  <button type="button" class="x" aria-label="Close" @click="closeConfigModal">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
+                <div class="dlg-body">
+                  <div class="flex items-center justify-end gap-2" style="margin-bottom:14px">
                     <button
+                      type="button"
                       @click="copyConfigToClipboard"
-                      class="btn btn-sm"
+                      class="btn"
                       :class="configCopied ? 'btn-primary' : 'btn-ghost'"
                     >
                       <ClipboardDocumentCheckIcon v-if="configCopied" class="h-4 w-4" />
@@ -2225,23 +2231,15 @@
                       {{ configCopied ? 'Copied!' : 'Copy' }}
                     </button>
                     <button
+                      type="button"
                       @click="downloadConfig(configViewClient)"
-                      class="btn btn-primary btn-sm"
+                      class="btn btn-primary"
                     >
                       <ArrowDownTrayIcon class="h-4 w-4" />
                       Download
                     </button>
-                    <button
-                      @click="closeConfigModal"
-                      class="p-2 text-text-secondary hover:text-text transition-colors"
-                    >
-                      <XMarkIcon class="h-5 w-5" />
-                    </button>
                   </div>
-                </div>
-                <!-- Content -->
-                <div class="p-6 max-h-[70vh] overflow-auto">
-                  <pre class="text-xs p-4 rounded-lg overflow-x-auto whitespace-pre-wrap break-all" style="font-family:var(--mono);background:var(--surface-2);color:var(--fg);border:1px solid var(--line)">{{ configViewContent }}</pre>
+                  <pre class="text-xs p-4 rounded-lg overflow-x-auto whitespace-pre-wrap break-all" style="font-family:var(--mono);background:var(--surface-2);color:var(--fg);border:1px solid var(--line);max-height:60vh">{{ configViewContent }}</pre>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -2298,6 +2296,7 @@ import {
   UsersIcon,
   PlusIcon,
   XMarkIcon,
+  CheckIcon,
   ChevronUpDownIcon,
   ChevronUpIcon,
   ChevronDownIcon,

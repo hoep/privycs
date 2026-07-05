@@ -283,77 +283,107 @@
     </div>
 
     <!-- Sync confirm dialog -->
-    <TransitionRoot :show="syncDialog.open" as="template">
+    <TransitionRoot as="template" :show="syncDialog.open">
       <Dialog as="div" class="relative z-50" @close="closeSync">
-        <TransitionChild as="template" enter="duration-150 ease-out" enter-from="opacity-0" enter-to="opacity-100" leave="duration-100 ease-in" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-black/40" />
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
-        <div class="fixed inset-0 flex items-center justify-center p-4">
-          <TransitionChild as="template" enter="duration-150 ease-out" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100" leave="duration-100 ease-in" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95">
-            <DialogPanel class="w-full max-w-2xl panel" style="margin:0">
-              <div class="pb">
-                <DialogTitle class="text-base font-semibold text-text">{{ dlgDir.structural ? 'Clone peer to missing interface' : 'Sync peer to base' }}</DialogTitle>
-                <p class="mt-1 text-sm text-text-secondary">
-                  base <span class="font-medium text-text">{{ dlgDir.baseLabel }}</span> → target (overwritten) <span class="font-medium text-text">{{ dlgDir.targetLabel }}</span>
-                  · peer <span class="font-medium text-text">{{ syncDialog.action?.label }}</span>
-                </p>
 
-                <div v-if="!dlgDir.structural" class="mt-4 max-h-72 overflow-y-auto rounded-md border border-border">
-                  <table class="tbl">
-                    <thead>
-                      <tr>
-                        <th>Field</th>
-                        <th>Parent</th>
-                        <th>Clone</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr v-for="(r, i) in (syncDialog.action?.gapRows || [])" :key="i">
-                        <td class="whitespace-nowrap"><b style="color:var(--fg);font-weight:600">{{ r.field }}</b></td>
-                        <td class="ip break-words whitespace-pre-wrap">{{ r.parent }}</td>
-                        <td class="ip break-words whitespace-pre-wrap">{{ r.clone }}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                <div v-else class="mt-4 rounded-md border border-border bg-surface-secondary p-4 text-sm text-text">
-                  This peer exists only on <span class="font-medium">{{ dlgDir.baseLabel }}</span>.
-                  It will be <span class="font-medium">cloned</span> onto
-                  <span class="font-medium">{{ dlgDir.targetLabel }}</span> via the clone endpoint.
-                </div>
-
-                <p class="mt-4 text-xs text-text-secondary">
-                  <template v-if="dlgDir.structural">
-                    The peer is created on the target interface with its keys
-                    preserved and its IPs re-homed into the target subnet (host
-                    identity preserved; on a host-octet collision the next free IP
-                    is assigned). This creates a production peer and redeploys the
-                    target interface.
-                  </template>
-                  <template v-else>
-                    Network definitions are copied from the base verbatim. The VIP
-                    is re-homed into the target interface subnet (host identity
-                    preserved — never copied verbatim). The target interface is then
-                    regenerated and redeployed (wg/awg syncconf). The server
-                    computes the authoritative result. This mutates a production
-                    peer.
-                  </template>
-                </p>
-
-                <div class="mt-6 flex justify-end gap-3">
-                  <button type="button" :disabled="syncDialog.busy" @click="closeSync"
-                    class="btn btn-ghost" :class="{ 'opacity-50 cursor-not-allowed': syncDialog.busy }">
-                    Cancel
-                  </button>
-                  <button type="button" :disabled="syncDialog.busy" @click="confirmSync"
-                    class="btn btn-primary" :class="{ 'opacity-50 cursor-not-allowed': syncDialog.busy }">
-                    <ArrowPathIcon v-if="syncDialog.busy" class="animate-spin" />
-                    {{ syncDialog.busy ? 'Syncing…' : 'Confirm sync' }}
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--lg">
+                <div class="dlg-head">
+                  <span class="gi"><ArrowPathIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> DIGITAL TWIN · SYNC <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ dlgDir.structural ? 'Clone peer to missing interface' : 'Sync peer to base' }}</DialogTitle>
+                    <p class="sub">
+                      base <b class="text-text font-medium">{{ dlgDir.baseLabel }}</b> &rarr; target (overwritten) <b class="text-text font-medium">{{ dlgDir.targetLabel }}</b>
+                      &middot; peer <b class="text-text font-medium">{{ syncDialog.action?.label }}</b>
+                    </p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeSync">
+                    <XMarkIcon aria-hidden="true" />
                   </button>
                 </div>
-              </div>
-            </DialogPanel>
-          </TransitionChild>
+
+                <div class="dlg-body">
+                  <div v-if="!dlgDir.structural" class="max-h-72 overflow-y-auto rounded-md border border-border">
+                    <table class="tbl">
+                      <thead>
+                        <tr>
+                          <th>Field</th>
+                          <th>Parent</th>
+                          <th>Clone</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="(r, i) in (syncDialog.action?.gapRows || [])" :key="i">
+                          <td class="whitespace-nowrap"><b style="color:var(--fg);font-weight:600">{{ r.field }}</b></td>
+                          <td class="ip break-words whitespace-pre-wrap">{{ r.parent }}</td>
+                          <td class="ip break-words whitespace-pre-wrap">{{ r.clone }}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div v-else class="rounded-md border border-border bg-surface-secondary p-4 text-sm text-text">
+                    This peer exists only on <span class="font-medium">{{ dlgDir.baseLabel }}</span>.
+                    It will be <span class="font-medium">cloned</span> onto
+                    <span class="font-medium">{{ dlgDir.targetLabel }}</span> via the clone endpoint.
+                  </div>
+
+                  <p class="mt-4 text-xs text-text-secondary">
+                    <template v-if="dlgDir.structural">
+                      The peer is created on the target interface with its keys
+                      preserved and its IPs re-homed into the target subnet (host
+                      identity preserved; on a host-octet collision the next free IP
+                      is assigned). This creates a production peer and redeploys the
+                      target interface.
+                    </template>
+                    <template v-else>
+                      Network definitions are copied from the base verbatim. The VIP
+                      is re-homed into the target interface subnet (host identity
+                      preserved — never copied verbatim). The target interface is then
+                      regenerated and redeployed (wg/awg syncconf). The server
+                      computes the authoritative result. This mutates a production
+                      peer.
+                    </template>
+                  </p>
+                </div>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" :disabled="syncDialog.busy" @click="closeSync"
+                      class="btn btn-ghost" :class="{ 'btn-disabled': syncDialog.busy }">
+                      Cancel
+                    </button>
+                    <button type="button" :disabled="syncDialog.busy" @click="confirmSync"
+                      class="btn btn-primary" :class="{ 'btn-disabled': syncDialog.busy }">
+                      <ArrowPathIcon v-if="syncDialog.busy" class="animate-spin" />
+                      {{ syncDialog.busy ? 'Syncing…' : 'Confirm sync' }}
+                    </button>
+                  </div>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
         </div>
       </Dialog>
     </TransitionRoot>
@@ -383,6 +413,7 @@ import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
   CheckIcon, CheckCircleIcon, ChevronUpDownIcon, ChevronDownIcon, ChevronUpIcon,
   ExclamationTriangleIcon, DocumentMagnifyingGlassIcon, ArrowPathIcon, ScaleIcon,
+  XMarkIcon,
 } from '@heroicons/vue/24/outline'
 import { getInterface } from '@/services/interfacesApi'
 import { apiRequest } from '@/config/api'

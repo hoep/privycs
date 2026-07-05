@@ -46,6 +46,12 @@ vi.mock('@/services/dnsSyncApi', () => ({
 
 import DnsConfig from './DnsConfig.vue'
 
+// Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+}
+
+
 const routes = [
   { path: '/sites/:serverId/config/dns', name: 'dns', component: DnsConfig },
 ]

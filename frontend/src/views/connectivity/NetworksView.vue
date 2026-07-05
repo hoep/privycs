@@ -215,146 +215,172 @@
     </div>
 
     <!-- Create/Edit Modal -->
-    <div v-if="isModalOpen" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="network-modal-title" role="dialog" aria-modal="true">
-      <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow:visible">
-        <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="closeModal"></div>
+    <TransitionRoot as="template" :show="isModalOpen">
+      <Dialog as="div" class="relative z-50" @close="closeModal">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
 
-        <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
-
-        <div class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl" style="overflow:visible">
-          <div class="px-6 py-4 border-b border-border">
-            <div class="flex items-start justify-between">
-              <div>
-                <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ NETWORK ]</div>
-                <h3 class="text-lg font-semibold text-text" id="network-modal-title">{{ isEditMode ? 'Edit Network' : 'Create Network' }}</h3>
-                <p class="mt-1 text-sm" style="color:var(--fg-3)">Define a network range for routing and assignments</p>
-              </div>
-              <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="closeModal">
-                <XMarkIcon class="h-6 w-6" />
-              </button>
-            </div>
-          </div>
-
-          <form @submit.prevent="handleSubmit" class="px-6 py-6">
-            <!-- Network Name -->
-            <div class="lf">
-              <label>Network Name <span style="color:var(--danger-fg)">*</span></label>
-              <input
-                v-model="formData.network_name"
-                type="text"
-                required
-                class="linp"
-                placeholder="e.g., Corporate LAN"
-              />
-            </div>
-
-            <!-- Network CIDR -->
-            <div class="lf">
-              <label>Network CIDR <span style="color:var(--danger-fg)">*</span></label>
-              <input
-                v-model="formData.network_cidr"
-                type="text"
-                required
-                class="linp"
-                :style="cidrError ? 'border-color:var(--danger-fg)' : ''"
-                placeholder="e.g., 10.0.0.0/8 or 2001:db8::/32"
-                @input="validateCidrInput"
-              />
-              <p v-if="cidrError" class="mt-1 text-xs" style="color:var(--danger-fg)">{{ cidrError }}</p>
-              <p v-else class="mt-1 text-xs" style="color:var(--fg-4)">Use CIDR notation (IPv4: 192.168.1.0/24, IPv6: 2a01:4f8::/32)</p>
-            </div>
-
-            <!-- Network Type -->
-            <div class="lf">
-              <label>Network Type <span style="color:var(--danger-fg)">*</span></label>
-              <Listbox v-model="formData.network_type">
-                <div class="relative w-full">
-                  <ListboxButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
-                    <span :class="formData.network_type ? '' : 'opacity-60'">{{ getNetworkTypeLabel }}</span>
-                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                      <ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-4)" />
-                    </span>
-                  </ListboxButton>
-                  <transition
-                    enter-active-class="transition ease-out duration-100"
-                    enter-from-class="transform opacity-0 scale-95"
-                    enter-to-class="transform opacity-100 scale-100"
-                    leave-active-class="transition ease-in duration-75"
-                    leave-from-class="transform opacity-100 scale-100"
-                    leave-to-class="transform opacity-0 scale-95"
-                  >
-                    <ListboxOptions class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 w-full overflow-auto dx-menu focus:outline-none">
-                      <ListboxOption
-                        v-for="type in networkTypes"
-                        :key="type.value"
-                        :value="type.value"
-                        v-slot="{ active, selected }"
-                        as="template"
-                      >
-                        <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
-                          <component :is="type.icon" />
-                          {{ type.label }}
-                          <CheckIcon v-if="selected" class="ml-auto" />
-                        </button>
-                      </ListboxOption>
-                    </ListboxOptions>
-                  </transition>
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <GlobeAltIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> NETWORK <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ isEditMode ? 'Edit Network' : 'Create Network' }}</DialogTitle>
+                    <p class="sub">Define a network range for routing and assignments</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeModal">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
-              </Listbox>
-            </div>
 
-            <!-- Location -->
-            <div class="lf">
-              <label>Location</label>
-              <input
-                v-model="formData.location"
-                type="text"
-                class="linp"
-                placeholder="e.g., Headquarters - Floor 3"
-              />
-            </div>
+                <div class="dlg-body">
+                  <form @submit.prevent="handleSubmit">
+                    <!-- Network Name -->
+                    <div>
+                      <label class="flabel">Network Name <span class="req">*</span></label>
+                      <input
+                        v-model="formData.network_name"
+                        type="text"
+                        required
+                        class="inp"
+                        placeholder="e.g., Corporate LAN"
+                      />
+                    </div>
 
-            <!-- Description -->
-            <div class="lf">
-              <label>Description</label>
-              <textarea
-                v-model="formData.description"
-                rows="3"
-                class="linp"
-                placeholder="Optional description for this network"
-              ></textarea>
-            </div>
+                    <!-- Network CIDR -->
+                    <div style="margin-top:18px">
+                      <label class="flabel">Network CIDR <span class="req">*</span></label>
+                      <input
+                        v-model="formData.network_cidr"
+                        type="text"
+                        required
+                        :class="['inp', cidrError ? 'inp-err' : '']"
+                        placeholder="e.g., 10.0.0.0/8 or 2001:db8::/32"
+                        @input="validateCidrInput"
+                      />
+                      <div v-if="cidrError" class="fhint fhint-err">{{ cidrError }}</div>
+                      <div v-else class="fhint">Use CIDR notation (IPv4: 192.168.1.0/24, IPv6: 2a01:4f8::/32)</div>
+                    </div>
 
-            <!-- VLAN ID (optional) -->
-            <div class="lf">
-              <label>VLAN ID <span style="color:var(--fg-4)">(optional)</span></label>
-              <NumberInput
-                v-model="formData.vlan_id"
-                :min="1"
-                :max="4094"
-                placeholder="Leave empty for no VLAN"
-              />
-              <p class="mt-1 text-xs" style="color:var(--fg-4)">Valid range: 1-4094 (leave empty if not using VLAN)</p>
-            </div>
+                    <!-- Network Type -->
+                    <div style="margin-top:18px">
+                      <label class="flabel">Network Type <span class="req">*</span></label>
+                      <Listbox v-model="formData.network_type">
+                        <div class="relative w-full">
+                          <ListboxButton class="sel selbtn">
+                            <span class="truncate" :class="formData.network_type ? '' : 'opacity-60'">{{ getNetworkTypeLabel }}</span>
+                            <ChevronUpDownIcon class="selchev" aria-hidden="true" />
+                          </ListboxButton>
+                          <transition
+                            enter-active-class="transition ease-out duration-100"
+                            enter-from-class="transform opacity-0 scale-95"
+                            enter-to-class="transform opacity-100 scale-100"
+                            leave-active-class="transition ease-in duration-75"
+                            leave-from-class="transform opacity-100 scale-100"
+                            leave-to-class="transform opacity-0 scale-95"
+                          >
+                            <ListboxOptions class="seldrop">
+                              <ListboxOption
+                                v-for="type in networkTypes"
+                                :key="type.value"
+                                :value="type.value"
+                                v-slot="{ active, selected }"
+                                as="template"
+                              >
+                                <button type="button" :class="['selopt', active ? 'selopt-active' : '', selected ? 'selopt-sel' : '']">
+                                  <span class="truncate" style="display:flex;align-items:center;gap:8px">
+                                    <component :is="type.icon" style="width:16px;height:16px;flex:none" />
+                                    {{ type.label }}
+                                  </span>
+                                  <CheckIcon v-if="selected" class="selopt-check" aria-hidden="true" />
+                                </button>
+                              </ListboxOption>
+                            </ListboxOptions>
+                          </transition>
+                        </div>
+                      </Listbox>
+                    </div>
 
-            <!-- Active Status -->
-            <div class="lf" style="margin-bottom:0">
-              <AppSwitch v-model="formData.is_active" label="Network is active" />
-            </div>
-          </form>
+                    <!-- Location -->
+                    <div style="margin-top:18px">
+                      <label class="flabel">Location</label>
+                      <input
+                        v-model="formData.location"
+                        type="text"
+                        class="inp"
+                        placeholder="e.g., Headquarters - Floor 3"
+                      />
+                    </div>
 
-          <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-            <button type="button" @click="closeModal" class="btn btn-sm btn-ghost">
-              Cancel
-            </button>
-            <button type="button" @click="handleSubmit" :disabled="isSaving" class="btn btn-sm btn-primary">
-              <ArrowPathIcon v-if="isSaving" class="h-4 w-4 animate-spin" />
-              {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Network' : 'Create Network') }}
-            </button>
+                    <!-- Description -->
+                    <div style="margin-top:18px">
+                      <label class="flabel">Description</label>
+                      <textarea
+                        v-model="formData.description"
+                        rows="3"
+                        class="inp"
+                        placeholder="Optional description for this network"
+                      ></textarea>
+                    </div>
+
+                    <!-- VLAN ID (optional) -->
+                    <div style="margin-top:18px">
+                      <label class="flabel">VLAN ID <span class="opt">(optional)</span></label>
+                      <NumberInput
+                        v-model="formData.vlan_id"
+                        :min="1"
+                        :max="4094"
+                        placeholder="Leave empty for no VLAN"
+                      />
+                      <div class="fhint">Valid range: 1-4094 (leave empty if not using VLAN)</div>
+                    </div>
+
+                    <!-- Active Status -->
+                    <div style="margin-top:18px">
+                      <AppSwitch v-model="formData.is_active" label="Network is active" />
+                    </div>
+                  </form>
+                </div>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" @click="closeModal" class="btn btn-ghost">
+                      Cancel
+                    </button>
+                    <button type="button" @click="handleSubmit" :disabled="isSaving" class="btn btn-primary">
+                      <ArrowPathIcon v-if="isSaving" class="h-4 w-4 animate-spin" />
+                      {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Network' : 'Create Network') }}
+                    </button>
+                  </div>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
           </div>
         </div>
-      </div>
-    </div>
+      </Dialog>
+    </TransitionRoot>
     </div>
   </div>
 </template>
@@ -367,6 +393,11 @@ import { isValidCIDR } from '@/utils/cidrValidation'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import {
+  Dialog,
+  DialogPanel,
+  DialogTitle,
+  TransitionChild,
+  TransitionRoot,
   Listbox,
   ListboxButton,
   ListboxOptions,
@@ -653,21 +684,6 @@ onMounted(loadNetworks)
 .btn-ghost{background:transparent;color:var(--fg);border:1px solid var(--line-2)}
 .btn-ghost:hover{border-color:var(--line-teal);background:rgba(0,205,171,.06)}
 .btn-ghost:disabled{opacity:.6;cursor:not-allowed}
-
-/* ===== form fields (modals) — mockup .lf / .linp ===== */
-.lf>label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
-.linp{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;transition:border-color .2s,box-shadow .2s;outline:none}
-:global(body.light) .linp{background:#fff}
-.linp::placeholder{color:var(--fg-4)}
-.linp:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
-.lf{margin-bottom:18px}
-
-/* ===== Headless-UI dropdown panels — console look ===== */
-.dx-menu{min-width:220px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}
-:global(body.light) .dx-menu{background:#fff}
-.dx-menu :deep(button),.dx-menu :deep(a){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s;text-decoration:none}
-.dx-menu :deep(button:hover),.dx-menu :deep(a:hover),.dx-menu :deep(.active){background:rgba(0,205,171,.1);color:var(--teal)}
-.dx-menu :deep(svg){width:16px;height:16px;flex:none}
 
 /* ===== table sort-header button ===== */
 .thsort{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-4);font-weight:500;background:transparent;border:0;cursor:pointer;padding:0}

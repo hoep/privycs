@@ -21,6 +21,12 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import RouteTemplatesView from './RouteTemplatesView.vue'
 
+// Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+}
+
+
 const listRouteTemplates = vi.fn()
 const listNetworks = vi.fn()
 const createRouteTemplate = vi.fn()

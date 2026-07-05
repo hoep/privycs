@@ -220,8 +220,8 @@
       </div>
     </template>
 
-    <!-- Manual Ban Modal - Tailwind Plus Design -->
-    <TransitionRoot :show="showAddBanModal" as="template">
+    <!-- Manual Ban Modal -->
+    <TransitionRoot as="template" :show="showAddBanModal">
       <Dialog as="div" class="relative z-50" @close="showAddBanModal = false">
         <TransitionChild
           as="template"
@@ -232,10 +232,10 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-surface-overlay backdrop-blur-sm transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
@@ -246,93 +246,73 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="cfg-scope relative w-full max-w-lg rounded-2xl shadow-2xl transition-all sm:my-8" style="background:var(--card);border:1px solid var(--line);padding:24px">
-                <button
-                  type="button"
-                  @click="showAddBanModal = false"
-                  style="position:absolute;right:18px;top:18px;border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex"
-                >
-                  <span class="sr-only">Close</span>
-                  <XMarkIcon class="h-5 w-5" aria-hidden="true" />
-                </button>
-
-                <div style="display:flex;align-items:flex-start;gap:14px">
-                  <div style="flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--teal);background:rgba(0,205,171,.1);border:1px solid var(--line-teal)">
-                    <ShieldCheckIcon class="h-5 w-5" aria-hidden="true" />
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ShieldCheckIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> ban <span class="br">]</span></span>
+                    <DialogTitle as="h3">Manual IP Ban</DialogTitle>
+                    <p class="sub">Block an IP address manually with custom duration and reason.</p>
                   </div>
-                  <div style="flex:1;min-width:0">
-                    <DialogTitle as="h3" style="font-size:16px;font-weight:700;letter-spacing:-.01em;color:var(--fg);display:flex;align-items:center;gap:10px">
-                      <span class="mono" style="font-size:11px;font-weight:600;color:var(--teal)">[ ban ]</span>
-                      Manual IP Ban
-                    </DialogTitle>
-                    <p style="font-size:13px;color:var(--fg-3);margin-top:4px">
-                      Block an IP address manually with custom duration and reason.
-                    </p>
-                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showAddBanModal = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
 
-                <form @submit.prevent="addManualBan" style="margin-top:20px">
-                  <!-- IP Address Input -->
-                  <div class="fld">
-                    <label class="fl">IP Address <span style="color:var(--danger-fg)">*</span></label>
-                    <input
-                      id="ip-address"
-                      v-model="manualBan.ipAddress"
-                      type="text"
-                      required
-                      placeholder="e.g., 192.168.1.100 or 2001:db8::1"
-                      class="inp mono"
-                    />
+                <form @submit.prevent="addManualBan">
+                  <div class="dlg-body">
+                    <!-- IP Address Input -->
+                    <div>
+                      <label class="flabel">IP Address <span class="req">*</span></label>
+                      <input
+                        id="ip-address"
+                        v-model="manualBan.ipAddress"
+                        type="text"
+                        required
+                        placeholder="e.g., 192.168.1.100 or 2001:db8::1"
+                        class="inp mono"
+                      />
+                    </div>
+
+                    <!-- Duration Selector -->
+                    <div style="margin-top:18px">
+                      <label class="flabel">Ban Duration</label>
+                      <AppListbox
+                        v-model="manualBan.duration"
+                        :options="durationListboxOptions"
+                        placeholder="Select ban duration"
+                      />
+                    </div>
+
+                    <!-- Reason Textarea -->
+                    <div style="margin-top:18px">
+                      <label class="flabel">Reason <span class="opt">(optional)</span></label>
+                      <textarea
+                        id="reason"
+                        v-model="manualBan.reason"
+                        rows="3"
+                        placeholder="e.g., Malicious activity detected, policy violation..."
+                        class="inp"
+                      ></textarea>
+                    </div>
                   </div>
 
-                  <!-- Duration Selector -->
-                  <div class="fld">
-                    <label class="fl">Ban Duration</label>
-                    <AppListbox
-                      v-model="manualBan.duration"
-                      :options="durationListboxOptions"
-                      placeholder="Select ban duration"
-                    />
-                  </div>
-
-                  <!-- Reason Textarea -->
-                  <div class="fld">
-                    <label class="fl">Reason <span class="opt">(optional)</span></label>
-                    <textarea
-                      id="reason"
-                      v-model="manualBan.reason"
-                      rows="3"
-                      placeholder="e.g., Malicious activity detected, policy violation..."
-                      class="inp"
-                      style="resize:vertical"
-                    ></textarea>
-                  </div>
-
-                  <!-- Action Buttons -->
-                  <div class="btnrow">
-                    <button
-                      type="button"
-                      @click="showAddBanModal = false"
-                      class="btn btn-ghost btn-sm"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      :disabled="isSubmitting"
-                      class="btn btn-sm"
-                      style="background:var(--danger-fg);color:#fff"
-                      :style="isSubmitting ? 'background:var(--danger-fg);color:#fff;opacity:.5' : 'background:var(--danger-fg);color:#fff'"
-                    >
-                      <span v-if="!isSubmitting" style="display:flex;align-items:center;gap:7px">
-                        <ShieldCheckIcon class="h-4 w-4" />
-                        Add Ban
-                      </span>
-                      <span v-else style="display:flex;align-items:center;gap:7px">
-                        <ArrowPathIcon class="h-4 w-4 animate-spin" />
-                        Adding...
-                      </span>
-                    </button>
+                  <div class="dlg-foot dlg-foot--end">
+                    <div class="foot-btns">
+                      <button type="button" class="btn btn-ghost" @click="showAddBanModal = false">Cancel</button>
+                      <button
+                        type="submit"
+                        :disabled="isSubmitting"
+                        class="btn btn-danger"
+                        :class="isSubmitting ? 'btn-disabled' : ''"
+                      >
+                        <ShieldCheckIcon v-if="!isSubmitting" class="h-4 w-4" />
+                        <ArrowPathIcon v-else class="h-4 w-4 animate-spin" />
+                        {{ isSubmitting ? 'Adding...' : 'Add Ban' }}
+                      </button>
+                    </div>
                   </div>
                 </form>
               </DialogPanel>
@@ -342,8 +322,8 @@
       </Dialog>
     </TransitionRoot>
 
-    <!-- Confirm Remove Modal - Tailwind Plus Design -->
-    <TransitionRoot :show="showRemoveModal" as="template">
+    <!-- Confirm Remove Modal -->
+    <TransitionRoot as="template" :show="showRemoveModal">
       <Dialog as="div" class="relative z-50" @close="showRemoveModal = false">
         <TransitionChild
           as="template"
@@ -354,10 +334,10 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-surface-overlay backdrop-blur-sm transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
@@ -368,45 +348,42 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="cfg-scope relative w-full max-w-lg overflow-hidden rounded-2xl shadow-2xl transition-all sm:my-8" style="background:var(--card);border:1px solid var(--line);padding:24px">
-                <div style="display:flex;align-items:flex-start;gap:14px">
-                  <div style="flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--danger-fg);background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.28)">
-                    <ExclamationTriangleIcon class="h-5 w-5" aria-hidden="true" />
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ExclamationTriangleIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> unban <span class="br">]</span></span>
+                    <DialogTitle as="h3">Remove IP Ban</DialogTitle>
+                    <p class="sub">This will immediately allow traffic from this IP address.</p>
                   </div>
-                  <div style="flex:1;min-width:0">
-                    <DialogTitle as="h3" style="font-size:16px;font-weight:700;letter-spacing:-.01em;color:var(--fg);display:flex;align-items:center;gap:10px">
-                      <span class="mono" style="font-size:11px;font-weight:600;color:var(--danger-fg)">[ unban ]</span>
-                      Remove IP Ban
-                    </DialogTitle>
-                    <p style="font-size:13px;color:var(--fg-3);margin-top:6px;line-height:1.5">
-                      Are you sure you want to remove the ban for
-                      <code class="mono" style="font-size:11.5px;color:var(--teal);background:rgba(0,205,171,.1);padding:1px 6px;border-radius:5px">{{ selectedDecision?.ip_address }}</code>?
-                      This action will immediately allow traffic from this IP address.
-                    </p>
-                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showRemoveModal = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
 
-                <div class="btnrow">
-                  <button
-                    type="button"
-                    @click="showRemoveModal = false"
-                    class="btn btn-ghost btn-sm"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    @click="removeBan"
-                    :disabled="isSubmitting"
-                    class="btn btn-sm"
-                    :style="isSubmitting ? 'background:var(--danger-fg);color:#fff;opacity:.5' : 'background:var(--danger-fg);color:#fff'"
-                  >
-                    <span v-if="!isSubmitting">Remove Ban</span>
-                    <span v-else style="display:flex;align-items:center;gap:7px">
-                      <ArrowPathIcon class="h-4 w-4 animate-spin" />
-                      Removing...
-                    </span>
-                  </button>
+                <div class="dlg-body">
+                  <p style="font-size:13.5px;color:var(--fg-2);line-height:1.5;margin:0">
+                    Are you sure you want to remove the ban for
+                    <code style="font-family:var(--mono);font-size:12px;color:var(--teal);background:rgba(0,205,171,.1);padding:1px 6px;border-radius:5px">{{ selectedDecision?.ip_address }}</code>?
+                  </p>
+                </div>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="showRemoveModal = false">Cancel</button>
+                    <button
+                      type="button"
+                      @click="removeBan"
+                      :disabled="isSubmitting"
+                      class="btn btn-danger"
+                      :class="isSubmitting ? 'btn-disabled' : ''"
+                    >
+                      <ArrowPathIcon v-if="isSubmitting" class="h-4 w-4 animate-spin" />
+                      {{ isSubmitting ? 'Removing...' : 'Remove Ban' }}
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -417,7 +394,7 @@
 
     <!-- Collections Modal -->
     <TransitionRoot appear :show="showCollectionsModal" as="template">
-      <Dialog as="div" @close="closeCollectionsModal" class="relative z-50">
+      <Dialog as="div" class="relative z-50" @close="closeCollectionsModal">
         <TransitionChild
           as="template"
           enter="ease-out duration-300"
@@ -427,11 +404,11 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-surface/75 backdrop-blur-sm transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 z-50 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
               enter="ease-out duration-300"
@@ -441,30 +418,22 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="cfg-scope relative w-full max-w-4xl overflow-hidden rounded-2xl text-left shadow-2xl transition-all sm:my-8" style="background:var(--card);border:1px solid var(--line)">
-                <!-- Header -->
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 24px;border-bottom:1px solid var(--line)">
-                  <div style="display:flex;align-items:center;gap:13px">
-                    <div style="flex:none;width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:var(--teal);background:rgba(0,205,171,.1)">
-                      <CubeIcon class="h-5 w-5" />
-                    </div>
-                    <div>
-                      <DialogTitle as="h3" style="font-size:16px;font-weight:700;letter-spacing:-.01em;color:var(--fg)">
-                        CrowdSec Collections
-                      </DialogTitle>
-                      <p class="mono" style="font-size:11.5px;color:var(--fg-3);margin-top:3px">{{ stats.collectionsCount }} active collections</p>
-                    </div>
+              <DialogPanel class="dlg dlg--lg">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <CubeIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> collections <span class="br">]</span></span>
+                    <DialogTitle as="h3">CrowdSec Collections</DialogTitle>
+                    <p class="sub">{{ stats.collectionsCount }} active collections</p>
                   </div>
-                  <button
-                    @click="closeCollectionsModal"
-                    style="border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex;padding:4px;border-radius:8px"
-                  >
-                    <XMarkIcon class="h-5 w-5" />
+                  <button type="button" class="x" aria-label="Close" @click="closeCollectionsModal">
+                    <XMarkIcon aria-hidden="true" />
                   </button>
                 </div>
 
-                <!-- Content -->
-                <div style="padding:18px 24px;max-height:600px;overflow-y:auto">
+                <div class="dlg-body">
                   <div v-if="stats.collectionsList && stats.collectionsList.length > 0" style="display:flex;flex-direction:column;gap:11px">
                     <div
                       v-for="(collection, index) in stats.collectionsList"
@@ -473,7 +442,7 @@
                     >
                       <div style="display:flex;align-items:center;gap:11px">
                         <span class="pill on">{{ collection.status }}</span>
-                        <span class="mono" style="font-size:11px;color:var(--fg-4)">v{{ collection.version }}</span>
+                        <span style="font-family:var(--mono);font-size:11px;color:var(--fg-4)">v{{ collection.version }}</span>
                       </div>
                       <h4 style="font-size:14px;font-weight:600;color:var(--fg);margin-top:9px">
                         {{ collection.name }}
@@ -483,20 +452,18 @@
                       </p>
                     </div>
                   </div>
-                  <div v-else class="empty2" style="border:0;padding:40px 20px">
-                    <div class="ei"><CubeIcon class="h-6 w-6" /></div>
-                    <p style="margin:0">No collections installed</p>
+                  <div v-else style="text-align:center;padding:48px 20px;border:1px dashed var(--line-2);border-radius:16px">
+                    <div style="width:54px;height:54px;border-radius:14px;background:rgba(0,205,171,.08);color:var(--teal);display:flex;align-items:center;justify-content:center;margin:0 auto 16px">
+                      <CubeIcon class="h-6 w-6" />
+                    </div>
+                    <p style="font-size:13.5px;color:var(--fg-3);margin:0">No collections installed</p>
                   </div>
                 </div>
 
-                <!-- Footer -->
-                <div class="btnrow" style="padding:14px 24px;border-top:1px solid var(--line);margin-top:0">
-                  <button
-                    @click="closeCollectionsModal"
-                    class="btn btn-ghost btn-sm"
-                  >
-                    Close
-                  </button>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="closeCollectionsModal">Close</button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -507,7 +474,7 @@
 
     <!-- Scenarios Modal -->
     <TransitionRoot appear :show="showScenariosModal" as="template">
-      <Dialog as="div" @close="closeScenariosModal" class="relative z-50">
+      <Dialog as="div" class="relative z-50" @close="closeScenariosModal">
         <TransitionChild
           as="template"
           enter="ease-out duration-300"
@@ -517,11 +484,11 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-surface/75 backdrop-blur-sm transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 z-50 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
               enter="ease-out duration-300"
@@ -531,30 +498,22 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="cfg-scope relative w-full max-w-4xl overflow-hidden rounded-2xl text-left shadow-2xl transition-all sm:my-8" style="background:var(--card);border:1px solid var(--line)">
-                <!-- Header -->
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 24px;border-bottom:1px solid var(--line)">
-                  <div style="display:flex;align-items:center;gap:13px">
-                    <div style="flex:none;width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:var(--teal);background:rgba(0,205,171,.1)">
-                      <DocumentTextIcon class="h-5 w-5" />
-                    </div>
-                    <div>
-                      <DialogTitle as="h3" style="font-size:16px;font-weight:700;letter-spacing:-.01em;color:var(--fg)">
-                        CrowdSec Scenarios
-                      </DialogTitle>
-                      <p class="mono" style="font-size:11.5px;color:var(--fg-3);margin-top:3px">{{ stats.scenariosCount }} active detection rules</p>
-                    </div>
+              <DialogPanel class="dlg dlg--lg">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <DocumentTextIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> scenarios <span class="br">]</span></span>
+                    <DialogTitle as="h3">CrowdSec Scenarios</DialogTitle>
+                    <p class="sub">{{ stats.scenariosCount }} active detection rules</p>
                   </div>
-                  <button
-                    @click="closeScenariosModal"
-                    style="border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex;padding:4px;border-radius:8px"
-                  >
-                    <XMarkIcon class="h-5 w-5" />
+                  <button type="button" class="x" aria-label="Close" @click="closeScenariosModal">
+                    <XMarkIcon aria-hidden="true" />
                   </button>
                 </div>
 
-                <!-- Content -->
-                <div style="padding:18px 24px;max-height:600px;overflow-y:auto">
+                <div class="dlg-body">
                   <div v-if="stats.scenariosList && stats.scenariosList.length > 0" style="display:flex;flex-direction:column;gap:11px">
                     <div
                       v-for="(scenario, index) in stats.scenariosList"
@@ -563,7 +522,7 @@
                     >
                       <div style="display:flex;align-items:center;gap:11px">
                         <span class="pill on">{{ scenario.status }}</span>
-                        <span class="mono" style="font-size:11px;color:var(--fg-4)">v{{ scenario.version }}</span>
+                        <span style="font-family:var(--mono);font-size:11px;color:var(--fg-4)">v{{ scenario.version }}</span>
                       </div>
                       <h4 style="font-size:14px;font-weight:600;color:var(--fg);margin-top:9px">
                         {{ scenario.name }}
@@ -573,20 +532,18 @@
                       </p>
                     </div>
                   </div>
-                  <div v-else class="empty2" style="border:0;padding:40px 20px">
-                    <div class="ei"><DocumentTextIcon class="h-6 w-6" /></div>
-                    <p style="margin:0">No scenarios installed</p>
+                  <div v-else style="text-align:center;padding:48px 20px;border:1px dashed var(--line-2);border-radius:16px">
+                    <div style="width:54px;height:54px;border-radius:14px;background:rgba(0,205,171,.08);color:var(--teal);display:flex;align-items:center;justify-content:center;margin:0 auto 16px">
+                      <DocumentTextIcon class="h-6 w-6" />
+                    </div>
+                    <p style="font-size:13.5px;color:var(--fg-3);margin:0">No scenarios installed</p>
                   </div>
                 </div>
 
-                <!-- Footer -->
-                <div class="btnrow" style="padding:14px 24px;border-top:1px solid var(--line);margin-top:0">
-                  <button
-                    @click="closeScenariosModal"
-                    class="btn btn-ghost btn-sm"
-                  >
-                    Close
-                  </button>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="closeScenariosModal">Close</button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>

@@ -112,45 +112,62 @@
 
     <!-- Create API Key Modal -->
     <TransitionRoot as="template" :show="showCreateModal">
-      <Dialog class="relative z-50" @close="showCreateModal = false">
-        <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
+      <Dialog as="div" class="relative z-50" @close="showCreateModal = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
           <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
-        <div class="fixed inset-0 z-50 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
-            <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:scale-95">
-              <DialogPanel class="w-full max-w-md transform rounded-2xl bg-surface border border-border shadow-2xl transition-all" style="overflow:visible">
-                <div class="px-6 py-4 border-b border-border">
-                  <div class="flex items-start justify-between">
-                    <div>
-                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ API KEY ]</div>
-                      <DialogTitle class="text-lg font-semibold text-text">Create API Key</DialogTitle>
-                      <p class="mt-1 text-sm" style="color:var(--fg-3)">Generate a key for programmatic access and desktop client config sync</p>
-                    </div>
-                    <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="showCreateModal = false">
-                      <XMarkIcon class="h-6 w-6" />
-                    </button>
+
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--sm">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <KeyIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> API KEY <span class="br">]</span></span>
+                    <DialogTitle as="h3">Create API Key</DialogTitle>
+                    <p class="sub">Generate a key for programmatic access and desktop client config sync</p>
                   </div>
+                  <button type="button" class="x" aria-label="Close" @click="showCreateModal = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
 
-                <div class="px-6 py-6">
+                <div class="dlg-body">
                   <!-- User Selection -->
-                  <div class="lf">
-                    <label>User</label>
+                  <div style="margin-bottom:18px">
+                    <label class="flabel">User</label>
                     <Listbox v-model="form.userId">
                       <div class="relative">
-                        <ListboxButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
-                          <span class="block truncate">{{ selectedUserLabel }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                            <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
-                          </span>
+                        <ListboxButton class="sel selbtn">
+                          <span class="truncate">{{ selectedUserLabel }}</span>
+                          <ChevronUpDownIcon class="selchev" aria-hidden="true" />
                         </ListboxButton>
                         <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                          <ListboxOptions class="absolute z-[9999] mt-1 max-h-60 w-full overflow-auto dx-menu">
+                          <ListboxOptions class="seldrop">
                             <ListboxOption v-for="u in allUsers" :key="u.id" :value="u.id" as="template" v-slot="{ active, selected }">
-                              <li :class="[{ active }, selected ? 'font-semibold' : '']">
-                                <span class="block truncate">{{ u.email }}</span>
-                                <CheckIcon v-if="selected" class="ml-auto" />
+                              <li :class="['selopt', active ? 'selopt-active' : '', selected ? 'selopt-sel' : '']">
+                                <span class="truncate">{{ u.email }}</span>
+                                <CheckIcon v-if="selected" class="selopt-check" aria-hidden="true" />
                               </li>
                             </ListboxOption>
                           </ListboxOptions>
@@ -160,13 +177,13 @@
                   </div>
 
                   <!-- Key Name -->
-                  <div class="lf">
-                    <label>Key Name</label>
-                    <input v-model="form.name" type="text" placeholder="e.g. Desktop App" maxlength="255" class="linp" />
+                  <div style="margin-bottom:18px">
+                    <label class="flabel">Key Name</label>
+                    <input v-model="form.name" type="text" placeholder="e.g. Desktop App" maxlength="255" class="inp" />
                   </div>
 
                   <!-- Scopes -->
-                  <div class="lf">
+                  <div style="margin-bottom:18px">
                     <AppCheckboxGroup
                       v-model="form.scopes"
                       label="Scopes"
@@ -176,22 +193,20 @@
                   </div>
 
                   <!-- Expiry -->
-                  <div class="lf" style="margin-bottom:0">
-                    <label>Expiration</label>
+                  <div>
+                    <label class="flabel">Expiration</label>
                     <Listbox v-model="form.expiryDays">
                       <div class="relative">
-                        <ListboxButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
-                          <span class="block truncate">{{ expiryLabel }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                            <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
-                          </span>
+                        <ListboxButton class="sel selbtn">
+                          <span class="truncate">{{ expiryLabel }}</span>
+                          <ChevronUpDownIcon class="selchev" aria-hidden="true" />
                         </ListboxButton>
                         <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                          <ListboxOptions class="absolute z-[9999] mt-1 max-h-60 w-full overflow-auto dx-menu">
+                          <ListboxOptions class="seldrop">
                             <ListboxOption v-for="opt in expiryOptions" :key="opt.value" :value="opt.value" as="template" v-slot="{ active, selected }">
-                              <li :class="[{ active }, selected ? 'font-semibold' : '']">
-                                <span class="block truncate">{{ opt.label }}</span>
-                                <CheckIcon v-if="selected" class="ml-auto" />
+                              <li :class="['selopt', active ? 'selopt-active' : '', selected ? 'selopt-sel' : '']">
+                                <span class="truncate">{{ opt.label }}</span>
+                                <CheckIcon v-if="selected" class="selopt-check" aria-hidden="true" />
                               </li>
                             </ListboxOption>
                           </ListboxOptions>
@@ -201,13 +216,22 @@
                   </div>
                 </div>
 
-                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-                  <button @click="showCreateModal = false" class="btn btn-sm btn-ghost">
-                    Cancel
-                  </button>
-                  <button @click="createKey" :disabled="!form.userId || !form.name || creating" class="btn btn-sm btn-primary">
-                    {{ creating ? 'Creating...' : 'Create Key' }}
-                  </button>
+                <!-- ================= FOOTER ================= -->
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="showCreateModal = false">
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-primary"
+                      :disabled="!form.userId || !form.name || creating"
+                      :class="(!form.userId || !form.name || creating) ? 'btn-disabled' : ''"
+                      @click="createKey"
+                    >
+                      {{ creating ? 'Creating...' : 'Create Key' }}
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -454,18 +478,4 @@ onMounted(() => {
 .akbanner-code{flex:1;min-width:0;font-family:var(--mono);font-size:13px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:11px 13px;word-break:break-all}
 :global(body.light) .akbanner-code{background:#fff}
 
-/* ===== form fields (modal — mockup .lf / .linp), copied from UsersView ===== */
-.lf{margin-bottom:18px}
-.lf>label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
-.linp{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;transition:border-color .2s,box-shadow .2s;outline:none}
-:global(body.light) .linp{background:#fff}
-.linp::placeholder{color:var(--fg-4)}
-.linp:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
-
-/* ===== dropdown menu (Listbox options), copied from UsersView .dx-menu ===== */
-.dx-menu{min-width:220px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}
-:global(body.light) .dx-menu{background:#fff}
-.dx-menu :deep(li){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s}
-.dx-menu :deep(li.active){background:rgba(0,205,171,.1);color:var(--teal)}
-.dx-menu :deep(svg){width:16px;height:16px;flex:none}
 </style>

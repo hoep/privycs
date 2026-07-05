@@ -36,6 +36,12 @@ vi.mock('@/composables/useToast', () => ({
 
 import SiteToSiteTab from './SiteToSiteTab.vue'
 
+// Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+}
+
+
 const leaf = (name) => ({ name, render() { return h('span') } })
 const passthrough = (name) => ({
   name,

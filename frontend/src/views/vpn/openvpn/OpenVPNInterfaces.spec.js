@@ -52,6 +52,12 @@ vi.mock('@/composables/useClusterGrouping', () => ({
 import { getOpenVPNInterfaces } from '@/services/openvpnApi'
 import OpenVPNInterfaces from './OpenVPNInterfaces.vue'
 
+// Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+}
+
+
 const routes = [
   { path: '/vpn/openvpn/interfaces', name: 'list', component: OpenVPNInterfaces },
 ]

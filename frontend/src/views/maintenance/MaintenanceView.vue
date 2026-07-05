@@ -678,35 +678,57 @@
     </div>
 
     <!-- ===== MODAL: Gap Details ===== -->
-    <TransitionRoot :show="selectedTable !== null" as="template">
+    <TransitionRoot as="template" :show="selectedTable !== null">
       <Dialog as="div" class="relative z-50" @close="selectedTable = null">
-        <TransitionChild as="template" enter="ease-out duration-200" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-150" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-black/60" />
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
-        <div class="fixed inset-0 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
-            <TransitionChild as="template" enter="ease-out duration-200" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100" leave="ease-in duration-150" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95">
-              <DialogPanel class="w-full max-w-4xl rounded-2xl bg-surface border border-border shadow-2xl overflow-hidden">
-                <div class="px-6 pt-5 pb-4 border-b border-border">
-                  <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ DATA GAPS ]</div>
-                  <div class="flex items-center justify-between">
-                    <div>
-                      <DialogTitle class="text-[17px] font-semibold text-text">Gaps in {{ selectedTable?.table_name }}</DialogTitle>
-                      <p class="text-[13px] text-text-secondary mt-1">Showing {{ selectedTable?.gaps?.length || 0 }} gaps (limited to 100 most recent)</p>
-                    </div>
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--lg">
+                <div class="dlg-head">
+                  <span class="gi"><TableCellsIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> DATA GAPS <span class="br">]</span></span>
+                    <DialogTitle as="h3">Gaps in {{ selectedTable?.table_name }}</DialogTitle>
+                    <p class="sub">Showing {{ selectedTable?.gaps?.length || 0 }} gaps (limited to 100 most recent)</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="selectedTable = null">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
+                <div class="dlg-body">
+                  <div
+                    v-if="selectedTable && selectedTable.gaps && selectedTable.gaps.some(g => g.is_backfillable)"
+                    style="display:flex;justify-content:flex-end;margin-bottom:14px"
+                  >
                     <button
-                      v-if="selectedTable && selectedTable.gaps && selectedTable.gaps.some(g => g.is_backfillable)"
                       @click="backfillAllGaps"
                       :disabled="backfillAllLoading"
                       class="btn btn-primary btn-sm"
                     >
-                      <ArrowPathIcon v-if="backfillAllLoading" class="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                      <ArrowPathIcon v-if="backfillAllLoading" class="h-3.5 w-3.5 animate-spin" />
                       <span v-if="backfillAllLoading">Backfilling...</span>
                       <span v-else>Backfill Visible Gaps ({{ selectedTable.gaps.filter(g => g.is_backfillable).length }})</span>
                     </button>
                   </div>
-                </div>
-                <div class="px-6 py-5">
                   <div v-if="selectedTable && selectedTable.gaps && selectedTable.gaps.length > 0" class="overflow-x-auto">
                     <table class="atbl">
                       <thead>
@@ -746,8 +768,10 @@
                   </div>
                   <div v-else style="padding:32px 0;text-align:center;color:var(--fg-4);font-size:13px">No gaps found for this table</div>
                 </div>
-                <div class="px-6 py-4 border-t border-border flex justify-end gap-2">
-                  <button class="btn btn-ghost btn-sm" @click="selectedTable = null">Close</button>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="selectedTable = null">Close</button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -757,28 +781,52 @@
     </TransitionRoot>
 
     <!-- ===== MODAL: Confirm Backfill ===== -->
-    <TransitionRoot :show="confirmBackfillModal.show" as="template">
+    <TransitionRoot as="template" :show="confirmBackfillModal.show">
       <Dialog as="div" class="relative z-50" @close="confirmBackfillModal.show = false">
-        <TransitionChild as="template" enter="ease-out duration-200" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-150" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-black/60" />
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
-        <div class="fixed inset-0 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
-            <TransitionChild as="template" enter="ease-out duration-200" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100" leave="ease-in duration-150" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95">
-              <DialogPanel class="w-full max-w-lg rounded-2xl bg-surface border border-border shadow-2xl overflow-hidden">
-                <div class="px-6 pt-5 pb-4 border-b border-border">
-                  <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ BACKFILL ]</div>
-                  <DialogTitle class="text-[17px] font-semibold text-text">Confirm Gap Backfill</DialogTitle>
-                  <p class="text-[13px] text-text-secondary mt-1">This operation may take several seconds to complete.</p>
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi"><ArrowPathIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> BACKFILL <span class="br">]</span></span>
+                    <DialogTitle as="h3">Confirm Gap Backfill</DialogTitle>
+                    <p class="sub">This operation may take several seconds to complete.</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="confirmBackfillModal.show = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
-                <div class="px-6 py-5">
-                  <p class="text-[13px] text-text-secondary">
-                    Backfill gap from <strong class="text-text">{{ formatTimestamp(confirmBackfillModal.gap?.start_time) }}</strong> to <strong class="text-text">{{ formatTimestamp(confirmBackfillModal.gap?.end_time) }}</strong>?
+                <div class="dlg-body">
+                  <p style="font-size:13px;color:var(--fg-2);line-height:1.5">
+                    Backfill gap from <strong style="color:var(--fg)">{{ formatTimestamp(confirmBackfillModal.gap?.start_time) }}</strong> to <strong style="color:var(--fg)">{{ formatTimestamp(confirmBackfillModal.gap?.end_time) }}</strong>?
                   </p>
                 </div>
-                <div class="px-6 py-4 border-t border-border flex justify-end gap-2">
-                  <button class="btn btn-ghost btn-sm" @click="confirmBackfillModal.show = false">Cancel</button>
-                  <button class="btn btn-primary btn-sm" @click="executeBackfill">Confirm Backfill</button>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="confirmBackfillModal.show = false">Cancel</button>
+                    <button type="button" class="btn btn-primary" @click="executeBackfill">Confirm Backfill</button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -788,41 +836,67 @@
     </TransitionRoot>
 
     <!-- ===== MODAL: Confirm DB Operation ===== -->
-    <TransitionRoot :show="confirmOperationModal.show" as="template">
+    <TransitionRoot as="template" :show="confirmOperationModal.show">
       <Dialog as="div" class="relative z-50" @close="confirmOperationModal.show = false">
-        <TransitionChild as="template" enter="ease-out duration-200" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-150" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-black/60" />
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
-        <div class="fixed inset-0 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
-            <TransitionChild as="template" enter="ease-out duration-200" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100" leave="ease-in duration-150" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95">
-              <DialogPanel class="w-full max-w-lg rounded-2xl bg-surface border border-border shadow-2xl overflow-hidden">
-                <div class="px-6 pt-5 pb-4 border-b border-border">
-                  <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">
-                    {{ confirmOperationModal.operation === 'vacuum_full' ? '[ VACUUM ]' : '[ MAINTENANCE ]' }}
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi"><WrenchScrewdriverIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k">
+                      <span class="br">[</span>
+                      {{ confirmOperationModal.operation === 'vacuum_full' ? 'VACUUM' : 'MAINTENANCE' }}
+                      <span class="br">]</span>
+                    </span>
+                    <DialogTitle as="h3">
+                      Confirm {{ confirmOperationModal.operation?.replace(/_/g, ' ').toUpperCase() }}
+                    </DialogTitle>
+                    <p class="sub">
+                      {{ confirmOperationModal.tableName ? `Run on table: ${confirmOperationModal.tableName}` : 'Run on all tables' }}
+                    </p>
                   </div>
-                  <DialogTitle class="text-[17px] font-semibold text-text">
-                    Confirm {{ confirmOperationModal.operation?.replace(/_/g, ' ').toUpperCase() }}
-                  </DialogTitle>
-                  <p class="text-[13px] text-text-secondary mt-1">
-                    {{ confirmOperationModal.tableName ? `Run on table: ${confirmOperationModal.tableName}` : 'Run on all tables' }}
-                  </p>
+                  <button type="button" class="x" aria-label="Close" @click="confirmOperationModal.show = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
-                <div v-if="confirmOperationModal.warning" class="px-6 py-5">
-                  <div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.28);border-radius:12px;padding:14px 16px;font-size:13px;color:var(--warn-fg);line-height:1.5">
+                <div class="dlg-body">
+                  <div v-if="confirmOperationModal.warning" style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.28);border-radius:12px;padding:14px 16px;font-size:13px;color:var(--warn-fg);line-height:1.5">
                     <InformationCircleIcon class="h-4 w-4 inline mr-1.5 align-text-bottom" />
                     {{ confirmOperationModal.warning }}
                   </div>
                 </div>
-                <div v-else class="px-6 py-5"></div>
-                <div class="px-6 py-4 border-t border-border flex justify-end gap-2">
-                  <button class="btn btn-ghost btn-sm" @click="confirmOperationModal.show = false">Cancel</button>
-                  <button
-                    :class="confirmOperationModal.operation === 'vacuum_full' ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm'"
-                    @click="executeOperation"
-                  >
-                    Confirm
-                  </button>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="confirmOperationModal.show = false">Cancel</button>
+                    <button
+                      type="button"
+                      :class="confirmOperationModal.operation === 'vacuum_full' ? 'btn btn-danger' : 'btn btn-primary'"
+                      @click="executeOperation"
+                    >
+                      Confirm
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -858,6 +932,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ArchiveBoxIcon,
+  XMarkIcon,
 } from '@heroicons/vue/24/outline'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Popover, PopoverButton, PopoverPanel } from '@headlessui/vue'
 import {

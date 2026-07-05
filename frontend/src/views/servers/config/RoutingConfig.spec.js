@@ -5,6 +5,12 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import { nextTick } from 'vue'
 import RoutingConfig from './RoutingConfig.vue'
 
+// Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+}
+
+
 // app-local modules are mockable.
 const apiRequest = vi.fn()
 vi.mock('@/config/api', () => ({

@@ -146,33 +146,72 @@
     </div>
 
     <!-- Detail Modal -->
-    <TransitionRoot :show="!!selectedEvent" as="template">
-      <Dialog @close="selectedEvent = null" class="relative z-50">
-        <div class="fixed inset-0 bg-overlay" />
-        <div class="fixed inset-0 flex items-center justify-center p-4">
-          <DialogPanel class="w-full max-w-lg bg-surface rounded-2xl border border-border shadow-2xl p-6">
-            <DialogTitle class="text-lg font-semibold text-text mb-4">Event Details</DialogTitle>
-            <div v-if="selectedEvent" class="space-y-3 text-sm">
-              <div class="grid grid-cols-2 gap-3">
-                <div><span class="text-text-tertiary">Event:</span> <span class="text-text font-medium ml-1">{{ selectedEvent.event_type }}</span></div>
-                <div><span class="text-text-tertiary">Status:</span> <span class="ml-1 font-medium" :class="selectedEvent.success ? 'text-success-600' : 'text-danger-600'">{{ selectedEvent.success ? 'Success' : 'Failed' }}</span></div>
-                <div><span class="text-text-tertiary">User:</span> <span class="text-text ml-1">{{ selectedEvent.email || '-' }}</span></div>
-                <div><span class="text-text-tertiary">IP:</span> <span class="text-text font-mono ml-1">{{ selectedEvent.ip_address || '-' }}</span></div>
-                <div class="col-span-2"><span class="text-text-tertiary">Time:</span> <span class="text-text ml-1">{{ new Date(selectedEvent.created_at).toLocaleString() }}</span></div>
-              </div>
-              <div v-if="selectedEvent.error_message" class="bg-danger-50 dark:bg-danger-900/20 border border-danger-200 dark:border-danger-800 rounded-lg p-3">
-                <p class="text-xs font-medium text-danger-700 dark:text-danger-300">{{ selectedEvent.error_message }}</p>
-              </div>
-              <div v-if="selectedEvent.user_agent" class="text-xs text-text-tertiary truncate">{{ selectedEvent.user_agent }}</div>
-              <div v-if="selectedEvent.metadata" class="bg-surface-secondary rounded-lg p-3">
-                <p class="text-xs font-medium text-text-secondary mb-1">Metadata</p>
-                <pre class="text-xs font-mono text-text-secondary overflow-x-auto">{{ JSON.stringify(selectedEvent.metadata, null, 2) }}</pre>
-              </div>
-            </div>
-            <div class="mt-6 flex justify-end">
-              <button @click="selectedEvent = null" class="btn btn-sm btn-ghost">Close</button>
-            </div>
-          </DialogPanel>
+    <TransitionRoot as="template" :show="!!selectedEvent">
+      <Dialog as="div" class="relative z-50" @close="selectedEvent = null">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi"><DocumentMagnifyingGlassIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> AUDIT LOG <span class="br">]</span></span>
+                    <DialogTitle as="h3">Event Details</DialogTitle>
+                    <p class="sub">Full detail record for this audit log entry.</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="selectedEvent = null">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div class="dlg-body">
+                  <div v-if="selectedEvent" class="space-y-3 text-sm">
+                    <div class="grid grid-cols-2 gap-3">
+                      <div><span class="text-text-tertiary">Event:</span> <span class="text-text font-medium ml-1">{{ selectedEvent.event_type }}</span></div>
+                      <div><span class="text-text-tertiary">Status:</span> <span class="ml-1 font-medium" :class="selectedEvent.success ? 'text-success-600' : 'text-danger-600'">{{ selectedEvent.success ? 'Success' : 'Failed' }}</span></div>
+                      <div><span class="text-text-tertiary">User:</span> <span class="text-text ml-1">{{ selectedEvent.email || '-' }}</span></div>
+                      <div><span class="text-text-tertiary">IP:</span> <span class="text-text font-mono ml-1">{{ selectedEvent.ip_address || '-' }}</span></div>
+                      <div class="col-span-2"><span class="text-text-tertiary">Time:</span> <span class="text-text ml-1">{{ new Date(selectedEvent.created_at).toLocaleString() }}</span></div>
+                    </div>
+                    <div v-if="selectedEvent.error_message" class="bg-danger-50 dark:bg-danger-900/20 border border-danger-200 dark:border-danger-800 rounded-lg p-3">
+                      <p class="text-xs font-medium text-danger-700 dark:text-danger-300">{{ selectedEvent.error_message }}</p>
+                    </div>
+                    <div v-if="selectedEvent.user_agent" class="text-xs text-text-tertiary truncate">{{ selectedEvent.user_agent }}</div>
+                    <div v-if="selectedEvent.metadata" class="bg-surface-secondary rounded-lg p-3">
+                      <p class="text-xs font-medium text-text-secondary mb-1">Metadata</p>
+                      <pre class="text-xs font-mono text-text-secondary overflow-x-auto">{{ JSON.stringify(selectedEvent.metadata, null, 2) }}</pre>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="selectedEvent = null">Close</button>
+                  </div>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
         </div>
       </Dialog>
     </TransitionRoot>
@@ -181,8 +220,8 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, watch } from 'vue'
-import { Menu, MenuButton, MenuItem, MenuItems, TransitionRoot, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
-import { ClipboardDocumentListIcon, ArrowPathIcon, ArrowDownTrayIcon, MagnifyingGlassIcon, ChevronDownIcon, ChevronUpIcon, ChevronUpDownIcon, ChevronLeftIcon, ChevronRightIcon, CheckCircleIcon, ExclamationTriangleIcon, TagIcon } from '@heroicons/vue/24/outline'
+import { Menu, MenuButton, MenuItem, MenuItems, TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
+import { ClipboardDocumentListIcon, ArrowPathIcon, ArrowDownTrayIcon, MagnifyingGlassIcon, ChevronDownIcon, ChevronUpIcon, ChevronUpDownIcon, ChevronLeftIcon, ChevronRightIcon, CheckCircleIcon, ExclamationTriangleIcon, TagIcon, DocumentMagnifyingGlassIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 
 const loading = ref(true)

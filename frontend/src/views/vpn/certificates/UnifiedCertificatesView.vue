@@ -488,8 +488,8 @@
           <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
               enter="ease-out duration-300"
@@ -499,184 +499,146 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface shadow-xl transition-all w-full max-w-2xl flex flex-col border border-border">
-                <!-- Header -->
-                <div class="px-6 py-4 border-b border-border flex items-center justify-between flex-shrink-0">
-                  <div class="flex items-center space-x-3">
-                    <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-                      <LockClosedIcon class="w-6 h-6 text-white" />
-                    </div>
-                    <div>
-                      <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                        Create Certificate Authority
-                      </DialogTitle>
-                      <p class="text-sm text-text-secondary">Create a new CA for OpenVPN or IPSec</p>
-                    </div>
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi"><LockClosedIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> VPN · NEW CA <span class="br">]</span></span>
+                    <DialogTitle as="h3">Create Certificate Authority</DialogTitle>
+                    <p class="sub">Create a new CA for OpenVPN or IPSec</p>
                   </div>
-                  <button
-                    type="button"
-                    class="rounded-md text-text-tertiary hover:text-text-secondary transition-colors"
-                    @click="closeCreateCAModal"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
+                  <button type="button" class="x" aria-label="Close" @click="closeCreateCAModal">
+                    <XMarkIcon aria-hidden="true" />
                   </button>
                 </div>
 
-                <form @submit.prevent="submitCreateCA" class="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
-                  <!-- Protocol Selection -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-2">
-                      Protocol <span class="text-error-500">*</span>
-                    </label>
-                    <div class="grid grid-cols-2 gap-4">
-                      <button
-                        type="button"
-                        @click="caForm.protocol = 'openvpn'"
-                        :class="[
-                          caForm.protocol === 'openvpn'
-                            ? 'border-proto-openvpn-500 bg-proto-openvpn-50-900/20'
-                            : 'border-border hover:border-proto-openvpn-300 dark:hover:border-proto-openvpn-700',
-                          'relative flex items-center justify-center p-4 rounded-lg border-2 transition-colors'
-                        ]"
-                      >
-                        <div class="text-center">
-                          <div class="w-10 h-10 mx-auto mb-2 bg-proto-openvpn-100-900/30 rounded-lg flex items-center justify-center">
-                            <KeyIcon class="h-6 w-6 text-proto-openvpn-600-400" />
-                          </div>
-                          <span class="text-sm font-medium text-text">OpenVPN</span>
+                <form @submit.prevent="submitCreateCA">
+                  <div class="dlg-body">
+                    <!-- Protocol Selection -->
+                    <div style="margin-bottom:18px">
+                      <label class="flabel">Protocol <span class="req">*</span></label>
+                      <div class="f2">
+                        <div :class="['ocard', caForm.protocol === 'openvpn' ? 'sel' : '']" @click="caForm.protocol = 'openvpn'">
+                          <span class="radio"></span>
+                          <h4>OpenVPN</h4>
+                          <p>TLS-based tunnel protocol</p>
                         </div>
+                        <div :class="['ocard', caForm.protocol === 'ipsec' ? 'sel' : '']" @click="caForm.protocol = 'ipsec'">
+                          <span class="radio"></span>
+                          <h4>IPSec/IKEv2</h4>
+                          <p>Native OS VPN protocol</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Agent Selection -->
+                    <div style="margin-bottom:18px">
+                      <label class="flabel">Agent <span class="req">*</span></label>
+                      <AppListbox
+                        v-model="caForm.agent_id"
+                        :options="sortedAgentOptions"
+                        placeholder="Select agent..."
+                      />
+                    </div>
+
+                    <!-- CA Name -->
+                    <div style="margin-bottom:18px">
+                      <label class="flabel">CA Name <span class="req">*</span></label>
+                      <input
+                        v-model="caForm.name"
+                        type="text"
+                        required
+                        :placeholder="caForm.protocol === 'openvpn' ? 'Privycs OpenVPN CA' : 'Privycs IPSec CA'"
+                        class="inp"
+                      />
+                    </div>
+
+                    <!-- Common Name -->
+                    <div style="margin-bottom:18px">
+                      <label class="flabel">Common Name <span class="req">*</span></label>
+                      <input
+                        v-model="caForm.common_name"
+                        type="text"
+                        required
+                        placeholder="ca.vpn.example.com"
+                        class="inp mono"
+                      />
+                    </div>
+
+                    <!-- Organization Details -->
+                    <div class="f2" style="margin-bottom:18px">
+                      <div>
+                        <label class="flabel">Organization <span class="opt">(optional)</span></label>
+                        <input
+                          v-model="caForm.organization"
+                          type="text"
+                          placeholder="Your Company"
+                          class="inp"
+                        />
+                      </div>
+                      <div>
+                        <label class="flabel">Country <span class="opt">(optional)</span></label>
+                        <input
+                          v-model="caForm.country"
+                          type="text"
+                          maxlength="2"
+                          placeholder="US"
+                          class="inp"
+                        />
+                        <p class="fhint">2-letter code</p>
+                      </div>
+                    </div>
+
+                    <!-- Key Settings -->
+                    <div class="f2" style="margin-bottom:18px">
+                      <div>
+                        <label class="flabel">Key Type</label>
+                        <AppListbox
+                          v-model="caForm.key_type"
+                          :options="[
+                            { value: 'rsa', label: 'RSA' },
+                            { value: 'ecdsa', label: 'ECDSA' },
+                          ]"
+                          placeholder="Select key type..."
+                        />
+                      </div>
+                      <div>
+                        <label class="flabel">Key Size</label>
+                        <AppListbox
+                          v-model="caForm.key_size"
+                          :options="keySizeOptions"
+                          placeholder="Select key size..."
+                        />
+                      </div>
+                    </div>
+
+                    <!-- Validity -->
+                    <div>
+                      <label class="flabel">Validity (days)</label>
+                      <NumberInput
+                        v-model="caForm.validity_days"
+                        :min="1"
+                        :max="7300"
+                      />
+                      <p class="fhint">Default: 3650 days (10 years)</p>
+                    </div>
+                  </div>
+
+                  <div class="dlg-foot dlg-foot--end">
+                    <div class="foot-btns">
+                      <button type="button" @click="closeCreateCAModal" class="btn btn-ghost">
+                        Cancel
                       </button>
                       <button
-                        type="button"
-                        @click="caForm.protocol = 'ipsec'"
-                        :class="[
-                          caForm.protocol === 'ipsec'
-                            ? 'border-info-500 bg-info-50 dark:bg-info-900/20'
-                            : 'border-border hover:border-info-300 dark:hover:border-info-700',
-                          'relative flex items-center justify-center p-4 rounded-lg border-2 transition-colors'
-                        ]"
+                        type="submit"
+                        :disabled="creatingCA || !caForm.protocol || !caForm.agent_id || !caForm.name || !caForm.common_name"
+                        :class="['btn btn-primary', (creatingCA || !caForm.protocol || !caForm.agent_id || !caForm.name || !caForm.common_name) ? 'btn-disabled' : '']"
                       >
-                        <div class="text-center">
-                          <div class="w-10 h-10 mx-auto mb-2 bg-info-100 dark:bg-info-900/30 rounded-lg flex items-center justify-center">
-                            <ShieldCheckIcon class="h-6 w-6 text-info-600 dark:text-info-400" />
-                          </div>
-                          <span class="text-sm font-medium text-text">IPSec/IKEv2</span>
-                        </div>
+                        {{ creatingCA ? 'Creating...' : 'Create CA' }}
                       </button>
                     </div>
-                  </div>
-
-                  <!-- Agent Selection -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-2">
-                      Agent <span class="text-error-500">*</span>
-                    </label>
-                    <AppListbox
-                      v-model="caForm.agent_id"
-                      :options="sortedAgentOptions"
-                      placeholder="Select agent..."
-                    />
-                  </div>
-
-                  <!-- CA Name -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-2">
-                      CA Name <span class="text-error-500">*</span>
-                    </label>
-                    <input
-                      v-model="caForm.name"
-                      type="text"
-                      required
-                      :placeholder="caForm.protocol === 'openvpn' ? 'Privycs OpenVPN CA' : 'Privycs IPSec CA'"
-                      class="input"
-                    />
-                  </div>
-
-                  <!-- Common Name -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-2">
-                      Common Name <span class="text-error-500">*</span>
-                    </label>
-                    <input
-                      v-model="caForm.common_name"
-                      type="text"
-                      required
-                      placeholder="ca.vpn.example.com"
-                      class="input"
-                    />
-                  </div>
-
-                  <!-- Organization Details -->
-                  <div class="grid grid-cols-2 gap-4">
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">Organization</label>
-                      <input
-                        v-model="caForm.organization"
-                        type="text"
-                        placeholder="Your Company"
-                        class="input"
-                      />
-                    </div>
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">Country</label>
-                      <input
-                        v-model="caForm.country"
-                        type="text"
-                        maxlength="2"
-                        placeholder="US"
-                        class="input"
-                      />
-                      <p class="mt-1 text-xs text-text-secondary">2-letter code</p>
-                    </div>
-                  </div>
-
-                  <!-- Key Settings -->
-                  <div class="grid grid-cols-2 gap-4">
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">Key Type</label>
-                      <AppListbox
-                        v-model="caForm.key_type"
-                        :options="[
-                          { value: 'rsa', label: 'RSA' },
-                          { value: 'ecdsa', label: 'ECDSA' },
-                        ]"
-                        placeholder="Select key type..."
-                      />
-                    </div>
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">Key Size</label>
-                      <AppListbox
-                        v-model="caForm.key_size"
-                        :options="keySizeOptions"
-                        placeholder="Select key size..."
-                      />
-                    </div>
-                  </div>
-
-                  <!-- Validity -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-2">Validity (days)</label>
-                    <NumberInput
-                      v-model="caForm.validity_days"
-                      :min="1"
-                      :max="7300"
-                    />
-                    <p class="mt-1 text-xs text-text-secondary">Default: 3650 days (10 years)</p>
                   </div>
                 </form>
-
-                <div class="flex justify-end px-6 py-4 border-t border-border space-x-3 flex-shrink-0">
-                  <button type="button" @click="closeCreateCAModal" class="btn btn-secondary">
-                    Cancel
-                  </button>
-                  <button
-                    @click="submitCreateCA"
-                    :disabled="creatingCA || !caForm.protocol || !caForm.agent_id || !caForm.name || !caForm.common_name"
-                    class="btn btn-primary disabled:opacity-50"
-                  >
-                    {{ creatingCA ? 'Creating...' : 'Create CA' }}
-                  </button>
-                </div>
               </DialogPanel>
             </TransitionChild>
           </div>
@@ -701,8 +663,8 @@
           <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
               enter="ease-out duration-300"
@@ -712,94 +674,72 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface shadow-xl transition-all w-full max-w-lg flex flex-col border border-border">
-                <div class="px-6 py-4 border-b border-border flex items-center justify-between flex-shrink-0">
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi"><DocumentPlusIcon aria-hidden="true" /></span>
                   <div>
-                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                      Issue Certificate
-                    </DialogTitle>
-                    <p class="text-sm text-text-secondary">
-                      Issue from {{ selectedCAForCert?.name }}
-                    </p>
+                    <span class="k"><span class="br">[</span> VPN · CERTIFICATE <span class="br">]</span></span>
+                    <DialogTitle as="h3">Issue Certificate</DialogTitle>
+                    <p class="sub">Issue from {{ selectedCAForCert?.name }}</p>
                   </div>
-                  <button
-                    type="button"
-                    class="rounded-md text-text-tertiary hover:text-text-secondary transition-colors"
-                    @click="closeIssueCertModal"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
+                  <button type="button" class="x" aria-label="Close" @click="closeIssueCertModal">
+                    <XMarkIcon aria-hidden="true" />
                   </button>
                 </div>
 
-                <form @submit.prevent="submitIssueCert" class="p-6 space-y-6">
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-2">
-                      Common Name <span class="text-error-500">*</span>
-                    </label>
-                    <input
-                      v-model="certForm.common_name"
-                      type="text"
-                      required
-                      placeholder="user@example.com or server.vpn.local"
-                      class="input"
-                    />
-                  </div>
+                <form @submit.prevent="submitIssueCert">
+                  <div class="dlg-body">
+                    <div style="margin-bottom:18px">
+                      <label class="flabel">Common Name <span class="req">*</span></label>
+                      <input
+                        v-model="certForm.common_name"
+                        type="text"
+                        required
+                        placeholder="user@example.com or server.vpn.local"
+                        class="inp mono"
+                      />
+                    </div>
 
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-2">
-                      Certificate Type <span class="text-error-500">*</span>
-                    </label>
-                    <div class="grid grid-cols-2 gap-4">
-                      <button
-                        type="button"
-                        @click="certForm.certificate_type = 'client'"
-                        :class="[
-                          certForm.certificate_type === 'client'
-                            ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)]',
-                          'relative flex items-center justify-center p-3 rounded-lg border-2 transition-colors'
-                        ]"
-                      >
-                        <span class="text-sm font-medium text-text">Client</span>
-                      </button>
-                      <button
-                        type="button"
-                        @click="certForm.certificate_type = 'server'"
-                        :class="[
-                          certForm.certificate_type === 'server'
-                            ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)]',
-                          'relative flex items-center justify-center p-3 rounded-lg border-2 transition-colors'
-                        ]"
-                      >
-                        <span class="text-sm font-medium text-text">Server</span>
-                      </button>
+                    <div style="margin-bottom:18px">
+                      <label class="flabel">Certificate Type <span class="req">*</span></label>
+                      <div class="f2">
+                        <div :class="['ocard', certForm.certificate_type === 'client' ? 'sel' : '']" @click="certForm.certificate_type = 'client'">
+                          <span class="radio"></span>
+                          <h4>Client</h4>
+                        </div>
+                        <div :class="['ocard', certForm.certificate_type === 'server' ? 'sel' : '']" @click="certForm.certificate_type = 'server'">
+                          <span class="radio"></span>
+                          <h4>Server</h4>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label class="flabel">Validity (days)</label>
+                      <NumberInput
+                        v-model="certForm.validity_days"
+                        :min="1"
+                        :max="3650"
+                      />
+                      <p class="fhint">Default: 365 days (1 year)</p>
                     </div>
                   </div>
 
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-2">Validity (days)</label>
-                    <NumberInput
-                      v-model="certForm.validity_days"
-                      :min="1"
-                      :max="3650"
-                    />
-                    <p class="mt-1 text-xs text-text-secondary">Default: 365 days (1 year)</p>
+                  <div class="dlg-foot dlg-foot--end">
+                    <div class="foot-btns">
+                      <button type="button" @click="closeIssueCertModal" class="btn btn-ghost">
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        :disabled="issuingCert || !certForm.common_name"
+                        :class="['btn btn-primary', (issuingCert || !certForm.common_name) ? 'btn-disabled' : '']"
+                      >
+                        {{ issuingCert ? 'Issuing...' : 'Issue Certificate' }}
+                      </button>
+                    </div>
                   </div>
                 </form>
-
-                <div class="flex justify-end px-6 py-4 border-t border-border space-x-3 flex-shrink-0">
-                  <button type="button" @click="closeIssueCertModal" class="btn btn-secondary">
-                    Cancel
-                  </button>
-                  <button
-                    @click="submitIssueCert"
-                    :disabled="issuingCert || !certForm.common_name"
-                    class="btn btn-primary disabled:opacity-50"
-                  >
-                    {{ issuingCert ? 'Issuing...' : 'Issue Certificate' }}
-                  </button>
-                </div>
               </DialogPanel>
             </TransitionChild>
           </div>
@@ -824,8 +764,8 @@
           <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
               enter="ease-out duration-300"
@@ -835,28 +775,17 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-2xl flex flex-col max-h-[85vh]">
-                <!-- Header -->
-                <div class="px-6 py-4 border-b border-border flex-shrink-0">
-                  <div class="flex items-start justify-between">
-                    <div>
-                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ CERTIFICATE AUTHORITY ]</div>
-                      <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                        {{ detailCA?.name || 'Certificate Authority' }}
-                      </DialogTitle>
-                      <p class="mt-1 text-sm" style="color:var(--fg-3)">
-                        {{ detailCA?.protocol === 'openvpn' ? 'OpenVPN' : 'IPSec/IKEv2' }} PKI
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
-                      style="color:var(--fg-3)"
-                      @click="closeCADetailModal"
-                    >
-                      <XMarkIcon class="h-6 w-6" />
-                    </button>
+              <DialogPanel class="dlg dlg--lg">
+                <div class="dlg-head">
+                  <span class="gi"><LockClosedIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> CERTIFICATE AUTHORITY <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ detailCA?.name || 'Certificate Authority' }}</DialogTitle>
+                    <p class="sub">{{ detailCA?.protocol === 'openvpn' ? 'OpenVPN' : 'IPSec/IKEv2' }} PKI</p>
                   </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeCADetailModal">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
 
                 <!-- Loading -->
@@ -866,9 +795,9 @@
                 </div>
 
                 <!-- Content -->
-                <div v-else class="flex-1 overflow-y-auto">
+                <div v-else class="dlg-body">
                   <!-- Stats Row -->
-                  <div class="grid grid-cols-3 gap-4 px-6 pt-5 pb-3">
+                  <div class="grid grid-cols-3 gap-4 pb-3">
                     <div class="bg-[var(--surface-2)] border border-[var(--line-2)] rounded-[10px] p-4 text-center">
                       <p class="text-[11.5px] font-medium uppercase tracking-wider" style="color:var(--fg-4)">Issued</p>
                       <p class="mt-1 text-2xl font-bold text-text tabular-nums">{{ detailStats.totalIssued }}</p>
@@ -884,7 +813,7 @@
                   </div>
 
                   <!-- Tabs -->
-                  <div class="border-b border-border px-6">
+                  <div class="border-b border-border">
                     <nav class="flex -mb-px space-x-6">
                       <button
                         v-for="tab in detailTabs"
@@ -903,7 +832,7 @@
                   </div>
 
                   <!-- Tab Content -->
-                  <div class="px-6 py-5">
+                  <div class="py-5">
                     <!-- Overview Tab -->
                     <div v-if="detailActiveTab === 'overview'" class="space-y-6">
                       <div>
@@ -1045,11 +974,11 @@
                 </div>
 
                 <!-- Footer Actions -->
-                <div class="flex items-center justify-between px-6 py-4 border-t border-border flex-shrink-0">
-                  <div class="flex items-center gap-2">
+                <div class="dlg-foot">
+                  <div class="foot-btns">
                     <button
                       @click="downloadCADetailCert"
-                      class="btn btn-ghost btn-sm inline-flex items-center gap-1.5"
+                      class="btn btn-ghost"
                     >
                       <ArrowDownTrayIcon class="h-4 w-4" />
                       Download CA Cert
@@ -1057,7 +986,7 @@
                     <button
                       v-if="detailCA?.protocol === 'openvpn'"
                       @click="generateDetailDH"
-                      class="btn btn-ghost btn-sm inline-flex items-center gap-1.5"
+                      class="btn btn-ghost"
                     >
                       <KeyIcon class="h-4 w-4" />
                       Generate DH
@@ -1065,7 +994,7 @@
                   </div>
                   <button
                     @click="closeCADetailModal"
-                    class="btn btn-primary btn-sm"
+                    class="btn btn-primary"
                   >
                     Close
                   </button>
@@ -1094,8 +1023,8 @@
           <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
               enter="ease-out duration-300"
@@ -1105,37 +1034,44 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface shadow-xl transition-all w-full max-w-md border border-border">
-                <div class="p-6">
-                  <div class="flex items-start space-x-4">
-                    <div class="flex-shrink-0 w-10 h-10 bg-error-100 dark:bg-error-900/20 rounded-full flex items-center justify-center">
-                      <ExclamationTriangleIcon class="h-5 w-5 text-error-600 dark:text-error-400" />
-                    </div>
-                    <div class="flex-1">
-                      <DialogTitle as="h3" class="text-base font-semibold text-text">
-                        {{ confirmConfig.title }}
-                      </DialogTitle>
-                      <p class="mt-2 text-sm text-text-secondary">
-                        {{ confirmConfig.message }}
-                      </p>
-                    </div>
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <TrashIcon v-if="confirmConfig.title.includes('Delete')" aria-hidden="true" />
+                    <NoSymbolIcon v-else-if="confirmConfig.title.includes('Revoke')" aria-hidden="true" />
+                    <ArrowPathIcon v-else-if="confirmConfig.title.includes('Regenerate')" aria-hidden="true" />
+                    <ExclamationTriangleIcon v-else aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> CONFIRM ACTION <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ confirmConfig.title }}</DialogTitle>
                   </div>
+                  <button type="button" class="x" aria-label="Close" @click="showConfirmDialog = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
-                <div class="flex justify-end px-6 py-4 border-t border-border space-x-3 bg-surface-secondary">
-                  <button
-                    type="button"
-                    @click="showConfirmDialog = false"
-                    class="btn btn-secondary text-sm"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    @click="handleConfirmAction"
-                    class="btn btn-danger text-sm"
-                  >
-                    {{ confirmConfig.confirmText || 'Delete' }}
-                  </button>
+
+                <div class="dlg-body">
+                  <p class="fhint" style="margin-top:0;font-size:13px;color:var(--fg-2)">{{ confirmConfig.message }}</p>
+                </div>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button
+                      type="button"
+                      @click="showConfirmDialog = false"
+                      class="btn btn-ghost"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      @click="handleConfirmAction"
+                      class="btn btn-danger"
+                    >
+                      {{ confirmConfig.confirmText || 'Delete' }}
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>

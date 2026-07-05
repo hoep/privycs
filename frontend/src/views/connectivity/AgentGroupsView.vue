@@ -215,86 +215,77 @@
       <Dialog as="div" @close="closeModal" class="relative z-50">
         <TransitionChild
           as="template"
-          enter="duration-300 ease-out"
+          enter="ease-out duration-300"
           enter-from="opacity-0"
           enter-to="opacity-100"
-          leave="duration-200 ease-in"
+          leave="ease-in duration-200"
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4 text-center">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
-              enter="duration-300 ease-out"
-              enter-from="opacity-0 scale-95"
-              enter-to="opacity-100 scale-100"
-              leave="duration-200 ease-in"
-              leave-from="opacity-100 scale-100"
-              leave-to="opacity-0 scale-95"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="w-full max-w-2xl transform rounded-2xl bg-surface border border-border shadow-2xl text-left align-middle transition-all" style="overflow:visible">
-                <div class="px-6 py-4 border-b border-border">
-                  <div class="flex items-start justify-between">
-                    <div>
-                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ AGENT GROUP ]</div>
-                      <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                        {{ isEditMode ? 'Edit Agent Group' : 'Create Agent Group' }}
-                      </DialogTitle>
-                      <p class="mt-1 text-sm" style="color:var(--fg-3)">Organize agents into a group for bulk route assignments</p>
-                    </div>
-                    <button
-                      type="button"
-                      class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
-                      style="color:var(--fg-3)"
-                      @mouseover="$event.currentTarget.style.color='var(--fg)'"
-                      @mouseout="$event.currentTarget.style.color='var(--fg-3)'"
-                      @click="closeModal"
-                    >
-                      <XMarkIcon class="h-6 w-6" />
-                    </button>
+              <DialogPanel class="dlg dlg--sm">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <UserGroupIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> AGENT GROUP <span class="br">]</span></span>
+                    <DialogTitle as="h3">
+                      {{ isEditMode ? 'Edit Agent Group' : 'Create Agent Group' }}
+                    </DialogTitle>
+                    <p class="sub">Organize agents into a group for bulk route assignments</p>
                   </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeModal">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
 
-                <form @submit.prevent="handleSubmit" class="px-6 py-6">
+                <form @submit.prevent="handleSubmit" class="dlg-body">
                   <!-- Group Name -->
-                  <div class="lf">
-                    <label>Group Name <span class="text-error-500">*</span></label>
+                  <div style="margin-bottom:18px">
+                    <label class="flabel">Group Name <span class="req">*</span></label>
                     <input
                       v-model="formData.group_name"
                       type="text"
                       required
-                      class="linp"
+                      class="inp"
                       placeholder="e.g., Production Servers"
                     />
                   </div>
 
                   <!-- Description -->
-                  <div class="lf">
-                    <label>Description</label>
+                  <div style="margin-bottom:18px">
+                    <label class="flabel">Description</label>
                     <textarea
                       v-model="formData.description"
                       rows="2"
-                      class="linp"
+                      class="inp"
                       placeholder="Optional description for this group"
                     ></textarea>
                   </div>
 
                   <!-- Agents Selection -->
-                  <div class="lf" style="margin-bottom:0">
-                    <label>Agents</label>
+                  <div>
+                    <label class="flabel">Agents</label>
                     <Listbox v-model="formData.agent_ids" multiple>
-                      <div class="relative w-full">
-                        <ListboxButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
-                          <span :class="formData.agent_ids.length > 0 ? '' : 'text-text-secondary'">
-                            {{ getAgentsLabel }}
-                          </span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                            <ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" aria-hidden="true" />
-                          </span>
+                      <div class="relative">
+                        <ListboxButton class="sel selbtn">
+                          <span class="truncate">{{ getAgentsLabel }}</span>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
                         </ListboxButton>
                         <transition
                           enter-active-class="transition ease-out duration-100"
@@ -304,31 +295,37 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 w-full overflow-auto dx-menu">
+                          <ListboxOptions class="seldrop">
                             <ListboxOption v-for="agent in sortedAvailableAgents" :key="agent.id" :value="agent.id" v-slot="{ active, selected }">
-                              <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
-                                <span class="block truncate flex-1">{{ agent.name }}</span>
-                                <CheckIcon v-if="selected" class="ml-auto" />
+                              <button type="button" :class="['selopt', active ? 'selopt-active' : '', selected ? 'selopt-sel' : '']">
+                                <span class="truncate">{{ agent.name }}</span>
+                                <CheckIcon v-if="selected" class="selopt-check" aria-hidden="true" />
                               </button>
                             </ListboxOption>
                           </ListboxOptions>
                         </transition>
                       </div>
                     </Listbox>
-                    <p class="mt-2 text-xs" style="color:var(--fg-4)">
-                      {{ formData.agent_ids.length }} agent(s) selected
-                    </p>
+                    <p class="fhint">{{ formData.agent_ids.length }} agent(s) selected</p>
                   </div>
                 </form>
 
-                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-                  <button type="button" @click="closeModal" class="btn btn-sm btn-ghost">
-                    Cancel
-                  </button>
-                  <button type="button" @click="handleSubmit" :disabled="isSaving" class="btn btn-sm btn-primary">
-                    <ArrowPathIcon v-if="isSaving" class="h-4 w-4 animate-spin" />
-                    {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Group' : 'Create Group') }}
-                  </button>
+                <!-- ================= FOOTER ================= -->
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" @click="closeModal" class="btn btn-ghost">
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      @click="handleSubmit"
+                      :disabled="isSaving"
+                      :class="['btn', 'btn-primary', isSaving ? 'btn-disabled' : '']"
+                    >
+                      <ArrowPathIcon v-if="isSaving" class="h-4 w-4 animate-spin" />
+                      {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Group' : 'Create Group') }}
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -342,76 +339,63 @@
       <Dialog as="div" @close="cancelDelete" class="relative z-50">
         <TransitionChild
           as="template"
-          enter="duration-300 ease-out"
+          enter="ease-out duration-300"
           enter-from="opacity-0"
           enter-to="opacity-100"
-          leave="duration-200 ease-in"
+          leave="ease-in duration-200"
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4 text-center">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
-              enter="duration-300 ease-out"
-              enter-from="opacity-0 scale-95"
-              enter-to="opacity-100 scale-100"
-              leave="duration-200 ease-in"
-              leave-from="opacity-100 scale-100"
-              leave-to="opacity-0 scale-95"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl bg-surface border border-border shadow-2xl text-left align-middle transition-all">
-                <div class="px-6 py-4 border-b border-border">
-                  <div class="flex items-start justify-between">
-                    <div>
-                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ AGENT GROUP ]</div>
-                      <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                        Delete Agent Group
-                      </DialogTitle>
-                      <p class="mt-1 text-sm" style="color:var(--fg-3)">This action cannot be undone</p>
-                    </div>
-                    <button
-                      type="button"
-                      class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
-                      style="color:var(--fg-3)"
-                      @mouseover="$event.currentTarget.style.color='var(--fg)'"
-                      @mouseout="$event.currentTarget.style.color='var(--fg-3)'"
-                      @click="cancelDelete"
-                    >
-                      <XMarkIcon class="h-6 w-6" />
+              <DialogPanel class="dlg dlg--sm">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ExclamationTriangleIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> AGENT GROUP <span class="br">]</span></span>
+                    <DialogTitle as="h3">Delete Agent Group</DialogTitle>
+                    <p class="sub">This action cannot be undone</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="cancelDelete">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div class="dlg-body">
+                  <p style="font-size:13.5px;color:var(--fg);margin:0">
+                    Are you sure you want to delete the group <span style="font-weight:600">"{{ groupToDelete?.group_name }}"</span>?
+                  </p>
+                  <p style="margin:10px 0 0;font-size:13px;color:var(--fg-3)">
+                    This action cannot be undone. All route assignments to this group will remain but will no longer affect any agents.
+                  </p>
+                </div>
+
+                <!-- ================= FOOTER ================= -->
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" @click="cancelDelete" class="btn btn-ghost">
+                      Cancel
+                    </button>
+                    <button type="button" @click="handleDelete" class="btn btn-danger">
+                      <TrashIcon class="h-4 w-4" />
+                      Delete Group
                     </button>
                   </div>
-                </div>
-
-                <div class="px-6 py-6">
-                  <div class="flex items-start space-x-3">
-                    <div class="flex-shrink-0">
-                      <div class="flex h-12 w-12 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30">
-                        <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
-                      </div>
-                    </div>
-                    <div class="flex-1">
-                      <p class="text-sm text-text">
-                        Are you sure you want to delete the group <span class="font-semibold">"{{ groupToDelete?.group_name }}"</span>?
-                      </p>
-                      <p class="mt-2 text-sm text-text-secondary">
-                        This action cannot be undone. All route assignments to this group will remain but will no longer affect any agents.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-                  <button type="button" @click="cancelDelete" class="btn btn-sm btn-ghost">
-                    Cancel
-                  </button>
-                  <button type="button" @click="handleDelete" class="btn btn-sm btn-danger">
-                    <TrashIcon class="h-4 w-4" />
-                    Delete Group
-                  </button>
                 </div>
               </DialogPanel>
             </TransitionChild>

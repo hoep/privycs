@@ -701,27 +701,49 @@
     </div>
 
     <!-- Create Interface Modal -->
-    <div v-if="showCreateModal" class="fixed inset-0 flex items-center justify-center z-50 p-4" style="background:rgba(0,0,0,.55)">
-      <div class="set-scope w-full max-w-4xl mx-4 max-h-[90vh] overflow-y-auto" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
-        <!-- Modal Header -->
-        <div class="sticky top-0 z-10 px-6 py-4" style="background:var(--card);border-bottom:1px solid var(--line)">
-          <div class="flex items-center justify-between">
-            <div>
-              <div class="kick" style="margin-bottom:4px">[ NEW OPENVPN INTERFACE ]</div>
-              <h3 class="text-[16px] font-semibold text-text">Create OpenVPN Interface</h3>
-              <p class="mt-1 text-sm text-text-secondary">Step {{ wizardStep }} of 2</p>
-            </div>
-            <button @click="closeCreateModal" class="text-text-secondary hover:text-text">
-              <XMarkIcon class="h-6 w-6" />
-            </button>
-          </div>
-        </div>
+    <TransitionRoot as="template" :show="showCreateModal">
+      <Dialog as="div" class="relative z-50" @close="closeCreateModal">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
 
-        <!-- Step 1: Role Selection -->
-        <div v-if="wizardStep === 1" class="p-6 space-y-6">
-          <div>
-            <h4 class="fl" style="margin-bottom:14px">Select Interface Role</h4>
-            <div class="sgrid3">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--lg">
+                <div class="dlg-head">
+                  <span class="gi"><PlusIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> NEW OPENVPN INTERFACE <span class="br">]</span></span>
+                    <DialogTitle as="h3">Create OpenVPN Interface</DialogTitle>
+                    <p class="sub">Step {{ wizardStep }} of 2</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeCreateModal">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
+
+                <!-- Step 1: Role Selection -->
+                <div v-if="wizardStep === 1" class="dlg-body">
+                  <div>
+                    <h4 class="flabel" style="margin-bottom:14px">Select Interface Role</h4>
+                    <div class="f3">
               <!-- Server Role -->
               <button
                 type="button"
@@ -784,30 +806,29 @@
             </div>
           </div>
 
-          <!-- Actions Step 1 -->
-          <div class="flex justify-end gap-2 pt-4" style="border-top:1px solid var(--line)">
-            <button
-              type="button"
-              @click="closeCreateModal"
-              class="btn btn-ghost btn-sm"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              @click="wizardStep = 2"
-              :disabled="!formData.interface_role"
-              class="btn btn-primary btn-sm"
-            >
-              Next: Configuration
-            </button>
-          </div>
-        </div>
+                </div>
 
-        <!-- Step 2: Configuration -->
-        <form v-if="wizardStep === 2" @submit.prevent="submitCreate" class="p-6 space-y-6">
-          <!-- Basic Configuration -->
-          <Disclosure v-slot="{ open }" defaultOpen>
+                <!-- Actions Step 1 -->
+                <div v-if="wizardStep === 1" class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" @click="closeCreateModal" class="btn btn-ghost">Cancel</button>
+                    <button
+                      type="button"
+                      @click="wizardStep = 2"
+                      :disabled="!formData.interface_role"
+                      class="btn btn-primary"
+                      :class="!formData.interface_role ? 'btn-disabled' : ''"
+                    >
+                      Next: Configuration
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Step 2: Configuration -->
+                <form v-if="wizardStep === 2" @submit.prevent="submitCreate">
+                <div class="dlg-body">
+                  <!-- Basic Configuration -->
+                  <Disclosure v-slot="{ open }" defaultOpen>
             <DisclosureButton class="flex w-full justify-between items-center rounded-lg px-4 py-3 text-left text-sm font-medium" style="background:rgba(120,130,140,.08)">
               <span>Basic Configuration</span>
               <ChevronUpIcon :class="[open ? 'rotate-180 transform' : '', 'h-5 w-5 transition-transform duration-200']" />
@@ -815,37 +836,38 @@
             <DisclosurePanel class="px-4 pt-4 pb-2 space-y-4">
               <!-- Agent Selection - DROPDOWN -->
               <div>
-                <label class="fl">
-                  Agent <span class="text-error-500">*</span>
+                <label class="flabel">
+                  Agent <span class="req">*</span>
                 </label>
                 <Menu as="div" class="relative">
-                  <MenuButton class="sel" style="display:flex;align-items:center;justify-content:space-between;width:100%">
+                  <MenuButton class="sel selbtn">
                     <span class="flex items-center gap-x-2">
                       <span v-if="selectedAgent" :class="[selectedAgent.status === 'connected' ? 'bg-success-500' : 'bg-text-secondary', 'inline-block w-2 h-2 rounded-full']"></span>
-                      {{ selectedAgent ? selectedAgent.name : 'Select Agent' }}
+                      <span class="truncate">{{ selectedAgent ? selectedAgent.name : 'Select Agent' }}</span>
                     </span>
-                    <ChevronDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
+                    <ChevronDownIcon class="selchev" aria-hidden="true" />
                   </MenuButton>
                   <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-surface shadow-lg ring-1 ring-border focus:outline-none max-h-60 overflow-auto">
-                      <div class="py-1">
-                        <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
-                          <button type="button" @click="selectAgent(agent)" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                            <span :class="[agent.status === 'connected' ? 'bg-success-500' : 'bg-text-secondary', 'inline-block w-2 h-2 rounded-full mr-2']"></span>
-                            {{ agent.name }}
-                          </button>
-                        </MenuItem>
-                      </div>
+                    <MenuItems class="seldrop">
+                      <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
+                        <button type="button" @click="selectAgent(agent)" :class="['selopt', active ? 'selopt-active' : '', formData.agent_id === agent.id ? 'selopt-sel' : '']">
+                          <span class="flex items-center gap-x-2">
+                            <span :class="[agent.status === 'connected' ? 'bg-success-500' : 'bg-text-secondary', 'inline-block w-2 h-2 rounded-full']"></span>
+                            <span class="truncate">{{ agent.name }}</span>
+                          </span>
+                          <CheckIcon v-if="formData.agent_id === agent.id" class="selopt-check" aria-hidden="true" />
+                        </button>
+                      </MenuItem>
                     </MenuItems>
                   </transition>
                 </Menu>
-                <p v-if="!formData.agent_id" class="fh">Agent selection required</p>
+                <p v-if="!formData.agent_id" class="fhint">Agent selection required</p>
               </div>
 
               <!-- Interface Name -->
               <div>
-                <label class="fl">
-                  Interface Name <span class="text-error-500">*</span>
+                <label class="flabel">
+                  Interface Name <span class="req">*</span>
                 </label>
                 <input
                   v-model="formData.interface_name"
@@ -857,10 +879,10 @@
               </div>
 
               <!-- Protocol & Port -->
-              <div class="sgrid2">
+              <div class="f2">
                 <div>
-                  <label class="fl">
-                    Protocol <span class="text-error-500">*</span>
+                  <label class="flabel">
+                    Protocol <span class="req">*</span>
                   </label>
                   <AppListbox
                     v-model="formData.protocol"
@@ -870,8 +892,8 @@
                 </div>
                 <!-- Port mit Tailwind Chevrons -->
                 <div>
-                  <label class="fl">
-                    Port <span class="text-error-500">*</span>
+                  <label class="flabel">
+                    Port <span class="req">*</span>
                   </label>
                   <div class="relative">
                     <input
@@ -880,8 +902,7 @@
                       required
                       placeholder="1194"
                       @blur="validatePort"
-                      class="inp mono pr-8"
-                      :style="portConflict || !isPortValid ? 'border-color:var(--danger-fg)' : ''"
+                      :class="['inp', 'mono', 'pr-8', (portConflict || !isPortValid) ? 'inp-err' : '']"
                     />
                     <!-- Tailwind Chevron Increment/Decrement Buttons -->
                     <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
@@ -901,9 +922,9 @@
                       </button>
                     </div>
                   </div>
-                  <p v-if="portConflict" class="fh" style="color:var(--danger-fg)">Port {{ formData.listen_port }} is already in use</p>
-                  <p v-else-if="!isPortValid" class="fh" style="color:var(--danger-fg)">Port must be between 1-65535</p>
-                  <p v-else class="fh">Port 1-65535</p>
+                  <p v-if="portConflict" class="fhint fhint-err">Port {{ formData.listen_port }} is already in use</p>
+                  <p v-else-if="!isPortValid" class="fhint fhint-err">Port must be between 1-65535</p>
+                  <p v-else class="fhint">Port 1-65535</p>
                 </div>
               </div>
             </DisclosurePanel>
@@ -918,8 +939,8 @@
             <DisclosurePanel class="px-4 pt-4 pb-2 space-y-4">
               <!-- Gateway IP/CIDR IPv4 -->
               <div>
-                <label class="fl">
-                  Gateway IP/CIDR (IPv4) <span class="text-error-500">*</span>
+                <label class="flabel">
+                  Gateway IP/CIDR (IPv4) <span class="req">*</span>
                 </label>
                 <input
                   v-model="formData.subnet"
@@ -927,42 +948,40 @@
                   required
                   placeholder="z.B. 10.8.0.254/24"
                   @blur="checkSubnetConflict"
-                  class="inp mono"
-                  :style="!isCIDRValid(formData.subnet) || subnetConflict ? 'border-color:var(--danger-fg)' : ''"
+                  :class="['inp', 'mono', (!isCIDRValid(formData.subnet) || subnetConflict) ? 'inp-err' : '']"
                 />
-                <p v-if="subnetConflict" class="fh" style="color:var(--danger-fg)">
+                <p v-if="subnetConflict" class="fhint fhint-err">
                   Subnet {{ formData.subnet }} kollidiert mit {{ subnetConflict }}
                 </p>
-                <p v-else-if="!isCIDRValid(formData.subnet) && formData.subnet" class="fh" style="color:var(--danger-fg)">
+                <p v-else-if="!isCIDRValid(formData.subnet) && formData.subnet" class="fhint fhint-err">
                   Ungueltige CIDR Notation. Bitte Gateway-IP mit Prefix angeben (z.B. 10.8.0.254/24)
                 </p>
-                <p v-else class="fh">
+                <p v-else class="fhint">
                   Gateway-IP mit CIDR Prefix (z.B. 10.8.0.254/24 fuer Client-Pool 10.8.0.1-253)
                 </p>
               </div>
 
               <!-- VPN Subnet IPv6 -->
               <div>
-                <label class="fl">
-                  VPN Subnet (IPv6) <span class="text-text-secondary text-xs">Optional</span>
+                <label class="flabel">
+                  VPN Subnet (IPv6) <span class="opt">Optional</span>
                 </label>
                 <input
                   v-model="formData.subnet_ipv6"
                   type="text"
                   placeholder="fd00::/64"
-                  class="inp mono"
-                  :style="!isCIDRv6Valid(formData.subnet_ipv6) && formData.subnet_ipv6 ? 'border-color:var(--danger-fg)' : ''"
+                  :class="['inp', 'mono', (!isCIDRv6Valid(formData.subnet_ipv6) && formData.subnet_ipv6) ? 'inp-err' : '']"
                 />
-                <p v-if="!isCIDRv6Valid(formData.subnet_ipv6) && formData.subnet_ipv6" class="fh" style="color:var(--danger-fg)">
+                <p v-if="!isCIDRv6Valid(formData.subnet_ipv6) && formData.subnet_ipv6" class="fhint fhint-err">
                   Invalid IPv6 CIDR notation
                 </p>
-                <p v-else class="fh">IPv6 CIDR notation (e.g., fd00::/64)</p>
+                <p v-else class="fhint">IPv6 CIDR notation (e.g., fd00::/64)</p>
               </div>
 
               <!-- DNS Servers -->
               <div>
-                <label class="fl">
-                  DNS Servers <span class="text-text-secondary text-xs">Optional</span>
+                <label class="flabel">
+                  DNS Servers <span class="opt">Optional</span>
                 </label>
                 <input
                   v-model="formData.dns"
@@ -970,7 +989,7 @@
                   placeholder="8.8.8.8, 8.8.4.4"
                   class="inp mono"
                 />
-                <p class="fh">Comma-separated DNS servers</p>
+                <p class="fhint">Comma-separated DNS servers</p>
               </div>
             </DisclosurePanel>
           </Disclosure>
@@ -984,8 +1003,8 @@
             <DisclosurePanel class="px-4 pt-4 pb-2 space-y-4">
               <!-- CA Selection -->
               <div>
-                <label class="fl">
-                  Certificate Authority <span class="text-text-secondary text-xs">Optional</span>
+                <label class="flabel">
+                  Certificate Authority <span class="opt">Optional</span>
                 </label>
                 <input
                   v-model="formData.ca_id"
@@ -993,40 +1012,35 @@
                   placeholder="Leave empty for new CA"
                   class="inp mono"
                 />
-                <p class="fh">Leave empty for automatic CA creation</p>
+                <p class="fhint">Leave empty for automatic CA creation</p>
               </div>
             </DisclosurePanel>
           </Disclosure>
 
-          <!-- Actions Step 2 -->
-          <div class="flex justify-between gap-2 pt-4" style="border-top:1px solid var(--line)">
-            <button
-              type="button"
-              @click="wizardStep = 1"
-              class="btn btn-ghost btn-sm"
-            >
-              Back
-            </button>
-            <div class="flex gap-2">
-              <button
-                type="button"
-                @click="closeCreateModal"
-                class="btn btn-ghost btn-sm"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                :disabled="creating || !canSubmit"
-                class="btn btn-primary btn-sm"
-              >
-                {{ creating ? 'Erstelle...' : 'Interface Erstellen' }}
-              </button>
-            </div>
+                </div>
+
+                <!-- Actions Step 2 -->
+                <div class="dlg-foot">
+                  <button type="button" @click="wizardStep = 1" class="btn btn-ghost">Back</button>
+                  <div class="foot-btns">
+                    <button type="button" @click="closeCreateModal" class="btn btn-ghost">Cancel</button>
+                    <button
+                      type="submit"
+                      :disabled="creating || !canSubmit"
+                      class="btn btn-primary"
+                      :class="(creating || !canSubmit) ? 'btn-disabled' : ''"
+                    >
+                      {{ creating ? 'Erstelle...' : 'Interface Erstellen' }}
+                    </button>
+                  </div>
+                </div>
+                </form>
+              </DialogPanel>
+            </TransitionChild>
           </div>
-        </form>
-      </div>
-    </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 
   <!-- Edit Interface Modal — uses shared OpenVPNEditModal component.
@@ -1054,7 +1068,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -1068,55 +1082,50 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="set-scope relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
-              <div class="sm:flex sm:items-start">
-                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(234,126,32,.14)">
-                  <ExclamationTriangleIcon class="h-6 w-6" style="color:var(--warn-fg)" aria-hidden="true" />
+            <DialogPanel class="dlg dlg--sm">
+              <div class="dlg-head">
+                <span class="gi"><ExclamationTriangleIcon aria-hidden="true" /></span>
+                <div>
+                  <span class="k"><span class="br">[</span> DELETE BLOCKED <span class="br">]</span></span>
+                  <DialogTitle as="h3">Cannot Delete Interface</DialogTitle>
                 </div>
-                <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                  <div class="kick" style="margin-bottom:4px">[ DELETE BLOCKED ]</div>
-                  <DialogTitle as="h3" class="text-[16px] font-semibold leading-6 text-text">
-                    Cannot Delete Interface
-                  </DialogTitle>
-                  <div class="mt-2">
-                    <!-- Single interface blocked -->
-                    <template v-if="blockedInterface">
-                      <p class="text-sm text-text-secondary">
-                        The interface <strong class="text-text">{{ blockedInterface.interface_name }}</strong>
-                        cannot be deleted because it has
-                        <strong class="text-primary-600 dark:text-primary-400">{{ blockedClientCount }} {{ blockedClientCount === 1 ? 'client' : 'clients' }}</strong>
-                        configured.
-                      </p>
-                      <p class="mt-3 text-sm text-text-secondary">
-                        Please remove all clients from this interface before attempting to delete it.
-                      </p>
-                    </template>
-                    <!-- Multiple interfaces blocked (bulk delete) -->
-                    <template v-else-if="blockedInterfacesList.length > 0">
-                      <p class="text-sm text-text-secondary">
-                        The following interfaces cannot be deleted because they have clients configured:
-                      </p>
-                      <ul class="mt-2 space-y-1">
-                        <li v-for="iface in blockedInterfacesList" :key="iface.id" class="text-sm">
-                          <strong class="text-text">{{ iface.interface_name }}</strong>
-                          <span class="text-primary-600 dark:text-primary-400"> ({{ iface.client_count }} {{ iface.client_count === 1 ? 'client' : 'clients' }})</span>
-                        </li>
-                      </ul>
-                      <p class="mt-3 text-sm text-text-secondary">
-                        Please remove all clients from these interfaces before attempting to delete them.
-                      </p>
-                    </template>
-                  </div>
-                </div>
-              </div>
-              <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
-                <button
-                  type="button"
-                  @click="closeDeleteBlockedModal"
-                  class="btn btn-primary btn-sm sm:w-auto"
-                >
-                  OK
+                <button type="button" class="x" aria-label="Close" @click="closeDeleteBlockedModal">
+                  <XMarkIcon aria-hidden="true" />
                 </button>
+              </div>
+              <div class="dlg-body">
+                <!-- Single interface blocked -->
+                <template v-if="blockedInterface">
+                  <p class="fhint" style="margin-top:0;font-size:13px;color:var(--fg-2)">
+                    The interface <strong style="color:var(--fg)">{{ blockedInterface.interface_name }}</strong>
+                    cannot be deleted because it has
+                    <strong style="color:var(--teal)">{{ blockedClientCount }} {{ blockedClientCount === 1 ? 'client' : 'clients' }}</strong>
+                    configured.
+                  </p>
+                  <p class="fhint" style="font-size:13px;color:var(--fg-2)">
+                    Please remove all clients from this interface before attempting to delete it.
+                  </p>
+                </template>
+                <!-- Multiple interfaces blocked (bulk delete) -->
+                <template v-else-if="blockedInterfacesList.length > 0">
+                  <p class="fhint" style="margin-top:0;font-size:13px;color:var(--fg-2)">
+                    The following interfaces cannot be deleted because they have clients configured:
+                  </p>
+                  <ul style="margin-top:8px;display:flex;flex-direction:column;gap:4px;padding:0;list-style:none">
+                    <li v-for="iface in blockedInterfacesList" :key="iface.id" style="font-size:13px;color:var(--fg-2)">
+                      <strong style="color:var(--fg)">{{ iface.interface_name }}</strong>
+                      <span style="color:var(--teal)"> ({{ iface.client_count }} {{ iface.client_count === 1 ? 'client' : 'clients' }})</span>
+                    </li>
+                  </ul>
+                  <p class="fhint" style="font-size:13px;color:var(--fg-2)">
+                    Please remove all clients from these interfaces before attempting to delete them.
+                  </p>
+                </template>
+              </div>
+              <div class="dlg-foot dlg-foot--end">
+                <div class="foot-btns">
+                  <button type="button" @click="closeDeleteBlockedModal" class="btn btn-primary">OK</button>
+                </div>
               </div>
             </DialogPanel>
           </TransitionChild>
@@ -1163,7 +1172,7 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, ChevronLeftIcon, ChevronRightIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, ServerIcon, CheckCircleIcon, ExclamationTriangleIcon, MapIcon, ShareIcon, CalculatorIcon, EyeIcon, SignalIcon } from '@heroicons/vue/24/outline'
+import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, ChevronLeftIcon, ChevronRightIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, ServerIcon, CheckCircleIcon, CheckIcon, ExclamationTriangleIcon, MapIcon, ShareIcon, CalculatorIcon, EyeIcon, SignalIcon } from '@heroicons/vue/24/outline'
 import { useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem, Disclosure, DisclosureButton, DisclosurePanel, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
@@ -2316,8 +2325,8 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* Role-selection cards for the Create Interface wizard (settings-kit tokens). */
-.set-scope .sk-card {
+/* Role-selection cards for the Create Interface wizard (dlg-kit host). */
+.sk-card {
   display: block;
   text-align: left;
   padding: 20px;
@@ -2327,13 +2336,13 @@ onMounted(() => {
   transition: .18s;
   cursor: pointer;
 }
-.set-scope .sk-card:hover { border-color: var(--line-teal); }
-.set-scope .sk-card.on {
+.sk-card:hover { border-color: var(--line-teal); }
+.sk-card.on {
   border-color: var(--teal);
   background: rgba(0, 205, 171, .08);
   box-shadow: 0 0 0 3px rgba(0, 205, 171, .14);
 }
-.set-scope .sk-card-ic {
+.sk-card-ic {
   display: inline-flex;
   align-items: center;
   justify-content: center;

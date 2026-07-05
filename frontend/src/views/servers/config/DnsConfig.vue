@@ -783,136 +783,159 @@
     <!-- ================================================================
          Add / Edit sync source modal
          ================================================================ -->
-    <Teleport to="body">
-      <div
-        v-if="showSourceModal"
-        class="dns-src-ov"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="isEditingSource ? 'Edit sync source' : 'Add sync source'"
-        @click.self="closeSourceModal"
-      >
-        <!-- Dialog panel -->
-        <div class="cfg-scope dns-src-modal">
+    <TransitionRoot as="template" :show="showSourceModal">
+      <Dialog as="div" class="relative z-50" @close="closeSourceModal">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
 
-          <!-- Modal header -->
-          <div class="dns-src-modal-h">
-            <div>
-              <span class="dns-src-mk">[ DNS SYNC ]</span>
-              <b>{{ isEditingSource ? 'Edit sync source' : 'Add sync source' }}</b>
-            </div>
-            <button class="dns-src-modal-x" @click="closeSourceModal" aria-label="Close">
-              <XMarkIcon class="h-4 w-4" />
-            </button>
-          </div>
-
-          <!-- Modal body -->
-          <div class="dns-src-modal-b">
-
-            <!-- Type -->
-            <div class="fld">
-              <label class="fl">Source type</label>
-              <AppListbox
-                v-model="sourceForm.type"
-                :options="sourceTypeOptions"
-                placeholder="Select type"
-              />
-            </div>
-
-            <!-- URL -->
-            <div class="fld">
-              <label class="fl">Instance URL</label>
-              <input
-                v-model="sourceForm.url"
-                type="url"
-                placeholder="http://192.168.1.1 or https://adguard.example.com"
-                class="inp mono"
-                :class="{ 'border-[color:var(--danger-fg)]': sourceFormErrors.url }"
-              />
-              <div v-if="sourceFormErrors.url" class="fh" style="color:var(--danger-fg)">{{ sourceFormErrors.url }}</div>
-            </div>
-
-            <!-- Username -->
-            <div class="fld">
-              <label class="fl">Username <span style="color:var(--fg-3);font-weight:400">(optional)</span></label>
-              <input
-                v-model="sourceForm.username"
-                type="text"
-                placeholder="admin"
-                class="inp"
-                autocomplete="username"
-              />
-            </div>
-
-            <!-- Password -->
-            <div class="fld">
-              <label class="fl">
-                Password
-                <span style="color:var(--fg-3);font-weight:400">({{ isEditingSource ? 'leave blank to keep current' : 'optional' }})</span>
-              </label>
-              <input
-                v-model="sourceForm.password"
-                type="password"
-                :placeholder="isEditingSource ? 'Leave blank to keep current password' : 'Enter password'"
-                class="inp"
-                autocomplete="new-password"
-              />
-            </div>
-
-            <div class="row2">
-              <!-- Priority -->
-              <div class="fld" style="margin-bottom:0">
-                <label class="fl">Priority</label>
-                <NumberInput
-                  v-model="sourceForm.priority"
-                  :min="1"
-                  :max="999"
-                  input-class="inp mono"
-                />
-                <div class="fh"><span class="teal">Lower number = higher priority. Wins on domain conflicts.</span></div>
-              </div>
-
-              <!-- Interval -->
-              <div class="fld" style="margin-bottom:0">
-                <label class="fl">Sync interval (minutes)</label>
-                <NumberInput
-                  v-model="sourceFormIntervalMinutes"
-                  :min="1"
-                  :max="1440"
-                  input-class="inp mono"
-                />
-                <div class="fh"><span class="teal">{{ formatInterval(sourceForm.sync_interval_seconds) }}</span></div>
-              </div>
-            </div>
-
-            <!-- Enabled toggle -->
-            <div class="setrow" style="padding:0;border:none">
-              <div class="si">
-                <b>Enabled</b>
-                <span>Pull records from this source on the configured schedule</span>
-              </div>
-              <AppSwitch v-model="sourceForm.enabled" size="md" />
-            </div>
-
-          </div>
-
-          <!-- Modal footer -->
-          <div class="dns-src-modal-f">
-            <button @click="closeSourceModal" class="btn btn-ghost btn-sm">Cancel</button>
-            <button
-              @click="saveSource"
-              :disabled="isSavingSource"
-              class="btn btn-primary btn-sm"
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <div v-if="isSavingSource" class="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
-              <CheckIcon v-else class="h-4 w-4" />
-              {{ isSavingSource ? 'Saving...' : (isEditingSource ? 'Save changes' : 'Add source') }}
-            </button>
-          </div>
+              <DialogPanel class="dlg dlg--md">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ArrowPathIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> DNS SYNC <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ isEditingSource ? 'Edit sync source' : 'Add sync source' }}</DialogTitle>
+                    <p class="sub">AdGuard Home or Pi-hole instance details and sync schedule</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeSourceModal">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
 
+                <!-- ================= BODY ================= -->
+                <div class="dlg-body" style="display:flex;flex-direction:column;gap:16px">
+
+                  <!-- Type -->
+                  <div>
+                    <label class="flabel">Source type</label>
+                    <AppListbox
+                      v-model="sourceForm.type"
+                      :options="sourceTypeOptions"
+                      placeholder="Select type"
+                    />
+                  </div>
+
+                  <!-- URL -->
+                  <div>
+                    <label class="flabel">Instance URL</label>
+                    <input
+                      v-model="sourceForm.url"
+                      type="url"
+                      placeholder="http://192.168.1.1 or https://adguard.example.com"
+                      :class="['inp', 'mono', sourceFormErrors.url ? 'inp-err' : '']"
+                    />
+                    <div v-if="sourceFormErrors.url" class="fhint fhint-err">{{ sourceFormErrors.url }}</div>
+                  </div>
+
+                  <!-- Username -->
+                  <div>
+                    <label class="flabel">Username <span class="opt">(optional)</span></label>
+                    <input
+                      v-model="sourceForm.username"
+                      type="text"
+                      placeholder="admin"
+                      class="inp"
+                      autocomplete="username"
+                    />
+                  </div>
+
+                  <!-- Password -->
+                  <div>
+                    <label class="flabel">
+                      Password
+                      <span class="opt">({{ isEditingSource ? 'leave blank to keep current' : 'optional' }})</span>
+                    </label>
+                    <input
+                      v-model="sourceForm.password"
+                      type="password"
+                      :placeholder="isEditingSource ? 'Leave blank to keep current password' : 'Enter password'"
+                      class="inp"
+                      autocomplete="new-password"
+                    />
+                  </div>
+
+                  <div class="f2">
+                    <!-- Priority -->
+                    <div>
+                      <label class="flabel">Priority</label>
+                      <NumberInput
+                        v-model="sourceForm.priority"
+                        :min="1"
+                        :max="999"
+                        input-class="inp mono"
+                      />
+                      <div class="fhint"><span class="teal">Lower number = higher priority. Wins on domain conflicts.</span></div>
+                    </div>
+
+                    <!-- Interval -->
+                    <div>
+                      <label class="flabel">Sync interval (minutes)</label>
+                      <NumberInput
+                        v-model="sourceFormIntervalMinutes"
+                        :min="1"
+                        :max="1440"
+                        input-class="inp mono"
+                      />
+                      <div class="fhint"><span class="teal">{{ formatInterval(sourceForm.sync_interval_seconds) }}</span></div>
+                    </div>
+                  </div>
+
+                  <!-- Enabled toggle -->
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+                    <div>
+                      <label class="flabel" style="margin-bottom:2px">Enabled</label>
+                      <div class="fhint" style="margin-top:0">Pull records from this source on the configured schedule</div>
+                    </div>
+                    <AppSwitch v-model="sourceForm.enabled" size="md" />
+                  </div>
+
+                </div>
+
+                <!-- ================= FOOTER ================= -->
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="closeSourceModal">Cancel</button>
+                    <button
+                      type="button"
+                      class="btn btn-primary"
+                      :disabled="isSavingSource"
+                      :class="isSavingSource ? 'btn-disabled' : ''"
+                      @click="saveSource"
+                    >
+                      <div v-if="isSavingSource" class="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                      <CheckIcon v-else class="h-4 w-4" />
+                      {{ isSavingSource ? 'Saving...' : (isEditingSource ? 'Save changes' : 'Add source') }}
+                    </button>
+                  </div>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
         </div>
-      </div>
-    </Teleport>
+      </Dialog>
+    </TransitionRoot>
 
   </div>
 </template>
@@ -935,6 +958,7 @@ import AppSwitch from '@/components/ui/AppSwitch.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
   ServerStackIcon,
   CircleStackIcon,
@@ -1639,97 +1663,3 @@ onMounted(() => {
   loadBlocklist()
 })
 </script>
-
-<!-- NOT scoped: the modal is Teleported to <body>, so component-scoped styles
-     cannot reach it. Class names are unique to this file, so global definitions
-     are safe and apply reliably — matching the .nat-ov / .nat-modal pattern in
-     NatTraversalConfig.vue. -->
-<style>
-/* Add / Edit sync source modal — backdrop */
-.dns-src-ov {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  background: rgba(0, 0, 0, .55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-}
-
-/* Dialog card */
-.dns-src-modal {
-  width: 100%;
-  max-width: 520px;
-  max-height: 85vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .55);
-}
-
-/* Header */
-.dns-src-modal-h {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 18px 20px;
-  border-bottom: 1px solid var(--line);
-}
-
-.dns-src-mk {
-  display: block;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  color: var(--teal);
-  margin-bottom: 5px;
-}
-
-.dns-src-modal-h b {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--fg);
-}
-
-/* Close button */
-.dns-src-modal-x {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--fg-3);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-}
-.dns-src-modal-x:hover {
-  border-color: var(--line-teal);
-  color: var(--teal);
-}
-
-/* Scrollable body */
-.dns-src-modal-b {
-  padding: 18px 20px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-/* Footer */
-.dns-src-modal-f {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 14px 20px;
-  border-top: 1px solid var(--line);
-}
-</style>

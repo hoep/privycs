@@ -195,191 +195,242 @@
     </div>
 
     <!-- Validation Error Modal -->
-    <div v-if="showValidationError" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="validation-modal-title" role="dialog" aria-modal="true">
-      <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0">
-        <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="showValidationError = false"></div>
-        <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
-        <div class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-md sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl">
-          <div class="px-6 py-4 border-b border-border">
-            <div class="flex items-start justify-between">
-              <div>
-                <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ ROUTE TEMPLATE ]</div>
-                <h3 class="text-lg font-semibold text-text" id="validation-modal-title">Validation Error</h3>
-                <p class="mt-1 text-sm" style="color:var(--fg-3)">Please review the details below</p>
-              </div>
-              <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="showValidationError = false">
-                <XMarkIcon class="h-6 w-6" />
-              </button>
-            </div>
-          </div>
-          <div class="px-6 py-6">
-            <div class="flex items-start gap-3">
-              <ExclamationTriangleIcon class="h-6 w-6 flex-shrink-0" style="color:var(--warn-fg)" />
-              <p class="text-sm whitespace-pre-line" style="color:var(--fg-2)">{{ validationErrorMessage }}</p>
-            </div>
-          </div>
-          <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-            <button type="button" @click="showValidationError = false" class="btn btn-sm btn-primary">
-              OK
-            </button>
+    <TransitionRoot as="template" :show="showValidationError">
+      <Dialog as="div" class="relative z-50" @close="showValidationError = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ExclamationTriangleIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> ROUTE TEMPLATE <span class="br">]</span></span>
+                    <DialogTitle as="h3">Validation Error</DialogTitle>
+                    <p class="sub">Please review the details below</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showValidationError = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
+                <div class="dlg-body">
+                  <div class="flex items-start gap-3">
+                    <ExclamationTriangleIcon class="h-6 w-6 flex-shrink-0" style="color:var(--warn-fg)" aria-hidden="true" />
+                    <p class="text-sm whitespace-pre-line" style="color:var(--fg-2)">{{ validationErrorMessage }}</p>
+                  </div>
+                </div>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" @click="showValidationError = false" class="btn btn-primary">
+                      OK
+                    </button>
+                  </div>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
           </div>
         </div>
-      </div>
-    </div>
+      </Dialog>
+    </TransitionRoot>
 
     <!-- Create/Edit Modal -->
-    <div v-if="isModalOpen" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="template-modal-title" role="dialog" aria-modal="true">
-      <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow:visible">
-        <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="closeModal"></div>
-        <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
-        <div class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl" style="overflow:visible">
-          <div class="px-6 py-4 border-b border-border">
-            <div class="flex items-start justify-between">
-              <div>
-                <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ ROUTE TEMPLATE ]</div>
-                <h3 class="text-lg font-semibold text-text" id="template-modal-title">{{ isEditMode ? 'Edit Route Template' : 'Create Route Template' }}</h3>
-                <p class="mt-1 text-sm" style="color:var(--fg-3)">Define a kernel route pushed to assigned agents</p>
-              </div>
-              <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="closeModal">
-                <XMarkIcon class="h-6 w-6" />
-              </button>
-            </div>
-          </div>
+    <TransitionRoot as="template" :show="isModalOpen">
+      <Dialog as="div" class="relative z-50" @close="closeModal">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
 
-          <form @submit.prevent="handleSubmit" class="px-6 py-6">
-            <!-- Template Name -->
-            <div class="lf">
-              <label>Template Name <span style="color:var(--danger-fg)">*</span></label>
-              <input
-                v-model="formData.template_name"
-                type="text"
-                required
-                class="linp"
-                placeholder="e.g., Corporate Network Route"
-              />
-            </div>
-
-            <!-- Description -->
-            <div class="lf">
-              <label>Description</label>
-              <textarea
-                v-model="formData.description"
-                rows="2"
-                class="linp"
-                placeholder="Optional description for this route template"
-              ></textarea>
-            </div>
-
-            <!-- Networks (multi-select) -- PRIMARY destination picker. -->
-            <div class="lf">
-              <label>Networks</label>
-              <Listbox v-model="formData.network_ids" multiple>
-                <div class="relative w-full">
-                  <ListboxButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
-                    <span :class="formData.network_ids?.length ? '' : 'text-text-secondary'">
-                      {{ getNetworksLabel }}
-                    </span>
-                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                      <ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" aria-hidden="true" />
-                    </span>
-                  </ListboxButton>
-                  <transition
-                    enter-active-class="transition ease-out duration-100"
-                    enter-from-class="transform opacity-0 scale-95"
-                    enter-to-class="transform opacity-100 scale-100"
-                    leave-active-class="transition ease-in duration-75"
-                    leave-from-class="transform opacity-100 scale-100"
-                    leave-to-class="transform opacity-0 scale-95"
-                  >
-                    <ListboxOptions class="absolute left-0 right-0 z-[9999] mt-2 origin-top-left dx-menu max-h-60 overflow-auto focus:outline-none">
-                      <ListboxOption v-for="network in sortedNetworks" :key="network.id" :value="network.id" v-slot="{ active, selected }">
-                        <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
-                          <span class="flex-1 min-w-0 block truncate">{{ network.network_name }} ({{ network.network_cidr }})</span>
-                          <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
-                        </button>
-                      </ListboxOption>
-                    </ListboxOptions>
-                  </transition>
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <MapIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> ROUTE TEMPLATE <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ isEditMode ? 'Edit Route Template' : 'Create Route Template' }}</DialogTitle>
+                    <p class="sub">Define a kernel route pushed to assigned agents</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeModal">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
-              </Listbox>
-              <p class="mt-1 text-xs" style="color:var(--fg-3)">
-                Pick one or more networks. The template will install one route per network on every assigned agent.
-              </p>
-            </div>
 
-            <!-- Custom Destination CIDR (FALLBACK, only when no Networks picked). -->
-            <div v-if="!formData.network_ids?.length" class="lf">
-              <label>
-                Custom Destination CIDR
-                <span style="font-size:11px;color:var(--fg-4);font-weight:400">(only used when no Networks selected)</span>
-              </label>
-              <input
-                v-model="formData.destination_cidr"
-                type="text"
-                class="linp"
-                style="font-family:var(--mono)"
-                placeholder="e.g., 10.0.0.0/8"
-              />
-              <p class="mt-1 text-xs" style="color:var(--fg-3)">
-                Use this for one-off routes (e.g. <code style="font-family:var(--mono)">192.168.1.0/24</code>) where none of the defined Networks fit.
-              </p>
-            </div>
+                <div class="dlg-body">
+                  <form @submit.prevent="handleSubmit">
+                    <!-- Template Name -->
+                    <div class="lf">
+                      <label class="flabel">Template Name <span class="req">*</span></label>
+                      <input
+                        v-model="formData.template_name"
+                        type="text"
+                        required
+                        class="inp"
+                        placeholder="e.g., Corporate Network Route"
+                      />
+                    </div>
 
-            <!-- Gateway IP -->
-            <div class="lf">
-              <label>Gateway IP</label>
-              <input
-                v-model="formData.gateway"
-                type="text"
-                class="linp"
-                :class="gatewayError ? 'linp-error' : ''"
-                style="font-family:var(--mono)"
-                placeholder="e.g., 192.168.1.1 or 2001:db8::1"
-              />
-              <p v-if="gatewayError" class="mt-1 text-xs" style="color:var(--danger-fg)">{{ gatewayError }}</p>
-              <p v-else class="mt-1 text-xs" style="color:var(--fg-3)">IPv4 or IPv6 address</p>
-            </div>
+                    <!-- Description -->
+                    <div class="lf">
+                      <label class="flabel">Description</label>
+                      <textarea
+                        v-model="formData.description"
+                        rows="2"
+                        class="inp"
+                        placeholder="Optional description for this route template"
+                      ></textarea>
+                    </div>
 
-            <!-- Interface Name -->
-            <div class="lf">
-              <label>Interface Name</label>
-              <input
-                v-model="formData.interface_name"
-                type="text"
-                class="linp"
-                placeholder="e.g., eth0, wg0"
-              />
-            </div>
+                    <!-- Networks (multi-select) -- PRIMARY destination picker. -->
+                    <div class="lf">
+                      <label class="flabel">Networks</label>
+                      <Listbox v-model="formData.network_ids" multiple>
+                        <div class="relative w-full">
+                          <ListboxButton class="sel selbtn">
+                            <span class="truncate" :class="formData.network_ids?.length ? '' : 'text-text-secondary'">
+                              {{ getNetworksLabel }}
+                            </span>
+                            <ChevronDownIcon class="selchev" aria-hidden="true" />
+                          </ListboxButton>
+                          <transition
+                            enter-active-class="transition ease-out duration-100"
+                            enter-from-class="transform opacity-0 scale-95"
+                            enter-to-class="transform opacity-100 scale-100"
+                            leave-active-class="transition ease-in duration-75"
+                            leave-from-class="transform opacity-100 scale-100"
+                            leave-to-class="transform opacity-0 scale-95"
+                          >
+                            <ListboxOptions class="seldrop">
+                              <ListboxOption v-for="network in sortedNetworks" :key="network.id" :value="network.id" v-slot="{ active, selected }">
+                                <button type="button" :class="['selopt', active ? 'selopt-active' : '', selected ? 'selopt-sel' : '']">
+                                  <span class="truncate">{{ network.network_name }} ({{ network.network_cidr }})</span>
+                                  <CheckIcon v-if="selected" class="selopt-check" aria-hidden="true" />
+                                </button>
+                              </ListboxOption>
+                            </ListboxOptions>
+                          </transition>
+                        </div>
+                      </Listbox>
+                      <p class="fhint">
+                        Pick one or more networks. The template will install one route per network on every assigned agent.
+                      </p>
+                    </div>
 
-            <!-- Metric -->
-            <div class="lf" style="margin-bottom:0">
-              <label>Metric</label>
-              <NumberInput
-                v-model="formData.metric"
-                :min="0"
-                :max="999"
-                placeholder="0"
-              />
-              <p class="mt-1 text-xs" style="color:var(--fg-3)">Lower values have higher priority (0-999)</p>
-            </div>
+                    <!-- Custom Destination CIDR (FALLBACK, only when no Networks picked). -->
+                    <div v-if="!formData.network_ids?.length" class="lf">
+                      <label class="flabel">
+                        Custom Destination CIDR
+                        <span class="opt">(only used when no Networks selected)</span>
+                      </label>
+                      <input
+                        v-model="formData.destination_cidr"
+                        type="text"
+                        class="inp mono"
+                        placeholder="e.g., 10.0.0.0/8"
+                      />
+                      <p class="fhint">
+                        Use this for one-off routes (e.g. <code style="font-family:var(--mono)">192.168.1.0/24</code>) where none of the defined Networks fit.
+                      </p>
+                    </div>
 
-            <!-- (v0.9.0.11) Network selection moved up to the Networks
-                 multi-select above; the old single-select Network listbox
-                 is removed. -->
-          </form>
+                    <!-- Gateway IP -->
+                    <div class="lf">
+                      <label class="flabel">Gateway IP</label>
+                      <input
+                        v-model="formData.gateway"
+                        type="text"
+                        :class="['inp', 'mono', gatewayError ? 'inp-err' : '']"
+                        placeholder="e.g., 192.168.1.1 or 2001:db8::1"
+                      />
+                      <p v-if="gatewayError" class="fhint fhint-err">{{ gatewayError }}</p>
+                      <p v-else class="fhint">IPv4 or IPv6 address</p>
+                    </div>
 
-          <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-            <button type="button" @click="closeModal" class="btn btn-sm btn-ghost">
-              Cancel
-            </button>
-            <button type="button" @click="handleSubmit" :disabled="isSaving" class="btn btn-sm btn-primary">
-              <ArrowPathIcon v-if="isSaving" class="animate-spin" />
-              {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Template' : 'Create Template') }}
-            </button>
+                    <!-- Interface Name -->
+                    <div class="lf">
+                      <label class="flabel">Interface Name</label>
+                      <input
+                        v-model="formData.interface_name"
+                        type="text"
+                        class="inp"
+                        placeholder="e.g., eth0, wg0"
+                      />
+                    </div>
+
+                    <!-- Metric -->
+                    <div class="lf" style="margin-bottom:0">
+                      <label class="flabel">Metric</label>
+                      <NumberInput
+                        v-model="formData.metric"
+                        :min="0"
+                        :max="999"
+                        placeholder="0"
+                      />
+                      <p class="fhint">Lower values have higher priority (0-999)</p>
+                    </div>
+
+                    <!-- (v0.9.0.11) Network selection moved up to the Networks
+                         multi-select above; the old single-select Network listbox
+                         is removed. -->
+                  </form>
+                </div>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" @click="closeModal" class="btn btn-ghost">
+                      Cancel
+                    </button>
+                    <button type="button" @click="handleSubmit" :disabled="isSaving" class="btn btn-primary">
+                      <ArrowPathIcon v-if="isSaving" class="animate-spin" />
+                      {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Template' : 'Create Template') }}
+                    </button>
+                  </div>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
           </div>
         </div>
-      </div>
-    </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
@@ -397,6 +448,11 @@ import {
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import {
+  Dialog,
+  DialogPanel,
+  DialogTitle,
+  TransitionChild,
+  TransitionRoot,
   Listbox,
   ListboxButton,
   ListboxOptions,
@@ -763,21 +819,6 @@ onMounted(() => {
 .btn-ghost:hover{border-color:var(--line-teal);background:rgba(0,205,171,.06)}
 .btn-ghost:disabled{opacity:.6;cursor:not-allowed}
 
-/* ===== form fields (modals) — mockup .lf / .linp ===== */
-.lf>label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
-.linp{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;transition:border-color .2s,box-shadow .2s;outline:none}
-:global(body.light) .linp{background:#fff}
-.linp::placeholder{color:var(--fg-4)}
-.linp:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
-.linp-error{border-color:var(--danger-fg)}
-.linp-error:focus{border-color:var(--danger-fg);box-shadow:0 0 0 3px rgba(238,66,61,.16)}
+/* ===== form field spacing (modal body now uses dlg-kit .flabel/.inp/.fhint) ===== */
 .lf{margin-bottom:18px}
-textarea.linp{resize:vertical}
-
-/* ===== Headless-UI dropdown panels — console look ===== */
-.dx-menu{min-width:220px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}
-:global(body.light) .dx-menu{background:#fff}
-.dx-menu :deep(button),.dx-menu :deep(a){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s;text-decoration:none}
-.dx-menu :deep(button:hover),.dx-menu :deep(a:hover),.dx-menu :deep(.active){background:rgba(0,205,171,.1);color:var(--teal)}
-.dx-menu :deep(svg){width:16px;height:16px;flex:none}
 </style>

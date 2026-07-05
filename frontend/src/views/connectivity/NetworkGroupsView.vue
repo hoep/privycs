@@ -207,7 +207,7 @@
     </div>
 
     <!-- Create/Edit Network Group Modal -->
-    <TransitionRoot :show="showCreateModal" as="template">
+    <TransitionRoot as="template" :show="showCreateModal">
       <Dialog as="div" class="relative z-50" @close="showCreateModal = false">
         <TransitionChild
           as="template"
@@ -232,29 +232,28 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="set-scope relative w-full max-w-lg transform rounded-2xl bg-surface border border-border shadow-2xl transition-all" style="overflow:visible">
-                <!-- Header -->
-                <div class="px-6 py-4 border-b border-border">
-                  <div class="flex items-start justify-between">
-                    <div>
-                      <div class="eyebrow">[ NETWORK GROUP ]</div>
-                      <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                        {{ isEditMode ? 'Edit Network Group' : 'Create Network Group' }}
-                      </DialogTitle>
-                      <p class="mt-1 text-sm" style="color:var(--fg-3)">
-                        {{ isEditMode ? 'Update this network group definition' : 'Group networks together for access control' }}
-                      </p>
-                    </div>
-                    <button type="button" class="modal-x" @click="showCreateModal = false">
-                      <XMarkIcon class="h-6 w-6" />
-                    </button>
+              <DialogPanel class="dlg dlg--sm" style="overflow:visible">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <FolderIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> NETWORK GROUP <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ isEditMode ? 'Edit Network Group' : 'Create Network Group' }}</DialogTitle>
+                    <p class="sub">
+                      {{ isEditMode ? 'Update this network group definition' : 'Group networks together for access control' }}
+                    </p>
                   </div>
+                  <button type="button" class="x" aria-label="Close" @click="showCreateModal = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
 
-                <!-- Body -->
-                <div class="px-6 py-6">
+                <!-- ================= BODY ================= -->
+                <div class="dlg-body" style="overflow:visible">
                   <div style="margin-bottom:18px">
-                    <label class="fl">Group Name *</label>
+                    <label class="flabel">Group Name *</label>
                     <input
                       v-model="newGroup.group_name"
                       type="text"
@@ -264,7 +263,7 @@
                   </div>
 
                   <div style="margin-bottom:18px">
-                    <label class="fl">Description</label>
+                    <label class="flabel">Description</label>
                     <textarea
                       v-model="newGroup.description"
                       rows="3"
@@ -273,52 +272,67 @@
                     ></textarea>
                   </div>
 
-                  <div class="sgrid2">
+                  <div class="f2">
                     <div>
-                      <label class="fl">Color</label>
+                      <label class="flabel">Color</label>
                       <AppColorPicker v-model="newGroup.color" />
                     </div>
 
                     <div>
-                      <label class="fl">Icon</label>
-                      <Menu as="div" class="relative inline-block w-full">
-                        <MenuButton class="inp flex w-full items-center justify-between cursor-pointer text-left">
-                          <span class="flex items-center">
-                            <component :is="getIconComponent(newGroup.icon)" class="mr-2 h-5 w-5" style="color:var(--fg-3)" />
+                      <label class="flabel">Icon</label>
+                      <Menu as="div" class="relative">
+                        <MenuButton class="sel selbtn">
+                          <span class="truncate" style="display:flex;align-items:center;gap:8px">
+                            <component :is="getIconComponent(newGroup.icon)" class="h-5 w-5" aria-hidden="true" />
                             {{ getIconLabel(newGroup.icon) }}
                           </span>
-                          <ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" aria-hidden="true" />
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
                         </MenuButton>
-                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                          <MenuItems class="absolute right-0 z-[100] mt-2 w-full origin-top-right dx-menu">
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                          <MenuItems class="seldrop">
                             <MenuItem v-slot="{ active }">
-                              <button @click="newGroup.icon = 'CloudIcon'" :class="[{ active }]">
-                                <CloudIcon aria-hidden="true" />
-                                Cloud
+                              <button type="button" @click="newGroup.icon = 'CloudIcon'" :class="['selopt', active ? 'selopt-active' : '', newGroup.icon === 'CloudIcon' ? 'selopt-sel' : '']">
+                                <span class="truncate" style="display:flex;align-items:center;gap:8px">
+                                  <CloudIcon class="h-5 w-5" aria-hidden="true" />
+                                  Cloud
+                                </span>
+                                <CheckIcon v-if="newGroup.icon === 'CloudIcon'" class="selopt-check" aria-hidden="true" />
                               </button>
                             </MenuItem>
                             <MenuItem v-slot="{ active }">
-                              <button @click="newGroup.icon = 'ServerIcon'" :class="[{ active }]">
-                                <ServerIcon aria-hidden="true" />
-                                Server
+                              <button type="button" @click="newGroup.icon = 'ServerIcon'" :class="['selopt', active ? 'selopt-active' : '', newGroup.icon === 'ServerIcon' ? 'selopt-sel' : '']">
+                                <span class="truncate" style="display:flex;align-items:center;gap:8px">
+                                  <ServerIcon class="h-5 w-5" aria-hidden="true" />
+                                  Server
+                                </span>
+                                <CheckIcon v-if="newGroup.icon === 'ServerIcon'" class="selopt-check" aria-hidden="true" />
                               </button>
                             </MenuItem>
                             <MenuItem v-slot="{ active }">
-                              <button @click="newGroup.icon = 'GlobeAltIcon'" :class="[{ active }]">
-                                <GlobeAltIcon aria-hidden="true" />
-                                Globe
+                              <button type="button" @click="newGroup.icon = 'GlobeAltIcon'" :class="['selopt', active ? 'selopt-active' : '', newGroup.icon === 'GlobeAltIcon' ? 'selopt-sel' : '']">
+                                <span class="truncate" style="display:flex;align-items:center;gap:8px">
+                                  <GlobeAltIcon class="h-5 w-5" aria-hidden="true" />
+                                  Globe
+                                </span>
+                                <CheckIcon v-if="newGroup.icon === 'GlobeAltIcon'" class="selopt-check" aria-hidden="true" />
                               </button>
                             </MenuItem>
                             <MenuItem v-slot="{ active }">
-                              <button @click="newGroup.icon = 'ShieldCheckIcon'" :class="[{ active }]">
-                                <ShieldCheckIcon aria-hidden="true" />
-                                Shield
+                              <button type="button" @click="newGroup.icon = 'ShieldCheckIcon'" :class="['selopt', active ? 'selopt-active' : '', newGroup.icon === 'ShieldCheckIcon' ? 'selopt-sel' : '']">
+                                <span class="truncate" style="display:flex;align-items:center;gap:8px">
+                                  <ShieldCheckIcon class="h-5 w-5" aria-hidden="true" />
+                                  Shield
+                                </span>
+                                <CheckIcon v-if="newGroup.icon === 'ShieldCheckIcon'" class="selopt-check" aria-hidden="true" />
                               </button>
                             </MenuItem>
                             <MenuItem v-slot="{ active }">
-                              <button @click="newGroup.icon = 'BuildingOfficeIcon'" :class="[{ active }]">
-                                <BuildingOfficeIcon aria-hidden="true" />
-                                Office
+                              <button type="button" @click="newGroup.icon = 'BuildingOfficeIcon'" :class="['selopt', active ? 'selopt-active' : '', newGroup.icon === 'BuildingOfficeIcon' ? 'selopt-sel' : '']">
+                                <span class="truncate" style="display:flex;align-items:center;gap:8px">
+                                  <BuildingOfficeIcon class="h-5 w-5" aria-hidden="true" />
+                                  Office
+                                </span>
+                                <CheckIcon v-if="newGroup.icon === 'BuildingOfficeIcon'" class="selopt-check" aria-hidden="true" />
                               </button>
                             </MenuItem>
                           </MenuItems>
@@ -328,19 +342,21 @@
                   </div>
                 </div>
 
-                <!-- Footer -->
-                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-                  <button type="button" @click="showCreateModal = false" class="btn btn-sm btn-ghost">
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    @click="createGroup"
-                    :disabled="!newGroup.group_name"
-                    class="btn btn-sm btn-primary"
-                  >
-                    {{ isEditMode ? 'Update Group' : 'Create Group' }}
-                  </button>
+                <!-- ================= FOOTER ================= -->
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="showCreateModal = false">
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-primary"
+                      :disabled="!newGroup.group_name"
+                      @click="createGroup"
+                    >
+                      {{ isEditMode ? 'Update Group' : 'Create Group' }}
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -350,7 +366,7 @@
     </TransitionRoot>
 
     <!-- Manage Networks Modal -->
-    <TransitionRoot :show="showManageModal" as="template">
+    <TransitionRoot as="template" :show="showManageModal">
       <Dialog as="div" class="relative z-50" @close="showManageModal = false">
         <TransitionChild
           as="template"
@@ -375,29 +391,26 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="set-scope relative w-full max-w-3xl transform rounded-2xl bg-surface border border-border shadow-2xl transition-all">
-                <!-- Header -->
-                <div class="px-6 py-4 border-b border-border">
-                  <div class="flex items-start justify-between">
-                    <div>
-                      <div class="eyebrow">[ NETWORK GROUP ]</div>
-                      <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                        Manage Networks - {{ selectedGroup?.group_name }}
-                      </DialogTitle>
-                      <p class="mt-1 text-sm" style="color:var(--fg-3)">
-                        Assign and remove networks from this group
-                      </p>
-                    </div>
-                    <button type="button" class="modal-x" @click="showManageModal = false">
-                      <XMarkIcon class="h-6 w-6" />
-                    </button>
+              <DialogPanel class="dlg dlg--lg">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <UsersIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> NETWORK GROUP <span class="br">]</span></span>
+                    <DialogTitle as="h3">Manage Networks - {{ selectedGroup?.group_name }}</DialogTitle>
+                    <p class="sub">Assign and remove networks from this group</p>
                   </div>
+                  <button type="button" class="x" aria-label="Close" @click="showManageModal = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
 
-                <!-- Body -->
-                <div class="px-6 py-6">
+                <!-- ================= BODY ================= -->
+                <div class="dlg-body">
                   <!-- Two Column Layout: Available Networks (Left) and Assigned Networks (Right) -->
-                  <div class="grid grid-cols-2 gap-6">
+                  <div class="f2">
                     <!-- Available Networks (LEFT) -->
                     <div>
                       <h4 class="netcol-title">
@@ -470,11 +483,13 @@
                   </div>
                 </div>
 
-                <!-- Footer -->
-                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-                  <button type="button" @click="showManageModal = false" class="btn btn-sm btn-primary">
-                    Done
-                  </button>
+                <!-- ================= FOOTER ================= -->
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-primary" @click="showManageModal = false">
+                      Done
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -514,7 +529,8 @@ import {
   CircleStackIcon,
   FolderIcon,
   ChartBarIcon,
-  XMarkIcon
+  XMarkIcon,
+  CheckIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest, buildApiUrl } from '@/config/api'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
@@ -842,21 +858,6 @@ onMounted(async () => {
 .btn-primary:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
 .btn-ghost{background:transparent;color:var(--fg);border:1px solid var(--line-2)}
 .btn-ghost:hover{border-color:var(--line-teal);background:rgba(0,205,171,.06)}
-
-/* ===== modal header eyebrow + close ===== */
-.eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px}
-.modal-x{color:var(--fg-3);border-radius:8px;transition:color .15s}
-.modal-x:hover{color:var(--fg)}
-
-/* ===== form fields (modals) — settings-kit .inp; textarea may grow ===== */
-.set-scope textarea.inp{resize:vertical;min-height:64px;line-height:1.5}
-
-/* ===== Headless-UI dropdown panels — console look ===== */
-.dx-menu{min-width:220px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}
-:global(body.light) .dx-menu{background:#fff}
-.dx-menu :deep(button),.dx-menu :deep(a){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s;text-decoration:none}
-.dx-menu :deep(button:hover),.dx-menu :deep(a:hover),.dx-menu :deep(.active){background:rgba(0,205,171,.1);color:var(--teal)}
-.dx-menu :deep(svg){width:16px;height:16px;flex:none}
 
 /* ===== manage-networks two-column lists ===== */
 .netcol-title{font-size:13px;font-weight:600;color:var(--fg-2);margin:0 0 12px}

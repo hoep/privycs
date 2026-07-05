@@ -486,187 +486,216 @@
     />
 
     <!-- Edit Modal -->
-    <div v-if="showEditModal" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex min-h-screen items-center justify-center p-4">
-        <div class="fixed inset-0" style="background:rgba(0,0,0,.55)" @click="closeEdit"></div>
-        <div class="set-scope relative w-full max-w-4xl" style="background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 64px -16px rgba(0,0,0,.55);margin:0;max-height:90vh;overflow-y:auto">
+    <TransitionRoot as="template" :show="showEditModal">
+      <Dialog as="div" class="relative z-50" @close="closeEdit">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
 
-          <!-- Modal Header -->
-          <div class="pnl-h">
-            <div class="hl">
-              <span class="hi">
-                <PencilIcon style="width:16px;height:16px" />
-              </span>
-              <div>
-                <span class="kick" style="display:block;margin-bottom:2px">[ EDIT LINK ]</span>
-                <h3 class="ttl" style="margin:0">{{ editTarget?.link_name }}</h3>
-              </div>
-            </div>
-            <button @click="closeEdit" class="btn btn-ghost btn-sm" style="padding:6px">
-              <XMarkIcon class="h-5 w-5" />
-            </button>
-          </div>
-
-          <!-- Modal Body -->
-          <div class="pb space-y-5" style="padding:20px 22px">
-            <p class="fh" style="margin-top:0">Update tunnel addresses, LAN routes and tunnel role</p>
-
-            <!-- Link Name -->
-            <div>
-              <label class="fl">Link Name</label>
-              <input v-model="editForm.link_name" type="text" class="inp" placeholder="e.g. HQ-to-Branch" />
-            </div>
-
-            <!-- Read-only Agent IDs -->
-            <div class="sgrid2">
-              <div>
-                <label class="fl">Site A Agent (read-only)</label>
-                <div class="inp mono select-all" style="cursor:default">
-                  {{ editTarget?.site_a_agent_id }}
-                </div>
-              </div>
-              <div>
-                <label class="fl">Site B Agent (read-only)</label>
-                <div class="inp mono select-all" style="cursor:default">
-                  {{ editTarget?.site_b_agent_id }}
-                </div>
-              </div>
-            </div>
-
-            <!-- Server/Client Selector -->
-            <div>
-              <label class="fl">Tunnel Role</label>
-              <p class="fh" style="margin-top:0;margin-bottom:10px">
-                The server side listens; the client side dials out.
-              </p>
-              <div class="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  @click="editForm.server_side = 'a'"
-                  class="flex flex-col items-start p-3 text-left"
-                  :style="editForm.server_side === 'a'
-                    ? 'border:2px solid var(--teal);background:rgba(0,205,171,.08);border-radius:12px;cursor:pointer'
-                    : 'border:2px solid var(--line-2);background:var(--surface-2);border-radius:12px;cursor:pointer'"
-                >
-                  <div class="flex items-center space-x-2 mb-1">
-                    <ArrowDownTrayIcon class="h-4 w-4" :style="{ color: editForm.server_side === 'a' ? 'var(--teal)' : 'var(--fg-3)' }" />
-                    <span class="text-sm font-semibold" :style="{ color: editForm.server_side === 'a' ? 'var(--teal)' : 'var(--fg)' }">
-                      Site A — Server
-                    </span>
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--lg">
+                <!-- Modal Header -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <PencilIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> EDIT LINK <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ editTarget?.link_name }}</DialogTitle>
+                    <p class="sub">Update tunnel addresses, LAN routes and tunnel role</p>
                   </div>
-                  <p class="text-xs" style="color:var(--fg-3)">{{ editTarget?.site_a_hostname || 'Site A' }} listens</p>
-                </button>
+                  <button type="button" class="x" aria-label="Close" @click="closeEdit">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
 
-                <button
-                  type="button"
-                  @click="editForm.server_side = 'b'"
-                  class="flex flex-col items-start p-3 text-left"
-                  :style="editForm.server_side === 'b'
-                    ? 'border:2px solid var(--teal);background:rgba(0,205,171,.08);border-radius:12px;cursor:pointer'
-                    : 'border:2px solid var(--line-2);background:var(--surface-2);border-radius:12px;cursor:pointer'"
-                >
-                  <div class="flex items-center space-x-2 mb-1">
-                    <ArrowDownTrayIcon class="h-4 w-4" :style="{ color: editForm.server_side === 'b' ? 'var(--teal)' : 'var(--fg-3)' }" />
-                    <span class="text-sm font-semibold" :style="{ color: editForm.server_side === 'b' ? 'var(--teal)' : 'var(--fg)' }">
-                      Site B — Server
-                    </span>
+                <!-- Modal Body -->
+                <div class="dlg-body space-y-5">
+                  <!-- Link Name -->
+                  <div>
+                    <label class="flabel">Link Name</label>
+                    <input v-model="editForm.link_name" type="text" class="inp" placeholder="e.g. HQ-to-Branch" />
                   </div>
-                  <p class="text-xs" style="color:var(--fg-3)">{{ editTarget?.site_b_hostname || 'Site B' }} listens</p>
-                </button>
-              </div>
-            </div>
 
-            <!-- Network Config per Site -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <!-- Site A -->
-              <div class="space-y-3" style="background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;padding:16px">
-                <div class="flex items-center space-x-2">
-                  <h4 class="text-sm font-semibold" style="color:var(--fg)">
-                    {{ editTarget?.site_a_hostname || 'Site A' }}
-                  </h4>
-                  <span v-if="editForm.server_side === 'a'" class="rb server">Server</span>
-                  <span v-else class="rb clients">Client</span>
+                  <!-- Read-only Agent IDs -->
+                  <div class="f2">
+                    <div>
+                      <label class="flabel">Site A Agent (read-only)</label>
+                      <div class="inp mono select-all" style="cursor:default">
+                        {{ editTarget?.site_a_agent_id }}
+                      </div>
+                    </div>
+                    <div>
+                      <label class="flabel">Site B Agent (read-only)</label>
+                      <div class="inp mono select-all" style="cursor:default">
+                        {{ editTarget?.site_b_agent_id }}
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Server/Client Selector -->
+                  <div>
+                    <label class="flabel">Tunnel Role</label>
+                    <p class="fhint" style="margin-top:0;margin-bottom:10px">
+                      The server side listens; the client side dials out.
+                    </p>
+                    <div class="grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        @click="editForm.server_side = 'a'"
+                        class="flex flex-col items-start p-3 text-left"
+                        :style="editForm.server_side === 'a'
+                          ? 'border:2px solid var(--teal);background:rgba(0,205,171,.08);border-radius:12px;cursor:pointer'
+                          : 'border:2px solid var(--line-2);background:var(--surface-2);border-radius:12px;cursor:pointer'"
+                      >
+                        <div class="flex items-center space-x-2 mb-1">
+                          <ArrowDownTrayIcon class="h-4 w-4" :style="{ color: editForm.server_side === 'a' ? 'var(--teal)' : 'var(--fg-3)' }" />
+                          <span class="text-sm font-semibold" :style="{ color: editForm.server_side === 'a' ? 'var(--teal)' : 'var(--fg)' }">
+                            Site A — Server
+                          </span>
+                        </div>
+                        <p class="text-xs" style="color:var(--fg-3)">{{ editTarget?.site_a_hostname || 'Site A' }} listens</p>
+                      </button>
+
+                      <button
+                        type="button"
+                        @click="editForm.server_side = 'b'"
+                        class="flex flex-col items-start p-3 text-left"
+                        :style="editForm.server_side === 'b'
+                          ? 'border:2px solid var(--teal);background:rgba(0,205,171,.08);border-radius:12px;cursor:pointer'
+                          : 'border:2px solid var(--line-2);background:var(--surface-2);border-radius:12px;cursor:pointer'"
+                      >
+                        <div class="flex items-center space-x-2 mb-1">
+                          <ArrowDownTrayIcon class="h-4 w-4" :style="{ color: editForm.server_side === 'b' ? 'var(--teal)' : 'var(--fg-3)' }" />
+                          <span class="text-sm font-semibold" :style="{ color: editForm.server_side === 'b' ? 'var(--teal)' : 'var(--fg)' }">
+                            Site B — Server
+                          </span>
+                        </div>
+                        <p class="text-xs" style="color:var(--fg-3)">{{ editTarget?.site_b_hostname || 'Site B' }} listens</p>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Network Config per Site -->
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Site A -->
+                    <div class="space-y-3" style="background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;padding:16px">
+                      <div class="flex items-center space-x-2">
+                        <h4 class="text-sm font-semibold" style="color:var(--fg)">
+                          {{ editTarget?.site_a_hostname || 'Site A' }}
+                        </h4>
+                        <span v-if="editForm.server_side === 'a'" class="rb server">Server</span>
+                        <span v-else class="rb clients">Client</span>
+                      </div>
+                      <div>
+                        <label class="flabel">Tunnel Address (CIDR)</label>
+                        <input v-model="editForm.site_a.tunnel_address" type="text" class="inp mono" placeholder="10.100.50.254/24" />
+                        <p class="fhint">
+                          This gateway's IP within the shared tunnel network. Both sides must share the same prefix.
+                        </p>
+                      </div>
+                      <NetworkSelector
+                        v-model:serverNetworks="editForm.site_a.lan_networks_str"
+                        v-model:peerNetworks="editSiteADummy"
+                        :hidePeerSection="true"
+                        serverLabel="Networks behind this site"
+                        serverHelpText="LAN networks reachable through this site that remote agents should route here."
+                      />
+                    </div>
+
+                    <!-- Site B -->
+                    <div class="space-y-3" style="background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;padding:16px">
+                      <div class="flex items-center space-x-2">
+                        <h4 class="text-sm font-semibold" style="color:var(--fg)">
+                          {{ editTarget?.site_b_hostname || 'Site B' }}
+                        </h4>
+                        <span v-if="editForm.server_side === 'b'" class="rb server">Server</span>
+                        <span v-else class="rb clients">Client</span>
+                      </div>
+                      <div>
+                        <label class="flabel">Tunnel Address (CIDR)</label>
+                        <input v-model="editForm.site_b.tunnel_address" type="text" class="inp mono" placeholder="10.100.50.253/24" />
+                        <p class="fhint">
+                          Must be in the same network as Site A's tunnel address.
+                        </p>
+                      </div>
+                      <NetworkSelector
+                        v-model:serverNetworks="editForm.site_b.lan_networks_str"
+                        v-model:peerNetworks="editSiteBDummy"
+                        :hidePeerSection="true"
+                        serverLabel="Networks behind this site"
+                        serverHelpText="LAN networks reachable through this site that remote agents should route here."
+                      />
+                    </div>
+                  </div>
+
+                  <!-- Tunnel address validation error -->
+                  <div v-if="editTunnelAddressError" class="p-3 rounded-lg"
+                    style="background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.3)">
+                    <p class="text-sm" style="color:var(--danger-fg)">{{ editTunnelAddressError }}</p>
+                  </div>
+
+                  <!-- Advanced Options -->
+                  <div class="f2">
+                    <div>
+                      <label class="flabel">Persistent Keepalive (seconds)</label>
+                      <NumberInput v-model="editForm.persistent_keepalive" :min="0" :max="65535" input-class="w-full" />
+                    </div>
+                    <div>
+                      <label class="flabel">MTU</label>
+                      <NumberInput v-model="editForm.mtu" :min="576" :max="9000" input-class="w-full" />
+                    </div>
+                  </div>
+
+                  <!-- Save Error -->
+                  <div v-if="editError" class="p-3 rounded-lg"
+                    style="background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.3)">
+                    <p class="text-sm" style="color:var(--danger-fg)">{{ editError }}</p>
+                  </div>
                 </div>
-                <div>
-                  <label class="fl">Tunnel Address (CIDR)</label>
-                  <input v-model="editForm.site_a.tunnel_address" type="text" class="inp mono" placeholder="10.100.50.254/24" />
-                  <p class="fh">
-                    This gateway's IP within the shared tunnel network. Both sides must share the same prefix.
-                  </p>
+
+                <!-- Modal Footer -->
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" @click="closeEdit" class="btn btn-ghost">
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      @click="saveEdit"
+                      :disabled="editSaving || !editFormValid"
+                      class="btn btn-primary"
+                      :class="(editSaving || !editFormValid) ? 'btn-disabled' : ''"
+                    >
+                      <ArrowPathIcon v-if="editSaving" class="h-4 w-4 animate-spin" />
+                      {{ editSaving ? 'Saving...' : 'Save Changes' }}
+                    </button>
+                  </div>
                 </div>
-                <NetworkSelector
-                  v-model:serverNetworks="editForm.site_a.lan_networks_str"
-                  v-model:peerNetworks="editSiteADummy"
-                  :hidePeerSection="true"
-                  serverLabel="Networks behind this site"
-                  serverHelpText="LAN networks reachable through this site that remote agents should route here."
-                />
-              </div>
-
-              <!-- Site B -->
-              <div class="space-y-3" style="background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;padding:16px">
-                <div class="flex items-center space-x-2">
-                  <h4 class="text-sm font-semibold" style="color:var(--fg)">
-                    {{ editTarget?.site_b_hostname || 'Site B' }}
-                  </h4>
-                  <span v-if="editForm.server_side === 'b'" class="rb server">Server</span>
-                  <span v-else class="rb clients">Client</span>
-                </div>
-                <div>
-                  <label class="fl">Tunnel Address (CIDR)</label>
-                  <input v-model="editForm.site_b.tunnel_address" type="text" class="inp mono" placeholder="10.100.50.253/24" />
-                  <p class="fh">
-                    Must be in the same network as Site A's tunnel address.
-                  </p>
-                </div>
-                <NetworkSelector
-                  v-model:serverNetworks="editForm.site_b.lan_networks_str"
-                  v-model:peerNetworks="editSiteBDummy"
-                  :hidePeerSection="true"
-                  serverLabel="Networks behind this site"
-                  serverHelpText="LAN networks reachable through this site that remote agents should route here."
-                />
-              </div>
-            </div>
-
-            <!-- Tunnel address validation error -->
-            <div v-if="editTunnelAddressError" class="p-3 rounded-lg"
-              style="background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.3)">
-              <p class="text-sm" style="color:var(--danger-fg)">{{ editTunnelAddressError }}</p>
-            </div>
-
-            <!-- Advanced Options -->
-            <div class="sgrid2">
-              <div>
-                <label class="fl">Persistent Keepalive (seconds)</label>
-                <NumberInput v-model="editForm.persistent_keepalive" :min="0" :max="65535" input-class="w-full" />
-              </div>
-              <div>
-                <label class="fl">MTU</label>
-                <NumberInput v-model="editForm.mtu" :min="576" :max="9000" input-class="w-full" />
-              </div>
-            </div>
-
-            <!-- Save Error -->
-            <div v-if="editError" class="p-3 rounded-lg"
-              style="background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.3)">
-              <p class="text-sm" style="color:var(--danger-fg)">{{ editError }}</p>
-            </div>
-          </div>
-
-          <!-- Modal Footer -->
-          <div class="flex items-center justify-end space-x-3" style="padding:14px 18px;border-top:1px solid var(--line)">
-            <button @click="closeEdit" class="btn btn-ghost btn-sm">
-              Cancel
-            </button>
-            <button @click="saveEdit" :disabled="editSaving || !editFormValid" class="btn btn-primary btn-sm">
-              <ArrowPathIcon v-if="editSaving" class="h-4 w-4 animate-spin" />
-              {{ editSaving ? 'Saving...' : 'Save Changes' }}
-            </button>
+              </DialogPanel>
+            </TransitionChild>
           </div>
         </div>
-      </div>
-    </div>
+      </Dialog>
+    </TransitionRoot>
 
     <ConfirmationModal
       :is-open="deleteConfirmOpen"
@@ -682,7 +711,10 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import {
+  Menu, MenuButton, MenuItem, MenuItems,
+  Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot
+} from '@headlessui/vue'
 import {
   PlusIcon,
   LinkIcon,

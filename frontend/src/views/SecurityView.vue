@@ -778,10 +778,10 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay backdrop-blur-sm transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
@@ -792,117 +792,99 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="set-scope relative transform px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
-                <div class="absolute right-0 top-0 pr-4 pt-4">
-                  <button
-                    type="button"
-                    @click="showAddBanModal = false"
-                    class="rounded-md focus:outline-none"
-                    style="color:var(--fg-3)"
-                  >
-                    <span class="sr-only">Close</span>
-                    <XMarkIcon class="h-6 w-6" aria-hidden="true" />
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi"><ShieldCheckIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> MANUAL IP BAN <span class="br">]</span></span>
+                    <DialogTitle as="h3">Manual IP Ban</DialogTitle>
+                    <p class="sub">Block an IP address manually with custom duration and reason.</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showAddBanModal = false">
+                    <XMarkIcon aria-hidden="true" />
                   </button>
                 </div>
 
-                <div class="kick danger" style="margin-bottom:10px">[ MANUAL IP BAN ]</div>
-                <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(238,66,61,.12)">
-                    <ShieldCheckIcon class="h-6 w-6" style="color:var(--danger-fg)" aria-hidden="true" />
-                  </div>
-                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                    <DialogTitle as="h3" style="font-size:16px;font-weight:700;color:var(--fg);line-height:1.4">
-                      Manual IP Ban
-                    </DialogTitle>
-                    <p class="txt text-text-secondary" style="margin-top:6px">
-                      Block an IP address manually with custom duration and reason.
-                    </p>
-                  </div>
-                </div>
+                <form @submit.prevent="addManualBan">
+                  <div class="dlg-body">
+                    <div style="display:flex;flex-direction:column;gap:18px">
+                      <!-- Agent Selector -->
+                      <div>
+                        <label class="flabel">Target Agent <span class="req">*</span></label>
+                        <AppListbox
+                          v-model="manualBan.agentId"
+                          :options="agentListboxOptions"
+                          placeholder="Select an agent"
+                        />
+                      </div>
 
-                <form @submit.prevent="addManualBan" class="mt-6 space-y-5">
-                  <!-- Agent Selector -->
-                  <div>
-                    <label class="fl">Target Agent <span style="color:var(--danger-fg)">*</span></label>
-                    <AppListbox
-                      v-model="manualBan.agentId"
-                      :options="agentListboxOptions"
-                      placeholder="Select an agent"
-                    />
-                  </div>
+                      <!-- IP Address or CIDR Input -->
+                      <div>
+                        <label class="flabel">IP Address or CIDR Subnet <span class="req">*</span></label>
+                        <input
+                          id="ip-address"
+                          ref="ipAddressInput"
+                          v-model="manualBan.ipAddress"
+                          type="text"
+                          required
+                          @input="validateIPOrCIDR"
+                          placeholder="e.g., 192.168.1.100 or 192.168.1.0/24"
+                          :class="['inp', 'mono', ipValidationError ? 'inp-err' : '']"
+                        />
+                        <div v-if="ipValidationError" class="fhint fhint-err">{{ ipValidationError }}</div>
+                        <div v-else-if="manualBan.ipAddress" class="fhint"><span class="teal">Valid {{ isCIDR ? 'CIDR subnet' : 'IP address' }}</span></div>
+                        <div v-else class="fhint">Enter a single IP (e.g., 192.168.1.100) or CIDR subnet (e.g., 192.168.1.0/24)</div>
+                      </div>
 
-                  <!-- IP Address or CIDR Input -->
-                  <div>
-                    <label class="fl">IP Address or CIDR Subnet <span style="color:var(--danger-fg)">*</span></label>
-                    <input
-                      id="ip-address"
-                      ref="ipAddressInput"
-                      v-model="manualBan.ipAddress"
-                      type="text"
-                      required
-                      @input="validateIPOrCIDR"
-                      placeholder="e.g., 192.168.1.100 or 192.168.1.0/24"
-                      class="inp mono"
-                      :style="ipValidationError ? 'border-color:var(--danger-fg)' : ''"
-                    />
-                    <p v-if="ipValidationError" class="fh" style="color:var(--danger-fg)">
-                      {{ ipValidationError }}
-                    </p>
-                    <p v-else-if="manualBan.ipAddress && !ipValidationError" class="fh" style="color:var(--teal)">
-                      Valid {{ isCIDR ? 'CIDR subnet' : 'IP address' }}
-                    </p>
-                    <p class="fh">
-                      Enter a single IP (e.g., 192.168.1.100) or CIDR subnet (e.g., 192.168.1.0/24)
-                    </p>
-                  </div>
+                      <!-- Duration Selector -->
+                      <div>
+                        <label class="flabel">Ban Duration</label>
+                        <AppListbox
+                          v-model="manualBan.duration"
+                          :options="durationListboxOptions"
+                          placeholder="Select duration"
+                        />
+                      </div>
 
-                  <!-- Duration Selector -->
-                  <div>
-                    <label class="fl">Ban Duration</label>
-                    <AppListbox
-                      v-model="manualBan.duration"
-                      :options="durationListboxOptions"
-                      placeholder="Select duration"
-                    />
+                      <!-- Reason Textarea -->
+                      <div>
+                        <label class="flabel">Reason (Optional)</label>
+                        <textarea
+                          id="reason"
+                          v-model="manualBan.reason"
+                          rows="3"
+                          placeholder="e.g., Malicious activity detected, policy violation..."
+                          class="inp"
+                          style="resize:vertical"
+                        ></textarea>
+                      </div>
+                    </div>
                   </div>
 
-                  <!-- Reason Textarea -->
-                  <div>
-                    <label class="fl">Reason (Optional)</label>
-                    <textarea
-                      id="reason"
-                      v-model="manualBan.reason"
-                      rows="3"
-                      placeholder="e.g., Malicious activity detected, policy violation..."
-                      class="inp"
-                      style="resize:vertical"
-                    ></textarea>
-                  </div>
-
-                  <!-- Action Buttons -->
-                  <div class="btnbar" style="margin-top:24px">
-                    <span class="sp"></span>
-                    <button
-                      type="button"
-                      ref="cancelButtonRef"
-                      @click="showAddBanModal = false"
-                      class="btn btn-ghost btn-sm"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      ref="submitButton"
-                      :disabled="isSubmitting"
-                      class="btn btn-danger btn-sm"
-                    >
-                      <ShieldCheckIcon v-if="!isSubmitting" class="h-4 w-4" />
-                      <svg v-else class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
-                      {{ isSubmitting ? 'Adding…' : 'Add Ban' }}
-                    </button>
+                  <div class="dlg-foot dlg-foot--end">
+                    <div class="foot-btns">
+                      <button
+                        type="button"
+                        ref="cancelButtonRef"
+                        @click="showAddBanModal = false"
+                        class="btn btn-ghost"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        ref="submitButton"
+                        :disabled="isSubmitting"
+                        class="btn btn-danger"
+                      >
+                        <ShieldCheckIcon v-if="!isSubmitting" class="h-4 w-4" />
+                        <svg v-else class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        {{ isSubmitting ? 'Adding…' : 'Add Ban' }}
+                      </button>
+                    </div>
                   </div>
                 </form>
               </DialogPanel>
@@ -924,10 +906,10 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay backdrop-blur-sm transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
@@ -938,44 +920,40 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
-                <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi"><ExclamationTriangleIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> CONFIRM DELETE <span class="br">]</span></span>
+                    <DialogTitle as="h3">Delete Manual Ban</DialogTitle>
+                    <p class="sub">
+                      Are you sure you want to delete the ban for
+                      <b>{{ formatIP(banToDelete?.cidr_range || banToDelete?.ip_address) }}</b>?
+                      This action cannot be undone. The IP/subnet will be immediately unblocked on the agent.
+                    </p>
                   </div>
-                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                    <DialogTitle as="h3" class="text-xl font-semibold leading-6 text-text">
-                      Delete Manual Ban
-                    </DialogTitle>
-                    <div class="mt-2">
-                      <p class="text-sm text-text-secondary">
-                        Are you sure you want to delete the ban for
-                        <span class="font-semibold text-text">
-                          {{ formatIP(banToDelete?.cidr_range || banToDelete?.ip_address) }}
-                        </span>?
-                      </p>
-                      <p class="mt-2 text-sm text-text-secondary">
-                        This action cannot be undone. The IP/subnet will be immediately unblocked on the agent.
-                      </p>
-                    </div>
-                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showDeleteConfirmModal = false; banToDelete = null">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
 
-                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse gap-3">
-                  <button
-                    type="button"
-                    @click="confirmDeleteBan"
-                    class="inline-flex w-full justify-center rounded-lg bg-error-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-error-700 focus:outline-none focus:ring-2 focus:ring-error-600 focus:ring-offset-2 sm:w-auto transition-colors"
-                  >
-                    Delete Ban
-                  </button>
-                  <button
-                    type="button"
-                    @click="showDeleteConfirmModal = false; banToDelete = null"
-                    class="mt-3 inline-flex w-full justify-center rounded-lg bg-surface px-4 py-2.5 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto transition-colors"
-                  >
-                    Cancel
-                  </button>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button
+                      type="button"
+                      class="btn btn-ghost"
+                      @click="showDeleteConfirmModal = false; banToDelete = null"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-danger"
+                      @click="confirmDeleteBan"
+                    >
+                      Delete Ban
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>

@@ -19,6 +19,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import DatabaseMaintenance from './DatabaseMaintenance.vue'
 
+// Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+}
+
+
 const apiRequest = vi.fn()
 vi.mock('@/config/api', () => ({
   apiRequest: (...args) => apiRequest(...args)

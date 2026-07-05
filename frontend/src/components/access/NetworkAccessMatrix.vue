@@ -266,293 +266,332 @@
     </div>
 
     <!-- Grant Access Modal -->
-    <div v-if="showGrantModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="grant-modal-title" role="dialog" aria-modal="true">
-      <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow:visible">
-        <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="closeGrantModal"></div>
+    <TransitionRoot as="template" :show="showGrantModal">
+      <Dialog as="div" class="relative z-50" @close="closeGrantModal">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
 
-        <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
-
-        <div class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-md sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl" style="overflow:visible">
-          <div class="px-6 py-4 border-b border-border">
-            <div class="flex items-start justify-between">
-              <div>
-                <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ ACCESS GRANT ]</div>
-                <h3 class="text-lg font-semibold text-text" id="grant-modal-title">Grant Access</h3>
-                <p class="mt-1 text-sm" style="color:var(--fg-3)">Grant network access to a user or group</p>
-              </div>
-              <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="closeGrantModal">
-                <XMarkIcon class="h-6 w-6" />
-              </button>
-            </div>
-          </div>
-
-          <form @submit.prevent="saveGrant" class="px-6 py-6">
-            <!-- Grant Type Selection -->
-            <div class="lf">
-              <label>Grant To</label>
-              <Menu as="div" class="relative">
-                <MenuButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
-                  <component :is="grantForm.grant_type === 'user' ? UserIcon : UserGroupIcon" class="h-5 w-5 flex-shrink-0" style="color:var(--fg-3)" />
-                  <span class="ml-3 block truncate">{{ selectedGrantTypeLabel }}</span>
-                  <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                    <ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-4)" />
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ShieldCheckIcon aria-hidden="true" />
                   </span>
-                </MenuButton>
+                  <div>
+                    <span class="k"><span class="br">[</span> ACCESS GRANT <span class="br">]</span></span>
+                    <DialogTitle as="h3">Grant Access</DialogTitle>
+                    <p class="sub">Grant network access to a user or group</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeGrantModal">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
 
-                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute z-[9999] mt-1 w-full overflow-auto dx-menu">
-                    <MenuItem v-slot="{ active }" v-for="type in grantTypes" :key="type.value">
-                      <button
-                        type="button"
-                        @click="grantForm.grant_type = type.value"
-                        :class="[{ active }, grantForm.grant_type === type.value ? 'font-semibold' : '']"
-                      >
-                        <component :is="type.value === 'user' ? UserIcon : UserGroupIcon" />
-                        {{ type.label }}
-                        <CheckIcon v-if="grantForm.grant_type === type.value" class="ml-auto" />
-                      </button>
-                    </MenuItem>
-                  </MenuItems>
-                </transition>
-              </Menu>
-            </div>
-
-            <!-- User Selection (if grant_type === 'user') -->
-            <div v-if="grantForm.grant_type === 'user'" class="lf">
-              <label>User</label>
-              <Menu as="div" class="relative">
-                <MenuButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
-                  <UserIcon class="h-5 w-5 flex-shrink-0" style="color:var(--fg-3)" />
-                  <span class="ml-3 block truncate">{{ selectedGrantUserLabel }}</span>
-                  <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                    <ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-4)" />
-                  </span>
-                </MenuButton>
-
-                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto dx-menu">
-                    <MenuItem v-slot="{ active }" v-for="user in sortedUsers" :key="user.id">
-                      <button
-                        type="button"
-                        @click="grantForm.user_id = user.id"
-                        :class="[{ active }, grantForm.user_id === user.id ? 'font-semibold' : '']"
-                      >
-                        <UserIcon />
-                        <div class="flex-1 min-w-0">
-                          <span class="block truncate">{{ user.email }}</span>
-                          <span v-if="user.first_name && user.last_name" class="text-xs opacity-75 truncate block">
-                            {{ user.first_name }} {{ user.last_name }}
+                <form @submit.prevent="saveGrant">
+                  <div class="dlg-body">
+                    <!-- Grant Type Selection -->
+                    <div style="margin-bottom:18px">
+                      <label class="flabel">Grant To</label>
+                      <Menu as="div" class="relative">
+                        <MenuButton class="sel selbtn">
+                          <span class="truncate" style="display:flex;align-items:center;gap:8px">
+                            <component :is="grantForm.grant_type === 'user' ? UserIcon : UserGroupIcon" class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                            <span class="truncate">{{ selectedGrantTypeLabel }}</span>
                           </span>
-                        </div>
-                        <CheckIcon v-if="grantForm.user_id === user.id" class="ml-auto" />
-                      </button>
-                    </MenuItem>
-                  </MenuItems>
-                </transition>
-              </Menu>
-            </div>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
+                        </MenuButton>
 
-            <!-- Group Selection (if grant_type === 'group') -->
-            <div v-else class="lf">
-              <label>User Group</label>
-              <Menu as="div" class="relative">
-                <MenuButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
-                  <UserGroupIcon class="h-5 w-5 flex-shrink-0" style="color:var(--fg-3)" />
-                  <span class="ml-3 block truncate">{{ selectedGrantGroupLabel }}</span>
-                  <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                    <ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-4)" />
-                  </span>
-                </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                          <MenuItems class="seldrop">
+                            <MenuItem v-slot="{ active }" v-for="type in grantTypes" :key="type.value">
+                              <button
+                                type="button"
+                                @click="grantForm.grant_type = type.value"
+                                :class="['selopt', active ? 'selopt-active' : '', grantForm.grant_type === type.value ? 'selopt-sel' : '']"
+                              >
+                                <span class="truncate" style="display:flex;align-items:center;gap:9px">
+                                  <component :is="type.value === 'user' ? UserIcon : UserGroupIcon" class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                                  <span class="truncate">{{ type.label }}</span>
+                                </span>
+                                <CheckIcon v-if="grantForm.grant_type === type.value" class="selopt-check" aria-hidden="true" />
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
 
-                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto dx-menu">
-                    <MenuItem v-slot="{ active }" v-for="group in sortedUserGroups" :key="group.id">
-                      <button
-                        type="button"
-                        @click="grantForm.group_id = group.id"
-                        :class="[{ active }, grantForm.group_id === group.id ? 'font-semibold' : '']"
-                      >
-                        <UserGroupIcon />
-                        <div class="flex-1 min-w-0">
-                          <span class="block truncate">{{ group.group_name || group.name }}</span>
-                          <span v-if="group.description" class="text-xs opacity-75 truncate block">
-                            {{ group.description }}
+                    <!-- User Selection (if grant_type === 'user') -->
+                    <div v-if="grantForm.grant_type === 'user'" style="margin-bottom:18px">
+                      <label class="flabel">User</label>
+                      <Menu as="div" class="relative">
+                        <MenuButton class="sel selbtn">
+                          <span class="truncate" style="display:flex;align-items:center;gap:8px">
+                            <UserIcon class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                            <span class="truncate">{{ selectedGrantUserLabel }}</span>
                           </span>
-                        </div>
-                        <CheckIcon v-if="grantForm.group_id === group.id" class="ml-auto" />
-                      </button>
-                    </MenuItem>
-                  </MenuItems>
-                </transition>
-              </Menu>
-            </div>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
+                        </MenuButton>
 
-            <!-- Network Target Type Selection -->
-            <div class="lf">
-              <label>Target Type</label>
-              <Menu as="div" class="relative">
-                <MenuButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
-                  <component :is="grantForm.network_target_type === 'network' ? GlobeAltIcon : Square3Stack3DIcon" class="h-5 w-5 flex-shrink-0" style="color:var(--fg-3)" />
-                  <span class="ml-3 block truncate">{{ selectedNetworkTargetTypeLabel }}</span>
-                  <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                    <ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-4)" />
-                  </span>
-                </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                          <MenuItems class="seldrop">
+                            <MenuItem v-slot="{ active }" v-for="user in sortedUsers" :key="user.id">
+                              <button
+                                type="button"
+                                @click="grantForm.user_id = user.id"
+                                :class="['selopt', active ? 'selopt-active' : '', grantForm.user_id === user.id ? 'selopt-sel' : '']"
+                              >
+                                <span class="flex-1 min-w-0" style="display:flex;align-items:center;gap:9px">
+                                  <UserIcon class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                                  <span class="flex-1 min-w-0">
+                                    <span class="block truncate">{{ user.email }}</span>
+                                    <span v-if="user.first_name && user.last_name" class="text-xs opacity-75 truncate block">
+                                      {{ user.first_name }} {{ user.last_name }}
+                                    </span>
+                                  </span>
+                                </span>
+                                <CheckIcon v-if="grantForm.user_id === user.id" class="selopt-check" aria-hidden="true" />
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
 
-                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto dx-menu">
-                    <MenuItem v-slot="{ active }" v-for="type in networkTargetTypes" :key="type.value">
-                      <button
-                        type="button"
-                        @click="grantForm.network_target_type = type.value"
-                        :class="[{ active }, grantForm.network_target_type === type.value ? 'font-semibold' : '']"
-                      >
-                        <component :is="type.value === 'network' ? GlobeAltIcon : Square3Stack3DIcon" />
-                        {{ type.label }}
-                        <CheckIcon v-if="grantForm.network_target_type === type.value" class="ml-auto" />
-                      </button>
-                    </MenuItem>
-                  </MenuItems>
-                </transition>
-              </Menu>
-            </div>
-
-            <!-- Network Selection (if network_target_type === 'network') -->
-            <div v-if="grantForm.network_target_type === 'network'" class="lf">
-              <label>Network</label>
-              <Menu as="div" class="relative">
-                <MenuButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
-                  <GlobeAltIcon class="h-5 w-5 flex-shrink-0" style="color:var(--fg-3)" />
-                  <span class="ml-3 block truncate">{{ selectedGrantNetworkLabel }}</span>
-                  <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                    <ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-4)" />
-                  </span>
-                </MenuButton>
-
-                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto dx-menu">
-                    <!-- All Networks Option -->
-                    <MenuItem v-slot="{ active }">
-                      <button
-                        type="button"
-                        @click="grantForm.network_id = 'all'"
-                        :class="[{ active }, grantForm.network_id === 'all' ? 'font-semibold' : '']"
-                      >
-                        <GlobeAltIcon />
-                        All Networks
-                        <CheckIcon v-if="grantForm.network_id === 'all'" class="ml-auto" />
-                      </button>
-                    </MenuItem>
-
-                    <!-- Individual Networks -->
-                    <MenuItem v-slot="{ active }" v-for="network in sortedNetworks" :key="network.id">
-                      <button
-                        type="button"
-                        @click="grantForm.network_id = network.id"
-                        :class="[{ active }, grantForm.network_id === network.id ? 'font-semibold' : '']"
-                      >
-                        <GlobeAltIcon />
-                        {{ network.name }}
-                        <CheckIcon v-if="grantForm.network_id === network.id" class="ml-auto" />
-                      </button>
-                    </MenuItem>
-                  </MenuItems>
-                </transition>
-              </Menu>
-            </div>
-
-            <!-- Network Group Selection (if network_target_type === 'network_group') -->
-            <div v-else class="lf">
-              <label>Network Group</label>
-              <Menu as="div" class="relative">
-                <MenuButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
-                  <Square3Stack3DIcon class="h-5 w-5 flex-shrink-0" style="color:var(--fg-3)" />
-                  <span class="ml-3 block truncate">{{ selectedGrantNetworkGroupLabel }}</span>
-                  <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                    <ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-4)" />
-                  </span>
-                </MenuButton>
-
-                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto dx-menu">
-                    <MenuItem v-slot="{ active }" v-for="group in sortedNetworkGroups" :key="group.id">
-                      <button
-                        type="button"
-                        @click="grantForm.network_group_id = group.id"
-                        :class="[{ active }, grantForm.network_group_id === group.id ? 'font-semibold' : '']"
-                      >
-                        <Square3Stack3DIcon />
-                        <div class="flex-1 min-w-0">
-                          <span class="block truncate">{{ group.group_name }}</span>
-                          <span v-if="group.description" class="text-xs opacity-75 truncate block">
-                            {{ group.description }}
+                    <!-- Group Selection (if grant_type === 'group') -->
+                    <div v-else style="margin-bottom:18px">
+                      <label class="flabel">User Group</label>
+                      <Menu as="div" class="relative">
+                        <MenuButton class="sel selbtn">
+                          <span class="truncate" style="display:flex;align-items:center;gap:8px">
+                            <UserGroupIcon class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                            <span class="truncate">{{ selectedGrantGroupLabel }}</span>
                           </span>
-                        </div>
-                        <CheckIcon v-if="grantForm.network_group_id === group.id" class="ml-auto" />
-                      </button>
-                    </MenuItem>
-                  </MenuItems>
-                </transition>
-              </Menu>
-            </div>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
+                        </MenuButton>
 
-            <!-- Access Type Selection -->
-            <div class="lf">
-              <label>Access Type</label>
-              <Menu as="div" class="relative">
-                <MenuButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
-                  <ShieldCheckIcon class="h-5 w-5 flex-shrink-0" style="color:var(--fg-3)" />
-                  <span class="ml-3 block truncate">{{ selectedGrantAccessTypeLabel }}</span>
-                  <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                    <ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-4)" />
-                  </span>
-                </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                          <MenuItems class="seldrop">
+                            <MenuItem v-slot="{ active }" v-for="group in sortedUserGroups" :key="group.id">
+                              <button
+                                type="button"
+                                @click="grantForm.group_id = group.id"
+                                :class="['selopt', active ? 'selopt-active' : '', grantForm.group_id === group.id ? 'selopt-sel' : '']"
+                              >
+                                <span class="flex-1 min-w-0" style="display:flex;align-items:center;gap:9px">
+                                  <UserGroupIcon class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                                  <span class="flex-1 min-w-0">
+                                    <span class="block truncate">{{ group.group_name || group.name }}</span>
+                                    <span v-if="group.description" class="text-xs opacity-75 truncate block">
+                                      {{ group.description }}
+                                    </span>
+                                  </span>
+                                </span>
+                                <CheckIcon v-if="grantForm.group_id === group.id" class="selopt-check" aria-hidden="true" />
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
 
-                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto dx-menu">
-                    <MenuItem v-slot="{ active }" v-for="type in accessTypes" :key="type.value">
-                      <button
-                        type="button"
-                        @click="grantForm.access_type = type.value"
-                        :class="[{ active }, grantForm.access_type === type.value ? 'font-semibold' : '']"
-                      >
-                        <ShieldCheckIcon />
-                        {{ type.label }}
-                        <CheckIcon v-if="grantForm.access_type === type.value" class="ml-auto" />
-                      </button>
-                    </MenuItem>
-                  </MenuItems>
-                </transition>
-              </Menu>
-            </div>
+                    <!-- Network Target Type Selection -->
+                    <div style="margin-bottom:18px">
+                      <label class="flabel">Target Type</label>
+                      <Menu as="div" class="relative">
+                        <MenuButton class="sel selbtn">
+                          <span class="truncate" style="display:flex;align-items:center;gap:8px">
+                            <component :is="grantForm.network_target_type === 'network' ? GlobeAltIcon : Square3Stack3DIcon" class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                            <span class="truncate">{{ selectedNetworkTargetTypeLabel }}</span>
+                          </span>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
+                        </MenuButton>
 
-            <!-- Expires At -->
-            <div class="lf" style="margin-bottom:0">
-              <label>
-                <ClockIcon class="h-4 w-4 inline-block mr-1" />
-                Expires At (Optional)
-              </label>
-              <input type="datetime-local" v-model="grantForm.expires_at" class="linp" />
-            </div>
-          </form>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                          <MenuItems class="seldrop">
+                            <MenuItem v-slot="{ active }" v-for="type in networkTargetTypes" :key="type.value">
+                              <button
+                                type="button"
+                                @click="grantForm.network_target_type = type.value"
+                                :class="['selopt', active ? 'selopt-active' : '', grantForm.network_target_type === type.value ? 'selopt-sel' : '']"
+                              >
+                                <span class="truncate" style="display:flex;align-items:center;gap:9px">
+                                  <component :is="type.value === 'network' ? GlobeAltIcon : Square3Stack3DIcon" class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                                  <span class="truncate">{{ type.label }}</span>
+                                </span>
+                                <CheckIcon v-if="grantForm.network_target_type === type.value" class="selopt-check" aria-hidden="true" />
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
 
-          <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-            <button type="button" @click="closeGrantModal" class="btn btn-sm btn-ghost">
-              Cancel
-            </button>
-            <button type="button" @click="saveGrant" class="btn btn-sm btn-primary">
-              Grant Access
-            </button>
+                    <!-- Network Selection (if network_target_type === 'network') -->
+                    <div v-if="grantForm.network_target_type === 'network'" style="margin-bottom:18px">
+                      <label class="flabel">Network</label>
+                      <Menu as="div" class="relative">
+                        <MenuButton class="sel selbtn">
+                          <span class="truncate" style="display:flex;align-items:center;gap:8px">
+                            <GlobeAltIcon class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                            <span class="truncate">{{ selectedGrantNetworkLabel }}</span>
+                          </span>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
+                        </MenuButton>
+
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                          <MenuItems class="seldrop">
+                            <!-- All Networks Option -->
+                            <MenuItem v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="grantForm.network_id = 'all'"
+                                :class="['selopt', active ? 'selopt-active' : '', grantForm.network_id === 'all' ? 'selopt-sel' : '']"
+                              >
+                                <span class="truncate" style="display:flex;align-items:center;gap:9px">
+                                  <GlobeAltIcon class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                                  <span class="truncate">All Networks</span>
+                                </span>
+                                <CheckIcon v-if="grantForm.network_id === 'all'" class="selopt-check" aria-hidden="true" />
+                              </button>
+                            </MenuItem>
+
+                            <!-- Individual Networks -->
+                            <MenuItem v-slot="{ active }" v-for="network in sortedNetworks" :key="network.id">
+                              <button
+                                type="button"
+                                @click="grantForm.network_id = network.id"
+                                :class="['selopt', active ? 'selopt-active' : '', grantForm.network_id === network.id ? 'selopt-sel' : '']"
+                              >
+                                <span class="truncate" style="display:flex;align-items:center;gap:9px">
+                                  <GlobeAltIcon class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                                  <span class="truncate">{{ network.name }}</span>
+                                </span>
+                                <CheckIcon v-if="grantForm.network_id === network.id" class="selopt-check" aria-hidden="true" />
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
+
+                    <!-- Network Group Selection (if network_target_type === 'network_group') -->
+                    <div v-else style="margin-bottom:18px">
+                      <label class="flabel">Network Group</label>
+                      <Menu as="div" class="relative">
+                        <MenuButton class="sel selbtn">
+                          <span class="truncate" style="display:flex;align-items:center;gap:8px">
+                            <Square3Stack3DIcon class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                            <span class="truncate">{{ selectedGrantNetworkGroupLabel }}</span>
+                          </span>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
+                        </MenuButton>
+
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                          <MenuItems class="seldrop">
+                            <MenuItem v-slot="{ active }" v-for="group in sortedNetworkGroups" :key="group.id">
+                              <button
+                                type="button"
+                                @click="grantForm.network_group_id = group.id"
+                                :class="['selopt', active ? 'selopt-active' : '', grantForm.network_group_id === group.id ? 'selopt-sel' : '']"
+                              >
+                                <span class="flex-1 min-w-0" style="display:flex;align-items:center;gap:9px">
+                                  <Square3Stack3DIcon class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                                  <span class="flex-1 min-w-0">
+                                    <span class="block truncate">{{ group.group_name }}</span>
+                                    <span v-if="group.description" class="text-xs opacity-75 truncate block">
+                                      {{ group.description }}
+                                    </span>
+                                  </span>
+                                </span>
+                                <CheckIcon v-if="grantForm.network_group_id === group.id" class="selopt-check" aria-hidden="true" />
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
+
+                    <!-- Access Type Selection -->
+                    <div style="margin-bottom:18px">
+                      <label class="flabel">Access Type</label>
+                      <Menu as="div" class="relative">
+                        <MenuButton class="sel selbtn">
+                          <span class="truncate" style="display:flex;align-items:center;gap:8px">
+                            <ShieldCheckIcon class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                            <span class="truncate">{{ selectedGrantAccessTypeLabel }}</span>
+                          </span>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
+                        </MenuButton>
+
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                          <MenuItems class="seldrop">
+                            <MenuItem v-slot="{ active }" v-for="type in accessTypes" :key="type.value">
+                              <button
+                                type="button"
+                                @click="grantForm.access_type = type.value"
+                                :class="['selopt', active ? 'selopt-active' : '', grantForm.access_type === type.value ? 'selopt-sel' : '']"
+                              >
+                                <span class="truncate" style="display:flex;align-items:center;gap:9px">
+                                  <ShieldCheckIcon class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                                  <span class="truncate">{{ type.label }}</span>
+                                </span>
+                                <CheckIcon v-if="grantForm.access_type === type.value" class="selopt-check" aria-hidden="true" />
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
+
+                    <!-- Expires At -->
+                    <div style="margin-bottom:0">
+                      <label class="flabel">
+                        <ClockIcon class="h-4 w-4 inline-block mr-1" />
+                        Expires At (Optional)
+                      </label>
+                      <input type="datetime-local" v-model="grantForm.expires_at" class="inp" />
+                    </div>
+                  </div>
+
+                  <div class="dlg-foot dlg-foot--end">
+                    <div class="foot-btns">
+                      <button type="button" class="btn btn-ghost" @click="closeGrantModal">Cancel</button>
+                      <button type="submit" class="btn btn-primary">Grant Access</button>
+                    </div>
+                  </div>
+                </form>
+              </DialogPanel>
+            </TransitionChild>
           </div>
         </div>
-      </div>
-    </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItems, MenuItem, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
   ShieldCheckIcon,
   CheckCircleIcon,
@@ -980,14 +1019,6 @@ onMounted(() => {
 .btn-primary:hover{background:var(--teal-2);transform:translateY(-1px)}
 .btn-ghost{background:transparent;color:var(--fg);border:1px solid var(--line-2)}
 .btn-ghost:hover{border-color:var(--line-teal);background:rgba(0,205,171,.06)}
-
-/* ===== form fields (modals) — mockup .lf / .linp (copied from UsersView) ===== */
-.lf>label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
-.linp{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;transition:border-color .2s,box-shadow .2s;outline:none}
-:global(body.light) .linp{background:#fff}
-.linp::placeholder{color:var(--fg-4)}
-.linp:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
-.lf{margin-bottom:18px}
 
 /* ===== Headless-UI dropdown panels — console look (copied from UsersView) ===== */
 .dx-menu{min-width:220px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}

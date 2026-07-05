@@ -515,64 +515,80 @@
     </div>
 
     <!-- VACUUM FULL Confirmation Modal -->
-    <div v-if="showVacuumFullConfirm" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-        <!-- Backdrop -->
-        <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" @click="cancelVacuumFull"></div>
+    <TransitionRoot as="template" :show="showVacuumFullConfirm">
+      <Dialog as="div" class="relative z-50" @close="cancelVacuumFull">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
 
-        <!-- Modal -->
-        <div class="set-scope relative transform px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
-          <div class="kick danger" style="margin-bottom:10px">[ VACUUM FULL ]</div>
-          <div class="sm:flex sm:items-start">
-            <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(0,205,171,.1)">
-              <ExclamationTriangleIcon class="h-6 w-6" style="color:var(--warn-fg)" />
-            </div>
-            <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-              <h3 style="font-size:16px;font-weight:700;color:var(--fg);line-height:1.4">
-                Warning: VACUUM FULL
-              </h3>
-              <div class="mt-2">
-                <p class="txt" style="color:var(--fg-3)">
-                  VACUUM FULL will <strong style="color:var(--warn-fg)">lock the entire database</strong> during execution.
-                  This means:
-                </p>
-                <ul class="mt-2 txt list-disc list-inside space-y-1" style="color:var(--fg-3)">
-                  <li>All read and write operations will be blocked</li>
-                  <li>Users may experience connection timeouts</li>
-                  <li>The operation can take several minutes for large tables</li>
-                  <li>This should only be run during maintenance windows</li>
-                </ul>
-                <p class="mt-3 txt" style="color:var(--fg-3)">
-                  Consider using <strong style="color:var(--fg)">pg_repack</strong> instead for online reorganization without locks.
-                </p>
-              </div>
-            </div>
-          </div>
-          <div class="btnbar mt-5">
-            <div class="sp"></div>
-            <button
-              type="button"
-              @click="cancelVacuumFull"
-              class="btn btn-ghost btn-sm"
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              Cancel
-            </button>
-            <button
-              type="button"
-              @click="executeVacuumFull"
-              class="btn btn-danger btn-sm"
-            >
-              Run VACUUM FULL
-            </button>
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ExclamationTriangleIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> VACUUM FULL <span class="br">]</span></span>
+                    <DialogTitle as="h3">Warning: VACUUM FULL</DialogTitle>
+                    <p class="sub">Locks the entire database while it runs — review before continuing.</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="cancelVacuumFull">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div class="dlg-body">
+                  <p class="txt" style="color:var(--fg-3)">
+                    VACUUM FULL will <strong style="color:var(--warn-fg)">lock the entire database</strong> during execution.
+                    This means:
+                  </p>
+                  <ul class="mt-2 txt list-disc list-inside space-y-1" style="color:var(--fg-3)">
+                    <li>All read and write operations will be blocked</li>
+                    <li>Users may experience connection timeouts</li>
+                    <li>The operation can take several minutes for large tables</li>
+                    <li>This should only be run during maintenance windows</li>
+                  </ul>
+                  <p class="mt-3 txt" style="color:var(--fg-3)">
+                    Consider using <strong style="color:var(--fg)">pg_repack</strong> instead for online reorganization without locks.
+                  </p>
+                </div>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="cancelVacuumFull">Cancel</button>
+                    <button type="button" class="btn btn-danger" @click="executeVacuumFull">Run VACUUM FULL</button>
+                  </div>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
           </div>
         </div>
-      </div>
-    </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
   ArrowPathIcon,
   CircleStackIcon,
@@ -585,7 +601,8 @@ import {
   ExclamationCircleIcon,
   ChevronUpIcon,
   ChevronDownIcon,
-  InformationCircleIcon
+  InformationCircleIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'

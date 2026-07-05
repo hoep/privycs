@@ -107,64 +107,101 @@
     </div>
 
     <!-- TOTP SETUP MODAL -->
-    <TransitionRoot :show="showTotpModal" as="template">
-      <Dialog as="div" class="relative" style="z-index:80" @close="closeTotpModal">
-        <TransitionChild as="template"
-          enter="ease-out duration-200" enter-from="opacity-0" enter-to="opacity-100"
-          leave="ease-in duration-150" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="pf-mov" />
+    <TransitionRoot as="template" :show="showTotpModal">
+      <Dialog as="div" class="relative z-50" @close="closeTotpModal">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
-        <div class="pf-mod">
-          <TransitionChild as="template"
-            enter="ease-out duration-200" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100"
-            leave="ease-in duration-150" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95">
-            <DialogPanel class="pf-mbox" style="max-width:460px">
-              <div class="pf-mbox-h">
-                <span class="ci" style="background:rgba(0,205,171,.12);color:var(--teal)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2L4 6v6c0 5 3.4 8 8 10 4.6-2 8-5 8-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
-                <DialogTitle as="b">Set up Authenticator App</DialogTitle>
-              </div>
-              <div class="pf-mbox-b">
-                <!-- step: loading -->
-                <p v-if="totpStep === 'loading'">Generating your secret…</p>
 
-                <!-- step: scan + verify -->
-                <template v-else-if="totpStep === 'scan' && totpSetup">
-                  <p>Scan this QR code with your authenticator app, then enter the 6-digit code to confirm.</p>
-                  <div style="display:flex;justify-content:center;margin:18px 0">
-                    <img :src="totpSetup.qr_code_url" alt="TOTP QR code" style="width:184px;height:184px;border:1px solid var(--line-2);border-radius:12px;background:#fff" />
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ShieldCheckIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> TWO-FACTOR AUTH <span class="br">]</span></span>
+                    <DialogTitle as="h3">Set up Authenticator App</DialogTitle>
+                    <p class="sub">Scan the QR code with your authenticator app, then confirm with a 6-digit code.</p>
                   </div>
-                  <div class="pfield" v-if="totpSetup.manual_entry_key">
-                    <label>Manual entry key</label>
-                    <code style="display:block;font-family:var(--mono);font-size:12.5px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:9px;padding:10px 12px;word-break:break-all;user-select:all">{{ totpSetup.manual_entry_key }}</code>
-                  </div>
-                  <div class="pfield">
-                    <label>6-digit code</label>
-                    <input class="pinp" inputmode="numeric" maxlength="6" v-model="totpCode" placeholder="000000" style="font-family:var(--mono);letter-spacing:.3em" />
-                  </div>
-                  <div v-if="totpError" class="pnote err">{{ totpError }}</div>
-                </template>
+                  <button type="button" class="x" aria-label="Close" @click="closeTotpModal">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
 
-                <!-- step: backup codes -->
-                <template v-else-if="totpStep === 'done'">
-                  <div class="pnote ok" style="margin-bottom:14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5L20 7"/></svg><span>Two-factor authentication is now enabled.</span></div>
-                  <template v-if="totpSetup && totpSetup.backup_codes && totpSetup.backup_codes.length">
-                    <div class="pfield"><label>Backup codes — store these somewhere safe</label></div>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-family:var(--mono);font-size:13px">
-                      <code v-for="c in totpSetup.backup_codes" :key="c" style="background:var(--surface-2);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px;text-align:center;user-select:all">{{ c }}</code>
+                <div class="dlg-body">
+                  <!-- step: loading -->
+                  <p v-if="totpStep === 'loading'" style="color:var(--fg-2);font-size:13.5px;margin:0">Generating your secret…</p>
+
+                  <!-- step: scan + verify -->
+                  <template v-else-if="totpStep === 'scan' && totpSetup">
+                    <p style="color:var(--fg-2);font-size:13.5px;line-height:1.5;margin:0 0 4px">Scan this QR code with your authenticator app, then enter the 6-digit code to confirm.</p>
+                    <div style="display:flex;justify-content:center;margin:18px 0">
+                      <img :src="totpSetup.qr_code_url" alt="TOTP QR code" style="width:184px;height:184px;border:1px solid var(--line-2);border-radius:12px;background:#fff" />
+                    </div>
+                    <div v-if="totpSetup.manual_entry_key" style="margin-bottom:18px">
+                      <label class="flabel">Manual entry key</label>
+                      <code style="display:block;font-family:var(--mono);font-size:12.5px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:9px;padding:10px 12px;word-break:break-all;user-select:all">{{ totpSetup.manual_entry_key }}</code>
+                    </div>
+                    <div>
+                      <label class="flabel">6-digit code</label>
+                      <input v-model="totpCode" class="inp mono" inputmode="numeric" maxlength="6" placeholder="000000" style="letter-spacing:.3em" />
+                      <p v-if="totpError" class="fhint fhint-err">{{ totpError }}</p>
                     </div>
                   </template>
-                </template>
 
-                <div class="pf-mbox-f">
-                  <button v-if="totpStep !== 'done'" class="pf-mbtn pf-mbtn-ghost" @click="closeTotpModal">Cancel</button>
-                  <button v-if="totpStep === 'scan'" class="pf-mbtn pf-mbtn-danger" style="background:var(--teal);color:#04231d" :disabled="totpVerifying || totpCode.length !== 6" @click="verifyTotp">
-                    {{ totpVerifying ? 'Verifying…' : 'Verify &amp; Enable' }}
-                  </button>
-                  <button v-if="totpStep === 'done'" class="pf-mbtn pf-mbtn-ghost" @click="closeTotpModal">Done</button>
+                  <!-- step: backup codes -->
+                  <template v-else-if="totpStep === 'done'">
+                    <div class="flex items-center gap-2 rounded-md bg-success-50 dark:bg-success-900/20 border border-success-300 dark:border-success-700 px-3 py-2.5 text-sm text-success-700 dark:text-success-400" style="margin-bottom:16px">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5 flex-none"><path d="M5 12l5 5L20 7"/></svg>
+                      <span>Two-factor authentication is now enabled.</span>
+                    </div>
+                    <template v-if="totpSetup && totpSetup.backup_codes && totpSetup.backup_codes.length">
+                      <label class="flabel">Backup codes — store these somewhere safe</label>
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-family:var(--mono);font-size:13px">
+                        <code v-for="c in totpSetup.backup_codes" :key="c" style="background:var(--surface-2);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px;text-align:center;user-select:all">{{ c }}</code>
+                      </div>
+                    </template>
+                  </template>
                 </div>
-              </div>
-            </DialogPanel>
-          </TransitionChild>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button v-if="totpStep !== 'done'" type="button" class="btn btn-ghost" @click="closeTotpModal">Cancel</button>
+                    <button
+                      v-if="totpStep === 'scan'"
+                      type="button"
+                      class="btn btn-primary"
+                      :disabled="totpVerifying || totpCode.length !== 6"
+                      :class="(totpVerifying || totpCode.length !== 6) ? 'btn-disabled' : ''"
+                      @click="verifyTotp"
+                    >
+                      {{ totpVerifying ? 'Verifying…' : 'Verify & Enable' }}
+                    </button>
+                    <button v-if="totpStep === 'done'" type="button" class="btn btn-ghost" @click="closeTotpModal">Done</button>
+                  </div>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
         </div>
       </Dialog>
     </TransitionRoot>
@@ -174,6 +211,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
+import { ShieldCheckIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useAuthStore } from '@/stores/auth'
 import PortalShell from '@/components/layout/PortalShell.vue'

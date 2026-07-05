@@ -148,8 +148,8 @@
     </div>
 
     <!-- Route Assignment Modal -->
-    <TransitionRoot :show="isAssignModalOpen" as="template">
-      <Dialog @close="closeAssignModal" class="relative z-50">
+    <TransitionRoot as="template" :show="isAssignModalOpen">
+      <Dialog as="div" class="relative z-50" @close="closeAssignModal">
         <TransitionChild
           as="template"
           enter="ease-out duration-300"
@@ -159,7 +159,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 transition-opacity" style="background:rgba(2,12,11,.66);backdrop-filter:blur(2px)" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -173,98 +173,91 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel
-                class="cfg-scope relative transform overflow-hidden text-left transition-all sm:my-8 sm:w-full sm:max-w-2xl"
-                style="background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 64px rgba(0,0,0,.45)"
-              >
-                <div class="pnl-h">
-                  <div class="pt">
-                    <b>Assign Route Template</b>
-                    <span>Select a route template to assign to {{ serverId }}</span>
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <MapIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> ROUTING · ASSIGN <span class="br">]</span></span>
+                    <DialogTitle as="h3">Assign Route Template</DialogTitle>
+                    <p class="sub">Select a route template to assign to {{ serverId }}</p>
                   </div>
-                  <div class="ph-act">
-                    <button
-                      @click="closeAssignModal"
-                      class="rounded-md focus:outline-none"
-                      style="color:var(--fg-4)"
-                    >
-                      <XMarkIcon class="h-6 w-6" />
-                    </button>
-                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeAssignModal">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
 
-                <form @submit.prevent="handleAssignRoute" class="pnl-b">
-                  <!-- Route Template Selection -->
-                  <div class="fld">
-                    <label class="fl">
-                      Route Template <span style="color:var(--danger-fg)">*</span>
-                    </label>
-                    <AppListbox
-                      v-model="assignForm.route_template_id"
-                      :options="templateOptions"
-                      placeholder="Select a template..."
-                    />
-                  </div>
+                <form @submit.prevent="handleAssignRoute">
+                  <div class="dlg-body">
+                    <!-- Route Template Selection -->
+                    <div>
+                      <label class="flabel">Route Template <span class="req">*</span></label>
+                      <AppListbox
+                        v-model="assignForm.route_template_id"
+                        :options="templateOptions"
+                        placeholder="Select a template..."
+                      />
+                    </div>
 
-                  <!-- Override Options -->
-                  <div style="border-top:1px solid var(--line);padding-top:16px;margin-top:4px">
-                    <h4 class="fl" style="margin-bottom:12px">Override Options (Optional)</h4>
+                    <!-- Override Options -->
+                    <div class="dlg-sec" style="border-top:1px solid var(--line);padding-top:20px;margin-top:20px">
+                      <div class="sec-t">Override Options</div>
+                      <div class="sec-d">Optional per-agent overrides for this route assignment.</div>
 
-                    <div class="row2">
-                      <!-- Override Gateway -->
-                      <div class="fld">
-                        <label class="fl">Gateway Override</label>
-                        <input
-                          v-model="assignForm.override_gateway"
-                          type="text"
-                          placeholder="e.g., 10.8.0.1"
-                          class="inp mono"
-                        />
-                      </div>
+                      <div class="f2">
+                        <!-- Override Gateway -->
+                        <div>
+                          <label class="flabel">Gateway Override</label>
+                          <input
+                            v-model="assignForm.override_gateway"
+                            type="text"
+                            placeholder="e.g., 10.8.0.1"
+                            class="inp mono"
+                          />
+                        </div>
 
-                      <!-- Override Metric -->
-                      <div class="fld">
-                        <label class="fl">Metric Override</label>
-                        <NumberInput
-                          v-model="assignForm.override_metric"
-                          :min="0"
-                          :max="65535"
-                          placeholder="e.g., 100"
-                          inputClass="w-full"
-                        />
-                      </div>
+                        <!-- Override Metric -->
+                        <div>
+                          <label class="flabel">Metric Override</label>
+                          <NumberInput
+                            v-model="assignForm.override_metric"
+                            :min="0"
+                            :max="65535"
+                            placeholder="e.g., 100"
+                            inputClass="w-full"
+                          />
+                        </div>
 
-                      <!-- Override Interface -->
-                      <div class="fld" style="grid-column:1 / -1">
-                        <label class="fl">Interface Override</label>
-                        <input
-                          v-model="assignForm.override_interface"
-                          type="text"
-                          placeholder="e.g., wg0"
-                          class="inp mono"
-                        />
+                        <!-- Override Interface -->
+                        <div style="grid-column:1 / -1">
+                          <label class="flabel">Interface Override</label>
+                          <input
+                            v-model="assignForm.override_interface"
+                            type="text"
+                            placeholder="e.g., wg0"
+                            class="inp mono"
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
 
                   <!-- Form Actions -->
-                  <div class="btnrow" style="border-top:1px solid var(--line);padding-top:16px">
-                    <button
-                      type="button"
-                      @click="closeAssignModal"
-                      class="btn btn-ghost btn-sm"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      :disabled="isSaving || !assignForm.route_template_id"
-                      class="btn btn-primary btn-sm"
-                      :style="(isSaving || !assignForm.route_template_id) ? 'opacity:.5;cursor:not-allowed' : ''"
-                    >
-                      <span v-if="isSaving">Assigning...</span>
-                      <span v-else>Assign Route</span>
-                    </button>
+                  <div class="dlg-foot dlg-foot--end">
+                    <div class="foot-btns">
+                      <button type="button" class="btn btn-ghost" @click="closeAssignModal">
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        :disabled="isSaving || !assignForm.route_template_id"
+                        :class="['btn', 'btn-primary', (isSaving || !assignForm.route_template_id) ? 'btn-disabled' : '']"
+                      >
+                        <span v-if="isSaving">Assigning...</span>
+                        <span v-else>Assign Route</span>
+                      </button>
+                    </div>
                   </div>
                 </form>
               </DialogPanel>
@@ -281,6 +274,7 @@ import { ref, computed, onMounted } from 'vue'
 import {
   Dialog,
   DialogPanel,
+  DialogTitle,
   TransitionRoot,
   TransitionChild
 } from '@headlessui/vue'

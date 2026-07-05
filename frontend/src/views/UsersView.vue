@@ -488,126 +488,155 @@
     </div>
 
     <!-- Edit User Modal -->
-    <div v-if="showEditModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-      <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow: visible;">
-        <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="showEditModal = false"></div>
+    <TransitionRoot as="template" :show="showEditModal">
+      <Dialog as="div" class="relative z-50" @close="showEditModal = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
 
-        <!-- This element is to trick the browser into centering the modal contents. -->
-        <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
-
-        <div class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-lg sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl" style="overflow:visible">
-          <div class="px-6 py-4 border-b border-border">
-            <div class="flex items-start justify-between">
-              <div>
-                <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ USER ]</div>
-                <h3 class="text-lg font-semibold text-text" id="modal-title">Edit User</h3>
-                <p class="mt-1 text-sm" style="color:var(--fg-3)">Update profile information and role</p>
-              </div>
-              <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="showEditModal = false">
-                <XMarkIcon class="h-6 w-6" />
-              </button>
-            </div>
-          </div>
-
-          <form class="px-6 py-6">
-              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div class="lf" style="margin-bottom:0">
-                  <label for="first_name">First name</label>
-                  <input
-                    v-model="editForm.first_name"
-                    type="text"
-                    name="first_name"
-                    id="first_name"
-                    class="linp"
-                    placeholder="John"
-                  />
-                </div>
-
-                <div class="lf" style="margin-bottom:0">
-                  <label for="last_name">Last name</label>
-                  <input
-                    v-model="editForm.last_name"
-                    type="text"
-                    name="last_name"
-                    id="last_name"
-                    class="linp"
-                    placeholder="Doe"
-                  />
-                </div>
-              </div>
-
-              <div class="lf" style="margin-top:18px">
-                <label for="email">Email address</label>
-                <input
-                  v-model="editForm.email"
-                  type="email"
-                  name="email"
-                  id="email"
-                  class="linp"
-                  placeholder="john.doe@example.com"
-                />
-              </div>
-
-              <div class="lf">
-                <label>Role</label>
-                <Menu as="div" class="relative">
-                  <MenuButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
-                    <component :is="getRoleIcon(editForm.role)" class="h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
-                    <span class="ml-3 block truncate capitalize">{{ editForm.role }}</span>
-                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                      <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
-                    </span>
-                  </MenuButton>
-                  <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute z-[9999] mt-1 w-full overflow-auto dx-menu">
-                      <MenuItem v-for="role in roleOptions" :key="role.value" v-slot="{ active }">
-                        <button @click="editForm.role = role.value"
-                          :class="[{ active }, editForm.role === role.value ? 'font-semibold' : '']">
-                          <component :is="role.icon" />
-                          {{ role.label }}
-                          <CheckIcon v-if="editForm.role === role.value" class="ml-auto" />
-                        </button>
-                      </MenuItem>
-                    </MenuItems>
-                  </transition>
-                </Menu>
-              </div>
-
-              <div class="lf" style="margin-bottom:0">
-                <AppCheckboxGroup
-                  v-model="editForm.groups"
-                  label="User Groups"
-                  :options="availableUserGroups.map(g => ({
-                    value: g.id,
-                    label: g.group_name || g.name,
-                    description: g.description,
-                  }))"
-                />
-                <div v-if="availableUserGroups.length === 0" class="text-sm text-text-secondary italic mt-2">
-                  No user groups available
-                </div>
-              </div>
-          </form>
-
-          <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-            <button
-              type="button"
-              @click="showEditModal = false"
-              class="btn btn-sm btn-ghost"
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              Cancel
-            </button>
-            <button
-              type="button"
-              @click="saveUserEdit"
-              class="btn btn-sm btn-primary"
-            >
-              Save changes
-            </button>
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi"><PencilIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> USER <span class="br">]</span></span>
+                    <DialogTitle as="h3">Edit User</DialogTitle>
+                    <p class="sub">Update profile information and role</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showEditModal = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
+
+                <form>
+                  <div class="dlg-body">
+                    <div class="f2">
+                      <div>
+                        <label class="flabel" for="first_name">First name</label>
+                        <input
+                          v-model="editForm.first_name"
+                          type="text"
+                          name="first_name"
+                          id="first_name"
+                          class="inp"
+                          placeholder="John"
+                        />
+                      </div>
+
+                      <div>
+                        <label class="flabel" for="last_name">Last name</label>
+                        <input
+                          v-model="editForm.last_name"
+                          type="text"
+                          name="last_name"
+                          id="last_name"
+                          class="inp"
+                          placeholder="Doe"
+                        />
+                      </div>
+                    </div>
+
+                    <div style="margin-top:18px">
+                      <label class="flabel" for="email">Email address</label>
+                      <input
+                        v-model="editForm.email"
+                        type="email"
+                        name="email"
+                        id="email"
+                        class="inp"
+                        placeholder="john.doe@example.com"
+                      />
+                    </div>
+
+                    <div style="margin-top:18px">
+                      <label class="flabel">Role</label>
+                      <Menu as="div" class="relative">
+                        <MenuButton class="sel selbtn">
+                          <span style="display:flex;align-items:center;gap:10px;overflow:hidden">
+                            <component :is="getRoleIcon(editForm.role)" class="h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
+                            <span class="truncate capitalize">{{ editForm.role }}</span>
+                          </span>
+                          <ChevronUpDownIcon class="selchev" aria-hidden="true" />
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                          <MenuItems class="seldrop">
+                            <MenuItem v-for="role in roleOptions" :key="role.value" v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="editForm.role = role.value"
+                                :class="['selopt', active ? 'selopt-active' : '', editForm.role === role.value ? 'selopt-sel' : '']"
+                              >
+                                <span style="display:flex;align-items:center;gap:8px;overflow:hidden">
+                                  <component :is="role.icon" class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                                  <span class="truncate">{{ role.label }}</span>
+                                </span>
+                                <CheckIcon v-if="editForm.role === role.value" class="selopt-check" aria-hidden="true" />
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
+
+                    <div style="margin-top:18px">
+                      <AppCheckboxGroup
+                        v-model="editForm.groups"
+                        label="User Groups"
+                        :options="availableUserGroups.map(g => ({
+                          value: g.id,
+                          label: g.group_name || g.name,
+                          description: g.description,
+                        }))"
+                      />
+                      <div v-if="availableUserGroups.length === 0" class="fhint">
+                        No user groups available
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="dlg-foot dlg-foot--end">
+                    <div class="foot-btns">
+                      <button
+                        type="button"
+                        @click="showEditModal = false"
+                        class="btn btn-ghost"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        @click="saveUserEdit"
+                        class="btn btn-primary"
+                      >
+                        Save changes
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </DialogPanel>
+            </TransitionChild>
           </div>
         </div>
-      </div>
-    </div>
+      </Dialog>
+    </TransitionRoot>
     </div>
       <!-- End Users Tab -->
 
@@ -1119,156 +1148,183 @@
     </div>
 
     <!-- Add User Modal -->
-    <div v-if="showAddUserModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-      <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow: visible;">
-        <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="showAddUserModal = false"></div>
+    <TransitionRoot as="template" :show="showAddUserModal">
+      <Dialog as="div" class="relative z-50" @close="showAddUserModal = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
 
-        <!-- This element is to trick the browser into centering the modal contents. -->
-        <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi"><PlusIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> USER <span class="br">]</span></span>
+                    <DialogTitle as="h3">Create User</DialogTitle>
+                    <p class="sub">Create a new user account</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showAddUserModal = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
 
-        <div class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-lg sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl" style="overflow:visible">
-          <div class="px-6 py-4 border-b border-border">
-            <div class="flex items-start justify-between">
-              <div>
-                <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ USER ]</div>
-                <h3 class="text-lg font-semibold text-text" id="modal-title">Create User</h3>
-                <p class="mt-1 text-sm" style="color:var(--fg-3)">Create a new user account</p>
-              </div>
-              <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="showAddUserModal = false">
-                <XMarkIcon class="h-6 w-6" />
-              </button>
-            </div>
+                <form @submit.prevent="saveAddUser">
+                  <div class="dlg-body">
+                    <div class="f2">
+                      <div>
+                        <label class="flabel" for="add-first-name">First Name</label>
+                        <input
+                          type="text"
+                          id="add-first-name"
+                          v-model="addForm.first_name"
+                          required
+                          class="inp"
+                        />
+                      </div>
+                      <div>
+                        <label class="flabel" for="add-last-name">Last Name</label>
+                        <input
+                          type="text"
+                          id="add-last-name"
+                          v-model="addForm.last_name"
+                          required
+                          class="inp"
+                        />
+                      </div>
+                    </div>
+
+                    <div style="margin-top:18px">
+                      <label class="flabel" for="add-email">Email Address</label>
+                      <input
+                        type="email"
+                        id="add-email"
+                        v-model="addForm.email"
+                        required
+                        class="inp"
+                      />
+                    </div>
+
+                    <div style="margin-top:18px">
+                      <label class="flabel" for="add-password">Password</label>
+                      <input
+                        type="password"
+                        id="add-password"
+                        v-model="addForm.password"
+                        required
+                        minlength="8"
+                        :class="['inp', passwordValidation.isValid ? '' : 'inp-err']"
+                      />
+                      <div v-if="addForm.password" class="mt-2 space-y-1">
+                        <div class="flex items-center space-x-2">
+                          <CheckCircleIcon v-if="passwordValidation.hasMinLength" class="h-4 w-4 text-success-500" />
+                          <XCircleIcon v-else class="h-4 w-4 text-error-500" />
+                          <span :class="passwordValidation.hasMinLength ? 'text-success-600' : 'text-error-600'" class="text-xs">At least 8 characters</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                          <CheckCircleIcon v-if="passwordValidation.hasUppercase" class="h-4 w-4 text-success-500" />
+                          <XCircleIcon v-else class="h-4 w-4 text-error-500" />
+                          <span :class="passwordValidation.hasUppercase ? 'text-success-600' : 'text-error-600'" class="text-xs">One uppercase letter</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                          <CheckCircleIcon v-if="passwordValidation.hasLowercase" class="h-4 w-4 text-success-500" />
+                          <XCircleIcon v-else class="h-4 w-4 text-error-500" />
+                          <span :class="passwordValidation.hasLowercase ? 'text-success-600' : 'text-error-600'" class="text-xs">One lowercase letter</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                          <CheckCircleIcon v-if="passwordValidation.hasNumber" class="h-4 w-4 text-success-500" />
+                          <XCircleIcon v-else class="h-4 w-4 text-error-500" />
+                          <span :class="passwordValidation.hasNumber ? 'text-success-600' : 'text-error-600'" class="text-xs">One number</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style="margin-top:18px">
+                      <label class="flabel" for="add-password-confirm">Confirm Password</label>
+                      <input
+                        type="password"
+                        id="add-password-confirm"
+                        v-model="addForm.passwordConfirm"
+                        required
+                        :class="['inp', passwordsMatch ? '' : 'inp-err']"
+                      />
+                      <p v-if="addForm.passwordConfirm && !passwordsMatch" class="fhint fhint-err">Passwords do not match</p>
+                    </div>
+
+                    <div style="margin-top:18px">
+                      <label class="flabel">Role</label>
+                      <Menu as="div" class="relative">
+                        <MenuButton class="sel selbtn">
+                          <span style="display:flex;align-items:center;gap:10px;overflow:hidden">
+                            <component :is="getRoleIcon(addForm.role)" class="h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
+                            <span class="truncate capitalize">{{ addForm.role }}</span>
+                          </span>
+                          <ChevronUpDownIcon class="selchev" aria-hidden="true" />
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                          <MenuItems class="seldrop">
+                            <MenuItem v-for="role in roleOptions" :key="role.value" v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="addForm.role = role.value"
+                                :class="['selopt', active ? 'selopt-active' : '', addForm.role === role.value ? 'selopt-sel' : '']"
+                              >
+                                <span style="display:flex;align-items:center;gap:8px;overflow:hidden">
+                                  <component :is="role.icon" class="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                                  <span class="truncate">{{ role.label }}</span>
+                                </span>
+                                <CheckIcon v-if="addForm.role === role.value" class="selopt-check" aria-hidden="true" />
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
+                  </div>
+
+                  <div class="dlg-foot dlg-foot--end">
+                    <div class="foot-btns">
+                      <button
+                        type="button"
+                        @click="showAddUserModal = false"
+                        class="btn btn-ghost"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        :disabled="!passwordValidation.isValid || !passwordsMatch"
+                        class="btn btn-primary"
+                        :class="(passwordValidation.isValid && passwordsMatch) ? '' : 'btn-disabled'"
+                      >
+                        Create User
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </DialogPanel>
+            </TransitionChild>
           </div>
-
-          <form @submit.prevent="saveAddUser" class="px-6 py-6">
-              <div class="grid grid-cols-2 gap-3">
-                <div class="lf" style="margin-bottom:0">
-                  <label for="add-first-name">First Name</label>
-                  <input
-                    type="text"
-                    id="add-first-name"
-                    v-model="addForm.first_name"
-                    required
-                    class="linp"
-                  />
-                </div>
-                <div class="lf" style="margin-bottom:0">
-                  <label for="add-last-name">Last Name</label>
-                  <input
-                    type="text"
-                    id="add-last-name"
-                    v-model="addForm.last_name"
-                    required
-                    class="linp"
-                  />
-                </div>
-              </div>
-
-              <div class="lf" style="margin-top:18px">
-                <label for="add-email">Email Address</label>
-                <input
-                  type="email"
-                  id="add-email"
-                  v-model="addForm.email"
-                  required
-                  class="linp"
-                />
-              </div>
-
-              <div class="lf">
-                <label for="add-password">Password</label>
-                <input
-                  type="password"
-                  id="add-password"
-                  v-model="addForm.password"
-                  required
-                  minlength="8"
-                  class="linp"
-                  :style="passwordValidation.isValid ? '' : 'border-color:var(--danger-fg)'"
-                />
-                <div v-if="addForm.password" class="mt-2 space-y-1">
-                  <div class="flex items-center space-x-2">
-                    <CheckCircleIcon v-if="passwordValidation.hasMinLength" class="h-4 w-4 text-success-500" />
-                    <XCircleIcon v-else class="h-4 w-4 text-error-500" />
-                    <span :class="passwordValidation.hasMinLength ? 'text-success-600' : 'text-error-600'" class="text-xs">At least 8 characters</span>
-                  </div>
-                  <div class="flex items-center space-x-2">
-                    <CheckCircleIcon v-if="passwordValidation.hasUppercase" class="h-4 w-4 text-success-500" />
-                    <XCircleIcon v-else class="h-4 w-4 text-error-500" />
-                    <span :class="passwordValidation.hasUppercase ? 'text-success-600' : 'text-error-600'" class="text-xs">One uppercase letter</span>
-                  </div>
-                  <div class="flex items-center space-x-2">
-                    <CheckCircleIcon v-if="passwordValidation.hasLowercase" class="h-4 w-4 text-success-500" />
-                    <XCircleIcon v-else class="h-4 w-4 text-error-500" />
-                    <span :class="passwordValidation.hasLowercase ? 'text-success-600' : 'text-error-600'" class="text-xs">One lowercase letter</span>
-                  </div>
-                  <div class="flex items-center space-x-2">
-                    <CheckCircleIcon v-if="passwordValidation.hasNumber" class="h-4 w-4 text-success-500" />
-                    <XCircleIcon v-else class="h-4 w-4 text-error-500" />
-                    <span :class="passwordValidation.hasNumber ? 'text-success-600' : 'text-error-600'" class="text-xs">One number</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="lf">
-                <label for="add-password-confirm">Confirm Password</label>
-                <input
-                  type="password"
-                  id="add-password-confirm"
-                  v-model="addForm.passwordConfirm"
-                  required
-                  class="linp"
-                  :style="passwordsMatch ? '' : 'border-color:var(--danger-fg)'"
-                />
-                <p v-if="addForm.passwordConfirm && !passwordsMatch" class="mt-1 text-xs text-error-600">Passwords do not match</p>
-              </div>
-
-              <div class="lf" style="margin-bottom:0">
-                <label>Role</label>
-                <Menu as="div" class="relative">
-                  <MenuButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
-                    <component :is="getRoleIcon(addForm.role)" class="h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
-                    <span class="ml-3 block truncate capitalize">{{ addForm.role }}</span>
-                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                      <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
-                    </span>
-                  </MenuButton>
-                  <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute z-[9999] mt-1 w-full overflow-auto dx-menu">
-                      <MenuItem v-for="role in roleOptions" :key="role.value" v-slot="{ active }">
-                        <button @click="addForm.role = role.value"
-                          :class="[{ active }, addForm.role === role.value ? 'font-semibold' : '']">
-                          <component :is="role.icon" />
-                          {{ role.label }}
-                          <CheckIcon v-if="addForm.role === role.value" class="ml-auto" />
-                        </button>
-                      </MenuItem>
-                    </MenuItems>
-                  </transition>
-                </Menu>
-              </div>
-
-            <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3 -mx-6 -mb-6 mt-6">
-              <button
-                type="button"
-                @click="showAddUserModal = false"
-                class="btn btn-sm btn-ghost"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                :disabled="!passwordValidation.isValid || !passwordsMatch"
-                class="btn btn-sm btn-primary"
-                :style="(passwordValidation.isValid && passwordsMatch) ? '' : 'opacity:.5;cursor:not-allowed'"
-              >
-                Create User
-              </button>
-            </div>
-          </form>
         </div>
-      </div>
-    </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 
   <!-- Add/Edit Group Modal -->
@@ -1297,93 +1353,95 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-visible text-left transition-all sm:my-8 sm:w-full sm:max-w-lg rounded-2xl bg-surface border border-border shadow-2xl">
-              <div class="px-6 py-4 border-b border-border">
-                <div class="flex items-start justify-between">
-                  <div>
-                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ USER GROUP ]</div>
-                    <DialogTitle as="h3" class="text-lg font-semibold text-text">{{ showEditGroupModal ? 'Edit Group' : 'Create Group' }}</DialogTitle>
+            <DialogPanel class="dlg dlg--sm">
+              <div class="dlg-head">
+                <span class="gi"><UserGroupIcon aria-hidden="true" /></span>
+                <div>
+                  <span class="k"><span class="br">[</span> USER GROUP <span class="br">]</span></span>
+                  <DialogTitle as="h3">{{ showEditGroupModal ? 'Edit Group' : 'Create Group' }}</DialogTitle>
+                  <p class="sub">{{ showEditGroupModal ? 'Update group details and members' : 'Create a new user group' }}</p>
+                </div>
+                <button type="button" class="x" aria-label="Close" @click="closeGroupModal">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
+              </div>
+              <div class="dlg-body">
+                <div>
+                  <label class="flabel">Group Name <span class="req">*</span></label>
+                  <input
+                    v-model="groupForm.name"
+                    type="text"
+                    class="inp"
+                    placeholder="Engineering, Admins, etc."
+                  />
+                </div>
+
+                <div style="margin-top:18px">
+                  <label class="flabel">Description</label>
+                  <textarea
+                    v-model="groupForm.description"
+                    rows="3"
+                    class="inp"
+                    placeholder="Optional description..."
+                  ></textarea>
+                </div>
+
+                <div style="margin-top:18px">
+                  <AppSwitch v-model="groupForm.is_active" label="Active" />
+                </div>
+
+                <!-- Current Members Display (Edit Mode Only) -->
+                <div v-if="showEditGroupModal" class="mt-4">
+                  <label class="block text-sm font-medium text-text mb-2">
+                    Current Members ({{ currentGroupMembers.length }})
+                  </label>
+                  <div v-if="loadingGroupMembers" class="text-sm text-text-secondary italic">
+                    Loading members...
                   </div>
-                  <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="closeGroupModal">
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
+                  <div v-else-if="currentGroupMembers.length === 0" class="text-sm text-text-secondary italic">
+                    No members in this group
+                  </div>
+                  <div v-else class="max-h-40 overflow-y-auto border border-border rounded-md">
+                    <ul class="divide-y divide-border">
+                      <li v-for="member in currentGroupMembers" :key="member.user_id" class="px-3 py-2 hover:bg-surface-tertiary">
+                        <div class="flex items-center justify-between">
+                          <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium text-text truncate">
+                              {{ member.full_name || member.email }}
+                            </p>
+                            <p v-if="member.full_name" class="text-xs text-text-secondary truncate">
+                              {{ member.email }}
+                            </p>
+                          </div>
+                          <CheckCircleIcon class="h-5 w-5 text-success-500 flex-shrink-0" />
+                        </div>
+                      </li>
+                    </ul>
+                  </div>
+                  <p class="mt-1 text-xs text-text-secondary">
+                    To add or remove members, edit individual users and update their group assignments.
+                  </p>
                 </div>
               </div>
-              <div class="px-6 py-6">
-                  <div>
-                    <div class="lf">
-                      <label>Group Name *</label>
-                      <input
-                        v-model="groupForm.name"
-                        type="text"
-                        class="linp"
-                        placeholder="Engineering, Admins, etc."
-                      />
-                    </div>
-
-                    <div class="lf">
-                      <label>Description</label>
-                      <textarea
-                        v-model="groupForm.description"
-                        rows="3"
-                        class="linp"
-                        placeholder="Optional description..."
-                      ></textarea>
-                    </div>
-
-                    <AppSwitch v-model="groupForm.is_active" label="Active" />
-
-                    <!-- Current Members Display (Edit Mode Only) -->
-                    <div v-if="showEditGroupModal" class="mt-4">
-                      <label class="block text-sm font-medium text-text mb-2">
-                        Current Members ({{ currentGroupMembers.length }})
-                      </label>
-                      <div v-if="loadingGroupMembers" class="text-sm text-text-secondary italic">
-                        Loading members...
-                      </div>
-                      <div v-else-if="currentGroupMembers.length === 0" class="text-sm text-text-secondary italic">
-                        No members in this group
-                      </div>
-                      <div v-else class="max-h-40 overflow-y-auto border border-border rounded-md">
-                        <ul class="divide-y divide-border">
-                          <li v-for="member in currentGroupMembers" :key="member.user_id" class="px-3 py-2 hover:bg-surface-tertiary">
-                            <div class="flex items-center justify-between">
-                              <div class="flex-1 min-w-0">
-                                <p class="text-sm font-medium text-text truncate">
-                                  {{ member.full_name || member.email }}
-                                </p>
-                                <p v-if="member.full_name" class="text-xs text-text-secondary truncate">
-                                  {{ member.email }}
-                                </p>
-                              </div>
-                              <CheckCircleIcon class="h-5 w-5 text-success-500 flex-shrink-0" />
-                            </div>
-                          </li>
-                        </ul>
-                      </div>
-                      <p class="mt-1 text-xs text-text-secondary">
-                        To add or remove members, edit individual users and update their group assignments.
-                      </p>
-                    </div>
-                  </div>
-              </div>
-              <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-                <button
-                  @click="closeGroupModal"
-                  type="button"
-                  class="btn btn-sm btn-ghost"
-                >
-                  Cancel
-                </button>
-                <button
-                  @click="saveGroup"
-                  :disabled="!groupForm.name"
-                  type="button"
-                  class="btn btn-sm btn-primary"
-                  :style="groupForm.name ? '' : 'opacity:.5;cursor:not-allowed'"
-                >
-                  {{ showEditGroupModal ? 'Save Changes' : 'Create Group' }}
-                </button>
+              <div class="dlg-foot dlg-foot--end">
+                <div class="foot-btns">
+                  <button
+                    @click="closeGroupModal"
+                    type="button"
+                    class="btn btn-ghost"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    @click="saveGroup"
+                    :disabled="!groupForm.name"
+                    type="button"
+                    class="btn btn-primary"
+                    :class="groupForm.name ? '' : 'btn-disabled'"
+                  >
+                    {{ showEditGroupModal ? 'Save Changes' : 'Create Group' }}
+                  </button>
+                </div>
               </div>
             </DialogPanel>
           </TransitionChild>
@@ -1418,20 +1476,19 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden text-left transition-all sm:my-8 sm:w-full sm:max-w-3xl rounded-2xl bg-surface border border-border shadow-2xl">
-              <div class="px-6 py-4 border-b border-border">
-                <div class="flex items-start justify-between">
-                  <div>
-                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ USER GROUP ]</div>
-                    <DialogTitle as="h3" class="text-lg font-semibold text-text">Manage Members</DialogTitle>
-                    <p class="mt-1 text-sm" style="color:var(--fg-3)">{{ selectedGroupForMembers?.group_name || selectedGroupForMembers?.name }}</p>
-                  </div>
-                  <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="showManageMembersModal = false">
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
+            <DialogPanel class="dlg dlg--lg">
+              <div class="dlg-head">
+                <span class="gi"><UsersIcon aria-hidden="true" /></span>
+                <div>
+                  <span class="k"><span class="br">[</span> USER GROUP <span class="br">]</span></span>
+                  <DialogTitle as="h3">Manage Members</DialogTitle>
+                  <p class="sub">{{ selectedGroupForMembers?.group_name || selectedGroupForMembers?.name }}</p>
                 </div>
+                <button type="button" class="x" aria-label="Close" @click="showManageMembersModal = false">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
               </div>
-              <div class="px-6 py-6">
+              <div class="dlg-body">
                 <!-- Two Column Layout: Available Users (Left) and Assigned Users (Right) -->
                 <div class="grid grid-cols-2 gap-6">
                   <!-- Available Users (LEFT) -->
@@ -1459,7 +1516,7 @@
                         <button
                           @click="addUserToGroup(user)"
                           class="p-1 text-success-600 hover:text-success-700 dark:text-success-400 dark:hover:text-success-300"
-                         
+
                         >
                           <PlusCircleIcon class="h-5 w-5" />
                         </button>
@@ -1493,7 +1550,7 @@
                         <button
                           @click="removeUserFromGroup(user)"
                           class="p-1 text-error-600 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300"
-                         
+
                         >
                           <MinusCircleIcon class="h-5 w-5" />
                         </button>
@@ -1503,14 +1560,16 @@
                   </div>
                 </div>
               </div>
-              <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-                <button
-                  @click="showManageMembersModal = false"
-                  type="button"
-                  class="btn btn-sm btn-primary"
-                >
-                  Done
-                </button>
+              <div class="dlg-foot dlg-foot--end">
+                <div class="foot-btns">
+                  <button
+                    @click="showManageMembersModal = false"
+                    type="button"
+                    class="btn btn-primary"
+                  >
+                    Done
+                  </button>
+                </div>
               </div>
             </DialogPanel>
           </TransitionChild>
@@ -1520,52 +1579,71 @@
   </TransitionRoot>
 
   <!-- Delete Group Confirmation Modal -->
-  <div v-if="showDeleteGroupModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-    <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0">
-      <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="cancelDeleteGroup"></div>
+  <TransitionRoot as="template" :show="showDeleteGroupModal">
+    <Dialog as="div" class="relative z-50" @close="cancelDeleteGroup">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
+      </TransitionChild>
 
-      <!-- This element is to trick the browser into centering the modal contents. -->
-      <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
+      <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="dlg dlg--sm">
+              <div class="dlg-head">
+                <span class="gi"><ExclamationTriangleIcon aria-hidden="true" /></span>
+                <div>
+                  <span class="k"><span class="br">[</span> DELETE GROUP <span class="br">]</span></span>
+                  <DialogTitle as="h3">Delete User Group</DialogTitle>
+                  <p class="sub">
+                    Are you sure you want to delete the group <b>"{{ groupToDelete?.name }}"</b>?
+                    This action cannot be undone. Group members will not be deleted and will remain in the system.
+                  </p>
+                </div>
+                <button type="button" class="x" aria-label="Close" @click="cancelDeleteGroup">
+                  <XMarkIcon aria-hidden="true" />
+                </button>
+              </div>
 
-      <div class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-md sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl">
-        <div class="px-6 py-4 border-b border-border">
-          <div class="flex items-start justify-between">
-            <div>
-              <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--danger-fg);margin-bottom:6px">[ DELETE GROUP ]</div>
-              <h3 class="text-lg font-semibold text-text" id="modal-title">Delete User Group</h3>
-            </div>
-            <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="cancelDeleteGroup">
-              <XMarkIcon class="h-6 w-6" />
-            </button>
-          </div>
-        </div>
-        <div class="px-6 py-6">
-          <p class="text-sm text-text-secondary">
-            Are you sure you want to delete the group <span class="font-semibold text-text">"{{ groupToDelete?.name }}"</span>?
-          </p>
-          <p class="mt-2 text-sm text-text-secondary">
-            This action cannot be undone. Group members will not be deleted and will remain in the system.
-          </p>
-        </div>
-        <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-          <button
-            type="button"
-            @click="cancelDeleteGroup"
-            class="btn btn-sm btn-ghost"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            @click="deleteGroup"
-            class="btn btn-sm btn-danger"
-          >
-            Delete Group
-          </button>
+              <div class="dlg-foot dlg-foot--end">
+                <div class="foot-btns">
+                  <button
+                    type="button"
+                    @click="cancelDeleteGroup"
+                    class="btn btn-ghost"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    @click="deleteGroup"
+                    class="btn btn-danger"
+                  >
+                    Delete Group
+                  </button>
+                </div>
+              </div>
+            </DialogPanel>
+          </TransitionChild>
         </div>
       </div>
-    </div>
-  </div>
+    </Dialog>
+  </TransitionRoot>
 
 </template>
 
@@ -1663,19 +1741,6 @@
 .btn-ghost:hover{border-color:var(--line-teal);background:rgba(0,205,171,.06)}
 .btn-danger{background:rgba(238,66,61,.12);color:var(--danger-fg);border:1px solid rgba(238,66,61,.3)}
 .btn-danger:hover{background:rgba(238,66,61,.2)}
-
-/* ===== form fields (modals + config) — mockup .field / .lf / .linp / .toggle ===== */
-.field label,.lf>label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
-.field input,.field select,.field textarea,.linp{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;transition:border-color .2s,box-shadow .2s;outline:none}
-:global(body.light) .field input,:global(body.light) .field select,:global(body.light) .field textarea,:global(body.light) .linp{background:#fff}
-.field input::placeholder,.linp::placeholder{color:var(--fg-4)}
-.field input:focus,.field select:focus,.field textarea:focus,.linp:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
-.linp.mono{font-family:var(--mono);font-size:13px}
-.field .hint,.lf>small{display:block;font-size:11.5px;color:var(--fg-4);margin-top:6px}
-.lf{margin-bottom:18px}
-.toggle{width:42px;height:24px;border-radius:9999px;background:var(--teal);position:relative;cursor:pointer;flex:none;display:inline-block}
-.toggle::after{content:"";position:absolute;top:3px;left:21px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
-.toggle.off{background:var(--line-2)}.toggle.off::after{left:3px}
 
 /* ===== Headless-UI dropdown panels — console look ===== */
 .dx-menu{min-width:220px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}

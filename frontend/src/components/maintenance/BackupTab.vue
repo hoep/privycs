@@ -716,41 +716,67 @@
       </div>
     </div>
 
-    <!-- ===== CONFIRMATION MODAL (new console design system) ===== -->
-    <TransitionRoot :show="confirmModal.show" as="template">
+    <!-- ===== CONFIRMATION MODAL (shared .dlg design system) ===== -->
+    <TransitionRoot as="template" :show="confirmModal.show">
       <Dialog as="div" class="relative z-50" @close="confirmModal.show = false">
         <TransitionChild
           as="template"
-          enter="ease-out duration-200" enter-from="opacity-0" enter-to="opacity-100"
-          leave="ease-in duration-150" leave-from="opacity-100" leave-to="opacity-0"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/60" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
-        <div class="fixed inset-0 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
+
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
-              enter="ease-out duration-200" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100"
-              leave="ease-in duration-150" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="w-full max-w-lg rounded-2xl bg-surface border border-border shadow-2xl overflow-hidden">
-                <div class="px-6 pt-5 pb-4 border-b border-border">
-                  <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">
-                    <template v-if="confirmModal.destructive">[ DELETE BACKUP ]</template>
-                    <template v-else-if="confirmModal.title && confirmModal.title.toLowerCase().includes('restore')">[ RESTORE ]</template>
-                    <template v-else>[ CONFIRM ]</template>
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <TrashIcon v-if="confirmModal.destructive" aria-hidden="true" />
+                    <ArrowUturnLeftIcon v-else-if="confirmModal.title && confirmModal.title.toLowerCase().includes('restore')" aria-hidden="true" />
+                    <ExclamationCircleIcon v-else aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k">
+                      <span class="br">[</span>
+                      <template v-if="confirmModal.destructive">DELETE BACKUP</template>
+                      <template v-else-if="confirmModal.title && confirmModal.title.toLowerCase().includes('restore')">RESTORE</template>
+                      <template v-else>CONFIRM</template>
+                      <span class="br">]</span>
+                    </span>
+                    <DialogTitle as="h3">{{ confirmModal.title }}</DialogTitle>
                   </div>
-                  <DialogTitle class="text-[17px] font-semibold text-text">{{ confirmModal.title }}</DialogTitle>
+                  <button type="button" class="x" aria-label="Close" @click="confirmModal.show = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
-                <div class="px-6 py-5">
-                  <p class="text-[13px] text-text-secondary">{{ confirmModal.message }}</p>
+
+                <div class="dlg-body">
+                  <p class="fhint" style="margin-top:0;font-size:13px;color:var(--fg-2)">{{ confirmModal.message }}</p>
                 </div>
-                <div class="px-6 py-4 border-t border-border flex justify-end gap-2">
-                  <button class="btn btn-ghost btn-sm" @click="confirmModal.show = false">Cancel</button>
-                  <button
-                    :class="confirmModal.destructive ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm'"
-                    @click="confirmModal.action(); confirmModal.show = false"
-                  >{{ confirmModal.confirmText }}</button>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="confirmModal.show = false">Cancel</button>
+                    <button
+                      type="button"
+                      :class="confirmModal.destructive ? 'btn btn-danger' : 'btn btn-primary'"
+                      @click="confirmModal.action(); confirmModal.show = false"
+                    >{{ confirmModal.confirmText }}</button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>

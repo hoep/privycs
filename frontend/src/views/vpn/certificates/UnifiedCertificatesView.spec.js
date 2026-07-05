@@ -55,6 +55,12 @@ import { getIPSecCAs } from '@/services/ipsecApi'
 import { apiRequest } from '@/config/api'
 import UnifiedCertificatesView from './UnifiedCertificatesView.vue'
 
+// Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+}
+
+
 const routes = [
   { path: '/vpn/certificates/cas', name: 'cas', component: UnifiedCertificatesView },
   { path: '/vpn/certificates/list', name: 'list', component: UnifiedCertificatesView },

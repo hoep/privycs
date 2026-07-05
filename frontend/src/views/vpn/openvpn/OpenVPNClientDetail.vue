@@ -306,72 +306,106 @@
     </div>
 
     <!-- QR Code Modal -->
-    <div v-if="showQRCode" class="fixed inset-0 bg-overlay flex items-center justify-center z-50 p-4">
-      <div class="bg-surface rounded-lg max-w-lg w-full mx-4">
-        <div class="px-6 py-4 border-b border-border">
-          <div class="flex items-center justify-between">
-            <h3 class="text-lg font-medium text-text">Client Configuration QR Code</h3>
-            <button @click="closeQRCode" class="text-text-tertiary hover:text-text-secondary">
-              <XMarkIcon class="h-6 w-6" />
-            </button>
+    <TransitionRoot as="template" :show="showQRCode">
+      <Dialog as="div" class="relative z-50" @close="closeQRCode">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <QrCodeIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> OPENVPN &middot; CLIENT <span class="br">]</span></span>
+                    <DialogTitle as="h3">Client Configuration QR Code</DialogTitle>
+                    <p class="sub">{{ client?.client_name }}</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="closeQRCode">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div class="dlg-body">
+                  <!-- QR Code Display -->
+                  <div v-if="qrCodeDataUrl" class="flex flex-col items-center space-y-4">
+                    <div class="bg-white p-4 rounded-lg">
+                      <img :src="qrCodeDataUrl" alt="QR Code" class="w-64 h-64" />
+                    </div>
+                    <p class="text-sm text-text-secondary text-center">
+                      Scan this QR code with your mobile device to import the VPN configuration
+                    </p>
+                    <p class="text-xs text-text-secondary text-center">
+                      Client: {{ client?.client_name }}
+                    </p>
+                  </div>
+
+                  <!-- Loading State -->
+                  <div v-else-if="generatingQR" class="flex flex-col items-center space-y-4 py-8">
+                    <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
+                    <p class="text-sm text-text-secondary">Generating QR code...</p>
+                  </div>
+
+                  <!-- Error State -->
+                  <div v-else-if="qrError" class="flex flex-col items-center space-y-4 py-8">
+                    <div class="rounded-full bg-primary-100 dark:bg-primary-900/30 p-3">
+                      <svg class="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                      </svg>
+                    </div>
+                    <p class="text-sm text-primary-600 dark:text-primary-400">{{ qrError }}</p>
+                  </div>
+                </div>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button
+                      type="button"
+                      class="btn btn-ghost"
+                      :class="!qrCodeDataUrl ? 'btn-disabled' : ''"
+                      :disabled="!qrCodeDataUrl"
+                      @click="downloadQRCode"
+                    >
+                      Download PNG
+                    </button>
+                    <button type="button" class="btn btn-primary" @click="closeQRCode">
+                      Close
+                    </button>
+                  </div>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
           </div>
         </div>
-
-        <div class="p-6">
-          <!-- QR Code Display -->
-          <div v-if="qrCodeDataUrl" class="flex flex-col items-center space-y-4">
-            <div class="bg-white p-4 rounded-lg">
-              <img :src="qrCodeDataUrl" alt="QR Code" class="w-64 h-64" />
-            </div>
-            <p class="text-sm text-text-secondary text-center">
-              Scan this QR code with your mobile device to import the VPN configuration
-            </p>
-            <p class="text-xs text-text-secondary text-center">
-              Client: {{ client?.client_name }}
-            </p>
-          </div>
-
-          <!-- Loading State -->
-          <div v-else-if="generatingQR" class="flex flex-col items-center space-y-4 py-8">
-            <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
-            <p class="text-sm text-text-secondary">Generating QR code...</p>
-          </div>
-
-          <!-- Error State -->
-          <div v-else-if="qrError" class="flex flex-col items-center space-y-4 py-8">
-            <div class="rounded-full bg-primary-100 dark:bg-primary-900/30 p-3">
-              <svg class="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-              </svg>
-            </div>
-            <p class="text-sm text-primary-600 dark:text-primary-400">{{ qrError }}</p>
-          </div>
-
-          <!-- Actions -->
-          <div class="flex justify-end space-x-3 mt-6 pt-4 border-t border-border">
-            <button
-              @click="downloadQRCode"
-              :disabled="!qrCodeDataUrl"
-              class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Download PNG
-            </button>
-            <button
-              @click="closeQRCode"
-              class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-500"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { UserIcon, ArrowDownTrayIcon, XMarkIcon, ArrowPathIcon, QrCodeIcon } from '@heroicons/vue/24/outline'
 import {
   getOpenVPNClient,

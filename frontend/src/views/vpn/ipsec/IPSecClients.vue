@@ -686,7 +686,7 @@
 
     <!-- IPSec Profile Download Modal -->
     <TransitionRoot as="template" :show="showProfileModal">
-      <Dialog class="relative z-50" @close="closeProfileModal">
+      <Dialog as="div" class="relative z-50" @close="closeProfileModal">
         <TransitionChild
           as="template"
           enter="ease-out duration-300"
@@ -696,10 +696,10 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 z-50 overflow-y-auto">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
@@ -710,37 +710,20 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel
-                class="set-scope relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg"
-                style="background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px"
-              >
-                <!-- Header -->
-                <div class="flex items-start justify-between" style="margin-bottom:18px">
-                  <div class="flex items-center" style="gap:12px">
-                    <div class="flex-shrink-0">
-                      <div class="flex items-center justify-center" style="width:40px;height:40px;border-radius:10px;background:rgba(0,205,171,.12)">
-                        <ArrowDownTrayIcon style="width:22px;height:22px;color:var(--teal)" />
-                      </div>
-                    </div>
-                    <div>
-                      <span class="kick">[ DOWNLOAD PROFILE ]</span>
-                      <DialogTitle style="font-size:16px;font-weight:700;color:var(--fg)">
-                        Download VPN Profile
-                      </DialogTitle>
-                      <p style="font-size:12.5px;color:var(--fg-3);margin-top:2px">
-                        {{ profileConnection?.connection_name }}
-                      </p>
-                    </div>
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi"><ArrowDownTrayIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> DOWNLOAD PROFILE <span class="br">]</span></span>
+                    <DialogTitle as="h3">Download VPN Profile</DialogTitle>
+                    <p class="sub">{{ profileConnection?.connection_name }}</p>
                   </div>
-                  <button
-                    @click="closeProfileModal"
-                    class="focus:outline-none"
-                    style="color:var(--fg-4)"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
+                  <button type="button" class="x" aria-label="Close" @click="closeProfileModal">
+                    <XMarkIcon aria-hidden="true" />
                   </button>
                 </div>
 
+                <div class="dlg-body">
                 <!-- Platform Download Buttons -->
                 <div class="space-y-3">
                   <!-- iOS / macOS -->
@@ -838,16 +821,14 @@
                     <ArrowDownTrayIcon v-else class="h-5 w-5" style="color:var(--fg-4)" />
                   </button>
                 </div>
+                </div>
 
-                <!-- Footer -->
-                <div class="btnbar" style="margin-top:18px">
-                  <span class="sp"></span>
-                  <button
-                    @click="closeProfileModal"
-                    class="btn btn-ghost btn-sm"
-                  >
-                    Close
-                  </button>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="closeProfileModal">
+                      Close
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -1490,15 +1471,15 @@ onUnmounted(() => {
 </script>
 
 <style>
-/* Profile-download platform rows. Lives under .set-scope so the kit tokens
+/* Profile-download platform rows. Lives under .dlg so the dlg-kit tokens
    resolve on the teleported DialogPanel. Not scoped because HeadlessUI
    teleports the panel to <body>, away from this component's DOM subtree. */
-.set-scope .dl-row {
+.dlg .dl-row {
   padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface-2);
   transition: .15s;
 }
-.set-scope .dl-row:hover { border-color: var(--line-2); background: var(--surface-3); }
+.dlg .dl-row:hover { border-color: var(--line-2); background: var(--surface-3); }
 </style>

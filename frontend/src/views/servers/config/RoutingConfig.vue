@@ -172,45 +172,51 @@
     <!-- Create / edit modal                                          -->
     <!-- ============================================================ -->
     <TransitionRoot as="template" :show="modalOpen">
-      <Dialog as="div" class="relative z-30" @close="modalOpen = false">
+      <Dialog as="div" class="relative z-50" @close="modalOpen = false">
         <TransitionChild
           as="template"
-          enter="ease-out duration-200"
+          enter="ease-out duration-300"
           enter-from="opacity-0"
           enter-to="opacity-100"
-          leave="ease-in duration-150"
+          leave="ease-in duration-200"
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
-        <div class="fixed inset-0 z-30 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
               as="template"
-              enter="ease-out duration-200"
-              enter-from="opacity-0 scale-95"
-              enter-to="opacity-100 scale-100"
-              leave="ease-in duration-150"
-              leave-from="opacity-100 scale-100"
-              leave-to="opacity-0 scale-95"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel
-                class="cfg-scope relative w-full max-w-2xl rounded-xl shadow-xl transition-all"
-                style="background:var(--card);border:1px solid var(--line)"
-              >
-                <form @submit.prevent="submitForm">
-                  <div style="padding:16px 22px;border-bottom:1px solid var(--line)">
-                    <DialogTitle as="h3" style="font-size:16px;font-weight:700;color:var(--fg)">
-                      {{ editingRule ? 'Edit IP Rule' : 'Add IP Rule' }}
-                    </DialogTitle>
+              <DialogPanel class="dlg dlg--md">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ArrowsRightLeftIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> ROUTING · IP RULE <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ editingRule ? 'Edit IP Rule' : 'Add IP Rule' }}</DialogTitle>
+                    <p class="sub">Source-based routing, fwmark diversion, or blackholing of specific traffic.</p>
                   </div>
+                  <button type="button" class="x" aria-label="Close" @click="modalOpen = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
 
-                  <div style="padding:18px 22px">
+                <form @submit.prevent="submitForm">
+                  <div class="dlg-body">
                     <!-- Name -->
-                    <div class="fld">
-                      <label class="fl">Name <span style="color:var(--danger-fg)">*</span></label>
+                    <div>
+                      <label class="flabel">Name <span class="req">*</span></label>
                       <input
                         v-model="form.rule_name"
                         type="text"
@@ -222,8 +228,8 @@
                     </div>
 
                     <!-- Description -->
-                    <div class="fld">
-                      <label class="fl">Description <span class="opt">(optional)</span></label>
+                    <div style="margin-top:18px">
+                      <label class="flabel">Description <span class="opt">(optional)</span></label>
                       <textarea
                         v-model="form.description"
                         rows="2"
@@ -235,15 +241,14 @@
 
                     <!-- Selectors -->
                     <div
-                      class="fld"
-                      style="border:1px solid var(--line);background:var(--surface-2);border-radius:11px;padding:14px"
+                      style="margin-top:18px;border:1px solid var(--line);background:var(--surface-2);border-radius:11px;padding:14px"
                     >
-                      <label class="fl" style="margin-bottom:11px">
+                      <div class="flabel" style="margin-bottom:11px">
                         Selectors <span class="opt">— at least one required</span>
-                      </label>
-                      <div class="row2">
-                        <div class="fld" style="margin-bottom:0">
-                          <label class="fl">From CIDR <span class="opt">(optional)</span></label>
+                      </div>
+                      <div class="f2">
+                        <div>
+                          <label class="flabel">From CIDR <span class="opt">(optional)</span></label>
                           <input
                             v-model="form.from_cidr"
                             type="text"
@@ -251,8 +256,8 @@
                             class="inp mono"
                           />
                         </div>
-                        <div class="fld" style="margin-bottom:0">
-                          <label class="fl">To CIDR <span class="opt">(optional)</span></label>
+                        <div>
+                          <label class="flabel">To CIDR <span class="opt">(optional)</span></label>
                           <input
                             v-model="form.to_cidr"
                             type="text"
@@ -260,8 +265,8 @@
                             class="inp mono"
                           />
                         </div>
-                        <div class="fld" style="margin-bottom:0">
-                          <label class="fl">fwmark <span class="opt">(decimal or 0x-hex)</span></label>
+                        <div>
+                          <label class="flabel">fwmark <span class="opt">(decimal or 0x-hex)</span></label>
                           <input
                             v-model="form.fwmark"
                             type="text"
@@ -269,8 +274,8 @@
                             class="inp mono"
                           />
                         </div>
-                        <div class="fld" style="margin-bottom:0">
-                          <label class="fl">fwmask <span class="opt">(optional)</span></label>
+                        <div>
+                          <label class="flabel">fwmask <span class="opt">(optional)</span></label>
                           <input
                             v-model="form.fwmask"
                             type="text"
@@ -282,10 +287,10 @@
                     </div>
 
                     <!-- Priority + action -->
-                    <div class="row2">
-                      <div class="fld">
-                        <label class="fl">
-                          Priority <span style="color:var(--danger-fg)">*</span>
+                    <div class="f2" style="margin-top:18px">
+                      <div>
+                        <label class="flabel">
+                          Priority <span class="req">*</span>
                           <span class="opt">(1–32765, lower = higher precedence)</span>
                         </label>
                         <NumberInput
@@ -295,8 +300,8 @@
                           input-class="font-mono"
                         />
                       </div>
-                      <div class="fld">
-                        <label class="fl">Action <span style="color:var(--danger-fg)">*</span></label>
+                      <div>
+                        <label class="flabel">Action <span class="req">*</span></label>
                         <AppListbox
                           v-model="form.action"
                           :options="actionListboxOptions"
@@ -306,9 +311,9 @@
                     </div>
 
                     <!-- Table ID (lookup only) -->
-                    <div v-if="form.action === 'lookup'" class="fld">
-                      <label class="fl">
-                        Routing Table ID <span style="color:var(--danger-fg)">*</span>
+                    <div v-if="form.action === 'lookup'" style="margin-top:18px">
+                      <label class="flabel">
+                        Routing Table ID <span class="req">*</span>
                         <span class="opt">(0–252)</span>
                       </label>
                       <NumberInput
@@ -320,7 +325,7 @@
                     </div>
 
                     <!-- Enabled -->
-                    <div class="fld" style="margin-bottom:0">
+                    <div style="margin-top:18px">
                       <AppSwitch
                         v-model="form.enabled"
                         size="md"
@@ -330,37 +335,34 @@
                     </div>
 
                     <!-- Error banner -->
-                    <div
+                    <p
                       v-if="formError"
-                      class="note amber"
-                      style="margin-top:14px;margin-bottom:0"
+                      class="fhint fhint-err"
+                      style="margin-top:14px;font-size:13px"
                     >
-                      <span class="ni">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>
-                      </span>
-                      <div class="nb">{{ formError }}</div>
-                    </div>
+                      {{ formError }}
+                    </p>
                   </div>
 
-                  <div
-                    class="btnrow"
-                    style="padding:14px 22px;border-top:1px solid var(--line);background:var(--surface-2);margin-top:0"
-                  >
-                    <button
-                      type="button"
-                      @click="modalOpen = false"
-                      class="btn btn-ghost btn-sm"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      :disabled="submitting"
-                      class="btn btn-primary btn-sm"
-                      :style="submitting ? 'opacity:.5' : ''"
-                    >
-                      {{ submitting ? 'Saving…' : (editingRule ? 'Save Changes' : 'Create Rule') }}
-                    </button>
+                  <!-- ================= FOOTER ================= -->
+                  <div class="dlg-foot dlg-foot--end">
+                    <div class="foot-btns">
+                      <button
+                        type="button"
+                        @click="modalOpen = false"
+                        class="btn btn-ghost"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        :disabled="submitting"
+                        class="btn btn-primary"
+                        :class="submitting ? 'btn-disabled' : ''"
+                      >
+                        {{ submitting ? 'Saving…' : (editingRule ? 'Save Changes' : 'Create Rule') }}
+                      </button>
+                    </div>
                   </div>
                 </form>
               </DialogPanel>
@@ -374,33 +376,59 @@
     <!-- Delete confirm                                               -->
     <!-- ============================================================ -->
     <TransitionRoot as="template" :show="deleteOpen">
-      <Dialog as="div" class="relative z-30" @close="deleteOpen = false">
-        <TransitionChild as="template" enter="ease-out duration-200" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-150" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
+      <Dialog as="div" class="relative z-50" @close="deleteOpen = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
-        <div class="fixed inset-0 z-30 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
-            <TransitionChild as="template" enter="ease-out duration-200" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100" leave="ease-in duration-150" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95">
-              <DialogPanel
-                class="cfg-scope relative w-full max-w-md overflow-hidden rounded-xl shadow-xl transition-all"
-                style="background:var(--card);border:1px solid var(--line)"
-              >
-                <div style="padding:16px 22px;border-bottom:1px solid var(--line)">
-                  <DialogTitle as="h3" style="font-size:16px;font-weight:700;color:var(--fg)">Delete IP rule?</DialogTitle>
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--sm">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi">
+                    <TrashIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> ROUTING · IP RULE <span class="br">]</span></span>
+                    <DialogTitle as="h3">Delete IP rule?</DialogTitle>
+                    <p class="sub">This cannot be undone.</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="deleteOpen = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
-                <div style="padding:18px 22px">
-                  <p style="font-size:13px;color:var(--fg-3);line-height:1.5">
+
+                <div class="dlg-body">
+                  <p class="fhint" style="margin-top:0;font-size:13px;color:var(--fg-2)">
                     Rule <span class="mono" style="font-weight:600;color:var(--fg)">{{ deleteTarget?.rule_name }}</span>
                     (priority <span class="mono" style="color:var(--fg-2)">{{ deleteTarget?.priority }}</span>) will be removed
-                    from the database and the agent's kernel. This cannot be undone.
+                    from the database and the agent's kernel.
                   </p>
                 </div>
-                <div
-                  class="btnrow"
-                  style="padding:14px 22px;border-top:1px solid var(--line);background:var(--surface-2);margin-top:0"
-                >
-                  <button type="button" @click="deleteOpen = false" class="btn btn-ghost btn-sm">Cancel</button>
-                  <button type="button" @click="executeDelete" class="btn btn-sm" style="color:#fff;background:var(--danger-fg);border-color:var(--danger-fg)">Delete</button>
+
+                <!-- ================= FOOTER ================= -->
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" @click="deleteOpen = false" class="btn btn-ghost">Cancel</button>
+                    <button type="button" @click="executeDelete" class="btn btn-danger">Delete</button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -419,6 +447,7 @@ import {
 import {
   PlusIcon, PencilIcon, TrashIcon,
   ArrowPathIcon, CloudArrowUpIcon, ShieldCheckIcon,
+  ArrowsRightLeftIcon, XMarkIcon,
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'

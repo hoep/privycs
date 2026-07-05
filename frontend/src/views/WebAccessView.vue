@@ -211,29 +211,44 @@
     />
 
     <!-- Delete Confirmation -->
-    <TransitionRoot :show="showDeleteConfirm" as="template">
+    <TransitionRoot as="template" :show="showDeleteConfirm">
       <Dialog as="div" class="relative z-50" @close="showDeleteConfirm = false">
         <TransitionChild
+          as="template"
           enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100"
           leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
-        <div class="fixed inset-0 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild
-              enter="ease-out duration-300" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100"
-              leave="ease-in duration-200" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95"
+              as="template"
+              enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl bg-surface border border-border p-6 shadow-2xl transition-all">
-                <DialogTitle class="text-lg font-semibold text-text mb-2">Delete Resource</DialogTitle>
-                <p class="text-sm" style="color:var(--fg-3)">
-                  Are you sure you want to delete <strong>{{ resourceToDelete?.name }}</strong>?
-                  Browser access to this resource will be immediately disabled.
-                </p>
-                <div class="mt-6 flex justify-end gap-3">
-                  <button @click="showDeleteConfirm = false" class="btn btn-sm btn-ghost">Cancel</button>
-                  <button @click="handleDeleteResource" class="btn btn-sm btn-danger">Delete</button>
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi" style="background:rgba(238,66,61,.12);color:var(--danger-fg);border-color:rgba(238,66,61,.35)">
+                    <ExclamationTriangleIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> DELETE RESOURCE <span class="br">]</span></span>
+                    <DialogTitle as="h3">Delete Resource</DialogTitle>
+                    <p class="sub">
+                      Are you sure you want to delete <strong>{{ resourceToDelete?.name }}</strong>?
+                      Browser access to this resource will be immediately disabled.
+                    </p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showDeleteConfirm = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="showDeleteConfirm = false">Cancel</button>
+                    <button type="button" class="btn btn-danger" @click="handleDeleteResource">Delete</button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -262,6 +277,7 @@ import {
   PencilIcon,
   ArrowTopRightOnSquareIcon,
   TrashIcon,
+  XMarkIcon,
 } from '@heroicons/vue/24/outline'
 import {
   getResources, createResource, updateResource, deleteResource, getStats,

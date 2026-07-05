@@ -44,38 +44,60 @@
       </div>
     </div>
 
-    <!-- Delete Confirmation (Headless-UI Dialog, portal-modal styling) -->
-    <TransitionRoot :show="showDeleteConfirm" as="template">
-      <Dialog as="div" class="relative" style="z-index:80" @close="showDeleteConfirm = false">
-        <TransitionChild as="template"
-          enter="ease-out duration-200" enter-from="opacity-0" enter-to="opacity-100"
-          leave="ease-in duration-150" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="pf-mov" />
+    <!-- Delete Confirmation -->
+    <TransitionRoot as="template" :show="showDeleteConfirm">
+      <Dialog as="div" class="relative z-50" @close="showDeleteConfirm = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
-        <div class="pf-mod">
-          <TransitionChild as="template"
-            enter="ease-out duration-200" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100"
-            leave="ease-in duration-150" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95">
-            <DialogPanel class="pf-mbox">
-              <div class="pf-mbox-h">
-                <span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg></span>
-                <DialogTitle as="b">Remove Device</DialogTitle>
-              </div>
-              <div class="pf-mbox-b">
-                <p>
-                  Are you sure you want to remove
-                  <span class="nm">{{ deleteTarget?.name || 'this device' }}</span>?
-                  This will disconnect the device from the VPN.
-                </p>
-                <div class="pf-mbox-f">
-                  <button class="pf-mbtn pf-mbtn-ghost" @click="showDeleteConfirm = false">Cancel</button>
-                  <button class="pf-mbtn pf-mbtn-danger" :disabled="deleting" @click="deleteDevice">
-                    {{ deleting ? 'Removing…' : 'Remove' }}
+
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi"><TrashIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> CONFIRM REMOVE <span class="br">]</span></span>
+                    <DialogTitle as="h3">Remove Device</DialogTitle>
+                    <p class="sub">
+                      Are you sure you want to remove
+                      <b>{{ deleteTarget?.name || 'this device' }}</b>?
+                      This will disconnect the device from the VPN.
+                    </p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showDeleteConfirm = false">
+                    <XMarkIcon aria-hidden="true" />
                   </button>
                 </div>
-              </div>
-            </DialogPanel>
-          </TransitionChild>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="showDeleteConfirm = false">Cancel</button>
+                    <button type="button" class="btn btn-danger" :disabled="deleting" @click="deleteDevice">
+                      {{ deleting ? 'Removing…' : 'Remove' }}
+                    </button>
+                  </div>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
         </div>
       </Dialog>
     </TransitionRoot>
@@ -85,6 +107,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
+import { TrashIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import PortalShell from '@/components/layout/PortalShell.vue'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'

@@ -226,191 +226,250 @@
     </div>
 
     <!-- Policy Add/Edit Modal -->
-    <div v-if="showPolicyModal" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex min-h-screen items-center justify-center p-4">
-        <div class="fixed inset-0 bg-overlay" @click="showPolicyModal = false"></div>
-        <div class="relative inline-block transform text-left align-bottom transition-all w-full max-w-lg rounded-2xl bg-surface border border-border shadow-2xl">
-          <div class="px-6 py-4 border-b border-border">
-            <div class="flex items-start justify-between">
-              <div>
-                <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ POSTURE POLICY ]</div>
-                <h3 class="text-lg font-semibold text-text">{{ editingPolicy ? 'Edit Policy' : 'Add Policy' }}</h3>
-                <p class="mt-1 text-sm" style="color:var(--fg-3)">Define device compliance checks and enforcement</p>
-              </div>
-              <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="showPolicyModal = false">
-                <XMarkIcon class="h-6 w-6" />
-              </button>
-            </div>
-          </div>
+    <TransitionRoot as="template" :show="showPolicyModal">
+      <Dialog as="div" class="relative z-50" @close="showPolicyModal = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
 
-          <div class="px-6 py-6">
-            <div class="lf">
-              <label>Name</label>
-              <input v-model="policyForm.name" type="text" placeholder="e.g. Firewall Required" class="linp" />
-            </div>
-            <div class="lf">
-              <label>Description</label>
-              <input v-model="policyForm.description" type="text" placeholder="Describe what this policy enforces" class="linp" />
-            </div>
-
-            <!-- Action Dropdown (Users Menu pattern) -->
-            <div class="lf">
-              <label>Action</label>
-              <Menu as="div" class="relative">
-                <MenuButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
-                  <component :is="actionOptions.find(a => a.value === policyForm.action)?.icon" class="h-5 w-5 flex-shrink-0" style="color:var(--teal)" />
-                  <span class="ml-3 block truncate">{{ actionOptions.find(a => a.value === policyForm.action)?.label || 'Select Action' }}</span>
-                  <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                    <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
-                  </span>
-                </MenuButton>
-                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute z-[9999] mt-1 w-full overflow-auto dx-menu">
-                    <MenuItem v-for="opt in actionOptions" :key="opt.value" v-slot="{ active }">
-                      <button @click="policyForm.action = opt.value" :class="[{ active }, policyForm.action === opt.value ? 'font-semibold' : '']">
-                        <component :is="opt.icon" />
-                        {{ opt.label }}
-                      </button>
-                    </MenuItem>
-                  </MenuItems>
-                </transition>
-              </Menu>
-            </div>
-
-            <!-- Priority (stepper with chevrons) -->
-            <div class="lf">
-              <label>Priority</label>
-              <p style="font-size:11.5px;color:var(--fg-4);margin:-2px 0 8px">Higher priority policies are evaluated first. Highest-severity action wins.</p>
-              <div class="flex items-center">
-                <div class="stepper">
-                  <button @click="policyForm.priority = Math.max(0, policyForm.priority - 1)" type="button"><ChevronDownIcon /></button>
-                  <span class="stepval">{{ policyForm.priority }}</span>
-                  <button @click="policyForm.priority = Math.min(100, policyForm.priority + 1)" type="button"><ChevronUpIcon /></button>
-                </div>
-                <!-- Quick presets -->
-                <div class="flex items-center ml-3" style="gap:5px">
-                  <button v-for="p in [0, 5, 10, 50, 100]" :key="p" @click="policyForm.priority = p" type="button"
-                    class="preset" :class="{ on: policyForm.priority === p }">
-                    {{ p }}
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--md">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi"><ShieldExclamationIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> POSTURE POLICY <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ editingPolicy ? 'Edit Policy' : 'Add Policy' }}</DialogTitle>
+                    <p class="sub">Define device compliance checks and enforcement</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showPolicyModal = false">
+                    <XMarkIcon aria-hidden="true" />
                   </button>
                 </div>
-              </div>
-            </div>
 
-            <!-- Rules -->
-            <div class="lf" style="margin-bottom:0">
-              <div class="flex items-center justify-between" style="margin-bottom:9px">
-                <label style="margin-bottom:0">Rules</label>
-                <button @click="addRule" class="addrule">+ Add Rule</button>
-              </div>
-              <div v-for="(rule, idx) in policyForm.rules" :key="idx" class="flex items-start space-x-2 mb-3">
-                <!-- Check Type Dropdown (Users Menu pattern) -->
-                <Menu as="div" class="relative inline-block flex-1">
-                  <MenuButton class="linp cursor-pointer text-left flex items-center" style="font-size:12.5px;padding:9px 11px;padding-right:30px;position:relative">
-                    <span class="block truncate">{{ checkTypeLabel(rule.check_type) }}</span>
-                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                      <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
-                    </span>
-                  </MenuButton>
-                  <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute left-0 z-[9999] mt-1 w-64 overflow-auto dx-menu max-h-60">
-                      <MenuItem v-for="ct in checkTypeOptions" :key="ct.value" v-slot="{ active }">
-                        <button @click="rule.check_type = ct.value" :class="[{ active }]">
-                          <component :is="ct.icon" />
-                          {{ ct.label }}
+                <div class="dlg-body">
+                  <div style="margin-bottom:18px">
+                    <label class="flabel">Name</label>
+                    <input v-model="policyForm.name" type="text" placeholder="e.g. Firewall Required" class="inp" />
+                  </div>
+                  <div style="margin-bottom:18px">
+                    <label class="flabel">Description</label>
+                    <input v-model="policyForm.description" type="text" placeholder="Describe what this policy enforces" class="inp" />
+                  </div>
+
+                  <!-- Action Dropdown (Headless Menu, dlg-kit select styling) -->
+                  <div style="margin-bottom:18px">
+                    <label class="flabel">Action</label>
+                    <Menu as="div" class="relative">
+                      <MenuButton class="sel selbtn">
+                        <span class="truncate" style="display:flex;align-items:center;gap:10px">
+                          <component :is="actionOptions.find(a => a.value === policyForm.action)?.icon" class="h-4 w-4 flex-shrink-0" style="color:var(--teal)" aria-hidden="true" />
+                          {{ actionOptions.find(a => a.value === policyForm.action)?.label || 'Select Action' }}
+                        </span>
+                        <ChevronDownIcon class="selchev" aria-hidden="true" />
+                      </MenuButton>
+                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                        <MenuItems class="seldrop">
+                          <MenuItem v-for="opt in actionOptions" :key="opt.value" v-slot="{ active }">
+                            <button type="button" @click="policyForm.action = opt.value" :class="['selopt', active ? 'selopt-active' : '', policyForm.action === opt.value ? 'selopt-sel' : '']">
+                              <span class="truncate" style="display:flex;align-items:center;gap:10px">
+                                <component :is="opt.icon" class="h-4 w-4" aria-hidden="true" />
+                                {{ opt.label }}
+                              </span>
+                              <CheckIcon v-if="policyForm.action === opt.value" class="selopt-check" aria-hidden="true" />
+                            </button>
+                          </MenuItem>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
+                  </div>
+
+                  <!-- Priority (stepper with chevrons) -->
+                  <div style="margin-bottom:18px">
+                    <label class="flabel">Priority</label>
+                    <p style="font-size:11.5px;color:var(--fg-4);margin:-2px 0 8px">Higher priority policies are evaluated first. Highest-severity action wins.</p>
+                    <div class="flex items-center">
+                      <div class="stepper">
+                        <button @click="policyForm.priority = Math.max(0, policyForm.priority - 1)" type="button"><ChevronDownIcon /></button>
+                        <span class="stepval">{{ policyForm.priority }}</span>
+                        <button @click="policyForm.priority = Math.min(100, policyForm.priority + 1)" type="button"><ChevronUpIcon /></button>
+                      </div>
+                      <!-- Quick presets -->
+                      <div class="flex items-center ml-3" style="gap:5px">
+                        <button v-for="p in [0, 5, 10, 50, 100]" :key="p" @click="policyForm.priority = p" type="button"
+                          class="preset" :class="{ on: policyForm.priority === p }">
+                          {{ p }}
                         </button>
-                      </MenuItem>
-                    </MenuItems>
-                  </transition>
-                </Menu>
+                      </div>
+                    </div>
+                  </div>
 
-                <!-- Operator Dropdown (Users Menu pattern) -->
-                <Menu as="div" class="relative inline-block w-28">
-                  <MenuButton class="linp cursor-pointer text-left flex items-center" style="font-size:12.5px;padding:9px 11px;padding-right:28px;position:relative">
-                    <span class="block truncate">{{ operatorLabel(rule.operator) }}</span>
-                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                      <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
-                    </span>
-                  </MenuButton>
-                  <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute right-0 z-[9999] mt-1 w-44 overflow-auto dx-menu">
-                      <MenuItem v-for="op in operatorOptions" :key="op.value" v-slot="{ active }">
-                        <button @click="rule.operator = op.value" :class="[{ active }]">
-                          <span class="opsym">{{ op.symbol }}</span>
-                          {{ op.label }}
-                        </button>
-                      </MenuItem>
-                    </MenuItems>
-                  </transition>
-                </Menu>
+                  <!-- Rules -->
+                  <div style="margin-bottom:0">
+                    <div class="flex items-center justify-between" style="margin-bottom:9px">
+                      <label class="flabel" style="margin-bottom:0">Rules</label>
+                      <button @click="addRule" type="button" class="addrule">+ Add Rule</button>
+                    </div>
+                    <div v-for="(rule, idx) in policyForm.rules" :key="idx" class="flex items-start space-x-2 mb-3">
+                      <!-- Check Type Dropdown -->
+                      <Menu as="div" class="relative flex-1">
+                        <MenuButton class="sel selbtn" style="font-size:12.5px;padding:9px 11px">
+                          <span class="truncate">{{ checkTypeLabel(rule.check_type) }}</span>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                          <MenuItems class="seldrop" style="width:16rem;max-height:15rem">
+                            <MenuItem v-for="ct in checkTypeOptions" :key="ct.value" v-slot="{ active }">
+                              <button type="button" @click="rule.check_type = ct.value" :class="['selopt', active ? 'selopt-active' : '', rule.check_type === ct.value ? 'selopt-sel' : '']">
+                                <span class="truncate" style="display:flex;align-items:center;gap:10px">
+                                  <component :is="ct.icon" class="h-4 w-4" aria-hidden="true" />
+                                  {{ ct.label }}
+                                </span>
+                                <CheckIcon v-if="rule.check_type === ct.value" class="selopt-check" aria-hidden="true" />
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
 
-                <input v-model="rule.expected_value" type="text" placeholder="Value" class="linp flex-1" style="font-size:12.5px;padding:9px 11px" />
-                <AppTooltip text="Remove rule">
-                  <button @click="policyForm.rules.splice(idx, 1)" class="rule-del"><TrashIcon /></button>
-                </AppTooltip>
-              </div>
-              <div v-if="policyForm.rules.length === 0" style="font-size:12px;color:var(--fg-4);font-style:italic;padding:6px 0">
-                No rules yet. Add rules to define compliance checks.
-              </div>
-            </div>
-          </div>
+                      <!-- Operator Dropdown -->
+                      <Menu as="div" class="relative w-28">
+                        <MenuButton class="sel selbtn" style="font-size:12.5px;padding:9px 11px">
+                          <span class="truncate">{{ operatorLabel(rule.operator) }}</span>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                          <MenuItems class="seldrop" style="width:11rem">
+                            <MenuItem v-for="op in operatorOptions" :key="op.value" v-slot="{ active }">
+                              <button type="button" @click="rule.operator = op.value" :class="['selopt', active ? 'selopt-active' : '', rule.operator === op.value ? 'selopt-sel' : '']">
+                                <span class="truncate" style="display:flex;align-items:center;gap:8px">
+                                  <span class="opsym">{{ op.symbol }}</span>
+                                  {{ op.label }}
+                                </span>
+                                <CheckIcon v-if="rule.operator === op.value" class="selopt-check" aria-hidden="true" />
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
 
-          <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-            <button @click="showPolicyModal = false" class="btn btn-ghost btn-sm">Cancel</button>
-            <button @click="savePolicy" class="btn btn-primary btn-sm">{{ editingPolicy ? 'Update' : 'Create' }}</button>
+                      <input v-model="rule.expected_value" type="text" placeholder="Value" class="inp flex-1" style="font-size:12.5px;padding:9px 11px" />
+                      <AppTooltip text="Remove rule">
+                        <button @click="policyForm.rules.splice(idx, 1)" type="button" class="rule-del"><TrashIcon /></button>
+                      </AppTooltip>
+                    </div>
+                    <div v-if="policyForm.rules.length === 0" style="font-size:12px;color:var(--fg-4);font-style:italic;padding:6px 0">
+                      No rules yet. Add rules to define compliance checks.
+                    </div>
+                  </div>
+                </div>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="showPolicyModal = false">Cancel</button>
+                    <button type="button" class="btn btn-primary" @click="savePolicy">{{ editingPolicy ? 'Update' : 'Create' }}</button>
+                  </div>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
           </div>
         </div>
-      </div>
-    </div>
+      </Dialog>
+    </TransitionRoot>
 
     <!-- Report Detail Modal -->
-    <div v-if="showDetailModal && selectedReport" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex min-h-screen items-center justify-center p-4">
-        <div class="fixed inset-0 bg-overlay" @click="showDetailModal = false"></div>
-        <div class="relative inline-block transform text-left align-bottom transition-all w-full max-w-lg rounded-2xl bg-surface border border-border shadow-2xl">
-          <div class="px-6 py-4 border-b border-border">
-            <div class="flex items-start justify-between">
-              <div>
-                <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ POSTURE REPORT ]</div>
-                <h3 class="text-lg font-semibold text-text">{{ selectedReport.hostname }}</h3>
-                <p class="mt-1 text-sm" style="color:var(--fg-3)">Latest device posture check details</p>
-              </div>
-              <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="showDetailModal = false">
-                <XMarkIcon class="h-6 w-6" />
-              </button>
-            </div>
-          </div>
+    <TransitionRoot as="template" :show="showDetailModal && !!selectedReport">
+      <Dialog as="div" class="relative z-50" @close="showDetailModal = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
 
-          <div class="px-6 py-6 max-h-[70vh] overflow-y-auto">
-            <div class="space-y-1">
-              <div v-for="(value, key) in selectedReport.report_data" :key="key" class="detail-row">
-                <span style="font-size:13px;color:var(--fg-3)">{{ formatCheckType(key as string) }}</span>
-                <span class="flex items-center space-x-1.5">
-                  <CheckCircleIcon v-if="isTruthyValue(value)" class="h-4 w-4" style="color:var(--ok-fg)" />
-                  <XCircleIcon v-else class="h-4 w-4" style="color:var(--danger-fg)" />
-                  <span style="font-size:13px;color:var(--fg);font-weight:500">{{ (key as string) === 'uptime' ? formatUptime(value) : formatValue(value) }}</span>
-                </span>
-              </div>
-            </div>
-
-            <!-- Violations -->
-            <div v-if="selectedReport.violations && selectedReport.violations.length > 0" class="mt-5">
-              <h4 style="font-size:12.5px;font-weight:600;color:var(--danger-fg);margin-bottom:10px">Violations</h4>
-              <div v-for="v in selectedReport.violations" :key="v.check_type" class="violation">
-                <div style="font-size:13px;color:var(--danger-fg)">
-                  <strong>{{ formatCheckType(v.check_type) }}</strong>: expected {{ v.operator }} "{{ v.expected_value }}", got "{{ v.actual_value }}"
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel v-if="selectedReport" class="dlg dlg--md">
+                <!-- ================= HEADER ================= -->
+                <div class="dlg-head">
+                  <span class="gi"><EyeIcon aria-hidden="true" /></span>
+                  <div>
+                    <span class="k"><span class="br">[</span> POSTURE REPORT <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ selectedReport.hostname }}</DialogTitle>
+                    <p class="sub">Latest device posture check details</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showDetailModal = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
-                <div style="font-size:11.5px;color:var(--danger-fg);opacity:.8;margin-top:3px">Policy: {{ v.policy_name }} ({{ v.policy_action }})</div>
-              </div>
-            </div>
-          </div>
 
-          <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-            <button @click="showDetailModal = false" class="btn btn-ghost btn-sm">Close</button>
+                <div class="dlg-body">
+                  <div class="space-y-1">
+                    <div v-for="(value, key) in selectedReport.report_data" :key="key" class="detail-row">
+                      <span style="font-size:13px;color:var(--fg-3)">{{ formatCheckType(key as string) }}</span>
+                      <span class="flex items-center space-x-1.5">
+                        <CheckCircleIcon v-if="isTruthyValue(value)" class="h-4 w-4" style="color:var(--ok-fg)" />
+                        <XCircleIcon v-else class="h-4 w-4" style="color:var(--danger-fg)" />
+                        <span style="font-size:13px;color:var(--fg);font-weight:500">{{ (key as string) === 'uptime' ? formatUptime(value) : formatValue(value) }}</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <!-- Violations -->
+                  <div v-if="selectedReport.violations && selectedReport.violations.length > 0" class="mt-5">
+                    <h4 style="font-size:12.5px;font-weight:600;color:var(--danger-fg);margin-bottom:10px">Violations</h4>
+                    <div v-for="v in selectedReport.violations" :key="v.check_type" class="violation">
+                      <div style="font-size:13px;color:var(--danger-fg)">
+                        <strong>{{ formatCheckType(v.check_type) }}</strong>: expected {{ v.operator }} "{{ v.expected_value }}", got "{{ v.actual_value }}"
+                      </div>
+                      <div style="font-size:11.5px;color:var(--danger-fg);opacity:.8;margin-top:3px">Policy: {{ v.policy_name }} ({{ v.policy_action }})</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="showDetailModal = false">Close</button>
+                  </div>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
           </div>
         </div>
-      </div>
-    </div>
+      </Dialog>
+    </TransitionRoot>
 
     <ConfirmationModal
       :is-open="deletePolicyConfirmOpen"
@@ -426,7 +485,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import {
   ShieldExclamationIcon,
@@ -460,7 +519,8 @@ import {
   KeyIcon,
   DocumentMagnifyingGlassIcon,
   ExclamationCircleIcon,
-  XMarkIcon
+  XMarkIcon,
+  CheckIcon
 } from '@heroicons/vue/24/outline'
 import {
   listPolicies, createPolicy, updatePolicy, deletePolicy,
@@ -872,22 +932,6 @@ defineExpose({ refresh: fetchData })
 .btn-danger{background:rgba(238,66,61,.12);color:var(--danger-fg);border:1px solid rgba(238,66,61,.3)}
 .btn-danger:hover{background:rgba(238,66,61,.2)}
 
-/* ===== form fields (mockup .lf / .linp) ===== */
-.lf{margin-bottom:18px}
-.lf>label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
-.linp{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;transition:border-color .2s,box-shadow .2s;outline:none}
-:global(body.light) .linp{background:#fff}
-.linp::placeholder{color:var(--fg-4)}
-.linp:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
-
-/* ===== Headless-UI dropdown panels — console look ===== */
-.dx-menu{min-width:200px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:auto;padding:7px}
-:global(body.light) .dx-menu{background:#fff}
-.dx-menu :deep(button){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s}
-.dx-menu :deep(button:hover),.dx-menu :deep(button.active){background:rgba(0,205,171,.1);color:var(--teal)}
-.dx-menu :deep(svg){width:16px;height:16px;flex:none}
-.dx-menu :deep(.opsym){font-family:var(--mono);font-size:12px;color:var(--fg-4);width:18px;text-align:center}
-
 /* ===== priority stepper ===== */
 .stepper{display:flex;align-items:center;border:1px solid var(--line-2);border-radius:10px;background:var(--surface-2);overflow:hidden}
 :global(body.light) .stepper{background:#fff}
@@ -900,6 +944,9 @@ defineExpose({ refresh: fetchData })
 .preset{font-family:var(--mono);font-size:11.5px;font-weight:600;padding:5px 9px;border-radius:8px;border:1px solid var(--line-2);background:transparent;color:var(--fg-3);cursor:pointer;transition:.15s}
 .preset:hover{border-color:var(--line-teal);color:var(--teal)}
 .preset.on{background:rgba(0,205,171,.12);border-color:var(--line-teal);color:var(--teal)}
+
+/* operator dropdown symbol (used inside the Rules .seldrop options) */
+.opsym{font-family:var(--mono);font-size:12px;color:var(--fg-4);width:18px;text-align:center;display:inline-block}
 
 /* add-rule link + rule delete */
 .addrule{font-family:var(--sans);font-size:12.5px;font-weight:600;color:var(--teal);background:transparent;border:0;cursor:pointer;transition:.15s}

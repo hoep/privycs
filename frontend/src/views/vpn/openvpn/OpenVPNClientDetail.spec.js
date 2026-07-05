@@ -45,6 +45,12 @@ import {
 } from '@/services/openvpnApi'
 import OpenVPNClientDetail from './OpenVPNClientDetail.vue'
 
+// Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+}
+
+
 const routes = [
   { path: '/vpn/openvpn/clients', name: 'clients', component: { template: '<div/>' } },
   { path: '/vpn/openvpn/clients/:id', name: 'detail', component: OpenVPNClientDetail },

@@ -23,6 +23,12 @@ vi.mock('@/config/api', () => ({
 
 import ApiKeysTab from './ApiKeysTab.vue'
 
+// Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+}
+
+
 const stub = (name) => ({ name, template: '<div><slot /></div>' })
 
 function mountTab() {

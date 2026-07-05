@@ -544,42 +544,60 @@
     <!-- ================================================================ -->
     <!-- Create/Edit Routing Rule Modal -->
     <!-- ================================================================ -->
-    <TransitionRoot :show="showRuleModal" as="template">
+    <TransitionRoot as="template" :show="showRuleModal">
       <Dialog as="div" class="relative z-50" @close="showRuleModal = false">
-        <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
           <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
-        <div class="fixed inset-0 z-50 overflow-y-auto">
+
+        <div class="fixed inset-0 z-10 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-            <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl" style="overflow:visible">
-                <div class="px-6 py-4 border-b border-border">
-                  <div class="flex items-start justify-between">
-                    <div>
-                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ DOMAIN ROUTING ]</div>
-                      <DialogTitle class="text-lg font-semibold text-text">{{ editingGroupId ? 'Edit Routing Rule' : 'Add Routing Rule' }}</DialogTitle>
-                      <p class="mt-1 text-sm" style="color:var(--fg-3)">{{ editingGroupId ? 'Update the routing rule configuration.' : 'Route domain traffic through a VPN exit or the default gateway.' }}</p>
-                    </div>
-                    <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @click="showRuleModal = false">
-                      <XMarkIcon class="h-6 w-6" />
-                    </button>
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ArrowsRightLeftIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> DOMAIN ROUTING <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ editingGroupId ? 'Edit Routing Rule' : 'Add Routing Rule' }}</DialogTitle>
+                    <p class="sub">{{ editingGroupId ? 'Update the routing rule configuration.' : 'Route domain traffic through a VPN exit or the default gateway.' }}</p>
                   </div>
+                  <button type="button" class="x" aria-label="Close" @click="showRuleModal = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
 
-                <div class="px-6 py-6">
+                <div class="dlg-body">
                     <!-- Agent Selector (create only) -->
-                    <div v-if="!editingGroupId" class="lf">
-                      <label>Agent</label>
+                    <div v-if="!editingGroupId" style="margin-bottom:18px">
+                      <label class="flabel">Agent</label>
                       <Menu as="div" class="relative">
-                        <MenuButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
-                          <span :class="ruleForm.agentId ? '' : 'text-text-secondary'">{{ ruleForm.agentId || 'Select agent...' }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3"><ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" /></span>
+                        <MenuButton class="sel selbtn">
+                          <span class="truncate">{{ ruleForm.agentId || 'Select agent...' }}</span>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                          <MenuItems class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-left dx-menu">
+                          <MenuItems class="seldrop">
                             <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
-                              <button @click="ruleForm.agentId = agent.id" :class="[{ active }, ruleForm.agentId === agent.id ? 'font-semibold' : '']">
-                                {{ agent.id }}
+                              <button type="button" @click="ruleForm.agentId = agent.id" :class="['selopt', active ? 'selopt-active' : '', ruleForm.agentId === agent.id ? 'selopt-sel' : '']">
+                                <span class="truncate">{{ agent.id }}</span>
                               </button>
                             </MenuItem>
                           </MenuItems>
@@ -588,24 +606,27 @@
                     </div>
 
                     <!-- Template Selector (create only) -->
-                    <div v-if="!editingGroupId" class="lf">
-                      <label>Service Template</label>
+                    <div v-if="!editingGroupId" style="margin-bottom:18px">
+                      <label class="flabel">Service Template</label>
                       <Menu as="div" class="relative">
-                        <MenuButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
-                          <span>{{ ruleForm.templateId ? (templates.find(t => t.id === ruleForm.templateId)?.display_name || 'Select...') : 'None (custom)' }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3"><ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" /></span>
+                        <MenuButton class="sel selbtn">
+                          <span class="truncate">{{ ruleForm.templateId ? (templates.find(t => t.id === ruleForm.templateId)?.display_name || 'Select...') : 'None (custom)' }}</span>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                          <MenuItems class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-left dx-menu">
+                          <MenuItems class="seldrop">
                             <MenuItem v-slot="{ active }">
-                              <button @click="ruleForm.templateId = 0; onTemplateSelect()" :class="[{ active }, ruleForm.templateId === 0 ? 'font-semibold' : '']">
-                                None (custom)
+                              <button type="button" @click="ruleForm.templateId = 0; onTemplateSelect()" :class="['selopt', active ? 'selopt-active' : '', ruleForm.templateId === 0 ? 'selopt-sel' : '']">
+                                <span class="truncate">None (custom)</span>
                               </button>
                             </MenuItem>
                             <MenuItem v-for="tmpl in sortedTemplatesForSelect" :key="tmpl.id" v-slot="{ active }" :disabled="usedTemplateIdsForAgent.has(tmpl.id)">
-                              <button @click="ruleForm.templateId = tmpl.id; onTemplateSelect()"
-                                :class="[{ active }, usedTemplateIdsForAgent.has(tmpl.id) ? 'opacity-50 cursor-not-allowed' : '', ruleForm.templateId === tmpl.id ? 'font-semibold' : '']">
-                                {{ tmpl.display_name }} ({{ (tmpl.domains || []).length }} domains){{ usedTemplateIdsForAgent.has(tmpl.id) ? ' (already assigned)' : '' }}
+                              <button
+                                type="button"
+                                @click="ruleForm.templateId = tmpl.id; onTemplateSelect()"
+                                :class="['selopt', active ? 'selopt-active' : '', usedTemplateIdsForAgent.has(tmpl.id) ? 'opacity-50 cursor-not-allowed' : '', ruleForm.templateId === tmpl.id ? 'selopt-sel' : '']"
+                              >
+                                <span class="truncate">{{ tmpl.display_name }} ({{ (tmpl.domains || []).length }} domains){{ usedTemplateIdsForAgent.has(tmpl.id) ? ' (already assigned)' : '' }}</span>
                               </button>
                             </MenuItem>
                           </MenuItems>
@@ -613,19 +634,19 @@
                       </Menu>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-4">
-                      <div class="lf">
-                        <label>Name</label>
-                        <input v-model="ruleForm.groupName" type="text" placeholder="e.g., Netflix US" class="linp" />
+                    <div class="f2" style="margin-bottom:18px">
+                      <div>
+                        <label class="flabel">Name</label>
+                        <input v-model="ruleForm.groupName" type="text" placeholder="e.g., Netflix US" class="inp" />
                       </div>
-                      <div class="lf">
-                        <label>Description</label>
-                        <input v-model="ruleForm.description" type="text" placeholder="Optional description" class="linp" />
+                      <div>
+                        <label class="flabel">Description</label>
+                        <input v-model="ruleForm.description" type="text" placeholder="Optional description" class="inp" />
                       </div>
                     </div>
 
                     <!-- Route Target -->
-                    <div class="lf">
+                    <div style="margin-bottom:18px">
                       <AppRadioGroup
                         v-model="ruleForm.exitProtocol"
                         label="Route Through"
@@ -638,15 +659,18 @@
                       <!-- VPN Exit Selector (shown when VPN selected) -->
                       <div v-if="ruleForm.exitProtocol === 'vpn'" class="mt-2 ml-8">
                         <Menu as="div" class="relative">
-                          <MenuButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
+                          <MenuButton class="sel selbtn">
                             <span class="truncate">{{ ruleForm.exitSelection ? formatExitLabel(availableExits.find(e => `${e.protocol}:${e.exit_id}` === ruleForm.exitSelection) || {}) || ruleForm.exitSelection : 'Select VPN exit...' }}</span>
-                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3"><ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" /></span>
+                            <ChevronDownIcon class="selchev" aria-hidden="true" />
                           </MenuButton>
                           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                            <MenuItems class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-left dx-menu">
+                            <MenuItems class="seldrop">
                               <MenuItem v-for="exit in sortedAvailableExits" :key="`${exit.protocol}-${exit.exit_id}`" v-slot="{ active }">
-                                <button @click="ruleForm.exitSelection = `${exit.protocol}:${exit.exit_id}`"
-                                  :class="[{ active }, ruleForm.exitSelection === `${exit.protocol}:${exit.exit_id}` ? 'font-semibold' : '']">
+                                <button
+                                  type="button"
+                                  @click="ruleForm.exitSelection = `${exit.protocol}:${exit.exit_id}`"
+                                  :class="['selopt', active ? 'selopt-active' : '', ruleForm.exitSelection === `${exit.protocol}:${exit.exit_id}` ? 'selopt-sel' : '']"
+                                >
                                   <span :class="['inline-block w-2 h-2 rounded-full flex-shrink-0', exitDotClass(exit)]" :title="exitDotTitle(exit)"></span>
                                   <span class="truncate">{{ formatExitLabel(exit) }}</span>
                                 </button>
@@ -658,8 +682,8 @@
                     </div>
 
                     <!-- Domains Preview (when template selected) -->
-                    <div v-if="ruleForm.templateId > 0 && selectedTemplateDomains.length > 0 && !editingGroupId" class="lf">
-                      <label>Domains from template</label>
+                    <div v-if="ruleForm.templateId > 0 && selectedTemplateDomains.length > 0 && !editingGroupId" style="margin-bottom:18px">
+                      <label class="flabel">Domains from template</label>
                       <div class="rounded-md p-3 max-h-32 overflow-y-auto" style="background:var(--surface-2)">
                         <div class="flex flex-wrap gap-1.5">
                           <span v-for="d in selectedTemplateDomains" :key="d" class="inline-flex items-center rounded-full bg-background px-2 py-0.5 text-xs font-mono text-text ring-1 ring-inset ring-border">
@@ -670,9 +694,9 @@
                     </div>
 
                     <!-- Resolution Methods -->
-                    <div class="lf" style="margin-bottom:0">
-                      <label>Resolution Methods</label>
-                      <p class="text-xs mb-3" style="color:var(--fg-4)">Configure which IP discovery mechanisms are active for this group.</p>
+                    <div>
+                      <label class="flabel">Resolution Methods</label>
+                      <p class="fhint" style="margin-top:0;margin-bottom:12px">Configure which IP discovery mechanisms are active for this group.</p>
                       <div class="space-y-3">
                         <label class="flex items-center justify-between p-3 rounded-lg border border-border cursor-pointer transition-colors" style="background:var(--surface-2)">
                           <div class="flex-1 mr-3">
@@ -717,11 +741,13 @@
                     </div>
                 </div>
 
-                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-                  <button type="button" @click="showRuleModal = false" class="btn btn-sm btn-ghost">Cancel</button>
-                  <button type="button" @click="saveRule()" :disabled="!canSaveRule || savingRule" class="btn btn-sm btn-primary">
-                    {{ savingRule ? 'Saving...' : (editingGroupId ? 'Update' : 'Create') }}
-                  </button>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" @click="showRuleModal = false" class="btn btn-ghost">Cancel</button>
+                    <button type="button" @click="saveRule()" :disabled="!canSaveRule || savingRule" class="btn btn-primary">
+                      {{ savingRule ? 'Saving...' : (editingGroupId ? 'Update' : 'Create') }}
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -733,86 +759,106 @@
     <!-- ================================================================ -->
     <!-- Create/Edit Template Modal -->
     <!-- ================================================================ -->
-    <TransitionRoot :show="showTemplateModal" as="template">
+    <TransitionRoot as="template" :show="showTemplateModal">
       <Dialog as="div" class="relative z-50" @close="showTemplateModal = false">
-        <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
           <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
-        <div class="fixed inset-0 z-50 overflow-y-auto">
+
+        <div class="fixed inset-0 z-10 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-            <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl" style="overflow:visible">
-                <div class="px-6 py-4 border-b border-border">
-                  <div class="flex items-start justify-between">
-                    <div>
-                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ DOMAIN ROUTING ]</div>
-                      <DialogTitle class="text-lg font-semibold text-text">{{ editingTemplateId ? 'Edit Template' : 'Create Service Template' }}</DialogTitle>
-                      <p class="mt-1 text-sm" style="color:var(--fg-3)">Define a domain pattern set for routing rules</p>
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <RectangleGroupIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> DOMAIN ROUTING <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ editingTemplateId ? 'Edit Template' : 'Create Service Template' }}</DialogTitle>
+                    <p class="sub">Define a domain pattern set for routing rules</p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showTemplateModal = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div class="dlg-body">
+                    <div style="margin-bottom:18px">
+                      <label class="flabel">Name</label>
+                      <input v-model="templateForm.name" type="text" placeholder="e.g., HBO Max" class="inp" />
                     </div>
-                    <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @click="showTemplateModal = false">
-                      <XMarkIcon class="h-6 w-6" />
+                    <div style="margin-bottom:18px">
+                      <label class="flabel">Display Name</label>
+                      <input v-model="templateForm.displayName" type="text" placeholder="e.g., HBO Max" class="inp" />
+                    </div>
+                    <div style="margin-bottom:18px">
+                      <label class="flabel">Description</label>
+                      <input v-model="templateForm.description" type="text" placeholder="Optional description" class="inp" />
+                    </div>
+                    <div class="f2">
+                      <div>
+                        <label class="flabel">Icon</label>
+                        <Menu as="div" class="relative">
+                          <MenuButton class="sel selbtn">
+                            <span class="truncate">{{ { globe: 'Globe', film: 'Film', play: 'Play', 'musical-note': 'Music' }[templateForm.icon] || 'Globe' }}</span>
+                            <ChevronDownIcon class="selchev" aria-hidden="true" />
+                          </MenuButton>
+                          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                            <MenuItems class="seldrop">
+                              <MenuItem v-for="opt in [{value:'globe',label:'Globe'},{value:'film',label:'Film'},{value:'play',label:'Play'},{value:'musical-note',label:'Music'}]" :key="opt.value" v-slot="{ active }">
+                                <button type="button" @click="templateForm.icon = opt.value" :class="['selopt', active ? 'selopt-active' : '', templateForm.icon === opt.value ? 'selopt-sel' : '']">
+                                  <span class="truncate">{{ opt.label }}</span>
+                                </button>
+                              </MenuItem>
+                            </MenuItems>
+                          </transition>
+                        </Menu>
+                      </div>
+                      <div>
+                        <label class="flabel">Category</label>
+                        <Menu as="div" class="relative">
+                          <MenuButton class="sel selbtn">
+                            <span class="truncate">{{ { streaming: 'Streaming', social: 'Social', gaming: 'Gaming', custom: 'Custom' }[templateForm.category] || 'Custom' }}</span>
+                            <ChevronDownIcon class="selchev" aria-hidden="true" />
+                          </MenuButton>
+                          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                            <MenuItems class="seldrop">
+                              <MenuItem v-for="opt in [{value:'streaming',label:'Streaming'},{value:'social',label:'Social'},{value:'gaming',label:'Gaming'},{value:'custom',label:'Custom'}]" :key="opt.value" v-slot="{ active }">
+                                <button type="button" @click="templateForm.category = opt.value" :class="['selopt', active ? 'selopt-active' : '', templateForm.category === opt.value ? 'selopt-sel' : '']">
+                                  <span class="truncate">{{ opt.label }}</span>
+                                </button>
+                              </MenuItem>
+                            </MenuItems>
+                          </transition>
+                        </Menu>
+                      </div>
+                    </div>
+                </div>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" @click="showTemplateModal = false" class="btn btn-ghost">Cancel</button>
+                    <button type="button" @click="saveTemplate()" :disabled="!templateForm.name || savingTemplate" class="btn btn-primary">
+                      {{ savingTemplate ? 'Saving...' : (editingTemplateId ? 'Update' : 'Create') }}
                     </button>
                   </div>
-                </div>
-
-                <div class="px-6 py-6">
-                    <div class="lf">
-                      <label>Name</label>
-                      <input v-model="templateForm.name" type="text" placeholder="e.g., HBO Max" class="linp" />
-                    </div>
-                    <div class="lf">
-                      <label>Display Name</label>
-                      <input v-model="templateForm.displayName" type="text" placeholder="e.g., HBO Max" class="linp" />
-                    </div>
-                    <div class="lf">
-                      <label>Description</label>
-                      <input v-model="templateForm.description" type="text" placeholder="Optional description" class="linp" />
-                    </div>
-                    <div class="grid grid-cols-2 gap-4">
-                      <div class="lf" style="margin-bottom:0">
-                        <label>Icon</label>
-                        <Menu as="div" class="relative">
-                          <MenuButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
-                            <span>{{ { globe: 'Globe', film: 'Film', play: 'Play', 'musical-note': 'Music' }[templateForm.icon] || 'Globe' }}</span>
-                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3"><ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" /></span>
-                          </MenuButton>
-                          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                            <MenuItems class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-left dx-menu">
-                              <MenuItem v-for="opt in [{value:'globe',label:'Globe'},{value:'film',label:'Film'},{value:'play',label:'Play'},{value:'musical-note',label:'Music'}]" :key="opt.value" v-slot="{ active }">
-                                <button @click="templateForm.icon = opt.value" :class="[{ active }, templateForm.icon === opt.value ? 'font-semibold' : '']">
-                                  {{ opt.label }}
-                                </button>
-                              </MenuItem>
-                            </MenuItems>
-                          </transition>
-                        </Menu>
-                      </div>
-                      <div class="lf" style="margin-bottom:0">
-                        <label>Category</label>
-                        <Menu as="div" class="relative">
-                          <MenuButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
-                            <span>{{ { streaming: 'Streaming', social: 'Social', gaming: 'Gaming', custom: 'Custom' }[templateForm.category] || 'Custom' }}</span>
-                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3"><ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" /></span>
-                          </MenuButton>
-                          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                            <MenuItems class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-left dx-menu">
-                              <MenuItem v-for="opt in [{value:'streaming',label:'Streaming'},{value:'social',label:'Social'},{value:'gaming',label:'Gaming'},{value:'custom',label:'Custom'}]" :key="opt.value" v-slot="{ active }">
-                                <button @click="templateForm.category = opt.value" :class="[{ active }, templateForm.category === opt.value ? 'font-semibold' : '']">
-                                  {{ opt.label }}
-                                </button>
-                              </MenuItem>
-                            </MenuItems>
-                          </transition>
-                        </Menu>
-                      </div>
-                    </div>
-                </div>
-
-                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-                  <button type="button" @click="showTemplateModal = false" class="btn btn-sm btn-ghost">Cancel</button>
-                  <button type="button" @click="saveTemplate()" :disabled="!templateForm.name || savingTemplate" class="btn btn-sm btn-primary">
-                    {{ savingTemplate ? 'Saving...' : (editingTemplateId ? 'Update' : 'Create') }}
-                  </button>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -824,39 +870,56 @@
     <!-- ================================================================ -->
     <!-- Delete Confirmation Modal -->
     <!-- ================================================================ -->
-    <TransitionRoot :show="showDeleteModal" as="template">
+    <TransitionRoot as="template" :show="showDeleteModal">
       <Dialog as="div" class="relative z-50" @close="showDeleteModal = false">
-        <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
           <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
-        <div class="fixed inset-0 z-50 overflow-y-auto">
+
+        <div class="fixed inset-0 z-10 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-            <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-md sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl">
-                <div class="px-6 py-4 border-b border-border">
-                  <div class="flex items-start justify-between">
-                    <div>
-                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ DOMAIN ROUTING ]</div>
-                      <DialogTitle class="text-lg font-semibold text-text">{{ deleteType === 'group' ? 'Delete Routing Rule' : 'Delete Template' }}</DialogTitle>
-                    </div>
-                    <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @click="showDeleteModal = false">
-                      <XMarkIcon class="h-6 w-6" />
-                    </button>
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ExclamationTriangleIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> DOMAIN ROUTING <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ deleteType === 'group' ? 'Delete Routing Rule' : 'Delete Template' }}</DialogTitle>
                   </div>
+                  <button type="button" class="x" aria-label="Close" @click="showDeleteModal = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
-                <div class="px-6 py-6">
-                  <div class="flex items-start gap-3">
-                    <ExclamationTriangleIcon class="h-6 w-6 flex-shrink-0" style="color:var(--danger-fg)" />
-                    <p class="text-sm" style="color:var(--fg-2)">
-                      {{ deleteType === 'group'
-                        ? `This will remove "${deleteTargetName}" and all its routing rules from the agent.`
-                        : `This will permanently delete the "${deleteTargetName}" template.` }}
-                    </p>
+                <div class="dlg-body">
+                  <p class="fhint" style="font-family:var(--sans);font-size:13.5px;color:var(--fg-2)">
+                    {{ deleteType === 'group'
+                      ? `This will remove "${deleteTargetName}" and all its routing rules from the agent.`
+                      : `This will permanently delete the "${deleteTargetName}" template.` }}
+                  </p>
+                </div>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" @click="showDeleteModal = false" class="btn btn-ghost">Cancel</button>
+                    <button type="button" @click="executeDelete()" class="btn btn-danger">Delete</button>
                   </div>
-                </div>
-                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-                  <button type="button" @click="showDeleteModal = false" class="btn btn-sm btn-ghost">Cancel</button>
-                  <button type="button" @click="executeDelete()" class="btn btn-sm btn-danger">Delete</button>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -867,43 +930,61 @@
     <!-- ================================================================ -->
     <!-- Copy Routing Rule To Agent Modal -->
     <!-- ================================================================ -->
-    <TransitionRoot :show="showCopyModal" as="template">
+    <TransitionRoot as="template" :show="showCopyModal">
       <Dialog as="div" class="relative z-50" @close="showCopyModal = false">
-        <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
           <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
-        <div class="fixed inset-0 z-50 overflow-y-auto">
+
+        <div class="fixed inset-0 z-10 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-            <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl" style="overflow:visible">
-                <div class="px-6 py-4 border-b border-border">
-                  <div class="flex items-start justify-between">
-                    <div>
-                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ DOMAIN ROUTING ]</div>
-                      <DialogTitle class="text-lg font-semibold text-text">{{ copyMode === 'bulk' ? 'Copy Routing Rules to Agent' : 'Copy Routing Rule to Agent' }}</DialogTitle>
-                      <p v-if="copyMode === 'bulk'" class="mt-1 text-sm" style="color:var(--fg-3)">Duplicate the <span class="font-semibold text-text">{{ selectedGroupCount }}</span> selected rule(s) onto another agent and pick the VPN exit valid on that agent.</p>
-                      <p v-else class="mt-1 text-sm" style="color:var(--fg-3)">Duplicate <span class="font-semibold text-text">{{ copyForm.sourceGroupName }}</span> onto another agent and pick the VPN exit valid on that agent.</p>
-                    </div>
-                    <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @click="showCopyModal = false">
-                      <XMarkIcon class="h-6 w-6" />
-                    </button>
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--md">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <DocumentDuplicateIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> DOMAIN ROUTING <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ copyMode === 'bulk' ? 'Copy Routing Rules to Agent' : 'Copy Routing Rule to Agent' }}</DialogTitle>
+                    <p v-if="copyMode === 'bulk'" class="sub">Duplicate the <b>{{ selectedGroupCount }}</b> selected rule(s) onto another agent and pick the VPN exit valid on that agent.</p>
+                    <p v-else class="sub">Duplicate <b>{{ copyForm.sourceGroupName }}</b> onto another agent and pick the VPN exit valid on that agent.</p>
                   </div>
+                  <button type="button" class="x" aria-label="Close" @click="showCopyModal = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
                 </div>
 
-                <div class="px-6 py-6">
+                <div class="dlg-body">
                   <!-- Target Agent Selector -->
-                  <div class="lf">
-                    <label>Target Agent</label>
+                  <div style="margin-bottom:18px">
+                    <label class="flabel">Target Agent</label>
                     <Menu as="div" class="relative">
-                      <MenuButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
-                        <span :class="copyForm.targetAgentId ? '' : 'text-text-secondary'">{{ copyForm.targetAgentId || 'Select agent...' }}</span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3"><ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" /></span>
+                      <MenuButton class="sel selbtn">
+                        <span class="truncate">{{ copyForm.targetAgentId || 'Select agent...' }}</span>
+                        <ChevronDownIcon class="selchev" aria-hidden="true" />
                       </MenuButton>
                       <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                        <MenuItems class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-left dx-menu">
+                        <MenuItems class="seldrop">
                           <MenuItem v-for="agent in copyTargetAgents" :key="agent.id" v-slot="{ active }">
-                            <button @click="copyForm.targetAgentId = agent.id" :class="[{ active }, copyForm.targetAgentId === agent.id ? 'font-semibold' : '']">
-                              {{ agent.id }}
+                            <button type="button" @click="copyForm.targetAgentId = agent.id" :class="['selopt', active ? 'selopt-active' : '', copyForm.targetAgentId === agent.id ? 'selopt-sel' : '']">
+                              <span class="truncate">{{ agent.id }}</span>
                             </button>
                           </MenuItem>
                         </MenuItems>
@@ -911,14 +992,14 @@
                     </Menu>
                     <!-- DNS-capability hint: agents without the deployed DNS
                          stack can't run domain routing, so they're hidden. -->
-                    <p v-if="copyTargetAgentsExcludedForDns > 0" class="mt-1.5 text-xs flex items-start gap-1.5" style="color:var(--fg-3)">
+                    <p v-if="copyTargetAgentsExcludedForDns > 0" class="fhint" style="display:flex;align-items:flex-start;gap:6px">
                       <ExclamationTriangleIcon class="h-4 w-4 flex-shrink-0 mt-px" style="color:var(--warn-fg)" />
                       <span>{{ copyTargetAgentsExcludedForDns }} agent(s) hidden — they lack the DNS stack required for domain routing. Deploy the DNS stack from the site's DNS settings to enable them.</span>
                     </p>
                   </div>
 
                   <!-- Route Target -->
-                  <div class="lf">
+                  <div style="margin-bottom:18px">
                     <AppRadioGroup
                       v-model="copyForm.exitProtocol"
                       label="Route Through (on target agent)"
@@ -931,18 +1012,21 @@
                     <!-- VPN Exit Selector (shown when VPN selected) -->
                     <div v-if="copyForm.exitProtocol === 'vpn'" class="mt-2 ml-8">
                       <Menu as="div" class="relative">
-                        <MenuButton class="linp relative cursor-pointer text-left flex items-center justify-between" :disabled="!copyForm.targetAgentId" style="padding-right:36px">
+                        <MenuButton class="sel selbtn" :disabled="!copyForm.targetAgentId">
                           <span class="truncate">{{ copyForm.exitSelection ? formatExitLabel(copyTargetExits.find(e => `${e.protocol}:${e.exit_id}` === copyForm.exitSelection) || {}) || copyForm.exitSelection : (copyForm.targetAgentId ? 'Select VPN exit...' : 'Select a target agent first') }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3"><ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" /></span>
+                          <ChevronDownIcon class="selchev" aria-hidden="true" />
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                          <MenuItems class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-left dx-menu">
+                          <MenuItems class="seldrop">
                             <MenuItem v-if="sortedCopyTargetExits.length === 0" v-slot="{ active }">
-                              <button disabled :class="[{ active }, 'opacity-50 cursor-not-allowed']">No exits configured on this agent</button>
+                              <button type="button" disabled :class="['selopt', active ? 'selopt-active' : '', 'opacity-50 cursor-not-allowed']">No exits configured on this agent</button>
                             </MenuItem>
                             <MenuItem v-for="exit in sortedCopyTargetExits" :key="`${exit.protocol}-${exit.exit_id}`" v-slot="{ active }">
-                              <button @click="copyForm.exitSelection = `${exit.protocol}:${exit.exit_id}`"
-                                :class="[{ active }, copyForm.exitSelection === `${exit.protocol}:${exit.exit_id}` ? 'font-semibold' : '']">
+                              <button
+                                type="button"
+                                @click="copyForm.exitSelection = `${exit.protocol}:${exit.exit_id}`"
+                                :class="['selopt', active ? 'selopt-active' : '', copyForm.exitSelection === `${exit.protocol}:${exit.exit_id}` ? 'selopt-sel' : '']"
+                              >
                                 <span :class="['inline-block w-2 h-2 rounded-full flex-shrink-0', exitDotClass(exit)]" :title="exitDotTitle(exit)"></span>
                                 <span class="truncate">{{ formatExitLabel(exit) }}</span>
                               </button>
@@ -954,7 +1038,7 @@
                   </div>
 
                   <!-- Keep learned IPs in sync -->
-                  <div class="lf">
+                  <div>
                     <AppCheckbox v-model="copyForm.keepSynced" size="sm" class="items-start cursor-pointer select-none">
                       <span class="block">
                         <span class="text-sm font-medium text-text">Keep learned IPs in sync</span>
@@ -966,11 +1050,13 @@
                   </div>
                 </div>
 
-                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-                  <button type="button" @click="showCopyModal = false" class="btn btn-sm btn-ghost">Cancel</button>
-                  <button type="button" @click="executeCopy()" :disabled="!canCopy || copying" class="btn btn-sm btn-primary">
-                    {{ copying ? 'Copying...' : 'Copy' }}
-                  </button>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" @click="showCopyModal = false" class="btn btn-ghost">Cancel</button>
+                    <button type="button" @click="executeCopy()" :disabled="!canCopy || copying" class="btn btn-primary">
+                      {{ copying ? 'Copying...' : 'Copy' }}
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -981,42 +1067,63 @@
     <!-- ================================================================ -->
     <!-- Test Results Modal -->
     <!-- ================================================================ -->
-    <TransitionRoot :show="showTestModal" as="template">
+    <TransitionRoot as="template" :show="showTestModal">
       <Dialog as="div" class="relative z-50" @close="showTestModal = false">
-        <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
           <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
-        <div class="fixed inset-0 z-50 overflow-y-auto">
-          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-            <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-lg sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl overflow-hidden">
-                <div class="p-6">
-                  <!-- Header -->
-                  <div class="flex items-center justify-between mb-5">
-                    <div class="flex items-center space-x-3">
-                      <div :class="[
-                        'w-10 h-10 rounded-full flex items-center justify-center',
-                        !testRunning && testCompletedCount > 0
-                          ? (testAllPassed ? 'bg-success-100 dark:bg-success-900/30' : 'bg-error-100 dark:bg-error-900/30')
-                          : 'bg-primary-100 dark:bg-primary-900/30'
-                      ]">
-                        <CheckCircleIcon v-if="!testRunning && testAllPassed && testCompletedCount > 0" class="w-6 h-6 text-success-600" />
-                        <XCircleIcon v-else-if="!testRunning && !testAllPassed && testCompletedCount > 0" class="w-6 h-6 text-error-600" />
-                        <BeakerIcon v-else class="w-6 h-6 text-primary-600" />
-                      </div>
-                      <div>
-                        <DialogTitle class="text-lg font-semibold text-text">{{ testGroupName }}</DialogTitle>
-                        <p class="text-xs text-text-secondary">
-                          <template v-if="testRunning && testChecks.length > 0">{{ testCompletedCount }}/{{ testChecks.length }} checks</template>
-                          <template v-else-if="testRunning">Initializing...</template>
-                          <template v-else-if="testCompletedCount > 0">
-                            {{ testAllPassed ? (testHasWarnings ? 'All checks passed (with warnings)' : 'All checks passed') : 'Some checks failed' }}
-                          </template>
-                        </p>
-                      </div>
-                    </div>
-                  </div>
 
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--sm">
+                <div class="dlg-head">
+                  <!-- Dynamic status icon (running/pass/fail) — kept as a
+                       colored circle rather than the static teal .gi chip so
+                       the test outcome stays visible at a glance. -->
+                  <div :class="[
+                    'w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0',
+                    !testRunning && testCompletedCount > 0
+                      ? (testAllPassed ? 'bg-success-100 dark:bg-success-900/30' : 'bg-error-100 dark:bg-error-900/30')
+                      : 'bg-primary-100 dark:bg-primary-900/30'
+                  ]">
+                    <CheckCircleIcon v-if="!testRunning && testAllPassed && testCompletedCount > 0" class="w-6 h-6 text-success-600" aria-hidden="true" />
+                    <XCircleIcon v-else-if="!testRunning && !testAllPassed && testCompletedCount > 0" class="w-6 h-6 text-error-600" aria-hidden="true" />
+                    <BeakerIcon v-else class="w-6 h-6 text-primary-600" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <span class="k"><span class="br">[</span> DOMAIN ROUTING <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ testGroupName }}</DialogTitle>
+                    <p class="sub">
+                      <template v-if="testRunning && testChecks.length > 0">{{ testCompletedCount }}/{{ testChecks.length }} checks</template>
+                      <template v-else-if="testRunning">Initializing...</template>
+                      <template v-else-if="testCompletedCount > 0">
+                        {{ testAllPassed ? (testHasWarnings ? 'All checks passed (with warnings)' : 'All checks passed') : 'Some checks failed' }}
+                      </template>
+                    </p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showTestModal = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div class="dlg-body">
                   <!-- Progress bar -->
                   <div v-if="testRunning && testChecks.length > 0" class="mb-4">
                     <div class="h-1 w-full bg-surface-tertiary rounded-full overflow-hidden">
@@ -1070,8 +1177,10 @@
                     </div>
                   </div>
                 </div>
-                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
-                  <button type="button" @click="showTestModal = false" class="btn btn-sm btn-primary">Close</button>
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" @click="showTestModal = false" class="btn btn-primary">Close</button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>

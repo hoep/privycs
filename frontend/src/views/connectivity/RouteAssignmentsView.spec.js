@@ -22,6 +22,12 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import RouteAssignmentsView from './RouteAssignmentsView.vue'
 
+// Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+}
+
+
 const listRouteAssignments = vi.fn()
 const createRouteAssignment = vi.fn()
 const updateRouteAssignment = vi.fn()

@@ -665,288 +665,309 @@
     </div>
 
     <!-- OAuth Provider Modal -->
-    <div v-if="showProviderModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-      <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-        <!-- Background overlay -->
-        <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" aria-hidden="true" @click="showProviderModal = false"></div>
+    <TransitionRoot as="template" :show="showProviderModal">
+      <Dialog as="div" class="relative z-50" @close="showProviderModal = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
 
-        <!-- Center modal -->
-        <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-
-        <!-- Modal panel -->
-        <div class="set-scope inline-block align-bottom px-4 pt-5 pb-4 text-left shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-2xl sm:w-full sm:p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
-          <div>
-            <div class="kick" style="margin-bottom:10px">[ {{ editingProvider ? 'EDIT OAUTH PROVIDER' : 'ADD OAUTH PROVIDER' }} ]</div>
-            <div class="mx-auto flex items-center justify-center h-11 w-11 rounded-xl" style="background:rgba(0,205,171,.1)">
-              <ShieldCheckIcon class="h-6 w-6" style="color:var(--teal)" aria-hidden="true" />
-            </div>
-            <div class="mt-3 text-center sm:mt-5">
-              <h3 id="modal-title" style="font-size:16px;font-weight:700;color:var(--fg);line-height:1.4">
-                {{ editingProvider ? 'Edit OAuth Provider' : 'Add OAuth Provider' }}
-              </h3>
-              <p class="txt text-text-secondary" style="margin-top:6px">
-                Configure OAuth authentication provider for user login.
-              </p>
-            </div>
-          </div>
-
-          <!-- Form -->
-          <form @submit.prevent="saveProvider" class="mt-6 space-y-6">
-
-            <!-- Provider Type -->
-            <div>
-              <label class="fl">Provider Type</label>
-              <AppListbox
-                :model-value="providerForm.provider_type"
-                @update:model-value="selectProviderType"
-                :options="providerTypeOptions"
-                placeholder="Select Provider Type"
-              />
-            </div>
-
-            <!-- Provider Name -->
-            <div>
-              <label class="fl">Provider Name <span style="color:var(--danger-fg)">*</span></label>
-              <input
-                type="text"
-                id="name"
-                v-model="providerForm.name"
-                required
-                class="inp"
-                placeholder="e.g., Google, GitHub, Company SSO"
-              />
-            </div>
-
-            <!-- Client ID & Secret -->
-            <div class="sgrid2">
-              <div>
-                <label class="fl">Client ID <span style="color:var(--danger-fg)">*</span></label>
-                <input
-                  type="text"
-                  id="client_id"
-                  v-model="providerForm.client_id"
-                  required
-                  class="inp mono"
-                  placeholder="OAuth client ID"
-                />
-              </div>
-              <div>
-                <label class="fl">
-                  Client Secret <span v-if="!editingProvider" style="color:var(--danger-fg)">*</span>
-                  <span v-if="editingProvider" class="opt">(leave empty to keep current secret)</span>
-                </label>
-                <input
-                  type="password"
-                  id="client_secret"
-                  v-model="providerForm.client_secret"
-                  :required="!editingProvider"
-                  class="inp mono"
-                  :placeholder="editingProvider ? 'Leave empty to keep current secret' : 'OAuth client secret'"
-                />
-              </div>
-            </div>
-
-            <!-- Redirect URI Configuration -->
-            <div style="border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--surface-2)">
-              <div class="kick" style="margin-bottom:8px">[ OAUTH CONFIGURATION INSTRUCTIONS ]</div>
-              <p class="txt text-text-secondary" style="margin-bottom:10px">
-                Configure this redirect URI in your OAuth provider settings:
-              </p>
-              <div style="background:var(--card);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px">
-                <code class="mono" style="font-size:12px;color:var(--fg);word-break:break-all">
-                  {{ window.location.origin }}/api/v1/oauth/callback/{{ providerForm.id || '{provider_id}' }}
-                </code>
-              </div>
-              <p v-if="!editingProvider && providerForm.id" class="fh">
-                Use this callback URL when configuring your OAuth provider. The ID will be assigned upon saving.
-              </p>
-            </div>
-
-            <!-- URLs -->
-            <div class="space-y-4">
-              <div>
-                <label class="fl">Authorization URL <span style="color:var(--danger-fg)">*</span></label>
-                <input
-                  type="url"
-                  id="auth_url"
-                  v-model="providerForm.auth_url"
-                  required
-                  class="inp mono"
-                  placeholder="https://provider.com/oauth/authorize"
-                />
-              </div>
-              <div>
-                <label class="fl">Token URL <span style="color:var(--danger-fg)">*</span></label>
-                <input
-                  type="url"
-                  id="token_url"
-                  v-model="providerForm.token_url"
-                  required
-                  class="inp mono"
-                  placeholder="https://provider.com/oauth/token"
-                />
-              </div>
-              <div>
-                <label class="fl">User Info URL <span style="color:var(--danger-fg)">*</span></label>
-                <input
-                  type="url"
-                  id="user_info_url"
-                  v-model="providerForm.user_info_url"
-                  required
-                  class="inp mono"
-                  placeholder="https://api.provider.com/user"
-                />
-              </div>
-            </div>
-
-            <!-- Scopes -->
-            <div>
-              <label class="fl">OAuth Scopes</label>
-              <div class="flex items-center" style="gap:10px;margin-bottom:10px">
-                <input
-                  type="text"
-                  v-model="newScope"
-                  @keyup.enter="addScope"
-                  class="inp mono"
-                  style="flex:1"
-                  placeholder="Add scope (e.g., email, profile)"
-                />
-                <button
-                  type="button"
-                  @click="addScope"
-                  class="btn btn-primary btn-sm"
-                >
-                  Add
-                </button>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <span
-                  v-for="(scope, index) in providerForm.scopes"
-                  :key="scope"
-                  class="inline-flex items-center"
-                  style="padding:3px 10px;border-radius:999px;font-size:12px;font-family:var(--mono);background:var(--surface-2);border:1px solid var(--line-2);color:var(--fg-2)"
-                >
-                  {{ scope }}
-                  <button
-                    type="button"
-                    @click="removeScope(index)"
-                    class="flex-shrink-0 ml-1.5 h-4 w-4 rounded-full inline-flex items-center justify-center"
-                    style="color:var(--fg-3)"
-                  >
-                    <span class="sr-only">Remove scope</span>
-                    <svg class="h-2 w-2" stroke="currentColor" fill="none" viewBox="0 0 8 8">
-                      <path stroke-linecap="round" stroke-width="1.5" d="m1 1 6 6m0-6-6 6" />
-                    </svg>
-                  </button>
-                </span>
-              </div>
-            </div>
-
-            <!-- Button Customization -->
-            <div class="sgrid2">
-              <div>
-                <label class="fl">Button Text</label>
-                <input
-                  type="text"
-                  id="button_text"
-                  v-model="providerForm.button_text"
-                  class="inp"
-                  placeholder="Sign in with Provider"
-                />
-              </div>
-              <div>
-                <label class="fl">Button Color</label>
-                <AppColorPicker id="button_color" v-model="providerForm.button_color" />
-              </div>
-            </div>
-
-            <!-- Icon URL -->
-            <div>
-              <label class="fl">
-                Provider Icon
-                <span v-if="providerForm.provider_type === 'custom'" class="opt">(URL or upload file)</span>
-              </label>
-
-              <div v-if="providerForm.provider_type === 'custom'" class="space-y-3">
-                <!-- Icon Preview -->
-                <div v-if="providerForm.icon_url" class="flex items-center space-x-3">
-                  <div class="w-10 h-10 rounded-full flex items-center justify-center" style="background:var(--surface-2)">
-                    <img :src="providerForm.icon_url" alt="Icon preview" class="w-8 h-8 rounded-full" />
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--lg">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ShieldCheckIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> {{ editingProvider ? 'EDIT OAUTH PROVIDER' : 'ADD OAUTH PROVIDER' }} <span class="br">]</span></span>
+                    <DialogTitle as="h3">{{ editingProvider ? 'Edit OAuth Provider' : 'Add OAuth Provider' }}</DialogTitle>
+                    <p class="sub">Configure OAuth authentication provider for user login.</p>
                   </div>
-                  <span class="txt text-text-secondary">Preview</span>
-                </div>
-
-                <!-- Upload Button -->
-                <div class="flex items-center space-x-3">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    @change="handleIconUpload"
-                    ref="iconFileInput"
-                    class="hidden"
-                  />
-                  <button
-                    type="button"
-                    @click="$refs.iconFileInput.click()"
-                    class="btn btn-ghost btn-sm"
-                  >
-                    Upload Icon
+                  <button type="button" class="x" aria-label="Close" @click="showProviderModal = false">
+                    <XMarkIcon aria-hidden="true" />
                   </button>
-                  <span class="txt text-text-secondary">or</span>
                 </div>
 
-                <!-- URL Input -->
-                <input
-                  type="url"
-                  id="icon_url"
-                  v-model="providerForm.icon_url"
-                  class="inp mono"
-                  placeholder="https://provider.com/icon.png"
-                />
-              </div>
+                <!-- Form -->
+                <form @submit.prevent="saveProvider">
+                  <div class="dlg-body space-y-6">
 
-              <!-- Read-only for predefined providers -->
-              <div v-else>
-                <input
-                  type="url"
-                  id="icon_url"
-                  v-model="providerForm.icon_url"
-                  readonly
-                  class="inp mono"
-                  style="color:var(--fg-3)"
-                  placeholder="Auto-filled from provider type"
-                />
-              </div>
-            </div>
+                    <!-- Provider Type -->
+                    <div>
+                      <label class="flabel">Provider Type</label>
+                      <AppListbox
+                        :model-value="providerForm.provider_type"
+                        @update:model-value="selectProviderType"
+                        :options="providerTypeOptions"
+                        placeholder="Select Provider Type"
+                      />
+                    </div>
 
-            <!-- Enable/Disable -->
-            <AppSwitch
-              v-model="providerForm.enabled"
-              label="Enable this provider for user authentication"
-            />
+                    <!-- Provider Name -->
+                    <div>
+                      <label class="flabel">Provider Name <span class="req">*</span></label>
+                      <input
+                        type="text"
+                        id="name"
+                        v-model="providerForm.name"
+                        required
+                        class="inp"
+                        placeholder="e.g., Google, GitHub, Company SSO"
+                      />
+                    </div>
 
-            <!-- Actions -->
-            <div class="btnbar" style="margin-top:24px">
-              <span class="sp"></span>
-              <button
-                type="button"
-                @click="showProviderModal = false"
-                class="btn btn-ghost btn-sm"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                class="btn btn-primary btn-sm"
-              >
-                {{ editingProvider ? 'Update Provider' : 'Create Provider' }}
-              </button>
-            </div>
+                    <!-- Client ID & Secret -->
+                    <div class="f2">
+                      <div>
+                        <label class="flabel">Client ID <span class="req">*</span></label>
+                        <input
+                          type="text"
+                          id="client_id"
+                          v-model="providerForm.client_id"
+                          required
+                          class="inp mono"
+                          placeholder="OAuth client ID"
+                        />
+                      </div>
+                      <div>
+                        <label class="flabel">
+                          Client Secret <span v-if="!editingProvider" class="req">*</span>
+                          <span v-if="editingProvider" class="opt">(leave empty to keep current secret)</span>
+                        </label>
+                        <input
+                          type="password"
+                          id="client_secret"
+                          v-model="providerForm.client_secret"
+                          :required="!editingProvider"
+                          class="inp mono"
+                          :placeholder="editingProvider ? 'Leave empty to keep current secret' : 'OAuth client secret'"
+                        />
+                      </div>
+                    </div>
 
-          </form>
+                    <!-- Redirect URI Configuration -->
+                    <div style="border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--surface-2)">
+                      <div style="font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:8px">[ OAUTH CONFIGURATION INSTRUCTIONS ]</div>
+                      <p class="text-sm text-text-secondary" style="margin-bottom:10px">
+                        Configure this redirect URI in your OAuth provider settings:
+                      </p>
+                      <div style="background:var(--card);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px">
+                        <code class="mono" style="font-size:12px;color:var(--fg);word-break:break-all">
+                          {{ window.location.origin }}/api/v1/oauth/callback/{{ providerForm.id || '{provider_id}' }}
+                        </code>
+                      </div>
+                      <p v-if="!editingProvider && providerForm.id" class="fhint">
+                        Use this callback URL when configuring your OAuth provider. The ID will be assigned upon saving.
+                      </p>
+                    </div>
+
+                    <!-- URLs -->
+                    <div class="space-y-4">
+                      <div>
+                        <label class="flabel">Authorization URL <span class="req">*</span></label>
+                        <input
+                          type="url"
+                          id="auth_url"
+                          v-model="providerForm.auth_url"
+                          required
+                          class="inp mono"
+                          placeholder="https://provider.com/oauth/authorize"
+                        />
+                      </div>
+                      <div>
+                        <label class="flabel">Token URL <span class="req">*</span></label>
+                        <input
+                          type="url"
+                          id="token_url"
+                          v-model="providerForm.token_url"
+                          required
+                          class="inp mono"
+                          placeholder="https://provider.com/oauth/token"
+                        />
+                      </div>
+                      <div>
+                        <label class="flabel">User Info URL <span class="req">*</span></label>
+                        <input
+                          type="url"
+                          id="user_info_url"
+                          v-model="providerForm.user_info_url"
+                          required
+                          class="inp mono"
+                          placeholder="https://api.provider.com/user"
+                        />
+                      </div>
+                    </div>
+
+                    <!-- Scopes -->
+                    <div>
+                      <label class="flabel">OAuth Scopes</label>
+                      <div class="flex items-center" style="gap:10px;margin-bottom:10px">
+                        <input
+                          type="text"
+                          v-model="newScope"
+                          @keyup.enter="addScope"
+                          class="inp mono"
+                          style="flex:1"
+                          placeholder="Add scope (e.g., email, profile)"
+                        />
+                        <button
+                          type="button"
+                          @click="addScope"
+                          class="btn btn-primary btn-sm"
+                        >
+                          Add
+                        </button>
+                      </div>
+                      <div class="flex flex-wrap gap-2">
+                        <span
+                          v-for="(scope, index) in providerForm.scopes"
+                          :key="scope"
+                          class="inline-flex items-center"
+                          style="padding:3px 10px;border-radius:999px;font-size:12px;font-family:var(--mono);background:var(--surface-2);border:1px solid var(--line-2);color:var(--fg-2)"
+                        >
+                          {{ scope }}
+                          <button
+                            type="button"
+                            @click="removeScope(index)"
+                            class="flex-shrink-0 ml-1.5 h-4 w-4 rounded-full inline-flex items-center justify-center"
+                            style="color:var(--fg-3)"
+                          >
+                            <span class="sr-only">Remove scope</span>
+                            <svg class="h-2 w-2" stroke="currentColor" fill="none" viewBox="0 0 8 8">
+                              <path stroke-linecap="round" stroke-width="1.5" d="m1 1 6 6m0-6-6 6" />
+                            </svg>
+                          </button>
+                        </span>
+                      </div>
+                    </div>
+
+                    <!-- Button Customization -->
+                    <div class="f2">
+                      <div>
+                        <label class="flabel">Button Text</label>
+                        <input
+                          type="text"
+                          id="button_text"
+                          v-model="providerForm.button_text"
+                          class="inp"
+                          placeholder="Sign in with Provider"
+                        />
+                      </div>
+                      <div>
+                        <label class="flabel">Button Color</label>
+                        <AppColorPicker id="button_color" v-model="providerForm.button_color" />
+                      </div>
+                    </div>
+
+                    <!-- Icon URL -->
+                    <div>
+                      <label class="flabel">
+                        Provider Icon
+                        <span v-if="providerForm.provider_type === 'custom'" class="opt">(URL or upload file)</span>
+                      </label>
+
+                      <div v-if="providerForm.provider_type === 'custom'" class="space-y-3">
+                        <!-- Icon Preview -->
+                        <div v-if="providerForm.icon_url" class="flex items-center space-x-3">
+                          <div class="w-10 h-10 rounded-full flex items-center justify-center" style="background:var(--surface-2)">
+                            <img :src="providerForm.icon_url" alt="Icon preview" class="w-8 h-8 rounded-full" />
+                          </div>
+                          <span class="text-sm text-text-secondary">Preview</span>
+                        </div>
+
+                        <!-- Upload Button -->
+                        <div class="flex items-center space-x-3">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            @change="handleIconUpload"
+                            ref="iconFileInput"
+                            class="hidden"
+                          />
+                          <button
+                            type="button"
+                            @click="$refs.iconFileInput.click()"
+                            class="btn btn-ghost btn-sm"
+                          >
+                            Upload Icon
+                          </button>
+                          <span class="text-sm text-text-secondary">or</span>
+                        </div>
+
+                        <!-- URL Input -->
+                        <input
+                          type="url"
+                          id="icon_url"
+                          v-model="providerForm.icon_url"
+                          class="inp mono"
+                          placeholder="https://provider.com/icon.png"
+                        />
+                      </div>
+
+                      <!-- Read-only for predefined providers -->
+                      <div v-else>
+                        <input
+                          type="url"
+                          id="icon_url"
+                          v-model="providerForm.icon_url"
+                          readonly
+                          class="inp mono"
+                          style="color:var(--fg-3)"
+                          placeholder="Auto-filled from provider type"
+                        />
+                      </div>
+                    </div>
+
+                    <!-- Enable/Disable -->
+                    <AppSwitch
+                      v-model="providerForm.enabled"
+                      label="Enable this provider for user authentication"
+                    />
+
+                  </div>
+
+                  <!-- Actions -->
+                  <div class="dlg-foot dlg-foot--end">
+                    <div class="foot-btns">
+                      <button
+                        type="button"
+                        @click="showProviderModal = false"
+                        class="btn btn-ghost"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        class="btn btn-primary"
+                      >
+                        {{ editingProvider ? 'Update Provider' : 'Create Provider' }}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
         </div>
-      </div>
-    </div>
+      </Dialog>
+    </TransitionRoot>
 
   </div>
 </template>
@@ -972,8 +993,10 @@ import {
   PlusIcon,
   PlayIcon,
   PencilIcon,
-  TrashIcon
+  TrashIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import SSLConfiguration from './settings/SSLConfiguration.vue'
 import AutoUpdateSettings from './settings/AutoUpdateSettings.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
