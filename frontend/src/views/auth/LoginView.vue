@@ -243,6 +243,10 @@ onMounted(async () => {
 
   // Force focus on the window when login page loads
   setTimeout(() => {
+    // Guard against a torn-down environment: in unit tests this 100ms timer can
+    // fire after jsdom is disposed, where `window`/`document` no longer exist
+    // (ReferenceError). In production both are always present, so this is a no-op.
+    if (typeof window === 'undefined' || typeof document === 'undefined') return
     window.focus()
     document.body.focus()
   }, 100)
