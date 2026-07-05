@@ -18,7 +18,13 @@ import (
 func uc8CrowdWlNewAgent() *WebSocketAgent {
 	return &WebSocketAgent{
 		config: &GatewayClientConfig{AgentID: "uc8-agent-1"},
-		conn:   nil, // nil conn => WS send path is a safe no-op
+		conn:   nil,
+		// sendWhitelistSyncResponseToGateway now enqueues via sendMessage ->
+		// prioritySendCh (the serialized writerLoop path) instead of writing
+		// w.conn directly, so the test agent needs a buffered priority channel
+		// for the enqueue to succeed (a nil channel makes sendMessage return
+		// "priority send channel full").
+		prioritySendCh: make(chan []byte, 200),
 	}
 }
 
