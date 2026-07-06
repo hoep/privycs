@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -155,6 +156,15 @@ func (w *WebSocketAgent) systemUpgrade(args map[string]interface{}) *CommandResu
 		return &CommandResult{Success: false, Error: errMsg}
 	}
 
+	// A package's post-install step may restart a long-running daemon that
+	// INHERITS the write end of our stdout/stderr pipes. With the default
+	// WaitDelay (0), cmd.Wait reads those pipes until EOF -- which never arrives
+	// while the restarted daemon holds the descriptor open -- so Wait would block
+	// (and no upgrade_complete would be sent) until the 30-minute timeout. Bound
+	// WaitDelay so Wait returns shortly after the process itself exits, closing
+	// the lingering pipes and reporting exec.ErrWaitDelay, handled as success below.
+	cmd.WaitDelay = 10 * time.Second
+
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		errMsg := fmt.Sprintf("Failed to create stdout pipe: %v", err)
@@ -203,7 +213,10 @@ func (w *WebSocketAgent) systemUpgrade(args map[string]interface{}) *CommandResu
 
 	select {
 	case err := <-done:
-		if err != nil {
+		// exec.ErrWaitDelay means the process exited cleanly but a child/daemon kept
+		// an I/O pipe open past WaitDelay (e.g. a service the upgrade restarted
+		// inherited our stdout/stderr). That is not an upgrade failure.
+		if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 			errMsg := fmt.Sprintf("Upgrade failed: %v", err)
 			w.sendUpgradeOutput("error", errMsg)
 			w.sendUpgradeComplete(false, errMsg)

@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -164,6 +165,17 @@ func (h *SystemUpdatesAPIHandler) HandleUpgrade(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// A package's post-install step may restart a long-running daemon (nginx, the
+	// privycs service, etc.) that INHERITS the write end of our stdout/stderr
+	// pipes. With the default WaitDelay (0), cmd.Wait reads those pipes "until
+	// EOF" -- which never arrives while the restarted daemon keeps the descriptor
+	// open -- so Wait would block until the 30-minute timeout and the frontend's
+	// "Upgrade in progress" spinner would hang even though apt-get already
+	// finished. Bounding WaitDelay makes Wait return shortly after the process
+	// itself exits: it closes the lingering pipes (interrupting the scanners) and
+	// reports exec.ErrWaitDelay, which we treat as success below.
+	cmd.WaitDelay = 10 * time.Second
+
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		sendStreamLine(w, flusher, "error", fmt.Sprintf("Failed to create stdout pipe: %v", err))
@@ -209,7 +221,11 @@ func (h *SystemUpdatesAPIHandler) HandleUpgrade(w http.ResponseWriter, r *http.R
 
 	select {
 	case err := <-done:
-		if err != nil {
+		// exec.ErrWaitDelay means the process exited cleanly (exit code 0) but a
+		// child/daemon kept an I/O pipe open past WaitDelay -- e.g. a service the
+		// upgrade restarted inherited our stdout/stderr. That is NOT an upgrade
+		// failure, so treat it like success.
+		if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 			sendStreamLine(w, flusher, "error", fmt.Sprintf("Upgrade failed: %v", err))
 			sendStreamComplete(w, flusher, false, err.Error())
 			return
@@ -284,24 +300,40 @@ func getOSInfo() string {
 // PACKAGE MANAGER SPECIFIC IMPLEMENTATIONS
 // ============================================================================
 
+// privilegedSystemCommand builds a command that needs root privileges (package
+// manager operations). The gateway may run as root (systemd, on some installs)
+// OR as an unprivileged service user (e.g. "privycs"). When already root we run
+// the command directly: prepending "sudo" is redundant and outright FAILS on
+// minimal/root-only hosts that ship no sudo binary (cmd.Start would return
+// "exec: sudo: executable file not found"). When not root we prepend sudo so the
+// operation still gets the privileges it needs. This mirrors the agent's proven
+// execCommand behavior (cmd/agent/exec_helper.go). Routing through execCommand
+// keeps the test DI seam intact.
+func privilegedSystemCommand(name string, args ...string) *exec.Cmd {
+	if os.Geteuid() == 0 {
+		return execCommand(name, args...)
+	}
+	return execCommand("sudo", append([]string{name}, args...)...)
+}
+
 // updateGatewayPackageDatabase updates the package database for the detected package manager
 func updateGatewayPackageDatabase(pm GatewayPackageManager) error {
 	var cmd *exec.Cmd
 
 	switch pm {
 	case GatewayPMAPT:
-		cmd = execCommand("sudo", "apt-get", "update", "-qq")
+		cmd = privilegedSystemCommand("apt-get", "update", "-qq")
 		cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
 	case GatewayPMPacman:
-		cmd = execCommand("sudo", "pacman", "-Sy", "--noconfirm")
+		cmd = privilegedSystemCommand("pacman", "-Sy", "--noconfirm")
 	case GatewayPMDNF:
-		cmd = execCommand("sudo", "dnf", "makecache", "-y")
+		cmd = privilegedSystemCommand("dnf", "makecache", "-y")
 	case GatewayPMYUM:
-		cmd = execCommand("sudo", "yum", "makecache", "-y")
+		cmd = privilegedSystemCommand("yum", "makecache", "-y")
 	case GatewayPMZypper:
-		cmd = execCommand("sudo", "zypper", "--non-interactive", "refresh")
+		cmd = privilegedSystemCommand("zypper", "--non-interactive", "refresh")
 	case GatewayPMAPK:
-		cmd = execCommand("sudo", "apk", "update")
+		cmd = privilegedSystemCommand("apk", "update")
 	default:
 		return fmt.Errorf("unsupported package manager: %s", pm)
 	}
@@ -335,18 +367,18 @@ func getGatewayUpgradeCommand(pm GatewayPackageManager) (*exec.Cmd, error) {
 
 	switch pm {
 	case GatewayPMAPT:
-		cmd = execCommand("sudo", "apt-get", "upgrade", "-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold")
+		cmd = privilegedSystemCommand("apt-get", "upgrade", "-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold")
 		cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
 	case GatewayPMPacman:
-		cmd = execCommand("sudo", "pacman", "-Syu", "--noconfirm")
+		cmd = privilegedSystemCommand("pacman", "-Syu", "--noconfirm")
 	case GatewayPMDNF:
-		cmd = execCommand("sudo", "dnf", "upgrade", "-y")
+		cmd = privilegedSystemCommand("dnf", "upgrade", "-y")
 	case GatewayPMYUM:
-		cmd = execCommand("sudo", "yum", "update", "-y")
+		cmd = privilegedSystemCommand("yum", "update", "-y")
 	case GatewayPMZypper:
-		cmd = execCommand("sudo", "zypper", "--non-interactive", "update")
+		cmd = privilegedSystemCommand("zypper", "--non-interactive", "update")
 	case GatewayPMAPK:
-		cmd = execCommand("sudo", "apk", "upgrade")
+		cmd = privilegedSystemCommand("apk", "upgrade")
 	default:
 		return nil, fmt.Errorf("unsupported package manager: %s", pm)
 	}
