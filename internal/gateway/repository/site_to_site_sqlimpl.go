@@ -221,11 +221,19 @@ func (r *SiteToSiteSQL) ListInterfaceAddressesRows(ctx context.Context) (*sql.Ro
 // (peer_type literal 'routing', in_config_file true, ON CONFLICT
 // (interface_id, public_key) refresh of endpoint/allowed_ips).
 func (r *SiteToSiteSQL) UpsertS2SPeer(ctx context.Context, interfaceID int, pubKey, peerName, endpoint, allowedIPs string, keepalive int) error {
+	// Own site-to-site peers with the built-in 'system' user. The network-access
+	// ACL generator (network_access_sync.go) resolves a peer's allowed-destination
+	// whitelist from its user_id's network grants; a peer with NULL user_id is
+	// treated as unassigned -> default-deny, so the s2s tunnel can reach nothing
+	// behind this hub (only the auto-added overlay networks). The 'system' user
+	// holds the site's network grants, so assigning it here is what makes s2s LAN
+	// access work. Set on both INSERT and ON CONFLICT so a re-deploy also heals any
+	// pre-existing peer row that was created (before this fix) with a NULL owner.
 	_, err := r.db.ExecContext(ctx,
-		`INSERT INTO wireguard_peers (interface_id, public_key, peer_name, peer_type, endpoint, allowed_ips, persistent_keepalive, in_config_file, created_at, updated_at)
-		 VALUES ($1, $2, $3, 'routing', $4, $5, $6, true, NOW(), NOW())
+		`INSERT INTO wireguard_peers (interface_id, public_key, peer_name, peer_type, user_id, endpoint, allowed_ips, persistent_keepalive, in_config_file, created_at, updated_at)
+		 VALUES ($1, $2, $3, 'routing', 'system', $4, $5, $6, true, NOW(), NOW())
 		 ON CONFLICT (interface_id, public_key) DO UPDATE SET
-		   endpoint = EXCLUDED.endpoint, allowed_ips = EXCLUDED.allowed_ips, in_config_file = true, updated_at = NOW()`,
+		   user_id = 'system', endpoint = EXCLUDED.endpoint, allowed_ips = EXCLUDED.allowed_ips, in_config_file = true, updated_at = NOW()`,
 		interfaceID, pubKey, peerName, endpoint, allowedIPs, keepalive)
 	return err
 }
