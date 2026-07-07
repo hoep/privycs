@@ -151,4 +151,37 @@ describe('groupTwinsAdjacent', () => {
   it('handles a non-array input by treating it as empty', () => {
     expect(groupTwinsAdjacent(null, () => null, protocolOf)).toEqual([])
   })
+
+  it('does not drop or mislink rows when ids collide across protocols (unified list)', () => {
+    // WireGuard/OpenVPN/IPSec use independent id sequences, so the same numeric
+    // id exists in several protocols. Only the WireGuard pair (1 -> 2) is a twin;
+    // the IPSec rows sharing ids 1 and 2 are standalone and must survive.
+    const list = [
+      { id: 1, protocol: 'wireguard' },
+      { id: 1, protocol: 'ipsec' },
+      { id: 2, protocol: 'wireguard' }, // WG clone of WG 1
+      { id: 2, protocol: 'ipsec' },
+    ]
+    const protoOf = (i) => i.protocol
+    const twinFor = (protocol, id) => {
+      if (protocol !== 'wireguard') return null
+      const nid = Number(id)
+      if (nid === 1) return { role: 'source', protocol, counterparts: [{ interfaceId: 2 }] }
+      if (nid === 2) return { role: 'clone', protocol, counterparts: [{ interfaceId: 1 }] }
+      return null
+    }
+    const result = groupTwinsAdjacent(list, twinFor, protoOf)
+    // Nothing vanishes: all four (protocol,id) pairs survive (regression: the
+    // id-only keying dropped the colliding IPSec rows entirely).
+    expect(result).toHaveLength(4)
+    expect(result.map((i) => `${i.protocol}-${i.id}`).sort()).toEqual([
+      'ipsec-1',
+      'ipsec-2',
+      'wireguard-1',
+      'wireguard-2',
+    ])
+    // The WG clone sits directly below its WG source, not under the IPSec id 1.
+    const srcIdx = result.findIndex((i) => i.protocol === 'wireguard' && i.id === 1)
+    expect(result[srcIdx + 1]).toMatchObject({ protocol: 'wireguard', id: 2 })
+  })
 })

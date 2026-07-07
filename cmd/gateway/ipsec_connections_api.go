@@ -146,6 +146,17 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// Site-to-site IPSec connections have no human owner; assign the built-in
+	// 'system' user so the network-access layer treats them as an owned peer
+	// (same ownership model as WireGuard site-to-site peers -- see
+	// SiteToSiteSQL.UpsertS2SPeer). Scoped to s2s interfaces and only when no
+	// explicit user was supplied, so road-warrior and overlay connections keep
+	// their real owner.
+	if (req.UserID == nil || *req.UserID == "") && (iface.InterfaceType == "site-to-site" || iface.InterfaceType == "site_to_site") {
+		systemOwner := "system"
+		req.UserID = &systemOwner
+	}
+
 	// Verify agent is connected
 	agent := g.GetAgentByID(iface.AgentID)
 	if agent == nil {

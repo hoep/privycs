@@ -105,14 +105,26 @@ export function groupTwinsAdjacent(interfaces, twinFor, protocolOf) {
   const list = Array.isArray(interfaces) ? interfaces : []
   if (list.length < 2) return list
 
-  const byId = new Map(list.map((i) => [Number(i.id), i]))
-  // clone id -> source id, only for clones whose source is in the list.
+  // Key by protocol+id, NOT id alone. WireGuard/OpenVPN/IPSec use independent
+  // SERIAL id sequences, so the same numeric id exists in more than one protocol.
+  // The unified list mixes all three, so an id-only key collides: interfaces get
+  // deduped out of `byKey`, skipped by `emitted`, and twins resolve to the
+  // wrong-protocol counterpart -- which silently dropped rows (only reachable via
+  // search) and broke twin expansion. protocolOf namespaces the key per protocol;
+  // per-protocol callers pass a constant, so their behaviour is unchanged (ids are
+  // already unique within one protocol table).
+  const keyOf = (p, id) => `${p}-${Number(id)}`
+  const key = (i) => keyOf(protocolOf(i), i.id)
+
+  const byKey = new Map(list.map((i) => [key(i), i]))
+  // clone -> marked present only when its source (same protocol) is in the list.
   const cloneSourcePresent = new Set()
   for (const iface of list) {
-    const link = twinFor(protocolOf(iface), iface.id)
+    const p = protocolOf(iface)
+    const link = twinFor(p, iface.id)
     if (link && link.role === 'clone') {
-      const srcId = Number(link.counterparts[0]?.interfaceId)
-      if (byId.has(srcId)) cloneSourcePresent.add(Number(iface.id))
+      const srcId = link.counterparts[0]?.interfaceId
+      if (byKey.has(keyOf(p, srcId))) cloneSourcePresent.add(key(iface))
     }
   }
   if (cloneSourcePresent.size === 0) return list // no twin pairs to regroup
@@ -120,26 +132,28 @@ export function groupTwinsAdjacent(interfaces, twinFor, protocolOf) {
   const result = []
   const emitted = new Set()
   for (const iface of list) {
-    const id = Number(iface.id)
-    if (emitted.has(id) || cloneSourcePresent.has(id)) continue
+    const k = key(iface)
+    if (emitted.has(k) || cloneSourcePresent.has(k)) continue
     result.push(iface)
-    emitted.add(id)
-    const link = twinFor(protocolOf(iface), iface.id)
+    emitted.add(k)
+    const p = protocolOf(iface)
+    const link = twinFor(p, iface.id)
     if (link && link.role === 'source') {
+      // A twin's counterpart is always in the same protocol as its source.
       for (const cp of link.counterparts) {
-        const clone = byId.get(Number(cp.interfaceId))
-        if (clone && !emitted.has(Number(clone.id))) {
+        const clone = byKey.get(keyOf(p, cp.interfaceId))
+        if (clone && !emitted.has(key(clone))) {
           result.push(clone)
-          emitted.add(Number(clone.id))
+          emitted.add(key(clone))
         }
       }
     }
   }
   // Safety net: append anything not yet emitted so nothing vanishes.
   for (const iface of list) {
-    if (!emitted.has(Number(iface.id))) {
+    if (!emitted.has(key(iface))) {
       result.push(iface)
-      emitted.add(Number(iface.id))
+      emitted.add(key(iface))
     }
   }
   return result
