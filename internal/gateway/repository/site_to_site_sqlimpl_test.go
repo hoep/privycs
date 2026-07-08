@@ -97,3 +97,33 @@ func TestSiteToSiteSQL_GetAgentEndpointIP(t *testing.T) {
 		t.Errorf("expectations: %v", err)
 	}
 }
+
+// TestSiteToSiteSQL_UpsertS2SPeer_AssignsSystemUser is a data-plane regression
+// guard (Plan §3.1, failure class: an s2s WireGuard peer inserted with a NULL
+// user_id is treated as unassigned by the network-access ACL generator ->
+// PRIVYCS-ACCESS default-deny -> the remote site can reach NO internal network,
+// only the auto-added overlay nets). It pins that UpsertS2SPeer stamps
+// user_id='system' on BOTH the INSERT value list AND the ON CONFLICT DO UPDATE
+// (the latter self-heals pre-existing NULL-owner rows on re-deploy). The system
+// user holds the site's network grants, so this ownership is what makes s2s LAN
+// access work. Removing either 'system' makes this regexp fail.
+func TestSiteToSiteSQL_UpsertS2SPeer_AssignsSystemUser(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectExec(`(?s)INSERT INTO wireguard_peers\s*\([^)]*\buser_id\b[^)]*\).*VALUES\s*\([^)]*'routing',\s*'system'.*ON CONFLICT.*DO UPDATE SET\s*user_id = 'system'`).
+		WithArgs(7, "pubkey1", "DC1-US", "1.2.3.4:51820", "10.100.255.1/32,10.105.113.0/24", 25).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	err = NewSiteToSiteSQL(db).UpsertS2SPeer(context.Background(),
+		7, "pubkey1", "DC1-US", "1.2.3.4:51820", "10.100.255.1/32,10.105.113.0/24", 25)
+	if err != nil {
+		t.Fatalf("UpsertS2SPeer: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}

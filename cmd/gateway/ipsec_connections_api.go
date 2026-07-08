@@ -152,10 +152,7 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 	// SiteToSiteSQL.UpsertS2SPeer). Scoped to s2s interfaces and only when no
 	// explicit user was supplied, so road-warrior and overlay connections keep
 	// their real owner.
-	if (req.UserID == nil || *req.UserID == "") && (iface.InterfaceType == "site-to-site" || iface.InterfaceType == "site_to_site") {
-		systemOwner := "system"
-		req.UserID = &systemOwner
-	}
+	req.UserID = resolveS2SConnectionOwner(req.UserID, iface.InterfaceType)
 
 	// Verify agent is connected
 	agent := g.GetAgentByID(iface.AgentID)
@@ -772,6 +769,25 @@ func (g *Gateway) getIPSecConnectionsByInterfaceID(ctx context.Context, interfac
 	}
 	connections, _, err := g.getIPSecConnections(ctx, filter)
 	return connections, err
+}
+
+// resolveS2SConnectionOwner assigns the built-in 'system' user as the owner of a
+// site-to-site IPSec connection that has no explicit user, mirroring the
+// WireGuard s2s ownership model (SiteToSiteSQL.UpsertS2SPeer). The network-access
+// ACL generator resolves a peer's allowed-destination whitelist from its owner's
+// grants; a site-to-site connection with a NULL owner would be treated as
+// unassigned. Road-warrior and overlay connections (any non-s2s interface type),
+// and any connection that already carries a real user, are returned unchanged.
+// Extracted as a pure function so the ownership rule has a data-plane regression
+// guard (Plan §3.1) without needing a live agent WebSocket.
+func resolveS2SConnectionOwner(userID *string, interfaceType string) *string {
+	isUnowned := userID == nil || *userID == ""
+	isS2S := interfaceType == "site-to-site" || interfaceType == "site_to_site"
+	if isUnowned && isS2S {
+		systemOwner := "system"
+		return &systemOwner
+	}
+	return userID
 }
 
 func (g *Gateway) createIPSecConnection(ctx context.Context, req *CreateIPSecConnectionRequest) (*IPSecConnection, error) {

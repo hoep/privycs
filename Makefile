@@ -1,4 +1,4 @@
-.PHONY: help dev build test clean docker-up docker-down migrate lint security-scan format deps proto proto-generate build-all start stop agent latency-monitor frontend doh-proxy
+.PHONY: help build test clean migrate lint security-scan format deps proto proto-generate build-all start stop agent latency-monitor frontend doh-proxy
 
 # Default target
 help: ## Show this help message
@@ -388,24 +388,6 @@ frontend-dev: frontend-deps ## Start frontend development server
 frontend-build: frontend-deps ## Build frontend for production
 	@cd frontend && npm run build
 
-# Development
-dev: ## Start development environment
-	docker-compose up -d postgres redis nats prometheus grafana jaeger vault mailhog
-	@echo "Development environment started"
-	@echo "Services available at:"
-	@echo "  PostgreSQL: localhost:5432"
-	@echo "  Redis: localhost:6379"
-	@echo "  NATS: localhost:4222"
-	@echo "  Prometheus: http://localhost:9090"
-	@echo "  Grafana: http://localhost:3001 (admin/admin_dev_password)"
-	@echo "  Jaeger: http://localhost:16686"
-	@echo "  Vault: http://localhost:8200 (token: dev_root_token_change_in_prod)"
-	@echo "  MailHog: http://localhost:8025"
-
-dev-stop: ## Stop development environment
-	docker-compose down
-	@echo "Development environment stopped"
-
 # Proto generation
 proto: ## Generate Go code from proto files
 	@echo "Generating Go code from proto files..."
@@ -461,7 +443,7 @@ test-coverage-floor: ## Phase H ratchet -- fail if any package regressed below d
 benchmark: ## Run benchmarks
 	go test -bench=. -benchmem ./...
 
-# clean, deps, docker-build: moved to bottom of file (unified versions)
+# clean, deps: moved to bottom of file (unified versions)
 
 # Quick development commands
 quick: build-all ## Quick build and test
@@ -514,29 +496,6 @@ migrate-create: ## Create new migration (usage: make migrate-create NAME=migrati
 	fi
 	migrate create -ext sql -dir migrations $(NAME)
 
-# Docker
-docker-build: ## Build Docker images
-	@echo "Building Docker images..."
-	@for service in services/*; do \
-		if [ -d "$$service" ] && [ -f "$$service/Dockerfile" ]; then \
-			echo "Building Docker image for $$service..."; \
-			docker build -t privycs/$$(basename $$service):dev $$service; \
-		fi \
-	done
-	@if [ -f "agent/Dockerfile" ]; then \
-		echo "Building Docker image for agent..."; \
-		docker build -t privycs/agent:dev agent; \
-	fi
-
-docker-up: ## Start all services with Docker Compose
-	docker-compose up -d
-
-docker-down: ## Stop all services
-	docker-compose down -v
-
-docker-logs: ## Show Docker logs
-	docker-compose logs -f
-
 # Development Tools
 generate: ## Generate code (protobuf, swagger, etc.)
 	@echo "Generating code..."
@@ -561,9 +520,6 @@ clean: ## Clean build artifacts
 	rm -rf gosec-report.json
 	go clean ./...
 
-clean-all: clean docker-down ## Clean everything including Docker volumes
-	docker system prune -f
-	docker volume prune -f
 
 # Git hooks
 install-hooks: ## Install Git hooks
@@ -668,23 +624,6 @@ test-awg-install-container: ## Run install_amneziawg.sh in an ephemeral Debian 1
 # CONTAINER & ORCHESTRATION (Phase 1 Milestone 1.3)
 # =============================================================================
 
-# Docker multi-stage builds
-docker-build-all: ## Build all Docker images with multi-stage optimization
-	@echo "Building all optimized Docker images..."
-	@./scripts/build-services.sh
-	@echo "Docker images built successfully!"
-
-docker-build-service: ## Build single service (make docker-build-service SERVICE=api-gateway)
-	@if [ -z "$(SERVICE)" ]; then \
-		echo "Please specify SERVICE: make docker-build-service SERVICE=api-gateway"; \
-		exit 1; \
-	fi
-	@echo "Building $(SERVICE)..."
-	@docker build --build-arg SERVICE_NAME=$(SERVICE) \
-		--tag privycs/$(SERVICE):$(VERSION) \
-		--tag privycs/$(SERVICE):latest \
-		--file ./services/$(SERVICE)/Dockerfile .
-
 # Kubernetes & Helm
 helm-lint: ## Lint Helm chart
 	@echo "Linting Helm chart..."
@@ -751,11 +690,11 @@ k8s-monitoring: ## Port forward to monitoring services
 	@echo "Prometheus: http://localhost:9090"
 
 # Full deployment workflows
-deploy-dev-k8s: docker-build-all helm-install-dev ## Full Kubernetes development deployment
+deploy-dev-k8s: helm-install-dev ## Full Kubernetes development deployment
 	@echo "Development deployment completed!"
 	@make k8s-status
 
-deploy-prod-k8s: docker-build-all helm-install-prod ## Full Kubernetes production deployment
+deploy-prod-k8s: helm-install-prod ## Full Kubernetes production deployment
 	@echo "Production deployment completed!"
 	@make k8s-status
 

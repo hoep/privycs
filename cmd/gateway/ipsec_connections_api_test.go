@@ -411,3 +411,39 @@ func TestConvertIPSecConnectionToResponse_Mapping(t *testing.T) {
 		t.Errorf("status/bytes wrong: %+v", r)
 	}
 }
+
+// TestResolveS2SConnectionOwner is a data-plane regression guard (Plan §3.1,
+// s2s-ownership failure class): an unowned site-to-site IPSec connection must be
+// assigned the 'system' user (which holds the site's network grants) so the
+// network-access ACL does not treat it as unassigned/default-deny. Road-warrior
+// and overlay connections, and connections with a real owner, must be untouched.
+func TestResolveS2SConnectionOwner(t *testing.T) {
+	sp := func(s string) *string { return &s }
+	got := func(p *string) string {
+		if p == nil {
+			return "<nil>"
+		}
+		return *p
+	}
+	cases := []struct {
+		name   string
+		userID *string
+		ifType string
+		want   string
+	}{
+		{"s2s dashed + nil owner -> system", nil, "site-to-site", "system"},
+		{"s2s underscore + nil owner -> system", nil, "site_to_site", "system"},
+		{"s2s + empty owner -> system", sp(""), "site-to-site", "system"},
+		{"s2s + real owner -> unchanged", sp("user-123"), "site-to-site", "user-123"},
+		{"roadwarrior + nil -> unchanged (nil)", nil, "roadwarrior", "<nil>"},
+		{"overlay_clients + nil -> unchanged (nil)", nil, "overlay_clients", "<nil>"},
+		{"roadwarrior + real owner -> unchanged", sp("u1"), "roadwarrior", "u1"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if g := got(resolveS2SConnectionOwner(tc.userID, tc.ifType)); g != tc.want {
+				t.Errorf("resolveS2SConnectionOwner(%v, %q) = %q, want %q", tc.userID, tc.ifType, g, tc.want)
+			}
+		})
+	}
+}

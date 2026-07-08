@@ -26,6 +26,7 @@ without the flakiness and root dependency of real namespace manipulation.
 | 7 | Table-100 missing VPN subnets (DNS/replies leak to eth0 default route) | `ensureVPNSubnetRoutesInTable100` (`cmd/agent/websocket_agent_domain_routing.go`) | `cmd/agent/uc3domroute_ultracov_test.go`, `uc5domroute_ultracov_test.go` |
 | 8 | OverlayClients PostUp missing accept_local / route_localnet / table-100 route | `generateOverlayClientsRolePostUp` (`internal/vpn-service/infrastructure/config/interface_config_generator.go`) | `internal/vpn-service/infrastructure/config/overlay_role_ws5_test.go` (`TestWS5_OverlayClientsPostUp_LocalRoutingAndTable100` + `...PreDown_DeletesTable100Routes`) |
 | 9 | swanctl xfrm reroute (`set_mark_in` output-mark) missing | `buildSwanctlConfigFromRequest` + `SetMarkIn` emission (`cmd/agent/ipsec_config_generator.go`) | `cmd/agent/ipsec_config_generator_test.go`, `agent_pure_helpers5_test.go`, `uc6ipseccfggen_ultracov_test.go` |
+| 10 | **s2s peer with NULL `user_id` → PRIVYCS-ACCESS default-deny → site reaches NO internal network** (only auto-added overlay nets). The FORWARD-chain ACL resolves a peer's allowed-destination whitelist from its owner's grants; an unowned s2s peer is treated as unassigned. Fix: own s2s peers with the built-in `system` user (holds the site grants). | WG: `UpsertS2SPeer` (`internal/gateway/repository/site_to_site_sqlimpl.go`) stamps `user_id='system'` on INSERT + ON CONFLICT; IPSec: `resolveS2SConnectionOwner` (`cmd/gateway/ipsec_connections_api.go`) | `internal/gateway/repository/site_to_site_sqlimpl_test.go` (`TestSiteToSiteSQL_UpsertS2SPeer_AssignsSystemUser`, query-regexp), `cmd/gateway/ipsec_connections_api_test.go` (`TestResolveS2SConnectionOwner`, table-driven) |
 
 ## Gap closed 2026-07-04
 
@@ -35,6 +36,19 @@ core math had no direct test — it was exercised only transitively through
 it with property-based invariants (a "swallow" breaks EXCLUSION; a gap/duplicate
 breaks the IPv4 address-space BALANCE), which is a stronger guard than any fixed
 golden string.
+
+## Gap closed 2026-07-08
+
+Class #10 (s2s peer ownership → network-access ACL) was a live production failure
+this session: a site-to-site remote could reach the gateway host but no internal
+network, because its WireGuard peer rows were created with a NULL `user_id`, and
+the `PRIVYCS-ACCESS` FORWARD chain default-denies any source whose owner has no
+network grants. The fix owns s2s peers with the `system` user (which holds the
+site grants) on both the WG path (`UpsertS2SPeer`, INSERT + self-healing ON
+CONFLICT) and the IPSec path (`resolveS2SConnectionOwner`, extracted as a pure
+function specifically so it has a root-free regression guard). Both are now pinned
+— the WG test asserts the `user_id='system'` literals survive in the query, the
+IPSec test is table-driven over the owner-assignment rule.
 
 ## When adding a new data-plane behavior
 
