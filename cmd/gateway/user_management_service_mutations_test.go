@@ -872,3 +872,15 @@ func TestIsValidRole(t *testing.T) {
 func testBoolPtr(b bool) *bool {
 	return &b
 }
+
+// TestDeleteUser_SystemAccount_Protected pins that the built-in 'system' account
+// (which owns site-to-site peers so the network-access ACL grants them the site's
+// networks) can never be deleted, regardless of caller privilege. The guard is the
+// first statement in DeleteUser, before any DB access, so a nil-db service also
+// proves the check short-circuits (any DB call would panic).
+func TestDeleteUser_SystemAccount_Protected(t *testing.T) {
+	svc := &UserManagementService{}
+	err := svc.DeleteUser(context.Background(), "system", "some-admin-id")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "system account cannot be deleted")
+}

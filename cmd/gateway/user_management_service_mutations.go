@@ -158,6 +158,13 @@ func (s *UserManagementService) ToggleUserActive(ctx context.Context, userID, cu
 
 // DeleteUser deletes a user account
 func (s *UserManagementService) DeleteUser(ctx context.Context, userID, currentUserID string) error {
+	// The built-in 'system' account owns infrastructure objects (site-to-site
+	// peers hold user_id='system' so the network-access ACL grants them the
+	// site's networks). Deleting it would strip that ownership and break s2s
+	// access, so it is protected regardless of caller privilege.
+	if userID == "system" {
+		return fmt.Errorf("the built-in system account cannot be deleted")
+	}
 	if currentUserID == userID {
 		return fmt.Errorf("cannot delete your own account")
 	}

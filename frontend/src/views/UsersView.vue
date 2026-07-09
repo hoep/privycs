@@ -362,7 +362,7 @@
                     </button>
                     </AppTooltip>
                     <button
-                      v-if="user.id !== currentUserId"
+                      v-if="user.id !== currentUserId && user.id !== 'system'"
                       @click="deleteUser(user.id)"
                       class="del"
                       title="Delete user"
@@ -460,6 +460,7 @@
             <div class="uacts" style="justify-content:flex-start;flex:1">
               <button @click="editUser(user)" title="Edit"><PencilIcon /></button>
               <button
+                v-if="user.id !== 'system'"
                 @click="deleteUser(user.id)"
                 :disabled="user.id === currentUserId"
                 class="del"
@@ -2263,7 +2264,10 @@ const fetchUsers = async () => {
     if (sortOrder.value) params.append('order', sortOrder.value)
 
     const data = await apiRequest(`/api/v1/users?${params.toString()}`)
-    users.value = (data.users || []).filter((u: any) => u.role !== 'system')
+    // Show the built-in 'system' account too: it owns site-to-site peers, so the
+    // devices view must resolve device.user_id === 'system' to a name, and admins
+    // should see it. It is guarded against deletion (frontend + backend).
+    users.value = data.users || []
   } catch (error) {
     console.error('Failed to fetch users:', error)
   } finally {
