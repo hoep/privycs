@@ -4,7 +4,7 @@
  *
  * Logic under test (read from source):
  *   - onMounted fetchUsers()/fetchStats()/fetchDevices() populate the refs and
- *     filter out the `system` pseudo-user
+ *     include the `system` pseudo-user (visible + delete-protected)
  *   - filteredUserStats computed counts active/online/mfa over the loaded users
  *   - sortedUsersForAssign sorts by display name case-insensitively
  *   - passwordValidation / passwordsMatch computeds gate the add-user form
@@ -107,20 +107,27 @@ describe('UsersView.vue', () => {
     vi.clearAllMocks()
   })
 
-  it('fetches users on mount and drops the system pseudo-user', async () => {
+  it('fetches users on mount including the built-in system account (visible + delete-protected)', async () => {
     const wrapper = await mountView()
-    expect(wrapper.vm.users.map(u => u.id)).toEqual(['u1', 'u2'])
-    expect(wrapper.vm.users.some(u => u.role === 'system')).toBe(false)
+    // The system pseudo-user is now shown: it owns site-to-site peers, so the
+    // devices view must resolve device.user_id='system' to a name. It is guarded
+    // against deletion elsewhere (frontend v-if + backend DeleteUser).
+    expect(wrapper.vm.users.map(u => u.id)).toEqual(['u1', 'u2', 'u3'])
+    expect(wrapper.vm.users.some(u => u.role === 'system')).toBe(true)
   })
 
   it('filteredUserStats counts active / online / mfa over the loaded users', async () => {
     const wrapper = await mountView()
-    expect(wrapper.vm.filteredUserStats).toEqual({ total: 2, active: 2, online: 1, mfa: 1 })
+    // The system account is a visible row, so it is counted too; it is
+    // inactive/offline with no MFA, so only the total changes (2 -> 3).
+    expect(wrapper.vm.filteredUserStats).toEqual({ total: 3, active: 2, online: 1, mfa: 1 })
   })
 
-  it('sortedUsersForAssign orders by display name case-insensitively', async () => {
+  it('sortedUsersForAssign orders by display name and excludes the system account', async () => {
     const wrapper = await mountView()
+    // system is shown in the list but must NOT be a manual device-assignment target.
     expect(wrapper.vm.sortedUsersForAssign.map(u => u.first_name)).toEqual(['Amy', 'Bob'])
+    expect(wrapper.vm.sortedUsersForAssign.some(u => u.role === 'system')).toBe(false)
   })
 
   it('passwordValidation flips each rule flag for a strong password', async () => {

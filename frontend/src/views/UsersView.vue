@@ -1859,7 +1859,11 @@ const users = ref<User[]>([])
 // Alphabetical (case-insensitive) user list for the device-assignment dropdown.
 // The main users table keeps its own ordering — only the dropdown is sorted.
 const sortedUsersForAssign = computed(() =>
-  [...(users.value ?? [])].sort((a, b) => {
+  // The built-in 'system' account owns infrastructure (s2s) peers and carries
+  // broad network grants; it is shown in the user list but must NOT be offered as
+  // a manual device-assignment target (assigning a client device to it would hand
+  // that device the system's network access).
+  [...(users.value ?? [])].filter(u => u.id !== 'system' && u.role !== 'system').sort((a, b) => {
     const an = `${a.first_name || ''} ${a.last_name || ''}`.trim() || a.email || ''
     const bn = `${b.first_name || ''} ${b.last_name || ''}`.trim() || b.email || ''
     return String(an).localeCompare(String(bn), undefined, { sensitivity: 'base', numeric: true })
