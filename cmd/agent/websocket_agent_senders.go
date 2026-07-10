@@ -62,7 +62,19 @@ func (w *WebSocketAgent) SendMessage(msg GatewayMessage) error {
 		msg.Timestamp = time.Now()
 	}
 
-	return w.sendMessage(msg)
+	// IDS alerts and log batches arrive in bursts (Suricata can emit many alerts
+	// in a single millisecond). Routing them through the priority channel lets a
+	// burst fill the 200-slot buffer and starve heartbeats, commands and acks --
+	// observed in production as repeated "priority send channel full" and the
+	// agent going stale. These are non-critical and flood-prone, so send them via
+	// the bulk channel: writerLoop always drains ALL priority messages first, so
+	// critical control traffic can never be blocked by an alert/log flood.
+	switch msg.Type {
+	case "suricata_alert", "agent_log_batch":
+		return w.sendMessageBulk(msg)
+	default:
+		return w.sendMessage(msg)
+	}
 }
 
 // metricsSender reads from metricsCh and routes to priority or bulk channel.
