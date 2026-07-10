@@ -179,3 +179,6 @@ unit_coverage.out
 .start-*.log
 .obsolete/
 root@*
+
+# Local WireGuard provider confs (SECRETS) - never commit
+wg/
