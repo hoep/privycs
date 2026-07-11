@@ -104,8 +104,8 @@ func TestDNSBLCovGet_ExistingRow_200(t *testing.T) {
 	db, mock := dnsBLCovMock(t)
 	h := dnsBLCovHandler(db)
 	mock.ExpectQuery(`FROM dns_blocklist_config`).
-		WillReturnRows(sqlmock.NewRows([]string{"enabled", "sources", "update_frequency"}).
-			AddRow(true, "stevenblack,malware", "12h"))
+		WillReturnRows(sqlmock.NewRows([]string{"enabled", "sources", "update_frequency", "custom_sources", "allowlist_domains"}).
+			AddRow(true, "stevenblack,malware", "12h", "", ""))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/sites/agent-1/dns/blocklist", nil)
 	req = mux.SetURLVars(req, map[string]string{"agent_id": "agent-1"})
