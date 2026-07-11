@@ -786,6 +786,32 @@
               <div class="fh">Units: m=minutes, h=hours, d=days, w=weeks, M=months, Y=years (e.g. 1d, 12h, 1w). Minimum 1m.</div>
             </div>
 
+            <!-- Custom filter list URLs -->
+            <div v-if="blocklist.enabled" class="fld" style="margin-top:14px">
+              <label class="fl">Custom filter list URLs</label>
+              <textarea
+                v-model="blocklist.custom_sources"
+                rows="3"
+                placeholder="https://example.com/blocklist.txt
+https://another.com/hosts.txt"
+                class="inp mono"
+              ></textarea>
+              <div class="fh">One URL per line. hosts-format (0.0.0.0 domain), dnsmasq-format (address=/domain/) and plain-domain lists are all accepted and merged with the curated sources above.</div>
+            </div>
+
+            <!-- Allowlist (never block) -->
+            <div v-if="blocklist.enabled" class="fld" style="margin-top:14px">
+              <label class="fl">Allowlist (never block)</label>
+              <textarea
+                v-model="blocklist.allowlist_domains"
+                rows="3"
+                placeholder="example.com
+cdn.trusted.net"
+                class="inp mono"
+              ></textarea>
+              <div class="fh">One domain per line. These are always resolved normally, overriding any blocklist match (covers subdomains). Use to clear false-positives without disabling a whole list.</div>
+            </div>
+
             <!-- Memory note -->
             <div v-if="blocklist.enabled" class="note" style="margin-top:14px">
               <span class="ni">
@@ -1071,7 +1097,9 @@ const dnsTabs = [
 const blocklist = ref({
   enabled: false,
   sources: '',
-  update_frequency: '1d'
+  update_frequency: '1d',
+  custom_sources: '',
+  allowlist_domains: ''
 })
 const isBlocklistLoading = ref(true)
 const isSavingBlocklist  = ref(false)
@@ -1109,7 +1137,9 @@ async function loadBlocklist() {
       blocklist.value = {
         enabled: !!response.config.enabled,
         sources: response.config.sources || 'hagezi-light',
-        update_frequency: response.config.update_frequency || '1d'
+        update_frequency: response.config.update_frequency || '1d',
+        custom_sources: response.config.custom_sources || '',
+        allowlist_domains: response.config.allowlist_domains || ''
       }
     }
   } catch (error: any) {
@@ -1132,7 +1162,9 @@ async function saveBlocklist() {
       body: JSON.stringify({
         enabled: blocklist.value.enabled,
         sources: blocklist.value.sources,
-        update_frequency: blocklist.value.update_frequency
+        update_frequency: blocklist.value.update_frequency,
+        custom_sources: blocklist.value.custom_sources,
+        allowlist_domains: blocklist.value.allowlist_domains
       })
     })
     showToast('Content filter saved', 'success')

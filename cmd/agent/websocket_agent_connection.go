@@ -983,9 +983,10 @@ func (w *WebSocketAgent) handleDNSBlocklistConfig(msg GatewayMessage) {
 		configData = msg.Data
 	}
 
-	if enabled, sources, frequency, present := extractDNSBlocklistConfig(configData); present {
-		dnsBlocklist.configure(enabled, sources, frequency, true)
-		logger.Info("DNS blocklist configured: enabled=%v, sources=%s, frequency=%s", enabled, sources, frequency)
+	if enabled, sources, frequency, customSources, allowlist, present := extractDNSBlocklistConfig(configData); present {
+		dnsBlocklist.configure(enabled, sources, frequency, customSources, allowlist, true)
+		logger.Info("DNS blocklist configured: enabled=%v, sources=%s, custom=%d, allowlist=%d, frequency=%s",
+			enabled, sources, len(parseCustomSourceURLs(customSources)), len(parseAllowlistDomains(allowlist)), frequency)
 	} else {
 		logger.Warning("DNS blocklist config push contained no recognized fields")
 	}

@@ -73,6 +73,16 @@ func (g *Gateway) HandleDeployDNSStack(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// When CoreDNS was just installed, push the full DNS config immediately so the
+	// minimal bootstrap Corefile is replaced with the real one (bind mode, zones,
+	// custom + web-access records) and CoreDNS reloads -- instead of waiting for the
+	// periodic sync worker. Best-effort: the deploy itself already succeeded.
+	if req.InstallCoreDNS {
+		if pushErr := g.PushDNSConfigToAgent(agentID); pushErr != nil {
+			logger.Warning("post-install DNS config push to agent %s failed: %v", agentID, pushErr)
+		}
+	}
+
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"agent":   agentID,

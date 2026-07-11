@@ -217,11 +217,49 @@ func ensureCoreDNSInstalled() error {
 		return err
 	}
 
+	// CoreDNS (`coredns -conf /etc/coredns/Corefile`) exits 1 immediately if the
+	// Corefile is missing, which makes systemd crash-loop forever -- while
+	// `systemctl start` still returns 0, so the install looked "successful" but the
+	// service never stayed active (badge "not installed"). The REAL Corefile is
+	// written later by the dns_config_sync path (ApplyConfig). To let the service
+	// come up now so detection is correct, write a minimal localhost-only bootstrap
+	// Corefile when none exists yet; the next config sync overwrites it.
+	if _, statErr := os.Stat(coreDNSCorefilePath); statErr != nil {
+		if err := writeBootstrapCorefile(); err != nil {
+			return fmt.Errorf("failed to write bootstrap Corefile: %w", err)
+		}
+	}
+
 	if err := startCoreDNSService(); err != nil {
 		return err
 	}
 
 	logger.Info("CoreDNS %s installed and service started", coreDNSVersion)
+	return nil
+}
+
+// writeBootstrapCorefile writes a minimal, localhost-only Corefile so the coredns
+// service can start (and be detected as active) before the real, Gateway-provided
+// config arrives via dns_config_sync. Binding to 127.0.0.1 keeps it from being an
+// open resolver during that short window. Idempotent-safe: callers only invoke it
+// when no Corefile exists yet.
+func writeBootstrapCorefile() error {
+	const bootstrap = `.:5353 {
+    bind 127.0.0.1
+    forward . 127.0.0.1:53
+    errors
+}
+`
+	// #nosec G306 -- non-secret CoreDNS config; the coredns service must read it
+	if err := os.WriteFile(coreDNSCorefilePath, []byte(bootstrap), 0644); err == nil {
+		return nil
+	}
+	// Fall back to sudo tee for a root-owned /etc/coredns.
+	cmd := execCommand("tee", coreDNSCorefilePath)
+	cmd.Stdin = strings.NewReader(bootstrap)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("tee bootstrap Corefile failed: %v (%s)", err, strings.TrimSpace(string(output)))
+	}
 	return nil
 }
 
@@ -387,7 +425,21 @@ func (w *WebSocketAgent) deployDNSStack(args map[string]interface{}) *CommandRes
 	// Re-read live capability after the install attempts so the gateway gets
 	// the authoritative post-deploy state.
 	result["dns_routing_capable"] = isDnsmasqPresent()
-	result["coredns_installed"] = isCoreDNSPresent()
+	coreDNSNow := isCoreDNSPresent()
+	result["coredns_installed"] = coreDNSNow
+
+	// Honest reporting: if CoreDNS was requested but the service is not active after
+	// the install, the deploy did NOT succeed for CoreDNS even though each step
+	// exited 0 (e.g. the service failed to stay up). Report failure so the gateway
+	// surfaces it -- instead of returning "success" alongside a "not installed"
+	// badge, which is exactly the confusing state this fixes.
+	if installCoreDNS && !coreDNSNow {
+		success = false
+		if _, ok := result["coredns_error"]; !ok {
+			result["coredns"] = "installed_but_not_running"
+			result["coredns_error"] = "CoreDNS service is not active after install (check journalctl -u coredns)"
+		}
+	}
 
 	return &CommandResult{
 		Success: success,

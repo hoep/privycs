@@ -309,6 +309,54 @@ func (g *Gateway) getCustomDNSRecordsForSync(ctx context.Context, agentID string
 			"is_wildcard": rec.IsWildcard,
 		})
 	}
+
+	// Web Access reverse-proxy FQDNs: VPN clients must resolve them INTERNALLY to
+	// the proxy agent (the one whose public_fqdn == the resource's base_domain), so
+	// traffic reaches the reverse proxy over the tunnel instead of hair-pinning out
+	// via the public Cloudflare records. Appended to every agent's config so any
+	// VPN client, on any agent, resolves them the same way.
+	out = append(out, g.getWebAccessDNSRecordsForSync(ctx)...)
+
+	return out
+}
+
+// getWebAccessDNSRecordsForSync returns A records that map each active Web Access
+// resource FQDN (subdomain.base_domain) to the internal service IP of the agent
+// hosting its reverse proxy. The hosting agent is the one whose public_fqdn equals
+// the resource's base_domain; its dns_ipv4_primary is the internal address VPN
+// clients use to reach the proxy over the tunnel. Rows without a resolvable internal
+// IP are skipped. Never errors -- a failure is logged and treated as "no records"
+// so it can never block the DNS config push.
+func (g *Gateway) getWebAccessDNSRecordsForSync(ctx context.Context) []map[string]interface{} {
+	out := make([]map[string]interface{}, 0)
+
+	rows, err := g.dbManager.GetDB().QueryContext(ctx, `
+		SELECT r.subdomain, d.base_domain, a.dns_ipv4_primary
+		FROM web_access_resources r
+		JOIN web_access_domains d ON r.domain_id = d.id
+		JOIN agent_configurations a ON a.public_fqdn = d.base_domain
+		WHERE r.is_active = true
+		  AND d.is_active = true
+		  AND COALESCE(a.dns_ipv4_primary, '') <> ''`)
+	if err != nil {
+		logger.Warning("Failed to load web-access DNS records for sync: %v", err)
+		return out
+	}
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var subdomain, baseDomain, internalIP string
+		if err := rows.Scan(&subdomain, &baseDomain, &internalIP); err != nil {
+			logger.Warning("Failed to scan web-access DNS row: %v", err)
+			continue
+		}
+		out = append(out, map[string]interface{}{
+			"domain":      subdomain + "." + baseDomain,
+			"type":        "A",
+			"value":       internalIP,
+			"is_wildcard": false,
+		})
+	}
 	return out
 }
 

@@ -154,7 +154,7 @@ func TestUc8DnsBlockExtractConfig(t *testing.T) {
 	}
 
 	// No relevant keys -> not present, falls back to persisted/defaults.
-	en, src, freq, present := extractDNSBlocklistConfig(map[string]interface{}{})
+	en, src, freq, _, _, present := extractDNSBlocklistConfig(map[string]interface{}{})
 	if present {
 		t.Errorf("expected present=false for empty config")
 	}
@@ -167,7 +167,7 @@ func TestUc8DnsBlockExtractConfig(t *testing.T) {
 	_ = src
 
 	// Full push.
-	en, src, freq, present = extractDNSBlocklistConfig(map[string]interface{}{
+	en, src, freq, _, _, present = extractDNSBlocklistConfig(map[string]interface{}{
 		"blocklist_enabled":   true,
 		"blocklist_sources":   " hagezi-light ",
 		"blocklist_frequency": " 12h ",
@@ -177,7 +177,7 @@ func TestUc8DnsBlockExtractConfig(t *testing.T) {
 	}
 
 	// Explicit empty sources overrides (deselect all).
-	_, src, _, present = extractDNSBlocklistConfig(map[string]interface{}{
+	_, src, _, _, _, present = extractDNSBlocklistConfig(map[string]interface{}{
 		"blocklist_sources": "",
 	})
 	if !present || src != "" {
@@ -185,7 +185,7 @@ func TestUc8DnsBlockExtractConfig(t *testing.T) {
 	}
 
 	// Wrong types are ignored (not present).
-	_, _, _, present = extractDNSBlocklistConfig(map[string]interface{}{
+	_, _, _, _, _, present = extractDNSBlocklistConfig(map[string]interface{}{
 		"blocklist_enabled":   "yes",
 		"blocklist_frequency": 5,
 	})
@@ -194,7 +194,7 @@ func TestUc8DnsBlockExtractConfig(t *testing.T) {
 	}
 
 	// Blank frequency string does not override.
-	_, _, freq, present = extractDNSBlocklistConfig(map[string]interface{}{
+	_, _, freq, _, _, present = extractDNSBlocklistConfig(map[string]interface{}{
 		"blocklist_frequency": "   ",
 	})
 	if present {
@@ -255,7 +255,7 @@ func Uc8DnsBlockSwapSourceURLs(t *testing.T, m map[string]string) {
 }
 
 func TestUc8DnsBlockApplyNoValidSources(t *testing.T) {
-	if err := applyDNSBlocklist("  , ,"); err == nil {
+	if err := applyDNSBlocklist("  , ,", ""); err == nil {
 		t.Fatalf("expected error for empty source list")
 	}
 }
@@ -278,7 +278,7 @@ func TestUc8DnsBlockApplySuccess(t *testing.T) {
 	}
 	Uc8DnsBlockSwapExec(t, true)
 
-	if err := applyDNSBlocklist("test-src,unknown-key"); err != nil {
+	if err := applyDNSBlocklist("test-src,unknown-key", ""); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if writtenPath != dnsBlocklistConfPath {
@@ -309,7 +309,7 @@ func TestUc8DnsBlockApplyAllSourcesFail(t *testing.T) {
 		t.Fatalf("write must not be reached when all sources fail")
 		return nil
 	}
-	if err := applyDNSBlocklist("bad-src"); err == nil {
+	if err := applyDNSBlocklist("bad-src", ""); err == nil {
 		t.Fatalf("expected error when all sources fail")
 	}
 }
@@ -326,7 +326,7 @@ func TestUc8DnsBlockApplyWriteError(t *testing.T) {
 	writeFileWithSudo = func(path string, data []byte, perm os.FileMode) error {
 		return os.ErrPermission
 	}
-	if err := applyDNSBlocklist("s"); err == nil {
+	if err := applyDNSBlocklist("s", ""); err == nil {
 		t.Fatalf("expected write error")
 	}
 }
@@ -343,7 +343,7 @@ func TestUc8DnsBlockApplyRestartError(t *testing.T) {
 	writeFileWithSudo = func(path string, data []byte, perm os.FileMode) error { return nil }
 	Uc8DnsBlockSwapExec(t, false) // systemctl restart fails
 
-	if err := applyDNSBlocklist("s"); err == nil {
+	if err := applyDNSBlocklist("s", ""); err == nil {
 		t.Fatalf("expected restart error")
 	}
 }
@@ -378,8 +378,8 @@ func TestUc8DnsBlockRunOnce(t *testing.T) {
 	Uc8DnsBlockSwapExec(t, true)
 
 	m := &dnsBlocklistManager{}
-	m.runOnce("k")           // success path
-	m.runOnce("no-such-key") // apply fails, logged and swallowed (no panic)
+	m.runOnce("k", "")           // success path
+	m.runOnce("no-such-key", "") // apply fails, logged and swallowed (no panic)
 }
 
 // ---- configure: only the non-goroutine-spawning branches (race-safe) ----
@@ -391,7 +391,7 @@ func TestUc8DnsBlockConfigureDisabled(t *testing.T) {
 	Uc8DnsBlockSwapExec(t, true)
 
 	m := &dnsBlocklistManager{}
-	m.configure(false, "hagezi-light", "1d", false)
+	m.configure(false, "hagezi-light", "1d", "", "", false)
 	if m.state.Enabled {
 		t.Errorf("expected disabled state")
 	}
@@ -408,7 +408,7 @@ func TestUc8DnsBlockConfigureEnabledNoSources(t *testing.T) {
 
 	m := &dnsBlocklistManager{}
 	// Empty frequency should be normalized to the default.
-	m.configure(true, "   ", "", false)
+	m.configure(true, "   ", "", "", "", false)
 	if !m.state.Enabled {
 		t.Errorf("expected enabled state persisted")
 	}

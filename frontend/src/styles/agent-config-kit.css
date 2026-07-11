@@ -92,6 +92,7 @@
 .cfg-scope .inp.mono { font-family: var(--mono); font-size: 13px; }
 .cfg-scope .inp:focus, .cfg-scope .sel:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(0, 205, 171, .14); }
 .cfg-scope .inp::placeholder { color: var(--fg-4); }
+.cfg-scope textarea.inp { resize: vertical; min-height: 76px; line-height: 1.5; }
 .cfg-scope .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .cfg-scope .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
 .cfg-scope .fld { margin-bottom: 13px; }

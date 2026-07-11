@@ -46,9 +46,11 @@ const dnsBlocklistHTTPTimeout = 90 * time.Second
 
 // dnsBlocklistState is the persisted on-disk state.
 type dnsBlocklistState struct {
-	Enabled   bool   `json:"enabled"`
-	Sources   string `json:"sources"`
-	Frequency string `json:"frequency"`
+	Enabled       bool   `json:"enabled"`
+	Sources       string `json:"sources"`
+	Frequency     string `json:"frequency"`
+	CustomSources string `json:"custom_sources"`
+	Allowlist     string `json:"allowlist"`
 }
 
 // dnsBlocklistManager owns the single periodic blocklist-refresh goroutine.
@@ -75,13 +77,13 @@ func (m *dnsBlocklistManager) attach(agent *WebSocketAgent) {
 	if st.Enabled {
 		logger.Info("Restoring DNS blocklist from disk (sources=%s, every %s)", st.Sources, st.Frequency)
 	}
-	m.configure(st.Enabled, st.Sources, st.Frequency, st.Enabled)
+	m.configure(st.Enabled, st.Sources, st.Frequency, st.CustomSources, st.Allowlist, st.Enabled)
 }
 
 // configure (re)starts or stops the periodic refresh goroutine and persists the
 // new state. runNow triggers one immediate refresh (used for a user-initiated
 // enable AND for the startup restore so the conf is rebuilt after a wipe).
-func (m *dnsBlocklistManager) configure(enabled bool, sources string, frequency string, runNow bool) {
+func (m *dnsBlocklistManager) configure(enabled bool, sources, frequency, customSources, allowlist string, runNow bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -95,9 +97,18 @@ func (m *dnsBlocklistManager) configure(enabled bool, sources string, frequency 
 		m.cancel = nil
 	}
 
-	m.state = dnsBlocklistState{Enabled: enabled, Sources: sources, Frequency: frequency}
+	m.state = dnsBlocklistState{Enabled: enabled, Sources: sources, Frequency: frequency, CustomSources: customSources, Allowlist: allowlist}
 	persistDNSBlocklistState(m.state)
 
+	// The allowlist is a small static override set (dnsmasq server=/domain/#) and
+	// is (re)applied on every config change, independently of the blocklist
+	// download loop. An empty list removes the drop-in.
+	if err := applyDNSAllowlist(allowlist); err != nil {
+		logger.Warning("Failed to apply DNS allowlist: %v", err)
+	}
+
+	// "Nothing to block" means neither a curated source nor a custom URL is set.
+	hasBlock := strings.TrimSpace(sources) != "" || len(parseCustomSourceURLs(customSources)) > 0
 	if !enabled {
 		logger.Info("DNS blocklist disabled")
 		if err := removeDNSBlocklist(); err != nil {
@@ -105,9 +116,7 @@ func (m *dnsBlocklistManager) configure(enabled bool, sources string, frequency 
 		}
 		return
 	}
-
-	// Default is no list: enabled without any source selected applies nothing.
-	if strings.TrimSpace(sources) == "" {
+	if !hasBlock {
 		logger.Info("DNS blocklist enabled but no sources selected; nothing to apply")
 		if err := removeDNSBlocklist(); err != nil {
 			logger.Warning("Failed to remove DNS blocklist: %v", err)
@@ -126,13 +135,13 @@ func (m *dnsBlocklistManager) configure(enabled bool, sources string, frequency 
 
 	ctx, cancel := context.WithCancel(context.Background())
 	m.cancel = cancel
-	go m.run(ctx, interval, sources, runNow)
-	logger.Info("DNS blocklist enabled (sources=%s, every %s, interval %s)", sources, frequency, interval)
+	go m.run(ctx, interval, sources, customSources, runNow)
+	logger.Info("DNS blocklist enabled (sources=%s, custom=%d, every %s, interval %s)", sources, len(parseCustomSourceURLs(customSources)), frequency, interval)
 }
 
-func (m *dnsBlocklistManager) run(ctx context.Context, interval time.Duration, sources string, runNow bool) {
+func (m *dnsBlocklistManager) run(ctx context.Context, interval time.Duration, sources, customSources string, runNow bool) {
 	if runNow {
-		m.runOnce(sources)
+		m.runOnce(sources, customSources)
 	}
 
 	ticker := time.NewTicker(interval)
@@ -142,14 +151,14 @@ func (m *dnsBlocklistManager) run(ctx context.Context, interval time.Duration, s
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			m.runOnce(sources)
+			m.runOnce(sources, customSources)
 		}
 	}
 }
 
-func (m *dnsBlocklistManager) runOnce(sources string) {
+func (m *dnsBlocklistManager) runOnce(sources, customSources string) {
 	logger.Info("DNS blocklist: refreshing from sources %s", sources)
-	if err := applyDNSBlocklist(sources); err != nil {
+	if err := applyDNSBlocklist(sources, customSources); err != nil {
 		logger.Warning("DNS blocklist refresh failed: %v", err)
 		return
 	}
@@ -158,10 +167,11 @@ func (m *dnsBlocklistManager) runOnce(sources string) {
 
 // applyDNSBlocklist downloads each selected source, concatenates the bodies, and
 // writes them to the managed dnsmasq drop-in, then restarts dnsmasq.
-func applyDNSBlocklist(sources string) error {
+func applyDNSBlocklist(sources, customSources string) error {
 	keys := parseDNSBlocklistSources(sources)
-	if len(keys) == 0 {
-		return fmt.Errorf("no valid blocklist sources in %q", sources)
+	customURLs := parseCustomSourceURLs(customSources)
+	if len(keys) == 0 && len(customURLs) == 0 {
+		return fmt.Errorf("no valid blocklist sources in %q / %q", sources, customSources)
 	}
 
 	client := &http.Client{
@@ -198,8 +208,25 @@ func applyDNSBlocklist(sources string) error {
 		logger.Info("DNS blocklist: fetched %s (%d lines)", key, lines)
 	}
 
+	// User-provided custom source URLs: fetched directly and normalized into
+	// dnsmasq `address=/domain/` lines (they may be hosts-format or plain domains).
+	for _, u := range customURLs {
+		body, err := fetchDNSBlocklistSource(client, u)
+		if err != nil {
+			logger.Warning("DNS blocklist: failed to fetch custom source %s: %v", u, err)
+			continue
+		}
+		normalized := toDnsmasqFormat(body)
+		fmt.Fprintf(&buf, "\n# --- custom: %s ---\n", u)
+		buf.Write(normalized)
+		lines := bytes.Count(normalized, []byte("\n"))
+		totalLines += lines
+		applied++
+		logger.Info("DNS blocklist: fetched custom %s (%d block entries)", u, lines)
+	}
+
 	if applied == 0 {
-		return fmt.Errorf("all %d blocklist source(s) failed to download", len(keys))
+		return fmt.Errorf("all %d blocklist source(s) failed to download", len(keys)+len(customURLs))
 	}
 
 	if err := writeFileWithSudo(dnsBlocklistConfPath, buf.Bytes(), 0644); err != nil {
@@ -258,11 +285,13 @@ func parseDNSBlocklistSources(sources string) []string {
 // extractDNSBlocklistConfig pulls the blocklist fields out of a pushed config
 // map. present is true if any field was in the map; missing fields fall back to
 // the currently persisted value so a partial push never clobbers it.
-func extractDNSBlocklistConfig(config map[string]interface{}) (enabled bool, sources string, frequency string, present bool) {
+func extractDNSBlocklistConfig(config map[string]interface{}) (enabled bool, sources, frequency, customSources, allowlist string, present bool) {
 	cur := loadDNSBlocklistState()
 	enabled = cur.Enabled
 	sources = cur.Sources
 	frequency = cur.Frequency
+	customSources = cur.CustomSources
+	allowlist = cur.Allowlist
 	if sources == "" {
 		sources = defaultDNSBlocklistSources
 	}
@@ -290,7 +319,19 @@ func extractDNSBlocklistConfig(config map[string]interface{}) (enabled bool, sou
 			present = true
 		}
 	}
-	return enabled, sources, frequency, present
+	if v, ok := config["blocklist_custom_sources"]; ok {
+		if s, ok := v.(string); ok {
+			customSources = strings.TrimSpace(s)
+			present = true
+		}
+	}
+	if v, ok := config["blocklist_allowlist"]; ok {
+		if s, ok := v.(string); ok {
+			allowlist = strings.TrimSpace(s)
+			present = true
+		}
+	}
+	return enabled, sources, frequency, customSources, allowlist, present
 }
 
 func loadDNSBlocklistState() dnsBlocklistState {

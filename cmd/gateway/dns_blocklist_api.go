@@ -35,6 +35,12 @@ type DNSBlocklistConfig struct {
 	Enabled         bool   `json:"enabled"`
 	Sources         string `json:"sources"`
 	UpdateFrequency string `json:"update_frequency"`
+	// CustomSources holds extra user-provided blocklist source URLs (one per
+	// line), fetched and merged alongside the curated sources.
+	CustomSources string `json:"custom_sources"`
+	// AllowlistDomains holds domains that must never be blocked (one per line),
+	// applied as dnsmasq override rules that win over the blocklist.
+	AllowlistDomains string `json:"allowlist_domains"`
 }
 
 // HandleGetDNSBlocklist returns the blocklist config for an agent.
@@ -74,9 +80,11 @@ func (h *DNSAPIHandler) HandleUpdateDNSBlocklist(w http.ResponseWriter, r *http.
 	}
 
 	var req struct {
-		Enabled         bool   `json:"enabled"`
-		Sources         string `json:"sources"`
-		UpdateFrequency string `json:"update_frequency"`
+		Enabled          bool   `json:"enabled"`
+		Sources          string `json:"sources"`
+		UpdateFrequency  string `json:"update_frequency"`
+		CustomSources    string `json:"custom_sources"`
+		AllowlistDomains string `json:"allowlist_domains"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.writeError(w, "invalid request body", http.StatusBadRequest)
@@ -84,10 +92,12 @@ func (h *DNSAPIHandler) HandleUpdateDNSBlocklist(w http.ResponseWriter, r *http.
 	}
 
 	cfg := &DNSBlocklistConfig{
-		AgentID:         agentID,
-		Enabled:         req.Enabled,
-		Sources:         strings.TrimSpace(req.Sources),
-		UpdateFrequency: strings.TrimSpace(req.UpdateFrequency),
+		AgentID:          agentID,
+		Enabled:          req.Enabled,
+		Sources:          strings.TrimSpace(req.Sources),
+		UpdateFrequency:  strings.TrimSpace(req.UpdateFrequency),
+		CustomSources:    strings.TrimSpace(req.CustomSources),
+		AllowlistDomains: strings.TrimSpace(req.AllowlistDomains),
 	}
 	if cfg.Sources == "" {
 		cfg.Sources = defaultDNSBlocklistSources
@@ -130,9 +140,11 @@ func (g *Gateway) PushDNSBlocklistConfigToAgent(agentID string, cfg *DNSBlocklis
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
 			"config": map[string]interface{}{
-				"blocklist_enabled":   cfg.Enabled,
-				"blocklist_sources":   cfg.Sources,
-				"blocklist_frequency": cfg.UpdateFrequency,
+				"blocklist_enabled":        cfg.Enabled,
+				"blocklist_sources":        cfg.Sources,
+				"blocklist_frequency":      cfg.UpdateFrequency,
+				"blocklist_custom_sources": cfg.CustomSources,
+				"blocklist_allowlist":      cfg.AllowlistDomains,
 			},
 		},
 	}
@@ -150,9 +162,12 @@ func getDNSBlocklistConfig(ctx context.Context, db *sql.DB, agentID string) (*DN
 		UpdateFrequency: defaultDNSBlocklistFrequency,
 	}
 	row := db.QueryRowContext(ctx,
-		`SELECT enabled, sources, update_frequency FROM dns_blocklist_config WHERE agent_id = $1`,
+		`SELECT enabled, sources, update_frequency,
+		        COALESCE(custom_sources, ''), COALESCE(allowlist_domains, '')
+		 FROM dns_blocklist_config WHERE agent_id = $1`,
 		agentID)
-	err := row.Scan(&cfg.Enabled, &cfg.Sources, &cfg.UpdateFrequency)
+	err := row.Scan(&cfg.Enabled, &cfg.Sources, &cfg.UpdateFrequency,
+		&cfg.CustomSources, &cfg.AllowlistDomains)
 	if err == sql.ErrNoRows {
 		return cfg, nil
 	}
@@ -164,13 +179,15 @@ func getDNSBlocklistConfig(ctx context.Context, db *sql.DB, agentID string) (*DN
 
 func upsertDNSBlocklistConfig(ctx context.Context, db *sql.DB, cfg *DNSBlocklistConfig) error {
 	_, err := db.ExecContext(ctx,
-		`INSERT INTO dns_blocklist_config (agent_id, enabled, sources, update_frequency, updated_at)
-		 VALUES ($1, $2, $3, $4, NOW())
+		`INSERT INTO dns_blocklist_config (agent_id, enabled, sources, update_frequency, custom_sources, allowlist_domains, updated_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, NOW())
 		 ON CONFLICT (agent_id) DO UPDATE SET
 		   enabled = EXCLUDED.enabled,
 		   sources = EXCLUDED.sources,
 		   update_frequency = EXCLUDED.update_frequency,
+		   custom_sources = EXCLUDED.custom_sources,
+		   allowlist_domains = EXCLUDED.allowlist_domains,
 		   updated_at = NOW()`,
-		cfg.AgentID, cfg.Enabled, cfg.Sources, cfg.UpdateFrequency)
+		cfg.AgentID, cfg.Enabled, cfg.Sources, cfg.UpdateFrequency, cfg.CustomSources, cfg.AllowlistDomains)
 	return err
 }
