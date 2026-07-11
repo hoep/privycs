@@ -229,20 +229,8 @@ func (b *MetricsBatcher) processBatches() {
 						_ = b.gateway.dbManager.WriteHealthStatus(batch.AgentID, batch.HealthMetrics)
 					}
 					if len(batch.PeerTrafficMetrics) > 0 {
-						// Write peer traffic metrics individually during shutdown
-						for _, traffic := range batch.PeerTrafficMetrics {
-							_ = b.gateway.dbManager.StorePeerTrafficMetrics(
-								traffic.AgentID,
-								traffic.InterfaceName,
-								traffic.PeerPublicKey,
-								traffic.RxBytes,
-								traffic.TxBytes,
-								traffic.ConnectedIP,
-								traffic.LastHandshake,
-								traffic.IsConnected,
-								traffic.Timestamp,
-							)
-						}
+						// Write peer traffic metrics as one chunked batch during shutdown
+						_ = b.gateway.dbManager.StorePeerTrafficMetricsBatch(batch.AgentID, batch.PeerTrafficMetrics)
 					}
 				default:
 					return
@@ -308,25 +296,13 @@ func (b *MetricsBatcher) flushAccumulatedBatches(
 		}
 	}
 
-	// Write peer traffic metrics for all agents
+	// Write peer traffic metrics for all agents (one chunked batch per agent)
 	for agentID, trafficData := range peerTrafficBatches {
-		for _, traffic := range trafficData {
-			if err := b.gateway.dbManager.StorePeerTrafficMetrics(
-				traffic.AgentID,
-				traffic.InterfaceName,
-				traffic.PeerPublicKey,
-				traffic.RxBytes,
-				traffic.TxBytes,
-				traffic.ConnectedIP,
-				traffic.LastHandshake,
-				traffic.IsConnected,
-				traffic.Timestamp,
-			); err != nil {
-				logger.Error("MetricsBatcher: Failed to write peer traffic for %s: %v", agentID, err)
-				errorCount++
-			} else {
-				totalMetrics++
-			}
+		if err := b.gateway.dbManager.StorePeerTrafficMetricsBatch(agentID, trafficData); err != nil {
+			logger.Error("MetricsBatcher: Failed to write peer traffic for %s: %v", agentID, err)
+			errorCount++
+		} else {
+			totalMetrics += len(trafficData)
 		}
 	}
 

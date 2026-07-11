@@ -37,12 +37,13 @@ func TestD1DataMetrWritWriteAgentMetricsVPNData(t *testing.T) {
 		},
 	}
 
-	// Empty interfaces list means no rows to insert/update, so the function
-	// still calls db.Begin() which fails against the mock DB (no
-	// ExpectBegin registered) -> returns an error.
+	// Empty interfaces list means no timeseries rows: the batch writer
+	// (WriteWireGuardTimeseriesBatch) returns early without touching the DB, and
+	// the peer-status loop has nothing to update, so the function is a no-op and
+	// returns nil (no db.Begin() is issued anymore).
 	err := dmw.writeAgentMetricsVPNData("agent-1", metric)
-	if err == nil {
-		t.Error("expected error from writeAgentMetricsVPNData when Begin() fails against mock DB")
+	if err != nil {
+		t.Errorf("expected nil error for empty VPN interfaces, got %v", err)
 	}
 }
 

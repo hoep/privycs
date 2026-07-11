@@ -154,6 +154,12 @@ func (dm *DatabaseManager) StorePeerTrafficMetrics(
 	return dm.metricsWriter.StorePeerTrafficMetrics(agentID, interfaceName, peerPublicKey, rxBytes, txBytes, connectedIP, lastHandshake, isConnected, timestamp)
 }
 
+// StorePeerTrafficMetricsBatch stores many peer traffic metrics in one batched
+// write (chunked multi-row INSERT under synchronous_commit=off).
+func (dm *DatabaseManager) StorePeerTrafficMetricsBatch(agentID string, items []PeerTrafficData) error {
+	return dm.metricsWriter.StorePeerTrafficMetricsBatch(agentID, items)
+}
+
 // Close closes the database connection pool
 func (dm *DatabaseManager) Close() error {
 	if dm.connectionPool != nil {

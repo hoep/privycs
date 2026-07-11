@@ -275,9 +275,13 @@ func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, vpnMonitorInterval
 	logger.Info("Runtime config updated: Metrics=%v, VPNMonitor=%v, CrowdSec=%v, Firewall=%v, VPNTraffic=%v, OverlayHealth=%v",
 		metricsInterval, vpnMonitorInterval, crowdsecInterval, firewallInterval, vpnTrafficInterval, overlayHealthInterval)
 
-	// Notify metrics collector if System metrics interval changed
-	if w.metricsCollector != nil && metricsInterval != oldMetricsInterval {
-		logger.Info("Notifying metrics collector of System interval change: %v -> %v", oldMetricsInterval, metricsInterval)
+	// Re-assert the System metrics interval on EVERY push. runtimeConfig persists
+	// across WebSocket reconnects, so guarding on a value change would make the
+	// collector update a no-op on reconnect and the live ticker would never be
+	// re-asserted. Ticker.Reset is idempotent, so re-asserting unconditionally is
+	// safe and converges the live ticker.
+	if w.metricsCollector != nil {
+		logger.Debug("Re-asserting system metrics interval %v (was %v)", metricsInterval, oldMetricsInterval)
 		w.metricsCollector.UpdateSystemInterval(metricsInterval)
 	}
 
@@ -293,16 +297,13 @@ func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, vpnMonitorInterval
 		logger.Debug("CrowdSec interval unchanged (%v), no notification needed", crowdsecInterval)
 	}
 
-	// Notify metrics collector if VPN Monitor interval changed
-	logger.Debug("Checking metrics collector notification: collector=%v, oldInterval=%v, newInterval=%v", w.metricsCollector != nil, oldVPNMonitorInterval, vpnMonitorInterval)
-	switch {
-	case w.metricsCollector != nil && vpnMonitorInterval != oldVPNMonitorInterval:
-		logger.Info("Notifying metrics collector of VPN Monitor interval change: %v -> %v", oldVPNMonitorInterval, vpnMonitorInterval)
+	// Re-assert the VPN Monitor interval on EVERY push, for the same reason as the
+	// system interval above: runtimeConfig persists across WebSocket reconnects, so
+	// a value-guarded update would leave the live ticker un-reasserted on reconnect.
+	// Ticker.Reset is idempotent.
+	if w.metricsCollector != nil {
+		logger.Debug("Re-asserting VPN Monitor interval %v (was %v)", vpnMonitorInterval, oldVPNMonitorInterval)
 		w.metricsCollector.UpdateVPNInterval(vpnMonitorInterval)
-	case w.metricsCollector == nil:
-		logger.Debug("Metrics collector is nil, cannot notify")
-	case vpnMonitorInterval == oldVPNMonitorInterval:
-		logger.Debug("VPN Monitor interval unchanged (%v), no notification needed", vpnMonitorInterval)
 	}
 
 	// Notify OpenVPN config monitor if VPN Monitor interval changed

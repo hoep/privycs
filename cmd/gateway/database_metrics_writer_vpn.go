@@ -3,11 +3,104 @@ package main
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
+
+// wgTimeseriesRow is one prepared wireguard_metrics_timeseries row. Hoisted from a
+// function-local struct so the collect-then-batch-insert path can be shared across
+// writeAgentMetricsVPNData, writeVPNComprehensiveData and writeFlatVPNMetric. The
+// ts field carries the per-row time (all rows in a single call share the message
+// timestamp, but the batch INSERT and dedup both need it explicitly).
+type wgTimeseriesRow struct {
+	ts               time.Time
+	interfaceName    string
+	peerPublicKey    *string // nil for interface-level
+	rxBytes, txBytes int64
+	rxRate, txRate   int64
+	latencyMs        float64
+	handshakeAgo     int
+	connectedPeers   int
+	totalPeers       int
+	packetLoss       float64
+}
+
+const wireguardTimeseriesColumns = 13
+
+// WriteWireGuardTimeseriesBatch writes wireguard_metrics_timeseries rows as chunked
+// multi-row INSERTs under synchronous_commit=off (loss-tolerant). On a chunk error
+// it falls back to per-row inserts (each carrying the same ON CONFLICT clause) so
+// one bad row cannot drop the whole flush.
+//
+// The ON CONFLICT target matches the PARTIAL unique index
+// (time, agent_id, interface_name, peer_public_key) WHERE peer_public_key IS NOT NULL.
+// Interface-level rows carry a NULL peer and are NOT covered by that index, so the
+// dedup step treats every NULL-peer row as distinct and never collapses two of them.
+func (dmw *DatabaseMetricsWriter) WriteWireGuardTimeseriesBatch(ctx context.Context, agentID string, rows []wgTimeseriesRow) error {
+	if len(rows) == 0 {
+		return nil
+	}
+
+	// Deduplicate by (time, agent_id, interface_name, peer_public_key), agent_id
+	// constant per call. NULL-peer rows are kept as-is (partial index does not cover
+	// them). First occurrence wins, mirroring ON CONFLICT DO NOTHING.
+	seen := make(map[string]struct{}, len(rows))
+	deduped := make([]wgTimeseriesRow, 0, len(rows))
+	for _, r := range rows {
+		if r.peerPublicKey == nil {
+			deduped = append(deduped, r)
+			continue
+		}
+		key := strconv.FormatInt(r.ts.UnixNano(), 10) + "|" + r.interfaceName + "|" + *r.peerPublicKey
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		deduped = append(deduped, r)
+	}
+
+	const chunkSize = 1500
+	var lastErr error
+	for i := 0; i < len(deduped); i += chunkSize {
+		end := i + chunkSize
+		if end > len(deduped) {
+			end = len(deduped)
+		}
+		chunk := deduped[i:end]
+		query, args := buildWireGuardTimeseriesInsert(agentID, chunk)
+		if err := dmw.execMetricsChunkNoSync(ctx, query, args); err != nil {
+			for _, r := range chunk {
+				q, a := buildWireGuardTimeseriesInsert(agentID, []wgTimeseriesRow{r})
+				if ferr := dmw.execMetricsChunkNoSync(ctx, q, a); ferr != nil {
+					logger.Warning("[Metrics] wireguard timeseries row insert failed (agent %s): %v", agentID, ferr)
+					lastErr = ferr
+				}
+			}
+		}
+	}
+	return lastErr
+}
+
+func buildWireGuardTimeseriesInsert(agentID string, chunk []wgTimeseriesRow) (string, []interface{}) {
+	args := make([]interface{}, 0, len(chunk)*wireguardTimeseriesColumns)
+	for _, r := range chunk {
+		args = append(args,
+			r.ts, agentID, r.interfaceName, r.peerPublicKey,
+			r.rxBytes, r.txBytes, r.rxRate, r.txRate,
+			r.latencyMs, r.handshakeAgo, r.connectedPeers, r.totalPeers, r.packetLoss)
+	}
+	query := `
+		INSERT INTO wireguard_metrics_timeseries (
+			time, agent_id, interface_name, peer_public_key,
+			rx_bytes, tx_bytes, rx_rate_bytes_per_sec, tx_rate_bytes_per_sec,
+			latency_ms, last_handshake_seconds_ago, connected_peers, total_peers, packet_loss_percent
+		) VALUES ` + metricsRowPlaceholders(len(chunk), wireguardTimeseriesColumns) + `
+		ON CONFLICT (time, agent_id, interface_name, peer_public_key) WHERE peer_public_key IS NOT NULL DO NOTHING`
+	return query, args
+}
 
 // WriteVPNMetrics writes VPN metrics to wireguard_metrics_timeseries table
 func (dmw *DatabaseMetricsWriter) WriteVPNMetrics(agentID string, metrics []GatewayMessage) error {
@@ -92,21 +185,10 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 
 	logger.Debug("writeAgentMetricsVPNData: Found %d interfaces for agent %s", len(interfacesRaw), agentID)
 
-	// BATCH INSERT: Collect all rows first, then write in one bulk INSERT
-	// This reduces 103+ individual round-trips to 1 single database call
-	type tsRow struct {
-		interfaceName    string
-		peerPublicKey    *string // nil for interface-level
-		rxBytes, txBytes int64
-		rxRate, txRate   int64
-		latencyMs        float64
-		handshakeAgo     int
-		connectedPeers   int
-		totalPeers       int
-		packetLoss       float64
-	}
-
-	var tsRows []tsRow
+	// BATCH INSERT: Collect all rows first, then write in one chunked bulk INSERT
+	// via WriteWireGuardTimeseriesBatch. This reduces 103+ individual round-trips
+	// to a handful of database calls.
+	var tsRows []wgTimeseriesRow
 
 	// Peer status updates are collected separately (cannot be batched easily due to dynamic columns)
 	type peerUpdate struct {
@@ -137,7 +219,8 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 		rxRate, txRate, _ := dmw.calculateRates(metricKey, metric.Timestamp, currentRxBytes, currentTxBytes)
 
 		// Interface-level row
-		tsRows = append(tsRows, tsRow{
+		tsRows = append(tsRows, wgTimeseriesRow{
+			ts:             metric.Timestamp,
 			interfaceName:  interfaceName,
 			peerPublicKey:  nil,
 			rxBytes:        currentRxBytes,
@@ -175,7 +258,8 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 				peerRxRate, peerTxRate, _ := dmw.calculateRates(peerKey, metric.Timestamp, peerRxBytes, peerTxBytes)
 
 				pk := peerPublicKey
-				tsRows = append(tsRows, tsRow{
+				tsRows = append(tsRows, wgTimeseriesRow{
+					ts:             metric.Timestamp,
 					interfaceName:  interfaceName,
 					peerPublicKey:  &pk,
 					rxBytes:        peerRxBytes,
@@ -217,48 +301,30 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 		}
 	}
 
-	// Phase 2+3: Use a SINGLE transaction with prepared statements for both
-	// bulk INSERT (timeseries) and batch UPDATE (peer status).
-	// This reduces PostgreSQL round-trips from 100+ to ~3.
-	db := dmw.connectionPool.GetDB()
-
-	tx, txErr := db.Begin()
-	if txErr != nil {
-		logger.Error("Failed to begin transaction for agent %s: %v", agentID, txErr)
-		return txErr
-	}
-	defer func() {
-		if p := recover(); p != nil {
-			_ = tx.Rollback()
-		}
-	}()
-
-	// Phase 2: Bulk INSERT timeseries with prepared statement in transaction
+	// Phase 2: Bulk INSERT timeseries via the chunked multi-row batch writer, which
+	// runs under synchronous_commit=off (loss-tolerant metrics path).
 	if len(tsRows) > 0 {
-		stmt, err := tx.Prepare(`INSERT INTO wireguard_metrics_timeseries (
-			time, agent_id, interface_name, peer_public_key,
-			rx_bytes, tx_bytes, rx_rate_bytes_per_sec, tx_rate_bytes_per_sec,
-			latency_ms, last_handshake_seconds_ago, connected_peers, total_peers, packet_loss_percent
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`)
-		if err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("failed to prepare INSERT statement: %w", err)
+		if err := dmw.WriteWireGuardTimeseriesBatch(context.Background(), agentID, tsRows); err != nil {
+			logger.Warning("WriteWireGuardTimeseriesBatch failed for agent %s: %v", agentID, err)
 		}
-
-		for _, row := range tsRows {
-			_, err := stmt.ExecContext(context.Background(),
-				metric.Timestamp, agentID, row.interfaceName, row.peerPublicKey,
-				row.rxBytes, row.txBytes, row.rxRate, row.txRate,
-				row.latencyMs, row.handshakeAgo, row.connectedPeers, row.totalPeers, row.packetLoss)
-			if err != nil {
-				logger.Warning("INSERT failed for interface %s: %v", row.interfaceName, err)
-			}
-		}
-		_ = stmt.Close()
 	}
 
-	// Phase 3: Batch peer status UPDATEs with prepared statement in same transaction
+	// Phase 3: Batch peer status UPDATEs in their OWN separate DURABLE transaction
+	// (NOT under synchronous_commit=off) - peer status is authoritative state.
 	if len(peerUpdates) > 0 {
+		db := dmw.connectionPool.GetDB()
+
+		tx, txErr := db.Begin()
+		if txErr != nil {
+			logger.Error("Failed to begin transaction for agent %s: %v", agentID, txErr)
+			return txErr
+		}
+		defer func() {
+			if p := recover(); p != nil {
+				_ = tx.Rollback()
+			}
+		}()
+
 		updateStmt, err := tx.Prepare(`
 			UPDATE wireguard_peers SET
 				is_connected = $1,
@@ -291,11 +357,11 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 			}
 		}
 		_ = updateStmt.Close()
-	}
 
-	if err := tx.Commit(); err != nil {
-		logger.Error("Transaction commit failed for agent %s: %v", agentID, err)
-		return err
+		if err := tx.Commit(); err != nil {
+			logger.Error("Transaction commit failed for agent %s: %v", agentID, err)
+			return err
+		}
 	}
 
 	// Project the freshly-reported per-interface handshakes onto site-to-site link
@@ -402,6 +468,9 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 		return nil
 	}
 
+	// Collect all rows, then write via the chunked multi-row batch writer.
+	var tsRows []wgTimeseriesRow
+
 	// Process each interface
 	for _, interfaceRaw := range interfacesRaw {
 		interfaceData, ok := interfaceRaw.(map[string]interface{})
@@ -444,31 +513,21 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 		latencyMs := services.GetDBFloat64Value(interfaceData, "latency_ms", 0.0)
 		packetLoss := services.GetDBFloat64Value(interfaceData, "packet_loss", 0.0)
 
-		// Write interface-level summary metric
-		_, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), `
-			INSERT INTO wireguard_metrics_timeseries (
-				time, agent_id, interface_name, peer_public_key,
-				rx_bytes, tx_bytes, rx_rate_bytes_per_sec, tx_rate_bytes_per_sec,
-				latency_ms, last_handshake_seconds_ago, connected_peers, total_peers, packet_loss_percent
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-		`,
-			metric.Timestamp, agentID,
-			interfaceName,
-			nil, // peer_public_key - interface level metric
-			totalRxBytes,
-			totalTxBytes,
-			rxRate,
-			txRate,
-			latencyMs,
-			0, // last_handshake - not applicable for interface summary
-			connectedPeers,
-			totalPeers,
-			packetLoss)
-
-		if err != nil {
-			logger.Error("Failed to write vpn_comprehensive metric for %s: %v", interfaceName, err)
-			continue
-		}
+		// Interface-level summary metric row
+		tsRows = append(tsRows, wgTimeseriesRow{
+			ts:             metric.Timestamp,
+			interfaceName:  interfaceName,
+			peerPublicKey:  nil, // peer_public_key - interface level metric
+			rxBytes:        totalRxBytes,
+			txBytes:        totalTxBytes,
+			rxRate:         rxRate,
+			txRate:         txRate,
+			latencyMs:      latencyMs,
+			handshakeAgo:   0, // last_handshake - not applicable for interface summary
+			connectedPeers: connectedPeers,
+			totalPeers:     totalPeers,
+			packetLoss:     packetLoss,
+		})
 
 		// Process individual peers
 		if hasPeers {
@@ -500,32 +559,27 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 				// Get peer latency if available
 				peerLatency := services.GetDBFloat64Value(peerData, "latency_ms", 0.0)
 
-				// Write peer metric
-				_, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), `
-					INSERT INTO wireguard_metrics_timeseries (
-						time, agent_id, interface_name, peer_public_key,
-						rx_bytes, tx_bytes, rx_rate_bytes_per_sec, tx_rate_bytes_per_sec,
-						latency_ms, last_handshake_seconds_ago, connected_peers, total_peers, packet_loss_percent
-					) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-				`,
-					metric.Timestamp, agentID,
-					interfaceName,
-					peerPublicKey,
-					peerRxBytes,
-					peerTxBytes,
-					peerRxRate,
-					peerTxRate,
-					peerLatency,
-					handshakeSecondsAgo,
-					0,   // connected_peers not applicable at peer level
-					0,   // total_peers not applicable at peer level
-					0.0) // packet_loss not available per-peer
-
-				if err != nil {
-					logger.Error("Failed to write vpn_comprehensive peer metric for %s: %v", peerPublicKey[:8], err)
-				}
+				pk := peerPublicKey
+				tsRows = append(tsRows, wgTimeseriesRow{
+					ts:             metric.Timestamp,
+					interfaceName:  interfaceName,
+					peerPublicKey:  &pk,
+					rxBytes:        peerRxBytes,
+					txBytes:        peerTxBytes,
+					rxRate:         peerRxRate,
+					txRate:         peerTxRate,
+					latencyMs:      peerLatency,
+					handshakeAgo:   handshakeSecondsAgo,
+					connectedPeers: 0,   // not applicable at peer level
+					totalPeers:     0,   // not applicable at peer level
+					packetLoss:     0.0, // not available per-peer
+				})
 			}
 		}
+	}
+
+	if err := dmw.WriteWireGuardTimeseriesBatch(context.Background(), agentID, tsRows); err != nil {
+		logger.Error("Failed to write vpn_comprehensive metrics for agent %s: %v", agentID, err)
 	}
 
 	return nil
@@ -533,27 +587,27 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 
 // writeFlatVPNMetric handles legacy flat VPN metric structure
 func (dmw *DatabaseMetricsWriter) writeFlatVPNMetric(agentID string, metric GatewayMessage) error {
-	_, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), `
-		INSERT INTO wireguard_metrics_timeseries (
-			time, agent_id, interface_name, peer_public_key,
-			rx_bytes, tx_bytes, rx_rate_bytes_per_sec, tx_rate_bytes_per_sec,
-			latency_ms, last_handshake_seconds_ago, connected_peers, total_peers, packet_loss_percent
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-	`,
-		metric.Timestamp, agentID,
-		services.GetDBStringValue(metric.Data, "interface_name", "wg0"),
-		services.NilIfEmpty(services.GetDBStringValue(metric.Data, "peer_public_key", "")),
-		services.GetDBInt64Value(metric.Data, "total_rx", 0),
-		services.GetDBInt64Value(metric.Data, "total_tx", 0),
-		services.GetDBInt64Value(metric.Data, "rx_rate", 0),
-		services.GetDBInt64Value(metric.Data, "tx_rate", 0),
-		services.GetDBFloat64Value(metric.Data, "latency_ms", 0.0),
-		services.GetDBIntValue(metric.Data, "last_handshake_seconds_ago", 0),
-		services.GetDBIntValue(metric.Data, "connected_peers", 0),
-		services.GetDBIntValue(metric.Data, "total_peers", 0),
-		services.GetDBFloat64Value(metric.Data, "packet_loss_percent", 0.0))
+	var pk *string
+	if s := services.GetDBStringValue(metric.Data, "peer_public_key", ""); s != "" {
+		pk = &s
+	}
 
-	if err != nil {
+	row := wgTimeseriesRow{
+		ts:             metric.Timestamp,
+		interfaceName:  services.GetDBStringValue(metric.Data, "interface_name", "wg0"),
+		peerPublicKey:  pk,
+		rxBytes:        services.GetDBInt64Value(metric.Data, "total_rx", 0),
+		txBytes:        services.GetDBInt64Value(metric.Data, "total_tx", 0),
+		rxRate:         services.GetDBInt64Value(metric.Data, "rx_rate", 0),
+		txRate:         services.GetDBInt64Value(metric.Data, "tx_rate", 0),
+		latencyMs:      services.GetDBFloat64Value(metric.Data, "latency_ms", 0.0),
+		handshakeAgo:   services.GetDBIntValue(metric.Data, "last_handshake_seconds_ago", 0),
+		connectedPeers: services.GetDBIntValue(metric.Data, "connected_peers", 0),
+		totalPeers:     services.GetDBIntValue(metric.Data, "total_peers", 0),
+		packetLoss:     services.GetDBFloat64Value(metric.Data, "packet_loss_percent", 0.0),
+	}
+
+	if err := dmw.WriteWireGuardTimeseriesBatch(context.Background(), agentID, []wgTimeseriesRow{row}); err != nil {
 		return fmt.Errorf("failed to write flat VPN metric: %w", err)
 	}
 	return nil

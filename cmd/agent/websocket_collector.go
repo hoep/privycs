@@ -65,7 +65,12 @@ func (c *WSMetricsCollector) Start() {
 	// Start System + Network metrics ticker using runtime config
 	systemInterval := c.wsAgent.GetMetricsCollectionInterval()
 	systemTicker := time.NewTicker(systemInterval)
+	// Guarded assignment: UpdateSystemInterval can run concurrently and also
+	// touches collectTicker. c.mu was released above, so re-take it just for the
+	// field write (no blocking op held under the lock).
+	c.mu.Lock()
 	c.collectTicker = systemTicker
+	c.mu.Unlock()
 	logger.Info("System metrics collection interval: %v", systemInterval)
 
 	c.wg.Add(1)
@@ -92,7 +97,11 @@ func (c *WSMetricsCollector) Start() {
 	// Read interval AFTER sleep to get updated value from system_config if received during startup
 	vpnInterval := c.wsAgent.GetVPNMonitorInterval()
 	vpnTicker := time.NewTicker(vpnInterval)
+	// Guarded assignment: UpdateVPNInterval can run concurrently and also touches
+	// vpnTicker. Re-take c.mu just for the field write (no blocking op under lock).
+	c.mu.Lock()
 	c.vpnTicker = vpnTicker
+	c.mu.Unlock()
 	logger.Info("VPN metrics collection interval: %v (offset: 500ms)", vpnInterval)
 
 	c.wg.Add(1)
@@ -134,17 +143,23 @@ func (c *WSMetricsCollector) Stop() {
 
 	logger.Info("[INFO] Stopping WebSocket metrics collector")
 
-	// Stop system metrics ticker
+	// Stop system metrics ticker. The ticker-field read/Stop is guarded by c.mu
+	// because UpdateSystemInterval can concurrently reassign collectTicker.
+	// Ticker.Stop() is non-blocking, so holding c.mu across it is safe.
 	close(c.stopCh)
+	c.mu.Lock()
 	if c.collectTicker != nil {
 		c.collectTicker.Stop()
 	}
+	c.mu.Unlock()
 
-	// Stop VPN metrics ticker
+	// Stop VPN metrics ticker (same guarding rationale for vpnTicker).
 	close(c.vpnStopCh)
+	c.mu.Lock()
 	if c.vpnTicker != nil {
 		c.vpnTicker.Stop()
 	}
+	c.mu.Unlock()
 
 	// Best-effort drain of the collection goroutines before returning. This is
 	// bounded: an in-flight collectAndSend* may be parked on a channel send to
@@ -382,13 +397,17 @@ func (c *WSMetricsCollector) collectAndSendVPNMetrics() {
 func (c *WSMetricsCollector) UpdateVPNInterval(newInterval time.Duration) {
 	logger.Info("Updating VPN metrics interval to %v", newInterval)
 
-	// Reset ticker with new interval (keeps same channel, so goroutine keeps working)
+	// Reset ticker with new interval (keeps same channel, so goroutine keeps working).
+	// Guarded by c.mu because UpdateVPNInterval now fires on every runtime-config
+	// push and can run concurrently with Start()/Stop(), which also touch vpnTicker.
+	c.mu.Lock()
 	if c.vpnTicker != nil {
 		c.vpnTicker.Reset(newInterval)
 	} else {
 		// Ticker not yet created, create new one
 		c.vpnTicker = time.NewTicker(newInterval)
 	}
+	c.mu.Unlock()
 
 	logger.Info("VPN metrics interval updated to %v", newInterval)
 }
@@ -397,13 +416,17 @@ func (c *WSMetricsCollector) UpdateVPNInterval(newInterval time.Duration) {
 func (c *WSMetricsCollector) UpdateSystemInterval(newInterval time.Duration) {
 	logger.Info("Updating System metrics interval to %v", newInterval)
 
-	// Reset ticker with new interval (keeps same channel, so goroutine keeps working)
+	// Reset ticker with new interval (keeps same channel, so goroutine keeps working).
+	// Guarded by c.mu because UpdateSystemInterval now fires on every runtime-config
+	// push and can run concurrently with Start()/Stop(), which also touch collectTicker.
+	c.mu.Lock()
 	if c.collectTicker != nil {
 		c.collectTicker.Reset(newInterval)
 	} else {
 		// Ticker not yet created, create new one
 		c.collectTicker = time.NewTicker(newInterval)
 	}
+	c.mu.Unlock()
 
 	logger.Info("System metrics interval updated to %v", newInterval)
 }

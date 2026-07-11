@@ -101,8 +101,12 @@ func TestDMWCovWriteHealthStatusSkipsNonHealth(t *testing.T) {
 func TestDMWCovWriteHealthStatusInsert(t *testing.T) {
 	t.Parallel()
 	dmw, mock := dmwCovWriter(t)
+	mock.ExpectBegin()
+	mock.ExpectExec(`SET LOCAL synchronous_commit`).
+		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`INSERT INTO agent_health_status`).
 		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectCommit()
 
 	metrics := []GatewayMessage{{
 		Timestamp: time.Now(),
@@ -156,8 +160,12 @@ func TestDMWCovWriteNetworkMetricsEmpty(t *testing.T) {
 func TestDMWCovWriteNetworkMetricsLegacyInsert(t *testing.T) {
 	t.Parallel()
 	dmw, mock := dmwCovWriter(t)
+	mock.ExpectBegin()
+	mock.ExpectExec(`SET LOCAL synchronous_commit`).
+		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`INSERT INTO network_metrics_timeseries`).
 		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectCommit()
 
 	metrics := []GatewayMessage{{
 		Timestamp: time.Now(),
@@ -222,8 +230,12 @@ func TestDMWCovWriteSystemMetricsEmpty(t *testing.T) {
 func TestDMWCovWriteSystemMetricsLegacyInsertWithMemoryRecalc(t *testing.T) {
 	t.Parallel()
 	dmw, mock := dmwCovWriter(t)
+	mock.ExpectBegin()
+	mock.ExpectExec(`SET LOCAL synchronous_commit`).
+		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`INSERT INTO system_metrics_timeseries`).
 		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectCommit()
 
 	metrics := []GatewayMessage{{
 		Timestamp: time.Now(),
@@ -316,8 +328,12 @@ func TestDMWCovWriteVPNMetricsComprehensiveNoInterfaces(t *testing.T) {
 func TestDMWCovWriteVPNMetricsLegacyFlatInsert(t *testing.T) {
 	t.Parallel()
 	dmw, mock := dmwCovWriter(t)
+	mock.ExpectBegin()
+	mock.ExpectExec(`SET LOCAL synchronous_commit`).
+		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`INSERT INTO wireguard_metrics_timeseries`).
 		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectCommit()
 
 	metrics := []GatewayMessage{{
 		Timestamp: time.Now(),
