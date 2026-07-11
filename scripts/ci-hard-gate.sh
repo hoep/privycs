@@ -23,6 +23,48 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
+# --- Fast-path: skip the gate for a pure tag push of already-gated commits ---
+# Git feeds the pre-push hook one line per ref on stdin:
+#   <local-ref> <local-sha> <remote-ref> <remote-sha>
+# A release tag points at the same commit that was gated on its `main` push
+# moments earlier, so re-running the full gate here is pure waste -- and worse,
+# since no package differs from origin/main, gosec falls back to a whole-module
+# scan that takes minutes. Skip ONLY when every pushed ref is a tag whose commit
+# is already reachable from origin/main. Any branch ref, any not-yet-on-main
+# commit, or no stdin at all (running this script by hand -> stdin is a tty)
+# falls through to the full gate below.
+if [ ! -t 0 ]; then
+  pushed_refs="$(cat || true)"
+  if [ -n "$pushed_refs" ]; then
+    only_gated_tags=1
+    saw_ref=0
+    while read -r _local_ref local_sha remote_ref _remote_sha; do
+      [ -z "${remote_ref:-}" ] && continue
+      saw_ref=1
+      case "$remote_ref" in
+        refs/tags/*)
+          # A deletion (all-zero local sha) has nothing to gate.
+          case "$local_sha" in
+            *[!0]*)
+              # Real commit: it must already be an ancestor of origin/main.
+              if ! git merge-base --is-ancestor "$local_sha" origin/main 2>/dev/null; then
+                only_gated_tags=0
+              fi
+              ;;
+          esac
+          ;;
+        *)
+          only_gated_tags=0
+          ;;
+      esac
+    done <<< "$pushed_refs"
+    if [ "$saw_ref" = 1 ] && [ "$only_gated_tags" = 1 ]; then
+      echo "[ci-hard-gate] PASS -- tag push of already-gated commit(s); full gate ran on the main push"
+      exit 0
+    fi
+  fi
+fi
+
 echo "[ci-hard-gate] 1/5 go vet ./... ..."
 go vet ./...
 
