@@ -17,12 +17,20 @@ import (
 //
 // Strategy:
 //   - One INSERT … VALUES (…), (…), … ON CONFLICT … DO UPDATE … per chunk.
+//   - Conflict target is the FULL unique index on (agent_id, ip_address)
+//     (migration 20260711170000). A re-ban whose row was deactivated by the
+//     reconciliation step (expired / orphaned) is REVIVED in place via
+//     DO UPDATE SET is_active = TRUE, deleted_at = NULL — not re-inserted.
+//     The previous partial conflict target (WHERE is_active = true) could not
+//     see deactivated rows, so every deactivate→resync cycle inserted a
+//     duplicate, bloating the table with millions of churn rows.
 //   - Conditional UPDATE (WHERE … IS DISTINCT FROM …) prevents heap-writes
 //     when nothing actually changed. Only identity-bearing fields are in the
 //     diff; `duration` is intentionally excluded because the agent re-derives
 //     it (expires_at − now()) every sync, drifting by sub-second amounts
 //     that don't reflect a real change. expires_at is the authoritative
-//     renewal signal.
+//     renewal signal. `NOT is_active` is in the diff so a deactivated row is
+//     always revived even when no other field changed.
 //   - origin='manual' is preserved across syncs via CASE expression — manual
 //     bans must never be overwritten by an agent's CrowdSec-CLI origin.
 //   - Chunk size 1500: each row carries 25 placeholders, so 1500×25 = 37,500
@@ -157,7 +165,7 @@ func (r *CrowdSecRepository) upsertDecisionsChunk(ctx context.Context, chunk []*
 			threat_severity, threat_priority, mitre_tactic_id,
 			classification_confidence, classified_at
 		) VALUES ` + strings.Join(placeholders, ", ") + `
-		ON CONFLICT (agent_id, ip_address) WHERE is_active = true
+		ON CONFLICT (agent_id, ip_address)
 		DO UPDATE SET
 			decision_id   = EXCLUDED.decision_id,
 			decision_type = EXCLUDED.decision_type,
@@ -167,6 +175,8 @@ func (r *CrowdSecRepository) upsertDecisionsChunk(ctx context.Context, chunk []*
 			value         = EXCLUDED.value,
 			duration      = EXCLUDED.duration,
 			expires_at    = EXCLUDED.expires_at,
+			is_active     = TRUE,
+			deleted_at    = NULL,
 			updated_at    = NOW()
 		WHERE crowdsec_decisions.decision_id   IS DISTINCT FROM EXCLUDED.decision_id
 		   OR crowdsec_decisions.decision_type IS DISTINCT FROM EXCLUDED.decision_type
@@ -175,7 +185,8 @@ func (r *CrowdSecRepository) upsertDecisionsChunk(ctx context.Context, chunk []*
 		   OR crowdsec_decisions.scenario   IS DISTINCT FROM EXCLUDED.scenario
 		   OR crowdsec_decisions.scope      IS DISTINCT FROM EXCLUDED.scope
 		   OR crowdsec_decisions.value      IS DISTINCT FROM EXCLUDED.value
-		   OR crowdsec_decisions.expires_at IS DISTINCT FROM EXCLUDED.expires_at`
+		   OR crowdsec_decisions.expires_at IS DISTINCT FROM EXCLUDED.expires_at
+		   OR NOT crowdsec_decisions.is_active`
 
 	res, err := r.getDB().ExecContext(ctx, query, args...)
 	if err != nil {
