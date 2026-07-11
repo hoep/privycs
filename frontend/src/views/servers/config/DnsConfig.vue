@@ -403,7 +403,7 @@
     </div><!-- /forwarding tab -->
 
     <!-- ================================================================
-         TAB: Firewall & Stack
+         TAB: DNS Stack
          DNS stack deployment (dnsmasq + CoreDNS) with live capability
          status pills.
          ================================================================ -->
@@ -1085,7 +1085,7 @@ const activeTab = ref('forwarding')
 
 const dnsTabs = [
   { id: 'forwarding', name: 'Forwarding',      icon: GlobeAltIcon    },
-  { id: 'stack',      name: 'Firewall & Stack', icon: ServerStackIcon },
+  { id: 'stack',      name: 'DNS Stack',        icon: ServerStackIcon },
   { id: 'sync',       name: 'Custom DNS Sync',  icon: ArrowPathIcon   },
   { id: 'blocklist',  name: 'Content Filter',   icon: ShieldCheckIcon }
 ]
@@ -1185,7 +1185,7 @@ const isSyncing  = ref(false)
 const isTesting  = ref(false)
 
 // ============================================================================
-// DNS Stack Deployment (tab: Firewall & Stack)
+// DNS Stack Deployment (tab: DNS Stack)
 // serverId in the route IS the agent ID for self-hosted gateway sites.
 // ============================================================================
 const dnsRoutingCapable   = ref(false)

@@ -4,11 +4,11 @@
 # Production-Readiness Plan, Massnahme 1.1 (see docs/production_readiness_plan.md).
 #
 # Side-effect-free verification run before every push: it compiles and
-# type-checks every package, checks formatting, and runs the same gosec
-# HIGH+MEDIUM gate the CI security-gate job runs. Blocks the push when
-# any of these fail. Server-side branch protection is unavailable on the
-# current GitHub plan (private repo, Free tier), so this hook is the local
-# enforcement layer.
+# type-checks every package, checks formatting, runs the same gosec
+# HIGH+MEDIUM gate the CI security-gate job runs, and runs `go test` on the
+# packages the push actually touches. Blocks the push when any of these fail.
+# Server-side branch protection is unavailable on the current GitHub plan
+# (private repo, Free tier), so this hook is the local enforcement layer.
 #
 # It deliberately does NOT run `make build-all`: the agent/gateway make
 # targets publish binaries to /var/www/privycs/downloads (the agent
@@ -23,10 +23,10 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-echo "[ci-hard-gate] 1/3 go vet ./... ..."
+echo "[ci-hard-gate] 1/5 go vet ./... ..."
 go vet ./...
 
-echo "[ci-hard-gate] 2/3 gofmt check ..."
+echo "[ci-hard-gate] 2/5 gofmt check ..."
 unformatted="$(gofmt -l cmd internal pkg)"
 if [ -n "$unformatted" ]; then
   echo "[ci-hard-gate] FAIL -- these files are not gofmt-clean:" >&2
@@ -41,7 +41,7 @@ fi
 # regressions from reaching CI. Findings legitimately not-fixable must be
 # annotated with `// #nosec G<rule> -- <one-line rationale>` (the `#` is
 # mandatory). Runs in ~7s on this repo.
-echo "[ci-hard-gate] 3/4 gosec HIGH+MEDIUM gate ..."
+echo "[ci-hard-gate] 3/5 gosec HIGH+MEDIUM gate ..."
 GOBIN_DIR="$(go env GOPATH)/bin"
 if [ ! -x "$GOBIN_DIR/gosec" ] && ! command -v gosec >/dev/null 2>&1; then
   echo "[ci-hard-gate]   gosec not found -- installing to $GOBIN_DIR ..."
@@ -103,10 +103,52 @@ rm -f "$gosec_out"
 # --- 4/4: hardcoding regression gate -------------------------------------
 # Blocks the one unambiguous hardcoding (dev-tree checkout path) from re-entering
 # shipped source. Cheap grep; see scripts/check_hardcoding.sh for the rationale.
-echo "[ci-hard-gate] 4/4 hardcoding gate ..."
+echo "[ci-hard-gate] 4/5 hardcoding gate ..."
 if ! "$(dirname "$0")/check_hardcoding.sh"; then
   echo "[ci-hard-gate] FAIL -- hardcoding gate found dev-tree path(s) in shipped source" >&2
   exit 1
 fi
 
-echo "[ci-hard-gate] PASS -- go vet, gofmt, gosec H+M, hardcoding clean"
+# --- 5/5: changed-package unit tests -------------------------------------
+# Runs `go test -short -race` on exactly the packages this push touches (same
+# change-detection as the gosec scope above: commits ahead of origin/main plus
+# working-tree and untracked Go changes). The full `make test-unit` still runs
+# server-side in CI (.github/workflows/ci.yml "Go Tests" job); scoping the
+# *pre-push* copy to changed packages catches regressions the compile-only vet
+# step cannot -- e.g. a sqlmock row-shape drift after a SELECT column change --
+# without paying for the whole suite on every push. Skips only when nothing Go
+# changed (first push / detached state), where the diff base is unavailable.
+echo "[ci-hard-gate] 5/5 changed-package tests (go test -short -race) ..."
+TEST_DIRS=""
+if git rev-parse --verify -q origin/main >/dev/null 2>&1; then
+  raw_dirs="$(
+    {
+      git diff --name-only origin/main...HEAD -- '*.go' 2>/dev/null
+      git diff --name-only HEAD -- '*.go' 2>/dev/null
+      git ls-files --others --exclude-standard -- '*.go' 2>/dev/null
+    } | xargs -r -n1 dirname 2>/dev/null | sort -u | sed 's#^#./#;s#^\./\.$#.#'
+  )"
+  # Keep only dirs that still contain Go files (a dir whose only change was a
+  # deleted .go file would otherwise fail `go test` with "no Go files").
+  for d in $raw_dirs; do
+    if ls "$d"/*.go >/dev/null 2>&1; then
+      TEST_DIRS="$TEST_DIRS $d"
+    fi
+  done
+fi
+if [ -z "${TEST_DIRS// /}" ]; then
+  echo "[ci-hard-gate]   no changed Go packages -- skipping targeted tests"
+else
+  # shellcheck disable=SC2086
+  set -- $TEST_DIRS
+  echo "[ci-hard-gate]   testing $# changed package(s) (full suite runs in CI)"
+  # -short -race mirrors the CI "Go Tests" job (make test-unit); -count=1 avoids
+  # a stale test cache; -timeout guards against a hung test blocking the push.
+  # shellcheck disable=SC2086
+  if ! go test -short -race -count=1 -timeout=300s $TEST_DIRS; then
+    echo "[ci-hard-gate] FAIL -- tests failed in a changed package (see output above)" >&2
+    exit 1
+  fi
+fi
+
+echo "[ci-hard-gate] PASS -- go vet, gofmt, gosec H+M, hardcoding, changed-package tests clean"
