@@ -774,33 +774,45 @@ func (w *WebSocketAgent) ensureNamespaceReturnRouteIPv6(namespace, clientSubnetI
 	hostVeth := fmt.Sprintf("v0-%d", exitPeerID)
 	nsVeth := fmt.Sprintf("v1-%d", exitPeerID)
 
-	hostLL := getVethLinkLocalIPv6(hostVeth)
-	if hostLL == "" {
-		return fmt.Errorf("could not read link-local of %s (host side veth)", hostVeth)
-	}
+	// The nexthop MUST be the deterministic fe80::1, NOT "whatever link-local
+	// the host veth happens to carry right now".
+	//
+	// Every overlay veth pair is its own L2 link, so the agent deliberately puts
+	// fe80::1 (nodad) on the host side. But while the namespace is being built
+	// the kernel's auto-generated EUI-64 link-local can still be present, and
+	// getVethLinkLocalIPv6() returns the FIRST address it finds -- often that
+	// EUI-64 one. The return route is then pinned to an address that later
+	// disappears: the neighbour entry goes INCOMPLETE and EVERY IPv6 reply to
+	// the shielded client is silently dropped ("no IPv6" while IPv4 works).
+	// Observed 2026-07-12 on ns-AT-VIE-MV-102 and ns-BE-BRU-MV-102.
+	//
+	// Pinning fe80::1 makes the nexthop deterministic and reboot-stable. Safe
+	// for every namespace: the host side of an overlay veth always carries it.
+	const hostLL = "fe80::1"
+	_ = execCommand("ip", "-6", "addr", "add", hostLL+"/64", "dev", hostVeth,
+		"scope", "link", "nodad").Run() // no-op when already assigned
 
+	// Skip ONLY when the route already points at the CORRECT nexthop. The old
+	// check merely asked "does any route exist?" -- so a route carrying a stale
+	// or unreachable nexthop was never corrected, not even across agent restarts
+	// or a reboot. Checking the nexthop makes this self-healing.
 	checkCmd := execCommand("ip", "netns", "exec", namespace,
 		"ip", "-6", "route", "show", clientSubnetIPv6)
 	output, _ := checkCmd.Output()
-	if strings.Contains(string(output), "via") && strings.Contains(string(output), nsVeth) {
-		logger.Debug("IPv6 return route for %s already in namespace %s", clientSubnetIPv6, namespace)
+	if strings.Contains(string(output), "via "+hostLL) && strings.Contains(string(output), nsVeth) {
+		logger.Debug("IPv6 return route for %s already correct in namespace %s", clientSubnetIPv6, namespace)
 		return nil
 	}
 
-	addCmd := execCommand("ip", "netns", "exec", namespace,
-		"ip", "-6", "route", "add", clientSubnetIPv6, "via", hostLL, "dev", nsVeth)
-	if _, err := addCmd.CombinedOutput(); err != nil {
-		replaceCmd := execCommand("ip", "netns", "exec", namespace,
-			"ip", "-6", "route", "replace", clientSubnetIPv6, "via", hostLL, "dev", nsVeth)
-		if out2, err2 := replaceCmd.CombinedOutput(); err2 != nil {
-			return fmt.Errorf("failed to add/replace IPv6 return route: %v (%s)", err2, string(out2))
-		}
-		logger.Info("Replaced IPv6 return route in namespace %s: %s via %s dev %s",
-			namespace, clientSubnetIPv6, hostLL, nsVeth)
-		return nil
+	// `replace` rather than `add`: a route with the wrong nexthop may already be
+	// there, and that is exactly the case we must repair.
+	replaceCmd := execCommand("ip", "netns", "exec", namespace,
+		"ip", "-6", "route", "replace", clientSubnetIPv6, "via", hostLL, "dev", nsVeth)
+	if out, err := replaceCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to set IPv6 return route: %v (%s)", err, string(out))
 	}
 
-	logger.Info("Added IPv6 return route in namespace %s: %s via %s dev %s",
+	logger.Info("Set IPv6 return route in namespace %s: %s via %s dev %s",
 		namespace, clientSubnetIPv6, hostLL, nsVeth)
 	return nil
 }

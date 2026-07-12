@@ -124,6 +124,25 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 		}
 		logger.Info("OpenVPN overlay startup sequence completed")
 
+		// Backstop: make sure this host's CoreDNS unit is ordered after dnsmasq.
+		// Agents whose CoreDNS predates the ordering fix still carry the old unit
+		// (it is only rewritten on a deploy_dns_stack command), and a reboot can
+		// then bring CoreDNS up first, let it take :53, and leave dnsmasq unable
+		// to bind -- DNS dead for every VPN client on that agent. No-op once the
+		// unit is correct.
+		ensureCoreDNSUnitOrdering()
+
+		// Backstop: pin every OpenVPN server's client-subnet route to the tun
+		// device that actually carries its server IP. The configs use `dev tun`,
+		// so the kernel hands out tun0/tun1/... in start order -- after a reboot
+		// two OpenVPN interfaces can come up with SWAPPED numbers while the
+		// subnet route still names the old tunN. Replies then land in the wrong
+		// tun device and IPv4 is dead for that interface's clients (IPv6 keeps
+		// working, since its return route follows the address). Observed
+		// 2026-07-12: `10.100.121.0/24 dev tun1` while ovnShield1 had become
+		// tun0. Idempotent; only rewrites on genuine drift.
+		agent.ensureAllOpenVPNServerSubnetRoutes()
+
 		// Backstop: ensure IPv6 namespace return routes are present for every
 		// exit namespace, so already-connected OpenVPN clients (whose
 		// cross-protocol routing command isn't re-emitted by the gateway on

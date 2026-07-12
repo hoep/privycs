@@ -415,6 +415,14 @@ func (w *WebSocketAgent) startOpenVPNInterfaceCommand(args map[string]interface{
 	// has finished bringing up the interface and the new subnet is missed.
 	time.Sleep(2 * time.Second)
 
+	// Pin the client-subnet route to the tun device that actually carries this
+	// server's IP. `dev tun` hands out tun0/tun1/... in start order, so starting
+	// (or restarting) one OpenVPN interface can leave another one's subnet route
+	// pointing at a swapped tunN -- every reply then lands in the wrong tun and
+	// IPv4 dies for that interface's clients. Cheap, idempotent, only rewrites on
+	// genuine drift. See openvpn_server_subnet_route.go.
+	w.ensureAllOpenVPNServerSubnetRoutes()
+
 	// Install pool-wide ip6tables MASQUERADE for the OpenVPN IPv6 pool
 	// the moment the interface is up. Without this, freshly-deployed
 	// twins had v6 forwarded but un-NAT'd -- ULA source addresses
@@ -542,6 +550,13 @@ func (w *WebSocketAgent) restartOpenVPNInterfaceCommand(args map[string]interfac
 	// now-gone interface would leave DNS/ICMP replies escaping via eth0
 	// (see ensureVPNSubnetRoutesInTable100 for context).
 	w.ensureVPNSubnetRoutesInTable100()
+
+	// Same hazard for the MAIN table: a restart can not only give this interface
+	// a new tunN, it can swap the numbering with another OpenVPN interface. The
+	// client-subnet route then points at the wrong tun device and every reply is
+	// delivered to the wrong interface -- IPv4 dead, IPv6 unaffected. Re-pin all
+	// server-subnet routes to the device that actually holds each server IP.
+	w.ensureAllOpenVPNServerSubnetRoutes()
 
 	// Get new PID
 	pid := getOpenVPNServicePID(interfaceName)

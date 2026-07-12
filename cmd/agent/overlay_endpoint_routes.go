@@ -379,29 +379,47 @@ func (m *OverlayStartupManager) ensureNamespaceIPv6Routing(namespace, peerName s
 	veth1 := fmt.Sprintf("v1-%d", peerID)
 
 	// Step 1: Add IPv6 return routes for all VPN client subnets through the veth.
-	// Get the host-side link-local address (the veth peer seen from the namespace).
-	hostLL := getVethLinkLocalIPv6(veth0)
-	if hostLL == "" {
-		return // No link-local means veth has no IPv6
-	}
+	//
+	// The nexthop MUST be the deterministic fe80::1 -- NOT "whatever link-local
+	// the host veth happens to carry right now". Each overlay veth pair is its
+	// own L2 link, so the agent deliberately assigns fe80::1 (nodad) to the host
+	// side. But while the namespace is being built the kernel's auto-generated
+	// EUI-64 link-local can still be present, and getVethLinkLocalIPv6() returns
+	// the FIRST address it finds -- often that EUI-64 one. The return routes are
+	// then pinned to an address that later disappears: the neighbour entry goes
+	// INCOMPLETE and EVERY IPv6 reply to a shielded client is silently dropped
+	// ("no IPv6" while IPv4 still works). Observed 2026-07-12 on ns-AT-VIE-MV-102
+	// and ns-BE-BRU-MV-102 -- 8 client subnets each pinned to a dead nexthop.
+	//
+	// Pinning fe80::1 makes the nexthop deterministic and reboot-stable; the host
+	// side of an overlay veth always carries it.
+	const hostLL = "fe80::1"
+	_ = execCommand("ip", "-6", "addr", "add", hostLL+"/64", "dev", veth0,
+		"scope", "link", "nodad").Run() // no-op when already assigned
 
 	// Collect VPN IPv6 subnets from WireGuard interfaces on this agent
 	vpnSubnets := m.getVPNIPv6Subnets()
 	for _, subnet := range vpnSubnets {
-		// Check if route already exists
+		// Skip ONLY when the route already points at the CORRECT nexthop. The old
+		// check merely asked "does the route mention the veth?" -- so a route
+		// carrying a stale or unreachable nexthop was never repaired, neither on
+		// agent restart nor across a reboot. Comparing the nexthop makes this
+		// self-healing: a namespace that came up with a bad route is corrected on
+		// the next overlay startup.
 		checkCmd := execCommand("ip", "netns", "exec", namespace,
 			"ip", "-6", "route", "show", subnet)
 		out, _ := checkCmd.Output()
-		if strings.Contains(string(out), veth1) {
-			continue // Route already points to veth
+		if strings.Contains(string(out), "via "+hostLL) && strings.Contains(string(out), veth1) {
+			continue // already correct
 		}
-		// Add/replace return route: client subnet via host link-local through veth
+		// `replace` rather than `add`: a route with the WRONG nexthop may already
+		// exist, and repairing exactly that case is the whole point.
 		addCmd := execCommand("ip", "netns", "exec", namespace,
 			"ip", "-6", "route", "replace", subnet, "via", hostLL, "dev", veth1)
 		if output, err := addCmd.CombinedOutput(); err != nil {
-			logger.Warning("Failed to add IPv6 return route %s in namespace %s: %v (%s)", subnet, namespace, err, string(output))
+			logger.Warning("Failed to set IPv6 return route %s in namespace %s: %v (%s)", subnet, namespace, err, string(output))
 		} else {
-			logger.Debug("Added IPv6 return route %s via %s dev %s in namespace %s", subnet, hostLL, veth1, namespace)
+			logger.Info("Set IPv6 return route %s via %s dev %s in namespace %s", subnet, hostLL, veth1, namespace)
 		}
 	}
 
