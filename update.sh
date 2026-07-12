@@ -552,6 +552,37 @@ EOF
 }
 configure_postgres_tuning
 
+# --- PostgreSQL log size cap (host-side logrotate maxsize) -------------------
+# MIRRORED VERBATIM in install.sh and update.sh -- keep both copies identical.
+# Debian's postgresql-common rotates /var/log/postgresql/*.log weekly with NO
+# size cap, so a busy log can grow to ~1GB between rotations (the app-side
+# truncate only runs on the backup-coupled cleanup schedule). We add a
+# "maxsize 200M" directive IN-PLACE to the existing postgresql-common stanza so
+# logrotate rotates the active file on any (typically daily) run once over cap.
+# A second overlapping drop-in would cause a "duplicate log entry" error that
+# makes logrotate exit non-zero (marking logrotate.service FAILED every run), so
+# we edit the single existing stanza, marker-guarded. Package updates to
+# postgresql-common may drop the line; install/update re-adds it. RHEL logs into
+# the data dir (no /var/log/postgresql) so this is a no-op there.
+configure_postgres_logrotate() {
+    local pg_common="/etc/logrotate.d/postgresql-common"
+    # Remove any stale drop-in from an earlier version that used the (broken)
+    # duplicate-stanza approach.
+    rm -f /etc/logrotate.d/00-privycs-postgresql 2>/dev/null || true
+    [ -d /var/log/postgresql ] && [ -f "$pg_common" ] || return 0
+    if grep -q "privycs: cap active PG log size" "$pg_common" 2>/dev/null; then
+        log_info "PostgreSQL log size cap already configured ($pg_common)"
+        return 0
+    fi
+    if sed -i '\#^/var/log/postgresql/\*\.log[[:space:]]*{#a\    maxsize 200M  # privycs: cap active PG log size' "$pg_common" 2>/dev/null \
+        && grep -q "privycs: cap active PG log size" "$pg_common" 2>/dev/null; then
+        log_ok "PostgreSQL log size cap added to postgresql-common (maxsize 200M)"
+    else
+        log_warn "Could not add maxsize to $pg_common (unexpected format) - relying on app-side truncate"
+    fi
+}
+configure_postgres_logrotate
+
 # Pin python3-cloudflare to 2.19.* if the apt-shipped 2.20.0 tripwire is active.
 # 2.20 force-shows a PendingDeprecationWarning on every API call (no PYTHONWARNINGS
 # can suppress it); 2.19 is API-identical and quiet. pip installs into /usr/local
