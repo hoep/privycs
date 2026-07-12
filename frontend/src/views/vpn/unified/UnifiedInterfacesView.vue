@@ -395,6 +395,8 @@
                         <b>{{ cluster.master.interface_name }}</b>
                         <TwinChipMenu v-if="twinFor(cluster.master.protocol, cluster.master.id)" :link="twinFor(cluster.master.protocol, cluster.master.id)"
                           @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
+                        <span v-if="cluster.isSiteToSite" class="twinbadge"
+                          :title="`Site-to-site tunnel: same interface on ${cluster.twins.length + 1} endpoints`">site2site</span>
                       </div>
                     </div>
                   </td>
@@ -618,7 +620,8 @@
               class="twinbadge"
               style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;border:0"
             >
-              <span>{{ cluster.twins.length }} twin{{ cluster.twins.length === 1 ? '' : 's' }}</span>
+              <span v-if="cluster.isSiteToSite">{{ cluster.twins.length + 1 }} endpoints</span>
+              <span v-else>{{ cluster.twins.length }} twin{{ cluster.twins.length === 1 ? '' : 's' }}</span>
               <ChevronDownIcon v-if="!isCollapsed(cluster.key)" class="h-3 w-3" />
               <ChevronUpIcon v-else class="h-3 w-3" />
             </button>
@@ -1274,22 +1277,21 @@ const filteredStats = computed(() => {
   }
 })
 
-// Paginated interfaces
-const totalPages = computed(() => Math.ceil(sortedInterfaces.value.length / pageSize.value))
-const paginatedInterfaces = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value
-  const end = start + pageSize.value
-  return sortedInterfaces.value.slice(start, end)
-})
-
-// Twin-cluster grouping for the current page.
-// We group only the paginated slice so pagination counts stay correct.
-const _paginatedRef = computed(() => paginatedInterfaces.value)
-const { clusters: pagedClusters, isCollapsed, toggleCollapsed } = useClusterGrouping(
-  _paginatedRef,
+// Cluster FIRST (over the full sorted list), then paginate the CLUSTERS. This
+// keeps a twin master and its clones -- and both endpoints of a site-to-site
+// tunnel -- in the same group even when they would straddle a page boundary
+// (previously grouping only the paginated slice split them across pages).
+const { clusters: allClusters, isCollapsed, toggleCollapsed } = useClusterGrouping(
+  sortedInterfaces,
   twinFor,
-  (iface) => iface.protocol
+  (iface) => iface.protocol,
+  { groupSiteToSite: true }
 )
+const totalPages = computed(() => Math.max(1, Math.ceil(allClusters.value.length / pageSize.value)))
+const pagedClusters = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return allClusters.value.slice(start, start + pageSize.value)
+})
 
 // Methods
 const sortBy = (column) => {

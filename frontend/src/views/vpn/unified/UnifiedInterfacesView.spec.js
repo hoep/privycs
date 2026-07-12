@@ -20,7 +20,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
-import { ref } from 'vue'
 
 vi.mock('@/services/unifiedVpnApi', () => ({
   listInterfaces: vi.fn(),
@@ -38,10 +37,9 @@ vi.mock('@/composables/useTwinLinks', () => ({
   useTwinLinks: () => ({ refresh: vi.fn(), twinFor: () => null }),
   groupTwinsAdjacent: (list) => list,
 }))
-vi.mock('@/composables/useClusterGrouping', () => ({
-  useClusterGrouping: () => ({ clusters: ref([]), isCollapsed: () => false, toggleCollapsed: vi.fn() }),
-  shortAgentName: (id) => id,
-}))
+// useClusterGrouping is real (pure, localStorage-backed) so the pagination /
+// site-to-site grouping under test actually exercises the composable rather
+// than a stub. jsdom (declared at top) provides localStorage.
 
 import { listInterfaces, getInterfaceStats } from '@/services/unifiedVpnApi'
 import UnifiedInterfacesView from './UnifiedInterfacesView.vue'
@@ -166,10 +164,10 @@ describe('UnifiedInterfacesView', () => {
     const wrapper = await mountView(many)
     await flushPromises()
     expect(wrapper.vm.totalPages).toBe(3)
-    expect(wrapper.vm.paginatedInterfaces).toHaveLength(20)
+    expect(wrapper.vm.pagedClusters).toHaveLength(20)
     wrapper.vm.currentPage = 3
     await flushPromises()
-    expect(wrapper.vm.paginatedInterfaces).toHaveLength(5)
+    expect(wrapper.vm.pagedClusters).toHaveLength(5)
   })
 
   it('getProtocolDisplayName / getInterfaceProtocolName surface AmneziaWG', async () => {

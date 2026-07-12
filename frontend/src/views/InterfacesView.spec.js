@@ -202,10 +202,10 @@ describe('InterfacesView.vue', () => {
       iface({ id: n + 1, interface_name: `wg${n + 1}` }))
     const { wrapper } = await mountView(many)
     expect(wrapper.vm.totalPages).toBe(2) // 25 / 20
-    expect(wrapper.vm.paginatedInterfaces).toHaveLength(20)
+    expect(wrapper.vm.tableClusters).toHaveLength(20)
     wrapper.vm.currentPage = 2
     await flushPromises()
-    expect(wrapper.vm.paginatedInterfaces).toHaveLength(5)
+    expect(wrapper.vm.tableClusters).toHaveLength(5)
   })
 
   it('availableAgents merges interface agents with fetched agents, sorted', async () => {

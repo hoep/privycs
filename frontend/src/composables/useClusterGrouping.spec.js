@@ -101,7 +101,7 @@ describe('useClusterGrouping', () => {
       { id: 2, protocol: 'wireguard' },
     ])
     const twinFor = makeTwinFor([{ protocol: 'wireguard', sourceId: 1, cloneIds: [2] }])
-    const { clusters } = useClusterGrouping(list, twinFor, protocolOf, ref(true))
+    const { clusters } = useClusterGrouping(list, twinFor, protocolOf, { disabledRef: ref(true) })
     expect(clusters.value).toHaveLength(2)
     expect(clusters.value.every((c) => c.twins.length === 0)).toBe(true)
     expect(clusters.value.map((c) => c.master.id)).toEqual([1, 2])
@@ -124,5 +124,41 @@ describe('useClusterGrouping', () => {
     const list = ref([{ id: 7, protocol: 'wireguard' }])
     const { isCollapsed } = useClusterGrouping(list, () => null, protocolOf)
     expect(isCollapsed('wireguard-7')).toBe(true)
+  })
+
+  // --- Site-to-site grouping (groupSiteToSite option) ---------------------
+  it('folds a same-name interface on two agents into one site-to-site cluster', () => {
+    const list = ref([
+      { id: 1, protocol: 'wireguard', interface_name: 'wg_DC1_DC2', agent_id: 'agent-a' },
+      { id: 2, protocol: 'wireguard', interface_name: 'wg_DC1_DC2', agent_id: 'agent-b' },
+      { id: 3, protocol: 'wireguard', interface_name: 'wgOther', agent_id: 'agent-a' },
+    ])
+    const { clusters } = useClusterGrouping(list, () => null, protocolOf, { groupSiteToSite: true })
+    expect(clusters.value).toHaveLength(2)
+    const s2s = clusters.value.find((c) => c.isSiteToSite)
+    expect(s2s).toBeTruthy()
+    // master + one folded peer endpoint, agent order deterministic (a before b)
+    expect(s2s.master.agent_id).toBe('agent-a')
+    expect(s2s.twins.map((t) => t.agent_id)).toEqual(['agent-b'])
+  })
+
+  it('does NOT fold a same-name interface that lives on only one agent', () => {
+    const list = ref([
+      { id: 1, protocol: 'wireguard', interface_name: 'wg0', agent_id: 'agent-a' },
+      { id: 2, protocol: 'wireguard', interface_name: 'wg1', agent_id: 'agent-a' },
+    ])
+    const { clusters } = useClusterGrouping(list, () => null, protocolOf, { groupSiteToSite: true })
+    expect(clusters.value).toHaveLength(2)
+    expect(clusters.value.some((c) => c.isSiteToSite)).toBe(false)
+  })
+
+  it('leaves interfaces ungrouped when groupSiteToSite is not set', () => {
+    const list = ref([
+      { id: 1, protocol: 'wireguard', interface_name: 'wg_DC1_DC2', agent_id: 'agent-a' },
+      { id: 2, protocol: 'wireguard', interface_name: 'wg_DC1_DC2', agent_id: 'agent-b' },
+    ])
+    const { clusters } = useClusterGrouping(list, () => null, protocolOf)
+    expect(clusters.value).toHaveLength(2)
+    expect(clusters.value.some((c) => c.isSiteToSite)).toBe(false)
   })
 })

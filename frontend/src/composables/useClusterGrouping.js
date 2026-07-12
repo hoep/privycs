@@ -58,7 +58,12 @@ function setCollapsedInLS(key, value) {
 // module level so it survives reactive re-computation without resetting.
 const collapsedMap = ref({})
 
-export function useClusterGrouping(interfacesRef, twinForFn, protocolOf, disabledRef) {
+export function useClusterGrouping(interfacesRef, twinForFn, protocolOf, options = {}) {
+  // Backward compatible: the 4th arg used to be `disabledRef`; it is now an
+  // options object { disabledRef, groupSiteToSite }. No caller passed the old
+  // ref form, so a plain-object options is safe.
+  const { disabledRef, groupSiteToSite } = options
+
   // Build the cluster array reactively from the interface list.
   const clusters = computed(() => {
     const list = Array.isArray(interfacesRef.value)
@@ -155,7 +160,61 @@ export function useClusterGrouping(interfacesRef, twinForFn, protocolOf, disable
       }
     }
 
-    return result
+    // --- Site-to-site grouping ------------------------------------------------
+    // Interfaces with the SAME name on DIFFERENT agents are the two (or more)
+    // endpoints of ONE site-to-site tunnel (e.g. wg_DC1_DC2_ARM on both peers).
+    // Unlike digital twins (which have distinct names + an interface_twins
+    // link), s2s endpoints share a name and have no twin link, so they were
+    // rendered as duplicate rows. Fold each such name into a single cluster --
+    // first endpoint = master, the rest = peers rendered like twin rows -- and
+    // flag it isSiteToSite so the row can label it "site2site" instead of "twin".
+    if (!groupSiteToSite) return result
+
+    const foldable = (c) =>
+      !c.isTwinOnly && c.twins.length === 0 &&
+      !twinForFn(protocolOf(c.master), c.master.id) &&
+      !!c.master.interface_name
+
+    const byName = new Map()
+    for (const c of result) {
+      if (!foldable(c)) continue
+      const name = c.master.interface_name
+      if (!byName.has(name)) byName.set(name, [])
+      byName.get(name).push(c)
+    }
+    // Only names present on >= 2 distinct agents are genuine s2s pairs.
+    const s2sNames = new Set()
+    for (const [name, group] of byName) {
+      if (new Set(group.map((c) => c.master.agent_id)).size >= 2) s2sNames.add(name)
+    }
+    if (s2sNames.size === 0) return result
+
+    const out = []
+    const done = new Set()
+    for (const c of result) {
+      const name = c.master.interface_name
+      if (!(foldable(c) && s2sNames.has(name))) {
+        out.push(c)
+        continue
+      }
+      if (done.has(name)) continue // a later endpoint of an already-folded pair
+      done.add(name)
+      // deterministic order so the master endpoint is stable across renders
+      const group = byName
+        .get(name)
+        .slice()
+        .sort((a, b) => String(a.master.agent_id).localeCompare(String(b.master.agent_id)))
+      out.push({
+        master: group[0].master,
+        twins: group.slice(1).map((x) => x.master),
+        key: `s2s-${protocolOf(group[0].master)}-${name}`,
+        isTwinOnly: false,
+        isSiteToSite: true,
+        twinOfName: null,
+        twinOfAgent: null
+      })
+    }
+    return out
   })
 
   // Initialise collapse state from localStorage for any cluster that has
