@@ -20,6 +20,9 @@ type DiskCleanupConfig struct {
 	PostgreSQLDays     int     `json:"postgresql_days"`
 	WebBackupsKeep     int     `json:"web_backups_keep"`
 	SuricataStatsMaxMB int     `json:"suricata_stats_max_mb"`
+	PostgreSQLMaxMB    int     `json:"postgresql_max_mb"`
+	OpenVPNMaxMB       int     `json:"openvpn_max_mb"`
+	JournalMaxMB       int     `json:"journal_max_mb"`
 	DiskWarningPercent int     `json:"disk_warning_percent"`
 	AutoEnabled        bool    `json:"auto_enabled"`
 	AutoHour           int     `json:"auto_hour"`
@@ -37,14 +40,17 @@ type DiskUsageInfo struct {
 
 // CleanupResult holds the result of a cleanup operation
 type CleanupResult struct {
-	SuricataFiles   int      `json:"suricata_files"`
-	OpenVPNFiles    int      `json:"openvpn_files"`
-	PostgreSQLFiles int      `json:"postgresql_files"`
-	WebBackups      int      `json:"web_backups_removed"`
-	StatsTruncated  bool     `json:"stats_truncated"`
-	DiskWarning     bool     `json:"disk_warning"`
-	DiskUsedPercent int      `json:"disk_used_percent"`
-	Errors          []string `json:"errors,omitempty"`
+	SuricataFiles       int      `json:"suricata_files"`
+	OpenVPNFiles        int      `json:"openvpn_files"`
+	PostgreSQLFiles     int      `json:"postgresql_files"`
+	WebBackups          int      `json:"web_backups_removed"`
+	StatsTruncated      bool     `json:"stats_truncated"`
+	PostgreSQLTruncated bool     `json:"postgresql_truncated"`
+	OpenVPNTruncated    bool     `json:"openvpn_truncated"`
+	JournalVacuumed     bool     `json:"journal_vacuumed"`
+	DiskWarning         bool     `json:"disk_warning"`
+	DiskUsedPercent     int      `json:"disk_used_percent"`
+	Errors              []string `json:"errors,omitempty"`
 }
 
 // runDiskCleanup executes the disk cleanup based on configuration
@@ -65,6 +71,8 @@ func runDiskCleanup(config DiskCleanupConfig) CleanupResult {
 		result.Errors = append(result.Errors, fmt.Sprintf("suricata log: %v", err))
 	}
 	result.SuricataFiles = suricataCount + suricataLogCount
+	// Rotated/compressed copies (never the active *.log / *.eve.json themselves)
+	result.SuricataFiles += cleanRotatedCopies(&result, "/var/log/suricata/", config.SuricataDays, "suricata")
 
 	// Truncate suricata stats.log if over max size
 	if config.SuricataStatsMaxMB > 0 {
@@ -81,6 +89,17 @@ func runDiskCleanup(config DiskCleanupConfig) CleanupResult {
 		result.Errors = append(result.Errors, fmt.Sprintf("openvpn: %v", err))
 	}
 	result.OpenVPNFiles = openvpnCount
+	// Rotated/compressed copies (never the active openvpn.log itself)
+	result.OpenVPNFiles += cleanRotatedCopies(&result, "/var/log/openvpn/", config.OpenVPNDays, "openvpn")
+
+	// Truncate openvpn.log if over max size
+	if config.OpenVPNMaxMB > 0 {
+		truncated, err := truncateFileIfOverSize("/var/log/openvpn/openvpn.log", int64(config.OpenVPNMaxMB)*1024*1024)
+		if err != nil {
+			result.Errors = append(result.Errors, fmt.Sprintf("openvpn truncate: %v", err))
+		}
+		result.OpenVPNTruncated = truncated
+	}
 
 	// 3. PostgreSQL log cleanup
 	pgCount, err := cleanLogDirectory("/var/log/postgresql/", "*.log", config.PostgreSQLDays)
@@ -88,6 +107,32 @@ func runDiskCleanup(config DiskCleanupConfig) CleanupResult {
 		result.Errors = append(result.Errors, fmt.Sprintf("postgresql: %v", err))
 	}
 	result.PostgreSQLFiles = pgCount
+	// Rotated/compressed copies (never the active postgresql-*-main.log itself)
+	result.PostgreSQLFiles += cleanRotatedCopies(&result, "/var/log/postgresql/", config.PostgreSQLDays, "postgresql")
+
+	// Truncate active PostgreSQL / pgbouncer logs if over max size
+	if config.PostgreSQLMaxMB > 0 {
+		pgLogs, _ := filepath.Glob("/var/log/postgresql/postgresql-*-main.log")
+		pgLogs = append(pgLogs, "/var/log/postgresql/pgbouncer.log")
+		for _, path := range pgLogs {
+			truncated, err := truncateFileIfOverSize(path, int64(config.PostgreSQLMaxMB)*1024*1024)
+			if err != nil {
+				result.Errors = append(result.Errors, fmt.Sprintf("postgresql truncate (%s): %v", path, err))
+			}
+			if truncated {
+				result.PostgreSQLTruncated = true
+			}
+		}
+	}
+
+	// Vacuum the systemd journal if over max size
+	if config.JournalMaxMB > 0 {
+		vacuumed, err := vacuumJournal(config.JournalMaxMB)
+		if err != nil {
+			result.Errors = append(result.Errors, fmt.Sprintf("journal vacuum: %v", err))
+		}
+		result.JournalVacuumed = vacuumed
+	}
 
 	// 4. Web deploy backups cleanup
 	webBackupsRemoved, err := cleanWebDeployBackups(config.WebBackupsKeep)
@@ -124,26 +169,54 @@ func cleanLogDirectory(directory, pattern string, days int) (int, error) {
 		return 0, nil // Directory does not exist, nothing to clean
 	}
 
+	// Count the matching files BEFORE deletion so the run summary can
+	// report the real number of files removed (find -delete emits no count).
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("sudo", "find", directory, "-name", pattern, "-mtime", fmt.Sprintf("+%d", days), "-delete")
+	countCmd := exec.Command("sudo", "find", directory, "-name", pattern, "-mtime", fmt.Sprintf("+%d", days), "-type", "f")
+	countOutput, _ := countCmd.CombinedOutput()
+	count := 0
+	for _, line := range strings.Split(strings.TrimSpace(string(countOutput)), "\n") {
+		if strings.TrimSpace(line) != "" {
+			count++
+		}
+	}
+
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
+	cmd := exec.Command("sudo", "find", directory, "-name", pattern, "-mtime", fmt.Sprintf("+%d", days), "-type", "f", "-delete")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return 0, fmt.Errorf("find/delete in %s failed: %v: %s", directory, err, strings.TrimSpace(string(output)))
 	}
 
-	// Count remaining files to estimate deleted (find -delete does not output count)
-	// We use a separate find to count what was deleted -- but since files are already gone,
-	// we count by running a dry-run equivalent before delete. For simplicity, we just
-	// report what we can from the command output.
-	// Instead, count files that would match before the next cleanup
-	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	countCmd := exec.Command("sudo", "find", directory, "-name", pattern, "-type", "f")
-	countOutput, _ := countCmd.CombinedOutput()
-	// The deleted count is not directly available; return 0 as a conservative estimate
-	// and rely on the log output for details
-	_ = countOutput
+	return count, nil
+}
 
-	return 0, nil
+// cleanRotatedCopies deletes logrotate's rotated/compressed copies older than
+// the given number of days. It matches ONLY suffixed globs ("*.log.*",
+// "*.json.*", "*.gz") so the active/open log files (openvpn.log,
+// postgresql-*-main.log, *.eve.json, *.log) are never touched -- deleting an
+// open file would not free any space. Errors are appended to result; the
+// number of files removed is returned.
+func cleanRotatedCopies(result *CleanupResult, directory string, days int, label string) int {
+	total := 0
+	for _, pattern := range []string{"*.log.*", "*.json.*", "*.gz"} {
+		n, err := cleanLogDirectory(directory, pattern, days)
+		if err != nil {
+			result.Errors = append(result.Errors, fmt.Sprintf("%s rotated %s: %v", label, pattern, err))
+		}
+		total += n
+	}
+	return total
+}
+
+// vacuumJournal shrinks the systemd journal to at most maxMB megabytes.
+func vacuumJournal(maxMB int) (bool, error) {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
+	cmd := exec.Command("sudo", "journalctl", "--vacuum-size", fmt.Sprintf("%dM", maxMB))
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return false, fmt.Errorf("journalctl vacuum failed: %v: %s", err, strings.TrimSpace(string(output)))
+	}
+	return true, nil
 }
 
 // truncateFileIfOverSize truncates a file if it exceeds the maximum size

@@ -33,6 +33,9 @@ const sampleConfig = {
   postgresql_days: 30,
   web_backups_keep: 5,
   suricata_stats_max_mb: 1000,
+  postgresql_max_mb: 300,
+  openvpn_max_mb: 200,
+  journal_max_mb: 500,
   disk_warning_percent: 75,
   auto_enabled: false,
   auto_hour: 2,
@@ -109,7 +112,11 @@ describe('DiskCleanupSettings.vue', () => {
     expect(url).toBe('/api/v1/settings/disk-cleanup')
     expect(opts.method).toBe('PUT')
     expect(opts.data.suricata_days).toBe(5)
+    expect(opts.data.postgresql_max_mb).toBe(300)
+    expect(opts.data.openvpn_max_mb).toBe(200)
+    expect(opts.data.journal_max_mb).toBe(500)
     expect(opts.data).not.toHaveProperty('last_run')
+    expect(opts.data).not.toHaveProperty('last_result')
     expect(wrapper.vm.message).toContain('saved')
     expect(wrapper.vm.messageType).toBe('success')
   })

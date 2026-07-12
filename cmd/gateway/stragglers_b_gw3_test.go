@@ -425,9 +425,11 @@ func TestGw3EAP_GetIPSecEAPUsers_QueryError_ReturnsNil(t *testing.T) {
 func diskCleanupFullConfigRows() *sqlmock.Rows {
 	return sqlmock.NewRows([]string{
 		"suricata_days", "openvpn_days", "postgresql_days", "web_backups_keep",
-		"suricata_stats_max_mb", "disk_warning_percent", "auto_enabled", "auto_hour",
+		"suricata_stats_max_mb", "disk_warning_percent",
+		"postgresql_max_mb", "openvpn_max_mb", "journal_max_mb",
+		"auto_enabled", "auto_hour",
 		"last_run", "last_result",
-	}).AddRow(3, 7, 7, 3, 500, 80, true, 4, nil, nil)
+	}).AddRow(3, 7, 7, 3, 500, 80, 200, 100, 200, true, 4, nil, nil)
 }
 
 func TestGw3Disk_HandleGetDiskCleanup_Success_200(t *testing.T) {

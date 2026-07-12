@@ -30,6 +30,9 @@ func (r *ServerSettingsSQL) GetCleanupConfigFullRow(ctx context.Context) *sql.Ro
 			COALESCE(cleanup_web_backups_keep, 3),
 			COALESCE(cleanup_suricata_stats_max_mb, 500),
 			COALESCE(cleanup_disk_warning_percent, 80),
+			COALESCE(cleanup_postgresql_max_mb, 200),
+			COALESCE(cleanup_openvpn_max_mb, 100),
+			COALESCE(cleanup_journal_max_mb, 200),
 			COALESCE(cleanup_auto_enabled, true),
 			COALESCE(cleanup_auto_hour, 4),
 			cleanup_last_run::text,
@@ -49,7 +52,10 @@ func (r *ServerSettingsSQL) GetCleanupConfigRow(ctx context.Context) *sql.Row {
 			COALESCE(cleanup_postgresql_days, 7),
 			COALESCE(cleanup_web_backups_keep, 3),
 			COALESCE(cleanup_suricata_stats_max_mb, 500),
-			COALESCE(cleanup_disk_warning_percent, 80)
+			COALESCE(cleanup_disk_warning_percent, 80),
+			COALESCE(cleanup_postgresql_max_mb, 200),
+			COALESCE(cleanup_openvpn_max_mb, 100),
+			COALESCE(cleanup_journal_max_mb, 200)
 		FROM server_settings WHERE id = 1
 	`)
 }
@@ -86,6 +92,21 @@ func (r *ServerSettingsSQL) SetCleanupWebBackupsKeep(ctx context.Context, v int)
 
 func (r *ServerSettingsSQL) SetCleanupSuricataStatsMaxMB(ctx context.Context, v int) error {
 	_, err := r.db.ExecContext(ctx, "UPDATE server_settings SET cleanup_suricata_stats_max_mb = $1 WHERE id = 1", v)
+	return err
+}
+
+func (r *ServerSettingsSQL) SetCleanupPostgreSQLMaxMB(ctx context.Context, v int) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE server_settings SET cleanup_postgresql_max_mb = $1 WHERE id = 1", v)
+	return err
+}
+
+func (r *ServerSettingsSQL) SetCleanupOpenVPNMaxMB(ctx context.Context, v int) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE server_settings SET cleanup_openvpn_max_mb = $1 WHERE id = 1", v)
+	return err
+}
+
+func (r *ServerSettingsSQL) SetCleanupJournalMaxMB(ctx context.Context, v int) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE server_settings SET cleanup_journal_max_mb = $1 WHERE id = 1", v)
 	return err
 }
 

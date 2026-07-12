@@ -22,6 +22,9 @@ func (g *Gateway) HandleGetDiskCleanup(w http.ResponseWriter, r *http.Request) {
 		PostgreSQLDays:     7,
 		WebBackupsKeep:     3,
 		SuricataStatsMaxMB: 500,
+		PostgreSQLMaxMB:    200,
+		OpenVPNMaxMB:       100,
+		JournalMaxMB:       200,
 		DiskWarningPercent: 80,
 		AutoEnabled:        true,
 		AutoHour:           4,
@@ -36,6 +39,9 @@ func (g *Gateway) HandleGetDiskCleanup(w http.ResponseWriter, r *http.Request) {
 		&config.WebBackupsKeep,
 		&config.SuricataStatsMaxMB,
 		&config.DiskWarningPercent,
+		&config.PostgreSQLMaxMB,
+		&config.OpenVPNMaxMB,
+		&config.JournalMaxMB,
 		&config.AutoEnabled,
 		&config.AutoHour,
 		&lastRun,
@@ -69,6 +75,9 @@ func (g *Gateway) HandleUpdateDiskCleanup(w http.ResponseWriter, r *http.Request
 		PostgreSQLDays     *int  `json:"postgresql_days"`
 		WebBackupsKeep     *int  `json:"web_backups_keep"`
 		SuricataStatsMaxMB *int  `json:"suricata_stats_max_mb"`
+		PostgreSQLMaxMB    *int  `json:"postgresql_max_mb"`
+		OpenVPNMaxMB       *int  `json:"openvpn_max_mb"`
+		JournalMaxMB       *int  `json:"journal_max_mb"`
 		DiskWarningPercent *int  `json:"disk_warning_percent"`
 		AutoEnabled        *bool `json:"auto_enabled"`
 		AutoHour           *int  `json:"auto_hour"`
@@ -117,6 +126,27 @@ func (g *Gateway) HandleUpdateDiskCleanup(w http.ResponseWriter, r *http.Request
 		}
 		_ = settingsRepo.SetCleanupSuricataStatsMaxMB(r.Context(), *req.SuricataStatsMaxMB)
 	}
+	if req.PostgreSQLMaxMB != nil {
+		if *req.PostgreSQLMaxMB != 0 && (*req.PostgreSQLMaxMB < 10 || *req.PostgreSQLMaxMB > 10000) {
+			respondWithError(w, http.StatusBadRequest, "postgresql_max_mb must be between 10 and 10000 (0 disables)", nil)
+			return
+		}
+		_ = settingsRepo.SetCleanupPostgreSQLMaxMB(r.Context(), *req.PostgreSQLMaxMB)
+	}
+	if req.OpenVPNMaxMB != nil {
+		if *req.OpenVPNMaxMB != 0 && (*req.OpenVPNMaxMB < 10 || *req.OpenVPNMaxMB > 10000) {
+			respondWithError(w, http.StatusBadRequest, "openvpn_max_mb must be between 10 and 10000 (0 disables)", nil)
+			return
+		}
+		_ = settingsRepo.SetCleanupOpenVPNMaxMB(r.Context(), *req.OpenVPNMaxMB)
+	}
+	if req.JournalMaxMB != nil {
+		if *req.JournalMaxMB != 0 && (*req.JournalMaxMB < 10 || *req.JournalMaxMB > 10000) {
+			respondWithError(w, http.StatusBadRequest, "journal_max_mb must be between 10 and 10000 (0 disables)", nil)
+			return
+		}
+		_ = settingsRepo.SetCleanupJournalMaxMB(r.Context(), *req.JournalMaxMB)
+	}
 	if req.DiskWarningPercent != nil {
 		if *req.DiskWarningPercent < 50 || *req.DiskWarningPercent > 99 {
 			respondWithError(w, http.StatusBadRequest, "disk_warning_percent must be between 50 and 99", nil)
@@ -152,6 +182,9 @@ func (g *Gateway) HandleRunDiskCleanup(w http.ResponseWriter, r *http.Request) {
 		PostgreSQLDays:     7,
 		WebBackupsKeep:     3,
 		SuricataStatsMaxMB: 500,
+		PostgreSQLMaxMB:    200,
+		OpenVPNMaxMB:       100,
+		JournalMaxMB:       200,
 		DiskWarningPercent: 80,
 	}
 
@@ -162,6 +195,9 @@ func (g *Gateway) HandleRunDiskCleanup(w http.ResponseWriter, r *http.Request) {
 		&config.WebBackupsKeep,
 		&config.SuricataStatsMaxMB,
 		&config.DiskWarningPercent,
+		&config.PostgreSQLMaxMB,
+		&config.OpenVPNMaxMB,
+		&config.JournalMaxMB,
 	)
 
 	// Run cleanup in background goroutine
@@ -184,6 +220,15 @@ func (g *Gateway) HandleRunDiskCleanup(w http.ResponseWriter, r *http.Request) {
 		}
 		if result.StatsTruncated {
 			parts = append(parts, "stats.log truncated")
+		}
+		if result.PostgreSQLTruncated {
+			parts = append(parts, "postgresql log truncated")
+		}
+		if result.OpenVPNTruncated {
+			parts = append(parts, "openvpn.log truncated")
+		}
+		if result.JournalVacuumed {
+			parts = append(parts, "journal vacuumed")
 		}
 		if result.DiskWarning {
 			parts = append(parts, fmt.Sprintf("disk warning: %d%%", result.DiskUsedPercent))
@@ -234,6 +279,9 @@ func (g *Gateway) runScheduledDiskCleanup() {
 		PostgreSQLDays:     7,
 		WebBackupsKeep:     3,
 		SuricataStatsMaxMB: 500,
+		PostgreSQLMaxMB:    200,
+		OpenVPNMaxMB:       100,
+		JournalMaxMB:       200,
 		DiskWarningPercent: 80,
 	}
 
@@ -244,6 +292,9 @@ func (g *Gateway) runScheduledDiskCleanup() {
 		&config.WebBackupsKeep,
 		&config.SuricataStatsMaxMB,
 		&config.DiskWarningPercent,
+		&config.PostgreSQLMaxMB,
+		&config.OpenVPNMaxMB,
+		&config.JournalMaxMB,
 	)
 
 	result := runDiskCleanup(config)

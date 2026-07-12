@@ -175,13 +175,13 @@ func TestWS5WebPKISQL_ListWebCertsRows_Error(t *testing.T) {
 func TestWS5ServerSettingsSQL_GetCleanupConfigFullRow(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
-	cols := []string{"a", "b", "c", "d", "e", "f", "g", "h", "last_run", "last_result"}
+	cols := []string{"a", "b", "c", "d", "e", "f", "pg", "ov", "jn", "g", "h", "last_run", "last_result"}
 	mock.ExpectQuery(`SELECT\s+COALESCE\(cleanup_suricata_days, 3\),.*cleanup_last_run::text,\s+cleanup_last_result\s+FROM server_settings WHERE id = 1`).
-		WillReturnRows(sqlmock.NewRows(cols).AddRow(3, 7, 7, 3, 500, 80, true, 4, "2026", "ok"))
+		WillReturnRows(sqlmock.NewRows(cols).AddRow(3, 7, 7, 3, 500, 80, 200, 100, 200, true, 4, "2026", "ok"))
 
 	var suricata int
 	if err := NewServerSettingsSQL(db).GetCleanupConfigFullRow(context.Background()).Scan(
-		&suricata, new(int), new(int), new(int), new(int), new(int), new(bool), new(int), new(string), new(string)); err != nil {
+		&suricata, new(int), new(int), new(int), new(int), new(int), new(int), new(int), new(int), new(bool), new(int), new(string), new(string)); err != nil {
 		t.Fatalf("scan: %v", err)
 	}
 	if suricata != 3 {
@@ -195,13 +195,13 @@ func TestWS5ServerSettingsSQL_GetCleanupConfigFullRow(t *testing.T) {
 func TestWS5ServerSettingsSQL_GetCleanupConfigRow(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
-	cols := []string{"a", "b", "c", "d", "e", "f"}
-	mock.ExpectQuery(`SELECT\s+COALESCE\(cleanup_suricata_days, 3\),.*COALESCE\(cleanup_disk_warning_percent, 80\)\s+FROM server_settings WHERE id = 1`).
-		WillReturnRows(sqlmock.NewRows(cols).AddRow(3, 7, 7, 3, 500, 80))
+	cols := []string{"a", "b", "c", "d", "e", "f", "pg", "ov", "jn"}
+	mock.ExpectQuery(`SELECT\s+COALESCE\(cleanup_suricata_days, 3\),.*COALESCE\(cleanup_journal_max_mb, 200\)\s+FROM server_settings WHERE id = 1`).
+		WillReturnRows(sqlmock.NewRows(cols).AddRow(3, 7, 7, 3, 500, 80, 200, 100, 200))
 
 	var suricata int
 	if err := NewServerSettingsSQL(db).GetCleanupConfigRow(context.Background()).Scan(
-		&suricata, new(int), new(int), new(int), new(int), new(int)); err != nil {
+		&suricata, new(int), new(int), new(int), new(int), new(int), new(int), new(int), new(int)); err != nil {
 		t.Fatalf("scan: %v", err)
 	}
 	if suricata != 3 {

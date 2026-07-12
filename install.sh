@@ -1069,6 +1069,40 @@ setup_database() {
         log_warn "pg_cron library not found (looked in ${PG_PKGLIB:-unknown}) - scheduled jobs use app-level fallback"
     fi
 
+    # Host-side logrotate size cap for the PostgreSQL log, as a reliable
+    # complement to the app-side truncate. Debian's postgresql-common rotates
+    # /var/log/postgresql/*.log weekly with NO size cap, so a busy log can grow
+    # to ~1GB between rotations (the app-side truncate only runs on the
+    # backup-coupled cleanup schedule). We add a "maxsize 200M" directive so
+    # logrotate rotates the active file on any (typically daily) run once it
+    # exceeds the cap. RHEL logs into the data dir (no /var/log/postgresql), so
+    # this is gated on that directory + the distro's postgresql-common existing.
+    #
+    # IMPORTANT: we add maxsize IN-PLACE to the existing postgresql-common
+    # stanza rather than shipping a second drop-in. Two logrotate stanzas
+    # matching the same glob cause a "duplicate log entry" error that makes
+    # logrotate exit non-zero (and marks logrotate.service FAILED on every run).
+    # A single, marker-guarded in-place edit keeps exactly one stanza. Package
+    # updates to postgresql-common may drop the line; install/update re-adds it.
+    PG_COMMON="/etc/logrotate.d/postgresql-common"
+    # Remove any stale drop-in from an earlier version that used the (broken)
+    # duplicate-stanza approach.
+    rm -f /etc/logrotate.d/00-privycs-postgresql 2>/dev/null || true
+    if [ -d /var/log/postgresql ] && [ -f "$PG_COMMON" ]; then
+        if ! grep -q "privycs: cap active PG log size" "$PG_COMMON" 2>/dev/null; then
+            # Insert maxsize immediately after the /var/log/postgresql/*.log
+            # stanza opening brace. Single stanza => no logrotate duplicate.
+            if sed -i '\#^/var/log/postgresql/\*\.log[[:space:]]*{#a\    maxsize 200M  # privycs: cap active PG log size' "$PG_COMMON" 2>/dev/null \
+                && grep -q "privycs: cap active PG log size" "$PG_COMMON" 2>/dev/null; then
+                log_ok "PostgreSQL log size cap added to postgresql-common (maxsize 200M)"
+            else
+                log_warn "Could not add maxsize to $PG_COMMON (unexpected format) - relying on app-side truncate"
+            fi
+        else
+            log_info "PostgreSQL log size cap already configured ($PG_COMMON)"
+        fi
+    fi
+
     log_ok "PostgreSQL configured (user: $PRIVYCS_USER, db: privycs)"
 
     # RAM-relative memory tuning (shared_buffers / effective_cache_size / ...).

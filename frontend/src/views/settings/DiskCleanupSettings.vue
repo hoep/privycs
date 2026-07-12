@@ -199,6 +199,56 @@
         </div>
       </section>
 
+      <!-- Active Log Size Caps Card -->
+      <section class="scard">
+        <div class="scard-h">
+          <span class="ci"><DocumentTextIcon /></span>
+          <div>
+            <b>Active Log Size Caps</b>
+            <div class="sub">Cap the size of currently-active log files independently of age-based retention</div>
+          </div>
+        </div>
+        <div class="scard-b">
+          <div class="sgrid2">
+            <!-- PostgreSQL max size -->
+            <div>
+              <label class="fl">PostgreSQL Log Max Size</label>
+              <AppListbox
+                v-model="config.postgresql_max_mb"
+                :options="mbSizeOptions"
+                placeholder="Select size"
+                button-class="inp"
+              />
+              <p class="fh">Truncate the active log if it grows beyond this size (recent log tail is discarded)</p>
+            </div>
+
+            <!-- OpenVPN max size -->
+            <div>
+              <label class="fl">OpenVPN Log Max Size</label>
+              <AppListbox
+                v-model="config.openvpn_max_mb"
+                :options="mbSizeOptions"
+                placeholder="Select size"
+                button-class="inp"
+              />
+              <p class="fh">Truncate the active log if it grows beyond this size (recent log tail is discarded)</p>
+            </div>
+
+            <!-- Journal max size -->
+            <div>
+              <label class="fl">Systemd Journal Max Size</label>
+              <AppListbox
+                v-model="config.journal_max_mb"
+                :options="mbSizeOptions"
+                placeholder="Select size"
+                button-class="inp"
+              />
+              <p class="fh">Vacuum the systemd journal down to this size</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- Web Deploy Backups Card -->
       <section class="scard">
         <div class="scard-h">
@@ -275,6 +325,9 @@ const config = ref({
   postgresql_days: 7,
   web_backups_keep: 3,
   suricata_stats_max_mb: 500,
+  postgresql_max_mb: 200,
+  openvpn_max_mb: 100,
+  journal_max_mb: 200,
   disk_warning_percent: 80,
   auto_enabled: true,
   auto_hour: 4,
@@ -295,6 +348,7 @@ const hourOptions = Array.from({ length: 24 }, (_, h) => ({
 }))
 const dayOptions = [1, 2, 3, 5, 7, 14, 30].map(d => ({ value: d, label: `${d} days` }))
 const statsSizeOptions = [100, 250, 500, 1000, 2000, 5000].map(s => ({ value: s, label: `${s} MB` }))
+const mbSizeOptions = [50, 100, 200, 300, 500, 1000].map(s => ({ value: s, label: `${s} MB` }))
 const backupKeepOptions = [1, 2, 3, 5, 10].map(b => ({ value: b, label: `${b} backups` }))
 const warningPercentOptions = [60, 70, 75, 80, 85, 90, 95].map(p => ({ value: p, label: `${p}%` }))
 
@@ -351,6 +405,9 @@ async function saveSettings() {
         postgresql_days: config.value.postgresql_days,
         web_backups_keep: config.value.web_backups_keep,
         suricata_stats_max_mb: config.value.suricata_stats_max_mb,
+        postgresql_max_mb: config.value.postgresql_max_mb,
+        openvpn_max_mb: config.value.openvpn_max_mb,
+        journal_max_mb: config.value.journal_max_mb,
         disk_warning_percent: config.value.disk_warning_percent,
         auto_enabled: config.value.auto_enabled,
         auto_hour: config.value.auto_hour
