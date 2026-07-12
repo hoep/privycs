@@ -370,12 +370,29 @@ func (c *PostureCollector) probeServiceActive(ctx context.Context, name string) 
 	if ctx.Err() == context.DeadlineExceeded {
 		return checkResult{Value: "", Error: "timeout"}
 	}
-	// Authoritative negative readings: systemctl returns non-zero but stdout
-	// is one of the known inactive states.
 	if status == "active" {
 		return checkResult{Value: "true"}
 	}
-	if status == "inactive" || status == "failed" || status == "unknown" || status == "activating" || status == "deactivating" {
+
+	// TRANSIENT states are NOT a negative reading -- they only mean "systemd is
+	// mid-transition right now". Reporting them as "false" made the posture
+	// policy fire spurious violations every time a service simply restarted
+	// (e.g. crowdsec-hubupdate reloading CrowdSec): the operator got a
+	// "crowdsec_enabled: got 'false' (expected 'true')" warning although the
+	// service was perfectly healthy a second later. Return them as INDETERMINATE
+	// (empty value) so the gateway SKIPS the rule for this report instead of
+	// raising a violation -- evaluateRules() already skips empty actual_values.
+	//
+	// A genuinely broken service is still caught: a crash-looping unit spends
+	// most of its time in "failed"/"inactive", which are authoritative negatives
+	// below, so real outages continue to alert.
+	if status == "activating" || status == "deactivating" || status == "reloading" {
+		return checkResult{Value: "", Error: "transient"}
+	}
+
+	// Authoritative negative readings: systemctl returns non-zero but stdout
+	// is one of the known inactive states.
+	if status == "inactive" || status == "failed" || status == "unknown" {
 		return checkResult{Value: "false"}
 	}
 	// Fall through: something unexpected. If there was no exec error at
