@@ -107,8 +107,8 @@ write_config() {
         "api_port": 8081,
         "metrics_port": 9100,
         "monitoring_enabled": true,
-        "metrics_collection_interval": "2s",
-        "vpn_monitor_interval": "2s",
+        "metrics_collection_interval": "5s",
+        "vpn_monitor_interval": "5s",
         "latency_monitor_interval": "5m",
         "overlay_health_check_interval": "1m"
     },

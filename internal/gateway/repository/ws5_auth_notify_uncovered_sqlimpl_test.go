@@ -236,7 +236,7 @@ func TestWS5WebsocketAuthSQL_GetAgentSystemConfigRow(t *testing.T) {
 	for i := range cols {
 		cols[i] = "c" + string(rune('a'+i))
 	}
-	mock.ExpectQuery(`SELECT\s+COALESCE\(metrics_collection_interval, '2s'\),.*COALESCE\(dns_ipv6_primary, ''\)\s+FROM agent_configurations\s+WHERE agent_id = \$1`).
+	mock.ExpectQuery(`SELECT\s+COALESCE\(metrics_collection_interval, '5s'\),.*COALESCE\(dns_ipv6_primary, ''\)\s+FROM agent_configurations\s+WHERE agent_id = \$1`).
 		WithArgs("agent1").
 		WillReturnRows(sqlmock.NewRows(cols).AddRow(
 			"2s", "2s", "5m", "30s", "30s", "1m", "10.200.0.0/16", 30, "off", "", ""))

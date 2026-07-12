@@ -16,7 +16,7 @@ func TestAgentIntervalsSQL_GetAgentIntervalsRow(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`(?s)SELECT.*COALESCE\(metrics_collection_interval, '2s'\).*FROM agent_configurations\s+WHERE agent_id = \$1`).
+	mock.ExpectQuery(`(?s)SELECT.*COALESCE\(metrics_collection_interval, '5s'\).*FROM agent_configurations\s+WHERE agent_id = \$1`).
 		WithArgs("agent-1").
 		WillReturnRows(sqlmock.NewRows([]string{"a", "b", "c", "d", "e", "f"}).
 			AddRow("2s", "2s", "5m", "30s", "30s", "1m"))

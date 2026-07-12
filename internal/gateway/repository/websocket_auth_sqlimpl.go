@@ -51,8 +51,8 @@ func (r *WebsocketAuthSQL) UpsertAgentDNSCapabilities(ctx context.Context, agent
 func (r *WebsocketAuthSQL) GetAgentSystemConfigRow(ctx context.Context, agentID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT
-			COALESCE(metrics_collection_interval, '2s'),
-			COALESCE(vpn_monitor_interval, '2s'),
+			COALESCE(metrics_collection_interval, '5s'),
+			COALESCE(vpn_monitor_interval, '5s'),
 			COALESCE(crowdsec_report_interval, '5m'),
 			COALESCE(firewall_drift_check_interval, '30s'),
 			COALESCE(vpn_traffic_metrics_interval, '30s'),
