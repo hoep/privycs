@@ -247,21 +247,36 @@ func (w *WebSocketAgent) getOrGeneratePrivateKey(
 func (w *WebSocketAgent) writeOverlayConfig(interfaceName, config string) error {
 	configPath := filepath.Join("/etc/wireguard", interfaceName+".conf")
 
-	// Ensure directory exists
-	// #nosec G301 -- WireGuard config directory needs 0755 for wg-quick system access
-	if err := os.MkdirAll("/etc/wireguard", 0755); err != nil {
+	// Use the sudo-aware primitives, NOT raw os.MkdirAll/os.WriteFile/os.Chown.
+	// Two independent reasons:
+	//
+	// 1. Correctness. The agent may run as a plain sudo user rather than root.
+	//    os.WriteFile then creates the file owned by THAT user and the following
+	//    os.Chown(0,0) fails with EPERM -- so the function reported an error
+	//    while having ALREADY left a stray, wrongly-owned config behind. The
+	//    sudo primitives write as root and get the ownership right the first
+	//    time.
+	//
+	// 2. Testability. writeFileWithSudo / mkdirWithSudo are package-level vars
+	//    that tests swap out (they route through execCommand, which tests also
+	//    swap). Raw os.* calls cannot be intercepted -- which is how a coverage
+	//    test calling interfaceImportConfCommand(interface_name: "wg0") wrote a
+	//    REAL /etc/wireguard/wg0.conf on the dev host. The agent's config-sync
+	//    then reported that file to the gateway, which auto-created a phantom
+	//    "wg0" interface -- and it came back after EVERY test run, no matter how
+	//    often the DB row was deleted.
+	if err := mkdirWithSudo("/etc/wireguard", 0755); err != nil {
 		return fmt.Errorf("mkdir failed: %w", err)
 	}
 
-	// Write configuration file (600 permissions for security)
-	if err := os.WriteFile(configPath, []byte(config), 0600); err != nil {
+	// 0600: WireGuard configs hold the private key.
+	if err := writeFileWithSudo(configPath, []byte(config), 0600); err != nil {
 		return fmt.Errorf("write file failed: %w", err)
 	}
 
-	// Set ownership to root:root (UID=0, GID=0)
-	// WireGuard configs must be owned by root for security
-	if err := os.Chown(configPath, 0, 0); err != nil {
-		return fmt.Errorf("failed to set config ownership to root: %w", err)
+	// WireGuard configs must be owned by root for security.
+	if out, err := execCommand("chown", "root:root", configPath).CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to set config ownership to root: %v (%s)", err, string(out))
 	}
 
 	logger.Info("Wrote overlay config to %s", configPath)
