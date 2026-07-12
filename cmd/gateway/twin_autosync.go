@@ -248,6 +248,11 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 	cloneEnts := g.listTwinEntities(ctx, db, twin.Protocol, twin.CloneInterfaceID)
 
 	added, synced, cloneOnly := 0, 0, 0
+	// Failure counters (TIER 3B): real deploy/clone failures must surface as
+	// last_sync_status='error'/'partial' instead of being masked as 'ok'.
+	// firstErr keeps the first failure reason for the status detail string.
+	addFailed, syncFailed, deployFailed := 0, 0, 0
+	firstErr := ""
 	// Track clone-side OpenVPN client IDs whose fields actually changed,
 	// so the post-loop CCD-update sweep only touches what diverged.
 	var openvpnSyncedCloneClientIDs []int
@@ -265,6 +270,10 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 			})
 			if err != nil {
 				logger.Warning("[TwinAutosync] twin=%d add %s/%d failed: %v", twin.ID, twin.Protocol, s.id, err)
+				addFailed++
+				if firstErr == "" {
+					firstErr = fmt.Sprintf("add %s/%d: %v", twin.Protocol, s.id, err)
+				}
 				continue
 			}
 			added++
@@ -281,8 +290,29 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 		switch twin.Protocol {
 		case "wireguard":
 			resp := g.executePeerSync(ctx, PeerSyncRequest{BasePeerID: s.id, TargetPeerID: match.id})
-			if resp != nil && resp.Status == "synced" {
+			// "already_twin" means the clone was already in sync (Applied:false,
+			// no change) — a success, not a failure. Any other non-"synced"
+			// status (including "deploy_failed" with Applied:true, where the DB
+			// row was updated but the agent deploy failed) is a real failure.
+			switch {
+			case resp == nil:
+				syncFailed++
+				if firstErr == "" {
+					firstErr = fmt.Sprintf("wg sync %d: nil response", s.id)
+				}
+			case resp.Status == "synced":
 				synced++
+			case resp.Status == "already_twin":
+				// already in sync, nothing to do
+			default:
+				syncFailed++
+				if firstErr == "" {
+					reason := resp.Error
+					if reason == "" {
+						reason = resp.Status
+					}
+					firstErr = fmt.Sprintf("wg sync %d: %s", s.id, reason)
+				}
 			}
 		case "ipsec":
 			if g.syncIPSecConnectionFields(ctx, db, s.id, match.id) {
@@ -355,6 +385,10 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 		if added > 0 || synced > 0 || deleted > 0 || ifaceChanged {
 			if err := g.deployIPSecInterfaceToAgent(ctx, twin.CloneInterfaceID); err != nil {
 				logger.Warning("[TwinAutosync] twin=%d IPSec clone re-deploy failed: %v", twin.ID, err)
+				deployFailed++
+				if firstErr == "" {
+					firstErr = fmt.Sprintf("ipsec redeploy iface %d: %v", twin.CloneInterfaceID, err)
+				}
 			} else {
 				logger.Info("[TwinAutosync] twin=%d IPSec clone interface %d re-deployed", twin.ID, twin.CloneInterfaceID)
 			}
@@ -378,6 +412,16 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 
 	status, detail := "ok", ""
 	switch {
+	case addFailed > 0 || syncFailed > 0 || deployFailed > 0:
+		// Real failure(s) this reconcile — surface instead of masking as 'ok'.
+		// "error" when NOTHING succeeded, "partial" when some work landed.
+		if added == 0 && synced == 0 && deleted == 0 {
+			status = "error"
+		} else {
+			status = "partial"
+		}
+		detail = fmt.Sprintf("addFailed=%d syncFailed=%d deployFailed=%d: %s",
+			addFailed, syncFailed, deployFailed, firstErr)
 	case awaitingConfirm > 0:
 		status = "drift"
 		detail = fmt.Sprintf("%d clone-only awaiting delete confirm", awaitingConfirm)

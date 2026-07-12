@@ -245,6 +245,13 @@ func (a *Agent) startMonitoringServices() {
 		go a.wireguardMonitor.Start()
 		logger.Info("WireGuard configuration monitor started (change-detection only)")
 	}
+
+	// Self-heal the amneziawg kernel module after a reboot into a new kernel.
+	// Async (mirrors 'go a.wireguardMonitor.Start()' above) so a multi-minute
+	// DKMS rebuild never delays the gateway connect.
+	if a.wsAgent != nil {
+		go a.wsAgent.selfHealAmneziaWGModule()
+	}
 }
 
 // Stop stops the agent with timeout protection

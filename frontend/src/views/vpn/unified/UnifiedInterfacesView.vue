@@ -989,8 +989,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useWebSocket } from '@/composables/useWebSocket.js'
 import { Menu, MenuButton, MenuItems, MenuItem, TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
@@ -1805,6 +1806,31 @@ watch(filters, () => {
   fetchInterfaces()
 }, { deep: true })
 
+// Live interface status/autostart updates via WebSocket. The gateway's live
+// snapshot reconcile broadcasts interface_status_update whenever a WireGuard
+// interface's status or autostart changes, so the list reflects reality
+// without a manual refresh. Mirrors views/InterfacesView.vue.
+const { on: onWebSocketMessage } = useWebSocket()
+let unsubscribeInterfaceStatus = null
+
+const handleInterfaceStatusUpdate = (data) => {
+  if (!data || !data.interface_name) return
+  // These updates are WireGuard-scoped; match by name + agent + protocol so a
+  // same-named OpenVPN/IPSec interface is never touched.
+  const iface = interfaces.value.find(
+    i => i.interface_name === data.interface_name &&
+         i.agent_id === data.agent_id &&
+         i.protocol === 'wireguard'
+  )
+  if (!iface) return
+  if (data.status !== undefined && data.status !== null) {
+    iface.status = data.status
+  }
+  if (data.autostart !== undefined && data.autostart !== null) {
+    iface.autostart = data.autostart
+  }
+}
+
 // Lifecycle
 onMounted(() => {
   fetchStats()
@@ -1813,5 +1839,15 @@ onMounted(() => {
   fetchWireGuardInterfaces()
   fetchOpenVPNInterfaces()
   fetchIPSecInterfaces()
+
+  // WebSocket connection is managed globally by App.vue.
+  unsubscribeInterfaceStatus = onWebSocketMessage('interface_status_update', handleInterfaceStatusUpdate)
+})
+
+onUnmounted(() => {
+  if (unsubscribeInterfaceStatus) {
+    unsubscribeInterfaceStatus()
+    unsubscribeInterfaceStatus = null
+  }
 })
 </script>

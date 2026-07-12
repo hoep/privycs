@@ -298,6 +298,11 @@ const isWithinTimeRange = (eventTimestamp) => {
 
 // Handle real-time activity updates via WebSocket
 const handleInterfaceStatusUpdate = (data) => {
+  // Only genuine up/down transitions belong in the activity feed. Non-committal
+  // states -- 'unknown' (agent disconnect: no live confirmation, NOT a down),
+  // 'pending' (fresh interface), and 'sync' (badge-only reconcile) -- must not
+  // be turned into a fake "went down" event on every agent flap.
+  if (data.state !== 'up' && data.state !== 'down') return
 
   // Create activity event from WebSocket data
   const newActivity = {

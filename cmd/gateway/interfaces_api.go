@@ -571,6 +571,17 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// Virtual grouping rows (overlay_providers / overlay) have no host
+	// interface and are not reconciled by the agent's live snapshot, so they
+	// keep the optimistic 'active' stamp. Every real interface starts as
+	// 'pending' and is flipped to its true state by the first live snapshot
+	// (honest desired-vs-actual instead of an optimistic 'active').
+	isVirtualInterface := req.InterfaceRole == "overlay_providers" || req.InterfaceRole == "overlay"
+	initialStatus := "pending"
+	if isVirtualInterface {
+		initialStatus = "active"
+	}
+
 	wgInterface := &WireGuardInterface{
 		AgentID:               req.AgentID,
 		InterfaceName:         req.InterfaceName,
@@ -581,16 +592,21 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		Address:               addressStr,
 		PublicKey:             req.PublicKey,
 		DNSServers:            dnsStr,
-		Status:                "active",
+		Status:                initialStatus,
 		ObfuscationEnabled:    req.ObfuscationEnabled,
 		ObfuscationConfigJSON: obfConfigJSON,
 	}
 	if _, err := g.dbManager.UpsertWireGuardInterface(wgInterface); err != nil {
 		logger.Warning("Failed to store interface in database: %v (agent creation succeeded, sync will retry)", err)
 	} else {
-		logger.Info("Interface %s stored in database with role=%s, mode=%s, obfuscation=%v", req.InterfaceName, req.InterfaceRole, req.InterfaceMode, req.ObfuscationEnabled)
-		// Set autostart=true for all new interfaces
-		_ = repository.NewWireGuardSQL(g.dbManager.GetDB()).SetInterfaceAutostartByName(r.Context(), req.AgentID, req.InterfaceName)
+		logger.Info("Interface %s stored in database with role=%s, mode=%s, obfuscation=%v, status=%s", req.InterfaceName, req.InterfaceRole, req.InterfaceMode, req.ObfuscationEnabled, initialStatus)
+		// For real interfaces autostart is NOT forced true optimistically: the
+		// agent's live snapshot sets it from the actual systemd is-enabled state
+		// (honest desired-vs-actual). Virtual grouping rows are not reconciled by
+		// the snapshot, so they retain the previous optimistic autostart stamp.
+		if isVirtualInterface {
+			_ = repository.NewWireGuardSQL(g.dbManager.GetDB()).SetInterfaceAutostartByName(r.Context(), req.AgentID, req.InterfaceName)
+		}
 	}
 
 	// For overlay_clients role, we need to update the overlay fields and create Shield-Provider Link

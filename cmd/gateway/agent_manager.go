@@ -274,6 +274,13 @@ func (g *Gateway) UnregisterAgent(agentID string) {
 		// Log system activity event for agent disconnection
 		g.LogAgentDisconnected(agent.ID, agent.Location, "connection closed")
 
+		// Mark this agent's real WireGuard interfaces as 'unknown' (stale) so an
+		// offline agent stops showing 'active'. We do NOT delete and do NOT hard
+		// down-flip to 'inactive' — an interface may still be up on the host; we
+		// simply no longer have live confirmation. When the agent reconnects, its
+		// first live snapshot reconciles the true state.
+		g.markAgentInterfacesStale(agentID)
+
 		// Flush any remaining metrics
 		metrics := agent.GetAndClearMetrics()
 		g.flushMetrics(agentID, metrics)
@@ -287,6 +294,54 @@ func (g *Gateway) UnregisterAgent(agentID string) {
 		// Broadcast server count update to frontend clients
 		g.broadcastServerCount()
 	}
+}
+
+// markAgentInterfacesStale flips the reporting agent's real WireGuard
+// interfaces from 'active'/'pending' to 'unknown' when the agent disconnects.
+// Virtual provider/overlay grouping rows are DB containers, not host
+// interfaces, so they are left untouched. Nothing is deleted and nothing is
+// hard-flipped to 'inactive' — 'unknown' means "no live confirmation", which
+// the agent's next live snapshot reconciles on reconnect.
+func (g *Gateway) markAgentInterfacesStale(agentID string) {
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return
+	}
+	ctx := context.Background()
+
+	const staleFilter = `
+		agent_id = $1
+		AND COALESCE(interface_role, '') NOT IN ('overlay_providers', 'overlay')
+		AND COALESCE(status, '') IN ('active', 'pending')`
+
+	rows, err := db.QueryContext(ctx, `SELECT interface_name FROM wireguard_interfaces WHERE`+staleFilter, agentID)
+	if err != nil {
+		logger.Error("gateway: failed to query interfaces for stale-marking on agent %s disconnect: %v", agentID, err)
+		return
+	}
+	var names []string
+	for rows.Next() {
+		var name string
+		if scanErr := rows.Scan(&name); scanErr == nil {
+			names = append(names, name)
+		}
+	}
+	_ = rows.Close()
+
+	if len(names) == 0 {
+		return
+	}
+
+	if _, err := db.ExecContext(ctx,
+		`UPDATE wireguard_interfaces SET status = 'unknown', updated_at = NOW() WHERE`+staleFilter, agentID); err != nil {
+		logger.Error("gateway: failed to mark interfaces stale for agent %s: %v", agentID, err)
+		return
+	}
+
+	for _, name := range names {
+		g.broadcastInterfaceStatusChange(name, agentID, "unknown", "unknown")
+	}
+	logger.Info("gateway: marked %d interface(s) 'unknown' (stale) for disconnected agent %s", len(names), agentID)
 }
 
 // SendCommandToAgent sends a command to a specific agent

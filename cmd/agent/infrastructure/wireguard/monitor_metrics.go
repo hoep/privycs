@@ -2,6 +2,9 @@ package wireguard
 
 import (
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -12,11 +15,13 @@ import (
 // collectMetrics collects current WireGuard metrics
 func (m *WireGuardMonitor) collectMetrics() error {
 	logger.Debug("agent: collectMetrics() starting")
-	interfaces, err := m.getActiveInterfaces()
-	if err != nil {
-		return fmt.Errorf("failed to get active interfaces: %w", err)
-	}
-	logger.Debug("agent: Got %d active interfaces", len(interfaces))
+	// enumerateActiveInterfaces never aborts: it collects whatever it can and
+	// reports a completeness flag. A partial enumeration must NEVER be used to
+	// infer that an interface went down (guardrail against the v0.9.0.12 class
+	// of false-negative down-flips), so the DOWN-edge detection below is gated
+	// on `complete`.
+	interfaces, complete := m.enumerateActiveInterfaces()
+	logger.Debug("agent: Got %d active interfaces (complete=%v)", len(interfaces), complete)
 
 	// Build current active interfaces set
 	currentInterfaces := make(map[string]bool)
@@ -29,7 +34,8 @@ func (m *WireGuardMonitor) collectMetrics() error {
 	m.mu.Lock()
 	logger.Debug("agent: Lock acquired")
 
-	// Check for new interfaces (interface_up events)
+	// Check for new interfaces (interface_up events). Safe to fire even from an
+	// incomplete enumeration: an interface we can see is genuinely up.
 	for iface := range currentInterfaces {
 		if !m.lastSeenInterfaces[iface] {
 			// Interface came up
@@ -42,23 +48,40 @@ func (m *WireGuardMonitor) collectMetrics() error {
 		}
 	}
 
-	// Check for removed interfaces (interface_down events)
-	for iface := range m.lastSeenInterfaces {
-		if !currentInterfaces[iface] {
-			// Interface went down
-			logger.Info("agent: Interface %s went DOWN - notifying gateway", iface)
-			m.mu.Unlock() // Unlock before sending message
-			logger.Debug("agent: Lock released before sending DOWN message")
-			m.sendInterfaceStateChange(iface, "down")
-			m.mu.Lock() // Re-lock
-			logger.Debug("agent: Lock re-acquired after sending DOWN message")
+	// Check for removed interfaces (interface_down events). ONLY when the
+	// enumeration was complete — an absent entry in a FAILED/partial poll is
+	// not evidence that the interface went down.
+	if complete {
+		for iface := range m.lastSeenInterfaces {
+			if !currentInterfaces[iface] {
+				// Interface went down
+				logger.Info("agent: Interface %s went DOWN - notifying gateway", iface)
+				m.mu.Unlock() // Unlock before sending message
+				logger.Debug("agent: Lock released before sending DOWN message")
+				m.sendInterfaceStateChange(iface, "down")
+				m.mu.Lock() // Re-lock
+				logger.Debug("agent: Lock re-acquired after sending DOWN message")
+			}
 		}
 	}
 
-	// Update last seen interfaces
-	m.lastSeenInterfaces = currentInterfaces
+	// Update last seen interfaces. On a complete poll replace outright; on an
+	// incomplete poll only ADD newly-seen interfaces so we never "forget" an
+	// interface that a partial enumeration happened to miss.
+	if complete {
+		m.lastSeenInterfaces = currentInterfaces
+	} else {
+		for iface := range currentInterfaces {
+			m.lastSeenInterfaces[iface] = true
+		}
+	}
 	m.mu.Unlock()
 	logger.Debug("agent: collectMetrics() completed")
+
+	// Emit the authoritative live-state snapshot for the gateway to reconcile
+	// desired-vs-actual interface status + autostart. Sent every poll (and thus
+	// shortly after any reconnect).
+	m.sendInterfaceSnapshot(interfaces, complete, m.buildAutostartMap(interfaces))
 
 	// Collect metrics for active interfaces
 	for _, iface := range interfaces {
@@ -121,43 +144,79 @@ func (m *WireGuardMonitor) sendInterfaceStateChange(interfaceName, state string)
 }
 
 // getActiveInterfaces returns list of active WireGuard + AmneziaWG
-// interfaces (main namespace + network namespaces). AWG interfaces live in
-// a separate netlink family and are invisible to `wg show interfaces` — we
-// have to query both binaries and union the results.
+// interfaces (main namespace + network namespaces). Kept as a thin,
+// never-erroring wrapper over enumerateActiveInterfaces for the existing
+// callers that only need the list.
 func (m *WireGuardMonitor) getActiveInterfaces() ([]string, error) {
+	ifaces, _ := m.enumerateActiveInterfaces()
+	return ifaces, nil
+}
+
+// enumerateActiveInterfaces returns the union of currently-UP WireGuard and
+// AmneziaWG interfaces (main namespace + network namespaces) together with a
+// `complete` flag that is TRUE only if every enumeration step that can host a
+// real host interface succeeded.
+//
+// It NEVER aborts: a failing enumeration step is recorded as partial and the
+// remaining steps still run. `complete` is the gateway's licence to down-flip
+// stale interfaces — if it is false the gateway must not infer any interface
+// is down from its absence here.
+//
+// AWG lives in a separate netlink family, invisible to `wg show interfaces`,
+// so both binaries are queried and unioned. When the amneziawg kernel module
+// is NOT loaded, AWG interfaces cannot be up — that is an authoritative DOWN,
+// not an enumeration gap, so it does not taint completeness. Namespace
+// enumeration errors do NOT taint completeness either: per-peer namespaces
+// only ever host virtual overlay-provider interfaces, which the gateway
+// excludes from down-flipping.
+func (m *WireGuardMonitor) enumerateActiveInterfaces() ([]string, bool) {
 	var allInterfaces []string
 	seen := make(map[string]bool)
-
-	// 1. Get interfaces from main namespace — wg first (required), then
-	// awg (optional; binary may be missing on hosts without AmneziaWG).
-	wgOut, wgErr := privCommand("wg", "show", "interfaces").Output()
-	if wgErr != nil {
-		return nil, fmt.Errorf("failed to get main namespace wg interfaces: %w", wgErr)
-	}
-	for _, iface := range strings.Fields(strings.TrimSpace(string(wgOut))) {
-		if !seen[iface] {
-			allInterfaces = append(allInterfaces, iface)
-			seen[iface] = true
+	complete := true
+	add := func(name string) {
+		if !seen[name] {
+			allInterfaces = append(allInterfaces, name)
+			seen[name] = true
 		}
 	}
-	if awgOut, awgErr := privCommand("awg", "show", "interfaces").Output(); awgErr == nil {
-		for _, iface := range strings.Fields(strings.TrimSpace(string(awgOut))) {
-			if !seen[iface] {
-				allInterfaces = append(allInterfaces, iface)
-				seen[iface] = true
+
+	awgModule := amneziaModuleLoaded()
+
+	// 1. Main namespace — wg (required for a trustworthy up-set).
+	wgOut, wgErr := privCommand("wg", "show", "interfaces").Output()
+	if wgErr != nil {
+		logger.Warning("agent: 'wg show interfaces' failed: %v (snapshot marked incomplete)", wgErr)
+		complete = false
+	} else {
+		for _, iface := range strings.Fields(strings.TrimSpace(string(wgOut))) {
+			add(iface)
+		}
+	}
+
+	// 1b. Main namespace — awg. Only meaningful when the module is loaded;
+	// otherwise AWG is authoritatively down and we skip it without tainting
+	// completeness. With the module loaded, an `awg show` error is a genuine
+	// enumeration failure that must mark the snapshot incomplete.
+	if awgModule {
+		awgOut, awgErr := privCommand("awg", "show", "interfaces").Output()
+		if awgErr != nil {
+			logger.Warning("agent: 'awg show interfaces' failed with module loaded: %v (snapshot marked incomplete)", awgErr)
+			complete = false
+		} else {
+			for _, iface := range strings.Fields(strings.TrimSpace(string(awgOut))) {
+				add(iface)
 			}
 		}
 	}
 
-	// 2. Get interfaces from network namespaces (for overlay provider
-	// monitoring). Per-peer namespaces stay vanilla-WG even when the
-	// host parent is AWG, so wg-only is correct inside namespaces — but
-	// we still try awg as a fallback in case operators deploy AWG inside
-	// namespaces on customised setups.
-	namespaces, err := m.getNetworkNamespaces()
-	if err != nil {
-		logger.Warning("Failed to list network namespaces: %v", err)
-		return allInterfaces, nil
+	// 2. Network namespaces (overlay provider monitoring). Per-peer namespaces
+	// stay vanilla-WG even when the host parent is AWG, so wg-only is correct
+	// inside namespaces — but we still try awg as a fallback for customised
+	// setups. Errors here do NOT taint completeness (see doc comment).
+	namespaces, nsErr := m.getNetworkNamespaces()
+	if nsErr != nil {
+		logger.Warning("Failed to list network namespaces: %v", nsErr)
+		return allInterfaces, complete
 	}
 
 	for _, ns := range namespaces {
@@ -165,27 +224,133 @@ func (m *WireGuardMonitor) getActiveInterfaces() ([]string, error) {
 		nsWgOut, nsWgErr := privCommand("ip", "netns", "exec", ns, "wg", "show", "interfaces").Output()
 		if nsWgErr == nil {
 			for _, iface := range strings.Fields(strings.TrimSpace(string(nsWgOut))) {
-				key := ns + ":" + iface
-				if !seen[key] {
-					allInterfaces = append(allInterfaces, key)
-					seen[key] = true
-				}
+				add(ns + ":" + iface)
 			}
 		}
-		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		nsAwgOut, nsAwgErr := privCommand("ip", "netns", "exec", ns, "awg", "show", "interfaces").Output()
-		if nsAwgErr == nil {
-			for _, iface := range strings.Fields(strings.TrimSpace(string(nsAwgOut))) {
-				key := ns + ":" + iface
-				if !seen[key] {
-					allInterfaces = append(allInterfaces, key)
-					seen[key] = true
+		if awgModule {
+			// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
+			nsAwgOut, nsAwgErr := privCommand("ip", "netns", "exec", ns, "awg", "show", "interfaces").Output()
+			if nsAwgErr == nil {
+				for _, iface := range strings.Fields(strings.TrimSpace(string(nsAwgOut))) {
+					add(ns + ":" + iface)
 				}
 			}
 		}
 	}
 
-	return allInterfaces, nil
+	return allInterfaces, complete
+}
+
+// amneziaModuleLoaded reports whether the amneziawg kernel module is loaded.
+// Mirrors cmd/agent's isAmneziaWGModuleLoaded (which lives in a different
+// package and cannot be imported from here). Reads /proc/modules and falls
+// back to lsmod when /proc/modules is unreadable.
+func amneziaModuleLoaded() bool {
+	data, err := os.ReadFile("/proc/modules")
+	if err != nil {
+		out, lsmodErr := exec.Command("lsmod").Output()
+		if lsmodErr != nil {
+			return false
+		}
+		data = out
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 0 && fields[0] == "amneziawg" {
+			return true
+		}
+	}
+	return false
+}
+
+// buildAutostartMap returns, per configured host interface, whether its
+// wg-quick@ / awg-quick@ systemd unit is enabled (autostart at boot). The set
+// of interfaces covered is the union of the configured .conf files in
+// /etc/wireguard and any currently-up main-namespace interface (covers AWG,
+// whose .conf lives under /etc/amnezia). Namespaced interfaces are skipped —
+// they have no host systemd unit.
+func (m *WireGuardMonitor) buildAutostartMap(upInterfaces []string) map[string]bool {
+	names := make(map[string]bool)
+	if files, err := m.listConfigFiles(); err == nil {
+		for _, f := range files {
+			names[strings.TrimSuffix(filepath.Base(f), ".conf")] = true
+		}
+	}
+	for _, iface := range upInterfaces {
+		if strings.Contains(iface, ":") {
+			continue // namespaced/overlay — no host systemd unit
+		}
+		names[iface] = true
+	}
+
+	result := make(map[string]bool, len(names))
+	for name := range names {
+		result[name] = m.unitAutostartEnabled(name)
+	}
+	return result
+}
+
+// unitAutostartEnabled reports whether the interface's boot-autostart systemd
+// unit is enabled. It probes the wg-quick@ variant first, then the awg-quick@
+// variant; the first variant whose unit actually exists is authoritative.
+// `systemctl is-enabled` writes the state ("enabled"/"disabled"/"static"/...)
+// to stdout even on a non-zero exit, and an empty stdout means the unit does
+// not exist for that variant.
+func (m *WireGuardMonitor) unitAutostartEnabled(name string) bool {
+	for _, unit := range []string{"wg-quick@" + name, "awg-quick@" + name} {
+		out, _ := privCommand("systemctl", "is-enabled", unit).Output()
+		state := strings.TrimSpace(string(out))
+		if state == "" {
+			continue // unit not found for this variant
+		}
+		return state == "enabled" || state == "enabled-runtime" || state == "alias"
+	}
+	return false
+}
+
+// sendInterfaceSnapshot emits the authoritative live-state snapshot to the
+// gateway. It reuses the "interface_state_change" message type (state
+// "snapshot") so no new router wiring is required; the gateway dispatches on
+// the presence of "up_interfaces". Only real main-namespace interfaces are
+// reported in the up-set — namespaced/overlay interfaces are reconciled
+// elsewhere and are excluded here so they can never be accidentally flipped.
+func (m *WireGuardMonitor) sendInterfaceSnapshot(interfaces []string, complete bool, enabled map[string]bool) {
+	wsAgent := m.getWebSocketAgent()
+	if wsAgent == nil {
+		logger.Warning("agent: Cannot send interface snapshot - WebSocket agent not available")
+		return
+	}
+
+	upNames := make([]string, 0, len(interfaces))
+	seen := make(map[string]bool)
+	for _, iface := range interfaces {
+		if strings.Contains(iface, ":") {
+			continue // namespaced/overlay — reconciled elsewhere
+		}
+		if !seen[iface] {
+			upNames = append(upNames, iface)
+			seen[iface] = true
+		}
+	}
+
+	message := GatewayMessage{
+		Type:      "interface_state_change",
+		AgentID:   m.agentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"state":           "snapshot",
+			"up_interfaces":   upNames,
+			"complete":        complete,
+			"systemd_enabled": enabled,
+			"timestamp":       time.Now().Unix(),
+		},
+	}
+
+	if err := wsAgent.SendMessage(message); err != nil {
+		logger.Error("agent: Failed to send interface snapshot: %v", err)
+	} else {
+		logger.Debug("agent: Sent interface snapshot (up=%d, complete=%v)", len(upNames), complete)
+	}
 }
 
 // getNetworkNamespaces returns list of network namespaces

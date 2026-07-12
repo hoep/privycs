@@ -110,11 +110,36 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 		if subnetsJSON == nil {
 			subnetsJSON = []byte("[]")
 		}
+		// Capture the PRIOR awg_capable and the current count of
+		// obfuscation-enabled (AmneziaWG) interfaces this agent owns BEFORE
+		// the upsert below overwrites awg_capable. A true->false transition
+		// on an agent that still owns AmneziaWG interfaces means those
+		// interfaces can no longer be deployed and operators must be alerted.
+		// On a fresh agent (no agent_configurations row yet) the SELECT
+		// returns no rows, leaving prevAwgCapable=false so no alert fires.
+		var prevAwgCapable bool
+		var awgIfaceCount int
+		_ = g.dbManager.GetDB().QueryRowContext(context.Background(), `
+			SELECT COALESCE(ac.awg_capable, false),
+			       (SELECT COUNT(*) FROM wireguard_interfaces wi
+			          WHERE wi.agent_id = $1 AND wi.obfuscation_enabled = true)
+			FROM agent_configurations ac WHERE ac.agent_id = $1`,
+			agentID).Scan(&prevAwgCapable, &awgIfaceCount)
+
 		authSQL := repository.NewWebsocketAuthSQL(g.dbManager.GetDB())
 		dbErr := authSQL.UpsertAgentCapabilities(context.Background(),
 			agentID, awgCapable, isContainer, string(subnetsJSON))
 		if dbErr != nil {
 			logger.Warning("Failed to persist agent capability/subnets for %s: %v", agentID, dbErr)
+		}
+
+		// AmneziaWG capability regression alert: only when the agent LOST the
+		// capability (true->false) AND still owns obfuscation-enabled
+		// interfaces. The DB-observed true->false transition is the anti-spam
+		// guard — auth fires on every reconnect, but a bare awgCapable==false
+		// (never had it) must not alert.
+		if prevAwgCapable && !awgCapable && awgIfaceCount > 0 && g.notificationDispatcher != nil {
+			g.notificationDispatcher.Dispatch(CreateAWGCapabilityLostEvent(agentID, awgIfaceCount))
 		}
 
 		// DNS-stack capability flags (separate upsert so the awg/is_container/

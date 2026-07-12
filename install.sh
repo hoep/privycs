@@ -485,6 +485,20 @@ install_dependencies() {
     if [ "$OS_FAMILY" = "debian" ]; then
         $PKG_INSTALL build-essential dkms 2>/dev/null || log_warn "build-essential/dkms install had issues"
         $PKG_INSTALL "linux-headers-$(uname -r)" 2>/dev/null || log_warn "linux-headers-$(uname -r) unavailable; DKMS modules may need matching headers"
+        # Best-effort headers METAPACKAGE so a future kernel upgrade pulls matching
+        # headers and DKMS auto-rebuilds out-of-tree modules on the new kernel.
+        # Warn-only: minimal/offline mirrors may lack it and it must never abort.
+        case "$(uname -r)" in
+            *-pve) _hdr_meta="proxmox-default-headers" ;;
+            *)
+                if [ -r /etc/os-release ] && [ "$(. /etc/os-release && echo "${ID:-}")" = "ubuntu" ]; then
+                    _hdr_meta="linux-headers-generic"
+                else
+                    _hdr_meta="linux-headers-$(dpkg --print-architecture)"
+                fi
+                ;;
+        esac
+        $PKG_INSTALL "$_hdr_meta" 2>/dev/null || log_warn "headers metapackage $_hdr_meta unavailable; DKMS auto-rebuild on future kernels may lag"
     elif [ "$OS_FAMILY" = "rhel" ]; then
         $PKG_INSTALL dkms gcc make 2>/dev/null || log_warn "dkms/gcc/make install had issues (is EPEL reachable?)"
         $PKG_INSTALL "kernel-devel-$(uname -r)" 2>/dev/null || $PKG_INSTALL kernel-devel 2>/dev/null || log_warn "kernel-devel unavailable; DKMS modules may need matching headers"
@@ -635,6 +649,28 @@ headers_pkg_for_kernel() {
     fi
 }
 
+headers_meta_for_kernel() {
+    # Echoes the headers METAPACKAGE that tracks the kernel series forward, so
+    # a future kernel upgrade pulls matching headers and DKMS auto-rebuilds AWG
+    # on the new kernel. Unlike headers_pkg_for_kernel (pinned to the running
+    # kernel for the immediate build), this follows future kernels. Only
+    # meaningful when distro family is debian.
+    if is_proxmox_kernel; then
+        echo "proxmox-default-headers"
+        return
+    fi
+    local id=""
+    if [ -r /etc/os-release ]; then
+        # shellcheck disable=SC1091
+        id="$(. /etc/os-release && echo "${ID:-}")"
+    fi
+    if [ "$id" = "ubuntu" ]; then
+        echo "linux-headers-generic"
+    else
+        echo "linux-headers-$(dpkg --print-architecture)"
+    fi
+}
+
 # ---------------------------------------------------------------------------
 # Per-distro repo setup. These functions are idempotent.
 
@@ -691,14 +727,22 @@ setup_repo_fedora() {
 
 install_host_debian() {
     log "Installing build prerequisites (gcc, dkms, kernel headers)..."
-    local headers_pkg
+    local headers_pkg headers_meta
     headers_pkg="$(headers_pkg_for_kernel)"
+    headers_meta="$(headers_meta_for_kernel)"
 
     # build-essential pulls gcc + make + libc-dev. dwarves provides pahole
     # for BTF generation (silences a DKMS warning, otherwise harmless).
     apt-get install -y --no-install-recommends \
         build-essential dkms dwarves "$headers_pkg" \
         || die "Failed to install build prerequisites. Is $headers_pkg available for this kernel?" 1
+
+    # Best-effort: also pull the headers METAPACKAGE so a future kernel upgrade
+    # drags in matching headers and DKMS auto-rebuilds AWG on the new kernel.
+    # Warn-only — minimal/offline mirrors may lack it, and the pinned install
+    # above already covers the running kernel for the immediate build.
+    apt-get install -y --no-install-recommends "$headers_meta" \
+        || log "warn: headers metapackage $headers_meta unavailable — DKMS auto-rebuild on future kernels may lag"
 
     setup_repo_debian
     log "Installing amneziawg-dkms + amneziawg-tools..."

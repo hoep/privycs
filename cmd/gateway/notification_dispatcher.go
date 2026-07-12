@@ -17,10 +17,11 @@ type NotificationEventType string
 
 const (
 	// Infrastructure events
-	EventAgentDisconnected     NotificationEventType = "agent_disconnected"
-	EventAgentConnected        NotificationEventType = "agent_connected"
-	EventGatewayHealthWarning  NotificationEventType = "gateway_health_warning"
-	EventGatewayHealthCritical NotificationEventType = "gateway_health_critical"
+	EventAgentDisconnected      NotificationEventType = "agent_disconnected"
+	EventAgentConnected         NotificationEventType = "agent_connected"
+	EventGatewayHealthWarning   NotificationEventType = "gateway_health_warning"
+	EventGatewayHealthCritical  NotificationEventType = "gateway_health_critical"
+	EventAgentAWGCapabilityLost NotificationEventType = "agent_awg_capability_lost"
 
 	// VPN events
 	EventVPNMetricsStopped  NotificationEventType = "vpn_metrics_stopped"
@@ -600,6 +601,30 @@ func CreateAgentDisconnectedEvent(agentID, hostname string) NotificationEvent {
 		Metadata: map[string]interface{}{
 			"agent_id": agentID,
 			"hostname": hostname,
+		},
+		NotifyAll: true,
+	}
+}
+
+// CreateAWGCapabilityLostEvent creates an event for an agent that still owns
+// AmneziaWG (obfuscation-enabled) interfaces but has just reported that it can
+// no longer run AmneziaWG (awg_capable transitioned true -> false, e.g. the
+// kernel module was unloaded or the awg/awg-quick tools left PATH). Those
+// interfaces will fail to (re)deploy until AmneziaWG is restored on the host.
+// SourceID is the agent ID so the cooldown key is per-agent (auth fires on
+// every reconnect; the DB true->false transition is the anti-spam guard).
+func CreateAWGCapabilityLostEvent(agentID string, ifaceCount int) NotificationEvent {
+	return NotificationEvent{
+		Type:     EventAgentAWGCapabilityLost,
+		Severity: SeverityWarning,
+		Category: CategoryHealthAlerts,
+		Title:    fmt.Sprintf("AmneziaWG Capability Lost: %s", agentID),
+		Message:  fmt.Sprintf("Agent '%s' can no longer run AmneziaWG (kernel module or awg tools missing) but still owns %d obfuscation-enabled interface(s). These interfaces will fail to deploy until AmneziaWG is restored on the host.", agentID, ifaceCount),
+		Source:   agentID,
+		SourceID: agentID,
+		Metadata: map[string]interface{}{
+			"agent_id":            agentID,
+			"awg_interface_count": ifaceCount,
 		},
 		NotifyAll: true,
 	}

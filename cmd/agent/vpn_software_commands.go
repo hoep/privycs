@@ -883,10 +883,14 @@ func installAmneziaWGDebian(output *strings.Builder, wantKernelModule, tools, in
 			// Headers for the RUNNING kernel can be missing from the configured
 			// repos (common on cloud images where the booted kernel is older than
 			// the current mirror). Refresh the index once and retry the EXACT
-			// package. We deliberately never fall back to a meta headers package
-			// (linux-headers-amd64 / -cloud-amd64): DKMS must build against headers
-			// matching the running kernel, not the latest one — a meta fallback
-			// would only move the failure into the module build.
+			// package. We deliberately never SUBSTITUTE a meta headers package
+			// (linux-headers-amd64 / -cloud-amd64) FOR the running-kernel headers
+			// as a fallback here: DKMS must build against headers matching the
+			// running kernel, not the latest one — using a meta package in place
+			// of the pinned headers would only move the failure into the module
+			// build. (The additive meta install below is a separate concern: it
+			// tracks FUTURE kernels for DKMS auto-rebuild and never replaces the
+			// pinned running-kernel headers.)
 			output.WriteString(out)
 			_, _ = runCommand("apt-get", "update")
 			out2, err2 := runCommand("apt-get", append([]string{"install", "-y", "--no-install-recommends"}, buildPkgs...)...)
@@ -902,6 +906,35 @@ func installAmneziaWGDebian(output *strings.Builder, wantKernelModule, tools, in
 			output.WriteString(out)
 		}
 		output.WriteString("[ok] build prerequisites installed (" + headersPkg + ")\n")
+
+		// Best-effort: also pull the headers METAPACKAGE so a future kernel
+		// upgrade drags in matching headers and DKMS auto-rebuilds AWG on the new
+		// kernel. Never fatal — minimal/offline mirrors may lack it, and the
+		// pinned headers above already cover the running kernel for the immediate
+		// build; a hard failure here would regress "install completes without AWG".
+		// Ubuntu ships linux-headers-generic; plain Debian uses the per-arch
+		// metapackage; Proxmox uses proxmox-default-headers.
+		var headersMeta string
+		switch {
+		case strings.HasSuffix(kernel, "-pve"):
+			headersMeta = "proxmox-default-headers"
+		case osReleaseID() == "ubuntu":
+			headersMeta = "linux-headers-generic"
+		default:
+			arch := "amd64"
+			if aout, aerr := runCommand("dpkg", "--print-architecture"); aerr == nil {
+				if a := strings.TrimSpace(aout); a != "" {
+					arch = a
+				}
+			}
+			headersMeta = "linux-headers-" + arch
+		}
+		if mout, merr := runCommand("apt-get", "install", "-y", "--no-install-recommends", headersMeta); merr != nil {
+			output.WriteString("[warn] headers metapackage " + headersMeta + " unavailable — DKMS auto-rebuild on future kernels may lag: " + merr.Error() + "\n")
+		} else {
+			output.WriteString(mout)
+			output.WriteString("[ok] headers metapackage installed (" + headersMeta + ")\n")
+		}
 	}
 
 	// 3. Set up the Amnezia PPA keyring via keyserver.ubuntu.com.
@@ -971,6 +1004,25 @@ func installAmneziaWGDebian(output *strings.Builder, wantKernelModule, tools, in
 	}
 	output.WriteString("[ok] installed: " + strings.Join(packages, " ") + "\n")
 	return nil
+}
+
+// osReleaseID reads the ID= field from /etc/os-release (e.g. "ubuntu",
+// "debian"). Returns "" when the file is absent or unreadable. Used to pick
+// the correct headers METAPACKAGE — Ubuntu ships linux-headers-generic, plain
+// Debian uses the per-arch linux-headers-<arch> metapackage.
+func osReleaseID() string {
+	data, err := os.ReadFile("/etc/os-release")
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "ID=") {
+			v := strings.TrimPrefix(line, "ID=")
+			return strings.Trim(v, "\"'")
+		}
+	}
+	return ""
 }
 
 // runtimeUname returns the running kernel string (uname -r). Cached at
