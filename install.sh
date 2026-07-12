@@ -957,7 +957,7 @@ configure_postgres_logrotate() {
         log_info "PostgreSQL log size cap already configured ($pg_common)"
         return 0
     fi
-    if sed -i '\#^/var/log/postgresql/\*\.log[[:space:]]*{#a\    maxsize 200M  # privycs: cap active PG log size' "$pg_common" 2>/dev/null \
+    if sed -i '\#^/var/log/postgresql/\*\.log[[:space:]]*{#a\    # privycs: cap active PG log size\n    maxsize 200M' "$pg_common" 2>/dev/null \
         && grep -q "privycs: cap active PG log size" "$pg_common" 2>/dev/null; then
         log_ok "PostgreSQL log size cap added to postgresql-common (maxsize 200M)"
     else
