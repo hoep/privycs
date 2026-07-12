@@ -264,19 +264,34 @@ type DNSMetricsReportMessage struct {
 // NewDNSConfiguration creates a new DNSConfiguration with defaults
 func NewDNSConfiguration(agentID string, upstreamServers []string) *DNSConfiguration {
 	return &DNSConfiguration{
-		AgentID:               agentID,
-		UpstreamServers:       upstreamServers,
-		CacheEnabled:          true,
-		CacheTTLSeconds:       300,
-		CacheMaxSize:          10000,
-		DNSSECEnabled:         true,
-		LoggingEnabled:        true,
-		LogQueries:            false,
-		CustomZones:           []DNSZone{},
-		SearchDomains:         []string{},
-		CoreDNSPort:           53,
+		AgentID:         agentID,
+		UpstreamServers: upstreamServers,
+		CacheEnabled:    true,
+		CacheTTLSeconds: 300,
+		CacheMaxSize:    10000,
+		DNSSECEnabled:   true,
+		LoggingEnabled:  true,
+		LogQueries:      false,
+		CustomZones:     []DNSZone{},
+		SearchDomains:   []string{},
+		// CoreDNS must NOT default to :53 or :8080 -- both belong to another
+		// service on every Privycs agent:
+		//   :53   is dnsmasq's. CoreDNS forwards its external queries to dnsmasq on
+		//         127.0.0.1:53 and shielded clients reach CoreDNS through a
+		//         PREROUTING REDIRECT :53 -> :5353, so CoreDNS listens on :5353.
+		//         A CoreDNS on :53 races dnsmasq for the port on every boot and the
+		//         loser dies -- a reboot then came up healthy or DNS-dead at random.
+		//   :8080 is CrowdSec's local API, and its bouncers are pinned to it, so
+		//         CrowdSec cannot move. When both wanted it, whoever booted first
+		//         won and the other crash-looped indefinitely (observed: CoreDNS at
+		//         272 restarts, and on an earlier boot CrowdSec at 76 -- meaning
+		//         that host silently had no DNS filtering, or no intrusion
+		//         protection, for as long as it lasted).
+		// The agent-side Corefile generator refuses both ports as a second line of
+		// defence; these defaults keep them from ever being stored in the first place.
+		CoreDNSPort:           5353,
 		CoreDNSPrometheusPort: 9153,
-		CoreDNSHealthPort:     8080,
+		CoreDNSHealthPort:     8180,
 		BindMode:              "all",
 		IsActive:              true,
 		SyncStatus:            "pending",

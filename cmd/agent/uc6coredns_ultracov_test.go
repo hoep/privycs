@@ -67,11 +67,11 @@ func Uc6CorednsGenerateCorefileFull(t *testing.T) {
 	}
 	wantSubstrings := []string{
 		"# Config Version: 42",
-		".:53 {",
+		".:5353 {",
 		"bind 127.0.0.1",
 		"prometheus 127.0.0.1:9153",
-		"health 127.0.0.1:8080",
-		"ready 127.0.0.1:8081",
+		"health 127.0.0.1:8180",
+		"ready 127.0.0.1:8181",
 		"forward . 127.0.0.1:53",
 		"prefer_udp",
 		"cache 60",
@@ -80,7 +80,7 @@ func Uc6CorednsGenerateCorefileFull(t *testing.T) {
 		"reload 10s",
 		"tls://.:853 {", // DoT block
 		"tls /etc/coredns/tls/cert.pem /etc/coredns/tls/privkey.pem /etc/coredns/tls/chain.pem",
-		"example.internal.:53 {",                      // custom zone
+		"example.internal.:5353 {",                    // custom zone
 		"10.0.0.1 example.internal",                   // @ record
 		"10.0.0.2 host1.example.internal",             // named A record
 		"fd00::1 v6.example.internal",                 // AAAA record
@@ -109,7 +109,7 @@ func Uc6CorednsGenerateCorefileMinimal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if !strings.Contains(out, ".:53 {") {
+	if !strings.Contains(out, ".:5353 {") {
 		t.Errorf("expected default port 53")
 	}
 	if strings.Contains(out, "bind ") {
@@ -171,7 +171,10 @@ func Uc6CorednsZoneBlocks(t *testing.T) {
 		}
 	}
 
-	// Backward-compat wrapper.
+	// Backward-compat wrapper. This is the pure renderer: it emits whatever port
+	// it is handed. The dnsmasq/:53 guard deliberately lives one level up, in
+	// GenerateCorefile, where the config is interpreted -- so passing 53 here must
+	// still render 53.
 	z2 := m.generateServiceDiscoveryZoneBlock(&CoreDNSConfig{GlobalDomainSuffix: "wrap.internal"}, 53, "")
 	if !strings.Contains(z2, "wrap.internal:53 {") || strings.Contains(z2, "bind ") {
 		t.Errorf("wrapper zone block unexpected:\n%s", z2)

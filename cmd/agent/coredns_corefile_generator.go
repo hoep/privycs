@@ -9,6 +9,20 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 )
 
+// Ports CoreDNS may NOT use on a Privycs agent, and the safe values it falls
+// back to. Both defaults are what a healthy agent (agent-privycs-dev) already
+// runs; the broken ones were sitting in dns_configurations for the other agents.
+const (
+	// CoreDNS serves the shielded/overlay DNS path here. :53 belongs to dnsmasq
+	// -- CoreDNS forwards its external queries to dnsmasq on 127.0.0.1:53, and
+	// shielded clients reach CoreDNS through a PREROUTING REDIRECT :53 -> :5353.
+	coreDNSDefaultPort = 5353
+
+	// CoreDNS health (and ready, derived as +1). Keeps clear of :8080, which is
+	// CrowdSec's local API and cannot move because its bouncers are pinned to it.
+	coreDNSDefaultHealthPort = 8180
+)
+
 // ============================================================================
 // COREDNS COREFILE GENERATOR
 // ============================================================================
@@ -48,10 +62,29 @@ func (m *CoreDNSManager) GenerateCorefile(config *CoreDNSConfig) (string, error)
 	sb.WriteString(fmt.Sprintf("# Config Version: %d\n", config.ConfigVersion))
 	sb.WriteString("# Do not edit manually - managed by Gateway\n\n")
 
-	// Main server block
+	// Main server block.
+	//
+	// CoreDNS MUST NOT listen on :53 -- that port belongs to dnsmasq, and CoreDNS
+	// itself forwards every external query to dnsmasq on 127.0.0.1:53 (see the
+	// forward block below). The intended topology is: clients hit :53 (dnsmasq) or
+	// are REDIRECTed :53 -> :5353 in PREROUTING for the shielded/overlay path, and
+	// CoreDNS serves :5353.
+	//
+	// A CoreDNS configured on :53 races dnsmasq for the port on every boot: whoever
+	// wins binds it and the loser dies, so a reboot came up healthy or completely
+	// DNS-dead at random. Observed on agent-privycs-edge-arm, -edge2 and
+	// -wireguard-branch, which all had coredns_port=53 stored. Refuse the port
+	// outright instead of trusting the config -- an agent that silently takes :53
+	// takes down DNS for every VPN client on that host.
+	const dnsmasqPort = 53
 	port := config.CoreDNSPort
 	if port == 0 {
-		port = 53
+		port = coreDNSDefaultPort
+	}
+	if port == dnsmasqPort {
+		logger.Warning("CoreDNS configured on :%d, which belongs to dnsmasq -- forcing :%d (dnsmasq owns :53 and CoreDNS forwards to it)",
+			dnsmasqPort, coreDNSDefaultPort)
+		port = coreDNSDefaultPort
 	}
 
 	// Determine bind address based on bind mode
@@ -77,10 +110,26 @@ func (m *CoreDNSManager) GenerateCorefile(config *CoreDNSConfig) (string, error)
 	metricsBindIP := m.getFirstInternalIP(bindAddr)
 	sb.WriteString(fmt.Sprintf("    prometheus %s:%d\n\n", metricsBindIP, prometheusPort))
 
-	// Health check endpoint - bind to internal IP
+	// Health check endpoint - bind to internal IP.
+	//
+	// :8080 is CrowdSec's Local API port. It is effectively fixed: every CrowdSec
+	// bouncer on the host is configured against 127.0.0.1:8080, so CrowdSec cannot
+	// move -- CoreDNS has to. When both want it, whichever starts first wins and
+	// the loser crash-loops forever ("bind: address already in use"): observed on
+	// agent-privycs-edge2 with CoreDNS at 272 restarts and, on an earlier
+	// boot, CrowdSec at 76 -- meaning that host had NO DNS filtering or NO
+	// intrusion protection, silently. Refuse the port rather than trust the config.
+	//
+	// `ready` is derived as healthPort+1, so moving health also moves ready.
+	const crowdsecLAPIPort = 8080
 	healthPort := config.HealthPort
 	if healthPort == 0 {
-		healthPort = 8080
+		healthPort = coreDNSDefaultHealthPort
+	}
+	if healthPort == crowdsecLAPIPort {
+		logger.Warning("CoreDNS health port :%d collides with CrowdSec's local API -- forcing :%d (CrowdSec's bouncers are pinned to :8080 and cannot move)",
+			crowdsecLAPIPort, coreDNSDefaultHealthPort)
+		healthPort = coreDNSDefaultHealthPort
 	}
 	sb.WriteString(fmt.Sprintf("    health %s:%d\n", metricsBindIP, healthPort))
 	sb.WriteString(fmt.Sprintf("    ready %s:%d\n\n", metricsBindIP, healthPort+1))

@@ -310,10 +310,26 @@ func downloadAndInstallCoreDNSBinary(arch string) error {
 // installCoreDNSServiceUnit writes the systemd unit for CoreDNS and runs a
 // daemon-reload so systemd picks it up.
 func installCoreDNSServiceUnit() error {
+	// CoreDNS MUST NOT start before dnsmasq.
+	//
+	// dnsmasq owns :53 (bound to the loopback plus every VPN gateway address) and
+	// CoreDNS is a pure front-end for it: the generated Corefile listens on :5353
+	// / DoT :853 and forwards every query to 127.0.0.1:53, i.e. to dnsmasq. So
+	// CoreDNS is useless without dnsmasq -- and worse than useless if it wins the
+	// boot race: coming up first it can take :53 (a Corefile without an explicit
+	// bind list listens on the wildcard), dnsmasq then cannot bind its addresses,
+	// and DNS is dead for every VPN client until someone restarts the stack by
+	// hand. The ordering was previously left to chance (After=network.target only),
+	// which is exactly why a reboot sometimes came up broken.
+	//
+	// Requires= (not Wants=) is deliberate: if dnsmasq is not running, a running
+	// CoreDNS has nothing to forward to and only squats the port, so it must go
+	// down with it.
 	unit := fmt.Sprintf(`[Unit]
 Description=CoreDNS DNS server (Privycs)
 Documentation=https://coredns.io
-After=network.target
+After=network.target dnsmasq.service
+Requires=dnsmasq.service
 
 [Service]
 Type=simple
@@ -339,6 +355,30 @@ WantedBy=multi-user.target
 
 	logger.Info("CoreDNS systemd unit written to %s", coreDNSServiceUnitPath)
 	return nil
+}
+
+// ensureCoreDNSUnitOrdering repairs an already-installed CoreDNS unit that still
+// lacks the dnsmasq ordering/dependency.
+//
+// installCoreDNSServiceUnit only ever runs on a deploy_dns_stack command, so an
+// agent whose CoreDNS was installed before the ordering fix would keep its old
+// unit forever and stay exposed to the boot race (CoreDNS up first -> takes :53
+// -> dnsmasq cannot bind -> DNS dead for every VPN client). Called on agent
+// start: it is a file read in the common case, and it lets every existing agent
+// self-heal on its next restart instead of needing a hand-edit per host.
+func ensureCoreDNSUnitOrdering() {
+	data, err := os.ReadFile(coreDNSServiceUnitPath) // #nosec G304 -- fixed unit path constant
+	if err != nil {
+		return // CoreDNS not installed here -- nothing to repair
+	}
+	if strings.Contains(string(data), "Requires=dnsmasq.service") {
+		return // already ordered
+	}
+	if err := installCoreDNSServiceUnit(); err != nil {
+		logger.Warning("CoreDNS unit ordering repair failed: %v", err)
+		return
+	}
+	logger.Info("CoreDNS systemd unit repaired: now orders After/Requires=dnsmasq.service (boot-race fix)")
 }
 
 // startCoreDNSService enables and starts the CoreDNS systemd service.

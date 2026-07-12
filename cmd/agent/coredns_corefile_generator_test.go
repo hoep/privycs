@@ -65,8 +65,9 @@ func TestCoreDNSGenerateCorefileCatchAll(t *testing.T) {
 		// prometheus/health/ready bound to the resolved internal IP (here 127.0.0.1
 		// because the only bind addr is localhost).
 		"prometheus 127.0.0.1:9153",
-		"health 127.0.0.1:8080",
-		"ready 127.0.0.1:8081",
+		// :8180/:8181, not :8080/:8081 -- :8080 belongs to CrowdSec's local API.
+		"health 127.0.0.1:8180",
+		"ready 127.0.0.1:8181",
 		"reload 10s",
 		// config version is rendered in the header comment.
 		"# Config Version: 7",
@@ -111,8 +112,13 @@ func TestCoreDNSGenerateCorefileDefaultPorts(t *testing.T) {
 			t.Fatalf("bindMode %s: unexpected error: %v", bindMode, err)
 		}
 
-		if !strings.Contains(out, ".:53 {") {
-			t.Errorf("bindMode %s: expected default port 53 block, got:\n%s", bindMode, out)
+		// :5353, NOT :53 -- dnsmasq owns :53 and CoreDNS forwards to it. The old
+		// default of :53 made CoreDNS race dnsmasq for the port on every boot.
+		if !strings.Contains(out, ".:5353 {") {
+			t.Errorf("bindMode %s: expected default port 5353 block, got:\n%s", bindMode, out)
+		}
+		if strings.Contains(out, ".:53 {") {
+			t.Errorf("bindMode %s: CoreDNS must never listen on :53 (dnsmasq owns it), got:\n%s", bindMode, out)
 		}
 		// No bind address -> metrics fall back to 127.0.0.1, no `bind` directive.
 		if strings.Contains(out, "\n    bind ") {
@@ -121,12 +127,48 @@ func TestCoreDNSGenerateCorefileDefaultPorts(t *testing.T) {
 		if !strings.Contains(out, "prometheus 127.0.0.1:9153") {
 			t.Errorf("bindMode %s: expected default prometheus port 9153 bound to 127.0.0.1", bindMode)
 		}
-		if !strings.Contains(out, "health 127.0.0.1:8080") {
-			t.Errorf("bindMode %s: expected default health port 8080", bindMode)
+		// :8180/:8181, NOT :8080/:8081 -- :8080 is CrowdSec's local API.
+		if !strings.Contains(out, "health 127.0.0.1:8180") {
+			t.Errorf("bindMode %s: expected default health port 8180", bindMode)
 		}
-		if !strings.Contains(out, "ready 127.0.0.1:8081") {
-			t.Errorf("bindMode %s: expected ready port health+1=8081", bindMode)
+		if !strings.Contains(out, "ready 127.0.0.1:8181") {
+			t.Errorf("bindMode %s: expected ready port health+1=8181", bindMode)
 		}
+	}
+}
+
+// TestCoreDNSRefusesReservedPorts pins the two guards that keep a CoreDNS agent
+// from taking a port another service owns. Both were live incidents: a stored
+// coredns_port=53 raced dnsmasq on boot (whoever lost was dead), and a stored
+// health port of 8080 collided with CrowdSec's local API, leaving one of the two
+// crash-looping indefinitely.
+func TestCoreDNSRefusesReservedPorts(t *testing.T) {
+	m := newTestCoreDNSManager()
+
+	out, err := m.GenerateCorefile(&CoreDNSConfig{
+		UpstreamServers: []string{"1.1.1.1"},
+		BindMode:        "all",
+		CoreDNSPort:     53,   // dnsmasq's port
+		HealthPort:      8080, // CrowdSec's local API port
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if strings.Contains(out, ".:53 {") {
+		t.Errorf("CoreDNS took :53 despite dnsmasq owning it:\n%s", out)
+	}
+	if !strings.Contains(out, ".:5353 {") {
+		t.Errorf("expected the :53 request to be forced to :5353, got:\n%s", out)
+	}
+	if strings.Contains(out, ":8080") {
+		t.Errorf("CoreDNS took :8080 despite CrowdSec's local API owning it:\n%s", out)
+	}
+	if !strings.Contains(out, "health 127.0.0.1:8180") {
+		t.Errorf("expected the :8080 health request to be forced to :8180, got:\n%s", out)
+	}
+	if !strings.Contains(out, "ready 127.0.0.1:8181") {
+		t.Errorf("expected ready to follow health+1 = 8181, got:\n%s", out)
 	}
 }
 
@@ -359,7 +401,8 @@ func TestCoreDNSGenerateCorefileZoneSpecificity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !strings.Contains(single, "single.internal:53 {") {
+	// Zone blocks inherit the server port, which now defaults to 5353 (not 53).
+	if !strings.Contains(single, "single.internal:5353 {") {
 		t.Errorf("expected singular GlobalDomainSuffix zone block:\n%s", single)
 	}
 }
