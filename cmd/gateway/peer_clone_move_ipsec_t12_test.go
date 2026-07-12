@@ -26,7 +26,7 @@ func t12AIPSecGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock, *sql.DB) {
 	return g, mock, db
 }
 
-// t12AIPSecConnRows builds a full 25-column row matching LoadConnectionForCloneRow's scan order.
+// t12AIPSecConnRows builds a full row matching LoadConnectionForCloneRow's scan order.
 func t12AIPSecConnRows(connID int, connName, agentID, pubKey string) *sqlmock.Rows {
 	cols := []string{
 		"id", "connection_name", "interface_id", "interface_name", "agent_id",
@@ -35,7 +35,7 @@ func t12AIPSecConnRows(connID int, connName, agentID, pubKey string) *sqlmock.Ro
 		"start_action", "close_action", "dpd_action",
 		"auth_method", "remote_cert_id", "psk_encrypted", "eap_identity", "eap_password_encrypted",
 		"virtual_ip", "virtual_ipv6", "request_virtual_ip",
-		"user_id", "peer_networks", "interface_role",
+		"user_id", "peer_networks", "server_networks", "device_type", "interface_role",
 	}
 	return sqlmock.NewRows(cols).AddRow(
 		connID, connName, 2, "ipsec0", agentID,
@@ -44,7 +44,7 @@ func t12AIPSecConnRows(connID int, connName, agentID, pubKey string) *sqlmock.Ro
 		"start", "trap", "clear",
 		"psk", 0, "", "", "",
 		"10.99.0.5", "", false,
-		nil, "", "server",
+		nil, "", "", "mobile", "server",
 	)
 }
 

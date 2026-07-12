@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net"
+	"regexp"
 	"strings"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -404,30 +406,196 @@ func prefixReplace(ctx context.Context, db *sql.DB, table, column, idCol string,
 }
 
 // rehomeOpenVPNClone re-homes a freshly-cloned OpenVPN interface and its
-// clients onto the caller's AddressOverride / IPv6AddressOverride. Prior
-// to this the clone kept the SOURCE subnet and client IPs verbatim —
-// only the WireGuard migrate path re-homed. No-op without an override.
-func (ms *MigrationService) rehomeOpenVPNClone(ctx context.Context, db *sql.DB, req MigrationRequest, targetInterfaceID int) {
-	var srcV4, srcV6 sql.NullString
-	_ = db.QueryRowContext(ctx,
-		"SELECT COALESCE(server_network,''), COALESCE(server_network_ipv6,'') FROM openvpn_interfaces WHERE id = $1",
-		req.InterfaceID).Scan(&srcV4, &srcV6)
+// clients onto the caller's AddressOverride / IPv6AddressOverride (resolved by
+// the Execute pre-flight, planOpenVPNCloneNetworks). Prior to this the clone
+// kept the SOURCE subnet and client IPs verbatim — only the WireGuard migrate
+// path re-homed. No-op without an override (move mode).
+//
+// Every step is checked and the result is read back: a re-home that silently
+// did nothing would leave the clone deployed on the SOURCE's exact subnet — the
+// duplicate this whole path exists to prevent — while the job still reported
+// "completed". The planned networks are re-confirmed under an advisory lock,
+// because the pre-flight ran before the clone row existed and a concurrent twin
+// may have taken the network in between.
+func (ms *MigrationService) rehomeOpenVPNClone(ctx context.Context, db *sql.DB, req MigrationRequest, targetInterfaceID int) error {
+	if req.AddressOverride == "" && req.IPv6AddressOverride == "" {
+		return nil
+	}
 
-	if req.AddressOverride != "" {
-		oldP, newP := services.ExtractSubnetPrefix(srcV4.String), services.ExtractSubnetPrefix(req.AddressOverride)
-		prefixReplace(ctx, db, "openvpn_interfaces", "server_network", "id", targetInterfaceID, oldP, newP, "")
-		prefixReplace(ctx, db, "openvpn_clients", "assigned_ip", "interface_id", targetInterfaceID, oldP, newP, "inet")
-		prefixReplace(ctx, db, "openvpn_clients", "ccd_config", "interface_id", targetInterfaceID, oldP, newP, "")
-		logger.Info("[MigrationService] OpenVPN clone %d: re-homed IPv4 %s* -> %s*", targetInterfaceID, oldP, newP)
+	release, err := lockCloneNetworkAllocation(ctx, db)
+	if err != nil {
+		return err
 	}
-	if req.IPv6AddressOverride != "" {
-		oldP, newP := services.ExtractIPv6Prefix(srcV6.String), services.ExtractIPv6Prefix(req.IPv6AddressOverride)
-		prefixReplace(ctx, db, "openvpn_interfaces", "server_network_ipv6", "id", targetInterfaceID, oldP, newP, "")
-		prefixReplace(ctx, db, "openvpn_clients", "assigned_ip_ipv6", "interface_id", targetInterfaceID, oldP, newP, "inet")
-		prefixReplace(ctx, db, "openvpn_clients", "ccd_config", "interface_id", targetInterfaceID, oldP, newP, "")
-		logger.Info("[MigrationService] OpenVPN clone %d: re-homed IPv6 %s* -> %s*", targetInterfaceID, oldP, newP)
+	defer release()
+
+	var srcV4, srcV6 string
+	if err := db.QueryRowContext(ctx,
+		"SELECT COALESCE(server_network,''), COALESCE(server_network_ipv6,'') FROM openvpn_interfaces WHERE id = $1",
+		req.InterfaceID).Scan(&srcV4, &srcV6); err != nil {
+		return fmt.Errorf("read source OpenVPN networks for interface %d: %w", req.InterfaceID, err)
 	}
+
+	if err := ms.applyOpenVPNCloneNetwork(ctx, db, targetInterfaceID,
+		"server_network", "assigned_ip", strings.TrimSpace(srcV4), req.AddressOverride, false); err != nil {
+		return err
+	}
+	if err := ms.applyOpenVPNCloneNetwork(ctx, db, targetInterfaceID,
+		"server_network_ipv6", "assigned_ip_ipv6", strings.TrimSpace(srcV6), req.IPv6AddressOverride, true); err != nil {
+		return err
+	}
+	return ms.verifyOpenVPNCloneNetworks(ctx, db, targetInterfaceID, req.AddressOverride, req.IPv6AddressOverride)
 }
+
+// applyOpenVPNCloneNetwork moves one address family of a cloned interface onto
+// newNet: the interface column is set verbatim (so an operator override keeps
+// the mask it was validated with) and every client address is re-based off the
+// source network with its host bits preserved.
+//
+// ifaceCol / clientCol are fixed caller literals — no injection surface.
+func (ms *MigrationService) applyOpenVPNCloneNetwork(ctx context.Context, db *sql.DB,
+	targetInterfaceID int, ifaceCol, clientCol, src, newNet string, wantIPv6 bool) error {
+	newNet = strings.TrimSpace(newNet)
+	if newNet == "" {
+		return nil
+	}
+	if src == "" {
+		return fmt.Errorf("cannot re-home clone %d onto %s: source interface has no %s", targetInterfaceID, newNet, ifaceCol)
+	}
+
+	// Re-confirm under the advisory lock held by the caller. The clone row
+	// itself still carries the source's verbatim copy at this point, so it is
+	// excluded from the used-set.
+	used, err := collectUsedInterfaceCIDRs(ctx, db, wantIPv6, targetInterfaceID)
+	if err != nil {
+		return err
+	}
+	validate := validateCloneIPv4Network
+	if wantIPv6 {
+		validate = validateCloneIPv6Prefix
+	}
+	if verr := validate(newNet, used); verr != nil {
+		return fmt.Errorf("planned clone network %s is no longer available: %w", newNet, verr)
+	}
+
+	if _, err := db.ExecContext(ctx, fmt.Sprintf(
+		"UPDATE openvpn_interfaces SET %s = $1 WHERE id = $2", ifaceCol), newNet, targetInterfaceID); err != nil {
+		return fmt.Errorf("re-home clone %d %s to %s: %w", targetInterfaceID, ifaceCol, newNet, err)
+	}
+
+	moved, err := ms.rebaseOpenVPNCloneClients(ctx, db, targetInterfaceID, clientCol, src, newNet)
+	if err != nil {
+		return err
+	}
+	logger.Info("[MigrationService] OpenVPN clone %d: re-homed %s %s -> %s (%d client address(es) re-based)",
+		targetInterfaceID, ifaceCol, src, newNet, moved)
+	return nil
+}
+
+// rebaseOpenVPNCloneClients maps every cloned client's address of one family
+// from the source network onto newNet, and rewrites the addresses embedded in
+// its cached ccd_config the same way. Returns how many rows moved.
+//
+// A client address that does not sit inside the source network is left alone:
+// re-homing it is undefined, and clearing it would strip the client of its
+// static IP.
+func (ms *MigrationService) rebaseOpenVPNCloneClients(ctx context.Context, db *sql.DB,
+	targetInterfaceID int, clientCol, src, newNet string) (int, error) {
+	rows, err := db.QueryContext(ctx, fmt.Sprintf(
+		`SELECT id, COALESCE(host(%s), ''), COALESCE(ccd_config, '')
+		   FROM openvpn_clients WHERE interface_id = $1`, clientCol), targetInterfaceID)
+	if err != nil {
+		return 0, fmt.Errorf("read cloned clients for re-home (%s): %w", clientCol, err)
+	}
+	type clientRow struct {
+		id      int
+		addr    string
+		ccd     string
+		newAddr string
+	}
+	var list []clientRow
+	for rows.Next() {
+		var c clientRow
+		if err := rows.Scan(&c.id, &c.addr, &c.ccd); err != nil {
+			_ = rows.Close()
+			return 0, fmt.Errorf("scan cloned clients for re-home (%s): %w", clientCol, err)
+		}
+		list = append(list, c)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return 0, fmt.Errorf("read cloned clients for re-home (%s): %w", clientCol, err)
+	}
+	_ = rows.Close()
+
+	moved := 0
+	for _, c := range list {
+		if c.addr == "" {
+			continue
+		}
+		c.newAddr = rebaseAddr(c.addr, src, newNet)
+		if c.newAddr == "" || c.newAddr == c.addr {
+			if c.newAddr == "" {
+				logger.Warning("[MigrationService] OpenVPN clone %d: client %d %s=%s is outside the source network %s — left unchanged",
+					targetInterfaceID, c.id, clientCol, c.addr, src)
+			}
+			continue
+		}
+		newCCD := rebaseAddrsInText(c.ccd, src, newNet)
+		if _, err := db.ExecContext(ctx, fmt.Sprintf(
+			"UPDATE openvpn_clients SET %s = $1::inet, ccd_config = NULLIF($2, '') WHERE id = $3", clientCol),
+			c.newAddr, newCCD, c.id); err != nil {
+			return moved, fmt.Errorf("re-home cloned client %d %s to %s: %w", c.id, clientCol, c.newAddr, err)
+		}
+		moved++
+	}
+	return moved, nil
+}
+
+// verifyOpenVPNCloneNetworks reads the clone row back and asserts it actually
+// carries the networks the pre-flight allocated. Without this the deploy step
+// re-reads server_network from the DB and ships whatever is there, so a failed
+// or no-op UPDATE would put the clone on the source's subnet with the job still
+// reporting success.
+func (ms *MigrationService) verifyOpenVPNCloneNetworks(ctx context.Context, db *sql.DB,
+	targetInterfaceID int, wantV4, wantV6 string) error {
+	var gotV4, gotV6 string
+	if err := db.QueryRowContext(ctx,
+		"SELECT COALESCE(server_network,''), COALESCE(server_network_ipv6,'') FROM openvpn_interfaces WHERE id = $1",
+		targetInterfaceID).Scan(&gotV4, &gotV6); err != nil {
+		return fmt.Errorf("verify re-homed networks of clone %d: %w", targetInterfaceID, err)
+	}
+	if want := strings.TrimSpace(wantV4); want != "" && strings.TrimSpace(gotV4) != want {
+		return fmt.Errorf("clone %d server_network is %q after re-home, expected %q", targetInterfaceID, gotV4, want)
+	}
+	if want := strings.TrimSpace(wantV6); want != "" && strings.TrimSpace(gotV6) != want {
+		return fmt.Errorf("clone %d server_network_ipv6 is %q after re-home, expected %q", targetInterfaceID, gotV6, want)
+	}
+	return nil
+}
+
+// rebaseAddrsInText rewrites every address literal in text that falls inside
+// srcCIDR onto dstCIDR. Used for the cached ccd_config blob, which carries the
+// client's ifconfig-push address plus any pushed routes/iroutes from the same
+// pool. Tokens that are not addresses, or that live outside the source network
+// (netmasks, public routes), are left untouched.
+func rebaseAddrsInText(text, srcCIDR, dstCIDR string) string {
+	if text == "" {
+		return text
+	}
+	return addrLiteralRE.ReplaceAllStringFunc(text, func(tok string) string {
+		if net.ParseIP(tok) == nil {
+			return tok
+		}
+		if moved := rebaseAddr(tok, srcCIDR, dstCIDR); moved != "" {
+			return moved
+		}
+		return tok
+	})
+}
+
+// addrLiteralRE matches candidate IPv4/IPv6 literals; net.ParseIP does the
+// actual filtering in rebaseAddrsInText.
+var addrLiteralRE = regexp.MustCompile(`[0-9A-Fa-f]*(?::[0-9A-Fa-f:]*)+|(?:[0-9]{1,3}\.){3}[0-9]{1,3}`)
 
 // resolveTwinOverlayProvider picks the overlay-provider interface id the
 // cloned interface should reference on the target agent. The bulk INSERT

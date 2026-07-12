@@ -50,10 +50,19 @@ func newGatewayWithMockDB(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 }
 
 // reconcileRows builds the reconcile result set.
+//
+// The production query also projects is_running -- the flag that decides whether a
+// hostname change additionally has to re-deploy the interface (so swanctl.conf is
+// re-rendered with the new identity). These cases assert only the hostname
+// computation and the UPDATE decision, which are independent of it, so the flag is
+// pinned to false: a stopped interface takes the UPDATE but no re-deploy, keeping
+// the expectation set to exactly the Exec under test. The projection must still
+// match column-for-column -- a short row makes rows.Scan fail, and the loop skips
+// unscannable rows silently, which would make the whole reconcile look like a no-op.
 func reconcileRows(records ...[5]interface{}) *sqlmock.Rows {
-	r := sqlmock.NewRows([]string{"id", "agent_id", "interface_name", "public_cert_domain", "public_fqdn"})
+	r := sqlmock.NewRows([]string{"id", "agent_id", "interface_name", "public_cert_domain", "public_fqdn", "is_running"})
 	for _, rec := range records {
-		r.AddRow(rec[0], rec[1], rec[2], rec[3], rec[4])
+		r.AddRow(rec[0], rec[1], rec[2], rec[3], rec[4], false)
 	}
 	return r
 }

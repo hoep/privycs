@@ -262,11 +262,20 @@ func (g *Gateway) HandleUpdateUnifiedConnection(w http.ResponseWriter, r *http.R
 			}
 
 		case "openvpn":
-			cmdData := map[string]interface{}{
-				"interface_id":   conn.InterfaceID,
-				"interface_name": conn.InterfaceName,
-				"client_id":      id,
+			// openvpn_update_client_ccd makes the agent REPLACE the CCD file
+			// from this payload, it does not merge into it. Sending only the
+			// changed fields therefore wipes the client's assigned IP, pushed
+			// routes, redirect-gateway, DNS and net_gateway exceptions. Start
+			// from the complete DB-derived CCD and let the request's fields win.
+			cmdData, _, ccdErr := g.buildOpenVPNClientCCDArgs(ctx, id)
+			if ccdErr != nil {
+				logger.Error("HandleUpdateUnifiedConnection build CCD for client %d: %v", id, ccdErr)
+				respondWithError(w, http.StatusInternalServerError, "failed to build client config", nil)
+				return
 			}
+			cmdData["interface_id"] = conn.InterfaceID
+			cmdData["interface_name"] = conn.InterfaceName
+			cmdData["client_id"] = id
 			if req.ConnectionName != nil {
 				cmdData["client_name"] = *req.ConnectionName
 			}

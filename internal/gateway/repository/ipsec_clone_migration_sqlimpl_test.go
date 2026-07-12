@@ -8,8 +8,10 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 )
 
-// TestIPSecSQL_InsertClonedConnectionRow verifies the 22-param clone insert
+// TestIPSecSQL_InsertClonedConnectionRow verifies the 24-param clone insert
 // returns the new connection id and passes encrypted blobs through opaquely.
+// device_type and server_networks are carried explicitly so a cloned 'connect'
+// enrollment connection does not silently become a 'mobile' one.
 func TestIPSecSQL_InsertClonedConnectionRow(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	if err != nil {
@@ -22,6 +24,7 @@ func TestIPSecSQL_InsertClonedConnectionRow(t *testing.T) {
 		"", "", "tunnel", "none", "none", "clear",
 		"psk", nil, "ENCRYPTED_PSK_BLOB", "eapid", "ENCRYPTED_EAP_BLOB",
 		"", "", false, "user-1", "",
+		"connect", "{10.0.0.0/24}",
 	}
 	args := make([]interface{}, len(vals))
 	for i, v := range vals {

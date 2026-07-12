@@ -99,5 +99,5 @@ func TestD2InteMigrOpenDeployOpenVPNClientCCDsNoPanic(t *testing.T) {
 
 	// The client-list query fails on the errored mock, so the function
 	// returns immediately without sending any agent commands.
-	ms.deployOpenVPNClientCCDs(context.Background(), db, "agent-1", "ovnShield1", "server", 1)
+	ms.deployOpenVPNClientCCDs(context.Background(), db, "agent-1", "ovnShield1", 1)
 }

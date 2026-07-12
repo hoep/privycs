@@ -117,3 +117,32 @@ func TestIPSecSQL_GetMobileProfileConnectionRow(t *testing.T) {
 		t.Errorf("expectations: %v", err)
 	}
 }
+
+// The mobile-profile projection must carry the interface's OWN public_cert_domain,
+// taken from the id-joined ipsec_interfaces row (ii). ipsec_interfaces is unique on
+// (agent_id, interface_name) only, and a twinned interface keeps the SOURCE's
+// interface_name on the target agent -- so any by-name lookup of the cert hostname is
+// ambiguous and can hand a twin the SOURCE's domain. Guard the column's presence and
+// its ii. qualifier.
+func TestIPSecSQL_GetMobileProfileConnectionRow_ProjectsInterfacePublicCertDomain(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectQuery(`(?s)COALESCE\(ii\.public_cert_domain, ''\).+FROM ipsec_connections ic\s+JOIN ipsec_interfaces ii ON ic\.interface_id = ii\.id.+WHERE ic\.id = \$1`).
+		WithArgs(7).
+		WillReturnRows(sqlmock.NewRows([]string{"public_cert_domain"}).AddRow("ipsshield1.vpn3.example.com"))
+
+	var certDomain string
+	if err := NewIPSecSQL(db).GetMobileProfileConnectionRow(context.Background(), 7).Scan(&certDomain); err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if certDomain != "ipsshield1.vpn3.example.com" {
+		t.Errorf("public_cert_domain = %q", certDomain)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}

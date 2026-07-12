@@ -96,5 +96,5 @@ func TestD1InteMigrOpen_deployOpenVPNClientCCDs_DBError(t *testing.T) {
 
 	// Best-effort function: no return value. Just verify it does not
 	// panic when the client-list query fails.
-	ms.deployOpenVPNClientCCDs(ctx, db, "agent-tgt", "ovnShield0", "server", 1)
+	ms.deployOpenVPNClientCCDs(ctx, db, "agent-tgt", "ovnShield0", 1)
 }

@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -37,7 +39,29 @@ type ipsecConnectionSource struct {
 	RequestVirtualIP bool
 	UserID           *string
 	PeerNetworks     string
+	ServerNetworks   string
+	DeviceType       string
 	InterfaceRole    string
+}
+
+// pgTextArrayToSlice decodes the Postgres array literal ({a,b}) carried by the
+// text[] columns local_ts / remote_ts / peer_networks into a real slice. An
+// empty array MUST decode to nil, not to an empty slice: the agent's
+// getStringSliceArg falls back to its defaults only when the key is absent or
+// carries a non-slice value, so an empty JSON array would strip the traffic
+// selectors the create path leaves to that default.
+func pgTextArrayToSlice(literal string) []string {
+	trimmed := strings.TrimSpace(literal)
+	trimmed = strings.TrimPrefix(trimmed, "{")
+	trimmed = strings.TrimSuffix(trimmed, "}")
+	var out []string
+	for _, part := range strings.Split(trimmed, ",") {
+		v := strings.Trim(strings.TrimSpace(part), `"`)
+		if v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // processOneIPSecConnection handles clone/move for a single IPSec connection
@@ -48,13 +72,18 @@ func (g *Gateway) processOneIPSecConnection(
 ) PeerCloneMoveResult {
 	src, err := g.loadIPSecConnection(ctx, db, connID)
 	if err != nil {
+		// Only path in this function that returns before the first Info log:
+		// without this warning a failing loader is invisible in the gateway log
+		// while the twin engine still counts the add as done.
+		logger.Warning("[PeerCloneMove] load IPSec connection %d failed: %v", connID, err)
 		return PeerCloneMoveResult{SourcePeerID: connID, Status: "error", Error: fmt.Sprintf("load connection: %v", err)}
 	}
 
 	result := PeerCloneMoveResult{
-		SourcePeerID: connID,
-		PeerName:     src.ConnectionName,
-		SourceIP:     src.VirtualIP,
+		SourcePeerID:      connID,
+		PeerName:          src.ConnectionName,
+		SourceIP:          src.VirtualIP,
+		SourceInterfaceID: src.InterfaceID,
 	}
 
 	// Check if connection name exists on target
@@ -68,6 +97,12 @@ func (g *Gateway) processOneIPSecConnection(
 	// AGENT-FIRST: Add connection to target agent
 	logger.Info("[PeerCloneMove] Adding IPSec connection '%s' on agent %s", src.ConnectionName, target.AgentID)
 
+	// Same traffic-selector resolution as the create path
+	// (HandleCreateIPSecConnection): an explicit remote_ts wins, otherwise the
+	// peer networks, otherwise nil so the agent keeps its own default.
+	remoteTS := services.ResolveConnectionRemoteTS(
+		pgTextArrayToSlice(src.RemoteTS), pgTextArrayToSlice(src.PeerNetworks))
+
 	_, err = g.SendCommandAndWait(target.AgentID, "ipsec_add_connection", map[string]interface{}{
 		"interface_name":  target.InterfaceName,
 		"interface_id":    target.ID,
@@ -75,8 +110,8 @@ func (g *Gateway) processOneIPSecConnection(
 		"child_name":      src.ConnectionName,
 		"remote_id":       src.RemoteID,
 		"remote_address":  src.RemoteAddress,
-		"local_ts":        src.LocalTS,
-		"remote_ts":       src.RemoteTS,
+		"local_ts":        pgTextArrayToSlice(src.LocalTS),
+		"remote_ts":       remoteTS,
 	}, 30*time.Second)
 	if err != nil {
 		result.Status = "error"
@@ -130,6 +165,7 @@ func (g *Gateway) processOneIPSecConnection(
 		src.LocalTS, src.RemoteTS, src.ConnectionType, src.StartAction, src.CloseAction, src.DPDAction,
 		src.AuthMethod, newRemoteCertID, newPSK, src.EAPIdentity, newEAPPwd,
 		src.VirtualIP, src.VirtualIPv6, src.RequestVirtualIP, src.UserID, src.PeerNetworks,
+		src.DeviceType, src.ServerNetworks,
 	).Scan(&newConnID)
 	if err != nil {
 		logger.Info("[PeerCloneMove] CRITICAL: IPSec connection deployed on agent but DB insert failed: %v", err)
@@ -165,8 +201,43 @@ func (g *Gateway) loadIPSecConnection(ctx context.Context, db *sql.DB, connID in
 		&src.StartAction, &src.CloseAction, &src.DPDAction,
 		&src.AuthMethod, &src.RemoteCertID, &src.PSKEncrypted, &src.EAPIdentity, &src.EAPPwdEncrypted,
 		&src.VirtualIP, &src.VirtualIPv6, &src.RequestVirtualIP,
-		&src.UserID, &src.PeerNetworks, &src.InterfaceRole)
+		&src.UserID, &src.PeerNetworks, &src.ServerNetworks, &src.DeviceType,
+		&src.InterfaceRole)
 	return src, err
+}
+
+// redeployIPSecAfterCloneMove regenerates the swanctl config of every interface
+// a successful IPSec clone/move touched: the target interface always, plus each
+// source interface a connection was moved off. The agent has no working
+// incremental connection command (ipsec_add_connection never writes
+// swanctl.conf, ipsec_remove_connection never rewrites it), so a connection
+// change only reaches strongSwan through a full interface re-deploy. Returns
+// the first deploy error so the caller can report it instead of claiming a
+// working connection.
+func (g *Gateway) redeployIPSecAfterCloneMove(ctx context.Context, mode string, targetInterfaceID int, results []PeerCloneMoveResult) error {
+	ifaceIDs := []int{targetInterfaceID}
+	seen := map[int]bool{targetInterfaceID: true}
+	if mode == "move" {
+		for _, r := range results {
+			if r.Status != "ok" || r.SourceInterfaceID == 0 || seen[r.SourceInterfaceID] {
+				continue
+			}
+			seen[r.SourceInterfaceID] = true
+			ifaceIDs = append(ifaceIDs, r.SourceInterfaceID)
+		}
+	}
+	var firstErr error
+	for _, ifaceID := range ifaceIDs {
+		if err := g.deployIPSecInterfaceToAgent(ctx, ifaceID); err != nil {
+			logger.Warning("[PeerCloneMove] IPSec interface %d re-deploy failed: %v", ifaceID, err)
+			if firstErr == nil {
+				firstErr = fmt.Errorf("ipsec re-deploy interface %d: %w", ifaceID, err)
+			}
+			continue
+		}
+		logger.Info("[PeerCloneMove] IPSec interface %d re-deployed", ifaceID)
+	}
+	return firstErr
 }
 
 func (g *Gateway) copyIPSecRoutingRule(ctx context.Context, db *sql.DB, srcConnID, newConnID, targetInterfaceID int) {
@@ -184,12 +255,20 @@ func (g *Gateway) copyIPSecRoutingRule(ctx context.Context, db *sql.DB, srcConnI
 }
 
 func (g *Gateway) removeIPSecConnectionFromSource(ctx context.Context, db *sql.DB, connID int, src *ipsecConnectionSource) {
-	_, _ = g.SendCommandAndWait(src.AgentID, "ipsec_remove_connection", map[string]interface{}{
+	// child_name is required by the agent handler; without it the command is
+	// rejected and the source child SA is never terminated. The source config
+	// itself is rewritten by the interface re-deploy the caller issues after
+	// the DB rows are gone.
+	if _, err := g.SendCommandAndWait(src.AgentID, "ipsec_remove_connection", map[string]interface{}{
 		"interface_name":  src.InterfaceName,
 		"interface_id":    src.InterfaceID,
 		"connection_name": src.ConnectionName,
+		"child_name":      src.ConnectionName,
 		"connection_id":   connID,
-	}, 15*time.Second)
+	}, 15*time.Second); err != nil {
+		logger.Warning("[PeerCloneMove] agent %s ipsec_remove_connection for '%s' failed: %v — source config is rewritten by the follow-up interface re-deploy",
+			src.AgentID, src.ConnectionName, err)
+	}
 
 	ipsecRepo := repository.NewIPSecSQL(db)
 	_ = ipsecRepo.DeleteConnectionBypassNetworks(ctx, connID)

@@ -462,10 +462,23 @@ func (g *Gateway) executePeerCloneMoveMultiProtocol(ctx context.Context, req Pee
 		}
 	}
 
+	// IPSec: the DB row alone is not a working connection — only a full
+	// interface re-deploy regenerates swanctl.conf on the agent. The twin
+	// engine re-deploys the clone interface itself once after its own loop, so
+	// engine-driven calls are skipped here to avoid one full reload per entity.
+	if req.Protocol == "ipsec" && resp.Summary.Success > 0 && !isTwinEngineWriter(ctx) {
+		if err := g.redeployIPSecAfterCloneMove(ctx, req.Mode, target.ID, resp.Results); err != nil {
+			resp.DeployError = err.Error()
+		}
+	}
+
 	return resp, nil
 }
 
-// handleNonWGPreview generates preview for OpenVPN/IPSec clone/move (no IP remapping needed)
+// handleNonWGPreview generates preview for OpenVPN/IPSec clone/move. OpenVPN
+// client addresses ARE re-homed at execute time (rehomeOpenVPNClientToTarget)
+// when the target interface owns a different pool than the source; the preview
+// reports the source addresses.
 func (g *Gateway) handleNonWGPreview(ctx context.Context, w http.ResponseWriter, db *sql.DB, req PeerCloneMoveAPIRequest, target *targetInterfaceInfo) {
 	type previewItem struct {
 		PeerID      int    `json:"peer_id"`

@@ -141,6 +141,12 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 		&data.InterfaceName, &ikeProposals, &espProposals,
 		&certID,
 		&publicFQDN,
+		// public_cert_domain comes from the id-joined interface row. It must NOT be
+		// re-fetched by interface_name: ipsec_interfaces is unique on
+		// (agent_id, interface_name), and a twin keeps the source's interface_name,
+		// so a by-name lookup can hand the twin the SOURCE's cert hostname.
+		// COALESCE'd to '' in the query, so a plain string is safe here.
+		&data.PublicCertDomain,
 		pq.Array(&data.PushRoutes),
 		pq.Array(&data.PeerNetworks),
 		pq.Array(&data.ServerNetworks),
@@ -182,10 +188,16 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 	// which is NOT suitable as a server address in a client profile.
 	//
 	// Priority:
-	//   1. public_fqdn from agent_configurations (e.g. "ipsShield1.vpn1.example.com")
-	//   2. local_id from ipsec_interfaces (often the server FQDN used in IKE)
-	//   3. Fallback: remote_address (only useful for site-to-site)
+	//   1. public_cert_domain from ipsec_interfaces -- the interface's OWN cert SAN.
+	//      A public-cert interface presents a cert issued for exactly this name; the
+	//      agent apex would be a SAN mismatch, and on a twin it is a different box.
+	//   2. public_fqdn from agent_configurations (self-signed twins put this in the
+	//      SAN on purpose -- see peer_clone_move_ipsec_pki.go)
+	//   3. local_id from ipsec_interfaces (often the server FQDN used in IKE)
+	//   4. Fallback: remote_address (only useful for site-to-site)
 	switch {
+	case data.PublicCertDomain != "":
+		data.RemoteAddress = data.PublicCertDomain
 	case publicFQDN.Valid && publicFQDN.String != "":
 		data.RemoteAddress = publicFQDN.String
 	case localID.Valid && localID.String != "" && localID.String != "%any":
@@ -198,7 +210,20 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 	// its own perspective, but mobile profiles are from the CLIENT's perspective.
 	// Server's local_id (= server identity) becomes the client's RemoteID.
 	// Server's remote_id (= client identity) becomes the client's LocalID.
-	data.RemoteID = nullStr(localID)
+	//
+	// The server's IKE identity is public_cert_domain whenever it presents a public
+	// cert -- applyIPSecServerCertData (ipsec_interfaces_helpers.go) sets
+	// local_id = the cert SAN in that case, and only falls back to the stored
+	// local_id otherwise. Mirror that rule here instead of trusting local_id to be
+	// already aligned: on a fresh clone (or after a failed cert reconcile) local_id
+	// still carries the SOURCE's hostname. This matters most on iOS, where
+	// RemoteAddress is resolved to a bare IP before the profile is built, so
+	// RemoteID is the ONLY value Apple matches against the server cert SAN.
+	if data.PublicCertDomain != "" {
+		data.RemoteID = data.PublicCertDomain
+	} else {
+		data.RemoteID = nullStr(localID)
+	}
 	data.LocalID = nullStr(remoteID)
 	data.IKEProposals = nullStr(ikeProposals)
 	data.ESPProposals = nullStr(espProposals)
@@ -249,17 +274,11 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 
 	// Public ACME server cert? Then the client profiles must not pin the
 	// self-signed Privycs CA as the server trust anchor (see serverTrustCAPEM).
-	_ = g.dbManager.GetDB().QueryRowContext(ctx,
-		"SELECT COALESCE(public_cert_domain,'') FROM ipsec_interfaces WHERE interface_name = $1",
-		data.InterfaceName).Scan(&data.PublicCertDomain)
-
-	// A public-cert interface presents its OWN dedicated hostname
-	// (public_cert_domain == local_id == cert SAN). The client must connect to,
-	// and validate the server cert against, that exact name — not the agent's
-	// shared public_fqdn — or iOS/macOS reject the server address as not present
-	// in the certificate SAN.
+	// PublicCertDomain was already loaded above from the id-joined interface row;
+	// this block has to run HERE (not with the RemoteAddress/RemoteID decision)
+	// because it appends the LE chain to data.CACertPEM, which only exists once the
+	// cert/CA load above has completed.
 	if data.PublicCertDomain != "" {
-		data.RemoteAddress = data.PublicCertDomain
 		// strongSwan-based profiles (.sswan/Linux/Windows) don't use the OS trust
 		// store; they need a self-signed trust ANCHOR embedded to validate the
 		// public LE server cert. Ship ISRG Root X1 (the LE root) — NOT the
@@ -290,8 +309,13 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 		}
 	}
 
-	// Load DNS servers from agent_configurations
-	data.DNSServers = g.loadAgentDNSServers(ctx, data.InterfaceName)
+	// Load DNS servers from agent_configurations. Keyed by the agent_id scanned
+	// from the id-joined interface row above -- NOT by interface_name, which is
+	// ambiguous across a twin (see GetMobileProfileConnectionRow). A source-agent
+	// resolver in a twin's profile is unreachable through the twin's tunnel and
+	// its address does not match the DoT ServerName (= this interface's own cert
+	// domain), so internal DNS would be dead on the clone.
+	data.DNSServers = g.loadAgentDNSServers(ctx, agentID)
 
 	// Load internal domain suffixes for SupplementalMatchDomains (iOS)
 	data.DomainSuffixes = g.loadDomainSuffixes(ctx)
@@ -299,12 +323,13 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 	return &data, nil
 }
 
-// loadAgentDNSServers retrieves DNS server addresses from agent_configurations
-// for the agent associated with the given IPSec interface.
-func (g *Gateway) loadAgentDNSServers(ctx context.Context, interfaceName string) []string {
-	dns, err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetInterfaceDNSServers(ctx, interfaceName)
+// loadAgentDNSServers retrieves the DNS server addresses configured for the
+// given agent. Callers must pass the agent that OWNS the interface the profile
+// is generated for (a twin's interface_name is not unique across agents).
+func (g *Gateway) loadAgentDNSServers(ctx context.Context, agentID string) []string {
+	dns, err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetAgentDNSServers(ctx, agentID)
 	if err != nil {
-		logger.Warning("Failed to load DNS servers for interface %s: %v", interfaceName, err)
+		logger.Warning("Failed to load DNS servers for agent %s: %v", agentID, err)
 		return nil
 	}
 	dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary := dns.IPv4Primary, dns.IPv4Secondary, dns.IPv6Primary, dns.IPv6Secondary

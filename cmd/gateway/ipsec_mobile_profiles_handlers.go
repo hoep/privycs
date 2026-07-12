@@ -494,19 +494,29 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 		return
 	}
 
-	// Get server address from agent_configurations.public_fqdn
+	// Server address priority:
+	//   1. ipsec_interfaces.public_cert_domain -- on a public-cert interface the
+	//      server presents an LE cert whose only SAN is this hostname; the agent
+	//      apex would be a SAN mismatch and Windows IKEv2 rejects the server.
+	//   2. agent_configurations.public_fqdn (self-signed interfaces)
+	//   3. the interface's local_addrs
 	var serverAddress string
-	publicFQDN, ferr := repository.NewAgentSQL(g.dbManager.GetDB()).GetPublicFQDN(ctx, iface.AgentID)
-	err = ferr
-	if err == nil && publicFQDN.Valid && publicFQDN.String != "" {
-		serverAddress = publicFQDN.String
-	} else {
-		// Fallback: use the interface's local_addrs if available
-		if len(iface.LocalAddrs) > 0 && iface.LocalAddrs[0] != "%any" {
-			serverAddress = iface.LocalAddrs[0]
+	if domain, derr := repository.NewIPSecSQL(g.dbManager.GetDB()).GetInterfacePublicCertDomain(ctx, interfaceID); derr == nil {
+		serverAddress = strings.TrimSpace(domain)
+	}
+	if serverAddress == "" {
+		publicFQDN, ferr := repository.NewAgentSQL(g.dbManager.GetDB()).GetPublicFQDN(ctx, iface.AgentID)
+		err = ferr
+		if err == nil && publicFQDN.Valid && publicFQDN.String != "" {
+			serverAddress = publicFQDN.String
 		} else {
-			respondWithError(w, http.StatusBadRequest, "No server address configured (set public_fqdn in endpoint settings)", nil)
-			return
+			// Fallback: use the interface's local_addrs if available
+			if len(iface.LocalAddrs) > 0 && iface.LocalAddrs[0] != "%any" {
+				serverAddress = iface.LocalAddrs[0]
+			} else {
+				respondWithError(w, http.StatusBadRequest, "No server address configured (set public_fqdn in endpoint settings)", nil)
+				return
+			}
 		}
 	}
 
@@ -544,8 +554,10 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 	connectionName := fmt.Sprintf("Privycs %s", iface.InterfaceName)
 
 	// Generate the EAP profile
-	// Load DNS servers and domain suffixes for this interface's agent
-	eapDNSServers := g.loadAgentDNSServers(ctx, iface.InterfaceName)
+	// Load DNS servers and domain suffixes for this interface's agent. By
+	// agent_id, not interface_name: a twin keeps the source's interface_name and
+	// would otherwise ship the SOURCE agent's resolvers.
+	eapDNSServers := g.loadAgentDNSServers(ctx, iface.AgentID)
 	eapDomainSuffixes := g.loadDomainSuffixes(ctx)
 	scriptData, err := services.GenerateWindowsEAPProfile(connectionName, serverAddress, caCertBase64, ikeProposals, espProposals, eapDNSServers, eapDomainSuffixes)
 	if err != nil {

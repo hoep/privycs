@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"strings"
 
 	"github.com/hoep/privycs/internal/gateway/netutil"
@@ -257,35 +258,50 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 	g.sendOverlayRoutingCommand(agentID, cmd)
 }
 
-// triggerExcludedNetworkCCDUpdate fetches excluded networks for an OpenVPN client
-// and sends a full CCD update command to the agent so the CCD file includes
-// push "route X.X.X.X MASK net_gateway" directives
-func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID int) {
+// buildOpenVPNClientCCDArgs assembles the COMPLETE openvpn_update_client_ccd
+// argument map for an OpenVPN client from DB state and returns the agent that
+// owns the client's interface.
+//
+// Every CCD writer outside the create/update handlers must go through this
+// builder. The agent rewrites the CCD file wholesale (tee) and emits push-reset
+// as soon as push_routes is present, which discards every server-level push --
+// including the interface's `push "dhcp-option DNS ..."`. A payload that carries
+// push_routes but omits push_dns / excluded_networks therefore does not merge
+// with what is on disk, it erases it: the client ends up on a full tunnel with
+// no resolver and without its net_gateway exceptions.
+func (g *Gateway) buildOpenVPNClientCCDArgs(ctx context.Context, clientID int) (map[string]interface{}, string, error) {
 	db := g.dbManager.GetDB()
+	ovRepo := repository.NewOpenVPNSQL(db)
 
-	// Get OpenVPN client details
 	var clientName, interfaceName, agentID, interfaceRole string
 	var assignedIP sql.NullString
 	var persistentTunnel bool
 	var interfaceID int
 
-	err := repository.NewOpenVPNSQL(db).GetClientCCDDetailsRow(ctx, clientID).Scan(
+	if err := ovRepo.GetClientCCDDetailsRow(ctx, clientID).Scan(
 		&clientName, &interfaceName, &agentID, &assignedIP, &persistentTunnel, &interfaceID, &interfaceRole,
-	)
-
-	if err != nil {
-		logger.Error("Failed to get OpenVPN client details for excluded network CCD update: %v", err)
-		return
+	); err != nil {
+		return nil, "", fmt.Errorf("client %d CCD details: %w", clientID, err)
 	}
 
 	// Get push_routes and iroutes from client
-	pushRoutesRaw, iroutesRaw, pushRoutesErr := repository.NewOpenVPNSQL(db).GetClientPushRoutesAndIroute(ctx, clientID)
+	pushRoutesRaw, iroutesRaw, pushRoutesErr := ovRepo.GetClientPushRoutesAndIroute(ctx, clientID)
 	if pushRoutesErr != nil {
 		logger.Error("Failed to get push_routes for client %d: %v", clientID, pushRoutesErr)
 	}
 
+	// Interface push_routes: the fallback source for an overlay_clients client
+	// that carries none of its own. A query error is NOT the same as "interface
+	// defines no routes" — falling through would apply the full-tunnel catch-all
+	// to an interface that may well define split-tunnel routes, so the CCD is
+	// refused instead of guessed.
+	ifacePushRoutes, ifaceRoutesErr := ovRepo.GetInterfacePushRoutes(ctx, interfaceID)
+	if ifaceRoutesErr != nil && interfaceRole == "overlay_clients" {
+		return nil, "", fmt.Errorf("interface %d push_routes: %w", interfaceID, ifaceRoutesErr)
+	}
+
 	// Get interface DNS servers and resolve with agent's CoreDNS IP
-	pushDNSRaw, _ := repository.NewOpenVPNSQL(db).GetInterfacePushDNS(ctx, interfaceID)
+	pushDNSRaw, _ := ovRepo.GetInterfacePushDNS(ctx, interfaceID)
 	var ifacePushDNS []string
 	if pushDNSRaw.Valid && pushDNSRaw.String != "" {
 		for _, dns := range strings.Split(pushDNSRaw.String, ",") {
@@ -297,14 +313,12 @@ func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID 
 	}
 	// Prepend agent's own CoreDNS IP for internal domain resolution
 	resolvedDNS := g.resolveOpenVPNPushDNS(ctx, ifacePushDNS, agentID)
-	pushDNSRaw = sql.NullString{String: strings.Join(resolvedDNS, ","), Valid: len(resolvedDNS) > 0}
 
 	// Get excluded networks
 	routingManager := NewOverlayClientRoutingManager(g)
 	excludedNetworks, err := routingManager.GetPeerBypassNetworks(ctx, clientID, "excluded")
 	if err != nil {
-		logger.Error("Failed to get excluded networks for CCD update: %v", err)
-		return
+		return nil, "", fmt.Errorf("excluded networks for client %d: %w", clientID, err)
 	}
 
 	var excludedCIDRs []string
@@ -314,12 +328,13 @@ func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID 
 		}
 	}
 
-	// Build CCD command data
 	ccdData := map[string]interface{}{
-		"command":           "openvpn_update_client_ccd",
 		"interface_name":    interfaceName,
 		"client_name":       clientName,
 		"persistent_tunnel": persistentTunnel,
+		// interface_role drives the agent's MTU handling and its wide-prefix
+		// route guard (overlay_clients need reduced MTU).
+		"interface_role": interfaceRole,
 	}
 
 	if assignedIP.Valid && assignedIP.String != "" {
@@ -331,49 +346,35 @@ func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID 
 	if pushRoutesRaw.Valid && pushRoutesRaw.String != "" {
 		ccdData["push_routes"] = pushRoutesRaw.String
 	}
-
-	// For overlay_clients: if the client has no push_routes, use the interface's
-	// push_routes (server_networks). These are the networks that should be routed
-	// through the tunnel via the overlay exit.
-	if interfaceRole == "overlay_clients" {
-		if _, hasPR := ccdData["push_routes"]; !hasPR {
-			ifacePushRoutes, _ := repository.NewOpenVPNSQL(db).GetInterfacePushRoutes(ctx, interfaceID)
-			if ifacePushRoutes.Valid && ifacePushRoutes.String != "" {
-				ccdData["push_routes"] = ifacePushRoutes.String
-				logger.Debug("Using interface push_routes for overlay_client CCD: %s", ifacePushRoutes.String)
-			} else {
-				// No explicit routes — use 0.0.0.0/0 (full tunnel via overlay)
-				ccdData["push_routes"] = "0.0.0.0/1,128.0.0.0/1"
-				logger.Debug("Using full-tunnel routes for overlay_client CCD (no interface push_routes)")
-			}
-		}
-	}
-
+	applyOpenVPNCCDOverlayPushRoutes(ccdData, interfaceRole, ifacePushRoutes.String)
 	if iroutesRaw.Valid && iroutesRaw.String != "" {
 		ccdData["iroutes"] = iroutesRaw.String
 	}
-	// Read redirect-gateway from server config (push-reset in CCD clears it)
-	if rgw := readRedirectGatewayFromConfig(interfaceName); rgw != "" {
-		ccdData["redirect_gateway"] = rgw
-	}
-	// For overlay_clients: always push redirect-gateway
-	if interfaceRole == "overlay_clients" {
-		if _, hasRGW := ccdData["redirect_gateway"]; !hasRGW {
-			ccdData["redirect_gateway"] = "redirect-gateway def1 bypass-dhcp"
-		}
-	}
-	if pushDNSRaw.Valid && pushDNSRaw.String != "" {
-		ccdData["push_dns"] = pushDNSRaw.String
+	applyOpenVPNCCDRedirectGateway(ccdData, interfaceName, interfaceRole)
+	if len(resolvedDNS) > 0 {
+		ccdData["push_dns"] = strings.Join(resolvedDNS, ",")
 	}
 	if len(excludedCIDRs) > 0 {
 		ccdData["excluded_networks"] = strings.Join(excludedCIDRs, ",")
 	}
-	// Pass interface_role for MTU optimization (overlay_clients need reduced MTU)
-	ccdData["interface_role"] = interfaceRole
+
+	return ccdData, agentID, nil
+}
+
+// triggerExcludedNetworkCCDUpdate fetches excluded networks for an OpenVPN client
+// and sends a full CCD update command to the agent so the CCD file includes
+// push "route X.X.X.X MASK net_gateway" directives
+func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID int) {
+	ccdData, agentID, err := g.buildOpenVPNClientCCDArgs(ctx, clientID)
+	if err != nil {
+		logger.Error("Failed to build CCD update for OpenVPN client %d: %v", clientID, err)
+		return
+	}
+	ccdData["command"] = "openvpn_update_client_ccd"
 
 	if err := g.SendCommandToAgent(agentID, ccdData); err != nil {
 		logger.Error("Failed to send excluded network CCD update to agent: %v", err)
 	} else {
-		logger.Info("Excluded network CCD update sent for client %s: %d networks", clientName, len(excludedCIDRs))
+		logger.Info("Excluded network CCD update sent for client %v", ccdData["client_name"])
 	}
 }

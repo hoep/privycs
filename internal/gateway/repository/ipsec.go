@@ -71,8 +71,11 @@ type IPSecRepository interface {
 
 	// GetMobileProfileConnectionRow returns the full connection+interface+agent
 	// projection the iOS/macOS mobile-profile generator scans (connection id
-	// $1). The ppk_secret_encrypted blob is handed back opaque -- decryption
-	// stays in the handler. Pattern-D row-handoff.
+	// $1). The projection carries the interface's OWN public_cert_domain (the
+	// server cert SAN) alongside the agent apex public_fqdn, so the caller never
+	// has to re-look-up the cert hostname by the non-unique interface_name. The
+	// ppk_secret_encrypted blob is handed back opaque -- decryption stays in the
+	// handler. Pattern-D row-handoff.
 	GetMobileProfileConnectionRow(ctx context.Context, connectionID interface{}) *sql.Row
 
 	// AssignInterfacePKIRefs atomically updates an ipsec_interfaces row's
@@ -594,11 +597,19 @@ type IPSecRepository interface {
 	// duplicated CA.
 	RenameCertificateAuthority(ctx context.Context, caID int, newName string) error
 
-	// GetInterfaceDNSServers returns the 4 nullable DNS columns
-	// (ipv4 primary/secondary + ipv6 primary/secondary) from the
-	// agent_configurations row that owns the interface. Used by the
-	// iOS mobileconfig builder.
-	GetInterfaceDNSServers(ctx context.Context, interfaceName string) (InterfaceDNSServers, error)
+	// GetAgentDNSServers returns the 4 nullable DNS columns (ipv4
+	// primary/secondary + ipv6 primary/secondary) of an agent's
+	// agent_configurations row. Keyed by agent_id (UNIQUE), NOT by
+	// interface name: ipsec_interfaces is unique only on
+	// (agent_id, interface_name) and a twin keeps the source's
+	// interface_name, so a by-name join hands the twin's profile the
+	// SOURCE agent's resolvers. Used by the mobile-profile builders.
+	GetAgentDNSServers(ctx context.Context, agentID string) (InterfaceDNSServers, error)
+
+	// GetInterfacePublicCertDomain returns ipsec_interfaces.public_cert_domain
+	// for the given interface id, '' when the interface presents a self-signed
+	// server cert.
+	GetInterfacePublicCertDomain(ctx context.Context, interfaceID int) (string, error)
 
 	// ListTwinEntitiesByInterfaceRows returns *sql.Rows for the
 	// per-interface entity enumeration used by twin_autosync.go's
@@ -1044,7 +1055,7 @@ type IPSecRepository interface {
 	LoadConnectionForCloneRow(ctx context.Context, connID int) *sql.Row
 
 	// InsertClonedConnectionRow inserts a cloned ipsec_connections row and
-	// returns its id (Pattern-D RETURNING; 22 values variadic). Encrypted
+	// returns its id (Pattern-D RETURNING; 24 values variadic). Encrypted
 	// secrets pass through as opaque blobs.
 	InsertClonedConnectionRow(ctx context.Context, args ...interface{}) *sql.Row
 
@@ -1116,7 +1127,7 @@ type IPSecOverlayExitListFilter struct {
 }
 
 // InterfaceDNSServers groups the four sql.NullString return fields from
-// GetInterfaceDNSServers.
+// GetAgentDNSServers.
 type InterfaceDNSServers struct {
 	IPv4Primary   sql.NullString
 	IPv4Secondary sql.NullString

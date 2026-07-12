@@ -470,22 +470,24 @@ func TestIPSecSQL_RenameCertificateAuthority(t *testing.T) {
 	}
 }
 
-// TestIPSecSQL_GetInterfaceDNSServers verifies the four nullable DNS columns.
-func TestIPSecSQL_GetInterfaceDNSServers(t *testing.T) {
+// TestIPSecSQL_GetAgentDNSServers verifies the four nullable DNS columns and
+// that the lookup is keyed by agent_id (a by-interface_name join would be
+// ambiguous across a twin clone, which keeps the source's interface_name).
+func TestIPSecSQL_GetAgentDNSServers(t *testing.T) {
 	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherRegexp))
 	if err != nil {
 		t.Fatalf("sqlmock.New: %v", err)
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`FROM agent_configurations ac`).
-		WithArgs("ipsec0").
+	mock.ExpectQuery(`FROM agent_configurations ac\s+WHERE ac.agent_id = \$1`).
+		WithArgs("agent-b").
 		WillReturnRows(sqlmock.NewRows([]string{"dns_ipv4_primary", "dns_ipv4_secondary", "dns_ipv6_primary", "dns_ipv6_secondary"}).
 			AddRow("10.0.0.1", "10.0.0.2", "fd00::1", nil))
 
-	out, err := NewIPSecSQL(db).GetInterfaceDNSServers(context.Background(), "ipsec0")
+	out, err := NewIPSecSQL(db).GetAgentDNSServers(context.Background(), "agent-b")
 	if err != nil {
-		t.Fatalf("GetInterfaceDNSServers: %v", err)
+		t.Fatalf("GetAgentDNSServers: %v", err)
 	}
 	if out.IPv4Primary.String != "10.0.0.1" || out.IPv6Primary.String != "fd00::1" || out.IPv6Secondary.Valid {
 		t.Errorf("got %+v", out)

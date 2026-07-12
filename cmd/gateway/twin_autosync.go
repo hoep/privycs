@@ -188,6 +188,15 @@ func matchTwinEntity(src twinEntity, clones []twinEntity) *twinEntity {
 	return nil
 }
 
+// isCloneAlreadyExistsOnTarget recognises the clone path's duplicate-guard
+// rejection across all three protocols (WG public key / OpenVPN client name /
+// IPSec connection name). The guards count rows the twin listing hides, so a
+// clone-side entity awaiting its agent-side delete looks "missing" to the
+// engine and "present" to the guard.
+func isCloneAlreadyExistsOnTarget(reason string) bool {
+	return strings.Contains(reason, "already exists on target")
+}
+
 // twinDeleteConfirm tracks consecutive observations of a clone-only
 // entity. It is only advanced from the backstop (time-separated, stale-
 // only ticks), so delete_confirm_passes means N independent confirmations
@@ -261,13 +270,35 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 		if match == nil {
 			// Create on the clone (re-homed) via the multi-protocol
 			// clone path.
-			_, err := g.executePeerCloneMoveMultiProtocol(ctx, PeerCloneMoveAPIRequest{
+			resp, err := g.executePeerCloneMoveMultiProtocol(ctx, PeerCloneMoveAPIRequest{
 				PeerIDs:           []int{s.id},
 				TargetInterfaceID: twin.CloneInterfaceID,
 				Mode:              "clone",
 				Protocol:          twin.Protocol,
 				AllowReassign:     true,
 			})
+			// The clone path reports per-peer failures in the response and
+			// returns err==nil (the HTTP handler renders them as 200 + results).
+			// The engine must therefore inspect the response too: a clone that
+			// produced no successful result is an add failure, not an add.
+			if err == nil && (resp == nil || resp.Summary.Success == 0) {
+				reason := "clone returned no successful result"
+				if resp != nil && len(resp.Results) > 0 && resp.Results[0].Error != "" {
+					reason = resp.Results[0].Error
+				}
+				err = fmt.Errorf("%s", reason)
+			}
+			if err != nil && isCloneAlreadyExistsOnTarget(err.Error()) {
+				// The clone-side entity is pending deletion: the twin listing
+				// filters pending_deletion rows, the clone path's duplicate
+				// guards do not — so the engine re-clones an entity that is
+				// still physically there and the clone path rejects it. Benign
+				// transient state (it resolves once the delete lands), not an
+				// add failure.
+				logger.Info("[TwinAutosync] twin=%d add %s/%d skipped: clone entity still present (delete in flight)",
+					twin.ID, twin.Protocol, s.id)
+				continue
+			}
 			if err != nil {
 				logger.Warning("[TwinAutosync] twin=%d add %s/%d failed: %v", twin.ID, twin.Protocol, s.id, err)
 				addFailed++
@@ -315,11 +346,25 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 				}
 			}
 		case "ipsec":
-			if g.syncIPSecConnectionFields(ctx, db, s.id, match.id) {
+			changed, serr := g.syncIPSecConnectionFields(ctx, db, s.id, match.id)
+			switch {
+			case serr != nil:
+				syncFailed++
+				if firstErr == "" {
+					firstErr = fmt.Sprintf("ipsec sync %d: %v", s.id, serr)
+				}
+			case changed:
 				synced++
 			}
 		case "openvpn":
-			if g.syncOpenVPNClientFields(ctx, db, s.id, match.id) {
+			changed, serr := g.syncOpenVPNClientFields(ctx, db, s.id, match.id)
+			switch {
+			case serr != nil:
+				syncFailed++
+				if firstErr == "" {
+					firstErr = fmt.Sprintf("openvpn sync %d: %v", s.id, serr)
+				}
+			case changed:
 				synced++
 				openvpnSyncedCloneClientIDs = append(openvpnSyncedCloneClientIDs, match.id)
 			}
@@ -444,12 +489,15 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 // is guarded by IS DISTINCT FROM so it touches the row — and reports true
 // — only on an actual divergence, keeping a steady-state reconcile from
 // triggering a needless re-deploy.
-func (g *Gateway) syncIPSecConnectionFields(ctx context.Context, db *sql.DB, srcConnID, cloneConnID int) bool {
+// The error is returned, not swallowed: a failing sync must reach the caller's
+// syncFailed counter, otherwise the reconcile reports last_sync_status='ok'
+// while the clone keeps diverging.
+func (g *Gateway) syncIPSecConnectionFields(ctx context.Context, db *sql.DB, srcConnID, cloneConnID int) (bool, error) {
 	repo := repository.NewIPSecSQL(db)
 	fieldsChanged, err := repo.SyncConnectionFieldsToClone(ctx, srcConnID, cloneConnID)
 	if err != nil {
 		logger.Warning("[TwinAutosync] IPSec connection field sync %d->%d failed: %v", srcConnID, cloneConnID, err)
-		return false
+		return false, err
 	}
 	// Also mirror per-client bypass/excluded networks (ipsec_bypass_networks),
 	// which the field-only sync above does not touch — without this, bypass/
@@ -457,9 +505,9 @@ func (g *Gateway) syncIPSecConnectionFields(ctx context.Context, db *sql.DB, src
 	bypassChanged, err := repo.SyncBypassNetworksToClone(ctx, srcConnID, cloneConnID)
 	if err != nil {
 		logger.Warning("[TwinAutosync] IPSec bypass/excluded sync %d->%d failed: %v", srcConnID, cloneConnID, err)
-		return fieldsChanged
+		return fieldsChanged, err
 	}
-	return fieldsChanged || bypassChanged
+	return fieldsChanged || bypassChanged, nil
 }
 
 // syncIPSecInterfaceFields copies the source IPSec interface's syncable
@@ -494,10 +542,14 @@ func (g *Gateway) syncIPSecInterfaceFields(ctx context.Context, db *sql.DB, srcI
 //
 // NOT synced (clone keeps its own re-homed identity / per-side state):
 //
-//	assigned_ip, assigned_ip_ipv6, assigned_ipv6   — re-homed via rehomeOpenVPNClone
-//	                                                 on initial twin; ongoing re-home
-//	                                                 requires host-part preservation
-//	                                                 arithmetic, deferred
+//	assigned_ip, assigned_ip_ipv6, assigned_ipv6   — re-homed onto the clone's own
+//	                                                 pools: rehomeOpenVPNClone on the
+//	                                                 initial twin, and
+//	                                                 rehomeOpenVPNClientToTarget for
+//	                                                 every client cloned afterwards.
+//	                                                 Syncing them from the source would
+//	                                                 drag the clone back onto the
+//	                                                 source's subnet.
 //	certificate_pem, private_key_encrypted          — agent-encrypted PKI per side
 //	certificate_cn/serial/fingerprint/issued_at/expires_at — propagate via the
 //	                                                 separate PKI-re-issue path
@@ -507,14 +559,15 @@ func (g *Gateway) syncIPSecInterfaceFields(ctx context.Context, db *sql.DB, srcI
 //
 // Guarded by IS DISTINCT FROM: returns true only when a field actually
 // diverged. NULL-safe (text[] columns + nullable timestamps + nullable
-// strings all handled by IS DISTINCT FROM).
-func (g *Gateway) syncOpenVPNClientFields(ctx context.Context, db *sql.DB, srcClientID, cloneClientID int) bool {
+// strings all handled by IS DISTINCT FROM). The error is returned, not
+// swallowed, so a failing sync surfaces as last_sync_status != 'ok'.
+func (g *Gateway) syncOpenVPNClientFields(ctx context.Context, db *sql.DB, srcClientID, cloneClientID int) (bool, error) {
 	changed, err := repository.NewOpenVPNSQL(db).SyncClientFieldsToClone(ctx, srcClientID, cloneClientID)
 	if err != nil {
 		logger.Warning("[TwinAutosync] OpenVPN client field sync %d->%d failed: %v", srcClientID, cloneClientID, err)
-		return false
+		return false, err
 	}
-	return changed
+	return changed, nil
 }
 
 // propagateOpenVPNClientCertToTwins copies a freshly-issued client cert

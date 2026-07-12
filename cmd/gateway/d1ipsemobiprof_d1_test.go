@@ -34,7 +34,7 @@ func TestD1IpseMobiProfLoadAgentDNSServers(t *testing.T) {
 	g := d1IpseMobiProfNewGateway(t)
 	ctx := context.Background()
 
-	servers := g.loadAgentDNSServers(ctx, "wg0")
+	servers := g.loadAgentDNSServers(ctx, "agent-1")
 	if servers != nil {
 		t.Errorf("expected nil DNS servers when the query fails, got %v", servers)
 	}

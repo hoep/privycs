@@ -447,14 +447,13 @@ func TestGw1IfMigrateRehomeOpenVPNCloneNoOverride(t *testing.T) {
 	}
 	defer db.Close()
 
-	mock.ExpectQuery("SELECT COALESCE\\(server_network").
-		WithArgs(11).
-		WillReturnRows(sqlmock.NewRows([]string{"server_network", "server_network_ipv6"}).
-			AddRow("10.8.0.0/24", ""))
-
 	ms := &MigrationService{}
 	req := MigrationRequest{InterfaceID: 11} // no AddressOverride / IPv6AddressOverride
-	ms.rehomeOpenVPNClone(context.Background(), db, req, 22)
+	// Without an override there is nothing to re-home: no advisory lock, no
+	// source read, no UPDATE.
+	if err := ms.rehomeOpenVPNClone(context.Background(), db, req, 22); err != nil {
+		t.Fatalf("no-override re-home must be a no-op, got %v", err)
+	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)
 	}

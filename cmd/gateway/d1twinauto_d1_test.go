@@ -27,9 +27,12 @@ func TestD1TwinAuto_syncIPSecConnectionFields_DBError(t *testing.T) {
 	db := g.dbManager.GetDB()
 	ctx := context.Background()
 
-	changed := g.syncIPSecConnectionFields(ctx, db, 1, 2)
+	changed, err := g.syncIPSecConnectionFields(ctx, db, 1, 2)
 	if changed {
 		t.Error("expected false when DB errors")
+	}
+	if err == nil {
+		t.Error("expected the DB error to be returned, not swallowed")
 	}
 }
 
@@ -49,9 +52,12 @@ func TestD1TwinAuto_syncOpenVPNClientFields_DBError(t *testing.T) {
 	db := g.dbManager.GetDB()
 	ctx := context.Background()
 
-	changed := g.syncOpenVPNClientFields(ctx, db, 1, 2)
+	changed, err := g.syncOpenVPNClientFields(ctx, db, 1, 2)
 	if changed {
 		t.Error("expected false when DB errors")
+	}
+	if err == nil {
+		t.Error("expected the DB error to be returned, not swallowed")
 	}
 }
 

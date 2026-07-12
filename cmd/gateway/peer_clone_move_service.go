@@ -41,6 +41,10 @@ type PeerCloneMoveResult struct {
 	TargetIP     string `json:"target_ip"`
 	Status       string `json:"status"` // "ok", "error", "ip_conflict"
 	Error        string `json:"error,omitempty"`
+	// SourceInterfaceID is internal bookkeeping for the post-loop IPSec
+	// re-deploy of the interface a moved connection was taken from; it is not
+	// part of the API contract.
+	SourceInterfaceID int `json:"-"`
 }
 
 // PeerCloneMoveResponse is the full response for a clone/move operation
@@ -52,6 +56,10 @@ type PeerCloneMoveResponse struct {
 		Success int `json:"success"`
 		Failed  int `json:"failed"`
 	} `json:"summary"`
+	// DeployError reports a failed post-clone/move agent re-deploy. The DB
+	// rows in Results are correct, but the agent config of at least one
+	// interface is stale until the next deploy.
+	DeployError string `json:"deploy_error,omitempty"`
 }
 
 // peerSourceData holds all data needed to clone/move a single peer

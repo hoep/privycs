@@ -90,12 +90,21 @@ func (g *Gateway) processOneOpenVPNClient(
 	}
 	logger.Info("[PeerCloneMove] Mirroring OpenVPN client cert '%s' (CN=%s) verbatim to %s", src.ClientName, certCN, target.InterfaceName)
 
-	// 4. Insert into DB with the mirrored certificate
+	// 4. Re-home the client's addresses onto the TARGET interface's own pools.
+	//    A twin clone no longer shares the source's subnet (the interface
+	//    clone re-homes it, see rehomeOpenVPNClone), so a verbatim copy of
+	//    assigned_ip would push the client an ifconfig-push address outside
+	//    the clone server's ifconfig-pool: tunnel up, no route. When source
+	//    and target DO share a subnet the re-home is the identity, so the
+	//    move-mode and same-subnet cases are unchanged.
+	assignedIP, assignedIPv6, ccdConfig := g.rehomeOpenVPNClientToTarget(ctx, db, src, target.ID)
+
+	// 5. Insert into DB with the mirrored certificate
 	var newClientID int
 	err = repository.NewOpenVPNSQL(db).InsertClonedOpenVPNClientRow(ctx,
 		target.ID, src.ClientName, src.UserID, certCN, certSerial,
-		certPEM, encryptedKey, src.AssignedIP, src.AssignedIPv6,
-		src.PushRoutes, src.IRoute, src.CCDConfig,
+		certPEM, encryptedKey, assignedIP, assignedIPv6,
+		src.PushRoutes, src.IRoute, ccdConfig,
 	).Scan(&newClientID)
 	if err != nil {
 		logger.Info("[PeerCloneMove] OpenVPN client mirror DB insert failed: %v", err)
@@ -105,28 +114,32 @@ func (g *Gateway) processOneOpenVPNClient(
 	}
 
 	result.NewPeerID = newClientID
-	result.TargetIP = src.AssignedIP
+	result.TargetIP = assignedIP
 
-	// 5. Copy routing rules
+	// 6. Copy routing rules
 	g.copyOpenVPNClientRoutingRule(ctx, db, clientID, newClientID, target.ID)
 
-	// 6. Update CCD on target agent
-	if src.PushRoutes != "" || src.AssignedIP != "" || src.IRoute != "" {
-		ccd := map[string]interface{}{
-			"interface_name": target.InterfaceName,
-			"client_name":    src.ClientName,
-			"assigned_ip":    src.AssignedIP,
-			"push_routes":    src.PushRoutes,
-			"iroutes":        src.IRoute,
-			"interface_role": target.InterfaceRole,
+	// 7. Copy the source client's bypass/excluded networks onto the clone. The
+	//    CCD below re-states them as net_gateway exceptions; without the rows
+	//    the clone starts with none and the full-tunnel push swallows the LANs
+	//    the operator had excluded on the source.
+	g.copyOpenVPNClientBypassNetworksToClone(ctx, db, clientID, newClientID)
+
+	// 8. Update CCD on target agent, built from the shared builder so the clone
+	//    lands with everything the create path produces (overlay full-tunnel +
+	//    redirect-gateway defaults, pushed DNS, excluded networks). A partial
+	//    CCD would leave the client on a full tunnel with no resolver, because
+	//    the agent's push-reset drops the server-level pushes.
+	if src.PushRoutes != "" || assignedIP != "" || src.IRoute != "" {
+		ccd, _, ccdErr := g.buildOpenVPNClientCCDArgs(ctx, newClientID)
+		if ccdErr != nil {
+			logger.Info("[PeerCloneMove] WARNING: CCD build for cloned OpenVPN client %d failed: %v", newClientID, ccdErr)
+		} else {
+			_, _ = g.SendCommandAndWait(target.AgentID, "openvpn_update_client_ccd", ccd, 15*time.Second)
 		}
-		for k, v := range g.buildOpenVPNCCDIPv6Fields(ctx, target.ID, src.AssignedIP) {
-			ccd[k] = v
-		}
-		_, _ = g.SendCommandAndWait(target.AgentID, "openvpn_update_client_ccd", ccd, 15*time.Second)
 	}
 
-	// 7. If move: remove from source
+	// 9. If move: remove from source
 	if mode == "move" {
 		g.removeOpenVPNClientFromSource(ctx, db, clientID, src)
 	}
@@ -134,6 +147,78 @@ func (g *Gateway) processOneOpenVPNClient(
 	result.Status = "ok"
 	logger.Info("[PeerCloneMove] OpenVPN client %d (%s) %sd → new client %d on %s", clientID, src.ClientName, mode, newClientID, target.InterfaceName)
 	return result
+}
+
+// rehomeOpenVPNClientToTarget maps a source client's assigned addresses (and the
+// addresses cached in its ccd_config) from the source interface's pools onto the
+// target interface's pools, preserving the host part — the same transform
+// rehomeOpenVPNClone applies when the twin interface is first created.
+//
+// This is what keeps the INCREMENTAL twin path honest: twin_autosync and the
+// backstop worker clone every client added to the source after the twin already
+// exists, and the clone's pools are no longer the source's. The agent turns
+// assigned_ip straight into `ifconfig-push`, so a verbatim copy hands the client
+// an address the clone server does not route.
+//
+// Best-effort by design: when either interface has no network of a family, or an
+// address does not live in the source pool, the original value is returned
+// unchanged. Never returns an empty address for a non-empty input — dropping a
+// client's static IP is worse than leaving it where it was.
+func (g *Gateway) rehomeOpenVPNClientToTarget(ctx context.Context, db *sql.DB,
+	src *openvpnClientSource, targetInterfaceID int) (string, string, string) {
+	assignedIP, assignedIPv6, ccd := src.AssignedIP, src.AssignedIPv6, src.CCDConfig
+	if src.InterfaceID == targetInterfaceID {
+		return assignedIP, assignedIPv6, ccd
+	}
+
+	srcV4, srcV6, err := loadOpenVPNInterfaceNetworks(ctx, db, src.InterfaceID)
+	if err != nil {
+		logger.Warning("[PeerCloneMove] read source interface %d networks failed, copying client IPs verbatim: %v", src.InterfaceID, err)
+		return assignedIP, assignedIPv6, ccd
+	}
+	dstV4, dstV6, err := loadOpenVPNInterfaceNetworks(ctx, db, targetInterfaceID)
+	if err != nil {
+		logger.Warning("[PeerCloneMove] read target interface %d networks failed, copying client IPs verbatim: %v", targetInterfaceID, err)
+		return assignedIP, assignedIPv6, ccd
+	}
+
+	for _, fam := range []struct {
+		addr     *string
+		src, dst string
+		label    string
+	}{
+		{&assignedIP, srcV4, dstV4, "IPv4"},
+		{&assignedIPv6, srcV6, dstV6, "IPv6"},
+	} {
+		if *fam.addr == "" || fam.src == "" || fam.dst == "" {
+			continue
+		}
+		moved := rebaseAddr(*fam.addr, fam.src, fam.dst)
+		if moved == "" {
+			logger.Warning("[PeerCloneMove] client %s: %s address %s cannot be re-homed from %s to %s — copied verbatim",
+				src.ClientName, fam.label, *fam.addr, fam.src, fam.dst)
+			continue
+		}
+		if moved != *fam.addr {
+			logger.Info("[PeerCloneMove] client %s: re-homed %s %s -> %s (interface %d -> %d)",
+				src.ClientName, fam.label, *fam.addr, moved, src.InterfaceID, targetInterfaceID)
+		}
+		ccd = rebaseAddrsInText(ccd, fam.src, fam.dst)
+		*fam.addr = moved
+	}
+	return assignedIP, assignedIPv6, ccd
+}
+
+// loadOpenVPNInterfaceNetworks returns an interface's IPv4 and IPv6 pools.
+func loadOpenVPNInterfaceNetworks(ctx context.Context, db *sql.DB, interfaceID int) (string, string, error) {
+	var v4, v6 string
+	err := db.QueryRowContext(ctx,
+		`SELECT COALESCE(server_network, ''), COALESCE(server_network_ipv6, '')
+		   FROM openvpn_interfaces WHERE id = $1`, interfaceID).Scan(&v4, &v6)
+	if err != nil {
+		return "", "", err
+	}
+	return strings.TrimSpace(v4), strings.TrimSpace(v6), nil
 }
 
 func (g *Gateway) loadOpenVPNClient(ctx context.Context, db *sql.DB, clientID int) (*openvpnClientSource, error) {
@@ -145,6 +230,21 @@ func (g *Gateway) loadOpenVPNClient(ctx context.Context, db *sql.DB, clientID in
 		&src.PushRoutes, &src.IRoute, &src.CCDConfig,
 		&src.UserID, &src.InterfaceRole)
 	return src, err
+}
+
+// copyOpenVPNClientBypassNetworksToClone mirrors the WG-side
+// CopyPeerBypassNetworksToClone for the openvpn_client_id branch of the shared
+// peer_bypass_networks table. Best-effort: a failure is logged, the clone still
+// exists (its CCD then carries no net_gateway exceptions).
+func (g *Gateway) copyOpenVPNClientBypassNetworksToClone(ctx context.Context, db *sql.DB, srcClientID, newClientID int) {
+	affected, err := repository.NewOpenVPNSQL(db).CopyClientBypassNetworksToClone(ctx, newClientID, srcClientID)
+	if err != nil {
+		logger.Info("[PeerCloneMove] WARNING: Failed to copy OpenVPN bypass networks %d → %d: %v", srcClientID, newClientID, err)
+		return
+	}
+	if affected > 0 {
+		logger.Info("[PeerCloneMove] Copied %d bypass/excluded networks for OpenVPN client %d → %d", affected, srcClientID, newClientID)
+	}
 }
 
 func (g *Gateway) copyOpenVPNClientRoutingRule(ctx context.Context, db *sql.DB, srcClientID, newClientID, targetInterfaceID int) {

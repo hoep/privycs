@@ -56,6 +56,24 @@ func (ms *MigrationService) previewOpenVPN(ctx context.Context, db *sql.DB, req 
 		warnings = append(warnings, fmt.Sprintf("%d clients will need updated .ovpn config if server address changes", clientsCount))
 	}
 
+	// Resolve the clone's own subnets here too, with the same planner Execute
+	// uses. Without this the twin dialog previews zero conflicts and the POST
+	// then fails with a 400 for an exhausted or already-taken network.
+	if req.Mode == "clone" {
+		cloneV4, cloneV6, planErr := ms.planOpenVPNCloneNetworks(ctx, db, req)
+		switch {
+		case planErr != nil:
+			conflicts = append(conflicts, MigrationConflict{Type: "subnet", Message: planErr.Error()})
+		default:
+			if cloneV4 != "" {
+				warnings = append(warnings, fmt.Sprintf("Clone will be re-homed onto IPv4 network %s (clients keep their host part)", cloneV4))
+			}
+			if cloneV6 != "" {
+				warnings = append(warnings, fmt.Sprintf("Clone will be re-homed onto IPv6 prefix %s (clients keep their host part)", cloneV6))
+			}
+		}
+	}
+
 	return &MigrationPreview{
 		Interface:      MigrationInterfaceInfo{Name: name, Role: role, Protocol: "openvpn", CurrentPort: port},
 		TargetPort:     targetPort,
@@ -206,9 +224,15 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 	ms.copyInterfacePoolAssignmentsForType(ctx, db, req.InterfaceID, targetInterfaceID, "openvpn")
 
 	// Re-home the clone's interface subnet + client IPs onto the
-	// address override (host part preserved). Must run before deploy.
+	// address override (host part preserved). Must run before deploy:
+	// deployOpenVPNToAgent re-reads server_network from this row and ships
+	// whatever it finds, so a failed re-home must abort the migration rather
+	// than deploy the clone on the source's subnet.
 	if req.Mode == "clone" {
-		ms.rehomeOpenVPNClone(ctx, db, req, targetInterfaceID)
+		if err := ms.rehomeOpenVPNClone(ctx, db, req, targetInterfaceID); err != nil {
+			ms.rollbackOpenVPN(ctx, db, rb)
+			return fmt.Errorf("failed to re-home OpenVPN clone networks: %w", err)
+		}
 	}
 
 	// Remap OpenVPN client routing rules (overlay_clients specific)
@@ -469,28 +493,45 @@ func (ms *MigrationService) deployOpenVPNToAgent(ctx context.Context, db *sql.DB
 
 	// Step 4: push each client's CCD (static IP / routes). Best-effort —
 	// client certs validate against the CA and are never on the server.
-	ms.deployOpenVPNClientCCDs(ctx, db, agentID, name, role, interfaceID)
+	ms.deployOpenVPNClientCCDs(ctx, db, agentID, name, interfaceID)
 
 	_ = repository.NewOpenVPNSQL(db).SetInterfaceStatus(ctx, interfaceID, "active")
 	return nil
 }
 
 // deployOpenVPNClientCCDs pushes the client-config-dir entry (assigned IP,
-// pushed routes, iroutes) for every client of a freshly deployed clone
-// interface. Best-effort per client: a CCD failure is logged, not fatal —
-// the interface itself is already up.
-func (ms *MigrationService) deployOpenVPNClientCCDs(ctx context.Context, db *sql.DB, agentID, interfaceName, role string, interfaceID int) {
+// pushed routes, iroutes, DNS, excluded networks) for every client of a freshly
+// deployed clone interface. Best-effort per client: a CCD failure is logged, not
+// fatal — the interface itself is already up.
+//
+// The payload comes from buildOpenVPNClientCCDArgs, the same builder the
+// bypass/excluded trigger uses. It MUST NOT be hand-built here: the agent
+// replaces the CCD file wholesale and drops all server-level pushes as soon as
+// push_routes is present, so a partial payload would deploy the clone's clients
+// without DNS and without their net_gateway exceptions. This path also runs from
+// HandleMigrationRedeploy, where no CCD trigger follows to repair the file.
+// Sent synchronously so the CCDs are on disk before the interface is marked
+// active.
+func (ms *MigrationService) deployOpenVPNClientCCDs(ctx context.Context, db *sql.DB, agentID, interfaceName string, interfaceID int) {
+	// assigned_ip is inet and push_routes/iroute are text[]; COALESCE(col, '')
+	// fails at plan time on those types, so project them to text first.
 	rows, err := db.QueryContext(ctx,
-		`SELECT client_name, COALESCE(assigned_ip, ''), COALESCE(push_routes, ''), COALESCE(iroute, '')
+		`SELECT id, client_name, COALESCE(host(assigned_ip), ''),
+		        COALESCE(array_to_string(push_routes, ','), ''),
+		        COALESCE(array_to_string(iroute, ','), '')
 		   FROM openvpn_clients WHERE interface_id = $1`, interfaceID)
 	if err != nil {
+		logger.Warning("[MigrationService] OVPN CCD client query for interface %s failed: %v", interfaceName, err)
 		return
 	}
-	type ccdRow struct{ name, ip, routes, iroute string }
+	type ccdRow struct {
+		id                       int
+		name, ip, routes, iroute string
+	}
 	var list []ccdRow
 	for rows.Next() {
 		var c ccdRow
-		if rows.Scan(&c.name, &c.ip, &c.routes, &c.iroute) == nil {
+		if rows.Scan(&c.id, &c.name, &c.ip, &c.routes, &c.iroute) == nil {
 			list = append(list, c)
 		}
 	}
@@ -500,16 +541,10 @@ func (ms *MigrationService) deployOpenVPNClientCCDs(ctx context.Context, db *sql
 		if c.ip == "" && c.routes == "" && c.iroute == "" {
 			continue
 		}
-		ccd := map[string]interface{}{
-			"interface_name": interfaceName,
-			"client_name":    c.name,
-			"assigned_ip":    c.ip,
-			"push_routes":    c.routes,
-			"iroutes":        c.iroute,
-			"interface_role": role,
-		}
-		for k, v := range ms.gateway.buildOpenVPNCCDIPv6Fields(ctx, interfaceID, c.ip) {
-			ccd[k] = v
+		ccd, _, err := ms.gateway.buildOpenVPNClientCCDArgs(ctx, c.id)
+		if err != nil {
+			logger.Warning("[MigrationService] OVPN CCD build for client %s failed: %v", c.name, err)
+			continue
 		}
 		if _, err := ms.gateway.SendCommandAndWait(agentID, "openvpn_update_client_ccd", ccd, 15*time.Second); err != nil {
 			logger.Warning("[MigrationService] OVPN CCD push for client %s failed: %v", c.name, err)

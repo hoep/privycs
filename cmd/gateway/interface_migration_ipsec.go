@@ -215,6 +215,24 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 		}
 	}
 
+	// Give the clone its OWN publicly-trusted IKE identity.
+	//
+	// The uniform scheme is public_cert_domain == local_id ==
+	// "<lowercase-iface>.<agent public_fqdn>", and it is applied by
+	// reconcileIPSecPublicCerts. That reconcile, however, only runs 3 minutes
+	// after gateway start and then ONCE PER DAY -- there was no trigger when an
+	// interface (or a twin clone) was created. So a fresh clone sat with
+	// public_cert_domain = NULL for up to 24 hours, and because the mobile
+	// profile derives the server hostname from public_cert_domain, an empty one
+	// falls back to the SOURCE interface: every ipsShield twin advertised
+	// "ipsshield1.<source-domain>" as its server and was therefore unusable.
+	//
+	// Run it now, in the background: issuing the clone's cert goes through
+	// certbot/DNS-01 and can take minutes, which must not block the migration
+	// job. Idempotent -- already-aligned interfaces are a no-op.
+	go ms.gateway.reconcileIPSecPublicCerts(context.Background())
+	logger.Info("[MigrationService] Triggered IPSec public-cert reconcile for cloned interface %d (assigns its own public_cert_domain/local_id)", targetInterfaceID)
+
 	ms.updateJobProgress(job.ID, 85, "IPSec deployed successfully")
 	return nil
 }

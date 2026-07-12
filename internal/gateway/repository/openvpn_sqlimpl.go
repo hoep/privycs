@@ -1345,31 +1345,69 @@ func (r *OpenVPNSQL) FindOpenVPNClientByIPv6ExcludingRow(ctx context.Context, in
 
 // --- twin clone/move (peer_clone_move_openvpn.go) ---
 
-// InsertClonedOpenVPNClientRow -- processOneOpenVPNClient insert. SQL
-// preserved verbatim (RETURNING id; 12 values variadic).
+// InsertClonedOpenVPNClientRow -- processOneOpenVPNClient insert (RETURNING id;
+// 12 values variadic).
+//
+// The caller passes $8..$11 as plain Go strings, but assigned_ip/assigned_ip_ipv6
+// are inet and push_routes/iroute are text[]. An empty string is not a valid inet
+// and a comma-joined string is not a valid array literal, so both are projected
+// here: NULLIF+cast for the inet columns and string_to_array for the text[] ones,
+// with an empty string mapping to NULL. This makes the insert round-trippable with
+// LoadOpenVPNClientForCloneRow's text projection.
 func (r *OpenVPNSQL) InsertClonedOpenVPNClientRow(ctx context.Context, args ...interface{}) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		INSERT INTO openvpn_clients
 			(interface_id, client_name, user_id, certificate_cn, certificate_serial,
 			 certificate_pem, private_key_encrypted, assigned_ip, assigned_ip_ipv6,
 			 push_routes, iroute, ccd_config, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		VALUES ($1, $2, $3, $4, $5, $6, $7,
+			NULLIF($8, '')::inet, NULLIF($9, '')::inet,
+			string_to_array(NULLIF($10, ''), ','),
+			string_to_array(NULLIF($11, ''), ','),
+			$12, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 		RETURNING id`, args...)
 }
 
-// LoadOpenVPNClientForCloneRow -- loadOpenVPNClient. SQL preserved verbatim.
+// LoadOpenVPNClientForCloneRow -- loadOpenVPNClient.
+//
+// assigned_ip/assigned_ip_ipv6 are inet and push_routes/iroute are text[], so
+// COALESCE against an empty-string literal does not compile in Postgres: the
+// unknown literal is coerced to the column type at plan time and fails with
+// "invalid input syntax for type inet". host()/array_to_string() project the
+// columns to text first -- same pattern as GetClientPushRoutesAndIroute.
 func (r *OpenVPNSQL) LoadOpenVPNClientForCloneRow(ctx context.Context, clientID int) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT c.id, c.client_name, c.interface_id, i.interface_name, i.agent_id,
 			COALESCE(c.certificate_cn, ''), COALESCE(c.certificate_serial, ''),
 			COALESCE(c.certificate_pem, ''),
 			COALESCE(c.private_key_encrypted, ''),
-			COALESCE(c.assigned_ip, ''), COALESCE(c.assigned_ip_ipv6, ''),
-			COALESCE(c.push_routes, ''), COALESCE(c.iroute, ''), COALESCE(c.ccd_config, ''),
+			COALESCE(host(c.assigned_ip), ''), COALESCE(host(c.assigned_ip_ipv6), ''),
+			COALESCE(array_to_string(c.push_routes, ','), ''),
+			COALESCE(array_to_string(c.iroute, ','), ''),
+			COALESCE(c.ccd_config, ''),
 			c.user_id, COALESCE(i.interface_role, 'server')
 		FROM openvpn_clients c
 		JOIN openvpn_interfaces i ON c.interface_id = i.id
 		WHERE c.id = $1`, clientID)
+}
+
+// CopyClientBypassNetworksToClone mirrors WireGuardSQL.CopyPeerBypassNetworksToClone
+// for the openvpn_client_id branch of peer_bypass_networks (the table is shared
+// by WG and OpenVPN through mutually-exclusive FK columns, enforced by the
+// check_client_type constraint). Returns the number of copied rows.
+func (r *OpenVPNSQL) CopyClientBypassNetworksToClone(ctx context.Context, newClientID, srcClientID int) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_bypass_networks
+			(openvpn_client_id, network, enabled, priority, network_type, created_at)
+		SELECT $1, network, enabled, priority, network_type, CURRENT_TIMESTAMP
+		FROM peer_bypass_networks WHERE openvpn_client_id = $2
+		ON CONFLICT DO NOTHING`,
+		newClientID, srcClientID)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
 }
 
 // GetOpenVPNClientRoutingRuleRow -- copyOpenVPNClientRoutingRule select. SQL

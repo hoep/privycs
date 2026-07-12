@@ -111,7 +111,7 @@ func ipsecConnRow(name string) *sqlmock.Rows {
 		"start_action", "close_action", "dpd_action",
 		"auth_method", "remote_cert_id", "psk_encrypted", "eap_identity", "eap_password_encrypted",
 		"virtual_ip", "virtual_ip_ipv6", "request_virtual_ip",
-		"user_id", "peer_networks", "interface_role",
+		"user_id", "peer_networks", "server_networks", "device_type", "interface_role",
 	}
 	return sqlmock.NewRows(cols).AddRow(
 		1, name, 10, "ipsec0", "agent-src",
@@ -120,7 +120,7 @@ func ipsecConnRow(name string) *sqlmock.Rows {
 		"none", "none", "clear",
 		"psk", 0, "", "", "",
 		"10.10.0.2", "", false,
-		nil, "", "server",
+		nil, "", "", "mobile", "server",
 	)
 }
 

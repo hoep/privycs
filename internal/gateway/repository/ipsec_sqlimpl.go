@@ -1218,19 +1218,35 @@ func (r *IPSecSQL) RenameCertificateAuthority(ctx context.Context, caID int, new
 	return err
 }
 
-// GetInterfaceDNSServers migrated from
-// cmd/gateway/ipsec_mobile_profiles_api.go. SQL preserved verbatim.
-func (r *IPSecSQL) GetInterfaceDNSServers(ctx context.Context, interfaceName string) (InterfaceDNSServers, error) {
+// GetAgentDNSServers loads an agent's resolver addresses straight from its
+// agent_configurations row (agent_id is UNIQUE there).
+//
+// The predecessor joined ipsec_interfaces by interface_name, which is ambiguous:
+// ipsec_interfaces is unique on (agent_id, interface_name) and a twinned
+// interface keeps the SOURCE's interface_name on the target agent, so the
+// unordered LIMIT 1 handed the twin's mobile profile the SOURCE agent's DNS
+// servers (whose addresses are not in the twin's tunnel routes, and whose IPs do
+// not match the DoT ServerName derived from the twin's own cert domain).
+func (r *IPSecSQL) GetAgentDNSServers(ctx context.Context, agentID string) (InterfaceDNSServers, error) {
 	var out InterfaceDNSServers
 	err := r.db.QueryRowContext(ctx, `
 		SELECT ac.dns_ipv4_primary, ac.dns_ipv4_secondary,
 		       ac.dns_ipv6_primary, ac.dns_ipv6_secondary
 		FROM agent_configurations ac
-		JOIN ipsec_interfaces ii ON ii.agent_id = ac.agent_id
-		WHERE ii.interface_name = $1
-		LIMIT 1
-	`, interfaceName).Scan(&out.IPv4Primary, &out.IPv4Secondary, &out.IPv6Primary, &out.IPv6Secondary)
+		WHERE ac.agent_id = $1
+	`, agentID).Scan(&out.IPv4Primary, &out.IPv4Secondary, &out.IPv6Primary, &out.IPv6Secondary)
 	return out, err
+}
+
+// GetInterfacePublicCertDomain returns the interface's publicly-trusted server
+// cert hostname (” when it presents the self-signed Privycs cert). Keyed by id
+// for the same reason as GetAgentDNSServers: by-name is ambiguous across twins.
+func (r *IPSecSQL) GetInterfacePublicCertDomain(ctx context.Context, interfaceID int) (string, error) {
+	var domain string
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(public_cert_domain, '') FROM ipsec_interfaces WHERE id = $1
+	`, interfaceID).Scan(&domain)
+	return domain, err
 }
 
 // QueryEAPUsersByInterfaceID migrated from
@@ -2452,28 +2468,49 @@ func (r *IPSecSQL) IncrementAndReturnCASerial(ctx context.Context, caID int) (in
 
 // --- Clone/move + cross-agent secret migration (peer_clone_move_ipsec.go) ---
 
-// LoadConnectionForCloneRow -- loadIPSecConnection. SQL preserved verbatim.
+// LoadConnectionForCloneRow -- loadIPSecConnection.
+//
+// local_ts / remote_ts / peer_networks are text[] columns. They MUST be cast
+// to text before COALESCE: coalescing a text[] with an empty-string literal
+// makes Postgres coerce that literal to text[] and the whole query fails with
+// "malformed array literal" for every row. The ::text cast yields a Postgres array
+// literal ({a,b}) that scans into the caller's string fields, and the default
+// is the empty-array literal, not the empty string, so the value round-trips
+// back into the same text[] columns on the cloned row.
 func (r *IPSecSQL) LoadConnectionForCloneRow(ctx context.Context, connID int) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT c.id, c.connection_name, c.interface_id, i.interface_name, i.agent_id,
 			COALESCE(c.remote_id, ''), COALESCE(c.remote_id_type, 'keyid'),
 			COALESCE(c.remote_address, ''), COALESCE(c.remote_port, 500),
-			COALESCE(c.local_ts, ''), COALESCE(c.remote_ts, ''),
+			COALESCE(c.local_ts::text, '{}'), COALESCE(c.remote_ts::text, '{}'),
 			COALESCE(c.connection_type, 'tunnel'),
 			COALESCE(c.start_action, 'none'), COALESCE(c.close_action, 'none'), COALESCE(c.dpd_action, 'clear'),
 			COALESCE(c.auth_method, 'pubkey'), COALESCE(c.remote_cert_id, 0),
 			COALESCE(c.psk_encrypted, ''), COALESCE(c.eap_identity, ''), COALESCE(c.eap_password_encrypted, ''),
 			COALESCE(c.virtual_ip, ''), COALESCE(c.virtual_ip_ipv6, ''),
 			COALESCE(c.request_virtual_ip, false),
-			c.user_id, COALESCE(c.peer_networks, ''),
+			c.user_id, COALESCE(c.peer_networks::text, '{}'),
+			COALESCE(c.server_networks::text, '{}'), COALESCE(c.device_type, 'mobile'),
 			COALESCE(i.interface_role, 'server')
 		FROM ipsec_connections c
 		JOIN ipsec_interfaces i ON c.interface_id = i.id
 		WHERE c.id = $1`, connID)
 }
 
-// InsertClonedConnectionRow -- processOneIPSecConnection insert. SQL
-// preserved verbatim (RETURNING id; 22 values variadic).
+// InsertClonedConnectionRow -- processOneIPSecConnection insert (RETURNING id;
+// 24 values variadic).
+//
+// $7=local_ts, $8=remote_ts, $22=peer_networks, $24=server_networks arrive as
+// the Postgres array literals produced by LoadConnectionForCloneRow ({a,b}).
+// The explicit ::text[] casts force those literals to re-parse as text[]
+// independent of the driver's parameter-type inference, so the cloned row
+// carries the same arrays as the source row instead of erroring or storing a
+// single-element string.
+//
+// device_type ($23) and server_networks are carried explicitly: the column
+// default ('mobile' / '{}') would silently re-type a cloned 'connect'
+// enrollment connection, and unlike server_networks the device_type is not
+// repaired by SyncConnectionFieldsToClone on a later twin reconcile.
 func (r *IPSecSQL) InsertClonedConnectionRow(ctx context.Context, args ...interface{}) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		INSERT INTO ipsec_connections
@@ -2481,8 +2518,9 @@ func (r *IPSecSQL) InsertClonedConnectionRow(ctx context.Context, args ...interf
 			 local_ts, remote_ts, connection_type, start_action, close_action, dpd_action,
 			 auth_method, remote_cert_id, psk_encrypted, eap_identity, eap_password_encrypted,
 			 virtual_ip, virtual_ip_ipv6, request_virtual_ip, user_id, peer_networks,
+			 device_type, server_networks,
 			 created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		VALUES ($1, $2, $3, $4, $5, $6, $7::text[], $8::text[], $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22::text[], $23, $24::text[], CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 		RETURNING id`, args...)
 }
 
@@ -2567,8 +2605,13 @@ func (r *IPSecSQL) ListCertEncryptedKeysRows(ctx context.Context) (*sql.Rows, er
 		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id`)
 }
 
-// GetMobileProfileConnectionRow -- mobile-profile generator connection load. SQL
-// preserved verbatim.
+// GetMobileProfileConnectionRow -- mobile-profile generator connection load.
+//
+// public_cert_domain is projected from ii (the interface row reached by id via
+// ic.interface_id), NOT looked up by interface_name: ipsec_interfaces is unique
+// on (agent_id, interface_name) only, and a twinned interface keeps the SOURCE's
+// interface_name on the target agent. A by-name lookup is therefore ambiguous and
+// can return the SOURCE clone's cert hostname for the twin's profile.
 func (r *IPSecSQL) GetMobileProfileConnectionRow(ctx context.Context, connectionID interface{}) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT ic.connection_name,
@@ -2576,6 +2619,7 @@ func (r *IPSecSQL) GetMobileProfileConnectionRow(ctx context.Context, connection
 		       ii.interface_name, ii.ike_proposals, ii.esp_proposals,
 		       ic.remote_cert_id,
 		       ac.public_fqdn,
+		       COALESCE(ii.public_cert_domain, ''),
 		       ii.push_routes,
 		       ic.peer_networks,
 		       ic.server_networks,

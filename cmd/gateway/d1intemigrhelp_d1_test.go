@@ -77,9 +77,10 @@ func TestD1InteMigrHelp_RehomeOpenVPNClone_NoOverride(t *testing.T) {
 	ms := &MigrationService{gateway: &Gateway{}}
 	ctx := context.Background()
 	req := MigrationRequest{InterfaceID: 1}
-	// No address overrides set -> function reads (and ignores the error of)
-	// the source network row, then no-ops since both overrides are empty.
-	ms.rehomeOpenVPNClone(ctx, db, req, 2)
+	// No overrides (move mode) -> nothing to re-home, no DB call, no error.
+	if err := ms.rehomeOpenVPNClone(ctx, db, req, 2); err != nil {
+		t.Fatalf("no-override re-home must be a silent no-op, got %v", err)
+	}
 }
 
 func TestD1InteMigrHelp_RehomeOpenVPNClone_WithOverride_DBError(t *testing.T) {
@@ -92,9 +93,11 @@ func TestD1InteMigrHelp_RehomeOpenVPNClone_WithOverride_DBError(t *testing.T) {
 		AddressOverride:     "10.100.115.254/24",
 		IPv6AddressOverride: "fd42:42:45::1/64",
 	}
-	// The source-network QueryRowContext errors (no expectation registered)
-	// and is ignored, leaving srcV4/srcV6 as invalid NullStrings; the
-	// derived old-prefix is then empty, so prefixReplace no-ops without
-	// issuing any further DB call. Exercises both override branches.
-	ms.rehomeOpenVPNClone(ctx, db, req, 2)
+	// No expectations registered -> the advisory-lock / source-network read
+	// fails. A re-home that cannot run MUST surface the error: silently
+	// no-oping would deploy the clone on the SOURCE's subnet with the job
+	// still reporting "completed".
+	if err := ms.rehomeOpenVPNClone(ctx, db, req, 2); err == nil {
+		t.Fatal("expected the DB error to propagate out of the re-home")
+	}
 }

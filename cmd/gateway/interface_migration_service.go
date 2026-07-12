@@ -130,6 +130,18 @@ func (ms *MigrationService) Execute(ctx context.Context, req MigrationRequest, u
 
 	db := ms.gateway.connectionPool.GetDB()
 
+	// Clone pre-flight: the clone INSERT copies the source's server_network /
+	// server_network_ipv6 verbatim, so the clone must be handed its OWN
+	// networks before anything is written. Runs here (not in migrateOpenVPN)
+	// so a rejected/exhausted allocation surfaces as an HTTP 400 to the
+	// operator and no half-built clone interface is ever created. The resolved
+	// overrides also land in the job's options JSON for audit.
+	if req.Mode == "clone" && req.Protocol == "openvpn" {
+		if err := ms.resolveOpenVPNCloneNetworks(ctx, db, &req); err != nil {
+			return nil, err
+		}
+	}
+
 	// Create job record
 	optionsJSON, _ := json.Marshal(req)
 	var jobID string

@@ -77,8 +77,10 @@ func (g *Gateway) startIPSecPublicCertRenewalWorker(stop <-chan struct{}) {
 // remote.addr and remote.id from ever diverging (including across twin clones,
 // which inherit the rule automatically the moment they exist). Multiple
 // interfaces per agent get distinct subdomains and never collide on the apex.
-// The assignment takes effect on the interface's next (re)start; for the
-// already-aligned fleet this is a no-op.
+// An interface whose hostname actually CHANGED here (a fresh twin clone is the
+// only regular case) is re-deployed at the end of the pass so swanctl.conf is
+// re-rendered with the new identity; for the already-aligned fleet the whole
+// pass is a no-op.
 func (g *Gateway) reconcileIPSecPublicCerts(ctx context.Context) {
 	db := g.dbManager.GetDB()
 	if db == nil {
@@ -86,7 +88,8 @@ func (g *Gateway) reconcileIPSecPublicCerts(ctx context.Context) {
 	}
 	rows, err := db.QueryContext(ctx,
 		`SELECT i.id, i.agent_id, i.interface_name,
-		        COALESCE(i.public_cert_domain, ''), COALESCE(a.public_fqdn, '')
+		        COALESCE(i.public_cert_domain, ''), COALESCE(a.public_fqdn, ''),
+		        COALESCE(i.is_running, false)
 		   FROM ipsec_interfaces i
 		   LEFT JOIN agent_configurations a ON i.agent_id = a.agent_id`)
 	if err != nil {
@@ -97,11 +100,12 @@ func (g *Gateway) reconcileIPSecPublicCerts(ctx context.Context) {
 		id             int
 		agentID, iface string
 		current, fqdn  string
+		running        bool
 	}
 	var jobs []job
 	for rows.Next() {
 		var j job
-		if scanErr := rows.Scan(&j.id, &j.agentID, &j.iface, &j.current, &j.fqdn); scanErr == nil {
+		if scanErr := rows.Scan(&j.id, &j.agentID, &j.iface, &j.current, &j.fqdn, &j.running); scanErr == nil {
 			jobs = append(jobs, j)
 		}
 	}
@@ -116,14 +120,15 @@ func (g *Gateway) reconcileIPSecPublicCerts(ctx context.Context) {
 		}
 		desired := strings.ToLower(strings.TrimSpace(j.iface)) + "." + fqdn
 
-		if j.current != desired {
+		domainChanged := j.current != desired
+		if domainChanged {
 			if _, uerr := db.ExecContext(ctx,
 				"UPDATE ipsec_interfaces SET public_cert_domain = $1, local_id = $1 WHERE id = $2",
 				desired, j.id); uerr != nil {
 				logger.Warning("IPSec public-cert: assigning %q to interface %d failed: %v", desired, j.id, uerr)
 				continue
 			}
-			logger.Info("IPSec public-cert: assigned uniform hostname %q to %s (id %d) — applies on next interface (re)start", desired, j.iface, j.id)
+			logger.Info("IPSec public-cert: assigned uniform hostname %q to %s (id %d)", desired, j.iface, j.id)
 		}
 
 		if err := g.ensureIPSecPublicCert(ctx, j.agentID, desired); err != nil {
@@ -131,6 +136,24 @@ func (g *Gateway) reconcileIPSecPublicCerts(ctx context.Context) {
 			continue
 		}
 		logger.Info("IPSec public-cert ensured for %s on %s", desired, j.agentID)
+
+		// A changed domain only reaches strongSwan through a full re-deploy:
+		// ipsec_load_cert/ipsec_load_key (above) drop the new cert files on the
+		// agent but do NOT re-render swanctl.conf, which still carries the old
+		// local.certs/local.cacerts filenames and the old local_id (on a fresh
+		// twin: the SOURCE's hostname plus the cloned self-signed cert). Without
+		// this the interface keeps presenting an identity that no longer matches
+		// the profiles the gateway hands out — the twin authenticates against
+		// nothing. Only re-deploy running interfaces: ipsec_start_interface would
+		// otherwise start one the operator has deliberately stopped.
+		if !domainChanged || !j.running {
+			continue
+		}
+		if derr := g.deployIPSecInterfaceToAgent(ctx, j.id); derr != nil {
+			logger.Warning("IPSec public-cert: re-deploy of interface %d (%s) after hostname change failed: %v — the interface still presents its previous IKE identity", j.id, j.iface, derr)
+			continue
+		}
+		logger.Info("IPSec public-cert: re-deployed interface %d (%s) with new IKE identity %q", j.id, j.iface, desired)
 	}
 }
 
