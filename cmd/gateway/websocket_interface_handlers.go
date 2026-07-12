@@ -278,7 +278,13 @@ func (g *Gateway) reconcileSnapshotAutostart(ctx context.Context, db *sql.DB, ag
 	if !ok {
 		return // agent did not report this interface's unit state
 	}
-	if desired == row.autostart && desired == row.systemd {
+	// Skip the write only when BOTH columns already carry the agent's truth.
+	// They are checked separately on purpose: the two columns can drift apart
+	// from each other, and repairing exactly that drift is why this reconcile
+	// exists -- so "autostart already matches" alone is not enough to skip.
+	autostartMatches := row.autostart == desired
+	systemdMatches := row.systemd == desired
+	if autostartMatches && systemdMatches {
 		return
 	}
 
