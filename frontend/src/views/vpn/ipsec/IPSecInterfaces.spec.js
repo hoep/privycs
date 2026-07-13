@@ -150,6 +150,46 @@ describe('IPSecInterfaces', () => {
     expect(wrapper.vm.filteredInterfaces.map((i) => i.interface_name)).toEqual(['roadwarrior-vpn'])
   })
 
+  it('KPI cards drive the status filter and toggle back off when re-clicked', async () => {
+    const wrapper = await mountView([
+      makeIface({ interface_name: 'ipsec1', status: 'active' }),
+      makeIface({ interface_name: 'ipsec2', status: 'inactive' }),
+    ])
+    // Total / Active. The connection and client sums are aggregates and stay inert.
+    const cards = wrapper.findAll('.if-kpi.is-clickable')
+    expect(cards).toHaveLength(2)
+
+    await cards[1].trigger('click')
+    expect(wrapper.vm.filters.status).toBe('active')
+    expect(wrapper.vm.filteredInterfaces.map((i) => i.interface_name)).toEqual(['ipsec1'])
+    expect(cards[1].attributes('aria-pressed')).toBe('true')
+    expect(cards[1].classes()).toContain('is-active')
+
+    await cards[1].trigger('click')
+    expect(wrapper.vm.filters.status).toBe('all')
+    expect(wrapper.vm.filteredInterfaces).toHaveLength(2)
+    expect(cards[1].attributes('aria-pressed')).toBe('false')
+  })
+
+  it('a card click rewinds pagination through the deep filters watcher', async () => {
+    const wrapper = await mountView([
+      makeIface({ interface_name: 'ipsec1', status: 'active' }),
+      makeIface({ interface_name: 'ipsec2', status: 'inactive' }),
+    ])
+    const cards = wrapper.findAll('.if-kpi.is-clickable')
+
+    // This view passes no onChange -- the deep watcher on `filters` owns the rewind.
+    wrapper.vm.currentPage = 3
+    await cards[1].trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.currentPage).toBe(1)
+
+    // The Total card holds the 'all' sentinel.
+    await cards[0].trigger('click')
+    expect(wrapper.vm.filters.status).toBe('all')
+    expect(cards[0].attributes('aria-pressed')).toBe('true')
+  })
+
   it('sortBy toggles direction on same column and resets page', async () => {
     const wrapper = await mountView([makeIface()])
     wrapper.vm.currentPage = 3

@@ -49,30 +49,32 @@
     <div class="pb-8">
       <!-- KPI strip -->
       <div class="dx-kpis" style="grid-template-columns:repeat(4,1fr)">
-        <div class="dx-kpi">
+        <button type="button" class="dx-kpi is-clickable" v-bind="statCard('')">
           <div class="top">
             <span class="l">Total Services</span>
             <span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg></span>
           </div>
           <div class="v">{{ dashboardStats.total_services }}</div>
           <div class="d">{{ dashboardStats.network_count }} networks</div>
-        </div>
-        <div class="dx-kpi">
+        </button>
+        <button type="button" class="dx-kpi is-clickable" v-bind="statCard('healthy')">
           <div class="top">
             <span class="l">Healthy</span>
             <span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg></span>
           </div>
           <div class="v">{{ dashboardStats.healthy_count }}</div>
           <div class="d">All checks passing</div>
-        </div>
-        <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)">
+        </button>
+        <button type="button" class="dx-kpi is-clickable" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)" v-bind="statCard('unhealthy')">
           <div class="top">
             <span class="l">Unhealthy</span>
             <span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg></span>
           </div>
           <div class="v">{{ dashboardStats.unhealthy_count }}</div>
           <div class="d">Health checks failing</div>
-        </div>
+        </button>
+        <!-- Not clickable: this card sums two health statuses (unknown + degraded),
+             which the single-valued filterStatus ref cannot express as one value. -->
         <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--fg-3),transparent)">
           <div class="top">
             <span class="l">Unknown</span>
@@ -270,6 +272,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
 import { useWebSocket } from '@/composables/useWebSocket.js'
+import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 import CreateServiceModal from '@/components/services/CreateServiceModal.vue'
 import ServiceDetailModal from '@/components/services/ServiceDetailModal.vue'
 
@@ -287,6 +290,7 @@ const dashboardStats = reactive({
 
 const filterNetwork = ref('')
 const filterStatus = ref('')
+const { statCard } = useStatCardFilter(filterStatus, { allValue: '', onChange: () => { currentPage.value = 1 } })
 const searchQuery = ref('')
 const showCreateModal = ref(false)
 const showDetailModal = ref(false)

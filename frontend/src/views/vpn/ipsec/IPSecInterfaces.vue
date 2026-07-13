@@ -79,10 +79,13 @@
     </div>
 
     <div class="pb-8">
-      <!-- KPI STRIP -->
+      <!-- KPI STRIP. The two status cards own one filters.status value each;
+           clicking filters the list below, clicking the active card clears back
+           to all. The connection/client cards are sums over interfaces, not a
+           row subset, so they stay plain. -->
       <div class="if-kpis">
         <!-- Total Interfaces -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="statCard('all')">
           <div class="top">
             <span class="l">Total Interfaces</span>
             <div class="mk" style="background:rgba(37,99,235,.14)">
@@ -92,10 +95,10 @@
           <div class="v">{{ stats.total }}</div>
           <div class="d">All configured interfaces</div>
           <div class="accent" style="background:linear-gradient(90deg,#2563EB,transparent)"></div>
-        </div>
+        </button>
 
         <!-- Active Interfaces -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="statCard('active')">
           <div class="top">
             <span class="l">Active Interfaces</span>
             <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -105,7 +108,7 @@
           <div class="v">{{ stats.active }}</div>
           <div class="d">Currently running</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-        </div>
+        </button>
 
         <!-- Total Connections -->
         <div class="if-kpi">
@@ -814,8 +817,9 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, toRef, watch, onMounted, onUnmounted } from 'vue'
 import { useToast } from '@/composables/useToast'
+import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 import {
   PlusIcon,
   ServerIcon,
@@ -928,6 +932,11 @@ const filters = ref({
   status: 'all',
   type: 'all'
 })
+
+// KPI cards drive filters.status ('all' is this view's no-filter sentinel).
+// No onChange rewind: the deep watcher on `filters` below already resets
+// currentPage for every filter write, including these.
+const { statCard } = useStatCardFilter(toRef(filters.value, 'status'), { allValue: 'all' })
 
 // Sorting
 const sortColumn = ref('interface_name')

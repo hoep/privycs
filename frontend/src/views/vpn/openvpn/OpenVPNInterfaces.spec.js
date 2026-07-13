@@ -206,4 +206,44 @@ describe('OpenVPNInterfaces', () => {
     expect(wrapper.vm.kpiTotalClients).toBe(7)
     expect(wrapper.vm.kpiConnectedClients).toBe(2)
   })
+
+  it('KPI cards drive the status filter and toggle back off when re-clicked', async () => {
+    const { wrapper } = await mountView([
+      makeIface({ id: 1, status: 'active' }),
+      makeIface({ id: 2, status: 'inactive' }),
+    ])
+    // Total / Active. The client sums are aggregates and stay inert.
+    const cards = wrapper.findAll('.if-kpi.is-clickable')
+    expect(cards).toHaveLength(2)
+
+    await cards[1].trigger('click')
+    expect(wrapper.vm.filters.status).toBe('active')
+    expect(wrapper.vm.filteredInterfaces.map((i) => i.id)).toEqual([1])
+    expect(cards[1].attributes('aria-pressed')).toBe('true')
+    expect(cards[1].classes()).toContain('is-active')
+
+    await cards[1].trigger('click')
+    expect(wrapper.vm.filters.status).toBe('all')
+    expect(wrapper.vm.filteredInterfaces.map((i) => i.id)).toEqual([1, 2])
+    expect(cards[1].attributes('aria-pressed')).toBe('false')
+  })
+
+  it('a card click rewinds pagination through the deep filters watcher', async () => {
+    const { wrapper } = await mountView([
+      makeIface({ id: 1, status: 'active' }),
+      makeIface({ id: 2, status: 'inactive' }),
+    ])
+    const cards = wrapper.findAll('.if-kpi.is-clickable')
+
+    // This view passes no onChange -- the deep watcher on `filters` owns the rewind.
+    wrapper.vm.currentPage = 3
+    await cards[1].trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.currentPage).toBe(1)
+
+    // The Total card holds the 'all' sentinel.
+    await cards[0].trigger('click')
+    expect(wrapper.vm.filters.status).toBe('all')
+    expect(cards[0].attributes('aria-pressed')).toBe('true')
+  })
 })

@@ -152,6 +152,53 @@ describe('UnifiedExitPointsView', () => {
     expect(wrapper.vm.healthPercent).toBeCloseTo(66.6, 0)
   })
 
+  it('protocol KPI cards drive filters.protocol and refetch server-side', async () => {
+    const { wrapper } = await mountView([makeExit({ id: '1' })])
+    // Total / WireGuard / OpenVPN / IPSec. The health ring (a percentage) and
+    // Countries (a cardinality) are inert.
+    const cards = wrapper.findAll('.if-kpi.is-clickable')
+    expect(cards).toHaveLength(4)
+
+    listExitPoints.mockClear()
+    await cards[2].trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.filters.protocol).toBe('openvpn')
+    expect(listExitPoints).toHaveBeenCalledWith(expect.objectContaining({ protocol: 'openvpn' }))
+    expect(cards[2].attributes('aria-pressed')).toBe('true')
+    expect(cards[2].classes()).toContain('is-active')
+
+    // Re-clicking the active card clears back to the null sentinel, which the
+    // fetch omits from the params entirely.
+    listExitPoints.mockClear()
+    await cards[2].trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.filters.protocol).toBeNull()
+    expect(listExitPoints).toHaveBeenCalledWith(expect.not.objectContaining({ protocol: expect.anything() }))
+    expect(cards[2].attributes('aria-pressed')).toBe('false')
+  })
+
+  it('the Total card clears the protocol filter and rewinds pagination', async () => {
+    const { wrapper } = await mountView([makeExit({ id: '1' })])
+    const cards = wrapper.findAll('.if-kpi.is-clickable')
+
+    await cards[1].trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.filters.protocol).toBe('wireguard')
+
+    // Switching replaces the filter rather than clearing it.
+    await cards[3].trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.filters.protocol).toBe('ipsec')
+    expect(cards[1].classes()).not.toContain('is-active')
+
+    wrapper.vm.currentPage = 2
+    await cards[0].trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.filters.protocol).toBeNull()
+    expect(wrapper.vm.currentPage).toBe(1)
+    expect(cards[0].attributes('aria-pressed')).toBe('true')
+  })
+
   it('protocol + country + status helpers map known + unknown values', async () => {
     const { wrapper } = await mountView([makeExit()])
     expect(wrapper.vm.getProtocolDisplayName('wireguard')).toBe('WireGuard')

@@ -67,7 +67,7 @@
       <!-- KPI STRIP -->
       <div class="if-kpis">
         <!-- Total Interfaces -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="statCard('all')">
           <div class="top">
             <span class="l">Total Interfaces</span>
             <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -77,10 +77,10 @@
           <div class="v">{{ stats.total }}</div>
           <div class="d">All configured interfaces</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-        </div>
+        </button>
 
         <!-- Active Interfaces -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="statCard('active')">
           <div class="top">
             <span class="l">Active Interfaces</span>
             <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -90,7 +90,7 @@
           <div class="v">{{ stats.active }}</div>
           <div class="d">Currently running</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-        </div>
+        </button>
 
         <!-- Total Peers -->
         <div class="if-kpi">
@@ -1077,7 +1077,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, toRef, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { apiRequest } from '@/config/api.js'
 import { useWebSocket } from '@/composables/useWebSocket.js'
@@ -1124,6 +1124,7 @@ import TwinClusterConnector from '@/components/vpn/unified/TwinClusterConnector.
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import { useTwinLinks, groupTwinsAdjacent } from '@/composables/useTwinLinks'
 import { useClusterGrouping } from '@/composables/useClusterGrouping'
+import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 
 const { showToast } = useToast()
 
@@ -1236,6 +1237,15 @@ const filters = ref({
   role: 'all',
   status: 'all',
   search: ''
+})
+
+// KPI cards drive the same status filter as the toolbar dropdown. Both the table
+// and the card view render tableClusters (derived from filteredInterfaces), so
+// setting the filter covers whichever view mode is active. A filtered list can
+// be shorter than the current page, so rewind pagination.
+const { statCard } = useStatCardFilter(toRef(filters.value, 'status'), {
+  allValue: 'all',
+  onChange: () => { currentPage.value = 1 }
 })
 
 // All connected agents (fetched from API, not just from existing interfaces)

@@ -197,6 +197,45 @@ describe('InterfacesView.vue', () => {
     expect(wrapper.vm.stats).toEqual({ total: 2, active: 1, totalPeers: 4, connectedPeers: 2 })
   })
 
+  it('KPI cards drive the status filter and toggle back off when re-clicked', async () => {
+    const { wrapper } = await mountView([
+      iface({ id: 1, interface_name: 'wg0', status: 'active' }),
+      iface({ id: 2, interface_name: 'wg1', status: 'inactive' })
+    ])
+    // Total Interfaces (status 'all') and Active (status 'active'). The peer-count
+    // sums are aggregates and stay inert.
+    const cards = wrapper.findAll('.if-kpi.is-clickable')
+    expect(cards).toHaveLength(2)
+
+    await cards[1].trigger('click')
+    expect(wrapper.vm.filters.status).toBe('active')
+    expect(wrapper.vm.filteredInterfaces.map(i => i.id)).toEqual([1])
+    expect(cards[1].attributes('aria-pressed')).toBe('true')
+    expect(cards[1].classes()).toContain('is-active')
+
+    // Re-clicking the active card falls back to the 'all' sentinel.
+    await cards[1].trigger('click')
+    expect(wrapper.vm.filters.status).toBe('all')
+    expect(wrapper.vm.filteredInterfaces.map(i => i.id)).toEqual([1, 2])
+    expect(cards[1].attributes('aria-pressed')).toBe('false')
+  })
+
+  it('the Total card resets the status filter and rewinds pagination', async () => {
+    const { wrapper } = await mountView([
+      iface({ id: 1, status: 'active' }),
+      iface({ id: 2, status: 'inactive' })
+    ])
+    const cards = wrapper.findAll('.if-kpi.is-clickable')
+
+    await cards[1].trigger('click')
+    wrapper.vm.currentPage = 2
+    await cards[0].trigger('click')
+    expect(wrapper.vm.filters.status).toBe('all')
+    expect(wrapper.vm.currentPage).toBe(1)
+    expect(cards[0].attributes('aria-pressed')).toBe('true')
+    expect(cards[1].classes()).not.toContain('is-active')
+  })
+
   it('paginates sortedInterfaces by pageSize', async () => {
     const many = Array.from({ length: 25 }, (_, n) =>
       iface({ id: n + 1, interface_name: `wg${n + 1}` }))

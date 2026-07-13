@@ -801,16 +801,17 @@
         <!-- Devices Stats -->
         <div class="dx-kpis">
           <!-- Total Devices -->
-          <div class="dx-kpi">
+          <button type="button" class="dx-kpi is-clickable" v-bind="deviceCard('')">
             <div class="top">
               <span class="l">Total Devices</span>
               <span class="mk"><DevicePhoneMobileIcon /></span>
             </div>
             <div class="v">{{ devices.length }}</div>
             <div class="d">All registered devices</div>
-          </div>
+          </button>
 
           <!-- Compliant (Connected) -->
+          <!-- Not clickable: connected AND assigned is a compound condition, no single filter value owns it. -->
           <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--secondary-fg,#7c5cff),transparent)">
             <div class="top">
               <span class="l">Compliant</span>
@@ -821,24 +822,130 @@
           </div>
 
           <!-- Non-Compliant -->
-          <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--ok-fg),transparent)">
+          <button
+            type="button"
+            class="dx-kpi is-clickable"
+            style="--acc:linear-gradient(90deg,var(--ok-fg),transparent)"
+            v-bind="deviceCard('offline')"
+          >
             <div class="top">
               <span class="l">Non-Compliant</span>
               <span class="mk"><XCircleIcon /></span>
             </div>
             <div class="v">{{ devices.filter(d => !d.is_connected).length }}</div>
             <div class="d">Offline devices</div>
-          </div>
+          </button>
 
           <!-- Pending (Unassigned) -->
-          <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--warn-fg),transparent)">
+          <button
+            type="button"
+            class="dx-kpi is-clickable"
+            style="--acc:linear-gradient(90deg,var(--warn-fg),transparent)"
+            v-bind="deviceCard('unassigned')"
+          >
             <div class="top">
               <span class="l">Pending</span>
               <span class="mk" style="background:rgba(245,158,11,.12);color:var(--warn-fg)"><ExclamationTriangleIcon /></span>
             </div>
             <div class="v">{{ devices.filter(d => !d.user_id).length }}</div>
             <div class="d">No user assigned</div>
+          </button>
+        </div>
+
+        <!-- Filters (same shape as the list tab: free search + dropdowns) -->
+        <div class="dx-tools">
+          <div class="dx-search">
+            <MagnifyingGlassIcon />
+            <input type="text" v-model="deviceSearch" placeholder="Search devices..." />
           </div>
+
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="dx-rolesel">
+              {{ deviceInterfaceFilter || 'All Interfaces' }}
+              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right dx-menu">
+                <MenuItem v-slot="{ active }">
+                  <button @click="deviceInterfaceFilter = ''" :class="{ active }">
+                    <GlobeAltIcon aria-hidden="true" />
+                    All Interfaces
+                  </button>
+                </MenuItem>
+                <MenuItem v-for="iface in deviceInterfaceOptions" :key="iface" v-slot="{ active }">
+                  <button @click="deviceInterfaceFilter = iface" :class="{ active }">
+                    <GlobeAltIcon aria-hidden="true" />
+                    {{ iface }}
+                  </button>
+                </MenuItem>
+              </MenuItems>
+            </transition>
+          </Menu>
+
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="dx-rolesel">
+              {{ deviceUserFilter === DEVICE_UNASSIGNED
+                  ? 'Unassigned'
+                  : (deviceUserOptions.find(u => u.id === deviceUserFilter)?.name || 'All Users') }}
+              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right dx-menu">
+                <MenuItem v-slot="{ active }">
+                  <button @click="deviceUserFilter = ''" :class="{ active }">
+                    <UsersIcon aria-hidden="true" />
+                    All Users
+                  </button>
+                </MenuItem>
+                <MenuItem v-slot="{ active }">
+                  <button @click="deviceUserFilter = DEVICE_UNASSIGNED" :class="{ active }">
+                    <ExclamationTriangleIcon aria-hidden="true" />
+                    Unassigned
+                  </button>
+                </MenuItem>
+                <MenuItem v-for="u in deviceUserOptions" :key="u.id" v-slot="{ active }">
+                  <button @click="deviceUserFilter = u.id" :class="{ active }">
+                    <UserIcon aria-hidden="true" />
+                    {{ u.name }}
+                  </button>
+                </MenuItem>
+              </MenuItems>
+            </transition>
+          </Menu>
+
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="dx-rolesel">
+              {{ deviceStatusFilter ? deviceStatusFilter.charAt(0).toUpperCase() + deviceStatusFilter.slice(1) : 'All Statuses' }}
+              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right dx-menu">
+                <MenuItem v-slot="{ active }">
+                  <button @click="deviceStatusFilter = ''" :class="{ active }">
+                    <Squares2X2Icon aria-hidden="true" />
+                    All Statuses
+                  </button>
+                </MenuItem>
+                <MenuItem v-slot="{ active }">
+                  <button @click="deviceStatusFilter = 'connected'" :class="{ active }">
+                    <CheckIcon aria-hidden="true" />
+                    Connected
+                  </button>
+                </MenuItem>
+                <MenuItem v-slot="{ active }">
+                  <button @click="deviceStatusFilter = 'offline'" :class="{ active }">
+                    <XMarkIcon aria-hidden="true" />
+                    Offline
+                  </button>
+                </MenuItem>
+              </MenuItems>
+            </transition>
+          </Menu>
+
+          <button v-if="deviceFiltersActive" type="button" class="dx-rolesel" @click="clearDeviceFilters">
+            <XMarkIcon aria-hidden="true" />
+            Clear
+          </button>
         </div>
 
         <div style="margin-top:18px">
@@ -999,9 +1106,11 @@
                     </span>
                   </td>
                 </tr>
-                <tr v-if="devices.length === 0 && !devicesLoading">
+                <tr v-if="sortedDevices.length === 0 && !devicesLoading">
                   <td colspan="5" class="px-6 py-12 text-center">
-                    <div class="text-sm text-text-secondary">No devices found</div>
+                    <div class="text-sm text-text-secondary">
+                      {{ deviceFiltersActive ? 'No devices match the current filters' : 'No devices found' }}
+                    </div>
                   </td>
                 </tr>
               </tbody>
@@ -1780,6 +1889,7 @@ import AppCheckboxGroup from '@/components/ui/AppCheckboxGroup.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
+import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 import { Menu, MenuButton, MenuItem, MenuItems, TransitionRoot, Dialog, DialogPanel, DialogTitle, TransitionChild, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
@@ -1814,7 +1924,8 @@ import {
   ChevronRightIcon,
   CommandLineIcon,
   ArrowPathIcon,
-  XMarkIcon
+  XMarkIcon,
+  GlobeAltIcon
 } from '@heroicons/vue/24/outline'
 
 import AppTooltip from '@/components/ui/AppTooltip.vue'
@@ -1859,11 +1970,14 @@ const users = ref<User[]>([])
 // Alphabetical (case-insensitive) user list for the device-assignment dropdown.
 // The main users table keeps its own ordering — only the dropdown is sorted.
 const sortedUsersForAssign = computed(() =>
-  // The built-in 'system' account owns infrastructure (s2s) peers and carries
-  // broad network grants; it is shown in the user list but must NOT be offered as
-  // a manual device-assignment target (assigning a client device to it would hand
-  // that device the system's network access).
-  [...(users.value ?? [])].filter(u => u.id !== 'system' && u.role !== 'system').sort((a, b) => {
+  // The built-in 'system' account IS offered here, on the owner's explicit request.
+  // Be aware of what it means: 'system' holds the broad site/network grants that
+  // infrastructure (s2s) peers rely on -- peer.user_id = 'system' is what lifts a peer
+  // out of the PRIVYCS-ACCESS default-deny ACL. Assigning a client device to it
+  // therefore hands that device the system's network reach. It is an admin-only action
+  // and an admin can already grant the same reach by other means, so this is a
+  // deliberate shortcut, not a privilege boundary being crossed.
+  [...(users.value ?? [])].sort((a, b) => {
     const an = `${a.first_name || ''} ${a.last_name || ''}`.trim() || a.email || ''
     const bn = `${b.first_name || ''} ${b.last_name || ''}`.trim() || b.email || ''
     return String(an).localeCompare(String(bn), undefined, { sensitivity: 'base', numeric: true })
@@ -2638,6 +2752,93 @@ const getDeviceVirtualIP = (device: Device): string => {
   return '-'
 }
 
+// The devices tab had no filter ref of its own -- the list is fetched whole via
+// listConnections({ page_size: 10000 }) and rendered as-is -- so the stat cards get
+// one. Each card owns one value; '' is the "show all" sentinel the Total card holds.
+const deviceFilter = ref('')
+
+// Toolbar filters, mirroring the list tab (free search + dropdowns). They AND with
+// deviceFilter, so clicking a stat card narrows whatever the dropdowns already selected.
+const DEVICE_UNASSIGNED = '__unassigned__'
+const deviceSearch = ref('')
+const deviceInterfaceFilter = ref('')
+const deviceUserFilter = ref('')
+const deviceStatusFilter = ref('')
+
+// Options come from the devices actually loaded, not from the full interface/user
+// inventory: a dropdown entry that can never match a row is noise.
+const deviceInterfaceOptions = computed(() => {
+  const seen = new Set<string>()
+  for (const d of devices.value ?? []) {
+    if (d.interface_name) seen.add(d.interface_name)
+  }
+  return [...seen].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }))
+})
+
+// Deliberately includes the built-in 'system' account: infrastructure peers already
+// belong to it, so its devices must be filterable. This is a FILTER list, independent
+// of sortedUsersForAssign, which governs manual assignment.
+const deviceUserOptions = computed(() => {
+  const seen = new Map<string, string>()
+  for (const d of devices.value ?? []) {
+    if (d.user_id) seen.set(d.user_id, deviceUserName(d.user_id) || d.user_id)
+  }
+  return [...seen.entries()]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }))
+})
+
+const deviceFiltersActive = computed(() =>
+  !!(deviceSearch.value.trim() || deviceInterfaceFilter.value || deviceUserFilter.value ||
+     deviceStatusFilter.value || deviceFilter.value)
+)
+
+const clearDeviceFilters = () => {
+  deviceSearch.value = ''
+  deviceInterfaceFilter.value = ''
+  deviceUserFilter.value = ''
+  deviceStatusFilter.value = ''
+  deviceFilter.value = ''
+}
+
+const filteredDevices = computed(() => {
+  const q = deviceSearch.value.trim().toLowerCase()
+  return (devices.value ?? []).filter((d: Device) => {
+    // Stat-card filter: one value at a time, '' is the show-all sentinel.
+    if (deviceFilter.value === 'offline' && d.is_connected) return false
+    if (deviceFilter.value === 'unassigned' && d.user_id) return false
+
+    if (deviceInterfaceFilter.value && d.interface_name !== deviceInterfaceFilter.value) return false
+
+    if (deviceUserFilter.value === DEVICE_UNASSIGNED && d.user_id) return false
+    if (deviceUserFilter.value && deviceUserFilter.value !== DEVICE_UNASSIGNED &&
+        d.user_id !== deviceUserFilter.value) return false
+
+    if (deviceStatusFilter.value === 'connected' && !d.is_connected) return false
+    if (deviceStatusFilter.value === 'offline' && d.is_connected) return false
+
+    if (q) {
+      const hay = [
+        d.connection_name, d.identifier, d.interface_name,
+        d.user_id ? deviceUserName(d.user_id) : '',
+      ].filter(Boolean).join(' ').toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    return true
+  })
+})
+
+// A shorter list can leave a held page number past the end.
+watch([deviceSearch, deviceInterfaceFilter, deviceUserFilter, deviceStatusFilter], () => {
+  devicesCurrentPage.value = 1
+})
+
+// Pagination rewind: the filtered list is shorter, so a held page number can land
+// past the end.
+const { statCard: deviceCard } = useStatCardFilter(deviceFilter, {
+  onChange: () => { devicesCurrentPage.value = 1 }
+})
+
 const devicesTotalPages = computed(() => Math.ceil(sortedDevices.value.length / devicesPageSize))
 
 const paginatedDevices = computed(() => {
@@ -2662,7 +2863,7 @@ const sortDevicesBy = (column: string) => {
 }
 
 const sortedDevices = computed(() => {
-  const list = [...devices.value]
+  const list = [...filteredDevices.value]
   if (!devicesSortColumn.value || !devicesSortOrder.value) {
     return list
   }

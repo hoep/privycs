@@ -93,10 +93,11 @@
 
       <!-- Connections Tab Content -->
       <div v-show="activeTab === 'connections'">
-        <!-- KPI STRIP -->
+        <!-- KPI STRIP. The first three cards own filters.is_connected, the last
+             three own filters.protocol; clicking the active card clears its filter. -->
         <div class="if-kpis" style="grid-template-columns:repeat(6,1fr)">
           <!-- Total Connections -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="statusCard(null)">
             <div class="top">
               <span class="l">Total Connections</span>
               <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -106,10 +107,10 @@
             <div class="v">{{ totalItems }}</div>
             <div class="d">All VPN connections</div>
             <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-          </div>
+          </button>
 
           <!-- Connected -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="statusCard(true)">
             <div class="top">
               <span class="l">Connected</span>
               <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -119,10 +120,10 @@
             <div class="v" style="color:var(--teal)">{{ connectedCount }}</div>
             <div class="d">Currently active</div>
             <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-          </div>
+          </button>
 
           <!-- Disconnected -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="statusCard(false)">
             <div class="top">
               <span class="l">Disconnected</span>
               <div class="mk" style="background:rgba(120,130,140,.14)">
@@ -132,10 +133,10 @@
             <div class="v">{{ totalItems - connectedCount }}</div>
             <div class="d">Currently inactive</div>
             <div class="accent" style="background:linear-gradient(90deg,var(--fg-4),transparent)"></div>
-          </div>
+          </button>
 
           <!-- WireGuard -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="protocolCard('wireguard')">
             <div class="top">
               <span class="l">WireGuard</span>
               <div class="mk" style="background:rgba(136,23,26,.14)">
@@ -145,10 +146,10 @@
             <div class="v">{{ wireguardCount }}</div>
             <div class="d">WireGuard peers</div>
             <div class="accent" style="background:linear-gradient(90deg,#88171A,transparent)"></div>
-          </div>
+          </button>
 
           <!-- OpenVPN -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="protocolCard('openvpn')">
             <div class="top">
               <span class="l">OpenVPN</span>
               <div class="mk" style="background:rgba(234,126,32,.14)">
@@ -158,10 +159,10 @@
             <div class="v">{{ openvpnCount }}</div>
             <div class="d">OpenVPN clients</div>
             <div class="accent" style="background:linear-gradient(90deg,#EA7E20,transparent)"></div>
-          </div>
+          </button>
 
           <!-- IPSec -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="protocolCard('ipsec')">
             <div class="top">
               <span class="l">IPSec</span>
               <div class="mk" style="background:rgba(37,99,235,.14)">
@@ -171,7 +172,7 @@
             <div class="v">{{ ipsecCount }}</div>
             <div class="d">IPSec/IKEv2 connections</div>
             <div class="accent" style="background:linear-gradient(90deg,#2563EB,transparent)"></div>
-          </div>
+          </button>
         </div>
 
         <!-- TOOLBAR -->
@@ -823,10 +824,11 @@
 
       <!-- Templates Tab Content -->
       <div v-if="activeTab === 'templates'" class="space-y-6">
-        <!-- KPI STRIP -->
+        <!-- KPI STRIP. Each card owns one templateProtocolFilter value; clicking
+             the active card clears back to all protocols. -->
         <div class="if-kpis" style="grid-template-columns:repeat(4,1fr)">
           <!-- Total Templates -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="templateCard(null)">
             <div class="top">
               <span class="l">Total Templates</span>
               <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -835,10 +837,10 @@
             </div>
             <div class="v">{{ templateStats.total }}</div>
             <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-          </div>
+          </button>
 
           <!-- WireGuard Templates -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="templateCard('wireguard')">
             <div class="top">
               <span class="l">WireGuard</span>
               <div class="mk" style="background:rgba(136,23,26,.14)">
@@ -847,10 +849,10 @@
             </div>
             <div class="v">{{ templateStats.wireguard }}</div>
             <div class="accent" style="background:linear-gradient(90deg,#88171A,transparent)"></div>
-          </div>
+          </button>
 
           <!-- OpenVPN Templates -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="templateCard('openvpn')">
             <div class="top">
               <span class="l">OpenVPN</span>
               <div class="mk" style="background:rgba(234,126,32,.14)">
@@ -859,10 +861,10 @@
             </div>
             <div class="v">{{ templateStats.openvpn }}</div>
             <div class="accent" style="background:linear-gradient(90deg,#EA7E20,transparent)"></div>
-          </div>
+          </button>
 
           <!-- IPSec Templates -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="templateCard('ipsec')">
             <div class="top">
               <span class="l">IPSec</span>
               <div class="mk" style="background:rgba(37,99,235,.14)">
@@ -871,7 +873,7 @@
             </div>
             <div class="v">{{ templateStats.ipsec }}</div>
             <div class="accent" style="background:linear-gradient(90deg,#2563EB,transparent)"></div>
-          </div>
+          </button>
 
         </div>
 
@@ -1745,10 +1747,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { ref, reactive, toRef, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
+import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 import { useGeolocation } from '@/composables/useGeolocation'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
@@ -2108,6 +2111,10 @@ const templateViewMode = ref('table')
 const templateSearch = ref('')
 const templateProtocolFilter = ref(null)
 
+// Template KPI cards drive the same filter as the toolbar dropdown. The template
+// list is not paginated, so no onChange is needed.
+const { statCard: templateCard } = useStatCardFilter(templateProtocolFilter, { allValue: null })
+
 // Add Connection state
 const showProtocolSelector = ref(false)
 const protocolSelectorTitle = ref('Select Protocol')
@@ -2383,6 +2390,12 @@ const filters = reactive({
   interface_name: null,
   search: ''
 })
+
+// KPI cards drive the same filters as the toolbar dropdowns. No onChange: the
+// watcher on [protocol, is_connected, interface_name] below already rewinds
+// pagination and refetches.
+const { statCard: statusCard } = useStatCardFilter(toRef(filters, 'is_connected'), { allValue: null })
+const { statCard: protocolCard } = useStatCardFilter(toRef(filters, 'protocol'), { allValue: null })
 
 // Computed
 const connectedCount = computed(() => connections.value.filter(c => c.is_connected).length)

@@ -92,10 +92,11 @@
 
       <!-- Standard Clients Tab Content -->
       <div v-if="activeTab === 'clients'">
-        <!-- Stats Cards -->
+        <!-- Stats Cards. Each card owns one clientStatusFilter value; clicking filters
+             the client list, clicking the active card again clears the filter. -->
         <div class="if-kpis" style="grid-template-columns:repeat(4,1fr)">
           <!-- Total Clients -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="clientStatCard('all')">
             <div class="top">
               <span class="l">Total Clients</span>
               <div class="mk" style="background:rgba(234,126,32,.14)">
@@ -105,10 +106,10 @@
             <div class="v">{{ stats.total }}</div>
             <div class="d">All configured clients</div>
             <div class="accent" style="background:linear-gradient(90deg,#EA7E20,transparent)"></div>
-          </div>
+          </button>
 
           <!-- Connected Clients -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="clientStatCard('connected')">
             <div class="top">
               <span class="l">Connected Clients</span>
               <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -118,10 +119,10 @@
             <div class="v">{{ stats.connected }}</div>
             <div class="d">Active connections</div>
             <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-          </div>
+          </button>
 
           <!-- Disconnected Clients -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="clientStatCard('disconnected')">
             <div class="top">
               <span class="l">Disconnected Clients</span>
               <div class="mk" style="background:rgba(120,130,140,.12)">
@@ -131,9 +132,9 @@
             <div class="v">{{ stats.disconnected }}</div>
             <div class="d">Offline clients</div>
             <div class="accent" style="background:linear-gradient(90deg,var(--fg-3),transparent)"></div>
-          </div>
+          </button>
 
-          <!-- Active Interfaces -->
+          <!-- Active Interfaces. Counts interfaces, not client rows -- not filterable. -->
           <div class="if-kpi">
             <div class="top">
               <span class="l">Active Interfaces</span>
@@ -627,10 +628,11 @@
 
       <!-- Exit Points Tab Content -->
       <div v-if="activeTab === 'exit-points'">
-        <!-- Exit Points Stats -->
+        <!-- Exit Points Stats. Cards drive exitPointStatusFilter; the healthy half of
+             the Connected / Healthy card has no filter value, so the card owns 'active'. -->
         <div class="if-kpis">
           <!-- Total Exit Points -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="exitStatCard('all')">
             <div class="top">
               <span class="l">Total Exit Points
                 <span v-if="exitPointSearch" style="color:var(--warn-fg)">(Filtered)</span>
@@ -645,10 +647,10 @@
             </div>
             <div class="d">{{ exitPointSearch ? 'Matching filter criteria' : 'OpenVPN overlay exit points' }}</div>
             <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-          </div>
+          </button>
 
           <!-- Connected / Healthy -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="exitStatCard('active')">
             <div class="top">
               <span class="l">Connected / Healthy</span>
               <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -660,9 +662,9 @@
             </div>
             <div class="d">Active and healthy exit points</div>
             <div class="accent" style="background:linear-gradient(90deg,var(--ok-fg),transparent)"></div>
-          </div>
+          </button>
 
-          <!-- Countries -->
+          <!-- Countries. A cardinality over exit points, not a row subset -- not filterable. -->
           <div class="if-kpi">
             <div class="top">
               <span class="l">Countries</span>
@@ -1735,6 +1737,7 @@ import { apiRequest } from '@/config/api'
 import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
 import { getExitHistory as getOpenVPNOverlayExitHistory } from '@/services/openvpnOverlayApi'
 import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork, listPeerExcludedNetworks, addPeerExcludedNetwork, deletePeerExcludedNetwork } from '@/services/overlayClientRoutingApi.js'
+import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
@@ -1848,6 +1851,13 @@ const clientSearchFilter = ref('')
 const clientInterfaceFilter = ref('all')
 const clientStatusFilter = ref('all')
 
+// KPI cards drive the same clientStatusFilter as the toolbar dropdown; a filtered
+// list can be shorter than the current page, so rewind pagination.
+const { statCard: clientStatCard } = useStatCardFilter(clientStatusFilter, {
+  allValue: 'all',
+  onChange: () => { currentPage.value = 1 }
+})
+
 // Available interfaces for client filter
 const clientAvailableInterfaces = computed(() => {
   const ifaceMap = new Map()
@@ -1905,6 +1915,13 @@ const exitPointPerPage = 20
 // Exit Points Search and Filters
 const exitPointSearch = ref('')
 const exitPointStatusFilter = ref('all')
+
+// Exit-point KPI cards drive exitPointStatusFilter, which the table, the card view
+// and the geo map all read, so setting it covers whichever view is active.
+const { statCard: exitStatCard } = useStatCardFilter(exitPointStatusFilter, {
+  allValue: 'all',
+  onChange: () => { exitPointPage.value = 1 }
+})
 
 // Unified exit list for the geo view — fetched from /api/v1/vpn/exits filtered to
 // openvpn so UnifiedGeoGraph receives the same unified shape as /vpn/unified/exits.

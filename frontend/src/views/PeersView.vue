@@ -140,7 +140,7 @@
       <!-- Enhanced Stats Overview Cards -->
       <div class="if-kpis">
         <!-- Total Peers -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="peerStatCard('all')">
           <div class="top">
             <span class="l">
               Total Peers
@@ -156,10 +156,10 @@
           </div>
           <div class="d">{{ stats.isFiltered ? 'Matching filter criteria' : 'All configured peers' }}</div>
           <div class="accent" style="background:linear-gradient(90deg,#88171A,transparent)"></div>
-        </div>
+        </button>
 
         <!-- Connected Peers -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="peerStatCard('connected')">
           <div class="top">
             <span class="l">Connected Peers</span>
             <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -169,10 +169,10 @@
           <div class="v">{{ stats.connected }}</div>
           <div class="d">{{ stats.isFiltered ? 'In filtered results' : 'Active connections' }}</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-        </div>
+        </button>
 
         <!-- Disconnected Peers -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="peerStatCard('disconnected')">
           <div class="top">
             <span class="l">Disconnected Peers</span>
             <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -182,7 +182,7 @@
           <div class="v">{{ stats.disconnected }}</div>
           <div class="d">{{ stats.isFiltered ? 'In filtered results' : 'Offline peers' }}</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-        </div>
+        </button>
 
         <!-- Active Interfaces -->
         <div class="if-kpi">
@@ -637,7 +637,7 @@
         <!-- Exit Points Stats -->
         <div class="if-kpis">
           <!-- Total Exit Points -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="exitPointStatCard('all')">
             <div class="top">
               <span class="l">
                 Total Exit Points
@@ -653,10 +653,12 @@
             </div>
             <div class="d">{{ exitPointStats.isFiltered ? 'Matching filter criteria' : 'VPN exit point peers' }}</div>
             <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-          </div>
+          </button>
 
           <!-- Connected Exit Points -->
-          <div class="if-kpi">
+          <!-- The status filter only knows connected/disconnected, so the card filters
+               on its leading value; the healthy count stays a sub-count of connected. -->
+          <button type="button" class="if-kpi is-clickable" v-bind="exitPointStatCard('connected')">
             <div class="top">
               <span class="l">Connected / Healthy</span>
               <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -668,7 +670,7 @@
             </div>
             <div class="d">{{ exitPointStats.isFiltered ? 'In filtered results' : 'Active and healthy exit points' }}</div>
             <div class="accent" style="background:linear-gradient(90deg,var(--ok-fg),transparent)"></div>
-          </div>
+          </button>
 
           <!-- Countries -->
           <div class="if-kpi">
@@ -1660,7 +1662,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, toRef, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { apiRequest } from '@/config/api.js'
 import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
@@ -1728,6 +1730,7 @@ import AddExtendedPeerModal from '@/components/peers/AddExtendedPeerModal.vue'
 import WireGuardPeerEditModal from '@/components/peers/WireGuardPeerEditModal.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
+import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 import { useToast } from '@/composables/useToast'
 
 const { showToast } = useToast()
@@ -1855,6 +1858,13 @@ const exitPointsFilters = ref({
   status: 'all'
 })
 
+// Exit point KPI cards drive the same status filter as the toolbar dropdown; the
+// table, cards and geo views all read it, so setting it covers every view mode.
+const { statCard: exitPointStatCard } = useStatCardFilter(
+  toRef(exitPointsFilters.value, 'status'),
+  { allValue: 'all', onChange: () => { exitPointsPage.value = 1 } }
+)
+
 // Lazy-load unified exits when the user switches to the exitpoints geo view
 watch(
   [activeTab, exitPointsViewMode],
@@ -1879,6 +1889,13 @@ const filters = ref({
   status: 'all',
   search: ''
 })
+
+// Client KPI cards drive the same status filter as the toolbar dropdown; a
+// filtered list can be shorter than the current page, so rewind pagination.
+const { statCard: peerStatCard } = useStatCardFilter(
+  toRef(filters.value, 'status'),
+  { allValue: 'all', onChange: () => { peersPage.value = 1 } }
+)
 
 // Pagination - Standard Clients
 const peersPage = ref(1)

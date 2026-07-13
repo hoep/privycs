@@ -126,6 +126,45 @@ describe('ServiceDiscoveryView.vue', () => {
     expect(wrapper.vm.filteredServices.map(s => s.id)).toEqual(['s3'])
   })
 
+  it('KPI cards drive filterStatus and toggle back off when re-clicked', async () => {
+    const wrapper = await mountView()
+    // Total / Healthy / Unhealthy. The Unknown card is inert (it has no matching
+    // health_status rows to select).
+    const cards = wrapper.findAll('.dx-kpi.is-clickable')
+    expect(cards).toHaveLength(3)
+
+    await cards[2].trigger('click')
+    expect(wrapper.vm.filterStatus).toBe('unhealthy')
+    expect(wrapper.vm.filteredServices.map(s => s.id)).toEqual(['s2'])
+    expect(cards[2].attributes('aria-pressed')).toBe('true')
+    expect(cards[2].classes()).toContain('is-active')
+
+    await cards[2].trigger('click')
+    expect(wrapper.vm.filterStatus).toBe('')
+    expect(wrapper.vm.filteredServices.map(s => s.id)).toEqual(['s1', 's2', 's3'])
+    expect(cards[2].attributes('aria-pressed')).toBe('false')
+  })
+
+  it('KPI cards switch between each other, and Total resets and rewinds pagination', async () => {
+    const wrapper = await mountView()
+    const cards = wrapper.findAll('.dx-kpi.is-clickable')
+
+    await cards[1].trigger('click')
+    expect(wrapper.vm.filterStatus).toBe('healthy')
+    expect(wrapper.vm.filteredServices.map(s => s.id)).toEqual(['s1'])
+
+    // Switching replaces the filter rather than clearing it.
+    await cards[2].trigger('click')
+    expect(wrapper.vm.filterStatus).toBe('unhealthy')
+    expect(cards[1].classes()).not.toContain('is-active')
+
+    wrapper.vm.currentPage = 2
+    await cards[0].trigger('click')
+    expect(wrapper.vm.filterStatus).toBe('')
+    expect(wrapper.vm.currentPage).toBe(1)
+    expect(cards[0].attributes('aria-pressed')).toBe('true')
+  })
+
   it('sortByColumn cycles asc -> desc -> off', async () => {
     const wrapper = await mountView()
     wrapper.vm.sortByColumn('service_name')

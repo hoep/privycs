@@ -161,6 +161,45 @@ describe('IPSecClients', () => {
     expect(wrapper.vm.filteredClientConnections.map((c) => c.id)).toEqual([1])
   })
 
+  it('KPI cards drive the status filter and toggle back off when re-clicked', async () => {
+    const wrapper = await mountView([
+      makeConn({ id: 1, is_connected: true }),
+      makeConn({ id: 2, is_connected: false }),
+    ])
+    // Total / Connected / Disconnected. Active Interfaces is a cardinality and stays inert.
+    const cards = wrapper.findAll('.if-kpi.is-clickable')
+    expect(cards).toHaveLength(3)
+
+    await cards[1].trigger('click')
+    expect(wrapper.vm.filters.status).toBe('connected')
+    expect(wrapper.vm.filteredClientConnections.map((c) => c.id)).toEqual([1])
+    expect(cards[1].attributes('aria-pressed')).toBe('true')
+    expect(cards[1].classes()).toContain('is-active')
+
+    await cards[1].trigger('click')
+    expect(wrapper.vm.filters.status).toBe('all')
+    expect(wrapper.vm.filteredClientConnections.map((c) => c.id)).toEqual([1, 2])
+    expect(cards[1].attributes('aria-pressed')).toBe('false')
+  })
+
+  it('the Disconnected card selects offline clients and Total resets + rewinds the page', async () => {
+    const wrapper = await mountView([
+      makeConn({ id: 1, is_connected: true }),
+      makeConn({ id: 2, is_connected: false }),
+    ])
+    const cards = wrapper.findAll('.if-kpi.is-clickable')
+
+    await cards[2].trigger('click')
+    expect(wrapper.vm.filters.status).toBe('disconnected')
+    expect(wrapper.vm.filteredClientConnections.map((c) => c.id)).toEqual([2])
+
+    wrapper.vm.currentPage = 2
+    await cards[0].trigger('click')
+    expect(wrapper.vm.filters.status).toBe('all')
+    expect(wrapper.vm.currentPage).toBe(1)
+    expect(cards[2].classes()).not.toContain('is-active')
+  })
+
   it('sortByColumn toggles direction and resets page', async () => {
     const wrapper = await mountView([makeConn()])
     wrapper.vm.currentPage = 2

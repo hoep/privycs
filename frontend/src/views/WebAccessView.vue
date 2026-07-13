@@ -17,40 +17,41 @@
         </div>
       </div>
 
-      <!-- KPI cards -->
+      <!-- KPI cards. Each card owns one statusFilter value; clicking filters the
+           table below, clicking the active card clears back to all. -->
       <div class="dx-kpis">
-        <div class="dx-kpi">
+        <button type="button" class="dx-kpi is-clickable" v-bind="statCard('')">
           <div class="top">
             <span class="l">Total Resources</span>
             <span class="mk"><ComputerDesktopIcon /></span>
           </div>
           <div class="v tabular-nums">{{ stats.total }}</div>
           <div class="d">All configured resources</div>
-        </div>
-        <div class="dx-kpi">
+        </button>
+        <button type="button" class="dx-kpi is-clickable" v-bind="statCard('active')">
           <div class="top">
             <span class="l">Active</span>
             <span class="mk"><CheckCircleIcon /></span>
           </div>
           <div class="v tabular-nums">{{ stats.active }}</div>
           <div class="d">Currently enabled</div>
-        </div>
-        <div class="dx-kpi">
+        </button>
+        <button type="button" class="dx-kpi is-clickable" v-bind="statCard('healthy')">
           <div class="top">
             <span class="l">Healthy</span>
             <span class="mk"><HeartIcon /></span>
           </div>
           <div class="v tabular-nums">{{ stats.healthy }}</div>
           <div class="d">Passing health checks</div>
-        </div>
-        <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)">
+        </button>
+        <button type="button" class="dx-kpi is-clickable" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)" v-bind="statCard('unhealthy')">
           <div class="top">
             <span class="l">Unhealthy</span>
             <span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)"><ExclamationTriangleIcon /></span>
           </div>
           <div class="v tabular-nums">{{ stats.unhealthy }}</div>
           <div class="d">Failing health checks</div>
-        </div>
+        </button>
       </div>
 
       <!-- Toolbar -->
@@ -286,6 +287,7 @@ import {
 import type { WebAccessResource, WebAccessDomain, WebAccessStats } from '@/services/webAccessApi'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 import WebAccessResourceDialog from '@/components/web-access/WebAccessResourceDialog.vue'
+import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 
 // State
 const resources = ref<WebAccessResource[]>([])
@@ -308,6 +310,10 @@ const statusOptions = [
   { value: 'unhealthy', label: 'Unhealthy' },
 ]
 const statusLabel = computed(() => statusOptions.find(o => o.value === statusFilter.value)?.label || 'All Status')
+
+// KPI cards drive the same statusFilter as the toolbar dropdown; a filtered
+// list can be shorter than the current page, so rewind pagination.
+const { statCard } = useStatCardFilter(statusFilter, { onChange: () => { currentPage.value = 1 } })
 
 // Dialogs
 const showResourceDialog = ref(false)

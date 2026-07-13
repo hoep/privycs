@@ -88,10 +88,13 @@
 
       <!-- ==================== CLIENTS TAB ==================== -->
       <div v-show="activeTab === 'clients'">
-        <!-- Stats Cards -->
+        <!-- Stats Cards. The first three own one filters.status value each;
+             clicking filters the list below, clicking the active card clears
+             back to all. Active Interfaces counts interfaces, not clients, so
+             it has no status value to filter to and stays static. -->
         <div class="if-kpis">
           <!-- Total Clients -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="statCard('all')">
             <div class="top">
               <span class="l">Total Clients</span>
               <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -101,10 +104,10 @@
             <div class="v">{{ clientStats.total }}</div>
             <div class="d">All configured clients</div>
             <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-          </div>
+          </button>
 
           <!-- Connected -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="statCard('connected')">
             <div class="top">
               <span class="l">Connected Clients</span>
               <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -114,10 +117,10 @@
             <div class="v">{{ clientStats.connected }}</div>
             <div class="d">Active connections</div>
             <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-          </div>
+          </button>
 
           <!-- Disconnected -->
-          <div class="if-kpi">
+          <button type="button" class="if-kpi is-clickable" v-bind="statCard('disconnected')">
             <div class="top">
               <span class="l">Disconnected Clients</span>
               <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -127,7 +130,7 @@
             <div class="v">{{ clientStats.disconnected }}</div>
             <div class="d">Offline clients</div>
             <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-          </div>
+          </button>
 
           <!-- Active Interfaces -->
           <div class="if-kpi">
@@ -891,7 +894,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, toRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import {
@@ -936,6 +939,7 @@ import AddSimpleIPSecConnectionModal from '@/components/ipsec/AddSimpleIPSecConn
 import AddExtendedIPSecConnectionModal from '@/components/ipsec/AddExtendedIPSecConnectionModal.vue'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 
 const toast = useToast()
 const { batchLookupIPs, geolocationAvailable } = useGeolocation()
@@ -1066,6 +1070,13 @@ const filters = ref({
   search: '',
   interface: 'all',
   status: 'all'
+})
+
+// KPI cards drive the same status filter as the toolbar dropdown; a filtered
+// list can be shorter than the current page, so rewind pagination.
+const { statCard } = useStatCardFilter(toRef(filters.value, 'status'), {
+  allValue: 'all',
+  onChange: () => { currentPage.value = 1 }
 })
 
 // Split connections into client vs exit point

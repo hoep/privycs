@@ -203,6 +203,55 @@ describe('UnifiedInterfacesView', () => {
     expect(wrapper.vm.roleLabel).toBe('Overlay Clients')
   })
 
+  it('KPI cards drive the status/protocol filters and refetch server-side', async () => {
+    const wrapper = await mountView([])
+    // Total / Active own filters.status; WireGuard / OpenVPN / IPSec own filters.protocol.
+    const cards = wrapper.findAll('.if-kpi.is-clickable')
+    expect(cards).toHaveLength(5)
+
+    listInterfaces.mockClear()
+    await cards[1].trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.filters.status).toBe('active')
+    // This view filters server-side: the deep watcher refetches with the new param.
+    expect(listInterfaces).toHaveBeenCalledWith(expect.objectContaining({ status: 'active' }))
+    expect(cards[1].attributes('aria-pressed')).toBe('true')
+    expect(cards[1].classes()).toContain('is-active')
+
+    await cards[2].trigger('click')
+    await flushPromises()
+    // Status and protocol are separate refs, so a protocol card does not clear the status.
+    expect(wrapper.vm.filters.protocol).toBe('wireguard')
+    expect(wrapper.vm.filters.status).toBe('active')
+    expect(listInterfaces).toHaveBeenCalledWith(
+      expect.objectContaining({ protocol: 'wireguard', status: 'active' })
+    )
+  })
+
+  it('a protocol card toggles back off and the Total card clears the status', async () => {
+    const wrapper = await mountView([])
+    const cards = wrapper.findAll('.if-kpi.is-clickable')
+
+    await cards[3].trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.filters.protocol).toBe('openvpn')
+
+    // Re-clicking the active card clears back to the '' sentinel.
+    await cards[3].trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.filters.protocol).toBe('')
+    expect(cards[3].attributes('aria-pressed')).toBe('false')
+
+    await cards[1].trigger('click')
+    await flushPromises()
+    wrapper.vm.currentPage = 2
+    await cards[0].trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.filters.status).toBe('')
+    expect(wrapper.vm.currentPage).toBe(1)
+    expect(cards[0].attributes('aria-pressed')).toBe('true')
+  })
+
   it('fetchStats maps the stats endpoint into stats', async () => {
     const wrapper = await mountView([])
     getInterfaceStats.mockResolvedValue({

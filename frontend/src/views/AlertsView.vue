@@ -64,33 +64,34 @@
       </div>
 
       <template v-else>
-        <!-- Severity KPIs -->
+        <!-- Severity KPIs. Each card owns one severity; clicking narrows the feed
+             to it, clicking the active card (or Total) restores all severities. -->
         <div class="dx-kpis kpis-5">
-          <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)">
+          <button type="button" class="dx-kpi is-clickable" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)" v-bind="statCard('critical')">
             <div class="top"><span class="l">Critical</span><span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)"><ExclamationTriangleIcon /></span></div>
             <div class="v tabular-nums" style="color:var(--danger-fg)">{{ criticalAlerts }}</div>
             <div class="d">Highest severity threats</div>
-          </div>
-          <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--warn-fg),transparent)">
+          </button>
+          <button type="button" class="dx-kpi is-clickable" style="--acc:linear-gradient(90deg,var(--warn-fg),transparent)" v-bind="statCard('high')">
             <div class="top"><span class="l">High</span><span class="mk" style="background:rgba(245,158,11,.12);color:var(--warn-fg)"><ExclamationTriangleIcon /></span></div>
             <div class="v tabular-nums" style="color:var(--warn-fg)">{{ highAlerts }}</div>
             <div class="d">High priority threats</div>
-          </div>
-          <div class="dx-kpi">
+          </button>
+          <button type="button" class="dx-kpi is-clickable" v-bind="statCard('medium')">
             <div class="top"><span class="l">Medium</span><span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><BellIcon /></span></div>
             <div class="v tabular-nums">{{ mediumAlerts }}</div>
             <div class="d">Moderate threats</div>
-          </div>
-          <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--fg-3),transparent)">
+          </button>
+          <button type="button" class="dx-kpi is-clickable" style="--acc:linear-gradient(90deg,var(--fg-3),transparent)" v-bind="statCard('low')">
             <div class="top"><span class="l">Low</span><span class="mk" style="background:rgba(120,130,140,.14);color:var(--fg-3)"><BellIcon /></span></div>
             <div class="v tabular-nums">{{ lowAlerts }}</div>
             <div class="d">Low priority events</div>
-          </div>
-          <div class="dx-kpi">
+          </button>
+          <button type="button" class="dx-kpi is-clickable" v-bind="statCard('all')">
             <div class="top"><span class="l">Total</span><span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><ShieldCheckIcon /></span></div>
             <div class="v tabular-nums">{{ totalAlerts }}</div>
             <div class="d">All alerts in time range</div>
-          </div>
+          </button>
         </div>
 
         <!-- Event feed -->
@@ -187,6 +188,7 @@ import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
 import { useWebSocket } from '@/composables/useWebSocket'
 import { formatIP } from '@/utils/ipFormat.js'
+import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import ThreatCategoryBadge from '@/components/security/ThreatCategoryBadge.vue'
@@ -206,11 +208,29 @@ const selectedTimeRange = usePersistedRef('privycs:alerts-time-range', '1h')
 const selectedAgentId = ref('')
 
 // Severity filter - default: all severities visible (medium/low now flow in)
-const selectedSeverities = usePersistedRef('privycs:alerts-severities-v2', ['critical', 'high', 'medium', 'low'])
+const ALL_SEVERITIES = ['critical', 'high', 'medium', 'low']
+const selectedSeverities = usePersistedRef('privycs:alerts-severities-v2', [...ALL_SEVERITIES])
 
 // Pagination state
 const currentPage = ref(1)
 const itemsPerPage = ref(50)
+
+// The severity filter is a multi-select array (the legend toggles individual
+// severities), while a KPI card owns exactly one severity. This adapter reads
+// the array as a single value -- a lone selected severity, otherwise the 'all'
+// sentinel -- and writes back a one-element or a full selection, so the cards
+// and the legend keep driving the same selectedSeverities ref.
+const severityFocus = computed({
+  get: () => selectedSeverities.value.length === 1 ? selectedSeverities.value[0] : 'all',
+  set: (value) => {
+    selectedSeverities.value = value === 'all' ? [...ALL_SEVERITIES] : [value]
+  }
+})
+
+const { statCard } = useStatCardFilter(severityFocus, {
+  allValue: 'all',
+  onChange: () => { currentPage.value = 1 }
+})
 
 const {
   geolocationAvailable,

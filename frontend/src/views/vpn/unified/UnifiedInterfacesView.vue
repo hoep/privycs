@@ -25,10 +25,12 @@
     </div>
 
     <div class="pb-8">
-      <!-- KPI STRIP -->
+      <!-- KPI STRIP. Total/Active own a filters.status value, the three protocol
+           cards own a filters.protocol value; clicking the active card clears
+           that filter back to all. -->
       <div class="if-kpis">
         <!-- Total Interfaces -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="statusCard('')">
           <div class="top">
             <span class="l">Total Interfaces</span>
             <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -38,10 +40,10 @@
           <div class="v">{{ filteredStats.total }}</div>
           <div class="d">All VPN interfaces</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-        </div>
+        </button>
 
         <!-- Active -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="statusCard('active')">
           <div class="top">
             <span class="l">Active</span>
             <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -51,10 +53,10 @@
           <div class="v">{{ filteredStats.active }}</div>
           <div class="d">Currently running</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-        </div>
+        </button>
 
         <!-- WireGuard -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="protocolCard('wireguard')">
           <div class="top">
             <span class="l">WireGuard</span>
             <div class="mk" style="background:rgba(136,23,26,.14)">
@@ -64,10 +66,10 @@
           <div class="v">{{ filteredStats.wireguard }}</div>
           <div class="d">WireGuard interfaces</div>
           <div class="accent" style="background:linear-gradient(90deg,#88171A,transparent)"></div>
-        </div>
+        </button>
 
         <!-- OpenVPN -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="protocolCard('openvpn')">
           <div class="top">
             <span class="l">OpenVPN</span>
             <div class="mk" style="background:rgba(234,126,32,.14)">
@@ -77,10 +79,10 @@
           <div class="v">{{ filteredStats.openvpn }}</div>
           <div class="d">OpenVPN interfaces</div>
           <div class="accent" style="background:linear-gradient(90deg,#EA7E20,transparent)"></div>
-        </div>
+        </button>
 
         <!-- IPSec -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="protocolCard('ipsec')">
           <div class="top">
             <span class="l">IPSec</span>
             <div class="mk" style="background:rgba(37,99,235,.14)">
@@ -90,7 +92,7 @@
           <div class="v">{{ filteredStats.ipsec }}</div>
           <div class="d">IPSec/IKEv2 interfaces</div>
           <div class="accent" style="background:linear-gradient(90deg,#2563EB,transparent)"></div>
-        </div>
+        </button>
       </div>
 
       <!-- TOOLBAR -->
@@ -992,7 +994,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, toRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { useWebSocket } from '@/composables/useWebSocket.js'
 import { Menu, MenuButton, MenuItems, MenuItem, TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
@@ -1044,6 +1046,7 @@ import TwinChipMenu from '@/components/vpn/unified/TwinChipMenu.vue'
 import TwinClusterConnector from '@/components/vpn/unified/TwinClusterConnector.vue'
 import { useTwinLinks, groupTwinsAdjacent } from '@/composables/useTwinLinks'
 import { useClusterGrouping } from '@/composables/useClusterGrouping'
+import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const router = useRouter()
@@ -1169,6 +1172,11 @@ const filters = ref({
   status: '',
   role: ''
 })
+
+// KPI cards drive the same filters as the toolbar dropdowns. The deep `filters`
+// watcher below already rewinds pagination and refetches, so no onChange here.
+const { statCard: statusCard } = useStatCardFilter(toRef(filters.value, 'status'))
+const { statCard: protocolCard } = useStatCardFilter(toRef(filters.value, 'protocol'))
 
 const pagination = ref({
   page: 1,

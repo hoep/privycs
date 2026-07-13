@@ -18,23 +18,25 @@
         </div>
       </div>
 
-      <!-- KPI cards -->
+      <!-- KPI cards. The first three own one filters.success value each; clicking
+           filters the event table below, clicking the active card clears back to
+           all. Event Types counts distinct categories, not rows, so it is inert. -->
       <div class="dx-kpis" v-if="stats">
-        <div class="dx-kpi">
+        <button type="button" class="dx-kpi is-clickable" v-bind="statCard('')">
           <div class="top"><span class="l">Total Events</span><span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><ClipboardDocumentListIcon /></span></div>
           <div class="v tabular-nums">{{ stats.total || 0 }}</div>
           <div class="d">In selected time range</div>
-        </div>
-        <div class="dx-kpi">
+        </button>
+        <button type="button" class="dx-kpi is-clickable" v-bind="statCard('true')">
           <div class="top"><span class="l">Successful</span><span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><CheckCircleIcon /></span></div>
           <div class="v tabular-nums" style="color:var(--teal)">{{ stats.success_count || 0 }}</div>
           <div class="d">Authenticated actions</div>
-        </div>
-        <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)">
+        </button>
+        <button type="button" class="dx-kpi is-clickable" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)" v-bind="statCard('false')">
           <div class="top"><span class="l">Failed</span><span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)"><ExclamationTriangleIcon /></span></div>
           <div class="v tabular-nums" style="color:var(--danger-fg)">{{ stats.failure_count || 0 }}</div>
           <div class="d">Failed authentications</div>
-        </div>
+        </button>
         <div class="dx-kpi">
           <div class="top"><span class="l">Event Types</span><span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><TagIcon /></span></div>
           <div class="v tabular-nums">{{ Object.keys(stats.by_event_type || {}).length }}</div>
@@ -219,10 +221,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, toRef, watch } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems, TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import { ClipboardDocumentListIcon, ArrowPathIcon, ArrowDownTrayIcon, MagnifyingGlassIcon, ChevronDownIcon, ChevronUpIcon, ChevronUpDownIcon, ChevronLeftIcon, ChevronRightIcon, CheckCircleIcon, ExclamationTriangleIcon, TagIcon, DocumentMagnifyingGlassIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 
 const loading = ref(true)
 const events = ref([])
@@ -264,6 +267,13 @@ const filters = reactive({
   sort_order: 'DESC',
   limit: 20,
   offset: 0,
+})
+
+// KPI cards drive the same filters.success as the toolbar status dropdown. The
+// table is server-paginated, so a filter change has to rewind the offset and
+// refetch -- there is no watcher doing it.
+const { statCard } = useStatCardFilter(toRef(filters, 'success'), {
+  onChange: () => { filters.offset = 0; loadData() },
 })
 
 watch(() => filters.range, (v) => {

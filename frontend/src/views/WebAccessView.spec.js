@@ -149,6 +149,46 @@ describe('WebAccessView', () => {
     expect(wrapper.vm.resources.find((r) => r.id === 1).health_status).toBe('unhealthy')
   })
 
+  it('KPI cards filter the table and toggle back off when re-clicked', async () => {
+    const wrapper = await mountView()
+    const cards = wrapper.findAll('.dx-kpi.is-clickable')
+    expect(cards).toHaveLength(4)
+
+    // Card 2 owns statusFilter 'active'.
+    await cards[1].trigger('click')
+    expect(wrapper.vm.statusFilter).toBe('active')
+    expect(wrapper.vm.filteredResources.every((r) => r.is_active)).toBe(true)
+    expect(cards[1].attributes('aria-pressed')).toBe('true')
+    expect(cards[1].classes()).toContain('is-active')
+
+    // Re-clicking the active card clears the filter.
+    await cards[1].trigger('click')
+    expect(wrapper.vm.statusFilter).toBe('')
+    expect(wrapper.vm.filteredResources).toHaveLength(3)
+    expect(cards[1].attributes('aria-pressed')).toBe('false')
+  })
+
+  it('KPI cards switch between each other and rewind pagination', async () => {
+    const wrapper = await mountView()
+    const cards = wrapper.findAll('.dx-kpi.is-clickable')
+
+    wrapper.vm.currentPage = 2
+    await cards[3].trigger('click')
+    expect(wrapper.vm.statusFilter).toBe('unhealthy')
+    expect(wrapper.vm.currentPage).toBe(1)
+
+    // Switching to another card replaces the filter rather than clearing it.
+    await cards[2].trigger('click')
+    expect(wrapper.vm.statusFilter).toBe('healthy')
+    expect(cards[3].classes()).not.toContain('is-active')
+
+    // The total card is the all-sentinel: it resets back to every row.
+    await cards[0].trigger('click')
+    expect(wrapper.vm.statusFilter).toBe('')
+    expect(wrapper.vm.filteredResources).toHaveLength(3)
+    expect(cards[0].attributes('aria-pressed')).toBe('true')
+  })
+
   it('healthDot maps status strings and formatDate produces a readable date', async () => {
     const wrapper = await mountView()
     expect(wrapper.vm.healthDot('healthy')).toBe('ok')

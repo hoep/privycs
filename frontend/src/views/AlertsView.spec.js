@@ -7,6 +7,7 @@
  *   - effSeverity() collapses banned/blocked rows to 'low'
  *   - severity KPI computeds (critical/high/medium/low/total) react to data
  *   - filteredAlerts honours the agent + severity filters; pagination computeds
+ *   - the severity KPI cards drive selectedSeverities (click-to-filter)
  *   - evSev() maps severity -> short token; alertSid() reads the suricata sid
  *   - formatAlertTitle()/formatAlertReason() parse the Suricata scenario string
  *   - getTimeRangeMs() returns the windowed millisecond budget
@@ -113,6 +114,46 @@ describe('AlertsView.vue', () => {
     wrapper.vm.selectedAgentId = 'nonexistent'
     await flushPromises()
     expect(wrapper.vm.filteredAlerts).toHaveLength(0)
+  })
+
+  it('severity KPI cards filter the feed and toggle back off when re-clicked', async () => {
+    const wrapper = await mountView()
+    const cards = wrapper.findAll('.dx-kpi.is-clickable')
+    expect(cards).toHaveLength(5)
+
+    // Card 1 owns 'critical'.
+    await cards[0].trigger('click')
+    expect(wrapper.vm.selectedSeverities).toEqual(['critical'])
+    expect(wrapper.vm.filteredAlerts).toHaveLength(1)
+    expect(cards[0].attributes('aria-pressed')).toBe('true')
+    expect(cards[0].classes()).toContain('is-active')
+
+    // Re-clicking the active card restores every severity.
+    await cards[0].trigger('click')
+    expect(wrapper.vm.selectedSeverities).toEqual(['critical', 'high', 'medium', 'low'])
+    expect(wrapper.vm.filteredAlerts).toHaveLength(2)
+    expect(cards[0].attributes('aria-pressed')).toBe('false')
+  })
+
+  it('severity KPI cards switch between each other and rewind pagination', async () => {
+    const wrapper = await mountView()
+    const cards = wrapper.findAll('.dx-kpi.is-clickable')
+
+    wrapper.vm.currentPage = 2
+    await cards[1].trigger('click')
+    expect(wrapper.vm.selectedSeverities).toEqual(['high'])
+    expect(wrapper.vm.currentPage).toBe(1)
+
+    // Switching to another card replaces the selection rather than clearing it.
+    await cards[2].trigger('click')
+    expect(wrapper.vm.selectedSeverities).toEqual(['medium'])
+    expect(cards[1].classes()).not.toContain('is-active')
+
+    // The Total card is the all-sentinel: it resets back to every severity.
+    await cards[4].trigger('click')
+    expect(wrapper.vm.selectedSeverities).toEqual(['critical', 'high', 'medium', 'low'])
+    expect(wrapper.vm.filteredAlerts).toHaveLength(2)
+    expect(cards[4].attributes('aria-pressed')).toBe('true')
   })
 
   it('pagination computeds derive total pages and the current slice', async () => {

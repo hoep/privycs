@@ -94,7 +94,7 @@
       <!-- KPI STRIP -->
       <div class="if-kpis" style="grid-template-columns:repeat(6,1fr)">
         <!-- Total Exits -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="statCard(null)">
           <div class="top">
             <span class="l">Total Exits</span>
             <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -104,9 +104,10 @@
           <div class="v">{{ sortedExits.length }}</div>
           <div class="d">All exit points</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-        </div>
+        </button>
 
         <!-- Healthy -->
+        <!-- Not clickable: the ring shows a percentage of the whole, not a value any single filter selects. -->
         <div class="if-kpi">
           <div class="top">
             <span class="l">Healthy</span>
@@ -132,6 +133,7 @@
         </div>
 
         <!-- Countries -->
+        <!-- Not clickable: a cardinality of distinct countries, not a value any single filter selects. -->
         <div class="if-kpi">
           <div class="top">
             <span class="l">Countries</span>
@@ -145,7 +147,7 @@
         </div>
 
         <!-- WireGuard Exits -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="statCard('wireguard')">
           <div class="top">
             <span class="l">WireGuard</span>
             <div class="mk" style="background:rgba(136,23,26,.14)">
@@ -155,10 +157,10 @@
           <div class="v">{{ wireguardCount }}</div>
           <div class="d">WireGuard exits</div>
           <div class="accent" style="background:linear-gradient(90deg,#88171A,transparent)"></div>
-        </div>
+        </button>
 
         <!-- OpenVPN Exits -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="statCard('openvpn')">
           <div class="top">
             <span class="l">OpenVPN</span>
             <div class="mk" style="background:rgba(234,126,32,.14)">
@@ -168,10 +170,10 @@
           <div class="v">{{ openvpnCount }}</div>
           <div class="d">OpenVPN exits</div>
           <div class="accent" style="background:linear-gradient(90deg,#EA7E20,transparent)"></div>
-        </div>
+        </button>
 
         <!-- IPSec Exits -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="statCard('ipsec')">
           <div class="top">
             <span class="l">IPSec</span>
             <div class="mk" style="background:rgba(37,99,235,.14)">
@@ -181,7 +183,7 @@
           <div class="v">{{ ipsecCount }}</div>
           <div class="d">IPSec/IKEv2 exits</div>
           <div class="accent" style="background:linear-gradient(90deg,#2563EB,transparent)"></div>
-        </div>
+        </button>
       </div>
 
       <!-- TOOLBAR -->
@@ -1149,7 +1151,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { ref, reactive, toRef, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
@@ -1208,6 +1210,7 @@ import { deleteIPSecOverlayExit } from '@/services/ipsecApi'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
+import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 
 // Router and Toast
 const router = useRouter()
@@ -1357,6 +1360,11 @@ const filters = reactive({
   health_status: null,
   search: ''
 })
+
+// The protocol KPI cards drive the same filters.protocol as the toolbar dropdown.
+// No onChange: the filters.protocol watcher below already rewinds the page and
+// refetches.
+const { statCard } = useStatCardFilter(toRef(filters, 'protocol'), { allValue: null })
 
 // Computed - use atomic stats from backend to prevent flapping
 // Stat cards derive from the fully-filtered display list (sortedExits) so they

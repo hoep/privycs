@@ -326,28 +326,30 @@
             </div>
           </div>
 
-          <!-- Severity KPIs -->
+          <!-- Severity KPIs. Each card owns one severity of selectedSeverities;
+               clicking filters the alert feed below, clicking the active card
+               clears back to all severities. -->
           <div class="dx-kpis">
-            <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)">
+            <button type="button" class="dx-kpi is-clickable" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)" v-bind="statCard('critical')">
               <div class="top"><span class="l">Critical</span><span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)"><ExclamationTriangleIcon /></span></div>
               <div class="v tabular-nums" style="color:var(--danger-fg)">{{ computedSuricataStats.alerts_critical }}</div>
               <div class="d">Highest severity threats</div>
-            </div>
-            <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--warn-fg),transparent)">
+            </button>
+            <button type="button" class="dx-kpi is-clickable" style="--acc:linear-gradient(90deg,var(--warn-fg),transparent)" v-bind="statCard('high')">
               <div class="top"><span class="l">High</span><span class="mk" style="background:rgba(245,158,11,.12);color:var(--warn-fg)"><ExclamationTriangleIcon /></span></div>
               <div class="v tabular-nums" style="color:var(--warn-fg)">{{ computedSuricataStats.alerts_high }}</div>
               <div class="d">High priority threats</div>
-            </div>
-            <div class="dx-kpi">
+            </button>
+            <button type="button" class="dx-kpi is-clickable" v-bind="statCard('medium')">
               <div class="top"><span class="l">Medium</span><span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><BellIcon /></span></div>
               <div class="v tabular-nums">{{ computedSuricataStats.alerts_medium }}</div>
               <div class="d">Moderate threats</div>
-            </div>
-            <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--fg-3),transparent)">
+            </button>
+            <button type="button" class="dx-kpi is-clickable" style="--acc:linear-gradient(90deg,var(--fg-3),transparent)" v-bind="statCard('low')">
               <div class="top"><span class="l">Low</span><span class="mk" style="background:rgba(120,130,140,.14);color:var(--fg-3)"><BellIcon /></span></div>
               <div class="v tabular-nums">{{ computedSuricataStats.alerts_low }}</div>
               <div class="d">Low priority events</div>
-            </div>
+            </button>
           </div>
 
           <!-- Recent Alerts -->
@@ -1026,6 +1028,7 @@ import ThreatIntelSummary from '@/components/security/ThreatIntelSummary.vue'
 import ThreatIntelPopover from '@/components/security/ThreatIntelPopover.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import { useToast } from '@/composables/useToast'
+import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 import { useThreatIntel } from '@/composables/useThreatIntel'
 import { useGeolocation } from '@/composables/useGeolocation'
 import { useAlertLoader } from '@/composables/useAlertLoader'
@@ -1192,7 +1195,25 @@ const suricataAlerts = ref([])
 const selectedSuricataAlert = ref(null)
 
 // Severity filter for Intrusion tab - default: only critical and high
-const selectedSeverities = ref(['critical', 'high'])
+const DEFAULT_SEVERITIES = ['critical', 'high']
+const selectedSeverities = ref([...DEFAULT_SEVERITIES])
+
+// The severity KPIs drive the same selectedSeverities as the legend chips, but a
+// card owns its severity exclusively while a chip toggles one in or out. The
+// composable works on a single-valued ref, so this lens maps the array onto the
+// one severity a card can be active for ('' = no single severity owns the
+// selection). Toggling a card off restores DEFAULT_SEVERITIES rather than every
+// severity: the feed must never end up showing MORE than the view loaded with,
+// and the default is otherwise unreachable from the cards. The chips stay the way
+// to widen the selection to medium/low.
+const severityCardFilter = computed({
+  get: () => (selectedSeverities.value.length === 1 ? selectedSeverities.value[0] : ''),
+  set: (severity: string) => {
+    selectedSeverities.value = severity ? [severity] : [...DEFAULT_SEVERITIES]
+  }
+})
+
+const { statCard } = useStatCardFilter(severityCardFilter, { onChange: () => { currentPage.value = 1 } })
 
 // Top Categories data
 const selectedCategorySource = ref('consolidated')

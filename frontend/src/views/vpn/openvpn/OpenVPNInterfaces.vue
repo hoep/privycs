@@ -37,7 +37,7 @@
       <!-- KPI STRIP -->
       <div class="if-kpis">
         <!-- Total Interfaces -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="statCard('all')">
           <div class="top">
             <span class="l">Total Interfaces</span>
             <div class="mk" style="background:rgba(234,126,32,.14)">
@@ -47,10 +47,10 @@
           <div class="v">{{ kpiTotal }}</div>
           <div class="d">All configured interfaces</div>
           <div class="accent" style="background:linear-gradient(90deg,#EA7E20,transparent)"></div>
-        </div>
+        </button>
 
         <!-- Active -->
-        <div class="if-kpi">
+        <button type="button" class="if-kpi is-clickable" v-bind="statCard('active')">
           <div class="top">
             <span class="l">Active</span>
             <div class="mk" style="background:rgba(0,205,171,.1)">
@@ -60,7 +60,7 @@
           <div class="v">{{ kpiActive }}</div>
           <div class="d">Running interfaces</div>
           <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
-        </div>
+        </button>
 
         <!-- Total Clients -->
         <div class="if-kpi">
@@ -1171,7 +1171,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch, toRef } from 'vue'
 import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, ChevronLeftIcon, ChevronRightIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, ServerIcon, CheckCircleIcon, CheckIcon, ExclamationTriangleIcon, MapIcon, ShareIcon, CalculatorIcon, EyeIcon, SignalIcon } from '@heroicons/vue/24/outline'
 import { useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem, Disclosure, DisclosureButton, DisclosurePanel, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
@@ -1190,6 +1190,7 @@ import TwinClusterConnector from '@/components/vpn/unified/TwinClusterConnector.
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import { useTwinLinks, groupTwinsAdjacent } from '@/composables/useTwinLinks'
 import { useClusterGrouping } from '@/composables/useClusterGrouping'
+import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
 import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
@@ -1315,6 +1316,10 @@ const filters = ref({
   status: 'all',
   protocol: 'all'
 })
+
+// KPI cards drive the same filters.status as the toolbar dropdown. No onChange
+// needed: the deep watcher on `filters` below already rewinds currentPage.
+const { statCard } = useStatCardFilter(toRef(filters.value, 'status'), { allValue: 'all' })
 
 // Delete blocked modal state (when interface has clients)
 const deleteBlockedModalOpen = ref(false)

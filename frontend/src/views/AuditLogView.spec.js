@@ -132,6 +132,43 @@ describe('AuditLogView', () => {
     expect(wrapper.vm.formatTime(new Date(now - 2 * 3600 * 1000).toISOString())).toBe('2h ago')
   })
 
+  it('KPI cards filter by success and toggle back off', async () => {
+    const wrapper = await mountView()
+    const cards = wrapper.findAll('.dx-kpi.is-clickable')
+    // Event Types counts distinct categories, not rows, so it stays inert.
+    expect(cards).toHaveLength(3)
+
+    await cards[1].trigger('click')
+    expect(wrapper.vm.filters.success).toBe('true')
+    expect(cards[1].attributes('aria-pressed')).toBe('true')
+    expect(cards[1].classes()).toContain('is-active')
+
+    await cards[1].trigger('click')
+    expect(wrapper.vm.filters.success).toBe('')
+    expect(cards[1].attributes('aria-pressed')).toBe('false')
+  })
+
+  it('KPI cards rewind the offset and refetch server-side', async () => {
+    const wrapper = await mountView()
+    const cards = wrapper.findAll('.dx-kpi.is-clickable')
+
+    wrapper.vm.filters.offset = 20
+    apiRequest.mockClear()
+    await cards[2].trigger('click')
+    await flushPromises()
+
+    expect(wrapper.vm.filters.success).toBe('false')
+    expect(wrapper.vm.filters.offset).toBe(0)
+    const logUrl = apiRequest.mock.calls.map((c) => c[0]).find((u) => u.startsWith('/api/v1/audit/log?'))
+    expect(logUrl).toContain('success=false')
+    expect(logUrl).toContain('offset=0')
+
+    // The total card is the all-sentinel: it clears the status filter again.
+    await cards[0].trigger('click')
+    expect(wrapper.vm.filters.success).toBe('')
+    expect(cards[0].attributes('aria-pressed')).toBe('true')
+  })
+
   it('persists the selected time range to localStorage', async () => {
     const wrapper = await mountView()
     wrapper.vm.filters.range = '30d'
