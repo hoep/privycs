@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"net/http"
 
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -52,15 +54,34 @@ const (
 	rowAlreadyEncrypted rowOutcome = iota
 	rowEncrypted
 	rowSkippedConcurrent
+	rowSkippedForeignEnvelope
 )
 
 type columnBackfillResult struct {
-	Table             string `json:"table"`
-	Column            string `json:"column"`
-	Scanned           int    `json:"scanned"`
-	AlreadyEncrypted  int    `json:"already_encrypted"`
-	Encrypted         int    `json:"encrypted"`
-	SkippedConcurrent int    `json:"skipped_concurrent"`
+	Table                  string `json:"table"`
+	Column                 string `json:"column"`
+	Scanned                int    `json:"scanned"`
+	AlreadyEncrypted       int    `json:"already_encrypted"`
+	Encrypted              int    `json:"encrypted"`
+	SkippedConcurrent      int    `json:"skipped_concurrent"`
+	SkippedForeignEnvelope int    `json:"skipped_foreign_envelope"`
+}
+
+// looksLikeGCMEnvelope reports whether val has the exact shape of an
+// AES-256-GCM envelope as produced by AgentKeyManager.EncryptKey /
+// EncryptWithAgentKey: base64 of a 12-byte nonce + ciphertext + 16-byte tag.
+// PEM key material can never be valid StdEncoding base64, so genuine
+// plaintext keys are never mistaken for an envelope.
+func looksLikeGCMEnvelope(val string) bool {
+	if services.LooksLikePEM(val) {
+		return false
+	}
+	raw, err := base64.StdEncoding.DecodeString(val)
+	if err != nil {
+		return false
+	}
+	const gcmNonceSize, gcmTagSize = 12, 16
+	return len(raw) > gcmNonceSize+gcmTagSize
 }
 
 type backfillReport struct {
@@ -78,6 +99,29 @@ func (g *Gateway) backfillRow(ctx context.Context, c encryptedColumnSpec, id, va
 	// Already a master-key envelope -> idempotent skip.
 	if _, err := km.decryptKey(val); err == nil {
 		return rowAlreadyEncrypted, nil
+	}
+
+	// Not master-openable, yet shaped exactly like an AES-GCM envelope: it is
+	// an AGENT-KEY envelope, NOT plaintext. Three of the columns above hold one
+	// legitimately — the cross-agent clone paths deliberately re-seal
+	//   openvpn_certificate_authorities.ca_key_encrypted (peer_clone_move_openvpn_pki.go:60)
+	//   openvpn_interfaces.server_key_encrypted          (interface_migration_openvpn.go:563)
+	//   openvpn_clients.private_key_encrypted            (interface_migration_openvpn.go:617)
+	// with the TARGET AGENT's key, and their readers all go through the tolerant
+	// decryptKeyMaterial (key_material.go), which opens either envelope. Live
+	// today: 30 such rows across the three twin agents.
+	//
+	// Encrypting one AGAIN would store master(agent(PEM)). decryptKeyMaterial
+	// tries the MASTER key FIRST, so it would then hand the caller the inner
+	// agent envelope as base64 instead of the PEM — the CA / server / client key
+	// becomes unusable and the twin OpenVPN interfaces stop working.
+	//
+	// The self-verification below cannot catch this: it decrypts master-first
+	// too, so back == val and the round-trip "succeeds" on a corrupt value.
+	// Skipping is always safe — a value we cannot PROVE is plaintext is left
+	// exactly as it is.
+	if looksLikeGCMEnvelope(val) {
+		return rowSkippedForeignEnvelope, nil
 	}
 
 	// Plaintext (including PEM): encrypt, then self-verify the round-trip.
@@ -153,7 +197,13 @@ func (g *Gateway) runEncryptionBackfill(ctx context.Context, dryRun bool) (*back
 				res.Encrypted++
 			case rowSkippedConcurrent:
 				res.SkippedConcurrent++
+			case rowSkippedForeignEnvelope:
+				res.SkippedForeignEnvelope++
 			}
+		}
+		if res.SkippedForeignEnvelope > 0 {
+			logger.Info("[EncryptionBackfill] %s.%s: left %d agent-key envelope(s) untouched (cross-agent clone material; re-encrypting them would destroy the key)",
+				c.table, c.valCol, res.SkippedForeignEnvelope)
 		}
 		report.Results = append(report.Results, res)
 	}

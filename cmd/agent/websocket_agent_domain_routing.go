@@ -1969,6 +1969,14 @@ func (w *WebSocketAgent) setupDomainRoutingDNSInterception() {
 		_ = enableCmd.Run()
 	}
 
+	// A running dnsmasq is not a resolving dnsmasq: the base config holds its only
+	// default upstreams (it runs with no-resolv), and nothing else re-writes that
+	// file. Repair it here so a package update or resolvconf reset cannot leave the
+	// agent answering REFUSED for everything outside the privycs server= lists.
+	if err := w.ensureDnsmasqBaseConfig(); err != nil {
+		logger.Error("dnsmasq base config repair failed: %v", err)
+	}
+
 	subnets := w.detectVPNSubnets()
 	if len(subnets) == 0 {
 		logger.Warning("No VPN subnets detected for DNS interception")
@@ -2005,7 +2013,37 @@ func (w *WebSocketAgent) setupDomainRoutingDNSInterception() {
 }
 
 // installDnsmasq automatically installs and configures dnsmasq
-func (w *WebSocketAgent) installDnsmasq() error {
+// dnsmasqBaseConfigPath holds the ONLY default upstreams dnsmasq has: the base
+// config sets no-resolv, so the "server=" lines in this file are the sole source of
+// upstream resolution for every domain outside the privycs server=/domain/... lists.
+const dnsmasqBaseConfigPath = "/etc/dnsmasq.d/00-privycs-base.conf"
+
+// dnsmasqHasDefaultUpstream reports whether the config text carries at least one
+// DEFAULT upstream -- a "server=<ip>" line, as opposed to a domain-scoped
+// "server=/example.com/<ip>" line.
+//
+// This single property is what makes dnsmasq able to resolve the internet at all.
+// Without it, dnsmasq falls back to the resolv-file it was started with (Debian
+// passes -r /run/dnsmasq/resolv.conf). When resolvconf does not generate that file,
+// dnsmasq ends up with NO upstream whatsoever and answers REFUSED for every domain
+// not explicitly listed -- while still reporting "active" and listening on :53, so
+// no health check notices. Seen live on agent-privycs-edge2, 2026-07-13.
+func dnsmasqHasDefaultUpstream(config string) bool {
+	for _, line := range strings.Split(config, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "server=") {
+			continue
+		}
+		if value := strings.TrimPrefix(line, "server="); value != "" && !strings.HasPrefix(value, "/") {
+			return true
+		}
+	}
+	return false
+}
+
+// resolveDnsmasqUpstreams picks the upstream resolvers for the base config: the
+// discovered internal servers, else whatever /etc/resolv.conf names, else public.
+func (w *WebSocketAgent) resolveDnsmasqUpstreams() []string {
 	upstreamServers := w.discoverInternalDNSServers()
 	if len(upstreamServers) == 0 {
 		readCmd := execCommand("cat", "/etc/resolv.conf")
@@ -2025,11 +2063,11 @@ func (w *WebSocketAgent) installDnsmasq() error {
 	if len(upstreamServers) == 0 {
 		upstreamServers = []string{"1.1.1.1", "8.8.8.8"}
 	}
+	return upstreamServers
+}
 
-	if err := ensureDnsmasqInstalled(); err != nil {
-		return err
-	}
-
+// buildDnsmasqBaseConfig renders the base config for the given upstreams.
+func buildDnsmasqBaseConfig(upstreamServers []string) string {
 	var config strings.Builder
 	config.WriteString("# Privycs dnsmasq base config - auto-generated\n")
 	config.WriteString("# Local DNS forwarder for VPN clients\n\n")
@@ -2047,8 +2085,45 @@ func (w *WebSocketAgent) installDnsmasq() error {
 	config.WriteString("# (ensureDNSFirewallProtection in websocket_agent_domain_routing.go).\n")
 	config.WriteString("no-resolv\n")
 	config.WriteString("cache-size=1000\n")
+	return config.String()
+}
 
-	if err := writeFileWithSudo("/etc/dnsmasq.d/00-privycs-base.conf", []byte(config.String()), 0644); err != nil {
+// ensureDnsmasqBaseConfig restores the base config when it is missing or has lost
+// its default upstreams, and is a no-op otherwise -- so it is safe to call on every
+// DNS setup pass.
+//
+// It has to be re-asserted because the base config used to be written by
+// installDnsmasq() alone, which only runs when the dnsmasq BINARY is absent. Every
+// other privycs dnsmasq file is rewritten on each sync; this one was not. So once a
+// package update or a resolvconf takeover removed it, nothing ever put it back and
+// the agent served REFUSED for the whole internet until someone noticed by hand.
+func (w *WebSocketAgent) ensureDnsmasqBaseConfig() error {
+	if existing, err := readFileWithSudo(dnsmasqBaseConfigPath); err == nil && dnsmasqHasDefaultUpstream(string(existing)) {
+		return nil
+	}
+
+	upstreamServers := w.resolveDnsmasqUpstreams()
+	if err := writeFileWithSudo(dnsmasqBaseConfigPath, []byte(buildDnsmasqBaseConfig(upstreamServers)), 0644); err != nil {
+		return fmt.Errorf("failed to restore dnsmasq base config: %v", err)
+	}
+	if output, err := execCommand("systemctl", "restart", "dnsmasq").CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to restart dnsmasq after base config repair: %v (%s)",
+			err, strings.TrimSpace(string(output)))
+	}
+
+	logger.Warning("dnsmasq had no default upstream (base config missing or incomplete) - restored with %v; "+
+		"every domain outside the privycs server= lists was being answered REFUSED", upstreamServers)
+	return nil
+}
+
+func (w *WebSocketAgent) installDnsmasq() error {
+	upstreamServers := w.resolveDnsmasqUpstreams()
+
+	if err := ensureDnsmasqInstalled(); err != nil {
+		return err
+	}
+
+	if err := writeFileWithSudo(dnsmasqBaseConfigPath, []byte(buildDnsmasqBaseConfig(upstreamServers)), 0644); err != nil {
 		return fmt.Errorf("failed to write dnsmasq base config: %v", err)
 	}
 

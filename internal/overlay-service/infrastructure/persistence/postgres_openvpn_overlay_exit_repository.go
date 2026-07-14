@@ -381,6 +381,19 @@ func (r *PostgresOpenVPNOverlayExitRepository) SetNamespace(
 }
 
 // ClearNamespace clears namespace configuration
+//
+// veth_subnet is a CIDR column, not text. Assigning the empty string to it made
+// Postgres coerce that empty string to cidr during parse analysis, so the
+// statement raised
+//
+//	ERROR:  invalid input syntax for type cidr: ""
+//
+// on EVERY call -- at parse time, before any row was touched. The two callers
+// (websocket_openvpn_overlay_handlers.go, on an exit going inactive) only log the
+// error and continue, so the failure was silent: a deactivated OpenVPN overlay exit
+// kept its stale namespace/veth state forever. The empty-string "cleared" value has
+// no cidr spelling; NULL is the one the column already models (VethSubnet is a
+// *string, so readers scan NULL without complaint).
 func (r *PostgresOpenVPNOverlayExitRepository) ClearNamespace(
 	ctx context.Context,
 	id int,
@@ -388,7 +401,7 @@ func (r *PostgresOpenVPNOverlayExitRepository) ClearNamespace(
 	result, err := r.db.ExecContext(
 		ctx,
 		`UPDATE openvpn_overlay_exits SET
-			network_namespace = '', veth_host = '', veth_namespace = '', veth_subnet = '', tunnel_ip = '', updated_at = $2
+			network_namespace = '', veth_host = '', veth_namespace = '', veth_subnet = NULL, tunnel_ip = '', updated_at = $2
 		WHERE id = $1`,
 		id, time.Now(),
 	)

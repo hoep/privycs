@@ -398,35 +398,55 @@ func TestWGPeer_HandleListTemplatesByInterface_DBError_500(t *testing.T) {
 // overlay_routing_api.go :: HandleListRoutingInterfaces
 // ===========================================================================
 
-func TestWGPeer_HandleListRoutingInterfaces_Empty_200(t *testing.T) {
+// TestWGPeer_HandleListRoutingInterfaces_DroppedTable_500 replaces a test that asserted this
+// endpoint returns 200 with `"total":0`.
+//
+// GET /api/v1/overlay/routing-interfaces calls OverlayProviderRepository.ListAll, whose only
+// backing relation was overlay_providers -- a table dropped by migration 072. It therefore
+// answers HTTP 500 in production and always has:
+//
+//	pq: relation "overlay_providers" does not exist
+//
+// The old test reached 200 only by handing sqlmock a fabricated 21-column empty result set for
+// a table that does not exist. sqlmock matches SQL as TEXT and never contacts PostgreSQL, so
+// it happily served rows for a relation the database has no knowledge of. That assertion
+// documented a defect as a contract: it would have gone on passing forever while the endpoint
+// 500'd for every real caller.
+//
+// 500 is the honest status here. The endpoint is genuinely non-functional, and the repository
+// now says so precisely instead of emitting a statement PostgreSQL rejects. Restoring the
+// FEATURE is an owner decision, not a test fix -- the working provider list already exists at
+// OverlayProviderAPIHandler.HandleListProviders, which reads wireguard_peers and returns 200
+// today; pointing this route at that path would change behaviour and is out of scope here.
+func TestWGPeer_HandleListRoutingInterfaces_DroppedTable_500(t *testing.T) {
 	h, mock := wgpeerNewOverlayHandlerMock(t)
-	// Empty result set -> ListAll returns empty slice -> 200 with total 0.
-	mock.ExpectQuery(`FROM overlay_providers`).
-		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "provider_name", "country_code", "city",
-			"interface_name", "client_private_key", "client_address", "client_dns",
-			"peer_public_key", "peer_endpoint", "peer_preshared_key", "peer_allowed_ips",
-			"peer_persistent_keepalive", "mtu",
-			"config_source", "imported_by",
-			"latency_ms", "last_health_check", "health_status",
-			"created_at", "updated_at",
-		}))
 
+	// No query expectation is registered on purpose: ListAll must NOT reach the database.
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/overlay/routing-interfaces", nil)
 	w := httptest.NewRecorder()
 	h.HandleListRoutingInterfaces(w, req)
 
-	if w.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d (%s)", w.Code, w.Body.String())
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("want 500 (overlay_providers was dropped), got %d (%s)", w.Code, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), `"total":0`) {
-		t.Errorf("expected total 0: %s", w.Body.String())
+	if !strings.Contains(w.Body.String(), "Failed to list routing interfaces") {
+		t.Errorf("expected the list-failure message: %s", w.Body.String())
+	}
+	// The repository must fail without issuing SQL against the dropped table.
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("ListAll must not issue SQL: %v", err)
 	}
 }
 
+// TestWGPeer_HandleListRoutingInterfaces_DBError_500 pins that the handler maps a repository
+// failure onto 500 and does not leak the underlying error text to the caller.
+//
+// The former `mock.ExpectQuery("FROM overlay_providers").WillReturnError(...)` is gone: that
+// expectation could never match, because the repository no longer issues SQL for a table that
+// does not exist. Keeping it would have implied a query path that has not existed since
+// migration 072.
 func TestWGPeer_HandleListRoutingInterfaces_DBError_500(t *testing.T) {
-	h, mock := wgpeerNewOverlayHandlerMock(t)
-	mock.ExpectQuery(`FROM overlay_providers`).WillReturnError(errors.New("boom"))
+	h, _ := wgpeerNewOverlayHandlerMock(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/overlay/routing-interfaces", nil)
 	w := httptest.NewRecorder()
@@ -437,6 +457,10 @@ func TestWGPeer_HandleListRoutingInterfaces_DBError_500(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), "Failed to list routing interfaces") {
 		t.Errorf("expected list-failure message: %s", w.Body.String())
+	}
+	// The precise schema explanation belongs in the log, not the HTTP body.
+	if strings.Contains(w.Body.String(), "overlay_providers") {
+		t.Errorf("internal schema detail must not leak to the client: %s", w.Body.String())
 	}
 }
 

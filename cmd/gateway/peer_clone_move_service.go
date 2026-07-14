@@ -90,6 +90,14 @@ type peerSourceData struct {
 	// the column is benign because the agent only renders AWG fields when
 	// the interface has obfuscation_enabled=true.
 	ObfuscationOverrides sql.NullString
+	// RoutingPolicy / DNSOnly / ExpiresAt are plain per-peer settings the clone
+	// must be born with: they are absolute (never re-homed), and a clone that
+	// starts without them is only repaired on the next twin reconcile.
+	// RoutingPolicy is read through COALESCE(...,''), so "" means SQL NULL —
+	// it must be written back as NULL, not as an empty string.
+	RoutingPolicy string
+	DNSOnly       bool
+	ExpiresAt     sql.NullTime
 }
 
 // targetInterfaceInfo holds information about the target interface
@@ -245,6 +253,7 @@ func (g *Gateway) processOnePeer(
 		src.EncryptionMethod, src.Endpoint, newAllowedIPs, src.PersistentKeepalive,
 		src.PeerType, src.UserID, src.CountryCode, newWgInterfaceIP, src.PeerNetworks, src.ServerNetworks,
 		src.NetworkNamespace, src.OverlayAutostart, src.ObfuscationOverrides,
+		nullIfEmpty(src.RoutingPolicy), src.DNSOnly, src.ExpiresAt,
 	).Scan(&newPeerID)
 	if err != nil {
 		// Peer is deployed on agent but DB insert failed — log critical error
@@ -312,6 +321,7 @@ func (g *Gateway) loadSourcePeer(ctx context.Context, db *sql.DB, peerID int) (*
 		&src.NetworkNamespace, &src.OverlayAutostart,
 		&src.InterfaceID, &src.InterfaceName, &src.AgentID,
 		&src.ObfuscationOverrides,
+		&src.RoutingPolicy, &src.DNSOnly, &src.ExpiresAt,
 	)
 	if err != nil {
 		return nil, err
@@ -462,15 +472,22 @@ func remapPeerIPs(srcAllowedIPs, srcWgInterfaceIP, targetV4Prefix, targetV6Prefi
 func (g *Gateway) copyPeerRelatedData(ctx context.Context, db *sql.DB, srcPeerID, newPeerID, srcInterfaceID, targetInterfaceID int, isCrossAgent bool) {
 	wgRepo := repository.NewWireGuardSQL(db)
 
-	// Copy peer bypass networks
-	if affected, err := wgRepo.CopyPeerBypassNetworksToClone(ctx, newPeerID, srcPeerID); err == nil && affected > 0 {
+	// Copy peer bypass networks. The error must never be discarded: this INSERT
+	// targeted dropped columns for months and failed on every call, and because
+	// the result was swallowed the clones simply came up with no bypass/excluded
+	// networks and looked healthy.
+	affected, err := wgRepo.CopyPeerBypassNetworksToClone(ctx, newPeerID, srcPeerID)
+	switch {
+	case err != nil:
+		logger.Warning("[PeerCloneMove] Failed to copy bypass networks for peer %d → %d: %v", srcPeerID, newPeerID, err)
+	case affected > 0:
 		logger.Info("[PeerCloneMove] Copied %d bypass networks for peer %d → %d", affected, srcPeerID, newPeerID)
 	}
 
 	// Copy routing rules (if source peer has one)
 	var routingPolicy, roundRobinRegion, clientProtocol, exitProtocol, protocolPreference string
 	var roundRobinInterval int
-	err := wgRepo.GetSourcePeerRoutingRuleRow(ctx, srcPeerID).Scan(
+	err = wgRepo.GetSourcePeerRoutingRuleRow(ctx, srcPeerID).Scan(
 		&routingPolicy, &roundRobinRegion, &roundRobinInterval, &clientProtocol, &exitProtocol, &protocolPreference,
 	)
 	if err == nil {

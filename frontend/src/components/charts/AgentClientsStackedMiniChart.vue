@@ -17,7 +17,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { BarChart } from 'echarts/charts'
@@ -43,8 +43,20 @@ const props = defineProps({
   refreshInterval: {
     type: Number,
     default: 15000
+  },
+  // Shared upper bound for the y axis, supplied by the parent so that every agent's
+  // chart is drawn on the SAME scale. Without it each chart auto-scales to its own
+  // data and a site with 3 clients gets bars as tall as a site with 40 -- the charts
+  // sit side by side, so they read as comparable when they are not.
+  // null = fall back to per-chart auto-scaling.
+  yMax: {
+    type: Number,
+    default: null
   }
 })
+
+// The parent needs each chart's tallest stacked bar to work out the shared scale.
+const emit = defineEmits(['peak'])
 
 // Official protocol brand colors (matching logo colors in unified interfaces table)
 const COLORS = {
@@ -74,7 +86,18 @@ const latestPoint = computed(() => {
   return chartData.value[chartData.value.length - 1]
 })
 
-defineExpose({ latestPoint, COLORS })
+// The tallest STACKED total in this chart -- the three protocols are stacked, so the
+// bar's height is their sum, not any single one. The parent takes the largest peak
+// across all agents and hands it back as yMax, which is what puts every site's chart
+// on one comparable scale.
+const peak = computed(() => chartData.value.reduce((highest, p) => {
+  const stacked = (p?.wireguard_clients || 0) + (p?.openvpn_clients || 0) + (p?.ipsec_clients || 0)
+  return stacked > highest ? stacked : highest
+}, 0))
+
+watch(peak, (value) => emit('peak', value), { immediate: true })
+
+defineExpose({ latestPoint, peak, COLORS })
 
 const chartOption = computed(() => {
   // Downsample to ~5-minute spacing (raw history is ~2 min) -- keep the last
@@ -106,9 +129,16 @@ const chartOption = computed(() => {
     yAxis: {
       type: 'value',
       show: false,
-      // Start at a sensible baseline (not 0) so small differences between bars
-      // are visible -- same zoom logic as the top Connected Clients chart.
-      min: (value) => Math.max(0, Math.floor(value.min - (value.max - value.min) * 0.6) - 1)
+      // A stacked COUNT chart must start at zero. The previous baseline
+      //   min: (v) => Math.max(0, Math.floor(v.min - (v.max - v.min) * 0.6) - 1)
+      // cropped the bottom of every bar, so the visible height was no longer
+      // proportional to the client count: a bar of 3 could out-tower a bar of 8, and
+      // within a bar the WireGuard segment (which sits at the bottom of the stack)
+      // was the one being cut, making OpenVPN and IPSec look far larger than they are.
+      // That zoom trick is fine for a line, never for a stacked bar.
+      min: 0,
+      // Shared across every agent's chart -- see the yMax prop.
+      max: props.yMax || null
     },
     tooltip: {
       trigger: 'axis',

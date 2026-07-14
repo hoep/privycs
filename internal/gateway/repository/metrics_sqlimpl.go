@@ -112,13 +112,43 @@ func (r *MetricsSQL) RunGapBackfillFunctionRow(ctx context.Context, funcName str
 // row-handoff. ---
 
 // GetLatestSystemMetricsRows -- GetLatestMetrics.
+//
+// Every column name in the migrated projection was wrong: system_metrics_timeseries
+// is keyed (time, agent_id) and carries none of timestamp/server_id/cpu_usage/...,
+// so the query failed with ERROR: column "timestamp" does not exist on every
+// call and the reader behind GET /api/metrics never returned a single row.
+//
+// The TABLE, however, is the right one and is only renamed away from at great
+// cost: the sole caller (APIHandlers.HandleMetrics) filters by the ?agent_id=
+// query parameter, and system_metrics_timeseries.agent_id is the only column
+// in either metrics table that actually holds agent IDs
+// ("agent-privycs-dev", ...). server_metrics_timeseries.server_id holds a host
+// name ("privycs-dev") and its agent_id is the constant "gateway-agent", so
+// filtering that table by an agent ID would return zero rows for every agent
+// while still succeeding -- a silent empty response instead of a loud failure.
+// Its memory_total_mb would also have fed megabytes into the memory_total key
+// that the frontend reads as bytes.
+//
+// So only the column names change, aliased back to the names GetLatestMetrics
+// scans and emits as JSON keys. system_root_disk_total_gb is numeric (31.33)
+// and the scan target is an int64, hence the explicit ROUND()::bigint -- an
+// unrounded numeric cannot be scanned into an integer and the row would be
+// dropped.
 func (r *MetricsSQL) GetLatestSystemMetricsRows(ctx context.Context, agentID string, limit int) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
-		SELECT timestamp, server_id, cpu_usage, memory_usage, memory_total,
-		       disk_usage, disk_total, load_average, process_count, uptime_seconds
+		SELECT time                                    AS timestamp,
+		       agent_id                                AS server_id,
+		       cpu_usage_percent                       AS cpu_usage,
+		       memory_used_percent                     AS memory_usage,
+		       memory_total_bytes                      AS memory_total,
+		       system_disk_usage_percent               AS disk_usage,
+		       ROUND(system_root_disk_total_gb)::bigint AS disk_total,
+		       system_load_avg_1m                      AS load_average,
+		       system_processes                        AS process_count,
+		       system_uptime_seconds                   AS uptime_seconds
 		FROM system_metrics_timeseries
-		WHERE ($1 = '' OR server_id = $1)
-		ORDER BY timestamp DESC
+		WHERE ($1 = '' OR agent_id = $1)
+		ORDER BY time DESC
 		LIMIT $2
 	`, agentID, limit)
 }

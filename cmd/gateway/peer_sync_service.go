@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -94,6 +95,136 @@ func splitIfaceAddr(addr string) (v4, v6 string) {
 	return v4, v6
 }
 
+// peerSyncShapeOf projects a loaded peer row plus its bypass/excluded sets
+// onto the evaluator's shape. SQL NULL maps to the shape's zero value ("" /
+// nil), which is how BuildPeerSyncPlan reads "column empty" — and why
+// clearing routing_policy / expires_at on the base still produces a plan row.
+func peerSyncShapeOf(p *peerSourceData, bypass, excluded []string) services.PeerSyncShape {
+	var expiresAt *time.Time
+	if p.ExpiresAt.Valid {
+		t := p.ExpiresAt.Time
+		expiresAt = &t
+	}
+	return services.PeerSyncShape{
+		AllowedIPs:     strings.Split(p.AllowedIPs, ","),
+		WgInterfaceIP:  p.WgInterfaceIP,
+		PeerNetworks:   p.PeerNetworks,
+		ServerNetworks: p.ServerNetworks,
+		Bypass:         bypass,
+		Excluded:       excluded,
+
+		PeerName:             p.PeerName,
+		PeerType:             p.PeerType,
+		UserID:               p.UserID,
+		ObfuscationOverrides: p.ObfuscationOverrides.String,
+		RoutingPolicy:        p.RoutingPolicy,
+		CountryCode:          p.CountryCode,
+		EncryptionMethod:     p.EncryptionMethod,
+		PersistentKeepalive:  p.PersistentKeepalive,
+		OverlayAutostart:     p.OverlayAutostart,
+		DNSOnly:              p.DNSOnly,
+		ExpiresAt:            expiresAt,
+	}
+}
+
+// peerSyncSettingsSet is the SET list both apply paths share: every plain
+// settings column BuildPeerSyncPlan diffs, plus the two absolute network
+// definitions. $1 is the target peer id.
+//
+// routing_policy / country_code / encryption_method are written back as SQL
+// NULL when the base carries none — an empty string is NOT equivalent: the
+// unified_vpn_connections projection falls back to the interface rule via
+// COALESCE(wp.routing_policy, prr.routing_policy), which an empty string would
+// defeat instead of inheriting.
+const peerSyncSettingsSet = `
+		peer_name = $2, peer_type = $3, obfuscation_overrides = $4::jsonb, user_id = $5,
+		routing_policy = NULLIF($6, ''), country_code = NULLIF($7, ''),
+		encryption_method = NULLIF($8, ''), persistent_keepalive = $9,
+		overlay_autostart = $10, dns_only = $11, expires_at = $12,
+		peer_networks = $13, server_networks = $14,
+		updated_at = CURRENT_TIMESTAMP`
+
+// peerSyncSettingsArgs are the bind values for peerSyncSettingsSet, in order.
+func peerSyncSettingsArgs(targetPeerID int, base *peerSourceData) []interface{} {
+	return []interface{}{
+		targetPeerID,
+		base.PeerName, base.PeerType, base.ObfuscationOverrides, base.UserID,
+		base.RoutingPolicy, base.CountryCode,
+		base.EncryptionMethod, base.PersistentKeepalive,
+		base.OverlayAutostart, base.DNSOnly, base.ExpiresAt,
+		base.PeerNetworks, base.ServerNetworks,
+	}
+}
+
+// planTouchesBypass reports whether the bypass/excluded sets diverged. Only
+// then is the peer_bypass_networks DELETE+re-INSERT run: rewriting an
+// unchanged set would churn the rows (and the agent ip rules that follow) on
+// every reconcile tick.
+func planTouchesBypass(plan []services.SyncFieldPlan) bool {
+	for _, p := range plan {
+		if p.Field == "bypass_networks" || p.Field == "excluded_networks" {
+			return true
+		}
+	}
+	return false
+}
+
+// peerSyncApplyTx writes the peer-row side of the sync in ONE transaction: every
+// syncable column, the re-homed address pair (only when the plan computed one)
+// and the bypass/excluded set. Either all of it lands or none of it does.
+//
+// Called ONLY after the re-home conflict check has passed — see executePeerSync:
+// a write that a later rejection cannot undo must never precede the checks.
+func (g *Gateway) peerSyncApplyTx(ctx context.Context, db *sql.DB, req PeerSyncRequest,
+	base *peerSourceData, needsRehome, needsBypass bool, newAllowedIPs, newWgIP string) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tx.Rollback()
+		}
+	}()
+
+	// One UPDATE for every syncable column of the peer row. The address columns
+	// are appended only on a re-home: allowed_ips / wg_interface_ip are the two
+	// values that are NEVER copied verbatim, so they must not be written when
+	// the plan did not compute a re-homed pair for them.
+	updateSQL := `UPDATE wireguard_peers SET` + peerSyncSettingsSet
+	args := peerSyncSettingsArgs(req.TargetPeerID, base)
+	if needsRehome {
+		updateSQL += `, allowed_ips = $15, wg_interface_ip = $16`
+		args = append(args, newAllowedIPs, newWgIP)
+	}
+	updateSQL += ` WHERE id = $1`
+	if _, err := tx.ExecContext(ctx, updateSQL, args...); err != nil {
+		return fmt.Errorf("update target peer: %w", err)
+	}
+
+	// Reconcile bypass/excluded: clear target's, copy base's verbatim
+	// (column->column, network_type preserved — no inet/COALESCE pitfall).
+	if needsBypass {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM peer_bypass_networks WHERE peer_id = $1`, req.TargetPeerID); err != nil {
+			return fmt.Errorf("clear target bypass: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority, network_type, created_at)
+			SELECT $1, network, enabled, priority, network_type, CURRENT_TIMESTAMP
+			FROM peer_bypass_networks WHERE peer_id = $2`,
+			req.TargetPeerID, req.BasePeerID); err != nil {
+			return fmt.Errorf("copy base bypass: %w", err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+	committed = true
+	return nil
+}
+
 func (g *Gateway) executePeerSync(ctx context.Context, req PeerSyncRequest) *PeerSyncResponse {
 	db := g.dbManager.GetDB()
 
@@ -121,171 +252,132 @@ func (g *Gateway) executePeerSync(ctx context.Context, req PeerSyncRequest) *Pee
 	tgtBypass, tgtExcluded := g.loadPeerBypassExcluded(ctx, db, req.TargetPeerID)
 
 	ifaceV4, ifaceV6 := splitIfaceAddr(tIface.Address)
-	baseShape := services.PeerSyncShape{
-		AllowedIPs: strings.Split(base.AllowedIPs, ","), WgInterfaceIP: base.WgInterfaceIP,
-		PeerNetworks: base.PeerNetworks, ServerNetworks: base.ServerNetworks,
-		Bypass: baseBypass, Excluded: baseExcluded,
-	}
-	targetShape := services.PeerSyncShape{
-		AllowedIPs: strings.Split(target.AllowedIPs, ","), WgInterfaceIP: target.WgInterfaceIP,
-		PeerNetworks: target.PeerNetworks, ServerNetworks: target.ServerNetworks,
-		Bypass: tgtBypass, Excluded: tgtExcluded,
-	}
+	plan := services.BuildPeerSyncPlan(
+		peerSyncShapeOf(base, baseBypass, baseExcluded),
+		peerSyncShapeOf(target, tgtBypass, tgtExcluded),
+		ifaceV4, ifaceV6)
 
-	plan := services.BuildPeerSyncPlan(baseShape, targetShape, ifaceV4, ifaceV6)
-
-	// Metadata diff: peer_name (display name), peer_type (the client-type
-	// classification — the frontend's type label AND its derived device
-	// icon both read from this) and obfuscation_overrides (per-peer
-	// AmneziaWG Jc/Jmin/Jmax). None are part of the routing plan, so a
-	// pure rename / retype / obfuscation tweak produces an empty plan;
-	// without this the sync used to short-circuit to "already_twin" and
-	// the change never reached the clone (issue #10).
-	// user_id (the assigned self-service user) must follow the source onto the
-	// clone. An auto-sync that renamed/retyped but dropped the owner left the
-	// twin orphaned in the user's portal (the assigned user was not synced).
-	userChanged := (base.UserID == nil) != (target.UserID == nil) ||
-		(base.UserID != nil && target.UserID != nil && *base.UserID != *target.UserID)
-	metaChanged := base.PeerName != target.PeerName ||
-		base.PeerType != target.PeerType ||
-		userChanged ||
-		base.ObfuscationOverrides.Valid != target.ObfuscationOverrides.Valid ||
-		base.ObfuscationOverrides.String != target.ObfuscationOverrides.String
-
-	if len(plan) == 0 && !metaChanged {
-		return &PeerSyncResponse{Status: "already_twin", Applied: false}
-	}
-
-	// Fast path: only metadata diverged (no routing delta). Sync the
-	// display columns without the IP re-home machinery. peer_name and
-	// peer_type never appear in the wg/awg conf (the tunnel is keyed by
-	// public_key), so a pure rename/retype needs no agent redeploy; an
-	// obfuscation_overrides change DOES alter the rendered Jc/Jmin/Jmax,
-	// so redeploy only in that case.
-	if len(plan) == 0 {
-		obfChanged := base.ObfuscationOverrides.Valid != target.ObfuscationOverrides.Valid ||
-			base.ObfuscationOverrides.String != target.ObfuscationOverrides.String
-		if _, err := db.ExecContext(ctx, `
-			UPDATE wireguard_peers
-			SET peer_name = $1, peer_type = $2, obfuscation_overrides = $3::jsonb, user_id = $4, updated_at = CURRENT_TIMESTAMP
-			WHERE id = $5`,
-			base.PeerName, base.PeerType, base.ObfuscationOverrides, base.UserID, req.TargetPeerID); err != nil {
-			return &PeerSyncResponse{Status: "error", Error: fmt.Sprintf("update target peer metadata: %v", err)}
-		}
-		if obfChanged {
-			ms := &MigrationService{gateway: g}
-			if err := ms.DeployWireguardToAgent(ctx, db, tIface.AgentID, tIface.AgentID, tIface.ID); err != nil {
-				logger.Warning("[PeerSync] peer %d metadata synced but interface %d redeploy failed: %v (DB correct; next reconcile converges)",
-					req.TargetPeerID, tIface.ID, err)
-				return &PeerSyncResponse{Status: "deploy_failed", Applied: true,
-					Error: fmt.Sprintf("metadata synced but agent redeploy failed: %v", err)}
-			}
-		}
-		logger.Info("[PeerSync] Peer %d metadata synced to base %d (name/type/obfuscation; obfChanged=%v)",
-			req.TargetPeerID, req.BasePeerID, obfChanged)
-		return &PeerSyncResponse{Status: "synced", Applied: true}
-	}
+	needsRehome := services.PeerSyncPlanNeedsRehome(plan)
+	needsBypass := planTouchesBypass(plan)
 
 	// Re-home base addressing into the TARGET interface subnet (host
-	// preserved). Same transform clone/move uses.
-	tgtV4Prefix, tgtV6Prefix := parseInterfacePrefixes(tIface.Address)
-	baseWgIP := base.WgInterfaceIP
-	if baseWgIP == "" {
-		for _, part := range strings.Split(base.AllowedIPs, ",") {
-			p := strings.TrimSpace(part)
-			if strings.HasSuffix(p, "/32") || strings.HasSuffix(p, "/128") {
-				baseWgIP = p
-				break
+	// preserved). Same transform clone/move uses. Skipped entirely when the
+	// plan carries no addressing delta: a settings-only drift (routing_policy,
+	// a rename, ...) must not drag the conflict detection along.
+	var newAllowedIPs, newWgIP string
+	if needsRehome {
+		tgtV4Prefix, tgtV6Prefix := parseInterfacePrefixes(tIface.Address)
+		baseWgIP := base.WgInterfaceIP
+		if baseWgIP == "" {
+			for _, part := range strings.Split(base.AllowedIPs, ",") {
+				p := strings.TrimSpace(part)
+				if strings.HasSuffix(p, "/32") || strings.HasSuffix(p, "/128") {
+					baseWgIP = p
+					break
+				}
 			}
 		}
-	}
-	usedIPs, usedIPv6s, err := g.collectUsedIPs(ctx, db, target.InterfaceID)
-	if err != nil {
-		return &PeerSyncResponse{Status: "error", Error: fmt.Sprintf("collect used IPs: %v", err)}
-	}
-	// The target peer's own current IPs must not count as conflicts when
-	// we re-home it (re-homing onto base's host that equals the target's
-	// current host is a no-op, not a collision).
-	for _, part := range strings.Split(target.AllowedIPs, ",") {
-		ip := strings.TrimSpace(strings.Split(strings.TrimSpace(part), "/")[0])
-		if ip == "" {
-			continue
+		usedIPs, usedIPv6s, cerr := g.collectUsedIPs(ctx, db, target.InterfaceID)
+		if cerr != nil {
+			return &PeerSyncResponse{Status: "error", Error: fmt.Sprintf("collect used IPs: %v", cerr)}
 		}
-		if strings.Contains(ip, ":") {
-			delete(usedIPv6s, ip)
-		} else {
-			delete(usedIPs, ip)
+		// The target peer's own current IPs must not count as conflicts when
+		// we re-home it (re-homing onto base's host that equals the target's
+		// current host is a no-op, not a collision).
+		for _, part := range strings.Split(target.AllowedIPs, ",") {
+			ip := strings.TrimSpace(strings.Split(strings.TrimSpace(part), "/")[0])
+			if ip == "" {
+				continue
+			}
+			if strings.Contains(ip, ":") {
+				delete(usedIPv6s, ip)
+			} else {
+				delete(usedIPs, ip)
+			}
 		}
-	}
 
-	newAllowedIPs, newWgIP, conflicts := remapPeerIPs(base.AllowedIPs, baseWgIP, tgtV4Prefix, tgtV6Prefix, usedIPs, usedIPv6s)
-	if len(conflicts) > 0 {
-		return &PeerSyncResponse{Status: "ip_conflict",
-			Error: fmt.Sprintf("re-homed VIP collides on target interface: %s", strings.Join(conflicts, ", "))}
+		var conflicts []string
+		newAllowedIPs, newWgIP, conflicts = remapPeerIPs(base.AllowedIPs, baseWgIP, tgtV4Prefix, tgtV6Prefix, usedIPs, usedIPv6s)
+		if len(conflicts) > 0 {
+			return &PeerSyncResponse{Status: "ip_conflict",
+				Error: fmt.Sprintf("re-homed VIP collides on target interface: %s", strings.Join(conflicts, ", "))}
+		}
 	}
 
 	// --- Apply (DB) ---
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return &PeerSyncResponse{Status: "error", Error: fmt.Sprintf("begin tx: %v", err)}
-	}
-	committed := false
-	defer func() {
-		if !committed {
-			_ = tx.Rollback()
+	//
+	// Every check that can ABORT the sync (collectUsedIPs, the re-home VIP
+	// conflict) has now run, so no write below can be orphaned by a later
+	// rejection. Ordering matters: the peer_routing_rules upsert used to run
+	// BEFORE the conflict check, so an ip_conflict returned "nothing happened"
+	// on top of an already-rewritten routing rule — a partially applied sync the
+	// caller could not see.
+	//
+	// The peer row, its re-homed address pair and its bypass/excluded set land
+	// together in ONE transaction (peerSyncApplyTx) — all of it or none of it.
+	if len(plan) > 0 {
+		if err := g.peerSyncApplyTx(ctx, db, req, base, needsRehome, needsBypass, newAllowedIPs, newWgIP); err != nil {
+			return &PeerSyncResponse{Status: "error", Error: err.Error()}
 		}
-	}()
-
-	// Routing + metadata in one UPDATE: when a routing delta exists we also
-	// carry peer_name, peer_type and obfuscation_overrides (issue #10) so a
-	// combined rename/retype+re-home propagates in a single pass.
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE wireguard_peers
-		SET allowed_ips = $1, wg_interface_ip = $2,
-		    peer_networks = $3, server_networks = $4,
-		    peer_name = $6, peer_type = $7, obfuscation_overrides = $8::jsonb,
-		    user_id = $9,
-		    updated_at = CURRENT_TIMESTAMP
-		WHERE id = $5`,
-		newAllowedIPs, newWgIP, base.PeerNetworks, base.ServerNetworks, req.TargetPeerID,
-		base.PeerName, base.PeerType, base.ObfuscationOverrides, base.UserID); err != nil {
-		return &PeerSyncResponse{Status: "error", Error: fmt.Sprintf("update target peer: %v", err)}
 	}
 
-	// Reconcile bypass/excluded: clear target's, copy base's verbatim
-	// (column->column, network_type preserved — no inet/COALESCE pitfall).
-	if _, err := tx.ExecContext(ctx, `DELETE FROM peer_bypass_networks WHERE peer_id = $1`, req.TargetPeerID); err != nil {
-		return &PeerSyncResponse{Status: "error", Error: fmt.Sprintf("clear target bypass: %v", err)}
-	}
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority, network_type, created_at)
-		SELECT $1, network, enabled, priority, network_type, CURRENT_TIMESTAMP
-		FROM peer_bypass_networks WHERE peer_id = $2`,
-		req.TargetPeerID, req.BasePeerID); err != nil {
-		return &PeerSyncResponse{Status: "error", Error: fmt.Sprintf("copy base bypass: %v", err)}
+	// peer_routing_rules is per-peer state OUTSIDE wireguard_peers, so the plan
+	// cannot see it. Reconcile it here and treat its result as drift of its own,
+	// otherwise a policy change on a rule row would never reach the clone. The
+	// repository call is upsert-only (it never deletes a clone rule the source
+	// lacks), reports changed=false when nothing diverged, and is a single
+	// self-contained statement, so it cannot half-apply on its own.
+	//
+	// It runs on its own connection (WireGuardSQL binds a *sql.DB, not a *sql.Tx),
+	// so it is a second commit, not part of the one above — it is deliberately the
+	// LAST write: everything that can reject the sync has already run, and if this
+	// statement alone fails the peer row is correct and the twin reconciler's
+	// identical upsert converges the rule on its next tick. The reverse order is
+	// the defect this replaced.
+	ruleChanged, err := repository.NewWireGuardSQL(db).SyncPeerRoutingRuleToClone(ctx,
+		req.BasePeerID, req.TargetPeerID, tIface.ID)
+	if err != nil {
+		// Applied tells the caller the truth instead of "nothing happened": when a
+		// plan was committed above, the peer row IS synced and only the rule lags —
+		// the twin reconciler's identical upsert converges it on the next tick.
+		return &PeerSyncResponse{Status: "error", Applied: len(plan) > 0, Plan: plan,
+			Error: fmt.Sprintf("sync peer routing rule: %v", err)}
 	}
 
-	if err := tx.Commit(); err != nil {
-		return &PeerSyncResponse{Status: "error", Error: fmt.Sprintf("commit: %v", err)}
+	if len(plan) == 0 {
+		if !ruleChanged {
+			return &PeerSyncResponse{Status: "already_twin", Applied: false}
+		}
+		// The routing rule lives in the DB only — the routing engine reads it on
+		// exit selection, nothing of it is rendered into the wg/awg conf.
+		logger.Info("[PeerSync] Peer %d routing rule synced to base %d (no column drift)",
+			req.TargetPeerID, req.BasePeerID)
+		return &PeerSyncResponse{Status: "synced", Applied: true}
 	}
-	committed = true
 
 	// --- Regenerate + push the TARGET interface conf from the corrected
 	// DB state (mechanism B). Same path as clone/move deploy; agent does
-	// wg/awg syncconf, so the existing peer is updated in place. ---
-	ms := &MigrationService{gateway: g}
-	if err := ms.DeployWireguardToAgent(ctx, db, tIface.AgentID, tIface.AgentID, tIface.ID); err != nil {
-		logger.Warning("[PeerSync] CRITICAL: DB synced for peer %d but interface %d redeploy failed: %v (state is correct in DB; next reconcile/redeploy converges)",
-			req.TargetPeerID, tIface.ID, err)
-		return &PeerSyncResponse{Status: "deploy_failed", Applied: true, Plan: plan,
-			Error: fmt.Sprintf("DB synced but agent redeploy failed: %v", err)}
+	// wg/awg syncconf, so the existing peer is updated in place. Only fields
+	// that are actually rendered into the conf (or into the agent's policy
+	// routing) warrant this: a pure rename/retype or a routing_policy change
+	// is DB-only and must cost zero agent traffic. ---
+	if services.PeerSyncPlanNeedsRedeploy(plan) {
+		ms := &MigrationService{gateway: g}
+		if err := ms.DeployWireguardToAgent(ctx, db, tIface.AgentID, tIface.AgentID, tIface.ID); err != nil {
+			logger.Warning("[PeerSync] CRITICAL: DB synced for peer %d but interface %d redeploy failed: %v (state is correct in DB; next reconcile/redeploy converges)",
+				req.TargetPeerID, tIface.ID, err)
+			return &PeerSyncResponse{Status: "deploy_failed", Applied: true, Plan: plan,
+				Error: fmt.Sprintf("DB synced but agent redeploy failed: %v", err)}
+		}
+
+		// Re-apply per-client bypass policy routing for the changed peer.
+		if needsRehome || needsBypass {
+			g.triggerBypassNetworkUpdate(ctx, tIface.ID)
+		}
 	}
 
-	// Re-apply per-client bypass policy routing for the changed peer.
-	g.triggerBypassNetworkUpdate(ctx, tIface.ID)
-
-	logger.Info("[PeerSync] Peer %d synced to base %d on interface %s (%d field(s))",
-		req.TargetPeerID, req.BasePeerID, tIface.InterfaceName, len(plan))
+	logger.Info("[PeerSync] Peer %d synced to base %d on interface %s (%d field(s), rehome=%v, routing_rule=%v)",
+		req.TargetPeerID, req.BasePeerID, tIface.InterfaceName, len(plan), needsRehome, ruleChanged)
 	return &PeerSyncResponse{Status: "synced", Applied: true, Plan: plan}
 }
 

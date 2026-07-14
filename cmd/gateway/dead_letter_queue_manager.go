@@ -161,7 +161,104 @@ func (m *DeadLetterQueueManager) GetPendingRetries(
 	return entries, nil
 }
 
-// MarkRetrying marks an entry as currently being retried
+// GetStaleRetrying retrieves entries stuck in 'retrying' for longer than
+// staleAfter. An entry can only get stuck this way if the gateway process died
+// between claiming the entry and observing the retried command's outcome: the
+// in-memory in-flight map is lost, but the row stays 'retrying' forever and
+// GetPendingRetries (status = 'pending') would never look at it again.
+// The retry worker feeds these back through the normal failure path.
+func (m *DeadLetterQueueManager) GetStaleRetrying(
+	ctx context.Context,
+	staleAfter time.Duration,
+	limit int,
+) ([]*DeadLetterQueueEntry, error) {
+	query := `
+		SELECT
+			id, command_id, command_type, agent_id, user_id,
+			failure_reason, error_code, error_details, stack_trace,
+			retry_count, max_retries, next_retry_at, last_retry_at,
+			initial_backoff_ms, max_backoff_ms, backoff_multiplier,
+			status, nonce, original_timestamp,
+			created_at, updated_at, resolved_at, metadata, tags, priority
+		FROM dead_letter_queue
+		WHERE status = 'retrying'
+		  AND last_retry_at IS NOT NULL
+		  AND last_retry_at < NOW() - make_interval(secs => $1)
+		ORDER BY last_retry_at ASC
+		LIMIT $2`
+
+	rows, err := m.db.QueryContext(ctx, query, staleAfter.Seconds(), limit)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query stale retrying entries: %w", err)
+	}
+	defer rows.Close()
+
+	entries := make([]*DeadLetterQueueEntry, 0)
+	for rows.Next() {
+		entry, err := m.scanDLQEntry(rows)
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, entry)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating stale retrying entries: %w", err)
+	}
+
+	return entries, nil
+}
+
+// RescheduleRetry pushes a still-pending entry's next attempt into the future
+// WITHOUT touching retry_count and WITHOUT moving it to 'retrying'.
+//
+// This is what the worker uses when the target agent is offline. Claiming the
+// entry (MarkRetrying) is the only thing that increments retry_count, so an
+// agent that is down for an hour would otherwise burn all of its attempts
+// against a WebSocket that was never there, and the entry would reach
+// permanent_failure without a single real dispatch.
+func (m *DeadLetterQueueManager) RescheduleRetry(
+	ctx context.Context,
+	id uuid.UUID,
+	nextRetryAt time.Time,
+) error {
+	query := `
+		UPDATE dead_letter_queue
+		SET next_retry_at = $2,
+		    updated_at = NOW()
+		WHERE id = $1 AND status = 'pending'`
+
+	result, err := m.db.ExecContext(ctx, query, id, nextRetryAt)
+	if err != nil {
+		return fmt.Errorf("failed to reschedule retry: %w", err)
+	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to get rows affected: %w", err)
+	}
+
+	if rows == 0 {
+		return fmt.Errorf("entry not found or not in pending status")
+	}
+
+	return nil
+}
+
+// MarkRetrying marks an entry as currently being retried.
+//
+// This is the ONLY place retry_count is incremented, and it doubles as the
+// concurrency claim: the `status = 'pending'` predicate makes the UPDATE a
+// compare-and-swap, so a second worker observing the same row affects 0 rows
+// and gets "entry not found or not in pending status".
+//
+// NOTE ON THE `retry_count = retry_count + 1` BELOW: the migration also defines
+// a BEFORE UPDATE trigger that ASSIGNS NEW.retry_count := OLD.retry_count + 1 on
+// the pending -> retrying edge. That is NOT a second increment stacked on this
+// one -- it is computed from OLD and overwrites this SET clause with the identical
+// value (verified against the live schema: one MarkRetrying leaves retry_count = 1,
+// not 2). Both sides are kept deliberately: either alone is correct, and removing
+// one would silently stop counting attempts if a future path bypassed the other.
 func (m *DeadLetterQueueManager) MarkRetrying(
 	ctx context.Context,
 	id uuid.UUID,
@@ -233,9 +330,20 @@ func (m *DeadLetterQueueManager) MarkFailed(
 		return fmt.Errorf("failed to get entry: %w", err)
 	}
 
+	return m.MarkFailedEntry(ctx, entry, failureReason)
+}
+
+// MarkFailedEntry is MarkFailed for a caller that has ALREADY loaded the entry
+// (the retry worker needs it for the exhaustion notification anyway), saving a
+// redundant SELECT on every failed attempt.
+func (m *DeadLetterQueueManager) MarkFailedEntry(
+	ctx context.Context,
+	entry *DeadLetterQueueEntry,
+	failureReason string,
+) error {
 	// Check if max retries exceeded
 	if entry.RetryCount >= entry.MaxRetries {
-		return m.MarkPermanentFailure(ctx, id, failureReason)
+		return m.MarkPermanentFailure(ctx, entry.ID, failureReason)
 	}
 
 	// Calculate next retry time
@@ -249,13 +357,13 @@ func (m *DeadLetterQueueManager) MarkFailed(
 		    updated_at = NOW()
 		WHERE id = $1`
 
-	_, err = m.db.ExecContext(ctx, query, id, failureReason, entry.NextRetryAt)
+	_, err := m.db.ExecContext(ctx, query, entry.ID, failureReason, entry.NextRetryAt)
 	if err != nil {
 		return fmt.Errorf("failed to mark entry as failed: %w", err)
 	}
 
 	logger.Info("DLQ entry %s failed, scheduled for retry at %s",
-		id, entry.NextRetryAt.Format(time.RFC3339))
+		entry.ID, entry.NextRetryAt.Format(time.RFC3339))
 
 	return nil
 }
@@ -281,6 +389,192 @@ func (m *DeadLetterQueueManager) MarkPermanentFailure(
 
 	logger.Warning("DLQ entry %s marked as permanent failure: %s", id, reason)
 	return nil
+}
+
+// RequeueForImmediateRetry makes an entry eligible for the retry worker's next
+// tick. It is what the admin "retry this entry" endpoint calls.
+//
+// IT DELIBERATELY DOES NOT DISPATCH. The retry worker is the SINGLE dispatch
+// path, and it is the only place the retry allowlist, the fencing guard and the
+// agent-online check are applied. An admin endpoint that dispatched directly
+// would bypass all three -- which is exactly how an operator would hand-replay a
+// stale interface.delete onto a re-created interface. Re-queueing instead means
+// a manual retry is still policy-checked and still fenced.
+//
+// It does not touch retry_count either: claiming (MarkRetrying) is the only
+// place an attempt is counted, and the worker does that when it really picks the
+// entry up.
+//
+// max_retries is raised to grant ONE further attempt when the entry is already
+// exhausted. Without that, the BEFORE UPDATE trigger instantly re-promotes the
+// row to permanent_failure -- verified against the live schema, where the trigger
+// fires on (retry_count >= max_retries AND status = 'pending') -- so the
+// operator's explicit "retry" would silently do nothing and the API would report
+// success for it.
+//
+// The status <> 'retrying' predicate refuses to re-queue an entry the worker is
+// dispatching right now; re-queueing that one would permit a concurrent second
+// dispatch of the same command.
+func (m *DeadLetterQueueManager) RequeueForImmediateRetry(
+	ctx context.Context,
+	id uuid.UUID,
+) error {
+	query := `
+		UPDATE dead_letter_queue
+		SET status = 'pending',
+		    next_retry_at = NOW(),
+		    resolved_at = NULL,
+		    max_retries = GREATEST(max_retries, retry_count + 1),
+		    updated_at = NOW()
+		WHERE id = $1 AND status <> 'retrying'`
+
+	result, err := m.db.ExecContext(ctx, query, id)
+	if err != nil {
+		return fmt.Errorf("failed to requeue entry for retry: %w", err)
+	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to get rows affected: %w", err)
+	}
+
+	if rows == 0 {
+		return fmt.Errorf("entry not found, or a retry is already in flight for it")
+	}
+
+	logger.Info("DLQ entry %s re-queued for retry by an operator", id)
+	return nil
+}
+
+// CancelEntry terminally cancels an entry and RECORDS WHY.
+//
+// This is what the fencing guard uses when the intent behind a queued retry no
+// longer holds. It is deliberately distinct from MarkPermanentFailure: a
+// permanent failure means "we tried and could not", a cancellation means "we
+// deliberately did not try, because replaying this would now be wrong".
+// Collapsing the two would hide the most important thing an operator can learn
+// from this queue -- that a stale mutation was caught before it was re-applied.
+//
+// No status predicate: the worker cancels from 'retrying' (it has already
+// claimed the entry), while the admin API cancels from 'pending'.
+func (m *DeadLetterQueueManager) CancelEntry(
+	ctx context.Context,
+	id uuid.UUID,
+	reason string,
+) error {
+	query := `
+		UPDATE dead_letter_queue
+		SET status = 'cancelled',
+		    failure_reason = $2,
+		    resolved_at = NOW(),
+		    updated_at = NOW()
+		WHERE id = $1`
+
+	_, err := m.db.ExecContext(ctx, query, id, reason)
+	if err != nil {
+		return fmt.Errorf("failed to cancel entry: %w", err)
+	}
+
+	logger.Warning("DLQ entry %s cancelled: %s", id, reason)
+	return nil
+}
+
+// ============================================================================
+// FENCING QUERIES
+// ============================================================================
+//
+// A DLQ retry fires minutes after the original command failed, so it replays
+// STALE INTENT. These queries re-read the CURRENT desired state from the
+// database immediately before re-dispatch, so the worker can reassert the
+// intent only if it still holds -- and cancel otherwise.
+//
+// The hazard they close is NOT double-apply, it is WRONG-apply:
+//
+//	delete interface wg5 -> dispatch fails -> entry queued
+//	  -> operator re-creates wg5
+//	    -> retry fires -> deletes the NEW wg5
+//
+// The identical shape applies to peer.remove, where it would revoke a peer that
+// was legitimately re-added in the interim. Both are silent, and both are
+// strictly worse than the dropped command the queue exists to recover.
+
+// InterfaceDeleteIntentHolds reports whether "this interface should not exist"
+// is STILL true: the intent holds only while no row for that interface name
+// exists on that agent.
+//
+// wireguard_interfaces has no soft-delete column (verified against the live
+// schema: the only lifecycle column is `status`, and `status = 'inactive'`
+// means STOPPED, not deleted -- a stopped interface is still a configured
+// interface that must not be deleted out from under the operator). So presence
+// of the row is exactly the signal: if it is back, somebody wants it, and the
+// queued delete is stale.
+func (m *DeadLetterQueueManager) InterfaceDeleteIntentHolds(
+	ctx context.Context,
+	agentID string,
+	interfaceName string,
+) (bool, error) {
+	query := `
+		SELECT EXISTS (
+			SELECT 1 FROM wireguard_interfaces
+			WHERE agent_id = $1 AND interface_name = $2
+		)`
+
+	var exists bool
+	if err := m.db.QueryRowContext(ctx, query, agentID, interfaceName).Scan(&exists); err != nil {
+		return false, fmt.Errorf("failed to check interface delete intent: %w", err)
+	}
+
+	// The row is back (or never left): the delete is no longer what the database
+	// wants. Intent does not hold.
+	return !exists, nil
+}
+
+// PeerRemoveIntentHolds reports whether "this peer should not be on this
+// interface" is STILL true: the intent holds only while no LIVE peer row with
+// that public key exists on that interface.
+//
+// LIVE means pending_deletion = false. It deliberately does NOT mean
+// is_active = true, and that distinction is the whole correctness of this
+// function:
+//
+//	is_active on wireguard_peers is AGENT-REPORTED LIVENESS -- it is written
+//	from the agent's metrics report (database_metrics_writer_vpn.go), i.e. it
+//	reflects whether the peer was last seen handshaking. A perfectly legitimate,
+//	fully authorized peer whose laptop is closed has is_active = false. On the
+//	live database 187 peers sit at is_active = false, pending_deletion = false.
+//
+// So a guard keyed on "no ACTIVE peer row" would classify every offline-but-
+// authorized peer as absent, let the retry through, and REVOKE it -- committing
+// the exact wrong-apply the guard exists to prevent. pending_deletion is the
+// real soft-delete marker (it is what the bulk delete path sets), and
+// `pending_deletion = false` is the live-peer predicate the rest of the
+// codebase already uses (interface_migration_helpers.go).
+func (m *DeadLetterQueueManager) PeerRemoveIntentHolds(
+	ctx context.Context,
+	agentID string,
+	interfaceName string,
+	publicKey string,
+) (bool, error) {
+	query := `
+		SELECT EXISTS (
+			SELECT 1
+			FROM wireguard_peers p
+			JOIN wireguard_interfaces i ON p.interface_id = i.id
+			WHERE i.agent_id = $1
+			  AND i.interface_name = $2
+			  AND p.public_key = $3
+			  AND p.pending_deletion = false
+		)`
+
+	var exists bool
+	err := m.db.QueryRowContext(ctx, query, agentID, interfaceName, publicKey).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("failed to check peer remove intent: %w", err)
+	}
+
+	// A live peer row with this key is back on this interface: removing it is no
+	// longer what the database wants. Intent does not hold.
+	return !exists, nil
 }
 
 // GetEntryByID retrieves an entry by ID

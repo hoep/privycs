@@ -89,7 +89,8 @@ func (g *Gateway) reconcileIPSecPublicCerts(ctx context.Context) {
 	rows, err := db.QueryContext(ctx,
 		`SELECT i.id, i.agent_id, i.interface_name,
 		        COALESCE(i.public_cert_domain, ''), COALESCE(a.public_fqdn, ''),
-		        COALESCE(i.is_running, false)
+		        COALESCE(i.is_running, false),
+		        COALESCE(a.public_ipv4, ''), COALESCE(a.public_ipv6, '')
 		   FROM ipsec_interfaces i
 		   LEFT JOIN agent_configurations a ON i.agent_id = a.agent_id`)
 	if err != nil {
@@ -101,11 +102,13 @@ func (g *Gateway) reconcileIPSecPublicCerts(ctx context.Context) {
 		agentID, iface string
 		current, fqdn  string
 		running        bool
+		ipv4, ipv6     string
 	}
 	var jobs []job
 	for rows.Next() {
 		var j job
-		if scanErr := rows.Scan(&j.id, &j.agentID, &j.iface, &j.current, &j.fqdn, &j.running); scanErr == nil {
+		if scanErr := rows.Scan(&j.id, &j.agentID, &j.iface, &j.current, &j.fqdn, &j.running,
+			&j.ipv4, &j.ipv6); scanErr == nil {
 			jobs = append(jobs, j)
 		}
 	}
@@ -122,13 +125,25 @@ func (g *Gateway) reconcileIPSecPublicCerts(ctx context.Context) {
 
 		domainChanged := j.current != desired
 		if domainChanged {
+			// public_cert_domain is text and local_id is character varying, so a single
+			// $1 used for both leaves Postgres with two contradictory type deductions and
+			// the statement does not even PARSE ("inconsistent types deduced for parameter
+			// $1"). The failure surfaced only as a Warning and the loop continued, so the
+			// uniform IKE hostname was never actually assigned. Same value, two parameters.
 			if _, uerr := db.ExecContext(ctx,
-				"UPDATE ipsec_interfaces SET public_cert_domain = $1, local_id = $1 WHERE id = $2",
-				desired, j.id); uerr != nil {
+				"UPDATE ipsec_interfaces SET public_cert_domain = $1, local_id = $2 WHERE id = $3",
+				desired, desired, j.id); uerr != nil {
 				logger.Warning("IPSec public-cert: assigning %q to interface %d failed: %v", desired, j.id, uerr)
 				continue
 			}
 			logger.Info("IPSec public-cert: assigned uniform hostname %q to %s (id %d)", desired, j.iface, j.id)
+		}
+
+		// Make the hostname resolve BEFORE issuing the cert: an ACME DNS-01 challenge
+		// does not need an A record, but the client does -- and a twin whose name does
+		// not exist in DNS is indistinguishable from a broken config.
+		if derr := g.ensureIKEDNSRecord(ctx, desired, j.ipv4, j.ipv6); derr != nil {
+			logger.Warning("IPSec public-cert: DNS record for %s not ensured: %v — clients cannot resolve this interface", desired, derr)
 		}
 
 		if err := g.ensureIPSecPublicCert(ctx, j.agentID, desired); err != nil {
@@ -155,6 +170,52 @@ func (g *Gateway) reconcileIPSecPublicCerts(ctx context.Context) {
 		}
 		logger.Info("IPSec public-cert: re-deployed interface %d (%s) with new IKE identity %q", j.id, j.iface, desired)
 	}
+}
+
+// ensureIKEDNSRecord makes the interface's public-cert hostname actually RESOLVE.
+//
+// The uniform scheme "<iface>.<agent-fqdn>" is used three ways at once: as the
+// server address in the client profile, as the cert SAN, and as the IKE remote.id.
+// Nothing, however, ever created that name in DNS. It worked only where the agent's
+// zone happened to carry a wildcard record: vpn1.example.com and
+// vpn2.example.com have one, so ipsShield1/2 resolved by accident. On zones
+// without a wildcard (vpn3.example.com, vpn4.example.com) a twin clone produced a
+// perfectly correct hostname that no client on earth could look up -- the profile
+// downloads fine and then fails to connect, with nothing wrong in the config.
+//
+// Points the record at the AGENT hosting the interface, not at this gateway: a twin
+// lives on a different host. Cloudflare's upsert is idempotent, and proxied=false is
+// mandatory -- IKE is UDP/500+4500 and must never be routed through the CDN.
+// A missing token or zone is logged and skipped, never fatal: an unresolvable name is
+// bad, but it must not block cert issuance or the deploy.
+func (g *Gateway) ensureIKEDNSRecord(ctx context.Context, domain, ipv4, ipv6 string) error {
+	domain = strings.ToLower(strings.TrimSpace(domain))
+	if domain == "" || (ipv4 == "" && ipv6 == "") {
+		return nil
+	}
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return fmt.Errorf("no database")
+	}
+
+	mgr, err := NewCloudflareDNSManager(db, domain)
+	if err != nil {
+		return fmt.Errorf("no Cloudflare credentials for %s: %w", domain, err)
+	}
+	zoneID, err := mgr.getZoneID(ctx, domain)
+	if err != nil {
+		return fmt.Errorf("no Cloudflare zone for %s: %w", domain, err)
+	}
+
+	for _, r := range []struct{ rtype, content string }{{"A", ipv4}, {"AAAA", ipv6}} {
+		if r.content == "" {
+			continue
+		}
+		if uerr := mgr.upsertDNSRecord(ctx, zoneID, r.rtype, domain, r.content); uerr != nil {
+			return fmt.Errorf("upsert %s %s -> %s: %w", r.rtype, domain, r.content, uerr)
+		}
+	}
+	return nil
 }
 
 // ensureIPSecPublicCert issues/renews the public RSA server cert for the IKE

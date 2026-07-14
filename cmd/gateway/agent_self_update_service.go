@@ -52,6 +52,40 @@ var (
 	binaryUpdateStatesMu sync.RWMutex
 )
 
+// terminalBinaryUpdateStates are the states in which an update attempt is OVER. An
+// entry in one of these is a record of the past, not of work in progress.
+var terminalBinaryUpdateStates = map[string]bool{
+	"complete":                  true,
+	"completed_no_health_check": true,
+	"failed":                    true,
+	"rollback":                  true,
+}
+
+// clearTerminalBinaryUpdateState drops the agent's binary-update entry if the attempt it
+// describes has finished, and returns the state it removed (empty if it removed nothing).
+//
+// It is called when an agent (re)connects, because at that moment any finished attempt
+// belongs to a process that no longer exists. Without it the entry lived until the next
+// gateway restart: /sites kept reporting "rollback" for an agent that was back and
+// healthy, and canUpdate() treated the same entry as an update in flight, so one rollback
+// locked that agent out of every future rollout.
+//
+// In-flight states are deliberately left alone: an agent reconnects in the MIDDLE of its
+// own update (it restarts into the new binary), and the awaiting_health handshake needs
+// that state to survive the reconnect.
+func clearTerminalBinaryUpdateState(agentID string) string {
+	binaryUpdateStatesMu.Lock()
+	defer binaryUpdateStatesMu.Unlock()
+
+	st, ok := binaryUpdateStates[agentID]
+	if !ok || !terminalBinaryUpdateStates[st.State] {
+		return ""
+	}
+	cleared := st.State
+	delete(binaryUpdateStates, agentID)
+	return cleared
+}
+
 // getLocalAgentVersion returns the version and build number of the local (system) agent.
 // This is the reference version for update checks -- NOT the gateway's compiled version,
 // because deploy-frontend.sh can bump version.go without recompiling the agent binary.

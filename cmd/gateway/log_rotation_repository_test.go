@@ -321,12 +321,15 @@ func TestLogRotationRepo_ListAll_Happy(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 	r := NewLogRotationRepository(db)
 	now := time.Now().Truncate(time.Second)
-	cols := []string{"agent_id", "hostname", "module_version", "desired_state",
+	// agent_hostname, not hostname: the join is against agent_configurations,
+	// which is the real agent table. The previous expectation pinned
+	// "LEFT JOIN agents a" -- a statement PostgreSQL has never been able to run.
+	cols := []string{"agent_id", "agent_hostname", "module_version", "desired_state",
 		"applied_state", "status", "last_applied_at", "apply_status_message", "updated_at"}
 	rows := sqlmock.NewRows(cols).
 		AddRow("a-1", "host-1", 1, string(validLogRotationJSON(t)), nil, "applied", now, nil, now).
 		AddRow("a-2", nil, 2, string(validLogRotationJSON(t)), nil, "pending", nil, "warn msg", now)
-	mock.ExpectQuery(`FROM agent_config_modules acm\s+LEFT JOIN agents a`).
+	mock.ExpectQuery(`FROM agent_config_modules acm\s+LEFT JOIN agent_configurations a`).
 		WithArgs(logRotationModuleName).
 		WillReturnRows(rows)
 	got, err := r.ListAllLogRotationConfigs(context.Background())

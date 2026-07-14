@@ -116,8 +116,16 @@ func (g *Gateway) processOneOpenVPNClient(
 	result.NewPeerID = newClientID
 	result.TargetIP = assignedIP
 
-	// 6. Copy routing rules
-	g.copyOpenVPNClientRoutingRule(ctx, db, clientID, newClientID, target.ID)
+	// 6. Copy routing rules. A failure here is NOT fatal to the clone -- the client
+	//    row and its certificate already exist on the target -- but it is never
+	//    silent: without a rule the client routes out the target agent's default
+	//    route instead of its exit, so the miss is logged as a Warning and reported
+	//    back on the result the API returns.
+	if ruleErr := g.copyOpenVPNClientRoutingRule(ctx, db, clientID, newClientID, target.ID); ruleErr != nil {
+		logger.Warning("[PeerCloneMove] OpenVPN client %d → %d: routing rule NOT copied, client will use the target agent's default route: %v",
+			clientID, newClientID, ruleErr)
+		result.Error = fmt.Sprintf("routing rule not copied: %v", ruleErr)
+	}
 
 	// 7. Copy the source client's bypass/excluded networks onto the clone. The
 	//    CCD below re-states them as net_gateway exceptions; without the rows
@@ -247,18 +255,44 @@ func (g *Gateway) copyOpenVPNClientBypassNetworksToClone(ctx context.Context, db
 	}
 }
 
-func (g *Gateway) copyOpenVPNClientRoutingRule(ctx context.Context, db *sql.DB, srcClientID, newClientID, targetInterfaceID int) {
-	var routingPolicy, roundRobinRegion, clientProtocol, exitProtocol, protocolPreference string
-	var roundRobinInterval int
-	ovRepo := repository.NewOpenVPNSQL(db)
-	err := ovRepo.GetOpenVPNClientRoutingRuleRow(ctx, srcClientID).
-		Scan(&routingPolicy, &roundRobinRegion, &roundRobinInterval, &clientProtocol, &exitProtocol, &protocolPreference)
-	if err == nil {
-		_ = ovRepo.InsertOpenVPNClientRoutingRule(ctx,
-			targetInterfaceID, newClientID, routingPolicy, roundRobinRegion,
-			roundRobinInterval, clientProtocol, exitProtocol, protocolPreference)
-		logger.Info("[PeerCloneMove] Copied OpenVPN routing rule (policy=%s) for client %d → %d", routingPolicy, srcClientID, newClientID)
+// copyOpenVPNClientRoutingRule propagates the source client's routing rule onto the
+// clone/moved client.
+//
+// It delegates to OpenVPNSQL.SyncRoutingRuleToClone -- the reconcile path's
+// implementation -- instead of writing its own INSERT, for two reasons:
+//
+//  1. CORRECTNESS. The previous revision passed targetInterfaceID (an
+//     openvpn_interfaces.id) into peer_routing_rules.server_interface_id, but that
+//     column is FK'd to wireguard_interfaces(id)
+//     (peer_routing_rules_server_interface_id_fkey). No openvpn_interfaces.id exists
+//     in wireguard_interfaces, so EVERY insert died on a foreign-key violation and
+//     the error was discarded -- a cloned or moved OpenVPN client was born with no
+//     routing rule and fell back to the default route (straight out eth0) instead of
+//     its exit. The value the live rules actually hold is the OWNING AGENT's overlay
+//     PROVIDER WireGuard interface (interface_role='overlay_providers',
+//     wgVPNProviders*), which is what resolveCloneProviderInterface returns for the
+//     TARGET agent.
+//
+//  2. NO SECOND RULE. resolveCloneProviderInterface, the exit-binding re-map onto the
+//     target agent, and the upsert arbiter (partial index
+//     idx_peer_routing_rules_unique_openvpn, predicate repeated verbatim) all live in
+//     SyncRoutingRuleToClone. Re-implementing any of them here is how create and
+//     reconcile drift apart. The create path (seedOpenVPNCloneClientState) already
+//     reuses it for exactly this reason.
+//
+// A target agent with no overlay_providers interface makes SyncRoutingRuleToClone
+// return an error rather than writing a dangling or NULL FK; the rule is then skipped
+// and the error is returned to the caller, never swallowed.
+func (g *Gateway) copyOpenVPNClientRoutingRule(ctx context.Context, db *sql.DB, srcClientID, newClientID, targetInterfaceID int) error {
+	changed, err := repository.NewOpenVPNSQL(db).SyncRoutingRuleToClone(ctx, srcClientID, newClientID, targetInterfaceID)
+	if err != nil {
+		return fmt.Errorf("copy routing rule for OpenVPN client %d -> %d: %w", srcClientID, newClientID, err)
 	}
+	if changed {
+		logger.Info("[PeerCloneMove] Copied OpenVPN routing rule for client %d → %d (target interface %d)",
+			srcClientID, newClientID, targetInterfaceID)
+	}
+	return nil
 }
 
 func (g *Gateway) removeOpenVPNClientFromSource(ctx context.Context, db *sql.DB, clientID int, src *openvpnClientSource) {

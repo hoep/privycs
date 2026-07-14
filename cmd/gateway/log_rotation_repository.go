@@ -254,12 +254,24 @@ func (r *LogRotationRepository) MarkConfigFailed(ctx context.Context, agentID st
 // QUERY OPERATIONS
 // =============================================================================
 
-// ListAllLogRotationConfigs returns all log rotation configurations
+// ListAllLogRotationConfigs returns all log rotation configurations.
+//
+// The join used to read "LEFT JOIN agents a ON acm.agent_id = a.agent_id" and
+// select a.hostname. There is no agents table -- agent_configurations IS the
+// agent table -- so this statement failed with ERROR: relation "agents" does
+// not exist on every call and the list was never returned. The column mapping
+// is the one already established for the other agents-table sites:
+// agents.agent_id -> agent_configurations.agent_id (both character varying),
+// agents.hostname -> agent_configurations.agent_hostname.
+//
+// The LEFT JOIN is preserved, so a module row whose agent row is gone still
+// appears with a NULL hostname; the scan below already reads it through a
+// sql.NullString, and Hostname stays "" in that case.
 func (r *LogRotationRepository) ListAllLogRotationConfigs(ctx context.Context) ([]LogRotationConfigWithAgent, error) {
 	query := `
 		SELECT
 			acm.agent_id,
-			a.hostname,
+			a.agent_hostname,
 			acm.module_version,
 			acm.desired_state,
 			acm.applied_state,
@@ -268,9 +280,9 @@ func (r *LogRotationRepository) ListAllLogRotationConfigs(ctx context.Context) (
 			acm.apply_status_message,
 			acm.updated_at
 		FROM agent_config_modules acm
-		LEFT JOIN agents a ON acm.agent_id = a.agent_id
+		LEFT JOIN agent_configurations a ON acm.agent_id = a.agent_id
 		WHERE acm.module_name = $1
-		ORDER BY a.hostname ASC
+		ORDER BY a.agent_hostname ASC
 	`
 
 	rows, err := r.db.QueryContext(ctx, query, logRotationModuleName)

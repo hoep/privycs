@@ -66,8 +66,12 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 		return fmt.Errorf("peer_public_key is required")
 	}
 
-	// Get or create peer_id and interface_id
-	peerID, interfaceID, err := g.getOrCreateShieldPeer(peerName, peerPublicKey, agentID)
+	// Get or create peer_id and interface_id. allowed_ips is the peer's
+	// server-side AllowedIPs as the agent read them from `wg show`; it is the
+	// only truthful source for wireguard_peers.allowed_ips (NOT NULL) when this
+	// handler has to auto-create a peer the gateway has never seen.
+	peerAllowedIPs := getStringField(conn, "allowed_ips")
+	peerID, interfaceID, err := g.getOrCreateShieldPeer(peerName, peerPublicKey, agentID, peerAllowedIPs)
 	if err != nil {
 		return fmt.Errorf("failed to get/create peer: %w", err)
 	}
@@ -133,8 +137,19 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 	var exitInterfaceID *int
 	if exitPeerName != "" {
 		if exitPeerPublicKey != "" {
-			// Create from public key if available
-			exitPID, exitIID, err := g.getOrCreateShieldPeer(exitPeerName, exitPeerPublicKey, exitAgentID)
+			// Create from public key if available.
+			//
+			// No allowed_ips is passed here, deliberately. The shield report carries
+			// the CLIENT peer's AllowedIPs, never the exit peer's, and the gateway has
+			// no other source for an exit peer it has never seen. Guessing is not an
+			// option: an exit peer's AllowedIPs is the catch-all 0.0.0.0/0,::/0, and
+			// writing that onto a wgShield* (overlay_clients) interface would hand one
+			// peer a full-tunnel route for every shielded client on that interface.
+			// So an unknown exit peer fails the insert loudly, is logged, and the
+			// connection is recorded without an exit binding -- which is exactly what
+			// happens today. Known exit peers (the normal case: every real exit has a
+			// DB row) are found by public key above and never reach this branch.
+			exitPID, exitIID, err := g.getOrCreateShieldPeer(exitPeerName, exitPeerPublicKey, exitAgentID, "")
 			if err != nil {
 				logger.Warning("Failed to get/create exit peer %s: %v", exitPeerName, err)
 			} else {
@@ -298,7 +313,13 @@ func (g *Gateway) getRoutingPolicyForPeer(peerID int) string {
 
 // getOrCreateShieldPeer gets existing peer_id or creates new peer in wireguard_peers table
 // Returns (peer_id, interface_id, error)
-func (g *Gateway) getOrCreateShieldPeer(peerName, publicKey, agentID string) (int, int, error) {
+//
+// allowedIPs is the peer's server-side AllowedIPs as reported by the agent
+// (ShieldConnectionMetric.AllowedIPs, read from `wg show`). It is required only
+// on the create branch, where wireguard_peers.allowed_ips (NOT NULL) has no
+// other source of truth; an empty value fails the insert loudly instead of
+// persisting an address-less peer.
+func (g *Gateway) getOrCreateShieldPeer(peerName, publicKey, agentID, allowedIPs string) (int, int, error) {
 	// First, try to find existing peer by public_key
 	var peerID, interfaceID int
 	err := repository.NewShieldConnectionSQL(g.dbManager.GetDB()).GetPeerIDByPublicKeyRow(context.Background(), publicKey).Scan(&peerID, &interfaceID)
@@ -315,7 +336,7 @@ func (g *Gateway) getOrCreateShieldPeer(peerName, publicKey, agentID string) (in
 	}
 
 	// Create the peer
-	err = repository.NewShieldConnectionSQL(g.dbManager.GetDB()).InsertShieldPeerRow(context.Background(), interfaceID, peerName, publicKey).Scan(&peerID)
+	err = repository.NewShieldConnectionSQL(g.dbManager.GetDB()).InsertShieldPeerRow(context.Background(), interfaceID, peerName, publicKey, allowedIPs).Scan(&peerID)
 	if err != nil {
 		return 0, 0, fmt.Errorf("failed to create peer: %w", err)
 	}

@@ -5,11 +5,13 @@
       <span class="ekg">Digital Twin</span>
       <h2 class="text-base font-semibold text-text">Gap Analyzer</h2>
       <p class="mt-1 text-[13px] text-text-secondary">
-        Compares two interfaces for clone fidelity. A true digital twin keeps
-        the host part of every client IP and identical network definitions;
-        only the interface subnet prefix is expected to differ. Everything
-        else (keys, keepalive, handshakes, health, …) is intentionally
-        ignored — the only question here is twin vs gaps.
+        Compares two interfaces for clone fidelity across WireGuard, OpenVPN and
+        IPSec. The compared fields are exactly the ones the twin reconciler
+        syncs: network definitions, bypass/excluded sets (per network type), the
+        routing rule and the per-entity settings columns. Values that are
+        re-homed onto the clone by design (pool-assigned IPs, keys, certificates,
+        exit bindings, handshakes, health) are shown as informational rows, never
+        as gaps — a sync would not change them.
       </p>
     </div>
 
@@ -31,10 +33,10 @@
       </div>
     </div>
 
-    <!-- Sync action panel (matched peers with gaps only) -->
+    <!-- Sync action panel (matched entities with gaps only) -->
     <div v-if="comparedOnce && !isLoading && syncableActions.length > 0" class="panel">
       <div class="ph">
-        <span class="hl"><span class="gi"><ArrowPathIcon /></span> Sync gapped peers</span>
+        <span class="hl"><span class="gi"><ArrowPathIcon /></span> Sync gapped {{ entityNoun }}</span>
         <span class="text-xs text-text-secondary">Parent: <span class="font-medium text-text">{{ parentLabel }}</span> · Clone: <span class="font-medium text-text">{{ cloneLabel }}</span></span>
       </div>
       <ul class="pb divide-y divide-border" style="padding-top:0;padding-bottom:0">
@@ -69,16 +71,20 @@
       </ul>
     </div>
 
-    <!-- Non-WireGuard twins: manual sync is WireGuard-only. IPSec/OpenVPN
-         twins are kept aligned by the backend twin autosync. -->
-    <div v-if="comparedOnce && !isLoading && !isWireguardPair && verdict.gaps > 0" class="panel">
+    <!-- Manual sync is dispatched per protocol by the backend
+         (HandleEntitySync in cmd/gateway/peer_sync_api.go: wireguard |
+         openvpn | ipsec). A protocol the dispatcher does not know answers
+         status "unsupported_protocol", so instead of offering a button that
+         is guaranteed to be rejected we say so. -->
+    <div v-if="comparedOnce && !isLoading && !canManualSync && verdict.gaps > 0" class="panel">
       <div class="pb flex items-start gap-3">
         <ArrowPathIcon class="h-5 w-5 flex-shrink-0 text-primary-700 dark:text-primary-300 mt-0.5" />
         <p class="text-sm text-text">
-          Manual per-peer sync is available for WireGuard only. These
-          {{ selectedProtocol === 'ipsec' ? 'IPSec' : 'OpenVPN' }} interfaces are
-          kept in sync automatically by twin autosync when linked — enable
-          Autosync below (or link them as a digital twin) to align the gaps.
+          Manual sync is not available for protocol
+          <span class="font-medium">{{ selectedProtocol || 'unknown' }}</span> —
+          the sync endpoint only dispatches WireGuard, OpenVPN and IPSec. Link
+          the pair as a digital twin and enable Autosync below to let the
+          backend reconciler align whatever it supports.
         </p>
       </div>
     </div>
@@ -267,6 +273,17 @@
       <div v-if="sortedRows.length > 0" class="flex items-center justify-between" style="padding:14px 18px;border-top:1px solid var(--line)">
         <p style="font-size:13px;color:var(--fg-3)">Showing 1 to {{ sortedRows.length }} of {{ sortedRows.length }} row(s)</p>
       </div>
+      <!-- Honesty footnote: columns the reconciler DOES copy but the list
+           endpoint does not return. They cannot be diffed here, so they are
+           named rather than silently omitted (a missing row would read as
+           "no gap"). Sync still copies them. -->
+      <div v-if="unreadableSyncedFields.length > 0" style="padding:0 18px 14px">
+        <p style="font-size:12px;color:var(--fg-4)">
+          Synced by the reconciler but not returned by the {{ selectedProtocol }} list API, so not
+          comparable here: <span style="font-family:var(--mono)">{{ unreadableSyncedFields.join(', ') }}</span>.
+          A sync copies them regardless.
+        </p>
+      </div>
     </div>
 
     <div v-else-if="!isLoading && comparedOnce" class="panel">
@@ -313,10 +330,10 @@
                   <span class="gi"><ArrowPathIcon aria-hidden="true" /></span>
                   <div>
                     <span class="k"><span class="br">[</span> DIGITAL TWIN · SYNC <span class="br">]</span></span>
-                    <DialogTitle as="h3">{{ dlgDir.structural ? 'Clone peer to missing interface' : 'Sync peer to base' }}</DialogTitle>
+                    <DialogTitle as="h3">{{ dlgDir.structural ? `Clone ${entitySingular} to missing interface` : `Sync ${entitySingular} to base` }}</DialogTitle>
                     <p class="sub">
                       base <b class="text-text font-medium">{{ dlgDir.baseLabel }}</b> &rarr; target (overwritten) <b class="text-text font-medium">{{ dlgDir.targetLabel }}</b>
-                      &middot; peer <b class="text-text font-medium">{{ syncDialog.action?.label }}</b>
+                      &middot; {{ entitySingular }} <b class="text-text font-medium">{{ syncDialog.action?.label }}</b>
                     </p>
                   </div>
                   <button type="button" class="x" aria-label="Close" @click="closeSync">
@@ -344,26 +361,21 @@
                     </table>
                   </div>
                   <div v-else class="rounded-md border border-border bg-surface-secondary p-4 text-sm text-text">
-                    This peer exists only on <span class="font-medium">{{ dlgDir.baseLabel }}</span>.
+                    This {{ entitySingular }} exists only on <span class="font-medium">{{ dlgDir.baseLabel }}</span>.
                     It will be <span class="font-medium">cloned</span> onto
                     <span class="font-medium">{{ dlgDir.targetLabel }}</span> via the clone endpoint.
                   </div>
 
                   <p class="mt-4 text-xs text-text-secondary">
                     <template v-if="dlgDir.structural">
-                      The peer is created on the target interface with its keys
-                      preserved and its IPs re-homed into the target subnet (host
-                      identity preserved; on a host-octet collision the next free IP
-                      is assigned). This creates a production peer and redeploys the
-                      target interface.
+                      The {{ entitySingular }} is created on the target interface with its
+                      keys/certificates preserved and its addressing re-homed onto the
+                      target's own subnet and pools. This creates a production
+                      {{ entitySingular }} and redeploys the target interface.
                     </template>
                     <template v-else>
-                      Network definitions are copied from the base verbatim. The VIP
-                      is re-homed into the target interface subnet (host identity
-                      preserved — never copied verbatim). The target interface is then
-                      regenerated and redeployed (wg/awg syncconf). The server
-                      computes the authoritative result. This mutates a production
-                      peer.
+                      {{ syncExplainer }} The server computes the authoritative result.
+                      This mutates a production {{ entitySingular }}.
                     </template>
                   </p>
                 </div>
@@ -418,13 +430,14 @@ import {
 import { getInterface } from '@/services/interfacesApi'
 import { apiRequest } from '@/config/api'
 import { listInterfaces } from '@/services/unifiedVpnApi'
-import { listPeerBypassNetworks, listPeerExcludedNetworks } from '@/services/overlayClientRoutingApi'
+import { listPeerBypassNetworks, listPeerExcludedNetworks, getPeerRouting } from '@/services/overlayClientRoutingApi'
 import { listIPSecBypassNetworks } from '@/services/ipsecApi'
 import {
   buildRows as buildRowsLogic,
   matchEntities,
   getProtocolSpec,
   normalizeProtocol,
+  unreadableSyncedFields as unreadableSyncedFieldsFor,
   firstV4,
   firstV6,
 } from './gapAnalyzer.logic'
@@ -469,39 +482,62 @@ const closeSync = () => { if (!syncDialog.value.busy) syncDialog.value = { open:
 const confirmSync = async () => {
   const a = syncDialog.value.action
   if (!a) return
+  // The protocol travels with every request: POST /api/v1/peers/sync
+  // dispatches on it (normalizeEntitySyncProtocol) and clone-move validates it
+  // against the same three values. Guarded by canManualSync so we never send a
+  // protocol the dispatcher would answer with "unsupported_protocol".
+  const protocol = selectedProtocol.value
+  if (!canManualSync.value) {
+    toast.error(`Manual sync does not support protocol ${protocol || 'unknown'}`)
+    return
+  }
   syncDialog.value.busy = true
   try {
     if (a.kind === 'pair') {
-      // In-place twin sync of an EXISTING peer on both sides.
+      // In-place twin sync of an EXISTING entity on both sides. The id fields
+      // keep their WireGuard-era names on the wire: for OpenVPN they carry
+      // openvpn_clients ids, for IPSec ipsec_connections ids.
       const toClone = syncDialog.value.mode === 'toClone'
       const resp = await apiRequest('/api/v1/peers/sync', {
         method: 'POST',
-        data: { base_peer_id: toClone ? a.parentId : a.cloneId, target_peer_id: toClone ? a.cloneId : a.parentId },
+        data: {
+          protocol,
+          base_peer_id: toClone ? a.parentId : a.cloneId,
+          target_peer_id: toClone ? a.cloneId : a.parentId,
+        },
       })
-      const status = resp?.status || resp?.data?.status
+      const r = resp?.data || resp
+      const status = r?.status
       if (status === 'synced') {
-        toast.success(`Synced "${a.label}" — ${(resp.plan || resp?.data?.plan || []).length} field(s) aligned`)
+        const planned = (r?.plan || []).length
+        toast.success(planned > 0
+          ? `Synced "${a.label}" — ${planned} field(s) aligned`
+          : `Synced "${a.label}"`)
         syncDialog.value = { open: false, action: null, mode: 'toClone', busy: false }
         await runCompare()
         return
       }
       if (status === 'already_twin') {
         toast.info(`"${a.label}" is already a digital twin — nothing to sync`)
+      } else if (status === 'deploy_failed') {
+        // 200 is not the documented code for this, but treat it defensively:
+        // the DB IS synced, only the agent push failed.
+        toast.error(`"${a.label}" synced in the database, but the agent re-deploy failed: ${r?.error || 'see server log'}`)
+        await runCompare()
       } else {
-        toast.error(`Sync failed (${status || 'error'}): ${resp?.error || resp?.data?.error || 'unknown'}`)
+        toast.error(`Sync failed (${status || 'error'}): ${r?.error || 'unknown'}`)
       }
     } else {
-      // Peer exists on one side only → clone it onto the missing
-      // interface. clone-move re-homes IPs into the target subnet
-      // (host preserved); allow_reassign falls back to next free IP
-      // on the rare host-octet collision.
+      // Entity exists on one side only → clone it onto the missing interface.
+      // clone-move re-homes the addressing onto the target's subnet/pools;
+      // allow_reassign falls back to the next free IP on a host collision.
       const resp = await apiRequest('/api/v1/peers/clone-move/execute', {
         method: 'POST',
         data: {
           peer_ids: [a.peerId],
           target_interface_id: a.targetInterfaceId,
           mode: 'clone',
-          protocol: 'wireguard',
+          protocol,
           allow_reassign: true,
         },
       })
@@ -517,7 +553,18 @@ const confirmSync = async () => {
       toast.error(`Clone failed: ${firstErr?.error || firstErr?.Error || 'see server log'}`)
     }
   } catch (err) {
-    toast.error(`Sync request failed: ${err.message || err}`)
+    // apiRequest throws on every non-2xx, and the sync endpoint answers
+    // 409 (ip_conflict / unsupported_protocol), 502 (deploy_failed) and
+    // 500 (error) — the server's `error` string is carried in the message.
+    const msg = err?.message || String(err)
+    if (err?.status === 502) {
+      // deploy_failed: the DB was written, only the agent push failed. Re-run
+      // the comparison so the table reflects the corrected DB state.
+      toast.error(`Synced in the database, but the agent re-deploy failed: ${msg}`)
+      await runCompare()
+    } else {
+      toast.error(`Sync failed: ${msg}`)
+    }
   } finally {
     syncDialog.value.busy = false
     if (syncDialog.value.open) syncDialog.value.open = false
@@ -608,7 +655,229 @@ const itemClass = (row, item, otherItems) => {
 const selectedProtocol = computed(() =>
   normalizeProtocol(allInterfaces.value.find(i => i.id === selectedParentId.value)?.protocol)
 )
-const isWireguardPair = computed(() => selectedProtocol.value === 'wireguard')
+
+// The three protocols the backend's manual-sync dispatcher accepts —
+// normalizeEntitySyncProtocol / executeEntitySync in
+// cmd/gateway/peer_sync_api.go (wireguard -> executePeerSync, openvpn ->
+// syncOpenVPNClientPair, ipsec -> syncIPSecConnectionPair). Everything else
+// answers status "unsupported_protocol", and the same three are the only ones
+// validateCloneMoveRequest accepts. Offering a sync outside this set would be
+// a button that is guaranteed to fail.
+const SYNC_PROTOCOLS = ['wireguard', 'openvpn', 'ipsec']
+const canManualSync = computed(() => SYNC_PROTOCOLS.includes(selectedProtocol.value))
+
+const entityNoun = computed(() => ({
+  openvpn: 'clients', ipsec: 'connections',
+}[selectedProtocol.value] || 'peers'))
+const entitySingular = computed(() => ({
+  openvpn: 'client', ipsec: 'connection',
+}[selectedProtocol.value] || 'peer'))
+
+// What the apply actually does, per protocol — kept in step with
+// peer_sync_api.go so the confirm dialog never promises more than the server
+// performs.
+const syncExplainer = computed(() => ({
+  openvpn:
+    'Per-client settings, the bypass/excluded network sets and the routing rule are copied from the base. ' +
+    'The assigned IP stays the clone\'s own (it is pool-assigned and re-homed by design). ' +
+    'The target client\'s CCD is then rewritten on the agent.',
+  ipsec:
+    'Connection settings, the bypass/excluded network sets, the routing rule and the interface\'s EAP users ' +
+    'are copied from the base. The virtual IP stays the clone\'s own (pool-assigned, re-homed by design). ' +
+    'strongSwan has no incremental command, so the target interface\'s swanctl config is regenerated and re-deployed.',
+}[selectedProtocol.value] ||
+  'Network definitions and settings are copied from the base verbatim. The VIP is re-homed into the target ' +
+  'interface subnet (host identity preserved — never copied verbatim). The target interface is then regenerated ' +
+  'and redeployed (wg/awg syncconf).'))
+
+// ---------------------------------------------------------------------------
+// GAP DETECTION — the field set per protocol MUST be the set the reconciler
+// actually syncs. A field the reconciler closes but the analyzer does not show
+// hides real drift; a field the analyzer shows but the reconciler never touches
+// promises a fix that will never arrive (and reads as permanent phantom drift).
+//
+// Sources of truth — read them before touching these tables:
+//   wireguard  internal/gateway/services/peer_sync_evaluator_service.go
+//              (BuildPeerSyncPlan) + repository/wireguard_sqlimpl.go
+//              (SyncPeerRoutingRuleToClone)
+//   openvpn    internal/gateway/repository/openvpn_sqlimpl.go
+//              (SyncClientFieldsToClone, SyncBypassNetworksToClone,
+//               SetClientRehomedFields, SyncRoutingRuleToClone)
+//   ipsec      internal/gateway/repository/ipsec_sqlimpl.go
+//              (SyncConnectionFieldsToClone, SyncBypassNetworksToClone,
+//               SyncConnectionRoutingRuleToClone, SyncEAPUsersToClone)
+// ---------------------------------------------------------------------------
+
+// ROW_POLICY re-classifies rows emitted by gapAnalyzer.logic.js against the
+// reconciler's exclusion lists.
+//   info:    never a gap — the column is deliberately NOT synced (re-homed onto
+//            the clone's own subnet/pools by design, or not a stored column at
+//            all). Shown as an informational row, never as something to fix.
+//   gapNote: the row IS synced; only the wording is corrected.
+const ROW_POLICY = {
+  wireguard: {
+    // Computed at response time from peer_type + server_networks + the OWNING
+    // interface's address (services.ComputeWGClientAllowedIPsBase). A twin has a
+    // different interface address by definition, so this value differs by
+    // definition — and no column exists to sync.
+    client_allowed_ips: { info: true, note: 'derived from the interface address — not a column, never synced' },
+  },
+  openvpn: {
+    // assigned_ip / assigned_ip_ipv6 are explicitly excluded from
+    // SyncClientFieldsToClone: the clone owns its own pools and
+    // rehomeOpenVPNClientToTarget re-homes them.
+    'VIP (IPv4)': { info: true, note: 'assigned from the clone IP pool — re-homed by design, not synced' },
+    'VIP (IPv6)': { info: true, note: 'assigned from the clone IP pool — re-homed by design, not synced' },
+  },
+  ipsec: {
+    // virtual_ip / virtual_ip_ipv6 are explicitly excluded from
+    // SyncConnectionFieldsToClone: the clone owns its own virtual_ip_pool and
+    // SetConnectionConnected writes the real pool-assigned VIP back at connect
+    // time. Copying it would un-home the clone.
+    'VIP (IPv4)': { info: true, note: 'assigned from the clone virtual_ip_pool — re-homed by design, not synced' },
+    'VIP (IPv6)': { info: true, note: 'assigned from the clone virtual_ip_pool — re-homed by design, not synced' },
+    // remote_id IS in SyncConnectionFieldsToClone (it is the client's IKE
+    // identity; the re-homed one is the interface's local_id). A difference is
+    // a real, fixable gap.
+    'remote_id (IKE identity)': { gapNote: 'IKE identity differs — copied verbatim by the sync' },
+  },
+}
+
+// EXTRA_FIELDS are the syncable settings columns the pure row builders do not
+// emit. Only columns the list endpoints actually return can be compared.
+const EXTRA_FIELDS = {
+  wireguard: [
+    { field: 'peer_name', get: (e) => e.peer_name },
+    { field: 'peer_type', get: (e) => e.peer_type },
+    { field: 'user_id', get: (e) => e.user_id },
+    { field: 'persistent_keepalive', get: (e) => e.persistent_keepalive },
+    { field: 'dns_only', get: (e) => e.dns_only },
+    { field: 'expires_at', get: (e) => e.expires_at, ts: true },
+  ],
+  openvpn: [
+    { field: 'client_name', get: (e) => e.client_name },
+    { field: 'client_type', get: (e) => e.client_type },
+    { field: 'user_id', get: (e) => e.user_id },
+    { field: 'persistent_tunnel', get: (e) => e.persistent_tunnel },
+    { field: 'certificate_revoked', get: (e) => e.certificate_revoked },
+    // certificate_revoked_reason / certificate_revoked_at are NOT listed:
+    // convertOpenVPNClientToResponse (cmd/gateway/openvpn_interfaces_helpers.go)
+    // never assigns them, so both sides always read empty and the row would
+    // report "match" on a value nobody read. LIVE PROOF (2026-07-13, GET
+    // /api/v1/openvpn/interfaces/{id}/clients): the keys are absent from every
+    // response object. They are synced, so they are named in the caveat list
+    // (UNREADABLE_SYNCED_FIELDS.openvpn) instead of faked as a clean row.
+  ],
+  ipsec: [
+    { field: 'connection_name', get: (e) => e.connection_name },
+    { field: 'user_id', get: (e) => e.user_id },
+    { field: 'device_type', get: (e) => e.device_type },
+    { field: 'remote_address', get: (e) => e.remote_address },
+  ],
+}
+
+// Columns the reconciler copies but the read API does not expose. Named in the
+// UI rather than silently dropped: an omitted row reads as "no gap", which is
+// exactly the lie this analyzer exists to prevent.
+//
+// The list comes from gapAnalyzer.logic.js — ONE source of truth. A second copy
+// here drifted from it and told the operator two untruths: it claimed a sync
+// copies ccd_config (which SyncClientFieldsToClone deliberately EXCLUDES —
+// SetClientRehomedFields rebases it onto the clone's own subnet), and it omitted
+// synced-but-unprojected columns the reconciler really does copy — chief among
+// them routing_policy on wireguard_peers, the column whose missing sync was the
+// original production twin bug.
+const unreadableSyncedFields = computed(() =>
+  (comparedOnce.value && allRows.value.length > 0 && unreadableSyncedFieldsFor(selectedProtocol.value)) || [])
+
+const fmtScalar = (v) => {
+  if (v === null || v === undefined) return ''
+  if (typeof v === 'boolean') return v ? 'true' : 'false'
+  return String(v).trim()
+}
+
+// cmpRow builds one scalar comparison row in the shape the table renders.
+// opts.ts compares two timestamps as instants (the two sides may format the
+// same moment differently); opts.info marks a row that can never be a gap.
+const cmpRow = (peerLabel, field, pVal, cVal, opts = {}) => {
+  const p = fmtScalar(pVal)
+  const c = fmtScalar(cVal)
+  let same
+  if (opts.ts) {
+    const tp = Date.parse(p)
+    const tc = Date.parse(c)
+    same = (!p && !c) ||
+      (!Number.isNaN(tp) && !Number.isNaN(tc) ? tp === tc : p === c)
+  } else {
+    same = p.toLowerCase() === c.toLowerCase()
+  }
+  return {
+    peer: peerLabel,
+    field,
+    parent: p || '—',
+    clone: c || '—',
+    parentItems: p ? [p] : [],
+    cloneItems: c ? [c] : [],
+    gap: !same && !opts.info,
+    note: same ? 'match' : (opts.note || 'setting differs'),
+  }
+}
+
+const applyRowPolicy = (protocol, rows) => {
+  const policy = ROW_POLICY[protocol] || {}
+  return rows.map((r) => {
+    const p = policy[r.field]
+    if (!p) return r
+    if (p.info) return { ...r, gap: false, note: p.note }
+    if (r.gap && p.gapNote) return { ...r, note: p.gapNote }
+    return r
+  })
+}
+
+// peer_routing_rules is per-entity state OUTSIDE the peer/client/connection row
+// and IS reconciled for every protocol (SyncPeerRoutingRuleToClone /
+// SyncRoutingRuleToClone / SyncConnectionRoutingRuleToClone), so its drift
+// belongs here. Only the user-authored policy columns are diffed: the exit
+// BINDING names rows that exist on ONE agent only — the routing engine owns it
+// and the sync never copies it, so it is informational, never a gap.
+const routingRows = (peerLabel, pRule, cRule) => {
+  const pOn = !!pRule?.configured
+  const cOn = !!cRule?.configured
+  if (!pOn && !cOn) return []
+  const rows = [
+    cmpRow(peerLabel, 'routing_policy', pRule?.routing_policy, cRule?.routing_policy,
+      { note: 'exit-selection policy differs (peer_routing_rules)' }),
+  ]
+  const rr = (r) => String(r?.routing_policy || '').toLowerCase() === 'round_robin'
+  if (rr(pRule) || rr(cRule)) {
+    rows.push(cmpRow(peerLabel, 'round_robin_region', pRule?.region, cRule?.region,
+      { note: 'round-robin region differs' }))
+    rows.push(cmpRow(peerLabel, 'round_robin_interval', pRule?.interval_seconds, cRule?.interval_seconds,
+      { note: 'round-robin interval differs' }))
+  }
+  rows.push(cmpRow(peerLabel, 'exit binding', pRule?.exit_peer_name, cRule?.exit_peer_name,
+    { info: true, note: 'exit binding is agent-local, chosen by the routing engine — never synced' }))
+  return rows
+}
+
+// buildPairRows = the protocol's pure rows (re-classified against the sync
+// exclusion lists) + the syncable settings columns + the routing rule.
+const buildPairRows = (protocol, spec, ctx, pEnt, cEnt, bypassMap, excludedMap, ruleMap = {}) => {
+  const rows = applyRowPolicy(protocol, buildRowsLogic(spec, ctx, pEnt, cEnt, bypassMap, excludedMap))
+  if (!pEnt || !cEnt) return rows // presence row only — nothing to diff
+  const label = rows[0]?.peer || spec.label(pEnt)
+  // A field the pure builder already emits wins: never diff the same column twice.
+  const seen = new Set(rows.map(r => r.field))
+  const extra = (EXTRA_FIELDS[protocol] || [])
+    .filter(d => !seen.has(d.field))
+    .map(d => cmpRow(label, d.field, d.get(pEnt), d.get(cEnt),
+      { ts: d.ts, note: 'setting differs (synced by the reconciler)' }))
+  return [
+    ...rows,
+    ...extra,
+    ...routingRows(label, ruleMap[spec.idOf(pEnt)], ruleMap[spec.idOf(cEnt)]),
+  ]
+}
 
 // ---------------------------------------------------------------------------
 // Per-protocol entity fetch + interface-address resolution. Each branch
@@ -709,6 +978,19 @@ const fetchBypassExcluded = async (protocol, ids) => {
   return { bypassMap, excludedMap }
 }
 
+// Per-entity routing rule (peer_routing_rules). The endpoint is
+// protocol-agnostic (the gateway detects the client type from the id), so all
+// three protocols use it. A missing rule answers { configured: false }, which
+// routingRows() reads as "no rule" rather than as an empty policy.
+const fetchRoutingRules = async (ids) => {
+  const ruleMap = {}
+  await Promise.all([...ids].map(id =>
+    getPeerRouting(id)
+      .then(r => { ruleMap[id] = r?.data || r })
+      .catch(() => { ruleMap[id] = null })))
+  return ruleMap
+}
+
 const runCompare = async () => {
   if (!canCompare.value) return
   isLoading.value = true
@@ -734,39 +1016,51 @@ const runCompare = async () => {
     const { pairs, structural: struct } = matchEntities(spec, fetched.parentEnts, fetched.cloneEnts)
     structural.value = struct
 
-    // 3. Fetch bypass/excluded networks for every involved entity id.
+    // 3. Fetch the per-entity child state for every involved entity id:
+    //    bypass and excluded networks are fetched SEPARATELY per network_type
+    //    (the same CIDR may legitimately exist as both a bypass and an excluded
+    //    row — merging the two types is what produced phantom drift before),
+    //    plus the peer_routing_rules row.
     const ids = new Set()
     pairs.forEach(([pp, cp]) => { if (pp) ids.add(spec.idOf(pp)); if (cp) ids.add(spec.idOf(cp)) })
-    const { bypassMap, excludedMap } = await fetchBypassExcluded(protocol, ids)
+    const [{ bypassMap, excludedMap }, ruleMap] = await Promise.all([
+      fetchBypassExcluded(protocol, ids),
+      fetchRoutingRules(ids),
+    ])
 
     const ctx = { parentIfaceAddr: parentIfaceAddr.value, cloneIfaceAddr: cloneIfaceAddr.value }
     const collected = []
     const actions = []
     for (const [pp, cp] of pairs) {
-      const rows = buildRowsLogic(spec, ctx, pp, cp, bypassMap, excludedMap)
+      const rows = buildPairRows(protocol, spec, ctx, pp, cp, bypassMap, excludedMap, ruleMap)
       collected.push(...rows)
-      // Manual sync actions are WireGuard-only (the /api/v1/peers/sync and
-      // clone-move endpoints are WG-specific). IPSec/OpenVPN twins are kept
-      // aligned by the backend twin autosync, so we emit no sync actions
-      // for them and the template shows an inline note instead.
-      if (!isWireguardPair.value) continue
+      // Manual sync is offered for every protocol the backend dispatcher knows
+      // (wireguard | openvpn | ipsec). For anything else no action is emitted —
+      // the request would come back "unsupported_protocol".
+      if (!canManualSync.value) continue
       const label = rows[0]?.peer || spec.label(pp || cp)
       if (pp && cp) {
-        // Matched pair → in-place sync (/api/v1/peers/sync).
+        // Matched pair → in-place sync (POST /api/v1/peers/sync, dispatched on
+        // the protocol; the id fields carry peer / client / connection ids).
         const gapRows = rows.filter(r => r.gap)
-        actions.push({ kind: 'pair', label, parentId: pp.id, cloneId: cp.id, gapCount: gapRows.length, gapRows })
+        actions.push({
+          kind: 'pair', label,
+          parentId: spec.idOf(pp), cloneId: spec.idOf(cp),
+          gapCount: gapRows.length, gapRows,
+        })
       } else if (pp && !cp) {
         // Only on parent → clone it onto the CLONE interface
-        // (/api/v1/peers/clone-move/execute, re-homes IPs into target subnet).
+        // (/api/v1/peers/clone-move/execute, which validates the same three
+        // protocols and re-homes the addressing onto the target).
         actions.push({
-          kind: 'onlyParent', label, peerId: pp.id,
+          kind: 'onlyParent', label, peerId: spec.idOf(pp),
           targetInterfaceId: selectedCloneId.value, targetLabel: cloneLabel.value, srcLabel: parentLabel.value,
           gapCount: 1, gapRows: rows,
         })
       } else if (!pp && cp) {
         // Only on clone → clone it onto the PARENT interface.
         actions.push({
-          kind: 'onlyClone', label, peerId: cp.id,
+          kind: 'onlyClone', label, peerId: spec.idOf(cp),
           targetInterfaceId: selectedParentId.value, targetLabel: parentLabel.value, srcLabel: cloneLabel.value,
           gapCount: 1, gapRows: rows,
         })

@@ -39,11 +39,18 @@ type OpenVPNConfigMonitor struct {
 	checkInterval    time.Duration
 	intervalMutex    sync.RWMutex
 	configTimestamps map[string]int64 // file path -> mtime
-	timestampsMutex  sync.RWMutex
-	stopCh           chan struct{}
-	restartCh        chan struct{}
-	running          bool
-	runningMutex     sync.Mutex
+	// lastStatus is the service state we last reported per interface. Liveness
+	// changes WITHOUT the config file changing (a crash, a reboot with no
+	// autostart, a manual stop), so an mtime-only trigger would never report it
+	// and the gateway would keep serving a stale "active" forever. Tracking it
+	// here lets checkAndSync fire on a status flip too, without re-syncing the
+	// whole config set on every tick.
+	lastStatus      map[string]string // interface name -> "active"/"inactive"
+	timestampsMutex sync.RWMutex
+	stopCh          chan struct{}
+	restartCh       chan struct{}
+	running         bool
+	runningMutex    sync.Mutex
 }
 
 // OpenVPNInterfaceConfig represents a parsed OpenVPN server interface configuration
@@ -80,6 +87,7 @@ func NewOpenVPNConfigMonitor(agent *WebSocketAgent) *OpenVPNConfigMonitor {
 		configDir:        "/etc/openvpn/server",
 		checkInterval:    2 * time.Second, // Default, will be updated from Gateway config
 		configTimestamps: make(map[string]int64),
+		lastStatus:       make(map[string]string),
 		stopCh:           make(chan struct{}),
 		restartCh:        make(chan struct{}, 1),
 	}
@@ -207,8 +215,28 @@ func (m *OpenVPNConfigMonitor) checkAndSync() error {
 		}
 	}
 
+	// A service can die without its config file being touched -- a crash, a reboot
+	// with autostart never enabled, an operator stopping it. mtime does not move, so
+	// an mtime-only trigger reports nothing and the gateway keeps a stale "active"
+	// indefinitely. That is exactly how ovnShield2/3/US came to display as running
+	// while no OpenVPN process existed on any of the three hosts. Sync on a status
+	// flip as well; the interface set is unchanged, so this stays cheap.
+	currentStatus := make(map[string]string, len(configFiles))
+	for _, file := range configFiles {
+		name := strings.TrimSuffix(filepath.Base(file), ".conf")
+		st := m.getServiceStatus(name)
+		currentStatus[name] = st
+		if prev, seen := m.lastStatus[name]; !seen || prev != st {
+			hasChanges = true
+			if seen {
+				logger.Info("OpenVPN service state changed: %s %s -> %s", name, prev, st)
+			}
+		}
+	}
+
 	if hasChanges {
 		m.configTimestamps = currentConfigs
+		m.lastStatus = currentStatus
 	}
 	m.timestampsMutex.Unlock()
 

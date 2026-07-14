@@ -148,9 +148,17 @@ func (dm *DatabaseManager) UpsertWireGuardPeer(peer *WireGuardPeer) (*WireGuardP
 		obfOverridesArg = nil
 	}
 
+	// The PSK column is preshared_key_encrypted; wireguard_peers has no
+	// preshared_key column (the previous name failed to parse on every call).
+	//
+	// CONTRACT: the value bound to $4 must ALREADY be encrypted -- callers encrypt
+	// with agentKeyManager.EncryptKey / encryptWithAgentKey before calling, exactly
+	// like the live agent-sync path in websocket_wireguard_sync.go. The
+	// COALESCE(NULLIF(...)) on update applies the same secret-preservation rule as
+	// that path: an empty incoming PSK must never wipe the stored one.
 	query := `
 		INSERT INTO wireguard_peers (
-			interface_id, public_key, peer_name, preshared_key,
+			interface_id, public_key, peer_name, preshared_key_encrypted,
 			endpoint, allowed_ips, persistent_keepalive, peer_type,
 			is_connected, obfuscation_overrides, created_at, updated_at
 		) VALUES (
@@ -160,7 +168,7 @@ func (dm *DatabaseManager) UpsertWireGuardPeer(peer *WireGuardPeer) (*WireGuardP
 		ON CONFLICT (interface_id, public_key)
 		DO UPDATE SET
 			peer_name = EXCLUDED.peer_name,
-			preshared_key = EXCLUDED.preshared_key,
+			preshared_key_encrypted = COALESCE(NULLIF(EXCLUDED.preshared_key_encrypted, ''), wireguard_peers.preshared_key_encrypted),
 			endpoint = EXCLUDED.endpoint,
 			allowed_ips = EXCLUDED.allowed_ips,
 			persistent_keepalive = EXCLUDED.persistent_keepalive,
@@ -330,9 +338,12 @@ func (dm *DatabaseManager) cleanupOrphanedPeers(interfaceID int, currentPeerKeys
 
 // GetWireGuardInterface retrieves a WireGuard interface by agent and name
 func (dm *DatabaseManager) GetWireGuardInterface(agentID, interfaceName string) (*WireGuardInterface, error) {
+	// wireguard_interfaces stores the DNS servers in the `dns` column; dns_servers
+	// is the column name on the OTHER protocols' interface tables. Scanned into
+	// iface.DNSServers.
 	query := `
 		SELECT id, agent_id, interface_name, listen_port, address,
-			   public_key, dns_servers, status, created_at, updated_at
+			   public_key, dns, status, created_at, updated_at
 		FROM wireguard_interfaces
 		WHERE agent_id = $1 AND interface_name = $2`
 

@@ -201,7 +201,13 @@ func (r *SuricataRepository) GetStatistics(ctx context.Context, agentID, timeRan
 		return nil, fmt.Errorf("agent_id is required")
 	}
 
-	// Complex aggregation query for comprehensive statistics
+	// Complex aggregation query for comprehensive statistics.
+	//
+	// The time window is bound as $2::interval, never as `INTERVAL $2`: the
+	// INTERVAL type-literal syntax accepts a string CONSTANT only, so `INTERVAL $2`
+	// is a syntax error and the statement cannot even be parsed. Keep it a bind
+	// parameter -- timeRange reaches this repository from an HTTP query parameter,
+	// so interpolating it into the SQL text would open an injection surface.
 	query := `
 		WITH alert_stats AS (
 			SELECT
@@ -215,13 +221,13 @@ func (r *SuricataRepository) GetStatistics(ctx context.Context, agentID, timeRan
 				MODE() WITHIN GROUP (ORDER BY category) as top_category
 			FROM suricata_alerts
 			WHERE agent_id = $1
-			  AND timestamp >= NOW() - INTERVAL $2
+			  AND timestamp >= NOW() - $2::interval
 		),
 		ban_stats AS (
 			SELECT COUNT(*) as total_auto_bans
 			FROM suricata_auto_bans
 			WHERE agent_id = $1
-			  AND ban_timestamp >= NOW() - INTERVAL $2
+			  AND ban_timestamp >= NOW() - $2::interval
 		),
 		status_stats AS (
 			SELECT
@@ -231,7 +237,7 @@ func (r *SuricataRepository) GetStatistics(ctx context.Context, agentID, timeRan
 				AVG(memory_usage_mb) as avg_memory_usage_mb
 			FROM suricata_status
 			WHERE agent_id = $1
-			  AND timestamp >= NOW() - INTERVAL $2
+			  AND timestamp >= NOW() - $2::interval
 		)
 		SELECT
 			COALESCE(a.total_alerts, 0) as total_alerts,
@@ -302,7 +308,7 @@ func (r *SuricataRepository) GetTopAttackerIPs(ctx context.Context, agentID, tim
 			COUNT(*) as count
 		FROM suricata_alerts
 		WHERE agent_id = $1
-		  AND timestamp >= NOW() - INTERVAL $2
+		  AND timestamp >= NOW() - $2::interval
 		GROUP BY src_ip
 		ORDER BY count DESC
 		LIMIT $3
@@ -371,7 +377,7 @@ func (r *SuricataRepository) GetTopSignatures(ctx context.Context, agentID, time
 			COUNT(*) as count
 		FROM suricata_alerts
 		WHERE agent_id = $1
-		  AND timestamp >= NOW() - INTERVAL $2
+		  AND timestamp >= NOW() - $2::interval
 		GROUP BY signature_id, signature
 		ORDER BY count DESC
 		LIMIT $3

@@ -21,11 +21,29 @@ import (
 // Chain design:
 //   1. ESTABLISHED,RELATED -> ACCEPT (return traffic always works)
 //   2. DNS to management IP -> ACCEPT (clients must resolve DNS)
-//   3. Per-client ACCEPT rules (from sync payload)
-//   4. Per-client default DROP (only for clients with user assignment)
-//   5. RETURN (unassigned peers pass through unrestricted)
+//   3. Infrastructure peers (system user) -> unconditional ACCEPT
+//   4. Per-client ACCEPT rules (from sync payload)
+//   5. Per-client default DROP (only for clients with user assignment)
+//   6. RETURN (unassigned peers pass through unrestricted)
 
 const privycsAccessChain = "PRIVYCS-ACCESS"
+
+// systemUserID owns the infrastructure peers: the site-to-site tunnels and the
+// router peers. For those, the ROUTING is the access decision -- an s2s tunnel is
+// deliberately configured to carry a remote LAN, and re-deciding that in the ACL
+// produces nothing but silent holes: a subnet added to the tunnel's AllowedIPs but
+// not to the grant list gets routed and then dropped, which presents as "the tunnel
+// is up but half the LAN is unreachable". Peers owned by this user are therefore
+// exempt from access control entirely (see buildAccessRuleLines).
+//
+// Until now this held only by accident: the gateway's sync query selects WireGuard
+// peers whose allowed_ips contain a /32, and an s2s peer carries remote LAN CIDRs
+// instead, so it was silently skipped and fell through to the chain's final RETURN.
+// That breaks the moment such a peer gains a host address (e.g. the transit /32 out
+// of 10.255.0.0/16): it would drop into the ACL and lose every subnet it was not
+// explicitly granted. The exemption below makes the behaviour intentional and
+// independent of the peer's address shape.
+const systemUserID = "system"
 
 // NetworkAccessSyncPayload represents the sync message from gateway
 type NetworkAccessSyncPayload struct {
@@ -216,6 +234,14 @@ func (w *WebSocketAgent) buildAccessRuleLines(rules []NetworkAccessRuleAgent, vp
 		// Normalize source IP to host CIDR if not already
 		if !strings.Contains(sourceIP, "/") {
 			sourceIP += hostSuffix
+		}
+
+		// Infrastructure peer: one unconditional ACCEPT, and no default DROP.
+		// Its routing already decides what it may reach; see systemUserID.
+		if rule.UserID == systemUserID {
+			ruleLines = append(ruleLines,
+				fmt.Sprintf("-A %s -s %s -j ACCEPT", privycsAccessChain, sourceIP))
+			continue
 		}
 
 		// Explicit DENY rules FIRST (highest priority)

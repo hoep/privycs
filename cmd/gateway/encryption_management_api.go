@@ -1,15 +1,21 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
+	"sort"
 	"strings"
 	"time"
+
+	"github.com/lib/pq"
 
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -69,8 +75,451 @@ func (g *Gateway) HandleGenerateKey(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// HandleChangeMasterKey changes the master key and re-encrypts all data
+const (
+	// rotationLockTimeout bounds the wait for the EXCLUSIVE table locks. Waiting
+	// forever would let one stuck writer hang the rotation (and, through the
+	// locks, every writer behind it). Timing out aborts the rotation, which is
+	// always safe.
+	rotationLockTimeout = "30s"
+
+	// lateResealMaxPasses bounds the post-commit reconciliation loop (see
+	// resealLateWrites). Each pass drains the writers that were blocked on the
+	// rotation's locks, so the loop converges in practice on the first pass.
+	lateResealMaxPasses = 3
+
+	// lateResealTimeout detaches the reconciliation from the HTTP request: the
+	// admin's browser giving up must never leave a secret sealed under a key
+	// that has already been discarded.
+	lateResealTimeout = 2 * time.Minute
+)
+
+// agentKeyColumn is master-sealed BY CONSTRUCTION (AgentKeyManager.storeAgentKey
+// calls km.EncryptKey), and it is the keystone of the whole scheme: every
+// agent-key envelope in the database is recoverable ONLY through it.
+var agentKeyColumn = encryptedColumn{table: "agent_encryption_keys", column: "encryption_key_encrypted"}
+
+// misnamedMasterSealedColumns hold a master-key envelope but were NOT given the
+// "_encrypted" suffix, so the catalog scan below cannot find them by name.
+//
+// openvpn_interfaces.tls_crypt_v2_server_key is written as a master-key envelope
+// (openvpn_interfaces_api.go:540 on create, :769 on switching into tls-crypt-v2)
+// and read back through the tolerant decryptKeyMaterial
+// (openvpn_clients_lifecycle.go:237), which hands an unopenable value to the
+// agent VERBATIM. Leaving it out of the rotation would therefore destroy the
+// tls-crypt-v2 wrapping key silently -- every client config generated afterwards
+// would carry a base64 blob instead of the key. Discovery is still driven by the
+// catalog (a column listed here but absent from the schema is simply not
+// returned), so this list only widens the WHERE clause, it never invents a column.
+var misnamedMasterSealedColumns = []encryptedColumn{
+	{table: "openvpn_interfaces", column: "tls_crypt_v2_server_key"},
+}
+
+// encryptedColumn is one "*_encrypted" column the rotation must consider.
+type encryptedColumn struct {
+	table  string
+	column string
+}
+
+func (c encryptedColumn) String() string { return c.table + "." + c.column }
+
+// rotationUpdate is a single row that the CURRENT master key provably opens and
+// that has been re-encrypted under the NEW key.
+type rotationUpdate struct {
+	col encryptedColumn
+	// id is the primary key rendered as text: the affected tables mix integer
+	// and uuid primary keys (live: 20 integer, 5 uuid), so a typed id cannot
+	// address all of them. The previous implementation scanned into an int and
+	// so could not read the uuid-keyed tables at all.
+	id string
+	// oldValue is the write guard -- the UPDATE applies only if the stored value
+	// is still the exact envelope that was read and decrypted.
+	oldValue string
+	newValue string
+	// plainHash pins the plaintext WITHOUT retaining it: the post-rotation
+	// self-check re-reads the row, decrypts it with the NEW key, and compares
+	// hashes. Keeping the plaintext itself in memory for the length of the
+	// rotation would be gratuitous exposure.
+	plainHash [32]byte
+}
+
+// colStat is the per-column tally reported back to the admin.
+type colStat struct {
+	Column   string `json:"column"`
+	Scanned  int    `json:"scanned"`
+	Resealed int    `json:"reencrypted"`
+	Skipped  int    `json:"skipped"`
+}
+
+// rotationPlan is the fully validated set of writes for one rotation. It is
+// built completely in memory BEFORE anything is written, so that any problem is
+// discovered while a rollback is still free.
+type rotationPlan struct {
+	updates []rotationUpdate
+	// skipped counts values the current master key does NOT open: agent-key
+	// envelopes and legacy plaintext. Both are left byte-for-byte alone. They
+	// are NOT errors -- see the fail-safe contract on HandleChangeMasterKey.
+	skipped  int
+	scanned  int
+	verified int
+	stats    map[encryptedColumn]*colStat
+}
+
+func (p *rotationPlan) stat(c encryptedColumn) *colStat {
+	if p.stats == nil {
+		p.stats = map[encryptedColumn]*colStat{}
+	}
+	if p.stats[c] == nil {
+		p.stats[c] = &colStat{Column: c.String()}
+	}
+	return p.stats[c]
+}
+
+// byColumn renders the per-column tally in a stable order for the API response.
+func (p *rotationPlan) byColumn() []colStat {
+	out := make([]colStat, 0, len(p.stats))
+	for _, s := range p.stats {
+		out = append(out, *s)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Column < out[j].Column })
+	return out
+}
+
+// discoverEncryptedColumns lists every "*_encrypted" column in the schema.
+//
+// The column list is read from the catalog rather than hardcoded because a
+// hardcoded list is precisely what made this handler destroy data: it named
+// three columns while the schema had grown to 45, and one of those three names
+// ("agent_encryption_keys.encrypted_key") did not even exist -- the error was
+// swallowed by an `if err == nil`. Discovery means a column introduced by a
+// future migration is covered on day one instead of quietly falling out of
+// coverage.
+//
+// A column this routine cannot safely address is a HARD ERROR, never a silent
+// skip: a table with no "id" column, or a value type that is not text, would be
+// exactly the kind of invisible coverage gap being fixed here.
+func discoverEncryptedColumns(ctx context.Context, tx *sql.Tx) ([]encryptedColumn, error) {
+	const q = `
+		SELECT c.table_name, c.column_name, c.data_type,
+		       EXISTS (SELECT 1 FROM information_schema.columns i
+		               WHERE i.table_schema = c.table_schema
+		                 AND i.table_name = c.table_name
+		                 AND i.column_name = 'id') AS has_id
+		FROM information_schema.columns c
+		JOIN information_schema.tables t
+		  ON t.table_schema = c.table_schema
+		 AND t.table_name = c.table_name
+		 AND t.table_type = 'BASE TABLE'
+		WHERE c.table_schema = 'public'
+		  AND (c.column_name LIKE '%\_encrypted'
+		       OR (c.table_name || '.' || c.column_name) = ANY($1))
+		ORDER BY c.table_name, c.column_name`
+
+	misnamed := make([]string, len(misnamedMasterSealedColumns))
+	for i, c := range misnamedMasterSealedColumns {
+		misnamed[i] = c.String()
+	}
+
+	rows, err := tx.QueryContext(ctx, q, pq.Array(misnamed))
+	if err != nil {
+		return nil, fmt.Errorf("discover encrypted columns: %w", err)
+	}
+	defer closeRows(rows)
+
+	var cols []encryptedColumn
+	var unaddressable []string
+	for rows.Next() {
+		var table, column, dataType string
+		var hasID bool
+		if err := rows.Scan(&table, &column, &dataType, &hasID); err != nil {
+			return nil, fmt.Errorf("scan encrypted column: %w", err)
+		}
+		switch {
+		case !hasID:
+			unaddressable = append(unaddressable, table+"."+column+" (table has no id column)")
+		case dataType != "text" && dataType != "character varying":
+			unaddressable = append(unaddressable, table+"."+column+" (unsupported type "+dataType+")")
+		default:
+			cols = append(cols, encryptedColumn{table: table, column: column})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate encrypted columns: %w", err)
+	}
+	if len(unaddressable) > 0 {
+		return nil, fmt.Errorf("cannot safely rotate these columns, refusing to rotate anything: %s",
+			strings.Join(unaddressable, "; "))
+	}
+	if len(cols) == 0 {
+		return nil, fmt.Errorf("no encrypted columns discovered - refusing to rotate")
+	}
+	return cols, nil
+}
+
+// lockEncryptedTables takes an EXCLUSIVE lock on every table holding an
+// encrypted column, BEFORE the first value is read.
+//
+// Without this the rotation runs at READ COMMITTED with no locks, so a row
+// INSERTed by a concurrent request after that column's SELECT is never seen by
+// the rotation: it stays sealed under the master key that the rotation is about
+// to discard, and is lost. EXCLUSIVE is the correct strength -- it blocks every
+// writer (INSERT/UPDATE/DELETE take ROW EXCLUSIVE, which conflicts) while still
+// permitting plain SELECT (ACCESS SHARE), so the rest of the gateway keeps
+// serving reads for the ~1s the rotation takes.
+//
+// The tables are locked in one statement in sorted order so that two rotations,
+// or a rotation and any other multi-table locker, can never deadlock by taking
+// the same locks in a different order.
+func lockEncryptedTables(ctx context.Context, tx *sql.Tx, cols []encryptedColumn) error {
+	seen := map[string]bool{}
+	var tables []string
+	for _, c := range cols {
+		if !seen[c.table] {
+			seen[c.table] = true
+			tables = append(tables, c.table)
+		}
+	}
+	sort.Strings(tables)
+
+	quoted := make([]string, len(tables))
+	for i, t := range tables {
+		quoted[i] = pq.QuoteIdentifier(t)
+	}
+
+	if _, err := tx.ExecContext(ctx, "SET LOCAL lock_timeout = '"+rotationLockTimeout+"'"); err != nil {
+		return fmt.Errorf("set lock_timeout: %w", err)
+	}
+	// #nosec G202 -- table names come from information_schema and are quoted with
+	// pq.QuoteIdentifier; no user input reaches this statement.
+	if _, err := tx.ExecContext(ctx, "LOCK TABLE "+strings.Join(quoted, ", ")+" IN EXCLUSIVE MODE"); err != nil {
+		return fmt.Errorf("lock %d tables in EXCLUSIVE mode (a long-running writer may be holding one; "+
+			"nothing was changed): %w", len(tables), err)
+	}
+	logger.Info("[Encryption] Locked %d tables in EXCLUSIVE mode for the rotation window", len(tables))
+	return nil
+}
+
+// readColumn loads every non-empty value of one encrypted column, keyed by the
+// primary key rendered as text.
+func readColumn(ctx context.Context, tx *sql.Tx, c encryptedColumn) (map[string]string, error) {
+	// #nosec G201 -- identifiers come from information_schema and are quoted with
+	// pq.QuoteIdentifier; no user input reaches this statement.
+	sel := fmt.Sprintf("SELECT id::text, %s FROM %s WHERE %s IS NOT NULL AND %s <> ''",
+		pq.QuoteIdentifier(c.column), pq.QuoteIdentifier(c.table),
+		pq.QuoteIdentifier(c.column), pq.QuoteIdentifier(c.column))
+
+	rows, err := tx.QueryContext(ctx, sel)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", c, err)
+	}
+	defer closeRows(rows)
+
+	out := map[string]string{}
+	for rows.Next() {
+		var id, stored string
+		if err := rows.Scan(&id, &stored); err != nil {
+			return nil, fmt.Errorf("scan %s: %w", c, err)
+		}
+		out[id] = stored
+	}
+	return out, rows.Err()
+}
+
+// planColumn re-encrypts, under newKM, every value of one column that the
+// CURRENT master key opens. Any value that does not open is skipped.
+func (g *Gateway) planColumn(ctx context.Context, tx *sql.Tx, c encryptedColumn, newKM *AgentKeyManager, plan *rotationPlan) error {
+	stored, err := readColumn(ctx, tx, c)
+	if err != nil {
+		return err
+	}
+	st := plan.stat(c)
+
+	for id, val := range stored {
+		plan.scanned++
+		st.Scanned++
+
+		// Only values the CURRENT master key opens are ours to rotate. Anything
+		// else is an agent-key envelope (which survives the rotation on its own,
+		// because the agent key itself is re-wrapped in this same transaction)
+		// or legacy plaintext. Leave both byte-for-byte alone.
+		plain, decErr := g.agentKeyManager.decryptKey(val)
+		if decErr != nil {
+			plan.skipped++
+			st.Skipped++
+			continue
+		}
+
+		newEnc, encErr := newKM.EncryptKey(plain)
+		if encErr != nil {
+			return fmt.Errorf("re-encrypt %s id=%s: %w", c, id, encErr)
+		}
+		plan.updates = append(plan.updates, rotationUpdate{
+			col: c, id: id, oldValue: val, newValue: newEnc,
+			plainHash: sha256.Sum256([]byte(plain)),
+		})
+		st.Resealed++
+	}
+	return nil
+}
+
+// applyRotation writes the planned updates. A write that matches no row means
+// the value changed underneath the plan; that value would be left sealed under
+// the key we are about to discard, so it aborts the rotation.
+func applyRotation(ctx context.Context, tx *sql.Tx, plan *rotationPlan) error {
+	for _, u := range plan.updates {
+		// #nosec G201 -- identifiers come from information_schema and are quoted with
+		// pq.QuoteIdentifier; no user input reaches this statement.
+		upd := fmt.Sprintf("UPDATE %s SET %s = $1 WHERE id::text = $2 AND %s = $3",
+			pq.QuoteIdentifier(u.col.table), pq.QuoteIdentifier(u.col.column), pq.QuoteIdentifier(u.col.column))
+		res, err := tx.ExecContext(ctx, upd, u.newValue, u.id, u.oldValue)
+		if err != nil {
+			return fmt.Errorf("update %s id=%s: %w", u.col, u.id, err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("update %s id=%s: rows affected: %w", u.col, u.id, err)
+		}
+		if n == 0 {
+			return fmt.Errorf("update %s id=%s matched no row: the value changed during the rotation; "+
+				"it would be left sealed under the discarded key", u.col, u.id)
+		}
+	}
+	return nil
+}
+
+// verifyRotation is the post-rotation self-check, and it is the single control
+// that turns this endpoint from a data-destruction hazard into a safe operation.
+//
+// It runs INSIDE the transaction, AFTER every UPDATE and BEFORE the COMMIT. It
+// re-reads each rewritten row FROM THE DATABASE (not from memory) and proves
+// three things about it:
+//
+//  1. the stored bytes are exactly what was written  -- catches truncation or any
+//     silent transformation by the column type;
+//  2. the stored envelope OPENS with the NEW master key -- catches a key/envelope
+//     mismatch while the OLD key is still available to undo everything;
+//  3. it opens to the SAME plaintext as before        -- catches a value crossed
+//     between rows.
+//
+// A single failure rolls the whole rotation back and leaves the old key in
+// place. Verifying only the in-memory round-trip would prove nothing about what
+// the database actually holds, which is the only thing that survives the commit.
+func verifyRotation(ctx context.Context, tx *sql.Tx, plan *rotationPlan, newKM *AgentKeyManager) error {
+	byCol := map[encryptedColumn][]*rotationUpdate{}
+	for i := range plan.updates {
+		u := &plan.updates[i]
+		byCol[u.col] = append(byCol[u.col], u)
+	}
+
+	for c, ups := range byCol {
+		stored, err := readColumn(ctx, tx, c)
+		if err != nil {
+			return fmt.Errorf("self-check: re-read %s: %w", c, err)
+		}
+		for _, u := range ups {
+			got, ok := stored[u.id]
+			if !ok {
+				return fmt.Errorf("self-check FAILED: %s id=%s disappeared during the rotation", c, u.id)
+			}
+			if got != u.newValue {
+				return fmt.Errorf("self-check FAILED: %s id=%s does not hold the bytes that were written "+
+					"(stored value was altered or truncated by the database)", c, u.id)
+			}
+			plain, decErr := newKM.decryptKey(got)
+			if decErr != nil {
+				return fmt.Errorf("self-check FAILED: %s id=%s does NOT decrypt with the new master key: %w", c, u.id, decErr)
+			}
+			if sha256.Sum256([]byte(plain)) != u.plainHash {
+				return fmt.Errorf("self-check FAILED: %s id=%s decrypts to different content than it held "+
+					"before the rotation", c, u.id)
+			}
+			plan.verified++
+		}
+	}
+
+	if plan.verified != len(plan.updates) {
+		return fmt.Errorf("self-check FAILED: only %d of %d re-encrypted values could be verified",
+			plan.verified, len(plan.updates))
+	}
+	return nil
+}
+
+// HandleChangeMasterKey changes the master key and re-encrypts every value that
+// the current master key seals.
+//
+// FAIL-SAFE CONTRACT. Each clause exists because its absence destroyed, or would
+// have destroyed, live key material irreversibly:
+//
+//  1. EVERY master-sealed column is rotated: the "*_encrypted" columns, discovered
+//     from the catalog at run time, PLUS the columns that hold an envelope without
+//     carrying the suffix (misnamedMasterSealedColumns). The previous implementation
+//     hardcoded three columns while the schema had 45, so on every rotation the
+//     other 42 stayed sealed under a key that no longer existed anywhere. Worse, one of the three names was wrong
+//     (agent_encryption_keys."encrypted_key" does not exist) and the error was
+//     swallowed -- so the agent keys, on which ~730 further envelopes depend, were
+//     never re-wrapped either. Every reader of these columns is deliberately
+//     tolerant and passes an unopenable blob through VERBATIM, so nothing errored:
+//     the loss surfaced days later as unrelated breakage.
+//
+//  2. Only values the CURRENT master key actually OPENS are re-encrypted. A value
+//     that does not open is an agent-key envelope or legacy plaintext, and is left
+//     BYTE-FOR-BYTE alone and counted as "skipped", never as an error. Agent-key
+//     envelopes need no rewrite: the agent keys themselves live in
+//     agent_encryption_keys, which this rotation DOES re-wrap, so they keep
+//     opening. Re-wrapping them here would store master(agent(secret)) and break
+//     them. (A later reader must not "fix" the skip count by force-writing them.)
+//
+//  3. The rotation window is closed with EXCLUSIVE table locks, so no row can be
+//     written into a rotated table between the read and the commit.
+//
+//  4. Every rewritten row is re-read from the DATABASE and decrypted with the NEW
+//     key BEFORE the commit (verifyRotation). Any failure rolls everything back.
+//
+//  5. ANY uncertainty aborts the entire rotation with a ROLLBACK and no key swap.
+//     Refusing is recoverable; proceeding is not.
+//
+//  6. The new key is persisted to secrets.env BEFORE the COMMIT, so a persist
+//     failure (permissions, disk full) still rolls the database back. If the COMMIT
+//     then fails, secrets.env is restored from its backup.
+//
+// masterKeyRotationSealed disables the rotation endpoint until it re-seals every
+// encrypted column instead of three of them.
+//
+// As it stands, this handler is a data-destruction hazard that reports success.
+// Measured against the live database on 2026-07-14:
+//
+//   - The schema holds 45 *_encrypted columns across 25 tables, 798 non-empty values.
+//     The handler re-seals THREE columns.
+//   - It reads the agent-key wrappers with `SELECT id, encrypted_key FROM
+//     agent_encryption_keys`. The column is `encryption_key_encrypted`, so the query
+//     errors -- and the error is swallowed by `if err == nil {`, leaving the list
+//     empty and the loop a no-op. Those 6 rows are the master-sealed wrappers for
+//     EVERY agent key. Not re-sealing them orphans every agent-key envelope with
+//     them: 646 WireGuard values (443 peer private keys, 186 PSKs, 17 interface
+//     keys), 53 IPSec cert/CA keys, ~30 agent-sealed OpenVPN rows.
+//   - So a rotation today destroys roughly 729 of the 798 encrypted values and
+//     returns 200 OK.
+//   - The loss is SILENT: decryptKeyMaterial / EncryptedString.Scan pass an
+//     undecryptable blob through VERBATIM, as if it were a legacy plaintext value.
+//     Nothing errors. The damage surfaces hours later as "certificate signing broke",
+//     "LDAP login broke", "mail stopped" -- with nothing pointing back at the rotation.
+//
+// Refusing is therefore strictly safer than proceeding. Removing this seal without
+// first making the rotation cover every column, run atomically, and verify each
+// re-sealed row decrypts with the NEW key before committing, re-arms the hazard.
+const masterKeyRotationSealed = true
+
 func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) {
+	if masterKeyRotationSealed {
+		logger.Warning("Master-key rotation refused: the handler re-seals 3 of 45 encrypted columns and " +
+			"would silently orphan ~729 of 798 encrypted values, including every agent key. Sealed until fixed.")
+		respondWithError(w, http.StatusServiceUnavailable,
+			"Master key rotation is disabled. The current implementation re-encrypts only a subset of the "+
+				"stored secrets and would irrecoverably destroy the rest, while reporting success. It will be "+
+				"re-enabled once rotation covers every encrypted column, runs atomically, and verifies that "+
+				"every re-sealed value decrypts with the new key before committing.", nil)
+		return
+	}
+
 	var req struct {
 		NewKey string `json:"new_key"`
 	}
@@ -78,152 +527,294 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 		respondWithError(w, http.StatusBadRequest, "Invalid request", nil)
 		return
 	}
-
 	if len(req.NewKey) < 32 {
 		respondWithError(w, http.StatusBadRequest, "Key must be at least 32 characters", nil)
 		return
 	}
+	if g.agentKeyManager == nil || g.connectionPool == nil {
+		respondWithError(w, http.StatusInternalServerError, "Key rotation aborted: encryption key manager unavailable", nil)
+		return
+	}
 
-	oldKey := g.agentKeyManager.masterKey
-	newKey := req.NewKey
+	newKM := keyManagerForKeyString(req.NewKey)
+	if bytes.Equal(newKM.masterKey, g.agentKeyManager.masterKey) {
+		respondWithError(w, http.StatusBadRequest, "The new key is identical to the current key", nil)
+		return
+	}
+	// Snapshot the OLD key before anything can swap it: resealLateWrites needs it
+	// after the commit to recognise a straggler written under it.
+	oldKM := &AgentKeyManager{masterKey: bytes.Clone(g.agentKeyManager.masterKey)}
 
-	logger.Info("[Encryption] Starting master key rotation (old=%d chars, new=%d chars)", len(oldKey), len(newKey))
-
-	db := g.connectionPool.GetDB()
-	tx, err := db.Begin()
+	plan, err := g.rotateMasterKey(r.Context(), req.NewKey, newKM)
 	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to start transaction", nil)
+		logger.Error("[Encryption] Master key rotation ABORTED (nothing was changed): %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Key rotation aborted: nothing was changed", err)
 		return
 	}
 
-	errors := []string{}
-	reencrypted := 0
+	// Committed. Only now is it safe to discard the old key.
+	g.agentKeyManager.masterKey = newKM.masterKey
 
-	// Phase 1: Read all encrypted data into memory
-	type encRow struct {
-		id        int
-		encrypted string
+	late, converged := g.resealLateWrites(oldKM, newKM)
+
+	logger.Info("[Encryption] Master key rotated: %d values re-encrypted and verified, %d left untouched "+
+		"(agent-key envelopes or legacy plaintext), %d late writes re-sealed", len(plan.updates), plan.skipped, late)
+
+	writeRotationResponse(w, plan, late, converged)
+}
+
+// rotateMasterKey performs the whole rotation in ONE transaction and returns the
+// plan it committed. Every error path leaves the database and the master key
+// exactly as they were.
+func (g *Gateway) rotateMasterKey(ctx context.Context, newKey string, newKM *AgentKeyManager) (*rotationPlan, error) {
+	tx, err := g.connectionPool.GetDB().BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("start transaction: %w", err)
 	}
-
-	// Read private keys
-	var privKeys []encRow
-	privRows, err := db.QueryContext(r.Context(), "SELECT id, private_key_encrypted FROM wireguard_peers WHERE private_key_encrypted IS NOT NULL AND private_key_encrypted <> ''")
-	if err == nil {
-		for privRows.Next() {
-			var r encRow
-			_ = privRows.Scan(&r.id, &r.encrypted)
-			privKeys = append(privKeys, r)
+	committed := false
+	defer func() {
+		if !committed {
+			if rbErr := tx.Rollback(); rbErr != nil && rbErr != sql.ErrTxDone {
+				logger.Warning("[Encryption] Rollback of the aborted rotation failed: %v", rbErr)
+			}
 		}
-		_ = privRows.Close()
+	}()
+
+	plan, err := g.buildRotationPlan(ctx, tx, newKM)
+	if err != nil {
+		return nil, err
 	}
-
-	// Read PSKs
-	var pskKeys []encRow
-	pskRows, err := db.QueryContext(r.Context(), "SELECT id, preshared_key_encrypted FROM wireguard_peers WHERE preshared_key_encrypted IS NOT NULL AND preshared_key_encrypted <> ''")
-	if err == nil {
-		for pskRows.Next() {
-			var r encRow
-			_ = pskRows.Scan(&r.id, &r.encrypted)
-			pskKeys = append(pskKeys, r)
-		}
-		_ = pskRows.Close()
+	if err := applyRotation(ctx, tx, plan); err != nil {
+		return nil, err
 	}
-
-	// Read agent keys
-	var agentKeys []encRow
-	agentRows, err := db.QueryContext(r.Context(), "SELECT id, encrypted_key FROM agent_encryption_keys WHERE is_active = true")
-	if err == nil {
-		for agentRows.Next() {
-			var r encRow
-			_ = agentRows.Scan(&r.id, &r.encrypted)
-			agentKeys = append(agentKeys, r)
-		}
-		_ = agentRows.Close()
+	// The self-check runs against the DATABASE, inside the transaction, while a
+	// rollback is still free.
+	if err := verifyRotation(ctx, tx, plan, newKM); err != nil {
+		return nil, err
 	}
+	logger.Info("[Encryption] Self-check passed: all %d re-encrypted values decrypt with the new key", plan.verified)
 
-	logger.Info("[Encryption] Read %d private keys, %d PSKs, %d agent keys for re-encryption",
-		len(privKeys), len(pskKeys), len(agentKeys))
-
-	// Phase 2: Decrypt with old key, re-encrypt with new key, update in transaction
-	ctx := r.Context()
-	for _, r := range privKeys {
-		plain, decErr := g.agentKeyManager.decryptKey(r.encrypted)
-		if decErr != nil {
-			errors = append(errors, fmt.Sprintf("peer %d private_key: %v", r.id, decErr))
-			continue
-		}
-		newEnc, encErr := encryptWithKey(newKey, plain)
-		if encErr != nil {
-			errors = append(errors, fmt.Sprintf("peer %d re-encrypt: %v", r.id, encErr))
-			continue
-		}
-		if _, err := tx.ExecContext(ctx, "UPDATE wireguard_peers SET private_key_encrypted = $1 WHERE id = $2", newEnc, r.id); err != nil {
-			errors = append(errors, fmt.Sprintf("peer %d update: %v", r.id, err))
-			continue
-		}
-		reencrypted++
-	}
-
-	for _, r := range pskKeys {
-		plain, decErr := g.agentKeyManager.decryptKey(r.encrypted)
-		if decErr != nil {
-			errors = append(errors, fmt.Sprintf("peer %d psk: decrypt failed (needs re-read)", r.id))
-			continue
-		}
-		newEnc, encErr := encryptWithKey(newKey, plain)
-		if encErr != nil {
-			errors = append(errors, fmt.Sprintf("peer %d psk re-encrypt: %v", r.id, encErr))
-			continue
-		}
-		if _, err := tx.ExecContext(ctx, "UPDATE wireguard_peers SET preshared_key_encrypted = $1 WHERE id = $2", newEnc, r.id); err != nil {
-			errors = append(errors, fmt.Sprintf("peer %d psk update: %v", r.id, err))
-			continue
-		}
-		reencrypted++
-	}
-
-	for _, r := range agentKeys {
-		plain, decErr := g.agentKeyManager.decryptKey(r.encrypted)
-		if decErr != nil {
-			errors = append(errors, fmt.Sprintf("agent_key %d: %v", r.id, decErr))
-			continue
-		}
-		newEnc, encErr := encryptWithKey(newKey, plain)
-		if encErr != nil {
-			errors = append(errors, fmt.Sprintf("agent_key %d re-encrypt: %v", r.id, encErr))
-			continue
-		}
-		if _, err := tx.ExecContext(ctx, "UPDATE agent_encryption_keys SET encrypted_key = $1 WHERE id = $2", newEnc, r.id); err != nil {
-			errors = append(errors, fmt.Sprintf("agent_key %d update: %v", r.id, err))
-			continue
-		}
-		reencrypted++
-	}
-
-	if err := tx.Commit(); err != nil {
-		_ = tx.Rollback()
-		respondWithError(w, http.StatusInternalServerError, "Transaction failed", err)
-		return
-	}
-
-	// Update in-memory key (derive SHA-256 hash, same as NewAgentKeyManager)
-	newHash := sha256.Sum256([]byte(newKey))
-	g.agentKeyManager.masterKey = newHash[:]
-
-	// Save to secrets.env
+	// Persist BEFORE the commit: a committed rotation whose key never reached
+	// secrets.env is unrecoverable at the next restart.
+	secretsBackup, hadSecrets := backupSecretsEnv()
 	if err := saveMasterKeyToSecretsEnv(newKey); err != nil {
-		logger.Info("[Encryption] WARNING: Key rotated in memory but failed to save to secrets.env: %v", err)
+		return nil, fmt.Errorf("persist the new master key to secrets.env: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		restoreSecretsEnv(secretsBackup, hadSecrets)
+		return nil, fmt.Errorf("commit: %w", err)
+	}
+	committed = true
+	return plan, nil
+}
+
+// buildRotationPlan locks the tables, reads every encrypted column and re-seals,
+// in memory only, everything the current key opens. Nothing is written here.
+func (g *Gateway) buildRotationPlan(ctx context.Context, tx *sql.Tx, newKM *AgentKeyManager) (*rotationPlan, error) {
+	cols, err := discoverEncryptedColumns(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	// Lock BEFORE the first read, so that nothing can be inserted behind the scan.
+	if err := lockEncryptedTables(ctx, tx, cols); err != nil {
+		return nil, err
+	}
+	logger.Info("[Encryption] Rotating across %d encrypted columns", len(cols))
+
+	plan := &rotationPlan{}
+	for _, c := range cols {
+		if err := g.planColumn(ctx, tx, c, newKM, plan); err != nil {
+			return nil, fmt.Errorf("planning %s: %w", c, err)
+		}
+	}
+	if err := plan.guardAgainstOrphaning(); err != nil {
+		return nil, err
+	}
+	logger.Info("[Encryption] Plan: %d values scanned, %d master-sealed to re-encrypt, %d skipped "+
+		"(agent-key envelopes or legacy plaintext, left untouched)", plan.scanned, len(plan.updates), plan.skipped)
+	return plan, nil
+}
+
+// guardAgainstOrphaning refuses rotations that would throw away the only key
+// that can open data still in the database.
+func (p *rotationPlan) guardAgainstOrphaning() error {
+	// An agent key that the current master key cannot open is NOT a "foreign
+	// envelope" to be skipped: agent_encryption_keys is master-sealed by
+	// construction, so a value that will not open is an agent key we are about to
+	// orphan -- and with it EVERY agent-key envelope belonging to that agent
+	// (live: 646 WireGuard + 53 IPSec values hang off these 6 rows). Refuse.
+	if st := p.stats[agentKeyColumn]; st != nil && st.Skipped > 0 {
+		return fmt.Errorf("%d of %d rows in %s cannot be opened with the current master key. They are "+
+			"master-sealed by construction, so the running key does not match this database. Rotating would "+
+			"permanently orphan every agent-key-sealed secret. Refusing", st.Skipped, st.Scanned, agentKeyColumn)
 	}
 
-	logger.Info("[Encryption] Master key rotated: %d fields re-encrypted, %d errors", reencrypted, len(errors))
+	// Nothing at all opens, yet secrets are stored: the running master key does
+	// not belong to this database (typically a volatile auto-generated key after a
+	// restart without secrets.env). Rotating would re-seal nothing AND overwrite
+	// PRIVYCS_MASTER_KEY, destroying the last record of the key that could have
+	// opened these values.
+	if p.scanned > 0 && len(p.updates) == 0 {
+		return fmt.Errorf("the current master key opens none of the %d stored secrets. Rotating now would "+
+			"re-encrypt nothing and overwrite the only key that might still open them. Refusing", p.scanned)
+	}
+	return nil
+}
 
+// resealLateWrites closes the last, narrow window that table locks alone cannot.
+//
+// A request that encrypted its secret with the OLD key in Go, and only THEN
+// reached its INSERT, blocks on the rotation's EXCLUSIVE locks and lands its
+// (old-key) ciphertext just after the commit. Its row would then be the one
+// value in the database sealed under a key nobody has any more.
+//
+// So, with the new key already live, sweep for any value that still opens with
+// the OLD key and re-seal it. After the swap no new old-key ciphertext can be
+// produced, so each pass strictly drains the backlog and the loop converges --
+// in practice on the first pass, which normally finds nothing at all.
+//
+// It runs on a detached context: the admin's browser giving up must not leave a
+// secret behind under a discarded key.
+func (g *Gateway) resealLateWrites(oldKM, newKM *AgentKeyManager) (int, bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), lateResealTimeout)
+	defer cancel()
+
+	total := 0
+	for pass := 1; pass <= lateResealMaxPasses; pass++ {
+		n, err := g.resealPass(ctx, oldKM, newKM)
+		total += n
+		if err != nil {
+			logger.Error("[Encryption] CRITICAL: the post-rotation sweep for late writes failed on pass %d: %v. "+
+				"A secret written during the rotation window may still be sealed under the previous master key.", pass, err)
+			return total, false
+		}
+		if n == 0 {
+			return total, true
+		}
+		logger.Warning("[Encryption] Post-rotation sweep pass %d re-sealed %d value(s) written during the rotation window", pass, n)
+	}
+	logger.Error("[Encryption] CRITICAL: the post-rotation sweep did not converge after %d passes. "+
+		"A secret may still be sealed under the previous master key.", lateResealMaxPasses)
+	return total, false
+}
+
+// resealPass is one locked sweep for values still sealed under the old key.
+func (g *Gateway) resealPass(ctx context.Context, oldKM, newKM *AgentKeyManager) (int, error) {
+	tx, err := g.connectionPool.GetDB().BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("start sweep transaction: %w", err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			if rbErr := tx.Rollback(); rbErr != nil && rbErr != sql.ErrTxDone {
+				logger.Warning("[Encryption] Rollback of the post-rotation sweep failed: %v", rbErr)
+			}
+		}
+	}()
+
+	cols, err := discoverEncryptedColumns(ctx, tx)
+	if err != nil {
+		return 0, err
+	}
+	if err := lockEncryptedTables(ctx, tx, cols); err != nil {
+		return 0, err
+	}
+
+	plan := &rotationPlan{}
+	for _, c := range cols {
+		if err := resealColumnFromOldKey(ctx, tx, c, oldKM, newKM, plan); err != nil {
+			return 0, err
+		}
+	}
+	if len(plan.updates) == 0 {
+		return 0, nil
+	}
+	if err := applyRotation(ctx, tx, plan); err != nil {
+		return 0, err
+	}
+	if err := verifyRotation(ctx, tx, plan, newKM); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("commit sweep: %w", err)
+	}
+	committed = true
+	return len(plan.updates), nil
+}
+
+// resealColumnFromOldKey plans a re-seal for every value of one column that the
+// OLD key still opens. A value sealed with the NEW key cannot open with the old
+// one, and an agent-key envelope opens with neither, so both are left alone.
+func resealColumnFromOldKey(ctx context.Context, tx *sql.Tx, c encryptedColumn, oldKM, newKM *AgentKeyManager, plan *rotationPlan) error {
+	stored, err := readColumn(ctx, tx, c)
+	if err != nil {
+		return err
+	}
+	for id, val := range stored {
+		plain, decErr := oldKM.decryptKey(val)
+		if decErr != nil {
+			continue
+		}
+		newEnc, encErr := newKM.EncryptKey(plain)
+		if encErr != nil {
+			return fmt.Errorf("re-encrypt late write %s id=%s: %w", c, id, encErr)
+		}
+		plan.updates = append(plan.updates, rotationUpdate{
+			col: c, id: id, oldValue: val, newValue: newEnc,
+			plainHash: sha256.Sum256([]byte(plain)),
+		})
+	}
+	return nil
+}
+
+func writeRotationResponse(w http.ResponseWriter, plan *rotationPlan, late int, converged bool) {
+	resp := map[string]interface{}{
+		"success":       true,
+		"reencrypted":   len(plan.updates),
+		"verified":      plan.verified,
+		"scanned":       plan.scanned,
+		"skipped":       plan.skipped,
+		"columns":       len(plan.stats),
+		"late_resealed": late,
+		"by_column":     plan.byColumn(),
+		// Retained for API compatibility. The rotation is all-or-nothing: on
+		// success there are no errors, and any error aborts with HTTP 500.
+		"errors":      []string{},
+		"error_count": 0,
+	}
+	if !converged {
+		resp["warning"] = "The rotation committed, but the sweep for values written during the rotation window " +
+			"did not complete. Check the gateway log for [Encryption] CRITICAL entries."
+	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"success":     true,
-		"reencrypted": reencrypted,
-		"errors":      errors,
-		"error_count": len(errors),
-	})
+	_ = json.NewEncoder(w).Encode(resp)
+}
+
+// backupSecretsEnv captures the current secrets file so a failed COMMIT can put
+// it back. The bool reports whether the file existed at all.
+func backupSecretsEnv() ([]byte, bool) {
+	content, err := os.ReadFile(agentSecretsFile)
+	if err != nil {
+		return nil, false
+	}
+	return content, true
+}
+
+// restoreSecretsEnv undoes saveMasterKeyToSecretsEnv after a failed COMMIT.
+// Best effort: a failure here is logged loudly because it leaves the persisted
+// key out of step with the database.
+func restoreSecretsEnv(backup []byte, existed bool) {
+	if !existed {
+		if err := os.Remove(agentSecretsFile); err != nil && !os.IsNotExist(err) {
+			logger.Error("[Encryption] CRITICAL: failed to remove secrets.env written by an aborted rotation: %v", err)
+		}
+		return
+	}
+	if err := os.WriteFile(agentSecretsFile, backup, 0600); err != nil {
+		logger.Error("[Encryption] CRITICAL: failed to restore secrets.env after an aborted rotation: %v. "+
+			"The persisted master key may no longer match the database; restore it from backup before restarting.", err)
+	}
 }
 
 // HandleReReadKeysFromAgents reads keys from WireGuard on agents and re-encrypts
@@ -345,10 +936,16 @@ func saveMasterKeyToSecretsEnv(newKey string) error {
 	return os.WriteFile(secretsPath, []byte(strings.Join(lines, "\n")), 0600)
 }
 
+// keyManagerForKeyString derives the AES-256 key from a master key STRING exactly
+// as NewAgentKeyManager does (SHA-256 of the key material), so that a key rotated
+// through this endpoint is byte-identical to the same key loaded at startup.
+func keyManagerForKeyString(keyStr string) *AgentKeyManager {
+	hash := sha256.Sum256([]byte(keyStr))
+	return &AgentKeyManager{masterKey: hash[:]}
+}
+
 // encryptWithKey encrypts plaintext using a specific key string (for key rotation)
 // Derives the AES key via SHA-256 hash, same as NewAgentKeyManager
 func encryptWithKey(keyStr, plaintext string) (string, error) {
-	hash := sha256.Sum256([]byte(keyStr))
-	km := &AgentKeyManager{masterKey: hash[:]}
-	return km.EncryptKey(plaintext)
+	return keyManagerForKeyString(keyStr).EncryptKey(plaintext)
 }

@@ -250,82 +250,142 @@ func (ch *CommandHandler) handleSystemUpgrade(cmd *ActiveCommand) (bool, string,
 }
 
 // ============================================================================
-// COMMAND HANDLERS (Placeholder implementations)
+// COMMAND HANDLERS (delegating to the real Path A handlers)
 // ============================================================================
+//
+// These handlers used to be placeholders that logged a line and returned a
+// hardcoded success for work that was never done. They now DELEGATE to the
+// real handlers in websocket_agent_commands.go -- the exact code that runs
+// production today -- and report the real outcome. There is deliberately no
+// second implementation here: any logic in this file would drift from the
+// legacy path the moment either side changed.
+//
+// The tracked command type is translated to its legacy counterpart through
+// commandBridgeTable. The table is EXPLICIT and the dispatch fails closed:
+// a type that is not listed is rejected, never passed through to
+// executeCommand. Command.Validate on the gateway enforces no command-type
+// allowlist, so a blanket fallthrough would silently expose every legacy
+// command (firewall, overlay routing, IPSec) to POST /api/v1/commands with
+// no per-type timeout and no idempotency review.
 
-// handleInterfaceCreate creates a new WireGuard interface
-func (ch *CommandHandler) handleInterfaceCreate(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	// TODO: Implement interface creation logic
-	// For now, return success with placeholder data
-	logger.Debug("Executing interface.create: %+v", cmd.Payload)
+// commandBridgeTable maps a tracked command type to the legacy command type
+// dispatched by (*WebSocketAgent).executeCommand. Only the types listed here
+// may reach a real handler through the tracked path.
+//
+// Deliberately absent, because they have no real handler to delegate to:
+//   - peer.update:    there is no atomic peer-update handler on the legacy
+//     path. Emulating it as remove-then-add is not atomic; a failure between
+//     the steps would leave the peer REMOVED, silently revoking working
+//     access. It is rejected instead.
+//   - config.reload:  its only candidate target, (*WebSocketAgent).updateConfig,
+//     is itself a stub that reports "Configuration updated" while doing
+//     nothing. Wiring this fake to that fake would only launder the same lie
+//     through one more call frame. It is rejected instead.
+var commandBridgeTable = map[string]string{
+	"interface.create": "update_wireguard_config",
+	"interface.update": "update_wireguard_config",
+	"interface.delete": "delete_wireguard_interface",
+	"interface.start":  "start_wireguard_interface",
+	"interface.stop":   "stop_wireguard_interface",
+	"peer.add":         "peer.add",
+	// peer.remove maps to remove_wireguard_peer (NOT delete_peer): that
+	// handler tolerates an already-absent peer, which is what makes a
+	// retry-after-lost-ack converge instead of reporting a false failure.
+	"peer.remove":   "remove_wireguard_peer",
+	"system.status": "get_status",
+}
 
-	result := map[string]interface{}{
-		"interface_name": "wg0",
-		"status":         "created",
+// delegateToLegacy runs the real handler for a tracked command and translates
+// its *CommandResult into the (success, error, result) contract the tracker
+// expects. An unlisted type fails closed -- it is never passed through.
+func (ch *CommandHandler) delegateToLegacy(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
+	legacyType, ok := commandBridgeTable[cmd.CommandType]
+	if !ok {
+		return false, fmt.Sprintf("unsupported command type: %s", cmd.CommandType), nil
 	}
 
-	return true, "", result
+	logger.Debug("Delegating tracked command %s to legacy handler %s", cmd.CommandType, legacyType)
+
+	res := ch.agent.executeCommand(legacyType, cmd.Payload)
+	if res == nil {
+		return false, fmt.Sprintf("legacy handler %s returned no result", legacyType), nil
+	}
+	if !res.Success {
+		return false, res.Error, nil
+	}
+
+	return true, "", map[string]interface{}{"result": res.Result}
+}
+
+// handleInterfaceCreate creates a WireGuard interface via updateWireguardConfig
+func (ch *CommandHandler) handleInterfaceCreate(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
+	return ch.delegateToLegacy(cmd)
 }
 
 // handleInterfaceUpdate updates an existing WireGuard interface
 func (ch *CommandHandler) handleInterfaceUpdate(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	logger.Debug("Executing interface.update: %+v", cmd.Payload)
-	return true, "", map[string]interface{}{"status": "updated"}
+	return ch.delegateToLegacy(cmd)
 }
 
 // handleInterfaceDelete deletes a WireGuard interface
 func (ch *CommandHandler) handleInterfaceDelete(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	logger.Debug("Executing interface.delete: %+v", cmd.Payload)
-	return true, "", map[string]interface{}{"status": "deleted"}
+	return ch.delegateToLegacy(cmd)
 }
 
 // handleInterfaceStart starts a WireGuard interface
 func (ch *CommandHandler) handleInterfaceStart(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	logger.Debug("Executing interface.start: %+v", cmd.Payload)
-	return true, "", map[string]interface{}{"status": "started"}
+	return ch.delegateToLegacy(cmd)
 }
 
 // handleInterfaceStop stops a WireGuard interface
 func (ch *CommandHandler) handleInterfaceStop(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	logger.Debug("Executing interface.stop: %+v", cmd.Payload)
-	return true, "", map[string]interface{}{"status": "stopped"}
+	return ch.delegateToLegacy(cmd)
 }
 
-// handlePeerAdd adds a new peer to interface
+// handlePeerAdd adds a peer to an interface
 func (ch *CommandHandler) handlePeerAdd(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	logger.Debug("Executing peer.add: %+v", cmd.Payload)
-	return true, "", map[string]interface{}{"status": "peer_added"}
+	return ch.delegateToLegacy(cmd)
 }
 
-// handlePeerUpdate updates an existing peer
+// handlePeerUpdate rejects peer.update: no real handler exists to delegate to.
+// Reporting success here would be a lie, and emulating the update as
+// remove-then-add is not atomic -- a failure between the two steps would leave
+// the peer removed. An honest error lets the operator use the working path.
 func (ch *CommandHandler) handlePeerUpdate(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	logger.Debug("Executing peer.update: %+v", cmd.Payload)
-	return true, "", map[string]interface{}{"status": "peer_updated"}
+	return false, fmt.Sprintf("unsupported command type: %s", cmd.CommandType), nil
 }
 
-// handlePeerRemove removes a peer from interface
+// handlePeerRemove removes a peer from an interface
 func (ch *CommandHandler) handlePeerRemove(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	logger.Debug("Executing peer.remove: %+v", cmd.Payload)
-	return true, "", map[string]interface{}{"status": "peer_removed"}
+	return ch.delegateToLegacy(cmd)
 }
 
-// handleConfigReload reloads agent configuration
+// handleConfigReload rejects config.reload: the only candidate target
+// (updateConfig) is itself a stub that changes nothing, so delegating to it
+// would report success for work that never happened.
 func (ch *CommandHandler) handleConfigReload(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	logger.Debug("Executing config.reload: %+v", cmd.Payload)
-	return true, "", map[string]interface{}{"status": "config_reloaded"}
+	return false, fmt.Sprintf("unsupported command type: %s", cmd.CommandType), nil
 }
 
-// handleSystemStatus returns agent system status
+// handleSystemStatus returns agent system status from the real getStatus
+// handler, enriched with the tracker's own active-command count.
 func (ch *CommandHandler) handleSystemStatus(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	logger.Debug("Executing system.status")
-
-	result := map[string]interface{}{
-		"status":          "online",
-		"active_commands": len(ch.activeCommands),
-		"uptime_seconds":  time.Since(ch.agent.startTime).Seconds(),
+	success, errMsg, result := ch.delegateToLegacy(cmd)
+	if !success {
+		return false, errMsg, nil
 	}
 
+	result["active_commands"] = ch.activeCommandCount()
+	result["uptime_seconds"] = time.Since(ch.agent.startTime).Seconds()
+
 	return true, "", result
+}
+
+// activeCommandCount returns the number of in-flight commands (thread-safe)
+func (ch *CommandHandler) activeCommandCount() int {
+	ch.mu.RLock()
+	defer ch.mu.RUnlock()
+	return len(ch.activeCommands)
 }
 
 // GetActiveCommands returns currently executing commands

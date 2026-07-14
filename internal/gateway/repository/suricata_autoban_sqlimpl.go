@@ -68,12 +68,22 @@ func (r *SuricataAutoBanSQL) UpdateAlertAutoBanStatus(ctx context.Context, decis
 		WHERE alert_id = $2`, decisionID, alertID)
 }
 
-// CountWhitelistMatches -- isIPWhitelisted. SQL preserved verbatim.
+// CountWhitelistMatches -- isIPWhitelisted.
+//
+// crowdsec_whitelist has no ip_range column: the exact IP lives in ip_address
+// (inet) and the network form in cidr_notation (varchar). The statement failed
+// with ERROR: column "ip_range" does not exist, and because the caller contract
+// is "count > 0 means whitelisted", an error path returning 0 fails OPEN --
+// whitelisted IPs would be auto-banned. The CIDR containment test now runs
+// against cidr_notation, guarded against NULL/empty values so the ::cidr cast
+// cannot raise on a bad row, and the equality test casts the text parameter to
+// inet instead of casting the inet column to text (which would drop the index).
 func (r *SuricataAutoBanSQL) CountWhitelistMatches(ctx context.Context, ipAddress string) (int, error) {
 	var count int
 	err := r.db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM crowdsec_whitelist
-		WHERE ip_address = $1 OR $1::inet <<= ip_range
+		WHERE ip_address = $1::inet
+		   OR (cidr_notation IS NOT NULL AND btrim(cidr_notation) <> '' AND $1::inet <<= cidr_notation::cidr)
 	`, ipAddress).Scan(&count)
 	return count, err
 }

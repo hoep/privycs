@@ -1,6 +1,9 @@
 package main
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -213,5 +216,69 @@ func TestParseConfigLine_IndentedDirective(t *testing.T) {
 	got := newParsedConfig("x", "    port 443")
 	if got.Port != 443 {
 		t.Errorf("Port = %d, want 443 (indented directive must parse)", got.Port)
+	}
+}
+
+// The service status must reach the gateway even when NO config file changed.
+//
+// checkAndSync used to trigger on mtime alone. But liveness changes without the
+// config being touched -- a crash, a reboot with autostart never enabled, an
+// operator stopping the unit. The agent therefore reported nothing and the gateway
+// kept serving a stale "active" forever: ovnShield2/3/US displayed as running while
+// no OpenVPN process existed on any of the three hosts.
+//
+// agent is nil here, so a sync ATTEMPT surfaces as an error from
+// sendConfigSyncToGateway -- that error is the signal "it decided to sync".
+func TestOpenVPNConfigMonitorSyncsOnStatusFlipWithoutConfigChange(t *testing.T) {
+	dir := t.TempDir()
+	conf := filepath.Join(dir, "ovnShield9.conf")
+	if err := os.WriteFile(conf, []byte("port 1194\nproto udp\ndev tun\n"), 0o600); err != nil {
+		t.Fatalf("write conf: %v", err)
+	}
+
+	serviceState := "active"
+	orig := execCommand
+	t.Cleanup(func() { execCommand = orig })
+	execCommand = func(name string, args ...string) *exec.Cmd {
+		if name == "systemctl" && len(args) >= 1 && args[0] == "is-active" {
+			return exec.Command("printf", "%s", serviceState)
+		}
+		return exec.Command("true")
+	}
+
+	m := &OpenVPNConfigMonitor{
+		agent:            nil, // a sync attempt fails -> that failure is our probe
+		configDir:        dir,
+		configTimestamps: make(map[string]int64),
+		lastStatus:       make(map[string]string),
+	}
+
+	// 1. First pass: brand-new file -> must sync.
+	if err := m.checkAndSync(); err == nil {
+		t.Fatal("first pass must attempt a sync (new config file)")
+	}
+	if m.lastStatus["ovnShield9"] != "active" {
+		t.Fatalf("status not recorded: %v", m.lastStatus)
+	}
+
+	// 2. Nothing changed at all -> must NOT sync (this is the cheapness the
+	//    mtime check buys us, and it must survive the fix).
+	if err := m.checkAndSync(); err != nil {
+		t.Fatalf("an unchanged config with an unchanged status must not sync: %v", err)
+	}
+
+	// 3. The service dies. The config file is NOT touched. This is the regression:
+	//    before the fix, checkAndSync returned nil here and the gateway never learned.
+	serviceState = "inactive"
+	if err := m.checkAndSync(); err == nil {
+		t.Fatal("a status flip with an untouched config MUST trigger a sync")
+	}
+	if m.lastStatus["ovnShield9"] != "inactive" {
+		t.Fatalf("new status not recorded: %v", m.lastStatus)
+	}
+
+	// 4. Still dead, still untouched -> no repeated sync storm.
+	if err := m.checkAndSync(); err != nil {
+		t.Fatalf("a stable inactive status must not re-sync every tick: %v", err)
 	}
 }

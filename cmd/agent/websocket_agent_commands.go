@@ -245,6 +245,16 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.getOpenVPNStatusCommand(args)
 	case "openvpn_set_autostart":
 		return w.setOpenVPNAutostartCommand(args)
+
+	// Access-expiry revocation. Both of these were dispatched by the gateway's
+	// PeerExpiryWorker and had NO handler: they fell through to the default branch,
+	// came back as "Unknown command", and the worker marked the grant revoked anyway.
+	// An expired OpenVPN or IPSec session therefore kept running while the database
+	// said it was gone. See cmd/agent/access_expiry_commands.go.
+	case "openvpn_kill_client":
+		return w.killOpenVPNClientCommand(args)
+	case "ipsec_terminate_sa":
+		return w.terminateIPSecSACommand(args)
 	// OpenVPN Client Management Commands (Phase 4.2)
 	case "openvpn_generate_client_cert":
 		return w.generateOpenVPNClientCertCommand(args)

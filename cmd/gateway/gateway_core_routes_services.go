@@ -76,6 +76,36 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		dataRetentionHandler.RegisterDataRetentionRoutes(router, authMiddleware)
 		logger.Info("Data retention endpoints registered")
 
+		// Dead Letter Queue API endpoints (admin only) - makes the failed-command
+		// queue observable: list/get/retry/cancel entries, statistics, cleanup.
+		dlqDB := g.connectionPool.GetDB()
+		dlqAPI := NewDLQAPIHandlers(
+			NewDeadLetterQueueManager(dlqDB),
+			authMiddleware,
+			NewAuditLogger(dlqDB),
+		)
+		dlqAPI.RegisterRoutes(router)
+		logger.Info("Dead Letter Queue API endpoints registered")
+
+		// Start the DLQ retry worker. It lives here, next to the API it belongs
+		// to, because this is the gateway's startup path and both of its
+		// dependencies are already constructed by now (commandTracker and
+		// notificationDispatcher are set in the constructor, which runs before any
+		// route registration).
+		//
+		// Without this call the queue is a facade: entries would be enqueued and
+		// then sit in the table forever, retried by nobody -- a second place for
+		// work to disappear, which is the exact failure this queue exists to fix.
+		// StartDeadLetterQueueRetryWorker is nil-safe and self-disables when there
+		// is no database or no command tracker.
+		//
+		// The handle is intentionally not retained: the Gateway struct is not this
+		// file's to extend, and the worker matches the lifetime of the process
+		// exactly like the other gateway workers started at boot (the S2S
+		// whitelist reconciler, the DNS config sync worker, ...), none of which are
+		// stopped either. Stop() exists and is used by the worker's tests.
+		g.StartDeadLetterQueueRetryWorker()
+
 		// Pushover Notification API endpoints (protected)
 		pushoverAPI := NewPushoverAPI(g)
 		pushoverAPI.RegisterPushoverRoutes(router)

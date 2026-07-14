@@ -370,7 +370,13 @@ func classifyEligibility(agent *AgentConnection, localVersion, localBuild, gatew
 		st.Error = "timeout: no status update received"
 		st.UpdatedAt = time.Now()
 	}
-	blocking := hasState && st.State != "complete" && st.State != "failed"
+	// "rollback" is TERMINAL: the agent tried the new binary, judged it unhealthy and
+	// went back to the old one. The attempt is over. It used to count as blocking, and
+	// it is excluded from the stale-state expiry above, so a single rollback froze that
+	// agent out of every future rollout until someone restarted the gateway -- exactly
+	// the "blocks every future rollout forever" failure the expiry was written to
+	// prevent. A rollback must be a reason to try again, not a reason never to.
+	blocking := hasState && st.State != "complete" && st.State != "failed" && st.State != "rollback"
 	inFlightState := ""
 	if blocking {
 		inFlightState = st.State

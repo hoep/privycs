@@ -41,7 +41,6 @@ func (ms *MigrationService) copyEnrollmentTokens(ctx context.Context, db *sql.DB
 		targetInterfaceID, sourceInterfaceID)
 }
 
-// copyPeerBypassNetworks copies bypass network rules for overlay_clients peers
 // copyOpenVPNClientBypassNetworks mirrors copyPeerBypassNetworks for the
 // OpenVPN side of the peer_bypass_networks table. The table is shared by
 // WG (peer_id), OpenVPN (openvpn_client_id) and IPSec (its own
@@ -73,6 +72,15 @@ func (ms *MigrationService) copyOpenVPNClientBypassNetworks(ctx context.Context,
 	}
 }
 
+// copyPeerBypassNetworks copies the bypass/excluded networks of every migrated
+// overlay_clients peer onto its clone (matched by public_key).
+//
+// network_type is carried: without it an "excluded" network would silently become
+// a "bypass" one via the column default. The ON CONFLICT is arbiter-less on
+// purpose — the only valid arbiter is the PARTIAL unique index
+// (peer_id, network, network_type) WHERE peer_id IS NOT NULL; the old
+// (peer_id, network) constraint was dropped by migration 103_excluded_networks and
+// naming it makes Postgres reject the statement outright.
 func (ms *MigrationService) copyPeerBypassNetworks(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
 	result, err := db.ExecContext(ctx, `
 		INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority, network_type, created_at)
@@ -100,13 +108,23 @@ func (ms *MigrationService) copyPeerBypassNetworks(ctx context.Context, db *sql.
 // table CHECK constraint and migrateIPSec deliberately does NOT call this
 // helper — when the constraint is relaxed later, an 'ipsec' caller can be
 // added without touching this helper.
+//
+// $3 carries the explicit ::varchar cast because it is bound TWICE with two
+// different type contexts: as a SELECT-list output feeding the varchar column
+// interface_vpn_type, and as the right-hand side of `interface_vpn_type = $3`,
+// where operator resolution deduces text. Postgres transforms the inner SELECT
+// before coercing it to the INSERT target list, so the untyped form ends as
+// "inconsistent types deduced for parameter $3: text versus character varying"
+// and the statement fails to PARSE on EVERY call — no twin ever inherited an
+// exit-pool assignment. The cast pins $3 to varchar in the target list first,
+// so the WHERE comparison then resolves varchar = varchar.
 func (ms *MigrationService) copyInterfacePoolAssignmentsForType(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int, vpnType string) {
 	result, err := db.ExecContext(ctx, `
 		INSERT INTO interface_pool_assignments
 			(interface_id, interface_vpn_type, pool_id, priority, weight,
 			 traffic_percent, enabled, match_source_nets, match_dest_nets,
 			 match_protocols, match_description, created_at, updated_at)
-		SELECT $1, $3, pool_id, priority, weight,
+		SELECT $1, $3::varchar, pool_id, priority, weight,
 			traffic_percent, enabled, match_source_nets, match_dest_nets,
 			match_protocols, match_description, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM interface_pool_assignments
@@ -195,6 +213,21 @@ func (ms *MigrationService) reEncryptKeysForTargetAgent(ctx context.Context, db 
 // For cross-agent clones, routing_provider_peer_id is set to NULL because the exit peers
 // on the source agent have different IDs than exits on the target agent.
 // The GEO/latency optimizer will auto-select the correct exit on first client connect.
+//
+// server_interface_id = the clone's own WireGuard interface is FK-legal
+// (peer_routing_rules.server_interface_id -> wireguard_interfaces(id)) and is what
+// the reconcile path keeps: WireGuardSQL.SyncPeerRoutingRuleToClone binds to
+// COALESCE(<the clone rule's existing interface>, <clone interface>) and never
+// rewrites that column, so the row this function writes is exactly the row the
+// reconciler then finds and leaves in place — the sync stays a no-op.
+//
+// priority is carried because the reconciler syncs it; a clone born without it
+// would be rewritten on the next tick. peer_country_code is deliberately NOT
+// carried: it belongs to the interface-scoped country-rule variant, and a copied
+// code could collide with idx_peer_routing_rules_unique_country
+// (server_interface_id, peer_country_code), where the arbiter-less
+// ON CONFLICT DO NOTHING below would silently drop the whole rule instead of
+// writing the peer's policy.
 func (ms *MigrationService) remapClientRoutingRules(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
 	// Detect if this is a cross-agent clone (source and target on different agents)
 	wgRepo := repository.NewWireGuardSQL(db)
@@ -210,7 +243,7 @@ func (ms *MigrationService) remapClientRoutingRules(ctx context.Context, db *sql
 		INSERT INTO peer_routing_rules
 			(server_interface_id, peer_id, routing_provider_peer_id, routing_policy,
 			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
-			 openvpn_exit_id, ipsec_overlay_exit_id, protocol_preference,
+			 openvpn_exit_id, ipsec_overlay_exit_id, protocol_preference, priority,
 			 enabled, created_at, updated_at)
 		SELECT $1, new_client.id,
 			CASE WHEN $3 THEN NULL ELSE prr.routing_provider_peer_id END,
@@ -219,7 +252,7 @@ func (ms *MigrationService) remapClientRoutingRules(ctx context.Context, db *sql
 			COALESCE(prr.client_protocol, 'wireguard'), COALESCE(prr.exit_protocol, 'wireguard'),
 			CASE WHEN $3 THEN NULL ELSE prr.openvpn_exit_id END,
 			CASE WHEN $3 THEN NULL ELSE prr.ipsec_overlay_exit_id END,
-			COALESCE(prr.protocol_preference, 'any'),
+			COALESCE(prr.protocol_preference, 'any'), COALESCE(prr.priority, 0),
 			prr.enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM peer_routing_rules prr
 		JOIN wireguard_peers old_client ON prr.peer_id = old_client.id
@@ -236,56 +269,196 @@ func (ms *MigrationService) remapClientRoutingRules(ctx context.Context, db *sql
 	}
 }
 
-// remapOpenVPNClientRoutingRules copies routing rules for migrated OpenVPN overlay_clients
+// resolveCloneOverlayProviderInterface returns the wireguard_interfaces id that a
+// peer_routing_rules row created for an OpenVPN (or IPSec) client on agent
+// cloneAgentID must carry in server_interface_id.
+//
+// peer_routing_rules.server_interface_id is FK-checked against
+// wireguard_interfaces(id) — never against openvpn_interfaces / ipsec_interfaces.
+// Live data confirms the semantics: every rule with client_protocol openvpn or
+// ipsec points at the OWNING AGENT's overlay-PROVIDER WireGuard interface
+// (interface_role='overlay_providers', wgVPNProviders*).
+//
+// The lookup and its tie-break (ORDER BY id ASC LIMIT 1) mirror
+// OpenVPNSQL.resolveCloneProviderInterface, the resolution used by the twin
+// RECONCILE path (SyncRoutingRuleToClone). Both paths must agree: if the create
+// path wrote a different interface than the reconciler computes, the reconciler
+// would rewrite server_interface_id on every tick and redeploy the twin forever.
+// Live data has exactly one overlay_providers interface per agent, so the
+// tie-break never actually fires.
+//
+// ok=false means the clone's agent has no overlay-provider interface at all; the
+// caller must then write NO rule (server_interface_id is NOT NULL and FK-checked,
+// so there is no legal value) and say so in the log.
+func (ms *MigrationService) resolveCloneOverlayProviderInterface(ctx context.Context, db *sql.DB, cloneAgentID string) (int, bool) {
+	var providerInterfaceID int
+	err := db.QueryRowContext(ctx, `
+		SELECT id FROM wireguard_interfaces
+		 WHERE agent_id = $1 AND interface_role = 'overlay_providers'
+		 ORDER BY id ASC
+		 LIMIT 1`, cloneAgentID).Scan(&providerInterfaceID)
+	if err != nil {
+		return 0, false
+	}
+	return providerInterfaceID, true
+}
+
+// remapOpenVPNClientRoutingRules copies routing rules for migrated OpenVPN overlay_clients.
 // Maps old openvpn_client_id to new client IDs via certificate_cn match.
-// For cross-agent clones, routing_provider_peer_id is set to NULL (auto-select on connect).
+//
+// Two defects made this a guaranteed no-op for every OpenVPN twin:
+//
+//  1. server_interface_id was set to the TARGET OPENVPN INTERFACE id. That column
+//     has an FK to wireguard_interfaces(id), so every insert died with a
+//     foreign-key violation and the freshly created twin got NO routing rules at
+//     all. The correct value is the CLONE AGENT's overlay_providers WireGuard
+//     interface — exactly what the reconcile path
+//     (OpenVPNSQL.SyncRoutingRuleToClone) resolves, mirrored here so create and
+//     reconcile can never disagree.
+//  2. The cross-agent check read wireguard_interfaces with an openvpn_interfaces
+//     id (WireGuardSQL.GetInterfaceAgentID), so both lookups returned "" and
+//     isCrossAgent was always false. The agent ids now come from openvpn_interfaces.
+//
+// The exit bindings (routing_provider_peer_id, openvpn_exit_id,
+// ipsec_overlay_exit_id) are RE-RESOLVED onto the clone's agent by their natural
+// keys — the same three lookups the reconcile path uses — instead of being copied
+// verbatim (a foreign row) or blanked (openvpn_exit_id has no FK, so a copied id
+// is silent corruption). A same-agent clone self-matches, so the remap is an
+// identity there. No counterpart on the clone's agent leaves the column NULL and
+// the clone's own exit optimizer selects on connect.
+//
+// priority is carried too: the reconciler syncs it, so a clone born without it
+// would be rewritten on the next tick.
 func (ms *MigrationService) remapOpenVPNClientRoutingRules(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
-	// Detect cross-agent clone
-	wgRepo := repository.NewWireGuardSQL(db)
-	sourceAgentID, _ := wgRepo.GetInterfaceAgentID(ctx, sourceInterfaceID)
-	targetAgentID, _ := wgRepo.GetInterfaceAgentID(ctx, targetInterfaceID)
+	var sourceAgentID, targetAgentID string
+	if err := db.QueryRowContext(ctx,
+		"SELECT agent_id FROM openvpn_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID); err != nil {
+		logger.Warning("[MigrationService] OpenVPN routing-rule remap: reading source interface %d failed: %v",
+			sourceInterfaceID, err)
+		return
+	}
+	if err := db.QueryRowContext(ctx,
+		"SELECT agent_id FROM openvpn_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID); err != nil {
+		logger.Warning("[MigrationService] OpenVPN routing-rule remap: reading clone interface %d failed: %v",
+			targetInterfaceID, err)
+		return
+	}
 	isCrossAgent := sourceAgentID != targetAgentID
 
+	serverInterfaceID, ok := ms.resolveCloneOverlayProviderInterface(ctx, db, targetAgentID)
+	if !ok {
+		logger.Warning("[MigrationService] OpenVPN routing-rule remap: agent %s has no overlay_providers WireGuard interface "+
+			"(clone interface %d) — no routing rules written; the routing engine creates them once a provider exists",
+			targetAgentID, targetInterfaceID)
+		return
+	}
+
+	// The ON CONFLICT arbiter is the PARTIAL unique index
+	// idx_peer_routing_rules_unique_openvpn on (openvpn_client_id)
+	// WHERE openvpn_client_id IS NOT NULL AND enabled = true — its predicate must
+	// be repeated verbatim or Postgres refuses to match a partial index. DO NOTHING
+	// keeps an already-authored clone rule untouched (the reconciler owns updates).
 	result, err := db.ExecContext(ctx, `
 		INSERT INTO peer_routing_rules
 			(server_interface_id, openvpn_client_id, routing_provider_peer_id, routing_policy,
 			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
-			 openvpn_exit_id, ipsec_overlay_exit_id, protocol_preference,
+			 openvpn_exit_id, ipsec_overlay_exit_id, protocol_preference, priority,
 			 enabled, created_at, updated_at)
 		SELECT $1, new_client.id,
-			CASE WHEN $3 THEN NULL ELSE prr.routing_provider_peer_id END,
+			(SELECT p2.id
+			   FROM wireguard_peers p1
+			   JOIN wireguard_peers p2 ON p2.public_key = p1.public_key
+			   JOIN wireguard_interfaces w2 ON w2.id = p2.interface_id
+			  WHERE p1.id = prr.routing_provider_peer_id
+			    AND w2.agent_id = $4
+			    AND w2.interface_role = 'overlay_providers'
+			  ORDER BY p2.id ASC
+			  LIMIT 1),
 			prr.routing_policy,
 			prr.round_robin_region, prr.round_robin_interval_seconds,
 			COALESCE(prr.client_protocol, 'openvpn'), COALESCE(prr.exit_protocol, 'wireguard'),
-			CASE WHEN $3 THEN NULL ELSE prr.openvpn_exit_id END,
-			CASE WHEN $3 THEN NULL ELSE prr.ipsec_overlay_exit_id END,
-			COALESCE(prr.protocol_preference, 'any'),
-			prr.enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+			(SELECT e2.id
+			   FROM openvpn_overlay_exits e1
+			   JOIN openvpn_overlay_exits e2
+			     ON e2.exit_name = e1.exit_name AND e2.provider_id = e1.provider_id
+			   JOIN openvpn_interfaces o2 ON o2.id = e2.interface_id
+			  WHERE e1.id = prr.openvpn_exit_id
+			    AND o2.agent_id = $4
+			  ORDER BY e2.id ASC
+			  LIMIT 1),
+			(SELECT e2.id
+			   FROM ipsec_overlay_exits e1
+			   JOIN ipsec_overlay_exits e2
+			     ON e2.exit_name = e1.exit_name AND e2.provider_id = e1.provider_id
+			   JOIN ipsec_interfaces i2 ON i2.id = e2.interface_id
+			  WHERE e1.id = prr.ipsec_overlay_exit_id
+			    AND i2.agent_id = $4
+			  ORDER BY e2.id ASC
+			  LIMIT 1),
+			COALESCE(prr.protocol_preference, 'any'), COALESCE(prr.priority, 0),
+			true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM peer_routing_rules prr
 		JOIN openvpn_clients old_client ON prr.openvpn_client_id = old_client.id
 		JOIN openvpn_clients new_client ON new_client.certificate_cn = old_client.certificate_cn
-			AND new_client.interface_id = $1
-		WHERE old_client.interface_id = $2
+			AND new_client.interface_id = $2
+		WHERE old_client.interface_id = $3
 			AND prr.enabled = true
-		ON CONFLICT DO NOTHING`,
-		targetInterfaceID, sourceInterfaceID, isCrossAgent)
+		ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true
+		DO NOTHING`,
+		serverInterfaceID, targetInterfaceID, sourceInterfaceID, targetAgentID)
 	if err != nil {
-		logger.Info("[MigrationService] WARNING: Failed to remap OpenVPN client routing rules: %v", err)
-	} else if affected, _ := result.RowsAffected(); affected > 0 {
-		logger.Info("[MigrationService] Remapped %d OpenVPN client routing rules (cross-agent=%v)", affected, isCrossAgent)
+		logger.Warning("[MigrationService] OpenVPN routing-rule remap for clone interface %d failed: %v",
+			targetInterfaceID, err)
+		return
 	}
+	affected, _ := result.RowsAffected()
+	logger.Info("[MigrationService] Remapped %d OpenVPN client routing rules onto clone interface %d "+
+		"(server_interface_id=%d, cross-agent=%v)", affected, targetInterfaceID, serverInterfaceID, isCrossAgent)
 }
 
+// copyOverlayProviders clones the exit/provider peers of an overlay-provider
+// interface onto the target interface.
+//
+// The column list mirrors the sibling clone path (interface_migration_wireguard.go,
+// "Phase 2: Copy peers"). Every user-authored peer setting MUST be carried over:
+// a column omitted from an INSERT...SELECT silently takes the TABLE DEFAULT instead
+// of the source row's value, which is not a copy but a reset. The ones that bite:
+//
+//   - dns_only (DEFAULT false): a dns_only exit is excluded from overlay
+//     exit-selection and only serves DNS. A clone born with false turns it into a
+//     full exit that geo_nearest can bind as the DEFAULT ROUTE -- the production
+//     failure already seen once (client connected, DNS works, no page loads).
+//   - overlay_autostart (DEFAULT true): flipping a deliberately disabled exit back
+//     to true auto-starts namespaces the operator turned off.
+//   - peer_type (DEFAULT NULL): a cloned 'vpn_exit' that loses its peer_type is no
+//     longer matched by the queries that filter peer_type = 'vpn_exit'.
+//   - expires_at (DEFAULT NULL): hands a time-boxed peer an unlimited-lifetime copy.
+//   - routing_policy, country_code, user_id, obfuscation_overrides: same class.
+//   - peer_networks, server_networks: the networks reachable behind the peer and
+//     behind the server. Omitting them does not fail -- the columns simply take
+//     their default -- so the clone silently lost them. 162 of 261 live overlay
+//     providers carry peer_networks.
+//
+// Deliberately still reset/excluded, matching the sibling path: is_active and
+// pending_deletion (activation state is agent/gateway-owned), routing_provider_peer_id
+// (exit binding is interface-scoped and gets re-selected), and overlay_veth_subnet /
+// overlay_* status / telemetry / geo columns (per-agent, must be re-allocated).
 func (ms *MigrationService) copyOverlayProviders(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int, rb *rollbackInfo) {
 	rows, err := db.QueryContext(ctx, `
 		INSERT INTO wireguard_peers
 			(interface_id, peer_name, provider_country_code, provider_city,
 			 endpoint, public_key, preshared_key_encrypted, allowed_ips, persistent_keepalive,
-			 private_key_encrypted, wg_interface_ip, network_namespace,
+			 private_key_encrypted, encryption_method, wg_interface_ip, network_namespace,
+			 peer_type, routing_policy, country_code, user_id,
+			 peer_networks, server_networks,
+			 overlay_autostart, obfuscation_overrides, dns_only, expires_at,
 			 is_active, pending_deletion, created_at, updated_at)
 		SELECT $1, peer_name, provider_country_code, provider_city,
 			endpoint, public_key, preshared_key_encrypted, allowed_ips, persistent_keepalive,
-			private_key_encrypted, wg_interface_ip, network_namespace,
+			private_key_encrypted, encryption_method, wg_interface_ip, network_namespace,
+			peer_type, routing_policy, country_code, user_id,
+			peer_networks, server_networks,
+			overlay_autostart, obfuscation_overrides, COALESCE(dns_only, false), expires_at,
 			false, false, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM wireguard_peers WHERE interface_id = $2 AND pending_deletion = false
 		RETURNING id`,
@@ -306,15 +479,23 @@ func (ms *MigrationService) copyOverlayProviders(ctx context.Context, db *sql.DB
 // For each existing routing rule that uses a provider peer from the source interface,
 // create a copy that points to the matching new provider peer (matched by public_key)
 // on the target interface. The client peer_id stays the same (clients are on another interface).
+//
+// server_interface_id = targetInterfaceID is FK-legal here: this path clones a
+// WireGuard overlay-PROVIDER interface, so the target id is a wireguard_interfaces
+// id (unlike the OpenVPN/IPSec client paths, whose target id belongs to another
+// table entirely). protocol_preference and priority are carried so the copied rule
+// keeps the source rule's full intent instead of falling back to column defaults.
 func (ms *MigrationService) remapPeerRoutingRules(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) (int, error) {
 	result, err := db.ExecContext(ctx, `
 		INSERT INTO peer_routing_rules
 			(server_interface_id, peer_id, routing_provider_peer_id, routing_policy,
 			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
+			 protocol_preference, priority,
 			 enabled, created_at, updated_at)
 		SELECT $1, prr.peer_id, new_prov.id, prr.routing_policy,
 			prr.round_robin_region, prr.round_robin_interval_seconds,
 			COALESCE(prr.client_protocol, 'wireguard'), COALESCE(prr.exit_protocol, 'wireguard'),
+			COALESCE(prr.protocol_preference, 'any'), COALESCE(prr.priority, 0),
 			prr.enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM peer_routing_rules prr
 		JOIN wireguard_peers old_prov ON prr.routing_provider_peer_id = old_prov.id

@@ -885,12 +885,20 @@ type WireGuardRepository interface {
 
 	// InsertWireGuardClonePeerRow returns *sql.Row from
 	// INSERT INTO wireguard_peers (...) RETURNING id used by
-	// peer_clone_move_service.go's executePeerCloneMove. The 18-col
+	// peer_clone_move_service.go's executePeerCloneMove. The 21-col
 	// INSERT carries every peer attribute the clone path copies
 	// verbatim (or re-encrypted, in the cross-agent case). SQL
 	// preserved verbatim including the dual CURRENT_TIMESTAMP
 	// stamps on created_at + updated_at.
-	InsertWireGuardClonePeerRow(ctx context.Context, interfaceID int, publicKey, peerName, privateKeyEncrypted, presharedKeyEncrypted, encryptionMethod, endpoint, allowedIPs string, persistentKeepalive int, peerType, userID interface{}, countryCode, wgInterfaceIP, peerNetworks, serverNetworks, networkNamespace string, overlayAutostart bool, obfuscationOverrides interface{}) *sql.Row
+	//
+	// routing_policy, dns_only and expires_at joined the bind list when
+	// the clone path learned to carry them (a clone under a twin with
+	// autosync disabled is never reconciled, so it must be born correct).
+	// routingPolicy / expiresAt are interface{} so the caller can bind SQL
+	// NULL rather than an empty sentinel. This declaration must track
+	// WireGuardSQL.InsertWireGuardClonePeerRow exactly, or *WireGuardSQL
+	// stops satisfying this interface.
+	InsertWireGuardClonePeerRow(ctx context.Context, interfaceID int, publicKey, peerName, privateKeyEncrypted, presharedKeyEncrypted, encryptionMethod, endpoint, allowedIPs string, persistentKeepalive int, peerType, userID interface{}, countryCode, wgInterfaceIP, peerNetworks, serverNetworks, networkNamespace string, overlayAutostart bool, obfuscationOverrides, routingPolicy interface{}, dnsOnly bool, expiresAt interface{}) *sql.Row
 
 	// GetInterfaceForCloneTargetRow returns *sql.Row with the 5-col
 	// projection (id, interface_name, agent_id,

@@ -50,30 +50,32 @@
 
     <!-- KPI strip -->
     <div class="dx-kpis" style="grid-template-columns:repeat(4,1fr)">
-      <div class="dx-kpi">
+      <button type="button" class="dx-kpi is-clickable" v-bind="statCard('')">
         <div class="top">
           <span class="l">Total Networks</span>
           <span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
         </div>
         <div class="v">{{ networks.length }}</div>
         <div class="d">All defined network entries</div>
-      </div>
-      <div class="dx-kpi">
+      </button>
+      <button type="button" class="dx-kpi is-clickable" v-bind="statCard('ipv4')">
         <div class="top">
           <span class="l">IPv4 Networks</span>
           <span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg></span>
         </div>
         <div class="v">{{ ipv4Count }}</div>
         <div class="d">Networks using IPv4 addressing</div>
-      </div>
-      <div class="dx-kpi">
+      </button>
+      <button type="button" class="dx-kpi is-clickable" v-bind="statCard('ipv6')">
         <div class="top">
           <span class="l">IPv6 Networks</span>
           <span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 15a4 4 0 0 0 4 4h10a4 4 0 0 0 0-8 6 6 0 0 0-11.3-2A4 4 0 0 0 4 15z"/></svg></span>
         </div>
         <div class="v">{{ ipv6Count }}</div>
         <div class="d">Networks using IPv6 addressing</div>
-      </div>
+      </button>
+      <!-- Not clickable: a count of DISTINCT CIDRs is an aggregate, not a subset of
+           the rows below, so there is nothing for a click to filter to. -->
       <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--warn-fg),transparent)">
         <div class="top">
           <span class="l">CIDR Ranges</span>
@@ -82,6 +84,72 @@
         <div class="v">{{ uniqueCidrCount }}</div>
         <div class="d">Unique CIDR ranges defined</div>
       </div>
+    </div>
+
+    <div class="dx-tools">
+      <!-- Type Filter -->
+      <Menu as="div" class="relative inline-block">
+        <MenuButton class="dx-sel">
+          {{ filterType ? typeLabel(filterType) : 'All Types' }}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>
+        </MenuButton>
+        <transition
+          enter-active-class="transition ease-out duration-100"
+          enter-from-class="transform opacity-0 scale-95"
+          enter-to-class="transform opacity-100 scale-100"
+          leave-active-class="transition ease-in duration-75"
+          leave-from-class="transform opacity-100 scale-100"
+          leave-to-class="transform opacity-0 scale-95"
+        >
+          <MenuItems class="absolute left-0 z-20 mt-2 w-56 origin-top-left dx-menu max-h-64 overflow-y-auto">
+            <MenuItem v-slot="{ active }">
+              <button @click="filterType = ''" :class="{ active }">All Types</button>
+            </MenuItem>
+            <MenuItem v-for="t in availableTypes" :key="t.value" v-slot="{ active }">
+              <button @click="filterType = t.value" :class="{ active }">{{ t.label }}</button>
+            </MenuItem>
+          </MenuItems>
+        </transition>
+      </Menu>
+
+      <!-- Status Filter -->
+      <Menu as="div" class="relative inline-block">
+        <MenuButton class="dx-sel">
+          {{ filterStatus ? (filterStatus === 'active' ? 'Active' : 'Inactive') : 'All Status' }}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>
+        </MenuButton>
+        <transition
+          enter-active-class="transition ease-out duration-100"
+          enter-from-class="transform opacity-0 scale-95"
+          enter-to-class="transform opacity-100 scale-100"
+          leave-active-class="transition ease-in duration-75"
+          leave-from-class="transform opacity-100 scale-100"
+          leave-to-class="transform opacity-0 scale-95"
+        >
+          <MenuItems class="absolute left-0 z-20 mt-2 w-56 origin-top-left dx-menu">
+            <MenuItem v-slot="{ active }">
+              <button @click="filterStatus = ''" :class="{ active }">All Status</button>
+            </MenuItem>
+            <MenuItem v-slot="{ active }">
+              <button @click="filterStatus = 'active'" :class="{ active }">Active</button>
+            </MenuItem>
+            <MenuItem v-slot="{ active }">
+              <button @click="filterStatus = 'inactive'" :class="{ active }">Inactive</button>
+            </MenuItem>
+          </MenuItems>
+        </transition>
+      </Menu>
+
+      <!-- Search -->
+      <div class="dx-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+        <input type="text" v-model="searchQuery" placeholder="Search name, CIDR, description..." />
+      </div>
+
+      <button v-if="filtersActive" type="button" class="dx-sel" @click="clearFilters">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        Clear
+      </button>
     </div>
 
     <!-- Networks Table -->
@@ -157,8 +225,14 @@
             <tr v-if="sortedNetworks.length === 0 && !isLoading">
               <td colspan="6" style="text-align:center;padding:48px 18px">
                 <GlobeAltIcon class="mx-auto h-12 w-12" style="color:var(--fg-4)" />
-                <p class="mt-2 text-sm" style="color:var(--fg-3)">No networks defined</p>
-                <p class="text-xs" style="color:var(--fg-4)">Click "Add Network" to create your first network</p>
+                <template v-if="filtersActive">
+                  <p class="mt-2 text-sm" style="color:var(--fg-3)">No networks match the current filters</p>
+                  <p class="text-xs" style="color:var(--fg-4)">{{ networks.length }} network(s) are hidden by the filters</p>
+                </template>
+                <template v-else>
+                  <p class="mt-2 text-sm" style="color:var(--fg-3)">No networks defined</p>
+                  <p class="text-xs" style="color:var(--fg-4)">Click "Add Network" to create your first network</p>
+                </template>
               </td>
             </tr>
             <tr v-if="isLoading">
@@ -386,12 +460,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { listNetworks, createNetwork, updateNetwork, deleteNetwork as deleteNetworkApi, type Network } from '@/services/routingApi'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { isValidCIDR } from '@/utils/cidrValidation'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
+import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 import {
   Dialog,
   DialogPanel,
@@ -401,7 +476,11 @@ import {
   Listbox,
   ListboxButton,
   ListboxOptions,
-  ListboxOption
+  ListboxOption,
+  Menu,
+  MenuButton,
+  MenuItems,
+  MenuItem
 } from '@headlessui/vue'
 import {
   GlobeAltIcon,
@@ -476,9 +555,64 @@ const getNetworkTypeLabel = computed(() => {
   return type ? type.label : 'Select type...'
 })
 
+// Toolbar filters. familyFilter is the one the stat cards drive ('' = show all);
+// the rest come from the toolbar. All of them AND together.
+const searchQuery = ref('')
+const filterType = ref('')
+const filterStatus = ref('')
+const familyFilter = ref('')
+
+const isIPv6 = (n) => !!n.network_cidr && n.network_cidr.includes(':')
+
+// Only offer types that actually occur -- a dropdown entry that can never match a
+// row is noise. Labels come from the same networkTypes list the create form uses.
+const availableTypes = computed(() => {
+  const present = new Set(networks.value.map(n => n.network_type).filter(Boolean))
+  return networkTypes.filter(t => present.has(t.value))
+})
+
+const typeLabel = (value) => networkTypes.find(t => t.value === value)?.label || value
+
+const filteredNetworks = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return networks.value.filter((n) => {
+    if (familyFilter.value === 'ipv4' && (!n.network_cidr || isIPv6(n))) return false
+    if (familyFilter.value === 'ipv6' && !isIPv6(n)) return false
+
+    if (filterType.value && n.network_type !== filterType.value) return false
+
+    if (filterStatus.value === 'active' && !n.is_active) return false
+    if (filterStatus.value === 'inactive' && n.is_active) return false
+
+    if (q) {
+      const hay = [n.network_name, n.network_cidr, n.description, n.location]
+        .filter(Boolean).join(' ').toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    return true
+  })
+})
+
+const filtersActive = computed(() =>
+  !!(searchQuery.value.trim() || filterType.value || filterStatus.value || familyFilter.value)
+)
+
+const clearFilters = () => {
+  searchQuery.value = ''
+  filterType.value = ''
+  filterStatus.value = ''
+  familyFilter.value = ''
+}
+
+// A shorter list can leave a held page number past the end.
+const { statCard } = useStatCardFilter(familyFilter, {
+  onChange: () => { currentPage.value = 1 }
+})
+watch([searchQuery, filterType, filterStatus], () => { currentPage.value = 1 })
+
 // Computed
 const sortedNetworks = computed(() => {
-  const sorted = [...networks.value].sort((a, b) => {
+  const sorted = [...filteredNetworks.value].sort((a, b) => {
     const aVal = a[sortColumn.value]
     const bVal = b[sortColumn.value]
 
@@ -674,6 +808,18 @@ onMounted(loadNetworks)
 </script>
 
 <style scoped>
+/* ===== toolbar (same rules as ServiceDiscoveryView: .dx-tools / .dx-search / .dx-sel) ===== */
+.dx-tools{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.dx-search{position:relative;flex:1;min-width:200px;max-width:320px}
+.dx-search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--fg-4)}
+.dx-search input{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:11px 14px 11px 40px;outline:none}
+:global(body.light) .dx-search input{background:#fff}
+.dx-search input:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.15)}
+.dx-sel{display:inline-flex;align-items:center;gap:9px;font-size:14px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:11px 15px;cursor:pointer;transition:.2s;white-space:nowrap}
+:global(body.light) .dx-sel{background:#fff}
+.dx-sel:hover{border-color:var(--line-teal)}
+.dx-sel svg{width:14px;height:14px;color:var(--fg-4)}
+
 /* ===== buttons (mockup admin-kit: inline, auto-width — overrides console-kit full-width .btn) ===== */
 .btn{width:auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:var(--sans);font-weight:600;font-size:13.5px;border:0;cursor:pointer;border-radius:11px;padding:10px 17px;transition:.2s;white-space:nowrap}
 .btn :deep(svg),.btn svg{width:16px;height:16px;margin:0}

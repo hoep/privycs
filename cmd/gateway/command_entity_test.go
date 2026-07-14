@@ -46,11 +46,17 @@ func TestNewCommand(t *testing.T) {
 	if cmd.State != CommandStatePending {
 		t.Errorf("Expected pending state, got %s", cmd.State)
 	}
-	if cmd.AcknowledgmentTimeoutMs != 500 {
-		t.Errorf("Expected 500ms ack timeout, got %d", cmd.AcknowledgmentTimeoutMs)
+	if cmd.AcknowledgmentTimeoutMs != DefaultAcknowledgmentTimeoutMs {
+		t.Errorf("Expected %dms ack timeout, got %d",
+			DefaultAcknowledgmentTimeoutMs, cmd.AcknowledgmentTimeoutMs)
 	}
-	if cmd.ExecutionTimeoutMs != 30000 {
-		t.Errorf("Expected 30000ms exec timeout, got %d", cmd.ExecutionTimeoutMs)
+	// The execution timeout is per command type, not a flat 30s: interface.create
+	// tears down both the wg-quick and awg-quick variants and brings the
+	// interface back up, which does not fit in 30s.
+	if cmd.ExecutionTimeoutMs != ExecutionTimeoutMsFor(CommandTypeInterfaceCreate) {
+		t.Errorf("Expected %dms exec timeout for %s, got %d",
+			ExecutionTimeoutMsFor(CommandTypeInterfaceCreate),
+			CommandTypeInterfaceCreate, cmd.ExecutionTimeoutMs)
 	}
 	if cmd.MaxRetries != 3 {
 		t.Errorf("Expected 3 max retries, got %d", cmd.MaxRetries)
@@ -589,10 +595,33 @@ func TestIsTimedOut_AllScenarios(t *testing.T) {
 			expectTimedOut: true,
 		},
 		{
-			name:           "Acknowledged within timeout",
+			// An ACKNOWLEDGED command is work already in flight, so it is charged
+			// the EXECUTION deadline, not the 500ms acknowledgment deadline. It
+			// must therefore survive well past the ack deadline while the agent
+			// works.
+			name:           "Acknowledged is charged the execution deadline, not the ack deadline",
 			state:          CommandStateAcknowledged,
+			createdOffset:  -5 * time.Second,
+			ackedOffset:    func() *time.Duration { d := -5 * time.Second; return &d }(),
+			ackTimeout:     500,
+			execTimeout:    30000,
+			expectTimedOut: false,
+		},
+		{
+			name:           "Acknowledged exceeded execution deadline",
+			state:          CommandStateAcknowledged,
+			createdOffset:  -35 * time.Second,
+			ackedOffset:    func() *time.Duration { d := -31 * time.Second; return &d }(),
+			ackTimeout:     500,
+			execTimeout:    30000,
+			expectTimedOut: true,
+		},
+		{
+			name:           "Pending is charged the ack deadline",
+			state:          CommandStatePending,
 			createdOffset:  -400 * time.Millisecond,
 			ackTimeout:     500,
+			execTimeout:    30000,
 			expectTimedOut: false,
 		},
 		{

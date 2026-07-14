@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -30,6 +31,8 @@ func uc7CmdAckNewHandler(bufSize int) *CommandHandler {
 	agent := &WebSocketAgent{
 		prioritySendCh: make(chan []byte, bufSize),
 		startTime:      time.Now(),
+		// getStatus (the real handler behind system.status) reads config.
+		config: &GatewayClientConfig{},
 	}
 	return NewCommandHandler(agent)
 }
@@ -190,50 +193,95 @@ func TestUc7CmdAckActiveCommandToJSON(t *testing.T) {
 	}
 }
 
-func TestUc7CmdAckPlaceholderHandlers(t *testing.T) {
+// TestUc7CmdAckHandlersReportRealFailure is the regression test for the core
+// defect: these handlers used to return a hardcoded SUCCESS for work that was
+// never done. They now delegate to the real handlers, so when the real handler
+// rejects the payload the tracked handler must report that failure verbatim --
+// never a green result.
+//
+// The payload below carries no interface name and no public key, which every
+// real handler rejects in its own validation preamble (before any I/O), so this
+// exercises the delegation without touching the system.
+func TestUc7CmdAckHandlersReportRealFailure(t *testing.T) {
 	ch := uc7CmdAckNewHandler(4)
 	cmd := &ActiveCommand{
-		ID:          uuid.New(),
-		CommandType: "placeholder",
-		Payload:     map[string]interface{}{"foo": "bar"},
-		ReceivedAt:  time.Now(),
+		ID:         uuid.New(),
+		Payload:    map[string]interface{}{"foo": "bar"},
+		ReceivedAt: time.Now(),
 	}
 
-	type handler struct {
-		name       string
-		fn         func(*ActiveCommand) (bool, string, map[string]interface{})
-		wantStatus string
+	cases := []struct {
+		commandType string
+		fn          func(*ActiveCommand) (bool, string, map[string]interface{})
+		wantErrPart string
+	}{
+		{"interface.create", ch.handleInterfaceCreate, "interface name required"},
+		{"interface.update", ch.handleInterfaceUpdate, "interface name required"},
+		{"interface.delete", ch.handleInterfaceDelete, "interface name required"},
+		{"interface.start", ch.handleInterfaceStart, "interface name required"},
+		{"interface.stop", ch.handleInterfaceStop, "interface name required"},
+		{"peer.add", ch.handlePeerAdd, "validation failed"},
+		{"peer.remove", ch.handlePeerRemove, "interface and public_key required"},
 	}
-	handlers := []handler{
-		{"interface.create", ch.handleInterfaceCreate, "created"},
-		{"interface.update", ch.handleInterfaceUpdate, "updated"},
-		{"interface.delete", ch.handleInterfaceDelete, "deleted"},
-		{"interface.start", ch.handleInterfaceStart, "started"},
-		{"interface.stop", ch.handleInterfaceStop, "stopped"},
-		{"peer.add", ch.handlePeerAdd, "peer_added"},
-		{"peer.update", ch.handlePeerUpdate, "peer_updated"},
-		{"peer.remove", ch.handlePeerRemove, "peer_removed"},
-		{"config.reload", ch.handleConfigReload, "config_reloaded"},
-	}
-	for _, h := range handlers {
-		t.Run(h.name, func(t *testing.T) {
-			ok, errMsg, res := h.fn(cmd)
-			if !ok {
-				t.Fatalf("%s: expected success, got err=%q", h.name, errMsg)
+	for _, tc := range cases {
+		t.Run(tc.commandType, func(t *testing.T) {
+			cmd.CommandType = tc.commandType
+			ok, errMsg, res := tc.fn(cmd)
+			if ok {
+				t.Fatalf("%s: reported SUCCESS for work the real handler rejected (result=%v)", tc.commandType, res)
 			}
-			if errMsg != "" {
-				t.Fatalf("%s: expected empty error, got %q", h.name, errMsg)
+			if !strings.Contains(errMsg, tc.wantErrPart) {
+				t.Fatalf("%s: error %q does not carry the real handler's message %q", tc.commandType, errMsg, tc.wantErrPart)
 			}
-			if res["status"] != h.wantStatus {
-				t.Fatalf("%s: status=%v want %v", h.name, res["status"], h.wantStatus)
+			if res != nil {
+				t.Fatalf("%s: expected nil result on failure, got %v", tc.commandType, res)
 			}
 		})
 	}
+}
 
-	// interface.create returns an extra field
-	ok, _, res := ch.handleInterfaceCreate(cmd)
-	if !ok || res["interface_name"] != "wg0" {
-		t.Fatalf("handleInterfaceCreate missing interface_name: %v", res)
+// TestUc7CmdAckUnsupportedTypesRejected proves peer.update and config.reload
+// are rejected rather than faked: neither has a real handler to delegate to
+// (updateConfig is itself a stub), so success would be a lie.
+func TestUc7CmdAckUnsupportedTypesRejected(t *testing.T) {
+	ch := uc7CmdAckNewHandler(4)
+	for _, ct := range []string{"peer.update", "config.reload"} {
+		t.Run(ct, func(t *testing.T) {
+			cmd := &ActiveCommand{ID: uuid.New(), CommandType: ct, Payload: map[string]interface{}{}}
+			ok, errMsg, res := ch.dispatchCommand(cmd)
+			if ok {
+				t.Fatalf("%s: must not report success, got result=%v", ct, res)
+			}
+			if !strings.Contains(errMsg, "unsupported command type") {
+				t.Fatalf("%s: unexpected error %q", ct, errMsg)
+			}
+			if res != nil {
+				t.Fatalf("%s: expected nil result, got %v", ct, res)
+			}
+		})
+	}
+}
+
+// TestUc7CmdAckBridgeTableFailsClosed proves the bridge is an explicit
+// allowlist: a legacy command type that is NOT in the table (here: a real,
+// mutating firewall/overlay-class command) must not be reachable through the
+// tracked path.
+func TestUc7CmdAckBridgeTableFailsClosed(t *testing.T) {
+	ch := uc7CmdAckNewHandler(4)
+	for _, ct := range []string{"restart_service", "crowdsec_block_ip", "deploy_dns_stack", "update_wireguard_config"} {
+		t.Run(ct, func(t *testing.T) {
+			if _, listed := commandBridgeTable[ct]; listed {
+				t.Fatalf("%s must not be in the bridge table", ct)
+			}
+			cmd := &ActiveCommand{ID: uuid.New(), CommandType: ct, Payload: map[string]interface{}{}}
+			if ok, _, _ := ch.dispatchCommand(cmd); ok {
+				t.Fatalf("%s reached a real handler through the tracked path", ct)
+			}
+			// delegateToLegacy must also refuse it directly.
+			if ok, errMsg, _ := ch.delegateToLegacy(cmd); ok || !strings.Contains(errMsg, "unsupported command type") {
+				t.Fatalf("%s: delegateToLegacy did not fail closed: ok=%v err=%q", ct, ok, errMsg)
+			}
+		})
 	}
 }
 
@@ -247,12 +295,17 @@ func TestUc7CmdAckHandleSystemStatus(t *testing.T) {
 	}
 	ch.mu.Unlock()
 
-	ok, errMsg, res := ch.handleSystemStatus(&ActiveCommand{ID: uuid.New()})
+	ok, errMsg, res := ch.handleSystemStatus(&ActiveCommand{ID: uuid.New(), CommandType: "system.status"})
 	if !ok || errMsg != "" {
 		t.Fatalf("handleSystemStatus failed: ok=%v err=%q", ok, errMsg)
 	}
-	if res["status"] != "online" {
-		t.Fatalf("status=%v want online", res["status"])
+	// The payload now comes from the REAL getStatus handler, under "result".
+	real, isMap := res["result"].(map[string]interface{})
+	if !isMap {
+		t.Fatalf("result should carry the real handler's payload, got %T", res["result"])
+	}
+	if _, present := real["authenticated"]; !present {
+		t.Fatalf("real getStatus payload not propagated: %v", real)
 	}
 	if res["active_commands"] != 2 {
 		t.Fatalf("active_commands=%v want 2", res["active_commands"])
@@ -264,31 +317,16 @@ func TestUc7CmdAckHandleSystemStatus(t *testing.T) {
 
 func TestUc7CmdAckDispatchCommandKnownTypes(t *testing.T) {
 	ch := uc7CmdAckNewHandler(4)
-	// Only exercise types whose handlers do NOT shell out (skip system_check_updates,
-	// system_upgrade which invoke the real package manager).
-	types := map[string]string{
-		"interface.create": "created",
-		"interface.update": "updated",
-		"interface.delete": "deleted",
-		"interface.start":  "started",
-		"interface.stop":   "stopped",
-		"peer.add":         "peer_added",
-		"peer.update":      "peer_updated",
-		"peer.remove":      "peer_removed",
-		"config.reload":    "config_reloaded",
-		"system.status":    "online",
+	// system.status is the only bridged type that is read-only and needs no
+	// payload, so it is the only one that can succeed without touching the
+	// system. The mutating types are covered by the failure test above.
+	cmd := &ActiveCommand{ID: uuid.New(), CommandType: "system.status", Payload: map[string]interface{}{}}
+	ok, errMsg, res := ch.dispatchCommand(cmd)
+	if !ok {
+		t.Fatalf("dispatch system.status failed: %q", errMsg)
 	}
-	for ct, wantStatus := range types {
-		t.Run(ct, func(t *testing.T) {
-			cmd := &ActiveCommand{ID: uuid.New(), CommandType: ct, Payload: map[string]interface{}{}}
-			ok, errMsg, res := ch.dispatchCommand(cmd)
-			if !ok {
-				t.Fatalf("dispatch %s failed: %q", ct, errMsg)
-			}
-			if res["status"] != wantStatus {
-				t.Fatalf("dispatch %s status=%v want %v", ct, res["status"], wantStatus)
-			}
-		})
+	if _, isMap := res["result"].(map[string]interface{}); !isMap {
+		t.Fatalf("dispatch system.status did not return the real payload: %v", res)
 	}
 }
 

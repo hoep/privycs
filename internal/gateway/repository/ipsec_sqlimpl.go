@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"sort"
 	"time"
 
 	"github.com/lib/pq"
@@ -1362,24 +1363,49 @@ func (r *IPSecSQL) ListTwinEntitiesByInterfaceRows(ctx context.Context, interfac
 	`, interfaceID)
 }
 
-// SyncConnectionFieldsToClone migrated from
-// cmd/gateway/twin_autosync.go's syncIPSecConnectionFields. SQL
-// preserved verbatim including all 16 IS DISTINCT FROM guard
-// expressions.
+// SyncConnectionFieldsToClone reconciles every user-authored column of a
+// twinned ipsec_connections row onto its clone, guarded so that a converged
+// twin reports changed=false (IPSec has no incremental agent command — a
+// changed=true turns into a full swanctl re-deploy of the clone).
+//
+// connection_name is synced (display-name propagation, issue #10). It is no
+// longer the twin match key — matchTwinEntity pairs by remote_id (see
+// ListTwinEntitiesByInterfaceRows) — so copying the source's renamed
+// connection_name onto the clone is safe.
+//
+// Deliberately NOT synced:
+//   - virtual_ip / virtual_ip_ipv6: pool-assigned addresses. The clone owns
+//     its own virtual_ip_pool, so copying them un-homes the clone onto the
+//     source's subnet (syncIPSecBypassNetworksToAgent builds the clone's
+//     agent-side ip rules from this column) and fights SetConnectionConnected,
+//     which writes the real pool-assigned VIP back at connect time — the guard
+//     would then fire on every backstop tick and never converge.
+//   - remote_address: AGENT-DERIVED, for exactly the same reason. cmd/agent's
+//     ipsec_sa_monitor reports the live SA's peer address, and the gateway writes
+//     it onto the connection row in THREE paths — SetConnectionConnected (client
+//     connect), SetConnectionConnectedNoAddr's sibling branch, and
+//     IPSecIPChangeSQL.UpdateIPSecConnectionRemoteAddress (mobile roaming). Source
+//     and clone are hit by different agents, seeing whichever public IP the client
+//     currently presents to THEM, so the two rows legitimately hold different
+//     values. Copying the source's value produced a self-sustaining loop: the
+//     clone's agent writes the observed IP, the next backstop tick sees a
+//     divergence, changed=true, and IPSec has no incremental agent command — the
+//     clone's whole swanctl config is re-deployed, tearing down the very tunnel
+//     that reported the address, every 40 seconds. Nothing is lost by dropping it:
+//     the column is never rendered into the agent payload (the swanctl remote
+//     address comes from ipsec_interfaces.remote_addrs, which IS synced) — it is
+//     observed state for the UI and the IP-change detector.
+//   - remote_cert_id: the clone owns its own mirrored client cert.
+//   - psk_encrypted / eap_password_encrypted: secrets, re-sealed for the clone
+//     agent by the dedicated migration/cert hooks.
+//   - telemetry and lifecycle columns (is_connected, bytes_*, sa state, ...).
 func (r *IPSecSQL) SyncConnectionFieldsToClone(ctx context.Context, srcConnID, cloneConnID int) (bool, error) {
-	// connection_name is synced (display-name propagation, issue #10). It
-	// is no longer the twin match key — matchTwinEntity now pairs by
-	// remote_id (see ListTwinEntitiesByInterfaceRows) — so copying the
-	// source's renamed connection_name onto the clone is safe. Because
-	// connection_name is the swanctl connection identifier, a change here
-	// makes this UPDATE report changed=true, which the caller turns into a
-	// full clone re-deploy (IPSec has no incremental agent command).
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE ipsec_connections AS c SET
 			connection_name    = s.connection_name,
+			description        = s.description,
 			remote_id          = s.remote_id,
 			remote_id_type     = s.remote_id_type,
-			remote_address     = s.remote_address,
 			remote_port        = s.remote_port,
 			local_ts           = s.local_ts,
 			remote_ts          = s.remote_ts,
@@ -1389,19 +1415,20 @@ func (r *IPSecSQL) SyncConnectionFieldsToClone(ctx context.Context, srcConnID, c
 			dpd_action         = s.dpd_action,
 			auth_method        = s.auth_method,
 			eap_identity       = s.eap_identity,
-			virtual_ip         = s.virtual_ip,
-			virtual_ip_ipv6    = s.virtual_ip_ipv6,
 			request_virtual_ip = s.request_virtual_ip,
 			peer_networks      = s.peer_networks,
 			server_networks    = s.server_networks,
 			user_id            = s.user_id,
+			device_type        = s.device_type,
+			rekey_time         = s.rekey_time,
+			expires_at         = s.expires_at,
 			updated_at         = now()
 		FROM ipsec_connections AS s
 		WHERE c.id = $1 AND s.id = $2 AND (
 			c.connection_name    IS DISTINCT FROM s.connection_name    OR
+			c.description        IS DISTINCT FROM s.description        OR
 			c.remote_id          IS DISTINCT FROM s.remote_id          OR
 			c.remote_id_type     IS DISTINCT FROM s.remote_id_type     OR
-			c.remote_address     IS DISTINCT FROM s.remote_address     OR
 			c.remote_port        IS DISTINCT FROM s.remote_port        OR
 			c.local_ts           IS DISTINCT FROM s.local_ts           OR
 			c.remote_ts          IS DISTINCT FROM s.remote_ts          OR
@@ -1411,12 +1438,13 @@ func (r *IPSecSQL) SyncConnectionFieldsToClone(ctx context.Context, srcConnID, c
 			c.dpd_action         IS DISTINCT FROM s.dpd_action         OR
 			c.auth_method        IS DISTINCT FROM s.auth_method        OR
 			c.eap_identity       IS DISTINCT FROM s.eap_identity       OR
-			c.virtual_ip         IS DISTINCT FROM s.virtual_ip         OR
-			c.virtual_ip_ipv6    IS DISTINCT FROM s.virtual_ip_ipv6    OR
 			c.request_virtual_ip IS DISTINCT FROM s.request_virtual_ip OR
 			c.peer_networks      IS DISTINCT FROM s.peer_networks      OR
 			c.server_networks    IS DISTINCT FROM s.server_networks    OR
-			c.user_id            IS DISTINCT FROM s.user_id
+			c.user_id            IS DISTINCT FROM s.user_id            OR
+			c.device_type        IS DISTINCT FROM s.device_type        OR
+			c.rekey_time         IS DISTINCT FROM s.rekey_time         OR
+			c.expires_at         IS DISTINCT FROM s.expires_at
 		)`, cloneConnID, srcConnID)
 	if err != nil {
 		return false, err
@@ -1475,48 +1503,489 @@ func (r *IPSecSQL) SyncBypassNetworksToClone(ctx context.Context, srcConnID, clo
 	return true, nil
 }
 
-// SyncInterfaceFieldsToClone migrated from
-// cmd/gateway/twin_autosync.go's syncIPSecInterfaceFields. SQL
-// preserved verbatim including all 13 IS DISTINCT FROM guard
-// expressions.
+// SyncConnectionRoutingRuleToClone reconciles the exit-selection POLICY of the
+// clone connection's existing enabled peer_routing_rules row from the source
+// connection's enabled rule. It closes the gap left by autoCreateIPSecRoutingRule,
+// which inherits the twin source's policy only when it CREATES the rule
+// (GetExistingRoutingRuleRow short-circuits once a rule exists), so a later
+// policy change on the source never reaches an already-created clone rule.
+//
+// UPDATE only — no INSERT and no DELETE. Rule creation belongs to
+// autoCreateIPSecRoutingRule / InsertIPSecRoutingRuleViaInterfaceRow, which own
+// server_interface_id. That column has an FK to wireguard_interfaces, and every
+// live IPSec rule points at the OWNING AGENT's overlay_providers interface
+// (ii.overlay_provider_interface_id) — never at an ipsec_interfaces id. An
+// INSERT from here would therefore have to re-resolve the clone agent's provider
+// interface; leaving creation to the routing engine avoids that class of FK
+// violation entirely. Deleting routing state because it is "absent from the
+// desired set" is forbidden: that pattern took down the production overlay in
+// v0.9.0.12.
+//
+// NOT copied, because they are per-agent selection RESULTS that name rows which
+// do not exist on the clone's agent:
+//
+//	routing_provider_peer_id / openvpn_exit_id / ipsec_overlay_exit_id — the live
+//	  exit binding, re-selected on the clone by applyDynamicIPSecRouting. Copying
+//	  the source's ids verbatim would leave the clone's rule pointing at exits
+//	  that its own agent does not host.
+//	round_robin_last_rotation / round_robin_current_index — the rotation cursor.
+//	exit_protocol — a STAMP derived from the binding above, written by
+//	  SetRoutingRuleWireGuardExit / SetRoutingRuleOpenVPNExit whenever the clone
+//	  picks an exit. Copying it from the source both contradicts the clone's real
+//	  binding (the consumer in processIPSecAutoRouting dispatches on the exit-id
+//	  columns, so the stamp would simply lie) and never converges: the clone
+//	  re-stamps it on every connect, this sync flips it back on every backstop
+//	  tick, changed=true forever — a swanctl re-deploy storm.
+//
+// What remains is source-of-truth admin configuration: the policy itself, its
+// round-robin parameters, the protocol preference and the rule priority.
+func (r *IPSecSQL) SyncConnectionRoutingRuleToClone(ctx context.Context, srcConnID, cloneConnID int) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE peer_routing_rules AS c SET
+			routing_policy               = s.routing_policy,
+			round_robin_region           = s.round_robin_region,
+			round_robin_interval_seconds = s.round_robin_interval_seconds,
+			protocol_preference          = s.protocol_preference,
+			priority                     = s.priority,
+			updated_at                   = now()
+		FROM peer_routing_rules AS s
+		WHERE c.ipsec_connection_id = $1 AND c.enabled = true
+		  AND s.ipsec_connection_id = $2 AND s.enabled = true
+		  AND (
+			c.routing_policy               IS DISTINCT FROM s.routing_policy               OR
+			c.round_robin_region           IS DISTINCT FROM s.round_robin_region           OR
+			c.round_robin_interval_seconds IS DISTINCT FROM s.round_robin_interval_seconds OR
+			c.protocol_preference          IS DISTINCT FROM s.protocol_preference          OR
+			c.priority                     IS DISTINCT FROM s.priority
+		)`, cloneConnID, srcConnID)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// SyncInterfaceFieldsToClone reconciles every user-authored / agent-pushed
+// column of a twinned ipsec_interfaces row onto its clone. The guard keeps a
+// converged twin at changed=false: the caller turns changed=true into a full
+// swanctl re-deploy of the clone, so a permanently firing predicate would be a
+// re-deploy loop on every backstop tick.
+//
+// psk_encrypted and ppk_secret_encrypted are SHARED secrets, not per-side
+// private keys: the client profile carries the identical value, so the clone
+// must present the same one or the client cannot authenticate against it. They
+// are copied VERBATIM here, which matches how the clone was born —
+// InsertClonedInterfaceRow carries both columns over unchanged and
+// reEncryptIPSecConnectionSecretsForAgent re-seals ipsec_connections and
+// ipsec_eap_users but NOT the interface row — so source and clone hold the
+// identical blob and the guard below converges.
+//
+// Do NOT extend that verbatim treatment to per-agent-sealed secrets. An
+// EncryptWithAgentKey envelope opens with the OWNING agent's key only
+// (DecryptWithAnyAgentKey iterates the key versions of the agent it is given,
+// not the whole fleet), so copying such a blob across agents produces a
+// credential the clone cannot decrypt. That is why the EAP passwords are handled
+// by SyncEAPUsersToClone and not by this statement — see the re-seal seam there.
+//
+// Deliberately NOT synced: identity (agent_id, interface_name), re-homed
+// address state (listen_address, listen_port, nat_port, address, local_addrs,
+// local_id, local_id_type, public_cert_domain, virtual_ip_pool*), the clone's
+// own PKI (ca_id, local_cert_id, remote_cert_id, local_key_encrypted), the
+// re-homed overlay provider binding, and runtime state (status, is_running,
+// last_error).
 func (r *IPSecSQL) SyncInterfaceFieldsToClone(ctx context.Context, srcID, cloneID int) (bool, error) {
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE ipsec_interfaces AS c SET
-			auth_method       = s.auth_method,
-			ike_proposals     = s.ike_proposals,
-			esp_proposals     = s.esp_proposals,
-			ike_lifetime      = s.ike_lifetime,
-			child_sa_lifetime = s.child_sa_lifetime,
-			rekey_margin      = s.rekey_margin,
-			rekey_fuzz        = s.rekey_fuzz,
-			dpd_delay         = s.dpd_delay,
-			dpd_timeout       = s.dpd_timeout,
-			nat_traversal     = s.nat_traversal,
-			push_dns          = s.push_dns,
-			push_routes       = s.push_routes,
-			psk_encrypted     = s.psk_encrypted,
-			updated_at        = now()
+			interface_type         = s.interface_type,
+			interface_role         = s.interface_role,
+			interface_mode         = s.interface_mode,
+			description            = s.description,
+			auth_method            = s.auth_method,
+			local_auth_method      = s.local_auth_method,
+			remote_auth_method     = s.remote_auth_method,
+			ike_version            = s.ike_version,
+			ike_proposals          = s.ike_proposals,
+			esp_proposals          = s.esp_proposals,
+			ike_lifetime           = s.ike_lifetime,
+			esp_lifetime           = s.esp_lifetime,
+			child_sa_lifetime      = s.child_sa_lifetime,
+			rekey_time             = s.rekey_time,
+			rekey_margin           = s.rekey_margin,
+			rekey_fuzz             = s.rekey_fuzz,
+			dpd_delay              = s.dpd_delay,
+			dpd_timeout            = s.dpd_timeout,
+			dpd_action             = s.dpd_action,
+			close_action           = s.close_action,
+			start_action           = s.start_action,
+			mode                   = s.mode,
+			compress               = s.compress,
+			fragmentation          = s.fragmentation,
+			mobike                 = s.mobike,
+			encap                  = s.encap,
+			nat_traversal          = s.nat_traversal,
+			replay_window          = s.replay_window,
+			send_cert              = s.send_cert,
+			send_cert_request      = s.send_cert_request,
+			local_ts               = s.local_ts,
+			remote_ts              = s.remote_ts,
+			remote_id              = s.remote_id,
+			remote_addrs           = s.remote_addrs,
+			eap_enabled            = s.eap_enabled,
+			eap_identity           = s.eap_identity,
+			eap_method             = s.eap_method,
+			pq_safe                = s.pq_safe,
+			ppk_id                 = s.ppk_id,
+			ppk_secret_encrypted   = s.ppk_secret_encrypted,
+			push_dns               = s.push_dns,
+			push_routes            = s.push_routes,
+			psk_encrypted          = s.psk_encrypted,
+			autostart              = s.autostart,
+			overlay_routing_policy = s.overlay_routing_policy,
+			updated_at             = now()
 		FROM ipsec_interfaces AS s
 		WHERE c.id = $1 AND s.id = $2 AND (
-			c.auth_method       IS DISTINCT FROM s.auth_method       OR
-			c.ike_proposals     IS DISTINCT FROM s.ike_proposals     OR
-			c.esp_proposals     IS DISTINCT FROM s.esp_proposals     OR
-			c.ike_lifetime      IS DISTINCT FROM s.ike_lifetime      OR
-			c.child_sa_lifetime IS DISTINCT FROM s.child_sa_lifetime OR
-			c.rekey_margin      IS DISTINCT FROM s.rekey_margin      OR
-			c.rekey_fuzz        IS DISTINCT FROM s.rekey_fuzz        OR
-			c.dpd_delay         IS DISTINCT FROM s.dpd_delay         OR
-			c.dpd_timeout       IS DISTINCT FROM s.dpd_timeout       OR
-			c.nat_traversal     IS DISTINCT FROM s.nat_traversal     OR
-			c.push_dns          IS DISTINCT FROM s.push_dns          OR
-			c.push_routes       IS DISTINCT FROM s.push_routes       OR
-			c.psk_encrypted     IS DISTINCT FROM s.psk_encrypted
+			c.interface_type         IS DISTINCT FROM s.interface_type         OR
+			c.interface_role         IS DISTINCT FROM s.interface_role         OR
+			c.interface_mode         IS DISTINCT FROM s.interface_mode         OR
+			c.description            IS DISTINCT FROM s.description            OR
+			c.auth_method            IS DISTINCT FROM s.auth_method            OR
+			c.local_auth_method      IS DISTINCT FROM s.local_auth_method      OR
+			c.remote_auth_method     IS DISTINCT FROM s.remote_auth_method     OR
+			c.ike_version            IS DISTINCT FROM s.ike_version            OR
+			c.ike_proposals          IS DISTINCT FROM s.ike_proposals          OR
+			c.esp_proposals          IS DISTINCT FROM s.esp_proposals          OR
+			c.ike_lifetime           IS DISTINCT FROM s.ike_lifetime           OR
+			c.esp_lifetime           IS DISTINCT FROM s.esp_lifetime           OR
+			c.child_sa_lifetime      IS DISTINCT FROM s.child_sa_lifetime      OR
+			c.rekey_time             IS DISTINCT FROM s.rekey_time             OR
+			c.rekey_margin           IS DISTINCT FROM s.rekey_margin           OR
+			c.rekey_fuzz             IS DISTINCT FROM s.rekey_fuzz             OR
+			c.dpd_delay              IS DISTINCT FROM s.dpd_delay              OR
+			c.dpd_timeout            IS DISTINCT FROM s.dpd_timeout            OR
+			c.dpd_action             IS DISTINCT FROM s.dpd_action             OR
+			c.close_action           IS DISTINCT FROM s.close_action           OR
+			c.start_action           IS DISTINCT FROM s.start_action           OR
+			c.mode                   IS DISTINCT FROM s.mode                   OR
+			c.compress               IS DISTINCT FROM s.compress               OR
+			c.fragmentation          IS DISTINCT FROM s.fragmentation          OR
+			c.mobike                 IS DISTINCT FROM s.mobike                 OR
+			c.encap                  IS DISTINCT FROM s.encap                  OR
+			c.nat_traversal          IS DISTINCT FROM s.nat_traversal          OR
+			c.replay_window          IS DISTINCT FROM s.replay_window          OR
+			c.send_cert              IS DISTINCT FROM s.send_cert              OR
+			c.send_cert_request      IS DISTINCT FROM s.send_cert_request      OR
+			c.local_ts               IS DISTINCT FROM s.local_ts               OR
+			c.remote_ts              IS DISTINCT FROM s.remote_ts              OR
+			c.remote_id              IS DISTINCT FROM s.remote_id              OR
+			c.remote_addrs           IS DISTINCT FROM s.remote_addrs           OR
+			c.eap_enabled            IS DISTINCT FROM s.eap_enabled            OR
+			c.eap_identity           IS DISTINCT FROM s.eap_identity           OR
+			c.eap_method             IS DISTINCT FROM s.eap_method             OR
+			c.pq_safe                IS DISTINCT FROM s.pq_safe                OR
+			c.ppk_id                 IS DISTINCT FROM s.ppk_id                 OR
+			c.ppk_secret_encrypted   IS DISTINCT FROM s.ppk_secret_encrypted   OR
+			c.push_dns               IS DISTINCT FROM s.push_dns               OR
+			c.push_routes            IS DISTINCT FROM s.push_routes            OR
+			c.psk_encrypted          IS DISTINCT FROM s.psk_encrypted          OR
+			c.autostart              IS DISTINCT FROM s.autostart              OR
+			c.overlay_routing_policy IS DISTINCT FROM s.overlay_routing_policy
 		)`, cloneID, srcID)
 	if err != nil {
 		return false, err
 	}
 	n, _ := res.RowsAffected()
 	return n > 0, nil
+}
+
+// SecretResealer re-seals one stored "*_encrypted" value so that the CLONE
+// interface's agent can open it again. It is the seam through which the caller
+// (cmd/gateway, which owns the AgentKeyManager) hands the repository the crypto
+// this reconcile needs without the repository importing the crypto layer.
+//
+// Implementations mirror cmd/gateway's reEncryptKeyMaterial exactly: an empty or
+// legacy-plaintext secret is returned unchanged, a genuine agent-key envelope is
+// decrypted with the SOURCE agent's key and re-encrypted for the CLONE agent, and
+// any crypto failure falls back to returning the input verbatim. It never errors.
+type SecretResealer func(stored string) string
+
+// eapCredential is one ipsec_eap_users row as the twin reconcile sees it.
+// updatedAt is the CONTENT MARKER the password reconcile runs on — see
+// SyncEAPUsersToCloneWithReseal.
+type eapCredential struct {
+	password  string
+	enabled   bool
+	updatedAt time.Time
+}
+
+// listEAPUsers loads an interface's EAP credentials keyed by username.
+func (r *IPSecSQL) listEAPUsers(ctx context.Context, interfaceID int) (map[string]eapCredential, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT username, COALESCE(password_encrypted, ''), enabled, updated_at
+		FROM ipsec_eap_users WHERE interface_id = $1`, interfaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	out := make(map[string]eapCredential)
+	for rows.Next() {
+		var username string
+		var cred eapCredential
+		if err := rows.Scan(&username, &cred.password, &cred.enabled, &cred.updatedAt); err != nil {
+			return nil, err
+		}
+		out[username] = cred
+	}
+	return out, rows.Err()
+}
+
+// SyncEAPUsersToClone reconciles ipsec_eap_users from the source interface onto
+// the clone WITHOUT a re-seal hook — password_encrypted is then only ever written
+// for a username the clone does not have yet, and is copied verbatim, exactly as
+// the create path's copyIPSecEAPUsers does before cmd/gateway re-seals it.
+//
+// Callers that hold an AgentKeyManager should use SyncEAPUsersToCloneWithReseal
+// so a newly added credential is sealed for the clone's own agent.
+func (r *IPSecSQL) SyncEAPUsersToClone(ctx context.Context, srcInterfaceID, cloneInterfaceID int) (bool, error) {
+	// allowDelete=false: a caller with no re-seal seam is not the backstop, and a
+	// delete must never happen outside it (see SyncEAPUsersToCloneWithReseal).
+	return r.SyncEAPUsersToCloneWithReseal(ctx, srcInterfaceID, cloneInterfaceID, nil, false)
+}
+
+// eapUserDiff is what the clone needs in order to match the source: usernames to
+// insert, usernames whose PASSWORD is stale on the clone, usernames whose enabled
+// flag alone diverged, and clone-only usernames to delete. Each list is sorted, so
+// the write order is deterministic.
+type eapUserDiff struct {
+	add     []string
+	restamp []string
+	toggle  []string
+	remove  []string
+}
+
+// empty reports whether the clone already matches the source.
+func (d eapUserDiff) empty() bool {
+	return len(d.add) == 0 && len(d.restamp) == 0 && len(d.toggle) == 0 && len(d.remove) == 0
+}
+
+// SyncEAPUsersToCloneWithReseal reconciles ipsec_eap_users from the source
+// interface onto the clone: clone-only usernames are deleted, missing ones
+// inserted, a CHANGED PASSWORD is re-propagated, and a diverging enabled flag is
+// corrected. Deletion is required here (unlike routing state): a credential
+// removed on the source must stop authenticating on the clone.
+//
+// # Why the password cannot be diffed, and what is used instead
+//
+// password_encrypted is an AES-GCM envelope. Two seals of the SAME password are
+// never byte-equal (a fresh nonce per seal), and the caller's re-seal seam
+// (SecretResealer) mints a new seal for every value it writes. A converged twin
+// therefore holds DIFFERENT ciphertexts for the same plaintext, and a
+// ciphertext-level diff is doubly destructive: it can never converge —
+// changed=true on every backstop tick, and since IPSec has no incremental agent
+// command that is a full swanctl re-deploy of the clone, forever — and it would
+// propagate whatever envelope the source happens to hold, which on an older clone
+// is an agent-key blob the master-key-only reader cannot open (every EAP-MSCHAPv2
+// login then fails with "credentials invalid", silently).
+//
+// The reconcile therefore runs on a CONTENT MARKER, not on content:
+// ipsec_eap_users.updated_at. A clone row is up to date exactly when its
+// updated_at is not older than its source row's, and that invariant is
+// self-maintaining because every write this function makes to the clone stamps
+// updated_at = now(): the clone is left strictly NEWER than the source, so the
+// very next tick is a no-op. That is the property that keeps a steady-state twin
+// silent, and it is what a ciphertext diff can never have.
+//
+// A stale marker (src.updated_at > clone.updated_at) means the source credential
+// was rewritten after the clone last received it. It is the only observable a
+// password change leaves behind — and it is a real, reachable one: the EAP API
+// exposes create and delete but no update (ipsec_api_routes.go), so a password
+// change IS a DELETE followed by a POST. Both land inside one 40s backstop window,
+// the username SET is unchanged across the window, and the pre-existing set-diff
+// consequently saw nothing at all: the clone kept authenticating the OLD password
+// indefinitely. The recreated source row carries a fresh updated_at, which is
+// exactly what this now catches.
+//
+// The re-propagated value is reseal(src.password) — the same seam the create path
+// uses, never the clone's own blob, and never a plaintext comparison. Worst case
+// the marker is stale for a reason other than a password change: the clone is then
+// re-stamped once with the identical plaintext and converges on the next tick.
+// Over-firing costs one re-deploy; under-firing costs a twin that authenticates a
+// revoked password.
+//
+// # Why deletion is gated on allowDelete
+//
+// A revoked credential MUST stop authenticating on the clone, so removal cannot
+// simply be dropped. But removing on every event-path tick means a single
+// transient source read that comes back empty wipes every credential the clone
+// has -- the "absent from desired therefore delete" pattern that took the overlay
+// down in v0.9.0.12. The twin engine already solves this: deletes run only on the
+// backstop pass (allowDelete), after the absence has survived the confirm passes.
+// EAP users go through the same gate rather than a second mechanism of their own.
+// Revocation still propagates; it just does so on the backstop instead of within
+// one debounce window.
+func (r *IPSecSQL) SyncEAPUsersToCloneWithReseal(ctx context.Context, srcInterfaceID, cloneInterfaceID int, reseal SecretResealer, allowDelete bool) (bool, error) {
+	src, err := r.listEAPUsers(ctx, srcInterfaceID)
+	if err != nil {
+		return false, err
+	}
+	clone, err := r.listEAPUsers(ctx, cloneInterfaceID)
+	if err != nil {
+		return false, err
+	}
+
+	diff := diffEAPUsers(src, clone)
+	if !allowDelete {
+		// Not a change to report: leaving the clone-only rows in place is the
+		// steady state on the event path, so reporting them as "changed" would
+		// re-deploy the clone on every tick.
+		diff.remove = nil
+	}
+	if diff.empty() {
+		return false, nil
+	}
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if err := applyEAPUserDiff(ctx, tx, cloneInterfaceID, src, diff, reseal); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// diffEAPUsers splits the source/clone credential sets into the four buckets of
+// eapUserDiff. A username whose source row is NEWER than the clone's goes to
+// restamp (password possibly changed — see SyncEAPUsersToCloneWithReseal for why
+// the timestamp and not the ciphertext is the observable); restamp rewrites the
+// enabled flag too, so it takes precedence over toggle and the two never overlap.
+func diffEAPUsers(src, clone map[string]eapCredential) eapUserDiff {
+	var d eapUserDiff
+	for username, s := range src {
+		c, ok := clone[username]
+		switch {
+		case !ok:
+			d.add = append(d.add, username)
+		case s.updatedAt.After(c.updatedAt):
+			d.restamp = append(d.restamp, username)
+		case c.enabled != s.enabled:
+			d.toggle = append(d.toggle, username)
+		}
+	}
+	for username := range clone {
+		if _, ok := src[username]; !ok {
+			d.remove = append(d.remove, username)
+		}
+	}
+	sort.Strings(d.add)
+	sort.Strings(d.restamp)
+	sort.Strings(d.toggle)
+	sort.Strings(d.remove)
+	return d
+}
+
+// applyEAPUserDiff writes the diffEAPUsers result onto the clone inside tx.
+func applyEAPUserDiff(ctx context.Context, tx *sql.Tx, cloneInterfaceID int,
+	src map[string]eapCredential, d eapUserDiff, reseal SecretResealer) error {
+	if err := removeEAPUsers(ctx, tx, cloneInterfaceID, d.remove); err != nil {
+		return err
+	}
+	if err := insertEAPUsers(ctx, tx, cloneInterfaceID, src, d.add, reseal); err != nil {
+		return err
+	}
+	if err := restampEAPUsers(ctx, tx, cloneInterfaceID, src, d.restamp, reseal); err != nil {
+		return err
+	}
+	return toggleEAPUsers(ctx, tx, cloneInterfaceID, src, d.toggle)
+}
+
+// removeEAPUsers drops the clone-only credentials.
+func removeEAPUsers(ctx context.Context, tx *sql.Tx, cloneInterfaceID int, remove []string) error {
+	for _, username := range remove {
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM ipsec_eap_users WHERE interface_id = $1 AND username = $2`,
+			cloneInterfaceID, username); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// insertEAPUsers creates the credentials the clone does not have yet.
+func insertEAPUsers(ctx context.Context, tx *sql.Tx, cloneInterfaceID int,
+	src map[string]eapCredential, add []string, reseal SecretResealer) error {
+	for _, username := range add {
+		// (interface_id, username) is UNIQUE. The conflict path can only be
+		// reached by a racing writer; it carries the enabled flag, never the
+		// password, so a concurrently created clone-side credential is not
+		// clobbered with a source-agent-sealed blob.
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO ipsec_eap_users
+				(interface_id, username, password_encrypted, enabled, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, now(), now())
+			ON CONFLICT (interface_id, username) DO UPDATE SET
+				enabled    = EXCLUDED.enabled,
+				updated_at = now()
+			WHERE ipsec_eap_users.enabled IS DISTINCT FROM EXCLUDED.enabled`,
+			cloneInterfaceID, username, resealPassword(src[username].password, reseal),
+			src[username].enabled); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// restampEAPUsers re-propagates a source credential whose row is newer than the
+// clone's — the password may have changed and a ciphertext diff cannot see it.
+// The unconditional updated_at = now() is what makes this converge: the clone ends
+// up strictly newer than the source, so the marker does not fire again.
+func restampEAPUsers(ctx context.Context, tx *sql.Tx, cloneInterfaceID int,
+	src map[string]eapCredential, restamp []string, reseal SecretResealer) error {
+	for _, username := range restamp {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE ipsec_eap_users SET
+				password_encrypted = $3,
+				enabled            = $4,
+				updated_at         = now()
+			WHERE interface_id = $1 AND username = $2`,
+			cloneInterfaceID, username, resealPassword(src[username].password, reseal),
+			src[username].enabled); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// toggleEAPUsers corrects a diverging enabled flag without touching the password.
+func toggleEAPUsers(ctx context.Context, tx *sql.Tx, cloneInterfaceID int,
+	src map[string]eapCredential, toggle []string) error {
+	for _, username := range toggle {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE ipsec_eap_users SET enabled = $3, updated_at = now()
+			WHERE interface_id = $1 AND username = $2
+			  AND enabled IS DISTINCT FROM $3`,
+			cloneInterfaceID, username, src[username].enabled); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// resealPassword hands the source's stored secret through the caller's re-seal
+// seam so the CLONE's agent can open it. A nil seam is a verbatim copy — correct
+// for the master-key envelopes and legacy plaintext that reEncryptKeyMaterial also
+// passes through unchanged, and identical to what the create path
+// (copyIPSecEAPUsers) writes.
+func resealPassword(stored string, reseal SecretResealer) string {
+	if reseal == nil {
+		return stored
+	}
+	return reseal(stored)
 }
 
 // EnumerateCloneCAIDsByTwinChainRows migrated from
@@ -1666,36 +2135,83 @@ func (r *IPSecSQL) InsertConnectConnectionRow(ctx context.Context, interfaceID i
 
 // GetConnectionCertBlobRow migrated from
 // cmd/gateway/connect_enrollment_v2_api.go's provisionConnectIPSec
-// cert blob lookup. SQL preserved verbatim including the LEFT
-// JOINs that let the call succeed before the agent has issued the
-// cert.
+// cert blob lookup. Returns (ca cert PEM, client cert PEM, client key
+// blob) for one connection, all COALESCE'd to ” so the enrolment path
+// still gets a row before the agent has issued the cert.
+//
+// The three columns the migrated SQL named did not exist, so this query
+// errored on EVERY call and the Connect IPSec enrolment shipped an empty
+// cert bundle:
+//   - ipsec_certificate_authorities has no ca_cert_pem. The CA PEM lives in
+//     ca_certificate, with the legacy (mostly NULL) ca_cert as a fallback --
+//     COALESCE(ca_certificate, ca_cert, ”) is the pattern already used by
+//     FindCAByAgentAndCertRow / the CA loader in this file.
+//   - ipsec_connections has neither certificate_pem nor private_key_encrypted.
+//     Client cert material lives in ipsec_certificates, reached from the
+//     connection through its remote_cert_id FK.
+//
+// The join to ipsec_certificates stays a LEFT JOIN for the same reason the
+// others are: provisionConnectIPSec calls this straight after asking the
+// agent to issue the cert, so remote_cert_id may still be NULL and the row
+// must come back with empty strings rather than not at all.
 func (r *IPSecSQL) GetConnectionCertBlobRow(ctx context.Context, connectionID int) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
-		SELECT COALESCE(c.ca_cert_pem, ''), COALESCE(conn.certificate_pem, ''),
-		       COALESCE(conn.private_key_encrypted, '')
+		SELECT COALESCE(c.ca_certificate, c.ca_cert, ''),
+		       COALESCE(cert.certificate_pem, ''),
+		       COALESCE(cert.private_key_encrypted, '')
 		FROM ipsec_connections conn
 		LEFT JOIN ipsec_interfaces i ON i.id = conn.interface_id
 		LEFT JOIN ipsec_certificate_authorities c ON c.id = i.ca_id
+		LEFT JOIN ipsec_certificates cert ON cert.id = conn.remote_cert_id
 		WHERE conn.id = $1
 	`, connectionID)
 }
 
 // GetConnectConnectionByPeerRow migrated from
-// cmd/gateway/connect_enrollment_v2_api.go's
-// getConnectIPSecConfig per-peer connection lookup. SQL preserved
-// verbatim including the (SELECT peer_name FROM wireguard_peers
-// WHERE id=$1) subquery that joins cross-protocol.
+// cmd/gateway/connect_enrollment_v2_api.go's getConnectIPSecConfig
+// per-peer connection lookup. The (SELECT peer_name FROM wireguard_peers
+// WHERE id=$1) subquery that joins cross-protocol is preserved.
+//
+// The projection is a CLIENT-side config (ConnectIPSecConfig: RemoteID is
+// the SERVER's IKE identity, LocalID the client's own), so the identities
+// are emitted in the client's frame -- the same swap the production
+// mobile-profile generator performs and documents in
+// ipsec_mobile_profiles_api.go ("Server's local_id (= server identity)
+// becomes the client's RemoteID. Server's remote_id (= client identity)
+// becomes the client's LocalID").
+//
+// Three columns the migrated SQL named did not exist, so this errored on
+// EVERY call and the whole getConnectIPSecConfig path returned "no IPSec
+// connection found for this enrollment":
+//   - conn.local_id: ipsec_connections has no local_id at all (Postgres even
+//     hints at local_ts). local_id lives on ipsec_interfaces -- but it is the
+//     SERVER's identity (live: 'ipsshield2.vpn2.example.com'), so it
+//     belongs in the RemoteID slot, NOT in LocalID. Feeding the server FQDN
+//     back as the client's own IKE identity would not match the client
+//     certificate and IKE_AUTH would fail. The client's identity is
+//     conn.remote_id (live: 'alice-iphone-shielded@privycs.com'), i.e. what
+//     the server records as its remote peer; connection_name stays the
+//     fallback the original expression asked for. public_cert_domain takes
+//     precedence for the server identity because applyIPSecServerCertData
+//     sets local_id to the cert SAN only when a public cert is present.
+//   - conn.certificate_pem / conn.private_key_encrypted: client cert material
+//     lives in ipsec_certificates, reached via the remote_cert_id FK.
+//   - ca.ca_cert_pem: the CA PEM column is ca_certificate (legacy ca_cert as
+//     fallback), as in GetConnectionCertBlobRow.
 func (r *IPSecSQL) GetConnectConnectionByPeerRow(ctx context.Context, peerID int, agentID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT conn.id, COALESCE(ac.public_fqdn, COALESCE(ac.public_ipv4, '')),
-		       COALESCE(conn.remote_id, ''), COALESCE(conn.local_id, conn.connection_name),
+		       COALESCE(NULLIF(i.public_cert_domain, ''), NULLIF(i.local_id, ''), ''),
+		       COALESCE(NULLIF(conn.remote_id, ''), conn.connection_name),
 		       COALESCE(i.ike_proposals, 'aes256gcm16-sha384-ecp384'),
 		       COALESCE(i.esp_proposals, 'aes256gcm16-sha384'),
-		       COALESCE(ca.ca_cert_pem, ''), COALESCE(conn.certificate_pem, ''),
-		       COALESCE(conn.private_key_encrypted, '')
+		       COALESCE(ca.ca_certificate, ca.ca_cert, ''),
+		       COALESCE(cert.certificate_pem, ''),
+		       COALESCE(cert.private_key_encrypted, '')
 		FROM ipsec_connections conn
 		JOIN ipsec_interfaces i ON i.id = conn.interface_id
 		LEFT JOIN ipsec_certificate_authorities ca ON ca.id = i.ca_id
+		LEFT JOIN ipsec_certificates cert ON cert.id = conn.remote_cert_id
 		LEFT JOIN agent_configurations ac ON ac.agent_id = i.agent_id
 		WHERE conn.connection_name = (SELECT peer_name FROM wireguard_peers WHERE id = $1)
 		  AND i.agent_id = $2
@@ -2509,8 +3025,9 @@ func (r *IPSecSQL) LoadConnectionForCloneRow(ctx context.Context, connID int) *s
 //
 // device_type ($23) and server_networks are carried explicitly: the column
 // default ('mobile' / '{}') would silently re-type a cloned 'connect'
-// enrollment connection, and unlike server_networks the device_type is not
-// repaired by SyncConnectionFieldsToClone on a later twin reconcile.
+// enrollment connection. A twin with autosync enabled would have both repaired
+// by SyncConnectionFieldsToClone on the next reconcile, but a twin with
+// autosync disabled never reconciles, so the clone must be born correct.
 func (r *IPSecSQL) InsertClonedConnectionRow(ctx context.Context, args ...interface{}) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		INSERT INTO ipsec_connections
@@ -2524,12 +3041,21 @@ func (r *IPSecSQL) InsertClonedConnectionRow(ctx context.Context, args ...interf
 		RETURNING id`, args...)
 }
 
-// CopyConnectionBypassNetworks -- processOneIPSecConnection bypass copy. SQL
-// preserved verbatim.
+// CopyConnectionBypassNetworks copies a connection's bypass/excluded networks onto
+// a freshly cloned connection.
+//
+// The SQL used to insert into updated_at, which ipsec_bypass_networks does not have,
+// so the statement errored on EVERY call -- and the caller discarded the error with
+// `_ =`, so a connection cloned onto a twin landed with ZERO bypass rows. The next
+// twin reconcile restored them (SyncBypassNetworksToClone diffs them), which is why
+// bypass networks appeared to go missing only "sometimes".
+//
+// network_type must be carried too: without it every row would fall back to the
+// column default and an "excluded" network would silently become a "bypass" one.
 func (r *IPSecSQL) CopyConnectionBypassNetworks(ctx context.Context, newConnID, srcConnID int) error {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO ipsec_bypass_networks (connection_id, network, description, enabled, priority, created_at, updated_at)
-		SELECT $1, network, description, enabled, priority, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		INSERT INTO ipsec_bypass_networks (connection_id, network, description, enabled, priority, network_type, created_at)
+		SELECT $1, network, description, enabled, priority, network_type, CURRENT_TIMESTAMP
 		FROM ipsec_bypass_networks WHERE connection_id = $2
 		ON CONFLICT DO NOTHING`, newConnID, srcConnID)
 	return err

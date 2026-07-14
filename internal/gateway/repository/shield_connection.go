@@ -25,8 +25,12 @@ type ShieldConnectionRepository interface {
 	// public_key (Pattern-D).
 	GetPeerIDByPublicKeyRow(ctx context.Context, publicKey string) *sql.Row
 	// InsertShieldPeerRow creates an overlay_client peer and returns its
-	// id (Pattern-D RETURNING row).
-	InsertShieldPeerRow(ctx context.Context, interfaceID int, peerName, publicKey string) *sql.Row
+	// id (Pattern-D RETURNING row). allowedIPs is the peer's server-side
+	// AllowedIPs as the agent reported it from `wg show` -- its tunnel host
+	// address(es), e.g. "10.100.113.4/32,fd43:43:45::4/128". The column is
+	// NOT NULL with no default; an empty string is rejected by the statement
+	// rather than persisted (see the impl).
+	InsertShieldPeerRow(ctx context.Context, interfaceID int, peerName, publicKey, allowedIPs string) *sql.Row
 	// GetShieldInterfaceIDRow returns the first wgShield* interface id for
 	// an agent (Pattern-D).
 	GetShieldInterfaceIDRow(ctx context.Context, agentID string) *sql.Row

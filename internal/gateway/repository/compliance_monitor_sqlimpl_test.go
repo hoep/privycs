@@ -16,7 +16,7 @@ func TestComplianceMonitorSQL_RecordViolation(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectExec(`INSERT INTO compliance_violations \(agent_id, violation_type, description, timestamp\)\s+VALUES \(\$1, \$2, \$3, NOW\(\)\)`).
+	mock.ExpectExec(`INSERT INTO compliance_violations \(agent_id, violation_type, violation_details, detected_at\)\s+VALUES \(\$1, \$2, \$3, NOW\(\)\)`).
 		WithArgs("agent-9", "code_compliance", "boom").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 

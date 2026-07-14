@@ -184,6 +184,7 @@ func TestPcmCovLoadSourcePeer_Happy(t *testing.T) {
 		"peer_type", "user_id", "country_code", "wg_interface_ip", "peer_networks",
 		"server_networks", "network_namespace", "overlay_autostart",
 		"interface_id", "interface_name", "agent_id", "obfuscation_overrides",
+		"routing_policy", "dns_only", "expires_at",
 	}
 	rows := sqlmock.NewRows(cols).AddRow(
 		7, "alice", "PUBKEY", "encpriv", "encpsk",
@@ -191,6 +192,7 @@ func TestPcmCovLoadSourcePeer_Happy(t *testing.T) {
 		"client", "user-1", "AT", "10.1.1.50/32", "",
 		"", "", false,
 		3, "wg0", "agent-x", nil,
+		"", false, nil,
 	)
 	mock.ExpectQuery("FROM wireguard_peers").WithArgs(7).WillReturnRows(rows)
 

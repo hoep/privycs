@@ -216,6 +216,22 @@ func (r *OverlayRoutingSQL) AvailableExitsForInterfaceWithRegionRows(ctx context
 // The "ELSE 1400" branch in the overlay_mtu CASE preserves a 1400-
 // default MTU for non-WireGuard pool exits (OpenVPN exits don't
 // expose an interface MTU column).
+//
+// veth_subnet CASE -- the ::TEXT cast on the OpenVPN branch is load
+// bearing, not cosmetic. openvpn_overlay_exits.veth_subnet is cidr and
+// wireguard_peers.overlay_veth_subnet is cidr; the WireGuard branch
+// already cast to TEXT, so the CASE mixed cidr with text and Postgres
+// rejected the whole statement at PARSE time:
+//
+//	ERROR:  CASE types cidr and text cannot be matched
+//
+// Every call therefore failed, getExitsFromInterfacePool
+// (cmd/gateway/unified_routing_pool.go:47) returned "failed to query
+// interface exit pool" for every interface, and the exit pool -- the only
+// exit source for a shield interface that has explicit pool assignments --
+// was empty in production. Both branches now yield text, which is what the
+// caller scans (sql.NullString -> UnifiedPoolExit.VethSubnet) and what the
+// two UNION ALL legs below already emit.
 func (r *OverlayRoutingSQL) UnifiedInterfacePoolExitsRows(ctx context.Context, clientInterfaceID, clientVPNType interface{}) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
 		-- Part 1: Explicit exits from overlay_provider_interface_exits table
@@ -257,7 +273,7 @@ func (r *OverlayRoutingSQL) UnifiedInterfacePoolExitsRows(ctx context.Context, c
 				WHEN a.exit_vpn_type = 'wireguard' THEN NULL
 			END AS veth_namespace,
 			CASE
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_subnet
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_subnet::TEXT
 				WHEN a.exit_vpn_type = 'wireguard' THEN wp.overlay_veth_subnet::TEXT
 			END AS veth_subnet,
 			CASE

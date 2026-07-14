@@ -29,8 +29,13 @@ import (
 //  5. Get unified matrix network group grants - ALLOW only
 //  6. Return unique list of networks with access metadata
 func (r *AccessControlRepository) GetUserPermittedNetworks(ctx context.Context, userID string) ([]usecases.NetworkPermission, error) {
+	// The membership CTE is named member_groups, NOT user_groups: a CTE named
+	// user_groups shadows the real user_groups TABLE for the whole statement, so
+	// the group_grants JOIN below would bind ug to the CTE (which projects only
+	// user_group_id) and the statement would fail with "column ug.id does not
+	// exist" on every call.
 	query := `
-		WITH user_groups AS (
+		WITH member_groups AS (
 			-- Get all groups user is member of
 			SELECT user_group_id
 			FROM user_group_members
@@ -73,7 +78,7 @@ func (r *AccessControlRepository) GetUserPermittedNetworks(ctx context.Context, 
 			FROM group_network_access gna
 			INNER JOIN networks n ON n.id = gna.network_id
 			INNER JOIN user_groups ug ON ug.id = gna.user_group_id
-			WHERE ug.id IN (SELECT user_group_id FROM user_groups)
+			WHERE ug.id IN (SELECT user_group_id FROM member_groups)
 			  AND gna.access_type != 'deny'
 			  AND (gna.starts_at IS NULL OR gna.starts_at <= CURRENT_TIMESTAMP)
 			  AND (gna.expires_at IS NULL OR gna.expires_at > CURRENT_TIMESTAMP)
@@ -101,7 +106,7 @@ func (r *AccessControlRepository) GetUserPermittedNetworks(ctx context.Context, 
 			  AND n.is_active = true
 			  AND (
 			      acm.user_id = $1
-			      OR acm.user_group_id IN (SELECT user_group_id FROM user_groups)
+			      OR acm.user_group_id IN (SELECT user_group_id FROM member_groups)
 			      OR acm.applies_to_all_users = true
 			  )
 		),
@@ -128,7 +133,7 @@ func (r *AccessControlRepository) GetUserPermittedNetworks(ctx context.Context, 
 			  AND n.is_active = true
 			  AND (
 			      acm.user_id = $1
-			      OR acm.user_group_id IN (SELECT user_group_id FROM user_groups)
+			      OR acm.user_group_id IN (SELECT user_group_id FROM member_groups)
 			      OR acm.applies_to_all_users = true
 			  )
 		),

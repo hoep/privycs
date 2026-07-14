@@ -17,19 +17,39 @@ import (
 // Used for the loss-tolerant metrics write path where a lost tail of rows after a
 // crash is acceptable in exchange for far cheaper commits.
 func (dmw *DatabaseMetricsWriter) execMetricsChunkNoSync(ctx context.Context, query string, args []interface{}) error {
+	_, err := dmw.execMetricsChunkNoSyncRows(ctx, query, args)
+	return err
+}
+
+// execMetricsChunkNoSyncRows is execMetricsChunkNoSync plus the row count the
+// database actually accepted. It exists so a metrics INSERT that succeeds while
+// writing NOTHING (every row absorbed by ON CONFLICT DO NOTHING) can be told apart
+// from a real write instead of looking identical to one. It returns -1 when the
+// driver does not report RowsAffected, so callers can distinguish "no rows" from
+// "not measurable". The transaction semantics (own transaction, SET LOCAL
+// synchronous_commit = off) are unchanged.
+func (dmw *DatabaseMetricsWriter) execMetricsChunkNoSyncRows(ctx context.Context, query string, args []interface{}) (int64, error) {
 	db := dmw.connectionPool.GetDB()
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer func() { _ = tx.Rollback() }() // ErrTxDone after Commit is discarded
 	if _, err := tx.ExecContext(ctx, "SET LOCAL synchronous_commit = off"); err != nil {
-		return err
+		return 0, err
 	}
-	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-		return err
+	res, err := tx.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, err
 	}
-	return tx.Commit()
+	affected, affErr := res.RowsAffected() // read before Commit: the result belongs to the tx
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	if affErr != nil {
+		return -1, nil // committed; the driver just cannot tell us how many rows
+	}
+	return affected, nil
 }
 
 // metricsRowPlaceholders builds a "($1, $2, ...), ($n, ...), ..." VALUES clause for

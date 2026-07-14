@@ -34,6 +34,14 @@ func TestShieldConnectionSQL_GetRoutingPolicyForPeer(t *testing.T) {
 
 // TestShieldConnectionSQL_InsertShieldPeerRow verifies the overlay_client
 // create returns the generated id.
+//
+// REGRESSION PIN: allowed_ips is NOT NULL with no default, and the previous
+// revision of this statement OMITTED it -- so shield-peer auto-creation had
+// never once succeeded (it died on the not-null constraint at runtime, which no
+// sqlmock test could see because sqlmock matches TEXT, not the schema). The
+// expectation below therefore pins the column and its NULLIF guard IN THE SQL
+// TEXT: drop either again and this test stops matching instead of going green
+// against a statement PostgreSQL would reject.
 func TestShieldConnectionSQL_InsertShieldPeerRow(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	if err != nil {
@@ -41,12 +49,14 @@ func TestShieldConnectionSQL_InsertShieldPeerRow(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`INSERT INTO wireguard_peers`).
-		WithArgs(5, "shieldpeer", "PUB=").
+	mock.ExpectQuery(`INSERT INTO wireguard_peers[\s\S]*allowed_ips[\s\S]*NULLIF\(\$4, ''\)`).
+		WithArgs(5, "shieldpeer", "PUB=", "10.100.113.4/32,fd43:43:45::4/128").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(99))
 
 	var id int
-	if err := NewShieldConnectionSQL(db).InsertShieldPeerRow(context.Background(), 5, "shieldpeer", "PUB=").Scan(&id); err != nil {
+	if err := NewShieldConnectionSQL(db).InsertShieldPeerRow(
+		context.Background(), 5, "shieldpeer", "PUB=", "10.100.113.4/32,fd43:43:45::4/128",
+	).Scan(&id); err != nil {
 		t.Fatalf("scan: %v", err)
 	}
 	if id != 99 {

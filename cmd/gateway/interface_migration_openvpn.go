@@ -132,28 +132,66 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 
 	// Copy interface ($4 = target name: the caller's NameOverride when
 	// set, otherwise the source interface name).
+	//
+	// The column list must cover EVERY user-authored server setting, i.e. exactly
+	// the set OpenVPNSQL.SyncInterfaceFieldsToClone reconciles (path C). A column
+	// omitted here does not stay "unset" -- it silently takes the TABLE DEFAULT,
+	// which is a different value than the source's, so the clone is born wrong and
+	// only converges on the next reconcile tick. Two of those defaults are outright
+	// breaking:
+	//   tls_mode   DEFAULT 'tls-crypt'  -- a source on 'tls-auth' cloned as
+	//              'tls-crypt' deploys a server config whose control-channel
+	//              protection does not match the .ovpn its clients already hold,
+	//              so NO cloned client can complete a TLS handshake. deployOpenVPN-
+	//              ToAgent re-reads tls_mode from THIS row, so the wrong value is
+	//              shipped straight to the agent.
+	//   crl_verify DEFAULT true         -- a source with revocation checking off
+	//              clones with it on, and the clone rejects every client as soon
+	//              as its CRL is stale.
+	// tls_crypt_v2_server_key is copied for the same reason: the clone reuses the
+	// SOURCE wrapping key (that is what keeps the already-issued per-client v2 keys
+	// valid), and deployOpenVPNToAgent reads it back from this row.
+	//
+	// Deliberately NOT copied: identity (agent_id, interface_name), re-homed
+	// addressing (listen_port via $2, server_network* -- rehomeOpenVPNClone),
+	// agent-side paths and runtime state (config_file_path, config_file_mtime,
+	// log_file, status_file, status, process_id, systemd_enabled).
 	var targetInterfaceID int
 	err := db.QueryRowContext(ctx, `
 		INSERT INTO openvpn_interfaces
 			(agent_id, interface_name, interface_type, interface_role, interface_mode,
 			 listen_address, listen_port, protocol, device_type, topology,
-			 server_network, server_network_ipv6, push_routes, push_dns,
+			 server_network, server_network_ipv6, push_routes, push_dns, push_options,
 			 ca_id, server_cert, server_key_encrypted, dh_params, tls_auth_key, tls_crypt_key,
-			 auth_type, cipher, tls_version_min,
+			 crl_verify, auth_type, auth_user_pass_verify, auth_user_pass_optional,
+			 username_as_common_name,
+			 cipher, auth_digest, tls_version_min, tls_cipher, tls_mode, tls_crypt_v2_server_key,
 			 keepalive_interval, keepalive_timeout, max_clients,
+			 duplicate_cn, client_to_client, compress,
+			 log_verbosity, status_interval,
 			 management_address, management_port, management_password_encrypted,
-			 autostart, status, config_file_path,
+			 client_connect_script, client_disconnect_script, up_script, down_script,
+			 learn_address_script,
+			 autostart, enable_rotation, status, config_file_path,
 			 overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
+			 persist_key, persist_tun, tun_mtu, description,
 			 created_at, updated_at)
 		SELECT $1, $4, interface_type, interface_role, interface_mode,
 			listen_address, $2, protocol, device_type, topology,
-			server_network, server_network_ipv6, push_routes, push_dns,
+			server_network, server_network_ipv6, push_routes, push_dns, push_options,
 			ca_id, server_cert, server_key_encrypted, dh_params, tls_auth_key, tls_crypt_key,
-			auth_type, cipher, tls_version_min,
+			crl_verify, auth_type, auth_user_pass_verify, auth_user_pass_optional,
+			username_as_common_name,
+			cipher, auth_digest, tls_version_min, tls_cipher, tls_mode, tls_crypt_v2_server_key,
 			keepalive_interval, keepalive_timeout, max_clients,
+			duplicate_cn, client_to_client, compress,
+			log_verbosity, status_interval,
 			management_address, management_port, management_password_encrypted,
-			autostart, 'inactive', NULL,
+			client_connect_script, client_disconnect_script, up_script, down_script,
+			learn_address_script,
+			autostart, enable_rotation, 'inactive', NULL,
 			overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
+			persist_key, persist_tun, tun_mtu, description,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM openvpn_interfaces WHERE id = $3
 		RETURNING id`,
@@ -178,22 +216,65 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 
 	ms.updateJobProgress(job.ID, 25, "Copying clients...")
 
-	// Copy clients
+	// Copy clients.
+	//
+	// The column list mirrors the set OpenVPNSQL.SyncClientFieldsToClone reconciles
+	// (path C), so the clone's clients are correct at birth instead of converging a
+	// tick later. Previously omitted and therefore silently defaulted:
+	//   client_type          DEFAULT 'client' -- a 'mobile'/'server' client cloned as
+	//                        'client' gets the wrong CCD tunnel treatment.
+	//   client_country_code  DEFAULT NULL     -- this is the input to the geo_nearest
+	//                        exit selector; without it the clone's routing rule has no
+	//                        country to sort exits by.
+	//   persistent_tunnel / push_reset / ifconfig_push_netmask -- CCD render inputs.
+	//   certificate_revoked* -- a revoked client would come back to life on the clone.
+	//   tls_crypt_v2_client_key -- stored verbatim (a wrapped PEM blob, not an agent
+	//                        envelope) and valid on the clone because the clone reuses
+	//                        the source's v2 wrapping key. Without it a tls-crypt-v2
+	//                        client cannot open the clone's control channel at all.
+	//   certificate_fingerprint / _issued_at / _expires_at / expires_at -- metadata of
+	//                        the very certificate copied verbatim two columns over.
+	//
+	// Deliberately NOT copied: static_ip and the runtime/per-side columns. static_ip
+	// carries an address out of the SOURCE pool and is written afterwards, re-based
+	// onto the clone's own subnet, by seedOpenVPNCloneClientState. assigned_ipv6 is
+	// agent-reported (backfilled from the clone's own status), config_file is
+	// regenerated, template_id is interface-scoped and re-mapped separately, and the
+	// byte/connection counters are telemetry of the clone's own traffic.
 	_, err = db.ExecContext(ctx, `
 		INSERT INTO openvpn_clients
-			(interface_id, client_name, user_id,
-			 certificate_cn, certificate_serial, certificate_pem, private_key_encrypted,
-			 assigned_ip, assigned_ip_ipv6, push_routes, iroute, ccd_config,
-			 created_at, updated_at)
-		SELECT $1, client_name, user_id,
-			certificate_cn, certificate_serial, certificate_pem, private_key_encrypted,
-			assigned_ip, assigned_ip_ipv6, push_routes, iroute, ccd_config,
-			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+			(interface_id, client_name, user_id, client_type,
+			 certificate_cn, certificate_serial, certificate_fingerprint,
+			 certificate_pem, private_key_encrypted,
+			 certificate_issued_at, certificate_expires_at, expires_at,
+			 certificate_revoked, certificate_revoked_at, certificate_revoked_reason,
+			 tls_crypt_v2_client_key,
+			 assigned_ip, assigned_ip_ipv6, push_routes, iroute,
+			 push_reset, ifconfig_push_netmask, persistent_tunnel, client_country_code,
+			 ccd_config, created_at, updated_at)
+		SELECT $1, client_name, user_id, client_type,
+			certificate_cn, certificate_serial, certificate_fingerprint,
+			certificate_pem, private_key_encrypted,
+			certificate_issued_at, certificate_expires_at, expires_at,
+			certificate_revoked, certificate_revoked_at, certificate_revoked_reason,
+			tls_crypt_v2_client_key,
+			assigned_ip, assigned_ip_ipv6, push_routes, iroute,
+			push_reset, ifconfig_push_netmask, persistent_tunnel, client_country_code,
+			ccd_config, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM openvpn_clients WHERE interface_id = $2`,
 		targetInterfaceID, req.InterfaceID)
 	if err != nil {
 		ms.rollbackOpenVPN(ctx, db, rb)
 		return fmt.Errorf("failed to copy OpenVPN clients: %w", err)
+	}
+
+	// Per-interface client templates (openvpn_client_templates). User-authored
+	// interface-level settings that no protocol copied: a twin's "new client from
+	// template" list was empty, and any client carrying template_id pointed at a row
+	// owned by the SOURCE interface.
+	if err := ms.copyOpenVPNClientTemplates(ctx, db, req.InterfaceID, targetInterfaceID); err != nil {
+		ms.rollbackOpenVPN(ctx, db, rb)
+		return fmt.Errorf("failed to copy OpenVPN client templates: %w", err)
 	}
 
 	// The interface server key and client private keys were copied
@@ -238,6 +319,27 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 	// Remap OpenVPN client routing rules (overlay_clients specific)
 	ms.updateJobProgress(job.ID, 40, "Remapping client routing rules...")
 	ms.remapOpenVPNClientRoutingRules(ctx, db, req.InterfaceID, targetInterfaceID)
+
+	// Authoritative per-client seeding: routing rules with a valid
+	// server_interface_id, plus the address-bearing fields re-based onto the clone's
+	// own subnet. This MUST run after remapOpenVPNClientRoutingRules (whose INSERT
+	// cannot succeed, see seedOpenVPNCloneClientState) and after rehomeOpenVPNClone
+	// (which fixes the clone's server_network first).
+	if err := ms.seedOpenVPNCloneClientState(ctx, db, req.InterfaceID, targetInterfaceID); err != nil {
+		ms.rollbackOpenVPN(ctx, db, rb)
+		return fmt.Errorf("failed to seed OpenVPN clone client state: %w", err)
+	}
+
+	// Normalize the clone's push_dns / push_routes onto the CLONE agent's resolver.
+	// Copied verbatim they still carry the SOURCE agent's CoreDNS address, so every
+	// cloned client would be pushed a resolver on the wrong host (and the matching
+	// /32 host route to it) until the first reconcile tick repaired it. This is the
+	// same normalization the twin backstop applies, so it converges to the identical
+	// value and the first tick is a genuine no-op.
+	if _, err := ms.gateway.syncOpenVPNInterfacePushSets(ctx, db, req.InterfaceID, targetInterfaceID); err != nil {
+		ms.rollbackOpenVPN(ctx, db, rb)
+		return fmt.Errorf("failed to normalize OpenVPN clone push sets: %w", err)
+	}
 
 	// Save rollback data
 	rbJSON, _ := json.Marshal(rb)
@@ -304,6 +406,138 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 	return nil
 }
 
+// copyOpenVPNClientTemplates copies the source interface's client templates onto
+// the clone and re-points any cloned client's template_id at the clone-side row.
+//
+// openvpn_client_templates.interface_id is FK'd to openvpn_interfaces, so the
+// source's rows can never be reached from the clone: without this a twin's client
+// templates simply did not exist, and a cloned client that referenced one carried a
+// template_id belonging to the SOURCE interface. UNIQUE (interface_id,
+// template_name) makes the copy idempotent, so a redeploy/retry does not duplicate.
+//
+// The clone-side id is unknown at INSERT time, hence the second statement joins the
+// two template sets back together by template_name (unique per interface).
+func (ms *MigrationService) copyOpenVPNClientTemplates(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) error {
+	res, err := db.ExecContext(ctx, `
+		INSERT INTO openvpn_client_templates
+			(template_name, interface_id, tunnel_type, redirect_gateway,
+			 push_routes, iroute, push_dns, push_options, client_type,
+			 keepalive_ping, keepalive_timeout, push_reset, description,
+			 bypass_networks, default_username, default_password,
+			 created_by, created_at, updated_at)
+		SELECT template_name, $1, tunnel_type, redirect_gateway,
+			push_routes, iroute, push_dns, push_options, client_type,
+			keepalive_ping, keepalive_timeout, push_reset, description,
+			bypass_networks, default_username, default_password,
+			created_by, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM openvpn_client_templates WHERE interface_id = $2
+		ON CONFLICT (interface_id, template_name) DO NOTHING`,
+		targetInterfaceID, sourceInterfaceID)
+	if err != nil {
+		return fmt.Errorf("copy openvpn client templates %d->%d: %w", sourceInterfaceID, targetInterfaceID, err)
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		logger.Info("[MigrationService] Copied %d OpenVPN client template(s) to clone interface %d", n, targetInterfaceID)
+	}
+
+	// Re-point cloned clients at the clone's own template rows.
+	if _, err := db.ExecContext(ctx, `
+		UPDATE openvpn_clients AS c
+		   SET template_id = new_tpl.id
+		  FROM openvpn_client_templates AS old_tpl
+		  JOIN openvpn_client_templates AS new_tpl
+		    ON new_tpl.template_name = old_tpl.template_name
+		   AND new_tpl.interface_id = $1
+		 WHERE c.interface_id = $1
+		   AND c.template_id = old_tpl.id
+		   AND old_tpl.interface_id = $2`,
+		targetInterfaceID, sourceInterfaceID); err != nil {
+		return fmt.Errorf("remap openvpn client template_id on clone %d: %w", targetInterfaceID, err)
+	}
+	return nil
+}
+
+// seedOpenVPNCloneClientState writes the two pieces of per-client state that the
+// bulk INSERT cannot produce, for every source/clone client pair:
+//
+//  1. peer_routing_rules. remapOpenVPNClientRoutingRules writes the clone's
+//     openvpn_interfaces.id into server_interface_id -- but that column is FK'd to
+//     wireguard_interfaces(id) (peer_routing_rules_server_interface_id_fkey), and
+//     every live OpenVPN rule holds the owning agent's overlay_providers WireGuard
+//     interface (wgVPNProviders*) there. An openvpn_interfaces.id is therefore
+//     rejected with a foreign-key violation on EVERY insert; the helper logs the
+//     error and drops it, so a freshly cloned OpenVPN client was born with NO
+//     routing rule at all and routed nowhere until something else re-created one.
+//     SyncRoutingRuleToClone is the reconcile path's implementation: it resolves the
+//     CLONE AGENT's overlay_providers interface, re-maps the exit bindings onto that
+//     agent, and upserts on idx_peer_routing_rules_unique_openvpn (arbiter =
+//     openvpn_client_id alone, so it repairs an existing mis-keyed rule in place
+//     instead of creating a duplicate). Reused here rather than re-written so create
+//     and reconcile can never drift apart.
+//
+//  2. static_ip / ccd_config, re-based onto the clone's own subnet. Both carry
+//     addresses out of the SOURCE pool; copying them verbatim would pin the clone's
+//     clients to the source's network.
+//
+// Pairing is by certificate_cn, the key the sibling copy helpers already rely on
+// (every cloned client carries the source certificate verbatim, so the CN matches
+// across agents). Errors are collected and returned, never swallowed: a clone whose
+// clients have no routing rule must fail the job, not report success.
+func (ms *MigrationService) seedOpenVPNCloneClientState(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) error {
+	rows, err := db.QueryContext(ctx, `
+		SELECT old_client.id, new_client.id
+		  FROM openvpn_clients old_client
+		  JOIN openvpn_clients new_client
+		    ON new_client.certificate_cn = old_client.certificate_cn
+		   AND new_client.interface_id = $1
+		 WHERE old_client.interface_id = $2
+		   AND old_client.certificate_cn IS NOT NULL`,
+		targetInterfaceID, sourceInterfaceID)
+	if err != nil {
+		return fmt.Errorf("pair source/clone openvpn clients: %w", err)
+	}
+	type pair struct{ srcID, cloneID int }
+	var pairs []pair
+	for rows.Next() {
+		var p pair
+		if err := rows.Scan(&p.srcID, &p.cloneID); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("scan source/clone openvpn client pair: %w", err)
+		}
+		pairs = append(pairs, p)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("pair source/clone openvpn clients: %w", err)
+	}
+	_ = rows.Close()
+
+	repo := repository.NewOpenVPNSQL(db)
+	var failures []string
+	seededRules := 0
+	for _, p := range pairs {
+		if _, err := ms.gateway.syncOpenVPNClientRehomedFields(ctx, db, p.srcID, p.cloneID, targetInterfaceID); err != nil {
+			failures = append(failures, fmt.Sprintf("client %d re-homed fields: %v", p.cloneID, err))
+			continue
+		}
+		changed, err := repo.SyncRoutingRuleToClone(ctx, p.srcID, p.cloneID, targetInterfaceID)
+		if err != nil {
+			failures = append(failures, fmt.Sprintf("client %d routing rule: %v", p.cloneID, err))
+			continue
+		}
+		if changed {
+			seededRules++
+		}
+	}
+	if len(failures) > 0 {
+		return fmt.Errorf("seed clone client state (%d/%d failed): %s",
+			len(failures), len(pairs), strings.Join(failures, "; "))
+	}
+	logger.Info("[MigrationService] OpenVPN clone interface %d: seeded %d routing rule(s) across %d client pair(s)",
+		targetInterfaceID, seededRules, len(pairs))
+	return nil
+}
+
 // reEncryptOpenVPNKeysForTargetAgent re-encrypts the cloned OpenVPN
 // interface server key and every cloned client private key for the target
 // agent. They were copied verbatim by migrateOpenVPN and are still
@@ -331,6 +565,28 @@ func (ms *MigrationService) reEncryptOpenVPNKeysForTargetAgent(ctx context.Conte
 				`UPDATE openvpn_interfaces SET server_key_encrypted = $1 WHERE id = $2`, re, targetInterfaceID)
 		} else if rerr != nil {
 			logger.Warning("[MigrationService] OVPN server key re-encrypt failed (iface %d): %v", targetInterfaceID, rerr)
+		}
+	}
+
+	// tls-crypt-v2 server (wrapping) key. Copied verbatim by the interface INSERT
+	// and read back by deployOpenVPNToAgent, so it must be openable on the CLONE
+	// agent. It is normally a MASTER-key envelope (agentKeyManager.EncryptKey), which
+	// is agent-independent and needs no re-sealing -- reEncryptKeyMaterial is the
+	// tolerant accessor that returns such a value (and a plaintext one) unchanged and
+	// only re-seals a genuine agent-key envelope. Writing only on an actual change
+	// keeps this a no-op for the common case instead of logging a spurious failure.
+	var v2Key string
+	if db.QueryRowContext(ctx,
+		`SELECT COALESCE(tls_crypt_v2_server_key, '') FROM openvpn_interfaces WHERE id = $1`,
+		targetInterfaceID).Scan(&v2Key) == nil && v2Key != "" {
+		if re := ms.gateway.reEncryptKeyMaterial(sourceAgentID, targetAgentID, v2Key); re != "" && re != v2Key {
+			if _, e := db.ExecContext(ctx,
+				`UPDATE openvpn_interfaces SET tls_crypt_v2_server_key = $1 WHERE id = $2`,
+				re, targetInterfaceID); e != nil {
+				logger.Warning("[MigrationService] OVPN tls-crypt-v2 server key re-seal failed (iface %d): %v", targetInterfaceID, e)
+			} else {
+				logger.Info("[MigrationService] OVPN re-sealed tls-crypt-v2 server key for target agent %s", targetAgentID)
+			}
 		}
 	}
 
@@ -396,15 +652,18 @@ func (ms *MigrationService) deployOpenVPNToAgent(ctx context.Context, db *sql.DB
 	var tlsMode sql.NullString
 	var tlsCryptV2ServerKeyEnc sql.NullString
 	var pushDNS pq.StringArray
+	var autostart bool
 	err := db.QueryRowContext(ctx, `
 		SELECT interface_name, COALESCE(interface_role, 'server'), COALESCE(interface_mode, 'server'),
 		       COALESCE(protocol, 'udp'), COALESCE(server_network, ''), COALESCE(server_network_ipv6, ''),
 		       COALESCE(cipher, 'AES-256-GCM'),
 		       COALESCE(listen_port, 1194), ca_id, server_cert, server_key_encrypted,
-		       dh_params, tls_auth_key, tls_mode, tls_crypt_v2_server_key, push_dns
+		       dh_params, tls_auth_key, tls_mode, tls_crypt_v2_server_key, push_dns,
+		       COALESCE(autostart, false)
 		  FROM openvpn_interfaces WHERE id = $1`, interfaceID,
 	).Scan(&name, &role, &mode, &protocol, &serverNetwork, &serverNetworkIPv6, &cipher, &listenPort,
-		&caID, &serverCert, &serverKeyEnc, &dhParams, &tlsAuthKey, &tlsMode, &tlsCryptV2ServerKeyEnc, &pushDNS)
+		&caID, &serverCert, &serverKeyEnc, &dhParams, &tlsAuthKey, &tlsMode, &tlsCryptV2ServerKeyEnc, &pushDNS,
+		&autostart)
 	if err != nil {
 		return fmt.Errorf("load openvpn interface %d: %w", interfaceID, err)
 	}
@@ -491,7 +750,27 @@ func (ms *MigrationService) deployOpenVPNToAgent(ctx context.Context, db *sql.DB
 		return fmt.Errorf("start openvpn interface on agent: %w", err)
 	}
 
-	// Step 4: push each client's CCD (static IP / routes). Best-effort —
+	// Step 4: enable the systemd unit if the source had autostart.
+	//
+	// The clone INSERT copies the source's autostart flag into the DB, but nothing
+	// ever ENABLED the unit on the agent -- openvpn_start only starts it for this
+	// boot. So a cloned interface ran exactly until its host rebooted and then
+	// stayed down forever, while the DB kept claiming "active". That is how
+	// ovnShield2/3/US ended up dead on three separate hosts. WireGuard has done
+	// this since day one (set_interface_autostart in deployWireguardToAgent); this
+	// is the OpenVPN counterpart.
+	if autostart {
+		if _, aerr := g.SendCommandAndWait(agentID, "openvpn_set_autostart", map[string]interface{}{
+			"interface_name": name,
+			"autostart":      true,
+		}, 15*time.Second); aerr != nil {
+			logger.Warning("openvpn_set_autostart failed for interface %d (%s): %v — it will NOT come back after a reboot", interfaceID, name, aerr)
+		} else {
+			logger.Info("[MigrationService] OpenVPN autostart enabled for %s (interface %d)", name, interfaceID)
+		}
+	}
+
+	// Step 5: push each client's CCD (static IP / routes). Best-effort —
 	// client certs validate against the CA and are never on the server.
 	ms.deployOpenVPNClientCCDs(ctx, db, agentID, name, interfaceID)
 

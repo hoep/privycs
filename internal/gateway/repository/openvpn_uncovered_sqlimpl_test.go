@@ -363,10 +363,19 @@ func TestOpenVPNSQL_GetClientLastSeenAndCountry(t *testing.T) {
 }
 
 // TestOpenVPNSQL_InsertClientBypassNetwork covers the upsert insert.
+//
+// The ON CONFLICT arbiter is pinned in full, predicate included. The backing
+// index peer_bypass_networks_openvpn_network_type_key is PARTIAL
+// (... WHERE openvpn_client_id IS NOT NULL), and Postgres only infers a partial
+// unique index when the statement repeats its predicate -- omit it and the
+// statement dies with "there is no unique or exclusion constraint matching the
+// ON CONFLICT specification" on every single call. The previous expectation
+// stopped at the bare word "ON CONFLICT", so it matched the broken form just as
+// happily as the correct one and could never have caught that regression.
 func TestOpenVPNSQL_InsertClientBypassNetwork(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
-	mock.ExpectExec(`(?s)INSERT INTO peer_bypass_networks .*VALUES .*ON CONFLICT`).
+	mock.ExpectExec(`(?s)INSERT INTO peer_bypass_networks \(openvpn_client_id, network, enabled, priority, network_type\)\s+VALUES \(\$1, \$2, true, 100, \$3\)\s+ON CONFLICT \(openvpn_client_id, network, network_type\) WHERE openvpn_client_id IS NOT NULL DO NOTHING`).
 		WithArgs(7, "10.0.0.0/8", "bypass").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
@@ -448,10 +457,16 @@ func TestOpenVPNSQL_GetClientProviderInterfaceID(t *testing.T) {
 }
 
 // TestOpenVPNSQL_UpsertClientRoutingRuleWGExit covers the WG-exit upsert.
+//
+// The arbiter is pinned with its predicate: idx_peer_routing_rules_unique_openvpn
+// is PARTIAL (WHERE openvpn_client_id IS NOT NULL AND enabled = true). A bare
+// ON CONFLICT (openvpn_client_id) does not infer it and Postgres rejects the
+// statement outright, so the predicate is the whole guarantee -- and the old
+// expectation ended right before it.
 func TestOpenVPNSQL_UpsertClientRoutingRuleWGExit(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
-	mock.ExpectExec(`(?s)INSERT INTO peer_routing_rules .*VALUES .*'openvpn', 'wireguard', true.*ON CONFLICT \(openvpn_client_id\)`).
+	mock.ExpectExec(`(?s)INSERT INTO peer_routing_rules .*VALUES .*'openvpn', 'wireguard', true.*ON CONFLICT \(openvpn_client_id\) WHERE openvpn_client_id IS NOT NULL AND enabled = true\s+DO UPDATE SET`).
 		WithArgs(1, 2, 3, "smart").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
@@ -464,10 +479,13 @@ func TestOpenVPNSQL_UpsertClientRoutingRuleWGExit(t *testing.T) {
 }
 
 // TestOpenVPNSQL_UpsertClientRoutingRuleOVExit covers the OpenVPN-exit upsert.
+//
+// Same partial-index arbiter as the WG-exit variant above; the predicate is
+// pinned for the same reason.
 func TestOpenVPNSQL_UpsertClientRoutingRuleOVExit(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
-	mock.ExpectExec(`(?s)INSERT INTO peer_routing_rules .*VALUES .*'openvpn', 'openvpn', true.*ON CONFLICT \(openvpn_client_id\)`).
+	mock.ExpectExec(`(?s)INSERT INTO peer_routing_rules .*VALUES .*'openvpn', 'openvpn', true.*ON CONFLICT \(openvpn_client_id\) WHERE openvpn_client_id IS NOT NULL AND enabled = true\s+DO UPDATE SET`).
 		WithArgs(1, 2, 3, "smart").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 

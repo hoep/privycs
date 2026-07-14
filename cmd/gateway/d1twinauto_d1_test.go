@@ -15,9 +15,15 @@ func TestD1TwinAuto_listTwinEntities_AllProtocols(t *testing.T) {
 	ctx := context.Background()
 
 	for _, protocol := range []string{"wireguard", "openvpn", "ipsec"} {
-		out := g.listTwinEntities(ctx, db, protocol, 1)
+		out, err := g.listTwinEntities(ctx, db, protocol, 1)
 		if out != nil {
 			t.Errorf("protocol %s: expected nil result on DB error, got %v", protocol, out)
+		}
+		// The error must surface: a swallowed enumeration error reads as
+		// "the interface has no entities", which makes the backstop delete
+		// every clone-side entity as clone-only.
+		if err == nil {
+			t.Errorf("protocol %s: expected the DB error to be returned, not swallowed", protocol)
 		}
 	}
 }
@@ -41,9 +47,16 @@ func TestD1TwinAuto_syncIPSecInterfaceFields_DBError(t *testing.T) {
 	db := g.dbManager.GetDB()
 	ctx := context.Background()
 
-	changed := g.syncIPSecInterfaceFields(ctx, db, 1, 2)
+	// syncIPSecInterfaceFields now returns (bool, error): a failing interface
+	// sync must reach reconcileTwinAddUpdate's syncFailed counter instead of
+	// being logged and swallowed (which left last_sync_status='ok' while the
+	// clone kept diverging).
+	changed, err := g.syncIPSecInterfaceFields(ctx, db, 1, 2, false)
 	if changed {
 		t.Error("expected false when DB errors")
+	}
+	if err == nil {
+		t.Error("expected the DB error to be returned, not swallowed")
 	}
 }
 

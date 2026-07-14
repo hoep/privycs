@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/hoep/privycs/internal/version"
@@ -558,14 +559,33 @@ func (w *WebSocketAgent) downloadAndApplyUpdate(downloadURL, expectedChecksum st
 	return nil
 }
 
-// restartSelf sends the final status and exits, relying on systemd Restart=always
-// to restart the agent with the new binary.
+// execSelf replaces the current process image with binary. On success it never
+// returns. It is a variable so tests can substitute it.
+var execSelf = func(binary string, args, env []string) error {
+	return syscall.Exec(binary, args, env)
+}
+
+// restartSelf relaunches the agent into the freshly installed binary.
+//
+// It used to simply os.Exit(0) "because systemd will restart us". That assumption
+// does not hold everywhere: on the gateway host the agent is launched detached by
+// privycs-start.sh (nohup ... &) inside a Type=forking unit whose tracked process is
+// the GATEWAY. Nothing supervises the agent there, so exiting meant the agent stayed
+// dead until an operator restarted the whole service by hand -- it sat dead for seven
+// hours after a routine binary update on 2026-07-13, and the unit kept reporting
+// active the entire time because the gateway half was still alive.
+//
+// Re-executing ourselves removes the dependency on a supervisor entirely: the process
+// image is replaced in place, so the agent comes back on its own no matter who (if
+// anyone) is watching. The PID survives, so a supervisor that IS watching keeps
+// tracking the same process. The os.Exit(0) fallback stays for the case where exec
+// itself fails, so a host that does have a supervisor is no worse off than before.
 func (w *WebSocketAgent) restartSelf() {
-	logger.Info("Binary update complete, restarting via systemd...")
+	logger.Info("Binary update complete, restarting into the new binary...")
 	w.sendBinaryUpdateStatus("restarting", 100, "")
 
-	// Create update marker BEFORE exiting so the next startup knows it was just updated.
-	// If the new binary crashes, the marker enables automatic rollback.
+	// Create update marker BEFORE restarting so the next startup knows it was just
+	// updated. If the new binary crashes, the marker enables automatic rollback.
 	if err := createUpdateMarker(); err != nil {
 		logger.Warning("Failed to create update marker (rollback will not be available): %v", err)
 	}
@@ -573,7 +593,16 @@ func (w *WebSocketAgent) restartSelf() {
 	// Give the WebSocket message time to flush
 	time.Sleep(500 * time.Millisecond)
 
-	// Exit cleanly -- systemd will restart us with the new binary
+	binary, err := os.Executable()
+	if err == nil {
+		if resolved, resolveErr := filepath.EvalSymlinks(binary); resolveErr == nil {
+			binary = resolved
+		}
+		logger.Info("Re-executing %s", binary)
+		err = execSelf(binary, os.Args, os.Environ())
+	}
+
+	logger.Warning("Self re-exec failed (%v); exiting so a supervisor can restart us", err)
 	os.Exit(0)
 }
 

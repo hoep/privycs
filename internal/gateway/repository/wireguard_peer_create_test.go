@@ -35,9 +35,23 @@ func TestWireGuardSQL_InsertPeerReturningIDRow(t *testing.T) {
 	}
 }
 
-// TestWireGuardSQL_InsertPeerBypassNetworkBasic verifies the add-peer
-// bypass insert uses the no-network_type / (peer_id, network) ON CONFLICT
-// variant (distinct from InsertPeerBypassNetwork).
+// TestWireGuardSQL_InsertPeerBypassNetworkBasic pins the add-peer bypass insert
+// onto the arbiter that ACTUALLY EXISTS.
+//
+// This test previously asserted the SQL text
+// "ON CONFLICT (peer_id, network) DO NOTHING". That constraint was DROPPED by
+// migration 103_excluded_networks in favour of the partial unique index
+// (peer_id, network, network_type) WHERE peer_id IS NOT NULL. PostgreSQL rejects
+// an ON CONFLICT whose arbiter matches no index -- proven against the live
+// schema, where planning the old text fails with "there is no unique or
+// exclusion constraint matching the ON CONFLICT specification" -- so the old
+// statement errored on EVERY call and adding a bypass network through the
+// add-peer flow silently did nothing (the caller only logs the error). The test
+// was green the whole time because it asserted the broken text.
+//
+// network_type is passed explicitly rather than left to the column default:
+// relying on the default is what would silently turn an 'excluded' network into
+// a 'bypass' one the day this helper is reused.
 func TestWireGuardSQL_InsertPeerBypassNetworkBasic(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	if err != nil {
@@ -45,8 +59,8 @@ func TestWireGuardSQL_InsertPeerBypassNetworkBasic(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectExec(`INSERT INTO peer_bypass_networks \(peer_id, network, enabled, priority\) VALUES \(\$1, \$2, true, 100\)\s+ON CONFLICT \(peer_id, network\) DO NOTHING`).
-		WithArgs(7, "10.0.0.0/8").
+	mock.ExpectExec(`INSERT INTO peer_bypass_networks \(peer_id, network, enabled, priority, network_type\) VALUES \(\$1, \$2, true, 100, \$3\)\s+ON CONFLICT \(peer_id, network, network_type\) WHERE peer_id IS NOT NULL DO NOTHING`).
+		WithArgs(7, "10.0.0.0/8", bypassNetworkTypeBypass).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	if err := NewWireGuardSQL(db).InsertPeerBypassNetworkBasic(context.Background(), 7, "10.0.0.0/8"); err != nil {

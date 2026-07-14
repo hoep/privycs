@@ -134,7 +134,19 @@ func (w *WebSocketAgent) sendRoutingSyncResponse(success bool, appliedCount int,
 	}
 }
 
-// getCurrentKernelRoutes queries kernel routing table using ip route show
+// getCurrentKernelRoutes queries the kernel routing table for BOTH address
+// families.
+//
+// `ip route show` has a silent default family of inet, so the IPv4-only call this
+// used to make never returned a single IPv6 prefix. Every network the agents
+// auto-discovered was therefore IPv4, and the IPv6 subnets of the sites had to be
+// entered by hand -- which in turn meant no access grant ever covered them and
+// IPv6 traffic to those sites was dropped by the PRIVYCS-ACCESS default-deny.
+// The `-6` query is the whole fix; the parser, the relevance filter
+// (isRelevantNetwork) and the network_cidr column all already handle IPv6.
+//
+// A host with no IPv6 must not lose IPv4 discovery, so a failing v6 query is
+// logged and skipped rather than propagated.
 func (w *WebSocketAgent) getCurrentKernelRoutes() ([]RouteEntry, error) {
 	routes := []RouteEntry{}
 
@@ -145,6 +157,13 @@ func (w *WebSocketAgent) getCurrentKernelRoutes() ([]RouteEntry, error) {
 	}
 	routes = append(routes, mainRoutes...)
 
+	v6Routes, err := w.getRoutesFromTableFamily(254, true)
+	if err != nil {
+		logger.Warning("IPv6 route discovery skipped: %v", err)
+	} else {
+		routes = append(routes, v6Routes...)
+	}
+
 	// Query custom routing tables (0-252) if any exist
 	// For now, we focus on main table - custom tables can be added later
 	logger.Debug("Queried kernel routing table: %d routes found", len(routes))
@@ -152,16 +171,26 @@ func (w *WebSocketAgent) getCurrentKernelRoutes() ([]RouteEntry, error) {
 	return routes, nil
 }
 
-// getRoutesFromTable queries specific routing table by ID
+// getRoutesFromTable queries a specific routing table by ID (IPv4).
 func (w *WebSocketAgent) getRoutesFromTable(tableID int) ([]RouteEntry, error) {
+	return w.getRoutesFromTableFamily(tableID, false)
+}
+
+// getRoutesFromTableFamily queries a specific routing table for one address family.
+func (w *WebSocketAgent) getRoutesFromTableFamily(tableID int, ipv6 bool) ([]RouteEntry, error) {
+	family := "-4"
+	if ipv6 {
+		family = "-6"
+	}
+
 	// tableID is an integer, validated by strconv.Itoa - safe from injection
 	var cmd *exec.Cmd
 	if tableID == 254 {
 		// Main routing table (default)
-		cmd = execCommand("ip", "route", "show") // #nosec G204 -- no variables, static arguments only
+		cmd = execCommand("ip", family, "route", "show") // #nosec G204 -- family is a literal, no variables
 	} else {
 		// Custom routing table - tableID is integer, safe
-		cmd = execCommand("ip", "route", "show", "table", strconv.Itoa(tableID)) // #nosec G204 -- tableID is integer, safe from injection
+		cmd = execCommand("ip", family, "route", "show", "table", strconv.Itoa(tableID)) // #nosec G204 -- tableID is integer, safe from injection
 	}
 
 	output, err := cmd.CombinedOutput()
@@ -169,11 +198,16 @@ func (w *WebSocketAgent) getRoutesFromTable(tableID int) ([]RouteEntry, error) {
 		return nil, fmt.Errorf("ip route command failed: %w, output: %s", err, string(output))
 	}
 
-	return w.parseIPRouteOutput(string(output), tableID)
+	return w.parseIPRouteOutputFamily(string(output), tableID, ipv6)
 }
 
-// parseIPRouteOutput parses output from ip route show command
+// parseIPRouteOutput parses output from `ip route show` (IPv4).
 func (w *WebSocketAgent) parseIPRouteOutput(output string, tableID int) ([]RouteEntry, error) {
+	return w.parseIPRouteOutputFamily(output, tableID, false)
+}
+
+// parseIPRouteOutputFamily parses `ip [-4|-6] route show` output for one family.
+func (w *WebSocketAgent) parseIPRouteOutputFamily(output string, tableID int, ipv6 bool) ([]RouteEntry, error) {
 	routes := []RouteEntry{}
 	lines := strings.Split(output, "\n")
 
@@ -183,7 +217,7 @@ func (w *WebSocketAgent) parseIPRouteOutput(output string, tableID int) ([]Route
 			continue
 		}
 
-		route, err := w.parseRouteLine(line, tableID)
+		route, err := w.parseRouteLineFamily(line, tableID, ipv6)
 		if err != nil {
 			logger.Warning("Failed to parse route line: %s - %v", line, err)
 			continue
@@ -195,13 +229,25 @@ func (w *WebSocketAgent) parseIPRouteOutput(output string, tableID int) ([]Route
 	return routes, nil
 }
 
-// parseRouteLine parses a single line from ip route show output
+// parseRouteLine parses a single line from `ip route show` output (IPv4).
 // Example formats:
 //
 //	10.0.0.0/16 via 192.168.1.1 dev eth0 metric 100
 //	192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.2 metric 100
 //	default via 192.168.1.1 dev eth0 metric 100
 func (w *WebSocketAgent) parseRouteLine(line string, tableID int) (RouteEntry, error) {
+	return w.parseRouteLineFamily(line, tableID, false)
+}
+
+// parseRouteLineFamily parses one route line for the given address family.
+// IPv6 lines have the same shape but a different default route and host prefix:
+//
+//	2001:db8:f604:8b00::/56 dev eth0 proto kernel metric 256 pref medium
+//	2001:db8:a:1c61::2 dev eth0 metric 1024 pref medium      <- host route, /128
+//	default via fe80::1 dev eth0 metric 1024 pref medium
+//
+// The trailing "pref medium" matches no case in the field loop and is ignored.
+func (w *WebSocketAgent) parseRouteLineFamily(line string, tableID int, ipv6 bool) (RouteEntry, error) {
 	fields := strings.Fields(line)
 	if len(fields) < 2 {
 		return RouteEntry{}, fmt.Errorf("invalid route format: %s", line)
@@ -212,14 +258,21 @@ func (w *WebSocketAgent) parseRouteLine(line string, tableID int) (RouteEntry, e
 		Metric:         0, // Default metric if not specified
 	}
 
+	defaultCIDR, hostSuffix := "0.0.0.0/0", "/32"
+	if ipv6 {
+		defaultCIDR, hostSuffix = "::/0", "/128"
+	}
+
 	// Parse destination (first field)
 	destination := fields[0]
 	if destination == "default" {
-		route.DestinationCIDR = "0.0.0.0/0"
+		route.DestinationCIDR = defaultCIDR
 	} else {
-		// Ensure CIDR format
+		// Ensure CIDR format. A bare address is a host route -- /32 or /128
+		// depending on the family; mislabelling a v6 host route as /32 would make
+		// isRelevantNetwork keep it and register a phantom "network".
 		if !strings.Contains(destination, "/") {
-			destination += "/32"
+			destination += hostSuffix
 		}
 		route.DestinationCIDR = destination
 	}

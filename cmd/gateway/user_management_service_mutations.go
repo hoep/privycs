@@ -289,14 +289,25 @@ func (s *UserManagementService) CreateUser(ctx context.Context, req UserCreateRe
 }
 
 // LogAuditEvent logs an audit event
+//
+// Column mapping against the live auth_audit_log schema:
+//   - there is no `details` column; the free-text detail goes into the jsonb
+//     `metadata` column, which the audit-log API already selects and renders.
+//   - `action` is NOT NULL and is the column the audit-log UI filters/sorts on;
+//     `event_type` was added later as its mirror (see auth_migration.go
+//     "fix_auth_audit_log_event_type"), so both carry the same value.
+//   - `success` is NOT NULL; these events are only logged after the mutation
+//     succeeded.
+//   - `ip_address` is inet, so it must be NULL here rather than an empty string:
+//     this call site has no client IP, and the empty string is not valid inet input.
 func (s *UserManagementService) LogAuditEvent(ctx context.Context, userID, eventType, details string) {
 	query := `
-		INSERT INTO auth_audit_log (user_id, event_type, details, ip_address, user_agent, created_at)
-		VALUES ($1, $2, $3, $4, $5, NOW())
+		INSERT INTO auth_audit_log (user_id, action, event_type, metadata, ip_address, user_agent, success, created_at)
+		VALUES ($1, $2, $2, jsonb_build_object('details', $3::text), NULL, $4, true, NOW())
 	`
-	_, err := s.db.ExecContext(ctx, query, userID, eventType, details, "", "System")
+	_, err := s.db.ExecContext(ctx, query, userID, eventType, details, "System")
 	if err != nil {
-		logger.Warning("Failed to log audit event: %v", err)
+		logger.Warning("Failed to log audit event (user=%s, event=%s): %v", userID, eventType, err)
 	}
 }
 

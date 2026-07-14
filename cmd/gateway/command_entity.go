@@ -100,6 +100,129 @@ const (
 	CommandTypeKillSwitchUpdate  CommandType = "killswitch.update"
 )
 
+// ============================================================================
+// TIMEOUT BUDGETS
+// ============================================================================
+
+const (
+	// DefaultAcknowledgmentTimeoutMs is how long an agent has to acknowledge
+	// receipt of a command. It is deliberately short: acknowledgment is a
+	// WebSocket round-trip and nothing else, so exceeding it means the command
+	// did not reach the agent (offline, connection torn down mid-flight).
+	DefaultAcknowledgmentTimeoutMs = 500
+
+	// DefaultExecutionTimeoutMs is the fallback execution budget for command
+	// types that have no entry in commandExecutionTimeoutsMs.
+	DefaultExecutionTimeoutMs = 30000
+)
+
+// commandExecutionTimeoutsMs is the per-type EXECUTION budget in milliseconds:
+// how long the agent may spend actually doing the work, measured from
+// acknowledgment.
+//
+// WHY THIS TABLE EXISTS: every command used to get a flat 30s. That is shorter
+// than several of the operations it is timing, so the tracker declared healthy,
+// still-running work "timed_out" -- it was lying about outcomes. A false
+// timed_out is not a cosmetic problem: it is the verdict that feeds the
+// dead-letter queue, and a retry of a still-running mutation is exactly the
+// failure mode a DLQ must never introduce (a second package-manager run against
+// a held dpkg lock, for instance).
+//
+// The values are floors derived from what each handler actually does, not
+// guesses:
+//   - system.status is a local read.
+//   - peer add/remove rewrite the interface config and re-sync it.
+//   - interface start/stop/delete drive wg-quick and systemd.
+//   - interface create/update tear down BOTH the wg-quick and awg-quick
+//     variants and bring the interface back up; endpoint DNS resolution alone
+//     can take tens of seconds.
+//   - system_check_updates talks to package mirrors over the network.
+//   - system_upgrade runs a full package upgrade. It is never auto-retried
+//     (see dlqNeverRetryCommandTypes) but it must still be allowed to FINISH,
+//     otherwise the tracker reports a false failure for a successful upgrade.
+var commandExecutionTimeoutsMs = map[CommandType]int{
+	CommandTypeSystemStatus:                10000,
+	CommandTypePeerAdd:                     60000,
+	CommandTypePeerRemove:                  60000,
+	CommandTypeInterfaceStart:              60000,
+	CommandTypeInterfaceStop:               60000,
+	CommandTypeInterfaceDelete:             60000,
+	CommandTypeInterfaceCreate:             120000,
+	CommandTypeInterfaceUpdate:             120000,
+	CommandType(MsgTypeSystemCheckUpdates): 180000,
+	CommandType(MsgTypeSystemUpgrade):      3600000,
+}
+
+// ExecutionTimeoutMsFor returns the execution budget for a command type,
+// falling back to DefaultExecutionTimeoutMs for types that have no entry.
+func ExecutionTimeoutMsFor(commandType CommandType) int {
+	if timeoutMs, ok := commandExecutionTimeoutsMs[commandType]; ok {
+		return timeoutMs
+	}
+	return DefaultExecutionTimeoutMs
+}
+
+// ============================================================================
+// TRACKED COMMAND TYPE ALLOWLIST (INGRESS, FAILS CLOSED)
+// ============================================================================
+//
+// Validate() checks that a command is well-formed; it does NOT check that the
+// command type is one anybody has reviewed. Without the allowlist below, the
+// tracked ingress (POST /api/v1/commands) accepts an ARBITRARY command_type
+// string and forwards it to the agent. That was harmless only for as long as
+// the agent's tracked dispatch did nothing real. Once the tracked dispatch
+// delegates to the handlers that actually run production, an unlisted type is
+// the single door through which unreviewed work could reach a real mutating
+// handler with a default timeout and no idempotency analysis.
+//
+// So the ingress fails CLOSED: a type must be listed here, which means somebody
+// deliberately gave it an execution budget and decided whether it may be
+// retried. Types that exist as constants but have NO working agent handler
+// (config.reload, peer.update, config.sync, system.restart, killswitch.*) are
+// intentionally ABSENT -- they are rejected with a 400 at the edge instead of
+// being dispatched and reported as a fake success.
+var trackedCommandTypes = map[CommandType]bool{
+	CommandTypeInterfaceCreate:             true,
+	CommandTypeInterfaceUpdate:             true,
+	CommandTypeInterfaceDelete:             true,
+	CommandTypeInterfaceStart:              true,
+	CommandTypeInterfaceStop:               true,
+	CommandTypePeerAdd:                     true,
+	CommandTypePeerRemove:                  true,
+	CommandTypeSystemStatus:                true,
+	CommandType(MsgTypeSystemCheckUpdates): true,
+	CommandType(MsgTypeSystemUpgrade):      true,
+}
+
+// IsTrackedCommandType reports whether a command type may be dispatched on the
+// tracked path. It fails closed: an unknown or unlisted type is refused.
+func IsTrackedCommandType(commandType CommandType) bool {
+	return trackedCommandTypes[commandType]
+}
+
+// TrackedCommandTypes returns the dispatchable command types, for error
+// messages and API discovery. The order is stable so responses are stable.
+func TrackedCommandTypes() []CommandType {
+	types := make([]CommandType, 0, len(trackedCommandTypes))
+	for _, commandType := range []CommandType{
+		CommandTypeInterfaceCreate,
+		CommandTypeInterfaceUpdate,
+		CommandTypeInterfaceDelete,
+		CommandTypeInterfaceStart,
+		CommandTypeInterfaceStop,
+		CommandTypePeerAdd,
+		CommandTypePeerRemove,
+		CommandTypeSystemStatus,
+		CommandType(MsgTypeSystemCheckUpdates),
+		CommandType(MsgTypeSystemUpgrade),
+	} {
+		if trackedCommandTypes[commandType] {
+			types = append(types, commandType)
+		}
+	}
+	return types
+}
+
 // Command represents a command sent to an agent with state tracking
 type Command struct {
 	// Identity
@@ -179,8 +302,8 @@ func NewCommand(
 		InitiatedByUsername:     username,
 		CreatedAt:               now,
 		UpdatedAt:               now,
-		AcknowledgmentTimeoutMs: 500,   // 500ms default
-		ExecutionTimeoutMs:      30000, // 30s default
+		AcknowledgmentTimeoutMs: DefaultAcknowledgmentTimeoutMs,
+		ExecutionTimeoutMs:      ExecutionTimeoutMsFor(commandType),
 		RetryCount:              0,
 		MaxRetries:              3,
 		Metadata:                make(map[string]interface{}),
@@ -276,7 +399,23 @@ func (c *Command) SetResult(errorMsg string, resultData map[string]interface{}) 
 	c.ResultData = resultData
 }
 
-// IsTimedOut checks if command has exceeded its timeout deadline
+// IsTimedOut checks if command has exceeded its timeout deadline.
+//
+// TWO DEADLINES, ONE PER PHASE -- they must not be conflated:
+//
+//   - NOT YET ACKNOWLEDGED (pending): the acknowledgment deadline applies,
+//     measured from creation. Exceeding it means the command never reached the
+//     agent, which is a fast, cheap failure and must stay fast: an offline agent
+//     has to fail in half a second, not sit pending for the length of the
+//     execution budget (up to an hour for system_upgrade).
+//
+//   - ACKNOWLEDGED OR EXECUTING: the per-type EXECUTION deadline applies,
+//     measured from acknowledgment. The agent acknowledges first and only then
+//     reports that it has started executing, so an acknowledged command is
+//     already work in flight; charging it the 500ms acknowledgment deadline
+//     (as this function used to) declared healthy commands timed_out whenever
+//     the "executing" report was slower than the ack deadline, and the
+//     subsequent completion report was then rejected against a terminal state.
 func (c *Command) IsTimedOut() bool {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -284,13 +423,13 @@ func (c *Command) IsTimedOut() bool {
 	now := time.Now()
 
 	switch c.State {
-	case CommandStatePending, CommandStateAcknowledged:
-		// Check acknowledgment timeout
+	case CommandStatePending:
+		// Acknowledgment deadline: did the command reach the agent at all?
 		deadline := c.CreatedAt.Add(time.Duration(c.AcknowledgmentTimeoutMs) * time.Millisecond)
 		return now.After(deadline)
 
-	case CommandStateExecuting:
-		// Check execution timeout
+	case CommandStateAcknowledged, CommandStateExecuting:
+		// Execution deadline: the agent has the command; is it still working?
 		if c.AcknowledgedAt != nil {
 			deadline := c.AcknowledgedAt.Add(time.Duration(c.ExecutionTimeoutMs) * time.Millisecond)
 			return now.After(deadline)

@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -127,7 +128,16 @@ type twinEntity struct {
 
 // listTwinEntities returns the pairing keys for one interface, per
 // protocol (WG peers / OVPN clients / IPSec connections).
-func (g *Gateway) listTwinEntities(ctx context.Context, db *sql.DB, protocol string, interfaceID int) []twinEntity {
+//
+// The error is RETURNED, never swallowed into an empty slice. An empty result
+// is a legitimate state (an interface with no peers yet) and the reconciler
+// acts on it: every clone-side entity that pairs with nothing in the SOURCE
+// list is clone-only, and on the backstop path clone-only entities are DELETED
+// after delete_confirm_passes ticks. So a failed source enumeration that
+// reported "no entities" would, after two backstop ticks, delete every entity
+// on the clone — and then report last_sync_status='ok', because deleted>0 and
+// nothing had failed. The caller must abort the reconcile instead.
+func (g *Gateway) listTwinEntities(ctx context.Context, db *sql.DB, protocol string, interfaceID int) ([]twinEntity, error) {
 	// Per-protocol enumeration: SQL preserved inside each repository
 	// so the table-scoped row shape and pending-deletion semantics
 	// live with the table. The protocol-switch stays here because the
@@ -144,17 +154,21 @@ func (g *Gateway) listTwinEntities(ctx context.Context, db *sql.DB, protocol str
 		rows, err = repository.NewWireGuardSQL(db).ListTwinEntitiesByInterfaceRows(ctx, interfaceID)
 	}
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	defer rows.Close()
 	var out []twinEntity
 	for rows.Next() {
 		var e twinEntity
-		if rows.Scan(&e.id, &e.name, &e.pub) == nil {
-			out = append(out, e)
+		if err := rows.Scan(&e.id, &e.name, &e.pub); err != nil {
+			return nil, err
 		}
+		out = append(out, e)
 	}
-	return out
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // matchTwinEntity pairs a source entity with its clone in two tiers:
@@ -253,8 +267,26 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 		return
 	}
 
-	srcEnts := g.listTwinEntities(ctx, db, twin.Protocol, twin.SourceInterfaceID)
-	cloneEnts := g.listTwinEntities(ctx, db, twin.Protocol, twin.CloneInterfaceID)
+	// A failed enumeration must NOT be reconciled as "the interface is empty":
+	// an empty source list makes every clone entity clone-only, which the
+	// backstop deletes after delete_confirm_passes ticks. Abort the tick and
+	// report the failure instead of acting on a list we could not read.
+	srcEnts, err := g.listTwinEntities(ctx, db, twin.Protocol, twin.SourceInterfaceID)
+	if err != nil {
+		logger.Warning("[TwinAutosync] twin=%d list %s entities of source interface %d failed: %v",
+			twin.ID, twin.Protocol, twin.SourceInterfaceID, err)
+		touchTwinSyncStatus(ctx, db, twin.ID, "error",
+			fmt.Sprintf("list %s entities of source interface %d: %v", twin.Protocol, twin.SourceInterfaceID, err))
+		return
+	}
+	cloneEnts, err := g.listTwinEntities(ctx, db, twin.Protocol, twin.CloneInterfaceID)
+	if err != nil {
+		logger.Warning("[TwinAutosync] twin=%d list %s entities of clone interface %d failed: %v",
+			twin.ID, twin.Protocol, twin.CloneInterfaceID, err)
+		touchTwinSyncStatus(ctx, db, twin.ID, "error",
+			fmt.Sprintf("list %s entities of clone interface %d: %v", twin.Protocol, twin.CloneInterfaceID, err))
+		return
+	}
 
 	added, synced, cloneOnly := 0, 0, 0
 	// Failure counters (TIER 3B): real deploy/clone failures must surface as
@@ -265,6 +297,9 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 	// Track clone-side OpenVPN client IDs whose fields actually changed,
 	// so the post-loop CCD-update sweep only touches what diverged.
 	var openvpnSyncedCloneClientIDs []int
+	// Same for IPSec: only a connection that actually diverged gets its
+	// agent-side bypass/MARK rules re-installed after the clone re-deploy.
+	var ipsecSyncedCloneConnIDs []int
 	for _, s := range srcEnts {
 		match := matchTwinEntity(s, cloneEnts)
 		if match == nil {
@@ -320,6 +355,13 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 		// no full restart needed unlike IPSec).
 		switch twin.Protocol {
 		case "wireguard":
+			// executePeerSync is the SINGLE writer for a matched WG/AWG peer: it
+			// re-homes the addressing, syncs every syncable peer column AND
+			// reconciles the peer's peer_routing_rules row (the exit policy) in
+			// the same pass — the rule sync is part of its plan, and its result is
+			// folded into the response status. A second, separate routing-rule
+			// call here would therefore rewrite the very same row a second time on
+			// every tick, so there is none.
 			resp := g.executePeerSync(ctx, PeerSyncRequest{BasePeerID: s.id, TargetPeerID: match.id})
 			// "already_twin" means the clone was already in sync (Applied:false,
 			// no change) — a success, not a failure. Any other non-"synced"
@@ -355,6 +397,7 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 				}
 			case changed:
 				synced++
+				ipsecSyncedCloneConnIDs = append(ipsecSyncedCloneConnIDs, match.id)
 			}
 		case "openvpn":
 			changed, serr := g.syncOpenVPNClientFields(ctx, db, s.id, match.id)
@@ -420,39 +463,35 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 		twinDeleteConfirm.mu.Unlock()
 	}
 
-	// IPSec has no working incremental agent command — a connection add,
-	// delete or field change, and any interface-level config change,
-	// only reaches strongSwan when the clone's whole swanctl config is
-	// regenerated. Sync the interface-level fields, then re-deploy the
-	// clone interface once if anything actually changed this reconcile.
-	if twin.Protocol == "ipsec" {
-		ifaceChanged := g.syncIPSecInterfaceFields(ctx, db, twin.SourceInterfaceID, twin.CloneInterfaceID)
-		if added > 0 || synced > 0 || deleted > 0 || ifaceChanged {
-			if err := g.deployIPSecInterfaceToAgent(ctx, twin.CloneInterfaceID); err != nil {
-				logger.Warning("[TwinAutosync] twin=%d IPSec clone re-deploy failed: %v", twin.ID, err)
-				deployFailed++
-				if firstErr == "" {
-					firstErr = fmt.Sprintf("ipsec redeploy iface %d: %v", twin.CloneInterfaceID, err)
-				}
-			} else {
-				logger.Info("[TwinAutosync] twin=%d IPSec clone interface %d re-deployed", twin.ID, twin.CloneInterfaceID)
-			}
+	// Interface-level reconcile. It runs ONCE per twin, after the entity loop,
+	// for every protocol: the interface row and its child tables (hooks, pool
+	// assignments, EAP users, push sets) are not per-entity state, and running
+	// them inside the loop would issue N identical UPDATEs and N re-deploys.
+	//
+	// ifaceGaps carries the interface-level state the reconciler deliberately
+	// REFUSES to overwrite (operator-curated WireGuard hooks). It is reported,
+	// never repaired — see syncWireGuardInterfaceHooks.
+	ifaceChanged, ifaceGaps, ifaceErr := g.syncTwinInterfaceLevel(ctx, db, twin, allowDelete)
+	if ifaceErr != nil {
+		logger.Warning("[TwinAutosync] twin=%d %s interface sync failed: %v", twin.ID, twin.Protocol, ifaceErr)
+		syncFailed++
+		if firstErr == "" {
+			firstErr = fmt.Sprintf("%s iface sync %d->%d: %v",
+				twin.Protocol, twin.SourceInterfaceID, twin.CloneInterfaceID, ifaceErr)
 		}
 	}
 
-	// OpenVPN has an incremental CCD-update command (no full restart
-	// needed). For each clone-client whose fields actually diverged,
-	// trigger the standard CCD-update path so the per-client config
-	// (push_routes, iroute, ccd_config etc.) reaches the agent's
-	// /etc/openvpn/server/<iface>/ ccd dir. Best-effort per client —
-	// a failed update is logged inside triggerExcludedNetworkCCDUpdate
-	// and does not abort the rest. We do NOT touch unchanged clients
-	// to avoid pointless CCD-rewrite-storms on backstop ticks.
-	if twin.Protocol == "openvpn" && len(openvpnSyncedCloneClientIDs) > 0 {
-		for _, cloneClientID := range openvpnSyncedCloneClientIDs {
-			g.triggerExcludedNetworkCCDUpdate(ctx, cloneClientID)
+	changedCloneEntityIDs := openvpnSyncedCloneClientIDs
+	if twin.Protocol == "ipsec" {
+		changedCloneEntityIDs = ipsecSyncedCloneConnIDs
+	}
+	if err := g.applyTwinInterfaceChange(ctx, db, twin, ifaceChanged,
+		added > 0 || synced > 0 || deleted > 0, cloneEnts, changedCloneEntityIDs); err != nil {
+		logger.Warning("[TwinAutosync] twin=%d %s clone apply failed: %v", twin.ID, twin.Protocol, err)
+		deployFailed++
+		if firstErr == "" {
+			firstErr = fmt.Sprintf("%s apply iface %d: %v", twin.Protocol, twin.CloneInterfaceID, err)
 		}
-		logger.Info("[TwinAutosync] twin=%d OpenVPN: %d clone-clients re-CCD'd", twin.ID, len(openvpnSyncedCloneClientIDs))
 	}
 
 	status, detail := "ok", ""
@@ -473,11 +512,343 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 	case cloneOnly > 0 && !allowDelete:
 		status = "drift"
 		detail = fmt.Sprintf("%d clone-only (removed on backstop)", cloneOnly)
+	case len(ifaceGaps) > 0:
+		// Not a failure and not repairable: the clone carries operator-curated
+		// interface state the reconciler must not clobber. Surfaced as drift so
+		// the twin view can show the gap instead of it being silently ignored.
+		status = "drift"
+		detail = strings.Join(ifaceGaps, "; ")
 	}
 	touchTwinSyncStatus(ctx, db, twin.ID, status, detail)
 	logger.Info("[TwinAutosync] twin=%d (%s) reconciled: +%d added, %d synced, %d clone-only, %d deleted, %d awaiting-confirm (delete=%v)",
 		twin.ID, twin.Protocol, added, synced, cloneOnly, deleted, awaitingConfirm, allowDelete)
 }
+
+// syncTwinInterfaceLevel reconciles everything that hangs off the INTERFACE row
+// rather than off a single entity, for whichever protocol the twin uses. It
+// reports changed=true only when a column that is rendered into the clone's
+// agent config actually diverged — a converged twin must produce zero writes,
+// zero agent commands and zero re-deploys, or the 40-second backstop turns into
+// a redeploy storm on a live overlay.
+//
+// The second return value lists interface-level state the reconciler found
+// diverged but deliberately did NOT touch (operator-curated WireGuard hooks).
+// Those are gaps to report, not drift to repair.
+func (g *Gateway) syncTwinInterfaceLevel(ctx context.Context, db *sql.DB, twin TwinLink, allowDelete bool) (bool, []string, error) {
+	switch twin.Protocol {
+	case "ipsec":
+		changed, err := g.syncIPSecInterfaceFields(ctx, db, twin.SourceInterfaceID, twin.CloneInterfaceID, allowDelete)
+		// Read-only classification of the same source secrets the sync just
+		// looked at: an EAP credential whose plaintext cannot be recovered was
+		// deliberately NOT written onto the clone (see syncIPSecEAPUsers), so it
+		// is a reported gap, exactly like a hand-curated WireGuard hook.
+		return changed, g.ipsecEAPSyncGaps(ctx, db, twin.SourceInterfaceID), err
+	case "openvpn":
+		changed, err := g.syncOpenVPNInterfaceFields(ctx, db, twin.SourceInterfaceID, twin.CloneInterfaceID)
+		return changed, nil, err
+	default: // wireguard / amneziawg
+		return g.syncWireGuardInterfaceFields(ctx, db, twin.SourceInterfaceID, twin.CloneInterfaceID)
+	}
+}
+
+// applyTwinInterfaceChange carries this reconcile's DB-side result to the clone
+// agent. Each protocol has its own reach:
+//
+//   - WireGuard: the peers were already deployed by executePeerSync / the clone
+//     path, so only an interface-column change still needs the .conf regenerated.
+//   - OpenVPN: a DB-only interface change is overwritten by the agent's own
+//     config-sync write-back within one cycle, so it MUST be re-applied. The CCD
+//     payload embeds the interface-level push sets, which is why an interface
+//     change re-CCDs every clone client and not only the diverged ones.
+//   - IPSec: no incremental connection command exists — any add, delete, field
+//     or interface change only reaches strongSwan via a full swanctl regenerate.
+//
+// entityChanged reports whether the entity loop added/synced/deleted anything.
+func (g *Gateway) applyTwinInterfaceChange(ctx context.Context, db *sql.DB, twin TwinLink,
+	ifaceChanged, entityChanged bool, cloneEnts []twinEntity, changedCloneEntityIDs []int) error {
+	switch twin.Protocol {
+	case "ipsec":
+		if !ifaceChanged && !entityChanged {
+			return nil
+		}
+		if err := g.deployIPSecInterfaceToAgent(ctx, twin.CloneInterfaceID); err != nil {
+			return fmt.Errorf("ipsec clone re-deploy: %w", err)
+		}
+		logger.Info("[TwinAutosync] twin=%d IPSec clone interface %d re-deployed", twin.ID, twin.CloneInterfaceID)
+		// bypass/excluded and routing-policy changes only become ip rules and
+		// MARKs once the swanctl config is on disk — the same follow-up the
+		// interface-create path performs after its initial deploy.
+		for _, connID := range changedCloneEntityIDs {
+			g.syncIPSecBypassNetworksToAgent(ctx, connID)
+		}
+		return nil
+
+	case "openvpn":
+		if !ifaceChanged {
+			// Best-effort per client: a failed CCD update is logged inside
+			// triggerExcludedNetworkCCDUpdate and must not abort the rest.
+			for _, clientID := range changedCloneEntityIDs {
+				g.triggerExcludedNetworkCCDUpdate(ctx, clientID)
+			}
+			return nil
+		}
+		_, cloneAgentID, err := repository.NewOpenVPNSQL(db).GetInterfaceNameAndAgentByID(ctx, twin.CloneInterfaceID)
+		if err != nil {
+			return fmt.Errorf("read clone agent of openvpn interface %d: %w", twin.CloneInterfaceID, err)
+		}
+		if err := NewMigrationService(g).DeployOpenVPNToAgent(ctx, db, cloneAgentID, twin.CloneInterfaceID); err != nil {
+			return fmt.Errorf("openvpn clone re-deploy: %w", err)
+		}
+		for _, c := range cloneEnts {
+			g.triggerExcludedNetworkCCDUpdate(ctx, c.id)
+		}
+		logger.Info("[TwinAutosync] twin=%d OpenVPN clone interface %d re-deployed, %d clone-clients re-CCD'd",
+			twin.ID, twin.CloneInterfaceID, len(cloneEnts))
+		return nil
+
+	default: // wireguard / amneziawg
+		if !ifaceChanged {
+			return nil
+		}
+		cloneAgentID, err := repository.NewWireGuardSQL(db).GetInterfaceAgentID(ctx, twin.CloneInterfaceID)
+		if err != nil {
+			return fmt.Errorf("read clone agent of wireguard interface %d: %w", twin.CloneInterfaceID, err)
+		}
+		// Source and target agent are the same here: this is a re-deploy of the
+		// clone in place, not a migration, so no key re-encryption is implied.
+		if err := NewMigrationService(g).DeployWireguardToAgent(ctx, db, cloneAgentID, cloneAgentID, twin.CloneInterfaceID); err != nil {
+			return fmt.Errorf("wireguard clone re-deploy: %w", err)
+		}
+		logger.Info("[TwinAutosync] twin=%d WireGuard clone interface %d re-deployed", twin.ID, twin.CloneInterfaceID)
+		return nil
+	}
+}
+
+// syncWireGuardInterfaceFields reconciles the WireGuard clone's interface row and
+// its interface-scoped child state. Until now WireGuard had NO interface-level
+// reconcile at all, so dns, mtu, fw_mark, the hooks, obfuscation and the
+// role/mode pair drifted permanently once the twin existed.
+//
+// The returned flag is the CONF-relevant change only: the plain columns and the
+// hooks are rendered into the clone's .conf, so they need a re-deploy. Pool
+// assignments are gateway-side routing metadata (no agent artefact), and
+// autostart applies itself through its own agent command — reporting either as
+// "changed" would re-deploy the clone for nothing.
+func (g *Gateway) syncWireGuardInterfaceFields(ctx context.Context, db *sql.DB, srcID, cloneID int) (bool, []string, error) {
+	repo := repository.NewWireGuardSQL(db)
+	fieldsChanged, err := repo.SyncInterfaceFieldsToClone(ctx, srcID, cloneID)
+	if err != nil {
+		return false, nil, fmt.Errorf("wireguard interface field sync %d->%d: %w", srcID, cloneID, err)
+	}
+	hooksChanged, hookGaps, err := g.syncWireGuardInterfaceHooks(ctx, db, srcID, cloneID)
+	if err != nil {
+		return fieldsChanged, hookGaps, err
+	}
+	confChanged := fieldsChanged || hooksChanged
+
+	if _, err := repo.SyncInterfacePoolAssignmentsToClone(ctx, srcID, cloneID); err != nil {
+		return confChanged, hookGaps, fmt.Errorf("wireguard pool-assignment sync %d->%d: %w", srcID, cloneID, err)
+	}
+	if _, err := g.syncWireGuardInterfaceAutostart(ctx, db, srcID, cloneID); err != nil {
+		return confChanged, hookGaps, err
+	}
+	return confChanged, hookGaps, nil
+}
+
+// syncWireGuardInterfaceHooks SEEDS the clone's PreUp/PostUp/PreDown/PostDown
+// from the source and otherwise LEAVES THEM ALONE.
+//
+// The expected value is the same remap the interface-create path performs: the
+// source's hooks name the SOURCE interface device and the SOURCE subnets in their
+// iptables/ip rules, so a verbatim copy would point the clone's NAT and forward
+// rules at another host's device and network. The transform is therefore
+// source-name -> clone-name plus source-prefix -> clone-prefix. PreUp gets the
+// name remap only — the create path deliberately leaves its subnets alone, and two
+// divergent remap rules would make the twin oscillate.
+//
+// WHY IT IS NOT AN OVERWRITE (this was a live-data defect):
+// the clone's stored hooks are NOT, in general, a mechanical REPLACE() of the
+// source's. Live production twins carry HAND-CURATED clone hooks that no
+// name+subnet substitution can reproduce — a clone that forwards over a second
+// uplink (eth1), that adds conntrack RELATED,ESTABLISHED accepts, that MASQUERADEs
+// a /32 where the source MASQUERADEs a /24, or that adds ip6tables FORWARD rules
+// the source does not have. Writing the derived value onto such a clone destroys
+// hand-written production firewall and routing rules and re-deploys the interface.
+//
+// The rule, per hook column, is therefore:
+//
+//	clone == expected  -> converged, write it back unchanged (no-op)
+//	clone is empty     -> a fresh clone needs its hooks: SEED the derived value
+//	clone differs      -> the operator has customised it. KEEP the operator's
+//	                      version, report it as a gap, and never touch it again.
+//
+// A customised hook is consequently a permanent, reported gap — never a silent
+// clobber. This mirrors the standing rule that a routing-state reconciler must
+// never auto-delete or auto-overwrite hand-made state. It also means a hook edit
+// on the SOURCE does not propagate to an already-customised clone: the reconciler
+// cannot tell "the source moved" from "the clone was hand-tuned", and a missing
+// sync is a gap while a destructive sync is an outage.
+//
+// Because a diverged hook is written back as its own current value, the guarded
+// UPDATE reports changed=false for it and the clone is not re-deployed.
+func (g *Gateway) syncWireGuardInterfaceHooks(ctx context.Context, db *sql.DB, srcID, cloneID int) (bool, []string, error) {
+	repo := repository.NewWireGuardSQL(db)
+	var srcName, srcAddr, srcPreUp, srcPostUp, srcPreDown, srcPostDown string
+	if err := repo.GetInterfaceHookSourceRow(ctx, srcID).Scan(
+		&srcName, &srcAddr, &srcPreUp, &srcPostUp, &srcPreDown, &srcPostDown); err != nil {
+		return false, nil, fmt.Errorf("read wireguard source hooks %d: %w", srcID, err)
+	}
+	var cloneName, cloneAddr, curPreUp, curPostUp, curPreDown, curPostDown string
+	if err := repo.GetInterfaceHookSourceRow(ctx, cloneID).Scan(
+		&cloneName, &cloneAddr, &curPreUp, &curPostUp, &curPreDown, &curPostDown); err != nil {
+		return false, nil, fmt.Errorf("read wireguard clone hooks %d: %w", cloneID, err)
+	}
+
+	preUp := strings.ReplaceAll(srcPreUp, srcName, cloneName)
+	postUp := strings.ReplaceAll(srcPostUp, srcName, cloneName)
+	preDown := strings.ReplaceAll(srcPreDown, srcName, cloneName)
+	postDown := strings.ReplaceAll(srcPostDown, srcName, cloneName)
+
+	oldV4, newV4 := interfaceV4Prefix(srcAddr), interfaceV4Prefix(cloneAddr)
+	if oldV4 != "" && newV4 != "" && oldV4 != newV4 {
+		// The /24 CIDR form is replaced first: a bare prefix replace would turn
+		// "10.100.110.0/24" into "10.101.110.0/24" anyway, but only the explicit
+		// pair keeps this identical to the create path's REPLACE(REPLACE(...)).
+		for _, h := range []*string{&postUp, &postDown, &preDown} {
+			*h = strings.ReplaceAll(*h, oldV4+"0/24", newV4+"0/24")
+			*h = strings.ReplaceAll(*h, oldV4, newV4)
+		}
+	}
+	oldV6, newV6 := interfaceV6Prefix(srcAddr), interfaceV6Prefix(cloneAddr)
+	if oldV6 != "" && newV6 != "" && oldV6 != newV6 {
+		for _, h := range []*string{&postUp, &postDown, &preDown} {
+			*h = strings.ReplaceAll(*h, oldV6, newV6)
+		}
+	}
+
+	hooks := []struct {
+		column   string
+		expected string
+		current  string
+	}{
+		{"pre_up", preUp, curPreUp},
+		{"post_up", postUp, curPostUp},
+		{"pre_down", preDown, curPreDown},
+		{"post_down", postDown, curPostDown},
+	}
+	write := make([]string, len(hooks))
+	var seeded, diverged []string
+	for i, h := range hooks {
+		switch {
+		case h.current == h.expected:
+			write[i] = h.current // converged — the guarded UPDATE sees no diff
+		case strings.TrimSpace(h.current) == "":
+			write[i] = h.expected // fresh clone: seed the source-derived hook
+			seeded = append(seeded, h.column)
+		default:
+			write[i] = h.current // operator-curated: KEEP, never clobber
+			diverged = append(diverged, h.column)
+		}
+	}
+
+	var gaps []string
+	if len(diverged) > 0 {
+		gaps = append(gaps, fmt.Sprintf("clone interface %d hooks diverge from the source-derived value (%s) — operator's version left in place",
+			cloneID, strings.Join(diverged, ", ")))
+		logger.Info("[TwinAutosync] WireGuard clone interface %d: hook(s) %s diverge from the value derived from source %d; leaving the operator's version in place",
+			cloneID, strings.Join(diverged, ", "), srcID)
+	}
+
+	changed, err := repo.SetInterfaceHooksIfChanged(ctx, cloneID, write[0], write[1], write[2], write[3])
+	if err != nil {
+		return false, gaps, fmt.Errorf("wireguard hook sync %d->%d: %w", srcID, cloneID, err)
+	}
+	if changed {
+		logger.Info("[TwinAutosync] WireGuard clone interface %d hooks seeded from source %d (%s)",
+			cloneID, srcID, strings.Join(seeded, ", "))
+	}
+	return changed, gaps, nil
+}
+
+// interfaceV4Prefix / interfaceV6Prefix pick one family out of a WireGuard
+// interface's comma-separated Address list, which is how the create path reads
+// it too (first component = IPv4, first colon-bearing component = IPv6).
+func interfaceV4Prefix(address string) string {
+	parts := strings.Split(address, ",")
+	if len(parts) == 0 {
+		return ""
+	}
+	return services.ExtractSubnetPrefix(strings.TrimSpace(parts[0]))
+}
+
+func interfaceV6Prefix(address string) string {
+	for _, p := range strings.Split(address, ",") {
+		if p = strings.TrimSpace(p); strings.Contains(p, ":") {
+			return services.ExtractIPv6Prefix(p)
+		}
+	}
+	return ""
+}
+
+// syncWireGuardInterfaceAutostart propagates the source's autostart INTENT to the
+// clone via the agent, never by copying the column.
+//
+// autostart and systemd_enabled are re-asserted from the agent's systemd truth on
+// every interface snapshot (reconcileSnapshotAutostart), so a column-only sync is
+// reverted within one heartbeat and the reconciler would report changed=true —
+// and re-deploy — forever. The command carries the CLONE's interface_name and the
+// CLONE's obfuscation_enabled so the agent enables the right unit template
+// (wg-quick@ vs awg-quick@); only after the agent confirms is the DB written.
+//
+// overlay_providers interfaces are skipped: their autostart is per-peer
+// (overlay_autostart, carried by the peer sync), and set_interface_autostart has
+// no systemd unit to act on there.
+func (g *Gateway) syncWireGuardInterfaceAutostart(ctx context.Context, db *sql.DB, srcID, cloneID int) (bool, error) {
+	repo := repository.NewWireGuardSQL(db)
+	var srcAgentID, srcName, srcRole string
+	var srcAutostart, srcSystemd, srcObfuscation bool
+	if err := repo.GetInterfaceAutostartSyncRow(ctx, srcID).Scan(
+		&srcAgentID, &srcName, &srcRole, &srcAutostart, &srcSystemd, &srcObfuscation); err != nil {
+		return false, fmt.Errorf("read wireguard source autostart %d: %w", srcID, err)
+	}
+	var cloneAgentID, cloneName, cloneRole string
+	var cloneAutostart, cloneSystemd, cloneObfuscation bool
+	if err := repo.GetInterfaceAutostartSyncRow(ctx, cloneID).Scan(
+		&cloneAgentID, &cloneName, &cloneRole, &cloneAutostart, &cloneSystemd, &cloneObfuscation); err != nil {
+		return false, fmt.Errorf("read wireguard clone autostart %d: %w", cloneID, err)
+	}
+	if cloneRole == "overlay_providers" {
+		return false, nil
+	}
+	// systemd_enabled is compared too: an autostart column that matches the source
+	// while the agent's unit is NOT enabled is exactly the drift this closes.
+	if srcAutostart == cloneAutostart && cloneAutostart == cloneSystemd {
+		return false, nil
+	}
+
+	if _, err := g.SendCommandAndWait(cloneAgentID, "set_interface_autostart", map[string]interface{}{
+		"interface_name":      cloneName,
+		"autostart":           srcAutostart,
+		"obfuscation_enabled": cloneObfuscation,
+	}, 30*time.Second); err != nil {
+		return false, fmt.Errorf("set autostart=%v on clone interface %d (agent %s): %w",
+			srcAutostart, cloneID, cloneAgentID, err)
+	}
+	if err := repo.SetInterfaceAutostartState(ctx, cloneID, srcAutostart, srcAutostart); err != nil {
+		return false, fmt.Errorf("record autostart state of clone interface %d: %w", cloneID, err)
+	}
+	logger.Info("[TwinAutosync] WireGuard clone interface %d autostart set to %v (agent %s)",
+		cloneID, srcAutostart, cloneAgentID)
+	return true, nil
+}
+
+// The matched WG/AWG peer's peer_routing_rules row is reconciled by
+// executePeerSync (peer_sync_service.go), which calls
+// WireGuardSQL.SyncPeerRoutingRuleToClone as part of its plan — the twin engine
+// must not call it a second time per tick. Only the user-authored policy columns
+// cross over there; the exit bindings (routing_provider_peer_id, openvpn_exit_id,
+// ipsec_overlay_exit_id) are neither re-mapped nor copied, because an exit id is
+// interface-scoped and the routing engine re-selects the clone's own exit.
 
 // syncIPSecConnectionFields copies the source connection's syncable
 // (non-secret) fields onto the matched clone connection, INCLUDING
@@ -507,22 +878,356 @@ func (g *Gateway) syncIPSecConnectionFields(ctx context.Context, db *sql.DB, src
 		logger.Warning("[TwinAutosync] IPSec bypass/excluded sync %d->%d failed: %v", srcConnID, cloneConnID, err)
 		return fieldsChanged, err
 	}
-	return fieldsChanged || bypassChanged, nil
+	// The exit-selection policy lives in peer_routing_rules, not on the
+	// connection row: autoCreateIPSecRoutingRule inherits the twin source's
+	// policy when it CREATES the clone's rule, but a later policy change on the
+	// source never reaches an already-created rule. Update-only — rule creation
+	// and the live exit binding stay owned by the routing engine.
+	ruleChanged, err := repo.SyncConnectionRoutingRuleToClone(ctx, srcConnID, cloneConnID)
+	if err != nil {
+		logger.Warning("[TwinAutosync] IPSec routing-rule sync %d->%d failed: %v", srcConnID, cloneConnID, err)
+		return fieldsChanged || bypassChanged, err
+	}
+	return fieldsChanged || bypassChanged || ruleChanged, nil
 }
 
 // syncIPSecInterfaceFields copies the source IPSec interface's syncable
-// crypto/timing config onto the clone interface row. Agent-, network-
-// and PKI-specific columns (agent_id, interface_name, listen addrs,
-// virtual_ip_pool, ca_id/local_cert_id, local_id) are deliberately NOT
-// synced — the clone keeps its own re-homed identity. Guarded by
-// IS DISTINCT FROM: returns true only when a field actually diverged.
-func (g *Gateway) syncIPSecInterfaceFields(ctx context.Context, db *sql.DB, srcID, cloneID int) bool {
-	changed, err := repository.NewIPSecSQL(db).SyncInterfaceFieldsToClone(ctx, srcID, cloneID)
+// crypto/timing config onto the clone interface row, and mirrors the
+// interface-scoped EAP user table. Agent-, network- and PKI-specific columns
+// (agent_id, interface_name, listen addrs, virtual_ip_pool, ca_id/local_cert_id,
+// local_id) are deliberately NOT synced — the clone keeps its own re-homed
+// identity. Guarded by IS DISTINCT FROM: returns true only when a field actually
+// diverged.
+//
+// The error is returned rather than logged-and-dropped: a failing interface sync
+// used to leave last_sync_status='ok' while the clone kept diverging.
+//
+// A credential the EAP sync REFUSED to write (its plaintext could not be
+// recovered, so re-sealing it for the clone is impossible) is not an error and
+// not a change: it is a gap, reported separately by ipsecEAPSyncGaps.
+func (g *Gateway) syncIPSecInterfaceFields(ctx context.Context, db *sql.DB, srcID, cloneID int, allowDelete bool) (bool, error) {
+	repo := repository.NewIPSecSQL(db)
+	fieldsChanged, err := repo.SyncInterfaceFieldsToClone(ctx, srcID, cloneID)
 	if err != nil {
-		logger.Warning("[TwinAutosync] IPSec interface field sync %d->%d failed: %v", srcID, cloneID, err)
-		return false
+		return false, fmt.Errorf("ipsec interface field sync %d->%d: %w", srcID, cloneID, err)
 	}
-	return changed
+	// EAP credentials are interface-scoped and only reach charon through the
+	// interface re-deploy this changed flag triggers. A credential deleted on the
+	// source has to stop authenticating against the twin, so the removal is real --
+	// but it runs only under allowDelete (the backstop, after the confirm passes),
+	// never on the event path, where one transient empty source read would wipe
+	// every credential the clone has.
+	eapChanged, err := g.syncIPSecEAPUsers(ctx, db, srcID, cloneID, allowDelete)
+	if err != nil {
+		return fieldsChanged, fmt.Errorf("ipsec eap-user sync %d->%d: %w", srcID, cloneID, err)
+	}
+	return fieldsChanged || eapChanged, nil
+}
+
+// ============================================================================
+// IPSec EAP credentials — the re-seal seam
+// ============================================================================
+//
+// SyncEAPUsersToCloneWithReseal takes a repository.SecretResealer so the caller
+// (the only layer that owns the crypto) decides what ciphertext the CLONE stores.
+// Both production callers used to pass nil, i.e. the SOURCE row's stored blob was
+// copied VERBATIM onto a clone that lives on a different agent. That seam was
+// therefore dead, and a copied blob that the clone cannot open does not error —
+// it silently authenticates nobody.
+//
+// WHAT THE CLONE MUST BE ABLE TO OPEN — and who "the clone" is here:
+// ipsec_eap_users.password_encrypted is NOT agent-bound key material. It is a
+// MASTER-key field-encryption column (EncryptedString): the create API writes it
+// with EncryptedString.Value() -> AgentKeyManager.EncryptKey (master key), the
+// encryption backfill lists it in masterKeyEncryptedColumns, and the ONLY reader
+// of the secret — getIPSecEAPUsers, which builds the eap_users block of the
+// ipsec_start_interface payload — reads it through EncryptedString.Scan, whose
+// tolerant decrypt tries the MASTER key and NOTHING else. The agent never
+// decrypts anything: buildIPSecStartPayload sends the PLAINTEXT password, and
+// cmd/agent writes it straight into swanctl's eap secret.
+//
+// Consequently the value written onto the clone must be openable BY THE GATEWAY
+// WITH THE MASTER KEY. An agent-key envelope (EncryptWithAgentKey) is opened by
+// no reader in this path at all: EncryptedString.Scan fails, passes the raw
+// base64 through verbatim, and strongSwan is handed a base64 blob as the EAP
+// secret — every EAP-MSCHAPv2 login fails with "credentials invalid".
+//
+// So the re-seal this seam needs is: recover the plaintext with the tolerant
+// accessor (master envelope, or an agent-key envelope left behind by an older
+// clone, or legacy plaintext), then seal it the way the column's OWN write path
+// seals it — with the master key. That is what makes the clone's row openable,
+// and it also normalises a source blob that is itself agent-key sealed.
+//
+// REFUSAL: if the plaintext cannot be recovered, the sync writes NOTHING. The
+// clone keeps its existing password, a Warning is logged and the condition is
+// returned as a gap for the twin view / Gap Analyzer. Writing an un-openable
+// secret is strictly worse than not syncing it.
+//
+// STORM SAFETY: the seam is only invoked for a username the clone lacks (add) or
+// whose source row is newer than the clone's (restamp) — both marker-driven, both
+// stamping the clone updated_at = now(), so a converged twin performs zero writes
+// even though a fresh seal of the same plaintext is never byte-equal to the old
+// one. No ciphertext is ever compared.
+func (g *Gateway) syncIPSecEAPUsers(ctx context.Context, db *sql.DB, srcID, cloneID int, allowDelete bool) (bool, error) {
+	repo := repository.NewIPSecSQL(db)
+	srcAgentID, err := ipsecInterfaceAgentID(ctx, db, srcID)
+	if err != nil {
+		return false, fmt.Errorf("read agent of ipsec interface %d: %w", srcID, err)
+	}
+	cloneAgentID, err := ipsecInterfaceAgentID(ctx, db, cloneID)
+	if err != nil {
+		return false, fmt.Errorf("read agent of ipsec interface %d: %w", cloneID, err)
+	}
+
+	// Repair pass first: a clone row that ALREADY holds an un-openable secret is
+	// invisible to the marker diff (its updated_at is newer than the source's, so
+	// nothing would ever rewrite it). See repairCloneEAPSecrets.
+	repaired, err := g.repairCloneEAPSecrets(ctx, db, cloneID, cloneAgentID, srcAgentID)
+	if err != nil {
+		return false, err
+	}
+
+	// Pre-compute the value the seam will write for every SOURCE secret. Doing it
+	// up front is what makes refusal possible: the seam itself cannot decline a
+	// write, so a secret we cannot re-seal must stop the EAP sync BEFORE the
+	// repository starts writing.
+	resealed, gaps, err := g.resealSourceEAPSecrets(ctx, db, srcID, srcAgentID)
+	if err != nil {
+		return repaired, err
+	}
+	if len(gaps) > 0 {
+		// Do not write the table at all this tick: the clone keeps its current
+		// credentials rather than receiving one it can never open. The condition
+		// is reported by ipsecEAPSyncGaps, which classifies the same rows.
+		for _, gap := range gaps {
+			logger.Warning("[TwinAutosync] IPSec twin %d->%d: EAP sync SKIPPED — %s (writing a secret the deploy path cannot open would authenticate nobody)",
+				srcID, cloneID, gap)
+		}
+		return repaired, nil
+	}
+
+	changed, err := repo.SyncEAPUsersToCloneWithReseal(ctx, srcID, cloneID,
+		func(stored string) string {
+			if v, ok := resealed[stored]; ok {
+				return v
+			}
+			return stored // source row appeared after the pre-compute: copy as-is
+		}, allowDelete)
+	if err != nil {
+		return repaired, err
+	}
+	if changed {
+		logger.Info("[TwinAutosync] IPSec clone interface %d: EAP credentials reconciled from source %d (secrets re-sealed for the clone)",
+			cloneID, srcID)
+	}
+	return repaired || changed, nil
+}
+
+// ipsecEAPSyncGaps reports the source EAP credentials the sync refused to write.
+// Read-only: it classifies exactly the rows resealSourceEAPSecrets classifies, so
+// what it reports is what the sync skipped. In steady state (every secret
+// re-sealable) it returns nil and the twin's status is unaffected.
+func (g *Gateway) ipsecEAPSyncGaps(ctx context.Context, db *sql.DB, srcID int) []string {
+	srcAgentID, err := ipsecInterfaceAgentID(ctx, db, srcID)
+	if err != nil {
+		return nil
+	}
+	_, gaps, err := g.resealSourceEAPSecrets(ctx, db, srcID, srcAgentID)
+	if err != nil {
+		return nil
+	}
+	return gaps
+}
+
+// resealSourceEAPSecrets maps every DISTINCT stored source secret to the value the
+// clone must hold for it. The map is keyed by the stored blob because that is
+// exactly what repository.SecretResealer receives.
+//
+// A secret whose plaintext cannot be recovered produces NO map entry and a gap
+// string instead — the caller then skips the whole EAP sync.
+func (g *Gateway) resealSourceEAPSecrets(ctx context.Context, db *sql.DB, srcID int, srcAgentID string) (map[string]string, []string, error) {
+	rows, err := repository.NewIPSecSQL(db).ListEAPUserSecretsRows(ctx, srcID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("list eap secrets of ipsec interface %d: %w", srcID, err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	out := map[string]string{}
+	var gaps []string
+	for rows.Next() {
+		var id int
+		var stored string
+		if err := rows.Scan(&id, &stored); err != nil {
+			return nil, nil, fmt.Errorf("scan eap secret of ipsec interface %d: %w", srcID, err)
+		}
+		if _, done := out[stored]; done {
+			continue
+		}
+		value, ok := g.resealEAPSecretForClone(srcAgentID, stored)
+		if !ok {
+			// Reported (and logged) by the caller: this pass is also run
+			// read-only by ipsecEAPSyncGaps, which must not log twice.
+			gaps = append(gaps, fmt.Sprintf("EAP credential (user id %d) of source interface %d could not be re-sealed for the clone — clone credentials left untouched",
+				id, srcID))
+			continue
+		}
+		out[stored] = value
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, fmt.Errorf("read eap secrets of ipsec interface %d: %w", srcID, err)
+	}
+	return out, gaps, nil
+}
+
+// resealEAPSecretForClone turns one stored source secret into the value the clone
+// must store: the same plaintext, sealed with the MASTER key — the one envelope
+// the deploy-time reader (EncryptedString.Scan) can open, on any agent.
+//
+// ok=false means the plaintext could not be recovered or could not be re-sealed.
+// The caller must then write nothing.
+func (g *Gateway) resealEAPSecretForClone(srcAgentID, stored string) (string, bool) {
+	if stored == "" || g.agentKeyManager == nil {
+		// No secret, or no crypto wired (early boot / tests): a verbatim copy is
+		// exactly what the reader sees on the source side too.
+		return stored, true
+	}
+	plain, recovered := g.recoverEAPSecret(srcAgentID, stored)
+	if !recovered {
+		// No key in the system opens it, so it is not an envelope: legacy
+		// plaintext. EncryptedString.Scan passes it through verbatim on BOTH
+		// sides, so copying it reproduces the source's behaviour exactly.
+		return stored, true
+	}
+	sealed, err := g.agentKeyManager.EncryptKey(plain)
+	if err != nil {
+		return "", false
+	}
+	return sealed, true
+}
+
+// recoverEAPSecret returns the plaintext behind a stored EAP secret. It mirrors
+// the tolerant accessor in key_material.go, with the master key tried FIRST
+// because that is the envelope this column is written with; an agent-key envelope
+// (produced by the cross-agent create path) is opened next, so an older clone's
+// secret can still be recovered and normalised.
+func (g *Gateway) recoverEAPSecret(agentID, stored string) (string, bool) {
+	km := g.agentKeyManager
+	if km == nil || stored == "" {
+		return "", false
+	}
+	if plain, err := km.decryptKey(stored); err == nil {
+		return plain, true
+	}
+	if agentID != "" && km.getDB != nil && km.getDB() != nil {
+		if plain, err := km.DecryptWithAnyAgentKey(agentID, stored); err == nil {
+			return plain, true
+		}
+	}
+	return "", false
+}
+
+// repairCloneEAPSecrets re-seals a clone credential that is provably UN-OPENABLE
+// by the deploy-time reader.
+//
+// This is live damage, not a hypothetical: the cross-agent create path
+// (reEncryptIPSecConnectionSecretsForAgent) hands ipsec_eap_users.password_encrypted
+// through reEncryptKeyMaterial, which converts the column's master-key envelope
+// into an AGENT-KEY envelope for the clone's agent. Nothing in the EAP read path
+// opens an agent-key envelope — EncryptedString.Scan is master-only — so charon
+// on those clones receives a base64 blob as the EAP secret.
+//
+// The marker diff can never fix this: the clone's row is NEWER than the source's,
+// so it is neither added nor restamped. Hence this content-level pass.
+//
+// It only fires on an unambiguous defect — the master key fails AND an agent key
+// succeeds, i.e. the value IS an envelope and it is the wrong kind. The plaintext
+// is then taken from the CLONE's own blob (never from the source), so the stored
+// password is preserved exactly; only the envelope changes. Anything else — a
+// master envelope, or legacy plaintext that no key opens — is left untouched.
+//
+// STORM SAFETY: after the repair the value opens with the master key, so the
+// condition is false forever after. Steady state is two SELECTs and zero writes.
+// updated_at is deliberately not touched, so the marker semantics of the
+// source->clone diff are unaffected.
+func (g *Gateway) repairCloneEAPSecrets(ctx context.Context, db *sql.DB, cloneID int, cloneAgentID, srcAgentID string) (bool, error) {
+	km := g.agentKeyManager
+	if km == nil || km.getDB == nil || km.getDB() == nil {
+		return false, nil // no crypto wired: nothing can be classified, so nothing is touched
+	}
+	repo := repository.NewIPSecSQL(db)
+	rows, err := repo.ListEAPUserSecretsRows(ctx, cloneID)
+	if err != nil {
+		return false, fmt.Errorf("list eap secrets of ipsec clone interface %d: %w", cloneID, err)
+	}
+	type brokenSecret struct {
+		id    int
+		plain string
+	}
+	var broken []brokenSecret
+	for rows.Next() {
+		var id int
+		var stored string
+		if err := rows.Scan(&id, &stored); err != nil {
+			_ = rows.Close()
+			return false, fmt.Errorf("scan eap secret of ipsec clone interface %d: %w", cloneID, err)
+		}
+		if stored == "" {
+			continue
+		}
+		if _, err := km.decryptKey(stored); err == nil {
+			continue // master-openable: the reader can use it
+		}
+		// Not a master envelope. Only an AGENT-key envelope is a proven defect;
+		// try the clone's own agent first, then the source's (a verbatim copy of a
+		// source-sealed blob). Anything neither opens is legacy plaintext, which
+		// the reader passes through — leave it alone.
+		plain, ok := "", false
+		for _, agentID := range []string{cloneAgentID, srcAgentID} {
+			if agentID == "" {
+				continue
+			}
+			if p, derr := km.DecryptWithAnyAgentKey(agentID, stored); derr == nil {
+				plain, ok = p, true
+				break
+			}
+		}
+		if !ok {
+			continue
+		}
+		broken = append(broken, brokenSecret{id: id, plain: plain})
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return false, fmt.Errorf("read eap secrets of ipsec clone interface %d: %w", cloneID, err)
+	}
+	_ = rows.Close()
+
+	changed := false
+	for _, b := range broken {
+		sealed, err := km.EncryptKey(b.plain)
+		if err != nil {
+			logger.Warning("[TwinAutosync] IPSec clone interface %d: EAP secret of user %d is agent-key sealed and could not be re-sealed for the reader: %v",
+				cloneID, b.id, err)
+			continue
+		}
+		if err := repo.SetEAPUserEncryptedPassword(ctx, b.id, sealed); err != nil {
+			return changed, fmt.Errorf("re-seal eap secret %d of ipsec clone interface %d: %w", b.id, cloneID, err)
+		}
+		changed = true
+		logger.Info("[TwinAutosync] IPSec clone interface %d: EAP secret of user %d was agent-key sealed (unreadable by the deploy path, so EAP could never succeed) — re-sealed with the same password so the clone can authenticate again",
+			cloneID, b.id)
+	}
+	return changed, nil
+}
+
+// ipsecInterfaceAgentID reads the agent an IPSec interface is deployed on. The
+// EAP re-seal needs both sides' agent ids to open an envelope left behind by an
+// older cross-agent clone.
+func ipsecInterfaceAgentID(ctx context.Context, db *sql.DB, interfaceID int) (string, error) {
+	var agentID string
+	err := db.QueryRowContext(ctx,
+		`SELECT agent_id FROM ipsec_interfaces WHERE id = $1`, interfaceID).Scan(&agentID)
+	return agentID, err
 }
 
 // syncOpenVPNClientFields copies the source OpenVPN client's syncable
@@ -534,11 +1239,14 @@ func (g *Gateway) syncIPSecInterfaceFields(ctx context.Context, db *sql.DB, srcI
 // Synced (admin-changeable, source-of-truth fields):
 //
 //	client_name                           — display name (propagates renames)
-//	push_routes, iroute, ccd_config       — split-tunnel + per-client overrides
+//	push_routes, iroute                   — split-tunnel overrides
 //	push_reset, ifconfig_push_netmask     — option flags
 //	persistent_tunnel                     — keepalive option
-//	user_id, client_country_code, client_type, static_ip, expires_at
+//	user_id, client_country_code, client_type, expires_at
 //	certificate_revoked, certificate_revoked_at, certificate_revoked_reason
+//	static_ip, ccd_config                 — address-bearing: RE-HOMED onto the
+//	                                        clone's subnet, never copied verbatim
+//	peer_bypass_networks, peer_routing_rules — child tables (see below)
 //
 // NOT synced (clone keeps its own re-homed identity / per-side state):
 //
@@ -554,7 +1262,7 @@ func (g *Gateway) syncIPSecInterfaceFields(ctx context.Context, db *sql.DB, srcI
 //	certificate_cn/serial/fingerprint/issued_at/expires_at — propagate via the
 //	                                                 separate PKI-re-issue path
 //	config_file, runtime stats, openvpn_*_id, *_address, byte counters — per side
-//	interface_id, client_name, id                   — match-key / clone-side identity
+//	interface_id, id                                — clone-side identity
 //	created_at, updated_at, template_id             — timestamps / interface-scoped
 //
 // Guarded by IS DISTINCT FROM: returns true only when a field actually
@@ -562,12 +1270,313 @@ func (g *Gateway) syncIPSecInterfaceFields(ctx context.Context, db *sql.DB, srcI
 // strings all handled by IS DISTINCT FROM). The error is returned, not
 // swallowed, so a failing sync surfaces as last_sync_status != 'ok'.
 func (g *Gateway) syncOpenVPNClientFields(ctx context.Context, db *sql.DB, srcClientID, cloneClientID int) (bool, error) {
-	changed, err := repository.NewOpenVPNSQL(db).SyncClientFieldsToClone(ctx, srcClientID, cloneClientID)
+	repo := repository.NewOpenVPNSQL(db)
+	fieldsChanged, err := repo.SyncClientFieldsToClone(ctx, srcClientID, cloneClientID)
 	if err != nil {
 		logger.Warning("[TwinAutosync] OpenVPN client field sync %d->%d failed: %v", srcClientID, cloneClientID, err)
 		return false, err
 	}
+	cloneInterfaceID, _, err := repo.GetClientInterfaceIDAndName(ctx, cloneClientID)
+	if err != nil {
+		return fieldsChanged, fmt.Errorf("read clone interface of openvpn client %d: %w", cloneClientID, err)
+	}
+	rehomedChanged, err := g.syncOpenVPNClientRehomedFields(ctx, db, srcClientID, cloneClientID, cloneInterfaceID)
+	if err != nil {
+		return fieldsChanged, err
+	}
+	// peer_bypass_networks is what turns into the client's CCD route set. It was
+	// copied at clone time and never reconciled, so a bypass/excluded edit on a
+	// twinned client stayed on the source and stale clone rows were never removed.
+	bypassChanged, err := repo.SyncBypassNetworksToClone(ctx, srcClientID, cloneClientID)
+	if err != nil {
+		logger.Warning("[TwinAutosync] OpenVPN bypass/excluded sync %d->%d failed: %v", srcClientID, cloneClientID, err)
+		return fieldsChanged || rehomedChanged, err
+	}
+	// Upsert-only: the clone's exit BINDING (openvpn_exit_id, ipsec_overlay_exit_id,
+	// routing_provider_peer_id) is a per-agent selection result and is neither
+	// copied nor re-mapped — an exit id from the source names a row that does not
+	// exist on the clone's agent.
+	ruleChanged, err := repo.SyncRoutingRuleToClone(ctx, srcClientID, cloneClientID, cloneInterfaceID)
+	if err != nil {
+		logger.Warning("[TwinAutosync] OpenVPN routing-rule sync %d->%d failed: %v", srcClientID, cloneClientID, err)
+		return fieldsChanged || rehomedChanged || bypassChanged, err
+	}
+	return fieldsChanged || rehomedChanged || bypassChanged || ruleChanged, nil
+}
+
+// syncOpenVPNClientRehomedFields reconciles the two address-bearing per-client
+// text fields (static_ip, ccd_config) that must NOT be copied verbatim: both
+// carry addresses out of the SOURCE interface's pool, while the clone serves its
+// own subnet. It applies the same rebase rehomeOpenVPNClientToTarget performs at
+// clone time, so the value written is what the clone already holds when nothing
+// diverged — the guarded UPDATE then reports changed=false and no CCD is rewritten.
+//
+// Best-effort, exactly like the clone path: when an interface has no network of a
+// family, or the address does not sit inside the source pool, the source value is
+// carried unchanged rather than dropped — stripping a client's static IP is worse
+// than leaving it where it was.
+func (g *Gateway) syncOpenVPNClientRehomedFields(ctx context.Context, db *sql.DB,
+	srcClientID, cloneClientID, cloneInterfaceID int) (bool, error) {
+	var srcInterfaceID int
+	var staticIP, ccdConfig sql.NullString
+	if err := db.QueryRowContext(ctx,
+		`SELECT interface_id, static_ip, ccd_config FROM openvpn_clients WHERE id = $1`,
+		srcClientID).Scan(&srcInterfaceID, &staticIP, &ccdConfig); err != nil {
+		return false, fmt.Errorf("read source openvpn client %d re-homed fields: %w", srcClientID, err)
+	}
+
+	if srcInterfaceID != cloneInterfaceID {
+		srcV4, srcV6, err := loadOpenVPNInterfaceNetworks(ctx, db, srcInterfaceID)
+		if err != nil {
+			return false, fmt.Errorf("read source openvpn interface %d networks: %w", srcInterfaceID, err)
+		}
+		dstV4, dstV6, err := loadOpenVPNInterfaceNetworks(ctx, db, cloneInterfaceID)
+		if err != nil {
+			return false, fmt.Errorf("read clone openvpn interface %d networks: %w", cloneInterfaceID, err)
+		}
+		for _, fam := range []struct{ src, dst, label string }{
+			{srcV4, dstV4, "IPv4"},
+			{srcV6, dstV6, "IPv6"},
+		} {
+			if fam.src == "" || fam.dst == "" || fam.src == fam.dst {
+				continue
+			}
+			if ccdConfig.Valid {
+				ccdConfig.String = rebaseAddrsInText(ccdConfig.String, fam.src, fam.dst)
+			}
+			if !staticIP.Valid || staticIP.String == "" {
+				continue
+			}
+			moved := rebaseAddr(staticIP.String, fam.src, fam.dst)
+			if moved == "" {
+				logger.Warning("[TwinAutosync] OpenVPN client %d: %s static_ip %s is outside the source network %s — carried verbatim",
+					srcClientID, fam.label, staticIP.String, fam.src)
+				continue
+			}
+			staticIP.String = moved
+		}
+	}
+
+	changed, err := repository.NewOpenVPNSQL(db).SetClientRehomedFields(ctx, cloneClientID, staticIP, ccdConfig)
+	if err != nil {
+		return false, fmt.Errorf("openvpn re-homed field sync %d->%d: %w", srcClientID, cloneClientID, err)
+	}
 	return changed, nil
+}
+
+// syncOpenVPNInterfaceFields reconciles the clone's openvpn_interfaces row, its
+// agent-DNS-normalized push sets and its exit-pool assignments.
+//
+// The returned flag is the AGENT-relevant change only: the interface columns and
+// the push sets are rendered into the clone's server conf and its clients' CCDs,
+// so they require a re-apply. Pool assignments are gateway-side routing metadata
+// with no agent artefact — reporting them as changed would re-deploy (and thus
+// restart) the clone's OpenVPN server for nothing.
+func (g *Gateway) syncOpenVPNInterfaceFields(ctx context.Context, db *sql.DB, srcID, cloneID int) (bool, error) {
+	repo := repository.NewOpenVPNSQL(db)
+	fieldsChanged, err := repo.SyncInterfaceFieldsToClone(ctx, srcID, cloneID)
+	if err != nil {
+		return false, fmt.Errorf("openvpn interface field sync %d->%d: %w", srcID, cloneID, err)
+	}
+	pushChanged, err := g.syncOpenVPNInterfacePushSets(ctx, db, srcID, cloneID)
+	if err != nil {
+		return fieldsChanged, err
+	}
+	agentChanged := fieldsChanged || pushChanged
+
+	if _, err := repo.SyncPoolAssignmentsToClone(ctx, srcID, cloneID); err != nil {
+		return agentChanged, fmt.Errorf("openvpn pool-assignment sync %d->%d: %w", srcID, cloneID, err)
+	}
+	return agentChanged, nil
+}
+
+// syncOpenVPNInterfacePushSets reconciles push_dns / push_routes ADDITIVELY: it
+// may add a resolver (and its generated host route) to the clone, it may move the
+// clone agent's own resolver to the front, but it NEVER removes an entry the clone
+// already pushes.
+//
+// Neither set can be compared verbatim: the gateway prepends the OWNING agent's
+// resolver (resolveOpenVPNPushDNS), the agent's generator emits a matching /32
+// (v4) or /128 (v6) host route for it, and the agent's config-sync writes both
+// back into these columns. Source and clone therefore differ by construction, and
+// a verbatim sync would flip the clone back on every tick while the agent flipped
+// it forward again — a permanent redeploy loop.
+//
+// WHY IT IS ADDITIVE (this was a live-data defect):
+// the previous normalisation rebuilt the clone's list as "clone agent's resolver +
+// the source's list with BOTH agents' resolvers stripped". On a live twin whose
+// clone legitimately pushes its own agent's resolver AND the shared one (the clone
+// path copies the source's list, then the clone agent's resolver is prepended),
+// that computation DELETES the shared resolver — it removes a working resolver
+// from a production OpenVPN interface and restarts the server to do it.
+//
+// The gateway cannot distinguish "the operator authored this resolver" from "this
+// is the source agent's resolver, carried over at clone time": both are just an
+// address in the source's push_dns. So it must not remove either. What it can do
+// safely is ensure the clone's OWN resolver is present and first, keep everything
+// the clone already pushes, and append source entries the clone does not have yet.
+//
+// Steady state is a genuine no-op: the merged value of a converged clone is
+// byte-identical to what the clone already stores (proven against all live
+// OpenVPN twins), so SetInterfacePushSets reports changed=false, no re-deploy is
+// issued and the server is not restarted. The result is also the fixed point of
+// resolveOpenVPNPushDNS ("agent resolver first, then the explicit entries"), so
+// the agent's config-sync write-back reproduces it instead of fighting it.
+//
+// The cost is a gap, not an outage: a resolver REMOVED on the source stays on the
+// clone. That is the deliberate trade — a missing sync is a gap, a destructive
+// sync is an outage.
+func (g *Gateway) syncOpenVPNInterfacePushSets(ctx context.Context, db *sql.DB, srcID, cloneID int) (bool, error) {
+	repo := repository.NewOpenVPNSQL(db)
+	srcDNS, srcRoutes, srcAgentID, err := repo.GetInterfacePushSets(ctx, srcID)
+	if err != nil {
+		return false, fmt.Errorf("read source openvpn push sets %d: %w", srcID, err)
+	}
+	cloneDNS, cloneRoutes, cloneAgentID, err := repo.GetInterfacePushSets(ctx, cloneID)
+	if err != nil {
+		return false, fmt.Errorf("read clone openvpn push sets %d: %w", cloneID, err)
+	}
+	srcAgentDNS, err := agentPrimaryDNS(ctx, db, srcAgentID)
+	if err != nil {
+		return false, fmt.Errorf("read dns of agent %s: %w", srcAgentID, err)
+	}
+	cloneAgentDNS, err := agentPrimaryDNS(ctx, db, cloneAgentID)
+	if err != nil {
+		return false, fmt.Errorf("read dns of agent %s: %w", cloneAgentID, err)
+	}
+
+	expectedDNS := mergedPushDNS(srcDNS, cloneDNS, srcAgentDNS, cloneAgentDNS)
+	expectedRoutes := mergedPushRoutes(srcRoutes, cloneRoutes, srcAgentDNS, cloneAgentDNS)
+	if pushSetsEqual(expectedDNS, cloneDNS) && pushSetsEqual(expectedRoutes, cloneRoutes) {
+		return false, nil
+	}
+	changed, err := repo.SetInterfacePushSets(ctx, cloneID, expectedDNS, expectedRoutes)
+	if err != nil {
+		return false, fmt.Errorf("openvpn push-set sync %d->%d: %w", srcID, cloneID, err)
+	}
+	return changed, nil
+}
+
+// agentPrimaryDNS returns an agent's own resolver (agent_configurations.
+// dns_ipv4_primary), empty when the agent runs no CoreDNS.
+func agentPrimaryDNS(ctx context.Context, db *sql.DB, agentID string) (string, error) {
+	dns, err := repository.NewAgentSQL(db).GetDNSIPv4Primary(ctx, agentID)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if !dns.Valid {
+		return "", nil
+	}
+	return strings.TrimSpace(dns.String), nil
+}
+
+// mergedPushDNS builds the clone's push_dns as an ADDITIVE merge. It is the only
+// place that decides what a twinned OpenVPN interface pushes as resolvers, so its
+// three invariants are the safety contract of the whole push-set sync:
+//
+//  1. NON-DESTRUCTIVE — every entry the clone already pushes survives. The clone
+//     agent's resolver, the shared resolver it inherited at clone time and any
+//     operator addition all stay. Nothing this function returns is ever shorter in
+//     content than what went in.
+//  2. THE CLONE AGENT'S OWN RESOLVER COMES FIRST — that is the order
+//     resolveOpenVPNPushDNS and the agent's config-sync write-back produce, so the
+//     merged value is their fixed point and the two cannot fight each other.
+//  3. SOURCE ENTRIES ARE APPENDED, NOT SUBSTITUTED — a resolver the operator adds
+//     on the source reaches the clone. The source AGENT's own resolver is skipped
+//     as an artefact of the source's own prepend, but only when the clone has a
+//     resolver of its own to use instead: a clone whose agent runs no CoreDNS
+//     keeps/receives the source's, because substituting an empty resolver would
+//     leave that clone's clients with no DNS at all.
+//
+// Consequence: a converged clone merges to exactly what it already stores, so the
+// guarded UPDATE writes nothing and the OpenVPN server is not restarted.
+func mergedPushDNS(srcDNS, cloneDNS []string, srcAgentDNS, cloneAgentDNS string) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	add := func(v string) {
+		if v == "" || seen[v] {
+			return
+		}
+		seen[v] = true
+		out = append(out, v)
+	}
+	add(cloneAgentDNS)           // invariant 2 (no-op when the clone agent has none)
+	for _, d := range cloneDNS { // invariant 1: never drop what the clone pushes
+		add(d)
+	}
+	for _, d := range srcDNS { // invariant 3
+		if cloneAgentDNS != "" && d == srcAgentDNS {
+			continue // source-side prepend artefact; the clone has its own
+		}
+		add(d)
+	}
+	return out
+}
+
+// mergedPushRoutes does the same for the /32 (v4) and /128 (v6) host routes the
+// agent's template emits per pushed resolver. Same three invariants: the clone's
+// existing routes are never dropped, the clone agent's own generated route comes
+// first, and the source's routes are appended — minus the route generated for the
+// SOURCE agent's resolver, and only when the clone has a resolver of its own (so
+// the route set stays in step with mergedPushDNS above).
+func mergedPushRoutes(srcRoutes, cloneRoutes []string, srcAgentDNS, cloneAgentDNS string) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	add := func(v string) {
+		if v == "" || seen[v] {
+			return
+		}
+		seen[v] = true
+		out = append(out, v)
+	}
+	for _, r := range dnsHostRouteForms(cloneAgentDNS) {
+		add(r)
+	}
+	for _, r := range cloneRoutes {
+		add(r)
+	}
+	srcGenerated := map[string]bool{}
+	if cloneAgentDNS != "" {
+		for _, r := range dnsHostRouteForms(srcAgentDNS) {
+			srcGenerated[r] = true
+		}
+	}
+	for _, r := range srcRoutes {
+		if srcGenerated[r] {
+			continue
+		}
+		add(r)
+	}
+	return out
+}
+
+// dnsHostRouteForms renders the push_routes entries the agent's config generator
+// emits for one resolver (openvpn_config_generator.go).
+func dnsHostRouteForms(dns string) []string {
+	if dns == "" {
+		return nil
+	}
+	if strings.Contains(dns, ":") {
+		return []string{dns + "/128 vpn_gateway"}
+	}
+	return []string{dns + " 255.255.255.255 vpn_gateway"}
+}
+
+// pushSetsEqual compares two push sets order-sensitively: the order IS the
+// resolver priority the client applies, so a reordering is a real change.
+func pushSetsEqual(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // propagateOpenVPNClientCertToTwins copies a freshly-issued client cert

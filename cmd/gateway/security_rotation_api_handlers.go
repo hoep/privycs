@@ -3,11 +3,80 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
 )
+
+// Audit event types and resource types for credential rotation operations.
+const (
+	auditEventDatabasePasswordRotation = "database_password_rotation"
+	auditEventJWTSecretRotation        = "jwt_secret_rotation"
+
+	auditResourceDatabaseCredential = "database_credential"
+	auditResourceJWTSecret          = "jwt_secret"
+
+	// securityAuditTimeout bounds the audit write so a slow database cannot
+	// stall the HTTP response after the credential has already been rotated.
+	securityAuditTimeout = 5 * time.Second
+)
+
+// newRotationAuditEvent builds a security-category audit event for a credential
+// rotation, capturing the real client IP and user agent from the request rather
+// than the literal "unknown" the previous stub hardcoded.
+//
+// extractClientIP is used deliberately over getClientIP: audit_events.user_ip is
+// varchar(45), and getClientIP returns the raw X-Forwarded-For chain (and a
+// RemoteAddr complete with port), which overflows that column and makes the
+// INSERT fail outright. extractClientIP yields a bare, port-stripped address.
+func (api *SecurityRotationAPI) newRotationAuditEvent(
+	r *http.Request,
+	claims *JWTClaims,
+	eventType string,
+	severity EventSeverity,
+	success bool,
+) *AuditEvent {
+	// audit_events.username is NOT NULL and AuditEvent.Validate() requires it,
+	// but JWTClaims carries no username field -- fall back to the user ID.
+	username := claims.Email
+	if username == "" {
+		username = claims.UserID
+	}
+
+	return NewAuditEvent(
+		eventType,
+		EventCategorySecurityEvent,
+		severity,
+		claims.UserID,
+		username,
+		success,
+	).WithUserContext(extractClientIP(r), r.UserAgent())
+}
+
+// recordSecurityAudit persists a security audit event.
+//
+// An audit failure never fails the request: by the time most of these fire the
+// credential has already been rotated, and reporting an error would tell the
+// operator to retry a rotation that in fact succeeded. The failure is logged
+// loudly instead. A detached context is used so that a client disconnecting
+// mid-rotation cannot cancel the audit write.
+func (api *SecurityRotationAPI) recordSecurityAudit(event *AuditEvent) {
+	if api.auditLogger == nil {
+		logger.Error("SECURITY: no audit logger configured, event %s not persisted",
+			event.EventType)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), securityAuditTimeout)
+	defer cancel()
+
+	if err := api.auditLogger.LogSecurityEvent(ctx, event); err != nil {
+		logger.Error("SECURITY: failed to persist audit event %s: %v",
+			event.EventType, err)
+	}
+}
 
 // RotateDatabasePassword handles database password rotation with zero downtime
 // respondJSON encodes and sends JSON response, logging any encoding errors
@@ -42,6 +111,16 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 		return
 	}
 
+	// auditFailure records a failed rotation attempt. The new password itself is
+	// never written to the audit trail, only the database user it was meant for.
+	auditFailure := func(status string, severity EventSeverity, cause error) {
+		api.recordSecurityAudit(
+			api.newRotationAuditEvent(r, claims, auditEventDatabasePasswordRotation, severity, false).
+				WithResource(auditResourceDatabaseCredential, req.Username, req.Username).
+				WithMetadata("status", status).
+				WithError(cause))
+	}
+
 	// Password security validation
 	passwordValidator := NewPasswordValidator()
 	validationResult := passwordValidator.ValidatePassword(req.NewPassword)
@@ -49,6 +128,8 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 	if !validationResult.Valid {
 		logger.Info("SECURITY: Database password validation failed for user %s: %+v",
 			claims.UserID, validationResult.Errors)
+		auditFailure("validation_failed", EventSeverityWarning,
+			fmt.Errorf("password validation failed: %v", validationResult.Errors))
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
 		api.respondJSON(w, map[string]interface{}{
@@ -62,19 +143,11 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 	logger.Info("Database password validation passed for user %s - Strength: %s, Score: %d",
 		claims.UserID, validationResult.Strength, validationResult.Score)
 
-	// Comprehensive audit logging
-	// TODO: Update to new audit event system in Task 6.3 follow-up
-	ctx := context.Background()
-	_ = ctx // Use ctx to avoid unused variable error
-	// err = api.auditLogger.LogDatabasePasswordRotation(ctx, r, claims.UserID, req.Username, "initiated", validationResult.Score)
-	// if err != nil {
-	// 	logger.Warning("Failed to log audit entry: %v", err)
-	// }
-
 	// Step 1: Test current database connection
 	err = api.testDatabaseConnection()
 	if err != nil {
 		logger.Error("Current database connection test failed: %v", err)
+		auditFailure("precheck_connection_failure", EventSeverityError, err)
 		respondWithError(w, http.StatusInternalServerError, "Current database connection is not healthy", nil)
 		return
 	}
@@ -83,6 +156,7 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 	err = api.alterDatabaseUserPassword(req.Username, req.NewPassword)
 	if err != nil {
 		logger.Error("Failed to alter database user password: %v", err)
+		auditFailure("alter_user_failure", EventSeverityError, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update database password", nil)
 		return
 	}
@@ -93,6 +167,8 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 		logger.Error("New database connection test failed: %v", err)
 		// Attempt to rollback password change
 		api.logPasswordRotationFailure(req.Username, err)
+		// Critical: the password was already altered but is not usable.
+		auditFailure("post_rotation_connection_failure", EventSeverityCritical, err)
 		respondWithError(w, http.StatusInternalServerError, "New database connection test failed", nil)
 		return
 	}
@@ -103,11 +179,7 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 		if err != nil {
 			logger.Error("Connection pool hot-swap failed: %v", err)
 			// This is critical - password was changed but pool couldn't be updated
-			api.auditLogSecurityChange("database_password_rotation_failed", claims.UserID, map[string]interface{}{
-				"database_user": req.Username,
-				"status":        "connection_pool_failure",
-				"error":         err.Error(),
-			})
+			auditFailure("connection_pool_failure", EventSeverityCritical, err)
 			respondWithError(w, http.StatusInternalServerError, "Connection pool update failed after password change", nil)
 			return
 		}
@@ -123,22 +195,21 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 	if err != nil {
 		logger.Error("Failed to update privycs.json with new password: %v", err)
 		// This is critical - password was rotated but config wasn't updated
-		api.auditLogSecurityChange("database_password_rotation_config_failed", claims.UserID, map[string]interface{}{
-			"database_user": req.Username,
-			"status":        "config_update_failure",
-			"error":         err.Error(),
-		})
+		auditFailure("config_update_failure", EventSeverityCritical, err)
 		respondWithError(w, http.StatusInternalServerError, "Password rotated but configuration update failed - manual intervention required", nil)
 		return
 	}
 	logger.Info("Configuration file updated with new database password")
 
-	// Comprehensive audit logging for successful rotation
-	// TODO: Update to new audit event system in Task 6.3 follow-up
-	// err = api.auditLogger.LogDatabasePasswordRotation(ctx, r, claims.UserID, req.Username, "success", validationResult.Score)
-	// if err != nil {
-	// 	logger.Warning("Failed to log successful rotation audit: %v", err)
-	// }
+	// Audit the successful rotation. Previously a success was never recorded at
+	// all: only two error branches were, and those to a table that never existed.
+	api.recordSecurityAudit(
+		api.newRotationAuditEvent(r, claims, auditEventDatabasePasswordRotation, EventSeverityInfo, true).
+			WithResource(auditResourceDatabaseCredential, req.Username, req.Username).
+			WithMetadata("status", "success").
+			WithMetadata("password_score", validationResult.Score).
+			WithMetadata("password_strength", validationResult.Strength).
+			WithMetadata("connection_pool_swapped", api.connectionPool != nil))
 
 	// Return success response
 	w.Header().Set("Content-Type", "application/json")
@@ -176,10 +247,21 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// auditFailure records a failed rotation attempt. The secret is never written
+	// to the audit trail.
+	auditFailure := func(status string, severity EventSeverity, cause error) {
+		api.recordSecurityAudit(
+			api.newRotationAuditEvent(r, claims, auditEventJWTSecretRotation, severity, false).
+				WithResource(auditResourceJWTSecret, "", "").
+				WithMetadata("status", status).
+				WithError(cause))
+	}
+
 	// Security validation
 	validationResult, err := api.securityValidator.ValidateJWTSecretRotation(r, req.NewSecret)
 	if err != nil {
 		logger.Error("JWT secret validation failed: %v", err)
+		auditFailure("validation_error", EventSeverityError, err)
 		respondWithError(w, http.StatusInternalServerError, "Security validation failed", nil)
 		return
 	}
@@ -187,6 +269,8 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 	if !validationResult.Valid {
 		logger.Info("SECURITY: JWT secret rotation validation failed for user %s: %+v",
 			claims.UserID, validationResult.Errors)
+		auditFailure("validation_failed", EventSeverityWarning,
+			fmt.Errorf("jwt secret validation failed: %v", validationResult.Errors))
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
 		api.respondJSON(w, map[string]interface{}{
@@ -197,20 +281,12 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	// Comprehensive audit logging for JWT secret rotation
-	// TODO: Update to new audit event system in Task 6.3 follow-up
-	ctx := context.Background()
-	_ = ctx // Use ctx to avoid unused variable error
-	// err = api.auditLogger.LogJWTSecretRotation(ctx, r, claims.UserID, "initiated", 0)
-	// if err != nil {
-	// 	logger.Warning("Failed to log JWT rotation audit: %v", err)
-	// }
-
 	// Step 1: Rotate JWT secret using JWT manager
 	if api.jwtManager != nil {
 		err = api.jwtManager.RotateSecret(req.NewSecret)
 		if err != nil {
 			logger.Error("Failed to rotate JWT secret: %v", err)
+			auditFailure("rotate_secret_failure", EventSeverityError, err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to rotate JWT secret", nil)
 			return
 		}
@@ -224,6 +300,7 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 		err = api.updateJWTSecret(req.NewSecret)
 		if err != nil {
 			logger.Error("Failed to update JWT secret: %v", err)
+			auditFailure("config_update_failure", EventSeverityError, err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to update JWT secret", nil)
 			return
 		}
@@ -241,14 +318,14 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 			invalidatedSessions = count
 		}
 	}
-	_ = invalidatedSessions // Use variable to avoid unused error
 
-	// Comprehensive audit logging for successful rotation
-	// TODO: Update to new audit event system in Task 6.3 follow-up
-	// err = api.auditLogger.LogJWTSecretRotation(ctx, r, claims.UserID, "success", invalidatedSessions)
-	// if err != nil {
-	// 	logger.Warning("Failed to log successful JWT rotation audit: %v", err)
-	// }
+	// Audit the successful rotation, including how many sessions it invalidated.
+	api.recordSecurityAudit(
+		api.newRotationAuditEvent(r, claims, auditEventJWTSecretRotation, EventSeverityInfo, true).
+			WithResource(auditResourceJWTSecret, "", "").
+			WithMetadata("status", "success").
+			WithMetadata("invalidated_sessions", invalidatedSessions).
+			WithMetadata("jwt_manager_available", api.jwtManager != nil))
 
 	// Return success response
 	w.Header().Set("Content-Type", "application/json")

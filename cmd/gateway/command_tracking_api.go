@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -47,12 +48,24 @@ func (g *Gateway) RegisterCommandTrackingRoutes(router *mux.Router, authMiddlewa
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleListCommands))))).Methods("GET", "OPTIONS")
 
-	// Get command by ID
-	router.HandleFunc("/api/v1/commands/{id:[0-9]+}",
+	// Create new command (frontend only)
+	router.HandleFunc("/api/v1/commands",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleGetCommand))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleCreateCommand))))).Methods("POST", "OPTIONS")
+
+	// Command statistics.
+	// REGISTRATION ORDER IS LOAD-BEARING: gorilla/mux matches routes in the
+	// order they are added, and the by-id route below is a bare {id}. The
+	// literal paths (/stats, /agent/...) MUST be registered first, otherwise
+	// "stats" would be matched as a command id and the statistics endpoint
+	// would 400.
+	router.HandleFunc("/api/v1/commands/stats",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetCommandStats))))).Methods("GET", "OPTIONS")
 
 	// Get agent commands
 	router.HandleFunc("/api/v1/commands/agent/{agent_id}",
@@ -61,19 +74,15 @@ func (g *Gateway) RegisterCommandTrackingRoutes(router *mux.Router, authMiddlewa
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleGetAgentCommands))))).Methods("GET", "OPTIONS")
 
-	// Create new command (frontend only)
-	router.HandleFunc("/api/v1/commands",
+	// Get command by ID.
+	// The pattern used to be {id:[0-9]+} while commands.id is a uuid, so this
+	// route could never match and GET-by-id was unreachable. The handler parses
+	// the id as a uuid and returns 400 on a parse failure.
+	router.HandleFunc("/api/v1/commands/{id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleCreateCommand))))).Methods("POST", "OPTIONS")
-
-	// Command statistics
-	router.HandleFunc("/api/v1/commands/stats",
-		authMiddleware.CORSMiddleware(
-			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleGetCommandStats))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleGetCommand))))).Methods("GET", "OPTIONS")
 
 	logger.Info("Registered command tracking API routes with authentication (5 endpoints)")
 }
@@ -109,7 +118,13 @@ func (g *Gateway) handleListCommands(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleGetCommand returns details for a specific command
+// handleGetCommand returns details for a specific command.
+//
+// The in-memory cache is authoritative for commands this gateway process
+// created, but it does not survive a restart (only non-terminal commands are
+// reloaded). Since this endpoint is how an operator checks whether a tracked
+// mutation actually landed, a cache miss falls back to the database rather than
+// reporting a real, completed command as "not found".
 func (g *Gateway) handleGetCommand(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	commandID, err := uuid.Parse(vars["id"])
@@ -120,9 +135,15 @@ func (g *Gateway) handleGetCommand(w http.ResponseWriter, r *http.Request) {
 
 	cmd, err := g.commandTracker.GetCommand(commandID)
 	if err != nil {
-		logger.Error("Failed to get command %s: %v", commandID, err)
-		respondWithError(w, http.StatusNotFound, "Command not found", nil)
-		return
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		defer cancel()
+
+		cmd, err = g.getCommandFromDB(ctx, commandID)
+		if err != nil {
+			logger.Error("Failed to get command %s: %v", commandID, err)
+			respondWithError(w, http.StatusNotFound, "Command not found", nil)
+			return
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -153,7 +174,8 @@ func (g *Gateway) handleGetAgentCommands(w http.ResponseWriter, r *http.Request)
 	})
 }
 
-// handleCreateCommand creates a new command from frontend
+// handleCreateCommand creates a new command from frontend and dispatches it on
+// the TRACKED path (commands row + command_id + acknowledgment + completion).
 func (g *Gateway) handleCreateCommand(w http.ResponseWriter, r *http.Request) {
 	var req CreateCommandRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -168,34 +190,47 @@ func (g *Gateway) handleCreateCommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Create command
-	cmd := NewCommand(
-		CommandType(req.CommandType),
-		req.Payload,
-		req.AgentID,
-		userID,
-		username,
-	)
-
-	if req.InterfaceID != nil {
-		cmd.InterfaceID = req.InterfaceID
-	}
-	if req.PeerID != nil {
-		cmd.PeerID = req.PeerID
-	}
-
-	// Send command
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 
-	if err := g.commandTracker.SendCommand(ctx, cmd); err != nil {
+	cmd, err := g.DispatchTrackedCommand(ctx, TrackedDispatchRequest{
+		CommandType: CommandType(req.CommandType),
+		Payload:     req.Payload,
+		AgentID:     req.AgentID,
+		InterfaceID: req.InterfaceID,
+		PeerID:      req.PeerID,
+		UserID:      userID,
+		Username:    username,
+	})
+
+	switch {
+	case errors.Is(err, ErrCommandTypeNotTracked):
+		// Fail closed at the edge: an unreviewed type never reaches an agent.
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+
+	case errors.Is(err, ErrAgentNotFound):
+		// The command WAS created and persisted; it simply could not be
+		// delivered. Say so instead of returning a green 201 for a command the
+		// agent never received. The command_id is returned so the caller can
+		// follow its tracked outcome (it will time out on the acknowledgment
+		// deadline and be recorded as timed_out).
+		logger.Error("Failed to dispatch command %s: %v", cmd.ID, err)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"success":    false,
+			"error":      err.Error(),
+			"command_id": cmd.ID,
+			"command":    cmd,
+		})
+		return
+
+	case err != nil:
 		logger.Error("Failed to send command: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create command", nil)
 		return
 	}
-
-	// Notify agent via WebSocket
-	g.notifyAgentCommand(cmd)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
@@ -204,6 +239,99 @@ func (g *Gateway) handleCreateCommand(w http.ResponseWriter, r *http.Request) {
 		"command_id": cmd.ID,
 		"command":    cmd,
 	})
+}
+
+// ============================================================================
+// TRACKED DISPATCH SEAM
+// ============================================================================
+//
+// This is the entry point for dispatching a command WITH tracking. It is
+// strictly ADDITIVE: SendCommandToAgent / AgentConnection.SendCommand (the
+// fire-and-forget path that carries the mutating commands running production
+// today) are untouched and keep working byte-for-byte. Callers migrate onto
+// this seam one command type at a time.
+//
+// What tracking buys over fire-and-forget:
+//   - a `commands` row exists before the command leaves the gateway, so the
+//     attempt is recorded even if the process dies immediately afterwards;
+//   - the message carries a command_id, which is what makes the agent route it
+//     to its acknowledging handler instead of the legacy switch;
+//   - the outcome (acknowledged / executing / success / failed / timed_out) is
+//     recorded, which is the precondition for the dead-letter queue: its
+//     command_id column has a foreign key to commands(id), so a command with no
+//     row can never be dead-lettered.
+
+// ErrCommandTypeNotTracked is returned when a command type is not on the
+// tracked-dispatch allowlist. It is a permanent, deterministic rejection.
+var ErrCommandTypeNotTracked = errors.New("command type is not dispatchable on the tracked path")
+
+// TrackedDispatchRequest describes a command to dispatch on the tracked path.
+type TrackedDispatchRequest struct {
+	CommandType CommandType
+	Payload     CommandPayload
+	AgentID     string
+	InterfaceID *uuid.UUID
+	PeerID      *uuid.UUID
+	UserID      string
+	Username    string
+}
+
+// DispatchTrackedCommand persists a command and dispatches it to the agent on
+// the tracked path, returning the tracked command.
+//
+// FAILURE SEMANTICS -- read before using:
+//
+//   - Unknown/unlisted command type: nothing is persisted, nothing is sent,
+//     ErrCommandTypeNotTracked is returned.
+//   - Persistence failure: nothing is sent. The command is NOT tracked, so the
+//     caller owns the failure (and must not assume the agent got anything).
+//   - Dispatch failure (agent offline): the command IS persisted and IS
+//     returned, together with the error. It stays `pending` and the tracker's
+//     timeout monitor moves it to `timed_out` on the acknowledgment deadline,
+//     which is what lets the DLQ hook see it. The command is deliberately NOT
+//     force-failed here: `pending` -> `failed` is not a legal transition, and
+//     inventing one would let a command that is merely slow to acknowledge be
+//     buried as failed.
+func (g *Gateway) DispatchTrackedCommand(
+	ctx context.Context,
+	req TrackedDispatchRequest,
+) (*Command, error) {
+	if !IsTrackedCommandType(req.CommandType) {
+		return nil, fmt.Errorf("%w: %s", ErrCommandTypeNotTracked, req.CommandType)
+	}
+
+	cmd := NewCommand(req.CommandType, req.Payload, req.AgentID, req.UserID, req.Username)
+	cmd.InterfaceID = req.InterfaceID
+	cmd.PeerID = req.PeerID
+
+	// Persist BEFORE dispatch. A command that reached the agent but has no row
+	// is precisely the fire-and-forget hole this path exists to close.
+	if err := g.commandTracker.SendCommand(ctx, cmd); err != nil {
+		return nil, fmt.Errorf("failed to persist command: %w", err)
+	}
+
+	if err := g.dispatchCommandToAgent(cmd); err != nil {
+		return cmd, err
+	}
+
+	return cmd, nil
+}
+
+// dispatchCommandToAgent sends a tracked command over the agent WebSocket.
+// It reports an error when the agent is not connected, which the fire-and-forget
+// broadcast could only log.
+func (g *Gateway) dispatchCommandToAgent(cmd *Command) error {
+	if g.GetAgentByID(cmd.AgentID) == nil {
+		return fmt.Errorf("%w: %s", ErrAgentNotFound, cmd.AgentID)
+	}
+
+	msg, err := createCommandMessage(cmd)
+	if err != nil {
+		return fmt.Errorf("failed to create command message: %w", err)
+	}
+
+	g.broadcastToAgent(cmd.AgentID, msg)
+	return nil
 }
 
 // handleGetCommandStats returns command execution statistics
@@ -365,14 +493,51 @@ func (g *Gateway) getCommandStatistics(ctx context.Context) (*CommandStatistics,
 	return stats, nil
 }
 
-// notifyAgentCommand sends command to agent via WebSocket
+// notifyAgentCommand sends command to agent via WebSocket.
+//
+// The signature is fixed by the dlqCommandDispatcher interface (the DLQ retry
+// worker dispatches its retries through it), so it cannot return an error: a
+// dispatch failure is logged, and the command's acknowledgment deadline is what
+// turns it into a recorded outcome. Callers that CAN handle an error should use
+// DispatchTrackedCommand instead.
 func (g *Gateway) notifyAgentCommand(cmd *Command) {
-	// Send command via existing WebSocket connection
-	if msg, err := createCommandMessage(cmd); err == nil {
-		g.broadcastToAgent(cmd.AgentID, msg)
-	} else {
-		logger.Error("Failed to create command message: %v", err)
+	if err := g.dispatchCommandToAgent(cmd); err != nil {
+		logger.Error("Failed to dispatch tracked command %s (type=%s agent=%s): %v",
+			cmd.ID, cmd.CommandType, cmd.AgentID, err)
 	}
+}
+
+// getCommandFromDB loads a single command by id from the database.
+// Used as the fallback for GET /api/v1/commands/{id} when the in-memory cache
+// does not have it (e.g. a command that completed before a gateway restart).
+func (g *Gateway) getCommandFromDB(ctx context.Context, commandID uuid.UUID) (*Command, error) {
+	query := `
+		SELECT
+			id, command_type, command_payload, agent_id, interface_id, peer_id,
+			state, initiated_by_user_id, initiated_by_username,
+			created_at, acknowledged_at, executing_at, completed_at,
+			acknowledgment_timeout_ms, execution_timeout_ms,
+			success, error_message, result_data, pre_state, post_state,
+			retry_count, max_retries, parent_command_id, metadata,
+			deleted_at, updated_at
+		FROM commands
+		WHERE id = $1 AND deleted_at IS NULL
+	`
+
+	rows, err := g.dbManager.GetDB().QueryContext(ctx, query, commandID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("command not found: %s", commandID)
+	}
+
+	return g.commandTracker.scanCommandRow(rows)
 }
 
 // createCommandMessage creates WebSocket message for command

@@ -105,7 +105,39 @@ func (r *AgentMetricsAgentSpecificSQL) GetNetworkMetricsDeltaRows(ctx context.Co
 	`, agentID, limit)
 }
 
-// GetClientBreakdownRow -- handleAgentClientBreakdown. SQL preserved verbatim.
+// SHARED COUNTING DEFINITION for the /sites "Connected Clients" panel
+// -------------------------------------------------------------------
+// All three protocol series (WireGuard, OpenVPN, IPSec) in this file count the
+// SAME thing, so that the stacked bars are comparable to each other and to the
+// page-level "Connected Clients" chart above them:
+//
+//	protocol count = connected end-user client sessions terminating on this
+//	                 agent's own VPN interfaces
+//	               + overlay EXIT tunnels provisioned on this agent
+//	                 (an exit counts when it has a network namespace)
+//
+// This is the definition the global chart already uses -- see
+// handleConnectedClientsHistory in cmd/gateway/agent_metrics_history.go,
+// "WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits +
+// IPSec connections" -- and both charts carry the same "Connected Clients"
+// label on the same page (frontend/src/views/ServersView.vue).
+//
+// Two asymmetries used to make the three numbers incomparable:
+//
+//  1. OpenVPN and IPSec added their overlay exits explicitly (a namespace is
+//     present => the exit is deployed), while the WireGuard leg had no
+//     interface_role filter and so swept its overlay-provider peers in via
+//     wp.is_connected. That is a DIFFERENT criterion: is_connected flaps for
+//     commercial-provider exits (a missed handshake clears it), so WireGuard's
+//     exit contribution oscillated while OpenVPN's stayed stable.
+//  2. The exits were therefore counted, but never as an identifiable leg.
+//
+// The WireGuard leg below is now split explicitly into clients + exits, using
+// the same namespace criterion as OpenVPN and IPSec. The OpenVPN and IPSec legs
+// are unchanged.
+
+// GetClientBreakdownRow -- handleAgentClientBreakdown. Counts clients + overlay
+// exits per protocol, per the SHARED COUNTING DEFINITION above.
 func (r *AgentMetricsAgentSpecificSQL) GetClientBreakdownRow(ctx context.Context, agentID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT
@@ -113,6 +145,16 @@ func (r *AgentMetricsAgentSpecificSQL) GetClientBreakdownRow(ctx context.Context
 				SELECT COUNT(*) FROM wireguard_peers wp
 				JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
 				WHERE wp.is_connected = true AND wi.agent_id = $1
+				  AND wi.interface_role IS DISTINCT FROM 'overlay_providers'
+			), 0) + COALESCE((
+				-- WireGuard overlay exits, counted on the SAME criterion as the
+				-- OpenVPN/IPSec exit legs below (namespace present => deployed),
+				-- not on the flapping wp.is_connected flag.
+				SELECT COUNT(*) FROM wireguard_peers wp
+				JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+				WHERE wi.agent_id = $1
+				  AND wi.interface_role = 'overlay_providers'
+				  AND wp.network_namespace IS NOT NULL AND wp.network_namespace != ''
 			), 0) as wireguard_clients,
 			COALESCE((
 				SELECT COUNT(*) FROM openvpn_clients oc
@@ -137,8 +179,8 @@ func (r *AgentMetricsAgentSpecificSQL) GetClientBreakdownRow(ctx context.Context
 	`, agentID)
 }
 
-// GetWGClientHistoryRows -- handleAgentClientHistory WireGuard buckets. SQL
-// preserved verbatim.
+// GetWGClientHistoryRows -- handleAgentClientHistory WireGuard buckets. Counts
+// clients + overlay exits per bucket, per the SHARED COUNTING DEFINITION above.
 func (r *AgentMetricsAgentSpecificSQL) GetWGClientHistoryRows(ctx context.Context, agentID string) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
 		WITH time_buckets AS (
@@ -149,15 +191,26 @@ func (r *AgentMetricsAgentSpecificSQL) GetWGClientHistoryRows(ctx context.Contex
 				INTERVAL '2 minutes'
 			) as bucket
 		),
+		-- CLIENTS leg: connected peers on this agent's own (non-overlay) interfaces.
 		wg_buckets AS (
 			SELECT
 				date_trunc('hour', wm.time) + INTERVAL '2 minutes' * floor(EXTRACT(minute FROM wm.time) / 2) as bucket,
 				wm.interface_name,
 				MAX(wm.connected_peers) as max_peers
 			FROM wireguard_metrics_timeseries wm
-			JOIN wireguard_interfaces wi ON wm.interface_name = wi.interface_name
+			-- The join MUST carry agent_id. A site-to-site interface name exists on
+			-- BOTH ends of the tunnel (wg_DC1_DC2_ARM lives on agent-privycs-dev AND
+			-- on agent-privycs-edge-arm; wg_DC1_US on dev AND us), so a name-only join
+			-- silently attributes the REMOTE agent's metrics rows to this agent. The
+			-- timeseries row carries its own agent_id -- match on it. Scoping wm by
+			-- agent_id also lets the planner use idx_wireguard_metrics_time_agent
+			-- instead of scanning every agent's rows for the window.
+			JOIN wireguard_interfaces wi
+			  ON wi.interface_name = wm.interface_name
+			 AND wi.agent_id = wm.agent_id
 			WHERE wm.time >= NOW() - INTERVAL '1 hour'
-			  AND wi.agent_id = $1
+			  AND wm.agent_id = $1
+			  AND wi.interface_role IS DISTINCT FROM 'overlay_providers'
 			  AND wm.peer_public_key IS NULL
 			  AND wm.connected_peers >= 0
 			GROUP BY bucket, wm.interface_name
@@ -174,15 +227,23 @@ func (r *AgentMetricsAgentSpecificSQL) GetWGClientHistoryRows(ctx context.Contex
 			JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
 			WHERE wp.is_connected = true
 			  AND wi.agent_id = $1
-			  AND wi.interface_role NOT IN ('overlay_providers')
+			  AND wi.interface_role IS DISTINCT FROM 'overlay_providers'
 			  AND NOT EXISTS (
+				-- Same agent_id trap as above: without wm.agent_id = wi.agent_id this
+				-- "has no timeseries data" probe is satisfied by the REMOTE end's rows
+				-- for a shared site-to-site name, which would wrongly suppress this
+				-- agent's peers exactly while this agent's own metrics are missing.
 				SELECT 1 FROM wireguard_metrics_timeseries wm
 				WHERE wm.interface_name = wi.interface_name
+				  AND wm.agent_id = wi.agent_id
 				  AND wm.peer_public_key IS NULL
 				  AND wm.time >= NOW() - INTERVAL '1 hour'
 			  )
 		),
-		-- Overlay exit counts from namespace timeseries (historical per bucket)
+		-- EXITS leg: overlay exit tunnels, from the per-namespace timeseries
+		-- (historical per bucket). Already agent-scoped: '<iface>@ns-<namespace>'
+		-- names are synthetic and never appear in wireguard_interfaces, so this leg
+		-- cannot overlap the CLIENTS leg above.
 		wg_exit_buckets AS (
 			SELECT
 				date_trunc('hour', wm.time) + INTERVAL '2 minutes' * floor(EXTRACT(minute FROM wm.time) / 2) as bucket,
@@ -205,7 +266,12 @@ func (r *AgentMetricsAgentSpecificSQL) GetWGClientHistoryRows(ctx context.Contex
 }
 
 // GetOpenVPNCurrentClientCountRow -- handleAgentClientHistory OpenVPN snapshot.
-// SQL preserved verbatim.
+// Clients + overlay exits, per the SHARED COUNTING DEFINITION above.
+//
+// Audited for the cross-agent contamination fixed in GetWGClientHistoryRows: the
+// joins here are on interface_id / provider_id (surrogate keys, unique per agent)
+// and are scoped by oi.agent_id / oop.agent_id, so no interface NAME is ever used
+// as a join key and a shared site-to-site name cannot leak another agent's rows in.
 func (r *AgentMetricsAgentSpecificSQL) GetOpenVPNCurrentClientCountRow(ctx context.Context, agentID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `SELECT (
 		SELECT COUNT(*) FROM openvpn_clients oc
@@ -219,8 +285,11 @@ func (r *AgentMetricsAgentSpecificSQL) GetOpenVPNCurrentClientCountRow(ctx conte
 	)`, agentID)
 }
 
-// GetIPSecCurrentClientCountRow -- handleAgentClientHistory IPSec snapshot. SQL
-// preserved verbatim.
+// GetIPSecCurrentClientCountRow -- handleAgentClientHistory IPSec snapshot.
+// Clients + overlay exits, per the SHARED COUNTING DEFINITION above.
+//
+// Audited for cross-agent contamination: joins are on interface_id / provider_id
+// and scoped by ii.agent_id / iop.agent_id. No name-based join. Clean.
 func (r *AgentMetricsAgentSpecificSQL) GetIPSecCurrentClientCountRow(ctx context.Context, agentID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `SELECT (
 		SELECT COUNT(*) FROM ipsec_connections ic
@@ -235,9 +304,22 @@ func (r *AgentMetricsAgentSpecificSQL) GetIPSecCurrentClientCountRow(ctx context
 }
 
 // GetWGCurrentClientCountRow -- handleAgentClientHistory no-timeseries fallback.
-// SQL preserved verbatim.
+// Clients + overlay exits, per the SHARED COUNTING DEFINITION above. Kept
+// identical to the WireGuard leg of GetClientBreakdownRow so that the fallback
+// point the history endpoint synthesises when no timeseries exists agrees with
+// the breakdown endpoint instead of contradicting it.
 func (r *AgentMetricsAgentSpecificSQL) GetWGCurrentClientCountRow(ctx context.Context, agentID string) *sql.Row {
-	return r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_peers wp
-		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-		WHERE wp.is_connected = true AND wi.agent_id = $1`, agentID)
+	return r.db.QueryRowContext(ctx, `SELECT
+		COALESCE((
+			SELECT COUNT(*) FROM wireguard_peers wp
+			JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+			WHERE wp.is_connected = true AND wi.agent_id = $1
+			  AND wi.interface_role IS DISTINCT FROM 'overlay_providers'
+		), 0) + COALESCE((
+			SELECT COUNT(*) FROM wireguard_peers wp
+			JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+			WHERE wi.agent_id = $1
+			  AND wi.interface_role = 'overlay_providers'
+			  AND wp.network_namespace IS NOT NULL AND wp.network_namespace != ''
+		), 0)`, agentID)
 }

@@ -108,8 +108,6 @@ type workerCollection struct {
 	snapshot     *StorageSnapshotWorker
 	aggregation  *AggregationWorker
 	cleanup      *CleanupWorker
-	rotation     *workers.ProviderRotationWorker
-	health       *workers.OverlayHealthWorker
 	exitRerouter *workers.OverlayExitHealthRerouter
 	learnedSync  *LearnedRulesSyncWorker
 	dnsSync      *DNSSyncWorker
@@ -146,17 +144,11 @@ func startGatewayAndWorkers(gateway *Gateway) *workerCollection {
 	// caught up. Interval read from DB per tick (UI changes apply on next).
 	go autoUpdateWorker.RunPeriodicInterviewLoop(gateway.shutdownCh)
 
-	rotationWorker := workers.NewProviderRotationWorker(gateway.dbManager.GetDB())
-	go rotationWorker.Start()
-
 	// IPSec public (ACME / Let's Encrypt) server-cert provisioner: issues and
 	// renews the publicly-trusted RSA IKE server certs (Cloudflare DNS-01, token
 	// from ssl_configurations) and redeploys cert+key+chain to the agents so
 	// iOS/macOS keep trusting the server. Daily, idempotent.
 	gateway.startIPSecPublicCertRenewalWorker(gateway.shutdownCh)
-
-	healthWorker := workers.NewOverlayHealthWorker(gateway.dbManager.GetDB())
-	go healthWorker.Start()
 
 	// Exit health rerouter - automatically reroutes clients from unhealthy exits
 	exitRerouter := workers.NewOverlayExitHealthRerouter(
@@ -194,8 +186,6 @@ func startGatewayAndWorkers(gateway *Gateway) *workerCollection {
 		snapshot:     snapshotWorker,
 		aggregation:  aggregationWorker,
 		cleanup:      cleanupWorker,
-		rotation:     rotationWorker,
-		health:       healthWorker,
 		exitRerouter: exitRerouter,
 		learnedSync:  learnedSyncWorker,
 		dnsSync:      dnsSyncWorker,
@@ -207,8 +197,6 @@ func stopAllWorkers(wc *workerCollection) {
 	wc.snapshot.Stop()
 	wc.aggregation.Stop()
 	wc.cleanup.Stop()
-	wc.rotation.Stop()
-	wc.health.Stop()
 	wc.exitRerouter.Stop()
 	wc.learnedSync.Stop()
 	wc.dnsSync.Stop()

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Test suite for IPv6 validation in whitelistApi.js
  * Tests comprehensive IPv6 format support for CrowdSec whitelist management

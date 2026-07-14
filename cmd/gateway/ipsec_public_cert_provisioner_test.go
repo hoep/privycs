@@ -51,18 +51,24 @@ func newGatewayWithMockDB(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 
 // reconcileRows builds the reconcile result set.
 //
-// The production query also projects is_running -- the flag that decides whether a
-// hostname change additionally has to re-deploy the interface (so swanctl.conf is
-// re-rendered with the new identity). These cases assert only the hostname
-// computation and the UPDATE decision, which are independent of it, so the flag is
-// pinned to false: a stopped interface takes the UPDATE but no re-deploy, keeping
-// the expectation set to exactly the Exec under test. The projection must still
-// match column-for-column -- a short row makes rows.Scan fail, and the loop skips
-// unscannable rows silently, which would make the whole reconcile look like a no-op.
+// The production query projects three more columns than these cases care about:
+//   - is_running: decides whether a hostname change additionally re-deploys the
+//     interface. Pinned false -- a stopped interface takes the UPDATE but no
+//     re-deploy, keeping the expectation set to exactly the Exec under test.
+//   - public_ipv4 / public_ipv6: the agent's addresses the DNS record must point at.
+//     Pinned empty, which makes ensureIKEDNSRecord a no-op, so no Cloudflare call is
+//     attempted from a unit test.
+//
+// The projection must still match column-for-column -- a short row makes rows.Scan
+// fail, and the loop skips unscannable rows SILENTLY, which would make the whole
+// reconcile look like a clean no-op instead of a broken one.
 func reconcileRows(records ...[5]interface{}) *sqlmock.Rows {
-	r := sqlmock.NewRows([]string{"id", "agent_id", "interface_name", "public_cert_domain", "public_fqdn", "is_running"})
+	r := sqlmock.NewRows([]string{
+		"id", "agent_id", "interface_name", "public_cert_domain", "public_fqdn",
+		"is_running", "public_ipv4", "public_ipv6",
+	})
 	for _, rec := range records {
-		r.AddRow(rec[0], rec[1], rec[2], rec[3], rec[4], false)
+		r.AddRow(rec[0], rec[1], rec[2], rec[3], rec[4], false, "", "")
 	}
 	return r
 }
@@ -150,11 +156,17 @@ func TestReconcileIPSecPublicCerts_HostnameSchemeAndDecision(t *testing.T) {
 				WillReturnRows(reconcileRows([5]interface{}{1, "agent-A", tt.iface, tt.current, tt.fqdn}))
 
 			if tt.wantUpdate {
-				// Assert the EXACT desired hostname is written to BOTH columns
-				// ($1 used twice: public_cert_domain = $1, local_id = $1) and the
-				// row id ($2). This is the core SAN-scheme assertion.
-				mock.ExpectExec(`UPDATE ipsec_interfaces SET public_cert_domain = \$1, local_id = \$1 WHERE id = \$2`).
-					WithArgs(tt.wantDesired, 1).
+				// Assert the EXACT desired hostname is written to BOTH columns and the
+				// row id. This is the core SAN-scheme assertion.
+				//
+				// The hostname is passed TWICE, as $1 and $2, and must stay that way:
+				// public_cert_domain is text while local_id is character varying, so a
+				// single $1 used for both leaves Postgres with two contradictory type
+				// deductions and the statement does not even PARSE. This test used to
+				// pin exactly that dead SQL -- it asserted a statement PostgreSQL has
+				// never been able to run.
+				mock.ExpectExec(`UPDATE ipsec_interfaces SET public_cert_domain = \$1, local_id = \$2 WHERE id = \$3`).
+					WithArgs(tt.wantDesired, tt.wantDesired, 1).
 					WillReturnResult(sqlmock.NewResult(0, 1))
 			}
 			// No agent is connected -> ensureIPSecPublicCert returns early; no
@@ -180,11 +192,13 @@ func TestReconcileIPSecPublicCerts_MultiInterfacePerAgent(t *testing.T) {
 		[5]interface{}{10, "agent-A", "ipsec0", "", "vpn.example.com"},
 		[5]interface{}{11, "agent-A", "ipsec1", "", "vpn.example.com"},
 	))
-	mock.ExpectExec(`UPDATE ipsec_interfaces SET public_cert_domain = \$1, local_id = \$1 WHERE id = \$2`).
-		WithArgs("ipsec0.vpn.example.com", 10).
+	// The hostname is passed twice ($1 and $2): public_cert_domain is text and
+	// local_id is character varying, so one parameter cannot serve both.
+	mock.ExpectExec(`UPDATE ipsec_interfaces SET public_cert_domain = \$1, local_id = \$2 WHERE id = \$3`).
+		WithArgs("ipsec0.vpn.example.com", "ipsec0.vpn.example.com", 10).
 		WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectExec(`UPDATE ipsec_interfaces SET public_cert_domain = \$1, local_id = \$1 WHERE id = \$2`).
-		WithArgs("ipsec1.vpn.example.com", 11).
+	mock.ExpectExec(`UPDATE ipsec_interfaces SET public_cert_domain = \$1, local_id = \$2 WHERE id = \$3`).
+		WithArgs("ipsec1.vpn.example.com", "ipsec1.vpn.example.com", 11).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	g.reconcileIPSecPublicCerts(context.Background())

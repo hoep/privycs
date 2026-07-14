@@ -138,16 +138,31 @@ func (w *PeerExpiryWorker) expireOpenVPNClients() {
 		logger.Info("[PeerExpiryWorker] Expiring OpenVPN client %d (%s) on %s — access duration ended",
 			clientID, clientName, interfaceName)
 
-		// Disconnect OpenVPN client via agent
+		// Disconnect OpenVPN client via agent.
+		//
+		// The result GATES the bookkeeping. Until 2026-07-14 the error was logged and
+		// then ignored, and the row was marked disconnected regardless -- while the
+		// agent had no handler for openvpn_kill_client at all, so the command failed
+		// EVERY time. An expired grant was recorded as revoked while the session kept
+		// running, indefinitely. Marking a session revoked that is still up is worse
+		// than leaving it flagged as expired-but-live: the first hides the problem,
+		// the second surfaces it on the next sweep.
 		_, cmdErr := w.gateway.SendCommandAndWait(agentID, "openvpn_kill_client", map[string]interface{}{
 			"interface_name": interfaceName,
 			"client_name":    clientName,
 		}, 15*time.Second)
 		if cmdErr != nil {
-			logger.Warning("[PeerExpiryWorker] Failed to disconnect OpenVPN client %d: %v", clientID, cmdErr)
+			logger.Error("[PeerExpiryWorker] REVOCATION FAILED for OpenVPN client %d (%s) on %s: %v — "+
+				"the session is still live and the client is NOT marked disconnected; the next sweep will retry",
+				clientID, clientName, interfaceName, cmdErr)
+			continue
 		}
 
-		_ = expiryRepo.MarkOpenVPNClientDisconnected(ctx, clientID)
+		if err := expiryRepo.MarkOpenVPNClientDisconnected(ctx, clientID); err != nil {
+			logger.Error("[PeerExpiryWorker] OpenVPN client %d was revoked on the agent but the database "+
+				"update failed: %v — the next sweep will retry the (idempotent) revocation", clientID, err)
+			continue
+		}
 
 		w.sendExpiryNotification("openvpn", clientID, clientName, interfaceName)
 		w.broadcastPeerExpired("openvpn", clientID, clientName, interfaceName)
@@ -181,15 +196,24 @@ func (w *PeerExpiryWorker) expireIPSecConnections() {
 		logger.Info("[PeerExpiryWorker] Expiring IPSec connection %d (%s) on %s — access duration ended",
 			connID, connName, interfaceName)
 
-		// Terminate IPSec SA via agent
+		// Terminate the IPSec SA via the agent. As with OpenVPN above, the result GATES
+		// the bookkeeping: ipsec_terminate_sa had no handler either, so this failed on
+		// every expiry while the row was marked disconnected anyway.
 		_, cmdErr := w.gateway.SendCommandAndWait(agentID, "ipsec_terminate_sa", map[string]interface{}{
 			"connection_name": connName,
 		}, 15*time.Second)
 		if cmdErr != nil {
-			logger.Warning("[PeerExpiryWorker] Failed to terminate IPSec connection %d: %v", connID, cmdErr)
+			logger.Error("[PeerExpiryWorker] REVOCATION FAILED for IPSec connection %d (%s) on %s: %v — "+
+				"the SA is still up and the connection is NOT marked disconnected; the next sweep will retry",
+				connID, connName, interfaceName, cmdErr)
+			continue
 		}
 
-		_ = expiryRepo.MarkIPSecConnectionDisconnected(ctx, connID)
+		if err := expiryRepo.MarkIPSecConnectionDisconnected(ctx, connID); err != nil {
+			logger.Error("[PeerExpiryWorker] IPSec connection %d was terminated on the agent but the database "+
+				"update failed: %v — the next sweep will retry the (idempotent) termination", connID, err)
+			continue
+		}
 
 		w.sendExpiryNotification("ipsec", connID, connName, interfaceName)
 		w.broadcastPeerExpired("ipsec", connID, connName, interfaceName)

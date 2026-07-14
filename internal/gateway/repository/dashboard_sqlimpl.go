@@ -63,8 +63,15 @@ func (r *DashboardSQL) GetAgentDisplayNameRow(ctx context.Context, agentID strin
 		"SELECT COALESCE(agent_hostname, $1) FROM agent_configurations WHERE agent_id = $1", agentID)
 }
 
-// ListInterfacesWithPeersRows -- dashboard buildInterfacesData query. SQL
-// preserved verbatim.
+// ListInterfacesWithPeersRows -- dashboard buildInterfacesData query.
+//
+// The migrated SQL referenced three columns that do not exist on
+// wireguard_peers -- last_handshake_time, transfer_rx and transfer_tx -- and
+// failed with ERROR: column wp.last_handshake_time does not exist on every
+// call (PostgreSQL reports only the first). Their real names are
+// last_handshake, rx_bytes and tx_bytes. Only the column references change:
+// the json_build_object keys stay as they were, so the JSON the frontend
+// consumes is unchanged.
 func (r *DashboardSQL) ListInterfacesWithPeersRows(ctx context.Context) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
 		SELECT
@@ -91,9 +98,9 @@ func (r *DashboardSQL) ListInterfacesWithPeersRows(ctx context.Context) (*sql.Ro
 						'persistent_keepalive', wp.persistent_keepalive,
 						'preshared_key_encrypted', wp.preshared_key_encrypted,
 						'is_connected', wp.is_connected,
-						'last_handshake_time', wp.last_handshake_time,
-						'transfer_rx', wp.transfer_rx,
-						'transfer_tx', wp.transfer_tx
+						'last_handshake_time', wp.last_handshake,
+						'transfer_rx', wp.rx_bytes,
+						'transfer_tx', wp.tx_bytes
 					) ORDER BY wp.id
 				) FILTER (WHERE wp.id IS NOT NULL),
 				'[]'::json

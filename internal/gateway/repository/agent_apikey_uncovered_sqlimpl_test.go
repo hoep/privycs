@@ -21,12 +21,22 @@ func newAAKMock(t *testing.T) (*sql.DB, sqlmock.Sqlmock) {
 // ---- AgentSQL ----
 
 // TestAgentSQL_SetSuricataInstalled covers happy path and exec error.
+//
+// The expectation used to pin `UPDATE agents SET suricata_installed = $1`.
+// There is no `agents` table (SELECT to_regclass('agents') is NULL) and no
+// `suricata_installed` column anywhere, so that statement failed on every
+// call. Suricata state lives in suricata_status, which is an append-only
+// timeseries keyed by (agent_id, timestamp). The corrected statement appends
+// a new row and carries the previous row's version/interface/home_net/mode
+// forward via a LATERAL lookup, so flipping `installed` does not blank the
+// rest of the agent's Suricata state. Both of those are the guarantee, so
+// both are pinned.
 func TestAgentSQL_SetSuricataInstalled(t *testing.T) {
 	t.Run("happy", func(t *testing.T) {
 		db, mock := newAAKMock(t)
 		defer func() { _ = db.Close() }()
 
-		mock.ExpectExec(`UPDATE agents SET suricata_installed = \$1`).
+		mock.ExpectExec(`INSERT INTO suricata_status \(agent_id, installed, version, interface, home_net, mode, timestamp\)[\s\S]*LEFT JOIN LATERAL[\s\S]*FROM suricata_status\s+WHERE agent_id = \$1\s+ORDER BY timestamp DESC`).
 			WillReturnResult(sqlmock.NewResult(0, 1))
 
 		if err := NewAgentSQL(db).SetSuricataInstalled(context.Background(), "agent-1", true); err != nil {
@@ -41,7 +51,7 @@ func TestAgentSQL_SetSuricataInstalled(t *testing.T) {
 		db, mock := newAAKMock(t)
 		defer func() { _ = db.Close() }()
 
-		mock.ExpectExec(`UPDATE agents SET suricata_installed`).
+		mock.ExpectExec(`INSERT INTO suricata_status`).
 			WillReturnError(errors.New("boom"))
 
 		if err := NewAgentSQL(db).SetSuricataInstalled(context.Background(), "agent-1", false); err == nil {
@@ -168,12 +178,18 @@ func TestAgentSQL_GetDNSIPv4Primary(t *testing.T) {
 
 // TestAgentSQL_ListActive covers happy path (one row scanned + fields), the
 // query error path, and a scan-failure row that is silently skipped.
+//
+// The expectation used to pin `FROM agents a LEFT JOIN agent_configurations`.
+// There is no `agents` table, so the join -- and therefore ListActive -- failed
+// on every call. agent_configurations is the real (and only) agent registry, so
+// the corrected query selects from it directly and filters status = 'active';
+// that filter is the whole point of "ListActive", so it is pinned too.
 func TestAgentSQL_ListActive(t *testing.T) {
 	t.Run("happy", func(t *testing.T) {
 		db, mock := newAAKMock(t)
 		defer func() { _ = db.Close() }()
 
-		mock.ExpectQuery(`FROM agents a\s+LEFT JOIN agent_configurations`).
+		mock.ExpectQuery(`FROM agent_configurations\s+WHERE status = 'active'`).
 			WillReturnRows(sqlmock.NewRows([]string{"agent_id", "display_name", "fqdn", "ipv4", "country"}).
 				AddRow("agent-1", "Site One", "a.example", "1.2.3.4", "AT"))
 
@@ -193,7 +209,7 @@ func TestAgentSQL_ListActive(t *testing.T) {
 		db, mock := newAAKMock(t)
 		defer func() { _ = db.Close() }()
 
-		mock.ExpectQuery(`FROM agents a`).
+		mock.ExpectQuery(`FROM agent_configurations`).
 			WillReturnError(errors.New("boom"))
 
 		if _, err := NewAgentSQL(db).ListActive(context.Background()); err == nil {
@@ -210,7 +226,7 @@ func TestAgentSQL_ListActive(t *testing.T) {
 
 		// Two columns where the scan expects five forces a per-row scan error;
 		// the method silently continues, yielding an empty slice.
-		mock.ExpectQuery(`FROM agents a`).
+		mock.ExpectQuery(`FROM agent_configurations`).
 			WillReturnRows(sqlmock.NewRows([]string{"agent_id", "display_name"}).
 				AddRow("agent-1", "Site One"))
 

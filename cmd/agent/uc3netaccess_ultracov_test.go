@@ -240,6 +240,65 @@ func TestUc3NetAccessBuildAccessRuleLinesIPv4(t *testing.T) {
 	}
 }
 
+// A peer owned by the built-in 'system' user is infrastructure (site-to-site
+// tunnels, router peers). Its routing already decides what it may reach, so it must
+// be exempt from the ACL: one unconditional ACCEPT, and crucially NO default DROP --
+// a DROP would silently blackhole every subnet the tunnel carries but the grant list
+// does not name, which presents as "tunnel up, half the LAN unreachable".
+func TestUc3NetAccessBuildAccessRuleLinesSystemPeerIsExempt(t *testing.T) {
+	uc3NetAccessSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		if name == "ip" && uc3NetAccessHas(args, "route") {
+			return uc3NetAccessOut("default via 10.0.0.1 dev eth0")
+		}
+		return uc3NetAccessTrue()
+	})
+
+	w := &WebSocketAgent{}
+	rules := []NetworkAccessRuleAgent{
+		{
+			SourceIP: "10.100.111.2",
+			UserID:   systemUserID,
+			UserName: "system",
+			// Deliberately narrow grants: the exemption must ignore them entirely
+			// rather than degrade to "only what was granted".
+			AllowedNetworks: []NetworkAccessEntryAgent{
+				{NetworkCIDR: "10.10.10.0/24", AccessType: "full"},
+			},
+		},
+		{
+			SourceIP: "10.8.0.5",
+			UserID:   "u1",
+			UserName: "alice",
+			AllowedNetworks: []NetworkAccessEntryAgent{
+				{NetworkCIDR: "192.168.1.0/24", AccessType: "full"},
+			},
+		},
+	}
+
+	lines := w.buildAccessRuleLines(rules, []string{"10.8.0.0/24"}, []string{"10.100.10.150"}, false)
+	joined := uc3NetAccessJoin(lines)
+
+	// The system peer: blanket ACCEPT, no destination, no DROP.
+	if !strings.Contains(joined, "-s 10.100.111.2/32 -j ACCEPT") {
+		t.Fatalf("system peer must get an unconditional ACCEPT:\n%s", joined)
+	}
+	if strings.Contains(joined, "-s 10.100.111.2/32 -j DROP") {
+		t.Fatalf("system peer must NOT get a default DROP:\n%s", joined)
+	}
+	// The exemption short-circuits: no per-network rules are emitted for it either.
+	if strings.Contains(joined, "-s 10.100.111.2/32 -d 10.10.10.0/24") {
+		t.Fatalf("system peer must not get per-network rules, it is exempt:\n%s", joined)
+	}
+
+	// A normal user is unaffected: still granted per network, still default-denied.
+	if !strings.Contains(joined, "-s 10.8.0.5/32 -d 192.168.1.0/24 -j ACCEPT") {
+		t.Fatalf("regular user lost its per-network ACCEPT:\n%s", joined)
+	}
+	if !strings.Contains(joined, "-s 10.8.0.5/32 -j DROP") {
+		t.Fatalf("regular user lost its default DROP -- the ACL would be toothless:\n%s", joined)
+	}
+}
+
 func TestUc3NetAccessBuildAccessRuleLinesIPv6(t *testing.T) {
 	uc3NetAccessSwapExec(t, func(name string, args ...string) *exec.Cmd {
 		if name == "ip" && uc3NetAccessHas(args, "veth") {

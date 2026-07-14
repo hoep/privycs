@@ -143,8 +143,16 @@ function validateCIDR(cidr) {
     return { valid: false, type: null, message: 'Invalid CIDR prefix (must be a number)' }
   }
 
-  // Check prefix range based on IP type
-  const isIPv4 = ip.includes('.')
+  // Check prefix range based on IP type.
+  //
+  // The family test must key off the colon, not the dot. IPv4-mapped and
+  // IPv4-embedded IPv6 addresses (::ffff:192.0.2.0, 64:ff9b::192.0.2.1) contain
+  // dots, so `ip.includes('.')` classified them as IPv4 and capped their prefix
+  // at 32 -- rejecting every such CIDR with a prefix above /32 (e.g. the /120 a
+  // mapped host range needs) even though validateIP had just accepted the address.
+  // Only IPv6 can contain a colon, and IPv4 never does, so the colon is the
+  // reliable discriminator.
+  const isIPv4 = !ip.includes(':')
   const maxPrefix = isIPv4 ? 32 : 128
 
   if (prefixNum < 0 || prefixNum > maxPrefix) {

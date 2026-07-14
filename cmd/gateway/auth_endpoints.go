@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"net"
 	"net/http"
 	"strings"
 
@@ -528,8 +529,22 @@ func (ae *AuthEndpoints) getClientIP(r *http.Request) string {
 		return strings.TrimSpace(xri)
 	}
 
-	// Fallback to RemoteAddr
-	return r.RemoteAddr
+	// Fallback to RemoteAddr, which is ALWAYS "host:port" ("127.0.0.1:41260",
+	// "[::1]:52104"). The value goes straight into auth_audit_log.ip_address and
+	// user_sessions.ip_address, both INET, so the port made every audit INSERT fail:
+	//
+	//	ERROR:  invalid input syntax for type inet: "127.0.0.1:41260"
+	//
+	// LogAuthEvent's error is not surfaced to the caller, so the login still
+	// succeeded and the audit row was simply never written -- for exactly those
+	// requests that did not pass through nginx (no X-Forwarded-For / X-Real-IP),
+	// i.e. anything talking to the gateway port directly. SecurityValidator.getClientIP
+	// already splits the port off; this is the same fix.
+	ip, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return ip
 }
 
 // getCookieDomain extracts the base domain for cross-subdomain cookies

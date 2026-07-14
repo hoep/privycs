@@ -1,0 +1,398 @@
+package main
+
+// Proof tests for the tracked command path:
+//   - per-type execution timeouts (the flat 30s produced false timed_out verdicts)
+//   - the acknowledgment/execution deadline split
+//   - the fail-closed command-type allowlist on the tracked ingress
+//   - the GET-by-id route pattern (it was {id:[0-9]+} against a uuid id: dead)
+//   - scanCommandRow against a NULL error_message, which the live DB contains
+//
+// Unique prefix for all helpers/tests in this file: ctd*.
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"github.com/google/uuid"
+	"github.com/gorilla/mux"
+)
+
+// ---------------------------------------------------------------------------
+// Per-type execution timeouts
+// ---------------------------------------------------------------------------
+
+// The whole point of the table: the operation must not be slower than the
+// budget that judges it, or the tracker reports a false timed_out for healthy,
+// still-running work -- and that false verdict is what would feed a retry.
+func TestCtdExecutionTimeoutsExceedTheWorkTheyJudge(t *testing.T) {
+	tests := []struct {
+		commandType CommandType
+		minMs       int
+		why         string
+	}{
+		{CommandTypeSystemStatus, 10000, "local read"},
+		{CommandTypePeerAdd, 60000, "conf rewrite + syncconf"},
+		{CommandTypePeerRemove, 60000, "conf rewrite + syncconf"},
+		{CommandTypeInterfaceStart, 60000, "wg-quick up + systemd"},
+		{CommandTypeInterfaceStop, 60000, "wg-quick down + systemd"},
+		{CommandTypeInterfaceDelete, 60000, "wg-quick down + conf removal + systemd disable"},
+		{CommandTypeInterfaceCreate, 120000, "teardown of both variants + bring-up + endpoint DNS"},
+		{CommandTypeInterfaceUpdate, 120000, "teardown of both variants + bring-up + endpoint DNS"},
+		{CommandType(MsgTypeSystemCheckUpdates), 180000, "network round-trip to package mirrors"},
+		{CommandType(MsgTypeSystemUpgrade), 3600000, "a full package upgrade takes far longer than 30s"},
+	}
+
+	for _, tt := range tests {
+		t.Run(string(tt.commandType), func(t *testing.T) {
+			got := ExecutionTimeoutMsFor(tt.commandType)
+			if got != tt.minMs {
+				t.Fatalf("ExecutionTimeoutMsFor(%s) = %d, want %d (%s)",
+					tt.commandType, got, tt.minMs, tt.why)
+			}
+			if got <= DefaultExecutionTimeoutMs && tt.commandType != CommandTypeSystemStatus {
+				t.Fatalf("%s still gets <= the old flat %dms budget (%d): "+
+					"it would keep producing false timed_out verdicts",
+					tt.commandType, DefaultExecutionTimeoutMs, got)
+			}
+			// NewCommand must actually apply the table, not just define it.
+			cmd := NewCommand(tt.commandType, CommandPayload{}, "a1", "u-1", "admin")
+			if cmd.ExecutionTimeoutMs != tt.minMs {
+				t.Fatalf("NewCommand(%s).ExecutionTimeoutMs = %d, want %d",
+					tt.commandType, cmd.ExecutionTimeoutMs, tt.minMs)
+			}
+		})
+	}
+}
+
+// The most dangerous false verdict in the system: a 30s budget on an apt upgrade
+// marks a healthy, still-running upgrade as timed_out.
+func TestCtdSystemUpgradeSurvivesLongerThanTheOldFlatTimeout(t *testing.T) {
+	cmd := NewCommand(CommandType(MsgTypeSystemUpgrade), CommandPayload{}, "a1", "u-1", "admin")
+
+	// Simulate an upgrade that has been running for 10 minutes: far past the old
+	// flat 30s budget, well inside the real one.
+	ackedAt := time.Now().Add(-10 * time.Minute)
+	cmd.State = CommandStateExecuting
+	cmd.CreatedAt = ackedAt.Add(-time.Second)
+	cmd.AcknowledgedAt = &ackedAt
+
+	if cmd.IsTimedOut() {
+		t.Fatal("a 10-minute-old system_upgrade is reported timed_out: " +
+			"the tracker is lying about a healthy, running upgrade")
+	}
+}
+
+// An unlisted type keeps the old fallback rather than an accidental zero.
+func TestCtdUnlistedTypeFallsBackToDefaultTimeout(t *testing.T) {
+	if got := ExecutionTimeoutMsFor(CommandType("no.such.command")); got != DefaultExecutionTimeoutMs {
+		t.Fatalf("fallback = %d, want %d", got, DefaultExecutionTimeoutMs)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Acknowledgment vs execution deadline
+// ---------------------------------------------------------------------------
+
+// A pending command to an OFFLINE agent must fail on the short acknowledgment
+// deadline. Raising system_upgrade's execution budget to an hour must NOT leave
+// an undelivered command hanging for an hour -- that regression is the reason
+// the two deadlines have to stay separate.
+func TestCtdPendingUsesAckDeadlineNotExecutionDeadline(t *testing.T) {
+	cmd := NewCommand(CommandType(MsgTypeSystemUpgrade), CommandPayload{}, "a1", "u-1", "admin")
+	cmd.CreatedAt = time.Now().Add(-2 * time.Second) // past the 500ms ack deadline
+
+	if !cmd.IsTimedOut() {
+		t.Fatalf("a pending system_upgrade (exec budget %dms) that was never acknowledged "+
+			"is not timed out after 2s: an offline agent would hang for the full "+
+			"execution budget", cmd.ExecutionTimeoutMs)
+	}
+}
+
+// Conversely, once ACKNOWLEDGED the command is work in flight and must be
+// charged the execution deadline. Charging it the 500ms ack deadline (the old
+// behaviour) killed healthy commands whose "executing" report was merely slow,
+// and the completion report was then rejected against a terminal state.
+func TestCtdAcknowledgedUsesExecutionDeadline(t *testing.T) {
+	cmd := NewCommand(CommandTypeInterfaceCreate, CommandPayload{}, "a1", "u-1", "admin")
+	ackedAt := time.Now().Add(-3 * time.Second) // way past the 500ms ack deadline
+	cmd.CreatedAt = ackedAt.Add(-100 * time.Millisecond)
+	cmd.State = CommandStateAcknowledged
+	cmd.AcknowledgedAt = &ackedAt
+
+	if cmd.IsTimedOut() {
+		t.Fatal("an acknowledged command is timed out 3s in, against a 120s execution " +
+			"budget: it is being charged the acknowledgment deadline")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Fail-closed ingress allowlist
+// ---------------------------------------------------------------------------
+
+func TestCtdTrackedCommandTypeAllowlistFailsClosed(t *testing.T) {
+	allowed := []CommandType{
+		CommandTypeInterfaceCreate, CommandTypeInterfaceUpdate, CommandTypeInterfaceDelete,
+		CommandTypeInterfaceStart, CommandTypeInterfaceStop,
+		CommandTypePeerAdd, CommandTypePeerRemove, CommandTypeSystemStatus,
+		CommandType(MsgTypeSystemCheckUpdates), CommandType(MsgTypeSystemUpgrade),
+	}
+	for _, commandType := range allowed {
+		if !IsTrackedCommandType(commandType) {
+			t.Errorf("%s should be dispatchable on the tracked path", commandType)
+		}
+	}
+
+	// Types that exist as constants but have NO working agent handler must be
+	// refused, not dispatched and reported as a fake success.
+	refused := []CommandType{
+		CommandTypeConfigReload, // agent target is itself a stub
+		CommandTypePeerUpdate,   // no atomic peer-update handler exists
+		CommandTypeConfigSync,
+		CommandTypeSystemRestart,
+		CommandTypeKillSwitchEnable,
+		CommandTypeKillSwitchDisable,
+		CommandTypeKillSwitchUpdate,
+		CommandType(""),
+		CommandType("firewall.flush"), // arbitrary string: the ingress accepted this before
+	}
+	for _, commandType := range refused {
+		if IsTrackedCommandType(commandType) {
+			t.Errorf("%s must NOT be dispatchable on the tracked path", commandType)
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Dispatch seam
+// ---------------------------------------------------------------------------
+
+func ctdGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
+	t.Helper()
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	pool := &ConnectionPoolManager{currentDB: db}
+	g := &Gateway{
+		dbManager:      &DatabaseManager{connectionPool: pool},
+		connectionPool: pool,
+		agents:         map[string]*AgentConnection{},
+		commandTracker: &CommandTracker{
+			db:          db,
+			commands:    make(map[uuid.UUID]*Command),
+			agentIndex:  make(map[string][]uuid.UUID),
+			stopMonitor: make(chan struct{}),
+		},
+	}
+	return g, mock
+}
+
+// The seam must persist the command BEFORE it leaves the gateway: a command that
+// reached the agent with no `commands` row is the fire-and-forget hole this path
+// exists to close (and dead_letter_queue.command_id has an FK to commands(id),
+// so a row-less command can never be dead-lettered).
+func TestCtdDispatchTrackedCommandPersistsThenDispatches(t *testing.T) {
+	g, mock := ctdGateway(t)
+	mock.ExpectExec(`INSERT INTO commands`).WillReturnResult(sqlmock.NewResult(1, 1))
+	commandCh := make(chan GatewayMessage, 1)
+	g.agents["agent-1"] = &AgentConnection{ID: "agent-1", commandChannel: commandCh}
+
+	cmd, err := g.DispatchTrackedCommand(context.Background(), TrackedDispatchRequest{
+		CommandType: CommandTypeSystemStatus,
+		Payload:     CommandPayload{},
+		AgentID:     "agent-1",
+		UserID:      "u-1",
+		Username:    "admin",
+	})
+	if err != nil {
+		t.Fatalf("DispatchTrackedCommand: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("command was not persisted before dispatch: %v", err)
+	}
+	if _, err := g.commandTracker.GetCommand(cmd.ID); err != nil {
+		t.Fatalf("command is not tracked: %v", err)
+	}
+
+	// The message is JSON round-tripped on the way to the agent, so command_id
+	// arrives as a string. Its presence is what makes the agent route this to its
+	// acknowledging handler instead of the legacy fire-and-forget switch.
+	select {
+	case msg := <-commandCh:
+		if msg.Data["command_id"] != cmd.ID.String() {
+			t.Fatalf("dispatched command_id = %v, want %s", msg.Data["command_id"], cmd.ID)
+		}
+		if msg.Data["command_type"] != string(CommandTypeSystemStatus) {
+			t.Fatalf("dispatched command_type = %v, want %s", msg.Data["command_type"], CommandTypeSystemStatus)
+		}
+	default:
+		t.Fatal("nothing was dispatched to the agent")
+	}
+}
+
+// An unlisted type must be refused before anything is persisted or sent.
+func TestCtdDispatchTrackedCommandRefusesUnlistedType(t *testing.T) {
+	g, mock := ctdGateway(t)
+	commandCh := make(chan GatewayMessage, 1)
+	g.agents["agent-1"] = &AgentConnection{ID: "agent-1", commandChannel: commandCh}
+
+	_, err := g.DispatchTrackedCommand(context.Background(), TrackedDispatchRequest{
+		CommandType: CommandType("firewall.flush"),
+		AgentID:     "agent-1",
+		UserID:      "u-1",
+		Username:    "admin",
+	})
+	if !errors.Is(err, ErrCommandTypeNotTracked) {
+		t.Fatalf("expected ErrCommandTypeNotTracked, got %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("an unlisted type touched the database: %v", err)
+	}
+	if len(commandCh) != 0 {
+		t.Fatal("an unlisted type was dispatched to the agent")
+	}
+}
+
+// An offline agent yields an error AND a persisted command: the row has to exist
+// so the failure is recorded (and can later be dead-lettered) rather than lost.
+func TestCtdDispatchTrackedCommandOfflineAgentStillPersists(t *testing.T) {
+	g, mock := ctdGateway(t)
+	mock.ExpectExec(`INSERT INTO commands`).WillReturnResult(sqlmock.NewResult(1, 1))
+
+	cmd, err := g.DispatchTrackedCommand(context.Background(), TrackedDispatchRequest{
+		CommandType: CommandTypeSystemStatus,
+		AgentID:     "agent-offline",
+		UserID:      "u-1",
+		Username:    "admin",
+	})
+	if !errors.Is(err, ErrAgentNotFound) {
+		t.Fatalf("expected ErrAgentNotFound, got %v", err)
+	}
+	if cmd == nil {
+		t.Fatal("the command must still be returned: it was persisted")
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("command was not persisted: %v", err)
+	}
+	// It stays pending; the acknowledgment deadline is what records the outcome.
+	if cmd.GetState() != CommandStatePending {
+		t.Fatalf("state = %s, want pending", cmd.GetState())
+	}
+}
+
+// ---------------------------------------------------------------------------
+// GET-by-id route pattern
+// ---------------------------------------------------------------------------
+
+// The route was /api/v1/commands/{id:[0-9]+} while commands.id is a uuid, so it
+// could never match: GET-by-id was unreachable. It must now match a uuid -- and
+// the literal /stats route must not be swallowed by the bare {id} pattern.
+func TestCtdCommandRoutePatterns(t *testing.T) {
+	g, _ := ctdGateway(t)
+	router := mux.NewRouter()
+	g.RegisterCommandTrackingRoutes(router, &AuthMiddleware{gateway: g})
+
+	tests := []struct {
+		name     string
+		path     string
+		wantTmpl string
+	}{
+		{"uuid id matches the by-id route", "/api/v1/commands/" + uuid.New().String(), "/api/v1/commands/{id}"},
+		{"stats is not swallowed by {id}", "/api/v1/commands/stats", "/api/v1/commands/stats"},
+		{"agent route still matches", "/api/v1/commands/agent/a1", "/api/v1/commands/agent/{agent_id}"},
+		{"list route still matches", "/api/v1/commands", "/api/v1/commands"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
+			var match mux.RouteMatch
+			if !router.Match(req, &match) {
+				t.Fatalf("no route matched %s", tt.path)
+			}
+			tmpl, err := match.Route.GetPathTemplate()
+			if err != nil {
+				t.Fatalf("GetPathTemplate: %v", err)
+			}
+			if tmpl != tt.wantTmpl {
+				t.Fatalf("%s matched %q, want %q", tt.path, tmpl, tt.wantTmpl)
+			}
+		})
+	}
+}
+
+// ---------------------------------------------------------------------------
+// scanCommandRow against a NULL error_message (the live DB contains one)
+// ---------------------------------------------------------------------------
+
+// commands.error_message and commands.metadata are nullable and the INSERT sets
+// NEITHER, so every freshly created command has error_message = NULL until its
+// first state update. Scanning that into a plain string fails, and both callers
+// swallow the scan error and `continue` -- so LoadCommandsFromDB silently
+// skipped exactly the pending commands it exists to restore after a restart.
+func TestCtdScanCommandRowHandlesNullErrorMessageAndMetadata(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer db.Close()
+
+	columns := []string{
+		"id", "command_type", "command_payload", "agent_id", "interface_id", "peer_id",
+		"state", "initiated_by_user_id", "initiated_by_username",
+		"created_at", "acknowledged_at", "executing_at", "completed_at",
+		"acknowledgment_timeout_ms", "execution_timeout_ms",
+		"success", "error_message", "result_data", "pre_state", "post_state",
+		"retry_count", "max_retries", "parent_command_id", "metadata",
+		"deleted_at", "updated_at",
+	}
+
+	id := uuid.New()
+	now := time.Now()
+	// A freshly INSERTed, never-updated pending command, exactly as the INSERT
+	// leaves it: error_message NULL, metadata NULL.
+	rows := sqlmock.NewRows(columns).AddRow(
+		id, "system.status", []byte(`{}`), "agent-1", nil, nil,
+		"pending", "u-1", "admin",
+		now, nil, nil, nil,
+		500, 10000,
+		nil, nil, nil, nil, nil,
+		0, 3, nil, nil,
+		nil, now,
+	)
+	mock.ExpectQuery("SELECT").WillReturnRows(rows)
+
+	sqlRows, err := db.Query("SELECT")
+	if err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	defer sqlRows.Close()
+	if !sqlRows.Next() {
+		t.Fatal("no row")
+	}
+
+	tracker := &CommandTracker{db: db}
+	cmd, err := tracker.scanCommandRow(sqlRows)
+	if err != nil {
+		t.Fatalf("scanCommandRow failed on a NULL error_message/metadata row: %v "+
+			"(this row shape exists in the live commands table)", err)
+	}
+	if cmd.ID != id {
+		t.Fatalf("id = %s, want %s", cmd.ID, id)
+	}
+	if cmd.ErrorMessage != "" {
+		t.Fatalf("ErrorMessage = %q, want empty", cmd.ErrorMessage)
+	}
+	if cmd.Metadata == nil {
+		t.Fatal("Metadata must be a usable empty map, not nil")
+	}
+	if cmd.GetState() != CommandStatePending {
+		t.Fatalf("state = %s, want pending", cmd.GetState())
+	}
+}

@@ -1,14 +1,184 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"reflect"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
 )
+
+// ---------------------------------------------------------------------------
+// RULE OWNERSHIP
+//
+// firewall_config does NOT exclusively own any iptables chain. It appends its
+// rules into the builtin INPUT/FORWARD/OUTPUT chains, which on a Privycs host
+// are shared with several other subsystems that rewrite their rules
+// continuously and independently of this module.
+//
+// Auditing those foreign rules is what produced the drift flood: with an empty
+// baseline the detector reported every live rule as drift_type="added" on every
+// 30 s cycle (measured on agent-privycs-dev: 6,190 phantom items per cycle,
+// 4,637 IPv4 + 1,553 IPv6), forever, because nothing this module does can ever
+// make a rule it does not own disappear.
+//
+// The rule sets below are therefore excluded from drift detection. Each entry
+// documents WHY the rule is not firewall_config's to own -- i.e. which
+// component is authoritative for it and re-asserts it on its own schedule.
+// DO NOT re-add these to the audit scope without also giving firewall_config a
+// way to own the rules; otherwise the flood comes straight back.
+// ---------------------------------------------------------------------------
+
+const (
+	// ownerCrowdSec: the CrowdSec bouncer maintains ipset-backed block rules and
+	// rewrites them on every decision. External tool, not Privycs config.
+	ownerCrowdSec = "crowdsec"
+
+	// ownerDocker: the Docker daemon owns its DOCKER* chains and recreates them
+	// on every container start/stop. External tool, not Privycs config.
+	ownerDocker = "docker"
+
+	// ownerNetworkAccess: the network-access/ACL subsystem
+	// (cmd/agent/websocket_agent_network_access.go, driven by
+	// cmd/gateway/network_access_sync.go) atomically REBUILDS the whole
+	// PRIVYCS-ACCESS chain on every peer connect/disconnect and every ACL sync.
+	// It is the single largest rule population on a busy host (5,469 rules on
+	// agent-privycs-dev) and it is correct for it to churn -- it tracks live
+	// peers. firewall_config never writes this chain.
+	ownerNetworkAccess = "network-access-acl"
+
+	// ownerDNSEnforcement: cmd/agent/dns_enforcement.go owns the
+	// PRIVYCS_DNS_ENFORCE chain (DoT/DoH blocking) and the FORWARD jump into it.
+	ownerDNSEnforcement = "dns-enforcement"
+
+	// ownerDNSOpenResolver: cmd/agent/websocket_agent_domain_routing.go inserts
+	// the open-resolver protection rules directly into INPUT (port 53 DROP plus
+	// per-source ACCEPT exceptions) and re-asserts them on every DNS config
+	// push. iptables INPUT is the only layer where open-resolver protection can
+	// be enforced, so these necessarily live in a builtin chain.
+	ownerDNSOpenResolver = "dns-open-resolver"
+
+	// ownerOverlayRouting: the overlay/shield/namespace routing managers
+	// (overlay_endpoint_routes.go, websocket_agent_overlay_client_routing.go,
+	// ipsec_namespace_manager.go, websocket_agent_cross_protocol_routing.go, ...)
+	// own the FORWARD rules that stitch VPN/veth data-plane interfaces together.
+	// One exit namespace = its own veth pair + its own FORWARD rules; they appear
+	// and vanish as exits and clients come and go (701 rules on agent-privycs-dev).
+	ownerOverlayRouting = "overlay-routing"
+)
+
+// privycsSubsystemChains maps a custom chain to the Privycs subsystem that owns
+// it. Rules INSIDE these chains -- and the jump rules INTO them -- belong to
+// that subsystem, never to firewall_config.
+var privycsSubsystemChains = map[string]string{
+	"PRIVYCS-ACCESS":      ownerNetworkAccess,
+	"PRIVYCS_DNS_ENFORCE": ownerDNSEnforcement,
+}
+
+// overlayDataPlanePrefixes lists the interface-name families of the VPN/overlay
+// data plane. FORWARD rules referencing one of these interfaces are placed by
+// the overlay routing managers. Mirrors the canonical VPN-interface family list
+// in local_subnets.go (vpnPrefixes); kept as a literal here because that list is
+// a function-local variable and cannot be imported.
+var overlayDataPlanePrefixes = []string{
+	"v0-", "v1-", "ns-", "veth", "wg", "awg", "tun", "tap", "xfrm", "ipsec",
+}
+
+// firewallRuleOwner returns the name of the subsystem that owns a live iptables
+// rule, or "" when the rule has no other known owner -- i.e. when it falls
+// inside firewall_config's own audit scope.
+//
+// Ownership is a pure function of the rule, so a rule is classified identically
+// whether it is seen in the baseline or in the live ruleset. That symmetry is
+// what keeps the comparison sound: an excluded rule disappears from BOTH sides
+// and can therefore never be misreported as "added" or as "removed".
+//
+// KNOWN LIMITATION: the overlay routing managers also emit per-client FORWARD
+// rules that carry no interface at all (e.g. "FORWARD -s 10.100.113.5/32 -j
+// ACCEPT"), which cannot be attributed by inspection. They are harmless today
+// because firewall_config manages no FORWARD rules anywhere in the fleet, and
+// the added-direction is restricted to chains the module actually manages (see
+// compareRuleSets). The complete fix is an ownership marker written at apply
+// time (an -m comment tag in applyIptablesRules, config_firewall.go), which
+// would let this function key on the tag instead of on inference.
+// hasDestPort reports whether the rule matches the given destination port as a
+// WHOLE token.
+//
+// A substring test (strings.Contains(ruleStr, "--dport 53")) also matches
+// "--dport 5353", "--dport 530", "--dport 53000": iptables-save renders the port
+// as its own token, so the shorter port is a prefix of the longer one. That
+// collision excludes agent-owned rules from the audit -- and CoreDNS listens on
+// 5353 on this deployment -- which both hides their removal AND drops INPUT out
+// of the managed-chain set, so hand-added INPUT rules stop being reported too.
+// The rules this is meant to catch are emitted as discrete args
+// ("-p", proto, "--dport", "53" -- websocket_agent_domain_routing.go:2181), so a
+// token-exact match still excludes every one of them.
+func hasDestPort(ruleStr, port string) bool {
+	fields := strings.Fields(ruleStr)
+	for i := 0; i+1 < len(fields); i++ {
+		if fields[i] == "--dport" && fields[i+1] == port {
+			return true
+		}
+	}
+	return false
+}
+
+func firewallRuleOwner(chain, ruleStr, inIface, outIface string) string {
+	lowerRule := strings.ToLower(ruleStr)
+
+	// CrowdSec: ipset-backed blocklists, rewritten on every decision.
+	if strings.Contains(lowerRule, ownerCrowdSec) {
+		return ownerCrowdSec
+	}
+
+	// Docker: owns its own chains and the interfaces it forwards across.
+	if strings.HasPrefix(chain, "DOCKER") ||
+		inIface == "docker0" || outIface == "docker0" ||
+		strings.HasPrefix(inIface, "br-") || strings.HasPrefix(outIface, "br-") {
+		return ownerDocker
+	}
+
+	// Rules inside a chain owned by another Privycs subsystem.
+	if owner, ok := privycsSubsystemChains[chain]; ok {
+		return owner
+	}
+
+	// The jump rules that hook those chains into the builtin chains are placed
+	// and re-asserted by the same subsystems.
+	for subsystemChain, owner := range privycsSubsystemChains {
+		if strings.Contains(ruleStr, "-j "+subsystemChain) {
+			return owner
+		}
+	}
+
+	// Open-resolver protection lives directly in INPUT and is re-asserted on
+	// every DNS config push. Consequence of matching on the port rather than on
+	// an ownership tag: a firewall_config rule that itself targets INPUT port 53
+	// would be treated as foreign and not audited. That is the safe direction
+	// (under-report rather than flood), and it disappears once rules carry an
+	// ownership tag.
+	if chain == "INPUT" && hasDestPort(ruleStr, "53") {
+		return ownerDNSOpenResolver
+	}
+
+	// FORWARD rules across the VPN/overlay data plane.
+	if chain == "FORWARD" {
+		for _, prefix := range overlayDataPlanePrefixes {
+			if (inIface != "" && strings.HasPrefix(inIface, prefix)) ||
+				(outIface != "" && strings.HasPrefix(outIface, prefix)) {
+				return ownerOverlayRouting
+			}
+		}
+	}
+
+	// No other owner: this rule is firewall_config's business.
+	return ""
+}
 
 // filterSystemManagedRules filters out rules managed by external systems (CrowdSec, Docker, etc.)
 // These rules are dynamically managed and should not be considered drift
@@ -69,6 +239,18 @@ func (w *WebSocketAgent) checkFirewallDrift() {
 	// Skip if we don't have a baseline state yet
 	if len(w.lastFirewallAppliedState) == 0 {
 		logger.Debug("Firewall drift detection: No baseline state yet, skipping check")
+		return
+	}
+
+	// Do not scan or report while unauthenticated. The gateway keys a drift
+	// report on the CONNECTION's agent ID, which is the empty string until
+	// authentication completes -- a report sent before then is persisted with
+	// agent_id='' and is orphaned forever (agent_config_drift rows 264/265 on
+	// this deployment were created exactly this way: they can never be resolved
+	// because ResolveCheckingDrifts filters on WHERE agent_id = $1).
+	// Scanning ~6,700 live rules while disconnected is also pure waste.
+	if !w.IsConnected() {
+		logger.Debug("Firewall drift detection: Not authenticated with gateway yet, skipping check")
 		return
 	}
 
@@ -157,6 +339,46 @@ func (w *WebSocketAgent) logAndReportDrift(driftItems []DriftItem) {
 	w.reportFirewallDrift(driftItems)
 }
 
+// baselineWarnLatch remembers whether we have already warned about an
+// unrecorded baseline, so the warning is logged on transition instead of on
+// every 30 s cycle. Package-level because the agent runs a single
+// WebSocketAgent per process and WebSocketAgent's fields are defined in
+// websocket_agent_types.go.
+var baselineWarnLatch struct {
+	sync.Mutex
+	warned bool
+}
+
+// baselineRules extracts one rule list from the baseline's iptables section.
+//
+// It distinguishes two states that the previous implementation silently
+// conflated by swallowing the failed type assertion with `, _`:
+//
+//	[]   -> recorded, and the module applied no rules  (recorded = true)
+//	null -> NEVER RECORDED; we do not know what was applied (recorded = false)
+//
+// A nil Go slice marshals to JSON null, and getActiveIptablesRules returns a nil
+// slice when it parses nothing (config_firewall.go), so a baseline captured on
+// the rule-deletion path can be persisted as {"ipv4_rules": null}. That is
+// exactly the applied_state stored for agent-privycs-dev:
+//
+//	{"mode": "iptables", "iptables": {"ipv4_rules": null, "ipv6_rules": null}}
+//
+// Coercing that null to "the module applied zero rules" is what made every live
+// rule on the box look like an addition. Treating it as "unknown" instead means
+// we report what we can attribute and say loudly that the baseline is missing.
+func baselineRules(section map[string]interface{}, key string) (rules []interface{}, recorded bool) {
+	raw, present := section[key]
+	if !present || raw == nil {
+		return nil, false
+	}
+	list, ok := raw.([]interface{})
+	if !ok {
+		return nil, false
+	}
+	return list, true
+}
+
 // compareFirewallStates compares two firewall states and returns drift items
 func (w *WebSocketAgent) compareFirewallStates(baseline, current map[string]interface{}) []DriftItem {
 	var driftItems []DriftItem
@@ -166,29 +388,152 @@ func (w *WebSocketAgent) compareFirewallStates(baseline, current map[string]inte
 	currentIPTables, _ := current["iptables"].(map[string]interface{})
 
 	// Compare IPv4 rules
-	baselineIPv4, _ := baselineIPTables["ipv4_rules"].([]interface{})
+	baselineIPv4, v4Recorded := baselineRules(baselineIPTables, "ipv4_rules")
 	currentIPv4, _ := currentIPTables["ipv4_rules"].([]interface{})
 	driftItems = append(driftItems, w.compareRuleSets(baselineIPv4, currentIPv4, "ipv4_rules")...)
 
 	// Compare IPv6 rules
-	baselineIPv6, _ := baselineIPTables["ipv6_rules"].([]interface{})
+	baselineIPv6, v6Recorded := baselineRules(baselineIPTables, "ipv6_rules")
 	currentIPv6, _ := currentIPTables["ipv6_rules"].([]interface{})
 	driftItems = append(driftItems, w.compareRuleSets(baselineIPv6, currentIPv6, "ipv6_rules")...)
+
+	w.reportBaselineHealth(v4Recorded || v6Recorded)
 
 	return driftItems
 }
 
-// compareRuleSets compares two sets of iptables rules
-func (w *WebSocketAgent) compareRuleSets(baseline, current []interface{}, ruleType string) []DriftItem {
-	logger.Debug("compareRuleSets(%s): baseline=%d items, current=%d items", ruleType, len(baseline), len(current))
+// reportBaselineHealth logs -- once per transition, not once per cycle -- whether
+// the module has a usable baseline. Without one, no rule this module applied can
+// be checked for removal or modification: re-apply the firewall_config module to
+// record a real applied_state.
+func (w *WebSocketAgent) reportBaselineHealth(recorded bool) {
+	baselineWarnLatch.Lock()
+	defer baselineWarnLatch.Unlock()
 
+	if !recorded {
+		if !baselineWarnLatch.warned {
+			logger.Warning("Firewall drift detection: baseline holds no rule list " +
+				"(applied_state.iptables.ipv4_rules/ipv6_rules are null, not arrays). " +
+				"NO drift of any kind can be detected for this module until it is " +
+				"applied again to record a real baseline: with no recorded rule there " +
+				"is no rule to miss (removed/modified) and no chain this module is " +
+				"known to manage (added). This check is effectively INERT.")
+			baselineWarnLatch.warned = true
+		}
+		return
+	}
+	if baselineWarnLatch.warned {
+		logger.Info("Firewall drift detection: baseline recorded again, full drift detection restored")
+		baselineWarnLatch.warned = false
+	}
+}
+
+// ruleChain returns the chain a rule belongs to. It prefers the structured
+// "chain" field and falls back to the first token of the raw rule string, which
+// parseIptablesRule stores with the leading "-A " removed -- so a rule string
+// always begins with its chain name.
+func (w *WebSocketAgent) ruleChain(rule interface{}) string {
+	ruleMap, ok := rule.(map[string]interface{})
+	if !ok {
+		return ""
+	}
+	if chain := w.getStringField(ruleMap, "chain"); chain != "" {
+		return chain
+	}
+	if fields := strings.Fields(w.getStringField(ruleMap, "rule")); len(fields) > 0 {
+		return fields[0]
+	}
+	return ""
+}
+
+// scopeToOwnedRules drops every rule that another subsystem owns, returning the
+// rules firewall_config is entitled to audit plus a per-owner tally of what was
+// excluded. Applied to the baseline and to the live ruleset alike, so a rule is
+// classified the same on both sides and an excluded rule can never surface as a
+// phantom "added" or a phantom "removed".
+func (w *WebSocketAgent) scopeToOwnedRules(rules map[string]interface{}) (map[string]interface{}, map[string]int) {
+	owned := make(map[string]interface{}, len(rules))
+	excluded := make(map[string]int)
+
+	for ruleStr, rule := range rules {
+		ruleMap, ok := rule.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		owner := firewallRuleOwner(
+			w.ruleChain(rule),
+			ruleStr,
+			w.getStringField(ruleMap, "in_interface"),
+			w.getStringField(ruleMap, "out_interface"),
+		)
+		if owner != "" {
+			excluded[owner]++
+			continue
+		}
+		owned[ruleStr] = rule
+	}
+
+	return owned, excluded
+}
+
+// chainsInRuleSet returns the set of chains a rule set actually places rules in.
+func (w *WebSocketAgent) chainsInRuleSet(rules map[string]interface{}) map[string]bool {
+	chains := make(map[string]bool)
+	for _, rule := range rules {
+		if chain := w.ruleChain(rule); chain != "" {
+			chains[chain] = true
+		}
+	}
+	return chains
+}
+
+// restrictToChains keeps only the rules that sit in one of the given chains.
+func (w *WebSocketAgent) restrictToChains(rules map[string]interface{}, chains map[string]bool) map[string]interface{} {
+	restricted := make(map[string]interface{}, len(rules))
+	for ruleStr, rule := range rules {
+		if chains[w.ruleChain(rule)] {
+			restricted[ruleStr] = rule
+		}
+	}
+	return restricted
+}
+
+// compareRuleSets compares two sets of iptables rules.
+//
+// Scoping, in the order it is applied:
+//
+//  1. OWNERSHIP -- rules owned by another subsystem (see firewallRuleOwner) are
+//     removed from BOTH sides. They churn on their own schedule and this module
+//     can neither fix nor keep them; auditing them produced 6,190 phantom items
+//     per cycle on agent-privycs-dev.
+//
+//  2. MANAGED CHAINS -- the added-direction is evaluated only for chains in
+//     which the baseline actually places a rule. You can only police a chain you
+//     manage: firewall_config appends into the shared builtin chains, so a rule
+//     appearing in a chain it puts nothing into belongs to someone else by
+//     definition. This is what structurally excludes the FORWARD population
+//     (overlay veth rules, per-client /32 ACCEPTs) without having to enumerate
+//     it. Removal and modification of the module's OWN rules are unaffected and
+//     are still reported in full -- that is the drift that actually matters.
+func (w *WebSocketAgent) compareRuleSets(baseline, current []interface{}, ruleType string) []DriftItem {
 	baselineMap := w.buildRuleMap(baseline, "Baseline")
 	currentMap := w.buildRuleMap(current, "Current")
 
+	ownedBaseline, _ := w.scopeToOwnedRules(baselineMap)
+	ownedCurrent, excluded := w.scopeToOwnedRules(currentMap)
+
+	managedChains := w.chainsInRuleSet(ownedBaseline)
+	addedCandidates := w.restrictToChains(ownedCurrent, managedChains)
+
+	logger.Debug("compareRuleSets(%s): baseline=%d (owned %d), current=%d (owned %d), "+
+		"managed chains=%v, excluded by owner=%v",
+		ruleType, len(baseline), len(ownedBaseline), len(current), len(ownedCurrent),
+		managedChains, excluded)
+
 	var driftItems []DriftItem
-	driftItems = append(driftItems, w.findAddedRules(baselineMap, currentMap, ruleType)...)
-	driftItems = append(driftItems, w.findRemovedRules(baselineMap, currentMap, ruleType)...)
-	driftItems = append(driftItems, w.findModifiedRules(baselineMap, currentMap, ruleType)...)
+	driftItems = append(driftItems, w.findAddedRules(ownedBaseline, addedCandidates, ruleType)...)
+	driftItems = append(driftItems, w.findRemovedRules(ownedBaseline, ownedCurrent, ruleType)...)
+	driftItems = append(driftItems, w.findModifiedRules(ownedBaseline, ownedCurrent, ruleType)...)
 
 	return driftItems
 }
@@ -207,6 +552,37 @@ func (w *WebSocketAgent) buildRuleMap(rules []interface{}, label string) map[str
 	return ruleMap
 }
 
+// driftResourcePathMaxLen is the width of agent_config_drift.resource_path
+// (character varying(500)). A path longer than this would be rejected by the
+// database, so an over-long rule falls back to a stable fingerprint.
+const driftResourcePathMaxLen = 500
+
+// driftResourcePath builds a per-RULE resource path.
+//
+// Previously every drift item of a given rule type shared one path
+// ("firewall_config.iptables.ipv4_rules"). The gateway dedups drift on
+// (agent_id, module_name, drift_type, resource_type, resource_path) and the
+// database ENFORCES that with a unique index (unique_active_drift), so N items
+// collapsed onto a SINGLE row: each one issued its own UPDATE against the same
+// tuple, overwriting expected/actual with whatever rule the randomized Go map
+// iteration happened to visit last. That is why 6,190 reported items produced
+// only two rows, why the stored rule changed on every cycle, and why the
+// updates contended on the same row lock 30 s after 30 s without ever settling.
+//
+// Keying the path on the rule itself gives each drifted rule its own row, makes
+// the gateway's upsert idempotent, and lets a rule that stops drifting be
+// auto-resolved instead of being permanently overwritten by another.
+func driftResourcePath(ruleType, ruleStr string) string {
+	base := fmt.Sprintf("firewall_config.iptables.%s.", ruleType)
+	if len(base)+len(ruleStr) <= driftResourcePathMaxLen {
+		return base + ruleStr
+	}
+	// Rule too long for the column: a truncation could collide and silently
+	// merge two distinct drifts, so key on a stable digest instead.
+	digest := sha256.Sum256([]byte(ruleStr))
+	return base + hex.EncodeToString(digest[:16])
+}
+
 // findAddedRules finds rules in current but not in baseline
 func (w *WebSocketAgent) findAddedRules(baselineMap, currentMap map[string]interface{}, ruleType string) []DriftItem {
 	var driftItems []DriftItem
@@ -215,7 +591,7 @@ func (w *WebSocketAgent) findAddedRules(baselineMap, currentMap map[string]inter
 			driftItems = append(driftItems, DriftItem{
 				DriftType:     "added",
 				ResourceType:  "iptables_rule",
-				ResourcePath:  fmt.Sprintf("firewall_config.iptables.%s", ruleType),
+				ResourcePath:  driftResourcePath(ruleType, ruleStr),
 				ExpectedValue: nil,
 				ActualValue:   currentRule,
 			})
@@ -232,7 +608,7 @@ func (w *WebSocketAgent) findRemovedRules(baselineMap, currentMap map[string]int
 			driftItems = append(driftItems, DriftItem{
 				DriftType:     "removed",
 				ResourceType:  "iptables_rule",
-				ResourcePath:  fmt.Sprintf("firewall_config.iptables.%s", ruleType),
+				ResourcePath:  driftResourcePath(ruleType, ruleStr),
 				ExpectedValue: baselineRule,
 				ActualValue:   nil,
 			})
@@ -250,7 +626,7 @@ func (w *WebSocketAgent) findModifiedRules(baselineMap, currentMap map[string]in
 				driftItems = append(driftItems, DriftItem{
 					DriftType:     "modified",
 					ResourceType:  "iptables_rule",
-					ResourcePath:  fmt.Sprintf("firewall_config.iptables.%s", ruleType),
+					ResourcePath:  driftResourcePath(ruleType, ruleStr),
 					ExpectedValue: baselineRule,
 					ActualValue:   currentRule,
 				})
@@ -260,7 +636,13 @@ func (w *WebSocketAgent) findModifiedRules(baselineMap, currentMap map[string]in
 	return driftItems
 }
 
-// reportFirewallDrift sends drift notification to gateway
+// reportFirewallDrift sends drift notification to gateway.
+//
+// An EMPTY item list is still sent, and must be: the gateway marks every
+// unresolved drift for this agent+module as "checking", upserts whatever the
+// report contains, and auto-resolves anything left in "checking"
+// (handleDriftDetected -> ResolveCheckingDrifts). A report with zero items is
+// therefore how a drift that has stopped drifting gets closed out.
 func (w *WebSocketAgent) reportFirewallDrift(driftItems []DriftItem) {
 	logger.Info("Reporting %d firewall drift item(s) to gateway", len(driftItems))
 
@@ -271,10 +653,24 @@ func (w *WebSocketAgent) reportFirewallDrift(driftItems []DriftItem) {
 		"detected_at": time.Now().Format(time.RFC3339),
 	}
 
-	// Send via WebSocket (using sendMessage to avoid concurrent write panic)
+	// Send via WebSocket (using sendMessage to avoid concurrent write panic).
+	// Stamp the agent ID: the low-level sendMessage does not fill it in (unlike
+	// the exported SendMessage), so the report went out with an empty AgentID.
 	msg := GatewayMessage{
 		Type: "drift_detected",
 		Data: driftReport,
+	}
+	if w.config != nil {
+		msg.AgentID = w.config.AgentID
+	}
+
+	// Never report while unauthenticated: the gateway persists drift against the
+	// connection's agent ID, which is "" until auth completes, producing
+	// unresolvable agent_id='' rows. checkFirewallDrift already gates on this;
+	// this is the guard for the send path itself.
+	if !w.IsConnected() {
+		logger.Debug("Skipping firewall drift report: not authenticated with gateway")
+		return
 	}
 
 	if err := w.sendMessage(msg); err != nil {

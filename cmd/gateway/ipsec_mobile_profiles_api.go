@@ -164,17 +164,38 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 		data.InterfaceRole = interfaceRole.String
 	}
 
-	// PQ-Safe / PPK plumbing for mobile profiles. Mirrors
-	// ipsec_interfaces_api.go:662 — only emit PPK material when the
-	// interface is flagged pq_safe and both id + encrypted secret are
-	// present. Decryption can fail if the agent key has rotated; in that
-	// case we omit the PPK fields rather than aborting the whole profile
-	// download (the client still negotiates over the certificate path,
-	// just without RFC 8784 mixin).
+	// PQ-Safe / PPK plumbing for mobile profiles. Only emit PPK material when
+	// the interface is flagged pq_safe and both id + encrypted secret are
+	// present; otherwise omit the PPK fields rather than aborting the whole
+	// profile download (the client still negotiates over the certificate path,
+	// just without the RFC 8784 mixin).
+	//
+	// ppk_secret_encrypted is sealed with the gateway MASTER key
+	// (ipsec_interfaces_store.go:187 -> encryptForAgent -> AgentKeyManager.EncryptKey,
+	// which discards the agentID), so the master key must be tried FIRST — the same
+	// ordering as the server-side deploy path in ipsec_interfaces_api.go:740.
+	//
+	// This code used to call DecryptWithAnyAgentKey ONLY. That function unwraps the
+	// AGENT key with the master key and then opens the DATA with that agent key, so a
+	// master-sealed PPK never authenticates: it always fails with "cipher: message
+	// authentication failed" -> "failed to decrypt with any agent key". The PPK was
+	// therefore omitted from EVERY mobile profile, one Warning was logged, and the
+	// iOS/Android client silently negotiated WITHOUT RFC 8784 — PQ-Safe degraded to
+	// classical on the client side while the server-side deploy path believed it was
+	// active. The agent-key fallback below covers a value re-sealed by an older
+	// cross-agent clone path.
+	//
+	// Do NOT use decryptKeyMaterial here: it is deliberately tolerant and returns an
+	// unopenable blob VERBATIM, which would hand the client the raw base64 envelope as
+	// its PPK and break IKE_AUTH outright instead of degrading. If neither key opens
+	// the value, the PPK must be omitted, not forwarded.
 	if pqSafe.Valid && pqSafe.Bool && ppkID.Valid && ppkSecretEncrypted.Valid {
-		decrypted, decErr := g.agentKeyManager.DecryptWithAnyAgentKey(agentID, ppkSecretEncrypted.String)
+		decrypted, decErr := g.agentKeyManager.decryptKey(ppkSecretEncrypted.String)
 		if decErr != nil {
-			logger.Warning("loadConnectionProfileData: PPK decrypt failed for connection %d (agent=%s): %v — omitting PPK from profile",
+			decrypted, decErr = g.agentKeyManager.DecryptWithAnyAgentKey(agentID, ppkSecretEncrypted.String)
+		}
+		if decErr != nil {
+			logger.Warning("loadConnectionProfileData: PPK decrypt failed for connection %d (agent=%s): %v — omitting PPK from profile; PQ-Safe (RFC 8784) is NOT active for this client",
 				connectionID, agentID, decErr)
 		} else {
 			data.PPKID = ppkID.String

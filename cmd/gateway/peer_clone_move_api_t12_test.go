@@ -278,6 +278,7 @@ func t12AWGPeerSourceRows(peerID int, peerName, pubKey, agentID string) *sqlmock
 		"overlay_autostart",
 		"interface_id", "interface_name", "agent_id",
 		"obfuscation_overrides",
+		"routing_policy", "dns_only", "expires_at",
 	}
 	return sqlmock.NewRows(cols).AddRow(
 		peerID, peerName, pubKey,
@@ -290,6 +291,7 @@ func t12AWGPeerSourceRows(peerID int, peerName, pubKey, agentID string) *sqlmock
 		false,
 		2, "wg0", agentID,
 		nil,
+		"", false, nil,
 	)
 }
 

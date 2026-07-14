@@ -46,6 +46,7 @@ func (r *CrowdSecRepository) UpsertDecisionsBatch(ctx context.Context, decisions
 	if len(decisions) == 0 {
 		return 0, nil
 	}
+	decisions = dedupeDecisionsByConflictKey(decisions)
 	const chunkSize = 1500
 	totalAffected := 0
 	for i := 0; i < len(decisions); i += chunkSize {
@@ -60,6 +61,47 @@ func (r *CrowdSecRepository) UpsertDecisionsBatch(ctx context.Context, decisions
 		totalAffected += n
 	}
 	return totalAffected, nil
+}
+
+// dedupeDecisionsByConflictKey collapses decisions that share the conflict target
+// of upsertDecisionsChunk -- the unique index on (agent_id, ip_address) -- keeping
+// the LAST occurrence, which is what the per-row UPSERT loop this batch replaced
+// used to leave behind.
+//
+// This is not an optimization, it is a correctness requirement. PostgreSQL refuses
+// to let one INSERT ... ON CONFLICT DO UPDATE touch the same row twice:
+//
+//	ERROR:  ON CONFLICT DO UPDATE command cannot affect row a second time
+//	HINT:  Ensure that no rows proposed for insertion within the same command have
+//	       duplicate constrained values.
+//
+// The whole chunk is one command, so a single duplicated IP inside a 1500-row chunk
+// aborts all 1500 rows, upsertDecisionsChunk returns an error and UpsertDecisionsBatch
+// gives up on every remaining chunk -- the rest of that agent's sync is dropped.
+// CrowdSec ships duplicates routinely (the same IP banned by two scenarios arrives as
+// two decisions with different decision_ids), and the live database logs the abort
+// 3,325 times in the 2026-07-05..12 window alone.
+//
+// Deduplication has to happen BEFORE chunking: duplicates that land in two different
+// chunks are two separate commands and upsert correctly, so only same-chunk duplicates
+// were ever fatal -- but the chunk boundary is arbitrary, so the only reliable fix is
+// to make the key unique across the whole batch.
+func dedupeDecisionsByConflictKey(decisions []*CrowdSecDecision) []*CrowdSecDecision {
+	out := make([]*CrowdSecDecision, 0, len(decisions))
+	pos := make(map[string]int, len(decisions))
+	for _, d := range decisions {
+		if d == nil {
+			continue
+		}
+		key := d.AgentID + "|" + d.IPAddress.String()
+		if i, seen := pos[key]; seen {
+			out[i] = d // last write wins, exactly as the sequential loop behaved
+			continue
+		}
+		pos[key] = len(out)
+		out = append(out, d)
+	}
+	return out
 }
 
 func (r *CrowdSecRepository) upsertDecisionsChunk(ctx context.Context, chunk []*CrowdSecDecision) (int, error) {

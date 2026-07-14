@@ -153,7 +153,12 @@ func TestPasskeyGetClientIP(t *testing.T) {
 			name:       "fallback to RemoteAddr",
 			headers:    map[string]string{},
 			remoteAddr: "13.14.15.16:6000",
-			expectIP:   "13.14.15.16:6000",
+			// The port MUST be stripped: this value is bound to
+			// auth_audit_log.ip_address / user_sessions.ip_address, both INET, and
+			// "13.14.15.16:6000" is not a valid inet -- Postgres rejects the whole
+			// INSERT ("invalid input syntax for type inet"), so the auth event is
+			// silently never audited. The old expectation pinned exactly that bug.
+			expectIP: "13.14.15.16",
 		},
 		{
 			name: "empty X-Forwarded-For falls back to X-Real-IP",

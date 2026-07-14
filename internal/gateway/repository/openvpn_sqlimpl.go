@@ -3,6 +3,12 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
+
+	"github.com/lib/pq"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // OpenVPNSQL is the production *sql.DB-backed OpenVPNRepository.
@@ -487,6 +493,7 @@ func (r *OpenVPNSQL) HealthyOverlayExitsRows(ctx context.Context, agentID string
 		WHERE p.agent_id = $1
 		  AND e.is_active = true
 		  AND e.health_status IN ('healthy', 'degraded')
+		  -- Auto-selection must never bind a DNS-only exit (see the geo variant).
 		  AND COALESCE(e.dns_only, false) = false
 		ORDER BY e.latency_ms ASC NULLS LAST
 	`, agentID)
@@ -747,6 +754,9 @@ func (r *OpenVPNSQL) HealthyOverlayExitByCountryRow(ctx context.Context, agentID
 		  AND e.country_code = $2
 		  AND e.is_active = true
 		  AND e.health_status = 'healthy'
+		  -- Never auto-bind a DNS-only exit as a client's default route: it forwards
+		  -- DNS and nothing else, so the client resolves names and loads nothing.
+		  AND COALESCE(e.dns_only, false) = false
 		ORDER BY e.latency_ms ASC NULLS LAST
 		LIMIT 1
 	`, agentID, countryCode)
@@ -801,9 +811,17 @@ func (r *OpenVPNSQL) ListTwinEntitiesByInterfaceRows(ctx context.Context, interf
 }
 
 // SyncClientFieldsToClone migrated from
-// cmd/gateway/twin_autosync.go's syncOpenVPNClientFields. SQL
-// preserved verbatim including all 14 IS DISTINCT FROM guard
-// expressions.
+// cmd/gateway/twin_autosync.go's syncOpenVPNClientFields.
+//
+// static_ip and ccd_config are deliberately NOT in this statement even
+// though they are user-authored: both carry addresses out of the source
+// interface's subnet, and the clone lives on its own subnet (they are
+// rebased by rehomeOpenVPNClientToTarget at clone time). A verbatim copy
+// would re-inject the source subnet's ifconfig-push address into the
+// clone's CCD, and — because the clone's rebased value can never equal the
+// source's — the IS DISTINCT FROM guard would fire on every reconcile and
+// rewrite the CCD forever. They are written by SetClientRehomedFields
+// from values the caller rebased onto the clone's networks.
 func (r *OpenVPNSQL) SyncClientFieldsToClone(ctx context.Context, srcClientID, cloneClientID int) (bool, error) {
 	// client_name is synced (display-name propagation, issue #10). It is
 	// no longer the twin match key — matchTwinEntity now pairs by
@@ -816,14 +834,12 @@ func (r *OpenVPNSQL) SyncClientFieldsToClone(ctx context.Context, srcClientID, c
 			client_name               = s.client_name,
 			push_routes               = s.push_routes,
 			iroute                    = s.iroute,
-			ccd_config                = s.ccd_config,
 			push_reset                = s.push_reset,
 			ifconfig_push_netmask     = s.ifconfig_push_netmask,
 			persistent_tunnel         = s.persistent_tunnel,
 			user_id                   = s.user_id,
 			client_country_code       = s.client_country_code,
 			client_type               = s.client_type,
-			static_ip                 = s.static_ip,
 			expires_at                = s.expires_at,
 			certificate_revoked       = s.certificate_revoked,
 			certificate_revoked_at    = s.certificate_revoked_at,
@@ -834,14 +850,12 @@ func (r *OpenVPNSQL) SyncClientFieldsToClone(ctx context.Context, srcClientID, c
 			c.client_name               IS DISTINCT FROM s.client_name               OR
 			c.push_routes               IS DISTINCT FROM s.push_routes               OR
 			c.iroute                    IS DISTINCT FROM s.iroute                    OR
-			c.ccd_config                IS DISTINCT FROM s.ccd_config                OR
 			c.push_reset                IS DISTINCT FROM s.push_reset                OR
 			c.ifconfig_push_netmask     IS DISTINCT FROM s.ifconfig_push_netmask     OR
 			c.persistent_tunnel         IS DISTINCT FROM s.persistent_tunnel         OR
 			c.user_id                   IS DISTINCT FROM s.user_id                   OR
 			c.client_country_code       IS DISTINCT FROM s.client_country_code       OR
 			c.client_type               IS DISTINCT FROM s.client_type               OR
-			c.static_ip                 IS DISTINCT FROM s.static_ip                 OR
 			c.expires_at                IS DISTINCT FROM s.expires_at                OR
 			c.certificate_revoked       IS DISTINCT FROM s.certificate_revoked       OR
 			c.certificate_revoked_at    IS DISTINCT FROM s.certificate_revoked_at    OR
@@ -852,6 +866,631 @@ func (r *OpenVPNSQL) SyncClientFieldsToClone(ctx context.Context, srcClientID, c
 	}
 	n, _ := res.RowsAffected()
 	return n > 0, nil
+}
+
+// SetClientRehomedFields writes the two address-bearing per-client text
+// fields the caller rebased from the source subnet onto the clone's own
+// subnet (static_ip, ccd_config). Guarded so a converged clone reports
+// changed=false and triggers no CCD rewrite on the periodic backstop.
+func (r *OpenVPNSQL) SetClientRehomedFields(ctx context.Context, cloneClientID int, staticIP, ccdConfig sql.NullString) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE openvpn_clients SET
+			static_ip  = $2,
+			ccd_config = $3,
+			updated_at = now()
+		WHERE id = $1 AND (
+			static_ip  IS DISTINCT FROM $2 OR
+			ccd_config IS DISTINCT FROM $3
+		)`, cloneClientID, staticIP, ccdConfig)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// SyncBypassNetworksToClone mirrors the source client's peer_bypass_networks
+// rows (both bypass- and excluded-type) onto the clone client. It first
+// checks whether the two sets actually differ — so the periodic twin
+// backstop does not rewrite the clone's CCD every cycle — and only when they
+// differ clears the clone's rows and copies the source's verbatim (network_type
+// preserved) in a single transaction. Returns true when a change was applied.
+//
+// The keying column is openvpn_client_id: peer_bypass_networks is shared with
+// WireGuard peers (peer_id) and only the openvpn_client_id partial-unique index
+// covers OpenVPN rows. The table has no description and no updated_at column,
+// so the IPSec sibling's column list must not be reused here. network_type is
+// nullable on legacy rows, hence the COALESCE in the diff (matching
+// ClientBypassNetworksByTypeRows).
+func (r *OpenVPNSQL) SyncBypassNetworksToClone(ctx context.Context, srcClientID, cloneClientID int) (bool, error) {
+	var differs bool
+	if err := r.db.QueryRowContext(ctx, `
+		SELECT EXISTS(
+			(SELECT network, COALESCE(network_type, 'bypass'), enabled, priority
+			   FROM peer_bypass_networks WHERE openvpn_client_id = $1
+			 EXCEPT
+			 SELECT network, COALESCE(network_type, 'bypass'), enabled, priority
+			   FROM peer_bypass_networks WHERE openvpn_client_id = $2)
+			UNION ALL
+			(SELECT network, COALESCE(network_type, 'bypass'), enabled, priority
+			   FROM peer_bypass_networks WHERE openvpn_client_id = $2
+			 EXCEPT
+			 SELECT network, COALESCE(network_type, 'bypass'), enabled, priority
+			   FROM peer_bypass_networks WHERE openvpn_client_id = $1)
+		)`, srcClientID, cloneClientID).Scan(&differs); err != nil {
+		return false, err
+	}
+	if !differs {
+		return false, nil
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM peer_bypass_networks WHERE openvpn_client_id = $1`, cloneClientID); err != nil {
+		return false, err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO peer_bypass_networks (openvpn_client_id, network, enabled, priority, network_type, created_at)
+		SELECT $1, network, enabled, priority, COALESCE(network_type, 'bypass'), now()
+		FROM peer_bypass_networks WHERE openvpn_client_id = $2`, cloneClientID, srcClientID); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// SyncInterfaceFieldsToClone reconciles the user-authored server settings of a
+// twinned openvpn_interfaces row onto its clone, guarded by IS DISTINCT FROM so
+// a converged twin reports changed=false and triggers no agent re-deploy.
+//
+// push_dns and push_routes are deliberately absent: the gateway prepends the
+// OWNING agent's dns_ipv4_primary to them (resolveOpenVPNPushDNS) and the agent
+// writes the resolved lists back on config-sync (UpsertInterfaceFromSync), so a
+// verbatim compare against the source would differ forever and redeploy on every
+// tick. They are reconciled agent-DNS-normalized via Get/SetInterfacePushSets.
+// Also excluded: identity (agent_id, interface_name), re-homed addressing
+// (listen_port/address, server_network*), PKI and secrets (ca_id, server_cert,
+// server_key_encrypted, dh_params, tls_*_key, management_password_encrypted),
+// agent-side paths and runtime state (config_file_*, log_file, status_file,
+// status, process_id, systemd_enabled), the re-homed overlay provider reference,
+// and interface_type/role/mode (a role flip rewires MTU, redirect-gateway and
+// namespace routing on a live clone — it needs its own re-home, not a column copy).
+//
+// tun_mtu is deliberately NOT synced, for the same reason the WireGuard interface
+// sync excludes mtu: MTU is a PER-HOST property, not a twinned server setting. The
+// path from each agent to its clients has its own PMTU, so the operator tunes it per
+// host (live proof on the WG side: wgShield2 sits at 1340 against a source of 1420).
+// The OpenVPN twins happen to agree today (source ovnShield1 and all three clones
+// ovnShield2/ovnShield3/ovnShieldUS are at 1320), so copying it is a no-op right now
+// — which is exactly what makes it a trap: the first per-host tune would be reverted
+// by the next reconcile tick and re-reverted forever. Not a storm today, a storm the
+// day someone tunes it. Excluded on purpose, consistent with the WireGuard decision.
+func (r *OpenVPNSQL) SyncInterfaceFieldsToClone(ctx context.Context, srcID, cloneID int) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE openvpn_interfaces AS c SET
+			protocol                 = s.protocol,
+			device_type              = s.device_type,
+			topology                 = s.topology,
+			push_options             = s.push_options,
+			crl_verify               = s.crl_verify,
+			auth_type                = s.auth_type,
+			auth_user_pass_verify    = s.auth_user_pass_verify,
+			auth_user_pass_optional  = s.auth_user_pass_optional,
+			username_as_common_name  = s.username_as_common_name,
+			cipher                   = s.cipher,
+			auth_digest              = s.auth_digest,
+			tls_version_min          = s.tls_version_min,
+			tls_cipher               = s.tls_cipher,
+			tls_mode                 = s.tls_mode,
+			keepalive_interval       = s.keepalive_interval,
+			keepalive_timeout        = s.keepalive_timeout,
+			max_clients              = s.max_clients,
+			duplicate_cn             = s.duplicate_cn,
+			client_to_client         = s.client_to_client,
+			compress                 = s.compress,
+			log_verbosity            = s.log_verbosity,
+			status_interval          = s.status_interval,
+			client_connect_script    = s.client_connect_script,
+			client_disconnect_script = s.client_disconnect_script,
+			up_script                = s.up_script,
+			down_script              = s.down_script,
+			learn_address_script     = s.learn_address_script,
+			autostart                = s.autostart,
+			enable_rotation          = s.enable_rotation,
+			overlay_routing_policy   = s.overlay_routing_policy,
+			persist_key              = s.persist_key,
+			persist_tun              = s.persist_tun,
+			description              = s.description,
+			updated_at               = now()
+		FROM openvpn_interfaces AS s
+		WHERE c.id = $1 AND s.id = $2 AND (
+			c.protocol                 IS DISTINCT FROM s.protocol                 OR
+			c.device_type              IS DISTINCT FROM s.device_type              OR
+			c.topology                 IS DISTINCT FROM s.topology                 OR
+			c.push_options             IS DISTINCT FROM s.push_options             OR
+			c.crl_verify               IS DISTINCT FROM s.crl_verify               OR
+			c.auth_type                IS DISTINCT FROM s.auth_type                OR
+			c.auth_user_pass_verify    IS DISTINCT FROM s.auth_user_pass_verify    OR
+			c.auth_user_pass_optional  IS DISTINCT FROM s.auth_user_pass_optional  OR
+			c.username_as_common_name  IS DISTINCT FROM s.username_as_common_name  OR
+			c.cipher                   IS DISTINCT FROM s.cipher                   OR
+			c.auth_digest              IS DISTINCT FROM s.auth_digest              OR
+			c.tls_version_min          IS DISTINCT FROM s.tls_version_min          OR
+			c.tls_cipher               IS DISTINCT FROM s.tls_cipher               OR
+			c.tls_mode                 IS DISTINCT FROM s.tls_mode                 OR
+			c.keepalive_interval       IS DISTINCT FROM s.keepalive_interval       OR
+			c.keepalive_timeout        IS DISTINCT FROM s.keepalive_timeout        OR
+			c.max_clients              IS DISTINCT FROM s.max_clients              OR
+			c.duplicate_cn             IS DISTINCT FROM s.duplicate_cn             OR
+			c.client_to_client         IS DISTINCT FROM s.client_to_client         OR
+			c.compress                 IS DISTINCT FROM s.compress                 OR
+			c.log_verbosity            IS DISTINCT FROM s.log_verbosity            OR
+			c.status_interval          IS DISTINCT FROM s.status_interval          OR
+			c.client_connect_script    IS DISTINCT FROM s.client_connect_script    OR
+			c.client_disconnect_script IS DISTINCT FROM s.client_disconnect_script OR
+			c.up_script                IS DISTINCT FROM s.up_script                OR
+			c.down_script              IS DISTINCT FROM s.down_script              OR
+			c.learn_address_script     IS DISTINCT FROM s.learn_address_script     OR
+			c.autostart                IS DISTINCT FROM s.autostart                OR
+			c.enable_rotation          IS DISTINCT FROM s.enable_rotation          OR
+			c.overlay_routing_policy   IS DISTINCT FROM s.overlay_routing_policy   OR
+			c.persist_key              IS DISTINCT FROM s.persist_key              OR
+			c.persist_tun              IS DISTINCT FROM s.persist_tun              OR
+			c.description              IS DISTINCT FROM s.description
+		)`, cloneID, srcID)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// GetInterfacePushSets returns push_dns, push_routes and the owning agent of one
+// interface. Both push sets are agent-polluted (the gateway prepends the owning
+// agent's resolver and the agent emits a matching host route), so the caller must
+// normalize them against the two agents' DNS before comparing source and clone.
+func (r *OpenVPNSQL) GetInterfacePushSets(ctx context.Context, interfaceID int) ([]string, []string, string, error) {
+	var pushDNS, pushRoutes []string
+	var agentID string
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(push_dns, '{}'), COALESCE(push_routes, '{}'), agent_id
+		FROM openvpn_interfaces WHERE id = $1
+	`, interfaceID).Scan(pq.Array(&pushDNS), pq.Array(&pushRoutes), &agentID)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	return pushDNS, pushRoutes, agentID, nil
+}
+
+// SetInterfacePushSets writes the already-normalized push sets onto the clone.
+// Guarded so an unchanged clone reports changed=false: an unguarded write would
+// fight the agent's config-sync write-back and redeploy the twin on every tick.
+func (r *OpenVPNSQL) SetInterfacePushSets(ctx context.Context, cloneID int, pushDNS, pushRoutes []string) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE openvpn_interfaces SET
+			push_dns    = $2,
+			push_routes = $3,
+			updated_at  = now()
+		WHERE id = $1 AND (
+			COALESCE(push_dns, '{}')    IS DISTINCT FROM $2::text[] OR
+			COALESCE(push_routes, '{}') IS DISTINCT FROM $3::text[]
+		)`, cloneID, pq.Array(pushDNS), pq.Array(pushRoutes))
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// openvpnCloneRoutingRule is the source client's enabled peer_routing_rules row,
+// as far as it is syncable onto a clone.
+type openvpnCloneRoutingRule struct {
+	routingPolicy      sql.NullString
+	roundRobinRegion   sql.NullString
+	roundRobinInterval sql.NullInt64
+	clientProtocol     string
+	exitProtocol       string
+	protocolPreference string
+	priority           int64
+	providerPeerID     sql.NullInt64
+	openvpnExitID      sql.NullInt64
+	ipsecOverlayExitID sql.NullInt64
+}
+
+// loadSourceRoutingRule reads the source client's ENABLED routing rule. The
+// partial unique index idx_peer_routing_rules_unique_openvpn guarantees at most
+// one such row. found=false means the source has no rule to propagate.
+func (r *OpenVPNSQL) loadSourceRoutingRule(ctx context.Context, srcClientID int) (openvpnCloneRoutingRule, bool, error) {
+	var s openvpnCloneRoutingRule
+	err := r.db.QueryRowContext(ctx, `
+		SELECT routing_policy,
+		       round_robin_region,
+		       round_robin_interval_seconds,
+		       COALESCE(client_protocol, 'openvpn'),
+		       COALESCE(exit_protocol, 'wireguard'),
+		       COALESCE(protocol_preference, 'any'),
+		       COALESCE(priority, 0),
+		       routing_provider_peer_id,
+		       openvpn_exit_id,
+		       ipsec_overlay_exit_id
+		FROM peer_routing_rules
+		 WHERE openvpn_client_id = $1 AND enabled = true
+		 ORDER BY id ASC
+		 LIMIT 1`, srcClientID).Scan(
+		&s.routingPolicy, &s.roundRobinRegion, &s.roundRobinInterval,
+		&s.clientProtocol, &s.exitProtocol, &s.protocolPreference, &s.priority,
+		&s.providerPeerID, &s.openvpnExitID, &s.ipsecOverlayExitID,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return s, false, nil
+	}
+	if err != nil {
+		return s, false, err
+	}
+	return s, true, nil
+}
+
+// resolveCloneProviderInterface answers the question the FK actually asks:
+// peer_routing_rules.server_interface_id references wireguard_interfaces(id), and
+// for an OpenVPN client rule the live data holds the OWNING AGENT's overlay
+// PROVIDER interface (wgVPNProviders*, interface_role='overlay_providers') -- never
+// an openvpn_interfaces.id, which is what the previous revision inserted and what
+// made every insert die on a foreign-key violation.
+//
+// It resolves that ID by the SAME rule the connect-time writer uses, so the twin
+// reconciler and the live selection path can never disagree about the value of one
+// column. The connect-time path (GetClientProviderInterfaceID -> HandleSelectExit ->
+// UpsertClientRoutingRule*Exit) reads the parent interface's EXPLICIT
+// openvpn_interfaces.overlay_provider_interface_id. This resolver therefore prefers
+// that column too, and only falls back to the by-agent lookup when it is NULL. Two
+// different rules for one column is how drift is born: the reconciler would keep
+// rewriting server_interface_id to the value the writer does not use, and the guard
+// would fire every tick.
+//
+// The explicit column has NO foreign key, so it is validated before it is trusted:
+// it counts only when it really names a wireguard_interfaces row with
+// interface_role='overlay_providers' on the CLONE's own agent. server_interface_id
+// IS FK-checked against wireguard_interfaces(id), and pointing it at a foreign
+// agent's interface is precisely the class of bug this wave is closing -- an
+// unvalidated hint must not be able to reintroduce it.
+//
+// The fallback's tie-break (ORDER BY id ASC LIMIT 1) mirrors the existing
+// GetDefaultOverlayProviderInterfaceRow lookup; live data has exactly one
+// overlay_providers interface per agent, so the tie-break never actually fires.
+// Live data also has the two rules agreeing on every OpenVPN interface that has the
+// column set (ovnShield1->2939, ovnShield2->188701, ovnShield3->358251,
+// ovnShieldUS->355452), so this change is a no-op on today's rows and a divergence
+// guard on tomorrow's.
+func (r *OpenVPNSQL) resolveCloneProviderInterface(ctx context.Context, cloneInterfaceID int) (int, string, error) {
+	var agentID string
+	var providerInterfaceID sql.NullInt64
+	err := r.db.QueryRowContext(ctx, `
+		SELECT o.agent_id,
+		       COALESCE(
+		           (SELECT w.id FROM wireguard_interfaces w
+		             WHERE w.id = o.overlay_provider_interface_id
+		               AND w.agent_id = o.agent_id
+		               AND w.interface_role = 'overlay_providers'),
+		           (SELECT w2.id FROM wireguard_interfaces w2
+		             WHERE w2.agent_id = o.agent_id
+		               AND w2.interface_role = 'overlay_providers'
+		             ORDER BY w2.id ASC
+		             LIMIT 1)
+		       )
+		  FROM openvpn_interfaces o
+		 WHERE o.id = $1`, cloneInterfaceID).Scan(&agentID, &providerInterfaceID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, "", fmt.Errorf("clone openvpn interface %d does not exist", cloneInterfaceID)
+	}
+	if err != nil {
+		return 0, "", err
+	}
+	if !providerInterfaceID.Valid {
+		// server_interface_id is NOT NULL and FK-checked: without a provider
+		// interface on the clone's agent no rule can legally be written. Fail
+		// loudly so the caller's failure counter marks the sync 'error' --
+		// silently writing no rule is how this class of bug hides.
+		return 0, "", fmt.Errorf(
+			"clone agent %s has no overlay_providers interface: cannot write a peer_routing_rules row for openvpn interface %d",
+			agentID, cloneInterfaceID)
+	}
+	return int(providerInterfaceID.Int64), agentID, nil
+}
+
+// remapExitToCloneAgent re-resolves one exit binding onto the clone's agent. Exit
+// IDs are interface-scoped: the source's ID names a row on the SOURCE agent, so
+// copying it verbatim points the clone at a foreign row (or, for the FK-less
+// openvpn_exit_id, at a dangling one). Each exit is matched by its natural key on
+// the clone's agent; if no counterpart exists the column is left NULL and the miss
+// is logged, rather than writing an ID that does not belong to the clone.
+func (r *OpenVPNSQL) remapExitToCloneAgent(ctx context.Context, query, kind string, srcID sql.NullInt64, agentID string, cloneClientID int) (sql.NullInt64, error) {
+	if !srcID.Valid {
+		return sql.NullInt64{}, nil
+	}
+	var mapped sql.NullInt64
+	err := r.db.QueryRowContext(ctx, query, srcID.Int64, agentID).Scan(&mapped)
+	if errors.Is(err, sql.ErrNoRows) {
+		logger.Warning(
+			"[TwinSync] openvpn client %d: %s %d has no counterpart on clone agent %s -- leaving the binding NULL (the clone's optimizer selects on connect)",
+			cloneClientID, kind, srcID.Int64, agentID)
+		return sql.NullInt64{}, nil
+	}
+	if err != nil {
+		return sql.NullInt64{}, err
+	}
+	return mapped, nil
+}
+
+// The three exit-remap lookups. Each takes ($1 = source exit ID, $2 = clone agent)
+// and returns the same exit as owned by the clone's agent. A same-agent clone
+// self-matches, so the remap is an identity there and the sync stays a no-op.
+const (
+	// A provider exit peer lives on an overlay_providers WG interface; public_key
+	// is its identity across agents.
+	remapProviderPeerToAgentSQL = `
+		SELECT p2.id
+		  FROM wireguard_peers p1
+		  JOIN wireguard_peers p2 ON p2.public_key = p1.public_key
+		  JOIN wireguard_interfaces w2 ON w2.id = p2.interface_id
+		 WHERE p1.id = $1
+		   AND w2.agent_id = $2
+		   AND w2.interface_role = 'overlay_providers'
+		 ORDER BY p2.id ASC
+		 LIMIT 1`
+
+	// openvpn_overlay_exits.interface_id -> openvpn_interfaces(id) -> agent_id.
+	remapOpenVPNExitToAgentSQL = `
+		SELECT e2.id
+		  FROM openvpn_overlay_exits e1
+		  JOIN openvpn_overlay_exits e2
+		    ON e2.exit_name = e1.exit_name AND e2.provider_id = e1.provider_id
+		  JOIN openvpn_interfaces o2 ON o2.id = e2.interface_id
+		 WHERE e1.id = $1
+		   AND o2.agent_id = $2
+		 ORDER BY e2.id ASC
+		 LIMIT 1`
+
+	// ipsec_overlay_exits.interface_id -> ipsec_interfaces(id) -> agent_id.
+	remapIPSecExitToAgentSQL = `
+		SELECT e2.id
+		  FROM ipsec_overlay_exits e1
+		  JOIN ipsec_overlay_exits e2
+		    ON e2.exit_name = e1.exit_name AND e2.provider_id = e1.provider_id
+		  JOIN ipsec_interfaces i2 ON i2.id = e2.interface_id
+		 WHERE e1.id = $1
+		   AND i2.agent_id = $2
+		 ORDER BY e2.id ASC
+		 LIMIT 1`
+)
+
+// SyncRoutingRuleToClone reconciles the clone client's peer_routing_rules row from
+// the source client's enabled rule. Upsert-only: when the source has no enabled
+// rule the clone's rule is LEFT ALONE (deleting routing state by "absent from
+// desired" broke production in v0.9.0.12).
+//
+// server_interface_id is resolved to the CLONE AGENT's overlay_providers WireGuard
+// interface -- it is FK-checked against wireguard_interfaces(id), so the
+// openvpn_interfaces.id the previous revision wrote there raised a foreign-key
+// violation on every single insert.
+//
+// The exit bindings are re-mapped onto the clone's agent and are SEEDED on insert,
+// but only re-synced on update while routing_policy = 'manual' AND at least one of
+// them actually resolved on the clone's agent (a manual pin that resolves to
+// nothing is not an instruction to clear the clone's exit -- routing state is never
+// deleted by "absent from desired", which broke production in v0.9.0.12). Under the
+// auto-select policies (geo_nearest, lowest_latency, round_robin) the clone's own
+// optimizer owns those columns; rewriting them from the source on every tick would
+// fight the optimizer and redeploy the twin forever. The round-robin runtime cursor
+// (round_robin_last_rotation, round_robin_current_index) is likewise the clone's own
+// state, ipsec_connection_id belongs to the IPSec-client rule variant, and
+// peer_country_code belongs to the interface-scoped country-rule variant.
+//
+// exit_protocol is NOT copied from the source at all. It is DERIVED, in Go, from
+// whichever exit binding this statement actually writes ON the clone, with the
+// routing engine's own precedence (routing_provider_peer_id -> 'wireguard', else
+// openvpn_exit_id -> 'openvpn', else NULL -- the order
+// GetPeerRoutingAssignmentRow reads them in), and it is written only where that
+// binding is written.
+//
+// exit_protocol is a RESTATEMENT of the binding, not independent user intent:
+// every selection writer stamps it as a literal consequence of the binding it just
+// made -- UpsertClientRoutingRuleWGExit writes 'wireguard' next to
+// routing_provider_peer_id and NULLs openvpn_exit_id, UpsertClientRoutingRuleOVExit
+// does the mirror image. Copying it from the source while gating the BINDING behind
+// routing_policy='manual' let the two drift apart: a non-manual clone rule declared
+// exit_protocol='openvpn' while its real binding was a WireGuard exit its own
+// optimizer had chosen. The declared protocol then contradicts the binding the
+// engine actually routes by -- and it is the declared one that is the lie.
+//
+// Deriving it makes that state unrepresentable, and it is the option that keeps the
+// reconcile a no-op in steady state: under an auto-select policy neither the binding
+// NOR exit_protocol is written on update, so the reconciler cannot fight the clone's
+// optimizer (which owns both, and which re-derives exit_protocol from the exit IT
+// picked -- live: 153 enabled geo_nearest/lowest_latency rules split 97 'wireguard'
+// / 56 'openvpn', so the source's value is genuinely not the clone's). Under 'manual'
+// the whole exit triple IS the user's pin and is written from the source's remapped
+// bindings -- and the derived exit_protocol travels with it, in the same statement,
+// describing exactly the binding that was just written.
+func (r *OpenVPNSQL) SyncRoutingRuleToClone(ctx context.Context, srcClientID, cloneClientID, cloneInterfaceID int) (bool, error) {
+	src, found, err := r.loadSourceRoutingRule(ctx, srcClientID)
+	if err != nil {
+		return false, err
+	}
+	if !found {
+		// Nothing authored on the source: never delete what the clone has.
+		return false, nil
+	}
+
+	providerInterfaceID, cloneAgentID, err := r.resolveCloneProviderInterface(ctx, cloneInterfaceID)
+	if err != nil {
+		return false, err
+	}
+
+	providerPeerID, err := r.remapExitToCloneAgent(ctx, remapProviderPeerToAgentSQL,
+		"provider exit peer", src.providerPeerID, cloneAgentID, cloneClientID)
+	if err != nil {
+		return false, err
+	}
+	openvpnExitID, err := r.remapExitToCloneAgent(ctx, remapOpenVPNExitToAgentSQL,
+		"openvpn overlay exit", src.openvpnExitID, cloneAgentID, cloneClientID)
+	if err != nil {
+		return false, err
+	}
+	ipsecExitID, err := r.remapExitToCloneAgent(ctx, remapIPSecExitToAgentSQL,
+		"ipsec overlay exit", src.ipsecOverlayExitID, cloneAgentID, cloneClientID)
+	if err != nil {
+		return false, err
+	}
+
+	// Only 'manual' pins an exit by user intent; every other policy hands the
+	// binding to the clone's own exit optimizer. And a manual pin whose exit does
+	// not exist on the clone's agent (nothing remapped) is NOT an instruction to
+	// clear the clone's binding: routing state is never deleted by "absent from
+	// desired" (v0.9.0.12). So the exit columns are only dictated by the source
+	// when the policy is manual AND at least one binding actually resolved.
+	pinned := src.routingPolicy.Valid && src.routingPolicy.String == "manual" &&
+		(providerPeerID.Valid || openvpnExitID.Valid || ipsecExitID.Valid)
+
+	// exit_protocol is DERIVED from the binding that is actually written on the
+	// CLONE, never copied from the source -- see the doc comment. The precedence is
+	// the routing engine's own (GetPeerRoutingAssignmentRow reads
+	// routing_provider_peer_id first, then openvpn_exit_id), so the stored value can
+	// never contradict the binding the engine routes by. An IPSec-exit binding has
+	// no exit_protocol value to pair with (the CHECK admits only 'wireguard' and
+	// 'openvpn'), and an unresolvable binding leaves it NULL -- which is exactly how
+	// the engine spells "no exit selected".
+	exitProtocol := sql.NullString{}
+	switch {
+	case providerPeerID.Valid:
+		exitProtocol = sql.NullString{String: "wireguard", Valid: true}
+	case openvpnExitID.Valid:
+		exitProtocol = sql.NullString{String: "openvpn", Valid: true}
+	}
+
+	// One upsert. The arbiter is the partial unique index
+	// idx_peer_routing_rules_unique_openvpn -- its predicate is repeated verbatim,
+	// without which Postgres refuses to match a partial index. Because the arbiter
+	// keys on openvpn_client_id alone, a clone rule that already sits on some other
+	// server_interface_id is UPDATED in place (and its FK repaired) instead of being
+	// duplicated. The DO UPDATE ... WHERE guard makes a converged twin report
+	// changed=false and perform zero writes.
+	res, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (
+			server_interface_id, openvpn_client_id, routing_provider_peer_id, openvpn_exit_id,
+			ipsec_overlay_exit_id, routing_policy, round_robin_region, round_robin_interval_seconds,
+			client_protocol, exit_protocol, protocol_preference, priority,
+			enabled, created_at, updated_at
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, true, now(), now())
+		ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true
+		DO UPDATE SET
+			server_interface_id          = EXCLUDED.server_interface_id,
+			routing_policy               = EXCLUDED.routing_policy,
+			round_robin_region           = EXCLUDED.round_robin_region,
+			round_robin_interval_seconds = EXCLUDED.round_robin_interval_seconds,
+			client_protocol              = EXCLUDED.client_protocol,
+			protocol_preference          = EXCLUDED.protocol_preference,
+			priority                     = EXCLUDED.priority,
+			exit_protocol                = CASE WHEN $13 THEN EXCLUDED.exit_protocol
+			                                    ELSE peer_routing_rules.exit_protocol END,
+			routing_provider_peer_id     = CASE WHEN $13 THEN EXCLUDED.routing_provider_peer_id
+			                                    ELSE peer_routing_rules.routing_provider_peer_id END,
+			openvpn_exit_id              = CASE WHEN $13 THEN EXCLUDED.openvpn_exit_id
+			                                    ELSE peer_routing_rules.openvpn_exit_id END,
+			ipsec_overlay_exit_id        = CASE WHEN $13 THEN EXCLUDED.ipsec_overlay_exit_id
+			                                    ELSE peer_routing_rules.ipsec_overlay_exit_id END,
+			updated_at                   = now()
+		WHERE (
+			peer_routing_rules.server_interface_id          IS DISTINCT FROM EXCLUDED.server_interface_id          OR
+			peer_routing_rules.routing_policy               IS DISTINCT FROM EXCLUDED.routing_policy               OR
+			peer_routing_rules.round_robin_region           IS DISTINCT FROM EXCLUDED.round_robin_region           OR
+			peer_routing_rules.round_robin_interval_seconds IS DISTINCT FROM EXCLUDED.round_robin_interval_seconds OR
+			peer_routing_rules.client_protocol              IS DISTINCT FROM EXCLUDED.client_protocol              OR
+			peer_routing_rules.protocol_preference          IS DISTINCT FROM EXCLUDED.protocol_preference          OR
+			peer_routing_rules.priority                     IS DISTINCT FROM EXCLUDED.priority                     OR
+			($13 AND (
+				peer_routing_rules.exit_protocol            IS DISTINCT FROM EXCLUDED.exit_protocol            OR
+				peer_routing_rules.routing_provider_peer_id IS DISTINCT FROM EXCLUDED.routing_provider_peer_id OR
+				peer_routing_rules.openvpn_exit_id          IS DISTINCT FROM EXCLUDED.openvpn_exit_id          OR
+				peer_routing_rules.ipsec_overlay_exit_id    IS DISTINCT FROM EXCLUDED.ipsec_overlay_exit_id
+			))
+		)`,
+		providerInterfaceID, cloneClientID, providerPeerID, openvpnExitID,
+		ipsecExitID, src.routingPolicy, src.roundRobinRegion, src.roundRobinInterval,
+		src.clientProtocol, exitProtocol, src.protocolPreference, src.priority,
+		pinned)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// SyncPoolAssignmentsToClone mirrors the source interface's exit-pool
+// assignments onto the clone. Diffs first so a converged twin performs zero
+// writes. pool_id is copied verbatim — exit_pools is gateway-global, not
+// agent-scoped, which is what the create path (copyInterfacePoolAssignmentsForType)
+// already relies on. The per-side counters (total_traffic_bytes, selection_count,
+// last_used_at) are not copied: they are telemetry of the clone's own traffic.
+func (r *OpenVPNSQL) SyncPoolAssignmentsToClone(ctx context.Context, srcInterfaceID, cloneInterfaceID int) (bool, error) {
+	var differs bool
+	if err := r.db.QueryRowContext(ctx, `
+		SELECT EXISTS(
+			(SELECT pool_id, priority, weight, traffic_percent, enabled,
+			        match_source_nets, match_dest_nets, match_protocols, match_description
+			   FROM interface_pool_assignments
+			  WHERE interface_id = $1 AND interface_vpn_type = 'openvpn'
+			 EXCEPT
+			 SELECT pool_id, priority, weight, traffic_percent, enabled,
+			        match_source_nets, match_dest_nets, match_protocols, match_description
+			   FROM interface_pool_assignments
+			  WHERE interface_id = $2 AND interface_vpn_type = 'openvpn')
+			UNION ALL
+			(SELECT pool_id, priority, weight, traffic_percent, enabled,
+			        match_source_nets, match_dest_nets, match_protocols, match_description
+			   FROM interface_pool_assignments
+			  WHERE interface_id = $2 AND interface_vpn_type = 'openvpn'
+			 EXCEPT
+			 SELECT pool_id, priority, weight, traffic_percent, enabled,
+			        match_source_nets, match_dest_nets, match_protocols, match_description
+			   FROM interface_pool_assignments
+			  WHERE interface_id = $1 AND interface_vpn_type = 'openvpn')
+		)`, srcInterfaceID, cloneInterfaceID).Scan(&differs); err != nil {
+		return false, err
+	}
+	if !differs {
+		return false, nil
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM interface_pool_assignments
+		 WHERE interface_id = $1 AND interface_vpn_type = 'openvpn'`, cloneInterfaceID); err != nil {
+		return false, err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO interface_pool_assignments (
+			interface_id, interface_vpn_type, pool_id, priority, weight, traffic_percent, enabled,
+			match_source_nets, match_dest_nets, match_protocols, match_description, created_at, updated_at
+		)
+		SELECT $1, 'openvpn', pool_id, priority, weight, traffic_percent, enabled,
+		       match_source_nets, match_dest_nets, match_protocols, match_description, now(), now()
+		FROM interface_pool_assignments
+		 WHERE interface_id = $2 AND interface_vpn_type = 'openvpn'`, cloneInterfaceID, srcInterfaceID); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // GetClientCertPropagationDetailsRow migrated from
@@ -1479,12 +2118,47 @@ func (r *OpenVPNSQL) InsertTrafficTimeseries(ctx context.Context, args ...interf
 	return err
 }
 
-// SetClientAssignedIPv6IfEmpty -- assigned_ipv6 backfill. SQL preserved verbatim.
+// SetClientAssignedIPv6IfEmpty backfills openvpn_clients.assigned_ipv6 from the
+// address the agent observed in the OpenVPN status file, and only while the column
+// is still empty, so a deliberate UI-driven assignment is never overwritten.
+//
+// openvpn_clients.assigned_ipv6 is an INET column, and the previous revision compared
+// it against an EMPTY STRING literal. An empty string is not a valid inet, so Postgres
+// failed to coerce the literal during parse analysis and the statement raised
+//
+//	ERROR:  invalid input syntax for type inet: ""
+//
+// on EVERY call -- before touching a row, and regardless of the IS NULL branch OR-ed
+// next to it, because the failure is at parse time, not at evaluation time. The caller
+// (websocket_openvpn_handlers.go, the config-sync backfill loop) only continues on
+// error, so the breakage was silent: OpenVPN clients never got an assigned_ipv6.
+//
+// An INET is either NULL or a valid address; there is no empty-string state to test
+// for. IS NULL is the whole condition. The parameter is cast explicitly so the driver
+// cannot infer the wrong type for it either.
+//
+// The match is ALSO scoped to the interface whose IPv6 subnet actually contains the
+// reported address, which the old CN-only WHERE clause was not. certificate_cn is not
+// unique: a twinned client exists once per twin, and all copies share the CN (live:
+// 'Alice-IPhone-Shielded' is one row on each of ovnShield1/2/3/ovnShieldUS, on four
+// different agents). Each twin runs its OWN /64 (fd47/fd57/fd67/fd77 -- see
+// project_shield_twin_non_ula_prefixes_are_intentional), so a CN-only UPDATE would
+// take the address the FIRST reporting agent observed and stamp it onto all four
+// rows, three of which are then holding an address from another host's subnet -- and
+// because the IS NULL guard then sees the column as populated, that wrong value is
+// frozen in forever. This statement has NEVER once executed (see above), so switching
+// it on unscoped would not have restored the feature, it would have corrupted it.
+// The reported address identifies its own interface unambiguously, so containment
+// (<<) against that interface's server_network_ipv6 is the correct scope and needs no
+// extra parameter. NULLIF keeps an unset server_network_ipv6 from reaching the cast.
 func (r *OpenVPNSQL) SetClientAssignedIPv6IfEmpty(ctx context.Context, ipv6, certCN string) (sql.Result, error) {
 	return r.db.ExecContext(ctx, `
-			UPDATE openvpn_clients
-			SET assigned_ipv6 = $1, updated_at = NOW()
-			WHERE certificate_cn = $2
-			  AND (assigned_ipv6 IS NULL OR assigned_ipv6 = '')
+			UPDATE openvpn_clients AS oc
+			SET assigned_ipv6 = $1::inet, updated_at = NOW()
+			FROM openvpn_interfaces AS oi
+			WHERE oi.id = oc.interface_id
+			  AND oc.certificate_cn = $2
+			  AND oc.assigned_ipv6 IS NULL
+			  AND $1::inet << NULLIF(oi.server_network_ipv6, '')::inet
 		`, ipv6, certCN)
 }

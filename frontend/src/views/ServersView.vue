@@ -212,7 +212,7 @@
             </div>
             <div class="dx-mini">
               <div class="mh"><span class="mt">Connected Clients</span><span class="leg"><i style="color:rgb(var(--color-proto-wireguard))">WG</i><i style="color:rgb(var(--color-proto-openvpn))">OVPN</i><i style="color:rgb(var(--color-proto-ipsec))">IPSec</i></span></div>
-              <div class="mc" style="height:140px"><AgentClientsStackedMiniChart :agent-id="server.id" :auto-refresh="true" :refresh-interval="15000" /></div>
+              <div class="mc" style="height:140px"><AgentClientsStackedMiniChart :agent-id="server.id" :auto-refresh="true" :refresh-interval="15000" :y-max="sharedClientsYMax" @peak="(value) => onClientsPeak(server.id, value)" /></div>
             </div>
           </div>
         </div>
@@ -273,6 +273,26 @@ import { usePersistedRef } from '@/composables/usePersistedRef'
 import AgentClientsStackedMiniChart from '@/components/charts/AgentClientsStackedMiniChart.vue'
 import AgentSystemMiniChart from '@/components/charts/AgentSystemMiniChart.vue'
 import { useChartTheme } from '@/composables/useChartTheme'
+
+// Every agent's connected-clients chart is drawn on ONE shared y scale, set by the
+// busiest site. Left to themselves the charts each auto-scale to their own data, so
+// a site with 3 clients gets bars as tall as a site with 40 -- and they sit side by
+// side, which reads as a comparison. Each chart reports its tallest stacked bar; the
+// largest of those becomes every chart's upper bound.
+const clientsPeaks = ref<Record<string, number>>({})
+
+const onClientsPeak = (agentId: string, value: number) => {
+  if (clientsPeaks.value[agentId] === value) return
+  clientsPeaks.value = { ...clientsPeaks.value, [agentId]: value }
+}
+
+const sharedClientsYMax = computed(() => {
+  const peaks = Object.values(clientsPeaks.value).filter((v) => Number.isFinite(v))
+  const highest = peaks.length ? Math.max(...peaks) : 0
+  // A floor of 1 keeps an all-zero fleet from collapsing to a zero-height axis, on
+  // which every bar would render as a full-height block.
+  return Math.max(1, highest)
+})
 
 const { themeColors: chartAccentColors } = useChartTheme()
 
@@ -352,14 +372,60 @@ const {
 } = useRealtimeMetrics()
 
 // Real server data from API
-const servers = ref([])
+// One agent as this view consumes it.
+//
+// `ref([])` alone infers `never[]` -- an array that can hold nothing -- so every
+// `server.id` in the template was a type error. That single untyped declaration was
+// responsible for ~100 of this file's TypeScript errors, all of them phantoms.
+//
+// The fields the template actually reads are named, so an API rename now breaks the
+// build instead of silently rendering undefined. The index signature covers the rest
+// of the payload, which this view passes through without reading.
+interface AgentSummary {
+  id: string
+  name?: string
+  hostname?: string
+  location?: string
+  status?: string
+  health?: string
+  version?: string
+  build_number?: string | number
+  connected?: boolean
+  authenticated?: boolean
+  is_system_agent?: boolean
+  clients?: number
+  connected_clients?: number
+  interfaces?: number
+  users?: number
+  vpn_endpoints?: number
+  bandwidth_mbps?: number
+  traffic_formatted?: string
+  deployment_mode?: string
+  [key: string]: any
+}
+
+const servers = ref<AgentSummary[]>([])
 
 // Health ranking data from API
-const healthRankingData = ref([])
+// Same trap as `servers` above: an untyped ref([]) infers never[], and every field
+// access on it becomes a type error. Name what the template reads.
+interface SiteHealthEntry {
+  agent_id: string
+  cpu_usage_percent?: number
+  memory_usage_percent?: number
+  disk_usage_percent?: number
+  latency_ms?: number
+  health_percentage?: number
+  [key: string]: any
+}
+
+const healthRankingData = ref<SiteHealthEntry[]>([])
 const healthRankingLoading = ref(false)
 
 // Latency history for mini chart in Sites card
-const sitesLatencyHistory = ref([])
+// Latency data points, fed straight into the chart -- the view does not read
+// individual fields, so the payload shape stays with the API.
+const sitesLatencyHistory = ref<Record<string, any>[]>([])
 
 // Per-agent latency history for individual agent charts
 const agentLatencyData = ref<Record<string, any[]>>({})

@@ -25,6 +25,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
@@ -179,9 +180,18 @@ func TestEncMgmt_ChangeKey_ShortKey_Returns400(t *testing.T) {
 
 // Valid-length key but transaction begin fails -> HTTP 500. This returns before
 // any decrypt/re-encrypt or secrets.env write occurs.
+//
+// Rotation is ALL-OR-NOTHING: every failure path inside rotateMasterKey reports
+// the single "nothing was changed" abort message and carries the underlying
+// cause in the "error" field. The property that actually matters is not the
+// wording but that the in-memory master key does NOT move and no SQL beyond the
+// failed BEGIN is issued -- if either happened, secrets would be sealed under a
+// key the gateway no longer holds. Both are asserted below.
 func TestEncMgmt_ChangeKey_TxBeginError_Returns500(t *testing.T) {
 	g, mock := encMgmtGateway(t)
 	mock.ExpectBegin().WillReturnError(errors.New("cannot begin"))
+
+	keyBefore := bytes.Clone(g.agentKeyManager.masterKey)
 
 	body, _ := json.Marshal(map[string]string{
 		"new_key": "this-is-a-sufficiently-long-master-key-value",
@@ -193,8 +203,22 @@ func TestEncMgmt_ChangeKey_TxBeginError_Returns500(t *testing.T) {
 	if rr.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d (%s)", rr.Code, rr.Body.String())
 	}
-	if encMgmtDecode(t, rr.Body.Bytes())["message"] != "Failed to start transaction" {
-		t.Errorf("unexpected message: %v", encMgmtDecode(t, rr.Body.Bytes())["message"])
+	resp := encMgmtDecode(t, rr.Body.Bytes())
+	if resp["message"] != "Key rotation aborted: nothing was changed" {
+		t.Errorf("unexpected message: %v", resp["message"])
+	}
+	// The abort must still identify the real cause: the BEGIN that failed.
+	if detail, _ := resp["error"].(string); !strings.Contains(detail, "start transaction") {
+		t.Errorf("error detail should name the failed BEGIN, got %q", detail)
+	}
+	// The master key must be untouched -- rotating it here would orphan every
+	// secret still sealed under the old key.
+	if !bytes.Equal(g.agentKeyManager.masterKey, keyBefore) {
+		t.Error("master key was swapped despite the rotation aborting")
+	}
+	// Nothing beyond the failed BEGIN may have been executed.
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("unexpected SQL after aborted rotation: %v", err)
 	}
 }
 

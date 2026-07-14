@@ -392,6 +392,9 @@ echo ""
 # STEP 3: Start Agent SECOND (WebSocket client connects to server)
 echo -e "${CYAN}Step 3: Starting Agent (WebSocket client)${NC}"
 AGENT_ARGS=""
+# NOTE: the agent does NOT read a GATEWAY_URL environment variable -- it takes
+# agent.gateway_url from config/privycs.json (see cmd/agent/config_loader.go
+# getConfigPath). Exporting one here would look like configuration and do nothing.
 export GATEWAY_URL="wss://gateway.privycs.com/ws/agent"
 
 if ! start_service_reliable "agent" "$AGENT_BINARY" "$AGENT_ARGS" "" 3; then

@@ -211,16 +211,90 @@ func TestCmdTrkCovHandleGetAgentCommands_MissingID(t *testing.T) {
 // handleCreateCommand
 // ---------------------------------------------------------------------------
 
+// cmdTrkCovConnectAgent registers a connected agent whose command channel is
+// buffered, so the tracked dispatch seam can actually deliver to it.
+func cmdTrkCovConnectAgent(g *Gateway, agentID string) chan GatewayMessage {
+	ch := make(chan GatewayMessage, 1)
+	g.agents[agentID] = &AgentConnection{ID: agentID, commandChannel: ch}
+	return ch
+}
+
 func TestCmdTrkCovHandleCreateCommand_OK(t *testing.T) {
 	g, mock := cmdTrkCovGateway(t)
 	mock.ExpectExec(`INSERT INTO commands`).WillReturnResult(sqlmock.NewResult(1, 1))
+	commandCh := cmdTrkCovConnectAgent(g, "agent-x")
 
-	body := `{"command_type":"config.reload","payload":{},"agent_id":"agent-x"}`
+	body := `{"command_type":"system.status","payload":{},"agent_id":"agent-x"}`
 	req := cmdTrkCovUserCtx(httptest.NewRequest(http.MethodPost, "/api/v1/commands", strings.NewReader(body)))
 	rec := httptest.NewRecorder()
 	g.handleCreateCommand(rec, req)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d body=%s", rec.Code, rec.Body.String())
+	}
+
+	// The command must actually have been dispatched to the agent, and it must
+	// carry a command_id -- that is the ONLY thing that makes the agent route it
+	// to its acknowledging handler instead of the fire-and-forget switch.
+	select {
+	case msg := <-commandCh:
+		data := msg.Data
+		if data["command_id"] == nil || data["command_id"] == "" {
+			t.Fatalf("dispatched command carries no command_id: %+v", data)
+		}
+		if data["command_type"] != "system.status" {
+			t.Fatalf("unexpected command_type: %+v", data["command_type"])
+		}
+	default:
+		t.Fatal("command was never dispatched to the connected agent")
+	}
+}
+
+// A command type with no working agent handler must be refused at the edge
+// rather than dispatched and reported as a fake success.
+func TestCmdTrkCovHandleCreateCommand_UntrackedType(t *testing.T) {
+	g, _ := cmdTrkCovGateway(t)
+
+	body := `{"command_type":"config.reload","payload":{},"agent_id":"agent-x"}`
+	req := cmdTrkCovUserCtx(httptest.NewRequest(http.MethodPost, "/api/v1/commands", strings.NewReader(body)))
+	rec := httptest.NewRecorder()
+	g.handleCreateCommand(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+// An arbitrary, never-reviewed command_type must not reach an agent.
+func TestCmdTrkCovHandleCreateCommand_ArbitraryTypeRejected(t *testing.T) {
+	g, _ := cmdTrkCovGateway(t)
+	commandCh := cmdTrkCovConnectAgent(g, "agent-x")
+
+	body := `{"command_type":"firewall.flush","payload":{},"agent_id":"agent-x"}`
+	req := cmdTrkCovUserCtx(httptest.NewRequest(http.MethodPost, "/api/v1/commands", strings.NewReader(body)))
+	rec := httptest.NewRecorder()
+	g.handleCreateCommand(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if len(commandCh) != 0 {
+		t.Fatal("an unlisted command type was dispatched to the agent")
+	}
+}
+
+// An offline agent must not produce a green 201 for a command it never received.
+func TestCmdTrkCovHandleCreateCommand_AgentOffline(t *testing.T) {
+	g, mock := cmdTrkCovGateway(t)
+	mock.ExpectExec(`INSERT INTO commands`).WillReturnResult(sqlmock.NewResult(1, 1))
+
+	body := `{"command_type":"system.status","payload":{},"agent_id":"agent-offline"}`
+	req := cmdTrkCovUserCtx(httptest.NewRequest(http.MethodPost, "/api/v1/commands", strings.NewReader(body)))
+	rec := httptest.NewRecorder()
+	g.handleCreateCommand(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	// The command is still persisted and tracked, so its outcome is recorded.
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("command was not persisted: %v", err)
 	}
 }
 
@@ -250,7 +324,7 @@ func TestCmdTrkCovHandleCreateCommand_PersistError(t *testing.T) {
 	g, mock := cmdTrkCovGateway(t)
 	mock.ExpectExec(`INSERT INTO commands`).WillReturnError(sql.ErrConnDone)
 
-	body := `{"command_type":"config.reload","payload":{},"agent_id":"agent-x"}`
+	body := `{"command_type":"system.status","payload":{},"agent_id":"agent-x"}`
 	req := cmdTrkCovUserCtx(httptest.NewRequest(http.MethodPost, "/api/v1/commands", strings.NewReader(body)))
 	rec := httptest.NewRecorder()
 	g.handleCreateCommand(rec, req)

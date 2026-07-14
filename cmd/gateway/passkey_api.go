@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 
 	"github.com/hoep/privycs/internal/gateway/services"
@@ -604,6 +605,13 @@ func getClientIP(r *http.Request) string {
 		return xri
 	}
 
-	// Fallback to RemoteAddr
-	return r.RemoteAddr
+	// Fallback to RemoteAddr, which is always "host:port". The passkey handlers feed
+	// this into LogAuthEvent -> auth_audit_log.ip_address (INET), where the port makes
+	// the INSERT fail with `invalid input syntax for type inet: "127.0.0.1:41260"` and
+	// the auth event is silently lost. Same fix as SecurityValidator.getClientIP.
+	ip, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return ip
 }

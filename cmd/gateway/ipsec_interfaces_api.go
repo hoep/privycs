@@ -721,10 +721,28 @@ func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInt
 	}
 	// Post-quantum safe (RFC 8784) PPK: decrypt the persisted secret with
 	// the gateway's master key and push the cleartext to the agent.
+	//
+	// ppk_secret_encrypted is sealed with the gateway MASTER key
+	// (ipsec_interfaces_store.go:187 -> encryptForAgent -> AgentKeyManager.EncryptKey,
+	// which ignores the agentID), so the master key must be tried FIRST. This code
+	// used to call DecryptWithAnyAgentKey ONLY, which tries agent keys and nothing
+	// else: it therefore failed on every PQ-Safe interface with "failed to decrypt
+	// with any agent key", logged one Warning, and started classical-only. The
+	// agent-key fallback below covers a value re-sealed by an older cross-agent
+	// clone path.
+	//
+	// Do NOT use decryptKeyMaterial here: it is deliberately tolerant and returns an
+	// unopenable blob VERBATIM. charon would then load the raw base64 envelope as the
+	// PPK and every IKE_AUTH mixin would use the wrong secret — the exact failure mode
+	// that hit ipsec_eap_users (see peer_clone_move_ipsec.go:485). If neither key opens
+	// the value, the PPK must be omitted, not forwarded.
 	if existing.PQSafe && existing.PPKID != nil && existing.PPKSecretEncrypted != nil {
-		decrypted, decErr := g.agentKeyManager.DecryptWithAnyAgentKey(existing.AgentID, *existing.PPKSecretEncrypted)
+		decrypted, decErr := g.agentKeyManager.decryptKey(*existing.PPKSecretEncrypted)
 		if decErr != nil {
-			logger.Warning("IPSec interface %s: PPK decrypt failed (%v) — falling back to classical-only start", existing.InterfaceName, decErr)
+			decrypted, decErr = g.agentKeyManager.DecryptWithAnyAgentKey(existing.AgentID, *existing.PPKSecretEncrypted)
+		}
+		if decErr != nil {
+			logger.Error("IPSec interface %s: PPK decrypt failed (%v) — falling back to classical-only start; PQ-Safe (RFC 8784) is NOT active on this interface", existing.InterfaceName, decErr)
 		} else {
 			startData["ppk_id"] = *existing.PPKID
 			startData["ppk_secret"] = decrypted

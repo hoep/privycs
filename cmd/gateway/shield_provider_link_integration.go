@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -134,16 +135,33 @@ func (g *Gateway) selectWireGuardExit(ctx context.Context, db *sql.DB, config Sh
 		query = baseQuery + " ORDER BY p.latency_ms ASC NULLS LAST LIMIT 1"
 		args = []interface{}{config.ProviderInterfaceID}
 	case "geo", "geo_nearest":
-		// For geo/geo_nearest, prefer exits in the same country as the gateway
-		// Real geo routing based on client location happens via UnifiedRoutingEngine
-		// Initial selection: prefer local country exits, fallback to lowest latency
-		query = baseQuery + `
-			ORDER BY
-				CASE WHEN p.provider_country_code = (SELECT country_code FROM agents WHERE agent_id = $2 LIMIT 1)
-				     THEN 0 ELSE 1 END,
-				p.latency_ms ASC NULLS LAST
-			LIMIT 1`
-		args = []interface{}{config.ProviderInterfaceID, config.ShieldAgentID}
+		// The country tiebreaker this branch used to carry read the shield
+		// agent's country from "(SELECT country_code FROM agents WHERE
+		// agent_id = $2)". There is no agents table in the schema and never
+		// was (agent_configurations is the agent registry), so every geo /
+		// geo_nearest shield link failed at PARSE with
+		//   ERROR:  relation "agents" does not exist
+		// and AutoCreateShieldProviderLink aborted with "no healthy WireGuard
+		// exits found" -- misattributing a schema error to an empty pool.
+		//
+		// The tiebreaker cannot be restored as written: agent_configurations
+		// carries no country column at all (its location column holds a
+		// datacenter code such as "DC1-A", not an ISO country code), and
+		// guessing one from an unrelated column would silently route clients
+		// through the wrong exit. Populating an agent country is an owner
+		// schema decision -- the same conclusion repository.AgentSQL.ListActive
+		// reached for the Connect gateway list.
+		//
+		// Until then this falls back to lowest latency, which is exactly the
+		// fallback the original comment documented, and is only the INITIAL
+		// exit: real geo routing based on the client's own location is done by
+		// UnifiedRoutingEngine (cmd/gateway/unified_routing_pool.go, GeoIP on
+		// the client's last-seen IP), which is unaffected.
+		logger.Warning("Shield-Provider Link: routing policy %q cannot apply a country tiebreaker "+
+			"(agent %s has no country in the schema) -- selecting the lowest-latency WireGuard exit instead",
+			config.RoutingPolicy, config.ShieldAgentID)
+		query = baseQuery + " ORDER BY p.latency_ms ASC NULLS LAST LIMIT 1"
+		args = []interface{}{config.ProviderInterfaceID}
 	case "round_robin":
 		// For round_robin, select random healthy exit
 		query = baseQuery + " ORDER BY RANDOM() LIMIT 1"
@@ -161,7 +179,19 @@ func (g *Gateway) selectWireGuardExit(ctx context.Context, db *sql.DB, config Sh
 		&exitID, &exitName, &namespace, &agentID, &latencyMs,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("no healthy WireGuard exits found: %w", err)
+		// Only sql.ErrNoRows means "the provider interface has no healthy
+		// exit". Anything else is a query failure -- that is exactly how
+		// "relation agents does not exist" masqueraded as an empty exit pool
+		// for months -- so say so loudly instead of letting it hide behind the
+		// no-exits wording. The wording itself is kept (callers and tests
+		// match on it) and the cause stays wrapped with %w.
+		if !errors.Is(err, sql.ErrNoRows) {
+			logger.Error("Shield-Provider Link: WireGuard exit selection QUERY FAILED "+
+				"(policy=%s, provider interface %d) -- this is a query error, not an empty pool: %v",
+				config.RoutingPolicy, config.ProviderInterfaceID, err)
+		}
+		return nil, fmt.Errorf("no healthy WireGuard exits found on provider interface %d: %w",
+			config.ProviderInterfaceID, err)
 	}
 
 	// Calculate veth IPs based on peer ID
@@ -207,15 +237,20 @@ func (g *Gateway) selectOpenVPNExit(ctx context.Context, db *sql.DB, config Shie
 		query = baseQuery + " ORDER BY e.latency_ms ASC NULLS LAST LIMIT 1"
 		args = []interface{}{config.ProviderInterfaceID}
 	case "geo", "geo_nearest":
-		// For geo/geo_nearest, prefer exits in same country as gateway
-		// Real geo routing happens via UnifiedRoutingEngine based on client location
-		query = baseQuery + `
-			ORDER BY
-				CASE WHEN e.country_code = (SELECT country_code FROM agents WHERE agent_id = $2 LIMIT 1)
-				     THEN 0 ELSE 1 END,
-				e.latency_ms ASC NULLS LAST
-			LIMIT 1`
-		args = []interface{}{config.ProviderInterfaceID, config.ShieldAgentID}
+		// Same defect and same resolution as selectWireGuardExit's geo branch:
+		// the country tiebreaker read "(SELECT country_code FROM agents ...)",
+		// a table that does not exist, so every geo / geo_nearest OpenVPN
+		// shield link failed with
+		//   ERROR:  relation "agents" does not exist
+		// The agent registry (agent_configurations) has no country column, so
+		// the tiebreaker stays retired until the owner adds one; selection
+		// falls back to lowest latency (the documented fallback) and the real
+		// geo decision continues to be made per client by UnifiedRoutingEngine.
+		logger.Warning("Shield-Provider Link: routing policy %q cannot apply a country tiebreaker "+
+			"(agent %s has no country in the schema) -- selecting the lowest-latency OpenVPN exit instead",
+			config.RoutingPolicy, config.ShieldAgentID)
+		query = baseQuery + " ORDER BY e.latency_ms ASC NULLS LAST LIMIT 1"
+		args = []interface{}{config.ProviderInterfaceID}
 	case "round_robin":
 		query = baseQuery + " ORDER BY RANDOM() LIMIT 1"
 		args = []interface{}{config.ProviderInterfaceID}
@@ -233,7 +268,15 @@ func (g *Gateway) selectOpenVPNExit(ctx context.Context, db *sql.DB, config Shie
 		&exitID, &exitName, &namespace, &vethHost, &vethNs, &vethSubnet, &agentID, &latencyMs,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("no healthy OpenVPN exits found: %w", err)
+		// Same two-tier diagnosis as selectWireGuardExit: a non-ErrNoRows
+		// error is a query failure, not an empty pool, and must be visible.
+		if !errors.Is(err, sql.ErrNoRows) {
+			logger.Error("Shield-Provider Link: OpenVPN exit selection QUERY FAILED "+
+				"(policy=%s, provider %d) -- this is a query error, not an empty pool: %v",
+				config.RoutingPolicy, config.ProviderInterfaceID, err)
+		}
+		return nil, fmt.Errorf("no healthy OpenVPN exits found on provider %d: %w",
+			config.ProviderInterfaceID, err)
 	}
 
 	// Calculate veth IPs for OpenVPN (10.201.x.x range)

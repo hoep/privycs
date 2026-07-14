@@ -47,7 +47,13 @@ func (g *Gateway) PushDNSConfigToAgent(agentID string) error {
 	}
 
 	if config == nil {
-		logger.Debug("No DNS configuration found for agent %s, skipping push", agentID)
+		// Not Debug: an agent with no DNS config gets an EMPTY Corefile and its CoreDNS
+		// will not start after the next reboot. A silent skip here is precisely why that
+		// went unnoticed on agent-privycs-us. ensureDNSConfigForCapableAgent seeds a row
+		// for CoreDNS-capable agents before this runs, so reaching this line means the
+		// host genuinely does not run the resolver -- worth saying out loud, once.
+		logger.Warning("No DNS configuration for agent %s — nothing pushed. If this host runs "+
+			"CoreDNS its Corefile is empty and the resolver will not start", agentID)
 		return nil
 	}
 
@@ -156,10 +162,23 @@ func (g *Gateway) PushDNSConfigToAllAgents() {
 	}
 }
 
-// SyncDNSConfigOnAgentConnect is called when an agent connects to sync DNS config
+// SyncDNSConfigOnAgentConnect is called when an agent connects to sync DNS config.
+//
+// It first makes sure the agent HAS a dns_configurations row. Until now one was only
+// ever created when an operator opened the DNS settings and hit save, so a freshly
+// enrolled agent had none -- PushDNSConfigToAgent then found nil, logged at Debug and
+// returned success. The agent's Corefile stayed empty, CoreDNS refused to start after
+// the next reboot, and nothing anywhere said so. That is exactly what happened to
+// agent-privycs-us; the other four agents worked only because somebody had once
+// touched their DNS settings by hand.
+//
+// Scoped to agents that actually report a CoreDNS install: seeding a row for a host
+// that cannot run the resolver would put a phantom "pending sync" in the UI forever.
 func (g *Gateway) SyncDNSConfigOnAgentConnect(agentID string) {
 	// Small delay to ensure agent is fully initialized
 	time.Sleep(500 * time.Millisecond)
+
+	g.ensureDNSConfigForCapableAgent(agentID)
 
 	if err := g.PushDNSConfigToAgent(agentID); err != nil {
 		logger.Error("Failed to sync DNS config on agent connect %s: %v", agentID, err)
@@ -167,6 +186,56 @@ func (g *Gateway) SyncDNSConfigOnAgentConnect(agentID string) {
 
 	// Also push service DNS entries so the agent has service records in its zone files
 	g.syncServiceDNSToAgent(agentID)
+}
+
+// ensureDNSConfigForCapableAgent seeds a row for an agent that runs CoreDNS but has
+// none. Idempotent; a no-op for every agent that already has one.
+//
+// Seeds the upstreams from global_dns_settings.upstream_forward_servers, NOT from the
+// generic 8.8.8.8/1.1.1.1 fallback: the fleet already declares its resolvers there
+// (10.100.10.8 / 10.100.11.8 here), and a new agent pointed at Google would silently
+// lose every internal name -- split DNS dead, and the failure looks like "the VPN is
+// slow" rather than "the resolver is wrong". The generic pair is used only when no
+// global setting exists at all.
+func (g *Gateway) ensureDNSConfigForCapableAgent(agentID string) {
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	var coreDNSInstalled bool
+	if err := db.QueryRowContext(ctx,
+		`SELECT COALESCE(coredns_installed, false) FROM agent_configurations WHERE agent_id = $1`,
+		agentID).Scan(&coreDNSInstalled); err != nil || !coreDNSInstalled {
+		return
+	}
+
+	var exists bool
+	if err := db.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM dns_configurations WHERE agent_id = $1)`,
+		agentID).Scan(&exists); err != nil || exists {
+		return
+	}
+
+	// jsonb straight from the global row; NULL/absent falls back to the generic pair.
+	var upstreams []byte
+	if err := db.QueryRowContext(ctx,
+		`SELECT COALESCE(NULLIF(upstream_forward_servers::text, '[]'), '["8.8.8.8","1.1.1.1"]')::jsonb
+		   FROM global_dns_settings ORDER BY id LIMIT 1`).Scan(&upstreams); err != nil {
+		upstreams = []byte(`["8.8.8.8","1.1.1.1"]`)
+	}
+
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO dns_configurations (agent_id, upstream_servers)
+		 VALUES ($1, $2::jsonb)
+		 ON CONFLICT (agent_id) DO NOTHING`, agentID, string(upstreams)); err != nil {
+		logger.Warning("[DNS] Seeding a DNS configuration for %s failed: %v — its Corefile stays empty", agentID, err)
+		return
+	}
+	logger.Info("[DNS] Seeded a DNS configuration for %s (upstreams %s) — it runs CoreDNS but had none, "+
+		"which would have left its Corefile empty", agentID, string(upstreams))
 }
 
 // =============================================================================

@@ -12,11 +12,19 @@ import (
 // cmd/gateway.
 
 // GetTimeColumnForTable returns the time-column name for a metrics table:
-// server_metrics_* and the raw site_gateway_latency table use "timestamp";
-// everything else uses "time".
+// server_metrics_*, the raw site_gateway_latency table and the raw
+// peer_traffic_metrics table use "timestamp"; everything else uses "time".
 func GetTimeColumnForTable(tableName string) string {
 	// server_metrics tables use timestamp column
 	if strings.HasPrefix(tableName, "server_metrics_") {
+		return "timestamp"
+	}
+	// peer_traffic_metrics is the RAW table and is the only raw source not named
+	// *_timeseries; like the other raw tables written by the agent path it carries
+	// "timestamp", while its four rollups (peer_traffic_metrics_{1min,5min,hourly,
+	// daily}) carry "time". Without this case detectGaps() asked the raw table for
+	// a "time" column it does not have.
+	if tableName == "peer_traffic_metrics" {
 		return "timestamp"
 	}
 	// site_gateway_latency raw table uses timestamp, aggregated use time
@@ -67,8 +75,14 @@ func GetSourceTableForTarget(targetTable string) string {
 		"system_metrics_hourly": "system_metrics_5min",
 		"system_metrics_daily":  "system_metrics_hourly",
 
-		// Peer traffic metrics
-		"peer_traffic_metrics_1min":   "peer_traffic_metrics_timeseries",
+		// Peer traffic metrics. The raw table is peer_traffic_metrics -- there is no
+		// peer_traffic_metrics_timeseries in the schema and there never was, so the
+		// source-aware gap query for peer_traffic_metrics_1min died on every run with
+		// ERROR: relation "peer_traffic_metrics_timeseries" does not exist. detectGaps
+		// only logs and returns an empty slice, so the maintenance view reported "no
+		// gaps" for that table no matter how many were there. The live rollup function
+		// aggregate_peer_traffic_to_1min reads FROM peer_traffic_metrics.
+		"peer_traffic_metrics_1min":   "peer_traffic_metrics",
 		"peer_traffic_metrics_5min":   "peer_traffic_metrics_1min",
 		"peer_traffic_metrics_hourly": "peer_traffic_metrics_5min",
 		"peer_traffic_metrics_daily":  "peer_traffic_metrics_hourly",

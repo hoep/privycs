@@ -210,12 +210,21 @@ func (r *ShieldProviderLinkSQL) ListOpenVPNClientPushRoutesRows(ctx context.Cont
 
 // ListWireGuardPeerServerNetworksRows migrated from
 // cmd/gateway/shield_provider_link_api.go's getBypassNetworks
-// wireguard branch. SQL preserved verbatim with the same
-// array_length guard semantics as the openvpn twin.
+// wireguard branch.
+//
+// The array_length guard was copied from the openvpn twin above, but the two
+// columns are not the same type: openvpn_clients.push_routes is text[],
+// whereas wireguard_peers.server_networks is a comma-separated TEXT column.
+// array_length(text, integer) does not exist, so the query failed with that
+// error on every call and the shield provider-link manager never saw a single
+// WireGuard bypass network. The guard becomes the text equivalent of "not
+// empty" -- rows whose server_networks is the empty string do exist and must
+// still be skipped. The column stays text: the caller's pqStringArray scanner
+// already splits the comma-separated value.
 func (r *ShieldProviderLinkSQL) ListWireGuardPeerServerNetworksRows(ctx context.Context, interfaceID int) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx,
 		`SELECT server_networks FROM wireguard_peers
-		 WHERE interface_id = $1 AND server_networks IS NOT NULL AND array_length(server_networks, 1) > 0`,
+		 WHERE interface_id = $1 AND server_networks IS NOT NULL AND btrim(server_networks) <> ''`,
 		interfaceID)
 }
 

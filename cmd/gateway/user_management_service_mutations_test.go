@@ -739,6 +739,15 @@ func TestCreateUser(t *testing.T) {
 
 // Test LogAuditEvent
 
+// TestLogAuditEvent pins the corrected audit INSERT.
+//
+// The old expectation bound five arguments, the fourth being "" for ip_address.
+// auth_audit_log.ip_address is inet, and ” is not valid inet input, so every
+// audit write failed with ERROR: invalid input syntax for type inet: "". The
+// statement also targeted a `details` column that does not exist. Both are now
+// fixed: this call site has no client IP, so ip_address is bound as a literal
+// NULL (not a parameter -- hence four args, not five), and the free-text detail
+// goes into the jsonb `metadata` column the audit-log API already renders.
 func TestLogAuditEvent(t *testing.T) {
 	service, mock, db := setupUserManagementTest(t)
 	defer func() {
@@ -748,7 +757,7 @@ func TestLogAuditEvent(t *testing.T) {
 	}()
 
 	mock.ExpectExec("INSERT INTO auth_audit_log").
-		WithArgs("user123", "user_created", "Created new user", "", "System").
+		WithArgs("user123", "user_created", "Created new user", "System").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
 	service.LogAuditEvent(context.Background(), "user123", "user_created", "Created new user")

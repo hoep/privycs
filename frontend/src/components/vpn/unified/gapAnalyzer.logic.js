@@ -3,7 +3,7 @@
  *
  * This module holds the side-effect-free core of the Digital Twin / Gap
  * Analyzer so it can be unit-tested without mounting the Vue component.
- * It covers the three things that differ per VPN protocol:
+ * It covers the four things that differ per VPN protocol:
  *
  *   1. PROTOCOLS table — per-protocol metadata: how to normalize a raw
  *      entity (peer / connection / client) into a common shape, which key
@@ -15,9 +15,46 @@
  *      backend twin autosync (matchTwinEntity).
  *   3. buildRows() — produces the row/gap objects the template renders,
  *      using the protocol's field definitions.
+ *   4. UNREADABLE_SYNCED_FIELDS — the columns the reconciler DOES sync but
+ *      the list endpoints do not project, so they cannot be compared here.
  *
- * The WireGuard path is intentionally byte-for-byte equivalent to the
- * original component logic so existing behaviour is preserved.
+ * ===========================================================================
+ * THE ONE RULE THIS FILE EXISTS TO ENFORCE
+ * ===========================================================================
+ * A twin reconciler is a NO-OP in steady state. Therefore:
+ *
+ *   - A field the reconciler SYNCS and that differs  -> a real GAP. Show it,
+ *     offer the sync; the sync will close it and the next compare is clean.
+ *   - A field the reconciler deliberately EXCLUDES   -> NEVER a gap. Its clone
+ *     value is SUPPOSED to differ (re-homed onto the clone's own subnet/pool,
+ *     reclaimed from the clone's own agent, or derived at response time from
+ *     the clone's own interface). Showing it as a defect promises a fix that
+ *     can never arrive: every compare would report it again, forever. Such a
+ *     field is emitted as an INFORMATIONAL row (info: true, gap: false) whose
+ *     note says WHY it differs by design.
+ *   - A field the reconciler SYNCS but the read API does not project -> it
+ *     cannot be compared. It must NOT be emitted as a silent "match" row: an
+ *     all-clear the data cannot support is exactly the lie this analyzer
+ *     exists to prevent. Those live in UNREADABLE_SYNCED_FIELDS and are
+ *     surfaced by the component as a caveat, not as rows.
+ *
+ * SOURCES OF TRUTH — the field tables below are transcriptions of these, and
+ * nothing else. Re-read them before adding or removing any field:
+ *   wireguard  internal/gateway/services/peer_sync_evaluator_service.go
+ *                (PeerSyncShape + BuildPeerSyncPlan)
+ *              internal/gateway/repository/wireguard_sqlimpl.go
+ *                (SyncPeerRoutingRuleToClone)
+ *   openvpn    internal/gateway/repository/openvpn_sqlimpl.go
+ *                (SyncClientFieldsToClone, SyncBypassNetworksToClone,
+ *                 SetClientRehomedFields, SyncRoutingRuleToClone)
+ *   ipsec      internal/gateway/repository/ipsec_sqlimpl.go
+ *                (SyncConnectionFieldsToClone, SyncBypassNetworksToClone,
+ *                 SyncConnectionRoutingRuleToClone, SyncEAPUsersToClone)
+ *
+ * peer_routing_rules is per-entity state OUTSIDE the peer/client/connection
+ * row and is reconciled for all three protocols, but it arrives from its own
+ * endpoint (getPeerRouting) — the component diffs it (routingRows) and this
+ * module never sees it.
  */
 
 // ---------------------------------------------------------------------------
@@ -74,23 +111,86 @@ export const fmt = (v) => {
   return l.length ? l.join('\n') : '—'
 }
 
+// ---------------------------------------------------------------------------
+// NULL / '' NORMALISATION.
+//
+// PostgreSQL keeps NULL and '' apart; the twin does not. LIVE PROOF (all seven
+// WireGuard twin pairs, 2026-07-13): comparing wireguard_peers.country_code
+// with IS DISTINCT FROM reports 88 diverging peer pairs — of which 0 survive
+// COALESCE(x,''): every single one is a source NULL against a clone ''. Same
+// class for peer_networks (37 -> 0) and server_networks (54 -> 12).
+//
+// Every scalar comparison in this file therefore goes through scalarText, and
+// every set comparison through asList (which already maps null/'' onto []).
+// ---------------------------------------------------------------------------
+export const scalarText = (v) => {
+  if (v === null || v === undefined) return ''
+  if (typeof v === 'boolean') return v ? 'true' : 'false'
+  return String(v).trim()
+}
+
+/** scalarEqual — NULL == '' == undefined, and case-insensitive. */
+export const scalarEqual = (a, b) => scalarText(a).toLowerCase() === scalarText(b).toLowerCase()
+
+/**
+ * tsEqual compares two timestamps as INSTANTS: the two sides of a twin are
+ * written by different code paths and may serialise the same moment with a
+ * different offset or precision. Both empty == equal (a NULL expiry means
+ * "never expires" on both sides).
+ */
+export const tsEqual = (a, b) => {
+  const p = scalarText(a)
+  const c = scalarText(b)
+  if (!p && !c) return true
+  const tp = Date.parse(p)
+  const tc = Date.parse(c)
+  if (!Number.isNaN(tp) && !Number.isNaN(tc)) return tp === tc
+  return p.toLowerCase() === c.toLowerCase()
+}
+
 /**
  * netStrings normalises a bypass/excluded-networks API response into a flat
- * list of CIDR strings. Tolerant of the many shapes the various endpoints
- * return (raw array, {data}, {networks}, {bypass_networks}, …) and of entry
- * objects ({network} / {cidr} / {destination} / {network_cidr}).
+ * list of entries. Tolerant of the many shapes the various endpoints return
+ * (raw array, {data}, {networks}, {bypass_networks}, …) and of entry objects
+ * ({network} / {cidr} / {destination} / {network_cidr}).
+ *
+ * expectedType FILTERS BY network_type. peer_bypass_networks and
+ * ipsec_bypass_networks are ONE table per protocol holding BOTH kinds of row,
+ * and their unique keys are (peer_id, network, network_type) /
+ * (connection_id, network, network_type) — i.e. the SAME CIDR may legitimately
+ * exist as a 'bypass' AND as an 'excluded' row, and the reconciler
+ * (SyncBypassNetworksToClone) diffs on the (network, network_type, enabled,
+ * priority) tuple, never on the CIDR alone. Collapsing the two types makes a
+ * legitimate pair look like drift on one side and a duplicate on the other —
+ * that is the phantom drift an earlier audit hit. Entries that carry a
+ * network_type are therefore dropped when it does not match; entries without
+ * one (the IPSec endpoint filters server-side and omits the column) pass
+ * through, because the caller already fetched a single type.
+ *
+ * The `enabled` flag is part of the reconciler's diff key, so a disabled entry
+ * renders as "cidr (disabled)": flipping enabled IS drift the sync will close.
+ * `priority` is also in the reconciler's diff key but is not projected by the
+ * WireGuard/OpenVPN endpoint, so it cannot be compared here — see
+ * UNREADABLE_SYNCED_FIELDS.
  */
-export const netStrings = (resp) => {
+export const netStrings = (resp, expectedType = '') => {
   const arr = Array.isArray(resp)
     ? resp
     : resp?.data || resp?.networks || resp?.bypass_networks || resp?.excluded_networks || []
+  const want = String(expectedType || '').toLowerCase()
   return (Array.isArray(arr) ? arr : [])
-    .map((x) =>
-      typeof x === 'string'
-        ? x
-        : x?.network || x?.cidr || x?.destination || x?.network_cidr || ''
-    )
-    .map((s) => String(s).trim())
+    .filter((x) => {
+      if (!want || typeof x === 'string' || x === null || x === undefined) return true
+      const t = String(x?.network_type ?? '').toLowerCase()
+      return t === '' || t === want
+    })
+    .map((x) => {
+      if (typeof x === 'string') return String(x).trim()
+      const cidr = String(x?.network || x?.cidr || x?.destination || x?.network_cidr || '').trim()
+      if (!cidr) return ''
+      // `enabled` defaults to true when the endpoint omits it.
+      return x?.enabled === false ? `${cidr} (disabled)` : cidr
+    })
     .filter(Boolean)
 }
 
@@ -100,10 +200,15 @@ export const netStrings = (resp) => {
  * differing prefix is "subnet-shifted (twin OK)" while a differing host
  * octet/suffix is a real gap.
  *
+ * opts.info marks the row as "differs by design" — set for the protocols whose
+ * VIP the reconciler does NOT sync at all (OpenVPN assigned_ip*, IPSec
+ * virtual_ip*: both pool-assigned on the clone's own agent). Such a row can
+ * never be a gap; only its note changes.
+ *
  * @param {object} ctx { parentIfaceAddr, cloneIfaceAddr } interface address
  *        lists used to verify the VIP lives inside its own interface subnet.
  */
-export const vipRow = (ctx, peer, label, pVip, cVip, isV6) => {
+export const vipRow = (ctx, peer, label, pVip, cVip, isV6, opts = {}) => {
   const prefix = isV6 ? v6Prefix : v4Prefix
   const host = isV6 ? v6Suffix : v4Octet
   const pIf = isV6 ? ifaceV6(ctx.parentIfaceAddr) : ifaceV4(ctx.parentIfaceAddr)
@@ -131,6 +236,21 @@ export const vipRow = (ctx, peer, label, pVip, cVip, isV6) => {
       note = 'match'
     }
   }
+  // A VIP the reconciler never touches can never be a defect, however it
+  // differs: the clone owns its own pool. Keep the diagnosis in the note.
+  if (opts.info) {
+    return {
+      peer,
+      field: label,
+      parent: pVip || '—',
+      clone: cVip || '—',
+      parentItems: pVip ? [pVip] : [],
+      cloneItems: cVip ? [cVip] : [],
+      gap: false,
+      info: true,
+      note: gap ? `${opts.note} — ${note}` : opts.note,
+    }
+  }
   return {
     peer,
     field: label,
@@ -141,6 +261,121 @@ export const vipRow = (ctx, peer, label, pVip, cVip, isV6) => {
     gap,
     note,
   }
+}
+
+// ---------------------------------------------------------------------------
+// Row emitters shared by the three protocols.
+// ---------------------------------------------------------------------------
+
+/** listRow — set comparison (CSV or array). NULL/'' both normalise to []. */
+const listRow = (peer, field, p, c, opts = {}) => {
+  const pl = asList(p)
+  const cl = asList(c)
+  const eq = setEqual(pl, cl)
+  if (opts.info) {
+    return {
+      peer, field, parent: fmt(pl), clone: fmt(cl),
+      parentItems: pl, cloneItems: cl,
+      gap: false, info: true,
+      note: eq ? 'match' : opts.note,
+    }
+  }
+  return {
+    peer, field, parent: fmt(pl), clone: fmt(cl),
+    parentItems: pl, cloneItems: cl,
+    gap: !eq,
+    note: eq ? 'match' : (opts.note || 'definition differs'),
+  }
+}
+
+/** scalarRow — single-value comparison. NULL == '' (see scalarText). */
+const scalarRow = (peer, field, p, c, opts = {}) => {
+  const pt = scalarText(p)
+  const ct = scalarText(c)
+  const eq = opts.ts ? tsEqual(p, c) : scalarEqual(p, c)
+  return {
+    peer, field,
+    parent: pt || '—',
+    clone: ct || '—',
+    parentItems: pt ? [pt] : [],
+    cloneItems: ct ? [ct] : [],
+    gap: !eq && !opts.info,
+    ...(opts.info ? { info: true } : {}),
+    note: eq ? 'match' : (opts.note || 'setting differs (synced by the reconciler)'),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Columns the reconciler DOES sync but the list endpoints the analyzer reads
+// do not project. Verified against the Go response structs, not guessed:
+//   wireguard  GET /api/v1/peers          (cmd/gateway peer list projection)
+//   openvpn    OpenVPNClientResponse      (cmd/gateway/openvpn_types.go) —
+//              and convertOpenVPNClientToResponse, which additionally never
+//              assigns AssignedIPIPv6 or CertificateSerial at all.
+//   ipsec      IPSecConnectionResponse    (cmd/gateway/ipsec_types.go)
+//
+// They are NOT emitted as rows: a "match" row for a value nobody read is a
+// false all-clear. The component surfaces this list as a caveat instead.
+// ---------------------------------------------------------------------------
+// A field belongs here ONLY if the reconciler really copies it (the UI renders
+// this list under "a sync copies them regardless"). A column that is re-homed by
+// design must never appear here — saying a sync copies a pool-assigned address
+// is the permanent-diff failure mode, in prose.
+//
+// PEER_ROUTING_RULES CAVEAT (all three protocols). routingRows() in the
+// component diffs the rule columns the routing endpoint actually projects —
+// routing_policy, round_robin_region, round_robin_interval_seconds. But all
+// three reconcilers ALSO sync protocol_preference and priority
+// (SyncPeerRoutingRuleToClone / SyncRoutingRuleToClone /
+// SyncConnectionRoutingRuleToClone), and GetPeerRoutingRuleBy*Row projects
+// neither: HandleGetPeerRouting answers exactly routing_policy, exit_peer_id,
+// exit_peer_name, region, interval_seconds, current_index. So they are synced,
+// they really do drift (live: protocol_preference is 'any' on 127 rules and
+// 'wireguard' on 36), and they cannot be compared here. Emitting them as rows
+// would report "match" on a value nobody read — the false all-clear. They are
+// declared as caveats instead, on every protocol whose reconciler copies them.
+//
+// client_protocol is likewise synced by the WG and OpenVPN rule reconcilers but
+// is NOT listed: it is the protocol discriminator of the rule row, identical on
+// both sides of a same-protocol twin pair, so it cannot drift. A caveat for a
+// column that cannot differ would be noise.
+const ROUTING_RULE_CAVEATS = [
+  'protocol_preference (peer_routing_rules)',
+  'priority (peer_routing_rules)',
+]
+
+export const UNREADABLE_SYNCED_FIELDS = {
+  wireguard: [
+    // wireguard_peers.routing_policy — NOT peer_routing_rules.routing_policy,
+    // which the component fetches separately and DOES render as a row. Named in
+    // full so the two are not read as one field.
+    'routing_policy (wireguard_peers column)',
+    'country_code', 'encryption_method',
+    'obfuscation_overrides', 'overlay_autostart',
+    // SyncBypassNetworksToClone diffs on (network, network_type, enabled,
+    // priority); the WG/OpenVPN bypass endpoint projects network, network_name,
+    // enabled and network_type — but not priority. Same endpoint, same gap, so
+    // this belongs to BOTH protocols.
+    'bypass/excluded priority',
+    ...ROUTING_RULE_CAVEATS,
+  ],
+  openvpn: [
+    'push_reset', 'ifconfig_push_netmask', 'client_country_code', 'expires_at',
+    // convertOpenVPNClientToResponse assigns neither of these (nor
+    // CertificateSerial), so they are synced but never readable here.
+    'certificate_revoked_at', 'certificate_revoked_reason',
+    'bypass/excluded priority',
+    ...ROUTING_RULE_CAVEATS,
+  ],
+  ipsec: [
+    'description', 'remote_id_type', 'remote_port', 'connection_type', 'start_action',
+    'close_action', 'dpd_action', 'auth_method', 'eap_identity', 'request_virtual_ip',
+    // rekey_time is in SyncConnectionFieldsToClone, but IPSecConnectionResponse
+    // carries no such field (the json tag is on the internal model only), so it
+    // can never be compared here — see ipsecRows.
+    'rekey_time', 'expires_at',
+    ...ROUTING_RULE_CAVEATS,
+  ],
 }
 
 // ---------------------------------------------------------------------------
@@ -158,6 +393,21 @@ export const vipRow = (ctx, peer, label, pVip, cVip, isV6) => {
 // ---------------------------------------------------------------------------
 
 // WireGuard / AmneziaWG ------------------------------------------------------
+//
+// Synced (BuildPeerSyncPlan / PeerSyncShape): the VIP (re-homed, host identity
+// preserved), the routed AllowedIPs, peer_networks, server_networks, the
+// bypass and excluded sets, and the plain settings columns.
+//
+// Excluded by PeerSyncShape, and therefore informational here:
+//   endpoint  — continuously reclaimed from the agent's wg-show report, so the
+//               two sides of a twin carry two different live NAT mappings of
+//               the same client. LIVE (2026-07-13, wgShield1 -> its 3 clones):
+//               21/24, 16/24 and 17/24 matched peers have a different endpoint
+//               in steady state. Diffing it means a redeploy on every tick.
+//   client_allowed_ips — not a column at all: computed at response time from
+//               peer_type + server_networks + the OWNING interface's address
+//               (services.ComputeWGClientAllowedIPsBase). A twin has a
+//               different interface address by definition.
 const wgRows = (ctx, pPeer, cPeer, bypassMap, excludedMap) => {
   const label =
     pPeer?.peer_name ||
@@ -165,6 +415,8 @@ const wgRows = (ctx, pPeer, cPeer, bypassMap, excludedMap) => {
     (pPeer?.public_key || cPeer?.public_key || '').slice(0, 16) ||
     '(unnamed)'
   const rows = []
+
+  // --- Addressing: re-homed by the sync (host identity kept, subnet shifted).
   const r4 = vipRow(
     ctx,
     label,
@@ -184,44 +436,56 @@ const wgRows = (ctx, pPeer, cPeer, bypassMap, excludedMap) => {
   )
   if (r6) rows.push(r6)
 
+  // --- Absolute network definitions: copied verbatim by the sync.
   const pRouted = asList(pPeer.allowed_ips).filter((x) => !isHostCidr(x))
   const cRouted = asList(cPeer.allowed_ips).filter((x) => !isHostCidr(x))
-  const rEq = setEqual(pRouted, cRouted)
-  rows.push({
-    peer: label,
-    field: 'AllowedIPs (routed nets)',
-    parent: fmt(pRouted),
-    clone: fmt(cRouted),
-    parentItems: pRouted,
-    cloneItems: cRouted,
-    gap: !rEq,
-    note: rEq ? 'match' : 'routed nets differ',
-  })
+  rows.push(listRow(label, 'AllowedIPs (routed nets)', pRouted, cRouted, { note: 'routed nets differ' }))
+  rows.push(listRow(label, 'Networks behind peers', pPeer.peer_networks, cPeer.peer_networks))
+  rows.push(listRow(label, 'Networks behind server', pPeer.server_networks, cPeer.server_networks))
+  rows.push(listRow(label, 'Bypass Networks',
+    netStrings(bypassMap[pPeer.id], 'bypass'), netStrings(bypassMap[cPeer.id], 'bypass')))
+  rows.push(listRow(label, 'Excluded Networks',
+    netStrings(excludedMap[pPeer.id], 'excluded'), netStrings(excludedMap[cPeer.id], 'excluded')))
 
-  const defs = [
-    ['Bypass Networks', netStrings(bypassMap[pPeer.id]), netStrings(bypassMap[cPeer.id])],
-    ['Excluded Networks', netStrings(excludedMap[pPeer.id]), netStrings(excludedMap[cPeer.id])],
-    ['Networks behind peers', asList(pPeer.peer_networks), asList(cPeer.peer_networks)],
-    ['Networks behind server', asList(pPeer.server_networks), asList(cPeer.server_networks)],
-    ['client_allowed_ips', asList(pPeer.client_allowed_ips), asList(cPeer.client_allowed_ips)],
-  ]
-  for (const [field, p, c] of defs) {
-    const eq = setEqual(p, c)
-    rows.push({
-      peer: label,
-      field,
-      parent: fmt(p),
-      clone: fmt(c),
-      parentItems: p,
-      cloneItems: c,
-      gap: !eq,
-      note: eq ? 'match' : 'definition differs',
-    })
-  }
+  // --- Plain settings columns: copied verbatim by the sync.
+  rows.push(scalarRow(label, 'peer_name', pPeer.peer_name, cPeer.peer_name))
+  rows.push(scalarRow(label, 'peer_type', pPeer.peer_type, cPeer.peer_type))
+  rows.push(scalarRow(label, 'user_id', pPeer.user_id, cPeer.user_id))
+  rows.push(scalarRow(label, 'persistent_keepalive', pPeer.persistent_keepalive, cPeer.persistent_keepalive))
+  rows.push(scalarRow(label, 'dns_only', pPeer.dns_only, cPeer.dns_only))
+  rows.push(scalarRow(label, 'expires_at', pPeer.expires_at, cPeer.expires_at, { ts: true }))
+
+  // --- Differs by design: never a gap.
+  rows.push(listRow(label, 'client_allowed_ips', pPeer.client_allowed_ips, cPeer.client_allowed_ips, {
+    info: true,
+    note: 'derived from the interface address at response time — not a column, never synced',
+  }))
+  rows.push(scalarRow(label, 'endpoint', pPeer.endpoint, cPeer.endpoint, {
+    info: true,
+    note: 'reclaimed from the agent wg-show report — each twin sees its own NAT mapping, never synced',
+  }))
   return rows
 }
 
 // IPSec ----------------------------------------------------------------------
+//
+// Synced (SyncConnectionFieldsToClone): connection_name, remote_id (+type),
+// remote_port, local_ts, remote_ts, peer_networks, server_networks, user_id,
+// device_type and the connection actions/lifetimes. Plus the bypass/excluded
+// sets (SyncBypassNetworksToClone). EAP users are INTERFACE-level
+// (SyncEAPUsersToClone), not per-connection, so they produce no row here.
+//
+// Explicitly NOT synced, and therefore informational here:
+//   virtual_ip / virtual_ip_ipv6 — pool-assigned; the clone owns its own
+//               virtual_ip_pool and SetConnectionConnected writes the real
+//               pool-assigned VIP back at connect time.
+//   remote_address — AGENT-DERIVED: cmd/agent's ipsec_sa_monitor reports the
+//               live SA's peer address and the gateway writes it on three
+//               paths (connect, roaming, IP-change). Source and clone are hit
+//               by DIFFERENT agents and see whichever public IP the client
+//               presents to THEM. Copying it produced a self-sustaining loop —
+//               and IPSec has no incremental agent command, so every tick was a
+//               full swanctl re-deploy of the clone.
 const ipsecRows = (ctx, pConn, cConn, bypassMap, excludedMap) => {
   const label =
     pConn?.connection_name ||
@@ -231,54 +495,73 @@ const ipsecRows = (ctx, pConn, cConn, bypassMap, excludedMap) => {
     '(unnamed)'
   const rows = []
 
-  // VIP — IPSec carries a single virtual_ip that may hold a v4 and/or v6
-  // address; split it into the two VIP rows so the host-preservation /
-  // subnet-shift logic applies uniformly with WG.
-  const r4 = vipRow(ctx, label, 'VIP (IPv4)', firstV4(pConn.virtual_ip), firstV4(cConn.virtual_ip), false)
+  // The IPSec VIP is pool-assigned on the clone's own agent. It is expected to
+  // differ; it is never synced. Informational only.
+  const vipNote = 'assigned from the clone virtual_ip_pool — re-homed by design, never synced'
+  const r4 = vipRow(ctx, label, 'VIP (IPv4)', firstV4(pConn.virtual_ip), firstV4(cConn.virtual_ip),
+    false, { info: true, note: vipNote })
   if (r4) rows.push(r4)
-  const r6 = vipRow(ctx, label, 'VIP (IPv6)', firstV6(pConn.virtual_ip), firstV6(cConn.virtual_ip), true)
+  const r6 = vipRow(ctx, label, 'VIP (IPv6)',
+    firstV6(pConn.virtual_ip_ipv6 || pConn.virtual_ip),
+    firstV6(cConn.virtual_ip_ipv6 || cConn.virtual_ip),
+    true, { info: true, note: vipNote })
   if (r6) rows.push(r6)
 
-  // remote_id is the IKE identity (the match key); a difference here is a
-  // real, intentional gap (twin clones re-home onto their own FQDN domain).
-  const pRid = pConn.remote_id || ''
-  const cRid = cConn.remote_id || ''
-  rows.push({
-    peer: label,
-    field: 'remote_id (IKE identity)',
-    parent: pRid || '—',
-    clone: cRid || '—',
-    parentItems: pRid ? [pRid] : [],
-    cloneItems: cRid ? [cRid] : [],
-    gap: pRid !== cRid,
-    note: pRid === cRid ? 'match' : 'IKE identity differs (twin re-homes domain)',
-  })
+  // remote_id is the CLIENT's IKE identity and IS copied verbatim by
+  // SyncConnectionFieldsToClone (it is the INTERFACE's local_id that re-homes
+  // onto the clone's own FQDN — a different column, on a different table).
+  // A difference here is therefore a real, closable gap.
+  rows.push(scalarRow(label, 'remote_id (IKE identity)', pConn.remote_id, cConn.remote_id, {
+    note: 'IKE identity differs — copied verbatim by the sync',
+  }))
 
-  const defs = [
-    ['local_ts (server TS)', asList(pConn.local_ts), asList(cConn.local_ts)],
-    ['remote_ts (client TS)', asList(pConn.remote_ts), asList(cConn.remote_ts)],
-    ['Networks behind peers', asList(pConn.peer_networks), asList(cConn.peer_networks)],
-    ['Networks behind server', asList(pConn.server_networks), asList(cConn.server_networks)],
-    ['Bypass Networks', netStrings(bypassMap[pConn.id]), netStrings(bypassMap[cConn.id])],
-    ['Excluded Networks', netStrings(excludedMap[pConn.id]), netStrings(excludedMap[cConn.id])],
-  ]
-  for (const [field, p, c] of defs) {
-    const eq = setEqual(p, c)
-    rows.push({
-      peer: label,
-      field,
-      parent: fmt(p),
-      clone: fmt(c),
-      parentItems: p,
-      cloneItems: c,
-      gap: !eq,
-      note: eq ? 'match' : 'definition differs',
-    })
-  }
+  // --- Absolute network definitions: copied verbatim by the sync.
+  rows.push(listRow(label, 'local_ts (server TS)', pConn.local_ts, cConn.local_ts))
+  rows.push(listRow(label, 'remote_ts (client TS)', pConn.remote_ts, cConn.remote_ts))
+  rows.push(listRow(label, 'Networks behind peers', pConn.peer_networks, cConn.peer_networks))
+  rows.push(listRow(label, 'Networks behind server', pConn.server_networks, cConn.server_networks))
+  rows.push(listRow(label, 'Bypass Networks',
+    netStrings(bypassMap[pConn.id], 'bypass'), netStrings(bypassMap[cConn.id], 'bypass')))
+  rows.push(listRow(label, 'Excluded Networks',
+    netStrings(excludedMap[pConn.id], 'excluded'), netStrings(excludedMap[cConn.id], 'excluded')))
+
+  // --- Plain settings columns: copied verbatim by the sync.
+  rows.push(scalarRow(label, 'connection_name', pConn.connection_name, cConn.connection_name))
+  rows.push(scalarRow(label, 'user_id', pConn.user_id, cConn.user_id))
+  rows.push(scalarRow(label, 'device_type', pConn.device_type, cConn.device_type))
+  // rekey_time is SYNCED (SyncConnectionFieldsToClone) but NOT projected: the
+  // json:"rekey_time,omitempty" tag lives on the internal IPSecConnection model
+  // (cmd/gateway/ipsec_types.go), NOT on IPSecConnectionResponse — which has no
+  // such field, and convertIPSecConnectionToResponse never assigns one. LIVE
+  // PROOF (2026-07-13, GET /api/v1/ipsec/connections): the key is absent from
+  // every response object. A row here would read "— vs — : match" forever — the
+  // false all-clear. It is declared in UNREADABLE_SYNCED_FIELDS.ipsec instead.
+
+  // --- Differs by design: never a gap.
+  rows.push(scalarRow(label, 'remote_address', pConn.remote_address, cConn.remote_address, {
+    info: true,
+    note: 'observed by each twin\'s own agent from the live SA — agent-derived, never synced',
+  }))
   return rows
 }
 
 // OpenVPN --------------------------------------------------------------------
+//
+// Synced (SyncClientFieldsToClone): client_name, push_routes, iroute,
+// push_reset, ifconfig_push_netmask, persistent_tunnel, user_id,
+// client_country_code, client_type, expires_at and the certificate-revocation
+// columns. Plus the bypass/excluded sets (SyncBypassNetworksToClone).
+//
+// Explicitly NOT synced, and therefore informational here:
+//   assigned_ip / assigned_ip_ipv6 — the clone owns its own IP pools and
+//               rehomeOpenVPNClientToTarget re-homes them at clone time. LIVE
+//               (2026-07-13, ovnMobile1 -> its 3 clones): 8/8 matched clients
+//               differ on BOTH columns on ALL three clones, permanently, with
+//               the host part preserved (10.100.121.2 -> 10.101.121.2,
+//               fd47:42:42::2 -> fd57:42:42::2). Reporting that as a defect
+//               would be 48 permanent phantom gaps.
+//   static_ip / ccd_config — same reason; written by SetClientRehomedFields
+//               from values the caller already rebased onto the clone's subnet.
 const openvpnRows = (ctx, pClient, cClient, bypassMap, excludedMap) => {
   const label =
     pClient?.client_name ||
@@ -288,40 +571,38 @@ const openvpnRows = (ctx, pClient, cClient, bypassMap, excludedMap) => {
     '(unnamed)'
   const rows = []
 
-  const r4 = vipRow(ctx, label, 'VIP (IPv4)', firstV4(pClient.assigned_ip), firstV4(cClient.assigned_ip), false)
+  const vipNote = 'assigned from the clone IP pool — re-homed by design, never synced'
+  const r4 = vipRow(ctx, label, 'VIP (IPv4)', firstV4(pClient.assigned_ip), firstV4(cClient.assigned_ip),
+    false, { info: true, note: vipNote })
   if (r4) rows.push(r4)
-  const r6 = vipRow(
-    ctx,
-    label,
-    'VIP (IPv6)',
-    firstV6(pClient.assigned_ip_ipv6),
-    firstV6(cClient.assigned_ip_ipv6),
-    true
-  )
+  const r6 = vipRow(ctx, label, 'VIP (IPv6)',
+    firstV6(pClient.assigned_ip_ipv6), firstV6(cClient.assigned_ip_ipv6),
+    true, { info: true, note: vipNote })
   if (r6) rows.push(r6)
 
-  const defs = [
-    ['Push Routes', asList(pClient.push_routes), asList(cClient.push_routes)],
-    ['iroutes (client-side nets)', asList(pClient.iroutes), asList(cClient.iroutes)],
-    // OpenVPN per-client bypass/excluded networks live in the same
-    // peer_bypass_networks table as WG (client type auto-detected by the
-    // overlay routing endpoint), so they are compared identically.
-    ['Bypass Networks', netStrings(bypassMap[pClient.id]), netStrings(bypassMap[cClient.id])],
-    ['Excluded Networks', netStrings(excludedMap[pClient.id]), netStrings(excludedMap[cClient.id])],
-  ]
-  for (const [field, p, c] of defs) {
-    const eq = setEqual(p, c)
-    rows.push({
-      peer: label,
-      field,
-      parent: fmt(p),
-      clone: fmt(c),
-      parentItems: p,
-      cloneItems: c,
-      gap: !eq,
-      note: eq ? 'match' : 'definition differs',
-    })
-  }
+  // --- Absolute network definitions: copied verbatim by the sync.
+  rows.push(listRow(label, 'Push Routes', pClient.push_routes, cClient.push_routes))
+  rows.push(listRow(label, 'iroutes (client-side nets)', pClient.iroutes, cClient.iroutes))
+  // OpenVPN per-client bypass/excluded live in the same peer_bypass_networks
+  // table as WireGuard, keyed on openvpn_client_id instead of peer_id — the
+  // overlay routing endpoint auto-detects the client type, so the maps arrive
+  // in the identical shape and are compared identically (per network_type).
+  rows.push(listRow(label, 'Bypass Networks',
+    netStrings(bypassMap[pClient.id], 'bypass'), netStrings(bypassMap[cClient.id], 'bypass')))
+  rows.push(listRow(label, 'Excluded Networks',
+    netStrings(excludedMap[pClient.id], 'excluded'), netStrings(excludedMap[cClient.id], 'excluded')))
+
+  // --- Plain settings columns: copied verbatim by the sync.
+  rows.push(scalarRow(label, 'client_name', pClient.client_name, cClient.client_name))
+  rows.push(scalarRow(label, 'client_type', pClient.client_type, cClient.client_type))
+  rows.push(scalarRow(label, 'user_id', pClient.user_id, cClient.user_id))
+  rows.push(scalarRow(label, 'persistent_tunnel', pClient.persistent_tunnel, cClient.persistent_tunnel))
+  rows.push(scalarRow(label, 'certificate_revoked', pClient.certificate_revoked, cClient.certificate_revoked))
+  // certificate_revoked_at / certificate_revoked_reason ARE synced, but
+  // convertOpenVPNClientToResponse never assigns them, so both sides always read
+  // as empty. Emitting the row would report "match" on a value nobody read — the
+  // false all-clear this file exists to prevent. They are named in
+  // UNREADABLE_SYNCED_FIELDS instead.
   return rows
 }
 
@@ -345,6 +626,11 @@ export const PROTOCOLS = {
   },
   openvpn: {
     entityKind: 'openvpn',
+    // NOTE: convertOpenVPNClientToResponse never assigns CertificateSerial, so
+    // the list endpoint the analyzer reads does not carry it and this identity
+    // tier is currently inert — matching falls back to client_name (which the
+    // reconciler syncs, so it agrees in steady state). Kept as the declared
+    // identity so the tier lights up the moment the projection is fixed.
     matchKey: (e) => e?.certificate_serial || '',
     nameOf: (e) => e?.client_name || '',
     idOf: (e) => e?.id,
@@ -364,6 +650,10 @@ export const normalizeProtocol = (p) => {
 
 export const getProtocolSpec = (protocol) =>
   PROTOCOLS[normalizeProtocol(protocol)] || PROTOCOLS.wireguard
+
+/** unreadableSyncedFields — the synced-but-unprojected columns for a protocol. */
+export const unreadableSyncedFields = (protocol) =>
+  UNREADABLE_SYNCED_FIELDS[normalizeProtocol(protocol)] || []
 
 /**
  * matchEntities pairs parent entities with clone entities for a protocol.

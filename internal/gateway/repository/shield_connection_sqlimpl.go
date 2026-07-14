@@ -45,15 +45,40 @@ func (r *ShieldConnectionSQL) GetPeerIDByPublicKeyRow(ctx context.Context, publi
 	`, publicKey)
 }
 
-// InsertShieldPeerRow -- getOrCreateShieldPeer create branch. SQL
-// preserved verbatim (peer_type literal 'overlay_client', RETURNING id).
-func (r *ShieldConnectionSQL) InsertShieldPeerRow(ctx context.Context, interfaceID int, peerName, publicKey string) *sql.Row {
+// InsertShieldPeerRow -- getOrCreateShieldPeer create branch (peer_type
+// literal 'overlay_client', RETURNING id).
+//
+// allowed_ips is NOT NULL with no default, and the previous revision of this
+// statement omitted it: every auto-creation of a shield peer died with
+// "null value in column \"allowed_ips\" ... violates not-null constraint",
+// so this branch has never once succeeded.
+//
+// The value is the peer's SERVER-side AllowedIPs, i.e. its tunnel host
+// address(es): "10.100.113.4/32,fd43:43:45::4/128". That is the convention the
+// working peer-creation path writes (cmd/gateway/interfaces_peers_api.go
+// buildAllowedIPs -> the peer's wg_interface_ip / wg_interface_ipv6, /32 + /128
+// hosts) and it is what every live wgShield* peer holds. A subnet mask here
+// (a /24) would not merely be imprecise -- WireGuard would install a connected
+// route for the whole shield subnet towards one peer.
+//
+// The caller passes the value the AGENT reported from `wg show` for this peer
+// (ShieldConnectionMetric.AllowedIPs), which is the box's own truth: the DB row
+// then mirrors the live interface exactly, so the config-sync that pushes
+// DB -> .conf is a no-op instead of rewriting a live tunnel's AllowedIPs.
+//
+// The NULLIF on the fourth placeholder is the guard: an empty report has no
+// legal value for this column, and an empty string would silently persist a
+// peer with no reachable address (breaking the .conf and the /32-based ACL
+// derivations in nginx_access_control / network_access_sync). NULLIF turns that
+// into the not-null violation above -- a loud failure the caller already wraps
+// ("failed to create peer: %w") -- rather than a lie in the row.
+func (r *ShieldConnectionSQL) InsertShieldPeerRow(ctx context.Context, interfaceID int, peerName, publicKey, allowedIPs string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		INSERT INTO wireguard_peers (
-			interface_id, peer_name, public_key, peer_type, is_connected, created_at, updated_at
-		) VALUES ($1, $2, $3, 'overlay_client', true, NOW(), NOW())
+			interface_id, peer_name, public_key, allowed_ips, peer_type, is_connected, created_at, updated_at
+		) VALUES ($1, $2, $3, NULLIF($4, ''), 'overlay_client', true, NOW(), NOW())
 		RETURNING id
-	`, interfaceID, peerName, publicKey)
+	`, interfaceID, peerName, publicKey, allowedIPs)
 }
 
 // GetShieldInterfaceIDRow -- getOrCreateShieldInterface lookup. SQL

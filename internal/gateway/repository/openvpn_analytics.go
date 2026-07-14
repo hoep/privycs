@@ -84,6 +84,13 @@ func (r *OpenVPNAnalyticsRepository) GetInterfaceStats(ctx context.Context, inte
 }
 
 // GetClientStats returns statistics for a client
+//
+// last_handshake is a WireGuard column and does not exist on openvpn_clients:
+// the query failed with ERROR: column "last_handshake" does not exist on
+// every request. The OpenVPN equivalent of "when was this client last seen"
+// is last_active (connected_since is the start of the current session,
+// last_connection the start of the previous one), which is what the
+// last_connected alias means.
 func (r *OpenVPNAnalyticsRepository) GetClientStats(ctx context.Context, clientID int) (*OpenVPNClientStats, error) {
 	query := `
 		SELECT
@@ -91,7 +98,7 @@ func (r *OpenVPNAnalyticsRepository) GetClientStats(ctx context.Context, clientI
 			client_name,
 			COALESCE(bytes_received, 0) as total_bytes_in,
 			COALESCE(bytes_sent, 0) as total_bytes_out,
-			COALESCE(last_handshake, NOW()) as last_connected
+			COALESCE(last_active, NOW()) as last_connected
 		FROM openvpn_clients
 		WHERE id = $1
 	`
@@ -120,6 +127,9 @@ func (r *OpenVPNAnalyticsRepository) GetClientStats(ctx context.Context, clientI
 }
 
 // GetTopClients returns top clients by data usage
+//
+// Same defect and same fix as GetClientStats: openvpn_clients has no
+// last_handshake column, its last-seen timestamp is last_active.
 func (r *OpenVPNAnalyticsRepository) GetTopClients(ctx context.Context, interfaceID int, limit int) ([]OpenVPNClientStats, error) {
 	query := `
 		SELECT
@@ -127,7 +137,7 @@ func (r *OpenVPNAnalyticsRepository) GetTopClients(ctx context.Context, interfac
 			client_name,
 			COALESCE(bytes_received, 0) as total_bytes_in,
 			COALESCE(bytes_sent, 0) as total_bytes_out,
-			COALESCE(last_handshake, NOW()) as last_connected
+			COALESCE(last_active, NOW()) as last_connected
 		FROM openvpn_clients
 		WHERE interface_id = $1
 		ORDER BY (COALESCE(bytes_received, 0) + COALESCE(bytes_sent, 0)) DESC

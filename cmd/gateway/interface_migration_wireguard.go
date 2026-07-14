@@ -179,6 +179,19 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 	// caller before initiating migration; if the target agent is not AWG-capable
 	// the interface will fall back to vanilla WireGuard at apply time and the
 	// agent will reject the variant in its WS command path.
+	// routing_table and enable_rotation are part of the column set the twin
+	// reconciler (SyncInterfaceFieldsToClone) diffs. A clone born without them
+	// starts on the DB defaults ('auto' / false) instead of the source's values:
+	// the wg-quick `Table =` directive of a policy-routed interface is lost until
+	// the first reconcile tick, and that tick then reports changed=true and
+	// re-deploys a brand-new clone for nothing. Copying them here makes the clone
+	// converged at birth, which is also what keeps the reconcile a no-op.
+	//
+	// country_code stays OUT on purpose: it describes where the interface
+	// physically lives, and a twin is by definition on a DIFFERENT agent (the
+	// twin API rejects source==target). The reconciler excludes it for the same
+	// reason. status/systemd_enabled/config_file_* are host truth and are seeded
+	// from the deploy, not copied.
 	var targetInterfaceID int
 	err := db.QueryRowContext(ctx, `
 		INSERT INTO wireguard_interfaces
@@ -186,14 +199,16 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 			 listen_port, address, private_key_encrypted, public_key, dns, mtu,
 			 pre_up, post_up, pre_down, post_down,
 			 status, autostart, systemd_enabled,
-			 fw_mark, description, overlay_provider_interface_id, overlay_routing_policy,
+			 fw_mark, routing_table, enable_rotation,
+			 description, overlay_provider_interface_id, overlay_routing_policy,
 			 obfuscation_enabled, obfuscation_config,
 			 created_at, updated_at)
 		SELECT $1, $4, interface_type, interface_role, interface_mode,
 			$2, address, private_key_encrypted, public_key, dns, mtu,
 			pre_up, post_up, pre_down, post_down,
 			'inactive', autostart, false,
-			fw_mark, description, overlay_provider_interface_id, overlay_routing_policy,
+			fw_mark, routing_table, enable_rotation,
+			description, overlay_provider_interface_id, overlay_routing_policy,
 			obfuscation_enabled, obfuscation_config,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM wireguard_interfaces WHERE id = $3
@@ -312,7 +327,27 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 	rb := rollbackInfo{TargetInterfaceID: targetInterfaceID}
 	ms.updateJobProgress(job.ID, 15, "Copying peers...")
 
-	// Phase 2: Copy peers (including encrypted key columns for config download)
+	// Phase 2: Copy peers (including encrypted key columns for config download).
+	//
+	// The column list mirrors the per-peer twin synchronizer's SET list
+	// (peerSyncSettingsSet): every user-authored peer setting the reconciler
+	// projects onto an existing clone must already be right at birth, or a fresh
+	// clone is wrong until the first tick — and that tick then reports a change
+	// and re-deploys.
+	//
+	//   - dns_only: an exit flagged dns_only is excluded from overlay
+	//     exit-selection (geo/latency/round-robin) and only serves DNS. A clone
+	//     born with the default false turns a DNS-only exit into a full exit that
+	//     geo_nearest can bind as the DEFAULT ROUTE — the failure mode already
+	//     seen in production (client connected, DNS works, no page loads).
+	//   - expires_at: the peer's expiry. Dropping it hands the twin an
+	//     unlimited-lifetime copy of a time-boxed peer.
+	//
+	// Deliberately still excluded: routing_provider_peer_id (exit binding is
+	// interface-scoped -> NULL, re-selected by the routing engine / Phase 3d),
+	// is_active + overlay_veth_subnet + overlay_* status (agent/gateway-owned
+	// activation state; the veth subnet must be re-allocated per agent, never
+	// carried over), and all telemetry/geo columns.
 	rows, err := db.QueryContext(ctx, `
 		INSERT INTO wireguard_peers
 			(interface_id, public_key, peer_name, preshared_key_encrypted,
@@ -320,14 +355,14 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 			 persistent_keepalive, peer_type, routing_policy, routing_provider_peer_id,
 			 provider_country_code, provider_city, wg_interface_ip, peer_networks, server_networks,
 			 user_id, country_code, network_namespace, overlay_autostart,
-			 obfuscation_overrides,
+			 obfuscation_overrides, dns_only, expires_at,
 			 created_at, updated_at)
 		SELECT $1, public_key, peer_name, preshared_key_encrypted,
 			private_key_encrypted, encryption_method, endpoint, allowed_ips,
 			persistent_keepalive, peer_type, routing_policy, NULL,
 			provider_country_code, provider_city, wg_interface_ip, peer_networks, server_networks,
 			user_id, country_code, network_namespace, overlay_autostart,
-			obfuscation_overrides,
+			obfuscation_overrides, COALESCE(dns_only, false), expires_at,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM wireguard_peers WHERE interface_id = $2
 		RETURNING id`,
@@ -370,6 +405,20 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 	if peerCount > 0 {
 		ms.updateJobProgress(job.ID, 36, "Copying peer bypass networks...")
 		ms.copyPeerBypassNetworks(ctx, db, req.InterfaceID, targetInterfaceID)
+	}
+
+	// Phase 3b2: Copy the INTERFACE-level split tunnel (overlay_bypass_networks).
+	// This table hangs off wireguard_interfaces (its only FK) and holds the
+	// bypass networks that apply to EVERY client of the interface, on top of the
+	// per-peer rows of peer_bypass_networks copied above. It was copied by no
+	// migration path at all, so an interface-wide split tunnel silently vanished
+	// on every twin and the clone's clients routed those networks through the
+	// tunnel instead of around it — one half of the "bypass networks are
+	// sometimes missing on the twin" report.
+	ms.updateJobProgress(job.ID, 36, "Copying interface bypass networks...")
+	if err := ms.copyInterfaceOverlayBypassNetworks(ctx, db, req.InterfaceID, targetInterfaceID); err != nil {
+		ms.rollbackWireguard(ctx, db, rb)
+		return fmt.Errorf("failed to copy interface bypass networks: %w", err)
 	}
 
 	// Phase 3c: Copy interface pool assignments (overlay exit pool links)
@@ -468,6 +517,39 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 	}
 
 	ms.updateJobProgress(job.ID, 85, "Interface deployed and running on target agent")
+	return nil
+}
+
+// copyInterfaceOverlayBypassNetworks copies the source interface's
+// interface-level split tunnel (overlay_bypass_networks) onto the clone.
+//
+// The networks are DESTINATION prefixes the operator wants to keep off the
+// tunnel (LAN, printer, NAS ranges). They are NOT interface addresses, so they
+// are copied verbatim — the source/target subnet re-home of Phase 2b must not
+// touch them, or a bypass for the office LAN would silently become a bypass for
+// a network nobody named.
+//
+// Idempotent by the table's UNIQUE (interface_id, network): a re-run of the
+// clone (or a later reconcile that reuses this helper) inserts nothing. The
+// error is RETURNED, not logged and dropped: a clone whose split tunnel failed
+// to copy is exactly the broken twin this path exists to prevent, and the caller
+// must be able to fail the job instead of reporting a green clone.
+func (ms *MigrationService) copyInterfaceOverlayBypassNetworks(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) error {
+	result, err := db.ExecContext(ctx, `
+		INSERT INTO overlay_bypass_networks
+			(interface_id, network, description, enabled, priority, created_at, updated_at)
+		SELECT $1, src.network, src.description, src.enabled, src.priority,
+			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM overlay_bypass_networks src
+		WHERE src.interface_id = $2
+		ON CONFLICT (interface_id, network) DO NOTHING`,
+		targetInterfaceID, sourceInterfaceID)
+	if err != nil {
+		return fmt.Errorf("copy overlay_bypass_networks %d -> %d: %w", sourceInterfaceID, targetInterfaceID, err)
+	}
+	if affected, _ := result.RowsAffected(); affected > 0 {
+		logger.Info("[MigrationService] Copied %d interface-level overlay bypass networks to interface %d", affected, targetInterfaceID)
+	}
 	return nil
 }
 

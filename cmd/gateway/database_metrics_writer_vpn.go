@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/services"
@@ -29,6 +30,78 @@ type wgTimeseriesRow struct {
 }
 
 const wireguardTimeseriesColumns = 13
+
+// vpnMetricsCycleGap is the processing-time gap between two VPN metrics cycles of
+// the SAME agent above which the gap is logged. The agents send one metrics cycle
+// every ~16-21 s, so a gap beyond this means cycles were never processed (dropped
+// or stalled in the gateway's inbound queue), not that the agent went quiet for a
+// beat.
+const vpnMetricsCycleGap = 90 * time.Second
+
+// vpnCycleStat is the per-agent bookkeeping behind noteVPNMetricsCycle. Kept as a
+// package-level map (one entry per agent, bounded by the fleet size) so no shared
+// struct outside this file has to change.
+type vpnCycleStat struct {
+	lastRowWrite time.Time // wall clock of the last cycle that produced rows
+	zeroCycles   int       // consecutive cycles that produced NO rows
+}
+
+var (
+	vpnCycleStatsMu sync.Mutex
+	vpnCycleStats   = make(map[string]*vpnCycleStat)
+)
+
+// noteVPNMetricsCycle makes the two previously SILENT outcomes of a VPN metrics
+// cycle loud:
+//
+//  1. A cycle that carried interfaces but produced ZERO timeseries rows. Before
+//     this, `if len(tsRows) > 0` simply skipped the write and the cycle was
+//     indistinguishable from a successful one - 104 interfaces could arrive, be
+//     parsed, and write nothing without a single log line.
+//  2. A processing-time GAP between two row-producing cycles of the same agent.
+//     Metrics messages that the gateway's per-agent inbound queue drops or delays
+//     (websocket_connection_handler.go: "Message queue full for agent %s") never
+//     reach this writer at all, so the writer used to have no way of noticing that
+//     its own output had a hole in it. It notices now, on the first cycle that
+//     arrives after the hole.
+//
+// It is called once per cycle (roughly every 16-21 s per agent), takes a single
+// uncontended mutex and does no I/O, so it does not slow the hot metrics path.
+func noteVPNMetricsCycle(agentID string, interfaceCount, rowCount int) {
+	now := time.Now()
+
+	vpnCycleStatsMu.Lock()
+	stat, ok := vpnCycleStats[agentID]
+	if !ok {
+		stat = &vpnCycleStat{}
+		vpnCycleStats[agentID] = stat
+	}
+	previous := stat.lastRowWrite
+	if rowCount > 0 {
+		stat.lastRowWrite = now
+		stat.zeroCycles = 0
+	} else {
+		stat.zeroCycles++
+	}
+	zeroCycles := stat.zeroCycles
+	vpnCycleStatsMu.Unlock()
+
+	if rowCount == 0 {
+		if interfaceCount > 0 {
+			logger.Error("[Metrics] VPN metrics cycle for agent %s produced ZERO timeseries rows although the payload carried %d interfaces (%d consecutive zero-row cycles). Nothing was written to wireguard_metrics_timeseries.",
+				agentID, interfaceCount, zeroCycles)
+		}
+		return
+	}
+
+	if previous.IsZero() {
+		return
+	}
+	if gap := now.Sub(previous); gap > vpnMetricsCycleGap {
+		logger.Warning("[Metrics] VPN metrics gap for agent %s: %s since the previous cycle that wrote rows (this cycle wrote %d rows for %d interfaces). The agent's metrics messages were not processed during that window - check the gateway log for 'Message queue full for agent %s'.",
+			agentID, gap.Truncate(time.Second), rowCount, interfaceCount, agentID)
+	}
+}
 
 // WriteWireGuardTimeseriesBatch writes wireguard_metrics_timeseries rows as chunked
 // multi-row INSERTs under synchronous_commit=off (loss-tolerant). On a chunk error
@@ -62,8 +135,24 @@ func (dmw *DatabaseMetricsWriter) WriteWireGuardTimeseriesBatch(ctx context.Cont
 		deduped = append(deduped, r)
 	}
 
+	// The INSERT statement, its chunking, its dedup and its ON CONFLICT arbiter are
+	// unchanged - they are correct. What is added here is ACCOUNTING: the number of
+	// rows the database actually accepted. A batch that inserts nothing while rows
+	// were offered (everything swallowed by ON CONFLICT DO NOTHING) used to look
+	// exactly like a successful write; it is now an ERROR line.
 	const chunkSize = 1500
 	var lastErr error
+	var insertedRows int64
+	insertedKnown := true
+
+	accumulate := func(n int64) {
+		if n < 0 {
+			insertedKnown = false // driver does not report RowsAffected
+			return
+		}
+		insertedRows += n
+	}
+
 	for i := 0; i < len(deduped); i += chunkSize {
 		end := i + chunkSize
 		if end > len(deduped) {
@@ -71,16 +160,28 @@ func (dmw *DatabaseMetricsWriter) WriteWireGuardTimeseriesBatch(ctx context.Cont
 		}
 		chunk := deduped[i:end]
 		query, args := buildWireGuardTimeseriesInsert(agentID, chunk)
-		if err := dmw.execMetricsChunkNoSync(ctx, query, args); err != nil {
-			for _, r := range chunk {
-				q, a := buildWireGuardTimeseriesInsert(agentID, []wgTimeseriesRow{r})
-				if ferr := dmw.execMetricsChunkNoSync(ctx, q, a); ferr != nil {
-					logger.Warning("[Metrics] wireguard timeseries row insert failed (agent %s): %v", agentID, ferr)
-					lastErr = ferr
-				}
+		n, err := dmw.execMetricsChunkNoSyncRows(ctx, query, args)
+		if err == nil {
+			accumulate(n)
+			continue
+		}
+		for _, r := range chunk {
+			q, a := buildWireGuardTimeseriesInsert(agentID, []wgTimeseriesRow{r})
+			fn, ferr := dmw.execMetricsChunkNoSyncRows(ctx, q, a)
+			if ferr != nil {
+				logger.Warning("[Metrics] wireguard timeseries row insert failed (agent %s): %v", agentID, ferr)
+				lastErr = ferr
+				continue
 			}
+			accumulate(fn)
 		}
 	}
+
+	if lastErr == nil && insertedKnown && insertedRows == 0 {
+		logger.Error("[Metrics] wireguard timeseries batch for agent %s inserted 0 of %d offered rows with NO error - every row was discarded by ON CONFLICT DO NOTHING (duplicate time/agent/interface/peer key?).",
+			agentID, len(deduped))
+	}
+
 	return lastErr
 }
 
@@ -176,10 +277,18 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 		dmw.onFragStatsUpdate(agentID, stats)
 	}
 
-	// Extract interfaces array
-	interfacesRaw, ok := vpnData["interfaces"].([]interface{})
+	// Extract interfaces array. A PRESENT but non-array "interfaces" value is a
+	// payload-shape problem that would otherwise drop a whole cycle silently, so it
+	// is a Warning; a genuinely absent key stays at Debug (agents may report vpn
+	// data without interfaces).
+	interfacesAny, interfacesPresent := vpnData["interfaces"]
+	interfacesRaw, ok := interfacesAny.([]interface{})
 	if !ok {
-		logger.Debug("writeAgentMetricsVPNData: interfaces not found in vpn data for agent %s", agentID)
+		if interfacesPresent && interfacesAny != nil {
+			logger.Warning("[Metrics] agent %s: vpn.interfaces has unexpected type %T (expected array) - the whole metrics cycle was dropped.", agentID, interfacesAny)
+		} else {
+			logger.Debug("writeAgentMetricsVPNData: interfaces not found in vpn data for agent %s", agentID)
+		}
 		return nil
 	}
 
@@ -199,15 +308,23 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 	}
 	var peerUpdates []peerUpdate
 
+	// Skip accounting: an interface entry that is not a JSON object, or that carries
+	// no "name", is dropped on the floor by the loop below. Counting the drops is
+	// what turns "zero rows written" from a mystery into a diagnosis.
+	skippedNotObject := 0
+	skippedNoName := 0
+
 	// Phase 1: Collect all data (fast, no I/O)
 	for _, interfaceRaw := range interfacesRaw {
 		interfaceData, ok := interfaceRaw.(map[string]interface{})
 		if !ok {
+			skippedNotObject++
 			continue
 		}
 
 		interfaceName := services.GetDBStringValue(interfaceData, "name", "")
 		if interfaceName == "" {
+			skippedNoName++
 			continue
 		}
 
@@ -300,6 +417,15 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 			}
 		}
 	}
+
+	// A cycle that carried interfaces but produced no rows at all is reported LOUDLY
+	// (and never again silently skipped), together with the reason the entries were
+	// dropped. Same for a partially-dropped payload.
+	if skippedNotObject+skippedNoName > 0 && len(tsRows) > 0 {
+		logger.Warning("[Metrics] agent %s: %d of %d interface entries skipped (%d not an object, %d without a name); %d timeseries rows collected.",
+			agentID, skippedNotObject+skippedNoName, len(interfacesRaw), skippedNotObject, skippedNoName, len(tsRows))
+	}
+	noteVPNMetricsCycle(agentID, len(interfacesRaw), len(tsRows))
 
 	// Phase 2: Bulk INSERT timeseries via the chunked multi-row batch writer, which
 	// runs under synchronous_commit=off (loss-tolerant metrics path).
@@ -470,16 +596,20 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 
 	// Collect all rows, then write via the chunked multi-row batch writer.
 	var tsRows []wgTimeseriesRow
+	skippedNotObject := 0
+	skippedNoName := 0
 
 	// Process each interface
 	for _, interfaceRaw := range interfacesRaw {
 		interfaceData, ok := interfaceRaw.(map[string]interface{})
 		if !ok {
+			skippedNotObject++
 			continue
 		}
 
 		interfaceName := services.GetDBStringValue(interfaceData, "name", "")
 		if interfaceName == "" {
+			skippedNoName++
 			continue
 		}
 
@@ -577,6 +707,12 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 			}
 		}
 	}
+
+	if skippedNotObject+skippedNoName > 0 && len(tsRows) > 0 {
+		logger.Warning("[Metrics] agent %s (vpn_comprehensive): %d of %d interface entries skipped (%d not an object, %d without a name); %d timeseries rows collected.",
+			agentID, skippedNotObject+skippedNoName, len(interfacesRaw), skippedNotObject, skippedNoName, len(tsRows))
+	}
+	noteVPNMetricsCycle(agentID, len(interfacesRaw), len(tsRows))
 
 	if err := dmw.WriteWireGuardTimeseriesBatch(context.Background(), agentID, tsRows); err != nil {
 		logger.Error("Failed to write vpn_comprehensive metrics for agent %s: %v", agentID, err)

@@ -52,56 +52,43 @@ func NewDLQAPIHandlers(
 	}
 }
 
+// adminChain wraps a handler in the same middleware chain the neighbouring
+// admin APIs use (see the audit log routes in gateway_core_routes_services.go):
+// CORS -> SecurityHeaders -> Logging -> RequireAdmin.
+//
+// CORSMiddleware must stay the OUTERMOST wrapper: it is the only layer that
+// short-circuits the preflight OPTIONS request. Without it every OPTIONS on a
+// DLQ route would fall through to RequireAdmin and be answered with 401.
+func (h *DLQAPIHandlers) adminChain(next http.HandlerFunc) http.HandlerFunc {
+	return h.authMiddle.CORSMiddleware(
+		h.authMiddle.SecurityHeadersMiddleware(
+			h.authMiddle.LoggingMiddleware(
+				h.authMiddle.RequireAdmin(next),
+			),
+		),
+	)
+}
+
 // RegisterRoutes registers DLQ API routes with full middleware chain
 func (h *DLQAPIHandlers) RegisterRoutes(router *mux.Router) {
 	// All DLQ endpoints require admin role
 	router.HandleFunc("/api/v1/dlq/entries",
-		h.authMiddle.SecurityHeadersMiddleware(
-			h.authMiddle.LoggingMiddleware(
-				h.authMiddle.RequireAdmin(h.HandleListEntries),
-			),
-		),
-	).Methods("GET", "OPTIONS")
+		h.adminChain(h.HandleListEntries)).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/dlq/entries/{id}",
-		h.authMiddle.SecurityHeadersMiddleware(
-			h.authMiddle.LoggingMiddleware(
-				h.authMiddle.RequireAdmin(h.HandleGetEntry),
-			),
-		),
-	).Methods("GET", "OPTIONS")
+		h.adminChain(h.HandleGetEntry)).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/dlq/entries/{id}/retry",
-		h.authMiddle.SecurityHeadersMiddleware(
-			h.authMiddle.LoggingMiddleware(
-				h.authMiddle.RequireAdmin(h.HandleRetryEntry),
-			),
-		),
-	).Methods("POST", "OPTIONS")
+		h.adminChain(h.HandleRetryEntry)).Methods("POST", "OPTIONS")
 
 	router.HandleFunc("/api/v1/dlq/entries/{id}/cancel",
-		h.authMiddle.SecurityHeadersMiddleware(
-			h.authMiddle.LoggingMiddleware(
-				h.authMiddle.RequireAdmin(h.HandleCancelEntry),
-			),
-		),
-	).Methods("POST", "OPTIONS")
+		h.adminChain(h.HandleCancelEntry)).Methods("POST", "OPTIONS")
 
 	router.HandleFunc("/api/v1/dlq/stats",
-		h.authMiddle.SecurityHeadersMiddleware(
-			h.authMiddle.LoggingMiddleware(
-				h.authMiddle.RequireAdmin(h.HandleGetStatistics),
-			),
-		),
-	).Methods("GET", "OPTIONS")
+		h.adminChain(h.HandleGetStatistics)).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/dlq/cleanup",
-		h.authMiddle.SecurityHeadersMiddleware(
-			h.authMiddle.LoggingMiddleware(
-				h.authMiddle.RequireAdmin(h.HandleCleanup),
-			),
-		),
-	).Methods("POST", "OPTIONS")
+		h.adminChain(h.HandleCleanup)).Methods("POST", "OPTIONS")
 }
 
 // HandleListEntries lists DLQ entries with filtering and pagination
@@ -181,10 +168,21 @@ func (h *DLQAPIHandlers) HandleRetryEntry(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Mark entry as retrying
-	err = h.manager.MarkRetrying(ctx, entryID)
-	if err != nil {
-		h.sendError(w, http.StatusInternalServerError, "Failed to mark entry for retry", err)
+	// Re-queue the entry so the RETRY WORKER picks it up on its next tick.
+	//
+	// This must not call MarkRetrying and must not dispatch. MarkRetrying is the
+	// worker's CLAIM: it flips the row to 'retrying' and counts an attempt. Called
+	// from here it would strand the entry -- the worker only ever selects
+	// status = 'pending', so nothing would dispatch it, and ten minutes later the
+	// stale-retrying reclaim path would record a failure and burn an attempt for a
+	// command that was never sent, while this endpoint had already told the
+	// operator it was "marked for retry".
+	//
+	// Routing through the worker also keeps ONE dispatch path, so a manual retry
+	// is still subject to the retry allowlist, the fencing guard (is this delete
+	// still what the database wants?) and the agent-online check.
+	if err := h.manager.RequeueForImmediateRetry(ctx, entryID); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to queue entry for retry", err)
 		return
 	}
 
@@ -192,7 +190,7 @@ func (h *DLQAPIHandlers) HandleRetryEntry(w http.ResponseWriter, r *http.Request
 	h.logDLQAction(ctx, r, "retry_entry", &DLQFilter{ID: &entryID})
 
 	h.sendSuccess(w, map[string]interface{}{
-		"message":  "Entry marked for retry",
+		"message":  "Entry queued for retry. The retry worker re-checks command policy and current intent before dispatching.",
 		"entry_id": entryID,
 	})
 }

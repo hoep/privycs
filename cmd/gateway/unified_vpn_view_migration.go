@@ -14,6 +14,18 @@ import (
 // The WireGuard section joins peer_routing_rules via LEFT JOIN LATERAL to include
 // routing_policy and routing_provider_peer_id (which live in peer_routing_rules,
 // not in wireguard_peers).
+//
+// obfuscation_enabled is the LAST column of all three branches and must stay there.
+// The migration baseline (migrations/000_baseline_2026_06_24.up.sql) added it to the
+// view; this bootstrap copy did not follow, and CREATE OR REPLACE VIEW may add
+// columns at the end but may never remove one, so every gateway start failed with
+//
+//	ERROR:  cannot drop columns from view
+//
+// (31 times in the 2026-07-05..12 window). The failure is warning-only, so the view
+// silently kept whatever definition it already had and no later change to the text
+// below could ever reach the database. Any column added here in future must likewise
+// be appended, never inserted.
 func ensureUnifiedVPNConnectionsView(db *sql.DB) {
 	query := `
 CREATE OR REPLACE VIEW unified_vpn_connections AS
@@ -30,7 +42,8 @@ SELECT 'wireguard'::text AS protocol,
     COALESCE(wp.peer_type, 'other'::character varying)::text AS peer_type,
     ''::text AS client_type,
     COALESCE(wi.interface_role, wi.interface_type, 'server'::character varying)::text AS interface_role,
-    wp.user_id
+    wp.user_id,
+    COALESCE(wi.obfuscation_enabled, false) AS obfuscation_enabled
 FROM wireguard_peers wp
 JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
 LEFT JOIN LATERAL (
@@ -53,7 +66,8 @@ SELECT 'openvpn'::text AS protocol,
     ''::text AS peer_type,
     COALESCE(oc.client_type, 'standard'::character varying)::text AS client_type,
     COALESCE(oi.interface_role, 'server'::character varying)::text AS interface_role,
-    oc.user_id
+    oc.user_id,
+    false AS obfuscation_enabled
 FROM openvpn_clients oc JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
 UNION ALL
 SELECT 'ipsec'::text AS protocol,
@@ -70,7 +84,8 @@ SELECT 'ipsec'::text AS protocol,
     COALESCE(ic.device_type, 'mobile'::character varying)::text AS peer_type,
     COALESCE(ic.device_type, 'mobile'::character varying)::text AS client_type,
     COALESCE(ii.interface_role, 'server'::character varying)::text AS interface_role,
-    ic.user_id
+    ic.user_id,
+    false AS obfuscation_enabled
 FROM ipsec_connections ic JOIN ipsec_interfaces ii ON ic.interface_id = ii.id;
 `
 	_, err := db.ExecContext(context.Background(), query)

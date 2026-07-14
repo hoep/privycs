@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest'
 import { nextTick } from 'vue'
 import { usePersistedRef } from './usePersistedRef'

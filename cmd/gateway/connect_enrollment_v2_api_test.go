@@ -636,7 +636,13 @@ func TestConnectEnrollV2API_GetGateways_NoAuth_StillReturnsList_P0Flag(t *testin
 	t.Parallel()
 	g, mock := newConnectEnrollGateway(t)
 	// ListActive returns an empty set -> no per-agent protocol queries fire.
-	mock.ExpectQuery(`FROM agents a\s+LEFT JOIN agent_configurations ac.*WHERE a\.is_active = true`).
+	//
+	// This expectation used to pin `FROM agents a LEFT JOIN agent_configurations
+	// ac ... WHERE a.is_active = true`. There is no `agents` table, so ListActive
+	// failed on every call and this endpoint could never have returned a gateway.
+	// Re-pointed at the corrected query (agent_configurations, status = 'active').
+	// The P0-1 security assertion below is unchanged -- it is what this test is for.
+	mock.ExpectQuery(`FROM agent_configurations\s+WHERE status = 'active'`).
 		WillReturnRows(sqlmock.NewRows([]string{
 			"agent_id", "display_name", "public_fqdn", "public_ipv4", "country_code",
 		}))
@@ -679,10 +685,15 @@ func TestConnectEnrollV2API_GetGateways_BadBearer_NoUserCtx_401(t *testing.T) {
 }
 
 // DB failure (nil slice + error) on the gateway query -> 500.
+//
+// The expectation used to pin the dead `agents` table. That made this test pass
+// for the wrong reason: the mock never matched the real statement, and sqlmock's
+// "no matching expectation" error was itself the error that produced the 500. It
+// now pins the corrected query, so the 500 is driven by the injected failure.
 func TestConnectEnrollV2API_GetGateways_DBError_500(t *testing.T) {
 	t.Parallel()
 	g, mock := newConnectEnrollGateway(t)
-	mock.ExpectQuery(`FROM agents a`).
+	mock.ExpectQuery(`FROM agent_configurations`).
 		WillReturnError(errors.New("boom"))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/connect/gateways", nil)

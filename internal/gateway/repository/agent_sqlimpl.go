@@ -20,16 +20,44 @@ func NewAgentSQL(db *sql.DB) *AgentSQL {
 	return &AgentSQL{db: db}
 }
 
-// SetSuricataInstalled is the migrated body from
-// cmd/gateway/suricata_websocket_helpers.go's updateAgentSuricataInstalled.
-// The SQL string, parameter order, and timestamp source are preserved
-// verbatim from the original site (see docs/gateway_refactor_plan.md
-// "Pure-move PRs only").
+// SetSuricataInstalled records whether Suricata is installed on the agent.
+//
+// The migrated statement was "UPDATE agents SET suricata_installed = ...".
+// There is no agents table (agent_configurations is the agent table) and no
+// suricata_installed column anywhere in the schema, so the UPDATE failed with
+// ERROR: relation "agents" does not exist on every call and the install state
+// was silently lost. The fact already has a home: suricata_status, the
+// append-only status-snapshot table (agent_id, installed, timestamp) that
+// SuricataRepository.RecordStatus and GetLatestStatus (ORDER BY timestamp
+// DESC LIMIT 1) already use. This writes a snapshot row there, which is how
+// every other reader of the install flag expects to find it.
+//
+// version, interface, home_net and mode are nullable WITHOUT a default, and
+// GetLatestStatus scans them into plain Go strings -- a bare three-column
+// INSERT would become the newest snapshot with NULLs in those columns and
+// break that read ("converting NULL to string is unsupported"). They are
+// therefore carried forward from the agent's previous snapshot, falling back
+// to the empty string when this is the first one. Every other column has a
+// non-NULL schema default and is left to it; the agent's periodic status
+// reporter overwrites the row set with a full snapshot on its next tick.
 func (r *AgentSQL) SetSuricataInstalled(ctx context.Context, agentID string, installed bool) error {
 	_, err := r.db.ExecContext(ctx, `
-		UPDATE agents SET suricata_installed = $1, updated_at = $2
-		WHERE agent_id = $3
-	`, installed, time.Now(), agentID)
+		INSERT INTO suricata_status (agent_id, installed, version, interface, home_net, mode, timestamp)
+		SELECT $1, $2,
+		       COALESCE(prev.version, ''),
+		       COALESCE(prev.interface, ''),
+		       COALESCE(prev.home_net, ''),
+		       COALESCE(prev.mode, ''),
+		       $3
+		FROM (VALUES (1)) AS anchor(n)
+		LEFT JOIN LATERAL (
+			SELECT version, interface, home_net, mode
+			FROM suricata_status
+			WHERE agent_id = $1
+			ORDER BY timestamp DESC
+			LIMIT 1
+		) prev ON TRUE
+	`, agentID, installed, time.Now())
 	return err
 }
 
@@ -69,20 +97,31 @@ func (r *AgentSQL) GetDNSIPv4Primary(ctx context.Context, agentID string) (sql.N
 }
 
 // ListActive is the migrated body from cmd/gateway/connect_enrollment_v2_api.go's
-// HandleConnectGetGateways. The SELECT, COALESCE pattern, JOIN, and ORDER BY
-// are preserved verbatim per the pure-move rule.
+// HandleConnectGetGateways.
+//
+// The migrated SQL self-joined a non-existent agents table onto
+// agent_configurations and failed with ERROR: relation "agents" does not
+// exist on every call, so Connect enrollment v2 could never list a gateway.
+// agent_configurations IS the agent table, which collapses the join. Column
+// mapping against the live schema: display_name -> agent_hostname,
+// is_active -> status = 'active'.
+//
+// agent_configurations carries no country column at all (its location column
+// holds a datacenter code such as "DC1-A", not an ISO country code), so
+// CountryCode is returned empty rather than guessed from an unrelated column
+// -- exactly what the original COALESCE over ac.country_code would have
+// produced for a NULL. Populating it needs a schema decision by the owner.
 //
 // See AgentRepository.ListActive's interface doc for the two-tier error
 // contract (query failure vs rows.Err partial read).
 func (r *AgentSQL) ListActive(ctx context.Context) ([]ActiveAgent, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT a.agent_id, COALESCE(a.display_name, a.agent_id),
-		       COALESCE(ac.public_fqdn, ''), COALESCE(ac.public_ipv4, ''),
-		       COALESCE(ac.country_code, '')
-		FROM agents a
-		LEFT JOIN agent_configurations ac ON ac.agent_id = a.agent_id
-		WHERE a.is_active = true
-		ORDER BY a.display_name
+		SELECT agent_id, COALESCE(agent_hostname, agent_id),
+		       COALESCE(public_fqdn, ''), COALESCE(public_ipv4, ''),
+		       ''::text AS country_code
+		FROM agent_configurations
+		WHERE status = 'active'
+		ORDER BY COALESCE(agent_hostname, agent_id)
 	`)
 	if err != nil {
 		return nil, err

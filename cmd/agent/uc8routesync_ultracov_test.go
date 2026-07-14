@@ -330,10 +330,20 @@ func TestUc8RouteSyncGetRoutesFromTableError(t *testing.T) {
 	}
 }
 
+// getCurrentKernelRoutes must query BOTH families: `ip route show` silently
+// defaults to inet, which is why no IPv6 network was ever auto-discovered.
 func TestUc8RouteSyncGetCurrentKernelRoutes(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
+
+	var families []string
 	execCommand = func(name string, args ...string) *exec.Cmd {
+		if len(args) > 0 {
+			families = append(families, args[0])
+		}
+		if len(args) > 0 && args[0] == "-6" {
+			return exec.Command("printf", "%s", "2001:db8:f604:8b00::/56 dev eth0 proto kernel metric 256 pref medium\n")
+		}
 		return exec.Command("printf", "%s", "default via 10.0.0.1 dev eth0\n")
 	}
 
@@ -342,8 +352,39 @@ func TestUc8RouteSyncGetCurrentKernelRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(routes) != 1 {
-		t.Fatalf("got %d routes, want 1", len(routes))
+	if len(routes) != 2 {
+		t.Fatalf("got %d routes, want 2 (one per family)", len(routes))
+	}
+	if len(families) != 2 || families[0] != "-4" || families[1] != "-6" {
+		t.Fatalf("expected an -4 and an -6 query, got %v", families)
+	}
+	if routes[0].DestinationCIDR != "0.0.0.0/0" {
+		t.Errorf("IPv4 route: got %q", routes[0].DestinationCIDR)
+	}
+	if routes[1].DestinationCIDR != "2001:db8:f604:8b00::/56" {
+		t.Errorf("IPv6 route: got %q", routes[1].DestinationCIDR)
+	}
+}
+
+// A host without IPv6 must still discover its IPv4 routes: a failing -6 query is
+// logged and skipped, never propagated.
+func TestUc8RouteSyncGetCurrentKernelRoutesIPv6Unavailable(t *testing.T) {
+	orig := execCommand
+	t.Cleanup(func() { execCommand = orig })
+	execCommand = func(name string, args ...string) *exec.Cmd {
+		if len(args) > 0 && args[0] == "-6" {
+			return exec.Command("false")
+		}
+		return exec.Command("printf", "%s", "10.0.0.0/8 dev eth0\n")
+	}
+
+	w := Uc8RouteSyncNewAgent()
+	routes, err := w.getCurrentKernelRoutes()
+	if err != nil {
+		t.Fatalf("an IPv6-less host must not break IPv4 discovery: %v", err)
+	}
+	if len(routes) != 1 || routes[0].DestinationCIDR != "10.0.0.0/8" {
+		t.Fatalf("expected the IPv4 route to survive, got %+v", routes)
 	}
 }
 
@@ -656,4 +697,61 @@ func TestUc8RouteSyncHandleRoutingSyncSuccess(t *testing.T) {
 	default:
 		t.Error("expected a response enqueued")
 	}
+}
+
+// IPv6 route parsing. `ip route show` has a silent default family of inet, so the
+// agent used to discover IPv4 routes only -- every auto-discovered network was v4,
+// the sites' v6 prefixes had to be entered by hand, and consequently no access grant
+// covered them and v6 traffic to the sites hit the PRIVYCS-ACCESS default-deny.
+func TestUc8RouteSyncParseRouteLineIPv6(t *testing.T) {
+	w := &WebSocketAgent{}
+
+	t.Run("prefix route keeps its mask", func(t *testing.T) {
+		r, err := w.parseRouteLineFamily("2001:db8:f604:8b00::/56 dev eth0 proto kernel metric 256 pref medium", 254, true)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if r.DestinationCIDR != "2001:db8:f604:8b00::/56" {
+			t.Errorf("got %q", r.DestinationCIDR)
+		}
+		if r.Interface != "eth0" {
+			t.Errorf("interface: got %q", r.Interface)
+		}
+	})
+
+	t.Run("bare address is a /128 host route, not /32", func(t *testing.T) {
+		// The IPv4 default would have produced "2001:db8:a:1c61::2/32", which
+		// isRelevantNetwork does NOT skip -- a phantom network would be registered.
+		r, err := w.parseRouteLineFamily("2001:db8:a:1c61::2 dev eth0 metric 1024 pref medium", 254, true)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if r.DestinationCIDR != "2001:db8:a:1c61::2/128" {
+			t.Errorf("got %q, want /128", r.DestinationCIDR)
+		}
+		if !w.isRelevantNetwork(r.DestinationCIDR) {
+			return // correctly skipped as a host route
+		}
+		t.Errorf("a /128 host route must not be treated as a network")
+	})
+
+	t.Run("default route is ::/0", func(t *testing.T) {
+		r, err := w.parseRouteLineFamily("default via fe80::1 dev eth0 metric 1024 pref medium", 254, true)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if r.DestinationCIDR != "::/0" {
+			t.Errorf("got %q, want ::/0", r.DestinationCIDR)
+		}
+	})
+
+	t.Run("IPv4 parsing is unchanged", func(t *testing.T) {
+		r, err := w.parseRouteLine("10.5.6.7 dev wg0", 100)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if r.DestinationCIDR != "10.5.6.7/32" {
+			t.Errorf("IPv4 host route regressed: got %q", r.DestinationCIDR)
+		}
+	})
 }

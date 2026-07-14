@@ -81,14 +81,22 @@ func (r *RouteDiscoverySQL) ListAgentsInGroupRows(ctx context.Context, groupID s
 }
 
 // ListActiveAgentsInGroupRows migrated from
-// cmd/gateway/routing_wireguard_sync.go's agent-group target resolution. SQL
-// preserved verbatim including the is_active filter and joined_at ordering.
+// cmd/gateway/routing_wireguard_sync.go's agent-group target resolution.
+//
+// The migrated SQL filtered on is_active and ordered by joined_at. Neither
+// column exists on agent_group_members (its columns are id, agent_group_id,
+// agent_id, added_at, added_by, metadata), so the query failed with
+// ERROR: column "is_active" does not exist on every call and every
+// group-scoped route assignment resolved to an empty agent list. Membership
+// is the only state this table models -- the row's existence IS the
+// membership -- so the predicate is dropped and the ordering moves to the
+// real timestamp column, added_at.
 func (r *RouteDiscoverySQL) ListActiveAgentsInGroupRows(ctx context.Context, groupID interface{}) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
 		SELECT agent_id
 		FROM agent_group_members
-		WHERE agent_group_id = $1 AND is_active = true
-		ORDER BY joined_at ASC
+		WHERE agent_group_id = $1
+		ORDER BY added_at ASC
 	`, groupID)
 }
 

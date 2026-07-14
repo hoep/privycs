@@ -68,15 +68,34 @@ func (r *AgentConfigEndpointsSQL) UpsertEndpointConfigModule(ctx context.Context
 	return err
 }
 
-// InsertSystemActivityEvent -- logEndpointConfigurationChange audit insert.
-// SQL preserved verbatim (12 values variadic).
+// InsertSystemActivityEvent -- logEndpointConfigurationChange audit insert
+// (11 values variadic, event_timestamp is server-side).
+//
+// The migrated INSERT had two defects and every endpoint-configuration change
+// therefore lost its audit row:
+//
+//  1. system_activity_events has no details column -- the free-text payload
+//     column is metadata (jsonb). PostgreSQL reported only this one:
+//     ERROR: column "details" of relation "system_activity_events" does not
+//     exist. The caller passes a human-readable summary string, so it is
+//     wrapped with jsonb_build_object rather than cast, which keeps the column
+//     valid jsonb and matches the {"agent_name": ...} shape already stored by
+//     the other writers.
+//  2. event_category is NOT NULL with no default and was omitted, so even
+//     after the rename the statement would still have failed at execute time
+//     on a not-null violation. This method has exactly one caller
+//     (logEndpointConfigurationChange, event_type "endpoint_config_updated"),
+//     an agent-lifecycle event, so it is categorised 'service' -- the same
+//     category the existing rows use for agent_connected / agent_disconnected.
+//     The taxonomy in use is auth / security / service / vpn.
 func (r *AgentConfigEndpointsSQL) InsertSystemActivityEvent(ctx context.Context, args ...interface{}) error {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO system_activity_events (
-			event_id, event_type, actor_type, actor_id, actor_username,
-			target_type, target_id, target_name, details, severity, success, event_timestamp
+			event_id, event_type, event_category, actor_type, actor_id, actor_username,
+			target_type, target_id, target_name, metadata, severity, success, event_timestamp
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW()
+			$1, $2, 'service', $3, $4, $5, $6, $7, $8,
+			jsonb_build_object('details', $9::text), $10, $11, NOW()
 		)`, args...)
 	return err
 }

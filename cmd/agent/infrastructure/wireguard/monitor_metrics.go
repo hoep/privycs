@@ -291,19 +291,26 @@ func (m *WireGuardMonitor) buildAutostartMap(upInterfaces []string) map[string]b
 }
 
 // unitAutostartEnabled reports whether the interface's boot-autostart systemd
-// unit is enabled. It probes the wg-quick@ variant first, then the awg-quick@
-// variant; the first variant whose unit actually exists is authoritative.
-// `systemctl is-enabled` writes the state ("enabled"/"disabled"/"static"/...)
-// to stdout even on a non-zero exit, and an empty stdout means the unit does
-// not exist for that variant.
+// unit is enabled. An interface is enabled if EITHER variant's unit is enabled;
+// a "disabled" from the other variant is not evidence of anything.
+//
+// This deliberately does NOT stop at "the first variant whose unit exists":
+// wg-quick@ and awg-quick@ are systemd TEMPLATE units, and a template instance
+// always resolves as long as the template is installed. Since wireguard-tools
+// (and therefore wg-quick@.service) is present on every host that runs
+// AmneziaWG, `systemctl is-enabled wg-quick@awgShield1` answers "disabled" --
+// not the empty output that would mean "no such unit". Treating that first
+// answer as authoritative reported EVERY AmneziaWG interface as autostart=false
+// while its awg-quick@ unit was in fact enabled, which the gateway then wrote
+// into wireguard_interfaces.autostart. Mirrors IsSystemdEnabled in
+// cmd/agent/websocket_agent_autostart.go.
 func (m *WireGuardMonitor) unitAutostartEnabled(name string) bool {
 	for _, unit := range []string{"wg-quick@" + name, "awg-quick@" + name} {
 		out, _ := privCommand("systemctl", "is-enabled", unit).Output()
-		state := strings.TrimSpace(string(out))
-		if state == "" {
-			continue // unit not found for this variant
+		switch strings.TrimSpace(string(out)) {
+		case "enabled", "enabled-runtime", "alias":
+			return true
 		}
-		return state == "enabled" || state == "enabled-runtime" || state == "alias"
 	}
 	return false
 }

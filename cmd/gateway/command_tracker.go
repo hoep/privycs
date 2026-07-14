@@ -37,6 +37,11 @@ type CommandTracker struct {
 	mu          sync.RWMutex
 	stopMonitor chan struct{}
 	wg          sync.WaitGroup
+
+	// dlq receives commands that failed with a transient error AND whose
+	// command type is on the retry allowlist (see dead_letter_queue_retry_worker.go).
+	// Nil disables enqueueing entirely; enqueue failures never fail the command.
+	dlq *DeadLetterQueueManager
 }
 
 // NewCommandTracker creates a new command tracker instance
@@ -48,11 +53,21 @@ func NewCommandTracker(db *sql.DB) *CommandTracker {
 		stopMonitor: make(chan struct{}),
 	}
 
+	if db != nil {
+		tracker.dlq = NewDeadLetterQueueManager(db)
+	}
+
 	// Start timeout monitoring goroutine
 	tracker.wg.Add(1)
 	go tracker.monitorTimeouts()
 
 	return tracker
+}
+
+// DeadLetterQueue returns the tracker's DLQ manager (nil if no database).
+// The retry worker uses the same manager instance the enqueue path writes to.
+func (ct *CommandTracker) DeadLetterQueue() *DeadLetterQueueManager {
+	return ct.dlq
 }
 
 // Stop gracefully shuts down the command tracker
@@ -128,6 +143,18 @@ func (ct *CommandTracker) CompleteCommand(
 
 	if err := ct.updateCommandInDB(ctx, cmd); err != nil {
 		return fmt.Errorf("failed to update command in DB: %w", err)
+	}
+
+	// FAILURE SEAM. Everything that turns an agent-reported failure into a
+	// retry decision hangs off this one call, and it is deliberately the ONLY
+	// thing that does: the state transition and the DB write above have already
+	// happened and are not conditional on it. maybeEnqueueFailedCommand never
+	// returns an error, so a DLQ problem cannot turn a completed (failed)
+	// command into a second, different failure for the caller. The other entry
+	// into the same seam is handleTimeout -- a timeout does not flow through
+	// CompleteCommand, and timed_out is the dominant real-world failure state.
+	if !success {
+		ct.maybeEnqueueFailedCommand(ctx, cmd, errorMsg, dlqErrorCodeExecutionFailed)
 	}
 
 	duration := cmd.GetDurationMs()
@@ -305,7 +332,11 @@ func (ct *CommandTracker) checkTimeouts() {
 	}
 }
 
-// handleTimeout marks a command as timed out
+// handleTimeout marks a command as timed out.
+//
+// A timeout does NOT flow through CompleteCommand, so the dead-letter enqueue
+// hook has to be invoked here as well -- timed_out is in fact the dominant
+// real-world failure state for tracked commands.
 func (ct *CommandTracker) handleTimeout(ctx context.Context, commandID uuid.UUID) error {
 	cmd, err := ct.transitionUnderLock(commandID, CommandStateTimedOut, "", nil, false)
 	if err != nil {
@@ -317,9 +348,108 @@ func (ct *CommandTracker) handleTimeout(ctx context.Context, commandID uuid.UUID
 	}
 
 	duration := cmd.GetDurationMs()
+	ct.maybeEnqueueFailedCommand(ctx,
+		cmd,
+		fmt.Sprintf("command timed out after %dms without a completion report", duration),
+		dlqErrorCodeTimeout,
+	)
+
 	logger.Info("[CommandTracker] Command timed out: id=%s duration=%dms", commandID, duration)
 
 	return nil
+}
+
+// ============================================================================
+// DEAD LETTER QUEUE ENQUEUE HOOK
+// ============================================================================
+//
+// RETRY vs COMPENSATING ROLLBACK -- READ BEFORE WIDENING THE ALLOWLIST.
+//
+// The gateway already performs compensating rollback for peer creation
+// (rollbackPeerCreation, interfaces_peers_api.go): when the dispatch to the
+// agent fails, the peer's database row is DELETED and the true error is
+// returned to the operator synchronously (504/500). ROLLBACK WINS. A retry
+// that replayed peer.add afterwards would push a peer into the agent's
+// WireGuard config with no corresponding database row -- a silent orphan on
+// the box. Rollback is synchronous, truthful and leaves DB and agent
+// consistent; a retry racing it can only make that worse.
+//
+// Therefore no command that has a compensating rollback may ever be enqueued.
+// Concretely: peer.add is never enqueued. (It cannot even reach this hook
+// today -- the real peer/interface/firewall mutations are dispatched
+// fire-and-forget over the WebSocket without a command_id, so they never get a
+// `commands` row, and dead_letter_queue.command_id has a foreign key to
+// commands(id). The allowlist below is what keeps that true if they are ever
+// migrated onto the tracked path.)
+//
+// The allowlist (dlqRetryableCommandTypes) FAILS CLOSED: a newly introduced
+// command type is non-retryable until somebody deliberately classifies it and
+// documents why replaying it cannot double-apply a mutation.
+
+// maybeEnqueueFailedCommand adds a failed command to the dead letter queue if,
+// and only if, both its command type and its failure mode are retry-safe.
+// It never returns an error: a DLQ problem must not turn a completed (failed)
+// command into a second, different failure for the caller.
+func (ct *CommandTracker) maybeEnqueueFailedCommand(
+	ctx context.Context,
+	cmd *Command,
+	failureReason string,
+	errorCode string,
+) {
+	if ct.dlq == nil {
+		return
+	}
+
+	// Never enqueue a retry of a retry: the DLQ entry for the ORIGINAL command
+	// is the single record of the attempt chain, and the retry worker updates it
+	// from the retried command's outcome. Enqueueing here would create a second,
+	// competing entry per attempt.
+	if cmd.ParentCommandID != nil {
+		return
+	}
+
+	if !isDLQRetryableCommandType(cmd.CommandType) {
+		logger.Debug("[CommandTracker] Command type %s is not retry-safe, not enqueueing to DLQ (id=%s)",
+			cmd.CommandType, cmd.ID)
+		return
+	}
+
+	// Terminal failures (validation, authorization, unknown command type, ...)
+	// are deterministic: replaying them produces the identical failure. Only
+	// transient failures -- agent offline, WebSocket torn down mid-flight,
+	// acknowledgment/execution timeout -- are worth retrying.
+	if isTerminalCommandFailure(failureReason) {
+		logger.Info("[CommandTracker] Command %s failed terminally (%s), not enqueueing to DLQ",
+			cmd.ID, failureReason)
+		return
+	}
+
+	if failureReason == "" {
+		failureReason = string(CommandStateFailed)
+	}
+
+	entry := NewDeadLetterQueueEntry(
+		cmd.ID,
+		string(cmd.CommandType),
+		cmd.AgentID,
+		cmd.InitiatedByUserID,
+		failureReason,
+	).WithErrorCode(errorCode)
+
+	// The retry worker rebuilds the command from the entry, so the payload and
+	// the initiating username have to survive here: the in-memory command cache
+	// does not survive a gateway restart.
+	entry.Metadata[dlqMetadataPayloadKey] = map[string]interface{}(cmd.Payload)
+	entry.Metadata[dlqMetadataUsernameKey] = cmd.InitiatedByUsername
+	entry.OriginalTimestamp = cmd.CreatedAt
+
+	if err := ct.dlq.AddFailedCommand(ctx, entry); err != nil {
+		logger.Error("[CommandTracker] Failed to enqueue command %s into DLQ: %v", cmd.ID, err)
+		return
+	}
+
+	logger.Info("[CommandTracker] Command %s (type=%s agent=%s) enqueued for retry: %s",
+		cmd.ID, cmd.CommandType, cmd.AgentID, failureReason)
 }
 
 // ============================================================================
@@ -414,10 +544,21 @@ func (ct *CommandTracker) LoadCommandsFromDB(ctx context.Context, limit int) err
 	return nil
 }
 
-// scanCommandRow scans a database row into a Command struct
+// scanCommandRow scans a database row into a Command struct.
+//
+// NULLABILITY IS NOT COSMETIC HERE. commands.error_message and commands.metadata
+// are nullable and the INSERT sets NEITHER of them, so every freshly created
+// command has error_message = NULL until its first state update. Scanning that
+// NULL into a plain string fails ("converting NULL to string is unsupported"),
+// and both callers of this function swallow the scan error and `continue`. The
+// consequences were silent and exactly backwards from what you would want:
+// LoadCommandsFromDB skipped precisely the pending commands it exists to restore
+// after a restart, and GET /api/v1/commands omitted them from the list while
+// still counting them in `total`. Scan through null-aware types.
 func (ct *CommandTracker) scanCommandRow(rows *sql.Rows) (*Command, error) {
 	cmd := &Command{}
 	var payloadJSON, metadataJSON []byte
+	var errorMessage sql.NullString
 	var resultDataJSON, preStateJSON, postStateJSON sql.NullString
 
 	err := rows.Scan(
@@ -425,7 +566,7 @@ func (ct *CommandTracker) scanCommandRow(rows *sql.Rows) (*Command, error) {
 		&cmd.State, &cmd.InitiatedByUserID, &cmd.InitiatedByUsername,
 		&cmd.CreatedAt, &cmd.AcknowledgedAt, &cmd.ExecutingAt, &cmd.CompletedAt,
 		&cmd.AcknowledgmentTimeoutMs, &cmd.ExecutionTimeoutMs,
-		&cmd.Success, &cmd.ErrorMessage, &resultDataJSON, &preStateJSON, &postStateJSON,
+		&cmd.Success, &errorMessage, &resultDataJSON, &preStateJSON, &postStateJSON,
 		&cmd.RetryCount, &cmd.MaxRetries, &cmd.ParentCommandID, &metadataJSON,
 		&cmd.DeletedAt, &cmd.UpdatedAt,
 	)
@@ -433,12 +574,20 @@ func (ct *CommandTracker) scanCommandRow(rows *sql.Rows) (*Command, error) {
 		return nil, err
 	}
 
+	cmd.ErrorMessage = errorMessage.String
+
 	if err := json.Unmarshal(payloadJSON, &cmd.Payload); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal payload: %w", err)
 	}
 
-	if err := json.Unmarshal(metadataJSON, &cmd.Metadata); err != nil {
-		return nil, fmt.Errorf("failed to unmarshal metadata: %w", err)
+	// metadata is nullable; a NULL arrives as nil bytes, which is not valid JSON.
+	if len(metadataJSON) > 0 {
+		if err := json.Unmarshal(metadataJSON, &cmd.Metadata); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal metadata: %w", err)
+		}
+	}
+	if cmd.Metadata == nil {
+		cmd.Metadata = make(map[string]interface{})
 	}
 
 	if resultDataJSON.Valid {

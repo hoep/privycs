@@ -40,12 +40,16 @@ func psyncCovGateway(db *sql.DB) *Gateway {
 }
 
 // peerSourceData column list, mirrored from loadSourcePeer's Scan order.
+// routing_policy / dns_only / expires_at were appended when the per-peer twin
+// sync learned to reconcile them; the fixture must carry all 24 columns or the
+// Scan fails and every executePeerSync path collapses into status "error".
 var psyncCovPeerCols = []string{
 	"id", "peer_name", "public_key", "private_key_encrypted", "preshared_key_encrypted",
 	"encryption_method", "endpoint", "allowed_ips", "persistent_keepalive",
 	"peer_type", "user_id", "country_code", "wg_interface_ip", "peer_networks",
 	"server_networks", "network_namespace", "overlay_autostart",
 	"interface_id", "interface_name", "agent_id", "obfuscation_overrides",
+	"routing_policy", "dns_only", "expires_at",
 }
 
 func psyncCovPeerRow(id int, name, allowedIPs string, interfaceID int) *sqlmock.Rows {
@@ -55,6 +59,7 @@ func psyncCovPeerRow(id int, name, allowedIPs string, interfaceID int) *sqlmock.
 		"client", nil, "AT", allowedIPs, "",
 		"", "", false,
 		interfaceID, "wg0", "agent-x", nil,
+		"", false, nil,
 	)
 }
 

@@ -85,6 +85,14 @@ func (g *Gateway) startBackgroundServices() {
 	// alert-count query and frontend broadcast (~132 DB queries/s).
 	go g.StartAlertCountBroadcastWorker()
 
+	// Push DNS configs that are still 'pending'/'failed'. This worker existed but was
+	// never started, so the ONLY thing that ever pushed a DNS config was an agent
+	// (re)connect: an edit made in the UI sat at sync_status='pending' indefinitely and
+	// only reached the host when the agent happened to reconnect or an operator clicked
+	// sync by hand. Which is exactly what "the sync seems to fail" looked like — it did
+	// not fail, it never ran.
+	go g.StartDNSConfigSyncWorker()
+
 	// Apply gateway local routing on startup
 	go func() {
 		if err := g.applyGatewayRouting("gateway"); err != nil {

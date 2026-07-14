@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -180,8 +181,16 @@ func (g *Gateway) processOneIPSecConnection(
 	// Copy routing rules
 	g.copyIPSecRoutingRule(ctx, db, connID, newConnID, target.ID)
 
-	// Copy bypass networks
-	_ = repository.NewIPSecSQL(db).CopyConnectionBypassNetworks(ctx, newConnID, connID)
+	// Copy bypass networks. The error must never be discarded: this INSERT
+	// targeted a dropped column and failed on every call, and because the result
+	// was thrown away the clone simply came up with no bypass/excluded networks
+	// and looked healthy. The connection itself is already deployed and stored,
+	// so a copy failure degrades the clone's routing rather than voiding it —
+	// hence a warning, not an error result.
+	if err := repository.NewIPSecSQL(db).CopyConnectionBypassNetworks(ctx, newConnID, connID); err != nil {
+		logger.Warning("[PeerCloneMove] Failed to copy IPSec bypass networks for connection %d → %d: %v",
+			connID, newConnID, err)
+	}
 
 	if mode == "move" {
 		g.removeIPSecConnectionFromSource(ctx, db, connID, src)
@@ -240,18 +249,149 @@ func (g *Gateway) redeployIPSecAfterCloneMove(ctx context.Context, mode string, 
 	return firstErr
 }
 
+// resolveIPSecCloneProviderInterface returns the wireguard_interfaces id that the
+// peer_routing_rules row of an IPSec connection on the interface targetInterfaceID
+// must carry in server_interface_id.
+//
+// peer_routing_rules.server_interface_id is NOT NULL and FK-checked against
+// wireguard_interfaces(id) — never against ipsec_interfaces. The value every live
+// IPSec rule carries is the OWNING AGENT's overlay-PROVIDER WireGuard interface
+// (interface_role='overlay_providers', wgVPNProviders*).
+//
+// The resolution MIRRORS OpenVPNSQL.resolveCloneProviderInterface — the rule the
+// twin RECONCILE path uses — column for column, so the create path here can never
+// write an interface the reconciler would then rewrite on every tick (which would
+// redeploy the clone forever). Two rules for one column is how drift is born:
+//
+//  1. PREFER the parent interface's EXPLICIT ipsec_interfaces.overlay_provider_interface_id.
+//     That is the column the IPSec routing engine's own creation path reads
+//     (InsertIPSecRoutingRuleViaInterfaceRow / InsertAutoRoutingRuleRow), so
+//     preferring it keeps this writer and that writer in agreement.
+//  2. VALIDATE it before trusting it: that column has NO foreign key, so it counts
+//     only when it really names a wireguard_interfaces row with
+//     interface_role='overlay_providers' on the CLONE's OWN agent. server_interface_id
+//     IS FK-checked, and pointing it at a foreign agent's interface is precisely the
+//     class of bug this change closes — an unvalidated hint must not reintroduce it.
+//  3. FALL BACK to the by-agent lookup when it is NULL or fails validation. This
+//     covers the IPSec interfaces whose overlay_provider_interface_id is still NULL
+//     (live: the 'server'-role ipsMobile1). The tie-break (ORDER BY id ASC LIMIT 1)
+//     is the OpenVPN resolver's; live data has exactly one overlay_providers
+//     interface per agent, so it never actually fires.
+//
+// On today's rows the two rules agree on every IPSec interface that has the column
+// set (ipsShield1->2939, ipsShield2->188701, ipsShield3->358251, ipsShieldUS->355452),
+// so this is a no-op on live data and a divergence guard on tomorrow's.
+//
+// ok=false means the target agent has no overlay-provider interface at all; the
+// caller must then write NO rule — there is no legal value for a NOT NULL,
+// FK-checked column — and log that it skipped.
+func (g *Gateway) resolveIPSecCloneProviderInterface(ctx context.Context, db *sql.DB, targetInterfaceID int) (int, string, bool) {
+	var agentID string
+	var providerInterfaceID sql.NullInt64
+	err := db.QueryRowContext(ctx, `
+		SELECT i.agent_id,
+		       COALESCE(
+		           (SELECT w.id FROM wireguard_interfaces w
+		             WHERE w.id = i.overlay_provider_interface_id
+		               AND w.agent_id = i.agent_id
+		               AND w.interface_role = 'overlay_providers'),
+		           (SELECT w2.id FROM wireguard_interfaces w2
+		             WHERE w2.agent_id = i.agent_id
+		               AND w2.interface_role = 'overlay_providers'
+		             ORDER BY w2.id ASC
+		             LIMIT 1)
+		       )
+		  FROM ipsec_interfaces i
+		 WHERE i.id = $1`, targetInterfaceID).Scan(&agentID, &providerInterfaceID)
+	if err != nil {
+		logger.Warning("[PeerCloneMove] IPSec routing rule: resolving overlay provider of target interface %d failed: %v",
+			targetInterfaceID, err)
+		return 0, "", false
+	}
+	if !providerInterfaceID.Valid {
+		return 0, agentID, false
+	}
+	return int(providerInterfaceID.Int64), agentID, true
+}
+
+// warnOnDroppedIPSecExitBinding reports the source rule's exit binding that the
+// clone's rule does NOT inherit.
+//
+// Exit IDs are interface-scoped: routing_provider_peer_id and ipsec_overlay_exit_id
+// name rows the SOURCE agent hosts, and openvpn_exit_id has NO foreign key at all —
+// copying such an ID onto a clone on a different agent is silent corruption, which is
+// why InsertConnectionRoutingRule carries none of them and the clone's rule is born
+// with all three NULL. That is also exactly what the twin RECONCILE path decided
+// (SyncConnectionRoutingRuleToClone copies the POLICY but never the binding): the
+// clone's own optimizer, applyDynamicIPSecRouting, re-selects an exit its agent
+// actually hosts, and a copied binding would fight it on every tick.
+//
+// Leaving the column NULL is therefore correct — but it must not be SILENT, because a
+// silent skip is what let this whole bug class hide. Live data has every enabled IPSec
+// rule on an auto-select policy (geo_nearest / lowest_latency), so the clone re-selects
+// and this warning does not fire in practice; it fires only if a source rule ever pins
+// an exit by hand, where the operator does need to know the pin was not carried over.
+func warnOnDroppedIPSecExitBinding(ctx context.Context, db *sql.DB, srcConnID, newConnID int, routingPolicy string) {
+	var wgExit, ovExit, ipsExit sql.NullInt64
+	err := db.QueryRowContext(ctx, `
+		SELECT routing_provider_peer_id, openvpn_exit_id, ipsec_overlay_exit_id
+		  FROM peer_routing_rules
+		 WHERE ipsec_connection_id = $1 AND enabled = true
+		 LIMIT 1`, srcConnID).Scan(&wgExit, &ovExit, &ipsExit)
+	if err != nil || (!wgExit.Valid && !ovExit.Valid && !ipsExit.Valid) {
+		return
+	}
+	logger.Warning("[PeerCloneMove] IPSec connection %d → %d: source rule pins an exit "+
+		"(routing_provider_peer_id=%v, openvpn_exit_id=%v, ipsec_overlay_exit_id=%v) that is scoped to the SOURCE agent — "+
+		"the clone's rule is written with NO exit binding (policy=%s) and its own optimizer selects an exit its agent hosts",
+		srcConnID, newConnID, wgExit, ovExit, ipsExit, routingPolicy)
+}
+
+// copyIPSecRoutingRule copies the source connection's enabled routing rule onto the
+// cloned connection.
+//
+// server_interface_id used to be set to targetInterfaceID — an ipsec_interfaces id
+// — while the column is FK-checked against wireguard_interfaces(id). Every insert
+// therefore died with a foreign-key violation, the error was discarded, and the
+// cloned connection came up with no routing rule at all while the clone/move
+// reported success. It now carries the TARGET AGENT's overlay_providers WireGuard
+// interface, and both the resolution failure and the insert failure are logged
+// instead of swallowed.
 func (g *Gateway) copyIPSecRoutingRule(ctx context.Context, db *sql.DB, srcConnID, newConnID, targetInterfaceID int) {
 	var routingPolicy, roundRobinRegion, clientProtocol, exitProtocol, protocolPreference string
 	var roundRobinInterval int
 	ipsecRepo := repository.NewIPSecSQL(db)
 	err := ipsecRepo.GetConnectionRoutingRuleRow(ctx, srcConnID).Scan(
 		&routingPolicy, &roundRobinRegion, &roundRobinInterval, &clientProtocol, &exitProtocol, &protocolPreference)
-	if err == nil {
-		_ = ipsecRepo.InsertConnectionRoutingRule(ctx,
-			targetInterfaceID, newConnID, routingPolicy, roundRobinRegion,
-			roundRobinInterval, clientProtocol, exitProtocol, protocolPreference)
-		logger.Info("[PeerCloneMove] Copied IPSec routing rule (policy=%s) for connection %d → %d", routingPolicy, srcConnID, newConnID)
+	if err != nil {
+		// No enabled rule on the source is the normal case for a plain client:
+		// nothing to copy, and the clone's own routing engine creates a rule when
+		// it first connects.
+		if !errors.Is(err, sql.ErrNoRows) {
+			logger.Warning("[PeerCloneMove] Failed to read IPSec routing rule of source connection %d: %v", srcConnID, err)
+		}
+		return
 	}
+
+	serverInterfaceID, agentID, ok := g.resolveIPSecCloneProviderInterface(ctx, db, targetInterfaceID)
+	if !ok {
+		logger.Warning("[PeerCloneMove] Target agent %q (ipsec interface %d) has no overlay_providers interface — no routing rule written for cloned connection %d",
+			agentID, targetInterfaceID, newConnID)
+		return
+	}
+
+	if err := ipsecRepo.InsertConnectionRoutingRule(ctx,
+		serverInterfaceID, newConnID, routingPolicy, roundRobinRegion,
+		roundRobinInterval, clientProtocol, exitProtocol, protocolPreference); err != nil {
+		logger.Warning("[PeerCloneMove] Failed to copy IPSec routing rule for connection %d → %d: %v",
+			srcConnID, newConnID, err)
+		return
+	}
+	// The rule exists now, but its exit columns are NULL: they are agent-scoped and
+	// are never copied. Say so instead of skipping silently.
+	warnOnDroppedIPSecExitBinding(ctx, db, srcConnID, newConnID, routingPolicy)
+	logger.Info("[PeerCloneMove] Copied IPSec routing rule (policy=%s, server_interface_id=%d) for connection %d → %d",
+		routingPolicy, serverInterfaceID, srcConnID, newConnID)
 }
 
 func (g *Gateway) removeIPSecConnectionFromSource(ctx context.Context, db *sql.DB, connID int, src *ipsecConnectionSource) {
@@ -283,6 +423,25 @@ func (g *Gateway) removeIPSecConnectionFromSource(ctx context.Context, db *sql.D
 // agent twin those blobs are still sealed with the source agent's key
 // and undecryptable on the clone. Best-effort per row — a failure leaves
 // that row's secret as-is and logs, rather than aborting the migration.
+//
+// SCOPE — read this before adding a column here. This function re-seals
+// AGENT-KEY material only, and it touches exactly two columns:
+//
+//	ipsec_connections.psk_encrypted          — agent-key (see below)
+//	ipsec_connections.eap_password_encrypted — agent-key (see below)
+//
+// Neither appears in encryption_backfill.go's masterKeyEncryptedColumns, no
+// write path encrypts them under the master key, and no read path decrypts
+// them under the master key; per key_material.go's header they are among the
+// "*_encrypted" columns whose encryption was left as a TODO and which in
+// practice hold plaintext (live: 0 of 36 ipsec_connections rows carry a value
+// at all). reEncryptKeyMaterial returns plaintext unchanged, so the pass is a
+// no-op on today's data and re-seals correctly should a genuine agent-key
+// envelope ever land there.
+//
+// ipsec_eap_users.password_encrypted is deliberately NOT re-sealed here — it
+// is MASTER-KEY material. See the note at the end of this function; do not
+// add it back.
 func (g *Gateway) reEncryptIPSecConnectionSecretsForAgent(ctx context.Context, db *sql.DB, interfaceID int, srcAgentID, tgtAgentID string) {
 	if srcAgentID == tgtAgentID || srcAgentID == "" || tgtAgentID == "" || g.agentKeyManager == nil {
 		return
@@ -323,35 +482,34 @@ func (g *Gateway) reEncryptIPSecConnectionSecretsForAgent(ctx context.Context, d
 		}
 	}
 
-	// ipsec_eap_users.password_encrypted shares the same encryption
-	// envelope as ipsec_connections.eap_password_encrypted, so a cross-
-	// agent twin needs the same re-seal pass. Without this the cloned
-	// EAP usernames carry source-agent-sealed blobs the target agent
-	// cannot decrypt -- every EAP-MSCHAPv2/EAP-MD5 login attempt fails
-	// with a generic "credentials invalid" on the agent side.
-	eapRows, err := repository.NewIPSecSQL(db).ListEAPUserSecretsRows(ctx, interfaceID)
-	if err != nil {
-		logger.Warning("[MigrationService] IPSec EAP user re-encrypt: list users failed: %v", err)
-		return
-	}
-	type eapUser struct {
-		id  int
-		pwd string
-	}
-	var users []eapUser
-	for eapRows.Next() {
-		var u eapUser
-		if eapRows.Scan(&u.id, &u.pwd) == nil {
-			users = append(users, u)
-		}
-	}
-	_ = eapRows.Close()
-	for _, u := range users {
-		if u.pwd == "" {
-			continue
-		}
-		if re := g.reEncryptKeyMaterial(srcAgentID, tgtAgentID, u.pwd); re != u.pwd {
-			_ = repository.NewIPSecSQL(db).SetEAPUserEncryptedPassword(ctx, u.id, re)
-		}
-	}
+	// ipsec_eap_users.password_encrypted is NOT re-sealed here, and must
+	// never be. It is MASTER-KEY field encryption, not agent-key material:
+	//
+	//   - encryption_backfill.go:43 lists {"ipsec_eap_users",
+	//     "password_encrypted"} in masterKeyEncryptedColumns.
+	//   - The write path (ipsec_eap_users_api.go, EncryptedString.Value ->
+	//     encrypted_string.go:60) seals it with the MASTER key.
+	//   - The ONLY reader (ipsec_eap_users_api.go:40-46, getIPSecEAPUsers,
+	//     scanning into EncryptedString -> encrypted_string.go:93) tries the
+	//     MASTER key and NOTHING else. On failure it does not error: it passes
+	//     the raw stored blob through VERBATIM.
+	//
+	// This function once ran the column through reEncryptKeyMaterial on the
+	// false premise that it shared the envelope of
+	// ipsec_connections.eap_password_encrypted. It does not.
+	// AgentKeyManager.ReEncryptForAgent (agent_key_manager.go:337-347) opens a
+	// master envelope via its master-key fallback and then re-seals it with the
+	// TARGET AGENT's key — so the clone's row held an agent-key blob that the
+	// master-key-only reader could not open, and buildIPSecStartPayload
+	// (ipsec_interfaces_api.go:751-757) handed that base64 blob to the agent as the
+	// EAP secret. charon loads it happily and every EAP username/password login
+	// on the clone fails; certificate (pubkey) auth is unaffected, which is why
+	// this stayed latent. Live evidence: ipsShield3 / ipsShieldUS were sealed
+	// with their agents' keys while ipsShield1 / ipsShield2 hold the correct
+	// master envelope of the SAME plaintext.
+	//
+	// The master key is one gateway-wide key, identical for every agent, so a
+	// clone needs NO re-seal at all: the verbatim copy that
+	// MigrationService.copyIPSecEAPUsers makes is already readable everywhere.
+	// Do not "restore" a re-seal pass here.
 }

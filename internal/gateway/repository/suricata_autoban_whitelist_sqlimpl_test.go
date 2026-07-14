@@ -16,7 +16,7 @@ func TestSuricataAutoBanSQL_CountWhitelistMatches(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM crowdsec_whitelist\s+WHERE ip_address = \$1 OR \$1::inet <<= ip_range`).
+	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM crowdsec_whitelist\s+WHERE ip_address = \$1::inet\s+OR \(cidr_notation IS NOT NULL AND btrim\(cidr_notation\) <> '' AND \$1::inet <<= cidr_notation::cidr\)`).
 		WithArgs("10.0.0.5").
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 

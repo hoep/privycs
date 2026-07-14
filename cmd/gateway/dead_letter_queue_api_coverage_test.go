@@ -162,11 +162,16 @@ func TestDLQCovRetryEntry_ExecError_500(t *testing.T) {
 	}
 }
 
+// A manual retry must RE-QUEUE the entry (status -> 'pending', due now) so the
+// retry worker picks it up and applies the allowlist, the fencing guard and the
+// agent-online check. It must NOT claim the entry ('retrying') and must NOT
+// dispatch: claiming here would strand the entry, because the worker only ever
+// selects status = 'pending'.
 func TestDLQCovRetryEntry_Success_200(t *testing.T) {
 	t.Parallel()
 	h, mock := dlqcovHandlers(t)
 	id := uuid.New()
-	mock.ExpectExec(`UPDATE dead_letter_queue`).
+	mock.ExpectExec(`UPDATE dead_letter_queue\s+SET status = 'pending'`).
 		WithArgs(id).
 		WillReturnResult(sqlmock.NewResult(0, 1)) // one row affected -> success
 
@@ -178,8 +183,11 @@ func TestDLQCovRetryEntry_Success_200(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("want 200, got %d (body=%s)", w.Code, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), "marked for retry") {
+	if !strings.Contains(w.Body.String(), "queued for retry") {
 		t.Errorf("body = %s", w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("manual retry must re-queue the entry as pending, not claim it: %v", err)
 	}
 }
 

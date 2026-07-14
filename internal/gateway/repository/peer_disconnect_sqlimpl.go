@@ -37,8 +37,25 @@ func (r *PeerDisconnectSQL) ClearPeerLatency(ctx context.Context, peerID int) er
 	return err
 }
 
-// InsertRoutingEvent -- logDisconnectEvent. SQL preserved verbatim (5 values
-// variadic).
+// InsertRoutingEvent -- logDisconnectEvent (5 values variadic:
+// agent_id, peer_id, trigger_type, client_ip, success).
+//
+// The migrated INSERT omitted event_type, which is NOT NULL with no default, so
+// every call failed with
+// ERROR: null value in column "event_type" of relation "routing_events" violates
+// not-null constraint -- and because logDisconnectEvent only logs the error
+// (websocket_peer_disconnected_handler.go:99), the loss was silent: the live
+// table holds 29536 trigger_type='peer_connected' rows and ZERO
+// trigger_type='peer_disconnected' rows.
+//
+// event_type is the event CATEGORY and trigger_type the specific trigger; the
+// caller already supplies trigger_type='peer_disconnected'. The category is
+// therefore supplied here as the literal 'wireguard_routing' -- exactly what the
+// peer_connected counterpart writes for the same peer on the same table
+// (wireguard_sqlimpl.go:2045, called with eventType='wireguard_routing' from
+// websocket_peer_connected_handler.go:279), and the same shape as
+// InsertRotationEvent, which likewise pins event_type='rotation' in the VALUES
+// list. The caller's arguments and their order are unchanged.
 func (r *PeerDisconnectSQL) InsertRoutingEvent(ctx context.Context, args ...interface{}) error {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO routing_events (
@@ -47,8 +64,9 @@ func (r *PeerDisconnectSQL) InsertRoutingEvent(ctx context.Context, args ...inte
 			trigger_type,
 			client_ip,
 			success,
+			event_type,
 			created_at
-		) VALUES ($1, $2, $3, $4, $5, NOW())
+		) VALUES ($1, $2, $3, $4, $5, 'wireguard_routing', NOW())
 	`, args...)
 	return err
 }

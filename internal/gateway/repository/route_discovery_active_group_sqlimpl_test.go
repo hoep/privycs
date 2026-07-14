@@ -16,7 +16,7 @@ func TestRouteDiscoverySQL_ListActiveAgentsInGroupRows(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`SELECT agent_id\s+FROM agent_group_members\s+WHERE agent_group_id = \$1 AND is_active = true\s+ORDER BY joined_at ASC`).
+	mock.ExpectQuery(`SELECT agent_id\s+FROM agent_group_members\s+WHERE agent_group_id = \$1\s+ORDER BY added_at ASC`).
 		WithArgs("group-7").
 		WillReturnRows(sqlmock.NewRows([]string{"agent_id"}).AddRow("a1").AddRow("a2"))
 

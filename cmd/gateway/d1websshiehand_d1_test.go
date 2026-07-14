@@ -29,7 +29,7 @@ func TestD1WebsShieHandGetOrCreateShieldPeer(t *testing.T) {
 
 	// GetPeerIDByPublicKeyRow fails -> falls through to getOrCreateShieldInterface,
 	// which also fails -> "failed to get/create interface" error.
-	if _, _, err := g.getOrCreateShieldPeer("peer-a", "pubkey123", "agent-1"); err == nil {
+	if _, _, err := g.getOrCreateShieldPeer("peer-a", "pubkey123", "agent-1", "10.100.113.4/32"); err == nil {
 		t.Fatal("expected error from getOrCreateShieldPeer with no DB expectations, got nil")
 	}
 }

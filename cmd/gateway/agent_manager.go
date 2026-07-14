@@ -51,6 +51,19 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 			logger.Info("Invalidated %d overlay-routing cache entries for agent %s on (re)connect", cleared, agent.ID)
 		}
 
+		// A TERMINAL binary-update state describes an attempt that is over, made by a
+		// process that no longer exists — the agent has just (re)connected. Nothing in
+		// production ever removed such an entry (delete() on binaryUpdateStates appears
+		// only in tests), so /sites kept showing "rollback" for an agent that had long
+		// since come back healthy, and — worse — a "rollback" entry counted as an update
+		// in flight and locked that agent out of every future rollout until the gateway
+		// was restarted. In-flight states are NOT cleared: an agent legitimately
+		// reconnects in the middle of its own update, and the awaiting_health handshake
+		// depends on that state surviving the reconnect.
+		if cleared := clearTerminalBinaryUpdateState(agent.ID); cleared != "" {
+			logger.Info("Cleared terminal binary-update state %q for agent %s on (re)connect", cleared, agent.ID)
+		}
+
 		// Only log connection event if this is a new agent (not a re-auth)
 		if isNewAgent {
 			// Enhanced event logging for agent registration

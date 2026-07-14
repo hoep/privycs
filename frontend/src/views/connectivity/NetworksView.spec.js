@@ -173,4 +173,120 @@ describe('NetworksView.vue', () => {
     expect(deleteNetwork).toHaveBeenCalledWith('n1')
     expect(listNetworks).toHaveBeenCalledTimes(2)
   })
+  describe('toolbar filters and stat cards', () => {
+    // Own fixture set: the shared one has no inactive row and only one type each,
+    // which cannot exercise the status/type filters.
+    const FIXTURES = [
+      { id: 'a', network_name: 'Homesite Main', network_cidr: '10.10.10.0/24', network_type: 'remote_office', location: 'AT', description: 'main lan', vlan_id: null, is_active: true },
+      { id: 'b', network_name: 'Homesite IPv6', network_cidr: '2001:db8:f604:8b00::/56', network_type: 'remote_office', location: 'AT', description: '', vlan_id: null, is_active: true },
+      { id: 'c', network_name: 'Hetzner Server1', network_cidr: '10.100.10.0/24', network_type: 'datacenter', location: 'DE', description: '', vlan_id: null, is_active: true },
+      { id: 'd', network_name: 'Retired Net', network_cidr: '10.9.9.0/24', network_type: 'datacenter', location: '', description: '', vlan_id: null, is_active: false }
+    ]
+
+    beforeEach(() => {
+      listNetworks.mockReset().mockResolvedValue(FIXTURES)
+    })
+
+    const cardsOf = (w) => w.findAll('.dx-kpi.is-clickable')
+
+    it('exposes three clickable cards; the CIDR-ranges aggregate stays inert', async () => {
+      const w = await mountView()
+      // Total / IPv4 / IPv6 are row subsets. "CIDR Ranges" counts DISTINCT cidrs --
+      // an aggregate with no row correspondence, so it must not be a button.
+      expect(cardsOf(w)).toHaveLength(3)
+      expect(w.findAll('.dx-kpi')).toHaveLength(4)
+    })
+
+    it('the IPv6 card filters to IPv6 rows and toggles back off', async () => {
+      const w = await mountView()
+      const cards = cardsOf(w)
+
+      await cards[2].trigger('click')
+      expect(w.vm.familyFilter).toBe('ipv6')
+      expect(w.vm.filteredNetworks.map(n => n.id)).toEqual(['b'])
+      expect(cards[2].attributes('aria-pressed')).toBe('true')
+
+      await cards[2].trigger('click')
+      expect(w.vm.familyFilter).toBe('')
+      expect(w.vm.filteredNetworks).toHaveLength(4)
+    })
+
+    it('the IPv4 card excludes IPv6 rows', async () => {
+      const w = await mountView()
+      await cardsOf(w)[1].trigger('click')
+      expect(w.vm.filteredNetworks.map(n => n.id)).toEqual(['a', 'c', 'd'])
+    })
+
+    it('search matches name, CIDR, description and location', async () => {
+      const w = await mountView()
+
+      w.vm.searchQuery = 'homesite'
+      await flushPromises()
+      expect(w.vm.filteredNetworks.map(n => n.id)).toEqual(['a', 'b'])
+
+      w.vm.searchQuery = '10.100.10'
+      await flushPromises()
+      expect(w.vm.filteredNetworks.map(n => n.id)).toEqual(['c'])
+
+      w.vm.searchQuery = 'MAIN LAN'   // case-insensitive, hits the description
+      await flushPromises()
+      expect(w.vm.filteredNetworks.map(n => n.id)).toEqual(['a'])
+    })
+
+    it('the type dropdown offers only types present in the data', async () => {
+      const w = await mountView()
+      expect(w.vm.availableTypes.map(t => t.value)).toEqual(['datacenter', 'remote_office'])
+
+      w.vm.filterType = 'datacenter'
+      await flushPromises()
+      expect(w.vm.filteredNetworks.map(n => n.id)).toEqual(['c', 'd'])
+    })
+
+    it('the status dropdown filters active vs inactive', async () => {
+      const w = await mountView()
+
+      w.vm.filterStatus = 'inactive'
+      await flushPromises()
+      expect(w.vm.filteredNetworks.map(n => n.id)).toEqual(['d'])
+
+      w.vm.filterStatus = 'active'
+      await flushPromises()
+      expect(w.vm.filteredNetworks.map(n => n.id)).toEqual(['a', 'b', 'c'])
+    })
+
+    it('filters AND together, including with the stat card', async () => {
+      const w = await mountView()
+
+      w.vm.filterType = 'datacenter'
+      w.vm.filterStatus = 'active'
+      await flushPromises()
+      expect(w.vm.filteredNetworks.map(n => n.id)).toEqual(['c'])
+
+      // The card narrows further rather than replacing: datacenter AND active AND
+      // IPv6 is legitimately empty.
+      await cardsOf(w)[2].trigger('click')
+      expect(w.vm.filteredNetworks).toEqual([])
+    })
+
+    it('the table (sortedNetworks) follows the filters, and clearing restores all', async () => {
+      const w = await mountView()
+      w.vm.filterStatus = 'inactive'
+      await flushPromises()
+      expect(w.vm.sortedNetworks.map(n => n.id)).toEqual(['d'])
+      expect(w.vm.filtersActive).toBe(true)
+
+      w.vm.clearFilters()
+      await flushPromises()
+      expect(w.vm.filtersActive).toBe(false)
+      expect(w.vm.sortedNetworks).toHaveLength(4)
+    })
+
+    it('a filter change rewinds pagination to page 1', async () => {
+      const w = await mountView()
+      w.vm.currentPage = 3
+      w.vm.filterType = 'datacenter'
+      await flushPromises()
+      expect(w.vm.currentPage).toBe(1)
+    })
+  })
 })

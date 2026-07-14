@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 // useWebSocket wraps a singleton browser WebSocket. We mock ONLY the app-local
