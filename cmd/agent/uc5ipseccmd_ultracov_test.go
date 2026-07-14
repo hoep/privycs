@@ -683,6 +683,14 @@ func TestUc5IpsecCmdLoadSharedLoadCredsFails(t *testing.T) {
 // add / remove child connection handlers
 // ===========================================================================
 
+// This test used to assert Success:true here -- and it passed, because the handler
+// returned hardcoded success while writing NOTHING. Uc5IpsecCmdSwapFiles hands back
+// "# existing config\n", which has no `connections { ipsec0 { ... } }` block, so
+// there is nowhere to splice the child: the child SA cannot be created. The handler
+// must now say so instead of claiming it worked.
+//
+// The happy path (config rewritten + swanctl --load-all executed) is owned by
+// TestIpsecChildCfgAddWritesConfigAndReloads, which supplies a real config.
 func TestUc5IpsecCmdAddConnection(t *testing.T) {
 	w := Uc5IpsecCmdAgent()
 	Uc5IpsecCmdSwapFiles(t) // readFileWithSudo returns canned config content
@@ -691,11 +699,11 @@ func TestUc5IpsecCmdAddConnection(t *testing.T) {
 		"child_name":     "child-a",
 		"local_ts":       []interface{}{"10.0.0.0/24"},
 	})
-	if !res.Success {
-		t.Fatalf("expected success, err=%q", res.Error)
+	if res.Success {
+		t.Fatal("a child SA that cannot be spliced into the config must be reported as FAILED, not as success")
 	}
-	if Uc5IpsecCmdField(res, "child_name") != "child-a" {
-		t.Errorf("child_name = %v", Uc5IpsecCmdField(res, "child_name"))
+	if !strings.Contains(res.Error, "child-a") {
+		t.Errorf("the failure must name the child it could not add, got %q", res.Error)
 	}
 	// Missing names -> error.
 	if w.ipsecAddConnectionCommand(map[string]interface{}{"interface_name": "ipsec0"}).Success {

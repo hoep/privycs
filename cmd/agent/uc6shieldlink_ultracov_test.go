@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"os/exec"
+	"strings"
 	"testing"
 )
 
@@ -25,6 +27,31 @@ func Uc6ShieldLinkSwapExec(t *testing.T, fn func(string, ...string) *exec.Cmd) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
 	execCommand = fn
+}
+
+// Uc6ShieldLinkShowOKElseFailCmd lets `ip rule show` succeed -- reporting the
+// given rule listing as the live kernel state -- while every OTHER ip invocation
+// (rule add / rule del) fails.
+//
+// This isolates the case the reconcile logic exists for: the live state IS
+// readable, but installing a rule does not work. A blanket failing mock cannot
+// reach that path, because it makes the `ip rule show` read fail first.
+func Uc6ShieldLinkShowOKElseFailCmd(ruleListing string) func(string, ...string) *exec.Cmd {
+	return func(_ string, args ...string) *exec.Cmd {
+		for _, arg := range args {
+			if arg == "show" {
+				return exec.Command("printf", "%s", ruleListing)
+			}
+		}
+		return exec.Command("false")
+	}
+}
+
+// Uc6ShieldLinkRuleLine renders one live bypass rule exactly as `ip rule show`
+// prints it, so listShieldBypassDestinations parses it the way it parses the
+// kernel's own output.
+func Uc6ShieldLinkRuleLine(shieldSubnet, destNetwork string) string {
+	return "50:\tfrom " + shieldSubnet + " to " + destNetwork + " lookup 50\n"
 }
 
 // ============================================================================
@@ -402,13 +429,32 @@ func TestUc6ShieldLinkBypassRuleIPv6OK(t *testing.T) {
 	}
 }
 
-func TestUc6ShieldLinkBypassRuleVersionMismatchSkipped(t *testing.T) {
-	// Mixed families -> silently skipped, exec must NOT run. Use a failing mock
-	// to prove it is never invoked (would return error if it were).
+func TestUc6ShieldLinkBypassRuleVersionMismatchIsReported(t *testing.T) {
+	// A v4 shield subnet and a v6 destination cannot be expressed as a single ip
+	// rule, so NO rule is installed for that network.
+	//
+	// This used to `return nil` ("silently skipped"), which told the caller the
+	// bypass network had been applied when nothing existed for it. The mismatch
+	// must be REPORTED: it is the difference between a client that is routed as
+	// configured and one that only appears to be.
+	//
+	// The failing mock doubles as the original assertion that exec is never
+	// reached: an executed command would fail with an exit-status error, not with
+	// the family-mismatch sentinel asserted below.
 	Uc6ShieldLinkSwapExec(t, Uc6ShieldLinkFailCmd)
 	w := &WebSocketAgent{}
-	if err := w.addShieldBypassRule("10.100.121.0/24", "fd00:2::/64"); err != nil {
-		t.Fatalf("mismatch must be a silent skip, got: %v", err)
+
+	err := w.addShieldBypassRule("10.100.121.0/24", "fd00:2::/64")
+	if err == nil {
+		t.Fatal("IP-family mismatch must return an error, not a silent nil: " +
+			"no ip rule is installed for a v6 network under a v4 shield subnet")
+	}
+	if !errors.Is(err, errBypassRuleIPVersionMismatch) {
+		t.Fatalf("want errBypassRuleIPVersionMismatch (proving the short-circuit, not an exec failure), got: %v", err)
+	}
+	// The operator can only act on a network the error actually names.
+	if !strings.Contains(err.Error(), "fd00:2::/64") {
+		t.Fatalf("error must name the network that was not applied, got: %v", err)
 	}
 }
 
@@ -509,6 +555,9 @@ func TestUc6ShieldLinkUpdateBypassValidationError(t *testing.T) {
 	}
 }
 
+// Success is reserved for the case where every requested network really did get a
+// rule. All three networks share the shield subnet's family, none exists yet, and
+// every ip invocation succeeds -- so all three are installed.
 func TestUc6ShieldLinkUpdateBypassArraySuccess(t *testing.T) {
 	Uc6ShieldLinkSwapExec(t, Uc6ShieldLinkOKCmd)
 	w := &WebSocketAgent{}
@@ -516,29 +565,152 @@ func TestUc6ShieldLinkUpdateBypassArraySuccess(t *testing.T) {
 		"link_id":              float64(3),
 		"request_id":           "req-2",
 		"shield_client_subnet": "10.100.121.0/24",
-		"bypass_networks":      []interface{}{"10.10.10.0/24", "fd00::/64", "192.168.1.0/24"},
+		"bypass_networks":      []interface{}{"10.10.10.0/24", "192.168.1.0/24", "172.16.0.0/12"},
 	})
 	if !res.Success {
 		t.Fatalf("expected success, got error: %s", res.Error)
 	}
+	m, ok := res.Result.(map[string]interface{})
+	if !ok {
+		t.Fatal("expected map result")
+	}
+	if added, _ := m["rules_added"].(int); added != 3 {
+		t.Errorf("rules_added = %v, want 3 (every requested network must get a rule)", m["rules_added"])
+	}
+	// A success reply must not carry a list of networks it failed to apply.
+	if _, present := m["failed_networks"]; present {
+		t.Errorf("success reply carries failed_networks: %v", m["failed_networks"])
+	}
+	if _, present := m["unappliable_networks"]; present {
+		t.Errorf("success reply carries unappliable_networks: %v", m["unappliable_networks"])
+	}
 }
 
-func TestUc6ShieldLinkUpdateBypassStringWithFailures(t *testing.T) {
-	// Failing exec -> add rules fail -> failed_networks populated, but command still succeeds.
+// A network whose IP family does not match the shield subnet can never have a
+// rule. It used to be filtered out silently during parsing and the command
+// returned success -- so the gateway believed a bypass network was in place that
+// had never existed. It must be named, and the command must not claim success.
+func TestUc6ShieldLinkUpdateBypassMixedFamilyIsNamedNotSwallowed(t *testing.T) {
+	Uc6ShieldLinkSwapExec(t, Uc6ShieldLinkOKCmd)
+	w := &WebSocketAgent{}
+	res := w.shieldUpdateBypassNetworksCommand(map[string]interface{}{
+		"link_id":              float64(3),
+		"shield_client_subnet": "10.100.121.0/24",
+		"bypass_networks":      []interface{}{"10.10.10.0/24", "fd00::/64"},
+	})
+
+	if res.Success {
+		t.Fatal("a bypass network that can never have a rule must not be reported as applied")
+	}
+	if !strings.Contains(res.Error, "fd00::/64") {
+		t.Fatalf("error must name the network that was not applied, got: %s", res.Error)
+	}
+
+	m, ok := res.Result.(map[string]interface{})
+	if !ok {
+		t.Fatal("expected map result even on failure, so the caller can see what DID happen")
+	}
+	unappliable, ok := m["unappliable_networks"].([]string)
+	if !ok || len(unappliable) != 1 || unappliable[0] != "fd00::/64" {
+		t.Fatalf("unappliable_networks = %v, want [fd00::/64]", m["unappliable_networks"])
+	}
+	// The appliable network must still have been installed: one bad entry must not
+	// cost the client the rules that CAN be built.
+	if added, _ := m["rules_added"].(int); added != 1 {
+		t.Errorf("rules_added = %v, want 1 (the v4 network is still appliable)", m["rules_added"])
+	}
+}
+
+// The live state is readable, but installing the rules fails. Every requested
+// network is missing afterwards, so this is a failure -- and each network that
+// did not get a rule must be named.
+func TestUc6ShieldLinkUpdateBypassFailedAddIsReportedAsFailure(t *testing.T) {
+	Uc6ShieldLinkSwapExec(t, Uc6ShieldLinkShowOKElseFailCmd(""))
+	w := &WebSocketAgent{}
+	res := w.shieldUpdateBypassNetworksCommand(map[string]interface{}{
+		"shield_client_subnet": "10.100.121.0/24",
+		"bypass_networks":      "10.10.10.0/24, 10.20.20.0/24",
+	})
+
+	if res.Success {
+		t.Fatal("bypass networks that could not be installed must not be reported as success")
+	}
+	m, ok := res.Result.(map[string]interface{})
+	if !ok {
+		t.Fatal("expected map result")
+	}
+	failed, ok := m["failed_networks"].([]string)
+	if !ok {
+		t.Fatalf("expected failed_networks when adds fail, got %v", m["failed_networks"])
+	}
+	for _, network := range []string{"10.10.10.0/24", "10.20.20.0/24"} {
+		if !strings.Contains(res.Error, network) {
+			t.Errorf("error does not name unapplied network %s: %s", network, res.Error)
+		}
+		if !uc6ShieldLinkContains(failed, network) {
+			t.Errorf("failed_networks %v does not list %s", failed, network)
+		}
+	}
+}
+
+// A rule that is already live and still wanted must be left ALONE.
+//
+// The previous implementation deleted every existing bypass rule and re-added the
+// desired ones, swallowing failed re-adds -- the delete always worked, the re-add
+// might not, so a failed update left the client with FEWER rules than before while
+// reporting success. Reconciling against the live state means a rule that is
+// already correct is never torn down: here every ip invocation except the `show`
+// read fails, and the command still succeeds because nothing had to be touched.
+func TestUc6ShieldLinkUpdateBypassKeepsLiveRuleItCannotRebuild(t *testing.T) {
+	Uc6ShieldLinkSwapExec(t, Uc6ShieldLinkShowOKElseFailCmd(
+		Uc6ShieldLinkRuleLine("10.100.121.0/24", "10.10.10.0/24")))
+	w := &WebSocketAgent{}
+	res := w.shieldUpdateBypassNetworksCommand(map[string]interface{}{
+		"shield_client_subnet": "10.100.121.0/24",
+		"bypass_networks":      []interface{}{"10.10.10.0/24"},
+	})
+
+	if !res.Success {
+		t.Fatalf("an already-correct rule needs no work and must not fail: %s", res.Error)
+	}
+	m, ok := res.Result.(map[string]interface{})
+	if !ok {
+		t.Fatal("expected map result")
+	}
+	if unchanged, _ := m["rules_unchanged"].(int); unchanged != 1 {
+		t.Errorf("rules_unchanged = %v, want 1 (the live rule must be recognised, not rebuilt)", m["rules_unchanged"])
+	}
+	if removed, _ := m["rules_removed"].(int); removed != 0 {
+		t.Errorf("rules_removed = %v, want 0: a wanted rule that is already live must never be torn down", m["rules_removed"])
+	}
+}
+
+func uc6ShieldLinkContains(haystack []string, needle string) bool {
+	for _, v := range haystack {
+		if v == needle {
+			return true
+		}
+	}
+	return false
+}
+
+// `ip rule show` itself fails, so the agent cannot see which rules are live.
+//
+// It must NOT proceed: reconciling against an unknown state would mean deleting
+// rules it cannot re-add. Blind, and therefore unable to do the work it was sent
+// to do, it says so instead of reporting success.
+func TestUc6ShieldLinkUpdateBypassUnreadableLiveStateFails(t *testing.T) {
 	Uc6ShieldLinkSwapExec(t, Uc6ShieldLinkFailCmd)
 	w := &WebSocketAgent{}
 	res := w.shieldUpdateBypassNetworksCommand(map[string]interface{}{
 		"shield_client_subnet": "10.100.121.0/24",
 		"bypass_networks":      "10.10.10.0/24, 10.20.20.0/24",
 	})
-	if !res.Success {
-		t.Fatalf("expected success even with failed adds, got error: %s", res.Error)
+
+	if res.Success {
+		t.Fatal("the agent cannot read the live rules, so it cannot know it applied them: must not report success")
 	}
-	m, ok := res.Result.(map[string]interface{})
-	if !ok {
-		t.Fatal("expected map result")
-	}
-	if _, present := m["failed_networks"]; !present {
-		t.Error("expected failed_networks key when adds fail")
+	if !strings.Contains(res.Error, "10.100.121.0/24") {
+		t.Errorf("error must name the shield subnet it could not read rules for, got: %s", res.Error)
 	}
 }

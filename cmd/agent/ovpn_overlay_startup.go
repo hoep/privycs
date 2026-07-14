@@ -495,10 +495,40 @@ func (m *OvpnOverlayStartupManager) SyncWithGatewayAndCleanup(ctx context.Contex
 	return nil
 }
 
+// ovpnLiveExitIsCurrent reports whether the exit is already running EXACTLY the
+// configuration the gateway just sent, and may therefore be left alone.
+//
+// The config hash is what makes that answer honest. The check used to be
+// "namespace up && openvpn up -> preserve the connection", which silently
+// conflated "running" with "running what we asked for". An exit whose server,
+// port, cipher or extra_config had just been changed is still running -- on its
+// OLD config -- so ActivateExit returned nil without ever writing the new
+// config file or restarting OpenVPN, and it overwrote the state entry's
+// ConfigHash with the hash of the config it had NOT applied. The agent replied
+// success and the gateway's exit-update endpoint reported the new settings as
+// live (cmd/gateway/openvpn_overlay_exits_api.go, HandleUpdateOpenVPNOverlayExit
+// -> sendOpenVPNOverlayExitUpdate -> activateOpenVPNOverlayExitByID, which only
+// runs when the exit IS active -- i.e. exactly the case that took the shortcut).
+//
+// An empty stored hash means the running config cannot be proven to match, so it
+// is treated as a mismatch: re-applying costs a reconnect, believing it does not
+// leaves the operator with an exit that ignores its own configuration.
+func ovpnLiveExitIsCurrent(entry *OvpnOverlayExitEntry, namespaceRunning, openvpnUp bool, desiredConfigHash string) bool {
+	if entry == nil || !namespaceRunning || !openvpnUp {
+		return false
+	}
+	return entry.ConfigHash != "" && entry.ConfigHash == desiredConfigHash
+}
+
 // ActivateExit activates an OpenVPN overlay exit with autostart
 // vethSubnet, when non-empty, is the Gateway-sent veth subnet CIDR. It is stored on the
 // state entry and PREFERRED over local recomputation (CalculateOvpnVethSubnet) when the exit
 // is (re)started; an empty value preserves the legacy local-math behavior.
+//
+// A live exit is only left untouched when it already runs the config being sent
+// (ovpnLiveExitIsCurrent). Any other state -- half up, or up on a different
+// config -- is torn down and re-applied, so a nil return means the exit really
+// is running configContent.
 func (m *OvpnOverlayStartupManager) ActivateExit(ctx context.Context, exitName string, exitID, providerID int, configContent, authContent string, autostart, useDCO bool, vethSubnet string) error {
 	// Calculate config hash
 	configHash := CalculateConfigHash(configContent)
@@ -508,11 +538,12 @@ func (m *OvpnOverlayStartupManager) ActivateExit(ctx context.Context, exitName s
 		namespaceRunning := IsOvpnOverlayNamespaceRunning(exitName)
 		openvpnUp := IsOpenVPNRunningInNamespace(exitName)
 
-		if namespaceRunning && openvpnUp {
-			// Already running - just update state
-			logger.Info("OpenVPN overlay exit %s already running, preserving connection", exitName)
+		if ovpnLiveExitIsCurrent(entry, namespaceRunning, openvpnUp, configHash) {
+			// Running the config we were asked to apply: nothing to do but record
+			// the flags. Tearing the tunnel down here would drop live clients for
+			// no gain.
+			logger.Info("OpenVPN overlay exit %s already running the requested config, preserving connection", exitName)
 			entry.Autostart = autostart
-			entry.ConfigHash = configHash
 			if vethSubnet != "" {
 				entry.VethSubnet = vethSubnet
 			}
@@ -520,9 +551,12 @@ func (m *OvpnOverlayStartupManager) ActivateExit(ctx context.Context, exitName s
 			return nil
 		}
 
-		// Not fully running - cleanup before restart
+		// Either only half up, or up but running a DIFFERENT config than the one
+		// just sent. Both need the namespace torn down so the new config is
+		// written and OpenVPN restarted on it below.
 		if namespaceRunning {
-			logger.Info("OpenVPN overlay exit %s partially running, cleaning up for restart", exitName)
+			logger.Info("OpenVPN overlay exit %s must be re-applied (running=%v/%v, config changed=%v), cleaning up for restart",
+				exitName, namespaceRunning, openvpnUp, entry.ConfigHash != configHash)
 			_ = CleanupOvpnOverlayNamespace(exitName, exitID)
 		}
 	}

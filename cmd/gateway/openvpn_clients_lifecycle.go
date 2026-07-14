@@ -35,6 +35,35 @@ func openvpnServerConfigDir() string {
 	return "/etc/openvpn/server"
 }
 
+// applyOpenVPNClientCCDSync pushes a per-client CCD payload to the owning agent
+// and WAITS for the agent's answer instead of treating a successful socket write
+// as a successful CCD update.
+//
+// The CCD carries the client's entire routing contract: ifconfig-push, push
+// routes, iroutes, push_dns, the redirect-gateway directive, the net_gateway
+// exceptions for excluded networks and the IPv6 leak-prevention policy. The
+// agent rewrites the file wholesale and emits push-reset as soon as push_routes
+// is present, so a CCD that never lands does not leave the previous state in
+// place -- the client silently connects with server-default routing. Dispatching
+// this fire-and-forget meant the API reported the routing as configured while
+// nothing existed on the agent: the same defect class as the twin bypass bugs.
+//
+// Both call sites are admin-initiated HTTP handlers (create/update client) with
+// an operator waiting on the response, so blocking on the round-trip is safe --
+// this is not a hot path and not a worker loop. The agent answers Success:false
+// on a failed mkdir/tee and Success:true only after the file is on disk, so its
+// reply is worth reading. A failure is additionally raised as an operator-facing
+// notification, because an honest error that only reaches the log is still a
+// silent failure.
+func (g *Gateway) applyOpenVPNClientCCDSync(agentID string, ccdData map[string]interface{}) error {
+	if err := g.sendOverlayRoutingCommandSync(agentID, ccdData); err != nil {
+		g.reportOverlayRoutingFailure(agentID, ccdData, err)
+		return err
+	}
+	logger.Info("CCD applied by agent %s for client %v", agentID, ccdData["client_name"])
+	return nil
+}
+
 func readRedirectGatewayFromConfig(interfaceName string) string {
 	confPath := fmt.Sprintf("%s/%s.conf", openvpnServerConfigDir(), interfaceName)
 	// #nosec G304 -- gateway-internal file path, not unsanitized external input
@@ -351,10 +380,19 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		// Don't fail the request, config can be regenerated later
 	}
 
-	// Create CCD file on agent (for server-side push options like persistent_tunnel)
-	// Send asynchronously to not block the response
+	// Create CCD file on agent (for server-side push options like persistent_tunnel).
+	//
+	// This runs SYNCHRONOUSLY and its answer is read. It used to be dispatched from
+	// a goroutine that (a) never looked at the agent's reply and (b) captured
+	// r.Context(), which the server cancels the moment this handler returns -- so
+	// the push_dns and excluded_networks lookups below raced against their own
+	// context being cancelled and could silently drop both from the payload. With
+	// push_routes present the agent emits push-reset, so a payload that lost
+	// push_dns / excluded_networks does not merge with the server config, it erases
+	// it: full tunnel, no resolver, no net_gateway exceptions. Running inline keeps
+	// the request context alive and makes a failed CCD an error the operator sees.
 	createdClientID := created.ID
-	go func() {
+	ccdErr := func() error {
 		ccdData := map[string]interface{}{
 			"command":           "openvpn_update_client_ccd",
 			"interface_name":    iface.InterfaceName,
@@ -367,7 +405,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			// Derive matching IPv6 so every dual-stack client gets a unique
 			// ifconfig-ipv6-push. Without this, ifconfig-ipv6-pool hands out
 			// the same pool-start IPv6 to every client.
-			for k, v := range g.buildOpenVPNCCDIPv6Fields(context.Background(), iface.ID, *dbReq.AssignedIP) {
+			for k, v := range g.buildOpenVPNCCDIPv6Fields(r.Context(), iface.ID, *dbReq.AssignedIP) {
 				ccdData[k] = v
 			}
 		}
@@ -413,10 +451,18 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		}
 		// Pass interface_role for MTU optimization (overlay_clients need reduced MTU)
 		ccdData["interface_role"] = iface.InterfaceRole
-		// Fetch excluded networks for client-side local routing (net_gateway)
+		// Fetch excluded networks for client-side local routing (net_gateway).
+		// A lookup error must not be swallowed: with push_routes present the
+		// agent push-resets, so shipping the CCD without the net_gateway
+		// exceptions actively routes the excluded networks INTO the tunnel.
+		// Refusing the push is the honest outcome -- better an operator-visible
+		// failure than a client silently given the wrong routing.
 		routingMgr := NewOverlayClientRoutingManager(g)
 		excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(r.Context(), createdClientID, "excluded")
-		if exclErr == nil && len(excludedNets) > 0 {
+		if exclErr != nil {
+			return fmt.Errorf("excluded networks for client %d: %w", createdClientID, exclErr)
+		}
+		if len(excludedNets) > 0 {
 			var cidrs []string
 			for _, n := range excludedNets {
 				if n.Enabled {
@@ -428,13 +474,22 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			}
 		}
 
-		if err := g.SendCommandToAgent(iface.AgentID, ccdData); err != nil {
-			logger.Warning("Failed to send CCD create to agent: %v", err)
-		} else {
-			logger.Info("CCD file created on agent for client %s (persistent_tunnel=%v)",
-				req.ClientName, persistentTunnel)
-		}
+		return g.applyOpenVPNClientCCDSync(iface.AgentID, ccdData)
 	}()
+	if ccdErr != nil {
+		// The client and its certificate genuinely exist -- the agent issued the
+		// cert in the synchronous round-trip above -- so the row is NOT deleted:
+		// that would revoke a valid identity over a routing failure and lose the
+		// key. What does not exist is the client's routing. Report exactly that,
+		// and say the client was created so the operator does not retry the
+		// create (which would collide on the name) instead of retrying the push.
+		logger.Error("CCD not applied for new client %s: %v", req.ClientName, ccdErr)
+		respondWithError(w, http.StatusInternalServerError,
+			fmt.Sprintf("Client %q was created, but its routing configuration (CCD) was not applied by the agent: %v. "+
+				"The client would connect with server-default routing. Save the client again to retry the push.",
+				req.ClientName, ccdErr), nil)
+		return
+	}
 
 	// Fetch updated client
 	updatedClient, err := clientRepo.GetByID(r.Context(), created.ID)
@@ -607,74 +662,96 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		// Don't fail the request, config can be regenerated later
 	}
 
-	// Update CCD file on agent (for server-side push options like persistent_tunnel)
-	// Get interface to determine agent_id
+	// Update CCD file on agent (for server-side push options like persistent_tunnel).
+	//
+	// SYNCHRONOUS, and the agent's answer is read. The DB row has already been
+	// rewritten with the new routing above; if the CCD never lands, the database
+	// describes routing the client does not have. There is no column on
+	// openvpn_clients to persist that divergence, so the only honest thing left is
+	// to refuse to report success. Both the operator (HTTP error) and the admins
+	// (critical notification, via applyOpenVPNClientCCDSync) learn that the client
+	// is not routed as configured.
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	existingClientID := id
-	if iface, err := interfaceRepo.GetByID(r.Context(), existing.InterfaceID); err == nil {
-		// Send CCD update asynchronously (non-blocking)
-		go func() {
-			ccdData := map[string]interface{}{
-				"command":           "openvpn_update_client_ccd",
-				"interface_name":    iface.InterfaceName,
-				"client_name":       clientName,
-				"persistent_tunnel": persistentTunnel,
-			}
-			// Add assigned IP if present
-			if dbReq.AssignedIP != nil && *dbReq.AssignedIP != "" {
-				ccdData["assigned_ip"] = *dbReq.AssignedIP
-				for k, v := range g.buildOpenVPNCCDIPv6Fields(context.Background(), iface.ID, *dbReq.AssignedIP) {
-					ccdData[k] = v
-				}
-			}
-			// Send push_routes
-			pushRoutes := strings.Join(dbReq.PushRoutes, ",")
-			if pushRoutes != "" {
-				ccdData["push_routes"] = pushRoutes
-			}
-			applyOpenVPNCCDOverlayPushRoutes(ccdData, iface.InterfaceRole, strings.Join(iface.PushRoutes, ","))
-			// Always send iroutes (even if empty) so agent can clear them
-			ccdData["iroutes"] = strings.Join(dbReq.IRoute, ",")
-			// Send interface DNS servers
-			resolvedCCDUpdateDNS := g.resolveOpenVPNPushDNS(r.Context(), iface.PushDNS, iface.AgentID)
-			if len(resolvedCCDUpdateDNS) > 0 {
-				ccdData["push_dns"] = strings.Join(resolvedCCDUpdateDNS, ",")
-			}
-			applyOpenVPNCCDRedirectGateway(ccdData, iface.InterfaceName, iface.InterfaceRole)
-			// Pass interface_role for MTU optimization
-			ccdData["interface_role"] = iface.InterfaceRole
-			// Fetch excluded networks for client-side local routing (net_gateway)
-			routingMgr := NewOverlayClientRoutingManager(g)
-			excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(r.Context(), existingClientID, "excluded")
-			if exclErr == nil && len(excludedNets) > 0 {
-				var cidrs []string
-				for _, n := range excludedNets {
-					if n.Enabled {
-						cidrs = append(cidrs, n.Network)
-					}
-				}
-				if len(cidrs) > 0 {
-					ccdData["excluded_networks"] = strings.Join(cidrs, ",")
-				}
-			}
-
-			if err := g.SendCommandToAgent(iface.AgentID, ccdData); err != nil {
-				logger.Warning("Failed to send CCD update to agent: %v", err)
-			} else {
-				logger.Info("CCD update sent to agent for client %s (persistent_tunnel=%v)",
-					existing.ClientName, persistentTunnel)
-			}
-		}()
-	} else {
-		logger.Warning("Failed to get interface for CCD update: %v", err)
+	iface, ifaceErr := interfaceRepo.GetByID(r.Context(), existing.InterfaceID)
+	if ifaceErr != nil {
+		// Without the interface there is no agent to push to, so the update the
+		// caller just made exists only in the database. Never report that as done.
+		logger.Error("Failed to get interface for CCD update of client %d: %v", id, ifaceErr)
+		respondWithError(w, http.StatusInternalServerError,
+			"Client updated in database, but its routing configuration (CCD) could not be applied: interface lookup failed", nil)
+		return
 	}
 
-	// Trigger Shield bypass network update if push_routes changed
-	// This updates ip rules on the agent for active shield-provider links
+	ccdErr := func() error {
+		ccdData := map[string]interface{}{
+			"command":           "openvpn_update_client_ccd",
+			"interface_name":    iface.InterfaceName,
+			"client_name":       clientName,
+			"persistent_tunnel": persistentTunnel,
+		}
+		// Add assigned IP if present
+		if dbReq.AssignedIP != nil && *dbReq.AssignedIP != "" {
+			ccdData["assigned_ip"] = *dbReq.AssignedIP
+			for k, v := range g.buildOpenVPNCCDIPv6Fields(r.Context(), iface.ID, *dbReq.AssignedIP) {
+				ccdData[k] = v
+			}
+		}
+		// Send push_routes
+		pushRoutes := strings.Join(dbReq.PushRoutes, ",")
+		if pushRoutes != "" {
+			ccdData["push_routes"] = pushRoutes
+		}
+		applyOpenVPNCCDOverlayPushRoutes(ccdData, iface.InterfaceRole, strings.Join(iface.PushRoutes, ","))
+		// Always send iroutes (even if empty) so agent can clear them
+		ccdData["iroutes"] = strings.Join(dbReq.IRoute, ",")
+		// Send interface DNS servers
+		resolvedCCDUpdateDNS := g.resolveOpenVPNPushDNS(r.Context(), iface.PushDNS, iface.AgentID)
+		if len(resolvedCCDUpdateDNS) > 0 {
+			ccdData["push_dns"] = strings.Join(resolvedCCDUpdateDNS, ",")
+		}
+		applyOpenVPNCCDRedirectGateway(ccdData, iface.InterfaceName, iface.InterfaceRole)
+		// Pass interface_role for MTU optimization
+		ccdData["interface_role"] = iface.InterfaceRole
+		// Fetch excluded networks for client-side local routing (net_gateway).
+		// See the create handler: an error here cannot be swallowed, because the
+		// agent push-resets and would route the excluded networks into the tunnel.
+		routingMgr := NewOverlayClientRoutingManager(g)
+		excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(r.Context(), existingClientID, "excluded")
+		if exclErr != nil {
+			return fmt.Errorf("excluded networks for client %d: %w", existingClientID, exclErr)
+		}
+		if len(excludedNets) > 0 {
+			var cidrs []string
+			for _, n := range excludedNets {
+				if n.Enabled {
+					cidrs = append(cidrs, n.Network)
+				}
+			}
+			if len(cidrs) > 0 {
+				ccdData["excluded_networks"] = strings.Join(cidrs, ",")
+			}
+		}
+
+		return g.applyOpenVPNClientCCDSync(iface.AgentID, ccdData)
+	}()
+	if ccdErr != nil {
+		logger.Error("CCD not applied for client %s (id=%d): %v", clientName, id, ccdErr)
+		respondWithError(w, http.StatusInternalServerError,
+			fmt.Sprintf("Client %q was updated in the database, but the new routing configuration (CCD) was not applied by the agent: %v. "+
+				"The client is still running the previous routing. Save again to retry.", clientName, ccdErr), nil)
+		return
+	}
+
+	// Trigger Shield bypass network update if push_routes changed.
+	// This updates ip rules on the agent for active shield-provider links.
+	// The context is deliberately NOT derived from r.Context(): the server cancels
+	// the request context as soon as this handler returns, which would kill the
+	// trigger before it reached the agent.
 	if len(dbReq.PushRoutes) > 0 {
 		clientID := id // capture for goroutine
 		go func() {
-			ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 			logger.Info("Triggering Shield bypass network update for OpenVPN client %d", clientID)
 			g.TriggerShieldBypassNetworkUpdateForClient(ctx, clientID, "openvpn")

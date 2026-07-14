@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -76,8 +78,31 @@ func (g *Gateway) HandleAddBypassNetwork(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Trigger bypass network update via agent
-	g.triggerBypassNetworkUpdate(r.Context(), interfaceID)
+	// Push the new bypass network to the agent and WAIT for its answer.
+	//
+	// This is an admin-initiated action on an HTTP goroutine: the operator is
+	// sitting in front of the response, so a synchronous wait is both safe (no
+	// hot path, no agent message-queue worker is blocked) and required -- the
+	// operator must learn NOW that the rule was not installed. Reporting
+	// "Bypass network added" for a command the agent rejected is exactly the
+	// lie this endpoint used to tell: the row exists, the ip rule does not, and
+	// the client keeps sending that network through the tunnel.
+	//
+	// The row is deliberately KEPT on failure: it is the desired configuration
+	// and the re-apply paths (peer connect, sync) read it. What must not
+	// survive is the claim that it is live.
+	if err := g.triggerBypassNetworkUpdate(r.Context(), interfaceID); err != nil {
+		logger.Error("Bypass network %d stored for interface %d, but the agent did not apply it: %v", networkID, interfaceID, err)
+		respondWithJSON(w, http.StatusBadGateway, map[string]interface{}{
+			"success":    false,
+			"applied":    false,
+			"message":    "Bypass network was SAVED to the database, but the agent did NOT apply it - the routing rule is not live and traffic to this network still goes through the tunnel",
+			"network_id": networkID,
+			"network":    req.Network,
+			"error":      err.Error(),
+		})
+		return
+	}
 
 	g.respondJSON(w, map[string]interface{}{
 		"success":    true,
@@ -96,9 +121,13 @@ func (g *Gateway) HandleDeleteBypassNetwork(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Get interface ID before deleting (for agent notification)
+	// Get interface ID before deleting (for agent notification). sql.ErrNoRows
+	// means the network is already gone: a benign idempotent no-op, nothing to
+	// withdraw from the agent. Any OTHER lookup error means we cannot tell the
+	// agent which interface to re-apply, and that is not benign - the ip rule
+	// stays installed while the database says the exception is gone.
 	var interfaceID int
-	_ = repository.NewOverlayClientRoutingSQL(g.dbManager.GetDB()).
+	lookupErr := repository.NewOverlayClientRoutingSQL(g.dbManager.GetDB()).
 		GetBypassNetworkInterfaceIDRow(r.Context(), networkID).Scan(&interfaceID)
 
 	routingManager := NewOverlayClientRoutingManager(g)
@@ -110,9 +139,33 @@ func (g *Gateway) HandleDeleteBypassNetwork(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Trigger bypass network update via agent
-	if interfaceID > 0 {
-		g.triggerBypassNetworkUpdate(r.Context(), interfaceID)
+	// Withdraw the network on the agent and WAIT for its answer. Admin-initiated,
+	// HTTP goroutine: the synchronous wait is safe and the operator learns
+	// immediately if the rule is still live. A deletion the agent never applied
+	// is the more dangerous direction of this bug -- the database says the
+	// traffic is tunnelled again while it still bypasses the tunnel.
+	switch {
+	case interfaceID > 0:
+		if triggerErr := g.triggerBypassNetworkUpdate(r.Context(), interfaceID); triggerErr != nil {
+			logger.Error("Bypass network %d deleted from the database, but the agent did not withdraw it on interface %d: %v", networkID, interfaceID, triggerErr)
+			respondWithJSON(w, http.StatusBadGateway, map[string]interface{}{
+				"success":      false,
+				"applied":      false,
+				"message":      "Bypass network was DELETED from the database, but the agent did NOT withdraw it - the routing rule is still live and traffic to this network still bypasses the tunnel",
+				"interface_id": interfaceID,
+				"error":        triggerErr.Error(),
+			})
+			return
+		}
+	case lookupErr != nil && !errors.Is(lookupErr, sql.ErrNoRows):
+		logger.Error("Bypass network %d deleted from the database, but its interface could not be resolved, so no agent was updated: %v", networkID, lookupErr)
+		respondWithJSON(w, http.StatusBadGateway, map[string]interface{}{
+			"success": false,
+			"applied": false,
+			"message": "Bypass network was DELETED from the database, but its interface could not be resolved, so NO agent was updated - the routing rule may still be live",
+			"error":   lookupErr.Error(),
+		})
+		return
 	}
 
 	g.respondJSON(w, map[string]interface{}{
@@ -282,11 +335,24 @@ func (g *Gateway) HandleAddPeerBypassNetwork(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Trigger appropriate update via agent
-	if req.NetworkType == "excluded" {
-		g.triggerExcludedNetworkCCDUpdate(r.Context(), peerID)
-	} else {
-		g.triggerPeerBypassNetworkUpdate(r.Context(), peerID)
+	// Push the change to the agent and WAIT. Admin-initiated on an HTTP
+	// goroutine, so blocking is safe, and the operator must not be told the
+	// client's routing changed when it did not: an unapplied "excluded" network
+	// leaves the client on a full tunnel without its net_gateway exception, an
+	// unapplied "bypass" network leaves the ip rule missing. Both used to be
+	// reported as success.
+	if applyErr := g.applyPeerNetworkChange(r.Context(), peerID, req.NetworkType); applyErr != nil {
+		logger.Error("Peer %s network %s stored for peer %d, but the agent did not apply it: %v", req.NetworkType, req.Network, peerID, applyErr)
+		respondWithJSON(w, http.StatusBadGateway, map[string]interface{}{
+			"success":      false,
+			"applied":      false,
+			"message":      "The " + req.NetworkType + " network was SAVED to the database, but the agent did NOT apply it - the client's live routing is unchanged",
+			"peer_id":      peerID,
+			"network":      req.Network,
+			"network_type": req.NetworkType,
+			"error":        applyErr.Error(),
+		})
+		return
 	}
 
 	g.respondJSON(w, map[string]interface{}{
@@ -296,6 +362,29 @@ func (g *Gateway) HandleAddPeerBypassNetwork(w http.ResponseWriter, r *http.Requ
 		"network":      req.Network,
 		"network_type": req.NetworkType,
 	})
+}
+
+// applyPeerNetworkChange pushes a peer's changed networks to the agent and waits
+// for the agent's answer, returning the agent's own error when the change was not
+// applied.
+//
+// "excluded" networks are client-side net_gateway exceptions and live in the
+// OpenVPN CCD file; "bypass" networks are server-side ip rules. The two are
+// pushed by different commands, which is the only reason this branch exists.
+//
+// Honest caveat about the nil return: for IPSec clients
+// triggerPeerBypassNetworkUpdate hands off to sendIPSecBypassNetworksToAgent,
+// which dispatches asynchronously, so nil there means "dispatched", not
+// "applied". Its failure is not lost -- it is escalated through
+// reportOverlayRoutingFailure as an operator notification -- but it cannot reach
+// this HTTP response. The callers therefore report the DATABASE change on
+// success and never claim the agent confirmed it; only the failure path, where
+// the agent's answer IS available, speaks about the live state.
+func (g *Gateway) applyPeerNetworkChange(ctx context.Context, peerID int, networkType string) error {
+	if networkType == "excluded" {
+		return g.triggerExcludedNetworkCCDUpdate(ctx, peerID)
+	}
+	return g.triggerPeerBypassNetworkUpdate(ctx, peerID)
 }
 
 // DeletePeerBypassNetworkRequest represents a request to delete a bypass or excluded network
@@ -341,11 +430,23 @@ func (g *Gateway) HandleDeletePeerBypassNetwork(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	// Trigger appropriate update via agent
-	if req.NetworkType == "excluded" {
-		g.triggerExcludedNetworkCCDUpdate(r.Context(), peerID)
-	} else {
-		g.triggerPeerBypassNetworkUpdate(r.Context(), peerID)
+	// Withdraw the network on the agent and WAIT. A removal the agent never
+	// applied is the dangerous direction: the database says the exception is
+	// gone while the ip rule (bypass) or the CCD net_gateway route (excluded) is
+	// still live, so the traffic the operator just re-tunnelled keeps leaving
+	// outside the tunnel.
+	if applyErr := g.applyPeerNetworkChange(r.Context(), peerID, req.NetworkType); applyErr != nil {
+		logger.Error("Peer %s network %s deleted for peer %d, but the agent did not withdraw it: %v", req.NetworkType, req.Network, peerID, applyErr)
+		respondWithJSON(w, http.StatusBadGateway, map[string]interface{}{
+			"success":      false,
+			"applied":      false,
+			"message":      "The " + req.NetworkType + " network was DELETED from the database, but the agent did NOT withdraw it - the client's live routing still carries the removed exception",
+			"peer_id":      peerID,
+			"network":      req.Network,
+			"network_type": req.NetworkType,
+			"error":        applyErr.Error(),
+		})
+		return
 	}
 
 	g.respondJSON(w, map[string]interface{}{

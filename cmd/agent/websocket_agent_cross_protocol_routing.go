@@ -137,9 +137,45 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 		tableNum = 5000 + clientIDInt
 	}
 
+	// Resolve the client's IPv6 VIP ONCE. Everything below keys off this: a
+	// client that has no IPv6 has no IPv6 to route, so the IPv6 steps are not
+	// part of this command's contract for it and must not be able to fail it.
+	// A client that HAS an IPv6 VIP must get every IPv6 step, or its v6 traffic
+	// falls through to the main table and egresses the host's WAN — the overlay
+	// is bypassed while the database says the client is shielded.
+	//
+	// For OpenVPN clients the IPv6 is read from the live status file
+	// (VirtAddrV6 column). WireGuard and IPSec clients wire IPv6 from their own
+	// routing handlers, so resolveClientIPv6 returns "" for them by design.
+	clientIPv6 := w.resolveClientIPv6(clientProtocol, clientIDInt, clientIP)
+	dualStack := clientIPv6 != ""
+
+	// steps records, step by step, what actually landed in the kernel. Steps
+	// that carry the command's contract ("this client's traffic egresses via
+	// this exit and the replies come back") are FATAL: if they fail, the
+	// command must say so instead of returning Success with a half-built path.
+	// Steps that are tuning, or that do not apply to this client, are recorded
+	// as warnings and reported in the result — visible, but never a false alarm.
+	steps := &xprotoStepLog{}
+
 	// Step 1: Setup routing table with route to namespace gateway
 	if err := w.setupCrossProtocolRoutingTable(tableNum, vethGatewayIP, exitIDInt, exitProtocol); err != nil {
 		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to setup routing table: %v (request_id: %s)", err, requestID)}
+	}
+
+	// Step 1b: A dual-stack client whose table has no IPv6 default route is the
+	// leak case. The v6 source rule below sends its traffic to this table; an
+	// `ip rule` whose table yields no match does NOT drop the packet, it falls
+	// through to the next rule and ends up in `main` — straight out the host's
+	// WAN interface. setupCrossProtocolRoutingTable only installs the v6 default
+	// when it can resolve the exit veth's link-local (a WireGuard-exit shape:
+	// v0-<exitID>); it logs a warning and returns nil otherwise. Read the kernel
+	// rather than trusting that intent, and fail the command when a client that
+	// has IPv6 has no IPv6 exit route.
+	if dualStack && !w.tableHasIPv6Default(tableNum) {
+		steps.fail("ipv6_default_route", fmt.Errorf(
+			"table %d has no IPv6 default route for %s exit %d: client IPv6 %s would fall through to the main table and egress the host WAN instead of the exit",
+			tableNum, exitProtocol, exitIDInt, clientIPv6))
 	}
 
 	// Step 2: Add ip rule to use the routing table for this client's traffic
@@ -147,102 +183,115 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to add routing rule: %v (request_id: %s)", err, requestID)}
 	}
 
-	// Step 2b: Same for IPv6 — required for shielded clients that also get
-	// an IPv6 from the interface's pool (dual-stack). Without this, IPv6
-	// traffic falls through to the main netns default route and leaks out
-	// eth0 even though IPv4 is correctly overlay-routed. WireGuard and
-	// IPSec both call addClientRoutingRuleIPv6 from their own command
-	// handlers; OpenVPN previously skipped it because the IPv6 mapping was
-	// not passed in the args.
-	//
-	// For OpenVPN clients we resolve the client's IPv6 from the live
-	// status file (connected clients' VirtAddrV6 column). For WireGuard
-	// and IPSec clients the caller should have wired IPv6 already via
-	// their own routing handler; we still attempt the resolve as a
-	// defensive safety net.
-	if clientIPv6 := w.resolveClientIPv6(clientProtocol, clientIDInt, clientIP); clientIPv6 != "" {
+	// Step 2b: Same for IPv6 — LOAD-BEARING whenever the client has an IPv6 VIP.
+	// Without the source rule the client's IPv6 never enters the overlay table
+	// at all: it takes the main netns default route and leaks out eth0 while
+	// IPv4 is correctly overlay-routed.
+	if dualStack {
 		if err := w.addClientRoutingRuleIPv6(clientIPv6, tableNum); err != nil {
-			logger.Warning("Failed to add IPv6 routing rule for %s: %v", clientIPv6, err)
+			steps.fail("ipv6_source_rule", fmt.Errorf("client IPv6 %s not routed to table %d: %w", clientIPv6, tableNum, err))
 		} else {
 			logger.Info("Cross-protocol IPv6 source rule: from %s/128 -> table %d", clientIPv6, tableNum)
 		}
 	}
 
-	// Step 3: Ensure NAT MASQUERADE is set up in exit namespace
+	// Step 3: Ensure NAT MASQUERADE is set up in exit namespace.
+	// LOAD-BEARING. This is NOT a "might already be set up" case: the helper
+	// short-circuits on `iptables -C` and returns nil when the rule is already
+	// there, so an error here means the rule is genuinely absent AND could not
+	// be installed. Without it, packets leave the exit tunnel carrying the
+	// client's VIP as source and the upstream drops them — the client has no
+	// internet while the database says routed.
 	if err := w.ensureCrossProtocolNATMasquerade(namespace, exitProtocol, tunnelIP); err != nil {
-		logger.Warning("Failed to setup NAT MASQUERADE: %v", err)
-		// Non-fatal - might already be set up
+		steps.fail("nat_masquerade", err)
 	}
 
 	// Step 3b: IPv6 MASQUERADE in the exit namespace. Required whenever the
 	// client is dual-stack so replies from the internet (destined to the
 	// namespace's egress IPv6) can be un-NATed back to the client's VIP.
-	// For WireGuard exits ensureNATMasqueradeIPv6 uses the exit peer ID;
-	// passing the numeric exit ID is correct for all three protocols.
+	//
+	// Fatal only for a dual-stack client. For a v4-only client this call is
+	// namespace-level preparation that no traffic of THIS client depends on,
+	// and ensureNATMasqueradeIPv6 derives the tunnel interface from an `ns-`
+	// prefix (a WireGuard-exit shape) — failing a v4-only client's routing on
+	// that would be a false alarm about IPv6 it does not have.
 	if err := w.ensureNATMasqueradeIPv6(exitIDInt, namespace); err != nil {
-		logger.Warning("Failed to setup IPv6 NAT MASQUERADE in %s: %v", namespace, err)
+		if dualStack {
+			steps.fail("ipv6_nat_masquerade", fmt.Errorf("namespace %s: %w", namespace, err))
+		} else {
+			steps.warn("ipv6_nat_masquerade", fmt.Errorf("namespace %s: %w (client is IPv4-only, not load-bearing here)", namespace, err))
+		}
 	}
 
-	// Step 4: Add return route in namespace for client subnet
+	// Step 4: Add return route in namespace for client subnet.
+	// LOAD-BEARING: without it the exit namespace has no path back to the client
+	// subnet and every reply is dropped. The helper skips routes that already
+	// exist, so an error is a real, un-installable route — not an idempotent
+	// no-op. (It also carries the DNS-network routes, which the namespace needs
+	// to answer the client's resolver traffic.)
 	// IMPORTANT: ensureNamespaceReturnRoute expects namespace-side IP (vethGatewayIP)
 	// It internally calls namespaceToHostIP() to get the host IP for the gateway.
 	// Do NOT pass hostSideIP here - that would cause double subtraction resulting in network address!
 	clientSubnet := w.getClientSubnet(clientIP)
 	if err := w.ensureNamespaceReturnRoute(namespace, clientSubnet, vethGatewayIP); err != nil {
-		logger.Warning("Failed to setup namespace return route: %v", err)
-		// Non-fatal - might already be set up
+		steps.fail("namespace_return_route", err)
 	}
 
-	// Step 4a: Same for IPv6 — required for shielded clients that get an IPv6
-	// from the interface's pool (dual-stack). Without this return route,
-	// de-MASQUERADE'd replies (dst rewritten to the client's IPv6) take the
-	// namespace's v6 default route via the upstream WG tunnel — looping back
-	// to the provider where they're dropped. The symmetric IPv4 route at
-	// Step 4 above prevents this for IPv4; this prevents it for IPv6.
-	//
-	// Commit 777930c1 added the source-side rule (Step 2b) for OpenVPN
-	// cross-protocol routing but missed this return-side route. The symptom
-	// was: SYN goes out, SYN-ACK arrives at namespace's WG interface,
-	// de-MASQUERADE rewrites dst to client IPv6, but namespace has no route
-	// back through v1-veth so the kernel sends the reply back out the WG
-	// default route — an infinite loop / drop.
-	if clientIPv6 := w.resolveClientIPv6(clientProtocol, clientIDInt, clientIP); clientIPv6 != "" {
+	// Step 4a: Same for IPv6 — LOAD-BEARING for a dual-stack client. Without this
+	// return route, de-MASQUERADE'd replies (dst rewritten to the client's IPv6)
+	// take the namespace's v6 default route via the upstream WG tunnel — looping
+	// back to the provider where they're dropped. The symmetric IPv4 route at
+	// Step 4 above prevents this for IPv4; this prevents it for IPv6. The symptom
+	// of it missing is exactly the silent one this command used to report as
+	// success: SYN goes out, SYN-ACK reaches the namespace, the reply never
+	// reaches the client.
+	if dualStack {
 		clientSubnetIPv6 := w.getClientSubnetIPv6(clientIPv6)
-		if clientSubnetIPv6 != "" {
-			if err := w.ensureNamespaceReturnRouteIPv6(namespace, clientSubnetIPv6, exitIDInt); err != nil {
-				logger.Warning("Failed to setup IPv6 namespace return route for %s in %s: %v",
-					clientSubnetIPv6, namespace, err)
-			}
+		if clientSubnetIPv6 == "" {
+			steps.fail("ipv6_namespace_return_route", fmt.Errorf("cannot derive /64 for client IPv6 %s", clientIPv6))
+		} else if err := w.ensureNamespaceReturnRouteIPv6(namespace, clientSubnetIPv6, exitIDInt); err != nil {
+			steps.fail("ipv6_namespace_return_route", fmt.Errorf("%s in %s: %w", clientSubnetIPv6, namespace, err))
 		}
 	}
 
 	// Step 4b: Ensure MASQUERADE for client subnet on ALL interfaces.
-	// Domain routing (ip rules at priority 750) can route client traffic through
-	// overlay exit namespaces (e.g., domain_route_1 for streaming services).
-	// Without a catch-all MASQUERADE, the overlay namespace receives packets with
-	// the original client source IP (e.g., 10.100.120.x) but has no return route
-	// for that subnet — responses get lost. MASQUERADE in the main namespace
-	// rewrites the source to the veth IP before the packet enters the namespace,
-	// ensuring the return path works correctly.
+	// LOAD-BEARING. Domain routing (ip rules at priority 750) can route client
+	// traffic through overlay exit namespaces (e.g., domain_route_1 for streaming
+	// services). Without a catch-all MASQUERADE, the overlay namespace receives
+	// packets with the original client source IP (e.g., 10.100.120.x) but has no
+	// return route for that subnet — responses get lost. MASQUERADE in the main
+	// namespace rewrites the source to the veth IP before the packet enters the
+	// namespace, ensuring the return path works correctly. Idempotent: the helper
+	// returns nil when the rule is already present.
 	if err := w.ensureVIPSubnetMasquerade(clientSubnet); err != nil {
-		logger.Warning("Failed to setup client subnet MASQUERADE: %v", err)
+		steps.fail("client_subnet_masquerade", err)
 	}
 
-	// Step 5: For OpenVPN clients, ensure the client's traffic can reach the namespace
+	// Step 5: For OpenVPN clients, ensure the client's traffic can reach the
+	// namespace. LOAD-BEARING: forwarding must be on and the client's forwarded
+	// traffic must survive the FORWARD chain, or nothing this command installed
+	// ever carries a packet.
 	if clientProtocol == "openvpn" {
 		if err := w.ensureOpenVPNClientRouting(clientIP, clientNetwork); err != nil {
-			logger.Warning("Failed to setup OpenVPN client routing: %v", err)
+			steps.fail("openvpn_client_forwarding", err)
 		}
 	}
 
-	// Step 6: Apply overlay MTU to OpenVPN tun interface when routing through WireGuard exit
-	// This prevents fragmentation issues when OpenVPN (default MTU 1500) traffic
-	// goes through WireGuard overlay (typically MTU 1420)
+	// Step 6: Apply overlay MTU to OpenVPN tun interface when routing through
+	// WireGuard exit. This prevents fragmentation when OpenVPN (default MTU 1500)
+	// traffic goes through a WireGuard overlay (typically MTU 1420).
+	//
+	// NOT load-bearing, and deliberately so: the routing contract (traffic
+	// egresses via the exit, replies return) holds without it — an unclamped MTU
+	// degrades throughput, it does not put the client on the wrong network. The
+	// MTU is also a property of a tun device SHARED by every client on that
+	// OpenVPN interface, so a failure here is not this client's failure. It is
+	// reported in the result instead of being dropped.
 	var appliedMTU int
 	if clientProtocol == "openvpn" && exitProtocol == "wireguard" && overlayMTU > 0 {
 		mtuInt := int(overlayMTU)
 		if err := w.applyOpenVPNInterfaceMTU(clientNetwork, mtuInt); err != nil {
-			logger.Warning("Failed to apply MTU %d to OpenVPN interface: %v", mtuInt, err)
+			steps.warn("overlay_mtu", fmt.Errorf("MTU %d not applied to the OpenVPN interface for %s: %w (routing is in place; expect fragmentation)", mtuInt, clientNetwork, err))
 		} else {
 			appliedMTU = mtuInt
 			logger.Info("Applied MTU %d to OpenVPN interface for client network %s", mtuInt, clientNetwork)
@@ -253,8 +302,6 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 	w.assertOverlayDefaultsAligned(tableNum)
 
 	executionTime := time.Since(startTime).Milliseconds()
-	logger.Info("Cross-protocol routing applied: %s client %d -> %s exit %d via table %d in %dms",
-		clientProtocol, clientIDInt, exitProtocol, exitIDInt, tableNum, executionTime)
 
 	result := map[string]interface{}{
 		"request_id":        requestID,
@@ -267,7 +314,11 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 		"namespace":         namespace,
 		"routing_table":     tableNum,
 		"veth_gateway":      vethGatewayIP,
+		"ipv6_routed":       dualStack,
 		"execution_time_ms": executionTime,
+	}
+	if dualStack {
+		result["client_ipv6"] = clientIPv6
 	}
 
 	// Include applied MTU if set
@@ -275,10 +326,74 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 		result["applied_mtu"] = appliedMTU
 	}
 
+	// Warnings are reported on success too: an operator who is told "routed"
+	// must still be able to see what did not land.
+	if len(steps.warnings) > 0 {
+		result["warnings"] = steps.warnings
+	}
+
+	if len(steps.failures) > 0 {
+		result["failed_steps"] = steps.failures
+		errMsg := fmt.Sprintf("cross-protocol routing NOT fully applied for %s client %d -> %s exit %d (table %d): %s (request_id: %s)",
+			clientProtocol, clientIDInt, exitProtocol, exitIDInt, tableNum, strings.Join(steps.failures, "; "), requestID)
+		logger.Error("%s", errMsg)
+		return &CommandResult{
+			Success: false,
+			Error:   errMsg,
+			Result:  result,
+		}
+	}
+
+	logger.Info("Cross-protocol routing applied: %s client %d -> %s exit %d via table %d in %dms",
+		clientProtocol, clientIDInt, exitProtocol, exitIDInt, tableNum, executionTime)
+
 	return &CommandResult{
 		Success: true,
 		Result:  result,
 	}
+}
+
+// xprotoStepLog accumulates the per-step truth of one cross-protocol routing
+// apply.
+//
+// It exists because of the defect this file is being repaired for: seven
+// load-bearing setup steps logged their failure to logger.Warning and the
+// command returned Success:true regardless. The gateway then recorded the
+// client as routed through the exit while the kernel had no NAT rule, no
+// return route, or no IPv6 rule at all — a client silently on the wrong
+// network, or leaking IPv6 past the overlay, with nothing anywhere saying so.
+//
+// A failure here is a step that carries the command's contract. A warning is a
+// step that does not apply to this client, or that only degrades performance:
+// recording those as failures would train the operator to ignore the result,
+// which is its own kind of lie.
+type xprotoStepLog struct {
+	failures []string
+	warnings []string
+}
+
+func (s *xprotoStepLog) fail(step string, err error) {
+	logger.Error("Cross-protocol routing step %s FAILED: %v", step, err)
+	s.failures = append(s.failures, fmt.Sprintf("%s: %v", step, err))
+}
+
+func (s *xprotoStepLog) warn(step string, err error) {
+	logger.Warning("Cross-protocol routing step %s degraded: %v", step, err)
+	s.warnings = append(s.warnings, fmt.Sprintf("%s: %v", step, err))
+}
+
+// tableHasIPv6Default reports whether the routing table actually carries an
+// IPv6 default route. It reads the kernel instead of trusting the return value
+// of the setup call: setupCrossProtocolRoutingTable installs the v6 default
+// only when it can resolve the exit veth's link-local address and returns nil
+// when it cannot, so "no error" does not mean "IPv6 exit route present".
+func (w *WebSocketAgent) tableHasIPv6Default(tableNum int) bool {
+	out, err := execCommand("ip", "-6", "route", "show", "default",
+		"table", strconv.Itoa(tableNum)).Output() // #nosec G204
+	if err != nil {
+		return false
+	}
+	return strings.Contains(string(out), "default")
 }
 
 // extractClientIPFromNetwork extracts the IP address from a network string
@@ -474,38 +589,85 @@ func (w *WebSocketAgent) ensureCrossProtocolNATMasquerade(namespace, exitProtoco
 
 // ensureOpenVPNClientRouting ensures OpenVPN client traffic can reach the namespace
 // OpenVPN clients connect to the server interface, and their traffic needs routing
+//
+// This function used to swallow every failure and return nil unconditionally, so
+// the caller's `if err := ...` was dead code and a client whose FORWARD accept
+// never went in was still reported as routed. It now returns an error for the
+// two conditions that actually carry the client's traffic:
+//
+//   - IPv4 forwarding must be ON. `sysctl -w` failing is NOT itself a failure:
+//     in an unprivileged container the write is refused while forwarding is
+//     already enabled, and treating that idempotent no-op as an error would be
+//     a false alarm. So on a write failure we read the live value and only fail
+//     when forwarding is genuinely off.
+//   - The client's FORWARD ACCEPT must be installed. The per-client
+//     PRIVYCS-ACCESS chain default-denies, so without this rule the client's
+//     forwarded traffic is dropped no matter how correct the routing table is.
 func (w *WebSocketAgent) ensureOpenVPNClientRouting(clientIP, clientNetwork string) error {
-	// Enable IP forwarding (IPv4 + IPv6, should already be enabled)
-	_ = execCommand("sysctl", "-w", "net.ipv4.ip_forward=1").Run()          // #nosec G204
-	_ = execCommand("sysctl", "-w", "net.ipv6.conf.all.forwarding=1").Run() // #nosec G204
+	// Enable IP forwarding (IPv4 + IPv6, normally already enabled at startup)
+	if err := execCommand("sysctl", "-w", "net.ipv4.ip_forward=1").Run(); err != nil { // #nosec G204
+		// Verify rather than assume: only an actually-disabled forwarding is fatal.
+		if !w.sysctlFlagEnabled("/proc/sys/net/ipv4/ip_forward") {
+			return fmt.Errorf("IPv4 forwarding is off and could not be enabled (%v): forwarded client traffic cannot leave the host", err)
+		}
+		logger.Debug("sysctl net.ipv4.ip_forward write refused but forwarding already enabled: %v", err)
+	}
+	if err := execCommand("sysctl", "-w", "net.ipv6.conf.all.forwarding=1").Run(); err != nil { // #nosec G204
+		// Not fatal: an IPv4-only host legitimately has no IPv6 forwarding, and a
+		// dual-stack client's IPv6 path is verified by its own steps in
+		// applyCrossProtocolRoutingCommand (source rule, exit route, return route).
+		logger.Debug("sysctl net.ipv6.conf.all.forwarding not set: %v", err)
+	}
 
-	// IPv4 FORWARD rule
+	// IPv4 FORWARD rule (idempotent: -C short-circuits when it already exists)
 	checkCmd := execCommand("iptables", "-C", "FORWARD",
 		"-s", clientIP, "-j", "ACCEPT") // #nosec G204
 	if checkCmd.Run() != nil {
 		addCmd := execCommand("iptables", "-I", "FORWARD",
 			"-s", clientIP, "-j", "ACCEPT") // #nosec G204
 		if output, err := addCmd.CombinedOutput(); err != nil {
-			logger.Warning("Failed to add FORWARD rule for OpenVPN client (IPv4): %v (%s)", err, string(output))
+			return fmt.Errorf("FORWARD ACCEPT for OpenVPN client %s not installed: %w (%s)", clientIP, err, string(output))
 		}
 	}
 
-	// IPv6 FORWARD rule — required for IPv6-only or dual-stack OpenVPN clients
-	checkCmd6 := execCommand("ip6tables", "-C", "FORWARD",
-		"-s", clientIP, "-j", "ACCEPT") // #nosec G204
-	if checkCmd6.Run() != nil {
-		addCmd6 := execCommand("ip6tables", "-I", "FORWARD",
+	// IPv6 FORWARD rule — only meaningful for an IPv6 source address. The caller
+	// passes the client's IPv4 VIP, and feeding an IPv4 address to ip6tables is a
+	// command that can never succeed; it used to be issued on every apply and its
+	// guaranteed failure logged at Debug. The FORWARD accept for a dual-stack
+	// client's IPv6 VIP is installed by addClientRoutingRuleIPv6 (Step 2b), which
+	// calls ensureClientForwardAccept with the v6 address. Kept here, correctly
+	// family-gated, for any caller that does pass an IPv6 source.
+	if strings.Contains(clientIP, ":") {
+		checkCmd6 := execCommand("ip6tables", "-C", "FORWARD",
 			"-s", clientIP, "-j", "ACCEPT") // #nosec G204
-		if _, err := addCmd6.CombinedOutput(); err != nil {
-			logger.Debug("IPv6 FORWARD rule for OpenVPN client skipped (may not have IPv6): %v", err)
+		if checkCmd6.Run() != nil {
+			addCmd6 := execCommand("ip6tables", "-I", "FORWARD",
+				"-s", clientIP, "-j", "ACCEPT") // #nosec G204
+			if output, err := addCmd6.CombinedOutput(); err != nil {
+				return fmt.Errorf("FORWARD ACCEPT for OpenVPN client %s not installed (IPv6): %w (%s)", clientIP, err, string(output))
+			}
 		}
 	}
 
 	// Add MSS clamping for traffic going to veth interfaces (prevents MTU fragmentation issues)
-	// This is needed because WireGuard tunnels in namespaces have MTU 1420, but OpenVPN uses 1500
+	// This is needed because WireGuard tunnels in namespaces have MTU 1420, but OpenVPN uses 1500.
+	// Host-global TCP tuning, not part of this client's routing contract: its
+	// failures are logged inside the helper and must not fail a per-client apply.
 	w.ensureMSSClamping()
 
 	return nil
+}
+
+// sysctlFlagEnabled reports whether a boolean sysctl flag reads as enabled.
+// Used to distinguish "the write was refused because the value is already set"
+// (an idempotent no-op — success) from "forwarding is genuinely off" (a real
+// failure that must fail the command).
+func (w *WebSocketAgent) sysctlFlagEnabled(procPath string) bool {
+	out, err := execCommand("cat", procPath).Output() // #nosec G204
+	if err != nil {
+		return false
+	}
+	return strings.TrimSpace(string(out)) == "1"
 }
 
 // ensureMSSClamping adds MSS clamping rule to prevent TCP fragmentation issues

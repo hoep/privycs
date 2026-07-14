@@ -10,9 +10,11 @@ package main
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
@@ -186,11 +188,18 @@ func TestKSCov_GetKillSwitchStatus_OK(t *testing.T) {
 	}
 }
 
-func TestKSCov_GetKillSwitchStatus_QueryError_DefaultsFalse(t *testing.T) {
+// TestKSCov_GetKillSwitchStatus_QueryError_Returns500 pins that an UNREADABLE
+// kill-switch setting is reported as unknown, not as "off".
+//
+// This test previously asserted the opposite: a failed query defaulted
+// killSwitch to false and still answered 200. That told the operator "this
+// device is unprotected" when the gateway did not know that -- and, on the other
+// side of the same coin, would have reported a protected device as unprotected.
+// An error reading the state is not a reading of the state.
+func TestKSCov_GetKillSwitchStatus_QueryError_Returns500(t *testing.T) {
 	t.Parallel()
 	g, mock := ksCovGateway(t)
 	h := NewKillSwitchHandler(g)
-	// Query error -> handler defaults killSwitch to false but still 200.
 	mock.ExpectQuery("SELECT COALESCE\\(kill_switch").
 		WillReturnError(sqlmock.ErrCancelled)
 
@@ -198,8 +207,36 @@ func TestKSCov_GetKillSwitchStatus_QueryError_DefaultsFalse(t *testing.T) {
 	r = mux.SetURLVars(r, map[string]string{"user_id": "u1"})
 	w := httptest.NewRecorder()
 	h.HandleGetKillSwitchStatus(w, r)
+
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("want 500 for an unreadable setting, got %d (%s)", w.Code, w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), `"kill_switch":false`) {
+		t.Errorf("an unreadable setting must not be reported as kill_switch=false: %s", w.Body.String())
+	}
+}
+
+// TestKSCov_GetKillSwitchStatus_NoRows_ReportsFalse pins the other half: a user
+// with no user_settings row genuinely HAS no kill switch, so false is the true
+// answer and must NOT be escalated to an error. Trading the silent failure above
+// for a false alarm here would be its own kind of lie.
+func TestKSCov_GetKillSwitchStatus_NoRows_ReportsFalse(t *testing.T) {
+	t.Parallel()
+	g, mock := ksCovGateway(t)
+	h := NewKillSwitchHandler(g)
+	mock.ExpectQuery("SELECT COALESCE\\(kill_switch").
+		WillReturnError(sql.ErrNoRows)
+
+	r := httptest.NewRequest(http.MethodGet, "/api/v1/killswitch/status/u1", nil)
+	r = mux.SetURLVars(r, map[string]string{"user_id": "u1"})
+	w := httptest.NewRecorder()
+	h.HandleGetKillSwitchStatus(w, r)
+
 	if w.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d (%s)", w.Code, w.Body.String())
+		t.Fatalf("want 200 for a user with no settings row, got %d (%s)", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), `"kill_switch":false`) {
+		t.Errorf("expected kill_switch=false for a user with no settings row: %s", w.Body.String())
 	}
 }
 

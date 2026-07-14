@@ -327,8 +327,13 @@ func TestUc6IpsecOvlRouteBypassSuccess(t *testing.T) {
 	}
 }
 
-// updateIPSecBypassNetworksCommand: an IPv6 network is skipped when the
-// connection has no IPv6 VIP (covers the continue branch).
+// updateIPSecBypassNetworksCommand: an IPv6 network requested for a connection
+// with no IPv6 VIP cannot be installed and MUST be reported as a failure.
+//
+// This test previously asserted Success==true for that case, codifying the
+// silent drop: the gateway was told the bypass was in place while no ip rule
+// existed and the client's supposedly-bypassed v6 traffic kept leaving through
+// the exit. The command now fails and names the network and the reason.
 func TestUc6IpsecOvlRouteBypassSkipsV6WithoutVIP(t *testing.T) {
 	w := &WebSocketAgent{}
 
@@ -345,13 +350,24 @@ func TestUc6IpsecOvlRouteBypassSkipsV6WithoutVIP(t *testing.T) {
 		"client_virtual_ip": "10.100.126.2",
 		"networks":          []interface{}{"192.168.0.0/16", "2001:db8::/32"},
 	})
-	if res == nil || !res.Success {
-		t.Fatalf("expected success, got %+v", res)
+	if res == nil || res.Success {
+		t.Fatalf("expected failure for an un-installable IPv6 bypass network, got %+v", res)
+	}
+	if !strings.Contains(res.Error, "2001:db8::/32") {
+		t.Fatalf("error must name the dropped network, got %q", res.Error)
 	}
 	m := res.Result.(map[string]interface{})
-	// Only the IPv4 network is added; the v6 network is skipped (no v6 VIP).
+	// Only the IPv4 network is applied; the v6 network is reported as failed.
 	if m["network_count"] != 1 {
 		t.Fatalf("network_count=%v want 1", m["network_count"])
+	}
+	failed, _ := m["failed_networks"].([]string)
+	if len(failed) != 1 || failed[0] != "2001:db8::/32" {
+		t.Fatalf("failed_networks=%v want [2001:db8::/32]", m["failed_networks"])
+	}
+	reasons, _ := m["failure_reasons"].([]string)
+	if len(reasons) != 1 || !strings.Contains(reasons[0], "no IPv6 VIP") {
+		t.Fatalf("failure_reasons=%v want a no-IPv6-VIP reason", m["failure_reasons"])
 	}
 }
 

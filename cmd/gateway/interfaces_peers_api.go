@@ -203,15 +203,21 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 	wsPayload := g.buildWebSocketPayload(interfaceName, &req, allowedIPs)
 	wsPayload.ObfuscationEnabled = parentObfEnabled
 	if err := g.sendAddPeerCommand(ctx, agentID, wsPayload); err != nil {
+		// Only errPeerNeverDispatched proves the peer never reached the agent. Any
+		// other failure (a dead WebSocket write, a timeout) leaves it UNKNOWN
+		// whether the peer was applied to the live interface, so the rollback has
+		// to reach out to the agent instead of just dropping the row.
+		mayBeOnAgent := !errors.Is(err, errPeerNeverDispatched)
+
 		// Check if error is due to context timeout
 		if errors.Is(err, context.DeadlineExceeded) {
 			logger.Error("Command timeout for peer %d - agent may be hung or unreachable", peerID)
-			g.rollbackPeerCreation(ctx, peerID)
+			g.rollbackPeerCreation(ctx, peerID, interfaceID, agentID, interfaceName, req.PublicKey, mayBeOnAgent)
 			respondWithError(w, http.StatusGatewayTimeout, "agent command timeout - peer creation failed", nil)
 			return
 		}
 
-		g.rollbackPeerCreation(ctx, peerID)
+		g.rollbackPeerCreation(ctx, peerID, interfaceID, agentID, interfaceName, req.PublicKey, mayBeOnAgent)
 		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf(`{"error":"failed to add peer to agent: %v"}`, err), nil)
 		return
 	}
@@ -639,6 +645,17 @@ func (g *Gateway) buildWebSocketPayload(interfaceName string, req *AddPeerReques
 	}
 }
 
+// errPeerNeverDispatched marks the add_peer failures that happened BEFORE the
+// command was put on the wire: the agent was not connected, or the payload
+// could not be marshalled. In those cases -- and ONLY in those cases -- the
+// peer provably cannot exist on the agent, so the rollback may simply delete
+// the database row.
+//
+// A failure of the WebSocket write itself is deliberately NOT wrapped: once
+// SendMessage has been entered, the frame may or may not have reached the
+// agent, and a rollback must not guess. See rollbackPeerCreation.
+var errPeerNeverDispatched = errors.New("add_peer command was never dispatched to the agent")
+
 // sendAddPeerCommand sends the add_peer command to agent via WebSocket
 func (g *Gateway) sendAddPeerCommand(ctx context.Context, agentID string, payload AddPeerWebSocketPayload) error {
 	// Get agent connection
@@ -647,18 +664,18 @@ func (g *Gateway) sendAddPeerCommand(ctx context.Context, agentID string, payloa
 	g.agentsMutex.RUnlock()
 
 	if !exists {
-		return fmt.Errorf("agent %s not connected", agentID)
+		return fmt.Errorf("agent %s not connected: %w", agentID, errPeerNeverDispatched)
 	}
 
 	// Convert payload to map for WebSocket message
 	payloadBytes, err := json.Marshal(payload)
 	if err != nil {
-		return fmt.Errorf("failed to marshal payload: %w", err)
+		return fmt.Errorf("failed to marshal payload: %v: %w", err, errPeerNeverDispatched)
 	}
 
 	var payloadMap map[string]interface{}
 	if err := json.Unmarshal(payloadBytes, &payloadMap); err != nil {
-		return fmt.Errorf("failed to convert payload: %w", err)
+		return fmt.Errorf("failed to convert payload: %v: %w", err, errPeerNeverDispatched)
 	}
 
 	// Generate request ID for tracking
@@ -684,14 +701,110 @@ func (g *Gateway) sendAddPeerCommand(ctx context.Context, agentID string, payloa
 	return nil
 }
 
-// rollbackPeerCreation deletes peer from DB if agent command failed
-func (g *Gateway) rollbackPeerCreation(ctx context.Context, peerID int) {
-	_, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).DeletePeer(ctx, peerID)
-	if err != nil {
-		logger.Error("Failed to rollback peer creation (peer_id=%d): %v", peerID, err)
-	} else {
-		logger.Info("Rolled back peer creation (peer_id=%d) due to agent command failure", peerID)
+// peerRollbackTimeout bounds the compensating rollback of a failed peer
+// creation: the agent-side removal plus the database work.
+const peerRollbackTimeout = 15 * time.Second
+
+// rollbackPeerCreation compensates a peer creation whose dispatch to the agent
+// failed. It must undo BOTH sides, and it must never claim to have undone more
+// than it did.
+//
+// What it used to do: DELETE the database row, and nothing else. No agent
+// command was ever sent. That is safe only if the peer never reached the agent
+// -- and sendAddPeerCommand is fire-and-forget, so a failed WebSocket write can
+// equally mean "the frame was on the wire when the socket died". In that case
+// the peer was applied to the live interface, its row was deleted, and the
+// result is a fully authorized peer on the box that appears in no database, no
+// UI and no audit trail. Nobody will ever find it.
+//
+// So the rollback now branches on what is actually KNOWN:
+//
+//   - mayBeOnAgent == false: the command provably never left the gateway
+//     (errPeerNeverDispatched -- agent not connected, or marshal failure). The
+//     peer cannot exist on the agent. Delete the row; that is the whole truth.
+//
+//   - mayBeOnAgent == true: the peer MIGHT be live on the interface. Ask the
+//     agent to remove it and delete the row ONLY once the agent confirms.
+//     remove_wireguard_peer is the right command here precisely because it is
+//     IDEMPOTENT (websocket_agent_wireguard.go): it proceeds even when the peer
+//     is absent from the conf, which is exactly the ambiguous case. delete_peer
+//     (websocket_agent_peer_delete.go) ERRORS on an absent peer and must not be
+//     used for a rollback.
+//
+// If the agent cannot confirm the removal, the row is KEPT and flagged
+// pending_deletion=true -- the same soft-delete state the normal delete path
+// uses (peers_api.go), which the operator can see and which the existing
+// force-delete retry already knows how to finish. An orphan you have a record
+// of is recoverable. One whose record you deleted is not.
+func (g *Gateway) rollbackPeerCreation(ctx context.Context, peerID, interfaceID int, agentID, interfaceName, publicKey string, mayBeOnAgent bool) {
+	// The compensating work must still run when the request context is already
+	// dead -- the timeout branch calls this function with an EXPIRED ctx, and
+	// every database call made with it would fail on the spot. Keep the request
+	// values, drop its cancellation, apply our own bound.
+	rbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), peerRollbackTimeout)
+	defer cancel()
+
+	wgRepo := repository.NewWireGuardSQL(g.dbManager.GetDB())
+
+	if !mayBeOnAgent {
+		if _, err := wgRepo.DeletePeer(rbCtx, peerID); err != nil {
+			logger.Error("Failed to roll back peer creation (peer_id=%d): %v - peer row remains, "+
+				"but the peer was never dispatched to agent %s so nothing is live on the interface",
+				peerID, err, agentID)
+			return
+		}
+		logger.Info("Rolled back peer creation (peer_id=%d): command never reached agent %s, database row deleted",
+			peerID, agentID)
+		return
 	}
+
+	// The add_peer frame may have reached the agent. The peer must be removed
+	// from the live interface before its record may be dropped.
+	obfEnabled, err := wgRepo.IsInterfaceObfuscationEnabled(rbCtx, interfaceID)
+	if err != nil {
+		// Without this flag the agent would edit the wrong config file (AWG lives
+		// under /etc/amnezia/amneziawg/), so a removal sent on a guess could
+		// report success while leaving the peer on the interface. Do not guess.
+		g.flagPeerAsStranded(rbCtx, peerID, agentID,
+			fmt.Errorf("cannot determine obfuscation mode of interface %d: %w", interfaceID, err))
+		return
+	}
+
+	if _, err := g.SendCommandAndWait(agentID, "remove_wireguard_peer", map[string]interface{}{
+		"interface":           interfaceName,
+		"public_key":          publicKey,
+		"obfuscation_enabled": obfEnabled,
+	}, peerRollbackTimeout); err != nil {
+		g.flagPeerAsStranded(rbCtx, peerID, agentID, err)
+		return
+	}
+
+	// The agent has confirmed the peer is not on the interface. Only now is
+	// deleting the row the truth.
+	if _, err := wgRepo.DeletePeer(rbCtx, peerID); err != nil {
+		logger.Error("Failed to roll back peer creation (peer_id=%d): agent %s confirmed removal from interface %s, "+
+			"but deleting the database row failed: %v - stale row remains", peerID, agentID, interfaceName, err)
+		return
+	}
+
+	logger.Info("Rolled back peer creation (peer_id=%d): agent %s removed the peer from interface %s, database row deleted",
+		peerID, agentID, interfaceName)
+}
+
+// flagPeerAsStranded is the honest outcome when the agent could not confirm that
+// a rolled-back peer is off the interface: the row is KEPT and marked
+// pending_deletion so the peer stays accounted for and visible.
+func (g *Gateway) flagPeerAsStranded(ctx context.Context, peerID int, agentID string, cause error) {
+	if err := repository.NewWireGuardSQL(g.dbManager.GetDB()).MarkPeerPendingDeletionNotInConfig(ctx, peerID); err != nil {
+		logger.Error("[CRITICAL] Rollback of peer %d could not be confirmed by agent %s (%v), AND flagging the row "+
+			"pending_deletion failed: %v - the peer may be live on the interface with a row that looks healthy. "+
+			"MANUAL INTERVENTION REQUIRED.", peerID, agentID, cause, err)
+		return
+	}
+
+	logger.Error("Rollback of peer %d could not be confirmed by agent %s: %v. The peer may still be LIVE on the "+
+		"interface, so its database row was KEPT and marked pending_deletion instead of being deleted. "+
+		"Retry the delete once the agent is reachable.", peerID, agentID, cause)
 }
 
 // RegisterPeerCreationRoutes registers the peer creation API route

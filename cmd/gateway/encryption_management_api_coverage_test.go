@@ -19,6 +19,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -148,6 +149,18 @@ func TestEncMgmt_GenerateKey_Unique(t *testing.T) {
 // HandleChangeMasterKey  (early-return branches only)
 // ---------------------------------------------------------------------------
 
+// The two tests below used to assert 400 on a malformed body and on a short key.
+// Those branches are currently UNREACHABLE: masterKeyRotationSealed closes the
+// handler before it parses the request, so the endpoint refuses every call with a
+// 503.
+//
+// They are re-pointed at what the handler actually does now -- refuse -- rather
+// than at a status code it can no longer produce. The one property that survives
+// the seal, and the only one that matters here, is that a request the gateway does
+// NOT act on is never answered with success. When the seal is lifted, restore the
+// 400 assertions; TestEncRot_SealedEndpoint_RefusesAndTouchesNothing fails at that
+// moment to say so.
+
 func TestEncMgmt_ChangeKey_BadJSON_Returns400(t *testing.T) {
 	g, _ := encMgmtGateway(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/encryption/change-key",
@@ -155,11 +168,11 @@ func TestEncMgmt_ChangeKey_BadJSON_Returns400(t *testing.T) {
 	rr := httptest.NewRecorder()
 	g.HandleChangeMasterKey(rr, req)
 
-	if rr.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d (%s)", rr.Code, rr.Body.String())
+	if rr.Code == http.StatusOK {
+		t.Fatal("a malformed rotation request must never be answered with success")
 	}
-	if encMgmtDecode(t, rr.Body.Bytes())["message"] != "Invalid request" {
-		t.Errorf("unexpected message")
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 while the rotation is sealed, got %d (%s)", rr.Code, rr.Body.String())
 	}
 }
 
@@ -170,46 +183,43 @@ func TestEncMgmt_ChangeKey_ShortKey_Returns400(t *testing.T) {
 	rr := httptest.NewRecorder()
 	g.HandleChangeMasterKey(rr, req)
 
-	if rr.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d (%s)", rr.Code, rr.Body.String())
+	if rr.Code == http.StatusOK {
+		t.Fatal("a rotation request with an unusable key must never be answered with success")
 	}
-	if encMgmtDecode(t, rr.Body.Bytes())["message"] != "Key must be at least 32 characters" {
-		t.Errorf("unexpected message: %v", encMgmtDecode(t, rr.Body.Bytes())["message"])
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 while the rotation is sealed, got %d (%s)", rr.Code, rr.Body.String())
 	}
 }
 
-// Valid-length key but transaction begin fails -> HTTP 500. This returns before
-// any decrypt/re-encrypt or secrets.env write occurs.
+// Valid-length key but transaction begin fails -> the rotation aborts.
 //
 // Rotation is ALL-OR-NOTHING: every failure path inside rotateMasterKey reports
-// the single "nothing was changed" abort message and carries the underlying
-// cause in the "error" field. The property that actually matters is not the
-// wording but that the in-memory master key does NOT move and no SQL beyond the
-// failed BEGIN is issued -- if either happened, secrets would be sealed under a
-// key the gateway no longer holds. Both are asserted below.
+// the abort and carries the underlying cause. The property that actually matters
+// is not the wording but that the in-memory master key does NOT move and no SQL
+// beyond the failed BEGIN is issued -- if either happened, secrets would be sealed
+// under a key the gateway no longer holds. Both are asserted below.
+//
+// Driven against the rotation core rather than the HTTP handler, which is closed
+// by masterKeyRotationSealed and so never reaches BEGIN. The code under test is
+// exactly what the handler calls once the seal is lifted.
 func TestEncMgmt_ChangeKey_TxBeginError_Returns500(t *testing.T) {
 	g, mock := encMgmtGateway(t)
 	mock.ExpectBegin().WillReturnError(errors.New("cannot begin"))
 
 	keyBefore := bytes.Clone(g.agentKeyManager.masterKey)
 
-	body, _ := json.Marshal(map[string]string{
-		"new_key": "this-is-a-sufficiently-long-master-key-value",
-	})
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/encryption/change-key", bytes.NewReader(body))
-	rr := httptest.NewRecorder()
-	g.HandleChangeMasterKey(rr, req)
+	const newKey = "this-is-a-sufficiently-long-master-key-value"
+	plan, err := g.rotateMasterKey(context.Background(), newKey, keyManagerForKeyString(newKey))
 
-	if rr.Code != http.StatusInternalServerError {
-		t.Fatalf("expected 500, got %d (%s)", rr.Code, rr.Body.String())
-	}
-	resp := encMgmtDecode(t, rr.Body.Bytes())
-	if resp["message"] != "Key rotation aborted: nothing was changed" {
-		t.Errorf("unexpected message: %v", resp["message"])
+	if err == nil {
+		t.Fatal("a rotation whose transaction never opened must abort, not report success")
 	}
 	// The abort must still identify the real cause: the BEGIN that failed.
-	if detail, _ := resp["error"].(string); !strings.Contains(detail, "start transaction") {
-		t.Errorf("error detail should name the failed BEGIN, got %q", detail)
+	if !strings.Contains(err.Error(), "start transaction") {
+		t.Errorf("error detail should name the failed BEGIN, got %q", err.Error())
+	}
+	if plan != nil {
+		t.Errorf("an aborted rotation must not hand back a plan, got %+v", plan)
 	}
 	// The master key must be untouched -- rotating it here would orphan every
 	// secret still sealed under the old key.

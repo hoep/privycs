@@ -107,6 +107,18 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 	logger.Info("Setting up overlay client routing: client_peer=%d -> exit_namespace=%s (exit_peer=%d)",
 		clientPeerIDInt, exitNamespace, exitPeerIDInt)
 
+	// The steps below marked "non-fatal" are idempotent ensures that may
+	// legitimately be no-ops. Their failures are still real, so they are
+	// COLLECTED and returned in the result rather than disappearing into the
+	// agent log: a caller that gets Success must be able to see exactly which
+	// parts of the setup did not go in.
+	warnings := []string{}
+	note := func(format string, a ...interface{}) {
+		msg := fmt.Sprintf(format, a...)
+		logger.Warning("%s", msg)
+		warnings = append(warnings, msg)
+	}
+
 	// Step 1: Get client's WireGuard IP
 	var clientWGIP string
 	var err error
@@ -138,7 +150,7 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 
 	// Step 3a: Add IPv6 default route to the same routing table
 	if err := w.setupClientRoutingTableIPv6(tableNum, vethGatewayIP, exitPeerIDInt); err != nil {
-		logger.Warning("Failed to setup IPv6 routing table %d: %v (non-fatal)", tableNum, err)
+		note("Failed to setup IPv6 routing table %d: %v (non-fatal)", tableNum, err)
 	}
 
 	// Step 4: Add ip rule to use the routing table for this client's traffic (IPv4)
@@ -151,7 +163,7 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 	clientIPv6 := w.getClientIPv6FromPeer(clientInterface, clientWGIP)
 	if clientIPv6 != "" {
 		if err := w.addClientRoutingRuleIPv6(clientIPv6, tableNum); err != nil {
-			logger.Warning("Failed to add IPv6 routing rule for %s: %v (non-fatal)", clientIPv6, err)
+			note("Failed to add IPv6 routing rule for %s: %v (non-fatal)", clientIPv6, err)
 		} else {
 			logger.Info("Added IPv6 routing rule for %s -> table %d", clientIPv6, tableNum)
 		}
@@ -159,7 +171,7 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 
 	// Step 5: Ensure NAT MASQUERADE is set up in exit namespace for return traffic
 	if err := w.ensureNATMasquerade(exitPeerIDInt, exitNamespace); err != nil {
-		logger.Warning("Failed to setup NAT MASQUERADE: %v", err)
+		note("Failed to setup NAT MASQUERADE: %v", err)
 		// Non-fatal - might already be set up
 	}
 
@@ -171,13 +183,13 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 	// (fd45:43:45::/64) shield subnets alike since it filters on the egress
 	// interface, not the source prefix.
 	if err := w.ensureNATMasqueradeIPv6(exitPeerIDInt, exitNamespace); err != nil {
-		logger.Warning("Failed to setup IPv6 NAT MASQUERADE in %s: %v (non-fatal)", exitNamespace, err)
+		note("Failed to setup IPv6 NAT MASQUERADE in %s: %v (non-fatal)", exitNamespace, err)
 	}
 
 	// Step 6: Add return route in namespace for client subnet (IPv4)
 	clientSubnet := w.getClientSubnet(clientWGIP)
 	if err := w.ensureNamespaceReturnRoute(exitNamespace, clientSubnet, vethGatewayIP); err != nil {
-		logger.Warning("Failed to setup namespace return route: %v", err)
+		note("Failed to setup namespace return route: %v", err)
 		// Non-fatal - might already be set up
 	}
 
@@ -198,7 +210,7 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 		clientSubnetIPv6 := w.getClientSubnetIPv6(clientIPv6)
 		if clientSubnetIPv6 != "" {
 			if err := w.ensureNamespaceReturnRouteIPv6(exitNamespace, clientSubnetIPv6, exitPeerIDInt); err != nil {
-				logger.Warning("Failed to setup IPv6 namespace return route for %s in %s: %v (non-fatal)",
+				note("Failed to setup IPv6 namespace return route for %s in %s: %v (non-fatal)",
 					clientSubnetIPv6, exitNamespace, err)
 			}
 		}
@@ -213,12 +225,12 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 	// rewrites the source to the veth IP before the packet enters the namespace,
 	// ensuring the return path works correctly.
 	if err := w.ensureVIPSubnetMasquerade(clientSubnet); err != nil {
-		logger.Warning("Failed to setup client subnet MASQUERADE: %v", err)
+		note("Failed to setup client subnet MASQUERADE: %v", err)
 	}
 
 	// Step 7: Ensure host has route for client subnet via WireGuard interface
 	if err := w.ensureHostRouteForClient(clientInterface, clientSubnet); err != nil {
-		logger.Warning("Failed to setup host route for client: %v", err)
+		note("Failed to setup host route for client: %v", err)
 		// Non-fatal - might already be set up
 	}
 
@@ -226,8 +238,16 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 	w.assertOverlayDefaultsAligned(tableNum)
 
 	executionTime := time.Since(startTime).Milliseconds()
-	logger.Info("Overlay client routing setup complete: client_peer=%d -> %s via table %d in %dms",
-		clientPeerIDInt, exitNamespace, tableNum, executionTime)
+	if len(warnings) > 0 {
+		// The critical path (routing table + ip rule) is in place, so the
+		// command did its core job -- but it did NOT do all of it, and the
+		// result says so instead of looking clean.
+		logger.Warning("Overlay client routing setup for client_peer=%d completed with %d incomplete step(s): %s",
+			clientPeerIDInt, len(warnings), strings.Join(warnings, "; "))
+	} else {
+		logger.Info("Overlay client routing setup complete: client_peer=%d -> %s via table %d in %dms",
+			clientPeerIDInt, exitNamespace, tableNum, executionTime)
+	}
 
 	return &CommandResult{
 		Success: true,
@@ -238,6 +258,7 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 			"client_wg_ip":      clientWGIP,
 			"routing_table":     tableNum,
 			"veth_gateway":      vethGatewayIP,
+			"warnings":          warnings,
 			"execution_time_ms": executionTime,
 		},
 	}
@@ -602,14 +623,22 @@ func (w *WebSocketAgent) ensureNamespaceReturnRoute(namespace, clientSubnet, vet
 	dnsNetworks := w.GetDNSNetworks()
 	subnetsToRoute = append(subnetsToRoute, dnsNetworks...)
 
-	// Add routes for each subnet
+	// Add routes for each subnet. Every route is attempted -- one failure must
+	// not skip the rest -- but the failures are RETURNED, not just logged:
+	// without its return route a client's replies never come back, and a nil
+	// error here told the caller the return path was complete.
+	var failures []string
 	for _, subnet := range subnetsToRoute {
 		if err := w.addSingleNamespaceRoute(namespace, subnet, hostSideIP); err != nil {
-			// Log warning but continue with other routes
 			logger.Warning("Failed to add route for %s in namespace %s: %v", subnet, namespace, err)
+			failures = append(failures, fmt.Sprintf("%s: %v", subnet, err))
 		}
 	}
 
+	if len(failures) > 0 {
+		return fmt.Errorf("namespace %s: %d of %d return routes not installed: %s",
+			namespace, len(failures), len(subnetsToRoute), strings.Join(failures, "; "))
+	}
 	return nil
 }
 
@@ -1603,9 +1632,79 @@ func detectExternalInterface() string {
 // BYPASS NETWORKS (SPLIT TUNNELING)
 // ============================================================================
 
+// maxRuleDeleteAttempts bounds the delete-and-verify loop used when tearing
+// down a client's priority-1000 routing rule. `ip rule add` does not
+// deduplicate, so the same rule can be present more than once and a single
+// `ip rule del` removes only one of them.
+const maxRuleDeleteAttempts = 10
+
+// bypassApplyReport records, network by network, what a bypass-apply loop
+// actually did to the kernel.
+//
+// It exists because of the defect this file is being repaired for: the apply
+// loop logged each failed `ip rule add` and then returned Success anyway. The
+// database was right, the command arrived, the rules were never installed --
+// and nobody could see it, because the agent said it had worked. A bypass rule
+// that did not go in is not cosmetic: that traffic keeps flowing through the
+// VPN exit, which is the exact opposite of what the operator configured.
+type bypassApplyReport struct {
+	applied []string
+	failed  []string
+	reasons []string // "<network>: <reason>", parallel to failed
+}
+
+func newBypassApplyReport() *bypassApplyReport {
+	return &bypassApplyReport{applied: []string{}, failed: []string{}, reasons: []string{}}
+}
+
+// markApplied records a network whose ip rule is now in the kernel.
+func (r *bypassApplyReport) markApplied(network string) {
+	r.applied = append(r.applied, network)
+}
+
+// markFailed records a network whose ip rule is NOT in the kernel, with the
+// reason. Both "the command errored" and "we never even tried" (e.g. an IPv6
+// network for a client that has no IPv6 address) belong here: from the
+// operator's point of view they are the same thing -- the bypass is not in
+// effect. Silently skipping the second case is how a peer kept sending
+// supposedly-bypassed traffic through the exit while the gateway recorded the
+// bypass as applied.
+func (r *bypassApplyReport) markFailed(network, reason string) {
+	r.failed = append(r.failed, network)
+	r.reasons = append(r.reasons, fmt.Sprintf("%s: %s", network, reason))
+}
+
+// bypassFailureError renders the caller-visible failure text for a bypass
+// command, or "" when everything the gateway asked for is actually in place.
+//
+// staleErrs are failures from removing the client's PREVIOUS rules. A stale
+// rule that could not be deleted keeps bypassing a network the operator has
+// since switched off, so it is a failure of this command too, not a warning.
+func bypassFailureError(requested int, rep *bypassApplyReport, staleErrs []string) string {
+	var parts []string
+	if len(rep.failed) > 0 {
+		parts = append(parts, fmt.Sprintf("%d of %d bypass networks NOT applied [%s]",
+			len(rep.failed), requested, strings.Join(rep.reasons, "; ")))
+	}
+	parts = append(parts, staleErrs...)
+	return strings.Join(parts, "; ")
+}
+
+// familyDigit renders the IP family as "4" or "6" for error messages.
+func familyDigit(isV6 bool) string {
+	if isV6 {
+		return "6"
+	}
+	return "4"
+}
+
 // updatePeerBypassNetworksCommand configures bypass networks for a specific peer
 // Handles the update_peer_bypass_networks command from Gateway
 // Args: peer_id, interface_name, peer_allowed_ip, networks[]
+//
+// Contract: the command succeeds ONLY when every network the gateway asked for
+// has an ip rule in the kernel and no stale rule was left behind. Anything else
+// is reported as a failure that names the networks and the reason for each.
 func (w *WebSocketAgent) updatePeerBypassNetworksCommand(args map[string]interface{}) *CommandResult {
 	startTime := time.Now()
 
@@ -1649,50 +1748,78 @@ func (w *WebSocketAgent) updatePeerBypassNetworksCommand(args map[string]interfa
 	// dropped by addBypassNetworkRule).
 	clientIPv6 := extractClientIPv6(peerAllowedIP)
 
-	// Remove existing bypass rules for this client (both families)
-	if err := w.removeBypassRulesForClient(clientIP); err != nil {
-		logger.Warning("Failed to remove existing bypass rules: %v", err)
-	}
-	if clientIPv6 != "" {
-		if err := w.removeBypassRulesForClient(clientIPv6); err != nil {
-			logger.Warning("Failed to remove existing IPv6 bypass rules: %v", err)
-		}
-	}
+	// Remove existing bypass rules for this client (both families).
+	staleErrs := w.removeStaleBypassRules(clientIP, clientIPv6)
 
 	// Add bypass rules for each network, routing v6 networks through
 	// the v6 source and v4 networks through the v4 source.
 	tableNum := overlayClientTableBase + peerIDInt
-	addedNetworks := []string{}
+	rep := newBypassApplyReport()
 	for _, network := range networks {
 		srcIP := clientIP
 		if strings.Contains(network, ":") {
 			if clientIPv6 == "" {
-				logger.Debug("Skipping IPv6 bypass network %s: peer has no IPv6 address", network)
+				rep.markFailed(network,
+					"peer has no IPv6 address (peer_allowed_ip carries none) - no ip rule installed")
 				continue
 			}
 			srcIP = clientIPv6
 		}
 		if err := w.addBypassNetworkRule(srcIP, network, tableNum); err != nil {
-			logger.Warning("Failed to add bypass rule for %s: %v", network, err)
+			rep.markFailed(network, err.Error())
 		} else {
-			addedNetworks = append(addedNetworks, network)
+			rep.markApplied(network)
 		}
 	}
 
 	executionTime := time.Since(startTime).Milliseconds()
-	logger.Info("Updated peer bypass networks: peer=%d, client_ip=%s, networks=%d/%d in %dms",
-		peerIDInt, clientIP, len(addedNetworks), len(networks), executionTime)
+	errMsg := bypassFailureError(len(networks), rep, staleErrs)
+	if errMsg != "" {
+		// Error, not Warning: this is the line that has to be visible the next
+		// time someone asks why a client "lost" its bypass networks.
+		logger.Error("update_peer_bypass_networks FAILED: peer=%d client_ip=%s: %s",
+			peerIDInt, clientIP, errMsg)
+	} else {
+		logger.Info("Updated peer bypass networks: peer=%d, client_ip=%s, networks=%d/%d in %dms",
+			peerIDInt, clientIP, len(rep.applied), len(networks), executionTime)
+	}
 
 	return &CommandResult{
-		Success: true,
+		Success: errMsg == "",
+		Error:   errMsg,
 		Result: map[string]interface{}{
 			"peer_id":           peerIDInt,
 			"client_ip":         clientIP,
-			"bypass_networks":   addedNetworks,
-			"network_count":     len(addedNetworks),
+			"bypass_networks":   rep.applied,
+			"failed_networks":   rep.failed,
+			"failure_reasons":   rep.reasons,
+			"stale_rule_errors": staleErrs,
+			"network_count":     len(rep.applied),
+			"requested_count":   len(networks),
 			"execution_time_ms": executionTime,
 		},
 	}
+}
+
+// removeStaleBypassRules drops the client's previous bypass rules in both
+// families and returns the problems that must be reported to the caller.
+// A rule that could not be removed still bypasses the VPN for a network the
+// operator may have just deleted from the list, so it is never swallowed.
+func (w *WebSocketAgent) removeStaleBypassRules(clientIP, clientIPv6 string) []string {
+	var staleErrs []string
+	if err := w.removeBypassRulesForClient(clientIP); err != nil {
+		logger.Error("Stale IPv4 bypass rules for %s could not be removed: %v", clientIP, err)
+		staleErrs = append(staleErrs,
+			fmt.Sprintf("stale IPv4 bypass rules for %s not removed: %v", clientIP, err))
+	}
+	if clientIPv6 != "" {
+		if err := w.removeBypassRulesForClient(clientIPv6); err != nil {
+			logger.Error("Stale IPv6 bypass rules for %s could not be removed: %v", clientIPv6, err)
+			staleErrs = append(staleErrs,
+				fmt.Sprintf("stale IPv6 bypass rules for %s not removed: %v", clientIPv6, err))
+		}
+	}
+	return staleErrs
 }
 
 // updateOverlayClientBypassNetworksCommand configures bypass networks for overlay clients (WireGuard or OpenVPN)
@@ -1731,14 +1858,7 @@ func (w *WebSocketAgent) updateOverlayClientBypassNetworksCommand(args map[strin
 		clientIDInt, clientProtocol, interfaceName, clientIP, clientIPv6, len(networks))
 
 	// Remove existing bypass rules for this client (both families).
-	if err := w.removeBypassRulesForClient(clientIP); err != nil {
-		logger.Warning("Failed to remove existing bypass rules for client %s: %v", clientIP, err)
-	}
-	if clientIPv6 != "" {
-		if err := w.removeBypassRulesForClient(clientIPv6); err != nil {
-			logger.Warning("Failed to remove existing IPv6 bypass rules for client %s: %v", clientIPv6, err)
-		}
-	}
+	staleErrs := w.removeStaleBypassRules(clientIP, clientIPv6)
 
 	// Calculate table number based on protocol and client ID
 	// Use a different base for OpenVPN clients to avoid collision with WireGuard peers
@@ -1752,41 +1872,54 @@ func (w *WebSocketAgent) updateOverlayClientBypassNetworksCommand(args map[strin
 	}
 
 	// Add bypass rules for each network, selecting the correct client-IP
-	// family for the destination. Skip IPv6 networks if no client_ipv6
-	// was supplied (gateway hasn't populated it, or client is IPv4-only).
-	addedNetworks := []string{}
-	failedNetworks := []string{}
+	// family for the destination. An IPv6 network with no client_ipv6 (gateway
+	// did not populate it, or the client is IPv4-only) CANNOT be installed --
+	// that is a failure to report, not a Debug line to hide behind.
+	rep := newBypassApplyReport()
 	for _, network := range networks {
 		isNetV6 := strings.Contains(network, ":")
 		srcIP := clientIP
 		if isNetV6 {
 			if clientIPv6 == "" {
-				logger.Debug("Skipping IPv6 bypass network %s: no client_ipv6 supplied", network)
+				rep.markFailed(network,
+					"no client_ipv6 supplied for an IPv6 bypass network - no ip rule installed")
 				continue
 			}
 			srcIP = clientIPv6
 		}
 		if err := w.addBypassNetworkRule(srcIP, network, tableNum); err != nil {
-			logger.Warning("Failed to add bypass rule for %s: %v", network, err)
-			failedNetworks = append(failedNetworks, network)
+			rep.markFailed(network, err.Error())
 		} else {
-			addedNetworks = append(addedNetworks, network)
+			rep.markApplied(network)
 		}
 	}
 
 	executionTime := time.Since(startTime).Milliseconds()
-	logger.Info("Updated overlay client bypass networks: client=%d, protocol=%s, client_ip=%s, networks=%d/%d in %dms",
-		clientIDInt, clientProtocol, clientIP, len(addedNetworks), len(networks), executionTime)
+	errMsg := bypassFailureError(len(networks), rep, staleErrs)
+	if errMsg != "" {
+		logger.Error("update_overlay_client_bypass_networks FAILED: client=%d protocol=%s client_ip=%s: %s",
+			clientIDInt, clientProtocol, clientIP, errMsg)
+	} else {
+		logger.Info("Updated overlay client bypass networks: client=%d, protocol=%s, client_ip=%s, networks=%d/%d in %dms",
+			clientIDInt, clientProtocol, clientIP, len(rep.applied), len(networks), executionTime)
+	}
 
 	return &CommandResult{
-		Success: len(failedNetworks) == 0,
+		Success: errMsg == "",
+		// Without this the gateway's SendCommandAndWait turns a failure into
+		// "agent command failed without error message" -- a failure nobody can
+		// act on is only marginally better than a fake success.
+		Error: errMsg,
 		Result: map[string]interface{}{
 			"client_id":         clientIDInt,
 			"client_protocol":   clientProtocol,
 			"client_ip":         clientIP,
-			"bypass_networks":   addedNetworks,
-			"failed_networks":   failedNetworks,
-			"network_count":     len(addedNetworks),
+			"bypass_networks":   rep.applied,
+			"failed_networks":   rep.failed,
+			"failure_reasons":   rep.reasons,
+			"stale_rule_errors": staleErrs,
+			"network_count":     len(rep.applied),
+			"requested_count":   len(networks),
 			"execution_time_ms": executionTime,
 		},
 	}
@@ -1847,7 +1980,15 @@ func extractClientIPv6(allowedIPs string) string {
 	return ""
 }
 
-// removeBypassRulesForClient removes all bypass rules for a client (both IPv4 and IPv6)
+// removeBypassRulesForClient removes all bypass rules for a client (both IPv4
+// and IPv6).
+//
+// It used to discard every failure -- the `ip rule list` error AND every
+// `ip rule del` error -- and unconditionally return nil, so a caller could not
+// distinguish "the client has no bypass rules left" from "we could not read the
+// kernel" or "the delete was rejected". A bypass rule that survives keeps
+// steering traffic around the VPN for a network the operator may have just
+// removed, so the failures are collected and returned.
 func (w *WebSocketAgent) removeBypassRulesForClient(clientIP string) error {
 	if clientIP == "" {
 		return nil
@@ -1859,10 +2000,12 @@ func (w *WebSocketAgent) removeBypassRulesForClient(clientIP string) error {
 	}
 
 	bypassPriority := strconv.Itoa(bypassNetworkRulePriority)
+	var problems []string
 
 	// Helper function to remove rules for a given IP version
 	removeRulesForVersion := func(useIPv6 bool) {
-		var listCmd, delCmd *exec.Cmd
+		family := "IPv" + familyDigit(useIPv6)
+		var listCmd *exec.Cmd
 		if useIPv6 {
 			listCmd = execCommand("ip", "-6", "rule", "list") // #nosec G204
 		} else {
@@ -1870,6 +2013,9 @@ func (w *WebSocketAgent) removeBypassRulesForClient(clientIP string) error {
 		}
 		output, err := listCmd.Output()
 		if err != nil {
+			// The kernel state could not be read, so whether stale bypass rules
+			// remain is UNKNOWN. Never report an unverified clean removal.
+			problems = append(problems, fmt.Sprintf("%s: ip rule list failed: %v", family, err))
 			return
 		}
 
@@ -1889,6 +2035,7 @@ func (w *WebSocketAgent) removeBypassRulesForClient(clientIP string) error {
 						}
 					}
 					if from != "" && to != "" {
+						var delCmd *exec.Cmd
 						if useIPv6 {
 							delCmd = execCommand("ip", "-6", "rule", "del", "from", from, "to", to,
 								"priority", bypassPriority) // #nosec G204
@@ -1896,17 +2043,41 @@ func (w *WebSocketAgent) removeBypassRulesForClient(clientIP string) error {
 							delCmd = execCommand("ip", "rule", "del", "from", from, "to", to,
 								"priority", bypassPriority) // #nosec G204
 						}
-						_ = delCmd.Run()
+						if out, delErr := delCmd.CombinedOutput(); delErr != nil {
+							problems = append(problems, fmt.Sprintf(
+								"%s: ip rule del from %s to %s priority %s failed: %v (%s)",
+								family, from, to, bypassPriority, delErr, strings.TrimSpace(string(out))))
+						}
 					}
 				}
 			}
 		}
 	}
 
-	// Remove both IPv4 and IPv6 rules
-	removeRulesForVersion(false) // IPv4
-	removeRulesForVersion(true)  // IPv6
+	// Probe ONLY the family clientIP belongs to.
+	//
+	// A bypass rule's source is always the client address of the SAME family as
+	// its destination (addBypassNetworkRule enforces that; the kernel silently
+	// drops a mismatched rule). So an IPv4 clientIP can never match a line in
+	// `ip -6 rule list`, and an IPv6 one can never match `ip rule list`: the
+	// cross-family probe could never remove anything.
+	//
+	// It could, however, FAIL: on a host booted with ipv6.disable=1 the IPv6
+	// module is absent and `ip -6 rule list` exits non-zero. The callers now
+	// turn any problem reported here into a HARD command failure (see
+	// bypassFailureError), so that useless probe would report "bypass networks
+	// not applied" -- and raise a critical operator alert -- for an IPv4-only
+	// client whose rules all went in cleanly. A false alarm is its own kind of
+	// lie, and it trains the operator to ignore the real ones.
+	//
+	// Callers that have both families call this once per address; see
+	// removeStaleBypassRules. So both families still get cleaned, and a genuine
+	// IPv6 failure for a client that HAS an IPv6 address is still reported.
+	removeRulesForVersion(strings.Contains(clientIP, ":"))
 
+	if len(problems) > 0 {
+		return fmt.Errorf("bypass rule removal for %s incomplete: %s", clientIP, strings.Join(problems, "; "))
+	}
 	return nil
 }
 
@@ -1993,9 +2164,11 @@ func (w *WebSocketAgent) pruneOrphanBypassRulesCommand(args map[string]interface
 
 	orphans := orphanBypassSources(allLines, valid)
 	removed := 0
+	failures := []string{}
 	for _, ip := range orphans {
 		if err := w.removeBypassRulesForClient(ip); err != nil {
-			logger.Warning("prune_orphan_bypass_rules: remove for %s failed: %v", ip, err)
+			logger.Error("prune_orphan_bypass_rules: remove for %s failed: %v", ip, err)
+			failures = append(failures, fmt.Sprintf("%s: %v", ip, err))
 			continue
 		}
 		removed++
@@ -2003,7 +2176,24 @@ func (w *WebSocketAgent) pruneOrphanBypassRulesCommand(args map[string]interface
 	if removed > 0 {
 		logger.Info("prune_orphan_bypass_rules: removed bypass rules for %d orphan source IP(s): %v", removed, orphans)
 	}
-	return &CommandResult{Success: true, Result: map[string]interface{}{"orphans": orphans, "removed": removed}}
+
+	// An orphan whose rules are still in the kernel is still bypassing the VPN
+	// for a client that no longer exists. Counting it as a clean prune would
+	// tell the cleanup worker the agent is tidy when it is not.
+	errMsg := ""
+	if len(failures) > 0 {
+		errMsg = fmt.Sprintf("%d of %d orphan bypass sources could not be removed: %s",
+			len(failures), len(orphans), strings.Join(failures, "; "))
+	}
+	return &CommandResult{
+		Success: len(failures) == 0,
+		Error:   errMsg,
+		Result: map[string]interface{}{
+			"orphans": orphans,
+			"removed": removed,
+			"failed":  failures,
+		},
+	}
 }
 
 // ensureBypassRoutingTable initializes the bypass routing table with local network routes
@@ -2017,7 +2207,10 @@ func (w *WebSocketAgent) ensureBypassRoutingTable() error {
 	if len(output) > 10 {
 		// Table already initialized - but still sync routing interface routes
 		// This ensures new wgRouter peer routes are added
-		w.syncRoutingInterfaceRoutesToBypassTable()
+		if _, failures := w.syncRoutingInterfaceRoutesToBypassTable(); len(failures) > 0 {
+			logger.Warning("Bypass table %s: %d route(s) could not be mirrored: %s",
+				bypassTable, len(failures), strings.Join(failures, "; "))
+		}
 		return nil
 	}
 
@@ -2078,7 +2271,12 @@ func (w *WebSocketAgent) ensureBypassRoutingTable() error {
 // Overlay clients with bypass rules use table 50, so they can't reach these networks.
 //
 // Solution: Periodically sync routes from routing interfaces to table 50.
-func (w *WebSocketAgent) syncRoutingInterfaceRoutesToBypassTable() {
+//
+// Returns the number of routes mirrored and the routes that could NOT be
+// mirrored (each with the reason). The failures used to be Debug-logged and
+// dropped; a bypass network whose route never made it into table 50 dead-ends,
+// so the caller has to be able to see which ones those are.
+func (w *WebSocketAgent) syncRoutingInterfaceRoutesToBypassTable() (int, []string) {
 	// Sync BOTH IPv4 and IPv6 main-table routes to the bypass table (no interface hardcoding).
 	// Without the IPv6 branch, traffic from a client (with a tunnel-IPv6
 	// source) destined to an IPv6 LAN prefix reachable via wgRouter1
@@ -2088,15 +2286,19 @@ func (w *WebSocketAgent) syncRoutingInterfaceRoutesToBypassTable() {
 	// eth0 -> internet -> Fritz!Box drops external. By pulling IPv6
 	// wgRouter* routes from the main table into table 50 we mirror the
 	// IPv4 pattern and the rule-based routing works the same way.
-	w.syncRoutingInterfaceRoutesFamily("4")
-	w.syncRoutingInterfaceRoutesFamily("6")
+	synced4, failed4 := w.syncRoutingInterfaceRoutesFamily("4")
+	synced6, failed6 := w.syncRoutingInterfaceRoutesFamily("6")
+	return synced4 + synced6, append(failed4, failed6...)
 }
 
 // syncRoutingInterfaceRoutesFamily copies every route that traverses a
 // wgRouter* interface from the main table into the bypass table for
 // the given family ("4" or "6"). Extracted from the old all-in-one
 // function so the IPv4/IPv6 paths don't duplicate logic.
-func (w *WebSocketAgent) syncRoutingInterfaceRoutesFamily(family string) {
+//
+// Returns the number of routes mirrored and a description of each route that
+// could not be mirrored.
+func (w *WebSocketAgent) syncRoutingInterfaceRoutesFamily(family string) (int, []string) {
 	bypassTable := strconv.Itoa(bypassRoutingTable)
 
 	// Get all routes from the main table (every non-default route is mirrored)
@@ -2109,7 +2311,7 @@ func (w *WebSocketAgent) syncRoutingInterfaceRoutesFamily(family string) {
 	mainOutput, err := mainRoutesCmd.Output()
 	if err != nil {
 		logger.Warning("Failed to get main routing table (v%s) for sync: %v", family, err)
-		return
+		return 0, []string{fmt.Sprintf("IPv%s: ip route show table main failed: %v", family, err)}
 	}
 
 	// Get existing routes in bypass table to avoid duplicates
@@ -2134,6 +2336,7 @@ func (w *WebSocketAgent) syncRoutingInterfaceRoutesFamily(family string) {
 
 	// Parse main table and mirror every (non-default, non-link-local) route into table 50
 	syncedCount := 0
+	failures := []string{}
 	for _, line := range strings.Split(string(mainOutput), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
@@ -2180,9 +2383,12 @@ func (w *WebSocketAgent) syncRoutingInterfaceRoutesFamily(family string) {
 		}
 		addRouteCmd.Args = append(addRouteCmd.Args, parts...)
 		if output, err := addRouteCmd.CombinedOutput(); err != nil {
-			// Ignore "File exists" errors
+			// "File exists" means the route is already there -- that is the
+			// desired end state, not a failure. Anything else is a route the
+			// bypass table does NOT have, and the caller gets to hear about it.
 			if !strings.Contains(string(output), "File exists") {
-				logger.Debug("Failed to sync route '%s' to bypass table: %v", line, err)
+				failures = append(failures, fmt.Sprintf("IPv%s %s: %v (%s)",
+					family, destNetwork, err, strings.TrimSpace(string(output))))
 			}
 		} else {
 			syncedCount++
@@ -2193,6 +2399,7 @@ func (w *WebSocketAgent) syncRoutingInterfaceRoutesFamily(family string) {
 	if syncedCount > 0 {
 		logger.Info("Synced %d routing interface routes to bypass table %s", syncedCount, bypassTable)
 	}
+	return syncedCount, failures
 }
 
 // syncBypassRoutingTableCommand handles the sync_bypass_routing_table command from Gateway
@@ -2203,19 +2410,37 @@ func (w *WebSocketAgent) syncBypassRoutingTableCommand(args map[string]interface
 
 	logger.Info("Syncing bypass routing table on Gateway request")
 
-	// First ensure table is initialized
+	// First ensure table is initialized. Without the bypass table there is no
+	// table for the priority-500 rules to look up, so every bypass network on
+	// this agent is dead -- that is a failed sync, not a warning to log and
+	// then report as success.
 	if err := w.ensureBypassRoutingTable(); err != nil {
-		logger.Warning("Failed to ensure bypass routing table: %v", err)
+		logger.Error("sync_bypass_routing_table: bypass table %d could not be ensured: %v",
+			bypassRoutingTable, err)
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("bypass routing table %d not ensured: %v", bypassRoutingTable, err),
+		}
 	}
 
-	// Then sync routing interface routes
-	w.syncRoutingInterfaceRoutesToBypassTable()
+	// Then sync routing interface routes. This mirrors the main table into the
+	// bypass table; individual routes can legitimately be unmirrorable (e.g.
+	// multi-path or blackhole entries), so a rejected route does not fail the
+	// command -- but every one of them is NAMED in the result instead of
+	// vanishing into a Debug line.
+	synced, failures := w.syncRoutingInterfaceRoutesToBypassTable()
+	if len(failures) > 0 {
+		logger.Warning("sync_bypass_routing_table: %d route(s) could not be mirrored into table %d: %s",
+			len(failures), bypassRoutingTable, strings.Join(failures, "; "))
+	}
 
 	executionTime := time.Since(startTime).Milliseconds()
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
 			"message":           "Bypass routing table synced",
+			"synced_routes":     synced,
+			"route_failures":    failures,
 			"execution_time_ms": executionTime,
 		},
 	}
@@ -2258,11 +2483,15 @@ func (w *WebSocketAgent) addBypassNetworkRule(clientIP, network string, clientTa
 	isClientIPv6 := strings.Contains(clientIP, ":")
 
 	// CRITICAL: Cannot mix IPv4 and IPv6 in the same ip rule!
-	// If network is IPv6 but client IP is IPv4 (or vice versa), skip this rule
+	//
+	// This used to `return nil` -- i.e. tell the caller "rule installed" for a
+	// rule that the kernel cannot even express, so the caller counted the
+	// network among the applied ones and reported success. The mismatch is a
+	// caller-side defect (it must pick the source address in the destination's
+	// family); it is reported so it cannot hide.
 	if isNetworkIPv6 != isClientIPv6 {
-		logger.Debug("Skipping bypass rule: IP version mismatch - client=%s (ipv6=%v), network=%s (ipv6=%v)",
-			clientIP, isClientIPv6, network, isNetworkIPv6)
-		return nil // Silently skip, not an error
+		return fmt.Errorf("address family mismatch: client %s is IPv%s but network %s is IPv%s - no ip rule installed",
+			clientIP, familyDigit(isClientIPv6), network, familyDigit(isNetworkIPv6))
 	}
 
 	// Add rule to use bypass table (not main!) for traffic to bypass network
@@ -2533,34 +2762,123 @@ func (w *WebSocketAgent) removeOverlayClientRoutingCommand(args map[string]inter
 
 	logger.Info("Removing overlay client routing for peer %d", clientPeerIDInt)
 
+	// Every step below used to discard its error ("Ignore errors") and the
+	// command reported Success unconditionally: a client whose rules could not
+	// be deleted stayed routed through the exit while the gateway recorded the
+	// routing as removed. Removal is idempotent, so a delete that fails because
+	// the rule is already gone must not be called a failure either -- hence the
+	// verdict is the VERIFIED END STATE, not the exit code of each command.
+	problems := []string{}
+
 	// Step 1: Remove bypass rules
 	if clientIP != "" {
-		_ = w.removeBypassRulesForClient(clientIP)
+		if err := w.removeBypassRulesForClient(clientIP); err != nil {
+			problems = append(problems, err.Error())
+		}
 	}
 
-	// Step 2: Remove main routing rule
+	// Step 2: Remove main routing rule (delete-and-verify; duplicates possible)
 	if clientIP != "" {
-		priority := strconv.Itoa(overlayClientRulePriority)
-		delCmd := execCommand("ip", "rule", "del", "from", clientIP+"/32",
-			"priority", priority) // #nosec G204
-		_ = delCmd.Run() // Ignore errors
+		problems = append(problems, w.removeClientRoutingRule(clientIP)...)
 	}
 
-	// Step 3: Flush routing table
+	// Step 3: Flush routing table. An empty or never-materialised table makes
+	// `flush` exit non-zero on some kernels, so the flush's own exit code is
+	// not the verdict -- the leftover-routes check is.
 	flushCmd := execCommand("ip", "route", "flush", "table", strconv.Itoa(tableNum)) // #nosec G204
-	_ = flushCmd.Run()                                                               // Ignore errors
+	if out, err := flushCmd.CombinedOutput(); err != nil {
+		logger.Debug("route flush table %d: %v (%s)", tableNum, err, strings.TrimSpace(string(out)))
+	}
+	left, err := routesInTable(tableNum)
+	switch {
+	case err != nil:
+		problems = append(problems, fmt.Sprintf("cannot verify routing table %d is empty: %v", tableNum, err))
+	case left != "":
+		problems = append(problems, fmt.Sprintf("routing table %d still holds routes after flush: %s",
+			tableNum, strings.Join(strings.Fields(left), " ")))
+	}
 
 	executionTime := time.Since(startTime).Milliseconds()
-	logger.Info("Removed overlay client routing for peer %d in %dms", clientPeerIDInt, executionTime)
+	errMsg := ""
+	if len(problems) > 0 {
+		errMsg = fmt.Sprintf("overlay client routing for peer %d NOT fully removed: %s",
+			clientPeerIDInt, strings.Join(problems, "; "))
+		logger.Error("remove_overlay_client_routing FAILED: %s", errMsg)
+	} else {
+		logger.Info("Removed overlay client routing for peer %d in %dms", clientPeerIDInt, executionTime)
+	}
 
 	return &CommandResult{
-		Success: true,
+		Success: errMsg == "",
+		Error:   errMsg,
 		Result: map[string]interface{}{
 			"client_peer_id":    clientPeerIDInt,
 			"routing_table":     tableNum,
+			"problems":          problems,
 			"execution_time_ms": executionTime,
 		},
 	}
+}
+
+// removeClientRoutingRule deletes the client's priority-1000 routing rules and
+// VERIFIES they are gone. `ip rule add` does not deduplicate, so the same rule
+// can exist several times over and a single `ip rule del` removes only one of
+// them -- leaving the client routed through the exit. Returns the problems that
+// must be reported; an empty slice means the kernel holds no such rule any more.
+func (w *WebSocketAgent) removeClientRoutingRule(clientIP string) []string {
+	priority := strconv.Itoa(overlayClientRulePriority)
+
+	for attempt := 0; attempt <= maxRuleDeleteAttempts; attempt++ {
+		residue, err := clientRuleResidue(clientIP, priority)
+		if err != nil {
+			return []string{fmt.Sprintf("cannot verify removal of routing rules for %s: %v", clientIP, err)}
+		}
+		if len(residue) == 0 {
+			return nil
+		}
+		if attempt == maxRuleDeleteAttempts {
+			return []string{fmt.Sprintf("routing rule(s) for %s still present after %d delete attempts: %s",
+				clientIP, maxRuleDeleteAttempts, strings.Join(residue, " | "))}
+		}
+		delCmd := execCommand("ip", "rule", "del", "from", clientIP+"/32",
+			"priority", priority) // #nosec G204
+		if out, err := delCmd.CombinedOutput(); err != nil {
+			return []string{fmt.Sprintf("ip rule del from %s priority %s failed: %v (%s)",
+				clientIP, priority, err, strings.TrimSpace(string(out)))}
+		}
+	}
+	return nil
+}
+
+// clientRuleResidue returns the ip-rule lines that still reference clientIP at
+// the given priority. A non-nil error means the kernel state could not be read
+// at all -- which must be reported, never assumed clean.
+func clientRuleResidue(clientIP, priority string) ([]string, error) {
+	out, err := execCommand("ip", "rule", "list").Output() // #nosec G204
+	if err != nil {
+		return nil, fmt.Errorf("ip rule list failed: %w", err)
+	}
+	var lines []string
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		if strings.HasPrefix(line, priority+":") && strings.Contains(line, clientIP) {
+			lines = append(lines, line)
+		}
+	}
+	return lines, nil
+}
+
+// routesInTable returns the (trimmed) contents of a routing table, or an error
+// when the table cannot be read.
+func routesInTable(tableNum int) (string, error) {
+	out, err := execCommand("ip", "route", "show", "table", strconv.Itoa(tableNum)).Output() // #nosec G204
+	if err != nil {
+		return "", fmt.Errorf("ip route show table %d failed: %w", tableNum, err)
+	}
+	return strings.TrimSpace(string(out)), nil
 }
 
 // ============================================================================
@@ -3388,6 +3706,19 @@ func (w *WebSocketAgent) removeOrphanRoutingArtefactsCommand(args map[string]int
 	report["execution_time_ms"] = time.Since(startTime).Milliseconds()
 	logger.Info("Orphan routing cleanup: table=%s source_ip=%s protocol=%s done in %dms",
 		tableName, sourceIP, protocol, time.Since(startTime).Milliseconds())
+
+	// rule_del_err is set ONLY for a genuine delete failure -- the expected
+	// "rule is already gone" case is filtered out above. A rule that is still
+	// in the kernel is still routing an orphaned client through the exit, so
+	// this cannot be reported as a completed cleanup.
+	if delErr, failed := report["rule_del_err"].(string); failed {
+		return &CommandResult{
+			Success: false,
+			Error: fmt.Sprintf("orphan rule for %s -> %s could not be removed: %s",
+				sourceIP, tableName, delErr),
+			Result: report,
+		}
+	}
 
 	return &CommandResult{
 		Success: true,

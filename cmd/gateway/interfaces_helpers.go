@@ -138,12 +138,28 @@ func (g *Gateway) sendCommandWithTimeout(agent *AgentConnection, msg GatewayMess
 	g.pendingCommandsMutex.Unlock()
 	logger.Debug("sendCommandWithTimeout: Registered response channel for requestID=%s", msg.RequestID)
 
-	// Cleanup on exit
+	// Cleanup on exit.
+	//
+	// Deregistering from pendingCommands is the ONLY cleanup that may happen here.
+	// The channel must NOT be closed: handleCommandResponse
+	// (websocket_special_handlers.go) reads the channel out of the map under
+	// RLock, releases the lock, and only then performs its send. If this function
+	// times out inside that window -- the agent replying a hair after the deadline,
+	// which is the normal case for a loaded or wedged agent -- the send lands on a
+	// closed channel and PANICS. The `default:` arm of a select does not guard
+	// that: a send to a closed channel panics even when a default case exists.
+	// The panic would surface on a processMessageQueue worker, which has no
+	// recover(), taking the whole gateway process down with it.
+	//
+	// Closing buys nothing: responseChan is buffered(1), nobody ranges over it,
+	// and it is garbage-collected once this frame and the map entry are gone. A
+	// late reply then either fills the buffer (and is collected with the channel)
+	// or hits the default arm. Delete-only is the pattern the other registrants
+	// already use (killswitch_api.go, agent_backup_api.go, backup_mount_api.go).
 	defer func() {
 		g.pendingCommandsMutex.Lock()
 		delete(g.pendingCommands, msg.RequestID)
 		g.pendingCommandsMutex.Unlock()
-		close(responseChan)
 		logger.Debug("sendCommandWithTimeout: Cleaned up response channel for requestID=%s", msg.RequestID)
 	}()
 

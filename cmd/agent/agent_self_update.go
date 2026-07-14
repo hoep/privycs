@@ -52,11 +52,7 @@ const healthCheckConfirmDelay = 30 * time.Second
 //
 // Returns true if a rollback was performed and the process should exit.
 func checkAndRollbackAfterCrash() bool {
-	currentBinary, err := os.Executable()
-	if err != nil {
-		return false
-	}
-	currentBinary, err = filepath.EvalSymlinks(currentBinary)
+	currentBinary, err := canonicalBinaryPath()
 	if err != nil {
 		return false
 	}
@@ -126,13 +122,9 @@ func checkAndRollbackAfterCrash() bool {
 // This is called just before os.Exit(0) in the update flow, so that on the next
 // startup the agent knows it was just updated.
 func createUpdateMarker() error {
-	currentBinary, err := os.Executable()
+	currentBinary, err := canonicalBinaryPath()
 	if err != nil {
-		return fmt.Errorf("failed to determine executable path: %w", err)
-	}
-	currentBinary, err = filepath.EvalSymlinks(currentBinary)
-	if err != nil {
-		return fmt.Errorf("failed to resolve symlinks: %w", err)
+		return err
 	}
 
 	markerPath := currentBinary + updateMarkerSuffix
@@ -148,11 +140,7 @@ func createUpdateMarker() error {
 // hasUpdateMarker checks if the update marker file exists and is recent,
 // indicating the agent was just updated and needs health verification.
 func hasUpdateMarker() bool {
-	currentBinary, err := os.Executable()
-	if err != nil {
-		return false
-	}
-	currentBinary, err = filepath.EvalSymlinks(currentBinary)
+	currentBinary, err := canonicalBinaryPath()
 	if err != nil {
 		return false
 	}
@@ -165,11 +153,7 @@ func hasUpdateMarker() bool {
 // hasRollbackIndicator checks if a rollback happened on the previous startup
 // and returns true if we need to report rollback to the gateway.
 func hasRollbackIndicator() bool {
-	currentBinary, err := os.Executable()
-	if err != nil {
-		return false
-	}
-	currentBinary, err = filepath.EvalSymlinks(currentBinary)
+	currentBinary, err := canonicalBinaryPath()
 	if err != nil {
 		return false
 	}
@@ -181,21 +165,19 @@ func hasRollbackIndicator() bool {
 
 // removeRollbackIndicator removes the rollback indicator file after reporting.
 func removeRollbackIndicator() {
-	currentBinary, err := os.Executable()
+	currentBinary, err := canonicalBinaryPath()
 	if err != nil {
 		return
 	}
-	currentBinary, _ = filepath.EvalSymlinks(currentBinary)
 	_ = os.Remove(currentBinary + ".rollback-pending")
 }
 
 // removeUpdateMarker removes the update marker, confirming the update is healthy.
 func removeUpdateMarker() {
-	currentBinary, err := os.Executable()
+	currentBinary, err := canonicalBinaryPath()
 	if err != nil {
 		return
 	}
-	currentBinary, _ = filepath.EvalSymlinks(currentBinary)
 	markerPath := currentBinary + updateMarkerSuffix
 	if err := os.Remove(markerPath); err != nil && !os.IsNotExist(err) {
 		logger.Warning("Failed to remove update marker: %v", err)
@@ -425,13 +407,9 @@ func (w *WebSocketAgent) buildDownloadURL(relativePath string) (string, error) {
 // atomically replaces the current binary.
 func (w *WebSocketAgent) downloadAndApplyUpdate(downloadURL, expectedChecksum string, expectedSize int64, signature string) error {
 	// Step 1: Determine current binary path
-	currentBinary, err := os.Executable()
+	currentBinary, err := canonicalBinaryPath()
 	if err != nil {
-		return fmt.Errorf("failed to determine executable path: %w", err)
-	}
-	currentBinary, err = filepath.EvalSymlinks(currentBinary)
-	if err != nil {
-		return fmt.Errorf("failed to resolve symlinks: %w", err)
+		return err
 	}
 
 	binaryDir := filepath.Dir(currentBinary)
@@ -538,7 +516,7 @@ func (w *WebSocketAgent) downloadAndApplyUpdate(downloadURL, expectedChecksum st
 	}
 
 	// Step 5: Backup current binary
-	backupPath := currentBinary + ".previous"
+	backupPath := currentBinary + updatePreviousSuffix
 	if err := os.Rename(currentBinary, backupPath); err != nil {
 		return fmt.Errorf("failed to backup current binary: %w", err)
 	}
@@ -563,6 +541,47 @@ func (w *WebSocketAgent) downloadAndApplyUpdate(downloadURL, expectedChecksum st
 // returns. It is a variable so tests can substitute it.
 var execSelf = func(binary string, args, env []string) error {
 	return syscall.Exec(binary, args, env)
+}
+
+// canonicalBinaryPath returns the INSTALL path of the agent -- the path systemd and
+// every future update use -- rather than wherever this particular process happens to
+// be running from.
+//
+// The two differ, and the difference is not academic. The update renames the running
+// binary to <path>.previous BEFORE moving the new one into <path>. On Linux
+// /proc/self/exe follows the INODE, so from that moment on os.Executable() returns
+// ".../privycs-agent.previous" -- the old file, at its backup name.
+//
+// That cost us both halves of the update on 2026-07-14:
+//   - restartSelf re-executed os.Executable(), i.e. the OLD binary at the .previous
+//     path. The agent never actually ran the update it had just installed.
+//   - the next update then renamed THAT path, producing .previous.previous, and the
+//     one after that .previous.previous.previous. After 27 rounds the rename failed
+//     with "file name too long" and auto-update was dead fleet-wide.
+//
+// Stripping the suffixes is therefore not cosmetic: it is what lets an agent that is
+// already running from a poisoned path repair itself on the next update instead of
+// digging deeper. os.Executable() is still the starting point -- we only refuse to
+// treat a backup name as the install location.
+func canonicalBinaryPath() (string, error) {
+	path, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("failed to determine executable path: %w", err)
+	}
+	if resolved, resolveErr := filepath.EvalSymlinks(path); resolveErr == nil {
+		path = resolved
+	}
+
+	stripped := path
+	for strings.HasSuffix(stripped, updatePreviousSuffix) {
+		stripped = strings.TrimSuffix(stripped, updatePreviousSuffix)
+	}
+	if stripped != path {
+		logger.Warning("Running from a backup path (%s); the install path is %s. "+
+			"A previous update re-executed the backup instead of the new binary -- repairing on this update.",
+			path, stripped)
+	}
+	return stripped, nil
 }
 
 // restartSelf relaunches the agent into the freshly installed binary.
@@ -593,12 +612,15 @@ func (w *WebSocketAgent) restartSelf() {
 	// Give the WebSocket message time to flush
 	time.Sleep(500 * time.Millisecond)
 
-	binary, err := os.Executable()
+	// The INSTALL path -- NOT os.Executable(). By the time we get here the update has
+	// already renamed the running binary to <path>.previous and moved the new one into
+	// <path>, so /proc/self/exe (and therefore os.Executable()) points at the OLD file
+	// under its backup name. Re-executing that would relaunch the binary we just
+	// replaced -- which is exactly what happened on 2026-07-14, silently, for every
+	// self-update on the fleet. See canonicalBinaryPath.
+	binary, err := canonicalBinaryPath()
 	if err == nil {
-		if resolved, resolveErr := filepath.EvalSymlinks(binary); resolveErr == nil {
-			binary = resolved
-		}
-		logger.Info("Re-executing %s", binary)
+		logger.Info("Re-executing the newly installed binary at %s", binary)
 		err = execSelf(binary, os.Args, os.Environ())
 	}
 

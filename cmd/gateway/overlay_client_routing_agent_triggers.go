@@ -5,11 +5,18 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/hoep/privycs/internal/gateway/netutil"
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
+
+// overlayRoutingCommandTimeout bounds how long we wait for an agent to answer a
+// routing command. The agent applies ip rules / iptables marks synchronously,
+// so a healthy answer arrives in well under a second; this ceiling only exists
+// so a wedged agent cannot pin a goroutine forever.
+const overlayRoutingCommandTimeout = 30 * time.Second
 
 // triggerRoutingUpdate sends a WebSocket command to the agent to update routing
 func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPeerID, serverInterfaceID int) {
@@ -99,13 +106,22 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 		},
 	}
 
-	g.sendOverlayRoutingCommand(agentID, cmd)
+	// The routing setup and the bypass rules are ORDER-DEPENDENT: the bypass ip
+	// rules point at the routing table the setup command creates. They are
+	// therefore dispatched as a single ordered chain on one goroutine, not as
+	// two independent sends that could race and land out of order.
+	cmds := []map[string]interface{}{cmd}
 
 	// Get all bypass networks for this peer (from peer_bypass_networks table + interface level)
 	routingManager := NewOverlayClientRoutingManager(g)
 	cleanNetworks, err := routingManager.GetAllBypassNetworksForPeer(ctx, clientPeerID)
-	if err == nil && len(cleanNetworks) > 0 {
-		bypassCmd := map[string]interface{}{
+	if err != nil {
+		// Not fatal for the routing setup itself, but it must not pass as "no
+		// bypass networks configured": that is the difference between a client
+		// with no exceptions and a client whose exceptions we failed to read.
+		logger.Error("[triggerRoutingUpdate] Failed to load bypass networks for peer %d: %v. Routing setup is still sent; bypass networks are NOT applied.", clientPeerID, err)
+	} else if len(cleanNetworks) > 0 {
+		cmds = append(cmds, map[string]interface{}{
 			"command": "update_peer_bypass_networks",
 			"args": map[string]interface{}{
 				"peer_id":         clientPeerID,
@@ -113,27 +129,40 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 				"peer_allowed_ip": bypassPeerAllowedIP,
 				"networks":        cleanNetworks,
 			},
-		}
-
-		g.sendOverlayRoutingCommand(agentID, bypassCmd)
-		logger.Info("Sent bypass networks for peer %d: %d networks", clientPeerID, len(cleanNetworks))
+		})
+		logger.Info("Sending bypass networks for peer %d: %d networks", clientPeerID, len(cleanNetworks))
 	}
+
+	// Async by necessity: this function is reachable from the agent's WebSocket
+	// message-queue workers (handlePeerConnected, handleSyncOverlayClientRouting),
+	// where a blocking wait would deadlock the pipeline. The answers are read and
+	// escalated inside the chain, so a failure is no longer lost -- but it cannot
+	// be returned to this caller, which is why the signature stays void.
+	g.dispatchOverlayRoutingCommandsAsync(agentID, cmds...)
 }
 
 // triggerBypassNetworkUpdate sends a WebSocket command to update bypass networks
-func (g *Gateway) triggerBypassNetworkUpdate(ctx context.Context, interfaceID int) {
+// and WAITS for the agent's answer.
+//
+// Returns the agent's own error when the bypass networks were not applied, so
+// the caller can surface it (API response / sync status) instead of reporting a
+// success it did not achieve. Every caller runs on an HTTP or background
+// goroutine, never on the agent's message-queue workers, so blocking here is
+// safe. The failure is additionally escalated to an operator notification, so it
+// is heard even where a caller still discards the return value.
+func (g *Gateway) triggerBypassNetworkUpdate(ctx context.Context, interfaceID int) error {
 	// Get agent ID and bypass networks
 	agentID, interfaceName, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceAgentAndName(ctx, interfaceID)
 	if err != nil {
 		logger.Error("Failed to get agent ID for bypass update: %v", err)
-		return
+		return fmt.Errorf("interface %d agent lookup: %w", interfaceID, err)
 	}
 
 	routingManager := NewOverlayClientRoutingManager(g)
 	networks, err := routingManager.GetBypassNetworks(ctx, interfaceID)
 	if err != nil {
 		logger.Error("Failed to get bypass networks: %v", err)
-		return
+		return fmt.Errorf("interface %d bypass networks: %w", interfaceID, err)
 	}
 
 	// Convert to simple string list
@@ -154,24 +183,165 @@ func (g *Gateway) triggerBypassNetworkUpdate(ctx context.Context, interfaceID in
 		},
 	}
 
-	g.sendOverlayRoutingCommand(agentID, cmd)
+	if err := g.sendOverlayRoutingCommandSync(agentID, cmd); err != nil {
+		g.reportOverlayRoutingFailure(agentID, cmd, err)
+		return err
+	}
+	return nil
 }
 
-// sendOverlayRoutingCommand sends a routing command to an agent via WebSocket
-func (g *Gateway) sendOverlayRoutingCommand(agentID string, cmd map[string]interface{}) {
+// overlayRoutingCommandArgs splits a routing command map into the command name
+// and the argument map that SendCommandAndWait expects.
+//
+// Most routing commands nest their payload under "args". The CCD command is
+// flat (its fields sit at the top level); the agent's handleCommand falls back
+// to using the whole Data map as args in that case, so passing the flat map
+// through as args reproduces exactly what the agent already receives.
+func overlayRoutingCommandArgs(cmd map[string]interface{}) (string, map[string]interface{}) {
 	cmdName, _ := cmd["command"].(string)
+	if args, ok := cmd["args"].(map[string]interface{}); ok {
+		return cmdName, args
+	}
+	return cmdName, cmd
+}
+
+// overlayRoutingCommandSource builds a per-target identifier for the failure
+// notification. It is used as the notification cooldown key, so it must
+// distinguish one client from another: keying only on the agent would let a
+// single failing peer's cooldown suppress the alerts for every other peer on
+// the same agent.
+func overlayRoutingCommandSource(agentID string, args map[string]interface{}) string {
+	for _, key := range []string{"peer_id", "link_id", "interface_id", "client_name", "interface_name"} {
+		if v, ok := args[key]; ok {
+			return fmt.Sprintf("%s/%v", agentID, v)
+		}
+	}
+	return agentID
+}
+
+// sendOverlayRoutingCommandSync sends a routing command and WAITS for the
+// agent's answer, returning the agent's own error verbatim.
+//
+// This is the whole point of the function. The agent reports precisely which
+// bypass networks it could not install; SendCommandAndWait turns a
+// success:false reply into a Go error carrying that text. Dispatching
+// fire-and-forget (the previous behaviour) threw that answer away, which made
+// every agent-side honesty fix cosmetic: the agent told the truth into a socket
+// nobody was reading.
+//
+// Callers must not run this on an agent's WebSocket message-queue worker. See
+// dispatchOverlayRoutingCommandsAsync.
+func (g *Gateway) sendOverlayRoutingCommandSync(agentID string, cmd map[string]interface{}) error {
+	cmdName, args := overlayRoutingCommandArgs(cmd)
 	logger.Info("Sending overlay routing command to agent %s: %s", agentID, cmdName)
 
-	if err := g.SendCommandToAgent(agentID, cmd); err != nil {
-		logger.Error("Failed to send overlay routing command to agent %s: %v", agentID, err)
-	} else {
-		logger.Debug("Overlay routing command sent successfully: %s", cmdName)
+	if _, err := g.SendCommandAndWait(agentID, cmdName, args, overlayRoutingCommandTimeout); err != nil {
+		return fmt.Errorf("agent %s did not apply %s: %w", agentID, cmdName, err)
 	}
+
+	logger.Debug("Overlay routing command applied by agent %s: %s", agentID, cmdName)
+	return nil
 }
 
-// triggerPeerBypassNetworkUpdate sends a WebSocket command to update peer bypass networks
-// Supports both WireGuard peers and OpenVPN clients
-func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID int) {
+// reportOverlayRoutingFailure makes an unapplied routing command impossible to
+// miss.
+//
+// An honest error that nobody reads is still a silent failure. A log line is
+// one grep away from invisible, and that is exactly where this class of bug
+// lived for months. So the failure is ALSO dispatched as an operator-visible
+// notification, which the dispatcher persists to system_alert_history and fans
+// out to the admins. The message names the command and repeats the agent's own
+// error, which lists the networks that were not applied.
+func (g *Gateway) reportOverlayRoutingFailure(agentID string, cmd map[string]interface{}, err error) {
+	cmdName, args := overlayRoutingCommandArgs(cmd)
+
+	logger.Error("[OverlayRouting] NOT APPLIED: command=%s agent=%s target=%s: %v",
+		cmdName, agentID, overlayRoutingCommandSource(agentID, args), err)
+
+	if g.notificationDispatcher == nil {
+		return
+	}
+
+	g.notificationDispatcher.Dispatch(NotificationEvent{
+		Type:     "overlay_routing_not_applied",
+		Severity: SeverityCritical,
+		Category: CategoryVPNChanges,
+		Title:    "VPN routing command not applied",
+		Message: fmt.Sprintf("Agent %s did not apply %s. The database and the live interface have diverged - the client is not routed as configured. Agent reported: %v",
+			agentID, cmdName, err),
+		Source:   cmdName,
+		SourceID: overlayRoutingCommandSource(agentID, args),
+		Metadata: map[string]interface{}{
+			"agent_id": agentID,
+			"command":  cmdName,
+			"args":     args,
+			"error":    err.Error(),
+		},
+		NotifyAll: true,
+	})
+}
+
+// dispatchOverlayRoutingCommandsAsync applies an ORDERED chain of routing
+// commands off the caller's goroutine, reading every answer and escalating the
+// first failure.
+//
+// Why not simply block in the caller: an agent's inbound messages -- INCLUDING
+// the command responses this code waits for -- are processed by a pool of only
+// 4 worker goroutines per agent (processMessageQueue). Several callers of these
+// triggers (handlePeerConnected, handleSyncOverlayClientRouting, the OpenVPN
+// and IPSec client-connected handlers) run ON that pool. Blocking such a worker
+// on SendCommandAndWait means waiting for a reply that only a worker can
+// deliver; four concurrent peer-connect events would occupy all four workers and
+// deadlock the agent's entire message pipeline until every command timed out.
+// Doing the wait on a fresh goroutine keeps the workers free while still reading
+// the answer.
+//
+// The chain is sequential and stops at the first failure: the commands are
+// order-dependent (bypass rules are installed into the routing table that the
+// preceding setup command creates), so continuing after a failed step would
+// install rules against a table that does not exist.
+func (g *Gateway) dispatchOverlayRoutingCommandsAsync(agentID string, cmds ...map[string]interface{}) {
+	go func() {
+		for i, cmd := range cmds {
+			if err := g.sendOverlayRoutingCommandSync(agentID, cmd); err != nil {
+				g.reportOverlayRoutingFailure(agentID, cmd, err)
+				if remaining := len(cmds) - i - 1; remaining > 0 {
+					logger.Error("[OverlayRouting] Skipping %d dependent command(s) for agent %s: the preceding command failed",
+						remaining, agentID)
+				}
+				return
+			}
+		}
+	}()
+}
+
+// sendOverlayRoutingCommand dispatches a single routing command without blocking
+// the caller, reads the agent's answer, and escalates a failure.
+//
+// The non-blocking contract is deliberate and load-bearing: callers outside this
+// file invoke it from the agent's WebSocket message-queue workers, where
+// blocking would deadlock the pipeline (see dispatchOverlayRoutingCommandsAsync).
+// Unlike the previous implementation, the agent's reply is no longer discarded.
+func (g *Gateway) sendOverlayRoutingCommand(agentID string, cmd map[string]interface{}) {
+	g.dispatchOverlayRoutingCommandsAsync(agentID, cmd)
+}
+
+// triggerPeerBypassNetworkUpdate sends a WebSocket command to update peer bypass
+// networks and WAITS for the agent's answer.
+// Supports both WireGuard peers and OpenVPN clients.
+//
+// Returns the agent's own error (which names the individual networks it could
+// not install) when the bypass networks were not applied. Both callers are HTTP
+// handlers, so blocking is safe.
+//
+// IPSec caveat, stated plainly rather than papered over: the IPSec branch hands
+// off to sendIPSecBypassNetworksToAgent, which lives in another file and
+// dispatches asynchronously. Its failure IS escalated -- it routes through
+// sendOverlayRoutingCommand, which now reads the reply and raises the operator
+// notification -- but it cannot be returned from here without changing that
+// file. So this function returns nil for IPSec on successful dispatch; it does
+// not claim the rules were applied.
+func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID int) error {
 	db := g.dbManager.GetDB()
 	routingManager := NewOverlayClientRoutingManager(g)
 
@@ -179,7 +349,7 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 	clientType, exists := routingManager.DetectClientType(ctx, clientID)
 	if !exists {
 		logger.Error("Failed to detect client type for bypass update: client %d not found", clientID)
-		return
+		return fmt.Errorf("client %d not found", clientID)
 	}
 
 	var agentID, interfaceName, clientAllowedIPs string
@@ -194,7 +364,7 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 		)
 		if err != nil {
 			logger.Error("Failed to get IPSec connection details for bypass update: %v", err)
-			return
+			return fmt.Errorf("IPSec connection %d details: %w", clientID, err)
 		}
 
 		// For IPSec, use the dedicated IPSec bypass sync instead
@@ -208,7 +378,7 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 			}
 			g.sendIPSecBypassNetworksToAgent(ctx, clientID, clientAllowedIPs, clientV6, agentID)
 		}
-		return
+		return nil
 	case ClientTypeOpenVPN:
 		// Get OpenVPN client details
 		err := repository.NewOpenVPNSQL(db).GetClientBypassUpdateDetailsRow(ctx, clientID).Scan(
@@ -216,7 +386,7 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 		)
 		if err != nil {
 			logger.Error("Failed to get OpenVPN client details for bypass update: %v", err)
-			return
+			return fmt.Errorf("OpenVPN client %d details: %w", clientID, err)
 		}
 	default:
 		// Get WireGuard peer details
@@ -225,14 +395,14 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 		)
 		if err != nil {
 			logger.Error("Failed to get WireGuard peer details for bypass update: %v", err)
-			return
+			return fmt.Errorf("WireGuard peer %d details: %w", clientID, err)
 		}
 	}
 
 	networks, err := routingManager.GetPeerBypassNetworks(ctx, clientID)
 	if err != nil {
 		logger.Error("Failed to get peer bypass networks: %v", err)
-		return
+		return fmt.Errorf("peer %d bypass networks: %w", clientID, err)
 	}
 
 	// Convert to simple string list
@@ -255,7 +425,11 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 		},
 	}
 
-	g.sendOverlayRoutingCommand(agentID, cmd)
+	if err := g.sendOverlayRoutingCommandSync(agentID, cmd); err != nil {
+		g.reportOverlayRoutingFailure(agentID, cmd, err)
+		return err
+	}
+	return nil
 }
 
 // buildOpenVPNClientCCDArgs assembles the COMPLETE openvpn_update_client_ccd
@@ -363,18 +537,27 @@ func (g *Gateway) buildOpenVPNClientCCDArgs(ctx context.Context, clientID int) (
 
 // triggerExcludedNetworkCCDUpdate fetches excluded networks for an OpenVPN client
 // and sends a full CCD update command to the agent so the CCD file includes
-// push "route X.X.X.X MASK net_gateway" directives
-func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID int) {
+// push "route X.X.X.X MASK net_gateway" directives.
+//
+// It WAITS for the agent's answer and returns its error. Previously the send was
+// fire-and-forget and only the transport error was logged, so a CCD the agent
+// failed to write left the client on a full tunnel without its net_gateway
+// exceptions while the Gateway logged "CCD update sent". Callers are HTTP
+// handlers, the twin autosync worker and the migration service -- none of them
+// run on the agent's message-queue workers, so blocking is safe.
+func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID int) error {
 	ccdData, agentID, err := g.buildOpenVPNClientCCDArgs(ctx, clientID)
 	if err != nil {
 		logger.Error("Failed to build CCD update for OpenVPN client %d: %v", clientID, err)
-		return
+		return fmt.Errorf("client %d CCD args: %w", clientID, err)
 	}
 	ccdData["command"] = "openvpn_update_client_ccd"
 
-	if err := g.SendCommandToAgent(agentID, ccdData); err != nil {
-		logger.Error("Failed to send excluded network CCD update to agent: %v", err)
-	} else {
-		logger.Info("Excluded network CCD update sent for client %v", ccdData["client_name"])
+	if err := g.sendOverlayRoutingCommandSync(agentID, ccdData); err != nil {
+		g.reportOverlayRoutingFailure(agentID, ccdData, err)
+		return err
 	}
+
+	logger.Info("Excluded network CCD update applied for client %v", ccdData["client_name"])
+	return nil
 }

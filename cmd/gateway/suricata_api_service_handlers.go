@@ -205,14 +205,19 @@ func (g *Gateway) HandleServiceControl(w http.ResponseWriter, r *http.Request) {
 //   - enable_et_open: *bool (optional)
 //   - enable_et_pro: *bool (optional)
 //
-// Response: SuricataConfigUpdateResponse
+// Response (200):
 //   - status: "success"
-//   - message: string
+//   - message: string (states what is in effect and what is not)
+//   - config_stored: bool (the suricata_config upsert succeeded)
+//   - agent_apply_state: string (see suricataConfigDispatched /
+//     suricataConfigAgentOffline) -- the handler does NOT claim the agent applied
+//     the config; the agent answers suricata_config_update_result asynchronously
 //
 // Error Responses:
 //   - 400 Bad Request: Invalid request body or validation failure
-//   - 404 Not Found: Agent not connected
-//   - 500 Internal Server Error: Database upsert failure or WebSocket error
+//   - 401 Unauthorized: Missing user claims
+//   - 500 Internal Server Error: Database upsert failure
+//   - 502 Bad Gateway: Config stored, but the push to the agent failed
 func (g *Gateway) HandleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 	startTime := time.Now()
 	requestID := generateRequestID()
@@ -396,36 +401,88 @@ func (g *Gateway) HandleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 	agent, exists := g.agents[req.AgentID]
 	g.agentsMutex.RUnlock()
 
-	if exists {
-		// Send config update to agent via WebSocket
-		wsMessage := GatewayMessage{
-			Type: "suricata_config_update",
-			Data: map[string]interface{}{
-				"config":     convertConfigUpdateToMap(&req),
-				"updated_by": claims.Email,
-				"sent_at":    time.Now().Format(time.RFC3339),
-			},
-		}
-
-		if err := agent.SendMessage(wsMessage); err != nil {
-			logger.Warning("[Suricata API] Failed to send config update to agent (will apply on reconnect) - AgentID: %s, Error: %v",
-				req.AgentID, err)
-			// Non-fatal: config is persisted in DB, will sync on reconnect
-		} else {
-			logger.Info("[Suricata API] Config update sent to agent - AgentID: %s", req.AgentID)
-		}
-	} else {
-		logger.Info("[Suricata API] Agent offline - config update will apply on reconnect - AgentID: %s",
+	if !exists {
+		// The agent is offline. NOTHING re-pushes the Suricata config when it
+		// reconnects (the only sender of suricata_config_update is this handler;
+		// the connect-time sync covers suricata_tuning, a different table), so
+		// the previous "will apply on reconnect" claim was false.
+		logger.Warning("[Suricata API] Agent offline - agent-side Suricata settings NOT applied and NOT queued - AgentID: %s",
 			req.AgentID)
+		g.sendConfigUpdateResult(w, requestID, startTime, claims.Email, req.AgentID, suricataConfigAgentOffline)
+		return
 	}
 
-	// Log performance metric and send success response
+	// Send config update to agent via WebSocket. RequestID is carried so the
+	// agent's suricata_config_update_result echoes it back and the reply can be
+	// correlated with this request (see handleSuricataConfigUpdateResult in
+	// websocket_message_router.go, which reads the success flag and escalates a
+	// failure - the engine can reject a config the gateway already stored).
+	wsMessage := GatewayMessage{
+		Type:      "suricata_config_update",
+		RequestID: requestID,
+		Data: map[string]interface{}{
+			"config":     convertConfigUpdateToMap(&req),
+			"updated_by": claims.Email,
+			"sent_at":    time.Now().Format(time.RFC3339),
+		},
+	}
+
+	if err := agent.SendMessage(wsMessage); err != nil {
+		// The settings are stored but were never handed to the agent. Reporting
+		// success here is what let a stored config masquerade as the running one.
+		logger.Error("[Suricata API] Failed to send config update to agent - AgentID: %s, Error: %v",
+			req.AgentID, err)
+		g.sendErrorResponse(w, requestID, http.StatusBadGateway, "WEBSOCKET_ERROR",
+			"Suricata configuration was saved, but it could NOT be delivered to the agent. "+
+				"Gateway-side auto-ban rules are in effect; the agent-side settings are not. Save again once the agent is reachable.",
+			err.Error())
+		return
+	}
+
+	logger.Info("[Suricata API] Config update sent to agent - AgentID: %s, RequestID: %s", req.AgentID, requestID)
+	g.sendConfigUpdateResult(w, requestID, startTime, claims.Email, req.AgentID, suricataConfigDispatched)
+}
+
+// Agent-side application states reported by HandleUpdateConfig. The gateway-side
+// half of the configuration (auto-ban severities, ban durations, thresholds,
+// whitelist handling) is enforced by the gateway straight from suricata_config,
+// so it IS in effect the moment the upsert succeeds. The agent-side half (engine
+// YAML, rule auto-update schedule) is only in effect once the agent applies it,
+// which is reported asynchronously.
+const (
+	// suricataConfigDispatched: pushed to a connected agent; the agent confirms
+	// or rejects it with suricata_config_update_result.
+	suricataConfigDispatched = "dispatched_awaiting_agent"
+
+	// suricataConfigAgentOffline: stored only. Not applied anywhere on the agent.
+	suricataConfigAgentOffline = "not_applied_agent_offline"
+)
+
+// sendConfigUpdateResult answers HandleUpdateConfig with what actually happened:
+// the configuration is stored (true in every branch that reaches here) and the
+// agent-side application state is named explicitly instead of being reported as
+// a completed update.
+func (g *Gateway) sendConfigUpdateResult(w http.ResponseWriter, requestID string, startTime time.Time,
+	userEmail, agentID, agentState string) {
 	elapsed := time.Since(startTime)
-	logger.Info("[Suricata API] Config update completed - AgentID: %s, Duration: %dms",
-		req.AgentID, elapsed.Milliseconds())
-	response := SuricataConfigUpdateResponse{
-		Status:  "success",
-		Message: "Suricata configuration updated successfully",
+	logger.Info("[Suricata API] Config update completed - AgentID: %s, AgentState: %s, Duration: %dms",
+		agentID, agentState, elapsed.Milliseconds())
+
+	message := "Suricata configuration saved. Gateway-side auto-ban rules are in effect immediately. " +
+		"The agent-side settings (engine configuration, rule auto-update schedule) were sent to the agent; " +
+		"the agent reports the outcome asynchronously (suricata_config_update_result) and a rejected config is escalated."
+	if agentState == suricataConfigAgentOffline {
+		message = "Suricata configuration saved. Gateway-side auto-ban rules are in effect immediately. " +
+			"The agent is OFFLINE, so the agent-side settings (engine configuration, rule auto-update schedule) " +
+			"were NOT applied - save the configuration again once the agent is connected."
+	}
+
+	response := map[string]interface{}{
+		"status":            "success",
+		"message":           message,
+		"config_stored":     true,
+		"agent_apply_state": agentState,
+		"request_id":        requestID,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -434,7 +491,8 @@ func (g *Gateway) HandleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		logger.Error("[Suricata API] Failed to encode response: %v", err)
 	}
-	// Audit log: Success
-	logger.Info("AUDIT: [Suricata API] Config update SUCCESS - User: %s, AgentID: %s",
-		claims.Email, req.AgentID)
+
+	// Audit log: what was actually achieved, not a blanket SUCCESS
+	logger.Info("AUDIT: [Suricata API] Config update stored - User: %s, AgentID: %s, AgentState: %s",
+		userEmail, agentID, agentState)
 }

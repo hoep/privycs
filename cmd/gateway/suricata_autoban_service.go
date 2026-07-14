@@ -4,11 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/lib/pq"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
@@ -29,11 +32,37 @@ import (
 // 4. Apply category filter (is category in auto_ban_categories?)
 // 5. Check whitelist (is IP whitelisted?)
 // 6. Check existing ban (avoid duplicates)
-// 7. If all checks pass → Trigger CrowdSec ban
+// 7. If all checks pass → persist the decision as PENDING and dispatch the ban
+//    to the agent asynchronously
 // 8. Record auto_ban in database (suricata_auto_bans table)
 // 9. Update alert record (auto_ban_triggered = true)
 // 10. Broadcast to admins via WebSocket
 // 11. Create live activity event
+// 12. Asynchronously: read the agent's reply and promote the decision to ACTIVE,
+//     or mark it FAILED (visible, retryable) if the ban never landed
+//
+// ENFORCEMENT STATE (why a decision starts out inactive):
+// This service runs on the Suricata alert HOT PATH -- one call per alert, and a
+// busy sensor produces alerts in bursts. It therefore must NOT block on a
+// round-trip to the agent: a slow, restarting or unreachable agent would stall
+// the whole alert pipeline. The previous code dispatched crowdsec_block_ip
+// fire-and-forget while persisting the decision with is_active = true, so a ban
+// command that failed (CrowdSec not installed, cscli error, agent gone) left a
+// row claiming the IP was banned when no rule existed in any kernel.
+//
+// crowdsec_decisions has no dedicated status column, so the enforcement state is
+// carried by the columns that already exist:
+//   - is_active = FALSE + metadata.enforcement_state = "pending" → dispatched,
+//     not yet confirmed by the agent
+//   - is_active = TRUE  + metadata.enforcement_state = "active"  → the agent
+//     confirmed the ban is in place (this is also what the agent's periodic
+//     crowdsec_decisions_full_sync reports back, so the two agree)
+//   - is_active = FALSE + metadata.enforcement_state = "failed"  → the ban did
+//     NOT land; metadata.enforcement_error names the reason. The row stays
+//     visible and a later alert from the same IP retries the ban.
+//
+// is_active thus means what every consumer already assumes it means: this IP is
+// actually blocked right now.
 //
 // COMPLIANCE REQUIREMENTS (CLAUDE.md):
 // - Whitelist ALWAYS respected (no exceptions)
@@ -75,6 +104,44 @@ type SuricataAutoBanService struct {
 // fresh per alert in suricata_websocket_events.go, so a per-instance
 // map would reset every call and provide zero rate limiting.
 var blockedThreatLastEmit sync.Map
+
+// banEnforcementInFlight tracks bans that have been persisted as pending and
+// dispatched to an agent, but whose reply has not arrived yet.
+//
+// Without it, an alert burst from a single scanner (Suricata happily emits
+// dozens of alerts per second for one source) would, in the window before the
+// first reply lands, see is_active = false on the pending row, conclude "not
+// banned yet" and dispatch the same crowdsec_block_ip again for every alert.
+// The claim is released by the enforcement goroutine once the outcome is known,
+// so a subsequent alert for a ban that FAILED does retry it.
+//
+// Key: agentID + "|" + src IP. Value: time.Time the enforcement was claimed.
+// Package-level for the same reason as blockedThreatLastEmit: the service is
+// constructed fresh per alert.
+var banEnforcementInFlight sync.Map
+
+// banEnforcementFailureNotified rate-limits the "ban was not applied"
+// notification per agent. Every failure is written to the decision row and to
+// system_activity_events (the record of what is true); only the push
+// notification is throttled, because a systemic failure (CrowdSec not installed
+// on the agent) would otherwise fire one alert per alert-triggered ban and train
+// the operator to ignore exactly the alarm that matters.
+// Key: agentID. Value: time.Time of the last dispatched notification.
+var banEnforcementFailureNotified sync.Map
+
+const (
+	// banEnforcementTimeout bounds the wait for the agent's crowdsec_block_ip
+	// reply. This wait happens in a background goroutine, never on the alert
+	// path. The agent answers after running `cscli decisions add`, which is a
+	// local call; anything past this window means the agent is not going to
+	// answer, and the decision is marked failed rather than left claiming an
+	// enforcement that may never have happened.
+	banEnforcementTimeout = 30 * time.Second
+
+	// banEnforcementFailureNotifyInterval is the minimum gap between two
+	// "ban not applied" notifications for the same agent.
+	banEnforcementFailureNotifyInterval = 15 * time.Minute
+)
 
 // NewSuricataAutoBanService creates a new auto-ban service instance.
 //
@@ -176,13 +243,28 @@ func (s *SuricataAutoBanService) ProcessAlert(ctx context.Context, alert *Surica
 		return nil
 	}
 
-	// Step 7: Trigger CrowdSec ban via integration service
+	// Step 6b: Suppress alerts for an IP whose ban is dispatched but unconfirmed.
+	// The pending decision row is deliberately not active yet (see the file
+	// header), so CheckExistingBan cannot see it -- without this claim an alert
+	// burst would re-dispatch the same ban once per alert.
+	if !claimBanEnforcement(alert.AgentID, alert.SrcIP) {
+		logger.Info("[AUTOBAN] Ban for IP %s is already dispatched and awaiting agent confirmation - alert %s suppressed",
+			alert.SrcIP, alert.AlertID)
+		return nil
+	}
+
+	// Step 7: Persist the ban decision as PENDING and dispatch it to the agent.
+	// The dispatch is asynchronous: this is the alert hot path and must never
+	// block on an agent round-trip.
 	decisionID, err := s.TriggerCrowdSecBan(ctx, alert, banDuration)
 	if err != nil {
+		// Nothing was dispatched, so nothing will release the claim.
+		releaseBanEnforcement(alert.AgentID, alert.SrcIP)
 		return fmt.Errorf("failed to trigger crowdsec ban for IP %s: %w", alert.SrcIP, err)
 	}
 
-	logger.Info("[AUTOBAN] CrowdSec ban created: decision_id=%d, ip=%s, duration=%s", decisionID, alert.SrcIP, banDuration)
+	logger.Info("[AUTOBAN] CrowdSec ban decision recorded as PENDING: decision_id=%d, ip=%s, duration=%s (awaiting agent confirmation)",
+		decisionID, alert.SrcIP, banDuration)
 
 	// Step 8: Record auto-ban in audit trail
 	if err := s.RecordAutoBan(ctx, alert, decisionID, banDuration); err != nil {
@@ -200,10 +282,37 @@ func (s *SuricataAutoBanService) ProcessAlert(ctx context.Context, alert *Surica
 	// Step 11: Create live activity event for audit trail
 	s.createLiveActivityEvent(alert, decisionID, banDuration)
 
-	logger.Info("[AUTOBAN] Auto-ban completed successfully: alert=%s, ip=%s, duration=%s, decision=%d",
+	// Step 12 happens in the background: enforceBanOnAgent reads the agent's
+	// reply and promotes the decision to active, or marks it failed.
+	logger.Info("[AUTOBAN] Auto-ban decision persisted: alert=%s, ip=%s, duration=%s, decision=%d - enforcement pending",
 		alert.AlertID, alert.SrcIP, banDuration, decisionID)
 
 	return nil
+}
+
+// ============================================================================
+// ENFORCEMENT CLAIM (duplicate dispatch guard)
+// ============================================================================
+
+// banEnforcementKey builds the in-flight map key for an agent/IP pair.
+func banEnforcementKey(agentID, ipAddress string) string {
+	return agentID + "|" + ipAddress
+}
+
+// claimBanEnforcement reserves the right to dispatch a ban for this agent/IP.
+// It returns false when an enforcement for the same pair is still awaiting the
+// agent's answer. The claim is atomic (LoadOrStore) so concurrent alert
+// goroutines for the same source IP cannot both dispatch.
+func claimBanEnforcement(agentID, ipAddress string) bool {
+	_, alreadyInFlight := banEnforcementInFlight.LoadOrStore(banEnforcementKey(agentID, ipAddress), time.Now())
+	return !alreadyInFlight
+}
+
+// releaseBanEnforcement drops the claim. Always called once the outcome of the
+// dispatch is known (confirmed, failed or timed out), so a failed ban can be
+// retried by the next alert from the same source.
+func releaseBanEnforcement(agentID, ipAddress string) {
+	banEnforcementInFlight.Delete(banEnforcementKey(agentID, ipAddress))
 }
 
 // ============================================================================
@@ -334,14 +443,24 @@ func (s *SuricataAutoBanService) GetBanDurationForSeverity(config *SuricataConfi
 // CROWDSEC INTEGRATION
 // ============================================================================
 
-// TriggerCrowdSecBan creates a CrowdSec decision and sends ban command to agent.
-// This integrates Suricata IDS alerts with CrowdSec firewall enforcement.
+// TriggerCrowdSecBan persists a CrowdSec decision as PENDING and dispatches the
+// ban command to the agent asynchronously. This integrates Suricata IDS alerts
+// with CrowdSec firewall enforcement.
 //
 // Architecture Flow:
-// 1. Parse and validate IP address
-// 2. Create CrowdSec decision in database with origin="suricata"
-// 3. Send ban command to agent via WebSocket (fire-and-forget)
-// 4. Agent applies iptables rules to block the IP
+//  1. Parse and validate IP address
+//  2. Persist the decision with origin="suricata" and is_active=FALSE
+//     (metadata.enforcement_state = "pending") -- the ban is NOT in the kernel yet
+//  3. Dispatch crowdsec_block_ip to the agent in a background goroutine
+//  4. That goroutine reads the agent's reply and either promotes the decision to
+//     ACTIVE (the agent confirmed `cscli decisions add` succeeded) or marks it
+//     FAILED with the reason
+//
+// The dispatch is asynchronous ON PURPOSE: the caller is the Suricata alert hot
+// path. Blocking it on an agent round-trip would stall alert processing behind a
+// WebSocket write whenever an agent is slow, restarting or unreachable. Truth is
+// preserved not by waiting, but by never claiming the ban is active until the
+// agent says it is.
 //
 // Parameters:
 //   - ctx: Request context for timeout and cancellation
@@ -349,8 +468,8 @@ func (s *SuricataAutoBanService) GetBanDurationForSeverity(config *SuricataConfi
 //   - banDuration: Duration string (e.g., "24h", "168h")
 //
 // Returns:
-//   - decisionID: Database ID of the created CrowdSec decision
-//   - error: If decision creation or command sending fails
+//   - decisionID: Database ID of the created CrowdSec decision (pending)
+//   - error: If the decision could not be persisted
 func (s *SuricataAutoBanService) TriggerCrowdSecBan(ctx context.Context, alert *SuricataAlertEvent, banDuration string) (int, error) {
 	// Step 1: Parse and validate IP address
 	ip := net.ParseIP(alert.SrcIP)
@@ -377,26 +496,34 @@ func (s *SuricataAutoBanService) TriggerCrowdSecBan(ctx context.Context, alert *
 	reason := fmt.Sprintf("%s (Severity: %s, SID: %d)",
 		alert.Signature, alert.Severity, alert.SignatureID)
 
-	// Step 6: Build metadata with full alert details for forensics
+	// Step 6: Build metadata with full alert details for forensics.
+	// enforcement_state records what is TRUE right now: the ban has been decided
+	// and is about to be dispatched, but no kernel anywhere is enforcing it yet.
 	metadata := map[string]interface{}{
-		"alert_id":     alert.AlertID,
-		"signature":    alert.Signature,
-		"signature_id": alert.SignatureID,
-		"category":     alert.Category,
-		"severity":     alert.Severity,
-		"dest_ip":      alert.DestIP,
-		"dest_port":    alert.DestPort,
-		"proto":        alert.Proto,
-		"flow_id":      alert.FlowID,
-		"triggered_by": "suricata_autoban_service",
-		"triggered_at": now.Unix(),
+		"alert_id":                  alert.AlertID,
+		"signature":                 alert.Signature,
+		"signature_id":              alert.SignatureID,
+		"category":                  alert.Category,
+		"severity":                  alert.Severity,
+		"dest_ip":                   alert.DestIP,
+		"dest_port":                 alert.DestPort,
+		"proto":                     alert.Proto,
+		"flow_id":                   alert.FlowID,
+		"triggered_by":              "suricata_autoban_service",
+		"triggered_at":              now.Unix(),
+		"enforcement_state":         banEnforcementStatePending,
+		"enforcement_agent":         alert.AgentID,
+		"enforcement_dispatched_at": now.UTC().Format(time.RFC3339),
 	}
 	metadataJSON, err := json.Marshal(metadata)
 	if err != nil {
 		return 0, fmt.Errorf("failed to marshal metadata: %w", err)
 	}
 
-	// Step 7: Create CrowdSec decision object
+	// Step 7: Create CrowdSec decision object.
+	// IsActive stays FALSE until the agent confirms the ban: a row that says
+	// "active" while the command is still in flight (or failed) is precisely the
+	// lie this service used to tell.
 	origin := "suricata"
 	scope := "ip"
 	decisionType := "ban"
@@ -413,46 +540,294 @@ func (s *SuricataAutoBanService) TriggerCrowdSecBan(ctx context.Context, alert *
 		Value:        &ipValue,
 		Duration:     &duration,
 		ExpiresAt:    &expiresAt,
-		IsActive:     true,
+		IsActive:     false,
 		Reason:       &reason,
 		Metadata:     metadataJSON,
 		CreatedBy:    &createdBy,
 	}
 
-	// Step 8: Insert decision into database
-	if err := s.crowdsecRepo.CreateDecision(ctx, decision); err != nil {
+	// Step 8: Persist the decision as PENDING (is_active = FALSE).
+	if err := s.persistPendingDecision(ctx, decision); err != nil {
 		return 0, fmt.Errorf("failed to create crowdsec decision: %w", err)
 	}
 
-	logger.Info("[AUTOBAN] CrowdSec decision created in database: id=%d, ip=%s, origin=suricata, duration=%s",
+	logger.Info("[AUTOBAN] CrowdSec decision persisted as pending: id=%d, ip=%s, origin=suricata, duration=%s",
 		decision.ID, alert.SrcIP, banDuration)
 
-	// Step 9: Send ban command to agent via WebSocket (fire-and-forget pattern)
-	// This matches the exact pattern used in manual bans (crowdsec_api_admin_http.go:440)
+	// Step 9: Dispatch the ban to the agent in the background and reconcile the
+	// decision with the answer. Never on the caller's goroutine: this is the
+	// alert hot path.
 	// IMPORTANT: scenario and reason are sent separately to avoid duplicate display
 	// - scenario: Short title (e.g., "Suricata IDS Alert (severity:high)")
 	// - reason: Detailed signature text (e.g., "ET CINS Active Threat... (Severity: high, SID: 2403320)")
-	if s.gateway != nil {
-		err := s.gateway.SendCommandToAgent(alert.AgentID, map[string]interface{}{
-			"command":       "crowdsec_block_ip",
-			"ip_address":    alert.SrcIP,
-			"decision_type": decisionType,
-			"duration":      banDuration,
-			"reason":        reason,
-			"scenario":      scenario,
-			"origin":        origin,
-		})
-
-		if err != nil {
-			// Log error but don't fail the operation - decision is already in DB
-			logger.Info("[AUTOBAN] Failed to send ban command to agent %s: %v (decision %d created in DB)",
-				alert.AgentID, err, decision.ID)
-		} else {
-			logger.Info("[AUTOBAN] Ban command sent to agent %s: ip=%s, duration=%s, decision=%d",
-				alert.AgentID, alert.SrcIP, banDuration, decision.ID)
-		}
+	args := map[string]interface{}{
+		"ip_address":    alert.SrcIP,
+		"decision_type": decisionType,
+		"duration":      banDuration,
+		"reason":        reason,
+		"scenario":      scenario,
+		"origin":        origin,
 	}
+	go s.enforceBanOnAgent(alert.AgentID, alert.SrcIP, decision.ID, args)
 
 	// Step 10: Return decision ID for audit trail
 	return int(decision.ID), nil
+}
+
+// ============================================================================
+// ENFORCEMENT RECONCILIATION (pending -> active | failed)
+// ============================================================================
+
+const (
+	banEnforcementStatePending = "pending"
+	banEnforcementStateActive  = "active"
+	banEnforcementStateFailed  = "failed"
+)
+
+// persistPendingDecision writes the pending decision row.
+//
+// crowdsec_decisions carries a UNIQUE (agent_id, ip_address) constraint
+// (unique_agent_ip_decision), so a plain INSERT collides whenever ANY row for
+// this agent/IP already exists -- an expired ban, an unbanned IP, or a previous
+// ban of ours whose enforcement failed. Re-arming that existing row is exactly
+// what a retry must do, so a unique violation is not an error here: the row is
+// rewritten with the new scenario, duration and pending state.
+func (s *SuricataAutoBanService) persistPendingDecision(ctx context.Context, decision *CrowdSecDecision) error {
+	err := s.crowdsecRepo.CreateDecision(ctx, decision)
+	if err == nil {
+		return nil
+	}
+
+	var pqErr *pq.Error
+	if !errors.As(err, &pqErr) || pqErr.Code != "23505" {
+		return err
+	}
+
+	logger.Info("[AUTOBAN] Decision row for %s/%s already exists - re-arming it as pending",
+		decision.AgentID, decision.IPAddress.String())
+	return s.reopenDecisionAsPending(ctx, decision)
+}
+
+// reopenDecisionAsPending rewrites the existing (agent_id, ip_address) row with
+// the current ban parameters and the pending enforcement state.
+func (s *SuricataAutoBanService) reopenDecisionAsPending(ctx context.Context, decision *CrowdSecDecision) error {
+	const query = `
+		UPDATE crowdsec_decisions
+		SET decision_type = $3,
+		    origin        = $4,
+		    scenario      = $5,
+		    scope         = $6,
+		    value         = $7,
+		    duration      = $8::interval,
+		    expires_at    = $9,
+		    reason        = $10,
+		    metadata      = $11::jsonb,
+		    created_by    = $12,
+		    is_active     = FALSE,
+		    deleted_at    = NULL,
+		    updated_at    = NOW()
+		WHERE agent_id = $1 AND ip_address = $2::inet
+		RETURNING id`
+
+	var durationInterval *string
+	if decision.Duration != nil {
+		interval := decision.Duration.String()
+		durationInterval = &interval
+	}
+
+	return s.getDB().QueryRowContext(ctx, query,
+		decision.AgentID,
+		decision.IPAddress.String(),
+		decision.DecisionType,
+		decision.Origin,
+		decision.Scenario,
+		decision.Scope,
+		decision.Value,
+		durationInterval,
+		decision.ExpiresAt,
+		decision.Reason,
+		string(decision.Metadata),
+		decision.CreatedBy,
+	).Scan(&decision.ID)
+}
+
+// enforceBanOnAgent dispatches crowdsec_block_ip, waits for the agent's answer
+// (in this background goroutine, never on the alert path) and reconciles the
+// decision row with the outcome.
+//
+// SendCommandAndWait registers a pendingCommands channel keyed by the request
+// ID, so the agent's reply -- which it already sends as a "response" message
+// echoing that ID -- is finally READ instead of being dropped. It returns an
+// error both when the transport fails (agent not connected, write error,
+// timeout) and when the agent reports success=false (CrowdSec not installed,
+// cscli failure): in every one of those cases the IP is NOT blocked, and the row
+// must say so.
+func (s *SuricataAutoBanService) enforceBanOnAgent(agentID, ipAddress string, decisionID int64, args map[string]interface{}) {
+	defer releaseBanEnforcement(agentID, ipAddress)
+
+	if s.getDB == nil {
+		logger.Error("[AUTOBAN] No database handle - enforcement of decision %d for %s cannot be reconciled", decisionID, ipAddress)
+		return
+	}
+
+	if s.gateway == nil {
+		s.markBanEnforcementFailed(agentID, ipAddress, decisionID, "gateway websocket hub unavailable")
+		return
+	}
+
+	if _, err := s.gateway.SendCommandAndWait(agentID, "crowdsec_block_ip", args, banEnforcementTimeout); err != nil {
+		s.markBanEnforcementFailed(agentID, ipAddress, decisionID, err.Error())
+		return
+	}
+
+	s.markBanEnforcementActive(agentID, ipAddress, decisionID)
+}
+
+// markBanEnforcementActive promotes a pending decision to active: the agent
+// confirmed the ban is in place.
+func (s *SuricataAutoBanService) markBanEnforcementActive(agentID, ipAddress string, decisionID int64) {
+	const query = `
+		UPDATE crowdsec_decisions
+		SET is_active = TRUE,
+		    metadata  = COALESCE(metadata, '{}'::jsonb) || $2::jsonb,
+		    updated_at = NOW()
+		WHERE id = $1`
+
+	patch, err := json.Marshal(map[string]interface{}{
+		"enforcement_state":        banEnforcementStateActive,
+		"enforcement_confirmed_at": time.Now().UTC().Format(time.RFC3339),
+		"enforcement_error":        nil,
+	})
+	if err != nil {
+		logger.Error("[AUTOBAN] Failed to build enforcement patch for decision %d: %v", decisionID, err)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if _, err := s.getDB().ExecContext(ctx, query, decisionID, string(patch)); err != nil {
+		// The ban IS in place but the row still says pending. That understates
+		// protection rather than overstating it, and the agent's next
+		// crowdsec_decisions_full_sync re-activates the row.
+		logger.Error("[AUTOBAN] Agent %s confirmed the ban of %s but decision %d could not be promoted to active: %v",
+			agentID, ipAddress, decisionID, err)
+		return
+	}
+
+	logger.Info("[AUTOBAN] Ban CONFIRMED by agent %s: ip=%s, decision=%d", agentID, ipAddress, decisionID)
+}
+
+// markBanEnforcementFailed records that the ban never landed. The row stays
+// inactive (it is not protecting anything) and carries the reason, so the
+// failure is visible in the bans view and a later alert from the same IP retries
+// it.
+func (s *SuricataAutoBanService) markBanEnforcementFailed(agentID, ipAddress string, decisionID int64, reason string) {
+	logger.Error("[AUTOBAN] Ban NOT applied on agent %s: ip=%s, decision=%d, reason=%s - the IP is NOT blocked",
+		agentID, ipAddress, decisionID, reason)
+
+	const query = `
+		UPDATE crowdsec_decisions
+		SET is_active = FALSE,
+		    metadata  = COALESCE(metadata, '{}'::jsonb) || $2::jsonb,
+		    updated_at = NOW()
+		WHERE id = $1`
+
+	patch, err := json.Marshal(map[string]interface{}{
+		"enforcement_state":     banEnforcementStateFailed,
+		"enforcement_error":     reason,
+		"enforcement_failed_at": time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		logger.Error("[AUTOBAN] Failed to build enforcement patch for decision %d: %v", decisionID, err)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if _, err := s.getDB().ExecContext(ctx, query, decisionID, string(patch)); err != nil {
+		logger.Error("[AUTOBAN] Failed to mark decision %d as failed: %v", decisionID, err)
+	}
+
+	s.recordBanFailureActivity(agentID, ipAddress, decisionID, reason)
+	s.notifyBanEnforcementFailed(agentID, ipAddress, reason)
+}
+
+// recordBanFailureActivity writes the failed enforcement to the activity feed.
+// Unlike the notification it is NOT rate-limited: it is the durable record of
+// which IPs the system decided to ban and did not.
+func (s *SuricataAutoBanService) recordBanFailureActivity(agentID, ipAddress string, decisionID int64, reason string) {
+	if s.gateway == nil {
+		return
+	}
+	event := &SystemActivityEvent{
+		EventType:      "suricata_auto_ban_failed",
+		EventCategory:  "security",
+		EventTimestamp: time.Now(),
+		ActorType:      "agent",
+		ActorID:        agentID,
+		TargetID:       ipAddress,
+		TargetName:     ipAddress,
+		Severity:       "error",
+		Success:        false,
+		Metadata: map[string]interface{}{
+			"ip_address":  ipAddress,
+			"decision_id": decisionID,
+			"error":       reason,
+		},
+	}
+	if err := s.gateway.LogSystemEvent(event); err != nil {
+		logger.Error("[AUTOBAN] Failed to log ban-failure activity event: %v", err)
+	}
+}
+
+// notifyBanEnforcementFailed escalates a failed ban to the admins, rate-limited
+// per agent (see banEnforcementFailureNotifyInterval). A systemic failure -- for
+// example CrowdSec not installed on the agent -- fails every ban, and an alarm
+// that fires hundreds of times is an alarm nobody reads.
+func (s *SuricataAutoBanService) notifyBanEnforcementFailed(agentID, ipAddress, reason string) {
+	if s.gateway == nil || s.gateway.notificationDispatcher == nil {
+		return
+	}
+	if !shouldNotifyBanFailure(agentID) {
+		return
+	}
+
+	s.gateway.notificationDispatcher.Dispatch(NotificationEvent{
+		Type:     "suricata_auto_ban_failed",
+		Severity: SeverityCritical,
+		Category: CategorySecurityAlerts,
+		Title:    "Auto-ban not applied on agent " + agentID,
+		Message: "Suricata decided to ban " + ipAddress + " on agent " + agentID +
+			", but the agent did not apply it: " + reason +
+			". The IP is NOT blocked. The ban is recorded as failed and will be retried on the next alert from this source. " +
+			"Further ban failures on this agent are suppressed for " + banEnforcementFailureNotifyInterval.String() + ".",
+		Source:    agentID,
+		SourceID:  agentID,
+		Timestamp: time.Now(),
+		Metadata: map[string]interface{}{
+			"agent_id":   agentID,
+			"ip_address": ipAddress,
+			"error":      reason,
+		},
+		NotifyAll: true,
+	})
+}
+
+// shouldNotifyBanFailure applies the per-agent rate limit for ban-failure
+// notifications. LoadOrStore makes the check-and-set atomic against concurrent
+// enforcement goroutines.
+func shouldNotifyBanFailure(agentID string) bool {
+	now := time.Now()
+	v, loaded := banEnforcementFailureNotified.LoadOrStore(agentID, now)
+	if !loaded {
+		return true
+	}
+	last, ok := v.(time.Time)
+	if !ok || now.Sub(last) >= banEnforcementFailureNotifyInterval {
+		banEnforcementFailureNotified.Store(agentID, now)
+		return true
+	}
+	return false
 }

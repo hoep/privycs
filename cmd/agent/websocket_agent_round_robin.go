@@ -90,8 +90,21 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 	// Step 4: Re-apply routing rules (mark + ip rules).
 	// Use addClientRoutingRule which handles stale rule cleanup, correct rule
 	// ordering (-I instead of -A), and idempotent ip rule management.
+	//
+	// This is the step that actually steers the client: the fwmark/ip rule pair
+	// is what sends the client's packets into the new exit's routing table. Its
+	// error used to be a Warning and the rotation then reported Success -- i.e.
+	// the gateway persisted "client is now on exit N" for a client that was
+	// steered nowhere. It is fatal: without these rules the rotation did not
+	// happen, so it must not be reported as if it had.
 	if err := w.addClientRoutingRule(clientWGIP, tableNum); err != nil {
-		logger.Warning("[ROUND-ROBIN] Failed to update routing rules: %v", err)
+		logger.Error("[ROUND-ROBIN] Rotation of client %d ABORTED: routing rules for %s (table %d) not installed: %v",
+			clientPeerIDInt, clientWGIP, tableNum, err)
+		return &CommandResult{
+			Success: false,
+			Error: fmt.Sprintf("client %s is NOT routed through exit %d: ip rule/mark for table %d not installed: %v",
+				clientWGIP, newExitPeerIDInt, tableNum, err),
+		}
 	}
 
 	// Step 5: Ensure NAT MASQUERADE in new exit namespace
@@ -107,56 +120,106 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 		// Non-fatal
 	}
 
-	// Step 7: Update bypass networks for this client
-	if serverNetworks != "" {
-		networks := parseNetworks(serverNetworks)
-		if len(networks) > 0 {
-			logger.Info("[ROUND-ROBIN] Updating bypass networks for client %d: %v", clientPeerIDInt, networks)
-			if err := w.updateBypassNetworksForClient(clientWGIP, clientPeerIDInt, networks); err != nil {
-				logger.Warning("[ROUND-ROBIN] Failed to update bypass networks: %v", err)
-				// Non-fatal - continue with rotation
-			}
+	// Step 7: Re-apply the bypass networks for this client.
+	//
+	// The rotation moved the client's traffic to a new exit and, in doing so,
+	// wiped and rebuilt its bypass rules. If any network did not make it back
+	// into the kernel, the client's LAN/site/DNS traffic that must NOT go
+	// through the exit is now going through the exit. That is a failed
+	// rotation, not a warning -- see updateBypassNetworksForClient.
+	networks := parseNetworks(serverNetworks)
+	rep := newBypassApplyReport()
+	var staleErrs []string
+	if len(networks) > 0 {
+		logger.Info("[ROUND-ROBIN] Updating bypass networks for client %d: %v", clientPeerIDInt, networks)
+		rep, staleErrs = w.updateBypassNetworksForClient(clientWGIP, clientPeerIDInt, networks)
+	}
+	bypassErr := bypassFailureError(len(networks), rep, staleErrs)
+
+	executionTime := time.Since(startTime).Milliseconds()
+	result := map[string]interface{}{
+		"client_peer_id":         clientPeerIDInt,
+		"old_exit_peer_id":       oldExitPeerIDInt,
+		"new_exit_peer_id":       newExitPeerIDInt,
+		"exit_namespace":         newExitNamespace,
+		"client_wg_ip":           clientWGIP,
+		"routing_table":          tableNum,
+		"veth_gateway":           newVethGatewayIP,
+		"region":                 region,
+		"next_index":             int(nextIndex),
+		"bypass_networks":        rep.applied,
+		"failed_networks":        rep.failed,
+		"failure_reasons":        rep.reasons,
+		"stale_rule_errors":      staleErrs,
+		"requested_bypass_count": len(networks),
+		"execution_time_ms":      executionTime,
+	}
+
+	if bypassErr != "" {
+		// The exit switch itself went through; the bypass restore did not. The
+		// gateway (round_robin_rotation_worker) reads success/error and will NOT
+		// persist the new exit for a failed command, so it retries the identical
+		// rotation on the next tick -- every step here is idempotent, so the
+		// retry re-attempts exactly the rules that are missing. Until it
+		// succeeds the operator gets an error per tick instead of a green
+		// rotation over a client that lost its bypass networks.
+		logger.Error("[ROUND-ROBIN] Rotation of client %d to exit %d FAILED: bypass networks not restored: %s",
+			clientPeerIDInt, newExitPeerIDInt, bypassErr)
+		return &CommandResult{
+			Success: false,
+			Error: fmt.Sprintf("client %d was moved to exit %d but its bypass networks are NOT in effect: %s",
+				clientPeerIDInt, newExitPeerIDInt, bypassErr),
+			Result: result,
 		}
 	}
 
-	executionTime := time.Since(startTime).Milliseconds()
-	logger.Info("[ROUND-ROBIN] ✅ Rotation completed for client %d in %dms: routing via %s (table %d)",
-		clientPeerIDInt, executionTime, newExitNamespace, tableNum)
+	logger.Info("[ROUND-ROBIN] Rotation completed for client %d in %dms: routing via %s (table %d), bypass networks %d/%d",
+		clientPeerIDInt, executionTime, newExitNamespace, tableNum, len(rep.applied), len(networks))
 
 	return &CommandResult{
 		Success: true,
-		Result: map[string]interface{}{
-			"client_peer_id":    clientPeerIDInt,
-			"old_exit_peer_id":  oldExitPeerIDInt,
-			"new_exit_peer_id":  newExitPeerIDInt,
-			"exit_namespace":    newExitNamespace,
-			"client_wg_ip":      clientWGIP,
-			"routing_table":     tableNum,
-			"veth_gateway":      newVethGatewayIP,
-			"region":            region,
-			"next_index":        int(nextIndex),
-			"execution_time_ms": executionTime,
-		},
+		Result:  result,
 	}
 }
 
-// updateBypassNetworksForClient updates bypass network rules for a client during rotation
-func (w *WebSocketAgent) updateBypassNetworksForClient(clientIP string, clientPeerID int, networks []string) error {
+// updateBypassNetworksForClient re-applies a client's bypass networks after an
+// exit rotation and reports, network by network, what actually reached the
+// kernel. It returns the apply report plus the errors from removing the
+// client's previous rules.
+//
+// It does NOT return nil-on-failure any more, and it must not: the sequence is
+// destructive by construction. Every existing bypass rule for the client is
+// removed first (a network the operator has since switched off must not keep
+// bypassing), and only then is the requested set re-added. The remove
+// practically always succeeds; an add can fail. Swallowing those add failures --
+// what this function used to do, while the caller reported a successful
+// rotation -- is therefore strictly worse than never having run at all: the
+// client ends up with FEWER bypass rules than before the rotation and nothing
+// anywhere says so.
+//
+// Family note: the rotate command carries only the client's IPv4 address
+// (client_allowed_ip), so an IPv6 bypass network cannot be given a matching v6
+// source. addBypassNetworkRule rejects that mismatch with an error, which lands
+// in the report as a failed network with its reason -- visible and actionable,
+// instead of a rule the kernel never received.
+func (w *WebSocketAgent) updateBypassNetworksForClient(clientIP string, clientPeerID int, networks []string) (*bypassApplyReport, []string) {
 	tableNum := overlayClientTableBase + clientPeerID
 
-	// Remove existing bypass rules for this client
-	if err := w.removeBypassRulesForClient(clientIP); err != nil {
-		logger.Warning("Failed to remove existing bypass rules: %v", err)
-	}
+	// Remove the client's previous bypass rules (IPv4 only here -- no v6 source
+	// is supplied by the rotate command). A stale rule that could not be removed
+	// is a failure of this command, not a warning, so it is carried out.
+	staleErrs := w.removeStaleBypassRules(clientIP, "")
 
-	// Add bypass rules for each network
+	rep := newBypassApplyReport()
 	for _, network := range networks {
 		if err := w.addBypassNetworkRule(clientIP, network, tableNum); err != nil {
-			logger.Warning("Failed to add bypass rule for %s: %v", network, err)
+			rep.markFailed(network, err.Error())
+			continue
 		}
+		rep.markApplied(network)
 	}
 
-	return nil
+	return rep, staleErrs
 }
 
 // parseNetworks parses a comma-separated list of networks

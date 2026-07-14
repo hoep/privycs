@@ -378,6 +378,13 @@ func (w *WebSocketAgent) removeIPRulesForTable(tableNum int) {
 //     family — a v4 source + v6 destination is silently dropped by
 //     addBypassNetworkRule (same bug class that was fixed for WireGuard
 //     and OpenVPN shielded clients in v0.8.1.136).
+//
+// Contract (mirrors updateOverlayClientBypassNetworksCommand in
+// websocket_agent_overlay_client_routing.go): the command succeeds ONLY when
+// every network the gateway asked for has an ip rule in the kernel and no stale
+// rule was left behind. An IPv6 network requested for a connection with no IPv6
+// VIP is NOT applicable and is therefore reported as a failure — it used to be
+// dropped with a Debug line while the gateway was told the bypass was in place.
 func (w *WebSocketAgent) updateIPSecBypassNetworksCommand(args map[string]interface{}) *CommandResult {
 	startTime := time.Now()
 
@@ -407,55 +414,75 @@ func (w *WebSocketAgent) updateIPSecBypassNetworksCommand(args map[string]interf
 	logger.Info("Updating IPSec bypass networks: connection=%d, ip=%s, ipv6=%s, networks=%d",
 		connectionIDInt, clientVirtualIP, clientVirtualIPv6, len(networks))
 
-	// Remove existing bypass rules for this client (both families)
-	if err := w.removeBypassRulesForClient(clientVirtualIP); err != nil {
-		logger.Warning("Failed to remove existing bypass rules for %s: %v", clientVirtualIP, err)
-	}
-	if clientVirtualIPv6 != "" {
-		if err := w.removeBypassRulesForClient(clientVirtualIPv6); err != nil {
-			logger.Warning("Failed to remove existing IPv6 bypass rules for %s: %v", clientVirtualIPv6, err)
+	// Remove existing bypass rules for this client (both families). A stale rule
+	// that could not be deleted keeps bypassing a network the operator has since
+	// switched off, so its removal failure is reported, never swallowed.
+	preErrs := w.removeStaleBypassRules(clientVirtualIP, clientVirtualIPv6)
+
+	// Ensure bypass routing table exists. Without it the priority-500 rules look
+	// up a table that has no routes, so every requested bypass network dead-ends.
+	// That only matters when networks were actually requested — clearing the
+	// bypass list needs no table.
+	if err := w.ensureBypassRoutingTable(); err != nil {
+		logger.Error("IPSec bypass: routing table %d could not be ensured: %v", bypassRoutingTable, err)
+		if len(networks) > 0 {
+			preErrs = append(preErrs,
+				fmt.Sprintf("bypass routing table %d not ensured: %v", bypassRoutingTable, err))
 		}
 	}
 
-	// Ensure bypass routing table exists
-	if err := w.ensureBypassRoutingTable(); err != nil {
-		logger.Warning("Failed to ensure bypass routing table: %v", err)
-	}
-
 	// Add bypass rules for each network, dispatching IPv6 networks through
-	// the v6 source and IPv4 networks through the v4 source.
-	addedNetworks := []string{}
-	failedNetworks := []string{}
+	// the v6 source and IPv4 networks through the v4 source. An IPv6 network
+	// requested for a connection with no IPv6 VIP CANNOT be installed — from
+	// the operator's point of view that is identical to a failed rule (traffic
+	// the gateway believes is bypassed still leaves through the exit), so it is
+	// reported instead of skipped.
+	rep := newBypassApplyReport()
 	for _, network := range networks {
 		srcIP := clientVirtualIP
 		if strings.Contains(network, ":") {
 			if clientVirtualIPv6 == "" {
-				logger.Debug("Skipping IPv6 bypass network %s: connection has no IPv6 VIP", network)
+				rep.markFailed(network,
+					"connection has no IPv6 VIP (client_virtual_ip_ipv6 empty) - no ip rule installed")
 				continue
 			}
 			srcIP = clientVirtualIPv6
 		}
 		if err := w.addBypassNetworkRule(srcIP, network, tableNum); err != nil {
-			logger.Warning("Failed to add IPSec bypass rule for %s: %v", network, err)
-			failedNetworks = append(failedNetworks, network)
+			rep.markFailed(network, err.Error())
 		} else {
-			addedNetworks = append(addedNetworks, network)
+			rep.markApplied(network)
 		}
 	}
 
 	executionTime := time.Since(startTime).Milliseconds()
-	logger.Info("Updated IPSec bypass networks: connection=%d, networks=%d/%d in %dms",
-		connectionIDInt, len(addedNetworks), len(networks), executionTime)
+	errMsg := bypassFailureError(len(networks), rep, preErrs)
+	if errMsg != "" {
+		// Error, not Warning: this is the line that has to be visible the next
+		// time someone asks why an IPSec client "lost" its bypass networks.
+		logger.Error("update_ipsec_bypass_networks FAILED: connection=%d vip=%s vip6=%s: %s",
+			connectionIDInt, clientVirtualIP, clientVirtualIPv6, errMsg)
+	} else {
+		logger.Info("Updated IPSec bypass networks: connection=%d, networks=%d/%d in %dms",
+			connectionIDInt, len(rep.applied), len(networks), executionTime)
+	}
 
 	return &CommandResult{
-		Success: len(failedNetworks) == 0,
+		Success: errMsg == "",
+		// Without this the gateway's SendCommandAndWait turns a failure into
+		// "agent command failed without error message".
+		Error: errMsg,
 		Result: map[string]interface{}{
-			"connection_id":     connectionIDInt,
-			"client_virtual_ip": clientVirtualIP,
-			"bypass_networks":   addedNetworks,
-			"failed_networks":   failedNetworks,
-			"network_count":     len(addedNetworks),
-			"execution_time_ms": executionTime,
+			"connection_id":          connectionIDInt,
+			"client_virtual_ip":      clientVirtualIP,
+			"client_virtual_ip_ipv6": clientVirtualIPv6,
+			"bypass_networks":        rep.applied,
+			"failed_networks":        rep.failed,
+			"failure_reasons":        rep.reasons,
+			"stale_rule_errors":      preErrs,
+			"network_count":          len(rep.applied),
+			"requested_count":        len(networks),
+			"execution_time_ms":      executionTime,
 		},
 	}
 }

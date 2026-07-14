@@ -376,6 +376,35 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 			g.postureReportHandler.HandlePostureReport(agent, msg)
 		}
 
+	case "posture_sync_ack":
+		// Agent answers a posture_sync request with the ACTUAL outcome of the
+		// collection. Never drop this into the default branch: a failed ack is
+		// the only signal that the posture on record is stale.
+		g.handlePostureSyncAck(agent, msg)
+
+	case "killswitch_status":
+		// Agent answers killswitch.enable/disable/update with the ACTUAL outcome
+		// of the iptables work. The kill-switch HTTP handlers dispatch through
+		// SendCommandToAgent, which never registers a pendingCommands channel, so
+		// this message is the ONLY report of that outcome that ever reaches the
+		// gateway. Dropping it into the default branch (the previous behaviour)
+		// meant a kill switch that failed to install was recorded as enabled.
+		g.handleKillSwitchStatus(agent, msg)
+
+	case "whitelist_sync_response":
+		// Agent answers crowdsec_whitelist_sync with the ACTUAL outcome of writing
+		// the parser file and reloading CrowdSec. The sync is dispatched
+		// fire-and-forget (crowdsec_whitelist_api.go), so this message is the only
+		// report of that outcome that ever reaches the gateway.
+		g.handleWhitelistSyncResponse(agent, msg)
+
+	case "suricata_config_update_result":
+		// Agent answers suricata_config_update with the ACTUAL outcome of writing
+		// suricata.yaml and reloading the engine. The gateway persists the config
+		// BEFORE dispatching, so a failure here means the stored config describes an
+		// engine that is not running it.
+		g.handleSuricataConfigUpdateResult(agent, msg)
+
 	case "traffic_flow_report":
 		logger.Debug("Received traffic_flow_report from agent %s", agent.ID)
 		if flows, ok := msg.Data["flows"].([]interface{}); ok {
@@ -395,4 +424,299 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		}
 		logger.Info("Unknown message type from agent %s: %s", agent.ID, msg.Type)
 	}
+}
+
+// handlePostureSyncAck consumes the agent's answer to a posture_sync request.
+//
+// A posture_sync is triggered manually (see handleTriggerPostureCheck in
+// posture_policy_api.go), which replies to the operator as soon as the message
+// is written to the socket -- i.e. before the agent has collected anything. The
+// ack is therefore the ONLY place where the real outcome of that collection is
+// known to the gateway.
+//
+// A failed collection means no posture_report follows, so the compliance status
+// stored for this agent keeps showing the PREVIOUS result. The UI would present
+// a stale posture as if it had just been re-verified. That is precisely the
+// failure that must not stay in a log line, so the failure is dispatched as a
+// notification: the dispatcher persists it to system_alert_history and delivers
+// it to the admins whose preferences include the category.
+//
+// On failure we deliberately do NOT overwrite the stored compliance state: the
+// agent reported that it could not measure, not that the device became
+// non-compliant. Inventing a posture verdict here would be the same class of lie
+// this handler exists to expose.
+func (g *Gateway) handlePostureSyncAck(agent *AgentConnection, msg GatewayMessage) {
+	success, _ := msg.Data["success"].(bool)
+	if success {
+		logger.Debug("Posture sync acknowledged by agent %s -- collection reported successful", agent.ID)
+		return
+	}
+
+	errMsg, _ := msg.Data["error"].(string)
+	if errMsg == "" {
+		errMsg = "agent reported the posture collection as failed without a reason"
+	}
+	logger.Error("Posture sync FAILED on agent %s (%s): %s -- posture on record is stale, not re-verified",
+		agent.ID, agent.Hostname, errMsg)
+
+	if g.notificationDispatcher == nil {
+		return
+	}
+	g.notificationDispatcher.Dispatch(NotificationEvent{
+		Type:     "posture_sync_failed",
+		Severity: SeverityWarning,
+		Category: CategorySecurityAlerts,
+		Title:    "Posture check failed: " + agent.Hostname,
+		Message: "The requested device posture check did not run on agent " + agent.Hostname +
+			": " + errMsg + ". The compliance status shown for this device is from the previous check and has not been re-verified.",
+		Source:    agent.Hostname,
+		SourceID:  agent.ID,
+		Timestamp: time.Now(),
+		Metadata: map[string]interface{}{
+			"agent_id": agent.ID,
+			"error":    errMsg,
+		},
+	})
+}
+
+// handleKillSwitchStatus consumes the agent's answer to killswitch.enable /
+// killswitch.disable / killswitch.update.
+//
+// Why this must exist at all: the kill-switch HTTP handlers (killswitch_api.go)
+// dispatch via SendCommandToAgent, which writes the command to the socket and
+// returns. It registers no pendingCommands channel, so no caller is waiting on a
+// RequestID and the agent's reply cannot be correlated back to the request. The
+// handlers therefore answer the operator 200 {"success": true} and persist
+// killswitch_enabled to the DB while the iptables work is still outstanding.
+//
+// The agent is honest -- applyKillSwitchRules failing makes it send
+// killswitch_status{status:"error"} naming the reason. Until now the gateway had
+// no case for that type, so the message fell into the router's default branch
+// and was logged as "Unknown message type". A kill switch that failed to install
+// was thus indistinguishable from one that installed: the UI showed it enabled,
+// the DB agreed, and the device was in fact routing traffic outside the tunnel.
+// That is the whole point of a kill switch, so the failure is escalated as a
+// CRITICAL notification: the dispatcher persists it to system_alert_history and
+// fans it out to the admins.
+//
+// We deliberately do NOT flip killswitch_enabled back in the DB here. The status
+// message carries no user_id (the agent is not told which user the request was
+// for), so we cannot know which row to correct, and guessing would substitute a
+// new lie for the old one. Naming the failure loudly is the honest action.
+func (g *Gateway) handleKillSwitchStatus(agent *AgentConnection, msg GatewayMessage) {
+	status, _ := msg.Data["status"].(string)
+	message, _ := msg.Data["message"].(string)
+
+	// Hand the outcome to an enable/disable request that is waiting on it. Without this
+	// the request never learns what the agent did and has to fall back to reading the
+	// agent's live iptables rules -- still truthful, but it burns the full timeout first.
+	g.DeliverKillSwitchStatus(agent.ID, status, message)
+
+	if status != "error" {
+		logger.Info("Kill switch on agent %s (%s): %s -- %s", agent.ID, agent.Hostname, status, message)
+		return
+	}
+
+	if message == "" {
+		message = "agent reported the kill-switch operation as failed without a reason"
+	}
+	logger.Error("Kill switch FAILED on agent %s (%s): %s -- the stored kill-switch state does not match this device",
+		agent.ID, agent.Hostname, message)
+
+	if g.notificationDispatcher == nil {
+		return
+	}
+	g.notificationDispatcher.Dispatch(NotificationEvent{
+		Type:     "killswitch_failed",
+		Severity: SeverityCritical,
+		Category: CategorySecurityAlerts,
+		Title:    "Kill switch not applied: " + agent.Hostname,
+		Message: "The kill-switch command sent to agent " + agent.Hostname +
+			" was not applied: " + message +
+			". The kill switch is shown as configured but is NOT active on this device - traffic can leave outside the VPN tunnel.",
+		Source:    agent.Hostname,
+		SourceID:  agent.ID,
+		Timestamp: time.Now(),
+		Metadata: map[string]interface{}{
+			"agent_id": agent.ID,
+			"status":   status,
+			"error":    message,
+		},
+		NotifyAll: true,
+	})
+}
+
+// handleWhitelistSyncResponse consumes the agent's answer to a
+// crowdsec_whitelist_sync command.
+//
+// The sync is dispatched fire-and-forget (crowdsec_whitelist_api.go writes the
+// command to the socket and returns), so this reply is the ONLY report of the
+// real outcome. Until now the router had no case for it: the agent honestly said
+// the parser file could not be written or CrowdSec would not load it, and the
+// gateway dropped that into the default branch. A whitelist that never reached
+// the agent looks exactly like one that did -- and CrowdSec then bans the very
+// IPs the operator whitelisted.
+//
+// A sync counts as APPLIED only when the agent both wrote the entries AND
+// verified the parser loaded. Entries written without the parser loading means
+// CrowdSec is not consulting the whitelist at all, so recording that as "synced"
+// would be the same lie in a quieter form. That case is persisted as failed, with
+// the reason, and named in the notification.
+func (g *Gateway) handleWhitelistSyncResponse(agent *AgentConnection, msg GatewayMessage) {
+	success, _ := msg.Data["success"].(bool)
+	parserLoaded, _ := msg.Data["parser_loaded"].(bool)
+	entriesWritten := getIntValue(msg.Data, "entries_written", 0)
+	errMsg, _ := msg.Data["error"].(string)
+
+	applied := success && parserLoaded
+	if !applied && errMsg == "" {
+		if success {
+			errMsg = "the whitelist entries were written but CrowdSec did not load the parser, " +
+				"so the whitelist is NOT in effect"
+		} else {
+			errMsg = "agent reported the whitelist sync as failed without a reason"
+		}
+	}
+
+	// Persist the truth first, so the state survives even if nobody is watching
+	// the log or the notification channel.
+	g.persistWhitelistSyncStatus(agent.ID, applied, entriesWritten, parserLoaded, errMsg)
+
+	if applied {
+		logger.Info("Whitelist sync applied on agent %s (%s): %d entries written, parser verified",
+			agent.ID, agent.Hostname, entriesWritten)
+		return
+	}
+
+	logger.Error("Whitelist sync FAILED on agent %s (%s): %s -- CrowdSec on this device is NOT honouring the whitelist",
+		agent.ID, agent.Hostname, errMsg)
+	g.notifyWhitelistSyncFailed(agent, errMsg, entriesWritten, parserLoaded)
+}
+
+// persistWhitelistSyncStatus records the outcome of a whitelist sync in
+// crowdsec_whitelist_sync. The table (and repository) already existed for exactly
+// this purpose and had no writer at all -- every row kept whatever value it was
+// first given, which is why a failed sync was invisible.
+//
+// The status vocabulary is kept to the two states this reply can actually prove:
+// "synced" (entries written and parser verified) and "failed". The column default
+// is already 'pending'; promoting pending -> synced/failed is what makes that
+// default meaningful. parser_verified records the nuance separately, so a
+// write-succeeded/parser-did-not-load sync is distinguishable from a total failure.
+func (g *Gateway) persistWhitelistSyncStatus(agentID string, applied bool, entriesWritten int, parserLoaded bool, errMsg string) {
+	if g.dbManager == nil {
+		return
+	}
+
+	status := &repository.WhitelistSyncStatus{
+		AgentID:        agentID,
+		SyncStatus:     "failed",
+		EntriesCount:   entriesWritten,
+		ParserVerified: parserLoaded,
+	}
+	now := time.Now()
+	status.LastSyncAt = &now
+	if applied {
+		status.SyncStatus = "synced"
+	} else {
+		reason := errMsg
+		status.SyncError = &reason
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	repo := repository.NewWhitelistRepository(g.dbManager.GetDB)
+	if err := repo.CreateOrUpdateSyncStatus(ctx, status); err != nil {
+		// The sync state could not be recorded. Say so: silently failing here would
+		// leave the previous (possibly stale) status standing as if it were current.
+		logger.Error("Failed to persist whitelist sync status for agent %s (status=%s): %v",
+			agentID, status.SyncStatus, err)
+	}
+}
+
+// notifyWhitelistSyncFailed escalates a failed whitelist sync to the admins.
+//
+// A whitelist that did not reach CrowdSec is not a cosmetic defect: CrowdSec goes
+// on banning the addresses the operator explicitly exempted, which is how a
+// site-to-site peer gets its IP banned and the tunnel dies. The DB row alone is
+// not enough -- nothing surfaces that table in the UI today -- so the failure is
+// dispatched as a notification, which the dispatcher persists to
+// system_alert_history and fans out to the admins.
+func (g *Gateway) notifyWhitelistSyncFailed(agent *AgentConnection, errMsg string, entriesWritten int, parserLoaded bool) {
+	if g.notificationDispatcher == nil {
+		return
+	}
+	g.notificationDispatcher.Dispatch(NotificationEvent{
+		Type:     "crowdsec_whitelist_sync_failed",
+		Severity: SeverityWarning,
+		Category: CategorySecurityAlerts,
+		Title:    "CrowdSec whitelist not applied: " + agent.Hostname,
+		Message: "The CrowdSec whitelist sent to agent " + agent.Hostname +
+			" was not applied: " + errMsg +
+			". The whitelist is shown as configured but is NOT in effect on this device - CrowdSec can still ban the addresses it lists.",
+		Source:    agent.Hostname,
+		SourceID:  agent.ID,
+		Timestamp: time.Now(),
+		Metadata: map[string]interface{}{
+			"agent_id":        agent.ID,
+			"entries_written": entriesWritten,
+			"parser_loaded":   parserLoaded,
+			"error":           errMsg,
+		},
+		NotifyAll: true,
+	})
+}
+
+// handleSuricataConfigUpdateResult consumes the agent's answer to a
+// suricata_config_update command.
+//
+// The HTTP handler (suricata_api_service_handlers.go) upserts suricata_config and
+// THEN pushes the config to the agent with a bare SendMessage, treating a
+// successful socket write as a successful config update. The agent replies
+// suricata_config_update_result{success,message} -- and the router had no case for
+// it, so a config the engine rejected was recorded as the running config.
+//
+// There is no room to persist a pending/failed state: suricata_config has no
+// sync-status column and suricata_status is a telemetry table (see the report
+// accompanying this change). So the honest action available here is to READ the
+// success flag and escalate the failure loudly rather than let the divergence
+// stay silent. The stored config is deliberately NOT rolled back: the operator's
+// intent is a legitimate thing to keep on record, and inventing a rollback would
+// discard it. What must not happen is presenting it as active when it is not.
+func (g *Gateway) handleSuricataConfigUpdateResult(agent *AgentConnection, msg GatewayMessage) {
+	success, _ := msg.Data["success"].(bool)
+	message, _ := msg.Data["message"].(string)
+
+	if success {
+		logger.Info("Suricata config update applied on agent %s (%s): %s", agent.ID, agent.Hostname, message)
+		return
+	}
+
+	if message == "" {
+		message = "agent reported the Suricata config update as failed without a reason"
+	}
+	logger.Error("Suricata config update FAILED on agent %s (%s): %s -- the stored Suricata config is NOT the one the engine is running",
+		agent.ID, agent.Hostname, message)
+
+	if g.notificationDispatcher == nil {
+		return
+	}
+	g.notificationDispatcher.Dispatch(NotificationEvent{
+		Type:     "suricata_config_update_failed",
+		Severity: SeverityWarning,
+		Category: CategorySecurityAlerts,
+		Title:    "Suricata config not applied: " + agent.Hostname,
+		Message: "The Suricata configuration saved for agent " + agent.Hostname +
+			" was not applied: " + message +
+			". The settings shown for this device are stored but are NOT running in the detection engine.",
+		Source:    agent.Hostname,
+		SourceID:  agent.ID,
+		Timestamp: time.Now(),
+		Metadata: map[string]interface{}{
+			"agent_id": agent.ID,
+			"error":    message,
+		},
+		NotifyAll: true,
+	})
 }

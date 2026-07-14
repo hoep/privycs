@@ -199,19 +199,34 @@ func (g *Gateway) TriggerShieldBypassNetworkUpdate(ctx context.Context, interfac
 	logger.Info("Triggering bypass network update for %d active shield link(s) on %s interface %d: %d networks",
 		len(links), interfaceType, interfaceID, len(bypassNetworks))
 
-	// Send update command to each agent
+	// Send update command to each agent.
+	//
+	// The agent answers with the EXACT networks it could not install
+	// (shieldUpdateBypassNetworksCommand returns success:false naming them, which
+	// SendCommandAndWait turns into a Go error). Every caller of this function is
+	// void and runs on a goroutine AFTER its HTTP handler already answered 200 --
+	// so a logger.Warning here was the end of the line: the operator was told the
+	// peer/client was updated while the shield link kept routing the old set of
+	// bypass networks. An honest error that nobody reads is still a silent failure,
+	// so the failure is escalated through the same operator notification the other
+	// routing commands use (reportOverlayRoutingFailure -> system_alert_history +
+	// admin fan-out), which repeats the agent's own list of missing networks.
 	for _, link := range links {
 		go func(l activeLink) {
 			requestID := uuid.New().String()
-			_, err := g.SendCommandAndWait(l.AgentID, "shield_update_bypass_networks", map[string]interface{}{
+			cmdArgs := map[string]interface{}{
 				"link_id":              l.ID,
 				"request_id":           requestID,
 				"shield_client_subnet": l.ClientSubnet,
 				"bypass_networks":      bypassNetworks,
-			}, 30*time.Second)
+			}
+			_, err := g.SendCommandAndWait(l.AgentID, "shield_update_bypass_networks", cmdArgs, 30*time.Second)
 
 			if err != nil {
-				logger.Warning("Failed to update bypass networks for link %d: %v", l.ID, err)
+				g.reportOverlayRoutingFailure(l.AgentID, map[string]interface{}{
+					"command": "shield_update_bypass_networks",
+					"args":    cmdArgs,
+				}, err)
 			} else {
 				logger.Info("Bypass networks updated for shield link %d (subnet: %s)", l.ID, l.ClientSubnet)
 			}

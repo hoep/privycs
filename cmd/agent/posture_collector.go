@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"runtime"
@@ -168,6 +169,18 @@ func (c *PostureCollector) TriggerCollection() {
 }
 
 func (c *PostureCollector) collectAndSend() {
+	if err := c.collectAndSendOnce(); err != nil {
+		logger.Warning("Failed to send posture report: %v", err)
+		return
+	}
+	logger.Debug("Posture report sent successfully")
+}
+
+// collectAndSendOnce collects the posture report and sends it to the gateway,
+// returning the send error to the caller. Callers that must report the real
+// outcome of a collection (e.g. the posture_sync acknowledgement) use this
+// instead of collectAndSend, which only logs the failure.
+func (c *PostureCollector) collectAndSendOnce() error {
 	report := c.collectPosture()
 
 	msg := GatewayMessage{
@@ -177,11 +190,7 @@ func (c *PostureCollector) collectAndSend() {
 		Data:      report,
 	}
 
-	if err := c.wsAgent.SendMessage(msg); err != nil {
-		logger.Warning("Failed to send posture report: %v", err)
-	} else {
-		logger.Debug("Posture report sent successfully")
-	}
+	return c.wsAgent.SendMessage(msg)
 }
 
 // collectPosture runs all probes in parallel under individual context timeouts
@@ -1015,21 +1024,44 @@ func (c *PostureCollector) probeCrowdSecDecisionCount(ctx context.Context) check
 	return checkResult{Value: strconv.Itoa(count)}
 }
 
-// handlePostureSync handles gateway request for immediate posture collection
+// handlePostureSync handles gateway request for immediate posture collection.
+// The acknowledgement reports the ACTUAL outcome: an agent without a posture
+// collector, or one whose posture report could not be delivered, acks failure.
+// It must never claim success for a collection that did not happen -- the
+// gateway would then record a healthy posture-reporting agent that is in fact
+// reporting nothing.
+//
+// The caller dispatches this handler in its own goroutine, so the collection is
+// performed synchronously here (each probe is bounded by its own context
+// timeout) and the ack carries its result.
 func (w *WebSocketAgent) handlePostureSync(msg GatewayMessage) {
 	logger.Info("Received posture_sync request from gateway")
-	if w.postureCollector != nil {
-		w.postureCollector.TriggerCollection()
+
+	success := true
+	errMsg := ""
+
+	if w.postureCollector == nil {
+		success = false
+		errMsg = "posture collector not initialized on this agent: no posture was collected"
+		logger.Error("posture_sync requested but no posture collector is running -- reporting failure")
+	} else if err := w.postureCollector.collectAndSendOnce(); err != nil {
+		success = false
+		errMsg = fmt.Sprintf("posture collection could not be reported to gateway: %v", err)
+		logger.Error("posture_sync failed: %v", err)
 	}
 
-	// Respond with acknowledgement
+	// Respond with the real acknowledgement
+	data := map[string]interface{}{
+		"success": success,
+	}
+	if !success {
+		data["error"] = errMsg
+	}
 	resp := GatewayMessage{
 		Type:      "posture_sync_ack",
 		AgentID:   w.config.AgentID,
 		Timestamp: time.Now(),
-		Data: map[string]interface{}{
-			"success": true,
-		},
+		Data:      data,
 	}
 	if err := w.SendMessage(resp); err != nil {
 		logger.Warning("Failed to send posture_sync_ack: %v", err)

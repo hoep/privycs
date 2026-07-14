@@ -15,9 +15,7 @@ import (
 // Protocol-specific commands are in their respective files.
 //
 // Supported command categories:
-// - Service Control: restart_service
 // - Agent Status: get_status
-// - Configuration: update_config
 // - Network Detection: detect_public_ip
 // - WireGuard Management: (see websocket_agent_wireguard.go)
 // - OpenVPN Management: (see websocket_agent_openvpn.go, websocket_agent_openvpn_pki.go)
@@ -30,6 +28,11 @@ import (
 // - CrowdSec Integration: (see crowdsec_commands.go)
 // - Suricata IDS/IPS: (see suricata_commands.go)
 // - VPN Software Management: (see vpn_software_commands.go) - Install/Enable WireGuard, OpenVPN, strongSwan
+//
+// NOT supported (dispatched, but rejected with an error -- see restartService and
+// updateConfig below): restart_service, update_config. Both were stubs that
+// reported success while doing nothing. They are kept in the switch so the caller
+// gets a specific, actionable error instead of a bare "Unknown command".
 
 // executeCommand executes a command received from gateway
 func (w *WebSocketAgent) executeCommand(command string, args map[string]interface{}) *CommandResult {
@@ -64,6 +67,10 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.stopWireguardInterface(args)
 	case "delete_wireguard_interface":
 		return w.deleteWireguardInterface(args)
+	case "delete_wireguard_config":
+		// Migration-rollback teardown; delegates to deleteWireguardInterface.
+		// See cmd/agent/migration_rollback_commands.go.
+		return w.deleteWireguardConfigCommand(args)
 	case "generate_wireguard_keypair":
 		return w.generateWireguardKeypair(args)
 	case "read_wireguard_preshared_keys":
@@ -388,39 +395,81 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 // BASIC AGENT COMMANDS
 // ============================================================================
 
-// restartService restarts a service
+// restartService REJECTS the restart_service command: it has no implementation.
+//
+// It used to return Success:true with "Service <name> restarted" while never
+// touching systemd -- it did not even shell out. The command is reachable by an
+// administrator through POST /api/command (gateway_core_routes_auth.go:29 ->
+// APIHandlers.HandleCommand -> Gateway.SendCommandToAgent), which forwards an
+// arbitrary command map to the agent, so an operator restarting strongswan or
+// wg-quick@wg0 was told it worked and the service never moved. With no
+// service_name at all it still answered "Service  restarted".
+//
+// It fails loudly instead of being faked. Restarting an arbitrary systemd unit
+// by name is a privileged operation that needs an explicit allowlist (an
+// attacker-supplied unit name must never reach systemctl); implementing that is
+// a separate, deliberate change. Until then the honest answer is an error the
+// caller can see -- the same call the tracked path already makes for
+// config.reload (command_acknowledgment.go:360).
 func (w *WebSocketAgent) restartService(args map[string]interface{}) *CommandResult {
 	serviceName, _ := args["service_name"].(string)
-	// log.Printf("Restarting service: %s", serviceName)
 
-	// TODO: Implement actual service restart
+	logger.Warning("Rejected restart_service for %q: the agent has no service-restart implementation", serviceName)
+
 	return &CommandResult{
-		Success: true,
-		Result:  fmt.Sprintf("Service %s restarted", serviceName),
+		Success: false,
+		Error: fmt.Sprintf("restart_service is not implemented by this agent (requested service: %q) - "+
+			"no service was restarted; use the protocol-specific restart commands "+
+			"(restart_wireguard_interface, openvpn_restart, ipsec_restart_interface)", serviceName),
 	}
 }
 
-// getStatus returns agent status
+// getStatus returns agent status. Every field it reports must be true.
+//
+// Two value-level lies were fixed here:
+//
+//   - uptime was time.Since(time.Now()), which is always zero. The agent answered
+//     "up 0 seconds" on every single status call, no matter how long it had been
+//     running. It now reports the real uptime from the start time recorded in the
+//     constructor (websocket_agent.go:45).
+//   - authenticated was read without holding w.mutex, while the writer takes
+//     w.mutex.Lock() (websocket_agent_handlers.go:17) and every other reader takes
+//     w.mutex.RLock() (websocket_agent_senders.go:13). An unsynchronized read can
+//     hand back a stale value, i.e. report an authentication state that is not the
+//     current one. It now follows the same convention as the other readers.
 func (w *WebSocketAgent) getStatus() *CommandResult {
+	w.mutex.RLock()
+	authenticated := w.authenticated
+	w.mutex.RUnlock()
+
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
 			"agent_id":      w.config.AgentID,
 			"location":      w.config.Location,
-			"authenticated": w.authenticated,
-			"uptime":        time.Since(time.Now()).Seconds(),
+			"authenticated": authenticated,
+			"uptime":        time.Since(w.startTime).Seconds(),
 		},
 	}
 }
 
-// updateConfig updates agent configuration
-func (w *WebSocketAgent) updateConfig(args map[string]interface{}) *CommandResult {
-	// log.Printf("Updating configuration: %v", args)
+// updateConfig REJECTS the update_config command: it has no implementation.
+//
+// It used to return Success:true with "Configuration updated" while doing
+// nothing at all -- no file written, no config reloaded. The tracked command
+// path already refuses to delegate config.reload to this function for exactly
+// that reason ("wiring this fake to that fake would only launder the same lie
+// through one more call frame", command_acknowledgment.go:281), but the legacy
+// switch kept exposing the stub to POST /api/command.
+//
+// Both callers now get the same honest error.
+func (w *WebSocketAgent) updateConfig(_ map[string]interface{}) *CommandResult {
+	logger.Warning("Rejected update_config: the agent has no configuration-update implementation")
 
-	// TODO: Implement configuration update
 	return &CommandResult{
-		Success: true,
-		Result:  "Configuration updated",
+		Success: false,
+		Error: "update_config is not implemented by this agent - no configuration was changed; " +
+			"agent configuration is applied from config/privycs.json at startup",
 	}
 }
 

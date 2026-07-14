@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -29,6 +30,14 @@ import (
 // 4. Gateway stores peer in wireguard_peers table
 // 5. Gateway adds peer to running interface via Agent command
 // 6. Return peer data with config download capability
+//
+// Step 5 is not advisory. A peer that exists in the database but not on the
+// interface is a peer the operator sees as configured and which can never
+// connect, so the creation is only reported as successful once the agent has
+// confirmed the peer is on the live interface. When it has not, the row is
+// rolled back (or, where the agent cannot confirm the removal, kept and flagged
+// pending_deletion) and the caller is told. The database and the running
+// interface are never allowed to disagree silently in either direction.
 //
 // SECURITY: Admin authentication required
 // COMPLIANCE: CLAUDE.md - All keys encrypted before storage
@@ -215,12 +224,46 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 		"persistent_keepalive": req.PersistentKeepalive,
 	}
 
-	_, err = g.SendCommandAndWait(agentID, "add_wireguard_peer", addPeerArgs, 30*time.Second)
-	if err != nil {
-		logger.Warning("Failed to add peer to running interface (peer still saved in DB): %v", err)
-		// Don't fail the request - peer is saved, user can restart interface manually
-	} else {
-		logger.Info("[PeerCreate] Successfully added peer '%s' to running interface %s", req.PeerName, interfaceName)
+	// Whether the frame could have reached the agent is decided BEFORE it is
+	// sent, never from the failure. An agent that applied the peer and then died
+	// looks "not connected" afterwards, and deleting the row on that basis would
+	// leave the peer LIVE on the interface with no record of it anywhere.
+	mayBeOnAgent := g.GetAgentByID(agentID) != nil
+
+	if _, err = g.SendCommandAndWait(agentID, "add_wireguard_peer", addPeerArgs, 30*time.Second); err != nil {
+		logger.Error("[PeerCreate] Failed to add peer '%s' to running interface %s on agent %s: %v",
+			req.PeerName, interfaceName, agentID, err)
+
+		// The peer is NOT on the interface (or its state is unknown). Keeping the
+		// row and reporting success would hand the operator a peer that looks
+		// configured and can never connect, with only a log line to show for it.
+		// Compensate instead: rollbackPeerCreation drops the row when the command
+		// provably never reached the agent, and otherwise has the agent remove the
+		// peer first -- keeping the row flagged pending_deletion + in_config_file
+		// =false when that removal cannot be confirmed, so it stays visible and
+		// retryable rather than silently diverging from the live interface.
+		g.rollbackPeerCreation(ctx, peerID, interfaceID, agentID, interfaceName, publicKey, mayBeOnAgent)
+
+		status := http.StatusInternalServerError
+		if errors.Is(err, context.DeadlineExceeded) {
+			status = http.StatusGatewayTimeout
+		}
+		respondWithError(w, status, fmt.Sprintf(
+			`{"success":false,"error":"peer was not added to the running interface: %v"}`, err), nil)
+		return
+	}
+
+	logger.Info("[PeerCreate] Successfully added peer '%s' to running interface %s", req.PeerName, interfaceName)
+
+	// The agent confirmed the peer is on the live interface -- record that, so the
+	// row and the interface agree. Without this the row keeps the INSERT default
+	// in_config_file=false, and the delete path treats such peers as ORPHANED and
+	// drops the row WITHOUT asking the agent to remove the peer, which would leave
+	// it live on the interface with nothing left in the database to remove it by.
+	if err := repository.NewWireGuardSQL(db).SetPeerInConfigFile(ctx, peerID, true); err != nil {
+		logger.Error("[PeerCreate] Peer %d is on interface %s but marking in_config_file=true failed: %v"+
+			" - the next WireGuard sync re-derives the flag from the agent's reported peers",
+			peerID, interfaceName, err)
 	}
 
 	// Step 5: Return success response

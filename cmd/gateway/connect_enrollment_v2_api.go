@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/gateway/services"
@@ -159,24 +160,43 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 		"persistent_keepalive": 25,
 		"obfuscation_enabled":  parentObfEnabled,
 	}
+	// The peer row alone is inert: until the agent has added the peer to the
+	// live interface, the WireGuard config handed back below cannot complete a
+	// handshake. Reporting enrollment success on top of a swallowed error here
+	// hands the user a config that can never connect, so this is terminal.
+	// The peer row is deliberately NOT deleted -- the command may have been
+	// applied and only its reply lost, and deleting live routing state blind is
+	// how production breaks. It is logged with its id for cleanup instead.
 	_, err = g.SendCommandAndWait(agentID, "peer.add", addPeerArgs, 30*time.Second)
 	if err != nil {
-		logger.Warning("Connect v2: failed to add peer to running interface: %v", err)
+		logger.Error("Connect v2: peer %d could not be added to running interface %s: %v (enrollment aborted)",
+			peerID, ifaceName, err)
+		respondWithError(w, http.StatusInternalServerError,
+			`{"success":false,"error":"failed to add peer to the running WireGuard interface"}`, nil)
+		return
 	}
 
 	// Auto-create overlay routing
 	bgCtx := r.Context()
 	go g.autoCreateWireGuardRoutingRule(bgCtx, agentID, peerID, peerName, token.InterfaceID, "")
 
-	// 9. Create JWT credentials
+	// 9. Create JWT credentials. Without them the client has no way to reach
+	// /api/v1/connect/config later, so a failure here is a failed enrollment --
+	// it must not be logged and then reported as success with an empty token.
 	jwtSecret, err := g.CreateConnectClientCredential(ctx, peerID, req.Hostname, req.OS, req.Arch, &token.ID)
-	if err != nil {
-		logger.Error("Connect v2: failed to create client credentials: %v", err)
+	if err != nil || jwtSecret == "" {
+		logger.Error("Connect v2: failed to create client credentials for peer %d: %v (enrollment aborted)", peerID, err)
+		respondWithError(w, http.StatusInternalServerError,
+			`{"success":false,"error":"failed to create client credentials"}`, nil)
+		return
 	}
 
-	connectJWT := ""
-	if jwtSecret != "" {
-		connectJWT, _ = services.IssueConnectJWT(peerID, agentID, jwtSecret)
+	connectJWT, err := services.IssueConnectJWT(peerID, agentID, jwtSecret)
+	if err != nil {
+		logger.Error("Connect v2: failed to issue connect JWT for peer %d: %v (enrollment aborted)", peerID, err)
+		respondWithError(w, http.StatusInternalServerError,
+			`{"success":false,"error":"failed to issue client token"}`, nil)
+		return
 	}
 
 	// 10. Build WireGuard config
@@ -225,21 +245,35 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 		EnrolledAt:         time.Now(),
 	}
 
-	// 12. Auto-provision OpenVPN client if available
+	// 12. Auto-provision OpenVPN client if available.
+	//
+	// A failure here fails the ENROLLMENT. It used to be a Warning that fell
+	// through to a 201 carrying a certificate-less .ovpn: the user got a config
+	// that could never connect and no indication that anything had gone wrong,
+	// so the fault landed on their network rather than on the enrollment.
 	if containsProtocol(availableProtocols, "openvpn") {
 		ovpnCfg, err := g.provisionConnectOpenVPN(ctx, agentID, peerName, token, serverEndpoint)
 		if err != nil {
-			logger.Warning("Connect v2: OpenVPN auto-provision failed: %v", err)
-		} else {
-			resp.OpenVPN = ovpnCfg
+			logger.Error("Connect v2: OpenVPN provisioning failed for peer %d: %v (enrollment aborted)", peerID, err)
+			respondWithError(w, http.StatusInternalServerError,
+				`{"success":false,"error":"OpenVPN provisioning failed: no client certificate was generated"}`, nil)
+			return
 		}
+		resp.OpenVPN = ovpnCfg
 	}
 
-	// 13. Auto-provision IPSec connection if available
+	// 13. Auto-provision IPSec connection if available.
+	//
+	// provisionConnectIPSec no longer returns a connection whose certificate
+	// material is missing. When it fails, the protocol is dropped from the
+	// advertised list as well: telling the client "ipsec is available" while
+	// handing it nothing (or an empty cert bundle) is the same lie in a
+	// quieter form. WireGuard and OpenVPN remain usable.
 	if containsProtocol(availableProtocols, "ipsec") {
 		ipsecCfg, err := g.provisionConnectIPSec(ctx, agentID, peerName, token, serverEndpoint, req.OS)
 		if err != nil {
-			logger.Warning("Connect v2: IPSec auto-provision failed: %v", err)
+			logger.Error("Connect v2: IPSec provisioning failed for peer %d: %v (ipsec not offered to this client)", peerID, err)
+			resp.AvailableProtocols = withoutProtocol(resp.AvailableProtocols, "ipsec")
 		} else {
 			resp.IPSec = ipsecCfg
 		}
@@ -545,7 +579,35 @@ func (g *Gateway) detectAvailableProtocols(ctx context.Context, agentID string) 
 	return protocols
 }
 
-// provisionConnectOpenVPN auto-provisions an OpenVPN client for enrollment
+// connectOpenVPNClientType marks clients created by the Connect enrollment flow.
+// connectOpenVPNCertDays is the client-certificate lifetime, identical to the
+// one HandleCreateOpenVPNClient requests from the agent.
+const (
+	connectOpenVPNClientType  = "connect"
+	connectOpenVPNCertDays    = 365
+	connectOpenVPNCertTimeout = 60 * time.Second
+)
+
+// provisionConnectOpenVPN auto-provisions an OpenVPN client for enrollment.
+//
+// The certificate is issued by the AGENT via the "openvpn_create_client"
+// command -- the same command (and the same payload) HandleCreateOpenVPNClient
+// in openvpn_clients_lifecycle.go uses. The agent cannot issue a certificate
+// from an interface_id: it keys its PKI and server config off the interface
+// NAME, and the CA private key lives encrypted in the gateway DB and must be
+// decrypted gateway-side and shipped with the command.
+//
+// This used to dispatch "openvpn_client_sync" with {interface_id, client_id,
+// client_name, action} -- a command no agent implements, and none can: the
+// payload carries neither the interface name nor any CA material. The dispatch
+// error was logged as a Warning and swallowed, the .ovpn was then generated
+// from a client row with NO certificate in it, and enrollment returned SUCCESS.
+// The user downloaded a config that can never connect and had no way to know.
+//
+// Every failure below is therefore terminal: the half-created client row is
+// removed again and the error is returned to the caller. A .ovpn that cannot
+// connect is worse than an honest error -- the user blames their network, not
+// the enrollment.
 func (g *Gateway) provisionConnectOpenVPN(ctx context.Context, agentID, clientName string, token *ConnectEnrollmentToken, serverEndpoint string) (*ConnectOpenVPNConfig, error) {
 	db := g.dbManager.GetDB()
 
@@ -560,35 +622,53 @@ func (g *Gateway) provisionConnectOpenVPN(ctx context.Context, agentID, clientNa
 		return nil, fmt.Errorf("no OpenVPN interface found: %w", err)
 	}
 
+	// The cert command needs the interface NAME (and CA id / TLS mode), which
+	// the enrollment path only has as an id. A failed lookup is a hard failure:
+	// without it no certificate can be issued at all.
+	iface, err := NewOpenVPNInterfacesRepository(db).GetByID(ctx, ovpnIfaceID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load OpenVPN interface %d: %w", ovpnIfaceID, err)
+	}
+
 	// Create OpenVPN client via the repository
 	clientRepo := NewOpenVPNClientsRepository(db)
 	client, err := clientRepo.Create(ctx, &CreateOpenVPNClientRequest{
 		InterfaceID:      ovpnIfaceID,
 		ClientName:       clientName,
-		ClientType:       "connect",
+		ClientType:       connectOpenVPNClientType,
 		PersistentTunnel: true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create OpenVPN client: %w", err)
 	}
 
-	// Trigger certificate generation via agent
-	_, syncErr := g.SendCommandAndWait(agentID, "openvpn_client_sync", map[string]interface{}{
-		"interface_id": ovpnIfaceID,
-		"client_id":    client.ID,
-		"client_name":  clientName,
-		"action":       "create",
-	}, 60*time.Second)
-	if syncErr != nil {
-		logger.Warning("Connect v2: OpenVPN cert generation pending: %v", syncErr)
+	// Certificate generation. On ANY failure the client row is removed again so
+	// that no certificate-less client is left behind for the /connect/config
+	// endpoint (or the admin UI) to hand out later as a working config.
+	if certErr := g.issueConnectOpenVPNClientCert(ctx, iface, client.ID, clientName); certErr != nil {
+		if delErr := clientRepo.Delete(ctx, client.ID); delErr != nil {
+			logger.Error("Connect v2: could not remove OpenVPN client %d after certificate failure: %v", client.ID, delErr)
+		}
+		return nil, fmt.Errorf("certificate generation failed: %w", certErr)
 	}
 
-	// Generate .ovpn config if certificates are available
-	var configFile string
-	configGen := NewOpenVPNConfigGenerator(db, g.agentKeyManager)
-	if configGen != nil {
-		configFile, _ = configGen.GenerateClientConfig(ctx, client.ID)
+	// Generate the .ovpn -- now guaranteed to embed a real certificate.
+	configFile, err := NewOpenVPNConfigGenerator(db, g.agentKeyManager).GenerateClientConfig(ctx, client.ID)
+	if err != nil {
+		if delErr := clientRepo.Delete(ctx, client.ID); delErr != nil {
+			logger.Error("Connect v2: could not remove OpenVPN client %d after config failure: %v", client.ID, delErr)
+		}
+		return nil, fmt.Errorf("failed to generate .ovpn config: %w", err)
 	}
+	if strings.TrimSpace(configFile) == "" {
+		if delErr := clientRepo.Delete(ctx, client.ID); delErr != nil {
+			logger.Error("Connect v2: could not remove OpenVPN client %d after empty config: %v", client.ID, delErr)
+		}
+		return nil, fmt.Errorf("generated .ovpn config is empty")
+	}
+
+	logger.Info("Connect v2: OpenVPN client %d (%s) provisioned with certificate on interface %s",
+		client.ID, clientName, iface.InterfaceName)
 
 	return &ConnectOpenVPNConfig{
 		ClientID:   client.ID,
@@ -597,6 +677,131 @@ func (g *Gateway) provisionConnectOpenVPN(ctx context.Context, agentID, clientNa
 		Port:       ovpnPort,
 		Endpoint:   serverEndpoint,
 	}, nil
+}
+
+// issueConnectOpenVPNClientCert asks the agent to issue the client certificate
+// and persists it on the client row. The request shape is the one the gateway
+// already uses in HandleCreateOpenVPNClient (openvpn_clients_lifecycle.go) and
+// regenerateOpenVPNClientCertForRename: interface_name + ca_cert + ca_key
+// (decrypted gateway-side) + days_valid + tls_mode + tls_crypt_v2_server_key.
+// The agent side (generateOpenVPNClientCertCommand) is the single source of
+// truth for the actual X.509 issuance.
+//
+// It returns an error for every outcome in which no usable certificate reached
+// the DB. Nothing here degrades to a warning: the caller must be able to trust
+// that a nil error means the client really can connect.
+func (g *Gateway) issueConnectOpenVPNClientCert(ctx context.Context, iface *OpenVPNInterface, clientID int, clientName string) error {
+	agent := g.GetAgentByID(iface.AgentID)
+	if agent == nil {
+		return fmt.Errorf("agent %s not connected", iface.AgentID)
+	}
+	if iface.CAID == nil {
+		return fmt.Errorf("interface %s has no CA configured", iface.InterfaceName)
+	}
+	if g.agentKeyManager == nil {
+		return fmt.Errorf("key manager unavailable, cannot protect the client private key")
+	}
+
+	ca, err := NewOpenVPNCARepository(g.dbManager.GetDB()).GetByID(ctx, *iface.CAID)
+	if err != nil {
+		return fmt.Errorf("failed to load CA %d: %w", *iface.CAID, err)
+	}
+
+	// CA key: decrypted tolerantly -- handles plaintext PEM as well as
+	// master-key and agent-key envelopes (key_material.go).
+	caKey := g.decryptKeyMaterial(ca.AgentID, ca.CAKeyEncrypted)
+	if caKey == "" {
+		return fmt.Errorf("CA %d private key is unavailable (decryption produced nothing)", *iface.CAID)
+	}
+
+	// TLS-Crypt-v2: pass the mode + decrypted interface server (wrapping) key so
+	// the agent can derive the per-client control-channel key during issuance.
+	tlsCryptV2ServerKey := ""
+	if iface.TLSMode == "tls-crypt-v2" && iface.TLSCryptV2ServerKey != nil && *iface.TLSCryptV2ServerKey != "" {
+		tlsCryptV2ServerKey = g.decryptKeyMaterial(iface.AgentID, *iface.TLSCryptV2ServerKey)
+	}
+
+	msg := GatewayMessage{
+		Type:      "openvpn_create_client",
+		AgentID:   iface.AgentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"interface_name":          iface.InterfaceName,
+			"client_name":             clientName,
+			"client_type":             connectOpenVPNClientType,
+			"ca_id":                   *iface.CAID,
+			"ca_cert":                 ca.CACert,
+			"ca_key":                  caKey,
+			"days_valid":              connectOpenVPNCertDays,
+			"tls_mode":                iface.TLSMode,
+			"tls_crypt_v2_server_key": tlsCryptV2ServerKey,
+		},
+	}
+
+	logger.Info("Connect v2: requesting OpenVPN certificate for client %s on interface %s", clientName, iface.InterfaceName)
+	resp, err := g.sendCommandWithTimeout(agent, msg, connectOpenVPNCertTimeout)
+	if err != nil {
+		return fmt.Errorf("agent certificate generation: %w", err)
+	}
+	if resp == nil || resp.Data == nil {
+		return fmt.Errorf("empty response from agent")
+	}
+	if success, _ := resp.Data["success"].(bool); !success {
+		errMsg, _ := resp.Data["error"].(string)
+		if errMsg == "" {
+			errMsg = "no error message"
+		}
+		return fmt.Errorf("agent reported failure: %s", errMsg)
+	}
+	result, ok := resp.Data["result"].(map[string]interface{})
+	if !ok {
+		return fmt.Errorf("invalid response shape from agent")
+	}
+
+	certPEM, _ := result["certificate_pem"].(string)
+	keyPEM, _ := result["private_key_pem"].(string)
+	serialNumber, _ := result["serial_number"].(string)
+	fingerprint, _ := result["fingerprint"].(string)
+	issuedAtUnix, _ := result["issued_at"].(float64)
+	expiresAtUnix, _ := result["expires_at"].(float64)
+
+	if certPEM == "" || keyPEM == "" {
+		return fmt.Errorf("agent returned an empty certificate or key")
+	}
+
+	// Encrypt the client private key at rest (reads go through decryptKeyMaterial).
+	encKeyPEM, err := g.agentKeyManager.EncryptKey(keyPEM)
+	if err != nil {
+		return fmt.Errorf("failed to encrypt the client private key: %w", err)
+	}
+
+	clientRepo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
+	if err := clientRepo.UpdateCertificate(ctx, clientID, &UpdateCertificateRequest{
+		CertificatePEM:      certPEM,
+		PrivateKeyEncrypted: encKeyPEM,
+		CertificateCN:       clientName,
+		CertificateSerial:   serialNumber,
+		Fingerprint:         fingerprint,
+		IssuedAt:            time.Unix(int64(issuedAtUnix), 0),
+		ExpiresAt:           time.Unix(int64(expiresAtUnix), 0),
+	}); err != nil {
+		return fmt.Errorf("failed to store the certificate: %w", err)
+	}
+
+	// TLS-Crypt-v2: without the per-client key the .ovpn cannot complete the
+	// control-channel handshake, so a missing key is a failure, not a warning.
+	if iface.TLSMode == "tls-crypt-v2" {
+		v2ClientKey, _ := result["tls_crypt_v2_client_key"].(string)
+		if v2ClientKey == "" {
+			return fmt.Errorf("interface is in tls-crypt-v2 mode but the agent returned no per-client key")
+		}
+		if err := clientRepo.UpdateTLSCryptV2ClientKey(ctx, clientID, v2ClientKey); err != nil {
+			return fmt.Errorf("failed to store the tls-crypt-v2 client key: %w", err)
+		}
+	}
+
+	return nil
 }
 
 // provisionConnectIPSec auto-provisions an IPSec/IKEv2 connection for enrollment
@@ -621,24 +826,45 @@ func (g *Gateway) provisionConnectIPSec(ctx context.Context, agentID, connName s
 		return nil, fmt.Errorf("failed to create IPSec connection: %w", err)
 	}
 
-	// Trigger agent to add connection + issue certificate
+	// Trigger agent to add connection + issue certificate. The error is no
+	// longer swallowed: if the agent did not accept the connection there is
+	// nothing on the box to connect to, and an IKEv2 profile built on top of
+	// that would fail in the user's hands, not here.
+	// interface_name is mandatory: the agent splices the child SA into
+	// /etc/swanctl/conf.d/<interface_name>.conf and locates the connection block by
+	// that name (ipsecAddConnectionCommand, cmd/agent/ipsec_commands.go). Sending
+	// only interface_id makes the handler reject the payload outright -- which,
+	// now that the error is no longer swallowed, fails every enrollment.
+	// child_name is resolved from connection_name by the handler.
 	_, syncErr := g.SendCommandAndWait(agentID, "ipsec_add_connection", map[string]interface{}{
+		"interface_name":  ipsecIfaceName,
 		"interface_id":    ipsecIfaceID,
 		"connection_id":   connectionID,
 		"connection_name": connName,
 	}, 60*time.Second)
 	if syncErr != nil {
-		logger.Warning("Connect v2: IPSec connection setup pending: %v", syncErr)
+		return nil, fmt.Errorf("agent rejected the IPSec connection: %w", syncErr)
 	}
 
-	// Load certificate data if available
+	// Load certificate data
 	var caCertPEM, clientCertPEM, clientKeyPEM string
-	_ = ipsecRepo.GetConnectionCertBlobRow(ctx, connectionID).Scan(&caCertPEM, &clientCertPEM, &clientKeyPEM)
+	if err := ipsecRepo.GetConnectionCertBlobRow(ctx, connectionID).Scan(&caCertPEM, &clientCertPEM, &clientKeyPEM); err != nil {
+		return nil, fmt.Errorf("failed to load IPSec certificate material: %w", err)
+	}
 
 	// Decrypt the client key to a usable PEM. (The old "enc:" prefix
 	// guard never matched — envelopes are bare base64 — so the decrypt
 	// silently never ran; decryptKeyMaterial handles envelope + plaintext.)
 	clientKeyPEM = g.decryptKeyMaterial(agentID, clientKeyPEM)
+
+	// The cert columns are COALESCE'd to '' by the query, so a connection whose
+	// certificate was never issued reads back as three empty strings. Handing
+	// that out as an IKEv2 profile is a config that cannot authenticate; the
+	// caller drops the protocol instead of pretending it is provisioned.
+	if caCertPEM == "" || clientCertPEM == "" || clientKeyPEM == "" {
+		return nil, fmt.Errorf("IPSec connection %d has no certificate material (ca=%t client_cert=%t client_key=%t)",
+			connectionID, caCertPEM != "", clientCertPEM != "", clientKeyPEM != "")
+	}
 
 	cfg := &ConnectIPSecConfig{
 		ConnectionID:  connectionID,
@@ -716,10 +942,15 @@ func (g *Gateway) getConnectOpenVPNConfig(ctx context.Context, peerID int, agent
 		return nil, fmt.Errorf("no OpenVPN client found for this enrollment: %w", err)
 	}
 
-	var configFile string
-	configGen := NewOpenVPNConfigGenerator(db, g.agentKeyManager)
-	if configGen != nil {
-		configFile, _ = configGen.GenerateClientConfig(ctx, clientID)
+	// The generator error was previously discarded and an empty config handed
+	// back with a 200. Same lie as the enrollment path, one endpoint further
+	// down: the client saves a .ovpn that cannot connect.
+	configFile, err := NewOpenVPNConfigGenerator(db, g.agentKeyManager).GenerateClientConfig(ctx, clientID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate the .ovpn config for client %d: %w", clientID, err)
+	}
+	if strings.TrimSpace(configFile) == "" {
+		return nil, fmt.Errorf("the .ovpn config for client %d is empty", clientID)
 	}
 
 	return &ConnectOpenVPNConfig{
@@ -747,6 +978,14 @@ func (g *Gateway) getConnectIPSecConfig(ctx context.Context, peerID int, agentID
 
 	clientKey := g.decryptKeyMaterial(agentID, clientKeyEnc)
 
+	// A connection whose certificate was never issued reads back as an empty
+	// bundle. An IKEv2 profile built on that cannot authenticate, so it is
+	// reported as the failure it is instead of being served with a 200.
+	if caCert == "" || clientCert == "" || clientKey == "" {
+		return nil, fmt.Errorf("IPSec connection %d has no certificate material (ca=%t client_cert=%t client_key=%t)",
+			connID, caCert != "", clientCert != "", clientKey != "")
+	}
+
 	return &ConnectIPSecConfig{
 		ConnectionID:  connID,
 		RemoteAddress: remoteAddr,
@@ -768,6 +1007,19 @@ func containsProtocol(protocols []string, protocol string) bool {
 		}
 	}
 	return false
+}
+
+// withoutProtocol returns the list with protocol removed. Used when a protocol
+// was detected on the agent but could NOT be provisioned for this client: the
+// enrollment response must not advertise a protocol it did not hand out.
+func withoutProtocol(protocols []string, protocol string) []string {
+	remaining := make([]string, 0, len(protocols))
+	for _, p := range protocols {
+		if p != protocol {
+			remaining = append(remaining, p)
+		}
+	}
+	return remaining
 }
 
 // resolveAWGObfuscationLines fetches the parent interface's AWG defaults

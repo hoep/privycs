@@ -93,6 +93,18 @@ func encRotPostNewKey(t *testing.T, g *Gateway, newKey string) *httptest.Respons
 	return rr
 }
 
+// encRotRotate drives the rotation CORE with a valid-length new key.
+//
+// The HTTP entry point is currently closed by the masterKeyRotationSealed const
+// (see TestEncRot_SealedEndpoint_RefusesAndTouchesNothing), so the end-to-end
+// abort behaviour is driven here, one layer down, against exactly the code the
+// handler calls once the seal is lifted. Everything below the seal -- the
+// transaction, the plan, the self-check, the rollback -- is unchanged and live.
+func encRotRotate(t *testing.T, g *Gateway, newKey string) (*rotationPlan, error) {
+	t.Helper()
+	return g.rotateMasterKey(context.Background(), newKey, keyManagerForKeyString(newKey))
+}
+
 // encRotExpectReRead mocks the re-read the self-check issues.
 func encRotExpectReRead(mock sqlmock.Sqlmock, id, stored string) {
 	mock.ExpectQuery(regexp.QuoteMeta("SELECT id::text")).
@@ -318,21 +330,21 @@ func TestEncRot_CorruptedRow_RollsBackEntireRotation(t *testing.T) {
 	// COMMIT here would itself fail the test.
 	mock.ExpectRollback()
 
-	rr := encRotPostNewKey(t, g, "a-brand-new-sufficiently-long-master-key")
+	plan, err := encRotRotate(t, g, "a-brand-new-sufficiently-long-master-key")
 
-	if rr.Code != 500 {
-		t.Fatalf("expected 500, got %d (%s)", rr.Code, rr.Body.String())
+	if err == nil {
+		t.Fatal("a row that came back corrupted must abort the rotation, not commit it")
 	}
-	resp := encMgmtDecode(t, rr.Body.Bytes())
-	if resp["message"] != "Key rotation aborted: nothing was changed" {
-		t.Errorf("unexpected message: %v", resp["message"])
+	if !strings.Contains(err.Error(), "self-check FAILED") {
+		t.Errorf("the abort should name the self-check, got %q", err.Error())
 	}
-	if detail, _ := resp["error"].(string); !strings.Contains(detail, "self-check FAILED") {
-		t.Errorf("the abort should name the self-check, got %q", detail)
+	if plan != nil {
+		t.Errorf("an aborted rotation must not hand back a plan, got %+v", plan)
 	}
 
-	// The master key must NOT have moved: the old envelopes are still the only
-	// thing in the database, and only the old key opens them.
+	// The master key must NOT have moved: the caller swaps it only on success, so
+	// the old envelopes are still the only thing in the database and only the old
+	// key opens them.
 	if string(g.agentKeyManager.masterKey) != string(keyBefore) {
 		t.Fatal("master key was swapped despite the rotation aborting -- every stored secret is now orphaned")
 	}
@@ -350,17 +362,66 @@ func TestEncRot_CorruptedRow_RollsBackEntireRotation(t *testing.T) {
 // taking a single lock or writing anything.
 func TestEncRot_DiscoveryFailure_AbortsBeforeAnyWrite(t *testing.T) {
 	g, mock := encMgmtGateway(t)
+	keyBefore := append([]byte(nil), g.agentKeyManager.masterKey...)
 
 	mock.ExpectBegin()
 	mock.ExpectQuery("information_schema").WillReturnError(errors.New("catalog unavailable"))
 	mock.ExpectRollback()
 
-	rr := encRotPostNewKey(t, g, "a-brand-new-sufficiently-long-master-key")
-
-	if rr.Code != 500 {
-		t.Fatalf("expected 500, got %d (%s)", rr.Code, rr.Body.String())
+	// No ExpectExec is registered: a rotation that cannot even see the column list
+	// must not take a lock or write a single row, so any write here fails the test.
+	if _, err := encRotRotate(t, g, "a-brand-new-sufficiently-long-master-key"); err == nil {
+		t.Fatal("a rotation that cannot discover the encrypted columns must abort, not proceed blind")
+	}
+	if string(g.agentKeyManager.masterKey) != string(keyBefore) {
+		t.Fatal("master key was swapped after a failed rotation")
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expected a clean rollback with no writes: %v", err)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The sealed HTTP entry point
+// ---------------------------------------------------------------------------
+
+// masterKeyRotationSealed currently closes HandleChangeMasterKey. What matters for
+// the one rule this suite enforces is that the seal REFUSES -- loudly, with a 5xx
+// and success:false -- rather than reporting a rotation it did not perform.
+//
+// It must also be inert: no transaction, no query, no key swap. The mocked DB has
+// NO expectations registered, so any database call the handler made would fail the
+// test.
+//
+// When the seal is lifted, this test fails. That is intended: it is the reminder to
+// restore the input-validation assertions (bad JSON -> 400, short key -> 400) that
+// the seal currently makes unreachable, and to re-point the abort tests above at
+// HandleChangeMasterKey.
+func TestEncRot_SealedEndpoint_RefusesAndTouchesNothing(t *testing.T) {
+	g, mock := encMgmtGateway(t)
+	keyBefore := append([]byte(nil), g.agentKeyManager.masterKey...)
+
+	rr := encRotPostNewKey(t, g, "a-brand-new-sufficiently-long-master-key")
+
+	if rr.Code == http.StatusOK {
+		t.Fatal("the sealed rotation endpoint must never report success")
+	}
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 while sealed, got %d (%s)", rr.Code, rr.Body.String())
+	}
+
+	resp := encMgmtDecode(t, rr.Body.Bytes())
+	if success, _ := resp["success"].(bool); success {
+		t.Error("a refused rotation must not carry success:true")
+	}
+	if msg, _ := resp["message"].(string); !strings.Contains(msg, "disabled") {
+		t.Errorf("the refusal must say the rotation is disabled, got %q", msg)
+	}
+
+	if string(g.agentKeyManager.masterKey) != string(keyBefore) {
+		t.Fatal("the sealed handler must not touch the master key")
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("the sealed handler must not touch the database: %v", err)
 	}
 }

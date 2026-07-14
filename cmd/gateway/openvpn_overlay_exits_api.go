@@ -517,7 +517,9 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		exit.ExtraConfig = &req.ExtraConfig
 	}
 
-	// Check if exit is currently active - if so, we need to sync to agent first
+	// An exit that is live on an agent owns state beyond its database row (namespace,
+	// veth pair, running OpenVPN process). Remember that BEFORE the update so we know
+	// whether the new settings also have to be re-applied to the running tunnel.
 	wasActive := exit.IsActive
 
 	if err := repo.Update(ctx, exit); err != nil {
@@ -528,55 +530,102 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 
 	logger.Info("Updated OpenVPN overlay exit %d", exitID)
 
-	// If the exit was active, notify the agent to reload configuration
-	if wasActive {
-		// Get the provider to find the agent
-		providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
-		provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
-		if err == nil && provider != nil {
-			// Send update command to agent via WebSocket
-			g.sendOpenVPNOverlayExitUpdate(provider.AgentID, exit)
-		}
-	}
-
-	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "Exit updated successfully",
-	})
-}
-
-// sendOpenVPNOverlayExitUpdate sends a config update command to the agent for an active exit
-// This triggers the agent to reload the OpenVPN configuration with the new settings
-func (g *Gateway) sendOpenVPNOverlayExitUpdate(agentID string, exit *entities.OpenVPNOverlayExit) {
-	// Find the agent connection
-	g.agentsMutex.RLock()
-	agent, exists := g.agents[agentID]
-	g.agentsMutex.RUnlock()
-
-	if !exists || agent == nil {
-		logger.Warning("Cannot send exit update - agent %s not connected", agentID)
+	// An inactive exit has no live tunnel: the database row IS the entire state, so the
+	// update is complete and there is nothing to re-apply on the agent.
+	if !wasActive {
+		g.respondJSON(w, map[string]interface{}{
+			"success":     true,
+			"message":     "Exit updated successfully",
+			"exit_id":     exitID,
+			"was_active":  false,
+			"re_applied":  false,
+			"live_config": "not applicable - exit is not active",
+		})
 		return
 	}
 
-	// Build the update command
-	message := GatewayMessage{
-		Type: "command",
-		Data: map[string]interface{}{
-			"command": "ovpn_overlay_exit_update",
-			"args": map[string]interface{}{
-				"exit_id":     exit.ID,
-				"exit_name":   exit.ExitName,
-				"provider_id": exit.ProviderID,
-			},
-		},
-		RequestID: generateRequestID(),
+	// The exit IS live: the running tunnel must be re-applied with the new configuration,
+	// otherwise the operator is told about a change the exit never received.
+	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
+	provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
+	if err != nil || provider == nil {
+		logger.Error("Exit %d saved, but its provider %d could not be loaded to re-apply the live exit: %v", exitID, exit.ProviderID, err)
+		respondWithJSON(w, http.StatusBadGateway, map[string]interface{}{
+			"success":     false,
+			"message":     "Exit saved to the database, but the RUNNING exit could not be re-applied (provider lookup failed) - it is still running the previous configuration",
+			"exit_id":     exitID,
+			"was_active":  true,
+			"re_applied":  false,
+			"live_config": "stale",
+			"error":       fmt.Sprintf("failed to load provider %d", exit.ProviderID),
+		})
+		return
 	}
 
-	if err := agent.SendMessage(message); err != nil {
-		logger.Error("Failed to send exit update to agent %s: %v", agentID, err)
-	} else {
-		logger.Info("Sent exit update to agent %s for exit %d (%s)", agentID, exit.ID, exit.ExitName)
+	if err := g.sendOpenVPNOverlayExitUpdate(provider.AgentID, exit); err != nil {
+		logger.Error("Exit %d saved, but the live exit could not be re-applied: %v", exitID, err)
+		respondWithJSON(w, http.StatusBadGateway, map[string]interface{}{
+			"success":     false,
+			"message":     "Exit saved to the database, but the RUNNING exit could NOT be re-applied with the new configuration - it is still running the previous configuration",
+			"exit_id":     exitID,
+			"was_active":  true,
+			"re_applied":  false,
+			"live_config": "stale",
+			"error":       err.Error(),
+		})
+		return
 	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":     true,
+		"message":     "Exit updated successfully",
+		"exit_id":     exitID,
+		"was_active":  true,
+		"re_applied":  true,
+		"live_config": "current",
+	})
+}
+
+// openvpnOverlayExitReapplyTimeout bounds the agent round-trip when a live exit is
+// re-applied after an update: the agent tears the namespace back up and restarts
+// OpenVPN in it, so it needs more headroom than a plain status query.
+const openvpnOverlayExitReapplyTimeout = 60 * time.Second
+
+// sendOpenVPNOverlayExitUpdate re-applies an ACTIVE exit on its agent after its settings
+// changed, and reports whether that actually happened.
+//
+// It routes through the existing activation path (activateOpenVPNOverlayExitByID ->
+// "ovpn_overlay_activate"), which regenerates config_content via generateOpenVPNOverlayConfig
+// and ships it together with autostart / vpn_endpoint / use_dco / auth_content. That is the
+// only payload the agent can actually act on; the former "ovpn_overlay_exit_update" command
+// carried no configuration at all, had no agent handler, and was sent fire-and-forget, so the
+// agent's "unknown command" reply was never read and the failure stayed invisible.
+//
+// The returned error is what the caller must surface: a nil error means the running exit now
+// runs the new configuration, a non-nil error means it does NOT.
+func (g *Gateway) sendOpenVPNOverlayExitUpdate(agentID string, exit *entities.OpenVPNOverlayExit) error {
+	if exit == nil {
+		return fmt.Errorf("no exit to re-apply")
+	}
+
+	// Fail fast (and truthfully) when the agent is not connected: nothing can be re-applied.
+	if agent := g.GetAgentByID(agentID); agent == nil {
+		logger.Warning("Cannot re-apply exit %d (%s) - agent %s not connected", exit.ID, exit.ExitName, agentID)
+		return fmt.Errorf("agent %s not connected", agentID)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), openvpnOverlayExitReapplyTimeout)
+	defer cancel()
+
+	// activateOpenVPNOverlayExitByID uses SendCommandAndWait and READS the agent's reply:
+	// a failed command (including an unknown one) comes back as an error here.
+	if err := g.activateOpenVPNOverlayExitByID(ctx, exit.ID); err != nil {
+		logger.Error("Failed to re-apply OpenVPN overlay exit %d (%s) on agent %s: %v", exit.ID, exit.ExitName, agentID, err)
+		return err
+	}
+
+	logger.Info("Re-applied OpenVPN overlay exit %d (%s) on agent %s with the updated configuration", exit.ID, exit.ExitName, agentID)
+	return nil
 }
 
 // HandleDeleteOpenVPNOverlayExit deletes an exit (auto-deactivates if active)

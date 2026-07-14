@@ -4,9 +4,11 @@ package main
 // (Phase P2 batch). Prefix: P2CrowApiAdmi
 //
 // broadcastDecisionUpdates / syncManualBanToAllAgents /
-// syncManualUnbanToAllAgents / sendBlockCommandToAgent are all "fire and
-// log errors, never panic" helpers. We drive them with an empty in-memory
-// agents map (so agent-lookup based commands fail fast, mirroring the
+// syncManualUnbanToAllAgents / sendBlockCommandToAgent must never panic. The
+// ban/unban helpers are no longer fire-and-forget: they wait for the agent to
+// confirm the rule and report an error when it does not, so an unconnected
+// agent must surface as an error and NOT as a silent success. We drive them
+// with an empty in-memory agents map (so agent lookups fail fast, mirroring the
 // contract already pinned by TestSendCommandAndWait_NoAgentReturnsClearError)
 // and a mocked, unconfigured sqlmock DB (so every DB call returns an error
 // and the functions take their documented error/early-return paths without
@@ -91,10 +93,12 @@ func TestP2CrowApiAdmi_SendBlockCommandToAgent_AgentNotConnectedNoPanic(t *testi
 		Duration:     &duration,
 		Reason:       &reason,
 	}
-	// SendCommandToAgent returns ErrAgentNotFound immediately for an
-	// unconnected agent; sendBlockCommandToAgent only logs a warning and
-	// returns -- must not panic.
-	sendBlockCommandToAgent(g, "not-connected-agent", req)
+	// sendBlockCommandToAgent now WAITS for the agent to confirm the rule.
+	// For an unconnected agent it returns "agent ... is not connected"
+	// immediately -- it must report that error and must not panic.
+	if err := sendBlockCommandToAgent(g, "not-connected-agent", req); err == nil {
+		t.Error("expected an error for an unconnected agent, got nil (a ban that never left the gateway must never report success)")
+	}
 }
 
 func TestP2CrowApiAdmi_SendBlockCommandToAgent_NilDurationAndReason(t *testing.T) {
@@ -104,5 +108,7 @@ func TestP2CrowApiAdmi_SendBlockCommandToAgent_NilDurationAndReason(t *testing.T
 		IPAddress:    "5.6.7.8",
 		DecisionType: "captcha",
 	}
-	sendBlockCommandToAgent(g, "not-connected-agent", req)
+	if err := sendBlockCommandToAgent(g, "not-connected-agent", req); err == nil {
+		t.Error("expected an error for an unconnected agent, got nil")
+	}
 }

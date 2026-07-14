@@ -802,12 +802,21 @@ func TestUc3OvClRouteAddBypassNetworkRule(t *testing.T) {
 	if err := w.addBypassNetworkRule("", "10.10.0.0/24", 105); err == nil {
 		t.Fatal("expected error for empty client/network")
 	}
-	// Version mismatch (v4 client, v6 network) -> silent skip (nil).
+	// Address-family mismatch (v4 client, v6 network): the kernel cannot express
+	// this rule, so NO rule is installed. This must be reported as an error --
+	// returning nil here would tell the caller the bypass network was applied
+	// when it was not, and the caller would count it among the applied ones.
 	uc3OvClRouteSwapExec(t, func(name string, args ...string) *exec.Cmd {
 		return uc3OvClRouteOut("10.10.0.0/24 dev eth1 scope link") // >10 -> table initialized
 	})
-	if err := w.addBypassNetworkRule("10.0.0.5", "fd00::/64", 105); err != nil {
-		t.Fatalf("version mismatch -> nil, got %v", err)
+	err := w.addBypassNetworkRule("10.0.0.5", "fd00::/64", 105)
+	if err == nil {
+		t.Fatal("address family mismatch must return an error, not a silent nil: " +
+			"no ip rule is installed for a v6 network with a v4 client")
+	}
+	// The error must name the network that failed, so the operator can act on it.
+	if !strings.Contains(err.Error(), "fd00::/64") {
+		t.Fatalf("mismatch error must name the offending network, got %v", err)
 	}
 	// v4 happy path.
 	if err := w.addBypassNetworkRule("10.0.0.5", "10.10.0.0/24", 105); err != nil {

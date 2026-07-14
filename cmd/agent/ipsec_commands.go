@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -879,40 +880,203 @@ func (w *WebSocketAgent) ipsecListConnsCommand(args map[string]interface{}) *Com
 // CHILD SA MANAGEMENT COMMANDS
 // ============================================================================
 
-// ipsecAddConnectionCommand adds a child SA to an existing interface
+// ipsecAddConnectionCommand adds (or replaces) a child SA in the swanctl config
+// of an already-deployed interface and reloads strongSwan.
+//
+// The gateway sends only child-level fields (child_name, local_ts, remote_ts,
+// esp_proposals, ...) and never the interface's IKE settings, certificates or
+// pools, so the agent cannot regenerate the whole config from the command
+// payload. The on-disk config written by ipsecCreateInterfaceCommand IS the
+// desired state for everything except this child, so the child block is spliced
+// into it with the config generator's own writer (no second config format) and
+// the result is loaded via swanctl. Re-adding the same child name replaces its
+// block, which makes the command idempotent.
+//
+// Every failure - unreadable config, missing connection block, failed write,
+// failed reload - is returned to the gateway. Nothing here reports success for
+// work it did not do.
 func (w *WebSocketAgent) ipsecAddConnectionCommand(args map[string]interface{}) *CommandResult {
-	logger.Info("IPSec: Adding connection (child SA)")
-
-	interfaceName, _ := args["interface_name"].(string)
-	childName, _ := args["child_name"].(string)
+	interfaceName := getStringArg(args, "interface_name", "")
+	childName := ipsecChildNameFromArgs(args)
 
 	if interfaceName == "" || childName == "" {
 		return &CommandResult{
 			Success: false,
-			Error:   "interface_name and child_name are required",
+			Error:   "interface_name and child_name (or connection_name) are required",
 		}
 	}
 
-	// Read existing config
-	// NOTE: Generator will be used when full config parsing is implemented
-	_ = NewIPSecConfigGenerator() // Validate generator is available
-	configPath := filepath.Join(SwanctlConfigDir, sanitizeConfigName(interfaceName)+".conf")
+	logger.Info("IPSec: Adding child SA %s to interface %s", childName, interfaceName)
 
-	content, err := readFileWithSudo(configPath)
+	configPath := filepath.Join(SwanctlConfigDir, sanitizeConfigName(interfaceName)+".conf")
+	original, err := readFileWithSudo(configPath)
 	if err != nil {
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to read existing config: %v", err),
+			Error: fmt.Sprintf("failed to read %s: %v (the interface must be deployed before a connection can be added)",
+				configPath, err),
 		}
 	}
 
-	// Parse and update the configuration
-	// For now, we'll regenerate the full config with the new child
-	// A more sophisticated implementation would parse and modify in-place
-	_ = content // TODO: Parse existing config
+	child := buildSwanctlChildFromArgs(args, childName, string(original), interfaceName)
 
-	// Build child SA configuration from args
-	child := &SwanctlChild{
+	updated, err := upsertSwanctlChild(string(original), interfaceName, child)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to add child SA %s to %s: %v", childName, configPath, err),
+		}
+	}
+
+	if err := writeSwanctlConfigAndReload(configPath, updated, original); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to apply child SA %s: %v", childName, err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			"child_name":     childName,
+			"config_path":    configPath,
+			"config_changed": true,
+			"child_config":   child,
+			"message": fmt.Sprintf("Child SA %s written to %s and loaded into strongSwan",
+				childName, configPath),
+		},
+	}
+}
+
+// ipsecRemoveConnectionCommand terminates a child SA AND removes it from the
+// swanctl config, then reloads strongSwan.
+//
+// Terminating alone is not a removal: a child left in the config comes back on
+// the next `swanctl --load-all`, strongSwan restart or reboot, so a revoked
+// connection would silently keep working. A failed termination means the SA is
+// still up and is reported as a failure instead of a log line.
+func (w *WebSocketAgent) ipsecRemoveConnectionCommand(args map[string]interface{}) *CommandResult {
+	interfaceName := getStringArg(args, "interface_name", "")
+	childName := ipsecChildNameFromArgs(args)
+
+	if interfaceName == "" || childName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name and child_name (or connection_name) are required",
+		}
+	}
+
+	logger.Info("IPSec: Removing child SA %s from interface %s", childName, interfaceName)
+
+	// terminateConnection already treats "no matching SAs to terminate found" as
+	// success, so a real error here means the SA could not be torn down.
+	if err := terminateChildSA(interfaceName, childName, false); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to terminate child SA %s on %s: %v", childName, interfaceName, err),
+		}
+	}
+
+	configPath := filepath.Join(SwanctlConfigDir, sanitizeConfigName(interfaceName)+".conf")
+
+	// No config file means the child SA is verifiably not configured: the SA was
+	// terminated and there is nothing to rewrite. Report the absence explicitly
+	// rather than claiming a config change.
+	if !swanctlConfigExists(interfaceName) {
+		logger.Warning("IPSec: no swanctl config at %s - child SA %s terminated, nothing to remove from the config",
+			configPath, childName)
+		return &CommandResult{
+			Success: true,
+			Result: ipsecRemoveResult(interfaceName, childName, configPath, false,
+				fmt.Sprintf("Child SA %s terminated; no swanctl config at %s", childName, configPath)),
+		}
+	}
+
+	original, err := readFileWithSudo(configPath)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to read %s: %v", configPath, err),
+		}
+	}
+
+	updated, removed := removeSwanctlChild(string(original), interfaceName, childName)
+	if !removed {
+		logger.Warning("IPSec: child SA %s is not present in %s - nothing to remove from the config",
+			childName, configPath)
+		return &CommandResult{
+			Success: true,
+			Result: ipsecRemoveResult(interfaceName, childName, configPath, false,
+				fmt.Sprintf("Child SA %s terminated; it was not present in %s", childName, configPath)),
+		}
+	}
+
+	if err := writeSwanctlConfigAndReload(configPath, updated, original); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to remove child SA %s from the config: %v", childName, err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: ipsecRemoveResult(interfaceName, childName, configPath, true,
+			fmt.Sprintf("Child SA %s terminated and removed from %s", childName, configPath)),
+	}
+}
+
+// ipsecRemoveResult builds the result payload of ipsecRemoveConnectionCommand.
+// config_changed tells the gateway whether the swanctl config was actually
+// rewritten, so "already gone" is never indistinguishable from "removed".
+func ipsecRemoveResult(interfaceName, childName, configPath string, changed bool, message string) map[string]interface{} {
+	return map[string]interface{}{
+		"interface_name": interfaceName,
+		"child_name":     childName,
+		"config_path":    configPath,
+		"config_changed": changed,
+		"message":        message,
+	}
+}
+
+// ============================================================================
+// CHILD SA CONFIG SPLICING
+// ============================================================================
+//
+// swanctl config files under /etc/swanctl/conf.d are written exclusively by
+// IPSecConfigGenerator (they carry its "Do not edit manually" header), so their
+// shape is known: one block header per line ending in "{", one closing "}" per
+// line, nesting connections > <connection> > children > <child>. The helpers
+// below locate a block by that structure and splice a single child block in or
+// out. The child block itself is rendered by the generator's own writeChild, so
+// there is exactly one place that knows the swanctl syntax.
+// ============================================================================
+
+// swanctlChildIndent is the nesting depth at which a child SA block is written:
+// connections(0) > <connection>(1) > children(2) > <child>(3). Matches the
+// indentation IPSecConfigGenerator.writeConnection uses for its own children.
+const swanctlChildIndent = 3
+
+// swanctlConfigExists reports whether an interface has a swanctl config file on
+// disk. It is a var for the same reason execCommand / readFileWithSudo are: it
+// touches a privileged system path, so tests substitute it.
+var swanctlConfigExists = func(interfaceName string) bool {
+	return NewIPSecConfigGenerator().ConfigExists(interfaceName)
+}
+
+// ipsecChildNameFromArgs resolves the child SA name. child_name in swanctl.conf
+// is what the gateway stores as connection_name, and some callers send only the
+// latter (see cmd/gateway/connect_enrollment_v2_api.go).
+func ipsecChildNameFromArgs(args map[string]interface{}) string {
+	if name := getStringArg(args, "child_name", ""); name != "" {
+		return name
+	}
+	return getStringArg(args, "connection_name", "")
+}
+
+// buildSwanctlChildFromArgs builds the child SA from the command arguments.
+func buildSwanctlChildFromArgs(args map[string]interface{}, childName, content, connName string) *SwanctlChild {
+	return &SwanctlChild{
 		Name:         childName,
 		LocalTS:      getStringSliceArg(args, "local_ts", []string{"0.0.0.0/0"}),
 		RemoteTS:     getStringSliceArg(args, "remote_ts", []string{"0.0.0.0/0"}),
@@ -921,50 +1085,158 @@ func (w *WebSocketAgent) ipsecAddConnectionCommand(args map[string]interface{}) 
 		StartAction:  getStringArg(args, "start_action", "trap"),
 		CloseAction:  getStringArg(args, "close_action", "none"),
 		DPDAction:    getStringArg(args, "dpd_action", "restart"),
-	}
-
-	// For now, return success with the child configuration
-	// Full implementation would update the config file and reload
-	return &CommandResult{
-		Success: true,
-		Result: map[string]interface{}{
-			"interface_name": interfaceName,
-			"child_name":     childName,
-			"child_config":   child,
-			"message":        fmt.Sprintf("Child SA %s added to interface %s", childName, interfaceName),
-		},
+		RekeyTime:    getStringArg(args, "rekey_time", ""),
+		// set_mark_in forces a fresh FIB lookup after xfrm decapsulation and is an
+		// interface-wide property (see buildSwanctlConfigFromRequest). A child added
+		// to an interface that uses it must carry the same mark, otherwise its
+		// decapsulated traffic is never rerouted. Inherit the interface's own value
+		// unless the gateway sends an explicit one.
+		SetMarkIn: getStringArg(args, "set_mark_in", inheritedSetMarkIn(content, connName)),
 	}
 }
 
-// ipsecRemoveConnectionCommand removes a child SA from an interface
-func (w *WebSocketAgent) ipsecRemoveConnectionCommand(args map[string]interface{}) *CommandResult {
-	interfaceName, _ := args["interface_name"].(string)
-	childName, _ := args["child_name"].(string)
+// renderSwanctlChildBlock renders one child SA block using the config
+// generator's writer, so the spliced block is byte-identical to the blocks a
+// full interface deploy writes.
+func renderSwanctlChildBlock(child *SwanctlChild) string {
+	var buf bytes.Buffer
+	NewIPSecConfigGenerator().writeChild(&buf, child.Name, child, swanctlChildIndent)
+	return buf.String()
+}
 
-	if interfaceName == "" || childName == "" {
-		return &CommandResult{
-			Success: false,
-			Error:   "interface_name and child_name are required",
+// findSwanctlBlockLines walks a block path (e.g. "connections", "ipsec0",
+// "children") and returns the line index of the innermost block's opening line
+// and of its closing brace line.
+func findSwanctlBlockLines(lines []string, path ...string) (open, closeLine int, ok bool) {
+	from, until := 0, len(lines)
+	open, closeLine = -1, -1
+
+	for _, name := range path {
+		o, c, found := findSwanctlBlockInRange(lines, from, until, name)
+		if !found {
+			return 0, 0, false
+		}
+		open, closeLine = o, c
+		from, until = o+1, c
+	}
+
+	if open < 0 {
+		return 0, 0, false
+	}
+	return open, closeLine, true
+}
+
+// findSwanctlBlockInRange finds a block named `name` at the top nesting level of
+// lines[from:until] and returns its opening and closing line indices.
+func findSwanctlBlockInRange(lines []string, from, until int, name string) (open, closeLine int, ok bool) {
+	depth := 0
+	open = -1
+
+	for i := from; i < until && i < len(lines); i++ {
+		trimmed := strings.TrimSpace(lines[i])
+		switch {
+		case strings.HasSuffix(trimmed, "{"):
+			if depth == 0 && open < 0 && strings.TrimSpace(strings.TrimSuffix(trimmed, "{")) == name {
+				open = i
+			}
+			depth++
+		case strings.HasPrefix(trimmed, "}"):
+			depth--
+			if open >= 0 && depth == 0 {
+				return open, i, true
+			}
 		}
 	}
 
-	logger.Info("IPSec: Removing connection %s from interface %s", childName, interfaceName)
+	return 0, 0, false
+}
 
-	// Terminate the child SA first
-	if err := terminateChildSA(interfaceName, childName, false); err != nil {
-		logger.Warning("IPSec: Failed to terminate child SA: %v", err)
+// upsertSwanctlChild writes the child block into the children block of the named
+// connection, replacing any existing block of the same name (idempotent re-add).
+func upsertSwanctlChild(content, connName string, child *SwanctlChild) (string, error) {
+	stripped, _ := removeSwanctlChild(content, connName, child.Name)
+
+	lines := strings.Split(stripped, "\n")
+	_, childrenClose, ok := findSwanctlBlockLines(lines, "connections", connName, "children")
+	if !ok {
+		return "", fmt.Errorf("connection %q has no children block in the swanctl config", connName)
 	}
 
-	// TODO: Update config file to remove child SA
+	block := strings.Split(strings.TrimRight(renderSwanctlChildBlock(child), "\n"), "\n")
 
-	return &CommandResult{
-		Success: true,
-		Result: map[string]interface{}{
-			"interface_name": interfaceName,
-			"child_name":     childName,
-			"message":        fmt.Sprintf("Child SA %s removed from interface %s", childName, interfaceName),
-		},
+	out := make([]string, 0, len(lines)+len(block))
+	out = append(out, lines[:childrenClose]...)
+	out = append(out, block...)
+	out = append(out, lines[childrenClose:]...)
+
+	return strings.Join(out, "\n"), nil
+}
+
+// removeSwanctlChild removes the named child block from the named connection.
+// The second return value reports whether the config actually changed: a child
+// that is not in the config is not an error, but it must not be reported as a
+// removal either.
+func removeSwanctlChild(content, connName, childName string) (string, bool) {
+	lines := strings.Split(content, "\n")
+
+	childrenOpen, childrenClose, ok := findSwanctlBlockLines(lines, "connections", connName, "children")
+	if !ok {
+		return content, false
 	}
+
+	open, closeLine, ok := findSwanctlBlockInRange(lines, childrenOpen+1, childrenClose, childName)
+	if !ok {
+		return content, false
+	}
+
+	out := make([]string, 0, len(lines))
+	out = append(out, lines[:open]...)
+	out = append(out, lines[closeLine+1:]...)
+
+	return strings.Join(out, "\n"), true
+}
+
+// inheritedSetMarkIn returns the set_mark_in value configured on the named
+// connection, or "" when the interface does not use one.
+func inheritedSetMarkIn(content, connName string) string {
+	lines := strings.Split(content, "\n")
+
+	open, closeLine, ok := findSwanctlBlockLines(lines, "connections", connName)
+	if !ok {
+		return ""
+	}
+
+	for _, line := range lines[open+1 : closeLine] {
+		key, value, found := strings.Cut(strings.TrimSpace(line), "=")
+		if found && strings.TrimSpace(key) == "set_mark_in" {
+			return strings.TrimSpace(value)
+		}
+	}
+
+	return ""
+}
+
+// writeSwanctlConfigAndReload persists a rewritten swanctl config and loads it
+// into strongSwan. A reload failure restores the previous file (and reloads it
+// back) so the on-disk config never disagrees with what charon has loaded, and
+// the error is returned: a config that does not load is a failed command, not a
+// warning.
+func writeSwanctlConfigAndReload(configPath, updated string, original []byte) error {
+	if err := writeFileWithSudo(configPath, []byte(updated), 0600); err != nil {
+		return fmt.Errorf("failed to write %s: %w", configPath, err)
+	}
+
+	if err := loadSwanctlConfig(); err != nil {
+		if restoreErr := writeFileWithSudo(configPath, original, 0600); restoreErr != nil {
+			logger.Error("IPSec: failed to restore %s after reload failure: %v", configPath, restoreErr)
+		} else if reloadErr := loadSwanctlConfig(); reloadErr != nil {
+			logger.Error("IPSec: reload after restoring %s also failed: %v", configPath, reloadErr)
+		}
+		return fmt.Errorf("swanctl reload of %s failed: %w", configPath, err)
+	}
+
+	logger.Info("IPSec: %s rewritten and loaded into strongSwan", configPath)
+	return nil
 }
 
 // ipsecInitiateCommand initiates a specific child SA

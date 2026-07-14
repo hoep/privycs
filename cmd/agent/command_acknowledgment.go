@@ -278,9 +278,12 @@ func (ch *CommandHandler) handleSystemUpgrade(cmd *ActiveCommand) (bool, string,
 //     the steps would leave the peer REMOVED, silently revoking working
 //     access. It is rejected instead.
 //   - config.reload:  its only candidate target, (*WebSocketAgent).updateConfig,
-//     is itself a stub that reports "Configuration updated" while doing
-//     nothing. Wiring this fake to that fake would only launder the same lie
-//     through one more call frame. It is rejected instead.
+//     has no implementation. It used to report "Configuration updated" while
+//     doing nothing and now rejects the command outright; either way there is
+//     no real work to delegate to, so bridging to it would only launder a
+//     failure (or, before, a lie) through one more call frame. Agent
+//     configuration is applied from config/privycs.json at startup. It is
+//     rejected instead.
 var commandBridgeTable = map[string]string{
 	"interface.create": "update_wireguard_config",
 	"interface.update": "update_wireguard_config",
@@ -361,8 +364,8 @@ func (ch *CommandHandler) handlePeerRemove(cmd *ActiveCommand) (bool, string, ma
 }
 
 // handleConfigReload rejects config.reload: the only candidate target
-// (updateConfig) is itself a stub that changes nothing, so delegating to it
-// would report success for work that never happened.
+// (updateConfig) has no implementation and changes nothing, so delegating to it
+// could never report success for work that actually happened.
 func (ch *CommandHandler) handleConfigReload(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
 	return false, fmt.Sprintf("unsupported command type: %s", cmd.CommandType), nil
 }

@@ -393,30 +393,62 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Create and store decision
+	// Apply the ban on the agent FIRST and wait for its answer. This is an
+	// admin-initiated action with a human waiting for the response, so a
+	// synchronous round-trip is both safe and required: the operator must learn
+	// at the moment they click that the ban did not land. Nothing is persisted
+	// before the agent has confirmed the rule -- crowdsec_decisions has no
+	// pending state, so a row written ahead of the agent would simply be a lie.
+	if err := sendBlockCommandToAgent(g, agentID, req); err != nil {
+		logger.Error("Manual block for %s NOT applied on agent %s: %v", req.IPAddress, agentID, err)
+		respondWithError(w, http.StatusBadGateway,
+			fmt.Sprintf("%s was NOT blocked: the agent did not apply the rule", req.IPAddress), err)
+		return
+	}
+
+	// Create and store decision - the agent has confirmed the rule exists
 	decision := createDecision(agentID, ipAddress, req, username, banConfig)
 	if err := storeDecision(r.Context(), g, agentID, decision); err != nil {
 		logger.Error("Failed to store decision for agent %s, IP %s: %v", agentID, ipAddress, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to create block", err)
+
+		// The rule IS on the host now. Roll the agent back so that the kernel and
+		// the database agree again, and tell the operator exactly what happened.
+		message := fmt.Sprintf("%s was blocked on the agent but could not be recorded - the block was rolled back", req.IPAddress)
+		if rollbackErr := sendUnblockCommandToAgent(g, agentID, req.IPAddress); rollbackErr != nil {
+			logger.Error("Rollback of the unrecorded block for %s on agent %s FAILED: %v - the host still blocks this IP with no decision row", req.IPAddress, agentID, rollbackErr)
+			message = fmt.Sprintf("%s was blocked on the agent but could NOT be recorded and the rollback failed - the agent still blocks this IP", req.IPAddress)
+		}
+
+		respondWithError(w, http.StatusInternalServerError, message, err)
 		return
 	}
 
 	// Broadcast and notify
 	broadcastDecisionUpdates(g, decision)
-	sendBlockCommandToAgent(g, agentID, req)
 
-	// Sync manual ban to ALL other connected agents with CrowdSec
-	syncedAgents := g.syncManualBanToAllAgents(r.Context(), agentID, ipAddress, req, username, banConfig)
+	// Sync manual ban to ALL other connected agents (each one is asked and only
+	// the agents that confirm the rule get a decision row).
+	fanout := g.syncManualBanToAllAgents(r.Context(), agentID, ipAddress, req, username, banConfig)
+
+	response := map[string]interface{}{
+		"success":     true,
+		"message":     fmt.Sprintf("%s blocked successfully", req.IPAddress),
+		"decision_id": decision.ID,
+		"is_cidr":     isCIDR,
+	}
+	if fanout != nil {
+		response["synced_agents"] = fanout.Synced
+		response["skipped_agents"] = fanout.Skipped
+		response["failed_agents"] = fanout.Failed
+		if len(fanout.Failed) > 0 {
+			response["message"] = fmt.Sprintf("%s blocked on %s, but NOT applied on %d other agent(s)",
+				req.IPAddress, agentID, len(fanout.Failed))
+		}
+	}
 
 	// Return success response
 	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
-		"success":       true,
-		"message":       fmt.Sprintf("%s blocked successfully", req.IPAddress),
-		"decision_id":   decision.ID,
-		"is_cidr":       isCIDR,
-		"synced_agents": syncedAgents,
-	})
+	g.respondJSON(w, response)
 }
 
 // handleUnblockIP manually unblocks an IP address
@@ -439,36 +471,53 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Delete decision from database
-	repo := NewCrowdSecRepository(g.dbManager.GetDB)
-	if err := repo.DeleteDecision(r.Context(), agentID, ipAddress); err != nil {
-		logger.Error("Failed to delete decision for agent %s: %v", agentID, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to unblock IP", err)
+	// Remove the rule on the agent FIRST and wait for its answer. Deleting the
+	// row before the agent has confirmed would make the database stop reporting
+	// a ban that the host still enforces - the same lie, only inverted: the
+	// operator would see "unblocked" while the IP stays locked out.
+	// cscli treats "no decision found" as success, so a benign no-op still
+	// confirms and does not raise a false alarm.
+	if err := sendUnblockCommandToAgent(g, agentID, req.IPAddress); err != nil {
+		logger.Error("Manual unblock of %s NOT applied on agent %s: %v", req.IPAddress, agentID, err)
+		respondWithError(w, http.StatusBadGateway,
+			fmt.Sprintf("IP %s was NOT unblocked: the agent did not remove the rule, the ban is still in force", req.IPAddress), err)
 		return
 	}
 
-	logger.Info("[SUCCESS] Manual unblock completed for agent %s (IP: %s)", agentID, req.IPAddress)
+	// Delete decision from database - the agent has confirmed the rule is gone
+	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+	if err := repo.DeleteDecision(r.Context(), agentID, ipAddress); err != nil {
+		logger.Error("Failed to delete decision for agent %s: %v", agentID, err)
+		respondWithError(w, http.StatusInternalServerError,
+			fmt.Sprintf("IP %s was unblocked on the agent but the ban record could not be removed", req.IPAddress), err)
+		return
+	}
+
+	logger.Info("[SUCCESS] Manual unblock confirmed by agent %s (IP: %s)", agentID, req.IPAddress)
 
 	// Broadcast updates to frontend
 	g.broadcastActiveBansCount()
 	g.broadcastSecurityAlertCount()
 
-	// Send command to agent via WebSocket
-	if err := g.SendCommandToAgent(agentID, map[string]interface{}{
-		"command":    "crowdsec_unblock_ip",
-		"ip_address": req.IPAddress,
-	}); err != nil {
-		logger.Warning("Failed to send unblock command to agent: %v", err)
-	}
-
 	// Sync unblock to ALL other agents (remove manual ban everywhere)
-	g.syncManualUnbanToAllAgents(r.Context(), agentID, ipAddress, req.IPAddress)
+	fanout := g.syncManualUnbanToAllAgents(r.Context(), agentID, ipAddress, req.IPAddress)
 
-	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
+	response := map[string]interface{}{
 		"success": true,
 		"message": fmt.Sprintf("IP %s unblocked successfully on all agents", req.IPAddress),
-	})
+	}
+	if fanout != nil {
+		response["synced_agents"] = fanout.Synced
+		response["skipped_agents"] = fanout.Skipped
+		response["failed_agents"] = fanout.Failed
+		if len(fanout.Failed) > 0 {
+			response["message"] = fmt.Sprintf("IP %s unblocked on %s, but still blocked on %d other agent(s)",
+				req.IPAddress, agentID, len(fanout.Failed))
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, response)
 }
 
 // handleGetCrowdSecStatistics returns aggregated statistics
