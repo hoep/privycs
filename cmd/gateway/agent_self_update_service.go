@@ -86,10 +86,38 @@ func clearTerminalBinaryUpdateState(agentID string) string {
 	return cleared
 }
 
-// getLocalAgentVersion returns the version and build number of the local (system) agent.
-// This is the reference version for update checks -- NOT the gateway's compiled version,
-// because deploy-frontend.sh can bump version.go without recompiling the agent binary.
+// getLocalAgentVersion returns the version and build number the fleet should be
+// updated TO. That target is the most recently PUBLISHED agent binary -- what
+// `make agent` wrote to .version-agent / .build-number-agent -- NOT whatever the
+// co-located system agent happens to be running.
+//
+// Reading the running system agent's build here froze the fleet: once the
+// co-located agent is (correctly) recognised as the system agent, its own build
+// became the target, so a build that was just published never rolled out -- the
+// gateway kept "updating" everyone to the version already installed. The published
+// files are the right source, and because only `make agent` writes them they do not
+// move on a deploy-frontend.sh version bump (the false-update case the old
+// system-agent preference was really guarding against). The system agent's running
+// version stays as a fallback for when the files cannot be read.
 func (g *Gateway) getLocalAgentVersion() (string, string) {
+	fileVersion, fileBuild := "", ""
+	if execPath, err := os.Executable(); err == nil {
+		baseDir := filepath.Join(filepath.Dir(execPath), "..")
+		// #nosec G304 -- gateway-internal file path, not unsanitized external input
+		if data, err := os.ReadFile(filepath.Join(baseDir, ".version-agent")); err == nil {
+			fileVersion = strings.TrimSpace(string(data))
+		}
+		// #nosec G304 -- gateway-internal file path, not unsanitized external input
+		if data, err := os.ReadFile(filepath.Join(baseDir, ".build-number-agent")); err == nil {
+			fileBuild = strings.TrimSpace(string(data))
+		}
+	}
+	if fileVersion != "" && fileBuild != "" {
+		return fileVersion, fileBuild
+	}
+
+	// Fallback: the running system agent (avoids treating a deploy-frontend version
+	// bump as an update when the published files cannot be read).
 	g.agentsMutex.RLock()
 	defer g.agentsMutex.RUnlock()
 	for _, agent := range g.agents {
@@ -97,24 +125,7 @@ func (g *Gateway) getLocalAgentVersion() (string, string) {
 			return agent.Version, agent.BuildNumber
 		}
 	}
-	// Fallback: read agent version and build from files written by 'make agent'.
-	// These are independent of the gateway's compiled version so that
-	// deploy-frontend.sh version bumps don't cause false update_available.
-	agentVersion := version.Version
-	agentBuild := version.BuildNumber
-	execPath, err := os.Executable()
-	if err == nil {
-		baseDir := filepath.Join(filepath.Dir(execPath), "..")
-		// #nosec G304 -- gateway-internal file path, not unsanitized external input
-		if data, err := os.ReadFile(filepath.Join(baseDir, ".version-agent")); err == nil {
-			agentVersion = strings.TrimSpace(string(data))
-		}
-		// #nosec G304 -- gateway-internal file path, not unsanitized external input
-		if data, err := os.ReadFile(filepath.Join(baseDir, ".build-number-agent")); err == nil {
-			agentBuild = strings.TrimSpace(string(data))
-		}
-	}
-	return agentVersion, agentBuild
+	return version.Version, version.BuildNumber
 }
 
 // agentDownloadsDir is where the cross-built agent binaries are published
