@@ -95,11 +95,11 @@ func encRotPostNewKey(t *testing.T, g *Gateway, newKey string) *httptest.Respons
 
 // encRotRotate drives the rotation CORE with a valid-length new key.
 //
-// The HTTP entry point is currently closed by the masterKeyRotationSealed const
-// (see TestEncRot_SealedEndpoint_RefusesAndTouchesNothing), so the end-to-end
-// abort behaviour is driven here, one layer down, against exactly the code the
-// handler calls once the seal is lifted. Everything below the seal -- the
-// transaction, the plan, the self-check, the rollback -- is unchanged and live.
+// The end-to-end abort behaviour is driven here, one layer below the HTTP
+// handler, against exactly the code HandleChangeMasterKey calls once the request
+// passes input validation: the transaction, the plan, the self-check, the
+// rollback. Driving the core directly keeps these tests off the sqlmock-hostile
+// happy path (which writes secrets.env); the fault paths all abort before that.
 func encRotRotate(t *testing.T, g *Gateway, newKey string) (*rotationPlan, error) {
 	t.Helper()
 	return g.rotateMasterKey(context.Background(), newKey, keyManagerForKeyString(newKey))
@@ -187,6 +187,24 @@ func TestEncRot_Verify_DecryptsToDifferentContent_FailsSelfCheck(t *testing.T) {
 	err := verifyRotation(context.Background(), tx, plan, newKM)
 	if err == nil || !strings.Contains(err.Error(), "decrypts to different content") {
 		t.Fatalf("expected a content-mismatch failure, got %v", err)
+	}
+}
+
+// The self-check cannot even re-read the rewritten rows from the database (the
+// SELECT itself errors). It must treat that as a failure and refuse the commit,
+// not assume the write is fine: an unverifiable rotation is an aborted rotation.
+func TestEncRot_Verify_ReReadError_FailsSelfCheck(t *testing.T) {
+	newKM := encRotKM(t, "new-master-key-for-rotation-testing-1234")
+	plan := encRotPlanWith(t, newKM, "super-secret-private-key")
+
+	tx, mock := encRotBeginTx(t)
+	// The re-read the self-check issues fails outright.
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT id::text")).
+		WillReturnError(errors.New("connection reset during self-check"))
+
+	err := verifyRotation(context.Background(), tx, plan, newKM)
+	if err == nil || !strings.Contains(err.Error(), "self-check: re-read") {
+		t.Fatalf("expected a re-read failure to abort the self-check, got %v", err)
 	}
 }
 
@@ -382,46 +400,53 @@ func TestEncRot_DiscoveryFailure_AbortsBeforeAnyWrite(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// The sealed HTTP entry point
+// HandleChangeMasterKey input validation (the unsealed entry point)
 // ---------------------------------------------------------------------------
 
-// masterKeyRotationSealed currently closes HandleChangeMasterKey. What matters for
-// the one rule this suite enforces is that the seal REFUSES -- loudly, with a 5xx
-// and success:false -- rather than reporting a rotation it did not perform.
-//
-// It must also be inert: no transaction, no query, no key swap. The mocked DB has
-// NO expectations registered, so any database call the handler made would fail the
-// test.
-//
-// When the seal is lifted, this test fails. That is intended: it is the reminder to
-// restore the input-validation assertions (bad JSON -> 400, short key -> 400) that
-// the seal currently makes unreachable, and to re-point the abort tests above at
-// HandleChangeMasterKey.
-func TestEncRot_SealedEndpoint_RefusesAndTouchesNothing(t *testing.T) {
+// The rotation endpoint was unsealed on 2026-07-15 once the atomicity suite above
+// and the real-Postgres verifier in encryption_rotation_atomicity_integration_test.go
+// proved the rewrite is all-or-nothing. These two tests pin the input-validation
+// guards the handler now enforces BEFORE it opens a transaction: a malformed body
+// and an unusably short key are both rejected with 400, and neither touches the
+// master key or the database (the mocked DB has NO expectations registered, so any
+// query would fail the test).
+
+func TestEncRot_Handler_BadJSON_Returns400(t *testing.T) {
 	g, mock := encMgmtGateway(t)
 	keyBefore := append([]byte(nil), g.agentKeyManager.masterKey...)
 
-	rr := encRotPostNewKey(t, g, "a-brand-new-sufficiently-long-master-key")
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/encryption/change-key",
+		bytes.NewReader([]byte("{broken")))
+	rr := httptest.NewRecorder()
+	g.HandleChangeMasterKey(rr, req)
 
-	if rr.Code == http.StatusOK {
-		t.Fatal("the sealed rotation endpoint must never report success")
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 on malformed JSON, got %d (%s)", rr.Code, rr.Body.String())
 	}
-	if rr.Code != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503 while sealed, got %d (%s)", rr.Code, rr.Body.String())
-	}
-
-	resp := encMgmtDecode(t, rr.Body.Bytes())
-	if success, _ := resp["success"].(bool); success {
-		t.Error("a refused rotation must not carry success:true")
-	}
-	if msg, _ := resp["message"].(string); !strings.Contains(msg, "disabled") {
-		t.Errorf("the refusal must say the rotation is disabled, got %q", msg)
-	}
-
 	if string(g.agentKeyManager.masterKey) != string(keyBefore) {
-		t.Fatal("the sealed handler must not touch the master key")
+		t.Fatal("a rejected request must not touch the master key")
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("the sealed handler must not touch the database: %v", err)
+		t.Errorf("a rejected request must not touch the database: %v", err)
+	}
+}
+
+func TestEncRot_Handler_ShortKey_Returns400(t *testing.T) {
+	g, mock := encMgmtGateway(t)
+	keyBefore := append([]byte(nil), g.agentKeyManager.masterKey...)
+
+	rr := encRotPostNewKey(t, g, "too-short")
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 on a short key, got %d (%s)", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "32 characters") {
+		t.Errorf("the rejection must name the 32-character minimum, got %q", rr.Body.String())
+	}
+	if string(g.agentKeyManager.masterKey) != string(keyBefore) {
+		t.Fatal("a rejected request must not touch the master key")
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("a rejected request must not touch the database: %v", err)
 	}
 }

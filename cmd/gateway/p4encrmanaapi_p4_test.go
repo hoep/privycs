@@ -44,11 +44,9 @@ func p4EncrManaApiGateway(t *testing.T) *Gateway {
 	}
 }
 
-// These two used to assert 400. masterKeyRotationSealed now closes
-// HandleChangeMasterKey before it parses the body, so the 400 branches are
-// unreachable and the endpoint refuses every call with a 503. Re-pointed at the
-// behaviour that survives the seal: a rotation the gateway does not perform is
-// never answered with success. Restore the 400 assertions when the seal is lifted.
+// HandleChangeMasterKey validates its input before opening a transaction: a
+// malformed body and a short key are both rejected with 400, and a rotation the
+// gateway does not perform is never answered with success.
 
 func TestP4EncrManaApiHandleChangeMasterKeyInvalidBody(t *testing.T) {
 	gw := &Gateway{}
@@ -61,8 +59,8 @@ func TestP4EncrManaApiHandleChangeMasterKeyInvalidBody(t *testing.T) {
 	if w.Code == http.StatusOK {
 		t.Fatal("a malformed rotation request must never be answered with success")
 	}
-	if w.Code != http.StatusServiceUnavailable {
-		t.Errorf("expected 503 while the rotation is sealed, got %d, body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("expected 400 on malformed JSON, got %d, body=%s", w.Code, w.Body.String())
 	}
 }
 
@@ -77,8 +75,8 @@ func TestP4EncrManaApiHandleChangeMasterKeyKeyTooShort(t *testing.T) {
 	if w.Code == http.StatusOK {
 		t.Fatal("a rotation request with an unusable key must never be answered with success")
 	}
-	if w.Code != http.StatusServiceUnavailable {
-		t.Errorf("expected 503 while the rotation is sealed, got %d, body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("expected 400 on a short key, got %d, body=%s", w.Code, w.Body.String())
 	}
 }
 

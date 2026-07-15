@@ -481,45 +481,19 @@ func verifyRotation(ctx context.Context, tx *sql.Tx, plan *rotationPlan, newKM *
 //     failure (permissions, disk full) still rolls the database back. If the COMMIT
 //     then fails, secrets.env is restored from its backup.
 //
-// masterKeyRotationSealed disables the rotation endpoint until it re-seals every
-// encrypted column instead of three of them.
-//
-// As it stands, this handler is a data-destruction hazard that reports success.
-// Measured against the live database on 2026-07-14:
-//
-//   - The schema holds 45 *_encrypted columns across 25 tables, 798 non-empty values.
-//     The handler re-seals THREE columns.
-//   - It reads the agent-key wrappers with `SELECT id, encrypted_key FROM
-//     agent_encryption_keys`. The column is `encryption_key_encrypted`, so the query
-//     errors -- and the error is swallowed by `if err == nil {`, leaving the list
-//     empty and the loop a no-op. Those 6 rows are the master-sealed wrappers for
-//     EVERY agent key. Not re-sealing them orphans every agent-key envelope with
-//     them: 646 WireGuard values (443 peer private keys, 186 PSKs, 17 interface
-//     keys), 53 IPSec cert/CA keys, ~30 agent-sealed OpenVPN rows.
-//   - So a rotation today destroys roughly 729 of the 798 encrypted values and
-//     returns 200 OK.
-//   - The loss is SILENT: decryptKeyMaterial / EncryptedString.Scan pass an
-//     undecryptable blob through VERBATIM, as if it were a legacy plaintext value.
-//     Nothing errors. The damage surfaces hours later as "certificate signing broke",
-//     "LDAP login broke", "mail stopped" -- with nothing pointing back at the rotation.
-//
-// Refusing is therefore strictly safer than proceeding. Removing this seal without
-// first making the rotation cover every column, run atomically, and verify each
-// re-sealed row decrypts with the NEW key before committing, re-arms the hazard.
-const masterKeyRotationSealed = true
-
+// This handler was sealed until 2026-07-15 because an earlier version re-sealed 3
+// of 45 *_encrypted columns and swallowed the error from a misspelled agent-key
+// column name, silently orphaning ~729 of 798 encrypted values on every rotation
+// while reporting 200 OK. It was unsealed only after the rewrite above was proven
+// all-or-nothing by two verifier layers: the sqlmock contract suite in
+// encryption_rotation_atomicity_test.go (a corrupted re-read issues ROLLBACK and
+// never COMMIT, the in-memory key never moves, every verifyRotation rejection
+// branch fires) and the real-PostgreSQL suite in
+// encryption_rotation_atomicity_integration_test.go (a fault-injected row rolls
+// the whole transaction back committing NOTHING against the real migrated schema,
+// including a clean-updating table's row, and catalog discovery finds the real
+// columns on the happy path).
 func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) {
-	if masterKeyRotationSealed {
-		logger.Warning("Master-key rotation refused: the handler re-seals 3 of 45 encrypted columns and " +
-			"would silently orphan ~729 of 798 encrypted values, including every agent key. Sealed until fixed.")
-		respondWithError(w, http.StatusServiceUnavailable,
-			"Master key rotation is disabled. The current implementation re-encrypts only a subset of the "+
-				"stored secrets and would irrecoverably destroy the rest, while reporting success. It will be "+
-				"re-enabled once rotation covers every encrypted column, runs atomically, and verifies that "+
-				"every re-sealed value decrypts with the new key before committing.", nil)
-		return
-	}
-
 	var req struct {
 		NewKey string `json:"new_key"`
 	}

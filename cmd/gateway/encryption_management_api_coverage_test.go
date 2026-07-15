@@ -149,17 +149,9 @@ func TestEncMgmt_GenerateKey_Unique(t *testing.T) {
 // HandleChangeMasterKey  (early-return branches only)
 // ---------------------------------------------------------------------------
 
-// The two tests below used to assert 400 on a malformed body and on a short key.
-// Those branches are currently UNREACHABLE: masterKeyRotationSealed closes the
-// handler before it parses the request, so the endpoint refuses every call with a
-// 503.
-//
-// They are re-pointed at what the handler actually does now -- refuse -- rather
-// than at a status code it can no longer produce. The one property that survives
-// the seal, and the only one that matters here, is that a request the gateway does
-// NOT act on is never answered with success. When the seal is lifted, restore the
-// 400 assertions; TestEncRot_SealedEndpoint_RefusesAndTouchesNothing fails at that
-// moment to say so.
+// HandleChangeMasterKey validates its input before opening a transaction: a
+// malformed body and a short key are both rejected with 400, and a request the
+// gateway does not act on is never answered with success.
 
 func TestEncMgmt_ChangeKey_BadJSON_Returns400(t *testing.T) {
 	g, _ := encMgmtGateway(t)
@@ -171,8 +163,8 @@ func TestEncMgmt_ChangeKey_BadJSON_Returns400(t *testing.T) {
 	if rr.Code == http.StatusOK {
 		t.Fatal("a malformed rotation request must never be answered with success")
 	}
-	if rr.Code != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503 while the rotation is sealed, got %d (%s)", rr.Code, rr.Body.String())
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 on malformed JSON, got %d (%s)", rr.Code, rr.Body.String())
 	}
 }
 
@@ -186,8 +178,8 @@ func TestEncMgmt_ChangeKey_ShortKey_Returns400(t *testing.T) {
 	if rr.Code == http.StatusOK {
 		t.Fatal("a rotation request with an unusable key must never be answered with success")
 	}
-	if rr.Code != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503 while the rotation is sealed, got %d (%s)", rr.Code, rr.Body.String())
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 on a short key, got %d (%s)", rr.Code, rr.Body.String())
 	}
 }
 
@@ -199,9 +191,9 @@ func TestEncMgmt_ChangeKey_ShortKey_Returns400(t *testing.T) {
 // beyond the failed BEGIN is issued -- if either happened, secrets would be sealed
 // under a key the gateway no longer holds. Both are asserted below.
 //
-// Driven against the rotation core rather than the HTTP handler, which is closed
-// by masterKeyRotationSealed and so never reaches BEGIN. The code under test is
-// exactly what the handler calls once the seal is lifted.
+// Driven against the rotation core (rotateMasterKey) rather than the HTTP
+// handler, so the failed-BEGIN path can be exercised in isolation. It is exactly
+// what HandleChangeMasterKey calls once a request passes input validation.
 func TestEncMgmt_ChangeKey_TxBeginError_Returns500(t *testing.T) {
 	g, mock := encMgmtGateway(t)
 	mock.ExpectBegin().WillReturnError(errors.New("cannot begin"))

@@ -11,11 +11,9 @@ import (
 	"testing"
 )
 
-// CONTRACT PIN, re-pointed: masterKeyRotationSealed closes HandleChangeMasterKey
-// ahead of the body parse and the length check, so neither 400 branch is reachable
-// and the endpoint refuses every call with a 503. What is pinned here is the part
-// that outlives the seal -- the gateway does not rotate the key, and does not say
-// it did. Restore the 400/"32 characters" assertions when the seal is lifted.
+// CONTRACT PIN: HandleChangeMasterKey validates its input BEFORE opening a
+// transaction. A malformed body and an unusably short key are both rejected with
+// 400, and the gateway never claims to have rotated the key.
 
 func TestHandleChangeMasterKey_BadJSON_400(t *testing.T) {
 	t.Parallel()
@@ -27,8 +25,8 @@ func TestHandleChangeMasterKey_BadJSON_400(t *testing.T) {
 	if w.Code == http.StatusOK {
 		t.Fatal("a malformed rotation request must never be answered with success")
 	}
-	if w.Code != http.StatusServiceUnavailable {
-		t.Errorf("want 503 while the rotation is sealed, got %d", w.Code)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400 on malformed JSON, got %d", w.Code)
 	}
 }
 
@@ -43,10 +41,10 @@ func TestHandleChangeMasterKey_KeyTooShort_400(t *testing.T) {
 	if w.Code == http.StatusOK {
 		t.Fatal("a rotation request with an unusable key must never be answered with success")
 	}
-	if w.Code != http.StatusServiceUnavailable {
-		t.Errorf("want 503 while the rotation is sealed, got %d", w.Code)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400 on a short key, got %d", w.Code)
 	}
-	if !strings.Contains(w.Body.String(), "disabled") {
-		t.Errorf("the refusal must say the rotation is disabled: %s", w.Body.String())
+	if !strings.Contains(w.Body.String(), "32 characters") {
+		t.Errorf("the rejection must name the 32-character minimum: %s", w.Body.String())
 	}
 }
