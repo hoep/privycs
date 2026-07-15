@@ -328,7 +328,7 @@
       </div>
 
       <!-- Save Button -->
-      <div class="btnrow">
+      <div class="btnrow" style="margin-bottom: 16px">
         <button
           @click="saveConfig"
           :disabled="isSaving"
