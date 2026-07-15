@@ -430,6 +430,12 @@ func TestUc2DnsStackInstallCoreDNSServiceUnit(t *testing.T) {
 	if !strings.Contains(wroteBody, coreDNSBinaryPath) || !strings.Contains(wroteBody, coreDNSCorefilePath) {
 		t.Fatalf("unit body missing binary/Corefile references: %s", wroteBody)
 	}
+	// CAP_DAC_READ_SEARCH must stay in the unit: without it, bounded-root CoreDNS
+	// cannot read the 640 coredns-owned DoT private key and crash-loops the moment
+	// DoT is enabled. Pin it so it is not "cleaned up" as a stray capability.
+	if !strings.Contains(wroteBody, "CAP_DAC_READ_SEARCH") {
+		t.Fatalf("unit body must grant CAP_DAC_READ_SEARCH so CoreDNS can read the DoT key: %s", wroteBody)
+	}
 
 	// Failure: writeFileWithSudo errors.
 	writeFileWithSudo = func(path string, data []byte, perm os.FileMode) error {

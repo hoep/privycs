@@ -325,6 +325,18 @@ func installCoreDNSServiceUnit() error {
 	// Requires= (not Wants=) is deliberate: if dnsmasq is not running, a running
 	// CoreDNS has nothing to forward to and only squats the port, so it must go
 	// down with it.
+	//
+	// CAP_DAC_READ_SEARCH is required, not optional. CoreDNS runs as root (no User=)
+	// but CapabilityBoundingSet strips root's implicit CAP_DAC_OVERRIDE. When DoT is
+	// enabled the Corefile references /etc/coredns/tls/privkey.pem, which
+	// copyDoTCerts writes as mode 640 owned coredns:coredns -- unreadable to "other".
+	// Without a DAC read capability the bounded-root process gets "permission denied"
+	// on the key and CoreDNS crash-loops (44ms, service failed), taking DoT and the
+	// :5353 split-DNS down while the plain :53 dnsmasq path keeps working, so it looks
+	// like a puzzling partial outage. CAP_DAC_READ_SEARCH restores read-only override
+	// (not full DAC_OVERRIDE) so the key is readable regardless of which user owns it;
+	// running as root, not User=coredns, keeps this working even where the coredns
+	// user does not exist (in which case the key stays root-owned anyway).
 	unit := fmt.Sprintf(`[Unit]
 Description=CoreDNS DNS server (Privycs)
 Documentation=https://coredns.io
@@ -337,8 +349,8 @@ ExecStart=%s -conf %s
 Restart=on-failure
 RestartSec=2
 LimitNOFILE=1048576
-AmbientCapabilities=CAP_NET_BIND_SERVICE
-CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_DAC_READ_SEARCH
 NoNewPrivileges=true
 
 [Install]
