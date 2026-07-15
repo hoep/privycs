@@ -77,7 +77,12 @@ func (sam *SystemAgentManager) findLocalAgent(hostname string) *AgentConnection 
 func (sam *SystemAgentManager) markAsSystemAgent(agent *AgentConnection) {
 	agent.IsSystemAgent = true
 	agent.DeploymentMode = "hybrid" // Gateway + Agent on same server
-	agent.Hostname = agent.Location
+	// Only adopt Location as the display hostname when it is actually set; the
+	// co-located agent connects with an empty Location, and blindly copying it
+	// wiped a valid hostname and broke re-detection on the next connect.
+	if agent.Location != "" {
+		agent.Hostname = agent.Location
+	}
 
 	logger.Info("Marked agent '%s' as system agent (hybrid deployment mode)", agent.ID)
 
@@ -385,8 +390,19 @@ func (sam *SystemAgentManager) OnAgentConnected(agent *AgentConnection) {
 		return
 	}
 
-	// Check if this agent is running on the gateway server (local agent)
-	isLocalAgent := agent.Location == gatewayHostname || agent.Hostname == gatewayHostname
+	// Check if this agent is running on the gateway server (local agent).
+	//
+	// Location and Hostname are unreliable here: the co-located agent connects with
+	// an empty Location and a Hostname that is the agent ID ("agent-privycs-dev"),
+	// not the machine hostname ("privycs-dev"), so both direct comparisons miss and
+	// the local agent was mislabelled "Remote" in the UI. The enrollment convention --
+	// agent id = "agent-" + hostname -- is the deterministic anchor, so match on that
+	// too. Detection runs on every connect (not just gateway startup) precisely
+	// because the co-located agent, launched by privycs-start.sh, usually connects
+	// AFTER the one-shot startup detection has already run.
+	isLocalAgent := agent.Location == gatewayHostname ||
+		agent.Hostname == gatewayHostname ||
+		agent.ID == "agent-"+gatewayHostname
 
 	if !isLocalAgent {
 		// This is a remote agent, no action needed
@@ -421,7 +437,12 @@ func (sam *SystemAgentManager) OnAgentConnected(agent *AgentConnection) {
 	// Mark real agent as system agent (hybrid mode)
 	agent.IsSystemAgent = true
 	agent.DeploymentMode = "hybrid" // Gateway + Agent on same server
-	agent.Hostname = agent.Location
+	// Only adopt Location as the display hostname when it is actually set; the
+	// co-located agent connects with an empty Location, and blindly copying it
+	// wiped a valid hostname and broke re-detection on the next connect.
+	if agent.Location != "" {
+		agent.Hostname = agent.Location
+	}
 
 	logger.Info("Marked agent '%s' as system agent (hybrid deployment mode)", agent.ID)
 
