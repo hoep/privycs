@@ -145,8 +145,8 @@ func TestUc2KillswEnsureChainAlreadyExistsAndReinserts(t *testing.T) {
 	})
 
 	w := uc2KillswNewAgent()
-	if err := w.ensureKillSwitchChain(); err != nil {
-		t.Fatalf("ensureKillSwitchChain returned error: %v", err)
+	if err := w.ensureKillSwitchChainFamily(killSwitchV4); err != nil {
+		t.Fatalf("ensureKillSwitchChainFamily returned error: %v", err)
 	}
 	if !insertedIntoOutput {
 		t.Fatalf("expected chain to be inserted into OUTPUT")
@@ -168,12 +168,74 @@ func TestUc2KillswEnsureChainInsertFails(t *testing.T) {
 	})
 
 	w := uc2KillswNewAgent()
-	if err := w.ensureKillSwitchChain(); err == nil {
+	if err := w.ensureKillSwitchChainFamily(killSwitchV4); err == nil {
 		t.Fatalf("expected error when OUTPUT insert fails")
 	}
 }
 
-// --- applyKillSwitchRulesFallback ------------------------------------------
+// --- classifyKillSwitchIP / family split -----------------------------------
+
+func TestUc2KillswClassifyIP(t *testing.T) {
+	cases := []struct {
+		in       string
+		wantAddr string
+		wantFam  int
+	}{
+		{"203.0.113.10", "203.0.113.10", 4},
+		{"198.51.100.5:51820", "198.51.100.5", 4},
+		{"10.0.0.0/24", "10.0.0.0/24", 4},
+		{"fd52:52::4", "fd52:52::4", 6},
+		{"[fd52:52::4]:51820", "fd52:52::4", 6},
+		{"2001:db8::/48", "2001:db8::/48", 6},
+		{"", "", 0},
+		{"not-an-ip", "", 0},
+	}
+	for _, c := range cases {
+		addr, fam := classifyKillSwitchIP(c.in)
+		if addr != c.wantAddr || fam != c.wantFam {
+			t.Errorf("classifyKillSwitchIP(%q) = (%q,%d), want (%q,%d)", c.in, addr, fam, c.wantAddr, c.wantFam)
+		}
+	}
+}
+
+func TestUc2KillswSplitByFamily(t *testing.T) {
+	v4, v6 := splitAllowedIPsByFamily([]string{"203.0.113.10", "fd52::4", "198.51.100.5:1194", "[2001:db8::1]:443", "junk"})
+	if len(v4) != 2 || v4[0] != "203.0.113.10" || v4[1] != "198.51.100.5" {
+		t.Errorf("v4 = %v, want [203.0.113.10 198.51.100.5]", v4)
+	}
+	if len(v6) != 2 || v6[0] != "fd52::4" || v6[1] != "2001:db8::1" {
+		t.Errorf("v6 = %v, want [fd52::4 2001:db8::1]", v6)
+	}
+}
+
+// TestUc2KillswBuildRulesFamilyDifferences pins the v4/v6 rule divergence: v6 MUST
+// allow ICMPv6 (else IPv6 cannot function at all) and DHCPv6, v4 uses DHCPv4, and an
+// IPv6 endpoint must appear intact (not truncated at the first colon as the old
+// single-stack path did).
+func TestUc2KillswBuildRulesFamilyDifferences(t *testing.T) {
+	w := uc2KillswNewAgent()
+
+	v4 := w.buildKillSwitchRules(killSwitchV4, []string{"203.0.113.10"})
+	if strings.Contains(v4, "ipv6-icmp") {
+		t.Errorf("v4 rules must not contain ipv6-icmp:\n%s", v4)
+	}
+	if !strings.Contains(v4, "--dport 67:68") || strings.Contains(v4, "546:547") {
+		t.Errorf("v4 rules must use DHCPv4 67:68, not DHCPv6:\n%s", v4)
+	}
+
+	v6 := w.buildKillSwitchRules(killSwitchV6, []string{"fd52:52::4"})
+	if !strings.Contains(v6, "-p ipv6-icmp -j RETURN") {
+		t.Errorf("v6 rules must allow ICMPv6:\n%s", v6)
+	}
+	if !strings.Contains(v6, "--dport 546:547") {
+		t.Errorf("v6 rules must allow DHCPv6 546:547:\n%s", v6)
+	}
+	if !strings.Contains(v6, "-d fd52:52::4 -j RETURN") {
+		t.Errorf("v6 endpoint must appear intact (not colon-truncated):\n%s", v6)
+	}
+}
+
+// --- applyKillSwitchFamilyFallback -----------------------------------------
 
 func TestUc2KillswFallbackLoopbackRuleFails(t *testing.T) {
 	// The loopback ("-o lo") rule is the first CombinedOutput-checked command;
@@ -186,7 +248,7 @@ func TestUc2KillswFallbackLoopbackRuleFails(t *testing.T) {
 	})
 
 	w := uc2KillswNewAgent()
-	if err := w.applyKillSwitchRulesFallback([]string{"203.0.113.9"}); err == nil {
+	if err := w.applyKillSwitchFamilyFallback(killSwitchV4, []string{"203.0.113.9"}); err == nil {
 		t.Fatalf("expected error when loopback rule fails")
 	}
 }
@@ -200,7 +262,7 @@ func TestUc2KillswFallbackConntrackRuleFails(t *testing.T) {
 	})
 
 	w := uc2KillswNewAgent()
-	if err := w.applyKillSwitchRulesFallback(nil); err == nil {
+	if err := w.applyKillSwitchFamilyFallback(killSwitchV4, nil); err == nil {
 		t.Fatalf("expected error when conntrack rule fails")
 	}
 }
@@ -216,7 +278,7 @@ func TestUc2KillswFallbackDropRuleFails(t *testing.T) {
 	})
 
 	w := uc2KillswNewAgent()
-	err := w.applyKillSwitchRulesFallback([]string{"198.51.100.4:1194", "", "  "})
+	err := w.applyKillSwitchFamilyFallback(killSwitchV4, []string{"198.51.100.4:1194", "", "  "})
 	if err == nil {
 		t.Fatalf("expected error when DROP rule fails")
 	}
@@ -228,7 +290,7 @@ func TestUc2KillswFallbackSuccess(t *testing.T) {
 	})
 
 	w := uc2KillswNewAgent()
-	if err := w.applyKillSwitchRulesFallback([]string{"192.0.2.1", "192.0.2.2:500"}); err != nil {
+	if err := w.applyKillSwitchFamilyFallback(killSwitchV4, []string{"192.0.2.1", "192.0.2.2:500"}); err != nil {
 		t.Fatalf("fallback returned unexpected error: %v", err)
 	}
 }
