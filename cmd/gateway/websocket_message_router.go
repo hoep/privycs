@@ -324,13 +324,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		}
 
 	case "network_access_ack":
-		success, _ := msg.Data["success"].(bool)
-		if success {
-			logger.Debug("Network access sync acknowledged by agent %s", agent.ID)
-		} else {
-			errMsg, _ := msg.Data["error"].(string)
-			logger.Warning("Network access sync failed on agent %s: %s", agent.ID, errMsg)
-		}
+		g.handleNetworkAccessAck(agent, msg)
 
 	// Service Discovery Messages
 	case "service_health_result":
@@ -663,6 +657,72 @@ func (g *Gateway) notifyWhitelistSyncFailed(agent *AgentConnection, errMsg strin
 			"entries_written": entriesWritten,
 			"parser_loaded":   parserLoaded,
 			"error":           errMsg,
+		},
+		NotifyAll: true,
+	})
+}
+
+// handleNetworkAccessAck consumes the agent's answer to a network_access_sync
+// push and reconciles firewall_rules_cache against it.
+//
+// The rules are cached as PENDING (is_applied=false) at dispatch. This handler is
+// the ONLY thing that promotes them to applied. Previously this reply was logged
+// and discarded while cacheAccessRulesForAgent had already written is_applied=TRUE
+// from a goroutine fired right after the socket write -- so an agent whose
+// PRIVYCS-ACCESS chain rebuild failed still showed, in the Firewall Rules UI, an
+// enforced ACL that did not exist in its kernel. A device read as protected while
+// its traffic was unrestricted.
+func (g *Gateway) handleNetworkAccessAck(agent *AgentConnection, msg GatewayMessage) {
+	success, _ := msg.Data["success"].(bool)
+	errMsg, _ := msg.Data["error"].(string)
+
+	if g.dbManager == nil {
+		logger.Warning("Network access ack from agent %s: no DB manager, cannot reconcile cache", agent.ID)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	repo := repository.NewNetworkAccessSyncSQL(g.dbManager.GetDB())
+
+	if err := repo.MarkAgentFirewallRulesApplied(ctx, agent.ID, success); err != nil {
+		// Reconciliation itself failed. Say so -- leaving it silent would let the
+		// pending/applied state drift from what the agent actually did.
+		logger.Error("Failed to reconcile firewall_rules_cache for agent %s (applied=%v): %v",
+			agent.ID, success, err)
+		return
+	}
+
+	if success {
+		logger.Debug("Network access sync applied on agent %s (%s); cache promoted to applied",
+			agent.ID, agent.Hostname)
+		return
+	}
+
+	if errMsg == "" {
+		errMsg = "agent reported the network access sync as failed without a reason"
+	}
+	logger.Error("Network access sync FAILED on agent %s (%s): %s -- the access ACL is NOT enforced on this device",
+		agent.ID, agent.Hostname, errMsg)
+
+	if g.notificationDispatcher == nil {
+		return
+	}
+	g.notificationDispatcher.Dispatch(NotificationEvent{
+		Type:     "network_access_sync_failed",
+		Severity: SeverityCritical,
+		Category: CategorySecurityAlerts,
+		Title:    "Access rules not applied: " + agent.Hostname,
+		Message: "The network access rules sent to agent " + agent.Hostname +
+			" were not applied: " + errMsg +
+			". The rules are shown as configured but are NOT enforced on this device - " +
+			"clients can reach networks the ACL is meant to block.",
+		Source:    agent.Hostname,
+		SourceID:  agent.ID,
+		Timestamp: time.Now(),
+		Metadata: map[string]interface{}{
+			"agent_id": agent.ID,
+			"error":    errMsg,
 		},
 		NotifyAll: true,
 	})

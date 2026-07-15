@@ -71,6 +71,14 @@ func (g *Gateway) syncNetworkAccessToAgent(agentID string) {
 		return
 	}
 
+	// Cache the resolved rules as PENDING (is_applied=false) BEFORE dispatch. The rows
+	// must exist when the agent's network_access_ack arrives to promote them, and
+	// writing them here -- not in a detached goroutine -- removes the race where a late
+	// ack could promote rows that a slower caching goroutine then overwrote back to
+	// pending. They are marked applied only once the agent confirms (see the
+	// network_access_ack case in websocket_message_router.go).
+	g.cacheAccessRulesForAgent(agentID, rules)
+
 	msg := GatewayMessage{
 		Type:      "network_access_sync",
 		AgentID:   agentID,
@@ -81,18 +89,19 @@ func (g *Gateway) syncNetworkAccessToAgent(agentID string) {
 	}
 
 	if err := agent.SendMessage(msg); err != nil {
+		// The rules never left the gateway. They are already cached as pending, so the
+		// UI correctly shows them as not-applied; nothing to unwind.
 		logger.Error("Failed to send network access sync to agent %s: %v", agentID, err)
 		return
 	}
 
-	// Cache resolved rules in firewall_rules_cache for the Firewall Rules UI tab
-	go g.cacheAccessRulesForAgent(agentID, rules)
-
-	logger.Info("Sent network access sync to agent %s (%d client rules)", agentID, len(rules))
+	logger.Info("Dispatched network access sync to agent %s (%d client rules, awaiting ack)", agentID, len(rules))
 }
 
 // cacheAccessRulesForAgent persists the resolved rules in firewall_rules_cache
-// for auditing and the Firewall Rules UI tab. Best-effort, non-blocking.
+// for auditing and the Firewall Rules UI tab. Rules are written as PENDING
+// (is_applied=false, applied_at=NULL): they are the desired state, not a
+// confirmed one, until the agent acknowledges applying them.
 func (g *Gateway) cacheAccessRulesForAgent(agentID string, rules []NetworkAccessSyncRule) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -113,10 +122,11 @@ func (g *Gateway) cacheAccessRulesForAgent(agentID string, rules []NetworkAccess
 			ruleContent := fmt.Sprintf("iptables -A PRIVYCS-ACCESS -s %s -d %s -j %s",
 				rule.SourceIP, network.NetworkCIDR, action)
 
+			// is_applied=false, applied_at=NULL: pending until the agent's ack.
 			err := repo.InsertFirewallRuleCache(ctx,
 				rule.UserID, agentID, "FORWARD", "iptables", ruleContent,
 				rule.SourceIP, network.NetworkCIDR, "all", 0, action,
-				true, now, now, rule.PeerName, rule.Protocol,
+				false, nil, now, rule.PeerName, rule.Protocol,
 			)
 			if err != nil {
 				logger.Warning("Failed to cache firewall rule for user %s: %v", rule.UserID, err)
@@ -124,7 +134,7 @@ func (g *Gateway) cacheAccessRulesForAgent(agentID string, rules []NetworkAccess
 		}
 	}
 
-	logger.Info("Cached %d firewall rules for agent %s", len(rules), agentID)
+	logger.Info("Cached %d firewall rules for agent %s as pending (awaiting agent ack)", len(rules), agentID)
 }
 
 // syncNetworkAccessToAllAgents pushes access rules to all connected agents

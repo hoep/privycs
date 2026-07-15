@@ -36,6 +36,25 @@ func (r *NetworkAccessSyncSQL) InsertFirewallRuleCache(ctx context.Context, args
 	return err
 }
 
+// MarkAgentFirewallRulesApplied reconciles the cached rows for an agent against
+// what the agent actually reported after applying them. The rows are written as
+// pending (is_applied=false, applied_at=NULL) at dispatch; this promotes them to
+// applied only when the agent's network_access_ack confirms success. On failure
+// it forces them back to pending so the Firewall Rules UI never shows an ACL as
+// enforced that does not exist in the agent's kernel.
+func (r *NetworkAccessSyncSQL) MarkAgentFirewallRulesApplied(ctx context.Context, agentID string, applied bool) error {
+	if applied {
+		_, err := r.db.ExecContext(ctx,
+			`UPDATE firewall_rules_cache SET is_applied = TRUE, applied_at = NOW() WHERE agent_id = $1`,
+			agentID)
+		return err
+	}
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE firewall_rules_cache SET is_applied = FALSE, applied_at = NULL WHERE agent_id = $1`,
+		agentID)
+	return err
+}
+
 // ListVPNClientUserMappingsRows -- getVPNClientUserMappings. SQL preserved
 // verbatim.
 func (r *NetworkAccessSyncSQL) ListVPNClientUserMappingsRows(ctx context.Context, agentID string) (*sql.Rows, error) {

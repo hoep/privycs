@@ -52,6 +52,38 @@ func TestNetworkAccessSyncSQL_InsertFirewallRuleCache(t *testing.T) {
 	}
 }
 
+// TestNetworkAccessSyncSQL_MarkAgentFirewallRulesApplied verifies both reconcile
+// branches: promote-to-applied (success) stamps applied_at NOW(), and force-to-
+// pending (failure) clears it. This is what stops firewall_rules_cache from
+// showing an ACL as enforced that the agent never applied.
+func TestNetworkAccessSyncSQL_MarkAgentFirewallRulesApplied(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	// applied=true -> is_applied TRUE, applied_at NOW()
+	mock.ExpectExec(`UPDATE firewall_rules_cache SET is_applied = TRUE, applied_at = NOW\(\) WHERE agent_id = \$1`).
+		WithArgs("agent-1").
+		WillReturnResult(sqlmock.NewResult(0, 4))
+	if err := NewNetworkAccessSyncSQL(db).MarkAgentFirewallRulesApplied(context.Background(), "agent-1", true); err != nil {
+		t.Fatalf("MarkAgentFirewallRulesApplied(true): %v", err)
+	}
+
+	// applied=false -> is_applied FALSE, applied_at NULL
+	mock.ExpectExec(`UPDATE firewall_rules_cache SET is_applied = FALSE, applied_at = NULL WHERE agent_id = \$1`).
+		WithArgs("agent-1").
+		WillReturnResult(sqlmock.NewResult(0, 4))
+	if err := NewNetworkAccessSyncSQL(db).MarkAgentFirewallRulesApplied(context.Background(), "agent-1", false); err != nil {
+		t.Fatalf("MarkAgentFirewallRulesApplied(false): %v", err)
+	}
+
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}
+
 // TestNetworkAccessSyncSQL_ListVPNClientUserMappingsRows verifies the union
 // mapping reader executes.
 func TestNetworkAccessSyncSQL_ListVPNClientUserMappingsRows(t *testing.T) {
