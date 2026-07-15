@@ -10,15 +10,22 @@ import (
 	"github.com/lib/pq"
 )
 
-// MarkExpiredDecisionsInactive marks decisions with expires_at < NOW() as inactive
-// ONLY affects decisions from CrowdSec (not manual/cscli/suricata/test)
+// MarkExpiredDecisionsInactive marks decisions whose own expires_at has passed as
+// inactive. Expiry is driven by each ban's self-contained TTL, NOT by "absent from
+// CrowdSec's active set" (that is MarkOrphanedDecisionsInactive, which must never
+// touch suricata). So suricata IS expired here: an autoban with a duration writes an
+// expires_at, CrowdSec drops it at that TTL, and the DB must follow -- excluding
+// suricata left every temporary autoban is_active=true forever, diverging from the
+// kernel. manual/cscli/test stay excluded: those are admin- or test-managed and are
+// not meant to auto-clear on a TTL. A permanent suricata ban has expires_at NULL and
+// is untouched by the IS NOT NULL guard.
 func (r *CrowdSecRepository) MarkExpiredDecisionsInactive(agentID string) (int, error) {
 	query := `
 		UPDATE crowdsec_decisions
 		SET is_active = false, updated_at = NOW()
 		WHERE agent_id = $1
 		AND is_active = true
-		AND origin NOT IN ('manual', 'cscli', 'suricata', 'test')
+		AND origin NOT IN ('manual', 'cscli', 'test')
 		AND expires_at IS NOT NULL
 		AND expires_at < NOW()`
 

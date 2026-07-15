@@ -15,7 +15,10 @@ func TestMarkExpiredDecisionsInactive_Happy(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
 	r := NewCrowdSecRepository(func() *sql.DB { return db })
-	mock.ExpectExec(`UPDATE crowdsec_decisions\s+SET is_active = false`).
+	// Pin the exclusion set: suricata MUST NOT be excluded from expiry (its bans carry
+	// a self-contained expires_at and have to follow it), while manual/cscli/test stay
+	// excluded. Re-adding 'suricata' here makes this regex stop matching -> test fails.
+	mock.ExpectExec(`origin NOT IN \('manual', 'cscli', 'test'\)`).
 		WithArgs("agent-1").
 		WillReturnResult(sqlmock.NewResult(0, 5))
 	n, err := r.MarkExpiredDecisionsInactive("agent-1")
