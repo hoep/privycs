@@ -60,6 +60,29 @@ func uc4CrossProtoSwapFiles(t *testing.T) {
 // uc4CrossProtoAllOK is a universal mock: everything succeeds with empty output.
 func uc4CrossProtoAllOK(string, ...string) *exec.Cmd { return uc4CrossProtoOut("") }
 
+// uc4CmdsContainSeq reports whether any recorded command (name+args, flattened)
+// contains seq as a contiguous subsequence.
+func uc4CmdsContainSeq(cmds [][]string, seq ...string) bool {
+	for _, c := range cmds {
+		if len(seq) > len(c) {
+			continue
+		}
+		for i := 0; i+len(seq) <= len(c); i++ {
+			match := true
+			for j := range seq {
+				if c[i+j] != seq[j] {
+					match = false
+					break
+				}
+			}
+			if match {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // ----------------------------------------------------------------------------
 // Pure parsers.
 // ----------------------------------------------------------------------------
@@ -131,33 +154,85 @@ func TestUc4CrossProtoSetupRoutingTableWireGuardExit(t *testing.T) {
 	w := &WebSocketAgent{}
 	uc4CrossProtoSwapFiles(t)
 	uc4CrossProtoSwapExec(t, uc4CrossProtoAllOK)
-	if err := w.setupCrossProtocolRoutingTable(6001, "10.200.5.146", 5, "wireguard"); err != nil {
+	if err := w.setupCrossProtocolRoutingTable(6001, "10.200.5.146", 5, "wireguard", ""); err != nil {
 		t.Fatalf("setupCrossProtocolRoutingTable wg = %v", err)
 	}
 }
 
-func TestUc4CrossProtoSetupRoutingTableOpenVPNExitDeviceExists(t *testing.T) {
-	w := &WebSocketAgent{}
-	uc4CrossProtoSwapFiles(t)
-	// `ip link show ovpn-v0-5` succeeds -> keep ovpn-v0 naming.
-	uc4CrossProtoSwapExec(t, uc4CrossProtoAllOK)
-	if err := w.setupCrossProtocolRoutingTable(5005, "10.200.5.146", 5, "openvpn"); err != nil {
-		t.Fatalf("setupCrossProtocolRoutingTable ovpn = %v", err)
+// TestExitVethNames locks the single naming authority: WireGuard exits use
+// v0-<id>/v1-<id>, OpenVPN exits use v0-ovpn-<id>/v1-ovpn-<id>.
+func TestExitVethNames(t *testing.T) {
+	cases := []struct {
+		proto            string
+		id               int
+		wantHost, wantNs string
+	}{
+		{"wireguard", 5, "v0-5", "v1-5"},
+		{"openvpn", 5, "v0-ovpn-5", "v1-ovpn-5"},
+		{"openvpn", 123, "v0-ovpn-123", "v1-ovpn-123"},
+	}
+	for _, tc := range cases {
+		host, ns := exitVethNames(tc.proto, tc.id)
+		if host != tc.wantHost || ns != tc.wantNs {
+			t.Fatalf("exitVethNames(%q,%d) = (%q,%q), want (%q,%q)",
+				tc.proto, tc.id, host, ns, tc.wantHost, tc.wantNs)
+		}
 	}
 }
 
-func TestUc4CrossProtoSetupRoutingTableOpenVPNExitFallback(t *testing.T) {
+// TestUc4CrossProtoSetupRoutingTableOpenVPNExitUsesOvpnDev proves that an
+// OpenVPN exit routes via the real OpenVPN veth (v0-ovpn-<id>) and never via
+// the WireGuard name (v0-<id>) nor the old transposed non-existent name
+// (ovpn-v0-<id>). Replaces the obsolete DeviceExists/Fallback tests whose
+// fallback behavior has been removed.
+func TestUc4CrossProtoSetupRoutingTableOpenVPNExitUsesOvpnDev(t *testing.T) {
 	w := &WebSocketAgent{}
 	uc4CrossProtoSwapFiles(t)
-	// `ip link show` fails -> fallback to WG naming; route adds still succeed.
+	var cmds [][]string
 	uc4CrossProtoSwapExec(t, func(name string, args ...string) *exec.Cmd {
-		if uc4CrossProtoHas(args, "link") && uc4CrossProtoHas(args, "show") {
-			return uc4CrossProtoFail()
-		}
+		cmds = append(cmds, append([]string{name}, args...))
 		return uc4CrossProtoOut("")
 	})
-	if err := w.setupCrossProtocolRoutingTable(5005, "10.200.5.146", 5, "openvpn"); err != nil {
-		t.Fatalf("setupCrossProtocolRoutingTable ovpn fallback = %v", err)
+	if err := w.setupCrossProtocolRoutingTable(5005, "10.200.5.146", 5, "openvpn", ""); err != nil {
+		t.Fatalf("setupCrossProtocolRoutingTable ovpn = %v", err)
+	}
+	if !uc4CmdsContainSeq(cmds, "ip", "route", "add", "default", "via", "10.200.5.146", "dev", "v0-ovpn-5", "table", "5005") {
+		t.Fatalf("expected default route dev v0-ovpn-5 table 5005, got: %v", cmds)
+	}
+	for _, c := range cmds {
+		if uc4CrossProtoHas(c, "v0-5") {
+			t.Fatalf("command used WireGuard dev v0-5 for an OpenVPN exit: %v", c)
+		}
+		if uc4CrossProtoHas(c, "ovpn-v0-5") {
+			t.Fatalf("command used removed transposed dev ovpn-v0-5: %v", c)
+		}
+	}
+}
+
+// TestUc4CrossProtoSetupRoutingTablePrefersVethHost proves the gateway-sent
+// veth_host wins over the locally-computed name.
+func TestUc4CrossProtoSetupRoutingTablePrefersVethHost(t *testing.T) {
+	w := &WebSocketAgent{}
+	uc4CrossProtoSwapFiles(t)
+	var cmds [][]string
+	uc4CrossProtoSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		cmds = append(cmds, append([]string{name}, args...))
+		return uc4CrossProtoOut("")
+	})
+	if err := w.setupCrossProtocolRoutingTable(5005, "10.200.5.146", 5, "openvpn", "v0-ovpn-9"); err != nil {
+		t.Fatalf("setupCrossProtocolRoutingTable prefers veth_host = %v", err)
+	}
+	if !uc4CmdsContainSeq(cmds, "ip", "route", "add", "default", "via", "10.200.5.146", "dev", "v0-ovpn-9", "table", "5005") {
+		t.Fatalf("expected default route dev v0-ovpn-9 (gateway-sent) table 5005, got: %v", cmds)
+	}
+	// No route-table plumbing command may use the computed v0-ovpn-5: the
+	// gateway-sent veth_host must win. (The IPv6 link-local resolver legitimately
+	// still queries the computed device via `ip [-6] addr/link show` — it keys
+	// off exitProtocol+exitID, not veth_host — so we exempt those show commands.)
+	for _, c := range cmds {
+		if uc4CrossProtoHas(c, "route") && uc4CrossProtoHas(c, "table") && uc4CrossProtoHas(c, "v0-ovpn-5") {
+			t.Fatalf("gateway-sent veth_host ignored, route table used computed v0-ovpn-5: %v", c)
+		}
 	}
 }
 
@@ -172,7 +247,7 @@ func TestUc4CrossProtoSetupRoutingTableAddAndReplaceFail(t *testing.T) {
 		}
 		return uc4CrossProtoOut("")
 	})
-	if err := w.setupCrossProtocolRoutingTable(6001, "10.200.5.146", 5, "wireguard"); err == nil {
+	if err := w.setupCrossProtocolRoutingTable(6001, "10.200.5.146", 5, "wireguard", ""); err == nil {
 		t.Fatal("expected default-route add+replace failure")
 	}
 }
@@ -190,7 +265,7 @@ func TestUc4CrossProtoSetupRoutingTableWithIPv6LinkLocal(t *testing.T) {
 		}
 		return uc4CrossProtoOut("")
 	})
-	if err := w.setupCrossProtocolRoutingTable(6001, "10.200.5.146", 5, "wireguard"); err != nil {
+	if err := w.setupCrossProtocolRoutingTable(6001, "10.200.5.146", 5, "wireguard", ""); err != nil {
 		t.Fatalf("setupCrossProtocolRoutingTable v6 = %v", err)
 	}
 }
@@ -687,5 +762,114 @@ func TestUc4CrossProtoApplyRoutingVethNsCarriesIP(t *testing.T) {
 	}
 	if r.Result.(map[string]interface{})["veth_gateway"] != "10.200.5.146" {
 		t.Fatalf("veth gateway not from veth_ns: %+v", r.Result)
+	}
+}
+
+// ----------------------------------------------------------------------------
+// Protocol-aware exit-side interface/veth resolution (the fixed defect).
+// ----------------------------------------------------------------------------
+
+// TestEnsureNATMasqueradeIPv6OpenVPNDetectsTun proves the IPv6 MASQUERADE for an
+// OpenVPN exit targets the detected tun device (tun0), NOT the ns- suffix.
+func TestEnsureNATMasqueradeIPv6OpenVPNDetectsTun(t *testing.T) {
+	w := &WebSocketAgent{}
+	var cmds [][]string
+	uc4CrossProtoSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		cmds = append(cmds, append([]string{name}, args...))
+		if uc4CrossProtoHas(args, "link") && uc4CrossProtoHas(args, "show") && uc4CrossProtoHas(args, "type") {
+			return uc4CrossProtoOut("3: tun0: <POINTOPOINT,MULTICAST,NOARP,UP,LOWER_UP> mtu 1500")
+		}
+		if uc4CrossProtoHas(args, "-C") {
+			return uc4CrossProtoFail() // rule absent -> add path
+		}
+		return uc4CrossProtoOut("")
+	})
+	if err := w.ensureNATMasqueradeIPv6(5, "ns-usx", "openvpn"); err != nil {
+		t.Fatalf("ensureNATMasqueradeIPv6 openvpn = %v", err)
+	}
+	if !uc4CmdsContainSeq(cmds, "ip6tables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun0", "-j", "MASQUERADE") {
+		t.Fatalf("expected POSTROUTING -o tun0, got: %v", cmds)
+	}
+	for _, c := range cmds {
+		if uc4CrossProtoHas(c, "usx") {
+			t.Fatalf("OpenVPN MASQUERADE used ns suffix 'usx' instead of tun0: %v", c)
+		}
+	}
+}
+
+// TestEnsureNATMasqueradeIPv6WireGuardUnchanged is a regression guard: a
+// WireGuard exit still MASQUERADEs on the ns- suffix (byte-for-byte unchanged).
+func TestEnsureNATMasqueradeIPv6WireGuardUnchanged(t *testing.T) {
+	w := &WebSocketAgent{}
+	var cmds [][]string
+	uc4CrossProtoSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		cmds = append(cmds, append([]string{name}, args...))
+		if uc4CrossProtoHas(args, "-C") {
+			return uc4CrossProtoFail()
+		}
+		return uc4CrossProtoOut("")
+	})
+	if err := w.ensureNATMasqueradeIPv6(5, "ns-wgShield1", "wireguard"); err != nil {
+		t.Fatalf("ensureNATMasqueradeIPv6 wireguard = %v", err)
+	}
+	if !uc4CmdsContainSeq(cmds, "ip6tables", "-t", "nat", "-A", "POSTROUTING", "-o", "wgShield1", "-j", "MASQUERADE") {
+		t.Fatalf("expected POSTROUTING -o wgShield1, got: %v", cmds)
+	}
+}
+
+// TestGetNamespaceVethLinkLocalIPv6ForExitOpenVPN proves the link-local resolver
+// queries the OpenVPN veth devices (v0-ovpn-5 / v1-ovpn-5), never v0-5/v1-5.
+func TestGetNamespaceVethLinkLocalIPv6ForExitOpenVPN(t *testing.T) {
+	var cmds [][]string
+	uc4CrossProtoSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		cmds = append(cmds, append([]string{name}, args...))
+		switch {
+		case uc4CrossProtoHas(args, "netns"):
+			// `ip netns exec nsFoo ip -6 addr show dev v1-ovpn-5 scope link`
+			return uc4CrossProtoOut("    inet6 fe80::2/64 scope link")
+		case uc4CrossProtoHas(args, "link") && uc4CrossProtoHas(args, "show"):
+			return uc4CrossProtoOut("12: v0-ovpn-5@v1-ovpn-5: <UP> link-netns nsFoo")
+		}
+		return uc4CrossProtoOut("")
+	})
+	if got := getNamespaceVethLinkLocalIPv6ForExit("openvpn", 5); got != "fe80::2" {
+		t.Fatalf("getNamespaceVethLinkLocalIPv6ForExit openvpn = %q", got)
+	}
+	if !uc4CmdsContainSeq(cmds, "ip", "link", "show", "v0-ovpn-5") {
+		t.Fatalf("expected `ip link show v0-ovpn-5`, got: %v", cmds)
+	}
+	if !uc4CmdsContainSeq(cmds, "dev", "v1-ovpn-5", "scope", "link") {
+		t.Fatalf("expected namespace query on dev v1-ovpn-5, got: %v", cmds)
+	}
+	for _, c := range cmds {
+		if uc4CrossProtoHas(c, "v0-5") || uc4CrossProtoHas(c, "v1-5") {
+			t.Fatalf("OpenVPN link-local resolver queried WireGuard devices: %v", c)
+		}
+	}
+}
+
+// TestEnsureNamespaceReturnRouteIPv6OpenVPNUsesOvpnVeth proves the IPv6 return
+// route inside an OpenVPN exit namespace is installed on the OpenVPN veth
+// (v1-ovpn-5), not v1-5.
+func TestEnsureNamespaceReturnRouteIPv6OpenVPNUsesOvpnVeth(t *testing.T) {
+	w := &WebSocketAgent{}
+	var cmds [][]string
+	uc4CrossProtoSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		cmds = append(cmds, append([]string{name}, args...))
+		if uc4CrossProtoHas(args, "list") {
+			return uc4CrossProtoOut("ns-usx\n") // namespace exists
+		}
+		return uc4CrossProtoOut("") // route show empty -> replace path
+	})
+	if err := w.ensureNamespaceReturnRouteIPv6("ns-usx", "fd12::/64", 5, "openvpn"); err != nil {
+		t.Fatalf("ensureNamespaceReturnRouteIPv6 openvpn = %v", err)
+	}
+	if !uc4CmdsContainSeq(cmds, "ip", "-6", "route", "replace", "fd12::/64", "via", "fe80::1", "dev", "v1-ovpn-5") {
+		t.Fatalf("expected return route via fe80::1 dev v1-ovpn-5, got: %v", cmds)
+	}
+	for _, c := range cmds {
+		if uc4CrossProtoHas(c, "v1-5") {
+			t.Fatalf("OpenVPN return route used WireGuard dev v1-5: %v", c)
+		}
 	}
 }

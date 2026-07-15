@@ -148,7 +148,7 @@ func (w *WebSocketAgent) setupIPSecOverlayClientRoutingCommand(args map[string]i
 	if err := w.setupClientRoutingTableIPv6(tableNum, vethGatewayIP, exitIDInt); err != nil {
 		logger.Warning("Failed to setup IPv6 routing table %d: %v (non-fatal)", tableNum, err)
 	}
-	if err := w.ensureNATMasqueradeIPv6(exitIDInt, fullNamespace); err != nil {
+	if err := w.ensureNATMasqueradeIPv6(exitIDInt, fullNamespace, "wireguard"); err != nil {
 		logger.Warning("Failed to setup IPv6 NAT MASQUERADE: %v", err)
 	}
 

@@ -324,7 +324,7 @@ func TestUc3OvClRouteGetNamespaceVethLinkLocalIPv6ForExit(t *testing.T) {
 		}
 		return uc3OvClRouteOut("")
 	})
-	if got := getNamespaceVethLinkLocalIPv6ForExit(5); got != "fe80::2" {
+	if got := getNamespaceVethLinkLocalIPv6ForExit("wireguard", 5); got != "fe80::2" {
 		t.Fatalf("getNamespaceVethLinkLocalIPv6ForExit = %q", got)
 	}
 }
@@ -381,11 +381,11 @@ func TestUc3OvClRouteEnsureNamespaceReturnRouteIPv6(t *testing.T) {
 		}
 		return uc3OvClRouteOut("") // route show empty -> add
 	})
-	if err := w.ensureNamespaceReturnRouteIPv6("nsFoo", "fd43:43:45::/64", 5); err != nil {
+	if err := w.ensureNamespaceReturnRouteIPv6("nsFoo", "fd43:43:45::/64", 5, "wireguard"); err != nil {
 		t.Fatalf("ensureNamespaceReturnRouteIPv6 = %v", err)
 	}
 	// Empty subnet is a no-op.
-	if err := w.ensureNamespaceReturnRouteIPv6("nsFoo", "", 5); err != nil {
+	if err := w.ensureNamespaceReturnRouteIPv6("nsFoo", "", 5, "wireguard"); err != nil {
 		t.Fatalf("ensureNamespaceReturnRouteIPv6 empty = %v", err)
 	}
 }
@@ -595,7 +595,7 @@ func TestUc3OvClRouteEnsureNATMasquerade(t *testing.T) {
 func TestUc3OvClRouteEnsureNATMasqueradeIPv6(t *testing.T) {
 	w := &WebSocketAgent{}
 	uc3OvClRouteSwapExec(t, uc3OvClRouteAllOK)
-	if err := w.ensureNATMasqueradeIPv6(5, "badns"); err == nil {
+	if err := w.ensureNATMasqueradeIPv6(5, "badns", "wireguard"); err == nil {
 		t.Fatal("expected invalid namespace error")
 	}
 	uc3OvClRouteSwapExec(t, func(name string, args ...string) *exec.Cmd {
@@ -604,7 +604,7 @@ func TestUc3OvClRouteEnsureNATMasqueradeIPv6(t *testing.T) {
 		}
 		return uc3OvClRouteOut("")
 	})
-	if err := w.ensureNATMasqueradeIPv6(5, "ns-tun0"); err != nil {
+	if err := w.ensureNATMasqueradeIPv6(5, "ns-tun0", "wireguard"); err != nil {
 		t.Fatalf("ensureNATMasqueradeIPv6 add = %v", err)
 	}
 }

@@ -52,7 +52,11 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 
 	// Parse namespace routing parameters
 	namespace, _ := args["namespace"].(string)
-	_, _ = args["veth_host"].(string) // vethHost not used - route calculation uses vethGatewayIP
+	// veth_host is the gateway-sent host-side veth device name (e.g.
+	// "v0-ovpn-4" for an OpenVPN exit). It is the exit-side routing device and
+	// is preferred over a locally-computed name so the IPv4 table dev is robust
+	// to any future naming divergence from the gateway.
+	vethHost, _ := args["veth_host"].(string)
 	vethNs, _ := args["veth_ns"].(string)
 	tunnelIP, _ := args["tunnel_ip"].(string)
 	gatewayIP, _ := args["gateway_ip"].(string)
@@ -159,7 +163,7 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 	steps := &xprotoStepLog{}
 
 	// Step 1: Setup routing table with route to namespace gateway
-	if err := w.setupCrossProtocolRoutingTable(tableNum, vethGatewayIP, exitIDInt, exitProtocol); err != nil {
+	if err := w.setupCrossProtocolRoutingTable(tableNum, vethGatewayIP, exitIDInt, exitProtocol, vethHost); err != nil {
 		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to setup routing table: %v (request_id: %s)", err, requestID)}
 	}
 
@@ -215,7 +219,7 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 	// and ensureNATMasqueradeIPv6 derives the tunnel interface from an `ns-`
 	// prefix (a WireGuard-exit shape) — failing a v4-only client's routing on
 	// that would be a false alarm about IPv6 it does not have.
-	if err := w.ensureNATMasqueradeIPv6(exitIDInt, namespace); err != nil {
+	if err := w.ensureNATMasqueradeIPv6(exitIDInt, namespace, exitProtocol); err != nil {
 		if dualStack {
 			steps.fail("ipv6_nat_masquerade", fmt.Errorf("namespace %s: %w", namespace, err))
 		} else {
@@ -249,7 +253,7 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 		clientSubnetIPv6 := w.getClientSubnetIPv6(clientIPv6)
 		if clientSubnetIPv6 == "" {
 			steps.fail("ipv6_namespace_return_route", fmt.Errorf("cannot derive /64 for client IPv6 %s", clientIPv6))
-		} else if err := w.ensureNamespaceReturnRouteIPv6(namespace, clientSubnetIPv6, exitIDInt); err != nil {
+		} else if err := w.ensureNamespaceReturnRouteIPv6(namespace, clientSubnetIPv6, exitIDInt, exitProtocol); err != nil {
 			steps.fail("ipv6_namespace_return_route", fmt.Errorf("%s in %s: %w", clientSubnetIPv6, namespace, err))
 		}
 	}
@@ -450,24 +454,19 @@ func (w *WebSocketAgent) getOpenVPNNamespaceGateway(namespace string, exitID int
 }
 
 // setupCrossProtocolRoutingTable creates a routing table for cross-protocol routing
-func (w *WebSocketAgent) setupCrossProtocolRoutingTable(tableNum int, gatewayIP string, exitID int, exitProtocol string) error {
+func (w *WebSocketAgent) setupCrossProtocolRoutingTable(tableNum int, gatewayIP string, exitID int, exitProtocol, vethHost string) error {
 	tableName := fmt.Sprintf("xproto_client_%d", tableNum)
 
 	// Ensure routing table is defined in /etc/iproute2/rt_tables
 	w.ensureRoutingTableDefined(tableNum, tableName)
 
-	// Determine the veth device name based on exit protocol
-	var vethDev string
-	if exitProtocol == "wireguard" {
-		vethDev = fmt.Sprintf("v0-%d", exitID)
-	} else {
-		// OpenVPN exits use a different naming convention
-		vethDev = fmt.Sprintf("ovpn-v0-%d", exitID)
-		// Check if device exists, fallback to WireGuard naming
-		checkCmd := execCommand("ip", "link", "show", vethDev)
-		if checkCmd.Run() != nil {
-			vethDev = fmt.Sprintf("v0-%d", exitID)
-		}
+	// Resolve the exit-side host veth device. Prefer the gateway-sent veth_host
+	// (authoritative) and fall back to the protocol-aware computed name. Both
+	// agree by construction (exitVethNames reproduces GetOvpnVethNames, the same
+	// value the gateway stores in openvpn_overlay_exits.veth_host).
+	hostVeth := vethHost
+	if hostVeth == "" {
+		hostVeth, _ = exitVethNames(exitProtocol, exitID)
 	}
 
 	table := strconv.Itoa(tableNum)
@@ -481,18 +480,18 @@ func (w *WebSocketAgent) setupCrossProtocolRoutingTable(tableNum int, gatewayIP 
 
 	// Add route to veth subnet
 	subnetCmd := execCommand("ip", "route", "add", vethSubnet,
-		"dev", vethDev, "table", table) // #nosec G204
+		"dev", hostVeth, "table", table) // #nosec G204
 	if output, err := subnetCmd.CombinedOutput(); err != nil {
 		logger.Warning("Failed to add veth subnet route: %v (%s)", err, string(output))
 	}
 
 	// Add default route via veth gateway
 	routeCmd := execCommand("ip", "route", "add", "default",
-		"via", gatewayIP, "dev", vethDev, "table", table) // #nosec G204
+		"via", gatewayIP, "dev", hostVeth, "table", table) // #nosec G204
 	if output, err := routeCmd.CombinedOutput(); err != nil {
 		// Try replace if add fails
 		replaceCmd := execCommand("ip", "route", "replace", "default",
-			"via", gatewayIP, "dev", vethDev, "table", table) // #nosec G204
+			"via", gatewayIP, "dev", hostVeth, "table", table) // #nosec G204
 		if output2, err2 := replaceCmd.CombinedOutput(); err2 != nil {
 			return fmt.Errorf("add route failed: %v (%s), replace also failed: %v (%s)",
 				err, string(output), err2, string(output2))
@@ -500,7 +499,7 @@ func (w *WebSocketAgent) setupCrossProtocolRoutingTable(tableNum int, gatewayIP 
 	}
 
 	logger.Debug("Setup cross-protocol routing table %d (IPv4): default via %s dev %s (subnet %s)",
-		tableNum, gatewayIP, vethDev, vethSubnet)
+		tableNum, gatewayIP, hostVeth, vethSubnet)
 
 	// Flush IPv6 routes UNCONDITIONALLY before any conditional install.
 	// If we only flush inside the `if ipv6LL != ""` branch, a transient
@@ -514,19 +513,19 @@ func (w *WebSocketAgent) setupCrossProtocolRoutingTable(tableNum int, gatewayIP 
 
 	// Add IPv6 routes in the same table using link-local of the veth device.
 	// Link-local addresses (fe80::) are auto-assigned by the kernel on every interface.
-	ipv6LL := getNamespaceVethLinkLocalIPv6ForExit(exitID)
+	ipv6LL := getNamespaceVethLinkLocalIPv6ForExit(exitProtocol, exitID)
 	if ipv6LL != "" {
 		// Add IPv6 default route via link-local
 		routeV6 := execCommand("ip", "-6", "route", "add", "default",
-			"via", ipv6LL, "dev", vethDev, "table", table) // #nosec G204
+			"via", ipv6LL, "dev", hostVeth, "table", table) // #nosec G204
 		if output, err := routeV6.CombinedOutput(); err != nil {
 			replaceV6 := execCommand("ip", "-6", "route", "replace", "default",
-				"via", ipv6LL, "dev", vethDev, "table", table) // #nosec G204
+				"via", ipv6LL, "dev", hostVeth, "table", table) // #nosec G204
 			if _, err2 := replaceV6.CombinedOutput(); err2 != nil {
 				logger.Warning("Failed to add IPv6 default route in table %s: %v (%s)", table, err, string(output))
 			}
 		}
-		logger.Debug("Setup cross-protocol routing table %d (IPv6): default via %s dev %s", tableNum, ipv6LL, vethDev)
+		logger.Debug("Setup cross-protocol routing table %d (IPv6): default via %s dev %s", tableNum, ipv6LL, hostVeth)
 	} else {
 		logger.Warning("No IPv6 link-local for exit %d; v6 default in table %d intentionally absent (v4-only routing). v4/v6 cannot diverge because v6 was flushed.",
 			exitID, tableNum)
@@ -535,21 +534,26 @@ func (w *WebSocketAgent) setupCrossProtocolRoutingTable(tableNum int, gatewayIP 
 	return nil
 }
 
-// ensureCrossProtocolNATMasquerade ensures MASQUERADE is set up in the exit namespace
-func (w *WebSocketAgent) ensureCrossProtocolNATMasquerade(namespace, exitProtocol, tunnelIP string) error {
-	// Determine the tunnel interface based on protocol
+// resolveExitTunnelInterface returns the egress tunnel interface inside an exit
+// namespace, protocol-aware. This is the single detector shared by the IPv4
+// (ensureCrossProtocolNATMasquerade) and IPv6 (ensureNATMasqueradeIPv6)
+// MASQUERADE paths.
+//   - WireGuard: namespace is ns-{peer_name}, interface is {peer_name}
+//     (strings.TrimPrefix(namespace, "ns-")).
+//   - OpenVPN: interface is typically tun0/tap0; default to tun0 and detect the
+//     live tun/tap device via `ip netns exec <ns> ip link show type tun`.
+//
+// Returns an error when the resolved interface equals the namespace (an
+// unusable name — e.g. a namespace missing the ns- prefix for WireGuard).
+func (w *WebSocketAgent) resolveExitTunnelInterface(namespace, exitProtocol string) (string, error) {
 	var tunnelInterface string
 	if exitProtocol == "wireguard" {
-		// WireGuard: namespace is ns-{peer_name}, interface is {peer_name}
 		tunnelInterface = strings.TrimPrefix(namespace, "ns-")
 	} else {
-		// OpenVPN: namespace is ovpn-{exit_name}, interface is typically tun0 or tap0
 		tunnelInterface = "tun0"
-		// Try to detect actual interface in namespace
 		detectCmd := execCommand("ip", "netns", "exec", namespace,
 			"ip", "link", "show", "type", "tun") // #nosec G204
 		if output, err := detectCmd.Output(); err == nil {
-			// Parse output to find tun/tap interface
 			for _, line := range strings.Split(string(output), "\n") {
 				if strings.Contains(line, ": tun") || strings.Contains(line, ": tap") {
 					parts := strings.Split(line, ":")
@@ -563,7 +567,16 @@ func (w *WebSocketAgent) ensureCrossProtocolNATMasquerade(namespace, exitProtoco
 	}
 
 	if tunnelInterface == namespace {
-		return fmt.Errorf("invalid namespace format: %s", namespace)
+		return "", fmt.Errorf("invalid namespace format: %s", namespace)
+	}
+	return tunnelInterface, nil
+}
+
+// ensureCrossProtocolNATMasquerade ensures MASQUERADE is set up in the exit namespace
+func (w *WebSocketAgent) ensureCrossProtocolNATMasquerade(namespace, exitProtocol, tunnelIP string) error {
+	tunnelInterface, err := w.resolveExitTunnelInterface(namespace, exitProtocol)
+	if err != nil {
+		return err
 	}
 
 	// Check if MASQUERADE rule exists

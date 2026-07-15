@@ -152,6 +152,19 @@ func GetOvpnVethNames(exitID int) (string, string) {
 	return fmt.Sprintf("v0-ovpn-%d", exitID), fmt.Sprintf("v1-ovpn-%d", exitID)
 }
 
+// exitVethNames returns the host- and namespace-side veth device names for an
+// overlay exit, protocol-aware. This is the single naming authority for
+// exit-side veth resolution across the cross-protocol/IPv6 routing helpers.
+// OpenVPN exits use the v0-ovpn-<id>/v1-ovpn-<id> shape (delegates to
+// GetOvpnVethNames); every other protocol (WireGuard/AmneziaWG/IPSec shield)
+// uses the WireGuard shape v0-<id>/v1-<id>.
+func exitVethNames(exitProtocol string, exitID int) (string, string) {
+	if exitProtocol == "openvpn" {
+		return GetOvpnVethNames(exitID)
+	}
+	return fmt.Sprintf("v0-%d", exitID), fmt.Sprintf("v1-%d", exitID)
+}
+
 // GetOvpnConfigPath returns the config file path for an OpenVPN overlay exit
 func GetOvpnConfigPath(exitName string) string {
 	return fmt.Sprintf("%s/%s.conf", GetOvpnOverlayConfigDir(), exitName)

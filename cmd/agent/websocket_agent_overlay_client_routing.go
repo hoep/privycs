@@ -182,7 +182,7 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 	// Idempotent (ip6tables -C guard). Covers WG (fd43:43:45::/64) and AWG
 	// (fd45:43:45::/64) shield subnets alike since it filters on the egress
 	// interface, not the source prefix.
-	if err := w.ensureNATMasqueradeIPv6(exitPeerIDInt, exitNamespace); err != nil {
+	if err := w.ensureNATMasqueradeIPv6(exitPeerIDInt, exitNamespace, "wireguard"); err != nil {
 		note("Failed to setup IPv6 NAT MASQUERADE in %s: %v (non-fatal)", exitNamespace, err)
 	}
 
@@ -209,7 +209,7 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 	if clientIPv6 != "" {
 		clientSubnetIPv6 := w.getClientSubnetIPv6(clientIPv6)
 		if clientSubnetIPv6 != "" {
-			if err := w.ensureNamespaceReturnRouteIPv6(exitNamespace, clientSubnetIPv6, exitPeerIDInt); err != nil {
+			if err := w.ensureNamespaceReturnRouteIPv6(exitNamespace, clientSubnetIPv6, exitPeerIDInt, "wireguard"); err != nil {
 				note("Failed to setup IPv6 namespace return route for %s in %s: %v (non-fatal)",
 					clientSubnetIPv6, exitNamespace, err)
 			}
@@ -548,19 +548,21 @@ func getVethLinkLocalIPv6(ifaceName string) string {
 	return firstFE80(string(out))
 }
 
-// getNamespaceVethLinkLocalIPv6ForExit reads the link-local of v1-<exitPeerID> in its namespace.
-// The link-local is needed as gateway for IPv6 routing through the veth pair.
-func getNamespaceVethLinkLocalIPv6ForExit(exitPeerID int) string {
-	veth1 := fmt.Sprintf("v1-%d", exitPeerID)
+// getNamespaceVethLinkLocalIPv6ForExit reads the link-local of the namespace-side
+// veth in its namespace. The link-local is needed as gateway for IPv6 routing
+// through the veth pair. Device names are protocol-aware (exitVethNames): a
+// WireGuard exit uses v0-<id>/v1-<id>, an OpenVPN exit uses v0-ovpn-<id>/v1-ovpn-<id>.
+func getNamespaceVethLinkLocalIPv6ForExit(exitProtocol string, exitPeerID int) string {
+	hostVeth, veth1 := exitVethNames(exitProtocol, exitPeerID)
 	// v1 is in the namespace — we need to find which namespace
 	// Read link-local from the host perspective (the kernel knows it via the veth link)
-	out, err := execCommand("ip", "-6", "addr", "show", "dev", fmt.Sprintf("v0-%d", exitPeerID), "scope", "link").CombinedOutput()
+	out, err := execCommand("ip", "-6", "addr", "show", "dev", hostVeth, "scope", "link").CombinedOutput()
 	if err != nil {
 		return ""
 	}
 	// We need the PEER's link-local, not our own. Read from the namespace.
 	// Find the namespace for this veth
-	linkOut, _ := execCommand("ip", "link", "show", fmt.Sprintf("v0-%d", exitPeerID)).CombinedOutput()
+	linkOut, _ := execCommand("ip", "link", "show", hostVeth).CombinedOutput()
 	nsName := ""
 	for _, line := range strings.Split(string(linkOut), "\n") {
 		if idx := strings.Index(line, "link-netns "); idx != -1 {
@@ -722,7 +724,7 @@ func (w *WebSocketAgent) ReconcileOVNIPv6ReturnRoutes() {
 		}
 
 		for _, prefix := range prefixes {
-			if err := w.ensureNamespaceReturnRouteIPv6(nsName, prefix, peerID); err != nil {
+			if err := w.ensureNamespaceReturnRouteIPv6(nsName, prefix, peerID, "wireguard"); err != nil {
 				errors++
 				logger.Debug("Reconcile %s in %s: %v", prefix, nsName, err)
 			} else {
@@ -786,7 +788,7 @@ func (w *WebSocketAgent) discoverOpenVPNTunIPv6Prefixes() []string {
 // its WG default route (e.g., AT-VIE-MV-102) instead of back through the
 // veth — looping to the upstream provider where they're dropped, leaving
 // the client with no IPv6 reply traffic.
-func (w *WebSocketAgent) ensureNamespaceReturnRouteIPv6(namespace, clientSubnetIPv6 string, exitPeerID int) error {
+func (w *WebSocketAgent) ensureNamespaceReturnRouteIPv6(namespace, clientSubnetIPv6 string, exitPeerID int, exitProtocol string) error {
 	if clientSubnetIPv6 == "" {
 		return nil
 	}
@@ -800,8 +802,7 @@ func (w *WebSocketAgent) ensureNamespaceReturnRouteIPv6(namespace, clientSubnetI
 		return fmt.Errorf("namespace %s does not exist, cannot add IPv6 return route", namespace)
 	}
 
-	hostVeth := fmt.Sprintf("v0-%d", exitPeerID)
-	nsVeth := fmt.Sprintf("v1-%d", exitPeerID)
+	hostVeth, nsVeth := exitVethNames(exitProtocol, exitPeerID)
 
 	// The nexthop MUST be the deterministic fe80::1, NOT "whatever link-local
 	// the host veth happens to carry right now".
@@ -3011,7 +3012,7 @@ func (w *WebSocketAgent) setupClientRoutingTableIPv6(tableNum int, gatewayIPv4 s
 	// which never resolves because internet IPs aren't on the local link.
 	// Using the link-local as gateway makes the kernel send to the veth peer
 	// which then routes inside the namespace.
-	nsVethLL := getNamespaceVethLinkLocalIPv6ForExit(exitPeerID)
+	nsVethLL := getNamespaceVethLinkLocalIPv6ForExit("wireguard", exitPeerID)
 	if nsVethLL != "" {
 		routeCmd := execCommand("ip", "-6", "route", "replace", "default",
 			"via", nsVethLL, "dev", veth0, "table", table) // #nosec G204
@@ -3088,10 +3089,10 @@ func (w *WebSocketAgent) addClientRoutingRuleIPv6(clientIPv6 string, tableNum in
 }
 
 // ensureNATMasqueradeIPv6 ensures IPv6 MASQUERADE is set up in the exit namespace.
-func (w *WebSocketAgent) ensureNATMasqueradeIPv6(exitPeerID int, exitNamespace string) error {
-	tunnelInterface := strings.TrimPrefix(exitNamespace, "ns-")
-	if tunnelInterface == exitNamespace {
-		return fmt.Errorf("invalid namespace format: %s", exitNamespace)
+func (w *WebSocketAgent) ensureNATMasqueradeIPv6(exitPeerID int, exitNamespace, exitProtocol string) error {
+	tunnelInterface, err := w.resolveExitTunnelInterface(exitNamespace, exitProtocol)
+	if err != nil {
+		return err
 	}
 
 	checkCmd := execCommand("ip", "netns", "exec", exitNamespace,
