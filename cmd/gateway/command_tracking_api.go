@@ -317,6 +317,47 @@ func (g *Gateway) DispatchTrackedCommand(
 	return cmd, nil
 }
 
+// dispatchTrackedPeerRemove dispatches a peer.remove on the TRACKED path,
+// replacing the fire-and-forget agent.SendMessage the peer-delete handler used to
+// do. Because the command is persisted before it leaves the gateway, a lost or
+// timed-out removal becomes a real, dead-letter-eligible outcome (the DLQ's
+// command_id FK requires a commands row) and is safely re-tried behind the
+// PeerRemoveIntentHolds fence, instead of silently leaving a revoked peer
+// authorized on the interface.
+//
+// The payload carries the exact keys BOTH the agent's remove_wireguard_peer
+// handler and the DLQ interface fence read: `interface` (dlqPayloadInterfaceName
+// accepts this spelling), `public_key`, and `obfuscation_enabled` (which selects
+// the AmneziaWG conf dir + userspace tool). peer_id is stamped into Metadata so
+// finalizeTrackedPeerRemove can correlate the completion back to the database row
+// to delete. It reuses DispatchTrackedCommand verbatim -- persistence, dispatch
+// and failure semantics are unchanged.
+func (g *Gateway) dispatchTrackedPeerRemove(
+	ctx context.Context,
+	agentID, interfaceName, publicKey string,
+	obfEnabled bool,
+	peerID int,
+	userID, username string,
+) (*Command, error) {
+	cmd, err := g.DispatchTrackedCommand(ctx, TrackedDispatchRequest{
+		CommandType: CommandTypePeerRemove,
+		Payload: CommandPayload{
+			"interface":           interfaceName,
+			"public_key":          publicKey,
+			"obfuscation_enabled": obfEnabled,
+		},
+		AgentID:  agentID,
+		UserID:   userID,
+		Username: username,
+	})
+	// cmd is non-nil whenever the command was persisted (including the offline-
+	// agent error path); it is nil only on a persistence failure.
+	if cmd != nil {
+		cmd.Metadata["peer_id"] = peerID
+	}
+	return cmd, err
+}
+
 // dispatchCommandToAgent sends a tracked command over the agent WebSocket.
 // It reports an error when the agent is not connected, which the fire-and-forget
 // broadcast could only log.

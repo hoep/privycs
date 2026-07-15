@@ -42,6 +42,23 @@ type CommandTracker struct {
 	// command type is on the retry allowlist (see dead_letter_queue_retry_worker.go).
 	// Nil disables enqueueing entirely; enqueue failures never fail the command.
 	dlq *DeadLetterQueueManager
+
+	// onComplete, if non-nil, is invoked once by CompleteCommand after a command
+	// reaches a terminal state (success OR failure) -- after the DB write and
+	// after the DLQ enqueue hook. It exists to re-home the finalizing DB mutation
+	// of a tracked mutating command (e.g. peer.remove deleting its row) onto the
+	// command-completion path: a tracked command reports completion keyed by
+	// command_id, so the legacy requestID-keyed finalizer never fires for it. The
+	// hook itself decides what to do per command type (and typically no-ops on
+	// failure). Nil disables it. It is set post-construction via SetCompletionHook
+	// because the finalizer is a *Gateway method and the tracker is built first.
+	onComplete func(cmd *Command)
+}
+
+// SetCompletionHook installs the terminal-completion hook invoked by
+// CompleteCommand. A nil hook disables it.
+func (ct *CommandTracker) SetCompletionHook(hook func(cmd *Command)) {
+	ct.onComplete = hook
 }
 
 // NewCommandTracker creates a new command tracker instance
@@ -155,6 +172,18 @@ func (ct *CommandTracker) CompleteCommand(
 	// CompleteCommand, and timed_out is the dominant real-world failure state.
 	if !success {
 		ct.maybeEnqueueFailedCommand(ctx, cmd, errorMsg, dlqErrorCodeExecutionFailed)
+	}
+
+	// COMPLETION SEAM. Fires for BOTH success and failure so the hook can finalize
+	// state that the legacy requestID-keyed response handler no longer sees for a
+	// tracked command (e.g. delete the peer row on a successful peer.remove, do
+	// nothing on failure so the DLQ can safely re-attempt). It runs AFTER the DB
+	// write and the DLQ hook, and ct.mu is NOT held here, so a finalizer is free to
+	// touch the database. A timeout does not flow through here (see handleTimeout),
+	// which is intentional: leaving the pending_deletion row untouched on timeout is
+	// exactly what lets the fenced DLQ retry replay the removal.
+	if ct.onComplete != nil {
+		ct.onComplete(cmd)
 	}
 
 	duration := cmd.GetDurationMs()

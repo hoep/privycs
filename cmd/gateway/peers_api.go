@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -643,41 +644,6 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	if inConfigFile {
 		logger.Info("PHASE 2: Sending remove_wireguard_peer command to agent for peer %d", peerID)
 
-		// Send peer.remove command to agent via WebSocket
-		g.agentsMutex.RLock()
-		agent, exists := g.agents[agentID]
-		g.agentsMutex.RUnlock()
-
-		if !exists {
-			// Agent offline - revert pending_deletion flag
-			logger.Error("Agent %s not connected - reverting pending_deletion for peer %d", agentID, peerID)
-			_ = repository.NewWireGuardSQL(db).RevertPeerPendingDeletionInConfig(r.Context(), peerID)
-			respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot delete peer from config", nil)
-			return
-		}
-
-		// Create command context for tracking
-		requestID := generateRequestID()
-		cmdContext := &PeerCommandContext{
-			RequestID:     requestID,
-			PeerID:        peerID,
-			InterfaceID:   interfaceID,
-			InterfaceName: interfaceName,
-			PublicKey:     publicKey,
-			AgentID:       agentID,
-			CommandType:   "delete",
-			UserEmail:     userEmail.(string),
-			SentAt:        time.Now(),
-		}
-
-		// Register command for response tracking
-		g.peerCommandsMutex.Lock()
-		if g.peerCommands == nil {
-			g.peerCommands = make(map[string]*PeerCommandContext)
-		}
-		g.peerCommands[requestID] = cmdContext
-		g.peerCommandsMutex.Unlock()
-
 		// obfuscation_enabled tells the agent which conf dir + userspace
 		// tool to use (AWG = /etc/amnezia/amneziawg/ + awg). Without it the
 		// agent removes the peer from the wrong file and the running awg
@@ -685,35 +651,40 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		// obfuscated interfaces).
 		obfEnabled, _ := repository.NewWireGuardSQL(db).IsInterfaceObfuscationEnabled(r.Context(), interfaceID)
 
-		// Send command
-		message := GatewayMessage{
-			Type: "command",
-			Data: map[string]interface{}{
-				"command": "remove_wireguard_peer",
-				"args": map[string]interface{}{
-					"interface":           interfaceName,
-					"public_key":          publicKey,
-					"obfuscation_enabled": obfEnabled,
-				},
-			},
-			RequestID: requestID,
+		userEmailStr, _ := userEmail.(string)
+		if userEmailStr == "" {
+			userEmailStr = "unknown"
 		}
 
-		if err := agent.SendMessage(message); err != nil {
-			// Revert pending_deletion flag
-			logger.Error("Failed to send remove_wireguard_peer to agent %s: %v - reverting pending_deletion", agentID, err)
+		// TRACKED DISPATCH. Unlike the legacy fire-and-forget agent.SendMessage,
+		// this persists a `commands` row BEFORE the command leaves the gateway, so
+		// a lost or timed-out peer.remove becomes a real, dead-letter-eligible
+		// outcome and is safely re-tried behind the PeerRemoveIntentHolds fence.
+		// The two-phase shape is preserved: PHASE 1 already marked the row
+		// pending_deletion, and the row is DELETED on the command-completion hook
+		// (finalizeTrackedPeerRemove), not here.
+		_, err = g.dispatchTrackedPeerRemove(
+			r.Context(), agentID, interfaceName, publicKey, obfEnabled, peerID,
+			userEmailStr, userEmailStr,
+		)
+		if err != nil {
+			// Dispatch failed (agent offline, or the command could not be sent):
+			// revert PHASE 1 exactly as the legacy path did, so the operator sees
+			// the true failure and the peer is restored. The persisted commands
+			// row is the dead-letter-eligible artifact; the fence cancels a stale
+			// retry once it observes the reverted (live) peer.
+			logger.Error("Failed to dispatch tracked remove_wireguard_peer to agent %s: %v - reverting pending_deletion", agentID, err)
 			_ = repository.NewWireGuardSQL(db).RevertPeerPendingDeletionInConfig(r.Context(), peerID)
 
-			// Remove from tracking
-			g.peerCommandsMutex.Lock()
-			delete(g.peerCommands, requestID)
-			g.peerCommandsMutex.Unlock()
-
-			respondWithError(w, http.StatusInternalServerError, "Failed to send delete command to agent", err)
+			if errors.Is(err, ErrAgentNotFound) {
+				respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot delete peer from config", err)
+			} else {
+				respondWithError(w, http.StatusInternalServerError, "Failed to send delete command to agent", err)
+			}
 			return
 		}
 
-		logger.Info("Sent remove_wireguard_peer command (request_id: %s) to agent %s for peer %d - waiting for confirmation", requestID, agentID, peerID)
+		logger.Info("Sent tracked remove_wireguard_peer command to agent %s for peer %d - waiting for confirmation", agentID, peerID)
 	} else {
 		// Peer is ORPHANED (not in config file) - delete immediately
 		logger.Info("Peer %d (%s) was ORPHANED (in_config_file=false), deleting from database immediately", peerID, keyPreview)
@@ -735,6 +706,88 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		"message":  "Peer deleted successfully",
 		"orphaned": !inConfigFile,
 	})
+}
+
+// finalizeTrackedPeerRemove is the CommandTracker completion hook for tracked
+// peer.remove commands. It re-homes the two-phase-commit PHASE 2 finalizer onto
+// the command-completion path: a tracked command reports completion keyed by
+// command_id, so the legacy requestID-keyed handlePeerCommandResponse never fires
+// for it.
+//
+//   - success: delete the peer row, exactly as handlePeerCommandResponse's
+//     "delete" case does. HardDeletePeerIfPending only removes the row while it is
+//     still pending_deletion, so a peer legitimately re-created in the meantime is
+//     left untouched.
+//   - failure: do NOTHING. The row stays pending_deletion from PHASE 1, which is
+//     precisely what lets the fenced DLQ retry safely re-attempt the removal (a
+//     lost peer.remove otherwise leaves a revoked peer authorized on the
+//     interface). A timeout never reaches this hook at all (see CompleteCommand),
+//     which yields the same "leave it pending for retry" behaviour.
+//
+// It is a no-op for every other command type.
+func (g *Gateway) finalizeTrackedPeerRemove(cmd *Command) {
+	if cmd == nil || cmd.CommandType != CommandTypePeerRemove {
+		return
+	}
+	if cmd.Success == nil || !*cmd.Success {
+		return
+	}
+
+	peerID, ok := metadataPeerID(cmd.Metadata)
+	if !ok {
+		logger.Error("finalizeTrackedPeerRemove: tracked peer.remove %s has no peer_id in metadata; cannot finalize deletion", cmd.ID)
+		return
+	}
+
+	if g.dbManager == nil || g.dbManager.GetDB() == nil {
+		logger.Error("finalizeTrackedPeerRemove: database unavailable, cannot finalize deletion of peer %d", peerID)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if err := repository.NewWireGuardSQL(g.dbManager.GetDB()).HardDeletePeerIfPending(ctx, peerID); err != nil {
+		logger.Error("finalizeTrackedPeerRemove: failed to delete peer %d from database after agent confirmation: %v", peerID, err)
+		return
+	}
+
+	logger.Info("finalizeTrackedPeerRemove: peer %d deleted from database after tracked peer.remove completion", peerID)
+
+	// Preserve the audit trail the legacy fire-and-forget delete finalizer wrote
+	// (websocket_special_handlers.go "delete" case). Routing peer.remove onto the
+	// tracked path must not silently drop the PEER_DELETED system-activity record.
+	pubKey, _ := cmd.Payload["public_key"].(string)
+	iface, _ := cmd.Payload["interface"].(string)
+	pkShort := pubKey
+	if len(pkShort) > 12 {
+		pkShort = pkShort[:12]
+	}
+	logger.Info("gateway: PEER_DELETED | peer_id=%d, public_key=%s, interface=%s, agent=%s, user=%s",
+		peerID, pkShort, iface, cmd.AgentID, cmd.InitiatedByUsername)
+	g.LogPeerDeleted(cmd.InitiatedByUserID, cmd.InitiatedByUsername, fmt.Sprintf("%d", peerID), pkShort, iface)
+}
+
+// metadataPeerID extracts the peer_id that dispatchTrackedPeerRemove stamped into
+// a command's metadata, tolerating both the in-memory int and the number types a
+// JSON round-trip through the commands table produces.
+func metadataPeerID(metadata map[string]interface{}) (int, bool) {
+	if metadata == nil {
+		return 0, false
+	}
+	switch v := metadata["peer_id"].(type) {
+	case int:
+		return v, true
+	case int64:
+		return int(v), true
+	case float64:
+		return int(v), true
+	case json.Number:
+		if n, err := v.Int64(); err == nil {
+			return int(n), true
+		}
+	}
+	return 0, false
 }
 
 // SendPeerControlCommand sends a peer control command to agent with request tracking

@@ -231,6 +231,12 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 
 	// Initialize Enterprise Command & Control tracker (Task 6.1)
 	gateway.commandTracker = NewCommandTracker(db)
+	// Re-home the tracked peer.remove finalizer (the two-phase PHASE 2 DB delete)
+	// onto the command-completion path. Tracked commands complete keyed by
+	// command_id, so handlePeerCommandResponse (requestID-keyed) never fires for
+	// them; without this hook a successfully-removed tracked peer would sit
+	// pending_deletion forever.
+	gateway.commandTracker.SetCompletionHook(gateway.finalizeTrackedPeerRemove)
 	logger.Info("Command tracker initialized for Enterprise C&C")
 
 	// Initialize Server Latency Repository (Task 5.1)

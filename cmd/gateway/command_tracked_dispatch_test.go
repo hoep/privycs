@@ -287,6 +287,179 @@ func TestCtdDispatchTrackedCommandOfflineAgentStillPersists(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
+// peer.remove: a REAL mutating command migrated onto the tracked path
+// ---------------------------------------------------------------------------
+
+// A real mutating command (the normal peer-delete PHASE 2) now becomes a tracked
+// `commands` row BEFORE it leaves the gateway -- the FK precondition for the DLQ.
+// The payload carries exactly the keys the agent handler and the DLQ fence read,
+// and peer_id is stamped into metadata so the completion hook can finalize.
+func TestCtdPeerRemoveDispatchPersistsTrackedRow(t *testing.T) {
+	g, mock := ctdGateway(t)
+	mock.ExpectExec(`INSERT INTO commands`).WillReturnResult(sqlmock.NewResult(1, 1))
+	commandCh := make(chan GatewayMessage, 1)
+	g.agents["agent-1"] = &AgentConnection{ID: "agent-1", commandChannel: commandCh}
+
+	cmd, err := g.dispatchTrackedPeerRemove(
+		context.Background(), "agent-1", "wg0", "PUBKEY==", true, 42, "u-1", "admin")
+	if err != nil {
+		t.Fatalf("dispatchTrackedPeerRemove: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("command was not persisted before dispatch: %v", err)
+	}
+	if _, err := g.commandTracker.GetCommand(cmd.ID); err != nil {
+		t.Fatalf("command is not tracked: %v", err)
+	}
+	if cmd.CommandType != CommandTypePeerRemove {
+		t.Fatalf("command_type = %s, want %s", cmd.CommandType, CommandTypePeerRemove)
+	}
+	if cmd.Payload["public_key"] != "PUBKEY==" {
+		t.Fatalf("payload public_key = %v, want PUBKEY==", cmd.Payload["public_key"])
+	}
+	if cmd.Payload["interface"] != "wg0" {
+		t.Fatalf("payload interface = %v, want wg0 (the spelling both the agent and the DLQ fence read)", cmd.Payload["interface"])
+	}
+	if cmd.Payload["obfuscation_enabled"] != true {
+		t.Fatalf("payload obfuscation_enabled = %v, want true", cmd.Payload["obfuscation_enabled"])
+	}
+	if pid, ok := metadataPeerID(cmd.Metadata); !ok || pid != 42 {
+		t.Fatalf("metadata peer_id = %v (ok=%v), want 42", cmd.Metadata["peer_id"], ok)
+	}
+
+	// command_id is what makes the agent route this to its acknowledging handler
+	// instead of the legacy fire-and-forget switch.
+	select {
+	case msg := <-commandCh:
+		if msg.Data["command_type"] != string(CommandTypePeerRemove) {
+			t.Fatalf("dispatched command_type = %v, want %s", msg.Data["command_type"], CommandTypePeerRemove)
+		}
+		if msg.Data["command_id"] != cmd.ID.String() {
+			t.Fatalf("dispatched command_id = %v, want %s", msg.Data["command_id"], cmd.ID)
+		}
+	default:
+		t.Fatal("nothing was dispatched to the agent")
+	}
+}
+
+// A failed (here: timed-out) peer.remove lands in the dead-letter queue. This is
+// the whole point of migrating it: a lost removal is now recorded and re-tryable
+// rather than silently leaving a revoked peer authorized on the interface.
+func TestCtdPeerRemoveFailedDispatchEnqueuesToDLQ(t *testing.T) {
+	// peer.remove was chosen precisely because it is DLQ-retryable (idempotent AND
+	// fenced), whereas a mutating type like interface.stop is not.
+	if !isDLQRetryableCommandType(CommandTypePeerRemove) {
+		t.Fatal("peer.remove must be DLQ-retryable for this increment to be meaningful")
+	}
+	if isDLQRetryableCommandType(CommandTypeInterfaceStop) {
+		t.Fatal("interface.stop must NOT be DLQ-retryable: it has no fence")
+	}
+
+	g, mock := ctdGateway(t)
+	ct := g.commandTracker
+	ct.dlq = NewDeadLetterQueueManager(ct.db) // as NewCommandTracker does
+
+	cmd := NewCommand(CommandTypePeerRemove,
+		CommandPayload{"interface": "wg0", "public_key": "PUBKEY=="},
+		"agent-1", "u-1", "admin")
+	cmd.CreatedAt = time.Now().Add(-2 * time.Second) // past the 500ms ack deadline
+	ct.addToCache(cmd)
+
+	// The timed_out transition writes `commands`, then the DLQ enqueue inserts.
+	mock.ExpectExec(`UPDATE commands`).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`INSERT INTO dead_letter_queue`).WillReturnResult(sqlmock.NewResult(1, 1))
+
+	if err := ct.handleTimeout(context.Background(), cmd.ID); err != nil {
+		t.Fatalf("handleTimeout: %v", err)
+	}
+	if cmd.GetState() != CommandStateTimedOut {
+		t.Fatalf("state = %s, want timed_out", cmd.GetState())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("a failed peer.remove was not enqueued to the DLQ: %v", err)
+	}
+}
+
+// finalizeTrackedPeerRemove re-homes the two-phase PHASE 2 finalizer onto the
+// command-completion path. On success it deletes the (still-pending) row; on
+// failure it does nothing, leaving the row for a fenced DLQ retry; and it ignores
+// any other command type.
+func TestCtdFinalizeTrackedPeerRemove(t *testing.T) {
+	t.Run("success deletes the pending peer row", func(t *testing.T) {
+		g, mock := ctdGateway(t)
+		mock.ExpectExec(`DELETE FROM wireguard_peers`).
+			WithArgs(42).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+
+		cmd := NewCommand(CommandTypePeerRemove, CommandPayload{}, "agent-1", "u-1", "admin")
+		yes := true
+		cmd.Success = &yes
+		cmd.Metadata["peer_id"] = 42
+
+		g.finalizeTrackedPeerRemove(cmd)
+
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatalf("a successful peer.remove did not finalize the row delete: %v", err)
+		}
+	})
+
+	t.Run("failure leaves the row for a fenced DLQ retry", func(t *testing.T) {
+		g, mock := ctdGateway(t)
+		// No DB expectation is set: a failed removal must NOT delete the row, so
+		// the pending_deletion marker survives for the fenced retry.
+		cmd := NewCommand(CommandTypePeerRemove, CommandPayload{}, "agent-1", "u-1", "admin")
+		no := false
+		cmd.Success = &no
+		cmd.Metadata["peer_id"] = 42
+
+		g.finalizeTrackedPeerRemove(cmd)
+
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatalf("a failed peer.remove touched the database: %v", err)
+		}
+	})
+
+	t.Run("wrong command type is a no-op", func(t *testing.T) {
+		g, mock := ctdGateway(t)
+		cmd := NewCommand(CommandTypeSystemStatus, CommandPayload{}, "agent-1", "u-1", "admin")
+		yes := true
+		cmd.Success = &yes
+		cmd.Metadata["peer_id"] = 42
+
+		g.finalizeTrackedPeerRemove(cmd)
+
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatalf("finalize acted on a non-peer.remove command: %v", err)
+		}
+	})
+}
+
+// The completion hook must actually be invoked by CompleteCommand -- this guards
+// against a future edit dropping the call, which would silently leave every
+// tracked peer.remove stuck pending_deletion.
+func TestCtdCompleteCommandInvokesCompletionHook(t *testing.T) {
+	g, mock := ctdGateway(t)
+	mock.ExpectExec(`UPDATE commands`).WillReturnResult(sqlmock.NewResult(0, 1))
+
+	var fired *Command
+	g.commandTracker.SetCompletionHook(func(cmd *Command) { fired = cmd })
+
+	cmd := NewCommand(CommandTypeSystemStatus, CommandPayload{}, "agent-1", "u-1", "admin")
+	cmd.State = CommandStateExecuting // executing -> success is a legal completion
+	g.commandTracker.addToCache(cmd)
+
+	if err := g.commandTracker.CompleteCommand(context.Background(), cmd.ID, true, "", nil); err != nil {
+		t.Fatalf("CompleteCommand: %v", err)
+	}
+	if fired == nil {
+		t.Fatal("the completion hook was not invoked by CompleteCommand")
+	}
+	if fired.ID != cmd.ID {
+		t.Fatalf("hook received command %s, want %s", fired.ID, cmd.ID)
+	}
+}
+
+// ---------------------------------------------------------------------------
 // GET-by-id route pattern
 // ---------------------------------------------------------------------------
 
