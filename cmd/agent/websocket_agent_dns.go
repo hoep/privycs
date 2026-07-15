@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -413,25 +414,28 @@ func (w *WebSocketAgent) handleDNSTest(msg GatewayMessage) {
 	logger.Info("Running DNS test: dig @%s %s (request_id=%s)", dnsServer, testDomain, requestID)
 
 	start := time.Now()
-	cmd := execCommand("dig", "@"+dnsServer, testDomain, "+short", "+timeout=5", "+tries=1")
-	output, err := cmd.CombinedOutput()
-	latencyMS := float64(time.Since(start).Microseconds()) / 1000.0
+	result, err := w.runDNSDig(dnsServer, testDomain)
 
-	if err != nil {
-		logger.Warning("DNS test failed: %v (output: %s)", err, string(output))
-		w.sendDNSTestResult(requestID, false, latencyMS, "", fmt.Sprintf("dig failed: %v", err))
-		return
-	}
-
-	result := ""
-	for _, line := range splitLines(string(output)) {
-		line = trimSpace(line)
-		if line != "" {
-			result = line
-			break
+	// The gateway host cannot round-trip a query to its OWN VPN-facing DNS IP: the
+	// resolver's reply is policy-routed (table 100) out toward the tunnel rather than
+	// back to this local socket, so dig times out (exit 9) even though the resolver is
+	// healthy. That is a routing artefact of querying yourself, not a DNS failure. When
+	// the target is one of this host's own addresses, re-test the SAME resolver over
+	// loopback -- where it also listens and the reply routes normally -- so a working
+	// resolver is not reported as broken.
+	if err != nil && isLocalHostAddress(dnsServer) {
+		if r2, err2 := w.runDNSDig("127.0.0.1", testDomain); err2 == nil {
+			logger.Info("DNS test: %s not round-trippable from host (reply routed away); resolver confirmed healthy via loopback", dnsServer)
+			result, err = r2, nil
 		}
 	}
 
+	latencyMS := float64(time.Since(start).Microseconds()) / 1000.0
+
+	if err != nil {
+		w.sendDNSTestResult(requestID, false, latencyMS, "", fmt.Sprintf("dig failed: %v", err))
+		return
+	}
 	if result == "" {
 		w.sendDNSTestResult(requestID, false, latencyMS, "", "no result from DNS query")
 		return
@@ -439,6 +443,41 @@ func (w *WebSocketAgent) handleDNSTest(msg GatewayMessage) {
 
 	logger.Info("DNS test success: %s -> %s (%.1fms)", testDomain, result, latencyMS)
 	w.sendDNSTestResult(requestID, true, latencyMS, result, "")
+}
+
+// runDNSDig runs a single dig against server for domain and returns the first
+// non-empty answer line, or an error if dig failed or produced no answer.
+func (w *WebSocketAgent) runDNSDig(server, domain string) (string, error) {
+	output, err := execCommand("dig", "@"+server, domain, "+short", "+timeout=5", "+tries=1").CombinedOutput()
+	if err != nil {
+		logger.Warning("DNS test failed: dig @%s %s: %v (output: %s)", server, domain, err, string(output))
+		return "", err
+	}
+	for _, line := range splitLines(string(output)) {
+		if line = trimSpace(line); line != "" {
+			return line, nil
+		}
+	}
+	return "", nil
+}
+
+// isLocalHostAddress reports whether ip is bound on one of this host's interfaces,
+// i.e. the DNS test is aimed at the host's own resolver rather than a remote server.
+func isLocalHostAddress(ip string) bool {
+	target := net.ParseIP(ip)
+	if target == nil {
+		return false
+	}
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return false
+	}
+	for _, a := range addrs {
+		if ipnet, ok := a.(*net.IPNet); ok && ipnet.IP.Equal(target) {
+			return true
+		}
+	}
+	return false
 }
 
 // sendDNSTestResult sends DNS test result back to Gateway

@@ -294,6 +294,21 @@ func TestUc8WsDnsHandleDNSTestDigFailure(t *testing.T) {
 	}})
 }
 
+// isLocalHostAddress decides whether the DNS test may fall back to loopback when a
+// host cannot round-trip a query to its own VPN-facing DNS IP. Loopback is always a
+// local address; a public / TEST-NET address never is.
+func TestUc8WsDnsIsLocalHostAddress(t *testing.T) {
+	if !isLocalHostAddress("127.0.0.1") {
+		t.Errorf("127.0.0.1 must be recognised as a local address")
+	}
+	if isLocalHostAddress("8.8.8.8") {
+		t.Errorf("8.8.8.8 must NOT be treated as local (remote servers are tested directly, no loopback fallback)")
+	}
+	if isLocalHostAddress("not-an-ip") {
+		t.Errorf("an unparseable address must not be treated as local")
+	}
+}
+
 // handleDNSConfigSyncMessage is a thin wrapper; ensure the DNS message-type
 // constants stay stable (regression guard, no side effects).
 func TestUc8WsDnsMessageTypeConstants(t *testing.T) {
