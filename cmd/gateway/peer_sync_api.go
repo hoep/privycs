@@ -153,7 +153,7 @@ func (g *Gateway) syncOpenVPNClientPair(ctx context.Context, baseClientID, targe
 
 	// The CCD update is OpenVPN's incremental command — the per-client
 	// push_routes/iroute/bypass state reaches the agent only through it.
-	g.triggerExcludedNetworkCCDUpdate(ctx, targetClientID)
+	_ = g.triggerExcludedNetworkCCDUpdate(ctx, targetClientID)
 	logger.Info("[EntitySync] OpenVPN client %d synced to base %d (columns/bypass/routing-rule)",
 		targetClientID, baseClientID)
 	return &PeerSyncResponse{Status: "synced", Applied: true}

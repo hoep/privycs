@@ -394,7 +394,7 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 			}
 			_ = rows.Close()
 			for _, cid := range clonedIDs {
-				ms.gateway.triggerExcludedNetworkCCDUpdate(ctx, cid)
+				_ = ms.gateway.triggerExcludedNetworkCCDUpdate(ctx, cid)
 			}
 			if len(clonedIDs) > 0 {
 				logger.Info("[MigrationService] Triggered overlay-routing/CCD update for %d cloned OpenVPN clients", len(clonedIDs))

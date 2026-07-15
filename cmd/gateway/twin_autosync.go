@@ -588,7 +588,7 @@ func (g *Gateway) applyTwinInterfaceChange(ctx context.Context, db *sql.DB, twin
 			// Best-effort per client: a failed CCD update is logged inside
 			// triggerExcludedNetworkCCDUpdate and must not abort the rest.
 			for _, clientID := range changedCloneEntityIDs {
-				g.triggerExcludedNetworkCCDUpdate(ctx, clientID)
+				_ = g.triggerExcludedNetworkCCDUpdate(ctx, clientID)
 			}
 			return nil
 		}
@@ -600,7 +600,7 @@ func (g *Gateway) applyTwinInterfaceChange(ctx context.Context, db *sql.DB, twin
 			return fmt.Errorf("openvpn clone re-deploy: %w", err)
 		}
 		for _, c := range cloneEnts {
-			g.triggerExcludedNetworkCCDUpdate(ctx, c.id)
+			_ = g.triggerExcludedNetworkCCDUpdate(ctx, c.id)
 		}
 		logger.Info("[TwinAutosync] twin=%d OpenVPN clone interface %d re-deployed, %d clone-clients re-CCD'd",
 			twin.ID, twin.CloneInterfaceID, len(cloneEnts))

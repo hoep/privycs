@@ -372,7 +372,7 @@ func (g *Gateway) executePeerSync(ctx context.Context, req PeerSyncRequest) *Pee
 
 		// Re-apply per-client bypass policy routing for the changed peer.
 		if needsRehome || needsBypass {
-			g.triggerBypassNetworkUpdate(ctx, tIface.ID)
+			_ = g.triggerBypassNetworkUpdate(ctx, tIface.ID)
 		}
 	}
 

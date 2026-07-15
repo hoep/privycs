@@ -583,9 +583,7 @@ func (w *WebSocketAgent) downloadAndApplyUpdate(downloadURL, expectedChecksum st
 
 // execSelf replaces the current process image with binary. On success it never
 // returns. It is a variable so tests can substitute it.
-var execSelf = func(binary string, args, env []string) error {
-	return syscall.Exec(binary, args, env)
-}
+var execSelf = syscall.Exec
 
 // canonicalBinaryPath returns the INSTALL path of the agent -- the path systemd and
 // every future update use -- rather than wherever this particular process happens to
