@@ -1648,13 +1648,15 @@ const maxRuleDeleteAttempts = 10
 // that did not go in is not cosmetic: that traffic keeps flowing through the
 // VPN exit, which is the exact opposite of what the operator configured.
 type bypassApplyReport struct {
-	applied []string
-	failed  []string
-	reasons []string // "<network>: <reason>", parallel to failed
+	applied     []string
+	failed      []string
+	reasons     []string // "<network>: <reason>", parallel to failed
+	skipped     []string
+	skipReasons []string // "<network>: <reason>", parallel to skipped
 }
 
 func newBypassApplyReport() *bypassApplyReport {
-	return &bypassApplyReport{applied: []string{}, failed: []string{}, reasons: []string{}}
+	return &bypassApplyReport{applied: []string{}, failed: []string{}, reasons: []string{}, skipped: []string{}, skipReasons: []string{}}
 }
 
 // markApplied records a network whose ip rule is now in the kernel.
@@ -1662,16 +1664,27 @@ func (r *bypassApplyReport) markApplied(network string) {
 	r.applied = append(r.applied, network)
 }
 
-// markFailed records a network whose ip rule is NOT in the kernel, with the
-// reason. Both "the command errored" and "we never even tried" (e.g. an IPv6
-// network for a client that has no IPv6 address) belong here: from the
-// operator's point of view they are the same thing -- the bypass is not in
-// effect. Silently skipping the second case is how a peer kept sending
-// supposedly-bypassed traffic through the exit while the gateway recorded the
-// bypass as applied.
+// markFailed records a network whose ip rule SHOULD be in the kernel but is not.
+// This is a real failure: the peer can carry that traffic and it is not being
+// bypassed, so it keeps flowing through the VPN exit -- the opposite of what the
+// operator configured. Silently swallowing it is the defect this file repairs.
 func (r *bypassApplyReport) markFailed(network, reason string) {
 	r.failed = append(r.failed, network)
 	r.reasons = append(r.reasons, fmt.Sprintf("%s: %s", network, reason))
+}
+
+// markSkipped records a network that is INAPPLICABLE to this peer, not one that
+// failed to apply. The only case is an address-family mismatch the peer cannot
+// carry: an IPv6 bypass network on a peer that has no IPv6 address at all. Such a
+// peer sends no IPv6 traffic, so there is nothing to bypass and the absent v6 rule
+// is correct, not a failure. Reporting it as failed (as this used to) turned a
+// correct no-op on every v4-only peer into a Critical "routing not applied" alert
+// every reconcile cycle. Skips stay visible in the result, but do NOT fail the
+// command. NOTE: this is only for "peer lacks the family entirely" -- a v6 rule that
+// fails for a peer that DOES have v6 is still markFailed.
+func (r *bypassApplyReport) markSkipped(network, reason string) {
+	r.skipped = append(r.skipped, network)
+	r.skipReasons = append(r.skipReasons, fmt.Sprintf("%s: %s", network, reason))
 }
 
 // bypassFailureError renders the caller-visible failure text for a bypass
@@ -1759,8 +1772,8 @@ func (w *WebSocketAgent) updatePeerBypassNetworksCommand(args map[string]interfa
 		srcIP := clientIP
 		if strings.Contains(network, ":") {
 			if clientIPv6 == "" {
-				rep.markFailed(network,
-					"peer has no IPv6 address (peer_allowed_ip carries none) - no ip rule installed")
+				rep.markSkipped(network,
+					"peer has no IPv6 address (peer_allowed_ip carries none) - v6 network not applicable")
 				continue
 			}
 			srcIP = clientIPv6
@@ -1780,8 +1793,8 @@ func (w *WebSocketAgent) updatePeerBypassNetworksCommand(args map[string]interfa
 		logger.Error("update_peer_bypass_networks FAILED: peer=%d client_ip=%s: %s",
 			peerIDInt, clientIP, errMsg)
 	} else {
-		logger.Info("Updated peer bypass networks: peer=%d, client_ip=%s, networks=%d/%d in %dms",
-			peerIDInt, clientIP, len(rep.applied), len(networks), executionTime)
+		logger.Info("Updated peer bypass networks: peer=%d, client_ip=%s, networks=%d/%d (%d skipped as N/A) in %dms",
+			peerIDInt, clientIP, len(rep.applied), len(networks), len(rep.skipped), executionTime)
 	}
 
 	return &CommandResult{
@@ -1793,6 +1806,8 @@ func (w *WebSocketAgent) updatePeerBypassNetworksCommand(args map[string]interfa
 			"bypass_networks":   rep.applied,
 			"failed_networks":   rep.failed,
 			"failure_reasons":   rep.reasons,
+			"skipped_networks":  rep.skipped,
+			"skip_reasons":      rep.skipReasons,
 			"stale_rule_errors": staleErrs,
 			"network_count":     len(rep.applied),
 			"requested_count":   len(networks),
@@ -1881,8 +1896,8 @@ func (w *WebSocketAgent) updateOverlayClientBypassNetworksCommand(args map[strin
 		srcIP := clientIP
 		if isNetV6 {
 			if clientIPv6 == "" {
-				rep.markFailed(network,
-					"no client_ipv6 supplied for an IPv6 bypass network - no ip rule installed")
+				rep.markSkipped(network,
+					"no client_ipv6 supplied for an IPv6 bypass network - v6 network not applicable")
 				continue
 			}
 			srcIP = clientIPv6
@@ -1900,8 +1915,8 @@ func (w *WebSocketAgent) updateOverlayClientBypassNetworksCommand(args map[strin
 		logger.Error("update_overlay_client_bypass_networks FAILED: client=%d protocol=%s client_ip=%s: %s",
 			clientIDInt, clientProtocol, clientIP, errMsg)
 	} else {
-		logger.Info("Updated overlay client bypass networks: client=%d, protocol=%s, client_ip=%s, networks=%d/%d in %dms",
-			clientIDInt, clientProtocol, clientIP, len(rep.applied), len(networks), executionTime)
+		logger.Info("Updated overlay client bypass networks: client=%d, protocol=%s, client_ip=%s, networks=%d/%d (%d skipped as N/A) in %dms",
+			clientIDInt, clientProtocol, clientIP, len(rep.applied), len(networks), len(rep.skipped), executionTime)
 	}
 
 	return &CommandResult{
@@ -1917,6 +1932,8 @@ func (w *WebSocketAgent) updateOverlayClientBypassNetworksCommand(args map[strin
 			"bypass_networks":   rep.applied,
 			"failed_networks":   rep.failed,
 			"failure_reasons":   rep.reasons,
+			"skipped_networks":  rep.skipped,
+			"skip_reasons":      rep.skipReasons,
 			"stale_rule_errors": staleErrs,
 			"network_count":     len(rep.applied),
 			"requested_count":   len(networks),

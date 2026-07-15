@@ -159,9 +159,23 @@ func TestDispatcher_CooldownRoundTrip(t *testing.T) {
 	if d.isInCooldown(key) {
 		t.Error("fresh key should not be in cooldown")
 	}
-	d.setCooldown(key)
+	d.setCooldown(key, "test")
 	if !d.isInCooldown(key) {
 		t.Error("key set via setCooldown should be in cooldown")
+	}
+}
+
+// TestDispatcher_OverlayRoutingHasLongCooldown pins the per-type override: the
+// periodic reconcile-loop routing failure gets an hour-long window so it cannot
+// flood, while ordinary events keep the short default.
+func TestDispatcher_OverlayRoutingHasLongCooldown(t *testing.T) {
+	t.Parallel()
+	d, _ := newDispatcherForTest(t)
+	if got := d.cooldownDurationFor("overlay_routing_not_applied"); got != time.Hour {
+		t.Errorf("overlay_routing_not_applied cooldown = %v, want 1h", got)
+	}
+	if got := d.cooldownDurationFor("some_other_event"); got != d.cooldownDuration {
+		t.Errorf("default cooldown = %v, want %v", got, d.cooldownDuration)
 	}
 }
 
@@ -169,7 +183,7 @@ func TestDispatcher_CooldownExpires(t *testing.T) {
 	t.Parallel()
 	d, _ := newDispatcherForTest(t)
 	d.cooldownDuration = 1 * time.Millisecond
-	d.setCooldown("short-lived")
+	d.setCooldown("short-lived", "test")
 	time.Sleep(5 * time.Millisecond)
 	if d.isInCooldown("short-lived") {
 		t.Error("cooldown should have expired by now")

@@ -198,7 +198,7 @@ func (d *NotificationDispatcher) handleEvent(event NotificationEvent) {
 	}
 
 	// Set cooldown
-	d.setCooldown(cooldownKey)
+	d.setCooldown(cooldownKey, string(event.Type))
 }
 
 // UserNotificationPrefs holds a user's notification preferences
@@ -590,12 +590,29 @@ func (d *NotificationDispatcher) isInCooldown(key string) bool {
 	return false
 }
 
-// setCooldown sets a cooldown for an event type
-func (d *NotificationDispatcher) setCooldown(key string) {
+// setCooldown sets a cooldown for an event key, using a per-type duration.
+func (d *NotificationDispatcher) setCooldown(key, eventType string) {
 	d.cooldownMutex.Lock()
 	defer d.cooldownMutex.Unlock()
 
-	d.cooldowns[key] = time.Now().Add(d.cooldownDuration)
+	d.cooldowns[key] = time.Now().Add(d.cooldownDurationFor(eventType))
+}
+
+// cooldownDurationFor returns the throttle window for an event type. Most events use
+// the default 5-minute window. overlay_routing_not_applied is emitted by a PERIODIC
+// reconcile loop, so a standing environmental failure on an agent (a down interface,
+// a missing /etc/iptables dir, an ip6tables quirk) recurs every cycle; at 5 minutes,
+// several failing agents still produce roughly a mail a minute. A one-hour window
+// turns that into at most one alert per agent per hour -- the condition stays
+// visible, but it no longer floods. A genuinely new, operator-initiated routing
+// failure still alerts on its first occurrence.
+func (d *NotificationDispatcher) cooldownDurationFor(eventType string) time.Duration {
+	switch eventType {
+	case "overlay_routing_not_applied":
+		return time.Hour
+	default:
+		return d.cooldownDuration
+	}
 }
 
 // Helper functions to create common notification events
