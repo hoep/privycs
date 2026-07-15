@@ -28,6 +28,17 @@ const updateMarkerSuffix = ".update-marker"
 // updatePreviousSuffix is the backup binary created during the update process.
 const updatePreviousSuffix = ".previous"
 
+// updateBootAttemptSuffix marks that a post-update boot has already been ATTEMPTED.
+// It is what lets checkAndRollbackAfterCrash tell a healthy first boot (marker
+// present, no attempt recorded yet) apart from a crash reboot (marker present AND a
+// prior boot already recorded but never confirmed health). Without it the rollback
+// check fires on EVERY first boot after an update -- because a fresh marker plus a
+// .previous backup is exactly the normal first-boot state -- and no update can ever
+// stick. That latent flaw was masked for a long time only because the marker used to
+// be written to the wrong (.previous-suffixed) path and so was never found on boot;
+// once the path was made consistent, the broken rollback logic surfaced.
+const updateBootAttemptSuffix = ".update-booting"
+
 // rollbackGracePeriod is the maximum age of an update marker for rollback to trigger.
 // If the marker is older than this, we assume the update succeeded at some point.
 const rollbackGracePeriod = 2 * time.Minute
@@ -59,12 +70,15 @@ func checkAndRollbackAfterCrash() bool {
 
 	markerPath := currentBinary + updateMarkerSuffix
 	previousPath := currentBinary + updatePreviousSuffix
+	bootAttemptPath := currentBinary + updateBootAttemptSuffix
 
 	// Check if marker file exists
 	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	markerData, err := os.ReadFile(markerPath)
 	if err != nil {
-		// No marker = no recent update, nothing to do
+		// No marker = no recent update. Clear any stray boot-attempt flag so it can
+		// never leak into a later, unrelated update.
+		_ = os.Remove(bootAttemptPath)
 		return false
 	}
 
@@ -72,6 +86,7 @@ func checkAndRollbackAfterCrash() bool {
 	if _, err := os.Stat(previousPath); os.IsNotExist(err) {
 		// No backup to rollback to - remove stale marker
 		_ = os.Remove(markerPath)
+		_ = os.Remove(bootAttemptPath)
 		return false
 	}
 
@@ -80,6 +95,7 @@ func checkAndRollbackAfterCrash() bool {
 	if err != nil {
 		// Corrupt marker - remove it
 		_ = os.Remove(markerPath)
+		_ = os.Remove(bootAttemptPath)
 		return false
 	}
 
@@ -93,11 +109,35 @@ func checkAndRollbackAfterCrash() bool {
 			markerAge.Round(time.Second), rollbackGracePeriod)
 		_ = os.Remove(markerPath)
 		_ = os.Remove(previousPath)
+		_ = os.Remove(bootAttemptPath)
 		return false
 	}
 
-	// Marker is fresh (< 2 minutes) - this means we crashed shortly after update
-	logger.Warning("ROLLBACK: Agent crashed after update (marker age: %v). Rolling back to previous binary.",
+	// Fresh marker (< grace period) + a .previous backup is the state at EVERY
+	// post-update boot -- both the healthy first boot and a crash reboot. The
+	// boot-attempt flag is what distinguishes them:
+	//
+	//   - flag absent  -> this is the FIRST boot after the update. Record the attempt
+	//     and let the agent come up; postUpdateHealthCheck removes the marker (and this
+	//     flag) once it has run healthy for healthCheckConfirmDelay. Rolling back here
+	//     would abort every healthy update.
+	//   - flag present -> a previous post-update boot started but never confirmed
+	//     health before the process restarted. That is the crash the rollback exists
+	//     for. Roll back.
+	if _, err := os.Stat(bootAttemptPath); os.IsNotExist(err) {
+		if werr := os.WriteFile(bootAttemptPath, []byte(fmt.Sprintf("%d", time.Now().Unix())), 0600); werr != nil {
+			// If we cannot record the attempt we must NOT roll back (that would loop on
+			// a healthy update); we only lose crash protection for this one update.
+			logger.Warning("Could not record post-update boot attempt (%v); rollback protection disabled for this update", werr)
+		}
+		logger.Info("First boot after update (marker age: %v) - proceeding to health check",
+			markerAge.Round(time.Second))
+		return false
+	}
+
+	// Boot-attempt flag present: the new binary came up once and restarted without
+	// confirming health.
+	logger.Warning("ROLLBACK: Agent restarted after update without confirming health (marker age: %v). Rolling back to previous binary.",
 		markerAge.Round(time.Second))
 
 	// Restore previous binary
@@ -106,8 +146,9 @@ func checkAndRollbackAfterCrash() bool {
 		return false
 	}
 
-	// Remove the marker so we do not loop
+	// Remove the marker and the boot-attempt flag so we do not loop
 	_ = os.Remove(markerPath)
+	_ = os.Remove(bootAttemptPath)
 
 	logger.Warning("ROLLBACK: Previous binary restored at %s. Exiting for systemd restart with rolled-back binary.", currentBinary)
 
@@ -184,6 +225,9 @@ func removeUpdateMarker() {
 	} else {
 		logger.Info("Update marker removed - update confirmed healthy")
 	}
+	// Clear the boot-attempt flag: the update is confirmed, so a later restart must
+	// start from a clean slate and not be read as a crash reboot.
+	_ = os.Remove(currentBinary + updateBootAttemptSuffix)
 	// Also clean up the backup binary since the update is confirmed good
 	previousPath := currentBinary + updatePreviousSuffix
 	if err := os.Remove(previousPath); err != nil && !os.IsNotExist(err) {

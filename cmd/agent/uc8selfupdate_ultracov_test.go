@@ -33,7 +33,7 @@ func uc8SelfUpdateBinPath(t *testing.T) string {
 // tests may have created next to the test binary.
 func uc8SelfUpdateCleanupArtifacts(t *testing.T, bin string) {
 	t.Helper()
-	for _, suffix := range []string{updateMarkerSuffix, updatePreviousSuffix, ".rollback-pending"} {
+	for _, suffix := range []string{updateMarkerSuffix, updatePreviousSuffix, updateBootAttemptSuffix, ".rollback-pending"} {
 		_ = os.Remove(bin + suffix)
 	}
 }
@@ -184,6 +184,97 @@ func TestUc8SelfUpdateCheckAndRollbackAgedMarker(t *testing.T) {
 	}
 	if _, err := os.Stat(previousPath); !os.IsNotExist(err) {
 		t.Fatalf("expected aged previous removed, stat err=%v", err)
+	}
+}
+
+// TestUc8SelfUpdateFirstBootDoesNotRollBack is the regression pin for the bug that
+// surfaced on 2026-07-15: once the marker path was made consistent (canonicalBinaryPath),
+// checkAndRollbackAfterCrash rolled back on EVERY post-update first boot, because a
+// fresh marker plus a .previous backup is exactly the normal first-boot state. No
+// update could stick. The boot-attempt flag must make the first boot a no-op.
+func TestUc8SelfUpdateFirstBootDoesNotRollBack(t *testing.T) {
+	bin := uc8SelfUpdateBinPath(t)
+	uc8SelfUpdateCleanupArtifacts(t, bin)
+	t.Cleanup(func() { uc8SelfUpdateCleanupArtifacts(t, bin) })
+
+	markerPath := bin + updateMarkerSuffix
+	previousPath := bin + updatePreviousSuffix
+	bootAttemptPath := bin + updateBootAttemptSuffix
+
+	// Fresh marker + a .previous backup, no boot-attempt recorded yet: the healthy
+	// first boot after an update.
+	if err := os.WriteFile(previousPath, []byte("dummy-backup"), 0600); err != nil {
+		t.Fatalf("write previous: %v", err)
+	}
+	if err := os.WriteFile(markerPath, []byte(strconv.FormatInt(time.Now().Unix(), 10)), 0600); err != nil {
+		t.Fatalf("write marker: %v", err)
+	}
+
+	if got := checkAndRollbackAfterCrash(); got != false {
+		t.Fatalf("first boot after update = %v, want false (must not roll back a healthy first boot)", got)
+	}
+	// The attempt is recorded, and neither the marker nor the backup was touched.
+	if _, err := os.Stat(bootAttemptPath); err != nil {
+		t.Fatalf("first boot must record a boot-attempt flag, stat err=%v", err)
+	}
+	if _, err := os.Stat(markerPath); err != nil {
+		t.Fatalf("first boot must leave the marker in place, stat err=%v", err)
+	}
+	if _, err := os.Stat(previousPath); err != nil {
+		t.Fatalf("first boot must not touch the backup, stat err=%v", err)
+	}
+}
+
+// TestUc8SelfUpdateSecondBootRollsBack pins the other half: a SECOND post-update boot
+// (boot-attempt already recorded, health never confirmed) is the crash the rollback
+// exists for, and must restore the previous binary.
+func TestUc8SelfUpdateSecondBootRollsBack(t *testing.T) {
+	bin := uc8SelfUpdateBinPath(t)
+	uc8SelfUpdateCleanupArtifacts(t, bin)
+
+	// The rollback renames .previous over the running binary. Seed .previous with the
+	// binary's OWN bytes so the rename restores an identical file, and back up/restore
+	// defensively in cleanup.
+	orig, err := os.ReadFile(bin)
+	if err != nil {
+		t.Skipf("cannot read test binary: %v", err)
+	}
+	t.Cleanup(func() {
+		if _, statErr := os.Stat(bin); os.IsNotExist(statErr) {
+			_ = os.WriteFile(bin, orig, 0o755)
+		}
+		uc8SelfUpdateCleanupArtifacts(t, bin)
+	})
+
+	markerPath := bin + updateMarkerSuffix
+	previousPath := bin + updatePreviousSuffix
+	bootAttemptPath := bin + updateBootAttemptSuffix
+	rollbackPath := bin + ".rollback-pending"
+
+	if err := os.WriteFile(previousPath, orig, 0o755); err != nil {
+		t.Fatalf("write previous: %v", err)
+	}
+	if err := os.WriteFile(markerPath, []byte(strconv.FormatInt(time.Now().Unix(), 10)), 0600); err != nil {
+		t.Fatalf("write marker: %v", err)
+	}
+	// A prior boot already recorded an attempt but never confirmed health.
+	if err := os.WriteFile(bootAttemptPath, []byte(strconv.FormatInt(time.Now().Unix(), 10)), 0600); err != nil {
+		t.Fatalf("write boot-attempt: %v", err)
+	}
+
+	if got := checkAndRollbackAfterCrash(); got != true {
+		t.Fatalf("second boot without health confirmation = %v, want true (rollback)", got)
+	}
+	// Rollback restores the binary and clears both sidecar flags, then records the
+	// rollback so the next startup can report it to the gateway.
+	if _, err := os.Stat(markerPath); !os.IsNotExist(err) {
+		t.Fatalf("marker must be removed after rollback, stat err=%v", err)
+	}
+	if _, err := os.Stat(bootAttemptPath); !os.IsNotExist(err) {
+		t.Fatalf("boot-attempt must be removed after rollback, stat err=%v", err)
+	}
+	if _, err := os.Stat(rollbackPath); err != nil {
+		t.Fatalf("rollback indicator must be written, stat err=%v", err)
 	}
 }
 
