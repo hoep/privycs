@@ -273,7 +273,7 @@ func (h *AgentMetricsAPIHandler) handleAgentClientHistory(w http.ResponseWriter,
 		TotalClients     int       `json:"total_clients"`
 	}
 
-	// WireGuard: 2-minute buckets over 1 hour = ~30 data points
+	// WireGuard: 5-minute buckets over 1 hour = ~12 data points
 	// The timeseries tracks connected_peers per interface, but overlay_providers
 	// interfaces don't appear in the timeseries. We add their current peer count
 	// as a constant to every bucket (same approach as the global connected clients chart).

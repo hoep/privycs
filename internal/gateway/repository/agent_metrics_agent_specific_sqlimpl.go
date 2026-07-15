@@ -186,15 +186,15 @@ func (r *AgentMetricsAgentSpecificSQL) GetWGClientHistoryRows(ctx context.Contex
 		WITH time_buckets AS (
 			-- Always generate a full timeline so agents with no timeseries data still show bars
 			SELECT generate_series(
-				date_trunc('hour', NOW() - INTERVAL '1 hour') + INTERVAL '2 minutes' * floor(EXTRACT(minute FROM NOW() - INTERVAL '1 hour') / 2),
+				date_trunc('hour', NOW() - INTERVAL '1 hour') + INTERVAL '5 minutes' * floor(EXTRACT(minute FROM NOW() - INTERVAL '1 hour') / 5),
 				NOW(),
-				INTERVAL '2 minutes'
+				INTERVAL '5 minutes'
 			) as bucket
 		),
 		-- CLIENTS leg: connected peers on this agent's own (non-overlay) interfaces.
 		wg_buckets AS (
 			SELECT
-				date_trunc('hour', wm.time) + INTERVAL '2 minutes' * floor(EXTRACT(minute FROM wm.time) / 2) as bucket,
+				date_trunc('hour', wm.time) + INTERVAL '5 minutes' * floor(EXTRACT(minute FROM wm.time) / 5) as bucket,
 				wm.interface_name,
 				MAX(wm.connected_peers) as max_peers
 			FROM wireguard_metrics_timeseries wm
@@ -246,7 +246,7 @@ func (r *AgentMetricsAgentSpecificSQL) GetWGClientHistoryRows(ctx context.Contex
 		-- cannot overlap the CLIENTS leg above.
 		wg_exit_buckets AS (
 			SELECT
-				date_trunc('hour', wm.time) + INTERVAL '2 minutes' * floor(EXTRACT(minute FROM wm.time) / 2) as bucket,
+				date_trunc('hour', wm.time) + INTERVAL '5 minutes' * floor(EXTRACT(minute FROM wm.time) / 5) as bucket,
 				COUNT(DISTINCT wm.interface_name) as exit_count
 			FROM wireguard_metrics_timeseries wm
 			WHERE wm.time >= NOW() - INTERVAL '1 hour'
