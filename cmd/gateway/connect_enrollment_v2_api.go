@@ -819,12 +819,46 @@ func (g *Gateway) provisionConnectIPSec(ctx context.Context, agentID, connName s
 		return nil, fmt.Errorf("no IPSec interface found: %w", err)
 	}
 
+	// Load the full interface so we can issue a client cert against its CA.
+	// ConnectIPSecConfig is cert-only (no EAP/PSK fields), so a non-pubkey
+	// interface can never produce a usable profile -- fail loudly here rather
+	// than ship an empty, unauthenticatable bundle.
+	iface, err := g.getIPSecInterfaceByID(ctx, ipsecIfaceID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load IPSec interface %d: %w", ipsecIfaceID, err)
+	}
+	if iface.CAID == nil || *iface.CAID <= 0 || iface.AuthMethod != "pubkey" {
+		return nil, fmt.Errorf("connect IPSec requires a pubkey interface with a CA")
+	}
+
 	// Create IPSec connection
 	var connectionID int
 	err = ipsecRepo.InsertConnectConnectionRow(ctx, ipsecIfaceID, connName).Scan(&connectionID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create IPSec connection: %w", err)
 	}
+
+	// Derive the client identity and persist it. The re-download path
+	// (getConnectIPSecConfig) derives the client LocalID from
+	// COALESCE(NULLIF(remote_id,''), connection_name); without persisting
+	// remote_id a later re-fetch would produce a LocalID that does not match
+	// the issued cert SAN and strongSwan would reject IKE_AUTH.
+	localID := ""
+	if iface.LocalID != nil {
+		localID = *iface.LocalID
+	}
+	remoteID := deriveIPSecRemoteIDFromConnectionName(connName, localID)
+	if err := ipsecRepo.SetConnectionRemoteID(ctx, connectionID, remoteID); err != nil {
+		return nil, fmt.Errorf("failed to persist IPSec client identity: %w", err)
+	}
+
+	// Issue the client cert by reusing the shared gateway-side PKI issuer.
+	// This is pure gateway+DB work (no agent): it generates the key pair,
+	// persists the cert, and links ipsec_connections.remote_cert_id. It is
+	// fire-and-forget; if it silently fails the empty-material guard below
+	// fires and the function errors instead of shipping a dead profile.
+	conn := &IPSecConnection{ID: connectionID, ConnectionName: connName, RemoteID: &remoteID}
+	g.autoIssueClientCert(ctx, iface, conn)
 
 	// Trigger agent to add connection + issue certificate. The error is no
 	// longer swallowed: if the agent did not accept the connection there is
@@ -870,7 +904,7 @@ func (g *Gateway) provisionConnectIPSec(ctx context.Context, agentID, connName s
 		ConnectionID:  connectionID,
 		RemoteAddress: serverEndpoint,
 		RemoteID:      serverEndpoint,
-		LocalID:       connName,
+		LocalID:       remoteID,
 		IKEProposals:  ikeProposals,
 		ESPProposals:  espProposals,
 		CACertPEM:     caCertPEM,

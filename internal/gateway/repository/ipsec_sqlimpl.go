@@ -129,6 +129,17 @@ func (r *IPSecSQL) SetConnectionRemoteCertID(ctx context.Context, connID, certID
 	return err
 }
 
+// SetConnectionRemoteID persists the client identity (remote_id) on a single
+// ipsec_connections row. Mirrors SetConnectionRemoteCertID; used by the connect
+// enrollment path so a later re-download derives a matching LocalID.
+func (r *IPSecSQL) SetConnectionRemoteID(ctx context.Context, connID int, remoteID string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE ipsec_connections SET remote_id = $1, updated_at = NOW() WHERE id = $2`,
+		remoteID, connID,
+	)
+	return err
+}
+
 // GetCertificateCAAndCN migrated from cmd/gateway/twin_autosync.go.
 // SQL preserved verbatim.
 func (r *IPSecSQL) GetCertificateCAAndCN(ctx context.Context, certID int) (int, string, error) {

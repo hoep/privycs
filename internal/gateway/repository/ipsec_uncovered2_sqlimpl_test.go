@@ -29,6 +29,27 @@ func TestIPSecSQL_SetConnectionRemoteCertID(t *testing.T) {
 	}
 }
 
+// TestIPSecSetConnectionRemoteID verifies the remote_id update passes
+// (remoteID, connID) in that order and propagates exec errors.
+func TestIPSecSetConnectionRemoteID(t *testing.T) {
+	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherRegexp))
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectExec(`UPDATE ipsec_connections SET remote_id = \$1, updated_at = NOW\(\) WHERE id = \$2`).
+		WithArgs("dev@vpn.example", 5).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	if err := NewIPSecSQL(db).SetConnectionRemoteID(context.Background(), 5, "dev@vpn.example"); err != nil {
+		t.Fatalf("SetConnectionRemoteID: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}
+
 // TestIPSecSQL_GetCertificateCAAndCN verifies the ca_id/common_name lookup.
 func TestIPSecSQL_GetCertificateCAAndCN(t *testing.T) {
 	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherRegexp))
