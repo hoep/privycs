@@ -411,25 +411,24 @@ func (w *WebSocketAgent) handleDNSTest(msg GatewayMessage) {
 		return
 	}
 
-	logger.Info("Running DNS test: dig @%s %s (request_id=%s)", dnsServer, testDomain, requestID)
-
-	start := time.Now()
-	result, err := w.runDNSDig(dnsServer, testDomain)
-
-	// The gateway host cannot round-trip a query to its OWN VPN-facing DNS IP: the
-	// resolver's reply is policy-routed (table 100) out toward the tunnel rather than
-	// back to this local socket, so dig times out (exit 9) even though the resolver is
-	// healthy. That is a routing artefact of querying yourself, not a DNS failure. When
-	// the target is one of this host's own addresses, re-test the SAME resolver over
-	// loopback -- where it also listens and the reply routes normally -- so a working
-	// resolver is not reported as broken.
-	if err != nil && isLocalHostAddress(dnsServer) {
-		if r2, err2 := w.runDNSDig("127.0.0.1", testDomain); err2 == nil {
-			logger.Info("DNS test: %s not round-trippable from host (reply routed away); resolver confirmed healthy via loopback", dnsServer)
-			result, err = r2, nil
-		}
+	// Pick the address to actually dig. When the target is one of THIS host's own
+	// addresses, query the resolver over loopback instead of the given IP: the host
+	// cannot round-trip a query to its own VPN-facing DNS IP -- dnsmasq answers, but
+	// the reply is policy-routed (table 100) out toward the tunnel rather than back to
+	// this local socket, so dialing it directly only times out (5s, exit 9) even
+	// though the resolver is perfectly healthy. The same resolver answers instantly on
+	// loopback, where the reply routes normally. Going straight there avoids both the
+	// false failure and the wasted 5s timeout. A remote DNS server is dialled directly.
+	queryServer := dnsServer
+	if isLocalHostAddress(dnsServer) {
+		queryServer = "127.0.0.1"
+		logger.Info("DNS test target %s is a local address; querying the resolver via loopback (own VPN IP is not round-trippable from the host)", dnsServer)
 	}
 
+	logger.Info("Running DNS test: dig @%s %s (request_id=%s)", queryServer, testDomain, requestID)
+
+	start := time.Now()
+	result, err := w.runDNSDig(queryServer, testDomain)
 	latencyMS := float64(time.Since(start).Microseconds()) / 1000.0
 
 	if err != nil {
