@@ -2037,35 +2037,61 @@ func (w *WebSocketAgent) removeBypassRulesForClient(clientIP string) error {
 		}
 
 		for _, line := range strings.Split(string(output), "\n") {
-			if strings.Contains(line, bypassPriority) && strings.Contains(line, clientIP) {
-				// Extract rule details and delete
-				// Format: "500: from X.X.X.X to Y.Y.Y.Y/Y lookup main"
-				parts := strings.Fields(line)
-				if len(parts) >= 6 {
-					var from, to string
-					for i, p := range parts {
-						if p == "from" && i+1 < len(parts) {
-							from = parts[i+1]
-						}
-						if p == "to" && i+1 < len(parts) {
-							to = parts[i+1]
-						}
-					}
-					if from != "" && to != "" {
-						var delCmd *exec.Cmd
-						if useIPv6 {
-							delCmd = execCommand("ip", "-6", "rule", "del", "from", from, "to", to,
-								"priority", bypassPriority) // #nosec G204
-						} else {
-							delCmd = execCommand("ip", "rule", "del", "from", from, "to", to,
-								"priority", bypassPriority) // #nosec G204
-						}
-						if out, delErr := delCmd.CombinedOutput(); delErr != nil {
-							problems = append(problems, fmt.Sprintf(
-								"%s: ip rule del from %s to %s priority %s failed: %v (%s)",
-								family, from, to, bypassPriority, delErr, strings.TrimSpace(string(out))))
-						}
-					}
+			// Match PRECISELY, not by substring. Two false matches used to fail the
+			// removal -- and thus the whole command -- for clients that were in fact
+			// routed correctly, flooding operators with "not routed as configured":
+			//   * strings.Contains(line, clientIP): "10.104.113.2" matches a rule for
+			//     "10.104.113.24", so we tried to delete another client's rule.
+			//   * strings.Contains(line, "500"): "500" also appears in IP octets and
+			//     table ids, so unrelated lines were picked up.
+			// Format: "500: from X.X.X.X to Y.Y.Y.Y/Y lookup <table>"
+			parts := strings.Fields(line)
+			if len(parts) < 6 {
+				continue
+			}
+			// The line must START with this exact priority ("500:").
+			if strings.TrimSuffix(parts[0], ":") != bypassPriority {
+				continue
+			}
+			var from, to string
+			for i, p := range parts {
+				if p == "from" && i+1 < len(parts) {
+					from = parts[i+1]
+				}
+				if p == "to" && i+1 < len(parts) {
+					to = parts[i+1]
+				}
+			}
+			// The rule's source must be EXACTLY this client (ignoring any /prefix),
+			// not a numeric-prefix neighbour.
+			fromIP := from
+			if idx := strings.Index(fromIP, "/"); idx != -1 {
+				fromIP = fromIP[:idx]
+			}
+			if fromIP != clientIP || to == "" {
+				continue
+			}
+
+			var delCmd *exec.Cmd
+			if useIPv6 {
+				delCmd = execCommand("ip", "-6", "rule", "del", "from", from, "to", to,
+					"priority", bypassPriority) // #nosec G204
+			} else {
+				delCmd = execCommand("ip", "rule", "del", "from", from, "to", to,
+					"priority", bypassPriority) // #nosec G204
+			}
+			if out, delErr := delCmd.CombinedOutput(); delErr != nil {
+				outStr := strings.TrimSpace(string(out))
+				// "No such file or directory" means the rule is already gone -- the
+				// desired end state for a removal, not a failure. This happens
+				// legitimately when a bypass rule exists several times over (the
+				// kernel allows duplicates): the first del removes it, the del for the
+				// next identical listed line then finds nothing. Only a DIFFERENT
+				// error means a rule genuinely survived.
+				if !strings.Contains(outStr, "No such file or directory") {
+					problems = append(problems, fmt.Sprintf(
+						"%s: ip rule del from %s to %s priority %s failed: %v (%s)",
+						family, from, to, bypassPriority, delErr, outStr))
 				}
 			}
 		}
