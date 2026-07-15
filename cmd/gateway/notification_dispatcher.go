@@ -562,6 +562,18 @@ func (d *NotificationDispatcher) getCooldownKey(event NotificationEvent) string 
 		return fmt.Sprintf("agent_status:%s", event.SourceID)
 	case EventVPNInterfaceDown, EventVPNInterfaceUp:
 		return fmt.Sprintf("vpn_interface_status:%s", event.SourceID)
+	case "overlay_routing_not_applied":
+		// A persistently-failing routing command (e.g. a down interface's subnet that
+		// cannot be mirrored) recurs every reconcile cycle across MANY peers. The
+		// SourceID is per-peer, so keying on it gave every peer its own cooldown slot
+		// and the 5-minute throttle never engaged -- one Critical email per peer per
+		// cycle flooded admin inboxes (93 in ~10 min observed). Collapse to one key per
+		// agent so the cooldown actually throttles; the email still names the agent and
+		// the metadata carries the per-peer detail.
+		if agentID, ok := event.Metadata["agent_id"].(string); ok && agentID != "" {
+			return "overlay_routing_not_applied:" + agentID
+		}
+		return fmt.Sprintf("%s:%s", event.Type, event.SourceID)
 	default:
 		return fmt.Sprintf("%s:%s", event.Type, event.SourceID)
 	}

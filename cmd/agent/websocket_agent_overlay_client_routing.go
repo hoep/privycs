@@ -2353,6 +2353,17 @@ func (w *WebSocketAgent) syncRoutingInterfaceRoutesFamily(family string) (int, [
 		if strings.Contains(line, "169.254.") {
 			continue
 		}
+		// Skip routes whose device is down. A "linkdown" main-table route (e.g. an
+		// unused docker0 bridge, 172.17.0.0/16) carries the literal "linkdown" flag,
+		// and `ip route add ... linkdown` is rejected ("linkdown is garbage", exit
+		// 255). Mirroring a down interface's subnet is pointless anyway -- nothing is
+		// reachable there -- and the failure recurred every reconcile cycle, each one
+		// firing a Critical "routing not applied" alert that flooded admin inboxes.
+		// When the interface comes back up the flag clears and the route mirrors on the
+		// next sync, so this self-corrects.
+		if strings.Contains(line, "linkdown") {
+			continue
+		}
 		// Mirror EVERY remaining main-table route into table 50 -- NOT just hardcoded
 		// "wgRouter*" interfaces (no-hardcoding rule). A bypass network reachable via ANY
 		// path -- a site-to-site link (e.g. wg_DC1_US), an overlay exit, OpenVPN tun*, etc.
