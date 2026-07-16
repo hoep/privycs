@@ -331,6 +331,12 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// openvpn_clients.assigned_ip_ipv6 so the gateway DB matches the wire.
 	ensureOpenVPNClientIPv6Backfill(connectionPool.GetDB())
 
+	// Repair OpenVPN client rows cloned before 2026-07-14, when the twin's
+	// INSERT ... SELECT did not yet copy certificate_fingerprint / _issued_at /
+	// _expires_at. The values are derived from the certificate already stored in the
+	// same row, so this needs no external data and is exact.
+	ensureOpenVPNClientCertMetadataBackfill(connectionPool.GetDB())
+
 	// Ensure unified VPN connections view is up-to-date
 	ensureUnifiedVPNConnectionsView(connectionPool.GetDB())
 
