@@ -605,8 +605,45 @@ func (w *WebSocketAgent) deployOpenVPNPKICommand(args map[string]interface{}) *C
 	}
 
 	logger.Info("OpenVPN PKI deployed to disk for interface %s", interfaceName)
+
+	// Writing the material to disk is NOT the same as putting it into effect.
+	// OpenVPN reads its PKI exactly once, at process start, and never re-reads it,
+	// so a RUNNING server keeps serving the superseded material from memory. The
+	// failure that causes is brutally deceptive: every freshly generated client
+	// profile carries the new material and cannot complete the tls-auth handshake
+	// ("TLS Error: cannot locate HMAC in incoming packet"), while profiles cached
+	// from before the rotation keep working -- and every on-disk check looks clean,
+	// because the disk IS correct; only the process is stale. Returning success here
+	// without restarting would report success for work that has no effect on the
+	// running server.
+	//
+	// IPSec already gets this right (ipsecLoadCertCommand runs `swanctl --load-creds`
+	// and fails loudly if the reload fails); charon can reload credentials live,
+	// OpenVPN cannot, so here it takes a restart. Only a running service needs one --
+	// a stopped one reads the new material when it is next started.
+	restarted := false
+	if isOpenVPNServiceRunning(interfaceName) {
+		serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
+		cmd := execCommand("systemctl", "restart", serviceName)
+		if output, err := cmd.CombinedOutput(); err != nil {
+			return &CommandResult{
+				Success: false,
+				Error: fmt.Sprintf(
+					"PKI written for %s but restarting %s failed, so the server is still serving the PREVIOUS key material and new client profiles cannot connect: %v - %s",
+					interfaceName, serviceName, err, string(output)),
+			}
+		}
+		restarted = true
+		logger.Info("OpenVPN PKI activated for %s: restarted %s", interfaceName, serviceName)
+	}
+
 	return &CommandResult{
 		Success: true,
-		Result:  map[string]interface{}{"interface_name": interfaceName},
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			// Whether the new material is actually LIVE, or merely on disk awaiting
+			// the next start. The caller must not read Success alone as "in effect".
+			"restarted": restarted,
+		},
 	}
 }
