@@ -443,6 +443,134 @@ func verifyRotation(ctx context.Context, tx *sql.Tx, plan *rotationPlan, newKM *
 	return nil
 }
 
+// verifyNoOldKeyValuesRemain is the COMPLETENESS proof for the rotation, run
+// INSIDE the transaction AFTER applyRotation/verifyRotation and BEFORE the
+// secrets.env write and COMMIT, while a rollback is still free.
+//
+// verifyRotation proves the values the rotation DISCOVERED now open with the new
+// key. It cannot prove anything about a master-sealed column the discovery MISSED
+// -- one not named "*_encrypted" and not in misnamedMasterSealedColumns. Such a
+// column is never read by planColumn, so its value stays sealed under the old
+// master key and becomes permanently unreadable the moment the caller discards
+// that key after COMMIT. That is the exact gap this closes.
+//
+// It scans EVERY text / character varying column in schema 'public' (BASE TABLEs)
+// -- not just the discovered set, because the gap is precisely the UNDISCOVERED
+// columns -- and tries to open each non-empty value with the OLD master key, using
+// the SAME primitive planColumn uses: g.agentKeyManager.decryptKey. At this point
+// in rotateMasterKey the key manager STILL holds the OLD key (the caller swaps to
+// the new key only after COMMIT), so a successful open means the value is a
+// master envelope that was NOT re-encrypted -- an orphan-in-waiting. Any such hit
+// ABORTS the rotation naming table.column; the deferred rollback fires and nothing
+// commits.
+//
+// No false positives: decryptKey is master-ONLY. It base64-decodes and runs
+// AES-256-GCM Open with the master key alone; it never tries an agent key. An
+// agent-key envelope was sealed with a different AES key, so its GCM auth tag
+// fails and decryptKey returns an error -- it is NOT flagged. Legacy plaintext
+// either fails base64 decoding or fails the auth tag, so it is not flagged either.
+// (This is why the tolerant decryptKeyMaterial accessor must NOT be used here: it
+// also tries every agent key, which would flag every agent-key envelope in the DB
+// and falsely abort the rotation.) After a complete rotation nothing opens with
+// the old key: discovered columns now hold new-key envelopes, and agent-key
+// envelopes and plaintext never opened with the master key at all.
+//
+// COST: one SELECT per text column across the whole public schema, each value
+// run through one cheap AES-GCM Open that fails fast on a non-envelope. This runs
+// once per (rare, admin-triggered) rotation, under the EXCLUSIVE locks already
+// held on the encrypted tables, so a full text-column scan here is acceptable.
+func (g *Gateway) verifyNoOldKeyValuesRemain(ctx context.Context, tx *sql.Tx) error {
+	cols, err := sweepTextColumns(ctx, tx)
+	if err != nil {
+		return err
+	}
+	logger.Info("[Encryption] Completeness sweep: scanning %d text columns for any value still sealed under the old key", len(cols))
+	for _, c := range cols {
+		values, err := readColumnValues(ctx, tx, c)
+		if err != nil {
+			return err
+		}
+		for _, val := range values {
+			// decryptKey is master-only (see the doc comment): a success here means
+			// this value is a master envelope the rotation did NOT re-encrypt, and it
+			// would be orphaned the instant the old key is discarded.
+			if _, decErr := g.agentKeyManager.decryptKey(val); decErr == nil {
+				return fmt.Errorf("completeness check FAILED: %s still holds a value that opens with the OLD master "+
+					"key -- it is master-sealed but was not discovered for re-encryption, and would be orphaned when the "+
+					"old key is discarded. Refusing to rotate. Add this column to the rotation (rename it to *_encrypted "+
+					"or list it in misnamedMasterSealedColumns) before rotating again", c)
+			}
+		}
+	}
+	return nil
+}
+
+// sweepTextColumns lists every text / character varying column in schema 'public'
+// (BASE TABLEs only). Unlike discoverEncryptedColumns it filters ONLY by type,
+// not by name, because the completeness sweep must see the columns discovery
+// cannot -- the undiscovered master-sealed ones are exactly the gap. No id column
+// is required: the sweep only READS values to test them, it never addresses a row
+// for UPDATE, so a table without an id is scanned like any other.
+func sweepTextColumns(ctx context.Context, tx *sql.Tx) ([]encryptedColumn, error) {
+	const q = `
+		SELECT c.table_name, c.column_name
+		FROM information_schema.columns c
+		JOIN information_schema.tables t
+		  ON t.table_schema = c.table_schema
+		 AND t.table_name = c.table_name
+		 AND t.table_type = 'BASE TABLE'
+		WHERE c.table_schema = 'public'
+		  AND c.data_type IN ('text', 'character varying')
+		ORDER BY c.table_name, c.column_name`
+
+	rows, err := tx.QueryContext(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("sweep text columns: %w", err)
+	}
+	defer closeRows(rows)
+
+	var cols []encryptedColumn
+	for rows.Next() {
+		var table, column string
+		if err := rows.Scan(&table, &column); err != nil {
+			return nil, fmt.Errorf("scan text column: %w", err)
+		}
+		cols = append(cols, encryptedColumn{table: table, column: column})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate text columns: %w", err)
+	}
+	return cols, nil
+}
+
+// readColumnValues loads every non-empty value of one column WITHOUT an id. The
+// completeness sweep only needs the values to decrypt-test them, so it works on
+// tables that have no id column (readColumn, which selects id::text for UPDATE
+// addressing, would fail on those).
+func readColumnValues(ctx context.Context, tx *sql.Tx, c encryptedColumn) ([]string, error) {
+	// #nosec G201 -- identifiers come from information_schema and are quoted with
+	// pq.QuoteIdentifier; no user input reaches this statement.
+	sel := fmt.Sprintf("SELECT %s FROM %s WHERE %s IS NOT NULL AND %s <> ''",
+		pq.QuoteIdentifier(c.column), pq.QuoteIdentifier(c.table),
+		pq.QuoteIdentifier(c.column), pq.QuoteIdentifier(c.column))
+
+	rows, err := tx.QueryContext(ctx, sel)
+	if err != nil {
+		return nil, fmt.Errorf("read values of %s: %w", c, err)
+	}
+	defer closeRows(rows)
+
+	var out []string
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return nil, fmt.Errorf("scan value of %s: %w", c, err)
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
 // HandleChangeMasterKey changes the master key and re-encrypts every value that
 // the current master key seals.
 //
@@ -474,10 +602,17 @@ func verifyRotation(ctx context.Context, tx *sql.Tx, plan *rotationPlan, newKM *
 //  4. Every rewritten row is re-read from the DATABASE and decrypted with the NEW
 //     key BEFORE the commit (verifyRotation). Any failure rolls everything back.
 //
-//  5. ANY uncertainty aborts the entire rotation with a ROLLBACK and no key swap.
+//  5. COMPLETENESS: before the commit, verifyNoOldKeyValuesRemain scans EVERY
+//     text column in the schema and aborts if ANY value still opens with the old
+//     key. verifyRotation proves the discovered values moved to the new key; this
+//     proves nothing master-sealed was MISSED by discovery (a column not named
+//     "*_encrypted" and not in misnamedMasterSealedColumns) and thus left to be
+//     orphaned when the old key is discarded.
+//
+//  6. ANY uncertainty aborts the entire rotation with a ROLLBACK and no key swap.
 //     Refusing is recoverable; proceeding is not.
 //
-//  6. The new key is persisted to secrets.env BEFORE the COMMIT, so a persist
+//  7. The new key is persisted to secrets.env BEFORE the COMMIT, so a persist
 //     failure (permissions, disk full) still rolls the database back. If the COMMIT
 //     then fails, secrets.env is restored from its backup.
 //
@@ -567,6 +702,15 @@ func (g *Gateway) rotateMasterKey(ctx context.Context, newKey string, newKM *Age
 		return nil, err
 	}
 	logger.Info("[Encryption] Self-check passed: all %d re-encrypted values decrypt with the new key", plan.verified)
+
+	// COMPLETENESS proof, inside the same transaction, while a rollback is still
+	// free. verifyRotation proves the discovered values open with the NEW key; this
+	// proves the CONVERSE across the WHOLE schema -- that nothing anywhere still
+	// opens with the OLD key -- so an undiscovered master-sealed column cannot be
+	// silently left behind when the old key is discarded.
+	if err := g.verifyNoOldKeyValuesRemain(ctx, tx); err != nil {
+		return nil, err
+	}
 
 	// Persist BEFORE the commit: a committed rotation whose key never reached
 	// secrets.env is unrecoverable at the next restart.
