@@ -223,6 +223,18 @@ func (ch *CommandHandler) dispatchCommand(cmd *ActiveCommand) (bool, string, map
 		return ch.handleSystemUpgrade(cmd)
 	case "suricata.install":
 		return ch.delegateToLegacy(cmd)
+	case "interface.restart":
+		return ch.delegateToLegacy(cmd)
+	case "openvpn.start",
+		"openvpn.stop",
+		"openvpn.restart",
+		"openvpn.reload",
+		"openvpn.interface.update",
+		"openvpn.interface.delete":
+		return ch.delegateToLegacy(cmd)
+	case "overlay.namespace.delete",
+		"overlay.namespace.rename":
+		return ch.delegateToLegacy(cmd)
 	default:
 		return false, fmt.Sprintf("unknown command type: %s", cmd.CommandType), nil
 	}
@@ -306,6 +318,35 @@ var commandBridgeTable = map[string]string{
 	// to systemctl / apt / suricata-update the moment they run, so bridging them
 	// would make that same test mutate any host that has Suricata installed.
 	"suricata.install": "suricata_install",
+
+	// ------------------------------------------------------------------
+	// WAVE 3 -- interfaces / peers
+	// ------------------------------------------------------------------
+	//
+	// Every target below has a real case in executeCommand AND rejects an empty
+	// payload at an ARGS-dependent gate before any host I/O, which is what keeps
+	// TestTrackedBridgeTargetsAreAllLive (it runs every target with empty args
+	// against the real execCommand) hermetic:
+	//
+	//   restart_wireguard_interface -> "interface name required"
+	//   openvpn_*                   -> "interface_name is required"
+	//   delete_overlay_namespace    -> "peer_name is required"
+	//   rename_overlay_namespace    -> "old_peer_name is required"
+	//
+	// A gate on HOST STATE would not be enough (that is what blocked all of
+	// Wave 2's CrowdSec candidates); each of these was read to confirm the bail is
+	// driven by the args alone.
+	"interface.restart": "restart_wireguard_interface",
+
+	"openvpn.start":            "openvpn_start",
+	"openvpn.stop":             "openvpn_stop",
+	"openvpn.restart":          "openvpn_restart",
+	"openvpn.reload":           "openvpn_reload",
+	"openvpn.interface.update": "openvpn_update_interface",
+	"openvpn.interface.delete": "openvpn_delete_interface",
+
+	"overlay.namespace.delete": "delete_overlay_namespace",
+	"overlay.namespace.rename": "rename_overlay_namespace",
 }
 
 // delegateToLegacy runs the real handler for a tracked command and translates

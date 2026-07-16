@@ -261,3 +261,152 @@ func TestCrowdSecRouterOnlyCommandsAreUnreachableFromExecuteCommand(t *testing.T
 		}
 	}
 }
+
+// ===========================================================================
+// WAVE 3 -- interfaces / peers bridge entries
+// ===========================================================================
+
+// wave3BridgeExpectations is the executable record of the WAVE-3 migration
+// review: for every tracked type migrated in this wave, the legacy handler it
+// bridges to AND the ARGS-dependent gate that makes bridging it safe.
+//
+// The gate matters as much as the target. TestTrackedBridgeTargetsAreAllLive
+// runs EVERY bridge target with empty args against the REAL execCommand, so a
+// target may only be bridged if it bails on its PAYLOAD before touching the
+// host. A gate on HOST STATE is not enough -- that is exactly what disqualified
+// every CrowdSec candidate in Wave 2 (see TestCrowdSecInstallClassIsNotBridged):
+// crowdsec_deploy's only early return is `which cscli`, so with empty args on a
+// CI runner it falls straight through to apt.
+//
+// Each wantErr below was OBSERVED by invoking the handler with an empty payload,
+// not assumed from reading it.
+var wave3BridgeExpectations = map[string]struct {
+	legacy  string
+	wantErr string
+}{
+	"interface.restart": {"restart_wireguard_interface", "interface name required"},
+
+	"openvpn.start":            {"openvpn_start", "interface_name is required"},
+	"openvpn.stop":             {"openvpn_stop", "interface_name is required"},
+	"openvpn.restart":          {"openvpn_restart", "interface_name is required"},
+	"openvpn.reload":           {"openvpn_reload", "interface_name is required"},
+	"openvpn.interface.update": {"openvpn_update_interface", "interface_name is required"},
+	"openvpn.interface.delete": {"openvpn_delete_interface", "interface_name is required"},
+
+	"overlay.namespace.delete": {"delete_overlay_namespace", "peer_name is required"},
+	"overlay.namespace.rename": {"rename_overlay_namespace", "old_peer_name is required"},
+}
+
+// TestWave3BridgeEntriesResolveToRealHandlers proves each WAVE-3 tracked type
+// reaches its REAL handler through dispatchCommand -> delegateToLegacy ->
+// executeCommand, and not one of the two ways that silently do nothing:
+//
+//   - a missing commandBridgeTable entry -> "unsupported command type", i.e. the
+//     tracked path reports a FAILURE on every single send;
+//   - a bridge to a command string with no case label in executeCommand ->
+//     "Unknown command" from the default branch, i.e. dispatch into the void.
+//
+// Asserting the SPECIFIC validation-gate error is what distinguishes "reached
+// the real handler" from "was rejected before it". A generic non-nil error would
+// pass even if the bridge were dead.
+func TestWave3BridgeEntriesResolveToRealHandlers(t *testing.T) {
+	ch := newBridgeTestHandler(time.Now())
+
+	for tracked, want := range wave3BridgeExpectations {
+		t.Run(tracked, func(t *testing.T) {
+			if got := commandBridgeTable[tracked]; got != want.legacy {
+				t.Fatalf("commandBridgeTable[%q] = %q, want %q", tracked, got, want.legacy)
+			}
+
+			// Through the FULL tracked path: dispatchCommand must have a case for
+			// this type too. Without one it hits its own default branch and returns
+			// "unknown command type" without ever consulting the bridge table.
+			success, errMsg, result := ch.dispatchCommand(trackedCmd(tracked, map[string]interface{}{}))
+
+			if success {
+				t.Fatalf("%s reported success for an empty payload: err=%q result=%v", tracked, errMsg, result)
+			}
+			if strings.Contains(errMsg, "unsupported command type") {
+				t.Fatalf("%s has no case in dispatchCommand (or no bridge entry): the tracked "+
+					"path would report a real, tracked FAILURE on every send: %q", tracked, errMsg)
+			}
+			if strings.Contains(errMsg, "Unknown command") {
+				t.Fatalf("%s is bridged to %q, which has NO handler in executeCommand: "+
+					"the tracked path would dispatch into the void: %q", tracked, want.legacy, errMsg)
+			}
+			if !strings.Contains(errMsg, want.wantErr) {
+				t.Fatalf("%s -> %s: error did not come from the real handler's validation gate; "+
+					"got %q, want it to contain %q", tracked, want.legacy, errMsg, want.wantErr)
+			}
+			if result != nil {
+				t.Fatalf("a failed command must carry no result payload, got %v", result)
+			}
+		})
+	}
+}
+
+// TestWave3BridgeGatesAreArgsDependentNotHostState is the HERMETICITY proof, and
+// the reason this wave could be migrated where Wave 2 could not.
+//
+// Every gate asserted above rejects the EMPTY PAYLOAD. Nothing in these error
+// messages depends on what is installed on the machine running the test: they
+// name a missing argument, not a missing binary or a stopped service. That is
+// what makes TestTrackedBridgeTargetsAreAllLive -- which runs all of these
+// against the real execCommand -- safe on a developer box that HAS WireGuard and
+// OpenVPN installed.
+//
+// If a future edit moves one of these gates behind a host probe, this test goes
+// red before the bridge test starts mutating somebody's machine.
+func TestWave3BridgeGatesAreArgsDependentNotHostState(t *testing.T) {
+	ch := newBridgeTestHandler(time.Now())
+
+	// Errors that would mean the handler got PAST its payload gate and started
+	// probing or touching the host.
+	hostStateMarkers := []string{
+		"executable file not found",
+		"no such file or directory",
+		"permission denied",
+		"exit status",
+		"command validation failed",
+	}
+
+	for tracked, want := range wave3BridgeExpectations {
+		res := ch.agent.executeCommand(want.legacy, map[string]interface{}{})
+		if res == nil {
+			t.Fatalf("%s -> %s: real handler returned nil result", tracked, want.legacy)
+		}
+		if res.Success {
+			t.Fatalf("%s -> %s: handler SUCCEEDED on an empty payload -- it did real work "+
+				"in a unit test", tracked, want.legacy)
+		}
+		if !strings.Contains(res.Error, want.wantErr) {
+			t.Fatalf("%s -> %s: empty-args error is %q, expected the args gate %q. If the gate "+
+				"moved, re-verify that this target still bails BEFORE any host I/O before "+
+				"leaving it bridged.", tracked, want.legacy, res.Error, want.wantErr)
+		}
+		for _, marker := range hostStateMarkers {
+			if strings.Contains(strings.ToLower(res.Error), marker) {
+				t.Fatalf("%s -> %s: empty-args error %q contains %q -- the handler reached the "+
+					"HOST before its payload gate. TestTrackedBridgeTargetsAreAllLive runs this "+
+					"target for real; it must not be bridged.", tracked, want.legacy, res.Error, marker)
+			}
+		}
+	}
+}
+
+// TestWave3TrackedTypesHaveDispatchCommandCases guards the OTHER half of the
+// two-sided agent wiring. commandBridgeTable and dispatchCommand's switch are
+// separate lists, and a type present in one but not the other fails closed at
+// runtime -- the shape this whole contract calls half-wired. dispatchCommand is
+// consulted FIRST, so a bridge entry without a switch case is dead.
+func TestWave3TrackedTypesHaveDispatchCommandCases(t *testing.T) {
+	ch := newBridgeTestHandler(time.Now())
+
+	for tracked := range wave3BridgeExpectations {
+		_, errMsg, _ := ch.dispatchCommand(trackedCmd(tracked, map[string]interface{}{}))
+		if strings.Contains(errMsg, "unknown command type") {
+			t.Fatalf("%s is in commandBridgeTable but has NO case in dispatchCommand's switch: "+
+				"it hits the default branch and is never bridged", tracked)
+		}
+	}
+}

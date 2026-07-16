@@ -847,13 +847,39 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 				}
 			}
 		} else {
-			// DB-only change (description, autostart, keepalive, etc.) - send async
-			logger.Info("Sending openvpn_update_interface to agent %s for %s (minor change, async)", existing.AgentID, existing.InterfaceName)
-			go func() {
-				if err := agent.SendMessage(msg); err != nil {
-					logger.Error("Failed to send update interface command to agent: %v", err)
-				}
-			}()
+			// DB-only change (description, autostart, keepalive, etc.) - dispatch on
+			// the TRACKED path.
+			//
+			// The config-affecting branch above stays on the AWAITED
+			// sendCommandWithTimeout path: it already collects the agent's outcome
+			// synchronously, so it is not a fire-and-forget hole. This branch was: it
+			// fired into a detached goroutine whose only failure handling was a log
+			// line, while the DB was updated regardless -- and nothing re-pushes it
+			// (openvpn_config_sync is an agent->gateway REPORT, not a gateway->agent
+			// re-apply), so a lost dispatch left the agent's config permanently
+			// behind the database with no record that it had happened.
+			//
+			// msg.Data is reused verbatim as the payload: the tracked bridge hands it
+			// straight to updateOpenVPNInterfaceCommand as its args, which is the same
+			// map the legacy router path delivered.
+			logger.Info("Sending tracked openvpn_update_interface to agent %s for %s (minor change, async)", existing.AgentID, existing.InterfaceName)
+			cmd, dispatchErr := g.DispatchTrackedCommand(r.Context(), TrackedDispatchRequest{
+				CommandType: CommandTypeOpenVPNInterfaceUpdate,
+				Payload:     CommandPayload(msg.Data),
+				AgentID:     existing.AgentID,
+				UserID:      openvpnActor(r),
+				Username:    openvpnActor(r),
+			})
+			if cmd != nil {
+				cmd.Metadata["interface_id"] = id
+				cmd.Metadata["interface_name"] = existing.InterfaceName
+			}
+			if dispatchErr != nil {
+				// Same posture as the old goroutine: log and continue with the DB
+				// update. The difference is the persisted `commands` row, which makes
+				// the drift visible instead of silent.
+				logger.Error("Failed to dispatch tracked openvpn_update_interface to agent %s: %v", existing.AgentID, dispatchErr)
+			}
 		}
 	} else {
 		logger.Warning("Agent %s not connected, skipping openvpn_update_interface for %s", existing.AgentID, existing.InterfaceName)
@@ -1016,24 +1042,39 @@ func (g *Gateway) HandleDeleteOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// Send delete command to agent (async)
-	agent := g.GetAgentByID(iface.AgentID)
-	if agent != nil {
-		msg := GatewayMessage{
-			Type:      "openvpn_delete_interface",
-			AgentID:   iface.AgentID,
-			Timestamp: time.Now(),
-			RequestID: uuid.New().String(),
-			Data: map[string]interface{}{
+	// Send the delete command to the agent on the TRACKED path.
+	//
+	// THIS IS THE ONE THAT LEAKED. The DB row is deleted unconditionally below, so
+	// a dispatch lost in the old detached goroutine left the agent holding an
+	// orphan interface and systemd unit with NO database record -- and reconcilers
+	// key off DB rows and (per the routing-state rule) never auto-delete state that
+	// is merely absent from the desired set, so nothing would ever clean it up.
+	// Tracked, the loss becomes a `commands` row that the DLQ can replay behind
+	// OpenVPNInterfaceDeleteIntentHolds; the agent handler tolerates an
+	// already-absent interface, so the replay converges.
+	//
+	// Dispatched BEFORE repo.Delete so the fence's "row is gone => the delete is
+	// still wanted" reading is the one that holds by the time a retry evaluates it.
+	if agent := g.GetAgentByID(iface.AgentID); agent != nil {
+		cmd, dispatchErr := g.DispatchTrackedCommand(r.Context(), TrackedDispatchRequest{
+			CommandType: CommandTypeOpenVPNInterfaceDelete,
+			Payload: CommandPayload{
 				"interface_name": iface.InterfaceName,
 			},
+			AgentID:  iface.AgentID,
+			UserID:   openvpnActor(r),
+			Username: openvpnActor(r),
+		})
+		if cmd != nil {
+			cmd.Metadata["interface_id"] = id
+			cmd.Metadata["interface_name"] = iface.InterfaceName
 		}
-
-		go func() {
-			if err := agent.SendMessage(msg); err != nil {
-				logger.Error("Failed to send delete interface command to agent: %v", err)
-			}
-		}()
+		if dispatchErr != nil {
+			// Same posture as the old goroutine: log and continue with the row
+			// delete. The persisted command row is what makes a lost teardown
+			// recoverable instead of an invisible orphan.
+			logger.Error("Failed to dispatch tracked openvpn_delete_interface to agent %s: %v", iface.AgentID, dispatchErr)
+		}
 	}
 
 	if err := repo.Delete(r.Context(), id); err != nil {

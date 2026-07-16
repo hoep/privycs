@@ -27,6 +27,7 @@ import (
 	"time"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/pkg/testutil"
 )
@@ -44,6 +45,16 @@ func gwCovNewGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 		connectionPool:  pool,
 		agents:          map[string]*AgentConnection{},
 		pendingCommands: map[string]chan *GatewayMessage{},
+		// The OpenVPN control handlers dispatch on the TRACKED path, which touches
+		// g.commandTracker. Without one they nil-panic. Mirrors ctdGateway
+		// (command_tracked_dispatch_test.go): no timeout monitor is started, so the
+		// tracker stays inert apart from the persist-then-dispatch this exercises.
+		commandTracker: &CommandTracker{
+			db:          db,
+			commands:    make(map[uuid.UUID]*Command),
+			agentIndex:  make(map[string][]uuid.UUID),
+			stopMonitor: make(chan struct{}),
+		},
 	}, mock
 }
 

@@ -540,40 +540,6 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		// Database deletion happens in handlePeerCommandResponse ONLY after agent confirms success
 		logger.Info("PHASE 2: Sending delete_overlay_namespace command to agent for peer %d", peerID)
 
-		g.agentsMutex.RLock()
-		agent, exists := g.agents[agentID]
-		g.agentsMutex.RUnlock()
-
-		if !exists {
-			// Agent offline - revert pending_deletion flag
-			logger.Error("Agent %s not connected - reverting pending_deletion for overlay peer %d", agentID, peerID)
-			_ = repository.NewWireGuardSQL(db).RevertPeerPendingDeletionActive(r.Context(), peerID)
-			respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot cleanup namespace", nil)
-			return
-		}
-
-		// Create command context for tracking
-		requestID := generateRequestID()
-		cmdContext := &PeerCommandContext{
-			RequestID:     requestID,
-			PeerID:        peerID,
-			InterfaceID:   interfaceID,
-			InterfaceName: interfaceName,
-			PublicKey:     publicKey,
-			AgentID:       agentID,
-			CommandType:   "delete_overlay",
-			UserEmail:     userEmail.(string),
-			SentAt:        time.Now(),
-		}
-
-		// Register command for response tracking
-		g.peerCommandsMutex.Lock()
-		if g.peerCommands == nil {
-			g.peerCommands = make(map[string]*PeerCommandContext)
-		}
-		g.peerCommands[requestID] = cmdContext
-		g.peerCommandsMutex.Unlock()
-
 		// Determine namespace name from peer_name or network_namespace field
 		namespaceName := ""
 		if peerName.Valid && peerName.String != "" {
@@ -582,35 +548,43 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 			namespaceName = networkNamespace.String
 		}
 
-		// Send command to agent with peer_name (agent derives all other names from it)
-		message := GatewayMessage{
-			Type: "command",
-			Data: map[string]interface{}{
-				"command": "delete_overlay_namespace",
-				"args": map[string]interface{}{
-					"peer_id":   peerID,
-					"peer_name": peerName.String, // Agent derives namespace, config path from peer_name
-					"namespace": namespaceName,   // Legacy fallback for backwards compatibility
-				},
-			},
-			RequestID: requestID,
+		userEmailStr, _ := userEmail.(string)
+		if userEmailStr == "" {
+			userEmailStr = "unknown"
 		}
 
-		if err := agent.SendMessage(message); err != nil {
-			// Revert pending_deletion flag
-			logger.Error("Failed to send delete_overlay_namespace to agent %s: %v - reverting pending_deletion", agentID, err)
+		// TRACKED DISPATCH. The two-phase shape is preserved exactly: PHASE 1
+		// already set pending_deletion, and the row is DELETED on the
+		// command-completion hook (finalizeTrackedOverlayNamespace), not here. What
+		// tracking adds is the case the legacy path could not see -- the ack that
+		// never comes back. That used to strand the peer pending_deletion forever;
+		// it is now a timed_out command that the DLQ can replay behind
+		// OverlayNamespaceDeleteIntentHolds.
+		//
+		// The agent-offline check is no longer done inline: DispatchTrackedCommand
+		// returns ErrAgentNotFound for it, which is handled below with the same
+		// 503 + revert the inline check produced.
+		_, err = g.dispatchTrackedOverlayNamespaceDelete(
+			r.Context(), agentID, peerID, peerName.String, namespaceName, interfaceName,
+			userEmailStr, userEmailStr,
+		)
+		if err != nil {
+			// Dispatch failed. Revert PHASE 1 exactly as the legacy path did, so the
+			// operator sees the true failure and the peer is restored. The persisted
+			// commands row is the dead-letter-eligible artifact; the fence cancels a
+			// stale retry once it observes the reverted (live) peer.
+			logger.Error("Failed to dispatch tracked delete_overlay_namespace to agent %s: %v - reverting pending_deletion", agentID, err)
 			_ = repository.NewWireGuardSQL(db).RevertPeerPendingDeletionActive(r.Context(), peerID)
 
-			// Remove from tracking
-			g.peerCommandsMutex.Lock()
-			delete(g.peerCommands, requestID)
-			g.peerCommandsMutex.Unlock()
-
-			respondWithError(w, http.StatusInternalServerError, "Failed to send cleanup command to agent", err)
+			if errors.Is(err, ErrAgentNotFound) {
+				respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot cleanup namespace", nil)
+			} else {
+				respondWithError(w, http.StatusInternalServerError, "Failed to send cleanup command to agent", err)
+			}
 			return
 		}
 
-		logger.Info("Sent delete_overlay_namespace command (request_id: %s) to agent %s for peer %d - waiting for confirmation", requestID, agentID, peerID)
+		logger.Info("Sent tracked delete_overlay_namespace command to agent %s for peer %d - waiting for confirmation", agentID, peerID)
 
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{

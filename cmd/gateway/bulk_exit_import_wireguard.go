@@ -227,7 +227,7 @@ func (g *Gateway) sendBulkWireGuardAddPeer(ctx context.Context, job bulkJobMeta,
 	parentObfEnabled, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).IsInterfaceObfuscationEnabled(ctx, job.ProviderInterfaceID)
 	payload.ObfuscationEnabled = parentObfEnabled
 
-	if err := g.sendAddPeerCommand(ctx, agentID, payload); err != nil {
+	if err := g.sendAddPeerCommand(ctx, agentID, peerID, payload); err != nil {
 		logger.Warning("bulk WireGuard exit: peer.add to agent %s failed for peer %d: %v (kept row; namespace activation will apply config)", agentID, peerID, err)
 		return
 	}

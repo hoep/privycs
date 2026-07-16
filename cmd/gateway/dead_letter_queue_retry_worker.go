@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
@@ -124,6 +125,38 @@ var dlqRetryableCommandTypes = map[CommandType]bool{
 	// converges. Retrying this one actively serves security: a peer.remove that
 	// silently vanished leaves a REVOKED peer still authorized on the interface.
 	CommandTypePeerRemove: true,
+
+	// Mutating, but idempotent AND fenced. systemctl start/stop of an already
+	// started/stopped OpenVPN service is a no-op that still exits 0, so -- unlike
+	// wg-quick, whose exit code lies on an already-up interface -- a replay
+	// converges AND reports the truth. They earn a fence because their dispatch
+	// site persists the desired state before dispatching: the handler writes
+	// openvpn_interfaces.status = 'active'/'inactive' whether or not the send
+	// lands, which is exactly the DB-lies-about-the-service gap that makes these
+	// worth retrying. OpenVPNInterfaceStatusIntentHolds re-reads that status
+	// immediately before replay and cancels the entry if the operator has since
+	// asked for the opposite.
+	CommandTypeOpenVPNStart: true,
+	CommandTypeOpenVPNStop:  true,
+
+	// Mutating, but idempotent AND fenced -- the OpenVPN sibling of
+	// interface.delete, admitted for the same reasons. Every step of
+	// deleteOpenVPNInterfaceCommand tolerates an already-absent target (a missing
+	// service, unit, conf or ccd dir is a logged warning, not an error), so a
+	// replay converges. It is worth retrying because a lost delete is
+	// unrecoverable by any other mechanism: the DB row is dropped
+	// unconditionally at the dispatch site, and routing-state reconcilers key off
+	// DB rows and never auto-delete state that is merely absent from the desired
+	// set -- so the orphaned interface and its systemd unit would live on the box
+	// forever with nothing left that knows about them.
+	CommandTypeOpenVPNInterfaceDelete: true,
+
+	// Mutating, but idempotent AND fenced. executeOverlayDelete tears down the
+	// namespace, the conf and the interface and tolerates each already being
+	// gone, so a replay after a partial delete converges. Fenced on the peer row
+	// itself (OverlayNamespaceDeleteIntentHolds) rather than on an interface
+	// name, because an overlay namespace's identity is its peer.
+	CommandTypeOverlayNamespaceDelete: true,
 }
 
 // dlqRollbackOwnedCommandTypes are commands whose dispatch site already performs
@@ -156,8 +189,12 @@ var dlqRollbackOwnedCommandTypes = map[CommandType]bool{
 // command may be retried ONLY behind a fence. TestDLQMutatingRetryTypesAreFenced
 // asserts that every allowlisted type is either read-only or listed here.
 var dlqFencedCommandTypes = map[CommandType]bool{
-	CommandTypeInterfaceDelete: true,
-	CommandTypePeerRemove:      true,
+	CommandTypeInterfaceDelete:        true,
+	CommandTypePeerRemove:             true,
+	CommandTypeOpenVPNStart:           true,
+	CommandTypeOpenVPNStop:            true,
+	CommandTypeOpenVPNInterfaceDelete: true,
+	CommandTypeOverlayNamespaceDelete: true,
 }
 
 // dlqReadOnlyRetryCommandTypes are the allowlisted types that mutate NOTHING.
@@ -189,6 +226,71 @@ var dlqNeverRetryCommandTypes = map[CommandType]bool{
 	// to admit it to the retry allowlist. Tracked and outcome-visible, never
 	// auto-replayed.
 	CommandTypeSuricataInstall: true,
+
+	// ------------------------------------------------------------------
+	// WAVE 3 -- WireGuard interface control
+	// ------------------------------------------------------------------
+	//
+	// interface.start / interface.stop: wg-quick's exit code LIES on an
+	// already-up / already-down interface. The end state converges but the
+	// handler reports Success:false, so a replay would manufacture a false
+	// failure verdict for work that did land. On top of that there is nothing to
+	// fence against: unlike the OpenVPN siblings, the WireGuard dispatch site
+	// does NOT persist the requested state -- wireguard_interfaces.status is
+	// written from the AGENT'S REPORTED outcome (finalizeTrackedInterfaceControl),
+	// so it records what happened, not what was wanted. A fence keyed on it would
+	// be checking the command's own result, which proves nothing about whether the
+	// intent still holds. No honest fence exists; therefore no retry.
+	CommandTypeInterfaceStart: true,
+	CommandTypeInterfaceStop:  true,
+
+	// interface.restart is worse than either: it is DISRUPTIVE and unconditional.
+	// A restart is an imperative operator action, not a desired state -- there is
+	// no per-object key anywhere in the database that says "this interface is
+	// still meant to be restarted", so there is nothing a fence could re-read.
+	// A replay minutes later would tear down a working tunnel for a request the
+	// operator has long since forgotten about.
+	CommandTypeInterfaceRestart: true,
+
+	// ------------------------------------------------------------------
+	// WAVE 3 -- OpenVPN
+	// ------------------------------------------------------------------
+	//
+	// openvpn.restart / openvpn.reload: same reasoning as interface.restart.
+	// Both are imperative, both bounce or re-read a LIVE service, and neither has
+	// any persisted desired state to fence on -- openvpn_interfaces.status is
+	// 'active' both before and after a restart, so it cannot distinguish "the
+	// restart still needs doing" from "the restart already happened". Tracked and
+	// outcome-visible, never auto-replayed.
+	CommandTypeOpenVPNRestart: true,
+	CommandTypeOpenVPNReload:  true,
+
+	// openvpn.interface.update carries a full config SNAPSHOT taken at dispatch
+	// time. That makes it declarative and safely re-appliable in isolation, which
+	// is exactly what makes a retry dangerous: the payload cannot be distinguished
+	// from a NEWER one. If a second update lands while the first is dead-lettered,
+	// replaying the first silently REVERTS it -- the textbook stale-intent
+	// wrong-apply the fence exists to stop. Fencing it would require a version or
+	// updated_at stamp in the payload to compare against the row; the payload
+	// carries none, and inventing an "interface still exists" check would be a
+	// fake fence that proves nothing about the config's freshness. Tracked and
+	// outcome-visible, never auto-replayed.
+	CommandTypeOpenVPNInterfaceUpdate: true,
+
+	// ------------------------------------------------------------------
+	// WAVE 3 -- overlay
+	// ------------------------------------------------------------------
+	// overlay.namespace.rename is NOT already-done-tolerant, which disqualifies
+	// it outright. The payload is old_peer_name -> new_peer_name; once the rename
+	// has applied, old_peer_name no longer exists and renameOverlayNamespace
+	// fails looking for it. A replay of a rename that LANDED but whose ack was
+	// lost therefore reports a hard failure for work that succeeded -- the tracker
+	// would lie in the opposite direction. Making it retryable would require the
+	// agent handler to first treat "old missing / new already present" as success;
+	// until it does, it must not be replayed. Tracked and outcome-visible, which
+	// is what closes the real gap (a peer stuck pending_rename with no visible
+	// outcome).
+	CommandTypeOverlayNamespaceRename: true,
 }
 
 // dlqTerminalFailureMarkers identify failures that are deterministic: the
@@ -563,14 +665,25 @@ func (w *DLQRetryWorker) evaluateFence(
 ) (holds bool, reason string, err error) {
 	payload := dlqEntryPayload(entry)
 
-	interfaceName := dlqPayloadInterfaceName(payload)
-	if interfaceName == "" {
-		return false, "", fmt.Errorf(
-			"payload carries no interface name, intent cannot be verified")
+	// Most fences are keyed on an interface name, but not all: an overlay
+	// namespace's identity is its PEER, so its payload carries no interface at
+	// all. The name is therefore resolved per case, and each case that needs one
+	// fails closed on its own when it is missing -- demanding it up front here
+	// would refuse a peer-keyed fence that is perfectly verifiable.
+	interfaceNamed := func() (string, error) {
+		name := dlqPayloadInterfaceName(payload)
+		if name == "" {
+			return "", fmt.Errorf("payload carries no interface name, intent cannot be verified")
+		}
+		return name, nil
 	}
 
 	switch commandType {
 	case CommandTypeInterfaceDelete:
+		interfaceName, nameErr := interfaceNamed()
+		if nameErr != nil {
+			return false, "", nameErr
+		}
 		holds, err = w.dlq.InterfaceDeleteIntentHolds(ctx, entry.AgentID, interfaceName)
 		if err != nil {
 			return false, "", err
@@ -580,6 +693,10 @@ func (w *DLQRetryWorker) evaluateFence(
 			interfaceName, entry.AgentID), nil
 
 	case CommandTypePeerRemove:
+		interfaceName, nameErr := interfaceNamed()
+		if nameErr != nil {
+			return false, "", nameErr
+		}
 		publicKey := dlqPayloadString(payload, "public_key")
 		if publicKey == "" {
 			return false, "", fmt.Errorf(
@@ -593,11 +710,65 @@ func (w *DLQRetryWorker) evaluateFence(
 			"a live peer with this public key exists again on %s -- the queued removal is stale and was not replayed",
 			interfaceName), nil
 
+	case CommandTypeOpenVPNStart, CommandTypeOpenVPNStop:
+		interfaceName, nameErr := interfaceNamed()
+		if nameErr != nil {
+			return false, "", nameErr
+		}
+		// The dispatch site wrote the requested status BEFORE dispatching, so the
+		// row is the durable record of what the operator asked for. Replay only
+		// while it still says so: if the opposite verb has been issued since, this
+		// entry is stale and must be cancelled rather than fight it.
+		wantStatus := openVPNStatusForCommand(commandType)
+		holds, err = w.dlq.OpenVPNInterfaceStatusIntentHolds(ctx, entry.AgentID, interfaceName, wantStatus)
+		if err != nil {
+			return false, "", err
+		}
+		return holds, fmt.Sprintf(
+			"OpenVPN interface %s on agent %s is no longer meant to be %s -- the queued %s is stale and was not replayed",
+			interfaceName, entry.AgentID, wantStatus, commandType), nil
+
+	case CommandTypeOpenVPNInterfaceDelete:
+		interfaceName, nameErr := interfaceNamed()
+		if nameErr != nil {
+			return false, "", nameErr
+		}
+		holds, err = w.dlq.OpenVPNInterfaceDeleteIntentHolds(ctx, entry.AgentID, interfaceName)
+		if err != nil {
+			return false, "", err
+		}
+		return holds, fmt.Sprintf(
+			"OpenVPN interface %s exists again on agent %s -- the queued delete is stale and was not replayed",
+			interfaceName, entry.AgentID), nil
+
+	case CommandTypeOverlayNamespaceDelete:
+		peerID, ok := dlqPayloadInt(payload, "peer_id")
+		if !ok || peerID <= 0 {
+			return false, "", fmt.Errorf(
+				"payload carries no usable peer_id, intent cannot be verified")
+		}
+		holds, err = w.dlq.OverlayNamespaceDeleteIntentHolds(ctx, peerID)
+		if err != nil {
+			return false, "", err
+		}
+		return holds, fmt.Sprintf(
+			"peer %d is live again -- the queued overlay namespace delete is stale and was not replayed",
+			peerID), nil
+
 	default:
 		// A mutating type was allowlisted without a fence. Refuse it.
 		return false, "", fmt.Errorf(
 			"no fence implemented for mutating command type %s", commandType)
 	}
+}
+
+// openVPNStatusForCommand maps an OpenVPN service-control command to the
+// openvpn_interfaces.status value its dispatch site persisted for it.
+func openVPNStatusForCommand(commandType CommandType) string {
+	if commandType == CommandTypeOpenVPNStop {
+		return "inactive"
+	}
+	return "active"
 }
 
 // dlqEntryPayload recovers the original command payload from the entry metadata.
@@ -628,6 +799,29 @@ func dlqPayloadString(payload map[string]interface{}, key string) string {
 		return value
 	}
 	return ""
+}
+
+// dlqPayloadInt reads an integer value from a command payload, tolerating the
+// number types a JSON round-trip through the commands table produces (an int
+// written in memory comes back as float64, or json.Number under a decoder
+// configured with UseNumber).
+func dlqPayloadInt(payload map[string]interface{}, key string) (int, bool) {
+	if payload == nil {
+		return 0, false
+	}
+	switch v := payload[key].(type) {
+	case int:
+		return v, true
+	case int64:
+		return int(v), true
+	case float64:
+		return int(v), true
+	case json.Number:
+		if n, err := v.Int64(); err == nil {
+			return int(n), true
+		}
+	}
+	return 0, false
 }
 
 // deferOfflineAgent pushes the next attempt out without consuming an attempt.

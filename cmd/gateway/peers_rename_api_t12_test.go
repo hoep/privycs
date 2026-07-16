@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 )
 
@@ -25,6 +26,15 @@ func t12ARenameGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 	return &Gateway{
 		dbManager: &DatabaseManager{connectionPool: &ConnectionPoolManager{currentDB: db}},
 		agents:    map[string]*AgentConnection{},
+		// HandleRenamePeer dispatches rename_overlay_namespace on the TRACKED path,
+		// which touches g.commandTracker. Without one it nil-panics. Mirrors
+		// ctdGateway (command_tracked_dispatch_test.go).
+		commandTracker: &CommandTracker{
+			db:          db,
+			commands:    make(map[uuid.UUID]*Command),
+			agentIndex:  make(map[string][]uuid.UUID),
+			stopMonitor: make(chan struct{}),
+		},
 	}, mock
 }
 
@@ -189,6 +199,12 @@ func TestT12ARenamePeer_AgentOffline_503(t *testing.T) {
 		WillReturnError(sql.ErrNoRows)
 	mock.ExpectExec(`UPDATE wireguard_peers`).WithArgs(7).
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	// The tracked dispatch PERSISTS the command before discovering the agent is
+	// offline. That row is the point: the attempt is now recorded (and
+	// dead-letter-eligible) instead of vanishing. The handler still reverts and
+	// still answers 503.
+	mock.ExpectExec(`INSERT INTO commands`).
+		WillReturnResult(sqlmock.NewResult(1, 1))
 	// revert query on agent-offline path
 	mock.ExpectExec(`UPDATE wireguard_peers`).WithArgs(7).
 		WillReturnResult(sqlmock.NewResult(0, 1))

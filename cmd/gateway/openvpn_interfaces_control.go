@@ -27,6 +27,10 @@ type openvpnControlContext struct {
 	Repository    *OpenVPNInterfacesRepository
 	CommandType   string
 	SuccessStatus string
+	// UserEmail is the acting operator, captured at prepare time. The tracked
+	// dispatch needs it: Command.Validate rejects an empty user id/username, and
+	// an audit trail that says "system" for an operator action is worthless.
+	UserEmail string
 }
 
 // prepareOpenVPNControlContext extracts and validates common control operation parameters
@@ -56,30 +60,157 @@ func (g *Gateway) prepareOpenVPNControlContext(w http.ResponseWriter, r *http.Re
 		return nil, false
 	}
 
+	// Resolve the operator the same way logOpenVPNControlEvent does, so the
+	// tracked command's audit fields agree with the control-event row.
+	userEmail := "system"
+	if email, ok := r.Context().Value(ctxKeyUserEmail).(string); ok && email != "" {
+		userEmail = email
+	}
+
 	return &openvpnControlContext{
 		InterfaceID: id,
 		Interface:   iface,
 		Agent:       agent,
 		Repository:  repo,
 		CommandType: commandType,
+		UserEmail:   userEmail,
 	}, true
 }
 
-// sendOpenVPNControlCommand sends a control command to the agent asynchronously
+// openvpnControlCommandTypes maps the legacy openvpn_* command string the
+// control handlers already carry in openvpnControlContext.CommandType to its
+// tracked CommandType.
+//
+// openvpn_status and openvpn_set_autostart are deliberately absent: they do not
+// reach this dispatch site at all -- they use the AWAITED sendCommandWithTimeout /
+// sendAgentCommand paths, which already deliver an outcome to the caller and are
+// therefore not fire-and-forget holes.
+var openvpnControlCommandTypes = map[string]CommandType{
+	"openvpn_start":   CommandTypeOpenVPNStart,
+	"openvpn_stop":    CommandTypeOpenVPNStop,
+	"openvpn_restart": CommandTypeOpenVPNRestart,
+	"openvpn_reload":  CommandTypeOpenVPNReload,
+}
+
+// openvpnControlRollbackStatus maps a tracked OpenVPN control command to the
+// openvpn_interfaces.status that is TRUE when the agent reports the command
+// FAILED. Only the verbs that change the service's run state have one: a failed
+// start means the service is not running, a failed stop means it still is. A
+// failed restart or reload leaves the service in an indeterminate state that this
+// gateway cannot infer, so neither appears here and neither rewrites the status.
+var openvpnControlRollbackStatus = map[CommandType]string{
+	CommandTypeOpenVPNStart: "inactive",
+	CommandTypeOpenVPNStop:  "active",
+}
+
+// sendOpenVPNControlCommand dispatches an OpenVPN service-control command on the
+// TRACKED path, replacing the detached-goroutine agent.SendMessage this function
+// used to do.
+//
+// WHAT WAS BROKEN: the caller writes openvpn_interfaces.status to active/inactive
+// REGARDLESS of whether the send lands (updateOpenVPNInterfaceStatus runs
+// unconditionally), and the send itself happened in a fire-and-forget goroutine
+// whose only failure handling was a log line. A lost dispatch therefore made the
+// database LIE -- status 'active', service never started -- with no reconciler to
+// re-issue start/stop and nothing to tell the operator. Tracking persists the
+// attempt before dispatch and turns the loss into a real, dead-letter-eligible
+// outcome.
+//
+// It keeps the ASYNC shape of the original: the HTTP handlers do not wait for the
+// agent, so dispatch failures are logged here rather than returned. The
+// difference is that the attempt now leaves a `commands` row behind either way.
+//
+// The payload is passed through verbatim -- the tracked bridge hands Payload
+// straight to the legacy openvpn_* handler as its args, and those handlers read
+// `interface_name`, which is exactly what the callers supply.
 func (g *Gateway) sendOpenVPNControlCommand(ctx *openvpnControlContext, data map[string]interface{}) {
-	msg := GatewayMessage{
-		Type:      ctx.CommandType,
-		AgentID:   ctx.Interface.AgentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data:      data,
+	commandType, tracked := openvpnControlCommandTypes[ctx.CommandType]
+	if !tracked {
+		// Fail closed and LOUDLY rather than silently falling back to
+		// fire-and-forget: an unmapped verb reaching here is a wiring bug, and
+		// quietly sending it untracked is precisely the hole this path closes.
+		logger.Error("sendOpenVPNControlCommand: %s has no tracked command type; refusing to dispatch untracked", ctx.CommandType)
+		return
 	}
 
-	go func() {
-		if err := ctx.Agent.SendMessage(msg); err != nil {
-			logger.Error("Failed to send %s command to agent: %v", ctx.CommandType, err)
-		}
-	}()
+	cmd, err := g.DispatchTrackedCommand(context.Background(), TrackedDispatchRequest{
+		CommandType: commandType,
+		Payload:     CommandPayload(data),
+		AgentID:     ctx.Interface.AgentID,
+		UserID:      ctx.UserEmail,
+		Username:    ctx.UserEmail,
+	})
+	if cmd != nil {
+		cmd.Metadata["interface_id"] = ctx.InterfaceID
+		cmd.Metadata["interface_name"] = ctx.Interface.InterfaceName
+	}
+	if err != nil {
+		logger.Error("Failed to dispatch tracked %s command to agent %s: %v",
+			ctx.CommandType, ctx.Interface.AgentID, err)
+		return
+	}
+
+	logger.Info("Sent tracked %s command to agent %s (command_id: %s, interface: %s)",
+		ctx.CommandType, ctx.Interface.AgentID, cmd.ID, ctx.Interface.InterfaceName)
+}
+
+// finalizeTrackedOpenVPNControl is the CommandTracker completion hook for the
+// tracked OpenVPN service-control commands.
+//
+// The dispatch site writes the REQUESTED status optimistically (that is what
+// makes the DLQ fence possible -- see OpenVPNInterfaceStatusIntentHolds). This
+// hook is what stops that optimism from becoming a lie: when the agent reports
+// the start or stop FAILED, the status is corrected to the state the service is
+// actually in.
+//
+//   - failed start  -> 'inactive' (it is not running)
+//   - failed stop   -> 'active'   (it is still running)
+//   - failed restart/reload -> nothing: the resulting state is indeterminate and
+//     guessing at it would replace one lie with another.
+//   - success -> nothing: the optimistic write was already correct.
+//
+// A timeout does not reach this hook (see CompleteCommand), which is what leaves
+// the optimistic status in place for the fence to read -- exactly what a fenced
+// retry of the still-wanted start/stop needs.
+//
+// It is a no-op for every other command type.
+func (g *Gateway) finalizeTrackedOpenVPNControl(cmd *Command) {
+	if cmd == nil {
+		return
+	}
+	correctedStatus, hasRollback := openvpnControlRollbackStatus[cmd.CommandType]
+	if !hasRollback {
+		return
+	}
+	// Only an agent-reported FAILURE needs correcting.
+	if cmd.Success == nil || *cmd.Success {
+		return
+	}
+
+	interfaceID, ok := metadataInterfaceID(cmd.Metadata)
+	if !ok {
+		logger.Error("finalizeTrackedOpenVPNControl: tracked %s %s has no interface_id in metadata; cannot correct status",
+			cmd.CommandType, cmd.ID)
+		return
+	}
+
+	if g.dbManager == nil || g.dbManager.GetDB() == nil {
+		logger.Error("finalizeTrackedOpenVPNControl: database unavailable, cannot correct status of interface %d", interfaceID)
+		return
+	}
+
+	hookCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
+	if err := repo.UpdateStatus(hookCtx, interfaceID, correctedStatus, nil); err != nil {
+		logger.Error("finalizeTrackedOpenVPNControl: failed to correct status of interface %d to %s after a failed %s: %v",
+			interfaceID, correctedStatus, cmd.CommandType, err)
+		return
+	}
+
+	logger.Info("finalizeTrackedOpenVPNControl: interface %d status corrected to %s after agent reported %s failed: %s",
+		interfaceID, correctedStatus, cmd.CommandType, cmd.ErrorMessage)
 }
 
 // updateOpenVPNInterfaceStatus updates the interface status in database
@@ -97,11 +228,21 @@ func (g *Gateway) HandleStartOpenVPNInterface(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// Persist the REQUESTED state BEFORE dispatching. Two reasons, both load-bearing
+	// now that the dispatch is tracked and synchronous:
+	//   1. It is what makes OpenVPNInterfaceStatusIntentHolds a real fence -- the DLQ
+	//      worker can only trust "is this state still wanted" if the intent was
+	//      durable before the command left.
+	//   2. It closes a clobber race: the tracked dispatch can complete inline, so a
+	//      fast agent-side failure runs finalizeTrackedOpenVPNControl (writing the
+	//      corrected status) BEFORE this optimistic write -- which would then
+	//      overwrite the truth and make the DB lie about the service again.
+	g.updateOpenVPNInterfaceStatus(r.Context(), ctx.Repository, ctx.InterfaceID, "active")
+
 	g.sendOpenVPNControlCommand(ctx, map[string]interface{}{
 		"interface_name": ctx.Interface.InterfaceName,
 	})
 
-	g.updateOpenVPNInterfaceStatus(r.Context(), ctx.Repository, ctx.InterfaceID, "active")
 	g.logOpenVPNControlEvent(ctx.Interface.AgentID, ctx.Interface.InterfaceName, "start", r, true, "")
 
 	w.Header().Set("Content-Type", "application/json")
@@ -119,11 +260,14 @@ func (g *Gateway) HandleStopOpenVPNInterface(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Persist the REQUESTED state BEFORE dispatching -- see HandleStartOpenVPNInterface
+	// for why (durable intent for the fence + no clobber of finalizeTrackedOpenVPNControl).
+	g.updateOpenVPNInterfaceStatus(r.Context(), ctx.Repository, ctx.InterfaceID, "inactive")
+
 	g.sendOpenVPNControlCommand(ctx, map[string]interface{}{
 		"interface_name": ctx.Interface.InterfaceName,
 	})
 
-	g.updateOpenVPNInterfaceStatus(r.Context(), ctx.Repository, ctx.InterfaceID, "inactive")
 	g.logOpenVPNControlEvent(ctx.Interface.AgentID, ctx.Interface.InterfaceName, "stop", r, true, "")
 
 	w.Header().Set("Content-Type", "application/json")

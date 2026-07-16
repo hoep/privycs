@@ -577,6 +577,103 @@ func (m *DeadLetterQueueManager) PeerRemoveIntentHolds(
 	return !exists, nil
 }
 
+// OpenVPNInterfaceStatusIntentHolds reports whether "this OpenVPN interface is
+// still meant to be <wantStatus>" is TRUE.
+//
+// Unlike the WireGuard interface handlers, the OpenVPN control handlers persist
+// the REQUESTED state before dispatching (updateOpenVPNInterfaceStatus writes
+// 'active' on start and 'inactive' on stop whether or not the send lands). That
+// makes openvpn_interfaces.status a durable record of operator INTENT, which is
+// what a fence needs: it can be re-read minutes later and still mean something.
+//
+// Intent holds only while the row still carries the status the queued command was
+// dispatched to achieve. If the opposite verb has been issued since, the queued
+// entry is stale -- replaying a stop over a deliberate start would take the
+// service down again for a request nobody is waiting on.
+//
+// A VANISHED interface (no row) means intent does NOT hold: the interface has
+// been deleted, so neither starting nor stopping it is what the database wants,
+// and openvpn.interface.delete owns that teardown.
+func (m *DeadLetterQueueManager) OpenVPNInterfaceStatusIntentHolds(
+	ctx context.Context,
+	agentID string,
+	interfaceName string,
+	wantStatus string,
+) (bool, error) {
+	query := `
+		SELECT EXISTS (
+			SELECT 1 FROM openvpn_interfaces
+			WHERE agent_id = $1 AND interface_name = $2 AND status = $3
+		)`
+
+	var holds bool
+	if err := m.db.QueryRowContext(ctx, query, agentID, interfaceName, wantStatus).Scan(&holds); err != nil {
+		return false, fmt.Errorf("failed to check openvpn interface status intent: %w", err)
+	}
+
+	return holds, nil
+}
+
+// OpenVPNInterfaceDeleteIntentHolds reports whether "this OpenVPN interface
+// should not exist on this agent" is STILL true. It is the OpenVPN sibling of
+// InterfaceDeleteIntentHolds and works the same way: the delete handler drops the
+// row unconditionally, so a row that is BACK means the interface was re-created
+// after the queued delete was dispatched, and replaying that delete would destroy
+// a live, wanted interface.
+func (m *DeadLetterQueueManager) OpenVPNInterfaceDeleteIntentHolds(
+	ctx context.Context,
+	agentID string,
+	interfaceName string,
+) (bool, error) {
+	query := `
+		SELECT EXISTS (
+			SELECT 1 FROM openvpn_interfaces
+			WHERE agent_id = $1 AND interface_name = $2
+		)`
+
+	var exists bool
+	if err := m.db.QueryRowContext(ctx, query, agentID, interfaceName).Scan(&exists); err != nil {
+		return false, fmt.Errorf("failed to check openvpn interface delete intent: %w", err)
+	}
+
+	// The row is back (or never left): the delete is no longer what the database
+	// wants. Intent does not hold.
+	return !exists, nil
+}
+
+// OverlayNamespaceDeleteIntentHolds reports whether "this peer's overlay
+// namespace should be torn down" is STILL true.
+//
+// It is keyed on the PEER, not on an interface name, because an overlay
+// namespace has no interface of its own -- its identity is entirely derived from
+// the peer (ns-<peer_name>, /etc/wireguard/<peer_name>.conf). peer_id is the
+// stable key; peer_name is not, because a rename changes it.
+//
+// Intent holds while no LIVE peer row with that id exists. LIVE means
+// pending_deletion = false, mirroring PeerRemoveIntentHolds: a row still flagged
+// pending_deletion is a delete that has not finished, which is exactly the case
+// the retry is FOR. A row that is gone entirely also means the delete is still
+// wanted (the namespace may well be orphaned on the box).
+func (m *DeadLetterQueueManager) OverlayNamespaceDeleteIntentHolds(
+	ctx context.Context,
+	peerID int,
+) (bool, error) {
+	query := `
+		SELECT EXISTS (
+			SELECT 1 FROM wireguard_peers
+			WHERE id = $1 AND pending_deletion = false
+		)`
+
+	var exists bool
+	if err := m.db.QueryRowContext(ctx, query, peerID).Scan(&exists); err != nil {
+		return false, fmt.Errorf("failed to check overlay namespace delete intent: %w", err)
+	}
+
+	// A live peer row is back: tearing its namespace down is no longer what the
+	// database wants. Intent does not hold.
+	return !exists, nil
+}
+
 // GetEntryByID retrieves an entry by ID
 func (m *DeadLetterQueueManager) GetEntryByID(
 	ctx context.Context,

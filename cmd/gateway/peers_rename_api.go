@@ -3,9 +3,9 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
-	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -134,75 +134,41 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 	logger.Info("PHASE 1: Peer %d marked pending_rename=true", peerID)
 
 	// PHASE 2: Send rename command to agent
-	g.agentsMutex.RLock()
-	agent, exists := g.agents[agentID]
-	g.agentsMutex.RUnlock()
+	userEmailStr, _ := userEmail.(string)
+	if userEmailStr == "" {
+		userEmailStr = "unknown"
+	}
 
-	if !exists {
-		// Agent offline - revert pending_rename
-		logger.Error("Agent %s not connected - reverting pending_rename for peer %d", agentID, peerID)
+	// TRACKED DISPATCH. The two-phase shape is preserved: PHASE 1 already set
+	// pending_rename, and the new peer_name is written on the command-completion
+	// hook (finalizeTrackedOverlayNamespace), not here. Tracking closes the
+	// ack-lost gap that used to strand the peer pending_rename with no outcome to
+	// look at.
+	//
+	// It is deliberately NOT DLQ-retryable: renameOverlayNamespace needs
+	// old_peer_name to still exist, so replaying a rename that already applied
+	// would report a hard failure for work that succeeded. See
+	// dlqNeverRetryCommandTypes. Tracked and outcome-visible is the whole win here.
+	//
+	// The agent-offline check is no longer done inline: DispatchTrackedCommand
+	// returns ErrAgentNotFound for it, handled below with the same 503 + revert.
+	cmd, err := g.dispatchTrackedOverlayNamespaceRename(
+		r.Context(), agentID, peerID, oldPeerName, req.NewPeerName,
+		userEmailStr, userEmailStr,
+	)
+	if err != nil {
+		logger.Error("Failed to dispatch tracked rename_overlay_namespace to agent %s: %v - reverting", agentID, err)
 		_ = wgRepo.RevertPeerPendingRename(r.Context(), peerID)
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot rename peer", nil)
+
+		if errors.Is(err, ErrAgentNotFound) {
+			respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot rename peer", nil)
+		} else {
+			respondWithError(w, http.StatusInternalServerError, "Failed to send rename command to agent", err)
+		}
 		return
 	}
 
-	// Create command context for tracking
-	requestID := generateRequestID()
-	cmdContext := &PeerCommandContext{
-		RequestID:     requestID,
-		PeerID:        peerID,
-		InterfaceID:   interfaceID,
-		InterfaceName: "", // Not needed for rename
-		PublicKey:     "", // Not needed for rename
-		AgentID:       agentID,
-		CommandType:   "rename_overlay",
-		UserEmail:     userEmail.(string),
-		SentAt:        time.Now(),
-	}
-
-	// Store new name in context for response handler
-	cmdContext.ExtraData = map[string]interface{}{
-		"old_peer_name": oldPeerName,
-		"new_peer_name": req.NewPeerName,
-	}
-
-	// Register command for response tracking
-	g.peerCommandsMutex.Lock()
-	if g.peerCommands == nil {
-		g.peerCommands = make(map[string]*PeerCommandContext)
-	}
-	g.peerCommands[requestID] = cmdContext
-	g.peerCommandsMutex.Unlock()
-
-	// Send command to agent
-	message := GatewayMessage{
-		Type: "command",
-		Data: map[string]interface{}{
-			"command": "rename_overlay_namespace",
-			"args": map[string]interface{}{
-				"peer_id":       peerID,
-				"old_peer_name": oldPeerName,
-				"new_peer_name": req.NewPeerName,
-			},
-		},
-		RequestID: requestID,
-	}
-
-	if err := agent.SendMessage(message); err != nil {
-		// Revert pending_rename flag
-		logger.Error("Failed to send rename_overlay_namespace to agent %s: %v - reverting", agentID, err)
-		_ = wgRepo.RevertPeerPendingRename(r.Context(), peerID)
-
-		// Remove from tracking
-		g.peerCommandsMutex.Lock()
-		delete(g.peerCommands, requestID)
-		g.peerCommandsMutex.Unlock()
-
-		respondWithError(w, http.StatusInternalServerError, "Failed to send rename command to agent", err)
-		return
-	}
-
-	logger.Info("Sent rename_overlay_namespace command (request_id: %s) to agent %s for peer %d - waiting for confirmation", requestID, agentID, peerID)
+	logger.Info("Sent tracked rename_overlay_namespace command (command_id: %s) to agent %s for peer %d - waiting for confirmation", cmd.ID, agentID, peerID)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -211,7 +177,10 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 		"peer_id":       peerID,
 		"old_peer_name": oldPeerName,
 		"new_peer_name": req.NewPeerName,
-		"request_id":    requestID,
+		// request_id kept for response-shape compatibility; it now carries the
+		// tracked command_id, which is the id the outcome is actually keyed by
+		// (and the one GET /api/v1/commands/{id} accepts).
+		"request_id": cmd.ID.String(),
 	})
 }
 

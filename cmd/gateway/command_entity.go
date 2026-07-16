@@ -81,6 +81,12 @@ const (
 	CommandTypeInterfaceStart  CommandType = "interface.start"
 	CommandTypeInterfaceStop   CommandType = "interface.stop"
 
+	// CommandTypeInterfaceRestart is the WireGuard interface restart the operator
+	// HTTP handler (HandleRestartInterface) issues. It is its own type rather than
+	// a stop+start pair because the agent handler restartWireguardInterface is a
+	// single atomic operation whose down-phase deliberately ignores errors.
+	CommandTypeInterfaceRestart CommandType = "interface.restart"
+
 	// Peer management commands
 	CommandTypePeerAdd    CommandType = "peer.add"
 	CommandTypePeerUpdate CommandType = "peer.update"
@@ -107,6 +113,41 @@ const (
 	// to handlers that shell out (systemctl / apt / suricata-update) the moment
 	// they run, and could not be bridged without making that test mutate the host.
 	CommandTypeSuricataInstall CommandType = "suricata.install"
+
+	// ------------------------------------------------------------------
+	// OpenVPN interface commands (WAVE 3)
+	// ------------------------------------------------------------------
+	//
+	// These bridge to the openvpn_* legacy command strings, all of which have a
+	// real case in (*WebSocketAgent).executeCommand AND gate on an empty
+	// interface_name ("interface_name is required") BEFORE any host I/O -- the
+	// args-dependent early bail that keeps TestTrackedBridgeTargetsAreAllLive
+	// hermetic.
+	CommandTypeOpenVPNStart           CommandType = "openvpn.start"
+	CommandTypeOpenVPNStop            CommandType = "openvpn.stop"
+	CommandTypeOpenVPNRestart         CommandType = "openvpn.restart"
+	CommandTypeOpenVPNReload          CommandType = "openvpn.reload"
+	CommandTypeOpenVPNInterfaceUpdate CommandType = "openvpn.interface.update"
+	CommandTypeOpenVPNInterfaceDelete CommandType = "openvpn.interface.delete"
+
+	// ------------------------------------------------------------------
+	// Overlay commands (WAVE 3)
+	// ------------------------------------------------------------------
+	//
+	// overlay.namespace.delete / .rename drive the per-peer overlay namespace
+	// lifecycle. Both gate on their payload before touching the host.
+	//
+	// overlay.switch_endpoint is deliberately NOT tracked. Its legacy dispatch
+	// (overlay_provider_api.go) sends msg.Type="overlay_switch_endpoint", for which
+	// the agent's dispatchInboundMessage has no case -- it is silently discarded, so
+	// the handler has never executed and its payload contract is unvalidated.
+	// Registering the type here would not merely pre-stage it: trackedCommandTypes
+	// gates the routed admin endpoint POST /api/v1/commands, so registration alone
+	// would turn a dead no-op into an admin-reachable command that rewrites
+	// /etc/wireguard/<iface>.conf and re-syncs the live interface. Migrating it needs
+	// its payload contract established first.
+	CommandTypeOverlayNamespaceDelete CommandType = "overlay.namespace.delete"
+	CommandTypeOverlayNamespaceRename CommandType = "overlay.namespace.rename"
 )
 
 // ============================================================================
@@ -155,6 +196,7 @@ var commandExecutionTimeoutsMs = map[CommandType]int{
 	CommandTypePeerRemove:                  60000,
 	CommandTypeInterfaceStart:              60000,
 	CommandTypeInterfaceStop:               60000,
+	CommandTypeInterfaceRestart:            60000,
 	CommandTypeInterfaceDelete:             60000,
 	CommandTypeInterfaceCreate:             120000,
 	CommandTypeInterfaceUpdate:             120000,
@@ -166,6 +208,30 @@ var commandExecutionTimeoutsMs = map[CommandType]int{
 	// be allowed to FINISH or the tracker reports a false failure for a healthy,
 	// still-running install.
 	CommandTypeSuricataInstall: 1800000,
+
+	// OpenVPN service control drives systemd and then SLEEPS: the start handler
+	// waits 2s for the tun device to appear and then re-pins every OpenVPN
+	// server-subnet route; restart does the same plus a table-100 re-ensure. The
+	// flat 30s default is uncomfortably close to that on a loaded box, and a false
+	// timed_out on a start is exactly the verdict that would feed a retry.
+	CommandTypeOpenVPNStart:   60000,
+	CommandTypeOpenVPNStop:    60000,
+	CommandTypeOpenVPNRestart: 60000,
+	CommandTypeOpenVPNReload:  30000,
+
+	// openvpn_update_interface regenerates the server config and, if the service
+	// was running, stops and restarts it -- the same systemd round-trip as a
+	// restart, plus config generation.
+	CommandTypeOpenVPNInterfaceUpdate: 120000,
+
+	// openvpn_delete_interface stops the service, disables the systemd unit and
+	// removes the config plus the CCD directory.
+	CommandTypeOpenVPNInterfaceDelete: 60000,
+
+	// The overlay namespace lifecycle drives wg-quick inside a netns plus the
+	// namespace teardown/rename and verifies the result afterwards.
+	CommandTypeOverlayNamespaceDelete: 120000,
+	CommandTypeOverlayNamespaceRename: 120000,
 }
 
 // ExecutionTimeoutMsFor returns the execution budget for a command type,
@@ -202,12 +268,21 @@ var trackedCommandTypes = map[CommandType]bool{
 	CommandTypeInterfaceDelete:             true,
 	CommandTypeInterfaceStart:              true,
 	CommandTypeInterfaceStop:               true,
+	CommandTypeInterfaceRestart:            true,
 	CommandTypePeerAdd:                     true,
 	CommandTypePeerRemove:                  true,
 	CommandTypeSystemStatus:                true,
 	CommandType(MsgTypeSystemCheckUpdates): true,
 	CommandType(MsgTypeSystemUpgrade):      true,
 	CommandTypeSuricataInstall:             true,
+	CommandTypeOpenVPNStart:                true,
+	CommandTypeOpenVPNStop:                 true,
+	CommandTypeOpenVPNRestart:              true,
+	CommandTypeOpenVPNReload:               true,
+	CommandTypeOpenVPNInterfaceUpdate:      true,
+	CommandTypeOpenVPNInterfaceDelete:      true,
+	CommandTypeOverlayNamespaceDelete:      true,
+	CommandTypeOverlayNamespaceRename:      true,
 }
 
 // IsTrackedCommandType reports whether a command type may be dispatched on the
@@ -226,12 +301,21 @@ func TrackedCommandTypes() []CommandType {
 		CommandTypeInterfaceDelete,
 		CommandTypeInterfaceStart,
 		CommandTypeInterfaceStop,
+		CommandTypeInterfaceRestart,
 		CommandTypePeerAdd,
 		CommandTypePeerRemove,
 		CommandTypeSystemStatus,
 		CommandType(MsgTypeSystemCheckUpdates),
 		CommandType(MsgTypeSystemUpgrade),
 		CommandTypeSuricataInstall,
+		CommandTypeOpenVPNStart,
+		CommandTypeOpenVPNStop,
+		CommandTypeOpenVPNRestart,
+		CommandTypeOpenVPNReload,
+		CommandTypeOpenVPNInterfaceUpdate,
+		CommandTypeOpenVPNInterfaceDelete,
+		CommandTypeOverlayNamespaceDelete,
+		CommandTypeOverlayNamespaceRename,
 	} {
 		if trackedCommandTypes[commandType] {
 			types = append(types, commandType)

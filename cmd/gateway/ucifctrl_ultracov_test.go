@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 )
 
@@ -35,6 +36,15 @@ func ucIfCtrlGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 		dbManager:         &DatabaseManager{connectionPool: &ConnectionPoolManager{currentDB: db}},
 		agents:            map[string]*AgentConnection{},
 		interfaceCommands: map[string]*InterfaceCommandContext{},
+		// The start/stop/restart handlers dispatch on the TRACKED path, which
+		// touches g.commandTracker. Without one they nil-panic. Mirrors ctdGateway
+		// (command_tracked_dispatch_test.go).
+		commandTracker: &CommandTracker{
+			db:          db,
+			commands:    make(map[uuid.UUID]*Command),
+			agentIndex:  make(map[string][]uuid.UUID),
+			stopMonitor: make(chan struct{}),
+		},
 	}, mock
 }
 
@@ -136,6 +146,11 @@ func TestUcIfCtrlStart_StandardAgentMissing_503(t *testing.T) {
 	mock.ExpectQuery("FROM wireguard_interfaces").WithArgs("3").
 		WillReturnRows(sqlmock.NewRows([]string{"id", "agent_id", "interface_name", "interface_role"}).
 			AddRow(3, "no-such-agent", "wg0", "server"))
+	// The tracked dispatch PERSISTS the command before discovering the agent is
+	// offline: the attempt is now recorded (and dead-letter-eligible) rather than
+	// lost. The 503 and the control-event row are unchanged.
+	mock.ExpectExec("INSERT INTO commands").
+		WillReturnResult(sqlmock.NewResult(1, 1))
 	// logInterfaceControlEvent fires before the 503 response.
 	mock.ExpectExec("INSERT INTO interface_control_events").
 		WillReturnResult(sqlmock.NewResult(1, 1))
@@ -206,6 +221,9 @@ func TestUcIfCtrlStop_StandardAgentMissing_503(t *testing.T) {
 	mock.ExpectQuery("FROM wireguard_interfaces").WithArgs("4").
 		WillReturnRows(sqlmock.NewRows([]string{"id", "agent_id", "interface_name", "interface_role"}).
 			AddRow(4, "no-such-agent", "wg0", "server"))
+	// Tracked dispatch persists before the offline-agent error (see the start case).
+	mock.ExpectExec("INSERT INTO commands").
+		WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectExec("INSERT INTO interface_control_events").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
@@ -295,6 +313,9 @@ func TestUcIfCtrlRestart_StandardAgentMissing_503(t *testing.T) {
 	mock.ExpectQuery("FROM wireguard_interfaces").WithArgs("5").
 		WillReturnRows(sqlmock.NewRows(ucIfCtrlRestartCols()).
 			AddRow(5, "no-such-agent", "wg0", "server", true))
+	// Tracked dispatch persists before the offline-agent error (see the start case).
+	mock.ExpectExec("INSERT INTO commands").
+		WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectExec("INSERT INTO interface_control_events").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 

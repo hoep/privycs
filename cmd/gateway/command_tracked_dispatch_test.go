@@ -14,6 +14,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -688,4 +689,646 @@ func TestCtdScanCommandRowHandlesNullErrorMessageAndMetadata(t *testing.T) {
 	if cmd.GetState() != CommandStatePending {
 		t.Fatalf("state = %s, want pending", cmd.GetState())
 	}
+}
+
+// ===========================================================================
+// WAVE 3 -- interfaces / peers migrated onto the tracked path
+// ===========================================================================
+
+// ctdWave3TrackedTypes is every WAVE-3 command type, so the registration
+// assertions below cannot silently miss one that was added later.
+func ctdWave3TrackedTypes() []CommandType {
+	return []CommandType{
+		CommandTypeInterfaceStart,
+		CommandTypeInterfaceStop,
+		CommandTypeInterfaceRestart,
+		CommandTypePeerAdd,
+		CommandTypeOpenVPNStart,
+		CommandTypeOpenVPNStop,
+		CommandTypeOpenVPNRestart,
+		CommandTypeOpenVPNReload,
+		CommandTypeOpenVPNInterfaceUpdate,
+		CommandTypeOpenVPNInterfaceDelete,
+		CommandTypeOverlayNamespaceDelete,
+		CommandTypeOverlayNamespaceRename,
+	}
+}
+
+// A HALF-WIRED command type is the failure this whole contract exists to
+// prevent: a dispatch site that sends a type the allowlist does not contain is
+// rejected at runtime with "command type is not dispatchable on the tracked
+// path" -- i.e. the operation simply stops working, and only in production.
+// Every WAVE-3 type must be in BOTH the map and the ordered slice, must own an
+// execution budget, and must have been deliberately classified for replay.
+func TestCtdWave3TypesAreFullyRegistered(t *testing.T) {
+	ordered := make(map[CommandType]bool, len(TrackedCommandTypes()))
+	for _, commandType := range TrackedCommandTypes() {
+		ordered[commandType] = true
+	}
+
+	for _, commandType := range ctdWave3TrackedTypes() {
+		t.Run(string(commandType), func(t *testing.T) {
+			if !IsTrackedCommandType(commandType) {
+				t.Fatalf("%s is not on the tracked allowlist: DispatchTrackedCommand "+
+					"would reject every dispatch of it at runtime", commandType)
+			}
+			if !ordered[commandType] {
+				t.Fatalf("%s is in trackedCommandTypes but missing from the ordered "+
+					"TrackedCommandTypes() slice, so it is invisible to API discovery", commandType)
+			}
+			// Each of these drives systemd / wg-quick / a config rewrite, so none may
+			// sit on the bare 30s default and manufacture a false timed_out -- the
+			// verdict that feeds the DLQ. openvpn.reload is the one exception: it is a
+			// single SIGHUP.
+			if commandType != CommandTypeOpenVPNReload {
+				if got := ExecutionTimeoutMsFor(commandType); got <= DefaultExecutionTimeoutMs {
+					t.Fatalf("%s has execution budget %dms (<= the %dms default): a healthy, "+
+						"still-running command would be reported timed_out",
+						commandType, got, DefaultExecutionTimeoutMs)
+				}
+			}
+			// Fails closed on the classification: every tracked type must have been
+			// deliberately sorted into retry-safe or refused.
+			retryable := dlqRetryableCommandTypes[commandType]
+			refused := dlqNeverRetryCommandTypes[commandType] || dlqRollbackOwnedCommandTypes[commandType]
+			if retryable == refused {
+				t.Fatalf("%s is classified neither exactly retryable nor exactly refused "+
+					"(retryable=%v refused=%v): its replay safety was never decided",
+					commandType, retryable, refused)
+			}
+		})
+	}
+}
+
+// peer.add is the headline migration: the ORIGINAL fire-and-forget hole. The row
+// must exist BEFORE the command leaves the gateway (the FK precondition for the
+// DLQ), the payload must carry exactly what addPeerToInterface reads, and the
+// message must carry a command_id.
+func TestCtdPeerAddDispatchPersistsTrackedRow(t *testing.T) {
+	g, mock := ctdGateway(t)
+	mock.ExpectExec(`INSERT INTO commands`).WillReturnResult(sqlmock.NewResult(1, 1))
+	commandCh := make(chan GatewayMessage, 1)
+	// The ID FIELD (not just the map key) must match: dispatchCommandToAgent
+	// resolves via GetAgentByID, which matches on the field.
+	g.agents["agent-1"] = &AgentConnection{ID: "agent-1", commandChannel: commandCh}
+
+	ctx := context.WithValue(context.Background(), ctxKeyUserEmail, "admin@example.com")
+	err := g.sendAddPeerCommand(ctx, "agent-1", 42, AddPeerWebSocketPayload{
+		InterfaceName:      "wg0",
+		PublicKey:          "PUBKEYPUBKEYPUBKEY==",
+		WgInterfaceIP:      "10.8.0.2/32",
+		AllowedIPs:         []string{"10.8.0.2/32"},
+		ObfuscationEnabled: true,
+	})
+	if err != nil {
+		t.Fatalf("sendAddPeerCommand: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("peer.add was not persisted before dispatch: %v", err)
+	}
+
+	select {
+	case msg := <-commandCh:
+		if msg.Data["command_type"] != string(CommandTypePeerAdd) {
+			t.Fatalf("dispatched command_type = %v, want %s", msg.Data["command_type"], CommandTypePeerAdd)
+		}
+		// command_id is what routes this to the agent's acknowledging handler
+		// instead of the legacy fire-and-forget switch.
+		if msg.Data["command_id"] == nil || msg.Data["command_id"] == "" {
+			t.Fatal("dispatched message carries no command_id: the agent would route it " +
+				"to the legacy switch and never report an outcome")
+		}
+		// broadcastToAgent marshals the command and unmarshals it back into a
+		// generic map, so the payload arrives as map[string]interface{} -- this is
+		// the shape the agent actually receives.
+		payload, ok := msg.Data["payload"].(map[string]interface{})
+		if !ok {
+			t.Fatalf("payload has unexpected type %T", msg.Data["payload"])
+		}
+		// These are the exact keys AddPeerWebSocketPayload's JSON produces and
+		// addPeerToInterface reads. A silent rename here breaks the agent.
+		for key, want := range map[string]interface{}{
+			"interface_name":      "wg0",
+			"public_key":          "PUBKEYPUBKEYPUBKEY==",
+			"wg_interface_ip":     "10.8.0.2/32",
+			"obfuscation_enabled": true,
+		} {
+			if payload[key] != want {
+				t.Fatalf("payload[%q] = %v, want %v", key, payload[key], want)
+			}
+		}
+	default:
+		t.Fatal("nothing was dispatched to the agent")
+	}
+}
+
+// The tracked peer.add must still tell rollbackPeerCreation the truth. Every
+// DispatchTrackedCommand error refuses BEFORE the wire, so every one of them is
+// a provably-never-dispatched error -- which is what lets the rollback simply
+// delete the row instead of reaching out to the agent.
+func TestCtdPeerAddOfflineAgentIsNeverDispatched(t *testing.T) {
+	g, mock := ctdGateway(t)
+	mock.ExpectExec(`INSERT INTO commands`).WillReturnResult(sqlmock.NewResult(1, 1))
+
+	err := g.sendAddPeerCommand(context.Background(), "agent-offline", 42, AddPeerWebSocketPayload{
+		InterfaceName: "wg0",
+		PublicKey:     "PUBKEYPUBKEYPUBKEY==",
+	})
+	if err == nil {
+		t.Fatal("dispatch to an offline agent reported success")
+	}
+	if !errors.Is(err, errPeerNeverDispatched) {
+		t.Fatalf("error is not errPeerNeverDispatched: %v. rollbackPeerCreation would "+
+			"then assume the peer MIGHT be live on the agent and take the "+
+			"ask-the-agent path for a command that provably never left the gateway", err)
+	}
+	// The underlying error must stay in the chain too: the caller distinguishes a
+	// 504 from a 500 with errors.Is(err, context.DeadlineExceeded), and flattening
+	// the cause to %v would silently make that branch unreachable.
+	if !errors.Is(err, ErrAgentNotFound) {
+		t.Fatalf("the underlying dispatch error was flattened out of the chain: %v. "+
+			"The caller's errors.Is checks on the cause stop working.", err)
+	}
+
+	// The row still had to be written: that is what records the attempt.
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("an offline-agent peer.add was not persisted: %v", err)
+	}
+}
+
+// peer.add is ROLLBACK-OWNED, so a failure must NOT be enqueued to the DLQ --
+// rollbackPeerCreation already deleted the row, and a retry would push the peer
+// back onto the interface with no database row behind it.
+//
+// This is the blacklist half of the retryable-vs-refused pair; the retryable
+// half is TestCtdOpenVPNDeleteFailedDispatchEnqueuesToDLQ below. Both drive the
+// SAME code path (handleTimeout -> maybeEnqueueFailedCommand), so the difference
+// is attributable to the classification alone.
+func TestCtdPeerAddFailedDispatchIsNotEnqueuedToDLQ(t *testing.T) {
+	if isDLQRetryableCommandType(CommandTypePeerAdd) {
+		t.Fatal("peer.add must never be DLQ-retryable: its dispatch site owns a compensating rollback")
+	}
+
+	g, mock := ctdGateway(t)
+	ct := g.commandTracker
+	ct.dlq = NewDeadLetterQueueManager(ct.db) // as NewCommandTracker does
+
+	cmd := NewCommand(CommandTypePeerAdd,
+		CommandPayload{"interface_name": "wg0", "public_key": "PUBKEY=="},
+		"agent-1", "u-1", "admin")
+	cmd.CreatedAt = time.Now().Add(-2 * time.Second) // past the 500ms ack deadline
+	ct.addToCache(cmd)
+
+	// ONLY the timed_out transition writes. No dead-letter insert is expected;
+	// sqlmock fails the test if one is issued.
+	mock.ExpectExec(`UPDATE commands`).WillReturnResult(sqlmock.NewResult(0, 1))
+
+	if err := ct.handleTimeout(context.Background(), cmd.ID); err != nil {
+		t.Fatalf("handleTimeout: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("a rollback-owned peer.add was enqueued to the DLQ: %v", err)
+	}
+}
+
+// The retryable half of the pair: openvpn.interface.delete IS enqueued. A lost
+// delete is otherwise unrecoverable -- the DB row is dropped unconditionally at
+// the dispatch site, so nothing is left that knows the orphan on the box exists.
+func TestCtdOpenVPNDeleteFailedDispatchEnqueuesToDLQ(t *testing.T) {
+	if !isDLQRetryableCommandType(CommandTypeOpenVPNInterfaceDelete) {
+		t.Fatal("openvpn.interface.delete must be DLQ-retryable (idempotent AND fenced) " +
+			"for this increment to be meaningful")
+	}
+	// Its siblings must NOT be: they have no honest fence.
+	for _, refused := range []CommandType{
+		CommandTypeOpenVPNRestart,
+		CommandTypeOpenVPNReload,
+		CommandTypeOpenVPNInterfaceUpdate,
+		CommandTypeInterfaceStart,
+		CommandTypeInterfaceStop,
+		CommandTypeInterfaceRestart,
+		CommandTypeOverlayNamespaceRename,
+	} {
+		if isDLQRetryableCommandType(refused) {
+			t.Fatalf("%s must NOT be DLQ-retryable: it has no per-object desired state to fence on", refused)
+		}
+	}
+
+	g, mock := ctdGateway(t)
+	ct := g.commandTracker
+	ct.dlq = NewDeadLetterQueueManager(ct.db)
+
+	cmd := NewCommand(CommandTypeOpenVPNInterfaceDelete,
+		CommandPayload{"interface_name": "tun0"},
+		"agent-1", "u-1", "admin")
+	cmd.CreatedAt = time.Now().Add(-2 * time.Second)
+	ct.addToCache(cmd)
+
+	mock.ExpectExec(`UPDATE commands`).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`INSERT INTO dead_letter_queue`).WillReturnResult(sqlmock.NewResult(1, 1))
+
+	if err := ct.handleTimeout(context.Background(), cmd.ID); err != nil {
+		t.Fatalf("handleTimeout: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("a failed openvpn.interface.delete was not enqueued to the DLQ: %v", err)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Fences for the WAVE-3 mutating retryable types
+// ---------------------------------------------------------------------------
+
+// ctdFenceWorker builds a DLQRetryWorker whose fence reads the sqlmock DB.
+func ctdFenceWorker(t *testing.T) (*DLQRetryWorker, sqlmock.Sqlmock) {
+	t.Helper()
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	return &DLQRetryWorker{dlq: NewDeadLetterQueueManager(db)}, mock
+}
+
+func ctdEntry(commandType CommandType, payload map[string]interface{}) *DeadLetterQueueEntry {
+	return &DeadLetterQueueEntry{
+		AgentID:     "agent-1",
+		CommandType: string(commandType),
+		Metadata:    map[string]interface{}{dlqMetadataPayloadKey: payload},
+	}
+}
+
+// The OpenVPN start/stop fence: replay only while the row still carries the
+// status the queued command was dispatched to achieve. This is what stops a
+// dead-lettered stop from taking down a service the operator has since
+// deliberately started.
+func TestCtdOpenVPNStatusFence(t *testing.T) {
+	t.Run("holds while the requested status still stands", func(t *testing.T) {
+		w, mock := ctdFenceWorker(t)
+		mock.ExpectQuery(`FROM openvpn_interfaces`).
+			WithArgs("agent-1", "tun0", "active").
+			WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+
+		holds, _, err := w.evaluateFence(context.Background(), CommandTypeOpenVPNStart,
+			ctdEntry(CommandTypeOpenVPNStart, map[string]interface{}{"interface_name": "tun0"}))
+		if err != nil {
+			t.Fatalf("evaluateFence: %v", err)
+		}
+		if !holds {
+			t.Fatal("fence refused a start whose 'active' intent is still recorded: " +
+				"the retry that would fix a lying DB never happens")
+		}
+	})
+
+	t.Run("refuses once the opposite verb has been issued", func(t *testing.T) {
+		w, mock := ctdFenceWorker(t)
+		// The row no longer says 'inactive' -> somebody started it again.
+		mock.ExpectQuery(`FROM openvpn_interfaces`).
+			WithArgs("agent-1", "tun0", "inactive").
+			WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+
+		holds, reason, err := w.evaluateFence(context.Background(), CommandTypeOpenVPNStop,
+			ctdEntry(CommandTypeOpenVPNStop, map[string]interface{}{"interface_name": "tun0"}))
+		if err != nil {
+			t.Fatalf("evaluateFence: %v", err)
+		}
+		if holds {
+			t.Fatal("fence admitted a STALE stop: replaying it would take down a service " +
+				"that was deliberately started since")
+		}
+		if !strings.Contains(reason, "tun0") {
+			t.Fatalf("cancellation reason does not name the object: %q", reason)
+		}
+	})
+
+	t.Run("a database error refuses rather than dispatching unverified", func(t *testing.T) {
+		w, mock := ctdFenceWorker(t)
+		mock.ExpectQuery(`FROM openvpn_interfaces`).WillReturnError(errors.New("db down"))
+
+		_, _, err := w.evaluateFence(context.Background(), CommandTypeOpenVPNStart,
+			ctdEntry(CommandTypeOpenVPNStart, map[string]interface{}{"interface_name": "tun0"}))
+		if err == nil {
+			t.Fatal("an unverifiable fence returned no error: fenceEntry would treat it as " +
+				"a pass and dispatch an unverified mutation")
+		}
+	})
+}
+
+// The OpenVPN delete fence, mirroring InterfaceDeleteIntentHolds: the row coming
+// BACK means the interface was re-created, so replaying the queued delete would
+// destroy a live, wanted interface.
+func TestCtdOpenVPNDeleteFence(t *testing.T) {
+	t.Run("holds while the interface is still gone", func(t *testing.T) {
+		w, mock := ctdFenceWorker(t)
+		mock.ExpectQuery(`FROM openvpn_interfaces`).
+			WithArgs("agent-1", "tun0").
+			WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+
+		holds, _, err := w.evaluateFence(context.Background(), CommandTypeOpenVPNInterfaceDelete,
+			ctdEntry(CommandTypeOpenVPNInterfaceDelete, map[string]interface{}{"interface_name": "tun0"}))
+		if err != nil {
+			t.Fatalf("evaluateFence: %v", err)
+		}
+		if !holds {
+			t.Fatal("fence refused a delete whose interface is still absent from the DB: " +
+				"the orphan on the box is never cleaned up")
+		}
+	})
+
+	t.Run("refuses once the interface exists again", func(t *testing.T) {
+		w, mock := ctdFenceWorker(t)
+		mock.ExpectQuery(`FROM openvpn_interfaces`).
+			WithArgs("agent-1", "tun0").
+			WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+
+		holds, _, err := w.evaluateFence(context.Background(), CommandTypeOpenVPNInterfaceDelete,
+			ctdEntry(CommandTypeOpenVPNInterfaceDelete, map[string]interface{}{"interface_name": "tun0"}))
+		if err != nil {
+			t.Fatalf("evaluateFence: %v", err)
+		}
+		if holds {
+			t.Fatal("fence admitted a STALE delete: replaying it would destroy an interface " +
+				"that was re-created since")
+		}
+	})
+}
+
+// The overlay namespace delete fence is keyed on the PEER, not an interface
+// name -- an overlay namespace has no interface of its own. This also proves
+// evaluateFence does not demand an interface name from a payload that has none.
+func TestCtdOverlayNamespaceDeleteFence(t *testing.T) {
+	t.Run("holds while no live peer row exists", func(t *testing.T) {
+		w, mock := ctdFenceWorker(t)
+		mock.ExpectQuery(`FROM wireguard_peers`).
+			WithArgs(42).
+			WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+
+		holds, _, err := w.evaluateFence(context.Background(), CommandTypeOverlayNamespaceDelete,
+			ctdEntry(CommandTypeOverlayNamespaceDelete,
+				map[string]interface{}{"peer_id": 42, "peer_name": "exit1"}))
+		if err != nil {
+			t.Fatalf("evaluateFence: %v (a peer-keyed payload carries no interface name; "+
+				"the fence must not demand one)", err)
+		}
+		if !holds {
+			t.Fatal("fence refused a teardown whose peer is still gone/pending: " +
+				"the orphan namespace is never cleaned up")
+		}
+	})
+
+	t.Run("refuses once the peer is live again", func(t *testing.T) {
+		w, mock := ctdFenceWorker(t)
+		mock.ExpectQuery(`FROM wireguard_peers`).
+			WithArgs(42).
+			WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+
+		holds, _, err := w.evaluateFence(context.Background(), CommandTypeOverlayNamespaceDelete,
+			ctdEntry(CommandTypeOverlayNamespaceDelete, map[string]interface{}{"peer_id": 42}))
+		if err != nil {
+			t.Fatalf("evaluateFence: %v", err)
+		}
+		if holds {
+			t.Fatal("fence admitted a STALE overlay teardown: replaying it would tear down " +
+				"a peer that was restored since")
+		}
+	})
+
+	t.Run("a payload with no usable peer_id refuses", func(t *testing.T) {
+		w, _ := ctdFenceWorker(t)
+		_, _, err := w.evaluateFence(context.Background(), CommandTypeOverlayNamespaceDelete,
+			ctdEntry(CommandTypeOverlayNamespaceDelete, map[string]interface{}{"peer_name": "exit1"}))
+		if err == nil {
+			t.Fatal("a payload with no peer_id was accepted: the mutation is unverifiable " +
+				"and must not be dispatched")
+		}
+	})
+
+	// peer_id survives a JSON round-trip through the commands table as a float64.
+	// If the fence only accepted int, every post-restart retry would refuse.
+	t.Run("tolerates the float64 a JSON round-trip produces", func(t *testing.T) {
+		w, mock := ctdFenceWorker(t)
+		mock.ExpectQuery(`FROM wireguard_peers`).
+			WithArgs(42).
+			WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+
+		if _, _, err := w.evaluateFence(context.Background(), CommandTypeOverlayNamespaceDelete,
+			ctdEntry(CommandTypeOverlayNamespaceDelete,
+				map[string]interface{}{"peer_id": float64(42)})); err != nil {
+			t.Fatalf("evaluateFence with a float64 peer_id: %v", err)
+		}
+	})
+}
+
+// ---------------------------------------------------------------------------
+// WAVE-3 completion hooks
+// ---------------------------------------------------------------------------
+
+// The interface-control status write used to live in the requestID-keyed
+// handleInterfaceCommandResponse, which never fires for a tracked command.
+// Without this hook a started interface would sit 'inactive' forever.
+func TestCtdFinalizeTrackedInterfaceControl(t *testing.T) {
+	t.Run("success writes the resulting status", func(t *testing.T) {
+		for _, tc := range []struct {
+			commandType CommandType
+			wantStatus  string
+		}{
+			{CommandTypeInterfaceStart, "active"},
+			{CommandTypeInterfaceStop, "inactive"},
+			{CommandTypeInterfaceRestart, "active"}, // a restart ends up active
+		} {
+			t.Run(string(tc.commandType), func(t *testing.T) {
+				g, mock := ctdGateway(t)
+				mock.ExpectExec(`UPDATE wireguard_interfaces`).
+					WithArgs(tc.wantStatus, 7).
+					WillReturnResult(sqlmock.NewResult(0, 1))
+
+				cmd := NewCommand(tc.commandType, CommandPayload{}, "agent-1", "u-1", "admin")
+				yes := true
+				cmd.Success = &yes
+				cmd.Metadata["interface_id"] = 7
+
+				g.finalizeTrackedInterfaceControl(cmd)
+
+				if err := mock.ExpectationsWereMet(); err != nil {
+					t.Fatalf("a successful %s did not write the interface status: %v", tc.commandType, err)
+				}
+			})
+		}
+	})
+
+	t.Run("failure writes nothing", func(t *testing.T) {
+		// No DB expectation: claiming a state the agent did not confirm is the lie
+		// the legacy responder correctly avoided, and this must too.
+		g, mock := ctdGateway(t)
+		cmd := NewCommand(CommandTypeInterfaceStart, CommandPayload{}, "agent-1", "u-1", "admin")
+		no := false
+		cmd.Success = &no
+		cmd.Metadata["interface_id"] = 7
+
+		g.finalizeTrackedInterfaceControl(cmd)
+
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatalf("a FAILED interface.start wrote a status: %v", err)
+		}
+	})
+
+	t.Run("wrong command type is a no-op", func(t *testing.T) {
+		g, mock := ctdGateway(t)
+		cmd := NewCommand(CommandTypeSystemStatus, CommandPayload{}, "agent-1", "u-1", "admin")
+		yes := true
+		cmd.Success = &yes
+		cmd.Metadata["interface_id"] = 7
+
+		g.finalizeTrackedInterfaceControl(cmd)
+
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatalf("finalize acted on a non-interface-control command: %v", err)
+		}
+	})
+}
+
+// The peer.add hook makes good on a promise the code has been making in a
+// comment and NOT keeping: the old dispatch minted a requestID it registered
+// nowhere, so an agent-reported failure never reverted in_config_file and the
+// database kept claiming the peer was live in the interface config.
+func TestCtdFinalizeTrackedPeerAdd(t *testing.T) {
+	t.Run("agent-reported failure reverts in_config_file", func(t *testing.T) {
+		g, mock := ctdGateway(t)
+		mock.ExpectExec(`UPDATE wireguard_peers`).
+			WithArgs(42).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+
+		cmd := NewCommand(CommandTypePeerAdd, CommandPayload{}, "agent-1", "u-1", "admin")
+		no := false
+		cmd.Success = &no
+		cmd.Metadata["peer_id"] = 42
+
+		g.finalizeTrackedPeerAdd(cmd)
+
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatalf("a failed peer.add left in_config_file=true: the DB keeps claiming a "+
+				"peer is in the conf when it is not: %v", err)
+		}
+	})
+
+	t.Run("success leaves the optimistic flag alone", func(t *testing.T) {
+		g, mock := ctdGateway(t)
+		cmd := NewCommand(CommandTypePeerAdd, CommandPayload{}, "agent-1", "u-1", "admin")
+		yes := true
+		cmd.Success = &yes
+		cmd.Metadata["peer_id"] = 42
+
+		g.finalizeTrackedPeerAdd(cmd)
+
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatalf("a successful peer.add touched the database: %v", err)
+		}
+	})
+}
+
+// The overlay namespace hooks re-home PHASE 2 of both two-phase commits off the
+// requestID-keyed responder -- success finalizers AND failure rollbacks.
+func TestCtdFinalizeTrackedOverlayNamespace(t *testing.T) {
+	t.Run("delete success hard-deletes the pending peer row", func(t *testing.T) {
+		g, mock := ctdGateway(t)
+		mock.ExpectExec(`DELETE FROM wireguard_peers`).
+			WithArgs(42).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+
+		cmd := NewCommand(CommandTypeOverlayNamespaceDelete, CommandPayload{}, "agent-1", "u-1", "admin")
+		yes := true
+		cmd.Success = &yes
+		cmd.Metadata["peer_id"] = 42
+
+		g.finalizeTrackedOverlayNamespace(cmd)
+
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatalf("a successful overlay delete did not finalize the row delete: %v", err)
+		}
+	})
+
+	t.Run("delete failure reverts pending_deletion", func(t *testing.T) {
+		g, mock := ctdGateway(t)
+		mock.ExpectExec(`UPDATE wireguard_peers`).
+			WithArgs(42).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+
+		cmd := NewCommand(CommandTypeOverlayNamespaceDelete, CommandPayload{}, "agent-1", "u-1", "admin")
+		no := false
+		cmd.Success = &no
+		cmd.Metadata["peer_id"] = 42
+
+		g.finalizeTrackedOverlayNamespace(cmd)
+
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatalf("a failed overlay delete did not restore the peer: %v", err)
+		}
+	})
+
+	t.Run("rename success writes the new name and namespace", func(t *testing.T) {
+		g, mock := ctdGateway(t)
+		mock.ExpectExec(`UPDATE wireguard_peers`).
+			WithArgs("new1", "ns-new1", 42).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+
+		cmd := NewCommand(CommandTypeOverlayNamespaceRename, CommandPayload{}, "agent-1", "u-1", "admin")
+		yes := true
+		cmd.Success = &yes
+		cmd.Metadata["peer_id"] = 42
+		cmd.Metadata["old_peer_name"] = "old1"
+		cmd.Metadata["new_peer_name"] = "new1"
+
+		g.finalizeTrackedOverlayNamespace(cmd)
+
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatalf("a successful rename did not complete the DB rename: %v", err)
+		}
+	})
+
+	t.Run("rename failure reverts pending_rename", func(t *testing.T) {
+		g, mock := ctdGateway(t)
+		mock.ExpectExec(`UPDATE wireguard_peers`).
+			WithArgs(42).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+
+		cmd := NewCommand(CommandTypeOverlayNamespaceRename, CommandPayload{}, "agent-1", "u-1", "admin")
+		no := false
+		cmd.Success = &no
+		cmd.Metadata["peer_id"] = 42
+		cmd.Metadata["old_peer_name"] = "old1"
+		cmd.Metadata["new_peer_name"] = "new1"
+
+		g.finalizeTrackedOverlayNamespace(cmd)
+
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatalf("a failed rename did not clear pending_rename: %v", err)
+		}
+	})
+}
+
+// The fan-out is the ONE hook the tracker gets. If a future edit installs a
+// single finalizer directly again, every other tracked type silently stops
+// finalizing -- so assert the installed hook reaches a WAVE-3 finalizer, and
+// that it tolerates a gateway with no database rather than nil-panicking the
+// tracker goroutine.
+func TestCtdCompletionFanOutReachesWave3Finalizers(t *testing.T) {
+	g, mock := ctdGateway(t)
+
+	mock.ExpectExec(`UPDATE wireguard_interfaces`).
+		WithArgs("active", 7).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	cmd := NewCommand(CommandTypeInterfaceStart, CommandPayload{}, "agent-1", "u-1", "admin")
+	yes := true
+	cmd.Success = &yes
+	cmd.Metadata["interface_id"] = 7
+
+	g.finalizeTrackedCommand(cmd)
+
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("the completion fan-out did not reach finalizeTrackedInterfaceControl: %v", err)
+	}
+
+	bare := &Gateway{}
+	bare.finalizeTrackedCommand(cmd)
 }

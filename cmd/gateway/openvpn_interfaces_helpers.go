@@ -467,3 +467,16 @@ func (g *Gateway) resolveOpenVPNPushDNS(ctx context.Context, pushDNS []string, a
 
 	return result
 }
+
+// openvpnActor resolves the acting operator for a tracked OpenVPN command from
+// the request context, the same way logOpenVPNControlEvent does. Command.Validate
+// rejects an empty user id/username, so it never returns "".
+func openvpnActor(r *http.Request) string {
+	if email, ok := r.Context().Value(ctxKeyUserEmail).(string); ok && email != "" {
+		return email
+	}
+	if id, ok := r.Context().Value(ctxKeyUserID).(string); ok && id != "" {
+		return id
+	}
+	return "system"
+}

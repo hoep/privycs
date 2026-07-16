@@ -202,7 +202,19 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 	wsPayload := g.buildWebSocketPayload(interfaceName, &req, allowedIPs)
 	wsPayload.ObfuscationEnabled = parentObfEnabled
-	if err := g.sendAddPeerCommand(ctx, agentID, wsPayload); err != nil {
+
+	// Optimistically mark the peer as in_config_file BEFORE dispatching; the agent's
+	// outcome corrects it. The ordering is load-bearing now that the dispatch is
+	// tracked and synchronous: a fast agent-side failure runs finalizeTrackedPeerAdd
+	// (which clears the flag) inline, so writing the flag AFTER the dispatch would
+	// overwrite that revert and leave a peer the agent rejected marked as applied --
+	// the exact lie this migration exists to close. On a dispatch error below,
+	// rollbackPeerCreation removes the row entirely.
+	if err := repository.NewWireGuardSQL(g.dbManager.GetDB()).SetPeerInConfigFile(ctx, peerID, true); err != nil {
+		logger.Error("Failed to set in_config_file=true for peer %d: %v - will be corrected by WireGuard sync", peerID, err)
+	}
+
+	if err := g.sendAddPeerCommand(ctx, agentID, peerID, wsPayload); err != nil {
 		// Only errPeerNeverDispatched proves the peer never reached the agent. Any
 		// other failure (a dead WebSocket write, a timeout) leaves it UNKNOWN
 		// whether the peer was applied to the live interface, so the rollback has
@@ -220,13 +232,6 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		g.rollbackPeerCreation(ctx, peerID, interfaceID, agentID, interfaceName, req.PublicKey, mayBeOnAgent)
 		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf(`{"error":"failed to add peer to agent: %v"}`, err), nil)
 		return
-	}
-
-	// Optimistically mark peer as in_config_file=true (will be confirmed by agent response)
-	// If agent command fails, response handler in websocket_special_handlers.go will revert this flag
-	err = repository.NewWireGuardSQL(g.dbManager.GetDB()).SetPeerInConfigFile(ctx, peerID, true)
-	if err != nil {
-		logger.Error("Failed to set in_config_file=true for peer %d: %v - will be corrected by WireGuard sync", peerID, err)
 	}
 
 	logger.Info("Created peer %d on interface %s (agent: %s) by user %s", peerID, interfaceName, agentID, claims.UserID)
@@ -656,18 +661,49 @@ func (g *Gateway) buildWebSocketPayload(interfaceName string, req *AddPeerReques
 // agent, and a rollback must not guess. See rollbackPeerCreation.
 var errPeerNeverDispatched = errors.New("add_peer command was never dispatched to the agent")
 
-// sendAddPeerCommand sends the add_peer command to agent via WebSocket
-func (g *Gateway) sendAddPeerCommand(ctx context.Context, agentID string, payload AddPeerWebSocketPayload) error {
-	// Get agent connection
-	g.agentsMutex.RLock()
-	agent, exists := g.agents[agentID]
-	g.agentsMutex.RUnlock()
-
-	if !exists {
-		return fmt.Errorf("agent %s not connected: %w", agentID, errPeerNeverDispatched)
-	}
-
-	// Convert payload to map for WebSocket message
+// sendAddPeerCommand dispatches the peer.add command to the agent on the TRACKED
+// path, replacing the fire-and-forget agent.SendMessage this function used to do.
+//
+// WHY THIS ONE MATTERS MOST: peer.add was the ORIGINAL fire-and-forget hole. Its
+// own comments worried about it in writing -- errPeerNeverDispatched exists
+// solely to mark the failures that provably happened BEFORE the frame left the
+// gateway, precisely because a plain SendMessage error could not distinguish
+// "never sent" from "the socket died with the frame on the wire". A tracked
+// command persists a `commands` row before dispatch, so the attempt is recorded
+// either way and the outcome (acknowledged / success / failed / timed_out)
+// becomes a real, visible verdict instead of a guess.
+//
+// THE ROLLBACK CONTRACT IS PRESERVED, AND SHARPENED. Every error
+// DispatchTrackedCommand can return is a provably-never-dispatched error:
+//
+//   - ErrCommandTypeNotTracked: refused before anything is persisted or sent.
+//   - a persistence failure: nothing is sent (the dispatch is not even attempted).
+//   - ErrAgentNotFound: the agent is not connected; dispatchCommandToAgent
+//     refuses before touching the wire.
+//   - a message-marshal failure: refused before the wire.
+//
+// So every one of them is wrapped with errPeerNeverDispatched, and the caller's
+// mayBeOnAgent computation stays correct -- in fact it is now correct for the
+// right reason, rather than by the accident of SendMessage's error being
+// ambiguous. The ambiguous case is gone: once the command is persisted and
+// handed to the agent's command channel, its fate is reported by the tracker
+// rather than guessed at by an error return.
+//
+// peer.add is deliberately NOT DLQ-retryable (dlqRollbackOwnedCommandTypes): the
+// compensating rollback below already owns the failure, and a retry firing later
+// would push a peer back onto the interface after its row was deleted. Rollback
+// wins; tracking adds the record and the outcome, not a second recovery
+// mechanism.
+//
+// The payload keys are unchanged: AddPeerWebSocketPayload's JSON is passed
+// through verbatim, which is exactly what addPeerToInterface reads (the tracked
+// bridge hands Payload straight to the legacy handler as its args).
+// peerID is stamped into the command metadata so finalizeTrackedPeerAdd can
+// correlate the agent's outcome back to the row whose in_config_file flag the
+// caller optimistically set.
+func (g *Gateway) sendAddPeerCommand(ctx context.Context, agentID string, peerID int, payload AddPeerWebSocketPayload) error {
+	// Convert payload to map: the tracked payload must carry the same keys the
+	// legacy args map did, so the agent handler reads an identical shape.
 	payloadBytes, err := json.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("failed to marshal payload: %v: %w", err, errPeerNeverDispatched)
@@ -678,27 +714,102 @@ func (g *Gateway) sendAddPeerCommand(ctx context.Context, agentID string, payloa
 		return fmt.Errorf("failed to convert payload: %v: %w", err, errPeerNeverDispatched)
 	}
 
-	// Generate request ID for tracking
-	requestID := generateRequestID()
-
-	// Send command directly via WebSocket (old format that agent understands)
-	message := GatewayMessage{
-		Type: "command",
-		Data: map[string]interface{}{
-			"command": "peer.add",
-			"args":    payloadMap,
-		},
-		RequestID: requestID,
+	cmd, err := g.DispatchTrackedCommand(ctx, TrackedDispatchRequest{
+		CommandType: CommandTypePeerAdd,
+		Payload:     CommandPayload(payloadMap),
+		AgentID:     agentID,
+		UserID:      g.peerAddActor(ctx),
+		Username:    g.peerAddActor(ctx),
+	})
+	if err != nil {
+		// Every DispatchTrackedCommand error path refuses BEFORE the wire, so the
+		// peer provably never reached the agent. Marking that explicitly is what
+		// lets rollbackPeerCreation simply delete the row instead of reaching out
+		// to the agent to find out.
+		// BOTH errors are wrapped: errPeerNeverDispatched drives the rollback's
+		// mayBeOnAgent decision, and the underlying error must stay in the chain so
+		// the caller's errors.Is(err, context.DeadlineExceeded) check -- which
+		// distinguishes a 504 from a 500 -- keeps working.
+		return fmt.Errorf("failed to dispatch tracked peer.add to agent %s: %w: %w",
+			agentID, err, errPeerNeverDispatched)
 	}
 
-	if err := agent.SendMessage(message); err != nil {
-		return fmt.Errorf("failed to send WebSocket message: %w", err)
-	}
+	cmd.Metadata["peer_id"] = peerID
 
-	logger.Info("Sent peer.add command to agent %s (request_id: %s, interface: %s, public_key: %s)",
-		agentID, requestID[:8], payload.InterfaceName, payload.PublicKey[:12])
+	logger.Info("Sent tracked peer.add command to agent %s (command_id: %s, interface: %s, public_key: %s)",
+		agentID, cmd.ID, payload.InterfaceName, payload.PublicKey[:12])
 
 	return nil
+}
+
+// peerAddActor resolves the acting user for a tracked peer.add. Command.Validate
+// requires a non-empty user id AND username, so this never returns "".
+func (g *Gateway) peerAddActor(ctx context.Context) string {
+	if email, ok := ctx.Value(ctxKeyUserEmail).(string); ok && email != "" {
+		return email
+	}
+	if id, ok := ctx.Value(ctxKeyUserID).(string); ok && id != "" {
+		return id
+	}
+	return "system"
+}
+
+// finalizeTrackedPeerAdd is the CommandTracker completion hook for tracked
+// peer.add commands. It reverts the OPTIMISTIC in_config_file flag when the agent
+// reports that the peer was not added.
+//
+// WHY THIS IS NEW WORK AND NOT A RE-HOMING: the dispatch site sets
+// in_config_file = true immediately after dispatch and its comment promises
+// "will be confirmed by agent response... If agent command fails, response
+// handler in websocket_special_handlers.go will revert this flag". That revert
+// NEVER HAPPENED. The old sendAddPeerCommand minted a requestID but registered it
+// in none of the response maps (pendingCommands / peerCommands /
+// interfaceCommands), so the agent's reply matched nothing and
+// handleAgentCommandResponse logged "No pending command found" and dropped it.
+// An agent-side peer.add failure therefore left in_config_file = true forever:
+// the database claimed the peer was live in the interface config when it was not.
+// That is the handler-lies-about-work defect class, and tracking is what finally
+// makes the promised revert possible -- the outcome now arrives keyed by
+// command_id, which the tracker owns.
+//
+//   - failure: clear in_config_file, so the row tells the truth (not in the conf)
+//     and the WireGuard config sync can reconcile it.
+//   - success: do nothing. The optimistic flag was already correct.
+//
+// It is a no-op for every other command type.
+func (g *Gateway) finalizeTrackedPeerAdd(cmd *Command) {
+	if cmd == nil || cmd.CommandType != CommandTypePeerAdd {
+		return
+	}
+	// Only an agent-reported FAILURE needs correcting.
+	if cmd.Success == nil || *cmd.Success {
+		return
+	}
+
+	peerID, ok := metadataPeerID(cmd.Metadata)
+	if !ok {
+		logger.Error("finalizeTrackedPeerAdd: tracked peer.add %s has no peer_id in metadata; cannot revert in_config_file", cmd.ID)
+		return
+	}
+
+	if g.dbManager == nil || g.dbManager.GetDB() == nil {
+		logger.Error("finalizeTrackedPeerAdd: database unavailable, cannot revert in_config_file for peer %d", peerID)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	// RevertPeerInConfigFile is the exact call the legacy responder's "add"
+	// failure branch made -- reused rather than re-expressed, so the two paths
+	// cannot drift.
+	if err := repository.NewWireGuardSQL(g.dbManager.GetDB()).RevertPeerInConfigFile(ctx, peerID); err != nil {
+		logger.Error("finalizeTrackedPeerAdd: failed to revert in_config_file for peer %d after agent-reported failure: %v", peerID, err)
+		return
+	}
+
+	logger.Info("finalizeTrackedPeerAdd: peer %d in_config_file reverted to false after agent reported peer.add failure: %s",
+		peerID, cmd.ErrorMessage)
 }
 
 // peerRollbackTimeout bounds the compensating rollback of a failed peer
