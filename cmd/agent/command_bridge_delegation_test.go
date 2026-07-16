@@ -192,3 +192,72 @@ func TestTrackedSystemStatusReportsRealUptime(t *testing.T) {
 		t.Fatalf("uptime_seconds=%v is not measured from the agent start time (an agent up for 90s must not report ~0)", uptime)
 	}
 }
+
+// TestCrowdSecInstallClassIsNotBridged is the executable record of the Wave-2
+// (CrowdSec) migration review. It asserts that the install/update-class CrowdSec
+// legacy commands are NOT reachable from commandBridgeTable, and must stay that
+// way.
+//
+// WHY (measured, not assumed -- observed by stubbing execCommand and recording
+// the shell-outs of each handler invoked with an EMPTY payload):
+//
+//   - crowdsec_deploy: its only early return is gated on HOST STATE
+//     (isCrowdSecInstalled() == `which cscli`, plus a bouncer is-active probe),
+//     not on the payload. With empty args on a host where cscli is absent (every
+//     CI runner) -- or present but with the bouncer down, the documented
+//     partial-install/crash-loop state -- it falls straight through to
+//     installCrowdSecPackage() and runs apt-get update, curls the packagecloud
+//     GPG key, writes /etc/apt/sources.list.d/crowdsec.list, apt-get install
+//     crowdsec, cscli collections install, and enables the service.
+//   - crowdsec_perform_update: passes its isCrowdSecInstalled() gate on any host
+//     that HAS CrowdSec, then runs apt-get install --only-upgrade and bounces the
+//     live service.
+//
+// TestTrackedBridgeTargetsAreAllLive runs EVERY bridge target with empty args
+// against the real execCommand, so bridging either one would turn
+// `go test ./cmd/agent/` into a CrowdSec installer. Neither handler has an
+// args-independent validation gate like suricata_install's "interface is
+// required" -- which is exactly what made suricata.install bridgeable in Wave 1.
+//
+// If a future wave needs these tracked, the handler must FIRST grow a payload
+// gate that bails before any host I/O; only then may the bridge be added.
+func TestCrowdSecInstallClassIsNotBridged(t *testing.T) {
+	unsafeTargets := map[string]string{
+		"crowdsec_deploy":         "installs CrowdSec (apt + apt source + service enable) when called with empty args",
+		"crowdsec_perform_update": "runs apt --only-upgrade and bounces the live service when called with empty args",
+	}
+
+	for tracked, legacy := range commandBridgeTable {
+		if reason, unsafeTarget := unsafeTargets[legacy]; unsafeTarget {
+			t.Fatalf("commandBridgeTable[%q] = %q: this target %s. Bridging it makes TestTrackedBridgeTargetsAreAllLive mutate the host. Give the handler an args-independent validation gate before bridging it.",
+				tracked, legacy, reason)
+		}
+	}
+}
+
+// TestCrowdSecRouterOnlyCommandsAreUnreachableFromExecuteCommand records the
+// other Wave-2 blocker: crowdsec_settings_update and crowdsec_service_control are
+// handled ONLY on the msg.Type connection router (websocket_agent_connection.go),
+// never in executeCommand. delegateToLegacy resolves through executeCommand, so a
+// bridge entry for either would dispatch into the "Unknown command" default --
+// the tracked path would report a real, tracked failure for every send.
+//
+// crowdsec_settings_update is otherwise the most attractive retry candidate
+// (idempotent, no on-connect re-push). Migrating it requires FIRST giving it an
+// executeCommand handler that returns a CommandResult; until then it must not be
+// bridged.
+func TestCrowdSecRouterOnlyCommandsAreUnreachableFromExecuteCommand(t *testing.T) {
+	agent := newBridgeTestHandler(time.Now()).agent
+
+	for _, legacy := range []string{"crowdsec_settings_update", "crowdsec_service_control"} {
+		res := agent.executeCommand(legacy, map[string]interface{}{})
+		if res == nil || !strings.Contains(res.Error, "Unknown command") {
+			t.Fatalf("%s now HAS an executeCommand handler (%v) -- re-evaluate it for the tracked path and update this test", legacy, res)
+		}
+		for tracked, target := range commandBridgeTable {
+			if target == legacy {
+				t.Fatalf("commandBridgeTable[%q] = %q, but %q has no executeCommand handler: the tracked dispatch would fail on every send", tracked, target, legacy)
+			}
+		}
+	}
+}
