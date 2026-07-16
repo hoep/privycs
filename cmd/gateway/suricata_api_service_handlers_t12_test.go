@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"github.com/google/uuid"
 )
 
 // t12SvcNewGateway builds a Gateway whose dbManager/connectionPool both
@@ -35,6 +36,17 @@ func t12SvcNewGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 		connectionPool:         pool,
 		agents:                 map[string]*AgentConnection{},
 		suricataSessionManager: NewSuricataSessionManager(),
+		// HandleInstall now dispatches suricata.install on the tracked path
+		// (DispatchTrackedCommand -> commandTracker.SendCommand), so the fixture
+		// must supply a commandTracker or the persist step nil-panics. Minimal,
+		// monitor NOT started (mirrors ctdGateway); tests that dispatch set the
+		// INSERT INTO commands expectation on the returned mock.
+		commandTracker: &CommandTracker{
+			db:          db,
+			commands:    make(map[uuid.UUID]*Command),
+			agentIndex:  make(map[string][]uuid.UUID),
+			stopMonitor: make(chan struct{}),
+		},
 	}, mock
 }
 

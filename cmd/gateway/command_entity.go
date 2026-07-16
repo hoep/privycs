@@ -98,6 +98,15 @@ const (
 	CommandTypeKillSwitchEnable  CommandType = "killswitch.enable"
 	CommandTypeKillSwitchDisable CommandType = "killswitch.disable"
 	CommandTypeKillSwitchUpdate  CommandType = "killswitch.update"
+
+	// Suricata IDS/IPS commands. The tracked type is bridged to the legacy agent
+	// command string on the agent side (commandBridgeTable). Only suricata.install
+	// is currently tracked: its real handler (suricataInstall) rejects an empty
+	// payload at its "interface is required" gate BEFORE any host I/O, so it stays
+	// hermetic in the bridge-liveness test. The other Suricata dispatch sites map
+	// to handlers that shell out (systemctl / apt / suricata-update) the moment
+	// they run, and could not be bridged without making that test mutate the host.
+	CommandTypeSuricataInstall CommandType = "suricata.install"
 )
 
 // ============================================================================
@@ -151,6 +160,12 @@ var commandExecutionTimeoutsMs = map[CommandType]int{
 	CommandTypeInterfaceUpdate:             120000,
 	CommandType(MsgTypeSystemCheckUpdates): 180000,
 	CommandType(MsgTypeSystemUpgrade):      3600000,
+	// suricata.install runs apt package installation, a suricata-update ruleset
+	// download and a service bring-up whose start alone waits up to 180s
+	// (TimeoutStartSec). Like system_upgrade it is never auto-retried, but it must
+	// be allowed to FINISH or the tracker reports a false failure for a healthy,
+	// still-running install.
+	CommandTypeSuricataInstall: 1800000,
 }
 
 // ExecutionTimeoutMsFor returns the execution budget for a command type,
@@ -192,6 +207,7 @@ var trackedCommandTypes = map[CommandType]bool{
 	CommandTypeSystemStatus:                true,
 	CommandType(MsgTypeSystemCheckUpdates): true,
 	CommandType(MsgTypeSystemUpgrade):      true,
+	CommandTypeSuricataInstall:             true,
 }
 
 // IsTrackedCommandType reports whether a command type may be dispatched on the
@@ -215,6 +231,7 @@ func TrackedCommandTypes() []CommandType {
 		CommandTypeSystemStatus,
 		CommandType(MsgTypeSystemCheckUpdates),
 		CommandType(MsgTypeSystemUpgrade),
+		CommandTypeSuricataInstall,
 	} {
 		if trackedCommandTypes[commandType] {
 			types = append(types, commandType)

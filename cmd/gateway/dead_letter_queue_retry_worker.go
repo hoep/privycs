@@ -179,6 +179,16 @@ var dlqNeverRetryCommandTypes = map[CommandType]bool{
 	// against that held lock. This is the single most dangerous retry in the
 	// system; it is never enqueued and never replayed.
 	CommandType(MsgTypeSystemUpgrade): true,
+
+	// Install-class, exactly like system_upgrade: suricata.install runs a package
+	// install plus a ruleset download and brings up the engine. It is long-running
+	// and can time out while still succeeding, so an automatic retry would launch a
+	// second package-manager run against a held lock. It is also a SINGLETON-service
+	// operation with no per-object identity, so the fence machinery (which verifies
+	// per-interface / per-peer intent) has nothing to check -- there is no safe way
+	// to admit it to the retry allowlist. Tracked and outcome-visible, never
+	// auto-replayed.
+	CommandTypeSuricataInstall: true,
 }
 
 // dlqTerminalFailureMarkers identify failures that are deterministic: the

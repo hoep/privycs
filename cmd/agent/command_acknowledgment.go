@@ -221,6 +221,8 @@ func (ch *CommandHandler) dispatchCommand(cmd *ActiveCommand) (bool, string, map
 		return ch.handleSystemCheckUpdates(cmd)
 	case "system_upgrade":
 		return ch.handleSystemUpgrade(cmd)
+	case "suricata.install":
+		return ch.delegateToLegacy(cmd)
 	default:
 		return false, fmt.Sprintf("unknown command type: %s", cmd.CommandType), nil
 	}
@@ -296,6 +298,14 @@ var commandBridgeTable = map[string]string{
 	// retry-after-lost-ack converge instead of reporting a false failure.
 	"peer.remove":   "remove_wireguard_peer",
 	"system.status": "get_status",
+	// suricata.install maps to the real suricataInstall handler. It rejects an
+	// empty payload at its "interface is required" gate before any host I/O, which
+	// is what keeps TestTrackedBridgeTargetsAreAllLive (it runs every target with
+	// empty args) hermetic. The sibling Suricata operations (start/stop/restart,
+	// update, update_rules) are deliberately NOT bridged: their handlers shell out
+	// to systemctl / apt / suricata-update the moment they run, so bridging them
+	// would make that same test mutate any host that has Suricata installed.
+	"suricata.install": "suricata_install",
 }
 
 // delegateToLegacy runs the real handler for a tracked command and translates

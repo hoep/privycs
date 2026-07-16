@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
@@ -286,7 +288,7 @@ func (g *Gateway) HandleInstall(w http.ResponseWriter, r *http.Request) {
 
 	// Check if agent is connected
 	g.agentsMutex.RLock()
-	agent, exists := g.agents[req.AgentID]
+	_, exists := g.agents[req.AgentID]
 	g.agentsMutex.RUnlock()
 
 	if !exists {
@@ -299,23 +301,52 @@ func (g *Gateway) HandleInstall(w http.ResponseWriter, r *http.Request) {
 	// Generate session ID for WebSocket progress streaming
 	sessionID := generateSessionID()
 
-	// Send install command to agent via WebSocket
-	wsMessage := GatewayMessage{
-		Type: "suricata_install",
-		Data: map[string]interface{}{
+	// Initiator identity for the tracked command (Command.Validate requires both a
+	// non-empty user id and username).
+	initiatedBy := claims.Email
+	if initiatedBy == "" {
+		initiatedBy = claims.UserID
+	}
+	if initiatedBy == "" {
+		initiatedBy = "unknown"
+	}
+	userID := claims.UserID
+	if userID == "" {
+		userID = initiatedBy
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+
+	// TRACKED DISPATCH. Replaces the legacy fire-and-forget agent.SendMessage: the
+	// command is persisted as a `commands` row BEFORE it leaves the gateway, so a
+	// lost or timed-out install becomes a real, recorded outcome instead of an HTTP
+	// "initiated" for work the agent never received. The payload keys are exactly
+	// the ones suricataInstall reads (interface, home_net); session_id is preserved
+	// so the independent progress stream still routes. suricata.install is on the
+	// DLQ blacklist (install-class), so it is tracked but never auto-replayed.
+	if _, err := g.DispatchTrackedCommand(ctx, TrackedDispatchRequest{
+		CommandType: CommandTypeSuricataInstall,
+		Payload: CommandPayload{
 			"session_id":   sessionID,
 			"interface":    req.Interface,
 			"home_net":     req.HomeNet,
 			"initiated_by": claims.Email,
 			"sent_at":      time.Now().Format(time.RFC3339),
 		},
-	}
-
-	if err := agent.SendMessage(wsMessage); err != nil {
-		logger.Error("[Suricata API] Failed to send install command - AgentID: %s, Error: %v",
+		AgentID:  req.AgentID,
+		UserID:   userID,
+		Username: initiatedBy,
+	}); err != nil {
+		logger.Error("[Suricata API] Failed to dispatch tracked install command - AgentID: %s, Error: %v",
 			req.AgentID, err)
-		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
-			"WEBSOCKET_ERROR", "Failed to send install command to agent", err.Error())
+		if errors.Is(err, ErrAgentNotFound) {
+			g.sendErrorResponse(w, requestID, http.StatusNotFound,
+				"AGENT_OFFLINE", "Target agent is not connected", req.AgentID)
+		} else {
+			g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
+				"WEBSOCKET_ERROR", "Failed to send install command to agent", err.Error())
+		}
 		return
 	}
 

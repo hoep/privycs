@@ -460,6 +460,126 @@ func TestCtdCompleteCommandInvokesCompletionHook(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
+// suricata.install: a REAL install-class command migrated onto the tracked path
+// ---------------------------------------------------------------------------
+
+// The representative migrated command persists a `commands` row BEFORE it leaves
+// the gateway -- the FK precondition for the DLQ and the whole reason for the
+// migration: a lost install used to return an HTTP "initiated" for work the agent
+// never received. The payload carries exactly the keys suricataInstall reads
+// (interface, home_net), plus session_id for the independent progress stream.
+func TestCtdSuricataInstallDispatchPersistsTrackedRow(t *testing.T) {
+	if !IsTrackedCommandType(CommandTypeSuricataInstall) {
+		t.Fatal("suricata.install must be on the tracked ingress allowlist")
+	}
+
+	g, mock := ctdGateway(t)
+	mock.ExpectExec(`INSERT INTO commands`).WillReturnResult(sqlmock.NewResult(1, 1))
+	commandCh := make(chan GatewayMessage, 1)
+	g.agents["agent-1"] = &AgentConnection{ID: "agent-1", commandChannel: commandCh}
+
+	cmd, err := g.DispatchTrackedCommand(context.Background(), TrackedDispatchRequest{
+		CommandType: CommandTypeSuricataInstall,
+		Payload: CommandPayload{
+			"session_id": "sess-1",
+			"interface":  "eth0",
+			"home_net":   "10.0.0.0/24",
+		},
+		AgentID:  "agent-1",
+		UserID:   "u-1",
+		Username: "admin",
+	})
+	if err != nil {
+		t.Fatalf("DispatchTrackedCommand: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("command was not persisted before dispatch: %v", err)
+	}
+	if _, err := g.commandTracker.GetCommand(cmd.ID); err != nil {
+		t.Fatalf("command is not tracked: %v", err)
+	}
+	if cmd.CommandType != CommandTypeSuricataInstall {
+		t.Fatalf("command_type = %s, want %s", cmd.CommandType, CommandTypeSuricataInstall)
+	}
+	if cmd.Payload["interface"] != "eth0" || cmd.Payload["home_net"] != "10.0.0.0/24" {
+		t.Fatalf("payload missing the keys suricataInstall reads: %v", cmd.Payload)
+	}
+
+	// command_id is what makes the agent route this to its acknowledging handler
+	// (and then to the suricata_install legacy handler) instead of the legacy
+	// fire-and-forget switch.
+	select {
+	case msg := <-commandCh:
+		if msg.Data["command_type"] != string(CommandTypeSuricataInstall) {
+			t.Fatalf("dispatched command_type = %v, want %s", msg.Data["command_type"], CommandTypeSuricataInstall)
+		}
+		if msg.Data["command_id"] != cmd.ID.String() {
+			t.Fatalf("dispatched command_id = %v, want %s", msg.Data["command_id"], cmd.ID)
+		}
+	default:
+		t.Fatal("nothing was dispatched to the agent")
+	}
+}
+
+// suricata.install is INSTALL-CLASS: it is tracked (so its outcome is recorded)
+// but blacklisted from retry, exactly like system_upgrade. A retryable command
+// (peer.remove) is enqueued to the DLQ when it fails; a blacklisted one is not --
+// this proves both halves of the classification are wired.
+func TestCtdSuricataInstallIsBlacklistedNotEnqueued(t *testing.T) {
+	// Classification: blacklisted, never retryable; peer.remove stays retryable.
+	if !dlqNeverRetryCommandTypes[CommandTypeSuricataInstall] {
+		t.Fatal("suricata.install must be on the DLQ blacklist")
+	}
+	if isDLQRetryableCommandType(CommandTypeSuricataInstall) {
+		t.Fatal("suricata.install must NOT be DLQ-retryable (install-class, unfenceable singleton)")
+	}
+	if !isDLQRetryableCommandType(CommandTypePeerRemove) {
+		t.Fatal("peer.remove must remain DLQ-retryable, to contrast with the blacklisted install")
+	}
+
+	g, mock := ctdGateway(t)
+	ct := g.commandTracker
+	ct.dlq = NewDeadLetterQueueManager(ct.db)
+
+	cmd := NewCommand(CommandTypeSuricataInstall,
+		CommandPayload{"interface": "eth0", "home_net": "10.0.0.0/24"},
+		"agent-1", "u-1", "admin")
+	cmd.CreatedAt = time.Now().Add(-2 * time.Second) // past the 500ms ack deadline
+	ct.addToCache(cmd)
+
+	// Only the timed_out transition writes `commands`. There must be NO
+	// dead_letter_queue INSERT: a blacklisted command is tracked, never enqueued.
+	// sqlmock fails ExpectationsWereMet on any unexpected Exec, so an accidental
+	// enqueue would fail this test.
+	mock.ExpectExec(`UPDATE commands`).WillReturnResult(sqlmock.NewResult(0, 1))
+
+	if err := ct.handleTimeout(context.Background(), cmd.ID); err != nil {
+		t.Fatalf("handleTimeout: %v", err)
+	}
+	if cmd.GetState() != CommandStateTimedOut {
+		t.Fatalf("state = %s, want timed_out", cmd.GetState())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("a blacklisted suricata.install was enqueued to the DLQ (it must not be): %v", err)
+	}
+}
+
+// The per-type execution budget must exceed the work suricata.install actually
+// does (apt install + suricata-update download + service bring-up), or the
+// tracker declares a healthy, still-running install timed_out.
+func TestCtdSuricataInstallExecutionTimeoutIsGenerous(t *testing.T) {
+	got := ExecutionTimeoutMsFor(CommandTypeSuricataInstall)
+	if got <= DefaultExecutionTimeoutMs {
+		t.Fatalf("suricata.install exec budget %dms <= default %dms: a real install would be reported as a false timeout",
+			got, DefaultExecutionTimeoutMs)
+	}
+	cmd := NewCommand(CommandTypeSuricataInstall, CommandPayload{}, "a1", "u-1", "admin")
+	if cmd.ExecutionTimeoutMs != got {
+		t.Fatalf("NewCommand did not apply the suricata.install budget: %d != %d", cmd.ExecutionTimeoutMs, got)
+	}
+}
+
+// ---------------------------------------------------------------------------
 // GET-by-id route pattern
 // ---------------------------------------------------------------------------
 

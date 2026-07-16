@@ -123,6 +123,33 @@ func TestTrackedBridgeTargetsAreAllLive(t *testing.T) {
 	}
 }
 
+// TestTrackedSuricataInstallBridgeResolves proves the migrated suricata.install
+// tracked type maps to a REAL handler (suricataInstall), not the "Unknown command"
+// default. The empty payload is rejected at suricataInstall's "interface is
+// required" gate BEFORE any host I/O -- that host-independent early bail is what
+// makes this command (unlike suricata_start/update/update_rules, whose handlers
+// shell out immediately) safe to run through the executeCommand bridge in a test.
+func TestTrackedSuricataInstallBridgeResolves(t *testing.T) {
+	if commandBridgeTable["suricata.install"] != "suricata_install" {
+		t.Fatalf("suricata.install must bridge to suricata_install, got %q", commandBridgeTable["suricata.install"])
+	}
+
+	ch := newBridgeTestHandler(time.Now())
+
+	success, errMsg, result := ch.dispatchCommand(trackedCmd("suricata.install", map[string]interface{}{}))
+	if success {
+		t.Fatalf("suricata.install reported success for an empty payload: err=%q result=%v", errMsg, result)
+	}
+	// The error must come from the real suricataInstall body (its first validation
+	// gate), not from a missing bridge entry or a dead legacy command string.
+	if strings.Contains(errMsg, "unsupported command type") || strings.Contains(errMsg, "Unknown command") {
+		t.Fatalf("suricata.install did not reach the real handler: %q", errMsg)
+	}
+	if !strings.Contains(errMsg, "interface is required") {
+		t.Fatalf("error did not come from suricataInstall's validation gate; got %q", errMsg)
+	}
+}
+
 // TestTrackedUnsupportedTypesAreRejectedNotFaked covers the types that have no
 // real handler to delegate to. They must FAIL LOUDLY rather than return a
 // hardcoded success.

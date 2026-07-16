@@ -7,11 +7,18 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
 )
+
+// errT12PersistBoom simulates the commands INSERT failing so HandleInstall's
+// tracked dispatch returns a persistence error (the sole synchronous 500 path).
+var errT12PersistBoom = errors.New("t12: simulated commands INSERT failure")
 
 // ===========================================================================
 // HandleGetStatus
@@ -101,10 +108,20 @@ func TestT12SAHInstall_AgentOffline_404(t *testing.T) {
 	}
 }
 
-func TestT12SAHInstall_WebSocketError_500(t *testing.T) {
+// After the tracked-path migration the ONLY synchronous 500 from HandleInstall is
+// a persistence failure: the command must be recorded before it leaves the gateway,
+// so if the `INSERT INTO commands` fails the operator is told the install could not
+// be dispatched (WEBSOCKET_ERROR) rather than being handed a session for work with
+// no tracked row. (The old "nil Conn -> synchronous SendMessage error" 500 no longer
+// exists: broadcastToAgent is non-blocking and never errors; an unreachable but
+// connected agent now yields a persisted command whose delivery failure is resolved
+// asynchronously by the tracker's timeout, not a synchronous 500.)
+func TestT12SAHInstall_PersistError_500(t *testing.T) {
 	t.Parallel()
-	g, _ := t12SvcNewGateway(t)
-	g.agents["agent-1"] = &AgentConnection{ID: "agent-1"} // nil Conn -> SendMessage fails
+	g, mock := t12SvcNewGateway(t)
+	g.agents["agent-1"] = &AgentConnection{ID: "agent-1"}
+	// No matching INSERT expectation -> SendCommand's persist fails.
+	mock.ExpectExec(`INSERT INTO commands`).WillReturnError(errT12PersistBoom)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/suricata/install",
 		bytes.NewBufferString(`{"agent_id":"agent-1","interface":"eth0","home_net":"10.0.0.0/8"}`))
@@ -122,9 +139,15 @@ func TestT12SAHInstall_WebSocketError_500(t *testing.T) {
 
 func TestT12SAHInstall_Success_200(t *testing.T) {
 	t.Parallel()
-	g, _ := t12SvcNewGateway(t)
+	g, mock := t12SvcNewGateway(t)
 	agent, _ := gw3AgentWSPair(t)
+	// dispatchCommandToAgent resolves the target via GetAgentByID, which matches on
+	// the agent's ID field (not the map key), so it must equal req.AgentID.
+	agent.ID = "agent-1"
 	g.agents["agent-1"] = agent
+	// Tracked dispatch persists the command before returning; the connected agent
+	// makes dispatchCommandToAgent succeed -> 200 with the progress session id.
+	mock.ExpectExec(`INSERT INTO commands`).WillReturnResult(sqlmock.NewResult(1, 1))
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/suricata/install",
 		bytes.NewBufferString(`{"agent_id":"agent-1","interface":"eth0","home_net":"10.0.0.0/8"}`))
