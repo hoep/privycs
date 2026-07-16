@@ -291,6 +291,48 @@ var dlqNeverRetryCommandTypes = map[CommandType]bool{
 	// is what closes the real gap (a peer stuck pending_rename with no visible
 	// outcome).
 	CommandTypeOverlayNamespaceRename: true,
+
+	// ------------------------------------------------------------------
+	// WAVE 4 -- IPSec PKI material
+	// ------------------------------------------------------------------
+	//
+	// ipsec.ca.load / ipsec.cert.load / ipsec.key.load are each idempotent in
+	// ISOLATION -- the agent writes the PEM to a deterministic filename
+	// (SanitizeCertName(name)+".pem") and reloads swanctl, so re-applying the same
+	// payload converges. That is exactly what makes an automatic replay dangerous,
+	// and it is the same trap as openvpn.interface.update: the payload is a PEM
+	// SNAPSHOT with no version or generation stamp, so a queued push CANNOT be
+	// distinguished from a newer one. Three concrete wrong-applies, all reachable
+	// from the real callers:
+	//
+	//   1. REISSUE (ipsec_rename_cert_reissue.go, ipsec_pki_revocation.go) pushes a
+	//      NEW PEM to the SAME target filename. Replaying a dead-lettered older push
+	//      afterwards silently reverts the live credential to the superseded key --
+	//      stale intent, wrong-applied, with no error anywhere.
+	//   2. REVOCATION. deployIPSecCertToAgent is on the revoke/regen path, so a
+	//      queued push can outlive the revocation of the very cert it carries.
+	//      Replaying it re-installs a credential that was deliberately withdrawn --
+	//      a retry that re-arms revoked access is the opposite of what this queue is
+	//      for.
+	//   3. NON-ATOMIC PAIR. The cert and its private key are two commands. The DLQ
+	//      retries per command, so a replay can restore half a unit (a cert whose
+	//      key is gone, or a key whose cert is gone).
+	//
+	// No honest fence closes this today, and inventing one would be worse than
+	// none. A fence needs a per-object key plus persisted desired state, and
+	// neither holds: the natural key (agent + SanitizeCertName(common_name)) is NOT
+	// injective -- distinct common names can sanitize to the same filename, so the
+	// fence could confirm the wrong row -- and the database retains the PEM of
+	// REVOKED certs, so neither an existence check nor a PEM-equality check proves
+	// the push is still wanted. Making these retryable needs a generation stamp in
+	// the payload compared against the row, plus a revoked_at check, plus the
+	// cert+key pair dispatched as one unit; until then they are tracked and
+	// outcome-visible -- which is what closes the real gap, since a silently lost
+	// push previously left IPSec unable to authenticate while the gateway reported
+	// success -- and never auto-replayed.
+	CommandTypeIPSecLoadCA:   true,
+	CommandTypeIPSecLoadCert: true,
+	CommandTypeIPSecLoadKey:  true,
 }
 
 // dlqTerminalFailureMarkers identify failures that are deterministic: the

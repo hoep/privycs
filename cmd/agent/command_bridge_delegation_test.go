@@ -410,3 +410,128 @@ func TestWave3TrackedTypesHaveDispatchCommandCases(t *testing.T) {
 		}
 	}
 }
+
+// ===========================================================================
+// WAVE 4 -- IPSec PKI material
+// ===========================================================================
+
+// wave4BridgeExpectations pins each WAVE-4 tracked type to the legacy command it
+// must reach AND the ARGS-dependent gate that must stop it.
+//
+// The gate matters as much as the target. TestTrackedBridgeTargetsAreAllLive runs
+// every bridge target with EMPTY args against the REAL execCommand, so a target
+// is only safe to bridge if it bails on the PAYLOAD before touching the host.
+// ipsecLoadCertCommand / ipsecLoadKeyCommand do exactly that: with neither `file`
+// nor `data` they fall through to their switch default and return "either 'file'
+// or 'data' must be provided" -- reached before mkdirWithSudo, writeFileWithSudo
+// and swanctl. A HOST-STATE gate would not be enough; that is what blocked all of
+// Wave 2's CrowdSec candidates.
+var wave4BridgeExpectations = map[string]struct {
+	legacy  string
+	wantErr string
+}{
+	"ipsec.ca.load":   {"ipsec_load_cert", "either 'file' or 'data' must be provided"},
+	"ipsec.cert.load": {"ipsec_load_cert", "either 'file' or 'data' must be provided"},
+	"ipsec.key.load":  {"ipsec_load_key", "either 'file' or 'data' must be provided"},
+}
+
+// The bridge table must agree with the expectations above: a typo'd target would
+// come back as "Unknown command" from executeCommand's default and make the
+// tracked path report a FAILURE on every credential push -- strictly worse than
+// the fire-and-forget it replaced.
+func TestWave4BridgeEntriesResolveToRealHandlers(t *testing.T) {
+	ch := newBridgeTestHandler(time.Now())
+
+	for tracked, want := range wave4BridgeExpectations {
+		if got := commandBridgeTable[tracked]; got != want.legacy {
+			t.Fatalf("%s must bridge to %q, got %q", tracked, want.legacy, got)
+		}
+
+		success, errMsg, _ := ch.dispatchCommand(trackedCmd(tracked, map[string]interface{}{}))
+		if success {
+			t.Fatalf("%s reported success for an empty payload", tracked)
+		}
+		if strings.Contains(errMsg, "unsupported command type") || strings.Contains(errMsg, "Unknown command") {
+			t.Fatalf("%s did not reach a real handler: %q", tracked, errMsg)
+		}
+		if !strings.Contains(errMsg, want.wantErr) {
+			t.Fatalf("%s: error %q did not come from the real handler's args gate %q",
+				tracked, errMsg, want.wantErr)
+		}
+	}
+}
+
+// The hermetic guard. If a future edit moves these gates behind a host probe,
+// this goes red BEFORE TestTrackedBridgeTargetsAreAllLive starts writing PEMs
+// into /etc/swanctl on somebody's machine.
+func TestWave4BridgeGatesAreArgsDependentNotHostState(t *testing.T) {
+	ch := newBridgeTestHandler(time.Now())
+
+	// Errors that would mean the handler got PAST its payload gate and started
+	// probing or touching the host.
+	hostStateMarkers := []string{
+		"executable file not found",
+		"no such file or directory",
+		"permission denied",
+		"exit status",
+		"failed to create certificate directory",
+		"failed to create private key directory",
+		"failed to write certificate",
+		"failed to write private key",
+	}
+
+	for tracked, want := range wave4BridgeExpectations {
+		res := ch.agent.executeCommand(want.legacy, map[string]interface{}{})
+		if res == nil {
+			t.Fatalf("%s -> %s: real handler returned nil result", tracked, want.legacy)
+		}
+		if res.Success {
+			t.Fatalf("%s -> %s: handler SUCCEEDED on an empty payload -- it did real work "+
+				"in a unit test", tracked, want.legacy)
+		}
+		if !strings.Contains(res.Error, want.wantErr) {
+			t.Fatalf("%s -> %s: empty-args error is %q, expected the args gate %q. If the gate "+
+				"moved, re-verify that this target still bails BEFORE any host I/O before "+
+				"leaving it bridged.", tracked, want.legacy, res.Error, want.wantErr)
+		}
+		for _, marker := range hostStateMarkers {
+			if strings.Contains(strings.ToLower(res.Error), marker) {
+				t.Fatalf("%s -> %s: empty-args error %q contains %q -- the handler reached the "+
+					"HOST before its payload gate. TestTrackedBridgeTargetsAreAllLive runs this "+
+					"target for real; it must not be bridged.", tracked, want.legacy, res.Error, marker)
+			}
+		}
+	}
+}
+
+// The other half of the two-sided agent wiring: commandBridgeTable and
+// dispatchCommand's switch are separate lists, and dispatchCommand is consulted
+// FIRST, so a bridge entry without a switch case is dead.
+func TestWave4TrackedTypesHaveDispatchCommandCases(t *testing.T) {
+	ch := newBridgeTestHandler(time.Now())
+
+	for tracked := range wave4BridgeExpectations {
+		_, errMsg, _ := ch.dispatchCommand(trackedCmd(tracked, map[string]interface{}{}))
+		if strings.Contains(errMsg, "unknown command type") {
+			t.Fatalf("%s is in commandBridgeTable but has NO case in dispatchCommand's switch: "+
+				"it hits the default branch and is never bridged", tracked)
+		}
+	}
+}
+
+// The CA and the leaf cert share one legacy target on purpose: the destination
+// directory is chosen by the payload's `type`, not by the command string. If the
+// two ever diverged, a CA would be written into /etc/swanctl/x509 (or a leaf into
+// x509ca) and IKE would fail to build a chain -- so the sharing is pinned rather
+// than left to look like a copy-paste slip.
+func TestWave4CAAndCertShareOneLegacyTargetByDesign(t *testing.T) {
+	if commandBridgeTable["ipsec.ca.load"] != commandBridgeTable["ipsec.cert.load"] {
+		t.Fatalf("ipsec.ca.load (%q) and ipsec.cert.load (%q) must share the ipsec_load_cert "+
+			"target: the swanctl directory is selected by the payload's type field",
+			commandBridgeTable["ipsec.ca.load"], commandBridgeTable["ipsec.cert.load"])
+	}
+	if commandBridgeTable["ipsec.key.load"] == commandBridgeTable["ipsec.cert.load"] {
+		t.Fatal("ipsec.key.load must NOT share the cert target: a private key written through " +
+			"ipsec_load_cert would land in the certificate directory, world-readable")
+	}
+}

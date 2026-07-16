@@ -1332,3 +1332,171 @@ func TestCtdCompletionFanOutReachesWave3Finalizers(t *testing.T) {
 	bare := &Gateway{}
 	bare.finalizeTrackedCommand(cmd)
 }
+
+// ---------------------------------------------------------------------------
+// WAVE 4 -- IPSec PKI material
+// ---------------------------------------------------------------------------
+
+// ctdWave4TrackedTypes are the types WAVE 4 moved onto the tracked path.
+func ctdWave4TrackedTypes() []CommandType {
+	return []CommandType{
+		CommandTypeIPSecLoadCA,
+		CommandTypeIPSecLoadCert,
+		CommandTypeIPSecLoadKey,
+	}
+}
+
+// The half-wiring guard, for WAVE 4. A dispatch site that sends a type the
+// allowlist does not contain is REJECTED at runtime -- the credential push simply
+// stops working, and only in production.
+func TestCtdWave4TypesAreFullyRegistered(t *testing.T) {
+	ordered := make(map[CommandType]bool, len(TrackedCommandTypes()))
+	for _, commandType := range TrackedCommandTypes() {
+		ordered[commandType] = true
+	}
+
+	for _, commandType := range ctdWave4TrackedTypes() {
+		t.Run(string(commandType), func(t *testing.T) {
+			if !IsTrackedCommandType(commandType) {
+				t.Fatalf("%s is not on the tracked allowlist: DispatchTrackedCommand "+
+					"would reject every dispatch of it at runtime", commandType)
+			}
+			if !ordered[commandType] {
+				t.Fatalf("%s is in trackedCommandTypes but missing from the ordered "+
+					"TrackedCommandTypes() slice, so it is invisible to API discovery", commandType)
+			}
+			// Each writes a PEM through sudo and then reloads the ENTIRE swanctl
+			// credential store into a live charon, so none may sit on the bare 30s
+			// default and manufacture a false timed_out for a push that landed.
+			if got := ExecutionTimeoutMsFor(commandType); got <= DefaultExecutionTimeoutMs {
+				t.Fatalf("%s has execution budget %dms (<= the %dms default): a healthy, "+
+					"still-running credential push would be reported timed_out",
+					commandType, got, DefaultExecutionTimeoutMs)
+			}
+			// Fails closed on the classification.
+			retryable := dlqRetryableCommandTypes[commandType]
+			refused := dlqNeverRetryCommandTypes[commandType] || dlqRollbackOwnedCommandTypes[commandType]
+			if retryable == refused {
+				t.Fatalf("%s is classified neither exactly retryable nor exactly refused "+
+					"(retryable=%v refused=%v): its replay safety was never decided",
+					commandType, retryable, refused)
+			}
+		})
+	}
+}
+
+// The headline of the wave: a lost cert/key push left IPSec unable to
+// authenticate while the gateway reported success. The row must exist BEFORE the
+// command leaves the gateway (the FK precondition for any dead-lettering), and
+// the payload must carry exactly the keys ipsecLoadCertCommand reads.
+func TestCtdIPSecLoadCADispatchPersistsTrackedRow(t *testing.T) {
+	g, mock := ctdGateway(t)
+	mock.ExpectExec(`INSERT INTO commands`).WillReturnResult(sqlmock.NewResult(1, 1))
+	commandCh := make(chan GatewayMessage, 1)
+	g.agents["agent-1"] = &AgentConnection{ID: "agent-1", commandChannel: commandCh}
+
+	if err := g.deployIPSecCAToAgent("agent-1", 3, "My CA", "-----BEGIN CERTIFICATE-----"); err != nil {
+		t.Fatalf("deployIPSecCAToAgent: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("the CA push was not persisted before dispatch: %v", err)
+	}
+
+	select {
+	case msg := <-commandCh:
+		if msg.Data["command_type"] != string(CommandTypeIPSecLoadCA) {
+			t.Fatalf("dispatched command_type = %v, want %s",
+				msg.Data["command_type"], CommandTypeIPSecLoadCA)
+		}
+		// command_id is what routes this to the agent's acknowledging handler (and
+		// on to ipsec_load_cert) instead of the legacy fire-and-forget router.
+		if msg.Data["command_id"] == nil || msg.Data["command_id"] == "" {
+			t.Fatal("dispatched message carries no command_id: the agent would not track it")
+		}
+		payload, ok := msg.Data["payload"].(map[string]interface{})
+		if !ok {
+			t.Fatalf("payload has unexpected shape: %T", msg.Data["payload"])
+		}
+		// type=x509ca is what selects /etc/swanctl/x509ca on the agent. If this key
+		// were wrong the CA would land in the leaf-cert directory and IKE would fail
+		// to build a chain.
+		if payload["type"] != "x509ca" {
+			t.Fatalf("payload type = %v, want x509ca", payload["type"])
+		}
+		if payload["name"] == nil || payload["name"] == "" {
+			t.Fatal("payload carries no name: the agent would write a timestamped file")
+		}
+	default:
+		t.Fatal("nothing was dispatched to the agent")
+	}
+}
+
+// Both halves of the wave's classification, proven against each other: the
+// blacklisted PKI push is TRACKED but never enqueued on timeout, while a
+// retryable type (peer.remove) IS enqueued. A blacklisted type that quietly
+// enqueued would be replayed, which for a cert push means reverting a reissue or
+// re-arming a revoked credential.
+func TestCtdIPSecPKIIsBlacklistedNotEnqueued(t *testing.T) {
+	for _, commandType := range ctdWave4TrackedTypes() {
+		if !dlqNeverRetryCommandTypes[commandType] {
+			t.Fatalf("%s must be on the DLQ blacklist", commandType)
+		}
+		if isDLQRetryableCommandType(commandType) {
+			t.Fatalf("%s must NOT be DLQ-retryable: a PEM snapshot has no generation "+
+				"stamp, so a replay cannot be told apart from a newer push", commandType)
+		}
+	}
+	if !isDLQRetryableCommandType(CommandTypePeerRemove) {
+		t.Fatal("peer.remove must remain DLQ-retryable, to contrast with the blacklisted PKI push")
+	}
+
+	g, mock := ctdGateway(t)
+	ct := g.commandTracker
+	ct.dlq = NewDeadLetterQueueManager(ct.db)
+
+	cmd := NewCommand(CommandTypeIPSecLoadCert,
+		CommandPayload{"type": "x509", "name": "client-a", "data": "-----BEGIN CERTIFICATE-----"},
+		"agent-1", "u-1", "admin")
+	cmd.CreatedAt = time.Now().Add(-2 * time.Second) // past the 500ms ack deadline
+	ct.addToCache(cmd)
+
+	// Only the timed_out transition writes `commands`. There must be NO
+	// dead_letter_queue INSERT; sqlmock fails ExpectationsWereMet on any
+	// unexpected Exec, so an accidental enqueue fails this test.
+	mock.ExpectExec(`UPDATE commands`).WillReturnResult(sqlmock.NewResult(0, 1))
+
+	if err := ct.handleTimeout(context.Background(), cmd.ID); err != nil {
+		t.Fatalf("handleTimeout: %v", err)
+	}
+	if cmd.GetState() != CommandStateTimedOut {
+		t.Fatalf("state = %s, want timed_out", cmd.GetState())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("a blacklisted IPSec PKI push was enqueued to the DLQ (it must not be): %v", err)
+	}
+}
+
+// The fence machinery must never be asked to vouch for a PKI push. These types
+// are mutating, so if one were ever added to the retry allowlist without a fence
+// the worker would refuse it -- but the honest invariant is that they are not on
+// the allowlist at all. This pins the reason (no injective per-object key, and
+// the DB retains the PEM of revoked certs), so admitting them later requires
+// deleting a line that says why not.
+func TestCtdIPSecPKIHasNoFenceBecauseItIsNotRetryable(t *testing.T) {
+	for _, commandType := range ctdWave4TrackedTypes() {
+		if dlqFencedCommandTypes[commandType] {
+			t.Fatalf("%s is listed as fenced, but no honest fence exists for a PEM "+
+				"snapshot: the sanitized-name key is not injective and revoked certs "+
+				"keep their PEM. A fence here would prove nothing.", commandType)
+		}
+		if dlqReadOnlyRetryCommandTypes[commandType] {
+			t.Fatalf("%s is marked read-only, but it writes a PEM and reloads swanctl", commandType)
+		}
+		// The worker's fail-closed default: an unfenced mutating type must not be
+		// dispatchable by the retry path.
+		if dlqRetryableCommandTypes[commandType] {
+			t.Fatalf("%s is on the retry allowlist without a fence: evaluateFence would "+
+				"refuse it, but it must not be enqueued in the first place", commandType)
+		}
+	}
+}

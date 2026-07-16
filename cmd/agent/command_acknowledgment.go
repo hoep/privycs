@@ -235,6 +235,10 @@ func (ch *CommandHandler) dispatchCommand(cmd *ActiveCommand) (bool, string, map
 	case "overlay.namespace.delete",
 		"overlay.namespace.rename":
 		return ch.delegateToLegacy(cmd)
+	case "ipsec.ca.load",
+		"ipsec.cert.load",
+		"ipsec.key.load":
+		return ch.delegateToLegacy(cmd)
 	default:
 		return false, fmt.Sprintf("unknown command type: %s", cmd.CommandType), nil
 	}
@@ -347,6 +351,28 @@ var commandBridgeTable = map[string]string{
 
 	"overlay.namespace.delete": "delete_overlay_namespace",
 	"overlay.namespace.rename": "rename_overlay_namespace",
+
+	// ------------------------------------------------------------------
+	// WAVE 4 -- IPSec PKI material
+	// ------------------------------------------------------------------
+	//
+	// Both targets have a real case in executeCommand and bail at an ARGS-dependent
+	// gate before any host I/O: with neither `file` nor `data` in the payload,
+	// ipsecLoadCertCommand / ipsecLoadKeyCommand hit their switch default and return
+	// "either 'file' or 'data' must be provided" -- reached BEFORE mkdirWithSudo,
+	// writeFileWithSudo or swanctl. That is what keeps
+	// TestTrackedBridgeTargetsAreAllLive (it runs every target with empty args
+	// against the real execCommand) hermetic. The security.ValidateCommand("sudo")
+	// call that precedes the gate is an in-memory allowlist lookup, not a host
+	// probe -- a HOST-STATE gate would not be sufficient, which is what blocked all
+	// of Wave 2.
+	//
+	// ipsec.ca.load and ipsec.cert.load intentionally share one legacy target: the
+	// destination directory is selected by the payload's `type` (x509ca -> x509ca,
+	// x509 -> x509), not by the command string.
+	"ipsec.ca.load":   "ipsec_load_cert",
+	"ipsec.cert.load": "ipsec_load_cert",
+	"ipsec.key.load":  "ipsec_load_key",
 }
 
 // delegateToLegacy runs the real handler for a tracked command and translates

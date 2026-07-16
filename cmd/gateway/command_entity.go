@@ -148,6 +148,33 @@ const (
 	// its payload contract established first.
 	CommandTypeOverlayNamespaceDelete CommandType = "overlay.namespace.delete"
 	CommandTypeOverlayNamespaceRename CommandType = "overlay.namespace.rename"
+
+	// ------------------------------------------------------------------
+	// IPSec PKI material (WAVE 4)
+	// ------------------------------------------------------------------
+	//
+	// The credential push that IPSec authentication depends on. These were
+	// fire-and-forget: deployIPSecCAToAgent / deployIPSecCertToAgent sent the frame
+	// and their callers only logged a warning, so a lost push left the cert row in
+	// the database and NOTHING in the agent's swanctl store -- and there is no
+	// periodic reconciler for regular (non-twin) PKI to repair it, because IPSec has
+	// no incremental agent command, only a full re-deploy. The gateway reported
+	// success for a credential the peer never received.
+	//
+	// All three bridge to legacy handlers that have a real case in
+	// (*WebSocketAgent).executeCommand (ipsec_load_cert / ipsec_load_key) AND bail
+	// at an ARGS-dependent gate -- "either 'file' or 'data' must be provided" --
+	// before any host I/O, which is what keeps TestTrackedBridgeTargetsAreAllLive
+	// hermetic. (The security.ValidateCommand("sudo") call that precedes it is a
+	// pure in-memory allowlist lookup, not a probe of the host.)
+	//
+	// CA and leaf cert are separate types even though both bridge to
+	// ipsec_load_cert: they carry a different Data.type ("x509ca" vs "x509") and so
+	// land in different swanctl directories, and keeping them apart means an
+	// operator reading the commands table can tell a CA push from a leaf push.
+	CommandTypeIPSecLoadCA   CommandType = "ipsec.ca.load"
+	CommandTypeIPSecLoadCert CommandType = "ipsec.cert.load"
+	CommandTypeIPSecLoadKey  CommandType = "ipsec.key.load"
 )
 
 // ============================================================================
@@ -232,6 +259,17 @@ var commandExecutionTimeoutsMs = map[CommandType]int{
 	// namespace teardown/rename and verifies the result afterwards.
 	CommandTypeOverlayNamespaceDelete: 120000,
 	CommandTypeOverlayNamespaceRename: 120000,
+
+	// The IPSec credential push writes one PEM through sudo and then runs
+	// `swanctl --load-creds`, which re-reads the ENTIRE credential store (every
+	// cert, CA and private key under /etc/swanctl) and reloads it into a live
+	// charon. On an agent carrying many client certs that is comfortably more than
+	// a local file write, and a false timed_out here would report a lost
+	// credential for a push that actually landed -- the precise lie this migration
+	// exists to remove. 60s is a floor over the observed work, not a guess at it.
+	CommandTypeIPSecLoadCA:   60000,
+	CommandTypeIPSecLoadCert: 60000,
+	CommandTypeIPSecLoadKey:  60000,
 }
 
 // ExecutionTimeoutMsFor returns the execution budget for a command type,
@@ -283,6 +321,9 @@ var trackedCommandTypes = map[CommandType]bool{
 	CommandTypeOpenVPNInterfaceDelete:      true,
 	CommandTypeOverlayNamespaceDelete:      true,
 	CommandTypeOverlayNamespaceRename:      true,
+	CommandTypeIPSecLoadCA:                 true,
+	CommandTypeIPSecLoadCert:               true,
+	CommandTypeIPSecLoadKey:                true,
 }
 
 // IsTrackedCommandType reports whether a command type may be dispatched on the
@@ -316,6 +357,9 @@ func TrackedCommandTypes() []CommandType {
 		CommandTypeOpenVPNInterfaceDelete,
 		CommandTypeOverlayNamespaceDelete,
 		CommandTypeOverlayNamespaceRename,
+		CommandTypeIPSecLoadCA,
+		CommandTypeIPSecLoadCert,
+		CommandTypeIPSecLoadKey,
 	} {
 		if trackedCommandTypes[commandType] {
 			types = append(types, commandType)

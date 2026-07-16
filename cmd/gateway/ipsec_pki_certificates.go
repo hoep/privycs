@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/gateway/services"
@@ -265,46 +264,59 @@ func (g *Gateway) createIPSecCertificate(ctx context.Context, req *CreateIPSecCe
 
 // deployIPSecCertToAgent sends a certificate and its private key to the agent
 // for deployment to /etc/swanctl/x509/ and /etc/swanctl/private/.
+//
+// TRACKED DISPATCH, for the reasons on deployIPSecCAToAgent. This site is the
+// highest-value one in the wave: the cert and the key are a NON-ATOMIC PAIR sent
+// with no ack awaited between them, so a frame lost between the two used to
+// strand a leaf certificate on the agent with no matching private key -- IPSec
+// then cannot authenticate, while the gateway reported success. Both halves are
+// now persisted before they leave, so each loss is a recorded outcome.
+//
+// The cert is dispatched first and a failure short-circuits before the key, as
+// before: pushing a private key for a certificate that never arrived has no
+// value. Both types are on the DLQ blacklist -- a PEM snapshot has no generation
+// stamp, so a replay cannot be told apart from a newer one and would revert a
+// reissue or re-arm a revoked credential (see dlqNeverRetryCommandTypes).
+//
+// The signature and error contract are unchanged; all callers keep their
+// existing behaviour.
 func (g *Gateway) deployIPSecCertToAgent(agentID string, certID int, name, certPEM, keyPEM string) error {
-	agent := g.GetAgentByID(agentID)
-	if agent == nil {
-		return fmt.Errorf("agent %s not connected", agentID)
-	}
+	ctx, cancel := context.WithTimeout(context.Background(), trackedPKIDispatchTimeout)
+	defer cancel()
 
 	safeName := services.SanitizeCertName(name)
 
-	// Deploy certificate
-	certMsg := GatewayMessage{
-		Type:      "ipsec_load_cert",
-		AgentID:   agentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data: map[string]interface{}{
+	// Payload keys are exactly the ones the agent's ipsecLoadCertCommand reads
+	// (type, name, data). type=x509 selects /etc/swanctl/x509 as the target.
+	if _, err := g.DispatchTrackedCommand(ctx, TrackedDispatchRequest{
+		CommandType: CommandTypeIPSecLoadCert,
+		Payload: CommandPayload{
 			"type": "x509",
 			"name": safeName,
 			"data": certPEM,
 		},
-	}
-
-	logger.Info("Deploying IPSec cert %q (id=%d) to agent %s", name, certID, agentID)
-	if err := agent.SendMessage(certMsg); err != nil {
+		AgentID:  agentID,
+		UserID:   trackedPKIInitiatorUserID,
+		Username: trackedPKIInitiatorUsername,
+	}); err != nil {
 		return fmt.Errorf("failed to send cert to agent: %w", err)
 	}
 
-	// Deploy private key
-	keyMsg := GatewayMessage{
-		Type:      "ipsec_load_key",
-		AgentID:   agentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data: map[string]interface{}{
+	logger.Info("Deploying IPSec cert %q (id=%d) to agent %s", name, certID, agentID)
+
+	// Payload keys are exactly the ones the agent's ipsecLoadKeyCommand reads
+	// (type, name, data). type=rsa selects /etc/swanctl/private as the target.
+	if _, err := g.DispatchTrackedCommand(ctx, TrackedDispatchRequest{
+		CommandType: CommandTypeIPSecLoadKey,
+		Payload: CommandPayload{
 			"type": "rsa",
 			"name": safeName,
 			"data": keyPEM,
 		},
-	}
-
-	if err := agent.SendMessage(keyMsg); err != nil {
+		AgentID:  agentID,
+		UserID:   trackedPKIInitiatorUserID,
+		Username: trackedPKIInitiatorUsername,
+	}); err != nil {
 		return fmt.Errorf("failed to send private key to agent: %w", err)
 	}
 

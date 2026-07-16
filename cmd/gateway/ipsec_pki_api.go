@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/gateway/services"
@@ -405,29 +404,64 @@ func convertIPSecCertificateToResponse(c IPSecCertificate) IPSecCertificateRespo
 // Agent Deployment Helpers
 // ============================================================================
 
-// deployIPSecCAToAgent sends the CA certificate to the agent for deployment
-// to /etc/swanctl/x509ca/. Fire-and-forget: logs errors but doesn't block.
-func (g *Gateway) deployIPSecCAToAgent(agentID string, caID int, name, certPEM string) error {
-	agent := g.GetAgentByID(agentID)
-	if agent == nil {
-		return fmt.Errorf("agent %s not connected", agentID)
-	}
+const (
+	// trackedPKIDispatchTimeout bounds the tracked dispatch itself -- the
+	// `commands` INSERT plus the hand-off to the agent's send queue -- NOT the
+	// agent-side work, which is governed by the per-type execution budget in
+	// commandExecutionTimeoutsMs.
+	//
+	// It is deliberately derived from context.Background() rather than from the
+	// caller's request context. These helpers are invoked both from HTTP handlers
+	// and from background workers (twin_autosync, peer_clone_move), and binding a
+	// credential deploy to the HTTP request would mean a client that hangs up
+	// mid-request cancels the INSERT -- reintroducing the untracked push this
+	// change exists to remove.
+	trackedPKIDispatchTimeout = 5 * time.Second
 
-	msg := GatewayMessage{
-		Type:      "ipsec_load_cert",
-		AgentID:   agentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data: map[string]interface{}{
+	// The IPSec PKI deploy helpers have no user context to carry: they are called
+	// from background reconcilers as well as operator handlers, and Command.Validate
+	// requires a non-empty initiator on every tracked command. They are attributed
+	// to the seeded "system" identity (auth_seeder.go), which is the convention
+	// already used for gateway-initiated work elsewhere in this package.
+	trackedPKIInitiatorUserID   = "system"
+	trackedPKIInitiatorUsername = "system"
+)
+
+// deployIPSecCAToAgent sends the CA certificate to the agent for deployment
+// to /etc/swanctl/x509ca/.
+//
+// TRACKED DISPATCH. This was a fire-and-forget agent.SendMessage and every caller
+// only logs a warning on error, so a frame lost after the send (WebSocket torn
+// down, agent restarted before it applied) left the CA row in the database and
+// nothing in the agent's swanctl store -- permanently, because regular
+// (non-twin) PKI has no periodic reconciler and IPSec has no incremental
+// re-push. The command is now persisted as a `commands` row BEFORE it leaves the
+// gateway, so that loss becomes a recorded outcome instead of a silent success.
+//
+// The signature and error contract are unchanged, so all ten callers -- HTTP
+// handlers and background workers alike -- keep their existing behaviour. An
+// offline agent still returns an error; the difference is that the command row
+// now exists, times out, and is visible.
+func (g *Gateway) deployIPSecCAToAgent(agentID string, caID int, name, certPEM string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), trackedPKIDispatchTimeout)
+	defer cancel()
+
+	// Payload keys are exactly the ones the agent's ipsecLoadCertCommand reads
+	// (type, name, data). type=x509ca selects /etc/swanctl/x509ca as the target.
+	if _, err := g.DispatchTrackedCommand(ctx, TrackedDispatchRequest{
+		CommandType: CommandTypeIPSecLoadCA,
+		Payload: CommandPayload{
 			"type": "x509ca",
 			"name": services.SanitizeCertName(name),
 			"data": certPEM,
 		},
+		AgentID:  agentID,
+		UserID:   trackedPKIInitiatorUserID,
+		Username: trackedPKIInitiatorUsername,
+	}); err != nil {
+		return fmt.Errorf("failed to send CA cert to agent: %w", err)
 	}
 
 	logger.Info("Deploying IPSec CA %q (id=%d) to agent %s", name, caID, agentID)
-	if err := agent.SendMessage(msg); err != nil {
-		return fmt.Errorf("failed to send CA cert to agent: %w", err)
-	}
 	return nil
 }
