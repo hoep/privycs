@@ -88,7 +88,7 @@ func defaultErrorPageConfig() ErrorPageConfig {
 		ButtonTarget:    "/",
 		SecondaryLabel:  "Privycs Dashboard",
 		SecondaryTarget: "https://app.privycs.com/dashboard",
-		Hint:            "// the cable ends here. it is not you, it is the route.",
+		Hint:            "// the last route drifted past the edge. nothing else out here.",
 		Accent:          "#00cdab",
 		Animation:       true,
 	}

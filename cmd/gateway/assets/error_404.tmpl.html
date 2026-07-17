@@ -70,32 +70,39 @@
     color:var(--teal); margin:0 0 14px;
   }
 
-  .scene{width:100%; max-width:560px; margin:0 auto 6px; display:block; overflow:visible}
+  /* ---------- the scene: a little solar system, and one world drifting past
+     the edge into nothing ---------- */
+  .scene{width:100%; max-width:440px; margin:0 auto 8px; display:block; overflow:visible}
   .custom-img{max-width:min(320px,80%); max-height:220px; margin:0 auto 10px; display:block; border-radius:14px}
-  .cable{stroke:var(--teal); stroke-width:2.5; fill:none; opacity:.85}
-  .cable-dim{stroke:var(--line); stroke-width:2.5; fill:none}
-  .frayed{stroke:var(--teal); stroke-width:1.6; fill:none; opacity:.6;
-          animation:fray 3.4s ease-in-out infinite}
-  @keyframes fray{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-1.5px) rotate(-1.2deg)}}
 
-  .pkt{fill:var(--teal); animation:ride 3.6s cubic-bezier(.4,0,.75,.35) infinite}
-  .pkt:nth-of-type(2){animation-delay:1.2s}
-  .pkt:nth-of-type(3){animation-delay:2.4s}
-  @keyframes ride{
-    0%   {transform:translate(0,0)      scale(1);   opacity:0}
-    12%  {opacity:1}
-    58%  {transform:translate(196px,0)  scale(1);   opacity:1}
-    72%  {transform:translate(232px,10px) scale(.9); opacity:.85}
-    100% {transform:translate(286px,86px) scale(.2); opacity:0}
+  .ring{fill:none; stroke:var(--teal); stroke-opacity:.15; stroke-width:1}
+  .sun-glow{fill:var(--teal); transform-box:view-box; transform-origin:220px 150px;
+            animation:sunglow 3.6s ease-in-out infinite}
+  .sun{fill:var(--teal); transform-box:view-box; transform-origin:220px 150px;
+       animation:sunpulse 3.6s ease-in-out infinite}
+
+  .orbit{transform-box:view-box; transform-origin:220px 150px}
+  .orbit-1{animation:spin 16s linear infinite}
+  .orbit-2{animation:spin 27s linear infinite reverse}
+  .orbit-3{animation:spin 41s linear infinite}
+  .planet{fill:var(--teal)}
+  .planet-2{fill:var(--teal-2)}
+  .moon{fill:var(--fg-3)}
+
+  /* the route that reached the end of the internet and drifted off */
+  .comet{transform-box:view-box; transform-origin:220px 150px; animation:comet 7s ease-in infinite}
+  .comet-dot{fill:var(--teal)}
+  .comet-tail{stroke:var(--teal); stroke-width:2.5; stroke-linecap:round; opacity:.45}
+
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes sunpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+  @keyframes sunglow{0%,100%{opacity:.13;transform:scale(1)}50%{opacity:.3;transform:scale(1.4)}}
+  @keyframes comet{
+    0%   {opacity:0; transform:translate(0,0)       scale(.4)}
+    14%  {opacity:1}
+    68%  {opacity:1}
+    100% {opacity:0; transform:translate(168px,-126px) scale(.55)}
   }
-
-  .book{animation:float 5s ease-in-out infinite; transform-origin:center}
-  @keyframes float{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-7px) rotate(3deg)}}
-  .book-cover{fill:var(--teal); opacity:.16}
-  .book-line{stroke:var(--teal); stroke-width:1.5; fill:none}
-  .book-edge{stroke:var(--teal); stroke-width:2; fill:none}
-
-  .void-arc{fill:var(--void)}
 
   h1{
     font-family:var(--mono); font-size:clamp(64px,17vw,116px); line-height:1;
@@ -121,7 +128,7 @@
 
   {{if not .Animation}}
   /* animation disabled by config */
-  .stars i,.frayed,.pkt,.book{animation:none}
+  .stars i,.sun,.sun-glow,.orbit,.comet{animation:none}
   {{end}}
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation:none!important; transition:none!important}
@@ -144,25 +151,20 @@
   {{if .ImageDataURI}}
   <img class="custom-img" src="{{.ImageDataURI}}" alt="">
   {{else}}
-  <svg class="scene" viewBox="0 0 560 200" aria-hidden="true" focusable="false">
-    <path class="void-arc" d="M300 118 H560 V200 H300 Z" opacity=".5"/>
-    <path class="cable-dim" d="M0 96 H286"/>
-    <path class="cable"     d="M0 96 H286" stroke-dasharray="0"/>
-    <g class="frayed">
-      <path d="M286 96 q14 -5 24 -14"/>
-      <path d="M286 96 q16 1 28 6"/>
-      <path d="M286 96 q12 9 16 21"/>
-    </g>
-    <circle cx="286" cy="96" r="3.5" fill="var(--teal)" opacity=".9"/>
-    <rect class="pkt" x="0" y="90" width="11" height="11" rx="2.5"/>
-    <rect class="pkt" x="0" y="90" width="11" height="11" rx="2.5"/>
-    <rect class="pkt" x="0" y="90" width="11" height="11" rx="2.5"/>
-    <g class="book" transform="translate(392 88)">
-      <rect class="book-cover" x="-30" y="-22" width="60" height="44" rx="4"/>
-      <path class="book-edge" d="M-30 -22 h27 a3 3 0 0 1 3 3 v38 a3 3 0 0 0 -3 -3 h-27 z"/>
-      <path class="book-edge" d="M30 -22 h-27 a3 3 0 0 0 -3 3 v38 a3 3 0 0 1 3 -3 h27 z"/>
-      <path class="book-line" d="M-24 -12 h16 M-24 -4 h16 M-24 4 h11"/>
-      <path class="book-line" d="M8 -12 h16 M8 -4 h16 M8 4 h11"/>
+  <svg class="scene" viewBox="0 0 440 300" aria-hidden="true" focusable="false">
+    <circle class="sun-glow" cx="220" cy="150" r="30"/>
+    <circle class="ring" cx="220" cy="150" r="52"/>
+    <circle class="ring" cx="220" cy="150" r="90"/>
+    <circle class="ring" cx="220" cy="150" r="130"/>
+    <circle class="sun" cx="220" cy="150" r="14"/>
+
+    <g class="orbit orbit-1"><circle class="planet" cx="272" cy="150" r="6"/></g>
+    <g class="orbit orbit-2"><circle class="planet planet-2" cx="220" cy="60" r="9"/></g>
+    <g class="orbit orbit-3"><circle class="moon" cx="176" cy="272" r="5"/></g>
+
+    <g class="comet">
+      <line class="comet-tail" x1="236" y1="150" x2="255" y2="150"/>
+      <circle class="comet-dot" cx="258" cy="150" r="3.5"/>
     </g>
   </svg>
   {{end}}

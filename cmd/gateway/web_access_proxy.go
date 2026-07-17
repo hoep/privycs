@@ -62,7 +62,13 @@ func (h *WebAccessProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 	// Look up resource from in-memory cache
 	resource := h.repo.GetResourceByHost(host)
 	if resource == nil {
-		// Not a known web access host - return 404
+		// Unknown host (e.g. a typo'd subdomain that matches the wildcard nginx
+		// vhost but no configured resource). Give a human the branded 404 page;
+		// keep the JSON error for API/XHR clients that parse it.
+		if clientWantsHTMLDocument(r) {
+			h.gateway.writeBranded404(w, r)
+			return
+		}
 		respondWithError(w, http.StatusNotFound, "Not Found", nil)
 		return
 	}

@@ -28,7 +28,7 @@ func TestCepDefaultRendersTheBuiltInPage(t *testing.T) {
 		"end of the Internet",
 		"read a book now",
 		"<h1>404</h1>",
-		"the cable ends here",
+		"drifted past the edge",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("default page missing %q", want)

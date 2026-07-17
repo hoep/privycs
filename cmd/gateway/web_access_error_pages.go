@@ -81,14 +81,21 @@ func serveBranded404(resp *http.Response, page []byte) {
 	resp.Header.Del("Accept-Ranges")
 }
 
-// HandleNginxErrorPage renders the configured page for nginx. nginx maps its own
-// 404s here via `error_page 404 = @gw_error_page; location @gw_error_page {
-// internal; proxy_pass http://127.0.0.1:8090/internal/error/404; }`. No auth: it
-// is localhost-only (internal) and reveals nothing a 404 body would not.
-func (g *Gateway) HandleNginxErrorPage(w http.ResponseWriter, r *http.Request) {
+// writeBranded404 renders the configured page and writes it as a 404 response.
+// Shared by the nginx error_page target and the Web Access proxy's "unknown host"
+// path (a typo'd subdomain that matches no resource).
+func (g *Gateway) writeBranded404(w http.ResponseWriter, r *http.Request) {
 	page := g.renderCurrentErrorPage(r.Context())
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusNotFound)
 	_, _ = w.Write(page)
+}
+
+// HandleNginxErrorPage renders the configured page for nginx. nginx maps its own
+// 404s here via `error_page 404 = @gw_error_page; location @gw_error_page {
+// internal; proxy_pass http://127.0.0.1:8090/internal/error/404; }`. No auth: it
+// is localhost-only (internal) and reveals nothing a 404 body would not.
+func (g *Gateway) HandleNginxErrorPage(w http.ResponseWriter, r *http.Request) {
+	g.writeBranded404(w, r)
 }

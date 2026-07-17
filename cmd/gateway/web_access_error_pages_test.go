@@ -60,6 +60,29 @@ func TestWaepOnlyRealNavigationsGetTheBrandedPage(t *testing.T) {
 	}
 }
 
+// writeBranded404 must emit a 404 with the rendered page -- the path a typo'd
+// subdomain (no matching resource) and the nginx error_page target both take.
+func TestWaepWriteBranded404Emits404WithPage(t *testing.T) {
+	// No sqlmock expectation queued -> the system_config read errors ->
+	// loadErrorPageConfig falls back to defaults, which is exactly the path an
+	// unconfigured box takes.
+	g, _ := t12SvcNewGateway(t)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/whatever", nil)
+
+	g.writeBranded404(rec, req)
+
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("want 404, got %d", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Errorf("want html, got %q", ct)
+	}
+	if !strings.Contains(rec.Body.String(), "end of the Internet") {
+		t.Error("the branded page must be written for an unknown host")
+	}
+}
+
 // defaultRenderedPage is the built-in page as bytes -- the source the page-content
 // assertions grep, now that the page is rendered from a template rather than a
 // static embed.

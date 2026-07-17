@@ -19,25 +19,20 @@
       <p class="nf-kicker">{{ cfg.kicker }}</p>
 
       <img v-if="cfg.image_data_uri" class="nf-img" :src="cfg.image_data_uri" alt="" />
-      <svg v-else class="nf-scene" viewBox="0 0 560 200" aria-hidden="true" focusable="false">
-        <path class="nf-void" d="M300 118 H560 V200 H300 Z" opacity=".5" />
-        <path class="nf-cable-dim" d="M0 96 H286" />
-        <path class="nf-cable" d="M0 96 H286" />
-        <g class="nf-frayed">
-          <path d="M286 96 q14 -5 24 -14" />
-          <path d="M286 96 q16 1 28 6" />
-          <path d="M286 96 q12 9 16 21" />
-        </g>
-        <circle cx="286" cy="96" r="3.5" class="nf-tip" />
-        <rect class="nf-pkt" x="0" y="90" width="11" height="11" rx="2.5" />
-        <rect class="nf-pkt" x="0" y="90" width="11" height="11" rx="2.5" />
-        <rect class="nf-pkt" x="0" y="90" width="11" height="11" rx="2.5" />
-        <g class="nf-book" transform="translate(392 88)">
-          <rect class="nf-book-cover" x="-30" y="-22" width="60" height="44" rx="4" />
-          <path class="nf-book-edge" d="M-30 -22 h27 a3 3 0 0 1 3 3 v38 a3 3 0 0 0 -3 -3 h-27 z" />
-          <path class="nf-book-edge" d="M30 -22 h-27 a3 3 0 0 0 -3 3 v38 a3 3 0 0 1 3 -3 h27 z" />
-          <path class="nf-book-line" d="M-24 -12 h16 M-24 -4 h16 M-24 4 h11" />
-          <path class="nf-book-line" d="M8 -12 h16 M8 -4 h16 M8 4 h11" />
+      <svg v-else class="nf-scene" viewBox="0 0 440 300" aria-hidden="true" focusable="false">
+        <circle class="nf-sun-glow" cx="220" cy="150" r="30" />
+        <circle class="nf-ring" cx="220" cy="150" r="52" />
+        <circle class="nf-ring" cx="220" cy="150" r="90" />
+        <circle class="nf-ring" cx="220" cy="150" r="130" />
+        <circle class="nf-sun" cx="220" cy="150" r="14" />
+
+        <g class="nf-orbit nf-orbit-1"><circle class="nf-planet" cx="272" cy="150" r="6" /></g>
+        <g class="nf-orbit nf-orbit-2"><circle class="nf-planet nf-planet-2" cx="220" cy="60" r="9" /></g>
+        <g class="nf-orbit nf-orbit-3"><circle class="nf-moon" cx="176" cy="272" r="5" /></g>
+
+        <g class="nf-comet">
+          <line class="nf-comet-tail" x1="236" y1="150" x2="255" y2="150" />
+          <circle class="nf-comet-dot" cx="258" cy="150" r="3.5" />
         </g>
       </svg>
 
@@ -79,7 +74,7 @@ const cfg = reactive({
   button_target: '/dashboard',
   secondary_label: '',
   secondary_target: '',
-  hint: '// the cable ends here. it is not you, it is the route.',
+  hint: '// the last route drifted past the edge. nothing else out here.',
   accent: '#00cdab',
   animation: true,
   image_data_uri: '',
@@ -167,41 +162,33 @@ onMounted(async () => {
 
 .nf-html { width: 100%; height: 100vh; border: 0; display: block; }
 .nf-img { max-width: min(320px, 80%); max-height: 220px; margin: 0 auto 10px; display: block; border-radius: 14px; }
-.nf-scene { width: 100%; max-width: 560px; margin: 0 auto 6px; display: block; overflow: visible; }
-.nf-cable { stroke: var(--teal); stroke-width: 2.5; fill: none; opacity: .85; }
-.nf-cable-dim { stroke: var(--line); stroke-width: 2.5; fill: none; }
-.nf-tip { fill: var(--teal); opacity: .9; }
-.nf-void { fill: rgba(12, 38, 36, .06); }
-.dark .nf-void { fill: rgba(0, 0, 0, .35); }
+.nf-scene { width: 100%; max-width: 440px; margin: 0 auto 8px; display: block; overflow: visible; }
 
-.nf-frayed {
-  stroke: var(--teal); stroke-width: 1.6; fill: none; opacity: .6;
-  animation: nf-fray 3.4s ease-in-out infinite;
-}
-@keyframes nf-fray {
-  0%, 100% { transform: translateY(0) rotate(0); }
-  50% { transform: translateY(-1.5px) rotate(-1.2deg); }
-}
+.nf-ring { fill: none; stroke: var(--teal); stroke-opacity: .15; stroke-width: 1; }
+.nf-sun-glow { fill: var(--teal); transform-box: view-box; transform-origin: 220px 150px; animation: nf-sunglow 3.6s ease-in-out infinite; }
+.nf-sun { fill: var(--teal); transform-box: view-box; transform-origin: 220px 150px; animation: nf-sunpulse 3.6s ease-in-out infinite; }
 
-.nf-pkt { fill: var(--teal); animation: nf-ride 3.6s cubic-bezier(.4, 0, .75, .35) infinite; }
-.nf-pkt:nth-of-type(2) { animation-delay: 1.2s; }
-.nf-pkt:nth-of-type(3) { animation-delay: 2.4s; }
-@keyframes nf-ride {
-  0%   { transform: translate(0, 0) scale(1); opacity: 0; }
-  12%  { opacity: 1; }
-  58%  { transform: translate(196px, 0) scale(1); opacity: 1; }
-  72%  { transform: translate(232px, 10px) scale(.9); opacity: .85; }
-  100% { transform: translate(286px, 86px) scale(.2); opacity: 0; }
-}
+.nf-orbit { transform-box: view-box; transform-origin: 220px 150px; }
+.nf-orbit-1 { animation: nf-spin 16s linear infinite; }
+.nf-orbit-2 { animation: nf-spin 27s linear infinite reverse; }
+.nf-orbit-3 { animation: nf-spin 41s linear infinite; }
+.nf-planet { fill: var(--teal); }
+.nf-planet-2 { fill: var(--teal-2); }
+.nf-moon { fill: var(--fg-3); }
 
-.nf-book { animation: nf-float 5s ease-in-out infinite; transform-origin: center; }
-@keyframes nf-float {
-  0%, 100% { transform: translateY(0) rotate(-4deg); }
-  50% { transform: translateY(-7px) rotate(3deg); }
+.nf-comet { transform-box: view-box; transform-origin: 220px 150px; animation: nf-comet 7s ease-in infinite; }
+.nf-comet-dot { fill: var(--teal); }
+.nf-comet-tail { stroke: var(--teal); stroke-width: 2.5; stroke-linecap: round; opacity: .45; }
+
+@keyframes nf-spin { to { transform: rotate(360deg); } }
+@keyframes nf-sunpulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
+@keyframes nf-sunglow { 0%, 100% { opacity: .13; transform: scale(1); } 50% { opacity: .3; transform: scale(1.4); } }
+@keyframes nf-comet {
+  0%   { opacity: 0; transform: translate(0, 0) scale(.4); }
+  14%  { opacity: 1; }
+  68%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(168px, -126px) scale(.55); }
 }
-.nf-book-cover { fill: var(--teal); opacity: .16; }
-.nf-book-edge { stroke: var(--teal); stroke-width: 2; fill: none; }
-.nf-book-line { stroke: var(--teal); stroke-width: 1.5; fill: none; }
 
 .nf-code {
   font-family: var(--mono);
@@ -231,13 +218,13 @@ onMounted(async () => {
 .nf-btn-primary:hover { background: var(--teal-2); border-color: var(--teal-2); }
 
 .nf-no-anim .nf-stars i,
-.nf-no-anim .nf-frayed,
-.nf-no-anim .nf-pkt,
-.nf-no-anim .nf-book { animation: none; }
+.nf-no-anim .nf-sun,
+.nf-no-anim .nf-sun-glow,
+.nf-no-anim .nf-orbit,
+.nf-no-anim .nf-comet { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .nf-stars i, .nf-frayed, .nf-pkt, .nf-book { animation: none; }
+  .nf-stars i, .nf-sun, .nf-sun-glow, .nf-orbit, .nf-comet { animation: none; }
   .nf-btn { transition: none; }
-  .nf-pkt { opacity: .9; }
 }
 </style>
