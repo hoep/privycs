@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -257,19 +259,46 @@ func (t *TCPTunnelServer) handleConnection(tcpConn net.Conn) {
 	logger.Info("TCP tunnel: connection from %s closed", clientAddr)
 }
 
-// handleTCPTunnelsSync processes tcp_tunnels_sync messages from gateway (multi-interface)
-// Each tunnel entry maps a TCP port to a WireGuard UDP port for a specific interface.
+// handleTCPTunnelsSync processes tcp_tunnels_sync messages from the gateway's
+// LEGACY msg.Type router (multi-interface).
+//
+// The work now lives in tcpTunnelsSyncCommand, which the tracked path reaches
+// through executeCommand. This wrapper keeps discarding the result, so an OLDER
+// gateway that still pushes the bare msg.Type frame behaves exactly as before.
 func (w *WebSocketAgent) handleTCPTunnelsSync(msg GatewayMessage) {
-	data := msg.Data
+	_ = w.tcpTunnelsSyncCommand(msg.Data)
+}
+
+// tcpTunnelsSyncCommand reconciles the agent's TCP tunnels against the desired
+// set pushed by the gateway, and reports the real outcome. Each tunnel entry
+// maps a TCP port to a WireGuard UDP port for a specific interface.
+//
+// This is the body that used to sit inline in handleTCPTunnelsSync; the logic is
+// unchanged. The only additions are the *CommandResult returns, which name the
+// same two conditions the router path used to log and swallow.
+//
+// Its gate is ARGS-dependent and touches nothing: a nil map, or a map without a
+// well-formed `tunnels` array, is rejected before the mutex is taken and before
+// any tunnel is started or stopped. That is what makes it safe for
+// TestTrackedBridgeTargetsAreAllLive, which runs every bridge target with an
+// EMPTY payload against the real host.
+func (w *WebSocketAgent) tcpTunnelsSyncCommand(args map[string]interface{}) *CommandResult {
+	data := args
 	if data == nil {
 		logger.Warning("TCP tunnels sync: no data in message")
-		return
+		return &CommandResult{
+			Success: false,
+			Error:   "tunnels is required - no payload was provided; no tunnel was changed",
+		}
 	}
 
 	tunnelsRaw, ok := data["tunnels"].([]interface{})
 	if !ok {
 		logger.Warning("TCP tunnels sync: invalid tunnels field")
-		return
+		return &CommandResult{
+			Success: false,
+			Error:   "tunnels is required and must be an array; no tunnel was changed",
+		}
 	}
 
 	w.tcpTunnelMutex.Lock()
@@ -308,6 +337,7 @@ func (w *WebSocketAgent) handleTCPTunnelsSync(msg GatewayMessage) {
 	}
 
 	// Start or update desired tunnels
+	var failed []string
 	for tcpPort, wgPort := range desired {
 		existing, running := w.tcpTunnelServers[tcpPort]
 		if running && existing.IsRunning() && existing.wgPort == wgPort {
@@ -321,12 +351,35 @@ func (w *WebSocketAgent) handleTCPTunnelsSync(msg GatewayMessage) {
 		server := NewTCPTunnelServer(tcpPort, wgPort)
 		if err := server.Start(); err != nil {
 			logger.Error("TCP tunnels sync: failed to start tunnel on TCP:%d -> WG:%d: %v", tcpPort, wgPort, err)
+			failed = append(failed, fmt.Sprintf("TCP:%d -> WG:%d (%v)", tcpPort, wgPort, err))
 			continue
 		}
 		w.tcpTunnelServers[tcpPort] = server
 	}
 
 	logger.Info("TCP tunnels sync: %d active tunnels", len(w.tcpTunnelServers))
+
+	// A tunnel that failed to bind is a tunnel that is NOT carrying traffic. The
+	// router path could only log that and move on; the tracked path must not
+	// report success for it. The loop above still `continue`s past each failure,
+	// so the reconcile is as complete as it ever was -- the only change is that
+	// the outcome is now told truthfully.
+	if len(failed) > 0 {
+		sort.Strings(failed)
+		return &CommandResult{
+			Success: false,
+			Error: fmt.Sprintf("%d of %d desired tunnels failed to start: %s",
+				len(failed), len(desired), strings.Join(failed, "; ")),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"desired_tunnels": len(desired),
+			"active_tunnels":  len(w.tcpTunnelServers),
+		},
+	}
 }
 
 // handleTCPTunnelConfigSync processes tcp_tunnel_config_sync messages from gateway

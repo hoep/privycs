@@ -1946,6 +1946,12 @@ func (r *WireGuardSQL) GetRoutingAssignmentFullRow(ctx context.Context, peerID i
 // GetRoutingAssignmentFullRow because this 3-col projection skips
 // the round-robin metadata columns that the apply path doesn't
 // need.
+//
+// NOTE: HandleApplyUnifiedRouting and its endpoint were REMOVED -- it reported
+// "applied": true for an agent message nothing has ever handled -- so this
+// method currently has no production caller. It is retained deliberately rather
+// than deleted; the live cross-protocol apply path resolves manual-vs-dynamic
+// policy through the unified routing engine instead.
 func (r *WireGuardSQL) GetRoutingRulePolicyAndExitsRow(ctx context.Context, peerID int) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT

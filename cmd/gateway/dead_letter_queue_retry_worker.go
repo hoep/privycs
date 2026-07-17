@@ -157,6 +157,41 @@ var dlqRetryableCommandTypes = map[CommandType]bool{
 	// itself (OverlayNamespaceDeleteIntentHolds) rather than on an interface
 	// name, because an overlay namespace's identity is its peer.
 	CommandTypeOverlayNamespaceDelete: true,
+
+	// ------------------------------------------------------------------
+	// WAVE 5 -- declarative full-state pushes
+	// ------------------------------------------------------------------
+	//
+	// Both are DECLARATIVE: the payload is the complete desired state, so
+	// re-applying it converges rather than double-applying. dnsBlocklist.configure
+	// is a full-state setter (it stops the old timer before installing the new
+	// state); the tunnel reconcile skips tunnels already running with the right
+	// config and rebinds the rest.
+	//
+	// Being declarative is also exactly what makes an UNFENCED replay dangerous --
+	// it is the openvpn.interface.update trap: a snapshot cannot be told apart from
+	// a newer one, so replaying a stale push silently reverts the newer value.
+	// These two earn their retry ONLY because a real equality fence exists for
+	// them, which openvpn.interface.update could not have:
+	//
+	//   - the dispatch site persists the desired state BEFORE dispatching (the
+	//     blocklist upsert precedes the push; every tcp_tunnels writer commits
+	//     before pushing), so the row is a durable record of intent;
+	//   - the payload is an EXACT, INJECTIVE projection of that row -- 5 scalar
+	//     fields against 5 columns for the blocklist, and the tunnel list is built
+	//     by the very function the fence re-derives with.
+	//
+	// So "payload still equals the row" is a true freshness test, not an invented
+	// one: any newer push changes the row and the fence cancels the stale entry.
+	// See DNSBlocklistConfigIntentHolds / TCPTunnelsSyncIntentHolds.
+	//
+	// Retrying them serves the operator directly. A lost blocklist push leaves
+	// ad/malware filtering OFF while the UI shows it on. A lost tunnels push leaves
+	// a NAT-traversal tunnel dead on the box while the database says it exists --
+	// and nothing else repairs either, because both are push-only with no periodic
+	// reconciler.
+	CommandTypeDNSBlocklistConfig: true,
+	CommandTypeTCPTunnelsSync:     true,
 }
 
 // dlqRollbackOwnedCommandTypes are commands whose dispatch site already performs
@@ -195,6 +230,8 @@ var dlqFencedCommandTypes = map[CommandType]bool{
 	CommandTypeOpenVPNStop:            true,
 	CommandTypeOpenVPNInterfaceDelete: true,
 	CommandTypeOverlayNamespaceDelete: true,
+	CommandTypeDNSBlocklistConfig:     true,
+	CommandTypeTCPTunnelsSync:         true,
 }
 
 // dlqReadOnlyRetryCommandTypes are the allowlisted types that mutate NOTHING.
@@ -333,6 +370,46 @@ var dlqNeverRetryCommandTypes = map[CommandType]bool{
 	CommandTypeIPSecLoadCA:   true,
 	CommandTypeIPSecLoadCert: true,
 	CommandTypeIPSecLoadKey:  true,
+
+	// ------------------------------------------------------------------
+	// WAVE 5 -- service DNS
+	// ------------------------------------------------------------------
+	//
+	// service.dns.sync is a full-state snapshot with no version stamp, so it is the
+	// openvpn.interface.update shape: a queued push cannot be told apart from a
+	// newer one, and replaying a stale one silently reverts split-DNS to an older
+	// view -- an internal name that was just re-pointed would resolve to the old IP
+	// with no error anywhere. It is also a full-state reconcile, so it rewrites
+	// every zone file, not just the entries that changed.
+	//
+	// Its SIBLINGS in this wave (dns.blocklist.config, tcp.tunnels.sync) escape that
+	// trap because their payload is an exact projection of a per-agent row that the
+	// dispatch site wrote first, which makes "payload still equals the row" a real
+	// freshness test. This one cannot borrow that trick as it stands:
+	//
+	//   - The payload is a DERIVED AGGREGATE, not a projection of one row. It is
+	//     assembled inline in syncServiceDNSToAgent from three independent sources:
+	//     the active services rows, GetGlobalDNSSettings, and detectGatewayIP.
+	//     There is no single row, and no per-agent row at all -- the services and
+	//     the global DNS settings are SHARED, so nothing in the database says "this
+	//     agent is still meant to receive this particular snapshot".
+	//   - Re-deriving the aggregate inside a fence would make the fence depend on
+	//     detectGatewayIP, which is best-effort and legitimately returns "" when the
+	//     gateway IP cannot be read. A transient "" would make the re-derived
+	//     payload differ from the queued one and CANCEL a perfectly good entry --
+	//     the fence would silently eat the retries it exists to protect.
+	//
+	// A fence is buildable, but only after the derivation is extracted into one
+	// reusable function shared by the dispatch site and the fence (the way
+	// tcpTunnelsCommandPayload is), and after detectGatewayIP's empty case is
+	// decided one way or the other. Inventing a weaker check -- "the agent still
+	// exists", "some services exist" -- would prove nothing about the snapshot's
+	// freshness and would be a fake fence.
+	//
+	// Tracked and outcome-visible still closes the REAL gap here: the push was
+	// fire-and-forget, so a lost one left split-DNS stale with nothing recorded
+	// anywhere. Never auto-replayed until the fence above is built.
+	CommandTypeServiceDNSSync: true,
 }
 
 // dlqTerminalFailureMarkers identify failures that are deterministic: the
@@ -797,6 +874,55 @@ func (w *DLQRetryWorker) evaluateFence(
 			"peer %d is live again -- the queued overlay namespace delete is stale and was not replayed",
 			peerID), nil
 
+	// ------------------------------------------------------------------
+	// WAVE 5 -- equality fences over a persisted projection
+	// ------------------------------------------------------------------
+	//
+	// Neither of these is keyed on an interface name: their object IS the agent,
+	// and the whole payload is the value under test. Both compare the queued
+	// payload against the CURRENT row, so any newer push cancels the stale entry
+	// instead of reverting it.
+	//
+	// Both check the payload is USABLE before reading the database, mirroring
+	// interfaceNamed() above. That distinction is not pedantry. Without it, an
+	// entry whose payload was lost would compare an EMPTY map against a real row,
+	// find them different, and be terminally CANCELLED with the reason "the config
+	// has changed since this push was queued" -- a confident, wrong explanation for
+	// a payload that was never read. Refusing to VERIFY instead returns an error,
+	// which fenceEntry treats as "do not dispatch" while leaving the entry claimed
+	// for the stale-reclaim path to record honestly.
+	case CommandTypeDNSBlocklistConfig:
+		if !dlqPayloadHasKey(payload, "config") {
+			return false, "", fmt.Errorf(
+				"payload carries no config object, intent cannot be verified")
+		}
+		holds, err = w.dlq.DNSBlocklistConfigIntentHolds(ctx, entry.AgentID, payload)
+		if err != nil {
+			return false, "", err
+		}
+		return holds, fmt.Sprintf(
+			"the DNS blocklist config for agent %s has changed since this push was queued -- "+
+				"replaying it would revert the newer setting, so it was not replayed",
+			entry.AgentID), nil
+
+	case CommandTypeTCPTunnelsSync:
+		// An empty tunnel LIST is a legitimate desired state ("tear the last one
+		// down"), so this checks the KEY is present, never that it is non-empty.
+		// Demanding a non-empty list would refuse to verify exactly the entry whose
+		// loss leaves a deleted tunnel running.
+		if !dlqPayloadHasKey(payload, "tunnels") {
+			return false, "", fmt.Errorf(
+				"payload carries no tunnels list, intent cannot be verified")
+		}
+		holds, err = w.dlq.TCPTunnelsSyncIntentHolds(ctx, entry.AgentID, payload)
+		if err != nil {
+			return false, "", err
+		}
+		return holds, fmt.Sprintf(
+			"the TCP tunnel set for agent %s has changed since this push was queued -- "+
+				"replaying it would tear down tunnels created since, so it was not replayed",
+			entry.AgentID), nil
+
 	default:
 		// A mutating type was allowlisted without a fence. Refuse it.
 		return false, "", fmt.Errorf(
@@ -811,6 +937,18 @@ func openVPNStatusForCommand(commandType CommandType) string {
 		return "inactive"
 	}
 	return "active"
+}
+
+// dlqPayloadHasKey reports whether a recovered payload carries a key at all.
+//
+// The WAVE-5 fences compare the WHOLE payload against the database rather than
+// keying on one field, so what they need before reading the database is not "is
+// this field non-empty" but "was a payload recovered at all". A present key with
+// an empty or zero value is a legitimate desired state for both of them (no
+// tunnels; a blocklist turned off), and must be verified rather than refused.
+func dlqPayloadHasKey(payload map[string]interface{}, key string) bool {
+	_, ok := payload[key]
+	return ok
 }
 
 // dlqEntryPayload recovers the original command payload from the entry metadata.

@@ -239,6 +239,10 @@ func (ch *CommandHandler) dispatchCommand(cmd *ActiveCommand) (bool, string, map
 		"ipsec.cert.load",
 		"ipsec.key.load":
 		return ch.delegateToLegacy(cmd)
+	case "dns.blocklist.config",
+		"tcp.tunnels.sync",
+		"service.dns.sync":
+		return ch.delegateToLegacy(cmd)
 	default:
 		return false, fmt.Sprintf("unknown command type: %s", cmd.CommandType), nil
 	}
@@ -373,6 +377,43 @@ var commandBridgeTable = map[string]string{
 	"ipsec.ca.load":   "ipsec_load_cert",
 	"ipsec.cert.load": "ipsec_load_cert",
 	"ipsec.key.load":  "ipsec_load_key",
+
+	// ------------------------------------------------------------------
+	// WAVE 5 -- router-only declarative full-state pushes
+	// ------------------------------------------------------------------
+	//
+	// All three were previously UNREACHABLE from here: they were handled only on
+	// the msg.Type connection router and had no case in
+	// (*WebSocketAgent).executeCommand, so a bridge entry would have hit the
+	// "Unknown command" default and turned every send into a tracked failure. That
+	// is the RULE-A trap that blocked all of Wave 2 and most of Wave 4. Each now
+	// has a real case in executeCommand whose body IS the old router body; the
+	// router still calls it and discards the result, so older gateways are
+	// unaffected.
+	//
+	// Each bails at an ARGS-dependent gate before ANY host I/O -- PROBED with an
+	// empty payload against a recording execCommand, not assumed:
+	//
+	//   dns_blocklist_config -> "no blocklist fields in payload" (0 shell-outs).
+	//     NOTE: this required a change. extractDNSBlocklistConfig's FIRST statement
+	//     is loadDNSBlocklistState(), which shells out `cat` before reading a single
+	//     argument -- the empty-payload probe recorded exactly that. The pure
+	//     dnsBlocklistConfigHasFields gate was hoisted ahead of it. A HOST-STATE
+	//     gate would not have been sufficient; that is what blocked Wave 2.
+	//   tcp_tunnels_sync     -> "tunnels is required" (0 shell-outs, gate precedes
+	//     the mutex and every tunnel start/stop).
+	//   service_dns_sync     -> "dns_entries is required" (0 shell-outs, gate
+	//     precedes coreDNSManager.IsInstalled()).
+	//
+	// Deliberately NOT bridged from this family:
+	//   - tcp_tunnel_config_sync: it has NO args gate. An empty map passes its only
+	//     `data == nil` check, `enabled` defaults to false, and the else-branch
+	//     STOPS a running tunnel -- TestTrackedBridgeTargetsAreAllLive would tear
+	//     down live tunnels on any dev box. Adding a gate is a real behaviour
+	//     change, because an absent field legitimately MEANS "disabled" today.
+	"dns.blocklist.config": "dns_blocklist_config",
+	"tcp.tunnels.sync":     "tcp_tunnels_sync",
+	"service.dns.sync":     "service_dns_sync",
 }
 
 // delegateToLegacy runs the real handler for a tracked command and translates

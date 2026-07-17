@@ -408,10 +408,28 @@ func (g *Gateway) HandleDeleteTCPTunnel(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// pushTCPTunnelsToAgent sends all TCP tunnel configs to agent via WebSocket
+// pushTCPTunnelsToAgent sends all TCP tunnel configs to an agent on the TRACKED
+// path.
+//
+// It used to be fire-and-forget: it sent the frame and logged on error. The agent
+// handler is a full-state RECONCILE that stops every tunnel absent from the list,
+// so a lost push had two silent faces -- a tunnel the database says exists never
+// starts, or one the operator just deleted keeps running. Every caller
+// (create/update/delete) had already committed its row and answered the HTTP
+// request, so neither drift was visible anywhere. Nothing repaired it: TCP tunnels
+// are push-only with no periodic reconciler.
+//
+// The command is now persisted BEFORE it leaves the gateway and its outcome is
+// recorded, which makes a lost push a real, retryable outcome behind the
+// TCPTunnelsSyncIntentHolds fence.
+//
+// RULE D: every caller writes its tunnel row and commits BEFORE calling this, and
+// none writes expected state afterwards -- which is both why the ordering is safe
+// against the inline completion hook and why the fence has a durable row to
+// re-read. The silent-return-when-offline behaviour is preserved exactly.
 func (g *Gateway) pushTCPTunnelsToAgent(agentID string) {
 	g.agentsMutex.RLock()
-	agent, exists := g.agents[agentID]
+	_, exists := g.agents[agentID]
 	g.agentsMutex.RUnlock()
 
 	if !exists {
@@ -427,26 +445,15 @@ func (g *Gateway) pushTCPTunnelsToAgent(agentID string) {
 		return
 	}
 
-	// Convert to serializable list
-	tunnelList := make([]map[string]interface{}, 0, len(tunnels))
-	for _, t := range tunnels {
-		if t.Enabled {
-			tunnelList = append(tunnelList, map[string]interface{}{
-				"tcp_port":       t.TCPPort,
-				"wg_port":        t.WGPort,
-				"interface_name": t.InterfaceName,
-			})
-		}
-	}
-
-	msg := GatewayMessage{
-		Type: "tcp_tunnels_sync",
-		Data: map[string]interface{}{
-			"tunnels": tunnelList,
-		},
-	}
-
-	if err := agent.SendCommand(msg); err != nil {
+	// The enabled-only projection lives in tcpTunnelsCommandPayload, which the DLQ
+	// fence re-derives with. Building the list here again would let the two drift.
+	if _, err := g.DispatchTrackedCommand(ctx, TrackedDispatchRequest{
+		CommandType: CommandTypeTCPTunnelsSync,
+		Payload:     tcpTunnelsCommandPayload(tunnels),
+		AgentID:     agentID,
+		UserID:      trackedRouterPushInitiatorUserID,
+		Username:    trackedRouterPushInitiatorUsername,
+	}); err != nil {
 		logger.Error("Failed to push TCP tunnels to agent %s: %v", agentID, err)
 	}
 }

@@ -282,9 +282,116 @@ func parseDNSBlocklistSources(sources string) []string {
 	return out
 }
 
+// dnsBlocklistConfigCommand applies a pushed DNS blocklist configuration and
+// reports the real outcome. It is the body that used to sit inline in
+// handleDNSBlocklistConfig (websocket_agent_connection.go); that router handler
+// now calls this and discards the result, so the legacy msg.Type path is
+// byte-for-byte unchanged for an older gateway.
+//
+// WHAT IT HONESTLY CLAIMS. dnsBlocklist.configure is a synchronous full-state
+// setter: it stops any running refresh timer, records and persists the new
+// state, re-applies the allowlist drop-in, and then either removes the blocklist
+// (disabled / no sources) or starts a fresh refresh goroutine. All of that is
+// done by the time this returns, and success says exactly that much -- the
+// CONFIGURATION was applied. It deliberately does NOT claim the lists were
+// downloaded: that runs on the timer goroutine, configure() has no way to report
+// it, and inventing a success for it would be the very lie the tracked path
+// exists to remove.
+func (w *WebSocketAgent) dnsBlocklistConfigCommand(args map[string]interface{}) *CommandResult {
+	logger.Info("Received DNS blocklist config from gateway")
+
+	configData, ok := args["config"].(map[string]interface{})
+	if !ok || configData == nil {
+		// Allow the fields at the top level too, for robustness.
+		configData = args
+	}
+
+	// ARGS GATE -- pure, and it must stay ahead of extractDNSBlocklistConfig,
+	// whose first statement reads the state file off the host.
+	if !dnsBlocklistConfigHasFields(configData) {
+		logger.Warning("DNS blocklist config push contained no recognized fields")
+		return &CommandResult{
+			Success: false,
+			Error: "no blocklist fields in payload - one of blocklist_enabled, blocklist_sources, " +
+				"blocklist_frequency, blocklist_custom_sources or blocklist_allowlist is required; " +
+				"no configuration was changed",
+		}
+	}
+
+	enabled, sources, frequency, customSources, allowlist, present := extractDNSBlocklistConfig(configData)
+	if !present {
+		// The keys were there but none carried a usable value. The legacy router
+		// logged this and did nothing; the tracked path must additionally SAY so
+		// rather than report success for a config it never applied.
+		logger.Warning("DNS blocklist config push contained no recognized fields")
+		return &CommandResult{
+			Success: false,
+			Error:   "blocklist fields present but none carried a usable value; no configuration was changed",
+		}
+	}
+
+	dnsBlocklist.configure(enabled, sources, frequency, customSources, allowlist, true)
+	logger.Info("DNS blocklist configured: enabled=%v, sources=%s, custom=%d, allowlist=%d, frequency=%s",
+		enabled, sources, len(parseCustomSourceURLs(customSources)), len(parseAllowlistDomains(allowlist)), frequency)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"enabled":   enabled,
+			"sources":   sources,
+			"frequency": frequency,
+		},
+	}
+}
+
+// dnsBlocklistConfigKeys are the five payload keys extractDNSBlocklistConfig
+// recognizes. They are listed once, here, so the args gate below and the
+// extractor can never drift apart.
+var dnsBlocklistConfigKeys = []string{
+	"blocklist_enabled",
+	"blocklist_sources",
+	"blocklist_frequency",
+	"blocklist_custom_sources",
+	"blocklist_allowlist",
+}
+
+// dnsBlocklistConfigHasFields reports whether a pushed config map carries ANY
+// recognized blocklist key. It is a PURE map lookup: it reads no file, runs no
+// command and probes nothing about the host.
+//
+// It exists to give dnsBlocklistConfigCommand an ARGS-dependent gate that bails
+// BEFORE any host I/O. extractDNSBlocklistConfig cannot serve as that gate: its
+// very first statement is loadDNSBlocklistState(), which shells out through
+// readFileWithSudo -> execCommand("cat", ...) before it looks at a single
+// argument. TestTrackedBridgeTargetsAreAllLive runs every bridge target with an
+// EMPTY payload against the REAL execCommand, so a target whose first act is a
+// host read is not hermetic -- and RULE B admits an args gate only.
+//
+// It is deliberately BROADER than extractDNSBlocklistConfig's `present`: this
+// checks key presence only, while `present` additionally requires the value to
+// carry the expected type. That difference cannot change any outcome. A map with
+// a present-but-wrong-typed key passes this gate, reaches the extractor, and
+// comes back present=false -- exactly the no-op it produced before. A map with
+// no recognized key at all is the only case that now short-circuits, and its old
+// behaviour was: read the state file, discard everything read, log
+// "contained no recognized fields", do nothing. The file read was pure waste;
+// removing it changes no observable outcome.
+func dnsBlocklistConfigHasFields(config map[string]interface{}) bool {
+	for _, key := range dnsBlocklistConfigKeys {
+		if _, ok := config[key]; ok {
+			return true
+		}
+	}
+	return false
+}
+
 // extractDNSBlocklistConfig pulls the blocklist fields out of a pushed config
 // map. present is true if any field was in the map; missing fields fall back to
 // the currently persisted value so a partial push never clobbers it.
+//
+// NOTE: this reads the persisted state file FIRST, before inspecting `config`.
+// Callers that must not touch the host on a junk payload have to gate on
+// dnsBlocklistConfigHasFields before calling it.
 func extractDNSBlocklistConfig(config map[string]interface{}) (enabled bool, sources, frequency, customSources, allowlist string, present bool) {
 	cur := loadDNSBlocklistState()
 	enabled = cur.Enabled

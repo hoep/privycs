@@ -91,7 +91,7 @@ func (g *Gateway) syncServiceDNSToAgent(agentID string) {
 	}
 
 	g.agentsMutex.RLock()
-	agent, connected := g.agents[agentID]
+	_, connected := g.agents[agentID]
 	g.agentsMutex.RUnlock()
 
 	if !connected {
@@ -123,20 +123,27 @@ func (g *Gateway) syncServiceDNSToAgent(agentID string) {
 		logger.Warning("Could not detect gateway IP for Nginx proxy, service DNS entries will use service IPs directly")
 	}
 
-	msg := GatewayMessage{
-		Type:      "service_dns_sync",
-		AgentID:   agentID,
-		Timestamp: time.Now(),
-		Data: map[string]interface{}{
-			"dns_entries":             entries,
-			"domain_suffix":           domainSuffix,
-			"domain_suffixes":         domainSuffixes,
-			"global_internal_records": globalRecords,
-			"nginx_ip":                nginxIP,
-		},
-	}
-
-	if err := agent.SendMessage(msg); err != nil {
+	// TRACKED dispatch. This was fire-and-forget: the frame went out and only a send
+	// error was logged, so a push that never landed left split-DNS STALE on the
+	// agent -- invisible until an internal name stopped resolving, or resolved to an
+	// IP that had moved. The command is now persisted BEFORE it leaves the gateway
+	// and its outcome recorded.
+	//
+	// It is TRACKED but never auto-replayed (dlqNeverRetryCommandTypes): the payload
+	// is a derived aggregate over shared rows with no per-agent desired state and no
+	// version stamp, so no honest fence exists for it yet. See the blacklist entry
+	// for the full reasoning and what building one would take.
+	//
+	// RULE D: this function only READS -- it writes no expected state at all, before
+	// or after -- so the inline completion hook has nothing to clobber.
+	if _, err := g.DispatchTrackedCommand(ctx, TrackedDispatchRequest{
+		CommandType: CommandTypeServiceDNSSync,
+		Payload: serviceDNSCommandPayload(
+			entries, domainSuffix, domainSuffixes, globalRecords, nginxIP),
+		AgentID:  agentID,
+		UserID:   trackedRouterPushInitiatorUserID,
+		Username: trackedRouterPushInitiatorUsername,
+	}); err != nil {
 		logger.Error("Failed to send service DNS sync to agent %s: %v", agentID, err)
 		return
 	}

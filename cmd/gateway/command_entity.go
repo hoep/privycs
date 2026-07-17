@@ -175,6 +175,47 @@ const (
 	CommandTypeIPSecLoadCA   CommandType = "ipsec.ca.load"
 	CommandTypeIPSecLoadCert CommandType = "ipsec.cert.load"
 	CommandTypeIPSecLoadKey  CommandType = "ipsec.key.load"
+
+	// ------------------------------------------------------------------
+	// Router-only declarative pushes (WAVE 5)
+	// ------------------------------------------------------------------
+	//
+	// Three per-agent full-state pushes that were fire-and-forget: the gateway sent
+	// a bare msg.Type frame and only logged on a send error, so a lost push left the
+	// agent silently out of sync with the database while the API answered 200. The
+	// operator-visible symptoms were real: a dropped blocklist push leaves ad/malware
+	// filtering off while the UI shows it on; a dropped tcp-tunnels push leaves a
+	// NAT-traversal tunnel that the database says exists dead on the box; a dropped
+	// service-DNS push leaves split-DNS stale, which is invisible until an internal
+	// name stops resolving.
+	//
+	// All three were UNREACHABLE from the tracked path until this wave: they were
+	// handled only on the agent's msg.Type connection router and had no case in
+	// (*WebSocketAgent).executeCommand, which delegateToLegacy resolves through
+	// exclusively. Each now has a real executeCommand case whose body is the former
+	// router body, and each bails at an ARGS-dependent gate before any host I/O
+	// (PROBED with an empty payload against a recording execCommand -- zero
+	// shell-outs for all three), which is what keeps the bridge-liveness test
+	// hermetic.
+	//
+	// Deliberately NOT tracked, from the same family:
+	//   - tcp_tunnel_config_sync: its handler has no args gate at all -- an empty
+	//     payload reads `enabled` as false and STOPS a running tunnel, so bridging it
+	//     would make TestTrackedBridgeTargetsAreAllLive tear down live tunnels.
+	//     Registering the type alone would also expose that handler through POST
+	//     /api/v1/commands, since trackedCommandTypes is what gates the routed admin
+	//     endpoint.
+	//   - config_updated: already implements its own two-phase-commit outcome
+	//     protocol (reportActualState), so the invisible-outcome gap this path exists
+	//     to close is already closed. Tracking it would put two competing completion
+	//     protocols on one command.
+	//   - posture_config / traffic_flow_config: broadcast fan-outs to every connected
+	//     agent with no per-agent persisted desired state at the send site. Tracking
+	//     would turn one broadcast into N tracked commands to change a metrics
+	//     interval.
+	CommandTypeDNSBlocklistConfig CommandType = "dns.blocklist.config"
+	CommandTypeTCPTunnelsSync     CommandType = "tcp.tunnels.sync"
+	CommandTypeServiceDNSSync     CommandType = "service.dns.sync"
 )
 
 // ============================================================================
@@ -270,6 +311,30 @@ var commandExecutionTimeoutsMs = map[CommandType]int{
 	CommandTypeIPSecLoadCA:   60000,
 	CommandTypeIPSecLoadCert: 60000,
 	CommandTypeIPSecLoadKey:  60000,
+
+	// ------------------------------------------------------------------
+	// WAVE 5 -- router-only declarative pushes
+	// ------------------------------------------------------------------
+	//
+	// dns.blocklist.config: the SYNCHRONOUS part is only dnsBlocklist.configure --
+	// stop the old timer, persist state, re-apply the allowlist drop-in, start a
+	// fresh refresh goroutine. The list DOWNLOAD runs on that goroutine and is
+	// explicitly NOT what the command reports, so this does not need a
+	// download-sized budget. 60s covers the drop-in write plus the dnsmasq restart
+	// configure() triggers, with room to spare over the 30s default.
+	CommandTypeDNSBlocklistConfig: 60000,
+
+	// tcp.tunnels.sync: binds/unbinds a listener per tunnel. Local socket work, but
+	// it is a loop over every tunnel on the agent and each bind can block on a port
+	// that is still in TIME_WAIT.
+	CommandTypeTCPTunnelsSync: 60000,
+
+	// service.dns.sync: writes a CoreDNS zone file per domain suffix, rewrites the
+	// dnsmasq forwarding drop-in, rewrites strongSwan's attr.conf, and then reloads
+	// dnsmasq (systemctl reload, with a pidof+SIGHUP fallback). A systemctl reload
+	// on a busy box is the slow part; 120s so a healthy sync is never reported
+	// timed_out.
+	CommandTypeServiceDNSSync: 120000,
 }
 
 // ExecutionTimeoutMsFor returns the execution budget for a command type,
@@ -324,6 +389,9 @@ var trackedCommandTypes = map[CommandType]bool{
 	CommandTypeIPSecLoadCA:                 true,
 	CommandTypeIPSecLoadCert:               true,
 	CommandTypeIPSecLoadKey:                true,
+	CommandTypeDNSBlocklistConfig:          true,
+	CommandTypeTCPTunnelsSync:              true,
+	CommandTypeServiceDNSSync:              true,
 }
 
 // IsTrackedCommandType reports whether a command type may be dispatched on the
@@ -360,6 +428,9 @@ func TrackedCommandTypes() []CommandType {
 		CommandTypeIPSecLoadCA,
 		CommandTypeIPSecLoadCert,
 		CommandTypeIPSecLoadKey,
+		CommandTypeDNSBlocklistConfig,
+		CommandTypeTCPTunnelsSync,
+		CommandTypeServiceDNSSync,
 	} {
 		if trackedCommandTypes[commandType] {
 			types = append(types, commandType)

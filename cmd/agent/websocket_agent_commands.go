@@ -383,6 +383,28 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.vpnSoftwareDisableCommand(args)
 	case "deploy_dns_stack":
 		return w.deployDNSStack(args)
+
+	// ------------------------------------------------------------------
+	// WAVE 5 -- router-only declarative pushes, unblocked for the tracked path
+	// ------------------------------------------------------------------
+	//
+	// These three were handled ONLY on the msg.Type connection router
+	// (websocket_agent_connection.go) and had no case here at all. That made them
+	// unreachable from the tracked path: delegateToLegacy resolves exclusively
+	// through this switch, so a commandBridgeTable entry for any of them would have
+	// landed in the default branch and reported a tracked FAILURE on every send --
+	// strictly worse than the fire-and-forget it replaced.
+	//
+	// Each is now a *CommandResult function that IS the old router body; the router
+	// handler calls it and discards the result, so an older gateway pushing the bare
+	// msg.Type frame is unaffected. All three bail on their PAYLOAD before any host
+	// I/O, which is what keeps TestTrackedBridgeTargetsAreAllLive hermetic.
+	case "dns_blocklist_config":
+		return w.dnsBlocklistConfigCommand(args)
+	case "tcp_tunnels_sync":
+		return w.tcpTunnelsSyncCommand(args)
+	case "service_dns_sync":
+		return w.serviceDNSSyncCommand(args)
 	default:
 		return &CommandResult{
 			Success: false,

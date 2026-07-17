@@ -345,10 +345,14 @@ func (h *DNSAPIHandler) HandleSyncDNSConfig(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Re-push the DNS blocklist config alongside the DNS sync so a reconnected or
-	// re-synced agent re-applies it (best-effort; the agent also persists it).
+	// re-synced agent re-applies it (the agent also persists it).
+	//
+	// This path re-pushes the row exactly as stored and writes nothing afterwards,
+	// so it is RULE-D clean and its payload is by construction identical to what the
+	// fence re-derives.
 	if h.gateway != nil {
 		if blCfg, blErr := getDNSBlocklistConfig(ctx, h.getDB(), agentID); blErr == nil {
-			h.gateway.PushDNSBlocklistConfigToAgent(agentID, blCfg)
+			h.gateway.PushDNSBlocklistConfigToAgent(ctx, agentID, blCfg)
 		}
 	}
 

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -517,6 +519,374 @@ func TestWave4TrackedTypesHaveDispatchCommandCases(t *testing.T) {
 				"it hits the default branch and is never bridged", tracked)
 		}
 	}
+}
+
+// ===========================================================================
+// WAVE 5 -- router-only declarative pushes
+// ===========================================================================
+
+// wave5BridgeExpectations pins each WAVE-5 tracked type to the legacy command it
+// must reach AND the ARGS-dependent gate that must stop it.
+//
+// This wave is the one that had to UNBLOCK its targets first. All three were
+// handled only on the msg.Type connection router and had NO case in
+// executeCommand, which is the sole resolution path for delegateToLegacy. A
+// bridge entry alone would have landed in the "Unknown command" default and made
+// the tracked path report a FAILURE on every send -- strictly worse than the
+// fire-and-forget it replaced. That is the RULE-A trap recorded for CrowdSec in
+// TestCrowdSecRouterOnlyCommandsAreUnreachableFromExecuteCommand.
+//
+// Each wantErr below was OBSERVED by invoking the handler with an empty payload
+// against a recording execCommand stub, not assumed from reading it.
+var wave5BridgeExpectations = map[string]struct {
+	legacy  string
+	wantErr string
+}{
+	"dns.blocklist.config": {"dns_blocklist_config", "no blocklist fields in payload"},
+	"tcp.tunnels.sync":     {"tcp_tunnels_sync", "tunnels is required"},
+	"service.dns.sync":     {"service_dns_sync", "dns_entries is required"},
+}
+
+// TestWave5BridgeEntriesResolveToRealHandlers proves each WAVE-5 tracked type
+// reaches its REAL handler through the full path dispatchCommand ->
+// delegateToLegacy -> executeCommand.
+func TestWave5BridgeEntriesResolveToRealHandlers(t *testing.T) {
+	ch := newBridgeTestHandler(time.Now())
+
+	for tracked, want := range wave5BridgeExpectations {
+		t.Run(tracked, func(t *testing.T) {
+			if got := commandBridgeTable[tracked]; got != want.legacy {
+				t.Fatalf("commandBridgeTable[%q] = %q, want %q", tracked, got, want.legacy)
+			}
+
+			success, errMsg, result := ch.dispatchCommand(trackedCmd(tracked, map[string]interface{}{}))
+
+			if success {
+				t.Fatalf("%s reported success for an empty payload: err=%q result=%v", tracked, errMsg, result)
+			}
+			if strings.Contains(errMsg, "unsupported command type") {
+				t.Fatalf("%s has no case in dispatchCommand (or no bridge entry): the tracked "+
+					"path would report a real, tracked FAILURE on every send: %q", tracked, errMsg)
+			}
+			if strings.Contains(errMsg, "Unknown command") {
+				t.Fatalf("%s is bridged to %q, which has NO handler in executeCommand: this is "+
+					"the router-only trap this wave exists to fix -- the tracked path would "+
+					"dispatch into the void: %q", tracked, want.legacy, errMsg)
+			}
+			if !strings.Contains(errMsg, want.wantErr) {
+				t.Fatalf("%s -> %s: error did not come from the real handler's validation gate; "+
+					"got %q, want it to contain %q", tracked, want.legacy, errMsg, want.wantErr)
+			}
+			if result != nil {
+				t.Fatalf("a failed command must carry no result payload, got %v", result)
+			}
+		})
+	}
+}
+
+// TestWave5BridgeGatesAreArgsDependentNotHostState is the HERMETICITY proof.
+//
+// It is the reason dns_blocklist_config needed a source change before it could be
+// bridged at all: extractDNSBlocklistConfig's FIRST statement is
+// loadDNSBlocklistState(), which shells out `cat` through readFileWithSudo BEFORE
+// it inspects a single argument. An empty-payload probe recorded exactly that one
+// shell-out. The pure dnsBlocklistConfigHasFields gate was hoisted ahead of it, and
+// the probe then recorded zero. A gate on HOST STATE would not have been enough --
+// that is what disqualified every Wave-2 CrowdSec candidate.
+func TestWave5BridgeGatesAreArgsDependentNotHostState(t *testing.T) {
+	ch := newBridgeTestHandler(time.Now())
+
+	// Errors that would mean the handler got PAST its payload gate and started
+	// probing or touching the host.
+	hostStateMarkers := []string{
+		"executable file not found",
+		"no such file or directory",
+		"permission denied",
+		"exit status",
+		"command validation failed",
+	}
+
+	for tracked, want := range wave5BridgeExpectations {
+		res := ch.agent.executeCommand(want.legacy, map[string]interface{}{})
+		if res == nil {
+			t.Fatalf("%s -> %s: real handler returned nil result", tracked, want.legacy)
+		}
+		if res.Success {
+			t.Fatalf("%s -> %s: handler SUCCEEDED on an empty payload -- it did real work "+
+				"in a unit test", tracked, want.legacy)
+		}
+		if !strings.Contains(res.Error, want.wantErr) {
+			t.Fatalf("%s -> %s: empty-args error is %q, expected the args gate %q. If the gate "+
+				"moved, re-verify that this target still bails BEFORE any host I/O before "+
+				"leaving it bridged.", tracked, want.legacy, res.Error, want.wantErr)
+		}
+		for _, marker := range hostStateMarkers {
+			if strings.Contains(strings.ToLower(res.Error), marker) {
+				t.Fatalf("%s -> %s: empty-args error %q contains %q -- the handler reached the "+
+					"HOST before its payload gate. TestTrackedBridgeTargetsAreAllLive runs this "+
+					"target for real; it must not be bridged.", tracked, want.legacy, res.Error, marker)
+			}
+		}
+	}
+}
+
+// TestWave5EmptyPayloadTouchesNothingOnTheHost is the MEASURED form of the
+// hermeticity claim, and the direct regression guard for the gate hoist.
+//
+// The tests above assert on the error TEXT, which proves the gate was reached but
+// not that nothing happened on the way. This stubs execCommand and asserts the
+// shell-out count is ZERO -- which is what TestTrackedBridgeTargetsAreAllLive
+// relies on when it runs every target against the REAL execCommand.
+//
+// Before the hoist, dns_blocklist_config recorded `cat /etc/privycs/dns_blocklist.json`
+// here. If anyone moves that gate back behind loadDNSBlocklistState, this goes red
+// with the exact command it ran.
+func TestWave5EmptyPayloadTouchesNothingOnTheHost(t *testing.T) {
+	for tracked, want := range wave5BridgeExpectations {
+		t.Run(tracked, func(t *testing.T) {
+			ch := newBridgeTestHandler(time.Now())
+
+			var shellOuts []string
+			orig := execCommand
+			execCommand = func(name string, args ...string) *exec.Cmd {
+				shellOuts = append(shellOuts, strings.TrimSpace(name+" "+strings.Join(args, " ")))
+				return exec.Command("false")
+			}
+			defer func() { execCommand = orig }()
+
+			ch.dispatchCommand(trackedCmd(tracked, map[string]interface{}{}))
+
+			if len(shellOuts) > 0 {
+				t.Fatalf("%s -> %s ran %d command(s) on the host with an EMPTY payload: %v. "+
+					"Its gate is not args-dependent, so TestTrackedBridgeTargetsAreAllLive "+
+					"(which runs every target against the real execCommand) would mutate the "+
+					"machine running the tests.", tracked, want.legacy, len(shellOuts), shellOuts)
+			}
+		})
+	}
+}
+
+// TestWave5TrackedTypesHaveDispatchCommandCases guards the other half of the
+// two-sided agent wiring: commandBridgeTable and dispatchCommand's switch are
+// separate lists, and dispatchCommand is consulted FIRST, so a bridge entry
+// without a switch case is dead.
+func TestWave5TrackedTypesHaveDispatchCommandCases(t *testing.T) {
+	ch := newBridgeTestHandler(time.Now())
+
+	for tracked := range wave5BridgeExpectations {
+		_, errMsg, _ := ch.dispatchCommand(trackedCmd(tracked, map[string]interface{}{}))
+		if strings.Contains(errMsg, "unknown command type") {
+			t.Fatalf("%s is in commandBridgeTable but has NO case in dispatchCommand's switch: "+
+				"it hits the default branch and is never bridged", tracked)
+		}
+	}
+}
+
+// TestWave5RouterHandlersStillWorkForOlderGateways pins the compatibility half of
+// the refactor.
+//
+// Each router handler was reduced to a thin wrapper that calls the new
+// *CommandResult function and DISCARDS the result. An older gateway still pushes
+// the bare msg.Type frame, so the router path has to keep behaving exactly as it
+// did: do the work, report nothing, never panic, and never surface the new error
+// returns to a caller that cannot read them.
+func TestWave5RouterHandlersStillWorkForOlderGateways(t *testing.T) {
+	agent := newBridgeTestHandler(time.Now()).agent
+
+	var shellOuts []string
+	orig := execCommand
+	execCommand = func(name string, args ...string) *exec.Cmd {
+		shellOuts = append(shellOuts, name)
+		return exec.Command("false")
+	}
+	defer func() { execCommand = orig }()
+
+	// The legacy frames, with the junk payloads that make each handler bail at its
+	// args gate. These are void functions: the assertion is that they still accept a
+	// GatewayMessage and return without panicking.
+	agent.handleDNSBlocklistConfig(GatewayMessage{Data: map[string]interface{}{}})
+	agent.handleTCPTunnelsSync(GatewayMessage{Data: map[string]interface{}{}})
+	agent.handleServiceDNSSync(GatewayMessage{Data: map[string]interface{}{}})
+
+	if len(shellOuts) > 0 {
+		t.Fatalf("the legacy router handlers touched the host on an empty payload: %v", shellOuts)
+	}
+}
+
+// TestWave5DNSBlocklistGateHoistPreservesBehaviour is the correctness proof for
+// the ONE source change this wave needed outside of the extraction.
+//
+// dnsBlocklistConfigHasFields is deliberately BROADER than
+// extractDNSBlocklistConfig's `present`: it checks key PRESENCE, while `present`
+// also requires the value to carry the expected type. The hoist is only
+// behaviour-preserving if that gap can never change an outcome, which holds
+// because both cases end in the same no-op:
+//
+//	no recognized key      -> gate rejects            (before: read file, discard, log, no-op)
+//	key present, junk type -> gate passes, present=false -> no-op + error
+//
+// The only observable difference is the file read that was performed and then
+// thrown away. This pins both halves.
+func TestWave5DNSBlocklistGateHoistPreservesBehaviour(t *testing.T) {
+	orig := execCommand
+	execCommand = func(name string, args ...string) *exec.Cmd {
+		t.Errorf("the gate let a junk payload reach the host: %s %v", name, args)
+		return exec.Command("false")
+	}
+	defer func() { execCommand = orig }()
+
+	t.Run("no recognized key is rejected without reading the host", func(t *testing.T) {
+		if dnsBlocklistConfigHasFields(map[string]interface{}{"unrelated": "value"}) {
+			t.Fatal("gate accepted a payload with no recognized blocklist key")
+		}
+		agent := newBridgeTestHandler(time.Now()).agent
+		res := agent.dnsBlocklistConfigCommand(map[string]interface{}{"unrelated": "value"})
+		if res.Success {
+			t.Fatal("a payload with no blocklist field reported success for a config it never applied")
+		}
+	})
+
+	t.Run("every recognized key opens the gate", func(t *testing.T) {
+		for _, key := range dnsBlocklistConfigKeys {
+			if !dnsBlocklistConfigHasFields(map[string]interface{}{key: "x"}) {
+				t.Fatalf("gate rejected %q, which extractDNSBlocklistConfig recognizes: a real "+
+					"push carrying only that field would be refused", key)
+			}
+		}
+	})
+
+	t.Run("an empty payload is rejected", func(t *testing.T) {
+		if dnsBlocklistConfigHasFields(map[string]interface{}{}) {
+			t.Fatal("gate accepted an empty payload -- TestTrackedBridgeTargetsAreAllLive " +
+				"would then drive this handler into loadDNSBlocklistState and shell out")
+		}
+	})
+}
+
+// TestWave5GatewayShapedPayloadsClearTheArgsGates is the ROUND-TRIP half of the
+// contract, and the failure it guards against is the nastiest one available here.
+//
+// Every other test in this wave feeds the handlers an EMPTY payload and asserts
+// they bail. That proves the gates are hermetic -- but a gate that rejects
+// everything, including a real push, would pass all of them. The gateway builds
+// these payloads in a DIFFERENT package (cmd/gateway), so nothing the compiler
+// does connects its key names to the ones parsed here: a rename on either side
+// leaves both packages building and both test suites green, while every real push
+// in production is silently refused at the gate.
+//
+// So this pins the exact shapes the gateway's dnsBlocklistCommandPayload /
+// tcpTunnelsCommandPayload / serviceDNSCommandPayload emit, AS THEY ARRIVE after
+// the JSON round-trip (numbers as float64, entries as generic maps), and asserts
+// each one gets PAST the args gate.
+//
+// It deliberately stops AT the gate rather than executing: clearing these gates
+// means reconfiguring dnsmasq, binding tunnel listeners and rewriting zone files,
+// none of which may happen in a unit test. Each assertion therefore drives the
+// pure gate predicate or the parse the gate performs -- never the handler.
+func TestWave5GatewayShapedPayloadsClearTheArgsGates(t *testing.T) {
+	// The gateway nests the five blocklist_* fields under "config".
+	t.Run("dns_blocklist_config", func(t *testing.T) {
+		gatewayShaped := map[string]interface{}{
+			"config": map[string]interface{}{
+				"blocklist_enabled":        true,
+				"blocklist_sources":        "stevenblack",
+				"blocklist_frequency":      "1d",
+				"blocklist_custom_sources": "",
+				"blocklist_allowlist":      "",
+			},
+		}
+		configData, ok := gatewayShaped["config"].(map[string]interface{})
+		if !ok {
+			t.Fatal("the handler unwraps args[\"config\"]; the gateway must nest the fields there")
+		}
+		if !dnsBlocklistConfigHasFields(configData) {
+			t.Fatal("a REAL gateway-shaped blocklist push does not clear the args gate: every " +
+				"push would be refused with 'no blocklist fields in payload' while the empty-" +
+				"payload tests stay green. The gateway's key names and dnsBlocklistConfigKeys " +
+				"have drifted.")
+		}
+	})
+
+	// The gateway sends {"tunnels": [{tcp_port, wg_port, interface_name}, ...]}.
+	// After the JSON round-trip the list is []interface{} and the ports are float64
+	// -- which is exactly what the handler's type assertions expect.
+	t.Run("tcp_tunnels_sync", func(t *testing.T) {
+		gatewayShaped := map[string]interface{}{
+			"tunnels": []interface{}{
+				map[string]interface{}{
+					"tcp_port":       float64(8443),
+					"wg_port":        float64(51820),
+					"interface_name": "wg0",
+				},
+			},
+		}
+		tunnelsRaw, ok := gatewayShaped["tunnels"].([]interface{})
+		if !ok {
+			t.Fatal("a REAL gateway-shaped tunnels push does not clear the args gate: the " +
+				"handler asserts args[\"tunnels\"].([]interface{})")
+		}
+		entry, ok := tunnelsRaw[0].(map[string]interface{})
+		if !ok {
+			t.Fatalf("tunnel entry has unexpected shape: %T", tunnelsRaw[0])
+		}
+		// The handler reads these as float64 and skips any entry whose ports do not
+		// parse -- a silent drop, not an error, so a key rename here would empty the
+		// desired set and TEAR DOWN every tunnel instead of failing loudly.
+		tcpPort, okTCP := entry["tcp_port"].(float64)
+		wgPort, okWG := entry["wg_port"].(float64)
+		if !okTCP || !okWG {
+			t.Fatal("tcp_port/wg_port do not arrive as float64: the handler would read them " +
+				"as 0, skip the entry, and the reconcile would stop the tunnel instead")
+		}
+		if int(tcpPort) != 8443 || int(wgPort) != 51820 {
+			t.Fatalf("ports round-tripped wrong: tcp=%v wg=%v", tcpPort, wgPort)
+		}
+	})
+
+	// The gateway sends dns_entries as a []ServiceDNSEntry, which arrives as a
+	// generic array. The handler re-marshals and unmarshals it into its own
+	// ServiceDNSEntry, so the JSON field names are the contract.
+	t.Run("service_dns_sync", func(t *testing.T) {
+		gatewayShaped := map[string]interface{}{
+			"dns_entries": []interface{}{
+				map[string]interface{}{
+					"service_id":  float64(7),
+					"dns_name":    "wiki.privycs.internal",
+					"internal_ip": "10.0.0.9",
+				},
+			},
+			"domain_suffix": "privycs.internal",
+		}
+		entriesRaw, ok := gatewayShaped["dns_entries"]
+		if !ok {
+			t.Fatal("a REAL gateway-shaped service DNS push does not clear the args gate: " +
+				"the handler requires args[\"dns_entries\"]")
+		}
+
+		// Exactly the marshal/unmarshal the handler performs.
+		entriesJSON, err := json.Marshal(entriesRaw)
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		var entries []ServiceDNSEntry
+		if err := json.Unmarshal(entriesJSON, &entries); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		if len(entries) != 1 {
+			t.Fatalf("entries = %v, want 1", entries)
+		}
+		// A dns_name that does not survive the round-trip is not an error -- the
+		// handler skips empty ones, so the entry would vanish from the zone file and
+		// the name would stop resolving, silently.
+		if entries[0].DNSName != "wiki.privycs.internal" {
+			t.Fatalf("dns_name did not survive the round-trip: %q -- the JSON tag on "+
+				"ServiceDNSEntry and the gateway's field name have drifted, and the entry "+
+				"would be silently skipped", entries[0].DNSName)
+		}
+		if entries[0].InternalIP != "10.0.0.9" {
+			t.Fatalf("internal_ip did not survive the round-trip: %q", entries[0].InternalIP)
+		}
+	})
 }
 
 // The CA and the leaf cert share one legacy target on purpose: the destination

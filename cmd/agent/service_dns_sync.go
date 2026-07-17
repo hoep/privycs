@@ -21,39 +21,67 @@ type ServiceDNSEntry struct {
 	InternalIP string `json:"internal_ip"`
 }
 
-// handleServiceDNSSync processes service_dns_sync messages from the gateway
-// It writes CoreDNS zone files for split-DNS resolution of internal services,
-// with dnsmasq fallback for agents without CoreDNS installed
+// handleServiceDNSSync processes service_dns_sync messages from the gateway's
+// LEGACY msg.Type router.
+//
+// The work now lives in serviceDNSSyncCommand, which the tracked path reaches
+// through executeCommand. This wrapper keeps discarding the result, so an OLDER
+// gateway that still pushes the bare msg.Type frame behaves exactly as before --
+// including the service_dns_sync_ack it has always sent.
 func (w *WebSocketAgent) handleServiceDNSSync(msg GatewayMessage) {
-	entriesRaw, ok := msg.Data["dns_entries"]
+	_ = w.serviceDNSSyncCommand(msg.Data)
+}
+
+// serviceDNSSyncCommand writes CoreDNS zone files for split-DNS resolution of
+// internal services, with a dnsmasq fallback for agents without CoreDNS, and
+// reports the real outcome.
+//
+// This is the body that used to sit inline in handleServiceDNSSync; the logic,
+// the ordering and every log line are unchanged. Two things about it are worth
+// knowing:
+//
+//   - Its gate is ARGS-dependent: a payload without `dns_entries` is rejected
+//     before coreDNSManager.IsInstalled() -- the first thing that would probe the
+//     host. That is what makes it safe for TestTrackedBridgeTargetsAreAllLive.
+//   - Every sendServiceDNSSyncAck call is RETAINED alongside the new return. The
+//     ack and the tracker's command_result are different message types and the
+//     gateway's ack handler only LOGS (websocket_message_router.go) -- it writes
+//     no state, so unlike config_updated's reportActualState there is no second
+//     completion protocol to compete with. Keeping the ack is what lets an older
+//     gateway, which knows only the ack, keep working unchanged.
+func (w *WebSocketAgent) serviceDNSSyncCommand(args map[string]interface{}) *CommandResult {
+	entriesRaw, ok := args["dns_entries"]
 	if !ok {
 		logger.Error("Invalid service_dns_sync message - missing dns_entries field")
 		w.sendServiceDNSSyncAck(false, "missing dns_entries field")
-		return
+		return &CommandResult{
+			Success: false,
+			Error:   "dns_entries is required; no DNS configuration was changed",
+		}
 	}
 
 	entriesJSON, err := json.Marshal(entriesRaw)
 	if err != nil {
 		logger.Error("Failed to marshal DNS entries: %v", err)
 		w.sendServiceDNSSyncAck(false, fmt.Sprintf("marshal error: %v", err))
-		return
+		return &CommandResult{Success: false, Error: fmt.Sprintf("marshal error: %v", err)}
 	}
 
 	var entries []ServiceDNSEntry
 	if err := json.Unmarshal(entriesJSON, &entries); err != nil {
 		logger.Error("Failed to unmarshal DNS entries: %v", err)
 		w.sendServiceDNSSyncAck(false, fmt.Sprintf("unmarshal error: %v", err))
-		return
+		return &CommandResult{Success: false, Error: fmt.Sprintf("unmarshal error: %v", err)}
 	}
 
-	domainSuffix, _ := msg.Data["domain_suffix"].(string)
+	domainSuffix, _ := args["domain_suffix"].(string)
 	if domainSuffix == "" {
 		domainSuffix = "privycs.internal"
 	}
 
 	// Parse domain_suffixes array (new multi-suffix support)
 	var domainSuffixes []string
-	if suffixesRaw, ok := msg.Data["domain_suffixes"]; ok && suffixesRaw != nil {
+	if suffixesRaw, ok := args["domain_suffixes"]; ok && suffixesRaw != nil {
 		suffixesJSON, err := json.Marshal(suffixesRaw)
 		if err == nil {
 			_ = json.Unmarshal(suffixesJSON, &domainSuffixes)
@@ -65,7 +93,7 @@ func (w *WebSocketAgent) handleServiceDNSSync(msg GatewayMessage) {
 
 	// Parse global internal records if present
 	var globalRecords []GlobalInternalDNSRecord
-	if globalRecordsRaw, ok := msg.Data["global_internal_records"]; ok && globalRecordsRaw != nil {
+	if globalRecordsRaw, ok := args["global_internal_records"]; ok && globalRecordsRaw != nil {
 		globalJSON, err := json.Marshal(globalRecordsRaw)
 		if err == nil {
 			_ = json.Unmarshal(globalJSON, &globalRecords)
@@ -75,7 +103,7 @@ func (w *WebSocketAgent) handleServiceDNSSync(msg GatewayMessage) {
 	// nginx_ip is the gateway server IP where Nginx reverse proxy runs.
 	// All service DNS names resolve to this IP so clients connect to Nginx,
 	// which then proxies to the actual service internal_ip:port.
-	nginxIP, _ := msg.Data["nginx_ip"].(string)
+	nginxIP, _ := args["nginx_ip"].(string)
 
 	logger.Info("Received service DNS sync: %d entries, %d global records (suffixes: %v, nginx_ip: %s)",
 		len(entries), len(globalRecords), domainSuffixes, nginxIP)
@@ -110,7 +138,10 @@ func (w *WebSocketAgent) handleServiceDNSSync(msg GatewayMessage) {
 			if err := w.coreDNSManager.WriteServiceDiscoveryZoneFile(suffix, globalRecords, serviceZoneEntries); err != nil {
 				logger.Error("Failed to write CoreDNS zone file for %s: %v", suffix, err)
 				w.sendServiceDNSSyncAck(false, fmt.Sprintf("zone file write error for %s: %v", suffix, err))
-				return
+				return &CommandResult{
+					Success: false,
+					Error:   fmt.Sprintf("zone file write error for %s: %v", suffix, err),
+				}
 			}
 		}
 
@@ -136,7 +167,14 @@ func (w *WebSocketAgent) handleServiceDNSSync(msg GatewayMessage) {
 		}
 
 		w.sendServiceDNSSyncAck(true, fmt.Sprintf("synced %d DNS entries via CoreDNS (%d suffixes)", len(entries), len(domainSuffixes)))
-		return
+		return &CommandResult{
+			Success: true,
+			Result: map[string]interface{}{
+				"backend":  "coredns",
+				"entries":  len(entries),
+				"suffixes": len(domainSuffixes),
+			},
+		}
 	}
 
 	// Fallback: write dnsmasq configuration for agents without CoreDNS
@@ -144,7 +182,7 @@ func (w *WebSocketAgent) handleServiceDNSSync(msg GatewayMessage) {
 	if err := writeServiceDNSConfigDnsmasq(entries, domainSuffix, nginxIP); err != nil {
 		logger.Error("Failed to write service DNS config: %v", err)
 		w.sendServiceDNSSyncAck(false, fmt.Sprintf("write error: %v", err))
-		return
+		return &CommandResult{Success: false, Error: fmt.Sprintf("write error: %v", err)}
 	}
 
 	// Reload dnsmasq to pick up changes
@@ -154,6 +192,13 @@ func (w *WebSocketAgent) handleServiceDNSSync(msg GatewayMessage) {
 
 	logger.Info("Service DNS sync complete via dnsmasq: %d entries applied", len(entries))
 	w.sendServiceDNSSyncAck(true, fmt.Sprintf("synced %d DNS entries via dnsmasq", len(entries)))
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"backend": "dnsmasq",
+			"entries": len(entries),
+		},
+	}
 }
 
 // writeServiceDNSConfigDnsmasq writes dnsmasq address= entries for service DNS resolution

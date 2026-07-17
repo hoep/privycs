@@ -674,6 +674,128 @@ func (m *DeadLetterQueueManager) OverlayNamespaceDeleteIntentHolds(
 	return !exists, nil
 }
 
+// ============================================================================
+// WAVE 5 FENCES -- declarative full-state pushes
+// ============================================================================
+//
+// These two fences differ in KIND from the ones above, and the difference is
+// what makes them honest rather than invented.
+//
+// The fences above ask an EXISTENCE question ("is the interface back?", "is the
+// peer live again?"). These two cannot: a blocklist config and a tunnel set are
+// not objects that come and go, they are values that get overwritten. The stale-
+// intent risk is therefore not "the object returned" but "a NEWER value was
+// pushed while this one sat in the queue" -- replaying the older payload would
+// silently REVERT it. That is the exact trap that disqualified
+// openvpn.interface.update (retry_worker.go): a config SNAPSHOT that cannot be
+// told apart from a newer one, with no version stamp to compare against.
+//
+// What rescues these two is that the payload is not an opaque blob -- it is an
+// EXACT, INJECTIVE projection of persisted rows that the dispatch site writes
+// BEFORE it sends:
+//
+//	dns.blocklist.config -> dns_blocklist_config, keyed on agent_id, which is the
+//	    PRIMARY KEY (the upsert's ON CONFLICT (agent_id) proves the uniqueness).
+//	    The 5 payload fields map 1:1 to 5 scalar columns.
+//	tcp.tunnels.sync     -> tcp_tunnels rows for the agent, filtered `enabled`,
+//	    ordered by tcp_port. The payload IS that projection, built by the same
+//	    function the fence calls.
+//
+// So equality IS the freshness check, and it needs no version column: if the
+// queued payload still equals what the database says the agent should have, the
+// push is the current intent and replaying it converges. If ANYTHING was changed
+// since, the row differs, the fence refuses, and the entry is cancelled instead
+// of reverting the newer value. This is strictly stronger than an existence
+// probe, and it is the check openvpn.interface.update could not have.
+
+// DNSBlocklistConfigIntentHolds reports whether the queued blocklist push is
+// STILL what the database wants for this agent.
+//
+// Intent holds iff the persisted row projects to exactly the queued payload. A
+// row that has changed since (any of the 5 fields) means a newer PUT landed
+// while this entry was queued; replaying the old one would revert the operator's
+// newer choice -- e.g. re-enabling a blocklist they just turned off.
+//
+// A MISSING row cannot hold: getDNSBlocklistConfig synthesizes defaults for a
+// missing row, and defaults are not evidence that anybody asked for this push.
+// The dispatch site always upserts before dispatching, so an absent row means the
+// intent was never durably recorded (or was removed) -- either way, do not replay.
+func (m *DeadLetterQueueManager) DNSBlocklistConfigIntentHolds(
+	ctx context.Context,
+	agentID string,
+	queued map[string]interface{},
+) (bool, error) {
+	var cfg DNSBlocklistConfig
+	cfg.AgentID = agentID
+	err := m.db.QueryRowContext(ctx,
+		`SELECT enabled, sources, update_frequency,
+		        COALESCE(custom_sources, ''), COALESCE(allowlist_domains, '')
+		 FROM dns_blocklist_config WHERE agent_id = $1`,
+		agentID).Scan(&cfg.Enabled, &cfg.Sources, &cfg.UpdateFrequency,
+		&cfg.CustomSources, &cfg.AllowlistDomains)
+	if err == sql.ErrNoRows {
+		// No durable record of this intent. Refuse rather than replay.
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("failed to check dns blocklist config intent: %w", err)
+	}
+
+	same, err := trackedPayloadsEquivalent(dnsBlocklistCommandPayload(&cfg), queued)
+	if err != nil {
+		return false, fmt.Errorf("failed to compare dns blocklist config intent: %w", err)
+	}
+	return same, nil
+}
+
+// TCPTunnelsSyncIntentHolds reports whether the queued tunnel set is STILL what
+// the database wants for this agent.
+//
+// Intent holds iff the enabled tcp_tunnels rows for the agent project to exactly
+// the queued payload. This fence is MANDATORY, not decorative: the agent handler
+// is a full-state reconcile that STOPS every tunnel absent from the list, so
+// replaying a stale set would tear down tunnels created since the entry was
+// queued.
+//
+// An EMPTY set is a legitimate desired state ("no tunnels"), and it is compared
+// like any other: if the payload says empty and the database says empty, the
+// intent holds and the reconcile may replay.
+func (m *DeadLetterQueueManager) TCPTunnelsSyncIntentHolds(
+	ctx context.Context,
+	agentID string,
+	queued map[string]interface{},
+) (bool, error) {
+	// Same projection the dispatch site pushes: enabled only, ordered by tcp_port.
+	rows, err := m.db.QueryContext(ctx,
+		`SELECT interface_name, tcp_port, wg_port
+		 FROM tcp_tunnels
+		 WHERE agent_id = $1 AND enabled = true
+		 ORDER BY tcp_port ASC`, agentID)
+	if err != nil {
+		return false, fmt.Errorf("failed to check tcp tunnels intent: %w", err)
+	}
+	defer rows.Close()
+
+	var tunnels []TCPTunnel
+	for rows.Next() {
+		var t TCPTunnel
+		if err := rows.Scan(&t.InterfaceName, &t.TCPPort, &t.WGPort); err != nil {
+			return false, fmt.Errorf("failed to scan tcp tunnel intent row: %w", err)
+		}
+		t.Enabled = true
+		tunnels = append(tunnels, t)
+	}
+	if err := rows.Err(); err != nil {
+		return false, fmt.Errorf("failed to read tcp tunnels intent: %w", err)
+	}
+
+	same, err := trackedPayloadsEquivalent(tcpTunnelsCommandPayload(tunnels), queued)
+	if err != nil {
+		return false, fmt.Errorf("failed to compare tcp tunnels intent: %w", err)
+	}
+	return same, nil
+}
+
 // GetEntryByID retrieves an entry by ID
 func (m *DeadLetterQueueManager) GetEntryByID(
 	ctx context.Context,

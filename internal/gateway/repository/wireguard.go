@@ -773,9 +773,11 @@ type WireGuardRepository interface {
 	// GetRoutingRulePolicyAndExitsRow returns *sql.Row with the
 	// 3-col projection (routing_policy,
 	// COALESCE(routing_provider_peer_id, 0), COALESCE(openvpn_exit_id, 0))
-	// used by HandleApplyUnifiedRouting to decide whether to honor
-	// a manual selection or fall back to dynamic policy resolution.
-	// Pattern-D row-handoff.
+	// formerly used by HandleApplyUnifiedRouting to decide whether to honor
+	// a manual selection or fall back to dynamic policy resolution. That
+	// endpoint was removed (it reported "applied": true for an agent message
+	// nothing handled), so this has no production caller; it is retained
+	// rather than deleted. Pattern-D row-handoff.
 	GetRoutingRulePolicyAndExitsRow(ctx context.Context, peerID int) *sql.Row
 
 	// GetAgentIDByPeerID returns the agent_id of the interface that

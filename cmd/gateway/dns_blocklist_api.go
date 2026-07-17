@@ -106,16 +106,25 @@ func (h *DNSAPIHandler) HandleUpdateDNSBlocklist(w http.ResponseWriter, r *http.
 		cfg.UpdateFrequency = defaultDNSBlocklistFrequency
 	}
 
+	// RULE D: the expected state is written BEFORE the dispatch below, never after.
+	// The tracked dispatch is synchronous and its completion hook can run INLINE, so
+	// a write placed after it would clobber the hook's corrected value and
+	// re-introduce the "database lies about reality" defect. This ordering was
+	// already correct and must stay that way -- it is also what makes the DLQ fence
+	// possible, since the row is the durable record of intent the fence re-reads.
 	if err := upsertDNSBlocklistConfig(ctx, h.getDB(), cfg); err != nil {
 		logger.Error("Failed to save DNS blocklist config for agent %s: %v", agentID, err)
 		h.writeError(w, "failed to save DNS blocklist configuration", http.StatusInternalServerError)
 		return
 	}
 
-	// Push to the agent if connected; otherwise it is applied on reconnect via
-	// the persisted agent-side state (and the next dns sync push).
+	// Push to the agent if connected. If it is NOT connected the push is simply
+	// lost: the blocklist is push-only with no periodic reconciler, and the agent
+	// restores its OWN last-persisted file on start -- i.e. the previous config,
+	// not this row. Re-applying then needs a fresh PUT or a manual DNS sync. The
+	// 200 below is still honest: it reports the database write, which did happen.
 	if h.gateway != nil {
-		h.gateway.PushDNSBlocklistConfigToAgent(agentID, cfg)
+		h.gateway.PushDNSBlocklistConfigToAgent(ctx, agentID, cfg)
 	}
 
 	logger.Info("DNS blocklist config updated for agent %s (enabled=%v, sources=%s)",
@@ -123,32 +132,45 @@ func (h *DNSAPIHandler) HandleUpdateDNSBlocklist(w http.ResponseWriter, r *http.
 	h.writeJSON(w, map[string]interface{}{"success": true, "config": cfg})
 }
 
-// PushDNSBlocklistConfigToAgent sends the blocklist config to a connected agent.
-// Mirrors the Suricata auto-update dispatch — best-effort, logs on failure.
-func (g *Gateway) PushDNSBlocklistConfigToAgent(agentID string, cfg *DNSBlocklistConfig) {
+// PushDNSBlocklistConfigToAgent sends the blocklist config to a connected agent
+// on the TRACKED path.
+//
+// It used to be fire-and-forget: it sent the frame and logged a warning on error,
+// so a push that never landed left ad/malware filtering OFF on the agent while
+// the API had already answered 200 and the UI showed it on. Nothing repaired that
+// -- the blocklist is push-only, with no periodic reconciler -- and nothing
+// recorded it either. The command is now persisted BEFORE it leaves the gateway
+// (the FK precondition for dead-lettering) and its outcome is recorded, so a lost
+// push becomes a real, retryable outcome behind the DNSBlocklistConfigIntentHolds
+// fence instead of silent drift.
+//
+// The offline behaviour is deliberately PRESERVED: an agent that is not connected
+// is logged at Warning and nothing is dispatched, exactly as before, and nothing is
+// enqueued for an agent that was never sent anything.
+//
+// That offline case remains a KNOWN GAP, and this comment will not pretend
+// otherwise: the push is lost, not deferred. dnsBlocklistManager.attach restores the
+// agent's own last-persisted file on start -- the PREVIOUS config, not the row the
+// gateway just saved -- and nothing re-pushes on connect (the only callers are the
+// PUT handler and the manual admin sync endpoint). Applying a config saved while the
+// agent was offline needs a fresh PUT or a manual DNS sync. Closing that gap means
+// pushing on agent-connect, which is a separate change.
+func (g *Gateway) PushDNSBlocklistConfigToAgent(ctx context.Context, agentID string, cfg *DNSBlocklistConfig) {
 	g.agentsMutex.RLock()
 	agent, exists := g.agents[agentID]
 	g.agentsMutex.RUnlock()
 	if !exists || agent == nil {
-		logger.Warning("Agent %s not connected, DNS blocklist config will apply on reconnect", agentID)
+		logger.Warning("Agent %s not connected, DNS blocklist config NOT applied and not queued -- it needs a fresh PUT or a manual DNS sync once the agent is back", agentID)
 		return
 	}
 
-	msg := GatewayMessage{
-		Type:      MessageTypeDNSBlocklistConfig,
-		AgentID:   agentID,
-		Timestamp: time.Now(),
-		Data: map[string]interface{}{
-			"config": map[string]interface{}{
-				"blocklist_enabled":        cfg.Enabled,
-				"blocklist_sources":        cfg.Sources,
-				"blocklist_frequency":      cfg.UpdateFrequency,
-				"blocklist_custom_sources": cfg.CustomSources,
-				"blocklist_allowlist":      cfg.AllowlistDomains,
-			},
-		},
-	}
-	if err := agent.SendMessage(msg); err != nil {
+	if _, err := g.DispatchTrackedCommand(ctx, TrackedDispatchRequest{
+		CommandType: CommandTypeDNSBlocklistConfig,
+		Payload:     dnsBlocklistCommandPayload(cfg),
+		AgentID:     agentID,
+		UserID:      trackedRouterPushInitiatorUserID,
+		Username:    trackedRouterPushInitiatorUsername,
+	}); err != nil {
 		logger.Warning("Failed to push DNS blocklist config to agent %s: %v", agentID, err)
 	}
 }

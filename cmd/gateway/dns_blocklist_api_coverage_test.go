@@ -18,6 +18,7 @@ package main
 // dnsCov* helpers in dns_api_coverage_test.go.
 
 import (
+	"context"
 	"database/sql"
 	"net/http"
 	"net/http/httptest"
@@ -200,9 +201,10 @@ func TestDNSBLCovUpdate_Happy_200(t *testing.T) {
 func TestDNSBLCovPush_AgentNotConnected_NoOp(t *testing.T) {
 	t.Parallel()
 	g := &Gateway{agents: map[string]*AgentConnection{}}
-	// No agent registered: the function logs a warning and returns without
-	// attempting any SendMessage. Must not panic.
-	g.PushDNSBlocklistConfigToAgent("agent-1", &DNSBlocklistConfig{
+	// No agent registered: the function logs a warning and returns BEFORE
+	// DispatchTrackedCommand, so it needs no commandTracker and touches no
+	// database. Must not panic.
+	g.PushDNSBlocklistConfigToAgent(context.Background(), "agent-1", &DNSBlocklistConfig{
 		AgentID:         "agent-1",
 		Enabled:         true,
 		Sources:         "stevenblack",
