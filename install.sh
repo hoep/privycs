@@ -1409,6 +1409,19 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
+    # Branded 404 page, rendered live by the gateway from system_config so it is
+    # customisable under /settings/branding without a redeploy. SPA routes never
+    # reach this (try_files serves /index.html); it covers non-SPA locations such
+    # as /crl/. The named location must use the variable form of proxy_pass --
+    # nginx forbids a URI part in a literal proxy_pass inside a named location.
+    error_page 404 = @gw_error_page;
+    location @gw_error_page {
+        internal;
+        set $gw_404 http://127.0.0.1:8090/internal/error/404;
+        proxy_pass $gw_404;
+        proxy_set_header Host $host;
+    }
+
     # API proxy to gateway
     location /api/ {
         proxy_pass http://127.0.0.1:8090;

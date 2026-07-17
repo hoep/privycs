@@ -671,6 +671,40 @@ ensure_connect_nginx_route() {
 }
 ensure_connect_nginx_route
 
+# Ensure nginx serves the branded 404 page from the gateway. Fresh installs get
+# this from install.sh; this backfills EXISTING boxes so the customisable 404
+# (rendered live from system_config, editable under /settings/branding) works
+# after an upgrade. The named location uses the variable form of proxy_pass --
+# nginx forbids a URI part in a literal proxy_pass inside a named location.
+# Idempotent and non-fatal.
+ensure_error_page_nginx_route() {
+    local changed=0 site
+    for site in /etc/nginx/sites-available/privycs.conf /etc/nginx/conf.d/privycs.conf /etc/nginx/sites-enabled/privycs.com; do
+        [ -f "$site" ] || continue
+        grep -qE '@gw_error_page' "$site" && continue
+        grep -qE 'location +/downloads/' "$site" || continue
+        # inject the error_page directive + its named location before /downloads/
+        awk '/location +\/downloads\/ \{/ && !ins {
+                print "    error_page 404 = @gw_error_page;";
+                print "    location @gw_error_page {";
+                print "        internal;";
+                print "        set $gw_404 http://127.0.0.1:8090/internal/error/404;";
+                print "        proxy_pass $gw_404;";
+                print "        proxy_set_header Host $host;";
+                print "    }"; print "";
+                ins=1
+             } { print }' "$site" > "$site.tmp" && mv "$site.tmp" "$site"
+        changed=1
+    done
+    if [ "$changed" = 1 ] && command -v nginx >/dev/null 2>&1; then
+        if nginx -t >/dev/null 2>&1; then
+            systemctl reload nginx 2>/dev/null || true
+            log_ok "nginx: branded 404 error_page route ensured"
+        fi
+    fi
+}
+ensure_error_page_nginx_route
+
 log_ok "System maintenance complete"
 
 # --- Start services ---
