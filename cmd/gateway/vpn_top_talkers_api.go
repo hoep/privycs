@@ -43,22 +43,43 @@ type TopTalkersResponse struct {
 // serves every reasonable limit.
 const topTalkersInternalLimit = 50
 
-// Shared CTE: per-client today deltas across all three protocol RAW timeseries.
-// "Today" is since local midnight (date_trunc in session TZ). The raw tables
-// store cumulative byte counters, so today's transfer = MAX - MIN over the day.
-// The rollup tables are deliberately NOT used: their byte semantics differ per
-// protocol (the OpenVPN/IPSec _5min rollups zero out, and the WireGuard rollup
-// under-reports vs raw). WireGuard names are resolved AFTER aggregation (a
-// LATERAL join over ~hundreds of grouped rows, not millions of raw rows).
-// WireGuard exit/provider interfaces are excluded so the ranking reflects
-// clients, not upstream exit tunnels (matches the Protocol Mix donut).
+// Shared CTE: per-client today totals across all three protocols.
+// "Today" is since local midnight (date_trunc in session TZ).
+//
+// WHY THE SOURCES DIFFER PER PROTOCOL -- measured, not assumed. Against the one
+// definition that is correct by construction (the sum of positive counter
+// increments, which is immune to counter resets), on a full day of data:
+//
+//	WireGuard   rollup 99.3% of truth   |  MAX-MIN 648%   -> use the rollup
+//	OpenVPN     rollup 0% (zeroes out)  |  MAX-MIN 8300%  -> use raw increments
+//	IPSec       rollup 538%             |  MAX-MIN 99%*   -> use raw increments
+//	                                       (*only by luck: few resets that day)
+//
+// MAX - MIN over a cumulative counter is WRONG whenever the peer reconnects and
+// the counter restarts: MIN becomes a value from AFTER the reset and MAX one from
+// BEFORE it, so the difference reports the whole pre-reset history as "today". On
+// this deployment 190 of 446 peer groups (42.6%) reset within a single day, and the
+// endpoint over-reported WireGuard traffic by 6.5x fleet-wide. That is what this
+// change fixes; expect WireGuard figures to drop accordingly.
+//
+// WireGuard reads peer_traffic_metrics_5min: the rollup already stores per-window
+// DELTAS, so it needs no reset handling, it is verified accurate, and it is ~756
+// rows/day/client instead of the raw table's millions -- the raw scan alone cost
+// ~9s per cache miss. OpenVPN and IPSec keep their raw tables because their rollups
+// are demonstrably broken (0% and 538%) -- a separate defect worth its own fix --
+// but they are trivially small (1235 and 344 rows/day), so summing increments there
+// is cheap. Their first sample of the day contributes 0, exactly as MIN did before.
+//
+// WireGuard names are resolved AFTER aggregation (a LATERAL join over ~hundreds of
+// grouped rows). WireGuard exit/provider interfaces are excluded so the ranking
+// reflects clients, not upstream exit tunnels (matches the Protocol Mix donut).
 const topTalkersCTE = `
 WITH wg_agg AS (
 	SELECT ptm.peer_public_key, ptm.agent_id, ptm.interface_name AS iface,
-	       MAX(ptm.rx_bytes) - MIN(ptm.rx_bytes) AS rx,
-	       MAX(ptm.tx_bytes) - MIN(ptm.tx_bytes) AS tx
-	FROM peer_traffic_metrics ptm
-	WHERE ptm.timestamp >= date_trunc('day', now())
+	       SUM(ptm.rx_bytes) AS rx,
+	       SUM(ptm.tx_bytes) AS tx
+	FROM peer_traffic_metrics_5min ptm
+	WHERE ptm.time >= date_trunc('day', now())
 	GROUP BY ptm.peer_public_key, ptm.agent_id, ptm.interface_name
 ),
 wg AS (
@@ -86,12 +107,21 @@ wg AS (
 		WHERE wpe.peer_name = a.iface AND wpe.peer_type = 'vpn_exit'
 	  )
 ),
-ovpn AS (
-	SELECT common_name AS name, 'openvpn' AS protocol, interface_name AS iface,
-	       MAX(bytes_received) - MIN(bytes_received) AS rx,
-	       MAX(bytes_sent) - MIN(bytes_sent) AS tx
+ovpn_d AS (
+	-- Positive increments only: a drop means the client reconnected and its
+	-- counter restarted, so that step contributes nothing rather than a negative
+	-- (and the pre-reset total is never mistaken for today's transfer).
+	SELECT common_name, interface_name,
+	       GREATEST(bytes_received - LAG(bytes_received) OVER w, 0) AS drx,
+	       GREATEST(bytes_sent     - LAG(bytes_sent)     OVER w, 0) AS dtx
 	FROM openvpn_traffic_timeseries
 	WHERE time >= date_trunc('day', now())
+	WINDOW w AS (PARTITION BY common_name, interface_name ORDER BY time)
+),
+ovpn AS (
+	SELECT common_name AS name, 'openvpn' AS protocol, interface_name AS iface,
+	       COALESCE(SUM(drx), 0) AS rx, COALESCE(SUM(dtx), 0) AS tx
+	FROM ovpn_d
 	GROUP BY 1, 2, 3
 ),
 ips AS (
@@ -100,18 +130,27 @@ ips AS (
 	-- carrying the cert subject. Resolve the friendly connection_name by matching
 	-- the cert CN to ipsec_connections, and strip the SA suffix off the interface
 	-- so the ranking shows the real client + shield interface, not the SA key.
+	-- Positive increments only, for the same reset reason as OpenVPN above. The
+	-- window partitions by the RAW child-SA name, before the '-bypass-' suffix is
+	-- stripped, so two SAs of one shield interface never share a counter series.
 	SELECT COALESCE(ic.connection_name, itt.connection_name) AS name, 'ipsec' AS protocol,
 	       split_part(itt.interface_name, '-bypass-', 1) AS iface,
-	       MAX(itt.bytes_in) - MIN(itt.bytes_in) AS rx,
-	       MAX(itt.bytes_out) - MIN(itt.bytes_out) AS tx
-	FROM ipsec_traffic_timeseries itt
+	       COALESCE(SUM(itt.drx), 0) AS rx,
+	       COALESCE(SUM(itt.dtx), 0) AS tx
+	FROM (
+		SELECT connection_name, interface_name, remote_id,
+		       GREATEST(bytes_in  - LAG(bytes_in)  OVER w, 0) AS drx,
+		       GREATEST(bytes_out - LAG(bytes_out) OVER w, 0) AS dtx
+		FROM ipsec_traffic_timeseries
+		WHERE time >= date_trunc('day', now())
+		WINDOW w AS (PARTITION BY connection_name, interface_name ORDER BY time)
+	) itt
 	LEFT JOIN (
 		SELECT lower(split_part(remote_id, '@', 1)) AS cn_key, MIN(connection_name) AS connection_name
 		FROM ipsec_connections
 		WHERE remote_id IS NOT NULL AND remote_id <> ''
 		GROUP BY 1
 	) ic ON ic.cn_key = lower(substring(itt.remote_id from 'CN=([^,]+)'))
-	WHERE itt.time >= date_trunc('day', now())
 	GROUP BY 1, 2, 3
 ),
 allc AS (SELECT * FROM wg UNION ALL SELECT * FROM ovpn UNION ALL SELECT * FROM ips)
