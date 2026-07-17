@@ -319,7 +319,12 @@ func (h *WebAccessProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 		// host in html/css/js bodies. Gated (default off).
 		if resource.RewriteBody && isRewritableContentType(resp.Header.Get("Content-Type")) {
 			if err := rewriteResponseBody(resp, backendHost, backendPort, backendProto, proxyScheme, proxyHost); err != nil {
+				// The body is consumed and closed by now. Continuing would hand a
+				// dead body to the copier, which aborts the connection with NO
+				// status line -- the client sees an empty reply and the operator
+				// sees nothing. Surface it: ErrorHandler renders a real 502.
 				logger.Info("[WebAccess] body rewrite failed for %s: %v", host, err)
+				return err
 			}
 		}
 
@@ -578,11 +583,21 @@ func isRewritableContentType(ct string) bool {
 // rewriteResponseBody reads the full body, replaces absolute backend-URL
 // occurrences with the proxy host, and resets Body + Content-Length.
 func rewriteResponseBody(resp *http.Response, backendHost string, backendPort int, backendProto, proxyScheme, proxyHost string) error {
+	// io.ReadAll returns the bytes it managed to read ALONGSIDE the error. Some
+	// backends end an EOF-delimited response with a RST instead of a clean FIN
+	// (the ProCon.IP pool controller does this on every 404: HTTP/1.0, no
+	// Content-Length, body terminated by reset). curl and browsers keep what
+	// arrived; discarding it here would leave the caller with a consumed body and
+	// abort the whole response with no status at all. Keep what arrived.
 	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return err
-	}
 	_ = resp.Body.Close()
+	if err != nil {
+		if len(body) == 0 {
+			return err
+		}
+		logger.Info("[WebAccess] backend ended the body early for %s (%d bytes kept): %v",
+			proxyHost, len(body), err)
+	}
 
 	replacements := []struct{ from, to string }{
 		{fmt.Sprintf("%s://%s:%d", backendProto, backendHost, backendPort), fmt.Sprintf("%s://%s", proxyScheme, proxyHost)},
