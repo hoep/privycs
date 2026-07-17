@@ -15,7 +15,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/gorilla/mux"
@@ -231,23 +230,5 @@ func TestHandleCrossProtocolApplyRouting_BadProtocol_400(t *testing.T) {
 	g.HandleCrossProtocolApplyRouting(w, req)
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("want 400, got %d", w.Code)
-	}
-}
-
-// ============================================================================
-// HandleApplyUnifiedRouting -- bad JSON guard
-// ============================================================================
-
-func TestHandleApplyUnifiedRouting_BadJSON_400(t *testing.T) {
-	t.Parallel()
-	g := &Gateway{
-		agents:      map[string]*AgentConnection{},
-		agentsMutex: sync.RWMutex{},
-	}
-	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString("not-json"))
-	w := httptest.NewRecorder()
-	g.HandleApplyUnifiedRouting(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("want 400 on bad JSON, got %d", w.Code)
 	}
 }

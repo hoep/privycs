@@ -70,9 +70,17 @@ func (g *Gateway) RegisterUnifiedRoutingRoutes(router *mux.Router, authMiddlewar
 	router.HandleFunc("/api/v1/unified-routing/peers/{peer_id}/assignment",
 		authChain(g.HandleGetUnifiedRoutingAssignment)).Methods(http.MethodGet, http.MethodOptions)
 
-	// Apply routing (send to agent)
-	router.HandleFunc("/api/v1/unified-routing/peers/{peer_id}/apply",
-		authChain(g.HandleApplyUnifiedRouting)).Methods(http.MethodPost, http.MethodOptions)
+	// REMOVED (owner-approved): POST /unified-routing/peers/{peer_id}/apply.
+	// It sent a GatewayMessage of type "apply_unified_routing" that no agent has
+	// ever handled -- absent from message_protocol.go and from
+	// dispatchInboundMessage, so every message fell through to "Unknown message
+	// type" and was discarded at Debug level -- and then reported HTTP 200 with
+	// "applied": true. It had zero callers. Do not reinstate it: the live path is
+	// /unified-routing/clients/{protocol}/{id}/apply (apply_cross_protocol_routing),
+	// which has a real agent handler and also runs automatically on peer-connect.
+	// This endpoint's payload was never compatible with it (no client_id,
+	// client_protocol or client_network), so remapping it would arm namespace/veth/
+	// ip-rule mutation on production agents through code that has never run.
 
 	// Cross-protocol client endpoints (Phase 7.2 - supports both WireGuard and OpenVPN clients)
 	router.HandleFunc("/api/v1/unified-routing/clients/{protocol}/{id}/select",
@@ -435,105 +443,6 @@ func (g *Gateway) HandleGetUnifiedRoutingAssignment(w http.ResponseWriter, r *ht
 	}
 
 	respondWithJSON(w, http.StatusOK, response)
-}
-
-// HandleApplyUnifiedRouting applies the selected routing to the agent
-func (g *Gateway) HandleApplyUnifiedRouting(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	peerIDStr := vars["peer_id"]
-
-	peerID, err := strconv.Atoi(peerIDStr)
-	if err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid peer_id", nil)
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
-	defer cancel()
-
-	// Get agent ID for this peer
-	agentID, err := g.getAgentIDForPeer(r.Context(), peerID)
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to get agent for peer", err)
-		return
-	}
-
-	// Get routing rule for peer
-	db := g.dbManager.GetDB()
-	var policy string
-	var wgExitID, ovpnExitID int
-
-	err = repository.NewWireGuardSQL(db).GetRoutingRulePolicyAndExitsRow(ctx, peerID).Scan(
-		&policy, &wgExitID, &ovpnExitID,
-	)
-
-	if err != nil {
-		// No manual rule - select dynamically
-		policy = "lowest_latency"
-	}
-
-	engine := NewUnifiedRoutingEngine(g.dbManager.GetDB)
-
-	var exit *UnifiedExitSelection
-
-	if policy == "manual" && (wgExitID > 0 || ovpnExitID > 0) {
-		// Use manually assigned exit
-		if wgExitID > 0 {
-			exit, err = engine.getWireGuardExitDetails(ctx, wgExitID, "manual assignment")
-		} else {
-			exit, err = engine.getOpenVPNExitDetails(ctx, ovpnExitID, "manual assignment")
-		}
-	} else {
-		// Select best exit based on policy
-		exit, err = engine.SelectExit(ctx, peerID, agentID, UnifiedRoutingPolicy(policy), PreferAny)
-	}
-
-	if err != nil || exit == nil {
-		respondWithError(w, http.StatusNotFound, "No available exit found", nil)
-		return
-	}
-
-	// Send routing command to agent
-	agent := g.GetAgentByID(agentID)
-	if agent == nil {
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
-		return
-	}
-
-	// Build routing command based on protocol
-	routingCmd := map[string]interface{}{
-		"peer_id":       peerID,
-		"exit_id":       exit.ExitID,
-		"exit_name":     exit.ExitName,
-		"exit_protocol": string(exit.Protocol),
-		"namespace":     exit.Namespace,
-		"veth_host":     exit.VethHost,
-		"veth_ns":       exit.VethNs,
-		"veth_subnet":   exit.VethSubnet,
-		"policy":        policy,
-	}
-
-	// Send apply_unified_routing command
-	msg := GatewayMessage{
-		Type: "apply_unified_routing",
-		Data: routingCmd,
-	}
-
-	if err := agent.SendMessage(msg); err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to send routing command to agent", err)
-		return
-	}
-
-	logger.Info("Applied unified routing for peer %d: exit=%s protocol=%s", peerID, exit.ExitName, exit.Protocol)
-
-	respondWithJSON(w, http.StatusOK, map[string]interface{}{
-		"success":   true,
-		"peer_id":   peerID,
-		"exit":      exit,
-		"policy":    policy,
-		"applied":   true,
-		"timestamp": time.Now(),
-	})
 }
 
 // getAgentIDForPeer returns the agent ID for a given peer

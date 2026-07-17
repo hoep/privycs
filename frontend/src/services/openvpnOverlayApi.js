@@ -364,16 +364,11 @@ export const getRoutingAssignment = async (peerId) => {
   })
 }
 
-/**
- * Apply routing (Gateway sends iptables commands to Agent via WebSocket)
- * @param {number} peerId - Peer ID
- * @returns {Promise} Apply result
- */
-export const applyRouting = async (peerId) => {
-  return await apiRequest(`/api/v1/unified-routing/peers/${peerId}/apply`, {
-    method: 'POST'
-  })
-}
+// REMOVED: applyRouting() -> POST /unified-routing/peers/{peerId}/apply.
+// The endpoint is gone: no agent ever handled its message, so it reported
+// "applied": true while applying nothing. This wrapper had no callers.
+// Routing is applied by the cross-protocol path, which also runs automatically
+// on peer-connect -- do not add a button for this.
 
 export default {
   // Providers (agentId optional for listing, required for create)
@@ -404,6 +399,5 @@ export default {
   getExitSummary,
   selectExit,
   setRoutingPolicy,
-  getRoutingAssignment,
-  applyRouting
+  getRoutingAssignment
 }

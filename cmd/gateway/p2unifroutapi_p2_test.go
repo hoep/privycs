@@ -66,33 +66,3 @@ func TestP2UnifRoutApiGetExitSummary_MissingAgentIDReturns400(t *testing.T) {
 		t.Fatalf("expected 400, got %d (%s)", rec.Code, rec.Body.String())
 	}
 }
-
-// ---------------------------------------------------------------------
-// HandleApplyUnifiedRouting
-// ---------------------------------------------------------------------
-
-func TestP2UnifRoutApiApplyUnifiedRouting_InvalidPeerIDReturns400(t *testing.T) {
-	t.Parallel()
-	g := p2unifroutapiGateway(t)
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/unified-routing/peers/abc/apply", nil)
-	req = mux.SetURLVars(req, map[string]string{"peer_id": "abc"})
-	rec := httptest.NewRecorder()
-	g.HandleApplyUnifiedRouting(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d (%s)", rec.Code, rec.Body.String())
-	}
-}
-
-func TestP2UnifRoutApiApplyUnifiedRouting_DBErrorReturns500(t *testing.T) {
-	t.Parallel()
-	g := p2unifroutapiGateway(t)
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/unified-routing/peers/42/apply", nil)
-	req = mux.SetURLVars(req, map[string]string{"peer_id": "42"})
-	rec := httptest.NewRecorder()
-	g.HandleApplyUnifiedRouting(rec, req)
-	// getAgentIDForPeer fails against the mock DB (no expectations set)
-	// before any agent-lookup or SendMessage is attempted.
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("expected 500, got %d (%s)", rec.Code, rec.Body.String())
-	}
-}

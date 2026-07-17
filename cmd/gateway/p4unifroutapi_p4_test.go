@@ -88,33 +88,3 @@ func TestP4UnifRoutApiGetExitSummary_AgentIDPresent_Returns200(t *testing.T) {
 		t.Fatalf("expected 200, got %d (%s)", w.Code, w.Body.String())
 	}
 }
-
-// ---------------------------------------------------------------------
-// HandleApplyUnifiedRouting
-// ---------------------------------------------------------------------
-
-func TestP4UnifRoutApiApplyUnifiedRouting_InvalidPeerID_Returns400(t *testing.T) {
-	gw := p4UnifRoutApiGateway(t)
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/unified-routing/peers/abc/apply", nil)
-	req = mux.SetURLVars(req, map[string]string{"peer_id": "abc"})
-	w := httptest.NewRecorder()
-
-	gw.HandleApplyUnifiedRouting(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d (%s)", w.Code, w.Body.String())
-	}
-}
-
-func TestP4UnifRoutApiApplyUnifiedRouting_AgentLookupFails_Returns500(t *testing.T) {
-	gw := p4UnifRoutApiGateway(t)
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/unified-routing/peers/42/apply", nil)
-	req = mux.SetURLVars(req, map[string]string{"peer_id": "42"})
-	w := httptest.NewRecorder()
-
-	gw.HandleApplyUnifiedRouting(w, req)
-
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("expected 500, got %d (%s)", w.Code, w.Body.String())
-	}
-}

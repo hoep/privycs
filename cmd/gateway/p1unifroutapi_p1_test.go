@@ -81,28 +81,3 @@ func TestP1UnifRoutApiHandleGetUnifiedRoutingAssignment_DBErrorFallsBackToDefaul
 		t.Errorf("expected 200 (default fallback), got %d", rec.Code)
 	}
 }
-
-// --- HandleApplyUnifiedRouting ---
-
-func TestP1UnifRoutApiHandleApplyUnifiedRouting_InvalidPeerID(t *testing.T) {
-	g := p1UnifRoutApiNewGateway(t)
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/unified-routing/peers/abc/apply", nil)
-	req = mux.SetURLVars(req, map[string]string{"peer_id": "abc"})
-	rec := httptest.NewRecorder()
-	g.HandleApplyUnifiedRouting(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", rec.Code)
-	}
-}
-
-func TestP1UnifRoutApiHandleApplyUnifiedRouting_AgentLookupDBError(t *testing.T) {
-	g := p1UnifRoutApiNewGateway(t)
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/unified-routing/peers/1/apply", nil)
-	req = mux.SetURLVars(req, map[string]string{"peer_id": "1"})
-	rec := httptest.NewRecorder()
-	g.HandleApplyUnifiedRouting(rec, req)
-	// getAgentIDForPeer fails against the mock DB before any further work.
-	if rec.Code != http.StatusInternalServerError {
-		t.Errorf("expected 500, got %d", rec.Code)
-	}
-}

@@ -51,16 +51,3 @@ func TestP3UnifRoutApiHandleGetExitSummaryMissingAgentID(t *testing.T) {
 		t.Errorf("want 400 on empty agent_id, got %d", w.Code)
 	}
 }
-
-// CONTRACT PIN: a non-numeric peer_id must 400 before touching the DB or
-// any agent lookup.
-func TestP3UnifRoutApiHandleApplyUnifiedRoutingInvalidPeerID(t *testing.T) {
-	g := &Gateway{dbManager: newSQLMockDBManager(t)}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/unified-routing/peers/notanumber/apply", nil)
-	req = mux.SetURLVars(req, map[string]string{"peer_id": "notanumber"})
-	w := httptest.NewRecorder()
-	g.HandleApplyUnifiedRouting(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("want 400 on invalid peer_id, got %d", w.Code)
-	}
-}
