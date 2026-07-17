@@ -63,6 +63,13 @@ sudo cp -r dist/* /var/www/html/
 echo "Setting correct permissions..."
 sudo chown -R www-data:www-data /var/www/html
 
+# NB: the branded 404 page is NOT a static file. It is rendered live by the
+# gateway from system_config (custom_404.config) and reached by nginx via
+# `error_page 404 = @gw_error_page` -> proxy_pass to /internal/error/404. This
+# lets an operator change the page under /settings/branding without a redeploy,
+# and avoids the gateway (user: privycs) needing write access to /var/www/html
+# (www-data). See cmd/gateway/custom_error_page.go.
+
 # Create frontend distribution archive and publish to downloads
 echo "Creating frontend archive..."
 tar czf "/tmp/frontend-${NEW_VERSION}.tar.gz" -C dist --exclude='*.tar.gz' .

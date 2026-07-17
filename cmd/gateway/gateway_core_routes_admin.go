@@ -492,6 +492,28 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleTriggerAutoUpdateRollout))))).Methods("POST", "OPTIONS")
 
+	// Configurable branded error (404) page (global).
+	router.HandleFunc("/api/v1/admin/branding/error-page",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetErrorPageConfig))))).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/admin/branding/error-page",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleUpdateErrorPageConfig))))).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/api/v1/admin/branding/error-page/image",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleUploadErrorPageImage))))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/admin/branding/error-page/preview",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handlePreviewErrorPage))))).Methods("POST", "OPTIONS")
+
 	// Agent Updates API endpoints (remote agent updates via WebSocket - admin only)
 	g.InitAgentUpdatesHandler()
 	agentUpdatesHandler := g.GetAgentUpdatesHandler()

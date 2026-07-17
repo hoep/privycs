@@ -37,4 +37,14 @@ func (g *Gateway) registerPublicRoutes(router *mux.Router, authMiddleware *AuthM
 
 	// Agent binary version check (agents poll this to discover available updates)
 	router.HandleFunc("/api/v1/agent/version-check", g.handleAgentVersionCheck).Methods("GET")
+
+	// Branded error-page config, read-only, for the SPA NotFoundView. A 404 has
+	// nothing to hide and can occur before login.
+	router.HandleFunc("/api/v1/branding/error-page",
+		authMiddleware.CORSMiddleware(g.handlePublicErrorPageConfig)).Methods("GET", "OPTIONS")
+
+	// nginx error_page proxy target: nginx maps its own 404s here. Internal by
+	// virtue of the :8090 bind being localhost-only; nginx reaches it, the world
+	// does not.
+	router.HandleFunc("/internal/error/404", g.HandleNginxErrorPage).Methods("GET")
 }

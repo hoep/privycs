@@ -919,6 +919,12 @@ const routes: RouteRecordRaw[] = [
             meta: { requiresAuth: true, title: 'Web Access' }
           },
           {
+            path: 'branding',
+            name: 'settings-branding',
+            component: () => import('@/views/settings/Custom404Settings.vue'),
+            meta: { requiresAuth: true, title: 'Custom 404' }
+          },
+          {
             path: 'log-rotation',
             name: 'settings-log-rotation',
             component: () => import('@/views/settings/LogRotationSettings.vue'),

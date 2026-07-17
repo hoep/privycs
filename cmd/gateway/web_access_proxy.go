@@ -292,6 +292,18 @@ func (h *WebAccessProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 			resp.Header.Set("Strict-Transport-Security", hsts)
 		}
 
+		// Branded 404, for human navigations ONLY -- never for XHR/asset fetches,
+		// whose callers branch on the status and parse the body themselves.
+		//
+		// Placed after the security headers (HSTS/response_headers still apply to
+		// the error page) but before every rewrite: our page carries no backend
+		// URLs and no cookies, so the rewrites below have nothing to do, and
+		// swapping here means the backend body is never read at all.
+		if resp.StatusCode == http.StatusNotFound && clientWantsHTMLDocument(r) {
+			serveBranded404(resp, h.gateway.renderCurrentErrorPage(r.Context()))
+			return nil
+		}
+
 		// rewrite_redirects: rewrite the Location header from the backend
 		// host/scheme to the proxy host/https and strip the mounted prefix.
 		if resource.RewriteRedirects {
