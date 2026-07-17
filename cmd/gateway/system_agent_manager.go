@@ -397,9 +397,15 @@ func (sam *SystemAgentManager) OnAgentConnected(agent *AgentConnection) {
 	// not the machine hostname ("privycs-dev"), so both direct comparisons miss and
 	// the local agent was mislabelled "Remote" in the UI. The enrollment convention --
 	// agent id = "agent-" + hostname -- is the deterministic anchor, so match on that
-	// too. Detection runs on every connect (not just gateway startup) precisely
-	// because the co-located agent, launched by privycs-start.sh, usually connects
-	// AFTER the one-shot startup detection has already run.
+	// too.
+	//
+	// This function must be called on EVERY (re)connect, and RegisterAgent does so
+	// unconditionally. It used to be gated on isNewAgent, which made this whole
+	// condition unreachable after the first connect: RegisterAgent replaces the map
+	// entry with a fresh AgentConnection whose flags are zero, so every reconnect
+	// silently downgraded the local agent back to "Remote". Fixing the condition
+	// while it was never re-evaluated is why this bug appeared to keep returning.
+	// Pinned by TestRegisterAgentReconnectKeepsLocalAgentClassified.
 	isLocalAgent := agent.Location == gatewayHostname ||
 		agent.Hostname == gatewayHostname ||
 		agent.ID == "agent-"+gatewayHostname

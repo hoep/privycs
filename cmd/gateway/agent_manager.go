@@ -84,12 +84,22 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 	}()
 
 	// Broadcast and send configs AFTER mutex is unlocked to avoid deadlock
-	if isNewAgent {
-		// Check for system agent (smart merge: virtual → real agent)
-		if g.systemAgentManager != nil {
-			g.systemAgentManager.OnAgentConnected(agent)
-		}
 
+	// System-agent detection runs on EVERY (re)connect, deliberately NOT gated on
+	// isNewAgent. Registration above REPLACES the map entry with the freshly built
+	// AgentConnection, whose IsSystemAgent and DeploymentMode are zero. Gating this
+	// on isNewAgent therefore meant every reconnect silently downgraded the
+	// co-located agent back to "Remote" -- the classification was set once, then
+	// wiped by the next WS reconnect with nothing to restore it. The bug looked like
+	// it kept coming back after each fix; in truth the detection simply never ran
+	// again. OnAgentConnected is safe to repeat: it returns early for remote agents,
+	// its virtual-agent merge is a no-op once that agent is gone, and re-asserting
+	// the flags on an already-marked agent changes nothing.
+	if g.systemAgentManager != nil {
+		g.systemAgentManager.OnAgentConnected(agent)
+	}
+
+	if isNewAgent {
 		// Broadcast server count update to frontend clients
 		g.broadcastServerCount()
 	}
