@@ -77,7 +77,7 @@
                 <span class="l">Active Bans</span>
                 <span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)"><ExclamationTriangleIcon /></span>
               </div>
-              <div class="v tabular-nums" style="color:var(--danger-fg)">{{ stats.totalBans || 0 }}</div>
+              <div class="v tabular-nums" style="color:var(--danger-fg)">{{ formatNumber(stats.totalBans || 0) }}</div>
               <div class="d">Across all agents</div>
             </div>
             <div class="dx-kpi">
@@ -93,7 +93,7 @@
                 <span class="l">Total Alerts</span>
                 <span class="mk" style="background:rgba(245,158,11,.12);color:var(--warn-fg)"><BellIcon /></span>
               </div>
-              <div class="v tabular-nums" style="color:var(--warn-fg)">{{ stats.recentAlerts }}</div>
+              <div class="v tabular-nums" style="color:var(--warn-fg)">{{ formatNumber(stats.recentAlerts || 0) }}</div>
               <div class="d">Recent security events</div>
             </div>
             <div class="dx-kpi">
@@ -110,11 +110,21 @@
                trends. The static community blocklist is intentionally absent here
                (it lives in the Coverage KPI above), so the small-but-real local
                signal is finally visible. -->
-          <p class="sectionlabel">Threat Activity</p>
+          <div class="mx-sechead">
+            <p class="sectionlabel" style="margin:0">Threat Activity</p>
+            <div class="timeseg">
+              <button
+                v-for="range in timeRanges"
+                :key="range.value"
+                :class="{ on: selectedTimeRangeMetrics === range.value }"
+                @click="selectedTimeRangeMetrics = range.value"
+              >{{ range.label }}</button>
+            </div>
+          </div>
           <div class="prot-grid">
             <!-- What's attacking us -->
             <div class="prot-card">
-              <div class="pch"><h3>What's Attacking Us</h3><span class="tag">top scenarios</span></div>
+              <div class="pch"><h3>What's Attacking Us</h3><span class="tag">top categories</span></div>
               <div class="prot-rows">
                 <div v-if="metricsExtrasLoading && !attackComposition.length" class="mx-empty">Loading…</div>
                 <div v-else-if="!attackComposition.length" class="mx-empty">No categorised threat activity in range.</div>
@@ -132,22 +142,62 @@
 
             <!-- Attack pressure over time, per engine -->
             <div class="prot-card">
-              <div class="pch"><h3>Attack Pressure</h3><span class="tag">bans / day · 7d</span></div>
+              <div class="pch"><h3>Attack Pressure</h3><span class="tag">bans · {{ metricsRangeLabel }}</span></div>
               <div class="mx-trend">
                 <div v-if="!attackTrend.length" class="mx-empty">No ban decisions in range.</div>
                 <template v-else>
                   <div class="mx-bars">
-                    <div class="mx-bar-col" v-for="d in attackTrend" :key="d.date" :title="`${d.date}: ${d.crowdsec + d.suricata} bans (CrowdSec ${d.crowdsec}, Suricata ${d.suricata})`">
+                    <div class="mx-bar-col" v-for="d in attackTrend" :key="d.key" :title="`${d.label}: ${d.crowdsec + d.suricata} bans (CrowdSec ${d.crowdsec}, Suricata ${d.suricata})`">
                       <div class="mx-bar">
                         <i class="cs" :style="{ height: (d.crowdsec / attackTrendMax * 100) + '%' }"></i>
                         <i class="su" :style="{ height: (d.suricata / attackTrendMax * 100) + '%' }"></i>
                       </div>
-                      <span class="mx-bar-lbl">{{ d.date.slice(5) }}</span>
+                      <span class="mx-bar-lbl">{{ d.label }}</span>
                     </div>
                   </div>
                   <div class="mx-legend">
                     <span><i style="background:var(--teal)"></i>CrowdSec</span>
-                    <span><i style="background:#f5942f"></i>Suricata</span>
+                    <span><i style="background:var(--warn-fg)"></i>Suricata</span>
+                  </div>
+                </template>
+              </div>
+
+              <!-- Severity mix donut (how dangerous is what's hitting us) -->
+              <div class="mx-sevhead"><h4>Threat Severity Mix</h4><span class="tag">{{ metricsRangeLabel }}</span></div>
+              <div class="mx-sev">
+                <div v-if="!attackSeverityMix.total" class="mx-empty" style="padding:8px 0">No categorised threats in range.</div>
+                <template v-else>
+                  <div class="mx-donut-wrap">
+                    <div class="mx-donut" :style="{ background: attackSeverityMix.donut }"></div>
+                    <div class="mx-donut-c"><b>{{ formatNumber(attackSeverityMix.total) }}</b><span>threats</span></div>
+                  </div>
+                  <div class="mx-sev-rows">
+                    <div class="mx-sev-row" v-for="r in attackSeverityMix.rows" :key="r.severity">
+                      <span class="mx-sev-dot" :style="{ background: r.color }"></span>
+                      <b>{{ r.severity.charAt(0).toUpperCase() + r.severity.slice(1) }}</b>
+                      <span class="mx-sev-v" :style="{ color: r.color }">{{ formatNumber(r.count) }}</span>
+                      <span class="mx-sev-p">{{ r.pct.toFixed(0) }}%</span>
+                    </div>
+                  </div>
+                </template>
+              </div>
+
+              <!-- Category mix donut (which threats, proportionally) -->
+              <div class="mx-sevhead"><h4>Threat Category Mix</h4><span class="tag">{{ metricsRangeLabel }}</span></div>
+              <div class="mx-sev">
+                <div v-if="!attackCategoryMix.total" class="mx-empty" style="padding:8px 0">No categorised threats in range.</div>
+                <template v-else>
+                  <div class="mx-donut-wrap">
+                    <div class="mx-donut" :style="{ background: attackCategoryMix.donut }"></div>
+                    <div class="mx-donut-c"><b>{{ attackCategoryMix.rows.length }}</b><span>categories</span></div>
+                  </div>
+                  <div class="mx-sev-rows">
+                    <div class="mx-sev-row" v-for="r in attackCategoryMix.rows" :key="r.label">
+                      <span class="mx-sev-dot" :style="{ background: r.color }"></span>
+                      <b class="mx-cat-lbl">{{ r.label }}</b>
+                      <span class="mx-sev-v" :style="{ color: r.color }">{{ formatNumber(r.count) }}</span>
+                      <span class="mx-sev-p">{{ r.pct.toFixed(0) }}%</span>
+                    </div>
                   </div>
                 </template>
               </div>
@@ -164,7 +214,7 @@
               <div v-else-if="!agentHealth.length" class="mx-empty">No agents in range.</div>
               <div class="mx-hrow" v-for="a in agentHealth" :key="a.agentId">
                 <div class="mx-hname">
-                  <b>{{ a.agentId.replace('agent-privycs-','').replace('agent-','') }}</b>
+                  <b>{{ a.agentId }}</b>
                   <span class="mx-alerts">{{ formatNumber(a.alerts) }} alerts</span>
                 </div>
                 <div class="prow-bar mx-hbar"><i :style="{ width: (a.alerts / agentHealthMaxAlerts * 100) + '%', background: 'var(--teal)', color: 'var(--teal)' }"></i></div>
@@ -1181,6 +1231,23 @@ const timeRanges = [
 // Time filter state for Intrusion tab (Bans tab shows all active bans without time filter)
 const selectedTimeRangeIntrusion = ref('1h')
 
+// Time filter for the Metrics tab's reworked panels (same 1H..1Y control as the
+// Intrusion tab). Default 24h; the choice persists across sessions in localStorage.
+const METRICS_RANGE_KEY = 'privycs:security-metrics-range'
+const metricsRangeValues = ['1h', '1d', '1W', '1M', '1Y']
+const storedMetricsRange = (() => {
+  try { return localStorage.getItem(METRICS_RANGE_KEY) } catch { return null }
+})()
+const selectedTimeRangeMetrics = ref(
+  metricsRangeValues.includes(storedMetricsRange) ? storedMetricsRange : '1d'
+)
+const metricsWindowHours = computed(() => (
+  { '1h': 1, '1d': 24, '1W': 168, '1M': 720, '1Y': 8760 }[selectedTimeRangeMetrics.value] || 24
+))
+const metricsRangeLabel = computed(() => (
+  { '1h': 'last hour', '1d': 'last 24h', '1W': 'last 7d', '1M': 'last 30d', '1Y': 'last year' }[selectedTimeRangeMetrics.value] || 'last 24h'
+))
+
 // Pagination state for Intrusion tab
 const currentPage = ref(1)
 const pageSize = ref(25) // Show 25 alerts per page
@@ -1769,8 +1836,13 @@ const loadQuickStats = async () => {
         agent.active_bans = decisionsStats.statistics.active_count || 0
       }
 
-      // Suricata statistics (COUNT API - instant)
-      if (suricataStats?.success && suricataStats.statistics) {
+      // Suricata statistics (COUNT API - instant).
+      // NOTE: this endpoint answers { statistics, status:"success" } -- it has NO
+      // `success` boolean like the CrowdSec endpoints do. Gating on `?.success`
+      // therefore skipped EVERY agent, so Total Alerts was always 0 (most glaring
+      // on the busiest agent, where a huge count was expected). Gate on the
+      // presence of `statistics` instead, which both response shapes satisfy.
+      if (suricataStats?.statistics) {
         totalSuricataAlerts += suricataStats.statistics.total_count || 0
 
         // Store stats for later use
@@ -1798,7 +1870,7 @@ const loadQuickStats = async () => {
 
 // severity ordering + colour for the attack-composition bars
 const metricSeverityColor = (sev) => ({
-  critical: 'var(--danger-fg)', high: '#f5942f', medium: 'var(--warn-fg)', low: 'var(--teal)',
+  critical: 'var(--danger-fg)', high: 'rgb(var(--color-error-400))', medium: 'var(--warn-fg)', low: 'var(--teal)',
 }[String(sev || '').toLowerCase()] || 'var(--teal)')
 
 // Attack composition: what categories/scenarios are actually hitting us, merged
@@ -1808,7 +1880,7 @@ const loadAttackComposition = async () => {
   const merged = new Map()
   await Promise.all(filteredAgents.value.map(async (agent) => {
     try {
-      const r = await apiRequest(`/api/v1/admin/agent/${agent.id}/taxonomy/top-categories?source=consolidated&days=7`)
+      const r = await apiRequest(`/api/v1/admin/agent/${agent.id}/taxonomy/top-categories?source=consolidated&hours=${metricsWindowHours.value}`)
       for (const c of (r?.categories || [])) {
         const key = c.category_name || c.category_id || 'Unknown'
         const cur = merged.get(key) || { label: key, domain: c.domain || '', count: 0, severity: c.severity }
@@ -1820,28 +1892,36 @@ const loadAttackComposition = async () => {
   attackComposition.value = [...merged.values()].sort((a, b) => b.count - a.count).slice(0, 8)
 }
 
-// Attack pressure: local ban DECISIONS per day, split by engine (crowdsec vs
-// suricata) across the filtered agents. Excludes the static blocklist by design.
+// Attack pressure: local ban DECISIONS over the selected window, split by engine
+// (crowdsec vs suricata) across the filtered agents. Excludes the static blocklist
+// by design. Bucket granularity follows the window -- hourly for <=48h, daily
+// beyond -- so the bars stay legible whether the range is 1H or 1Y.
 const loadAttackTrend = async () => {
+  const hours = metricsWindowHours.value
+  const hourly = hours <= 48
+  const interval = hourly ? 'hour' : 'day'
   const to = new Date()
-  const from = new Date(to.getTime() - 7 * 24 * 3600 * 1000)
-  const byDay = new Map() // date -> { crowdsec, suricata }
+  const from = new Date(to.getTime() - hours * 3600 * 1000)
+  const byBucket = new Map() // key -> { key, label, crowdsec, suricata }
   await Promise.all(filteredAgents.value.map(async (agent) => {
     try {
       const url = `/api/v1/security-metrics/ban-statistics/${agent.id}`
-        + `?from=${from.toISOString()}&to=${to.toISOString()}&interval=day`
+        + `?from=${from.toISOString()}&to=${to.toISOString()}&interval=${interval}`
       const r = await apiRequest(url)
       for (const p of (r?.statistics || [])) {
-        const day = String(p.timestamp || '').slice(0, 10)
-        if (!day) continue
-        const cur = byDay.get(day) || { date: day, crowdsec: 0, suricata: 0 }
+        const ts = String(p.timestamp || '')
+        if (!ts) continue
+        // hourly -> key by YYYY-MM-DDTHH (label HH:00); daily -> YYYY-MM-DD (label MM-DD)
+        const key = hourly ? ts.slice(0, 13) : ts.slice(0, 10)
+        const label = hourly ? ts.slice(11, 13) + 'h' : ts.slice(5, 10)
+        const cur = byBucket.get(key) || { key, label, crowdsec: 0, suricata: 0 }
         if (p.source === 'suricata') cur.suricata += Number(p.ban_count) || 0
         else cur.crowdsec += Number(p.ban_count) || 0
-        byDay.set(day, cur)
+        byBucket.set(key, cur)
       }
     } catch { /* per-agent best effort */ }
   }))
-  attackTrend.value = [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date))
+  attackTrend.value = [...byBucket.values()].sort((a, b) => a.key.localeCompare(b.key))
 }
 
 // Detection health: per agent, the signal the old tab never showed -- how much
@@ -1891,6 +1971,53 @@ const attackTrendMax = computed(() =>
   Math.max(1, ...attackTrend.value.map(d => d.crowdsec + d.suricata)))
 const agentHealthMaxAlerts = computed(() =>
   Math.max(1, ...agentHealth.value.map(a => a.alerts)))
+
+// Severity mix of what's hitting us, over the selected window -- aggregated from
+// attackComposition (each category carries a severity), so it stays consistent
+// with the same data + time filter. This is the donut that finally makes sense:
+// comparable severity segments instead of a static blocklist swamping everything.
+const attackSeverityMix = computed(() => {
+  const order = ['critical', 'high', 'medium', 'low']
+  const colors = { critical: 'var(--danger-fg)', high: 'rgb(var(--color-error-400))', medium: 'var(--warn-fg)', low: 'var(--teal)' }
+  const sums = {}
+  for (const c of attackComposition.value) {
+    const s = String(c.severity || '').toLowerCase()
+    if (order.includes(s)) sums[s] = (sums[s] || 0) + (Number(c.count) || 0)
+  }
+  const total = order.reduce((a, s) => a + (sums[s] || 0), 0)
+  let acc = 0
+  const rows = order.filter(s => sums[s]).map(s => {
+    const pct = total ? (sums[s] / total) * 100 : 0
+    const seg = { severity: s, count: sums[s], pct, color: colors[s], from: acc, to: acc + pct }
+    acc += pct
+    return seg
+  })
+  const donut = rows.length
+    ? `conic-gradient(${rows.map(r => `${r.color} ${r.from}% ${r.to}%`).join(', ')})`
+    : 'var(--surface-2)'
+  return { total, rows, donut }
+})
+
+// Category share of what's hitting us, over the selected window -- same
+// attackComposition data as the "What's Attacking Us" bars, shown as a donut so
+// the proportional split is readable at a glance. Distinct per-category colours.
+const mxCategoryPalette = ['rgb(var(--color-primary-500))', 'rgb(var(--color-primary-700))', 'rgb(var(--color-primary-300))', 'rgb(var(--color-primary-600))', 'rgb(var(--color-primary-400))', 'rgb(var(--color-primary-800))', 'rgb(var(--color-primary-200))', 'rgb(var(--color-primary-900))']
+const attackCategoryMix = computed(() => {
+  const cats = attackComposition.value
+  const total = cats.reduce((a, c) => a + (Number(c.count) || 0), 0)
+  let acc = 0
+  const rows = cats.map((c, i) => {
+    const count = Number(c.count) || 0
+    const pct = total ? (count / total) * 100 : 0
+    const seg = { label: c.label, count, pct, color: mxCategoryPalette[i % mxCategoryPalette.length], from: acc, to: acc + pct }
+    acc += pct
+    return seg
+  })
+  const donut = rows.length
+    ? `conic-gradient(${rows.map(r => `${r.color} ${r.from}% ${r.to}%`).join(', ')})`
+    : 'var(--surface-2)'
+  return { total, rows, donut }
+})
 
 // Load detailed data (alerts, decisions) - LAZY after quick stats
 const loadDetailedSecurityData = async () => {
@@ -2031,8 +2158,12 @@ const loadSuricataData = async () => {
     // Store ALL alerts for client-side time filtering
     suricataAlerts.value = enrichedAlerts
 
-    // Update consolidated alert count (CrowdSec + Suricata)
-    stats.value.recentAlerts = alerts.value.length + suricataAlerts.value.length
+    // NOTE: recentAlerts is deliberately NOT recomputed here. It is owned by
+    // loadQuickStats' accurate COUNT API (stats.value.recentAlerts =
+    // totalSuricataAlerts). Overwriting it with the LOADED array lengths here
+    // clobbered that with a worker/limit/time-window-dependent number -- which
+    // was 0 for the busiest agent (its full alert set is not loaded into the
+    // table), making Total Alerts read 0 exactly where it should be highest.
 
     // Suricata alerts arrive asynchronously via the web worker -- after the
     // initial decision-only geolocation lookup. Re-run the lookup now that the
@@ -2436,6 +2567,12 @@ watch(selectedTimeRange, () => {
 // Watch selectedTimeRangeIntrusion and reload Suricata alerts when it changes
 watch(selectedTimeRangeIntrusion, async () => {
   await loadSuricataData()
+})
+
+// Metrics-tab time filter: persist the choice and reload the reworked panels.
+watch(selectedTimeRangeMetrics, async (v) => {
+  try { localStorage.setItem(METRICS_RANGE_KEY, v) } catch { /* private mode */ }
+  await loadMetricsExtras()
 })
 
 // Computed properties for history stats
@@ -3362,6 +3499,7 @@ onMounted(async () => {
 .prow-bar i{display:block;height:100%;border-radius:6px;transition:width .6s ease;box-shadow:0 0 12px -2px currentColor}
 
 /* ---- Metrics-tab rework panels ---- */
+.mx-sechead{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 16px;flex-wrap:wrap}
 .mx-empty{padding:24px 22px;color:var(--fg-3);font-size:13px;text-align:center}
 .mx-domain{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-4);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
 /* attack-pressure mini bar chart */
@@ -3371,11 +3509,28 @@ onMounted(async () => {
 .mx-bar{width:100%;max-width:34px;height:130px;display:flex;flex-direction:column-reverse;border-radius:5px;overflow:hidden;background:var(--surface-2)}
 .mx-bar i{display:block;width:100%}
 .mx-bar i.cs{background:var(--teal)}
-.mx-bar i.su{background:#f5942f}
+.mx-bar i.su{background:var(--warn-fg)}
 .mx-bar-lbl{font-family:var(--mono);font-size:10px;color:var(--fg-4);white-space:nowrap}
 .mx-legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--fg-3)}
 .mx-legend span{display:inline-flex;align-items:center;gap:7px}
 .mx-legend i{width:11px;height:11px;border-radius:3px}
+/* severity-mix donut under the trend */
+.mx-sevhead{display:flex;align-items:center;justify-content:space-between;padding:0 22px;margin-top:6px;border-top:1px solid var(--line);padding-top:16px}
+.mx-sevhead h4{font-size:14px;font-weight:700;margin:0;color:var(--fg)}
+.mx-sevhead .tag{font-family:var(--mono);font-size:11px;color:var(--fg-4)}
+.mx-sev{display:flex;align-items:center;gap:22px;padding:16px 22px 20px;flex-wrap:wrap}
+.mx-donut-wrap{position:relative;width:118px;height:118px;flex:none}
+.mx-donut{width:118px;height:118px;border-radius:50%;-webkit-mask:radial-gradient(circle 36px at 50% 50%,transparent 35px,#000 36px);mask:radial-gradient(circle 36px at 50% 50%,transparent 35px,#000 36px)}
+.mx-donut-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.mx-donut-c b{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1;color:var(--fg)}
+.mx-donut-c span{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg-4);margin-top:4px}
+.mx-sev-rows{flex:1;min-width:180px;display:flex;flex-direction:column;gap:10px}
+.mx-sev-row{display:flex;align-items:center;gap:10px}
+.mx-sev-dot{width:10px;height:10px;border-radius:3px;flex:none}
+.mx-sev-row b{font-size:13px;font-weight:600;color:var(--fg)}
+.mx-cat-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
+.mx-sev-v{margin-left:auto;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;padding-left:8px}
+.mx-sev-p{font-family:var(--mono);font-size:11px;color:var(--fg-4);min-width:38px;text-align:right}
 /* detection-health rows */
 .mx-health{padding:8px 22px 18px}
 .mx-hrow{padding:14px 0;border-bottom:1px solid var(--line)}

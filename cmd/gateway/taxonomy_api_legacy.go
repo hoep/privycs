@@ -48,12 +48,17 @@ func (g *Gateway) handleGetTopCategories(w http.ResponseWriter, r *http.Request)
 
 	limit := 6 // Top 6 categories
 
-	// Lookback window in days. Default 7 (the old hardcoded 24h buried all but the
-	// last day). Clamp to a sane [1, 365].
-	windowDays := 7
-	if v := r.URL.Query().Get("days"); v != "" {
+	// Lookback window in hours, so the UI's 1H..1Y filter maps faithfully. Default
+	// 168 (7 days); the old hardcoded 24h buried all but the last day. Clamp to a
+	// sane [1, 8760] (1 hour .. 1 year). Also accepts the legacy ?days= alias.
+	windowHours := 168
+	if v := r.URL.Query().Get("hours"); v != "" {
+		if n, perr := strconv.Atoi(v); perr == nil && n >= 1 && n <= 8760 {
+			windowHours = n
+		}
+	} else if v := r.URL.Query().Get("days"); v != "" {
 		if n, perr := strconv.Atoi(v); perr == nil && n >= 1 && n <= 365 {
-			windowDays = n
+			windowHours = n * 24
 		}
 	}
 
@@ -62,11 +67,11 @@ func (g *Gateway) handleGetTopCategories(w http.ResponseWriter, r *http.Request)
 
 	switch source {
 	case "crowdsec":
-		stats, err = g.getTopCategoriesCrowdSec(agentID, limit, windowDays)
+		stats, err = g.getTopCategoriesCrowdSec(agentID, limit, windowHours)
 	case "suricata":
-		stats, err = g.getTopCategoriesSuricata(agentID, limit, windowDays)
+		stats, err = g.getTopCategoriesSuricata(agentID, limit, windowHours)
 	default: // consolidated
-		stats, err = g.getTopCategoriesConsolidated(agentID, limit, windowDays)
+		stats, err = g.getTopCategoriesConsolidated(agentID, limit, windowHours)
 	}
 
 	if err != nil {
@@ -93,8 +98,8 @@ func (g *Gateway) handleGetTopCategories(w http.ResponseWriter, r *http.Request)
 // ============================================================================
 
 // getTopCategoriesConsolidated returns top categories from all sources combined
-func (g *Gateway) getTopCategoriesConsolidated(agentID string, limit, windowDays int) ([]CategoryStats, error) {
-	rows, err := repository.NewTaxonomyLegacySQL(g.dbManager.GetDB()).ListTopCategoriesCombinedRows(context.Background(), agentID, limit, windowDays)
+func (g *Gateway) getTopCategoriesConsolidated(agentID string, limit, windowHours int) ([]CategoryStats, error) {
+	rows, err := repository.NewTaxonomyLegacySQL(g.dbManager.GetDB()).ListTopCategoriesCombinedRows(context.Background(), agentID, limit, windowHours)
 	if err != nil {
 		return nil, err
 	}
@@ -104,8 +109,8 @@ func (g *Gateway) getTopCategoriesConsolidated(agentID string, limit, windowDays
 }
 
 // getTopCategoriesCrowdSec returns top categories from CrowdSec decisions only
-func (g *Gateway) getTopCategoriesCrowdSec(agentID string, limit, windowDays int) ([]CategoryStats, error) {
-	rows, err := repository.NewTaxonomyLegacySQL(g.dbManager.GetDB()).ListTopCategoriesCrowdSecRows(context.Background(), agentID, limit, windowDays)
+func (g *Gateway) getTopCategoriesCrowdSec(agentID string, limit, windowHours int) ([]CategoryStats, error) {
+	rows, err := repository.NewTaxonomyLegacySQL(g.dbManager.GetDB()).ListTopCategoriesCrowdSecRows(context.Background(), agentID, limit, windowHours)
 	if err != nil {
 		return nil, err
 	}
@@ -115,8 +120,8 @@ func (g *Gateway) getTopCategoriesCrowdSec(agentID string, limit, windowDays int
 }
 
 // getTopCategoriesSuricata returns top categories from Suricata alerts only
-func (g *Gateway) getTopCategoriesSuricata(agentID string, limit, windowDays int) ([]CategoryStats, error) {
-	rows, err := repository.NewTaxonomyLegacySQL(g.dbManager.GetDB()).ListTopCategoriesSuricataRows(context.Background(), agentID, limit, windowDays)
+func (g *Gateway) getTopCategoriesSuricata(agentID string, limit, windowHours int) ([]CategoryStats, error) {
+	rows, err := repository.NewTaxonomyLegacySQL(g.dbManager.GetDB()).ListTopCategoriesSuricataRows(context.Background(), agentID, limit, windowHours)
 	if err != nil {
 		return nil, err
 	}
