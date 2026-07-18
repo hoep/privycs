@@ -2001,7 +2001,18 @@ const attackSeverityMix = computed(() => {
 // Category share of what's hitting us, over the selected window -- same
 // attackComposition data as the "What's Attacking Us" bars, shown as a donut so
 // the proportional split is readable at a glance. Distinct per-category colours.
-const mxCategoryPalette = ['rgb(var(--color-primary-500))', 'rgb(var(--color-primary-700))', 'rgb(var(--color-primary-300))', 'rgb(var(--color-primary-600))', 'rgb(var(--color-primary-400))', 'rgb(var(--color-primary-800))', 'rgb(var(--color-primary-200))', 'rgb(var(--color-primary-900))']
+// Full design palette, ordered by hue distance so the largest slices get the
+// most distinct colours. All design tokens (6 families + 2 shades) -- no ad-hoc hex.
+const mxCategoryPalette = [
+  'rgb(var(--color-primary-500))',        // teal
+  'rgb(var(--color-warning-500))',        // amber
+  'rgb(var(--color-info-500))',           // blue
+  'rgb(var(--color-error-500))',          // red
+  'rgb(var(--color-success-500))',        // green
+  'rgb(var(--color-proto-openvpn-500))',  // orange
+  'rgb(var(--color-proto-generic-500))',  // slate
+  'rgb(var(--color-primary-700))',        // deep teal
+]
 const attackCategoryMix = computed(() => {
   const cats = attackComposition.value
   const total = cats.reduce((a, c) => a + (Number(c.count) || 0), 0)
