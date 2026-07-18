@@ -161,69 +161,61 @@
                   </div>
                 </template>
               </div>
+            </div>
+          </div>
 
-              <!-- Severity mix donut (how dangerous is what's hitting us) -->
-              <div class="mx-sevhead"><h4>Threat Severity Mix</h4><span class="tag">{{ metricsRangeLabel }}</span></div>
-              <div class="mx-sev">
-                <div v-if="!attackSeverityMix.total" class="mx-empty" style="padding:8px 0">No categorised threats in range.</div>
-                <template v-else>
-                  <div class="mx-donuts">
-                    <figure class="mx-donut-fig">
-                      <div class="mx-donut-wrap">
-                        <div class="mx-donut" :style="{ background: attackSeverityMix.donut }"></div>
-                        <div class="mx-donut-c"><b>{{ formatNumber(attackSeverityMix.total) }}</b><span>threats</span></div>
-                      </div>
-                      <figcaption>All</figcaption>
-                    </figure>
-                    <figure class="mx-donut-fig" v-if="attackSeverityTail.rows.length">
-                      <div class="mx-donut-wrap">
-                        <div class="mx-donut" :style="{ background: attackSeverityTail.donut }"></div>
-                        <div class="mx-donut-c"><b>{{ formatNumber(attackSeverityTail.total) }}</b><span>rest</span></div>
-                      </div>
-                      <figcaption>Smaller shares</figcaption>
-                    </figure>
-                  </div>
-                  <div class="mx-sev-rows">
-                    <div class="mx-sev-row" v-for="r in attackSeverityMix.rows" :key="r.severity">
-                      <span class="mx-sev-dot" :style="{ background: r.color }"></span>
-                      <b>{{ r.severity.charAt(0).toUpperCase() + r.severity.slice(1) }}</b>
-                      <span class="mx-sev-v" :style="{ color: r.color }">{{ formatNumber(r.count) }}</span>
-                      <span class="mx-sev-p">{{ r.pct.toFixed(0) }}%</span>
-                    </div>
-                  </div>
+          <!-- Threat severity & category as pie-of-pie donuts: the main ring keeps
+               the big slice(s) plus an aggregated "Other" wedge, and connector lines
+               pull it out into a second ring that explodes the smaller shares.
+               Legend beside the chart. -->
+          <div class="prot-card mx-pop-card">
+            <div class="pch"><h3>Threat Severity Mix</h3><span class="tag">{{ metricsRangeLabel }}</span></div>
+            <div v-if="!attackSeverityMix.total" class="mx-empty">No categorised threats in range.</div>
+            <div v-else class="mx-pop">
+              <svg class="mx-pop-svg" viewBox="0 0 300 150" aria-hidden="true" focusable="false">
+                <template v-if="severityPoP.mode === 'pop'">
+                  <line v-for="(c,i) in severityPoP.connectors" :key="'c'+i" :x1="c.x1" :y1="c.y1" :x2="c.x2" :y2="c.y2" class="mx-pop-conn" />
+                  <path v-for="(a,i) in severityPoP.mainArcs" :key="'m'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
+                  <path :d="severityPoP.otherArc.d" :fill="severityPoP.otherArc.color" class="mx-pop-arc" />
+                  <path v-for="(a,i) in severityPoP.secArcs" :key="'s'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
                 </template>
+                <template v-else>
+                  <path v-for="(a,i) in severityPoP.mainArcs" :key="'m'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
+                </template>
+              </svg>
+              <div class="mx-sev-rows mx-pop-legend">
+                <div class="mx-sev-row" v-for="r in attackSeverityMix.rows" :key="r.severity">
+                  <span class="mx-sev-dot" :style="{ background: r.color }"></span>
+                  <b>{{ r.severity.charAt(0).toUpperCase() + r.severity.slice(1) }}</b>
+                  <span class="mx-sev-v" :style="{ color: r.color }">{{ formatNumber(r.count) }}</span>
+                  <span class="mx-sev-p">{{ r.pct.toFixed(0) }}%</span>
+                </div>
               </div>
+            </div>
+          </div>
 
-              <!-- Category mix donut (which threats, proportionally) -->
-              <div class="mx-sevhead"><h4>Threat Category Mix</h4><span class="tag">{{ metricsRangeLabel }}</span></div>
-              <div class="mx-sev">
-                <div v-if="!attackCategoryMix.total" class="mx-empty" style="padding:8px 0">No categorised threats in range.</div>
-                <template v-else>
-                  <div class="mx-donuts">
-                    <figure class="mx-donut-fig">
-                      <div class="mx-donut-wrap">
-                        <div class="mx-donut" :style="{ background: attackCategoryMix.donut }"></div>
-                        <div class="mx-donut-c"><b>{{ formatNumber(attackCategoryMix.total) }}</b><span>threats</span></div>
-                      </div>
-                      <figcaption>All</figcaption>
-                    </figure>
-                    <figure class="mx-donut-fig" v-if="attackCategoryTail.rows.length">
-                      <div class="mx-donut-wrap">
-                        <div class="mx-donut" :style="{ background: attackCategoryTail.donut }"></div>
-                        <div class="mx-donut-c"><b>{{ formatNumber(attackCategoryTail.total) }}</b><span>rest</span></div>
-                      </div>
-                      <figcaption>Smaller shares</figcaption>
-                    </figure>
-                  </div>
-                  <div class="mx-sev-rows">
-                    <div class="mx-sev-row" v-for="r in attackCategoryMix.rows" :key="r.label">
-                      <span class="mx-sev-dot" :style="{ background: r.color }"></span>
-                      <b class="mx-cat-lbl">{{ r.label }}</b>
-                      <span class="mx-sev-v" :style="{ color: r.color }">{{ formatNumber(r.count) }}</span>
-                      <span class="mx-sev-p">{{ r.pct.toFixed(0) }}%</span>
-                    </div>
-                  </div>
+          <div class="prot-card mx-pop-card">
+            <div class="pch"><h3>Threat Category Mix</h3><span class="tag">{{ metricsRangeLabel }}</span></div>
+            <div v-if="!attackCategoryMix.total" class="mx-empty">No categorised threats in range.</div>
+            <div v-else class="mx-pop">
+              <svg class="mx-pop-svg" viewBox="0 0 300 150" aria-hidden="true" focusable="false">
+                <template v-if="categoryPoP.mode === 'pop'">
+                  <line v-for="(c,i) in categoryPoP.connectors" :key="'c'+i" :x1="c.x1" :y1="c.y1" :x2="c.x2" :y2="c.y2" class="mx-pop-conn" />
+                  <path v-for="(a,i) in categoryPoP.mainArcs" :key="'m'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
+                  <path :d="categoryPoP.otherArc.d" :fill="categoryPoP.otherArc.color" class="mx-pop-arc" />
+                  <path v-for="(a,i) in categoryPoP.secArcs" :key="'s'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
                 </template>
+                <template v-else>
+                  <path v-for="(a,i) in categoryPoP.mainArcs" :key="'m'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
+                </template>
+              </svg>
+              <div class="mx-sev-rows mx-pop-legend">
+                <div class="mx-sev-row" v-for="r in attackCategoryMix.rows" :key="r.label">
+                  <span class="mx-sev-dot" :style="{ background: r.color }"></span>
+                  <b class="mx-cat-lbl">{{ r.label }}</b>
+                  <span class="mx-sev-v" :style="{ color: r.color }">{{ formatNumber(r.count) }}</span>
+                  <span class="mx-sev-p">{{ r.pct.toFixed(0) }}%</span>
+                </div>
               </div>
             </div>
           </div>
@@ -2054,28 +2046,87 @@ const attackCategoryMix = computed(() => {
   return { total, rows, donut }
 })
 
-// "Zoom on the tail": both mixes are usually dominated by one slice, so the
+// Pie-of-pie (donut-of-donut): both mixes are dominated by one slice, so the
 // small-but-important shares (critical severity, data exfiltration) are invisible
-// slivers. This drops the single largest slice and re-normalises the rest to 100%,
-// yielding a second donut that magnifies exactly those smaller shares. Colours are
-// preserved so a slice keeps its identity across both donuts.
-const mxTail = (mix) => {
-  const rest = mix.rows.slice(1) // rows are sorted desc; drop the dominant slice
-  const total = rest.reduce((a, r) => a + (Number(r.count) || 0), 0)
-  let acc = 0
-  const rows = rest.map(r => {
-    const pct = total ? (r.count / total) * 100 : 0
-    const seg = { ...r, pct, from: acc, to: acc + pct }
-    acc += pct
-    return seg
-  })
-  const donut = rows.length
-    ? `conic-gradient(${rows.map(r => `${r.color} ${r.from}% ${r.to}%`).join(', ')})`
-    : 'var(--surface-2)'
-  return { total, rows, donut }
+// slivers. Excel's "pie of pie": the main donut keeps the big slices plus one
+// aggregated "Other" wedge, and connector lines pull that wedge out into a second
+// donut that explodes it into its components. Built in SVG so the wedge can be
+// placed and connected precisely; colours are preserved across both rings.
+const MX_POP = {
+  main: { cx: 76, cy: 75, ro: 48, ri: 29 },
+  sec: { cx: 222, cy: 75, ro: 36, ri: 21 },
+  bigThresholdPct: 8, // slices at/above this stay individual in the main ring
 }
-const attackSeverityTail = computed(() => mxTail(attackSeverityMix.value))
-const attackCategoryTail = computed(() => mxTail(attackCategoryMix.value))
+const mxPolar = (cx, cy, r, deg) => {
+  const a = (deg * Math.PI) / 180
+  return [cx + r * Math.cos(a), cy + r * Math.sin(a)]
+}
+// Annular sector path (donut wedge) from a0 to a1 degrees (0deg = 3 o'clock, CW).
+const mxSector = (cx, cy, ro, ri, a0, a1) => {
+  const large = a1 - a0 > 180 ? 1 : 0
+  const [xo0, yo0] = mxPolar(cx, cy, ro, a0)
+  const [xo1, yo1] = mxPolar(cx, cy, ro, a1)
+  const [xi1, yi1] = mxPolar(cx, cy, ri, a1)
+  const [xi0, yi0] = mxPolar(cx, cy, ri, a0)
+  return `M ${xo0} ${yo0} A ${ro} ${ro} 0 ${large} 1 ${xo1} ${yo1} L ${xi1} ${yi1} A ${ri} ${ri} 0 ${large} 0 ${xi0} ${yi0} Z`
+}
+const buildPieOfPie = (mix) => {
+  const rows = mix.rows || []
+  const total = mix.total || 0
+  const M = MX_POP.main
+  if (!total || !rows.length) return { mode: 'empty' }
+
+  const big = rows.filter(r => r.pct >= MX_POP.bigThresholdPct)
+  let tail = rows.filter(r => r.pct < MX_POP.bigThresholdPct)
+  if (!big.length) { big.push(rows[0]); tail = rows.slice(1) }
+
+  // Not enough tail to explode -> a single full donut ring.
+  if (tail.length < 2) {
+    let c = -90
+    const mainArcs = rows.map(r => {
+      const span = (r.count / total) * 360
+      const seg = { d: mxSector(M.cx, M.cy, M.ro, M.ri, c, c + span), color: r.color }
+      c += span
+      return seg
+    })
+    return { mode: 'single', mainArcs }
+  }
+
+  const otherTotal = tail.reduce((a, r) => a + (Number(r.count) || 0), 0)
+  const otherHalf = (otherTotal / total) * 180 // Other wedge is centred on 3 o'clock
+
+  // Main ring: big slices fill clockwise from +otherHalf; the Other wedge sits on
+  // the right, facing the secondary donut.
+  const mainArcs = []
+  let cursor = otherHalf
+  for (const r of big) {
+    const span = (r.count / total) * 360
+    mainArcs.push({ d: mxSector(M.cx, M.cy, M.ro, M.ri, cursor, cursor + span), color: r.color })
+    cursor += span
+  }
+  const otherArc = { d: mxSector(M.cx, M.cy, M.ro, M.ri, -otherHalf, otherHalf), color: 'var(--fg-3)' }
+
+  // Secondary ring: the Other components, re-normalised, from the top clockwise.
+  const S = MX_POP.sec
+  const secArcs = []
+  let sc = -90
+  for (const r of tail) {
+    const span = (r.count / otherTotal) * 360
+    secArcs.push({ d: mxSector(S.cx, S.cy, S.ro, S.ri, sc, sc + span), color: r.color })
+    sc += span
+  }
+
+  // Connector lines: the Other wedge's two edges -> secondary top & bottom.
+  const [ex0, ey0] = mxPolar(M.cx, M.cy, M.ro, -otherHalf)
+  const [ex1, ey1] = mxPolar(M.cx, M.cy, M.ro, otherHalf)
+  const connectors = [
+    { x1: ex0, y1: ey0, x2: S.cx, y2: S.cy - S.ro },
+    { x1: ex1, y1: ey1, x2: S.cx, y2: S.cy + S.ro },
+  ]
+  return { mode: 'pop', mainArcs, otherArc, secArcs, connectors, otherTotal }
+}
+const severityPoP = computed(() => buildPieOfPie(attackSeverityMix.value))
+const categoryPoP = computed(() => buildPieOfPie(attackCategoryMix.value))
 
 // Load detailed data (alerts, decisions) - LAZY after quick stats
 const loadDetailedSecurityData = async () => {
@@ -3573,19 +3624,14 @@ onMounted(async () => {
 .mx-legend span{display:inline-flex;align-items:center;gap:7px}
 .mx-legend i{width:11px;height:11px;border-radius:3px}
 /* severity-mix donut under the trend */
-.mx-sevhead{display:flex;align-items:center;justify-content:space-between;padding:0 22px;margin-top:6px;border-top:1px solid var(--line);padding-top:16px}
-.mx-sevhead h4{font-size:14px;font-weight:700;margin:0;color:var(--fg)}
-.mx-sevhead .tag{font-family:var(--mono);font-size:11px;color:var(--fg-4)}
-.mx-sev{display:flex;flex-direction:column;gap:18px;padding:16px 22px 20px}
-.mx-donuts{display:flex;gap:28px;justify-content:center;flex-wrap:wrap}
-.mx-donut-fig{display:flex;flex-direction:column;align-items:center;gap:9px;margin:0}
-.mx-donut-fig figcaption{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
-.mx-donut-wrap{position:relative;width:118px;height:118px;flex:none}
-.mx-donut{width:118px;height:118px;border-radius:50%;-webkit-mask:radial-gradient(circle 36px at 50% 50%,transparent 35px,#000 36px);mask:radial-gradient(circle 36px at 50% 50%,transparent 35px,#000 36px)}
-.mx-donut-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
-.mx-donut-c b{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1;color:var(--fg)}
-.mx-donut-c span{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg-4);margin-top:4px}
-.mx-sev-rows{flex:1;min-width:180px;display:flex;flex-direction:column;gap:10px}
+/* pie-of-pie donut section: chart 2/3, legend 1/3 */
+.mx-pop-card{margin-top:16px}
+.mx-pop{display:grid;grid-template-columns:2fr 1fr;gap:24px;align-items:center;padding:10px 22px 22px}
+.mx-pop-svg{width:100%;height:auto;display:block}
+.mx-pop-arc{stroke:var(--card);stroke-width:1.2}
+.mx-pop-conn{stroke:var(--fg-3);stroke-width:1;opacity:.55;stroke-dasharray:3 3}
+@media(max-width:680px){.mx-pop{grid-template-columns:1fr}}
+.mx-sev-rows{display:flex;flex-direction:column;gap:10px;min-width:0}
 .mx-sev-row{display:flex;align-items:center;gap:10px}
 .mx-sev-dot{width:10px;height:10px;border-radius:3px;flex:none}
 .mx-sev-row b{font-size:13px;font-weight:600;color:var(--fg)}
