@@ -98,41 +98,82 @@
             </div>
             <div class="dx-kpi">
               <div class="top">
-                <span class="l">Blocked IPs</span>
+                <span class="l">Blocklist Coverage</span>
                 <span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><ShieldCheckIcon /></span>
               </div>
               <div class="v tabular-nums" style="color:var(--teal)">{{ formatNumber(stats.blockedIPs) }}</div>
-              <div class="d">IPv4 + IPv6 combined</div>
+              <div class="d">Known-bad IPs via community blocklist</div>
             </div>
           </div>
 
-          <!-- Protection Overview (donut + breakdown, from live block/ban counts) -->
-          <p class="sectionlabel">Protection Overview</p>
+          <!-- Threat Activity: what is actually attacking us + how the pressure
+               trends. The static community blocklist is intentionally absent here
+               (it lives in the Coverage KPI above), so the small-but-real local
+               signal is finally visible. -->
+          <p class="sectionlabel">Threat Activity</p>
           <div class="prot-grid">
+            <!-- What's attacking us -->
             <div class="prot-card">
-              <div class="pch"><h3>Blocked &amp; Banned IPs</h3><span class="tag">{{ formatNumber(protectionOverview.total) }} total</span></div>
-              <div class="donut-wrap">
-                <div class="donut" :style="{ background: protectionOverview.donut }"></div>
-                <div class="donut-center"><b>{{ formatNumber(protectionOverview.total) }}</b><span>Blocked IPs</span></div>
-              </div>
-              <div class="prot-split">
-                <span class="seg b4">IPv4 block</span>
-                <span class="seg b6">IPv6 block</span>
-                <span class="seg x4">IPv4 ban</span>
-                <span class="seg x6">IPv6 ban</span>
+              <div class="pch"><h3>What's Attacking Us</h3><span class="tag">top scenarios</span></div>
+              <div class="prot-rows">
+                <div v-if="metricsExtrasLoading && !attackComposition.length" class="mx-empty">Loading…</div>
+                <div v-else-if="!attackComposition.length" class="mx-empty">No categorised threat activity in range.</div>
+                <div class="prow" v-for="row in attackComposition" :key="row.label">
+                  <div class="prow-h">
+                    <span class="pdot" :style="{ background: metricSeverityColor(row.severity) }"></span>
+                    <b>{{ row.label }}</b>
+                    <span class="mx-domain" v-if="row.domain">{{ row.domain }}</span>
+                    <span class="pv" :style="{ color: metricSeverityColor(row.severity) }">{{ formatNumber(row.count) }}</span>
+                  </div>
+                  <div class="prow-bar"><i :style="{ width: (row.count / attackCompositionMax * 100) + '%', background: metricSeverityColor(row.severity), color: metricSeverityColor(row.severity) }"></i></div>
+                </div>
               </div>
             </div>
+
+            <!-- Attack pressure over time, per engine -->
             <div class="prot-card">
-              <div class="pch"><h3>Blocklist &amp; Banlist Breakdown</h3><span class="tag">live</span></div>
-              <div class="prot-rows">
-                <div class="prow" v-for="row in protectionOverview.rows" :key="row.label">
-                  <div class="prow-h">
-                    <span class="pdot" :style="{ background: row.color }"></span>
-                    <b>{{ row.label }}</b>
-                    <span class="pv" :style="{ color: row.color }">{{ formatNumber(row.value) }}</span>
-                    <span class="pp">{{ row.pct.toFixed(1) }}%</span>
+              <div class="pch"><h3>Attack Pressure</h3><span class="tag">bans / day · 7d</span></div>
+              <div class="mx-trend">
+                <div v-if="!attackTrend.length" class="mx-empty">No ban decisions in range.</div>
+                <template v-else>
+                  <div class="mx-bars">
+                    <div class="mx-bar-col" v-for="d in attackTrend" :key="d.date" :title="`${d.date}: ${d.crowdsec + d.suricata} bans (CrowdSec ${d.crowdsec}, Suricata ${d.suricata})`">
+                      <div class="mx-bar">
+                        <i class="cs" :style="{ height: (d.crowdsec / attackTrendMax * 100) + '%' }"></i>
+                        <i class="su" :style="{ height: (d.suricata / attackTrendMax * 100) + '%' }"></i>
+                      </div>
+                      <span class="mx-bar-lbl">{{ d.date.slice(5) }}</span>
+                    </div>
                   </div>
-                  <div class="prow-bar"><i :style="{ width: row.pct + '%', background: row.color, color: row.color }"></i></div>
+                  <div class="mx-legend">
+                    <span><i style="background:var(--teal)"></i>CrowdSec</span>
+                    <span><i style="background:#f5942f"></i>Suricata</span>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <!-- Detection health per agent: the operational signal the old tab never
+               showed -- how much each engine sees, whether it drops events (blind
+               spots), and what the stack costs. -->
+          <p class="sectionlabel">Detection Health (per agent)</p>
+          <div class="prot-card">
+            <div class="mx-health">
+              <div v-if="metricsExtrasLoading && !agentHealth.length" class="mx-empty">Loading…</div>
+              <div v-else-if="!agentHealth.length" class="mx-empty">No agents in range.</div>
+              <div class="mx-hrow" v-for="a in agentHealth" :key="a.agentId">
+                <div class="mx-hname">
+                  <b>{{ a.agentId.replace('agent-privycs-','').replace('agent-','') }}</b>
+                  <span class="mx-alerts">{{ formatNumber(a.alerts) }} alerts</span>
+                </div>
+                <div class="prow-bar mx-hbar"><i :style="{ width: (a.alerts / agentHealthMaxAlerts * 100) + '%', background: 'var(--teal)', color: 'var(--teal)' }"></i></div>
+                <div class="mx-hstats">
+                  <span :class="{ warn: a.okRate != null && a.okRate < 99.9 }" v-if="a.okRate != null">
+                    {{ a.okRate.toFixed(2) }}% processed
+                  </span>
+                  <span class="warn" v-if="a.dropped > 0">{{ formatNumber(a.dropped) }} dropped</span>
+                  <span v-if="a.csMem != null" class="mx-cost">CrowdSec {{ a.csMem }} MB · {{ (a.csCpu || 0).toFixed(1) }}%</span>
                 </div>
               </div>
             </div>
@@ -1220,6 +1261,15 @@ const selectedCategorySource = ref('consolidated')
 const topCategories = ref([])
 const isLoadingCategories = ref(false)
 
+// ---- Metrics-tab rework (attack composition + pressure trend + engine health) ----
+// All three read data the fleet already collects; none of it is the static
+// community blocklist, which is why they surface the small-but-real local signal
+// the old blocklist-dominated donut buried.
+const attackComposition = ref([])   // [{ label, domain, count, severity }] top scenarios/categories
+const attackTrend = ref([])         // [{ date, crowdsec, suricata }] local decisions per day
+const agentHealth = ref([])         // [{ agentId, alerts, okRate, dropped, csMem, csCpu, running }]
+const metricsExtrasLoading = ref(false)
+
 // Filtered Suricata alerts based on selected severities (time range handled by backend API)
 const filteredSuricataAlerts = computed(() => {
   return suricataAlerts.value.filter(alert => {
@@ -1423,32 +1473,10 @@ const securityCategories = [
   { field: 'policy_reputation', title: 'Policy & Reputation', colorKey: 'policyReputation' },
 ]
 
-const protectionOverview = computed(() => {
-  const b4 = Number(stats.value.ipv4Count) || 0
-  const b6 = Number(stats.value.ipv6Count) || 0
-  const x4 = Number(stats.value.ipv4BanCount) || 0
-  const x6 = Number(stats.value.ipv6BanCount) || 0
-  const total = b4 + b6 + x4 + x6
-  const pct = (n: number) => (total > 0 ? (n / total) * 100 : 0)
-  // cumulative stops for the conic-gradient donut
-  const s1 = pct(b4)
-  const s2 = s1 + pct(b6)
-  const s3 = s2 + pct(x4)
-  const donut = `conic-gradient(var(--teal) 0 ${s1}%, #7fd0ff ${s1}% ${s2}%, var(--danger-fg) ${s2}% ${s3}%, #f5942f ${s3}% 100%)`
-  // Every row's percentage and bar width use the SAME denominator (the combined
-  // blocked+banned total), so the four bars are directly comparable, sum to
-  // 100%, and match the donut segments.
-  return {
-    total,
-    donut,
-    rows: [
-      { label: 'IPv4 Blocklist', value: b4, pct: pct(b4), color: 'var(--teal)' },
-      { label: 'IPv6 Blocklist', value: b6, pct: pct(b6), color: '#7fd0ff' },
-      { label: 'IPv4 Banlist', value: x4, pct: pct(x4), color: 'var(--danger-fg)' },
-      { label: 'IPv6 Banlist', value: x6, pct: pct(x6), color: '#f5942f' },
-    ],
-  }
-})
+// (The old blocklist-vs-banlist donut `protectionOverview` was removed in the
+// Metrics-tab rework: it normalised the static community blocklist against local
+// bans in one chart, so the ~99% blocklist buried everything. Replaced by the
+// Threat Activity + Detection Health panels above.)
 
 // Filter decisions to show only manual bans (created via frontend)
 // Helper: Calculate time range in milliseconds
@@ -1765,6 +1793,104 @@ const loadQuickStats = async () => {
     console.error('Failed to load quick stats:', error)
   }
 }
+
+// ---- Metrics-tab rework loaders --------------------------------------------
+
+// severity ordering + colour for the attack-composition bars
+const metricSeverityColor = (sev) => ({
+  critical: 'var(--danger-fg)', high: '#f5942f', medium: 'var(--warn-fg)', low: 'var(--teal)',
+}[String(sev || '').toLowerCase()] || 'var(--teal)')
+
+// Attack composition: what categories/scenarios are actually hitting us, merged
+// across the filtered agents. Uses the taxonomy endpoint (already categorised,
+// severity-tagged) and deliberately never includes the community blocklist.
+const loadAttackComposition = async () => {
+  const merged = new Map()
+  await Promise.all(filteredAgents.value.map(async (agent) => {
+    try {
+      const r = await apiRequest(`/api/v1/admin/agent/${agent.id}/taxonomy/top-categories?source=consolidated&days=7`)
+      for (const c of (r?.categories || [])) {
+        const key = c.category_name || c.category_id || 'Unknown'
+        const cur = merged.get(key) || { label: key, domain: c.domain || '', count: 0, severity: c.severity }
+        cur.count += Number(c.count) || 0
+        merged.set(key, cur)
+      }
+    } catch { /* per-agent best effort */ }
+  }))
+  attackComposition.value = [...merged.values()].sort((a, b) => b.count - a.count).slice(0, 8)
+}
+
+// Attack pressure: local ban DECISIONS per day, split by engine (crowdsec vs
+// suricata) across the filtered agents. Excludes the static blocklist by design.
+const loadAttackTrend = async () => {
+  const to = new Date()
+  const from = new Date(to.getTime() - 7 * 24 * 3600 * 1000)
+  const byDay = new Map() // date -> { crowdsec, suricata }
+  await Promise.all(filteredAgents.value.map(async (agent) => {
+    try {
+      const url = `/api/v1/security-metrics/ban-statistics/${agent.id}`
+        + `?from=${from.toISOString()}&to=${to.toISOString()}&interval=day`
+      const r = await apiRequest(url)
+      for (const p of (r?.statistics || [])) {
+        const day = String(p.timestamp || '').slice(0, 10)
+        if (!day) continue
+        const cur = byDay.get(day) || { date: day, crowdsec: 0, suricata: 0 }
+        if (p.source === 'suricata') cur.suricata += Number(p.ban_count) || 0
+        else cur.crowdsec += Number(p.ban_count) || 0
+        byDay.set(day, cur)
+      }
+    } catch { /* per-agent best effort */ }
+  }))
+  attackTrend.value = [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+// Detection health: per agent, the signal the old tab never showed -- how much
+// each engine is seeing, whether it is dropping events (= blind spots), and what
+// the security stack costs in memory/CPU.
+const loadAgentHealth = async () => {
+  const rows = await Promise.all(filteredAgents.value.map(async (agent) => {
+    const row = { agentId: agent.id, alerts: 0, okRate: null, dropped: 0, csMem: null, csCpu: null, running: agent.crowdsec_running }
+    try {
+      const [sur, cs] = await Promise.all([
+        apiRequest(`/api/v1/security-metrics/latest/${agent.id}?source=suricata`).catch(() => null),
+        apiRequest(`/api/v1/security-metrics/latest/${agent.id}?source=crowdsec`).catch(() => null),
+      ])
+      if (sur) {
+        row.alerts = Number(sur.alerts_generated) || 0
+        row.okRate = sur.processing_success_rate != null ? Number(sur.processing_success_rate) : null
+        row.dropped = Number(sur.events_processed_failed) || 0
+      }
+      if (cs) {
+        row.csMem = cs.memory_usage_mb != null ? Number(cs.memory_usage_mb) : null
+        row.csCpu = cs.cpu_usage_percent != null ? Number(cs.cpu_usage_percent) : null
+      }
+    } catch { /* best effort */ }
+    return row
+  }))
+  agentHealth.value = rows.sort((a, b) => b.alerts - a.alerts)
+}
+
+// Orchestrator for the Metrics tab's three reworked panels.
+const loadMetricsExtras = async () => {
+  if (!filteredAgents.value || filteredAgents.value.length === 0) {
+    attackComposition.value = []; attackTrend.value = []; agentHealth.value = []
+    return
+  }
+  metricsExtrasLoading.value = true
+  try {
+    await Promise.all([loadAttackComposition(), loadAttackTrend(), loadAgentHealth()])
+  } finally {
+    metricsExtrasLoading.value = false
+  }
+}
+
+// Derived view helpers for the panels (kept out of the template for clarity).
+const attackCompositionMax = computed(() =>
+  Math.max(1, ...attackComposition.value.map(c => c.count)))
+const attackTrendMax = computed(() =>
+  Math.max(1, ...attackTrend.value.map(d => d.crowdsec + d.suricata)))
+const agentHealthMaxAlerts = computed(() =>
+  Math.max(1, ...agentHealth.value.map(a => a.alerts)))
 
 // Load detailed data (alerts, decisions) - LAZY after quick stats
 const loadDetailedSecurityData = async () => {
@@ -2359,7 +2485,7 @@ const refreshAll = async () => {
   // Force spinner stop after 5s regardless of what happens
   const spinnerTimeout = setTimeout(() => { isRefreshing.value = false }, 5000)
   try {
-    await Promise.allSettled([loadSecurityData(), loadSuricataData(), loadHistory()])
+    await Promise.allSettled([loadSecurityData(), loadSuricataData(), loadHistory(), loadMetricsExtras()])
   } catch (error) {
     console.error('Failed to refresh security data:', error)
   } finally {
@@ -3152,7 +3278,8 @@ onMounted(async () => {
     Promise.all([
       loadDetailedSecurityData(),  // Alerts, decisions, geo lookups
       loadSuricataData(),           // Suricata alerts
-      loadHistory()                 // Historical charts
+      loadHistory(),                // Historical charts
+      loadMetricsExtras()           // Metrics tab: attack composition, trend, engine health
     ]).then(() => {
       // Auto-run audit if user navigated directly to audit tab via URL
       if (activeTab.value === 'audit' && !auditRunning.value && auditData.value.lastRun === null) {
@@ -3224,11 +3351,6 @@ onMounted(async () => {
 .prot-card .pch{padding:18px 22px 0;display:flex;align-items:center;justify-content:space-between}
 .prot-card .pch h3{font-size:16px;font-weight:700;margin:0}
 .prot-card .pch .tag{font-family:var(--mono);font-size:11px;color:var(--fg-4)}
-.donut-wrap{position:relative;height:280px;display:flex;align-items:center;justify-content:center}
-.donut{width:230px;height:230px;border-radius:50%;-webkit-mask:radial-gradient(circle 70px at 50% 50%,transparent 69px,#000 70px);mask:radial-gradient(circle 70px at 50% 50%,transparent 69px,#000 70px)}
-.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
-.donut-center b{font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1;color:var(--teal);text-shadow:0 0 24px rgba(0,205,171,.35)}
-.donut-center span{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-3);margin-top:8px}
 .prot-rows{padding:24px 22px;display:flex;flex-direction:column;gap:22px;justify-content:center;height:100%;box-sizing:border-box}
 .prow-h{display:flex;align-items:center;gap:11px;margin-bottom:9px}
 .prow-h .pdot{width:10px;height:10px;border-radius:3px;flex:none}
@@ -3238,15 +3360,36 @@ onMounted(async () => {
 .prow-bar{height:10px;border-radius:6px;background:var(--surface-2);overflow:hidden}
 :global(body.light) .prow-bar{background:#eef4f3}
 .prow-bar i{display:block;height:100%;border-radius:6px;transition:width .6s ease;box-shadow:0 0 12px -2px currentColor}
-.prot-split{display:flex;align-items:center;gap:8px;padding:14px 22px;border-top:1px solid var(--line);font-family:var(--mono);font-size:11.5px;color:var(--fg-3);flex-wrap:wrap}
-.prot-split .seg{display:inline-flex;align-items:center;gap:7px}
-.prot-split .seg::before{content:"";width:9px;height:9px;border-radius:50%}
-.prot-split .b4::before{background:var(--teal)}
-.prot-split .b6::before{background:#7fd0ff}
-.prot-split .x4::before{background:var(--danger-fg)}
-.prot-split .x6::before{background:#f5942f}
+
+/* ---- Metrics-tab rework panels ---- */
+.mx-empty{padding:24px 22px;color:var(--fg-3);font-size:13px;text-align:center}
+.mx-domain{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-4);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+/* attack-pressure mini bar chart */
+.mx-trend{padding:16px 22px 20px}
+.mx-bars{display:flex;align-items:flex-end;gap:8px;height:150px}
+.mx-bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.mx-bar{width:100%;max-width:34px;height:130px;display:flex;flex-direction:column-reverse;border-radius:5px;overflow:hidden;background:var(--surface-2)}
+.mx-bar i{display:block;width:100%}
+.mx-bar i.cs{background:var(--teal)}
+.mx-bar i.su{background:#f5942f}
+.mx-bar-lbl{font-family:var(--mono);font-size:10px;color:var(--fg-4);white-space:nowrap}
+.mx-legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--fg-3)}
+.mx-legend span{display:inline-flex;align-items:center;gap:7px}
+.mx-legend i{width:11px;height:11px;border-radius:3px}
+/* detection-health rows */
+.mx-health{padding:8px 22px 18px}
+.mx-hrow{padding:14px 0;border-bottom:1px solid var(--line)}
+.mx-hrow:last-child{border-bottom:none}
+.mx-hname{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+.mx-hname b{font-size:14px;font-weight:600;color:var(--fg)}
+.mx-alerts{margin-left:auto;font-size:13px;font-weight:700;color:var(--teal);font-variant-numeric:tabular-nums}
+.mx-hbar{height:8px}
+.mx-hstats{display:flex;gap:16px;flex-wrap:wrap;margin-top:9px;font-family:var(--mono);font-size:11.5px;color:var(--fg-3)}
+.mx-hstats .warn{color:var(--warn-fg)}
+.mx-hstats .mx-cost{margin-left:auto;color:var(--fg-4)}
 
 @media(max-width:1100px){.prot-grid{grid-template-columns:1fr}}
+@media(max-width:1100px){.mx-hstats .mx-cost{margin-left:0}}
 
 /* ===== Bans tab — table cells (mock) ===== */
 .th-sort{display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;cursor:pointer;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;padding:0}

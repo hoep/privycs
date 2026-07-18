@@ -17,11 +17,11 @@ func TestTaxonomyLegacySQL_ListTopCategoriesCombinedRows(t *testing.T) {
 	defer func() { _ = db.Close() }()
 
 	mock.ExpectQuery(`WITH combined_categories AS`).
-		WithArgs("agent-1", 10).
+		WithArgs("agent-1", 7, 10).
 		WillReturnRows(sqlmock.NewRows([]string{"threat_category_id", "threat_category_name", "threat_domain", "threat_severity", "total_count"}).
 			AddRow("c1", "Malware", "network", "high", 5))
 
-	rows, err := NewTaxonomyLegacySQL(db).ListTopCategoriesCombinedRows(context.Background(), "agent-1", 10)
+	rows, err := NewTaxonomyLegacySQL(db).ListTopCategoriesCombinedRows(context.Background(), "agent-1", 10, 7)
 	if err != nil {
 		t.Fatalf("ListTopCategoriesCombinedRows: %v", err)
 	}
@@ -44,11 +44,11 @@ func TestTaxonomyLegacySQL_ListTopCategoriesCrowdSecRows(t *testing.T) {
 	defer func() { _ = db.Close() }()
 
 	mock.ExpectQuery(`FROM crowdsec_decisions\s+WHERE agent_id = \$1\s+AND is_active = true`).
-		WithArgs("agent-1", 10).
+		WithArgs("agent-1", 7, 10).
 		WillReturnRows(sqlmock.NewRows([]string{"threat_category_id", "threat_category_name", "threat_domain", "threat_severity", "count"}).
 			AddRow("c1", "Malware", "network", "high", 3))
 
-	rows, err := NewTaxonomyLegacySQL(db).ListTopCategoriesCrowdSecRows(context.Background(), "agent-1", 10)
+	rows, err := NewTaxonomyLegacySQL(db).ListTopCategoriesCrowdSecRows(context.Background(), "agent-1", 10, 7)
 	if err != nil {
 		t.Fatalf("ListTopCategoriesCrowdSecRows: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestTaxonomyLegacySQL_ListTopCategoriesCrowdSecRows(t *testing.T) {
 }
 
 // TestTaxonomyLegacySQL_ListTopCategoriesSuricataRows verifies the Suricata
-// variant filters on the 24h window.
+// variant filters on the parameterised lookback window.
 func TestTaxonomyLegacySQL_ListTopCategoriesSuricataRows(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	if err != nil {
@@ -70,12 +70,12 @@ func TestTaxonomyLegacySQL_ListTopCategoriesSuricataRows(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`FROM suricata_alerts\s+WHERE agent_id = \$1\s+AND threat_category_id IS NOT NULL\s+AND timestamp >= NOW\(\) - INTERVAL '24 hours'`).
-		WithArgs("agent-1", 10).
+	mock.ExpectQuery(`FROM suricata_alerts\s+WHERE agent_id = \$1\s+AND threat_category_id IS NOT NULL\s+AND timestamp >= NOW\(\) - make_interval\(days => \$2\)`).
+		WithArgs("agent-1", 7, 10).
 		WillReturnRows(sqlmock.NewRows([]string{"threat_category_id", "threat_category_name", "threat_domain", "threat_severity", "count"}).
 			AddRow("c1", "Recon", "network", "low", 2))
 
-	rows, err := NewTaxonomyLegacySQL(db).ListTopCategoriesSuricataRows(context.Background(), "agent-1", 10)
+	rows, err := NewTaxonomyLegacySQL(db).ListTopCategoriesSuricataRows(context.Background(), "agent-1", 10, 7)
 	if err != nil {
 		t.Fatalf("ListTopCategoriesSuricataRows: %v", err)
 	}
