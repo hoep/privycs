@@ -167,9 +167,21 @@
               <div class="mx-sev">
                 <div v-if="!attackSeverityMix.total" class="mx-empty" style="padding:8px 0">No categorised threats in range.</div>
                 <template v-else>
-                  <div class="mx-donut-wrap">
-                    <div class="mx-donut" :style="{ background: attackSeverityMix.donut }"></div>
-                    <div class="mx-donut-c"><b>{{ formatNumber(attackSeverityMix.total) }}</b><span>threats</span></div>
+                  <div class="mx-donuts">
+                    <figure class="mx-donut-fig">
+                      <div class="mx-donut-wrap">
+                        <div class="mx-donut" :style="{ background: attackSeverityMix.donut }"></div>
+                        <div class="mx-donut-c"><b>{{ formatNumber(attackSeverityMix.total) }}</b><span>threats</span></div>
+                      </div>
+                      <figcaption>All</figcaption>
+                    </figure>
+                    <figure class="mx-donut-fig" v-if="attackSeverityTail.rows.length">
+                      <div class="mx-donut-wrap">
+                        <div class="mx-donut" :style="{ background: attackSeverityTail.donut }"></div>
+                        <div class="mx-donut-c"><b>{{ formatNumber(attackSeverityTail.total) }}</b><span>rest</span></div>
+                      </div>
+                      <figcaption>Smaller shares</figcaption>
+                    </figure>
                   </div>
                   <div class="mx-sev-rows">
                     <div class="mx-sev-row" v-for="r in attackSeverityMix.rows" :key="r.severity">
@@ -187,9 +199,21 @@
               <div class="mx-sev">
                 <div v-if="!attackCategoryMix.total" class="mx-empty" style="padding:8px 0">No categorised threats in range.</div>
                 <template v-else>
-                  <div class="mx-donut-wrap">
-                    <div class="mx-donut" :style="{ background: attackCategoryMix.donut }"></div>
-                    <div class="mx-donut-c"><b>{{ attackCategoryMix.rows.length }}</b><span>categories</span></div>
+                  <div class="mx-donuts">
+                    <figure class="mx-donut-fig">
+                      <div class="mx-donut-wrap">
+                        <div class="mx-donut" :style="{ background: attackCategoryMix.donut }"></div>
+                        <div class="mx-donut-c"><b>{{ formatNumber(attackCategoryMix.total) }}</b><span>threats</span></div>
+                      </div>
+                      <figcaption>All</figcaption>
+                    </figure>
+                    <figure class="mx-donut-fig" v-if="attackCategoryTail.rows.length">
+                      <div class="mx-donut-wrap">
+                        <div class="mx-donut" :style="{ background: attackCategoryTail.donut }"></div>
+                        <div class="mx-donut-c"><b>{{ formatNumber(attackCategoryTail.total) }}</b><span>rest</span></div>
+                      </div>
+                      <figcaption>Smaller shares</figcaption>
+                    </figure>
                   </div>
                   <div class="mx-sev-rows">
                     <div class="mx-sev-row" v-for="r in attackCategoryMix.rows" :key="r.label">
@@ -2030,6 +2054,29 @@ const attackCategoryMix = computed(() => {
   return { total, rows, donut }
 })
 
+// "Zoom on the tail": both mixes are usually dominated by one slice, so the
+// small-but-important shares (critical severity, data exfiltration) are invisible
+// slivers. This drops the single largest slice and re-normalises the rest to 100%,
+// yielding a second donut that magnifies exactly those smaller shares. Colours are
+// preserved so a slice keeps its identity across both donuts.
+const mxTail = (mix) => {
+  const rest = mix.rows.slice(1) // rows are sorted desc; drop the dominant slice
+  const total = rest.reduce((a, r) => a + (Number(r.count) || 0), 0)
+  let acc = 0
+  const rows = rest.map(r => {
+    const pct = total ? (r.count / total) * 100 : 0
+    const seg = { ...r, pct, from: acc, to: acc + pct }
+    acc += pct
+    return seg
+  })
+  const donut = rows.length
+    ? `conic-gradient(${rows.map(r => `${r.color} ${r.from}% ${r.to}%`).join(', ')})`
+    : 'var(--surface-2)'
+  return { total, rows, donut }
+}
+const attackSeverityTail = computed(() => mxTail(attackSeverityMix.value))
+const attackCategoryTail = computed(() => mxTail(attackCategoryMix.value))
+
 // Load detailed data (alerts, decisions) - LAZY after quick stats
 const loadDetailedSecurityData = async () => {
   try {
@@ -3529,7 +3576,10 @@ onMounted(async () => {
 .mx-sevhead{display:flex;align-items:center;justify-content:space-between;padding:0 22px;margin-top:6px;border-top:1px solid var(--line);padding-top:16px}
 .mx-sevhead h4{font-size:14px;font-weight:700;margin:0;color:var(--fg)}
 .mx-sevhead .tag{font-family:var(--mono);font-size:11px;color:var(--fg-4)}
-.mx-sev{display:flex;align-items:center;gap:22px;padding:16px 22px 20px;flex-wrap:wrap}
+.mx-sev{display:flex;flex-direction:column;gap:18px;padding:16px 22px 20px}
+.mx-donuts{display:flex;gap:28px;justify-content:center;flex-wrap:wrap}
+.mx-donut-fig{display:flex;flex-direction:column;align-items:center;gap:9px;margin:0}
+.mx-donut-fig figcaption{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
 .mx-donut-wrap{position:relative;width:118px;height:118px;flex:none}
 .mx-donut{width:118px;height:118px;border-radius:50%;-webkit-mask:radial-gradient(circle 36px at 50% 50%,transparent 35px,#000 36px);mask:radial-gradient(circle 36px at 50% 50%,transparent 35px,#000 36px)}
 .mx-donut-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
