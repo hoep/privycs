@@ -118,6 +118,13 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 		// no config applied) so name-agnostic consumers have data after a restart.
 		time.Sleep(100 * time.Millisecond)
 		g.sendInterfaceInventoryToAgent(agent)
+
+		// Push the CrowdSec whitelist (own public IPs + trusted peers) on every
+		// (re)connect so an agent that was offline when its entries were reconciled
+		// still converges -- the reconciler only syncs on INSERT to a connected
+		// agent. Debounced; no-op when the agent has no entries.
+		time.Sleep(100 * time.Millisecond)
+		g.syncWhitelistOnConnect(agent.ID)
 	}()
 
 	// Pre-warm agent backup cache after startup flood settles

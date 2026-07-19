@@ -579,12 +579,43 @@ func (g *Gateway) handleWhitelistSyncResponse(agent *AgentConnection, msg Gatewa
 	if applied {
 		logger.Info("Whitelist sync applied on agent %s (%s): %d entries written, parser verified",
 			agent.ID, agent.Hostname, entriesWritten)
+		// Record the HOME_NET the agent actually applied, so suricata_config.home_net
+		// stops drifting stale: the whitelist sync overwrites HOME_NET on the box, but
+		// the DB previously only knew the value last set via the home-networks API.
+		if hn, ok := msg.Data["suricata_home_net"].(string); ok && hn != "" {
+			g.persistEffectiveSuricataHomeNet(agent.ID, hn)
+		}
 		return
 	}
 
 	logger.Error("Whitelist sync FAILED on agent %s (%s): %s -- CrowdSec on this device is NOT honouring the whitelist",
 		agent.ID, agent.Hostname, errMsg)
 	g.notifyWhitelistSyncFailed(agent, errMsg, entriesWritten, parserLoaded)
+}
+
+// persistEffectiveSuricataHomeNet records the HOME_NET an agent actually applied
+// (reported back on a whitelist sync) into suricata_config.home_net, using the
+// same repository path the home-networks API uses so all other config fields are
+// preserved. Only updates an EXISTING config row -- it records reality, it does
+// not invent a config the operator never created.
+func (g *Gateway) persistEffectiveSuricataHomeNet(agentID, homeNet string) {
+	if g.dbManager == nil || homeNet == "" {
+		return
+	}
+	repo := NewSuricataRepository(g.dbManager.GetDB)
+	cfg, err := repo.GetConfig(context.Background(), agentID)
+	if err != nil || cfg == nil {
+		return
+	}
+	if cfg.HomeNet == homeNet {
+		return // already accurate
+	}
+	cfg.HomeNet = homeNet
+	if err := repo.UpsertConfig(context.Background(), cfg); err != nil {
+		logger.Error("[Whitelist] failed to record effective HOME_NET for agent %s: %v", agentID, err)
+		return
+	}
+	logger.Info("[Whitelist] recorded effective HOME_NET for agent %s", agentID)
 }
 
 // persistWhitelistSyncStatus records the outcome of a whitelist sync in

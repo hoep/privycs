@@ -379,15 +379,19 @@ func TestUc8CrowdWlBouncerSync_WriteFails(t *testing.T) {
 
 func TestUc8CrowdWlSyncSuricata_NoEntries(t *testing.T) {
 	agent := uc8CrowdWlNewAgent()
-	if err := agent.syncWhitelistToSuricata(nil); err != nil {
+	hn, err := agent.syncWhitelistToSuricata(nil)
+	if err != nil {
 		t.Fatalf("expected nil for no entries, got %v", err)
+	}
+	if hn != "" {
+		t.Fatalf("expected empty HOME_NET for no entries, got %q", hn)
 	}
 }
 
 func TestUc8CrowdWlSyncSuricata_NoValidCIDR(t *testing.T) {
 	agent := uc8CrowdWlNewAgent()
 	// Entries present but none carry a CIDRNotation => "no valid CIDR" error.
-	err := agent.syncWhitelistToSuricata([]WhitelistEntry{{IPAddress: "1.2.3.4/32"}})
+	_, err := agent.syncWhitelistToSuricata([]WhitelistEntry{{IPAddress: "1.2.3.4/32"}})
 	if err == nil || !strings.Contains(err.Error(), "no valid CIDR") {
 		t.Fatalf("expected no valid CIDR error, got %v", err)
 	}
@@ -405,7 +409,11 @@ func TestUc8CrowdWlSyncSuricata_WithCIDR(t *testing.T) {
 	execCommand = func(name string, args ...string) *exec.Cmd { return exec.Command("true") }
 
 	agent := uc8CrowdWlNewAgent()
-	_ = agent.syncWhitelistToSuricata([]WhitelistEntry{
+	// updateSuricataHomeNet reads/writes the real suricata.yaml, which is absent in
+	// the test env, so this returns an error and an empty HOME_NET -- we only assert
+	// it completes without panicking (the real effective-HOME_NET reporting is
+	// exercised end-to-end on a live box).
+	_, _ = agent.syncWhitelistToSuricata([]WhitelistEntry{
 		{CIDRNotation: "10.0.0.0/24"},
 		{CIDRNotation: "192.168.0.0/16"},
 	})

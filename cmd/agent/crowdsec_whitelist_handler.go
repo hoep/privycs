@@ -45,6 +45,9 @@ type WhitelistSyncResponse struct {
 	EntriesWritten int     `json:"entries_written"`
 	ParserLoaded   bool    `json:"parser_loaded"`
 	ParserName     string  `json:"parser_name"`
+	// SuricataHomeNet is the effective HOME_NET the agent applied (comma-joined
+	// whitelist CIDRs), so the gateway can keep suricata_config.home_net accurate.
+	SuricataHomeNet string `json:"suricata_home_net,omitempty"`
 }
 
 // ============================================================================
@@ -102,27 +105,31 @@ func (w *WebSocketAgent) handleWhitelistSync(data map[string]interface{}) error 
 
 	// Also sync to Suricata HOME_NET if Suricata is installed
 	suricataUpdated := false
+	suricataHomeNet := ""
 	if w.isSuricataInstalled() {
 		logger.Debug("Suricata detected - syncing to HOME_NET")
-		if err := w.syncWhitelistToSuricata(syncCmd.Entries); err != nil {
+		if hn, err := w.syncWhitelistToSuricata(syncCmd.Entries); err != nil {
 			logger.Warning("Suricata HOME_NET sync failed: %v", err)
 			// Continue anyway - not critical
 		} else {
 			suricataUpdated = true
+			suricataHomeNet = hn
 			logger.Debug("Suricata HOME_NET updated successfully")
 		}
 	} else {
 		logger.Debug("Suricata not installed - skipping HOME_NET sync")
 	}
 
-	// Send success response
+	// Send success response (includes the effective HOME_NET so the gateway can
+	// record it -- keeps the DB's suricata_config.home_net accurate).
 	w.sendWhitelistSyncResponse(&syncResponseParams{
-		syncID:         syncCmd.SyncID,
-		success:        true,
-		errorMsg:       "",
-		entriesWritten: entriesWritten,
-		parserLoaded:   parserLoaded,
-		parserName:     parserName,
+		syncID:          syncCmd.SyncID,
+		success:         true,
+		errorMsg:        "",
+		entriesWritten:  entriesWritten,
+		parserLoaded:    parserLoaded,
+		parserName:      parserName,
+		suricataHomeNet: suricataHomeNet,
 	})
 
 	logger.Debug("Sync completed: syncID=%s, entries=%d, parser=%s, crowdsec=%t, bouncer=%t, suricata=%t",
@@ -170,12 +177,13 @@ func (w *WebSocketAgent) parseWhitelistSyncCommand(data map[string]interface{}) 
 // sendWhitelistSyncResponse sends sync response back to Gateway
 func (w *WebSocketAgent) sendWhitelistSyncResponse(params *syncResponseParams) {
 	response := WhitelistSyncResponse{
-		AgentID:        w.config.AgentID,
-		SyncID:         params.syncID,
-		Success:        params.success,
-		EntriesWritten: params.entriesWritten,
-		ParserLoaded:   params.parserLoaded,
-		ParserName:     params.parserName,
+		AgentID:         w.config.AgentID,
+		SyncID:          params.syncID,
+		Success:         params.success,
+		EntriesWritten:  params.entriesWritten,
+		ParserLoaded:    params.parserLoaded,
+		ParserName:      params.parserName,
+		SuricataHomeNet: params.suricataHomeNet,
 	}
 
 	if !params.success && params.errorMsg != "" {
@@ -190,12 +198,13 @@ func (w *WebSocketAgent) sendWhitelistSyncResponse(params *syncResponseParams) {
 
 // syncResponseParams holds parameters for sync response
 type syncResponseParams struct {
-	syncID         string
-	success        bool
-	errorMsg       string
-	entriesWritten int
-	parserLoaded   bool
-	parserName     string
+	syncID          string
+	success         bool
+	errorMsg        string
+	entriesWritten  int
+	parserLoaded    bool
+	parserName      string
+	suricataHomeNet string
 }
 
 // sendWhitelistSyncResponseToGateway sends response via WebSocket
@@ -208,6 +217,10 @@ func (w *WebSocketAgent) sendWhitelistSyncResponseToGateway(response WhitelistSy
 		"entries_written": response.EntriesWritten,
 		"parser_loaded":   response.ParserLoaded,
 		"parser_name":     response.ParserName,
+	}
+
+	if response.SuricataHomeNet != "" {
+		responseData["suricata_home_net"] = response.SuricataHomeNet
 	}
 
 	if response.Error != nil {
@@ -400,10 +413,15 @@ func (w *WebSocketAgent) syncWhitelistToBouncerExcludeCIDRs(entries []WhitelistE
 //
 // Returns:
 //   - error if sync fails, nil on success
-func (w *WebSocketAgent) syncWhitelistToSuricata(entries []WhitelistEntry) error {
+//
+// syncWhitelistToSuricata writes the whitelist CIDRs into Suricata HOME_NET and
+// returns the effective HOME_NET string that was applied, so the gateway can
+// record it in the DB (previously the DB's suricata_config.home_net drifted stale
+// because the agent applied HOME_NET locally but never reported it back).
+func (w *WebSocketAgent) syncWhitelistToSuricata(entries []WhitelistEntry) (string, error) {
 	if len(entries) == 0 {
 		logger.Debug("No whitelist entries to sync")
-		return nil
+		return "", nil
 	}
 
 	// Extract CIDR notations from entries
@@ -415,7 +433,7 @@ func (w *WebSocketAgent) syncWhitelistToSuricata(entries []WhitelistEntry) error
 	}
 
 	if len(cidrs) == 0 {
-		return fmt.Errorf("no valid CIDR notations found in whitelist entries")
+		return "", fmt.Errorf("no valid CIDR notations found in whitelist entries")
 	}
 
 	// Format as comma-separated list for Suricata HOME_NET
@@ -425,9 +443,9 @@ func (w *WebSocketAgent) syncWhitelistToSuricata(entries []WhitelistEntry) error
 
 	// Update Suricata HOME_NET configuration
 	if err := updateSuricataHomeNet(homeNet); err != nil {
-		return fmt.Errorf("failed to update Suricata HOME_NET: %w", err)
+		return "", fmt.Errorf("failed to update Suricata HOME_NET: %w", err)
 	}
 
 	logger.Debug("Successfully synchronized %d entries to Suricata HOME_NET", len(cidrs))
-	return nil
+	return homeNet, nil
 }
