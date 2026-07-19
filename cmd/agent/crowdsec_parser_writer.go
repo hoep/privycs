@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // ============================================================================
@@ -89,7 +90,9 @@ func (w *CrowdSecParserWriter) generateParserYAML(entries []WhitelistEntry) stri
 	} else {
 		// Add all whitelist entries
 		for _, entry := range entries {
-			cidr := entry.CIDRNotation
+			// Normalize a bare host to /32 or /128: CrowdSec's IpInRange expects
+			// CIDR, and the firewall bouncer silently ignores a bare host IP.
+			cidr := security.NormalizeToCIDR(entry.CIDRNotation)
 
 			// Escape any special characters in reason
 			reason := "Whitelisted by admin"

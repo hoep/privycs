@@ -3,12 +3,12 @@ package main
 import (
 	"context"
 	"net"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // Suricata alert SrcIP suppression.
@@ -71,18 +71,8 @@ func (g *Gateway) loadAgentWhitelistNets(agentID string) []*net.IPNet {
 
 	nets := make([]*net.IPNet, 0, len(entries))
 	for _, e := range entries {
-		cidr := e.CIDRNotation
-		if !strings.Contains(cidr, "/") {
-			ip := net.ParseIP(cidr)
-			if ip == nil {
-				continue
-			}
-			if ip.To4() != nil {
-				cidr += "/32"
-			} else {
-				cidr += "/128"
-			}
-		}
+		// Single source of truth for host -> /32 or /128 (see security.NormalizeToCIDR).
+		cidr := security.NormalizeToCIDR(e.CIDRNotation)
 		if _, n, err := net.ParseCIDR(cidr); err == nil {
 			nets = append(nets, n)
 		}

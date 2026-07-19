@@ -10,6 +10,7 @@ import (
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // SystemAgentManager handles system agent detection and management
@@ -631,7 +632,9 @@ func (sam *SystemAgentManager) updateHomeNetInYAML(yamlContent, homeNet string) 
 func (sam *SystemAgentManager) syncWhitelistToLocalBouncerExcludeCIDRs(entries []LocalWhitelistEntry) error {
 	const bouncerConfig = "/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml"
 
-	// Extract CIDRs
+	// Extract CIDRs. Normalize a bare host to /32 or /128: the firewall bouncer
+	// silently ignores a bare host IP in exclude_cidrs, which would leave a
+	// whitelisted IP enforced (dropped) despite being whitelisted.
 	var cidrs []string
 	for _, entry := range entries {
 		cidr := entry.CIDRNotation
@@ -639,7 +642,7 @@ func (sam *SystemAgentManager) syncWhitelistToLocalBouncerExcludeCIDRs(entries [
 			cidr = entry.IPAddress
 		}
 		if cidr != "" {
-			cidrs = append(cidrs, cidr)
+			cidrs = append(cidrs, security.NormalizeToCIDR(cidr))
 		}
 	}
 

@@ -3,6 +3,8 @@ package services
 import (
 	"fmt"
 	"strings"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // WhitelistParserEntry is the minimal flat projection the CrowdSec whitelist
@@ -63,7 +65,9 @@ func BuildWhitelistParserYAML(generatedTZ string, entries []WhitelistParserEntry
 	} else {
 		// Add all whitelist entries
 		for _, entry := range entries {
-			cidr := entry.CIDR
+			// Normalize a bare host to /32 or /128: CrowdSec's IpInRange expects
+			// CIDR, and the firewall bouncer silently ignores a bare host IP.
+			cidr := security.NormalizeToCIDR(entry.CIDR)
 
 			// Escape reason for YAML comment
 			reason := "Whitelisted by admin"

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // ============================================================================
@@ -294,7 +295,9 @@ func (w *WebSocketAgent) isSuricataInstalled() bool {
 func (w *WebSocketAgent) syncWhitelistToBouncerExcludeCIDRs(entries []WhitelistEntry) error {
 	const bouncerConfig = "/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml"
 
-	// Extract CIDRs from entries
+	// Extract CIDRs from entries. Normalize a bare host to /32 or /128: the
+	// firewall bouncer silently ignores a bare host IP in exclude_cidrs, which
+	// would leave a whitelisted IP enforced (dropped) despite being whitelisted.
 	var cidrs []string
 	for _, entry := range entries {
 		cidr := entry.CIDRNotation
@@ -302,7 +305,7 @@ func (w *WebSocketAgent) syncWhitelistToBouncerExcludeCIDRs(entries []WhitelistE
 			cidr = entry.IPAddress
 		}
 		if cidr != "" {
-			cidrs = append(cidrs, cidr)
+			cidrs = append(cidrs, security.NormalizeToCIDR(cidr))
 		}
 	}
 
