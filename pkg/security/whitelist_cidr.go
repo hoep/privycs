@@ -35,12 +35,15 @@ func NormalizeToCIDR(s string) string {
 		return s
 	}
 
-	ip := net.ParseIP(s)
-	if ip == nil {
+	if net.ParseIP(s) == nil {
 		return s // not an IP literal; leave as-is
 	}
-	if ip.To4() != nil {
-		return s + "/32"
+	// Decide the family from the textual form, not ip.To4(): an IPv4-mapped IPv6
+	// literal ("::ffff:192.0.2.1") has a non-nil To4() but is written in IPv6
+	// form, so appending "/32" would yield an invalid CIDR. Keying on the ":"
+	// keeps the written form and the mask width consistent.
+	if strings.Contains(s, ":") {
+		return s + "/128"
 	}
-	return s + "/128"
+	return s + "/32"
 }

@@ -104,9 +104,9 @@ func TestCrowdSecGenerateParserYAMLEntries(t *testing.T) {
 	mustContain := []string{
 		"# Entries: 4",
 		"IpInRange(evt.Meta.source_ip, '10.0.0.0/8')",
-		"IpInRange(evt.Meta.source_ip, '192.168.1.1')",
+		"IpInRange(evt.Meta.source_ip, '192.168.1.1/32')", // single host normalized to /32
 		"IpInRange(evt.Meta.source_ip, '172.16.0.0/12')",
-		"IpInRange(evt.Meta.source_ip, '203.0.113.5')",
+		"IpInRange(evt.Meta.source_ip, '203.0.113.5/32')", // single host normalized to /32
 		"# office network",
 		// nil and empty reasons fall back to the default comment.
 		"# Whitelisted by admin",
