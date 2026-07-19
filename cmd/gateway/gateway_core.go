@@ -80,6 +80,13 @@ func (g *Gateway) startBackgroundServices() {
 	// client banned. Whitelists active client endpoints and removes them on disconnect.
 	go g.StartWGClientWhitelistReconciler()
 
+	// Ensure every agent's OWN public IPs (v4+v6) are in its CrowdSec whitelist, so
+	// CrowdSec never self-bans the box AND the value flows into Suricata HOME_NET
+	// (the agent syncs whitelist -> HOME_NET). Without the public IP in HOME_NET the
+	// inbound-to-HOME_NET ET rules never fire -- the cause of exit nodes showing
+	// zero attack detections while still being scanned.
+	go g.StartSelfIPWhitelistReconciler()
+
 	// Coalesce security_alert_count_update broadcasts to max 1 Hz —
 	// without this, ~17 Suricata events/s each trigger a full per-agent
 	// alert-count query and frontend broadcast (~132 DB queries/s).
