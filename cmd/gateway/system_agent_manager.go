@@ -264,12 +264,20 @@ func (sam *SystemAgentManager) handleLocalWhitelistConfig(agentID string, config
 	suricataUpdated := false
 	if sam.isSuricataInstalled() {
 		logger.Info("Suricata detected - syncing whitelist to HOME_NET")
-		if err := sam.syncWhitelistToLocalSuricata(entries); err != nil {
+		effectiveHomeNet, err := sam.syncWhitelistToLocalSuricata(entries)
+		if err != nil {
 			logger.Warning("Failed to sync whitelist to Suricata HOME_NET: %v", err)
 			// Don't fail - not critical
 		} else {
 			suricataUpdated = true
 			logger.Info("Successfully synchronized whitelist to Suricata HOME_NET")
+			// Record the effective HOME_NET back to the DB. The local agent applies
+			// the whitelist via file ops (no WS response carries it back like a
+			// remote agent), so without this suricata_config.home_net drifts stale.
+			// Only records what was actually applied -- never invents config.
+			if effectiveHomeNet != "" && sam.gateway != nil {
+				sam.gateway.persistEffectiveSuricataHomeNet(agentID, effectiveHomeNet)
+			}
 		}
 	} else {
 		logger.Info("Suricata not installed - skipping HOME_NET sync")
@@ -492,11 +500,14 @@ func (sam *SystemAgentManager) isSuricataInstalled() bool {
 	return strings.Contains(string(output), "suricata.service")
 }
 
-// syncWhitelistToLocalSuricata syncs whitelist entries to local Suricata HOME_NET
-func (sam *SystemAgentManager) syncWhitelistToLocalSuricata(entries []LocalWhitelistEntry) error {
+// syncWhitelistToLocalSuricata syncs whitelist entries to local Suricata HOME_NET.
+// On success it returns the effective HOME_NET it applied (comma-joined CIDRs), so
+// the caller can record reality back to the DB -- the local-agent counterpart to
+// the remote agent's WhitelistSyncResponse.SuricataHomeNet. Returns "" on no-op.
+func (sam *SystemAgentManager) syncWhitelistToLocalSuricata(entries []LocalWhitelistEntry) (string, error) {
 	if len(entries) == 0 {
 		logger.Info("No whitelist entries to sync to Suricata")
-		return nil
+		return "", nil
 	}
 
 	// Extract CIDR notations from entries
@@ -508,7 +519,7 @@ func (sam *SystemAgentManager) syncWhitelistToLocalSuricata(entries []LocalWhite
 	}
 
 	if len(cidrs) == 0 {
-		return fmt.Errorf("no valid CIDR notations found in whitelist entries")
+		return "", fmt.Errorf("no valid CIDR notations found in whitelist entries")
 	}
 
 	// Format as comma-separated list for Suricata HOME_NET
@@ -518,11 +529,11 @@ func (sam *SystemAgentManager) syncWhitelistToLocalSuricata(entries []LocalWhite
 
 	// Update Suricata HOME_NET configuration via local system command
 	if err := sam.updateLocalSuricataHomeNet(homeNet); err != nil {
-		return fmt.Errorf("failed to update Suricata HOME_NET: %w", err)
+		return "", fmt.Errorf("failed to update Suricata HOME_NET: %w", err)
 	}
 
 	logger.Info("Successfully synchronized %d entries to Suricata HOME_NET", len(cidrs))
-	return nil
+	return homeNet, nil
 }
 
 // updateLocalSuricataHomeNet updates the HOME_NET configuration in suricata.yaml

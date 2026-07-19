@@ -512,8 +512,8 @@ func TestGw2SysAgentMgrSyncWhitelistToLocalSuricata_EmptyEntries(t *testing.T) {
 	gw, _ := samgw2Gateway(t)
 	sam := NewSystemAgentManager(gw)
 
-	if err := sam.syncWhitelistToLocalSuricata(nil); err != nil {
-		t.Fatalf("expected nil for empty entries, got %v", err)
+	if hn, err := sam.syncWhitelistToLocalSuricata(nil); err != nil || hn != "" {
+		t.Fatalf("expected empty HOME_NET, nil error for empty entries, got %q, %v", hn, err)
 	}
 }
 
@@ -522,9 +522,12 @@ func TestGw2SysAgentMgrSyncWhitelistToLocalSuricata_NoValidCIDRs(t *testing.T) {
 	sam := NewSystemAgentManager(gw)
 
 	entries := []LocalWhitelistEntry{{ID: 1, IPAddress: "10.0.0.1", CIDRNotation: ""}}
-	err := sam.syncWhitelistToLocalSuricata(entries)
+	hn, err := sam.syncWhitelistToLocalSuricata(entries)
 	if err == nil || !strings.Contains(err.Error(), "no valid CIDR notations found") {
 		t.Fatalf("expected no-valid-CIDR error, got %v", err)
+	}
+	if hn != "" {
+		t.Fatalf("expected empty HOME_NET on error, got %q", hn)
 	}
 }
 

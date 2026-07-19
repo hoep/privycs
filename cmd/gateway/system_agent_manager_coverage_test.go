@@ -201,8 +201,8 @@ func TestSamCovOnAgentConnected_RemoteAgentUntouched(t *testing.T) {
 func TestSamCovSyncWhitelistToLocalSuricata_EmptyEntriesNil(t *testing.T) {
 	t.Parallel()
 	sam := NewSystemAgentManager(newSAMGateway())
-	if err := sam.syncWhitelistToLocalSuricata(nil); err != nil {
-		t.Errorf("empty entries must be a nil no-op, got %v", err)
+	if hn, err := sam.syncWhitelistToLocalSuricata(nil); err != nil || hn != "" {
+		t.Errorf("empty entries must be an empty no-op, got %q, %v", hn, err)
 	}
 }
 
@@ -214,9 +214,12 @@ func TestSamCovSyncWhitelistToLocalSuricata_NoValidCIDRErrors(t *testing.T) {
 	entries := []LocalWhitelistEntry{
 		{ID: 1, IPAddress: "1.2.3.4", CIDRNotation: ""},
 	}
-	err := sam.syncWhitelistToLocalSuricata(entries)
+	hn, err := sam.syncWhitelistToLocalSuricata(entries)
 	if err == nil {
 		t.Error("entries with no CIDR notation must error")
+	}
+	if hn != "" {
+		t.Errorf("expected empty HOME_NET on error, got %q", hn)
 	}
 	if !strings.Contains(err.Error(), "no valid CIDR") {
 		t.Errorf("error should mention no valid CIDR, got %v", err)
