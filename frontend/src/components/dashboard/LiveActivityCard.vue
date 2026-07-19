@@ -754,7 +754,9 @@ const getActivityMessage = (activity) => {
     const signature = activity.signature ||
                       (activity.metadata && activity.metadata.signature) ||
                       'security threat'
-    return `Suricata auto-banned ${formatIP(ipAddress)} for ${signature}`
+    const agentId = activity.agent_id ||
+                    (activity.metadata && activity.metadata.agent_id) || ''
+    return `Suricata auto-banned ${formatIP(ipAddress)} for ${signature}${agentId ? ` on ${agentId}` : ''}`
   }
 
   // Suricata service/deployment events

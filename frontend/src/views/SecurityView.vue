@@ -125,10 +125,18 @@
             <!-- What's attacking us -->
             <div class="prot-card">
               <div class="pch"><h3>What's Attacking Us</h3><span class="tag">top categories</span></div>
+              <div class="mx-wa-donut" v-if="attackComposition.length">
+                <svg class="mx-wa-svg" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+                  <circle v-if="attackCompoDonut.solid" :cx="attackCompoDonut.cx" :cy="attackCompoDonut.cy" :r="(attackCompoDonut.ro + attackCompoDonut.ri) / 2" fill="none" :stroke="attackCompoDonut.solid" :stroke-width="attackCompoDonut.ro - attackCompoDonut.ri" />
+                  <path v-for="(a,i) in attackCompoDonut.arcs" :key="i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
+                  <text :x="attackCompoDonut.cx" :y="attackCompoDonut.cy - 1" text-anchor="middle" class="mx-pop-ct">{{ formatNumber(attackCompoDonut.total) }}</text>
+                  <text :x="attackCompoDonut.cx" :y="attackCompoDonut.cy + 11" text-anchor="middle" class="mx-pop-cl">threats</text>
+                </svg>
+              </div>
               <div class="prot-rows">
                 <div v-if="metricsExtrasLoading && !attackComposition.length" class="mx-empty">Loading…</div>
                 <div v-else-if="!attackComposition.length" class="mx-empty">No categorised threat activity in range.</div>
-                <div class="prow" v-for="row in attackComposition" :key="row.label">
+                <div class="prow" v-for="row in attackComposition" :key="row.label" :title="`${row.label}${row.domain ? ' · ' + row.domain : ''} — ${formatNumber(row.count)}`">
                   <div class="prow-h">
                     <span class="pdot" :style="{ background: metricSeverityColor(row.severity) }"></span>
                     <b>{{ row.label }}</b>
@@ -140,8 +148,10 @@
               </div>
             </div>
 
-            <!-- Attack pressure over time, per engine -->
-            <div class="prot-card">
+            <!-- Attack pressure: trend bars, then threat severity & category as
+                 pie-of-pie donuts (main ring + exploded "Other" ring) -- all in one
+                 card, under the bars. Legend beside each chart, values in the holes. -->
+            <div class="prot-card mx-ap-card">
               <div class="pch"><h3>Attack Pressure</h3><span class="tag">bans · {{ metricsRangeLabel }}</span></div>
               <div class="mx-trend">
                 <div v-if="!attackTrend.length" class="mx-empty">No ban decisions in range.</div>
@@ -161,60 +171,66 @@
                   </div>
                 </template>
               </div>
-            </div>
-          </div>
 
-          <!-- Threat severity & category as pie-of-pie donuts: the main ring keeps
-               the big slice(s) plus an aggregated "Other" wedge, and connector lines
-               pull it out into a second ring that explodes the smaller shares.
-               Legend beside the chart. -->
-          <div class="prot-card mx-pop-card">
-            <div class="pch"><h3>Threat Severity Mix</h3><span class="tag">{{ metricsRangeLabel }}</span></div>
-            <div v-if="!attackSeverityMix.total" class="mx-empty">No categorised threats in range.</div>
-            <div v-else class="mx-pop">
-              <svg class="mx-pop-svg" viewBox="0 0 300 150" aria-hidden="true" focusable="false">
-                <template v-if="severityPoP.mode === 'pop'">
-                  <line v-for="(c,i) in severityPoP.connectors" :key="'c'+i" :x1="c.x1" :y1="c.y1" :x2="c.x2" :y2="c.y2" class="mx-pop-conn" />
-                  <path v-for="(a,i) in severityPoP.mainArcs" :key="'m'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
-                  <path :d="severityPoP.otherArc.d" :fill="severityPoP.otherArc.color" class="mx-pop-arc" />
-                  <path v-for="(a,i) in severityPoP.secArcs" :key="'s'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
-                </template>
-                <template v-else>
-                  <path v-for="(a,i) in severityPoP.mainArcs" :key="'m'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
-                </template>
-              </svg>
-              <div class="mx-sev-rows mx-pop-legend">
-                <div class="mx-sev-row" v-for="r in attackSeverityMix.rows" :key="r.severity">
-                  <span class="mx-sev-dot" :style="{ background: r.color }"></span>
-                  <b>{{ r.severity.charAt(0).toUpperCase() + r.severity.slice(1) }}</b>
-                  <span class="mx-sev-v" :style="{ color: r.color }">{{ formatNumber(r.count) }}</span>
-                  <span class="mx-sev-p">{{ r.pct.toFixed(0) }}%</span>
+              <!-- Threat Severity Mix (pie-of-pie) -->
+              <div class="mx-popsec">
+                <div class="mx-popsec-h"><h4>Threat Severity Mix</h4><span class="tag">{{ metricsRangeLabel }}</span></div>
+                <div v-if="!attackSeverityMix.total" class="mx-empty">No categorised threats in range.</div>
+                <div v-else class="mx-pop">
+                  <svg class="mx-pop-svg" viewBox="0 0 300 150" aria-hidden="true" focusable="false">
+                    <template v-if="severityPoP.mode === 'pop'">
+                      <line v-for="(c,i) in severityPoP.connectors" :key="'c'+i" :x1="c.x1" :y1="c.y1" :x2="c.x2" :y2="c.y2" class="mx-pop-conn" />
+                      <path v-for="(a,i) in severityPoP.mainArcs" :key="'m'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
+                      <path :d="severityPoP.otherArc.d" :fill="severityPoP.otherArc.color" class="mx-pop-arc" />
+                      <path v-for="(a,i) in severityPoP.secArcs" :key="'s'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
+                      <text x="222" y="72" text-anchor="middle" class="mx-pop-ct2">{{ formatNumber(severityPoP.otherTotal) }}</text>
+                      <text x="222" y="83" text-anchor="middle" class="mx-pop-cl">other</text>
+                    </template>
+                    <template v-else>
+                      <path v-for="(a,i) in severityPoP.mainArcs" :key="'m'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
+                    </template>
+                    <text x="76" y="71" text-anchor="middle" class="mx-pop-ct">{{ formatNumber(attackSeverityMix.total) }}</text>
+                    <text x="76" y="83" text-anchor="middle" class="mx-pop-cl">threats</text>
+                  </svg>
+                  <div class="mx-sev-rows mx-pop-legend">
+                    <div class="mx-sev-row" v-for="r in attackSeverityMix.rows" :key="r.severity">
+                      <span class="mx-sev-dot" :style="{ background: r.color }"></span>
+                      <b>{{ r.severity.charAt(0).toUpperCase() + r.severity.slice(1) }}</b>
+                      <span class="mx-sev-v" :style="{ color: r.color }">{{ formatNumber(r.count) }}</span>
+                      <span class="mx-sev-p">{{ r.pct.toFixed(0) }}%</span>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
 
-          <div class="prot-card mx-pop-card">
-            <div class="pch"><h3>Threat Category Mix</h3><span class="tag">{{ metricsRangeLabel }}</span></div>
-            <div v-if="!attackCategoryMix.total" class="mx-empty">No categorised threats in range.</div>
-            <div v-else class="mx-pop">
-              <svg class="mx-pop-svg" viewBox="0 0 300 150" aria-hidden="true" focusable="false">
-                <template v-if="categoryPoP.mode === 'pop'">
-                  <line v-for="(c,i) in categoryPoP.connectors" :key="'c'+i" :x1="c.x1" :y1="c.y1" :x2="c.x2" :y2="c.y2" class="mx-pop-conn" />
-                  <path v-for="(a,i) in categoryPoP.mainArcs" :key="'m'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
-                  <path :d="categoryPoP.otherArc.d" :fill="categoryPoP.otherArc.color" class="mx-pop-arc" />
-                  <path v-for="(a,i) in categoryPoP.secArcs" :key="'s'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
-                </template>
-                <template v-else>
-                  <path v-for="(a,i) in categoryPoP.mainArcs" :key="'m'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
-                </template>
-              </svg>
-              <div class="mx-sev-rows mx-pop-legend">
-                <div class="mx-sev-row" v-for="r in attackCategoryMix.rows" :key="r.label">
-                  <span class="mx-sev-dot" :style="{ background: r.color }"></span>
-                  <b class="mx-cat-lbl">{{ r.label }}</b>
-                  <span class="mx-sev-v" :style="{ color: r.color }">{{ formatNumber(r.count) }}</span>
-                  <span class="mx-sev-p">{{ r.pct.toFixed(0) }}%</span>
+              <!-- Threat Category Mix (pie-of-pie) -->
+              <div class="mx-popsec">
+                <div class="mx-popsec-h"><h4>Threat Category Mix</h4><span class="tag">{{ metricsRangeLabel }}</span></div>
+                <div v-if="!attackCategoryMix.total" class="mx-empty">No categorised threats in range.</div>
+                <div v-else class="mx-pop">
+                  <svg class="mx-pop-svg" viewBox="0 0 300 150" aria-hidden="true" focusable="false">
+                    <template v-if="categoryPoP.mode === 'pop'">
+                      <line v-for="(c,i) in categoryPoP.connectors" :key="'c'+i" :x1="c.x1" :y1="c.y1" :x2="c.x2" :y2="c.y2" class="mx-pop-conn" />
+                      <path v-for="(a,i) in categoryPoP.mainArcs" :key="'m'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
+                      <path :d="categoryPoP.otherArc.d" :fill="categoryPoP.otherArc.color" class="mx-pop-arc" />
+                      <path v-for="(a,i) in categoryPoP.secArcs" :key="'s'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
+                      <text x="222" y="72" text-anchor="middle" class="mx-pop-ct2">{{ formatNumber(categoryPoP.otherTotal) }}</text>
+                      <text x="222" y="83" text-anchor="middle" class="mx-pop-cl">other</text>
+                    </template>
+                    <template v-else>
+                      <path v-for="(a,i) in categoryPoP.mainArcs" :key="'m'+i" :d="a.d" :fill="a.color" class="mx-pop-arc" />
+                    </template>
+                    <text x="76" y="71" text-anchor="middle" class="mx-pop-ct">{{ formatNumber(attackCategoryMix.total) }}</text>
+                    <text x="76" y="83" text-anchor="middle" class="mx-pop-cl">threats</text>
+                  </svg>
+                  <div class="mx-sev-rows mx-pop-legend">
+                    <div class="mx-sev-row" v-for="r in attackCategoryMix.rows" :key="r.label" :title="`${r.label} — ${formatNumber(r.count)} (${r.pct.toFixed(0)}%)`">
+                      <span class="mx-sev-dot" :style="{ background: r.color }"></span>
+                      <b class="mx-cat-lbl">{{ r.label }}</b>
+                      <span class="mx-sev-v" :style="{ color: r.color }">{{ formatNumber(r.count) }}</span>
+                      <span class="mx-sev-p">{{ r.pct.toFixed(0) }}%</span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2017,17 +2033,22 @@ const attackSeverityMix = computed(() => {
 // Category share of what's hitting us, over the selected window -- same
 // attackComposition data as the "What's Attacking Us" bars, shown as a donut so
 // the proportional split is readable at a glance. Distinct per-category colours.
-// Full design palette, ordered by hue distance so the largest slices get the
-// most distinct colours. All design tokens (6 families + 2 shades) -- no ad-hoc hex.
+// Ordered design palette: brand accents first (primary, secondary), then the
+// other distinct families, and only shades as a last resort. info/proto-ipsec are
+// near-duplicate blues of secondary, so they are skipped to keep slices distinct.
+// All design tokens -- no ad-hoc hex.
 const mxCategoryPalette = [
-  'rgb(var(--color-primary-500))',        // teal
-  'rgb(var(--color-warning-500))',        // amber
-  'rgb(var(--color-info-500))',           // blue
-  'rgb(var(--color-error-500))',          // red
+  'rgb(var(--color-primary-500))',        // primary accent (teal)
+  'rgb(var(--color-secondary-500))',      // secondary accent (blue)
   'rgb(var(--color-success-500))',        // green
+  'rgb(var(--color-warning-500))',        // amber
+  'rgb(var(--color-error-500))',          // red
   'rgb(var(--color-proto-openvpn-500))',  // orange
   'rgb(var(--color-proto-generic-500))',  // slate
+  // shades last
   'rgb(var(--color-primary-700))',        // deep teal
+  'rgb(var(--color-secondary-700))',      // deep blue
+  'rgb(var(--color-success-700))',        // deep green
 ]
 const attackCategoryMix = computed(() => {
   const cats = attackComposition.value
@@ -2127,6 +2148,25 @@ const buildPieOfPie = (mix) => {
 }
 const severityPoP = computed(() => buildPieOfPie(attackSeverityMix.value))
 const categoryPoP = computed(() => buildPieOfPie(attackCategoryMix.value))
+
+// Compact overview donut above the "What's Attacking Us" bars. Coloured by
+// severity to match the bars right below it (thin strokes between arcs keep
+// same-severity slices distinguishable); centre shows the total.
+const attackCompoDonut = computed(() => {
+  const rows = attackComposition.value
+  const total = rows.reduce((a, r) => a + (Number(r.count) || 0), 0)
+  const geo = { cx: 60, cy: 60, ro: 54, ri: 34 }
+  if (!total) return { ...geo, total: 0, arcs: [], solid: null }
+  if (rows.length === 1) return { ...geo, total, arcs: [], solid: metricSeverityColor(rows[0].severity) }
+  let c = -90
+  const arcs = rows.map(r => {
+    const span = ((Number(r.count) || 0) / total) * 360
+    const seg = { d: mxSector(geo.cx, geo.cy, geo.ro, geo.ri, c, c + span), color: metricSeverityColor(r.severity) }
+    c += span
+    return seg
+  })
+  return { ...geo, total, arcs, solid: null }
+})
 
 // Load detailed data (alerts, decisions) - LAZY after quick stats
 const loadDetailedSecurityData = async () => {
@@ -3597,7 +3637,7 @@ onMounted(async () => {
 .prot-card .pch{padding:18px 22px 0;display:flex;align-items:center;justify-content:space-between}
 .prot-card .pch h3{font-size:16px;font-weight:700;margin:0}
 .prot-card .pch .tag{font-family:var(--mono);font-size:11px;color:var(--fg-4)}
-.prot-rows{padding:24px 22px;display:flex;flex-direction:column;gap:22px;justify-content:center;height:100%;box-sizing:border-box}
+.prot-rows{padding:24px 22px;display:flex;flex-direction:column;gap:16px;justify-content:flex-start;box-sizing:border-box}
 .prow-h{display:flex;align-items:center;gap:11px;margin-bottom:9px}
 .prow-h .pdot{width:10px;height:10px;border-radius:3px;flex:none}
 .prow-h b{font-size:14px;font-weight:600;color:var(--fg)}
@@ -3625,19 +3665,31 @@ onMounted(async () => {
 .mx-legend i{width:11px;height:11px;border-radius:3px}
 /* severity-mix donut under the trend */
 /* pie-of-pie donut section: chart 2/3, legend 1/3 */
-.mx-pop-card{margin-top:16px}
-.mx-pop{display:grid;grid-template-columns:2fr 1fr;gap:24px;align-items:center;padding:10px 22px 22px}
+/* compact overview donut above the What's Attacking Us bars */
+.mx-wa-donut{display:flex;justify-content:center;padding:14px 22px 0}
+.mx-wa-donut + .prot-rows{padding-top:4px}
+.mx-wa-svg{width:132px;height:132px;display:block}
+/* pie-of-pie sub-sections inside the Attack Pressure card */
+.mx-popsec{border-top:1px solid var(--line);margin-top:16px;padding:16px 22px 4px}
+.mx-popsec-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.mx-popsec-h h4{font-size:14px;font-weight:700;margin:0;color:var(--fg)}
+.mx-popsec-h .tag{font-family:var(--mono);font-size:11px;color:var(--fg-4)}
+.mx-pop{display:grid;grid-template-columns:2fr 1fr;gap:20px;align-items:center;padding:6px 0 8px}
 .mx-pop-svg{width:100%;height:auto;display:block}
 .mx-pop-arc{stroke:var(--card);stroke-width:1.2}
 .mx-pop-conn{stroke:var(--fg-3);stroke-width:1;opacity:.55;stroke-dasharray:3 3}
-@media(max-width:680px){.mx-pop{grid-template-columns:1fr}}
-.mx-sev-rows{display:flex;flex-direction:column;gap:10px;min-width:0}
-.mx-sev-row{display:flex;align-items:center;gap:10px}
+.mx-pop-ct{fill:var(--fg);font-size:16px;font-weight:700;font-family:var(--sans)}
+.mx-pop-ct2{fill:var(--fg);font-size:12px;font-weight:700;font-family:var(--sans)}
+.mx-pop-cl{fill:var(--fg-4);font-size:7px;font-family:var(--mono);letter-spacing:.1em;text-transform:uppercase}
+@media(max-width:900px){.mx-pop{grid-template-columns:1fr}}
+.mx-sev-rows{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mx-sev-row{display:flex;align-items:center;gap:9px;padding:3px 6px;margin:0 -6px;border-radius:8px;cursor:default;transition:background .15s}
+.mx-sev-row:hover{background:var(--surface-2)}
 .mx-sev-dot{width:10px;height:10px;border-radius:3px;flex:none}
-.mx-sev-row b{font-size:13px;font-weight:600;color:var(--fg)}
-.mx-cat-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
-.mx-sev-v{margin-left:auto;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;padding-left:8px}
-.mx-sev-p{font-family:var(--mono);font-size:11px;color:var(--fg-4);min-width:38px;text-align:right}
+.mx-sev-row b{font-size:12.5px;font-weight:600;color:var(--fg)}
+.mx-cat-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mx-sev-v{margin-left:auto;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;padding-left:8px}
+.mx-sev-p{font-family:var(--mono);font-size:10.5px;color:var(--fg-4);min-width:34px;text-align:right}
 /* detection-health rows */
 .mx-health{padding:8px 22px 18px}
 .mx-hrow{padding:14px 0;border-bottom:1px solid var(--line)}
