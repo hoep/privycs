@@ -61,6 +61,7 @@ const (
 	CategorySecurityAlerts    NotificationCategory = "security_alerts"
 	CategoryServerStatus      NotificationCategory = "server_status"
 	CategoryVPNChanges        NotificationCategory = "vpn_changes"
+	CategoryPeerStatus        NotificationCategory = "peer_status"
 	CategoryMaintenance       NotificationCategory = "maintenance"
 	CategoryHealthAlerts      NotificationCategory = "health_alerts"
 	CategoryCertificateExpiry NotificationCategory = "certificate_expiry"
@@ -653,7 +654,7 @@ func CreatePeerDisconnectedEvent(agentID, interfaceName, peerName, peerPublicKey
 	return NotificationEvent{
 		Type:     EventPeerDisconnected,
 		Severity: SeverityWarning,
-		Category: CategoryVPNChanges,
+		Category: CategoryPeerStatus,
 		Title:    fmt.Sprintf("Peer Disconnected: %s", label),
 		Message:  fmt.Sprintf("Peer '%s' on %s (agent %s) has gone offline.", label, interfaceName, agentID),
 		Source:   interfaceName,
@@ -679,7 +680,7 @@ func CreatePeerConnectedEvent(agentID, interfaceName, peerName, peerPublicKey st
 	return NotificationEvent{
 		Type:     EventPeerConnected,
 		Severity: SeveritySuccess,
-		Category: CategoryVPNChanges,
+		Category: CategoryPeerStatus,
 		Title:    fmt.Sprintf("Peer Connected: %s", label),
 		Message:  fmt.Sprintf("Peer '%s' on %s (agent %s) is online.", label, interfaceName, agentID),
 		Source:   interfaceName,

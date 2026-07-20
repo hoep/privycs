@@ -1139,6 +1139,7 @@
                     <AppSwitch v-model="pushoverConfig.notifications.security_alerts" label="Security Alerts" />
                     <AppSwitch v-model="pushoverConfig.notifications.server_status" label="Server Status" />
                     <AppSwitch v-model="pushoverConfig.notifications.vpn_changes" label="VPN Changes" />
+                    <AppSwitch v-model="pushoverConfig.notifications.peer_status" label="Peer Connect/Disconnect" />
                     <AppSwitch v-model="pushoverConfig.notifications.maintenance" label="Maintenance" />
                     <AppSwitch v-model="pushoverConfig.notifications.health_alerts" label="Health Alerts" />
                     <AppSwitch v-model="pushoverConfig.notifications.certificate_expiry" label="Certificate Expiry" />
@@ -1223,6 +1224,7 @@
                   <AppSwitch v-model="settings.email_notifications.security_alerts" label="Security Alerts" />
                   <AppSwitch v-model="settings.email_notifications.server_status" label="Server Status" />
                   <AppSwitch v-model="settings.email_notifications.vpn_changes" label="VPN Changes" />
+                  <AppSwitch v-model="settings.email_notifications.peer_status" label="Peer Connect/Disconnect" />
                   <AppSwitch v-model="settings.email_notifications.maintenance" label="Maintenance" />
                 </div>
 
@@ -2261,6 +2263,7 @@ const settings = ref({
     security_alerts: true,
     server_status: false,
     vpn_changes: false,
+    peer_status: false,
     maintenance: true,
     frequency: 'immediate'
   },
@@ -2334,6 +2337,7 @@ const pushoverConfig = ref({
     security_alerts: true,
     server_status: true,
     vpn_changes: false,
+    peer_status: false,
     maintenance: true,
     health_alerts: true,
     certificate_expiry: true
