@@ -290,10 +290,20 @@ func (g *Gateway) sendConfigBaselinesToAgent(agent *AgentConnection) {
 
 // UnregisterAgent removes an agent connection
 func (g *Gateway) UnregisterAgent(agentID string) {
-	g.agentsMutex.Lock()
-	defer g.agentsMutex.Unlock()
+	// All agentsMutex-guarded work is scoped into this closure so the lock is
+	// released BEFORE broadcastServerCount() (which RLocks the same non-reentrant
+	// mutex). Calling it under the write lock is a self-deadlock -- the same rule
+	// RegisterAgent follows ("Broadcast ... AFTER mutex is unlocked to avoid
+	// deadlock"). unregistered is true only when the agent existed and was removed.
+	unregistered := func() bool {
+		g.agentsMutex.Lock()
+		defer g.agentsMutex.Unlock()
 
-	if agent, exists := g.agents[agentID]; exists {
+		agent, exists := g.agents[agentID]
+		if !exists {
+			return false
+		}
+
 		// Calculate connection duration
 		connectedDuration := time.Since(agent.ConnectedAt)
 
@@ -311,6 +321,14 @@ func (g *Gateway) UnregisterAgent(agentID string) {
 		// first live snapshot reconciles the true state.
 		g.markAgentInterfacesStale(agentID)
 
+		// Flip this agent's WireGuard/AmneziaWG peers to disconnected. Peer
+		// is_connected is otherwise only ever written by the agent's live reports,
+		// so a dead agent would freeze every one of its peers on their last value
+		// -- the interfaces count would keep counting the dead as connected until
+		// the agent returns. Same stance as the interface stale-marker: no delete,
+		// reconciled by the agent's first live snapshot on reconnect.
+		g.markAgentPeersDisconnected(agentID)
+
 		// Flush any remaining metrics
 		metrics := agent.GetAndClearMetrics()
 		g.flushMetrics(agentID, metrics)
@@ -320,8 +338,11 @@ func (g *Gateway) UnregisterAgent(agentID string) {
 		if g.systemMetricsChecker != nil {
 			g.systemMetricsChecker.UpdateConnectedAgents(len(g.agents))
 		}
+		return true
+	}()
 
-		// Broadcast server count update to frontend clients
+	// Broadcast server count update to frontend clients -- OUTSIDE the lock.
+	if unregistered {
 		g.broadcastServerCount()
 	}
 }
@@ -372,6 +393,50 @@ func (g *Gateway) markAgentInterfacesStale(agentID string) {
 		g.broadcastInterfaceStatusChange(name, agentID, "unknown", "unknown")
 	}
 	logger.Info("gateway: marked %d interface(s) 'unknown' (stale) for disconnected agent %s", len(names), agentID)
+}
+
+// markAgentPeersDisconnected flips the reporting agent's WireGuard/AmneziaWG
+// peers to is_connected=false when the agent disconnects. This is the server-side
+// stale reaper: without it a dead agent leaves is_connected frozen on its last
+// live value, because the column is otherwise written ONLY by the agent's own
+// live reports (agent_metrics / peer_traffic). Virtual provider/overlay grouping
+// interfaces are DB containers, not host interfaces, and their peers are excluded
+// with the same filter markAgentInterfacesStale uses. Nothing is deleted; the
+// agent's first live snapshot on reconnect reconciles the true state.
+// It returns true if it flipped at least one peer, so the caller can broadcast a
+// count update AFTER releasing agentsMutex. It must NOT broadcast itself: its
+// caller (UnregisterAgent) holds agentsMutex, and broadcastServerCount RLocks the
+// same non-reentrant mutex -> self-deadlock.
+func (g *Gateway) markAgentPeersDisconnected(agentID string) bool {
+	if g.dbManager == nil {
+		return false
+	}
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return false
+	}
+	ctx := context.Background()
+
+	// Only currently-connected, non-virtual-interface peers of THIS agent. The
+	// interface_id -> wireguard_interfaces.agent_id join scopes it to the agent
+	// (peers carry no agent_id of their own).
+	res, err := db.ExecContext(ctx, `
+		UPDATE wireguard_peers SET is_connected = false, updated_at = NOW()
+		WHERE is_connected = true
+		AND interface_id IN (
+			SELECT id FROM wireguard_interfaces
+			WHERE agent_id = $1
+			AND COALESCE(interface_role, '') NOT IN ('overlay_providers', 'overlay')
+		)`, agentID)
+	if err != nil {
+		logger.Error("gateway: failed to mark peers disconnected for agent %s: %v", agentID, err)
+		return false
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		logger.Info("gateway: marked %d peer(s) disconnected for offline agent %s", n, agentID)
+		return true
+	}
+	return false
 }
 
 // SendCommandToAgent sends a command to a specific agent

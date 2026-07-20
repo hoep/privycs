@@ -576,7 +576,7 @@ func (dmw *DatabaseMetricsWriter) StorePeerTrafficMetrics(
 				updated_at = NOW()
 			WHERE public_key = $5
 			AND interface_id IN (
-				SELECT id FROM wireguard_interfaces WHERE interface_name = $6
+				SELECT id FROM wireguard_interfaces WHERE interface_name = $6 AND agent_id = $7
 			)
 		`
 		_, _ = dmw.connectionPool.GetDB().ExecContext(context.Background(),
@@ -587,6 +587,7 @@ func (dmw *DatabaseMetricsWriter) StorePeerTrafficMetrics(
 			txBytes,
 			peerPublicKey,
 			interfaceName,
+			agentID,
 		)
 	}
 

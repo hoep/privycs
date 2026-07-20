@@ -451,6 +451,10 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 			}
 		}()
 
+		// The interface subselect MUST be scoped to the reporting agent: every
+		// agent has a 'wg0', so matching interface_name alone would flip a
+		// same-named peer on a DIFFERENT agent (twins/clones share public keys).
+		// $7 = agentID pins it to this agent's interfaces.
 		updateStmt, err := tx.Prepare(`
 			UPDATE wireguard_peers SET
 				is_connected = $1,
@@ -459,7 +463,7 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 				latency_ms = CASE WHEN $4::float > 0 THEN $4 ELSE latency_ms END,
 				updated_at = NOW()
 			WHERE public_key = $5
-			AND interface_id IN (SELECT id FROM wireguard_interfaces WHERE interface_name = $6)`)
+			AND interface_id IN (SELECT id FROM wireguard_interfaces WHERE interface_name = $6 AND agent_id = $7)`)
 		if err != nil {
 			_ = tx.Rollback()
 			return fmt.Errorf("failed to prepare UPDATE statement: %w", err)
@@ -475,7 +479,7 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 				peerEndpoint = ""
 			}
 
-			_, updateErr := updateStmt.ExecContext(context.Background(), pu.isConnected, peerEndpoint, lastHandshakeTimestamp, latencyMs, peerPublicKey, pu.interfaceName)
+			_, updateErr := updateStmt.ExecContext(context.Background(), pu.isConnected, peerEndpoint, lastHandshakeTimestamp, latencyMs, peerPublicKey, pu.interfaceName, agentID)
 			if updateErr != nil {
 				if len(peerPublicKey) > 8 {
 					logger.Warning("Failed to update peer %s: %v", peerPublicKey[:8], updateErr)

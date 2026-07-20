@@ -68,9 +68,10 @@ func (r *PeerHealthSQL) GetIPSecExitHealthByName(ctx context.Context, exitName s
 
 // UpdateWGPeerHealthByName migrated from
 // cmd/gateway/websocket_peer_health_handler.go's
-// updateWireGuardPeerHealth primary. SQL preserved verbatim including
-// the ::double precision cast, the conditional last_handshake CASE,
-// and the overlay_providers interface subquery.
+// updateWireGuardPeerHealth primary. The health-check timestamp is recorded in
+// last_health_check; it must NOT be written to last_handshake, which is the
+// WireGuard cryptographic-handshake time owned by the metrics/config-sync paths.
+// Faking it here masked genuinely stale tunnels as fresh (D7).
 func (r *PeerHealthSQL) UpdateWGPeerHealthByName(ctx context.Context, agentID, peerName, healthStatus string, isConnected bool, latencyMs float64) (sql.Result, error) {
 	return r.db.ExecContext(ctx, `
 		UPDATE wireguard_peers
@@ -78,7 +79,6 @@ func (r *PeerHealthSQL) UpdateWGPeerHealthByName(ctx context.Context, agentID, p
 		    is_connected = $2,
 		    latency_ms = $3::double precision,
 		    last_health_check = NOW(),
-		    last_handshake = CASE WHEN $2 = true THEN NOW() ELSE last_handshake END,
 		    updated_at = NOW()
 		WHERE peer_name = $4
 		  AND interface_id IN (
@@ -90,7 +90,9 @@ func (r *PeerHealthSQL) UpdateWGPeerHealthByName(ctx context.Context, agentID, p
 
 // UpdateWGPeerHealthByID migrated from
 // cmd/gateway/websocket_peer_health_handler.go's
-// updateWireGuardPeerHealth by-id fallback. SQL preserved verbatim.
+// updateWireGuardPeerHealth by-id fallback. As in UpdateWGPeerHealthByName, the
+// health-check time goes to last_health_check only -- never to last_handshake
+// (the WG handshake time), which faking masked stale tunnels as fresh (D7).
 func (r *PeerHealthSQL) UpdateWGPeerHealthByID(ctx context.Context, peerID int, healthStatus string, isConnected bool, latencyMs float64) error {
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE wireguard_peers
@@ -98,7 +100,6 @@ func (r *PeerHealthSQL) UpdateWGPeerHealthByID(ctx context.Context, peerID int, 
 		    is_connected = $2,
 		    latency_ms = $3::double precision,
 		    last_health_check = NOW(),
-		    last_handshake = CASE WHEN $2 = true THEN NOW() ELSE last_handshake END,
 		    updated_at = NOW()
 		WHERE id = $4
 	`, healthStatus, isConnected, latencyMs, peerID)
