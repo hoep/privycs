@@ -1,0 +1,69 @@
+title = "Privycs gitleaks configuration"
+
+# Keep the full upstream ruleset. This file only SUPPRESSES specific, verified
+# false positives -- it never disables a rule and never allowlists a directory.
+#
+# Deliberate design choice: the allowlist below matches the benign VALUES, not
+# file paths. Allowlisting a whole tree (e.g. all of help/**.md) would also hide
+# a real credential accidentally pasted there later. Every entry here was checked
+# by hand against the source; the reason is recorded next to it.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Verified false positives from the 2026-07-20 security scan (13 gitleaks hits, all confirmed benign)"
+
+# Match the regexes below against the whole SOURCE LINE, not just the extracted
+# secret value. Required for the Vue preset case: gitleaks extracts only the
+# value ("privateIPv4"), so a pattern keyed on the surrounding "key: '...'"
+# syntax can never match the default target. The value-based patterns below are
+# unanchored and keep matching against the line unchanged.
+regexTarget = "line"
+
+regexes = [
+  # ---------------------------------------------------------------------------
+  # Vue dropdown preset identifiers -- 4 hits
+  # frontend/src/views/tools/SubnetCalculator{Content,View}.vue
+  # The generic-api-key heuristic fires on the PROPERTY NAME "key:", not on a
+  # secret:  { key: 'privateIPv4', label: 'Private Networks (RFC1918)', ... }
+  # The values are IANA/RFC1918 network presets, not credentials.
+  #
+  # Deliberately an explicit list, NOT a generic identifier pattern: a pattern
+  # like key:\s*'[A-Za-z][A-Za-z0-9_]*' also swallows a REAL secret assigned to
+  # a "key" property (verified: it silenced a planted sk_live_... canary). Only
+  # these six known preset names are exempt.
+  '''key:\s*'(private|allLocal|comprehensive)IPv[46]'''',
+
+  # ---------------------------------------------------------------------------
+  # Truncated documentation examples -- 3 hits
+  # help/03_VPN_INTERFACES.md, frontend/public/help/03_VPN_INTERFACES.md
+  #   "Public Key:    abc123def456..."      (ASCII box in a screenshot mock-up)
+  # frontend/public/doku/WEBSOCKET_PROTOCOL.md
+  #   "token": "eyJhbGciOiJIUzI1NiIs..."    (JWT header only, literally elided)
+  # A real secret is never followed by a literal ellipsis.
+  '''[A-Za-z0-9+/=]{8,}\.\.\.''',
+
+  # ---------------------------------------------------------------------------
+  # Mnemonic placeholder keys in the example WireGuard client config -- 4 hits
+  # help/04_VPN_PEERS.md and its byte-identical copy frontend/public/help/…
+  #   PrivateKey   = cOmPlExPrIvAtEkEy123456789aBcDeF=
+  #   PublicKey    = sErVeRpUbLiCkEy987654321FeDcBa=
+  #   PresharedKey = pSkKeY111222333444555666777888=
+  # Alternating-case English words ("complexprivatekey", "serverpublickey",
+  # "psk key") -- deliberately unusable placeholders.
+  '''(cOmPlExPrIvAtEkEy|sErVeRpUbLiCkEy|pSkKeY)[A-Za-z0-9+/]*=*''',
+
+  # ---------------------------------------------------------------------------
+  # Fake WireGuard key in the roadmap example -- 1 hit
+  # frontend/public/doku/VPN_FEATURES_ROADMAP.md:284
+  # Verified by hand: decodes to 24 bytes, but a WireGuard key is exactly 32
+  # bytes / 44 base64 chars ending in '='. Inner content is ASCII filler
+  # ("pkJ%W=hNoEpMrms9bGVyMQ=="), so this cannot be a live key.
+  '''cGtKJVc9aE5vRXBNcm1zOWJHVnlNUT09''',
+
+  # ---------------------------------------------------------------------------
+  # RFC 6455 sample nonce -- 1 hit
+  # privycs-start.sh: the startup WebSocket handshake probe sends the nonce from
+  # the RFC itself; base64 of "the sample nonce".
+  '''dGhlIHNhbXBsZSBub25jZQ==''',
+]
