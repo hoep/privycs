@@ -130,6 +130,9 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 
 	logger.Debug("Found peer: id=%d, name=%s, interface_id=%d", peerID, peerName, interfaceID)
 
+	// Peer-level recovery notification (flapping-suppressed, default-on).
+	go g.notifyPeerStateChange(agentID, interfaceName, peerName, peerPublicKey, true)
+
 	// 2. Update peer endpoint IP in database
 	err = wgRepo.UpdatePeerLastSeenIP(ctx, endpointIP, peerID)
 

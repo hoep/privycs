@@ -29,6 +29,8 @@ const (
 	EventVPNInterfaceUp     NotificationEventType = "vpn_interface_up"
 	EventVPNHighLatency     NotificationEventType = "vpn_high_latency"
 	EventVPNHandshakeFailed NotificationEventType = "vpn_handshake_failed"
+	EventPeerDisconnected   NotificationEventType = "peer_disconnected"
+	EventPeerConnected      NotificationEventType = "peer_connected"
 
 	// Security events
 	EventSecurityBruteForce      NotificationEventType = "security_brute_force"
@@ -560,6 +562,11 @@ func (d *NotificationDispatcher) getCooldownKey(event NotificationEvent) string 
 	switch event.Type {
 	case EventAgentDisconnected, EventAgentConnected:
 		return fmt.Sprintf("agent_status:%s", event.SourceID)
+	case EventPeerDisconnected, EventPeerConnected:
+		// Same rationale as agent_status: a flapping peer oscillates
+		// disconnect<->connect, so both halves must share ONE cooldown slot
+		// (keyed on the peer public key) or the pair defeats the throttle.
+		return fmt.Sprintf("peer_status:%s", event.SourceID)
 	case EventVPNInterfaceDown, EventVPNInterfaceUp:
 		return fmt.Sprintf("vpn_interface_status:%s", event.SourceID)
 	case "overlay_routing_not_applied":
@@ -630,6 +637,58 @@ func CreateAgentDisconnectedEvent(agentID, hostname string) NotificationEvent {
 		Metadata: map[string]interface{}{
 			"agent_id": agentID,
 			"hostname": hostname,
+		},
+		NotifyAll: true,
+	}
+}
+
+// CreatePeerDisconnectedEvent builds the notification for a WireGuard/AmneziaWG
+// peer going offline. Severity is Warning (a single peer, not a whole agent);
+// SourceID is the peer public key so the flapping detector tracks per-peer state.
+func CreatePeerDisconnectedEvent(agentID, interfaceName, peerName, peerPublicKey string) NotificationEvent {
+	label := peerName
+	if label == "" {
+		label = shortKey(peerPublicKey)
+	}
+	return NotificationEvent{
+		Type:     EventPeerDisconnected,
+		Severity: SeverityWarning,
+		Category: CategoryVPNChanges,
+		Title:    fmt.Sprintf("Peer Disconnected: %s", label),
+		Message:  fmt.Sprintf("Peer '%s' on %s (agent %s) has gone offline.", label, interfaceName, agentID),
+		Source:   interfaceName,
+		SourceID: peerPublicKey,
+		Metadata: map[string]interface{}{
+			"agent_id":        agentID,
+			"interface_name":  interfaceName,
+			"peer_name":       peerName,
+			"peer_public_key": peerPublicKey,
+		},
+		NotifyAll: true,
+	}
+}
+
+// CreatePeerConnectedEvent builds the recovery notification for a peer coming
+// back online. Recovery uses SeveritySuccess (not Info) per the notification
+// severity convention.
+func CreatePeerConnectedEvent(agentID, interfaceName, peerName, peerPublicKey string) NotificationEvent {
+	label := peerName
+	if label == "" {
+		label = shortKey(peerPublicKey)
+	}
+	return NotificationEvent{
+		Type:     EventPeerConnected,
+		Severity: SeveritySuccess,
+		Category: CategoryVPNChanges,
+		Title:    fmt.Sprintf("Peer Connected: %s", label),
+		Message:  fmt.Sprintf("Peer '%s' on %s (agent %s) is online.", label, interfaceName, agentID),
+		Source:   interfaceName,
+		SourceID: peerPublicKey,
+		Metadata: map[string]interface{}{
+			"agent_id":        agentID,
+			"interface_name":  interfaceName,
+			"peer_name":       peerName,
+			"peer_public_key": peerPublicKey,
 		},
 		NotifyAll: true,
 	}

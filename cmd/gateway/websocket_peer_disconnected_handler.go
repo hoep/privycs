@@ -71,6 +71,9 @@ func (g *Gateway) processDisconnect(agentID, interfaceName, peerPublicKey, lastE
 
 	logger.Debug("Peer %d (%s) disconnected from interface %s", peerID, peerName, interfaceName)
 
+	// Peer-level offline notification (flapping-suppressed, default-on).
+	go g.notifyPeerStateChange(agentID, interfaceName, peerName, peerPublicKey, false)
+
 	// Invalidate the no-op skip cache so the next peer_connected runs full setup.
 	globalOverlayAppliedState.invalidate(fmt.Sprintf("wg:%d", peerID))
 
