@@ -28,11 +28,13 @@ const (
 	// its own — covers a fresh (re)connect and the first poll of a peer.
 	handshakeActiveWindow = 3 * time.Minute
 
-	// disconnectGrace: keep a peer connected for this long after its last RX
-	// growth even when the handshake is stale. Must exceed the keepalive interval
-	// (typically 25s) with margin for jitter/loss so an idle-but-keepalived peer
-	// never flaps. Time-based, so independent of the poll interval.
-	disconnectGrace = 2 * time.Minute
+	// disconnectGrace: the FLOOR for how long a keepalive peer stays connected
+	// after its last RX growth. The effective grace scales with the peer's own
+	// keepalive interval (see keepaliveGrace) but never drops below this, so
+	// jitter/loss cannot flap a peer. Kept well under handshakeActiveWindow so a
+	// keepalive peer's disconnect is detected fast (D2) instead of waiting out the
+	// 3-minute handshake window.
+	disconnectGrace = 90 * time.Second
 
 	// peerStatePruneAfter / peerStatePruneSize: bound the state map as peers come
 	// and go.
@@ -58,8 +60,20 @@ var peerConnTracker = &peerConnectionTracker{peers: make(map[string]*peerConnSta
 // evaluatePeerConnected reports whether a peer is currently connected using the
 // RX-counter-primary heuristic with a time-based grace. key uniquely identifies
 // the peer; rxBytes is the current cumulative RX; handshake is the latest
-// handshake (zero if never); now is the evaluation time.
-func (t *peerConnectionTracker) evaluatePeerConnected(key string, rxBytes uint64, handshake time.Time, now time.Time) bool {
+// handshake (zero if never); keepaliveSeconds is the peer's persistent-keepalive
+// interval (0 = none); now is the evaluation time.
+//
+// The keepalive setting is what makes fast disconnect detection possible without
+// false positives:
+//   - A peer WITH keepalive grows RX at least every keepaliveSeconds. Prolonged RX
+//     silence therefore means it is gone, and we say so after keepaliveGrace --
+//     NOT after the 3-minute handshake window (D2). A handshake newer than our last
+//     RX signal is a genuine (re)connect and reconnects it immediately.
+//   - A peer WITHOUT keepalive only grows RX on real traffic, so RX silence is not
+//     a disconnect signal at all. Its handshake age is the only reliable indicator
+//     -- slow, but physically unavoidable for an idle no-keepalive peer, so we keep
+//     the handshake window for it and never mark an idle-but-up peer disconnected.
+func (t *peerConnectionTracker) evaluatePeerConnected(key string, rxBytes uint64, handshake time.Time, keepaliveSeconds int, now time.Time) bool {
 	handshakeFresh := !handshake.IsZero() && now.Sub(handshake) < handshakeActiveWindow
 
 	t.mu.Lock()
@@ -86,16 +100,35 @@ func (t *peerConnectionTracker) evaluatePeerConnected(key string, rxBytes uint64
 		return true
 	}
 
-	// No RX growth this poll. A fresh handshake still means connected (covers a
-	// reconnect). Otherwise hold the peer connected until the grace since its
-	// last real RX signal elapses — this bridges the gaps between keepalives.
-	// NOTE: a fresh handshake intentionally does NOT refresh lastRxSignal, so a
-	// genuinely gone peer disconnects ~handshakeActiveWindow after its last
-	// activity rather than stacking the two windows.
-	if handshakeFresh {
+	// No RX growth this poll.
+	if keepaliveSeconds <= 0 {
+		// No keepalive: RX absence is not a disconnect signal; only handshake age is.
+		return handshakeFresh
+	}
+	if st.lastRxSignal.IsZero() {
+		// Keepalive peer we have not yet seen send RX (first polls after connect):
+		// fall back to handshake recency until the first keepalive arrives.
+		return handshakeFresh
+	}
+	// A handshake strictly newer than our last RX signal is a genuine (re)connect
+	// (a dead peer's handshake is frozen at or before its last RX, so this stays
+	// false for it). Treat the reconnect as a fresh signal.
+	if handshakeFresh && handshake.After(st.lastRxSignal) {
+		st.lastRxSignal = now
 		return true
 	}
-	return !st.lastRxSignal.IsZero() && now.Sub(st.lastRxSignal) < disconnectGrace
+	return now.Sub(st.lastRxSignal) < keepaliveGrace(keepaliveSeconds)
+}
+
+// keepaliveGrace bounds how long a keepalive peer stays connected without an RX
+// signal: enough to bridge a few missed keepalives (jitter/loss) at the peer's own
+// interval, floored at disconnectGrace, and always far below handshakeActiveWindow.
+func keepaliveGrace(keepaliveSeconds int) time.Duration {
+	g := time.Duration(keepaliveSeconds) * 3 * time.Second
+	if g < disconnectGrace {
+		g = disconnectGrace
+	}
+	return g
 }
 
 // pruneLocked removes long-unseen entries. Caller must hold t.mu.

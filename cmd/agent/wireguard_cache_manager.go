@@ -346,10 +346,18 @@ func (c *WSMetricsCollector) parseWireGuardDump(output string) *WireGuardData {
 		peer.RxBytes, _ = strconv.ParseUint(fields[6], 10, 64)
 		peer.TxBytes, _ = strconv.ParseUint(fields[7], 10, 64)
 
+		// Persistent-keepalive (fields[8]): "off" or seconds. Lets the tracker
+		// detect a keepalive peer's disconnect fast instead of waiting out the
+		// 3-minute handshake window.
+		keepaliveSeconds := 0
+		if ka, err := strconv.Atoi(fields[8]); err == nil {
+			keepaliveSeconds = ka
+		}
+
 		// Connection state: RX-counter-primary with hysteresis, NOT a bare
 		// handshake-age threshold (which flaps). See peer_connection_tracker.go.
 		peer.IsActive = peerConnTracker.evaluatePeerConnected(
-			interfaceName+"|"+peerKey, peer.RxBytes, handshakeTime, time.Now())
+			interfaceName+"|"+peerKey, peer.RxBytes, handshakeTime, keepaliveSeconds, time.Now())
 
 		interfaceMap[interfaceName].Peers = append(interfaceMap[interfaceName].Peers, peer)
 	}

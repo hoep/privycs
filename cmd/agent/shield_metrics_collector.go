@@ -707,7 +707,7 @@ func (c *ShieldMetricsCollector) determineConnectionStatus(peer ShieldPeerData) 
 	// RX-counter-primary with hysteresis (a bare handshake-age threshold flaps).
 	// See peer_connection_tracker.go.
 	connected := peerConnTracker.evaluatePeerConnected(
-		"shield|"+peer.PublicKey, peer.TransferRX, peer.LatestHandshake, time.Now())
+		"shield|"+peer.PublicKey, peer.TransferRX, peer.LatestHandshake, peer.PersistentKeepalive, time.Now())
 	if connected {
 		return "active"
 	}
