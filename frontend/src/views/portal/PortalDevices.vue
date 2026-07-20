@@ -209,7 +209,7 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import {
   TrashIcon,
@@ -354,5 +354,19 @@ async function deleteDevice() {
   } finally { deleting.value = false }
 }
 
-onMounted(loadDevices)
+// Auto-refresh so a device's connect/disconnect state stays live in the portal.
+const DEVICES_REFRESH_INTERVAL = 30000
+let devicesRefreshId = null
+
+onMounted(() => {
+  loadDevices()
+  devicesRefreshId = setInterval(loadDevices, DEVICES_REFRESH_INTERVAL)
+})
+
+onUnmounted(() => {
+  if (devicesRefreshId) {
+    clearInterval(devicesRefreshId)
+    devicesRefreshId = null
+  }
+})
 </script>

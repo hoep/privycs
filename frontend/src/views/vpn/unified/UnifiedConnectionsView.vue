@@ -1747,7 +1747,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, toRef, computed, watch, onMounted } from 'vue'
+import { ref, reactive, toRef, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
@@ -3204,10 +3204,25 @@ const handleConnectClientDelete = async (peer) => {
 }
 
 // Lifecycle
+// Auto-refresh so connect/disconnect state does not go stale until a manual reload.
+const CONNECTIONS_REFRESH_INTERVAL = 30000
+let connectionsRefreshId = null
+
 onMounted(async () => {
   await checkGeolocationStatus()
   fetchConnections()
   fetchTemplates()
   fetchWireguardInterfaces()
+
+  connectionsRefreshId = setInterval(() => {
+    fetchConnections()
+  }, CONNECTIONS_REFRESH_INTERVAL)
+})
+
+onUnmounted(() => {
+  if (connectionsRefreshId) {
+    clearInterval(connectionsRefreshId)
+    connectionsRefreshId = null
+  }
 })
 </script>

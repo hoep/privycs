@@ -1880,7 +1880,7 @@
 </style>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiRequest, buildApiUrl } from '@/config/api'
 import { listConnections, updateConnection } from '@/services/unifiedVpnApi'
@@ -2673,11 +2673,27 @@ const getRoleBadgeClass = (role: string) => {
   }
 }
 
+// Auto-refresh so device connect/disconnect state does not go stale until reload.
+const USERS_REFRESH_INTERVAL = 30000
+let usersRefreshId = null
+
 onMounted(() => {
   fetchUsers()
   fetchStats()
   fetchUserGroups()
   fetchDevices()
+
+  usersRefreshId = setInterval(() => {
+    fetchDevices()
+    fetchStats()
+  }, USERS_REFRESH_INTERVAL)
+})
+
+onUnmounted(() => {
+  if (usersRefreshId) {
+    clearInterval(usersRefreshId)
+    usersRefreshId = null
+  }
 })
 
 // Fetch User Groups

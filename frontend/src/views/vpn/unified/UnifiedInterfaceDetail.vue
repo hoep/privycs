@@ -3,7 +3,7 @@
  * Unified VPN Interface Detail View
  * Protocol-agnostic interface detail that dispatches to protocol-specific logic
  */
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import { getInterface, startInterface, stopInterface, restartInterface, getInterfaceConnections, getProtocolDisplayName, formatTransferBytes } from '@/services/unifiedVpnApi'
@@ -169,9 +169,24 @@ const formatDate = (dateStr) => {
 }
 
 // Lifecycle
+// Auto-refresh so peer connect/disconnect state on this interface stays live.
+const INTERFACE_REFRESH_INTERVAL = 30000
+let interfaceRefreshId = null
+
 onMounted(() => {
   fetchInterface()
   fetchConnections()
+
+  interfaceRefreshId = setInterval(() => {
+    fetchConnections()
+  }, INTERFACE_REFRESH_INTERVAL)
+})
+
+onUnmounted(() => {
+  if (interfaceRefreshId) {
+    clearInterval(interfaceRefreshId)
+    interfaceRefreshId = null
+  }
 })
 
 watch([protocol, interfaceId], () => {

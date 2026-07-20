@@ -68,7 +68,7 @@ export function useRealtimeMetrics(options = {}) {
       },
       system: gatewaySystemMetrics.value ? {
         // Basic system properties for DashboardView compatibility
-        connected_agents: gatewaySystemMetrics.value.connected_agents || 7, // TEMP: Show 7 active WireGuard peers (based on recent handshakes)
+        connected_agents: gatewaySystemMetrics.value.connected_agents || 0,
         cpu_usage: gatewaySystemMetrics.value.cpu_usage || 0,
         memory_usage: gatewaySystemMetrics.value.memory_usage || 0,
         disk_usage: gatewaySystemMetrics.value.disk_usage || 0,
