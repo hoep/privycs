@@ -27,6 +27,7 @@ type WireGuardPeerData struct {
 type WireGuardInterfaceData struct {
 	Name  string
 	Peers []WireGuardPeerData
+	IsAWG bool // AmneziaWG (detected from the 22-field dump header vs WG's 5)
 }
 
 // WireGuardData caches all WireGuard data from single wg show all dump call
@@ -293,12 +294,16 @@ func (c *WSMetricsCollector) parseWireGuardDump(output string) *WireGuardData {
 	interfaceMap := make(map[string]*WireGuardInterfaceData)
 
 	// Helper: ensure interface entry exists in the map.
-	ensureInterface := func(name string) {
-		if _, exists := interfaceMap[name]; !exists {
+	ensureInterface := func(name string, isAWG bool) {
+		if existing, exists := interfaceMap[name]; !exists {
 			interfaceMap[name] = &WireGuardInterfaceData{
 				Name:  name,
 				Peers: []WireGuardPeerData{},
+				IsAWG: isAWG,
 			}
+		} else if isAWG {
+			// Never clear an AWG flag already set by the interface header line.
+			existing.IsAWG = true
 		}
 	}
 
@@ -312,9 +317,10 @@ func (c *WSMetricsCollector) parseWireGuardDump(output string) *WireGuardData {
 
 		// Interface header line: 5 fields (WG) or 22 fields (AWG). Register the
 		// interface so it shows up in metrics even with zero peers, but do not
-		// parse as a peer (column meanings differ — would produce garbage).
+		// parse as a peer (column meanings differ — would produce garbage). A
+		// header with more than the 9 peer columns is AmneziaWG (Jc/S/H/I params).
 		if len(fields) != 9 {
-			ensureInterface(interfaceName)
+			ensureInterface(interfaceName, len(fields) > 9)
 			continue
 		}
 
@@ -325,7 +331,7 @@ func (c *WSMetricsCollector) parseWireGuardDump(output string) *WireGuardData {
 			continue
 		}
 
-		ensureInterface(interfaceName)
+		ensureInterface(interfaceName, false)
 
 		peer := WireGuardPeerData{
 			PublicKey:  peerKey,
@@ -551,6 +557,16 @@ collectLoop:
 }
 
 // createInterfaceMetricFromCacheWithLatency creates interface metrics using pre-collected latency data
+// wgInterfaceType reports the protocol label the gateway stores/displays for an
+// interface. Previously hardcoded "wireguard", which made AmneziaWG interfaces
+// indistinguishable from plain WireGuard in the metrics stream (D9).
+func wgInterfaceType(isAWG bool) string {
+	if isAWG {
+		return "amneziawg"
+	}
+	return "wireguard"
+}
+
 func (c *WSMetricsCollector) createInterfaceMetricFromCacheWithLatency(iface WireGuardInterfaceData, latencyMap map[LatencyKey]float64) *VPNInterfaceMetric {
 	totalPeers := len(iface.Peers)
 	activePeers := 0
@@ -622,7 +638,7 @@ func (c *WSMetricsCollector) createInterfaceMetricFromCacheWithLatency(iface Wir
 
 	return &VPNInterfaceMetric{
 		InterfaceName:     iface.Name,
-		InterfaceType:     "wireguard",
+		InterfaceType:     wgInterfaceType(iface.IsAWG),
 		Status:            "active",
 		ConnectedPeers:    activePeers,
 		TotalPeers:        totalPeers,

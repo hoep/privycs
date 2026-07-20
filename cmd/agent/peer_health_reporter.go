@@ -501,17 +501,57 @@ func checkHandshakeInNamespace(namespace string) bool {
 	}
 
 	for _, line := range strings.Split(string(output), "\n") {
-		if strings.Contains(line, "latest handshake:") {
-			if strings.Contains(line, "second") || strings.Contains(line, "minute") {
-				if strings.Contains(line, "hour") || strings.Contains(line, "day") {
-					return false
-				}
-				return true
-			}
+		if strings.Contains(line, "latest handshake:") && handshakeLineFresh(line) {
+			return true
 		}
 	}
 
 	return false
+}
+
+// handshakeLineFresh classifies a wg/awg "latest handshake: ..." line as fresh
+// (<= ~3 minutes, so a live keepalive peer that rehandshakes ~every 2 min counts,
+// but a stale one does not -- D6).
+//
+// CRITICAL ordering: wireguard-tools prints elapsed time as concatenated non-zero
+// units, largest first ("30 minutes, 12 seconds ago"). The largest unit present
+// therefore decides, so we MUST test minutes before seconds -- testing "second"
+// first would pass "30 minutes, 12 seconds" as fresh because it contains "second".
+func handshakeLineFresh(line string) bool {
+	if strings.Contains(line, "hour") || strings.Contains(line, "day") {
+		return false
+	}
+	if strings.Contains(line, "minute") {
+		return handshakeMinutesAtMost(line, 3)
+	}
+	if strings.Contains(line, "second") {
+		return true // seconds only -> under a minute
+	}
+	return false
+}
+
+// handshakeMinutesAtMost parses the leading minute count from a wg/awg
+// "latest handshake: X minute[s], Y second[s] ago" line and reports whether it is
+// <= max. Unparseable -> false (treat as stale rather than assume fresh).
+func handshakeMinutesAtMost(line string, max int) bool {
+	idx := strings.Index(line, "minute")
+	if idx <= 0 {
+		return false
+	}
+	// Walk back over the number immediately preceding "minute".
+	j := idx - 1
+	for j >= 0 && line[j] == ' ' {
+		j--
+	}
+	end := j + 1
+	for j >= 0 && line[j] >= '0' && line[j] <= '9' {
+		j--
+	}
+	n, err := strconv.Atoi(line[j+1 : end])
+	if err != nil {
+		return false
+	}
+	return n <= max
 }
 
 // parsePingLatency extracts RTT from ping output (e.g., "time=12.3 ms")
