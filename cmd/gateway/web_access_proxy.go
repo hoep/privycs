@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"fmt"
+	"html"
 	"io"
 	"net"
 	"net/http"
@@ -366,7 +367,7 @@ func (h *WebAccessProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 h1{color:#ef4444;margin-bottom:.5rem}p{color:#6b7280}</style></head>
 <body><div class="card"><h1>502 Bad Gateway</h1>
 <p>The target service at <strong>%s</strong> is currently unreachable.</p>
-<p>Resource: %s</p></div></body></html>`, resource.TargetHost, resource.Name)
+<p>Resource: %s</p></div></body></html>`, html.EscapeString(resource.TargetHost), html.EscapeString(resource.Name))
 	}
 
 	proxy.ServeHTTP(w, r)
