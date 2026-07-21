@@ -202,17 +202,12 @@ func (r *SuricataRepository) RecordAlert(ctx context.Context, alert *SuricataAle
 // ok=false means "no time bound" and the caller omits the clause -- that covers
 // both the empty string (no filter requested) and "all" (explicitly unbounded).
 func suricataTimeRangeInterval(timeRange string) (string, bool) {
+	// The literals are the tokens themselves where PostgreSQL already accepts
+	// them, so the emitted SQL is byte-identical to what these queries produced
+	// before the mapping was introduced.
 	switch timeRange {
-	case "1h":
-		return "1 hour", true
-	case "24h":
-		return "24 hours", true
-	case "7d":
-		return "7 days", true
-	case "30d":
-		return "30 days", true
-	case "1y":
-		return "1 year", true
+	case "1h", "24h", "7d", "30d", "1y":
+		return timeRange, true
 	case "", "all":
 		return "", false
 	default:

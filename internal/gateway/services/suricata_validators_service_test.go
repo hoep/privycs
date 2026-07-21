@@ -130,12 +130,14 @@ func TestIsValidServiceAction(t *testing.T) {
 }
 
 func TestIsValidTimeRange(t *testing.T) {
-	for _, a := range []string{"1h", "24h", "7d", "30d"} {
+	// "all" is in this list because the handlers' error message has always named
+	// it: it used to reject the very value it told callers to use.
+	for _, a := range []string{"1h", "24h", "7d", "30d", "1y", "all"} {
 		if !IsValidTimeRange(a) {
 			t.Errorf("IsValidTimeRange(%q) should be true", a)
 		}
 	}
-	for _, a := range []string{"2h", "365d", "", "1H", "24 h"} {
+	for _, a := range []string{"2h", "365d", "", "1H", "24 h", "ALL", "1Y"} {
 		if IsValidTimeRange(a) {
 			t.Errorf("IsValidTimeRange(%q) should be false", a)
 		}

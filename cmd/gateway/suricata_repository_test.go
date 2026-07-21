@@ -449,3 +449,29 @@ func TestSuricataRepository_GetStatistics(t *testing.T) {
 	assert.NotNil(t, stats)
 	assert.GreaterOrEqual(t, stats.TotalAlerts, int64(0))
 }
+
+// The mapping is what keeps an accepted token from reaching PostgreSQL as
+// invalid interval syntax: "all" is a valid request meaning "no bound", and
+// emitting INTERVAL 'all' for it would fail the query outright.
+func TestSuricataTimeRangeInterval(t *testing.T) {
+	bounded := map[string]string{
+		"1h": "1h", "24h": "24h", "7d": "7d", "30d": "30d", "1y": "1y",
+	}
+	for token, want := range bounded {
+		got, ok := suricataTimeRangeInterval(token)
+		if !ok {
+			t.Errorf("suricataTimeRangeInterval(%q): expected a time bound", token)
+			continue
+		}
+		// Byte-identical to the literal these queries emitted before the mapping
+		// existed -- the sqlmock expectations in this package pin that text.
+		if got != want {
+			t.Errorf("suricataTimeRangeInterval(%q) = %q, want %q", token, got, want)
+		}
+	}
+	for _, token := range []string{"", "all", "nonsense"} {
+		if _, ok := suricataTimeRangeInterval(token); ok {
+			t.Errorf("suricataTimeRangeInterval(%q): expected no time bound", token)
+		}
+	}
+}
