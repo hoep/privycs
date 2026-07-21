@@ -47,6 +47,37 @@ func TestHandshakeMinutesAtMost(t *testing.T) {
 	}
 }
 
+// The invariant that matters: healthy must imply connected. Selection queries AND
+// the two columns, so "healthy but not connected" silently drops a working exit.
+// Production showed 7 of 261 provider peers in exactly that state, each with a
+// fresh ping latency recorded next to is_connected=false.
+func TestClassifyNamespaceHealth_HealthyImpliesConnected(t *testing.T) {
+	cases := []struct {
+		pingOK, hasHandshake bool
+		wantStatus           string
+		wantConnected        bool
+	}{
+		// Ping works -> connected, whatever the handshake line says. This is the
+		// pairing that used to break.
+		{true, true, "healthy", true},
+		{true, false, "healthy", true},
+		// No usable path -> offline; the handshake still reports session presence.
+		{false, true, "offline", true},
+		{false, false, "offline", false},
+	}
+	for _, c := range cases {
+		gotStatus, gotConnected := classifyNamespaceHealth(c.pingOK, c.hasHandshake)
+		if gotStatus != c.wantStatus || gotConnected != c.wantConnected {
+			t.Errorf("classifyNamespaceHealth(ping=%v, hs=%v) = (%q, %v), want (%q, %v)",
+				c.pingOK, c.hasHandshake, gotStatus, gotConnected, c.wantStatus, c.wantConnected)
+		}
+		// The invariant itself, asserted independently of the table.
+		if gotStatus == "healthy" && !gotConnected {
+			t.Errorf("invariant violated: healthy but not connected (ping=%v, hs=%v)", c.pingOK, c.hasHandshake)
+		}
+	}
+}
+
 func TestWGInterfaceType(t *testing.T) {
 	if wgInterfaceType(true) != "amneziawg" {
 		t.Errorf("AWG interface should report amneziawg")

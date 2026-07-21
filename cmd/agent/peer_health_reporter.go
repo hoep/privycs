@@ -252,6 +252,24 @@ func (r *PeerHealthReporter) collectWireGuardOverlayHealth() []PeerHealthEntry {
 	return entries
 }
 
+// classifyNamespaceHealth maps the two namespace probes onto the (health_status,
+// is_connected) pair reported for an overlay-provider exit.
+//
+// Its one invariant: healthy implies connected. Every exit-selection query ANDs
+// the two columns, so a row that says "healthy but not connected" is a working
+// exit that silently disappears from selection and from failover -- which is
+// exactly what the previous independent derivation produced.
+func classifyNamespaceHealth(pingOK, hasHandshake bool) (healthStatus string, isConnected bool) {
+	if pingOK {
+		// The ping runs inside the namespace, whose default route is the tunnel:
+		// success proves the tunnel carries traffic end to end.
+		return "healthy", true
+	}
+	// No usable path. The handshake still tells us whether a session exists, which
+	// is worth reporting; selection rejects the exit either way.
+	return "offline", hasHandshake
+}
+
 // checkWireGuardNamespace checks health of a single WireGuard namespace
 func (r *PeerHealthReporter) checkWireGuardNamespace(peerName string, peerID, interfaceID int) PeerHealthEntry {
 	namespace := namespacePrefix + peerName
@@ -267,13 +285,26 @@ func (r *PeerHealthReporter) checkWireGuardNamespace(peerName string, peerID, in
 		isHealthy, lat := pingThroughNamespace(namespace)
 		latencyMs = lat
 		hasHandshake = checkHandshakeInNamespace(namespace)
-		isConnected = hasHandshake
 
-		if isHealthy {
-			healthStatus = "healthy"
-		} else {
-			healthStatus = "offline"
-		}
+		// health_status and is_connected used to be derived from two INDEPENDENT
+		// probes -- health from the ping, connection from the handshake line. Every
+		// exit-selection query ANDs the two columns, so whenever the probes
+		// disagreed in the direction "ping fine, handshake line stale" the row
+		// became is_connected=false AND health_status='healthy': a demonstrably
+		// working exit, silently excluded from every selection and from failover.
+		// Observed in production on 7 of 261 provider peers, each with a fresh
+		// 9-45ms ping latency recorded alongside is_connected=false.
+		//
+		// The ping runs INSIDE the namespace, whose default route is the tunnel, so
+		// a successful ping is proof that the tunnel carries traffic end to end.
+		// That is a stronger statement than the handshake line, not a weaker one --
+		// so a healthy exit is now connected by construction and the harmful
+		// combination cannot be produced at all.
+		//
+		// The opposite pairing (handshake present, ping failing -> offline but
+		// connected) is kept: it is informative and harmless, because selection
+		// requires both and correctly rejects an exit that does not carry traffic.
+		healthStatus, isConnected = classifyNamespaceHealth(isHealthy, hasHandshake)
 	} else {
 		healthStatus = "offline"
 	}
