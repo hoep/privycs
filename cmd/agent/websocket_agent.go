@@ -360,6 +360,18 @@ func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, vpnMonitorInterval
 		logger.Info("Notifying IPSec overlay health recovery of interval change: %v -> %v", oldOverlayHealthInterval, overlayHealthInterval)
 		w.ipsecOverlayHealthRecovery.UpdateInterval(overlayHealthInterval)
 	}
+
+	// Notify the peer health reporter if the interval changed. It is constructed
+	// with the same overlayHealthInterval as the three recoveries above but was
+	// the only one never reasserted here, so a gateway-side change to
+	// overlay_health_check_interval never reached it -- it kept running at
+	// whatever value was current when the agent started. That matters more now
+	// that peer_health_report is the sole authority for overlay-provider
+	// is_connected: its cadence also sets how fast a dead exit is noticed.
+	if w.peerHealthReporter != nil && overlayHealthInterval != oldOverlayHealthInterval {
+		logger.Info("Notifying peer health reporter of interval change: %v -> %v", oldOverlayHealthInterval, overlayHealthInterval)
+		w.peerHealthReporter.UpdateInterval(overlayHealthInterval)
+	}
 }
 
 // Start starts the WebSocket agent

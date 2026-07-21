@@ -331,7 +331,7 @@ func TestWS5Pure3AptCommand(t *testing.T) {
 
 func TestWS5Pure3DetermineConnectionStatusDisconnected(t *testing.T) {
 	c := &ShieldMetricsCollector{}
-	got := c.determineConnectionStatus(ShieldPeerData{
+	got := c.determineConnectionStatus("wgShieldTest", ShieldPeerData{
 		PublicKey:       "k1",
 		LatestHandshake: time.Time{}, // zero -> disconnected (no tracker call)
 	})

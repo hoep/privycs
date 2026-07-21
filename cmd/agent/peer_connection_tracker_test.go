@@ -94,6 +94,43 @@ func TestTracker_KeepalivePeer_ReconnectViaHandshake(t *testing.T) {
 	}
 }
 
+// The tracker key must stay per-interface. The same public key legitimately
+// appears on two interfaces of one agent in production; collapsing them into one
+// slot would diff two unrelated cumulative RX counters against each other, making
+// prevRx oscillate so the peer looks permanently connected. Both the cache manager
+// and the shield collector therefore key on "<iface>|<pubkey>".
+func TestTracker_SamePubkeyOnTwoInterfacesStaysSeparate(t *testing.T) {
+	tr := newTracker()
+	base := time.Unix(1_700_000_000, 0)
+	const pub = "FOkC3pKYQLWZlkpO1N6gQsJ+QVM1CBmdZyI4093DpXE="
+	const ka = 25
+
+	a := "wgRouter1|" + pub
+	b := "wgVPNProviders1|" + pub
+
+	// Establish both, then let both record an RX signal at t+2s.
+	tr.evaluatePeerConnected(a, 1000, base, ka, base)
+	tr.evaluatePeerConnected(b, 500_000, base, ka, base)
+	t2 := base.Add(2 * time.Second)
+	tr.evaluatePeerConnected(a, 2000, base, ka, t2)
+	tr.evaluatePeerConnected(b, 600_000, base, ka, t2)
+
+	if len(tr.peers) != 2 {
+		t.Fatalf("expected 2 independent tracker entries, got %d", len(tr.peers))
+	}
+
+	// Interface A goes quiet past its grace while B keeps growing. A must
+	// disconnect; B's much larger counter must not rescue it.
+	past := t2.Add(95 * time.Second)
+	tr.evaluatePeerConnected(b, 700_000, base, ka, past) // B still active
+	if tr.evaluatePeerConnected(a, 2000, base, ka, past) {
+		t.Error("interface A past grace must be disconnected, not kept alive by interface B's counter")
+	}
+	if !tr.evaluatePeerConnected(b, 800_000, base, ka, past.Add(time.Second)) {
+		t.Error("interface B with growing RX must stay connected")
+	}
+}
+
 func TestKeepaliveGrace_FloorsAndScales(t *testing.T) {
 	if g := keepaliveGrace(25); g != disconnectGrace { // 75s < 90s floor
 		t.Errorf("keepaliveGrace(25) = %v, want floor %v", g, disconnectGrace)

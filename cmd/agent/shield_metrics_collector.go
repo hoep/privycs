@@ -272,7 +272,7 @@ func (c *ShieldMetricsCollector) CollectShieldMetrics(ctx context.Context) ([]*S
 
 				RoutingVia: fmt.Sprintf("%s -> %s", iface.Name, exitInfo.ExitPeerName),
 
-				ConnectionStatus:    c.determineConnectionStatus(peer),
+				ConnectionStatus:    c.determineConnectionStatus(iface.Name, peer),
 				LastHandshake:       peer.LatestHandshake,
 				LastHandshakeAgo:    handshakeAgo,
 				TransferRX:          peer.TransferRX,
@@ -699,7 +699,20 @@ func (c *ShieldMetricsCollector) derivePeerName(publicKey, allowedIPs string) st
 // determineConnectionStatus determines if peer connection is active.
 // Returns values matching the DB check constraint valid_connection_status:
 // 'active', 'disconnected', 'degraded'
-func (c *ShieldMetricsCollector) determineConnectionStatus(peer ShieldPeerData) string {
+// It keys the shared tracker exactly like wireguard_cache_manager does
+// ("<iface>|<pubkey>"), so a peer seen by both collectors has ONE hysteresis
+// state instead of two that drift apart. Both read the same monotonic cumulative
+// RX counter for the same kernel peer, the tracker serialises access, and the
+// keepalive grace absorbs the interleaving of the 2s and 30s cadences -- the slow
+// caller simply inherits the fast caller's finer-grained lastRxSignal. Before
+// this, a disconnect surfaced in the peer view ~60s earlier than in "Active
+// Shields", which filters hard on connection_status = 'active'.
+//
+// The interface name MUST stay part of the key. The same public key legitimately
+// appears on two interfaces of one agent (verified in production), and a shared
+// slot would then diff two unrelated cumulative counters against each other,
+// making prevRx oscillate and the peer look permanently connected.
+func (c *ShieldMetricsCollector) determineConnectionStatus(interfaceName string, peer ShieldPeerData) string {
 	if peer.LatestHandshake.IsZero() {
 		return "disconnected"
 	}
@@ -707,7 +720,7 @@ func (c *ShieldMetricsCollector) determineConnectionStatus(peer ShieldPeerData) 
 	// RX-counter-primary with hysteresis (a bare handshake-age threshold flaps).
 	// See peer_connection_tracker.go.
 	connected := peerConnTracker.evaluatePeerConnected(
-		"shield|"+peer.PublicKey, peer.TransferRX, peer.LatestHandshake, peer.PersistentKeepalive, time.Now())
+		interfaceName+"|"+peer.PublicKey, peer.TransferRX, peer.LatestHandshake, peer.PersistentKeepalive, time.Now())
 	if connected {
 		return "active"
 	}

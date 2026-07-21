@@ -93,6 +93,10 @@ func (r *PeerHealthSQL) UpdateWGPeerHealthByName(ctx context.Context, agentID, p
 // updateWireGuardPeerHealth by-id fallback. As in UpdateWGPeerHealthByName, the
 // health-check time goes to last_health_check only -- never to last_handshake
 // (the WG handshake time), which faking masked stale tunnels as fresh (D7).
+// It is scoped to overlay_providers peers like its by-name sibling: this is the
+// fallback used when the name lookup misses, and an agent carrying a stale peer
+// ID could otherwise overwrite is_connected/health_status on an unrelated regular
+// client peer -- a row owned by PeerStatusManager, not by the health path.
 func (r *PeerHealthSQL) UpdateWGPeerHealthByID(ctx context.Context, peerID int, healthStatus string, isConnected bool, latencyMs float64) error {
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE wireguard_peers
@@ -102,6 +106,9 @@ func (r *PeerHealthSQL) UpdateWGPeerHealthByID(ctx context.Context, peerID int, 
 		    last_health_check = NOW(),
 		    updated_at = NOW()
 		WHERE id = $4
+		  AND interface_id IN (
+		      SELECT id FROM wireguard_interfaces WHERE interface_role = 'overlay_providers'
+		  )
 	`, healthStatus, isConnected, latencyMs, peerID)
 	return err
 }

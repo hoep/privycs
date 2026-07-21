@@ -97,7 +97,7 @@ func TestUc7ShieldMetricsDetermineConnectionStatus(t *testing.T) {
 	c := uc7ShieldMetricsNewCollector()
 
 	// Zero handshake -> disconnected.
-	if got := c.determineConnectionStatus(ShieldPeerData{}); got != "disconnected" {
+	if got := c.determineConnectionStatus("wgShieldTest", ShieldPeerData{}); got != "disconnected" {
 		t.Errorf("zero handshake status = %q, want disconnected", got)
 	}
 
@@ -107,7 +107,7 @@ func TestUc7ShieldMetricsDetermineConnectionStatus(t *testing.T) {
 		LatestHandshake: time.Now(),
 		TransferRX:      4096,
 	}
-	if got := c.determineConnectionStatus(active); got != "active" && got != "degraded" {
+	if got := c.determineConnectionStatus("wgShieldTest", active); got != "active" && got != "degraded" {
 		t.Errorf("recent handshake status = %q, want active/degraded", got)
 	}
 }
