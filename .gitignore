@@ -123,7 +123,10 @@ privycs-*
 !privycs-stop.sh
 !.build-number-privycs-connect
 !cmd/privycs-connect/
-!observability/grafana/privycs-*.json
+!observability/**/privycs-*
+# ...but never the filled-in Grafana contact points: that copy holds credentials.
+# Only the .example template belongs in git.
+observability/**/privycs-contactpoints.yaml
 
 # Documentation build
 docs/_build/

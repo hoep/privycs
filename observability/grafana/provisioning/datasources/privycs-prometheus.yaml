@@ -1,0 +1,20 @@
+# Grafana datasource provisioning.
+# Drop into /etc/grafana/provisioning/datasources/ on the Grafana host.
+#
+# The uid is pinned so the provisioned alert rules can reference it. Do not
+# change it without updating provisioning/alerting/privycs-alerts.yaml.
+apiVersion: 1
+
+datasources:
+  - name: Privycs Prometheus
+    uid: privycs-prometheus
+    type: prometheus
+    access: proxy
+    # Prometheus is bound to the gateway's internal interface (see README).
+    url: http://10.100.10.150:9090
+    isDefault: true
+    jsonData:
+      httpMethod: POST
+      # Matches the scrape_interval in /etc/prometheus/prometheus.yml.
+      timeInterval: 15s
+    editable: false

@@ -50,12 +50,58 @@ so it carries no hard-coded UID and imports cleanly into any Grafana.
 
 Two template variables (`protocol`, `country`) filter the VPN and exit panels.
 
+## Alerting
+
+Alerting runs in Grafana (unified alerting), not in Prometheus/Alertmanager —
+Grafana is already the external observer and brings its own delivery channels, so
+no extra daemon is needed. Everything is provisioned from files under
+`provisioning/`:
+
+    provisioning/datasources/privycs-prometheus.yaml       datasource, pinned uid
+    provisioning/alerting/privycs-alerts.yaml              the rules
+    provisioning/alerting/privycs-contactpoints.yaml.example   copy + fill in
+
+Copy all three into `/etc/grafana/provisioning/<subdir>/` on the Grafana host and
+restart Grafana. The contact-points file is an `.example` because it holds
+credentials once completed — fill in the copy, never the tracked file.
+
+**Run Grafana on a different host than the gateway.** These rules exist to cover
+what Privycs cannot report about itself; an observer sharing the gateway's fate
+covers nothing.
+
+### The rules
+
+| Rule | Fires when | For | Severity |
+|---|---|---|---|
+| Privycs gateway down | `up{job="privycs-gateway"} < 1`, or the query returns no data | 2m | critical |
+| No VPN peers connected | `sum(privycs_vpn_peers_connected) < 1` | 10m | critical |
+| Exit health degraded | healthy exits below 90 % | 10m | warning |
+| Agents disconnected (backstop) | `privycs_agents_total - privycs_agents_connected > 0` | 15m | warning |
+| Disk usage critical | disk above 90 % (one instance per `agent_id`) | 15m | warning |
+
+Two deliberate design points:
+
+- **The down-detection metric is `up{job="privycs-gateway"}`, not
+  `privycs_gateway_up`.** The latter is exposed *by* the gateway, so when the
+  gateway dies it stops being scraped and goes absent rather than 0. The gateway
+  rule additionally sets `noDataState: Alerting`, which is what fires if Prometheus
+  or the whole host is gone.
+- **These rules do not duplicate the application's own notifications.** Privycs
+  already alerts on agent disconnect, low disk and high CPU/memory through its
+  configured channels, and does so faster. The agent and disk rules here are slow
+  backstops for the case where that path itself is broken; the value of this rule
+  set is the first two entries, which the application can never send.
+
+All five expressions were verified against live data when written, and none of
+them fired against the then-current healthy state (gateway up, 26 peers, 97.6 %
+exits healthy, 0 agents missing, 32 % disk) — thresholds are calibrated to the
+real baseline, not guessed.
+
 ## Notes
 
 - Counter metrics (`*_bytes_total`) are graphed with `rate(...[5m])`, not raw.
 - `privycs_vpn_exits_healthy` / `_total` are per-protocol series, so the overview
-  panels aggregate them with `sum()` to show one fleet-wide number.
-- There are currently **no Prometheus alert rules** (`/api/v1/rules` is empty).
-  Metrics are collected and now visualised, but nothing alerts on them; operator
-  alerting still runs through the application's own notification channels, which
-  by definition cannot fire when the gateway itself is down.
+  panels and the exit-health rule aggregate them with `sum()` to get one
+  fleet-wide number.
+- Prometheus also scrapes a `node` job (node_exporter on `:9100`) and itself, so
+  host-level metrics are available for future panels and rules.

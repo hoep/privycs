@@ -1,0 +1,52 @@
+# Grafana contact points + notification policy for the Privycs alerts.
+#
+# COPY, do not edit in place:
+#   cp privycs-contactpoints.yaml.example /etc/grafana/provisioning/alerting/privycs-contactpoints.yaml
+#
+# This file is committed as .example ON PURPOSE: it carries credentials once
+# filled in, and those must not land in git. Fill in the copy on the Grafana host.
+# Grafana can also read values from the environment, e.g.
+#   bottoken: $__env{PRIVYCS_TELEGRAM_BOT_TOKEN}
+# which keeps the secret out of the file entirely.
+#
+# Delivery must not depend on the gateway. Email via Grafana's own SMTP (set in
+# grafana.ini, [smtp]) or Telegram both reach you when the gateway is down --
+# a webhook pointing back at Privycs would not, which defeats the purpose of
+# these rules.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: privycs-ops
+    receivers:
+      - uid: privycs-ops-email
+        type: email
+        settings:
+          addresses: ops@example.com
+          singleEmail: false
+
+      # Optional second channel. Remove if unused -- Grafana rejects a receiver
+      # with empty required settings.
+      - uid: privycs-ops-telegram
+        type: telegram
+        disableResolveMessage: false
+        settings:
+          bottoken: $__env{PRIVYCS_TELEGRAM_BOT_TOKEN}
+          chatid: $__env{PRIVYCS_TELEGRAM_CHAT_ID}
+
+policies:
+  - orgId: 1
+    receiver: privycs-ops
+    group_by: [alertname, agent_id]
+    group_wait: 30s
+    group_interval: 5m
+    # How often an already-firing alert is repeated. Long enough not to nag,
+    # short enough that an outage does not fall out of view.
+    repeat_interval: 4h
+    routes:
+      # Critical availability alerts repeat faster than the default.
+      - receiver: privycs-ops
+        matchers:
+          - severity = critical
+        group_wait: 10s
+        repeat_interval: 1h

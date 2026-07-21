@@ -1,0 +1,238 @@
+# Grafana unified-alerting rules for Privycs.
+# Drop into /etc/grafana/provisioning/alerting/ on the Grafana host.
+#
+# WHY GRAFANA AND NOT THE APPLICATION:
+# Privycs already notifies on agent disconnect, disk-low and high CPU/memory
+# through its own channels. These rules deliberately do NOT duplicate that. They
+# cover what the application cannot report on -- itself. When the gateway process
+# is dead or the host is gone, it cannot send its own alert; only an observer
+# running elsewhere can. Run this Grafana on a DIFFERENT host than the gateway,
+# or the blind spot is unchanged.
+#
+# Note on the down-detection metric: privycs_gateway_up is exposed BY the gateway,
+# so when the gateway dies that series stops being scraped and goes ABSENT rather
+# than 0. The reliable signal is Prometheus' own scrape-health metric,
+# up{job="privycs-gateway"}. And if Prometheus or the whole host is gone, the query
+# returns no data at all -- which is why the gateway rule sets
+# noDataState: Alerting.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: privycs-availability
+    folder: Privycs
+    interval: 1m
+    rules:
+      - uid: privycs-gateway-down
+        title: Privycs gateway down
+        condition: B
+        for: 2m
+        noDataState: Alerting
+        execErrState: Alerting
+        labels:
+          severity: critical
+          service: privycs
+        annotations:
+          summary: The Privycs gateway is not responding to scrapes
+          description: >-
+            up{job="privycs-gateway"} has been 0 for 2 minutes: Prometheus can no
+            longer scrape the gateway's /metrics endpoint. Either the gateway
+            process is down or it is wedged. A "No data" firing of this rule means
+            Prometheus itself or the whole gateway host is unreachable. The
+            application cannot report this about itself -- this rule is that
+            backstop.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: privycs-prometheus
+            model:
+              refId: A
+              editorMode: code
+              expr: up{job="privycs-gateway"}
+              instant: true
+              range: false
+          - refId: B
+            relativeTimeRange: { from: 0, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - type: query
+                  evaluator: { type: lt, params: [1] }
+                  operator: { type: and }
+                  query: { params: [A] }
+                  reducer: { type: last, params: [] }
+
+      - uid: privycs-all-peers-disconnected
+        title: No VPN peers connected
+        condition: B
+        for: 10m
+        noDataState: NoData
+        execErrState: Alerting
+        labels:
+          severity: critical
+          service: privycs
+        annotations:
+          summary: Not a single VPN peer is connected
+          description: >-
+            sum(privycs_vpn_peers_connected) has been 0 for 10 minutes across all
+            protocols. On a system that normally carries peers this indicates a
+            data-plane outage rather than a quiet period -- raise the "for"
+            duration if your deployment legitimately idles to zero.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: privycs-prometheus
+            model:
+              refId: A
+              editorMode: code
+              expr: sum(privycs_vpn_peers_connected)
+              instant: true
+              range: false
+          - refId: B
+            relativeTimeRange: { from: 0, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - type: query
+                  evaluator: { type: lt, params: [1] }
+                  operator: { type: and }
+                  query: { params: [A] }
+                  reducer: { type: last, params: [] }
+
+  - orgId: 1
+    name: privycs-health
+    folder: Privycs
+    interval: 5m
+    rules:
+      - uid: privycs-exit-health-degraded
+        title: Exit health degraded
+        condition: B
+        for: 10m
+        noDataState: NoData
+        execErrState: Alerting
+        labels:
+          severity: warning
+          service: privycs
+        annotations:
+          summary: Less than 90 percent of VPN exits are healthy
+          description: >-
+            The share of healthy exits (sum of privycs_vpn_exits_healthy over
+            privycs_vpn_exits_total, both per-protocol series) dropped below 90
+            percent for 10 minutes. Use the "Unhealthy exits" table on the Privycs
+            Overview dashboard to see which ones.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: privycs-prometheus
+            model:
+              refId: A
+              editorMode: code
+              expr: 100 * sum(privycs_vpn_exits_healthy) / clamp_min(sum(privycs_vpn_exits_total), 1)
+              instant: true
+              range: false
+          - refId: B
+            relativeTimeRange: { from: 0, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - type: query
+                  evaluator: { type: lt, params: [90] }
+                  operator: { type: and }
+                  query: { params: [A] }
+                  reducer: { type: last, params: [] }
+
+      - uid: privycs-agents-disconnected
+        title: Agents disconnected (backstop)
+        condition: B
+        for: 15m
+        noDataState: NoData
+        execErrState: OK
+        labels:
+          severity: warning
+          service: privycs
+        annotations:
+          summary: At least one configured agent has been disconnected for 15 minutes
+          description: >-
+            privycs_agents_total minus privycs_agents_connected has been above 0
+            for 15 minutes. Privycs notifies on agent disconnect through its own
+            channels far sooner; this is only a backstop for the case where that
+            path itself is not working. Deliberately slow so it does not
+            double-alert on ordinary reconnects.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: privycs-prometheus
+            model:
+              refId: A
+              editorMode: code
+              expr: privycs_agents_total - privycs_agents_connected
+              instant: true
+              range: false
+          - refId: B
+            relativeTimeRange: { from: 0, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - type: query
+                  evaluator: { type: gt, params: [0] }
+                  operator: { type: and }
+                  query: { params: [A] }
+                  reducer: { type: last, params: [] }
+
+      - uid: privycs-disk-critical
+        title: Disk usage critical
+        condition: B
+        for: 15m
+        noDataState: NoData
+        execErrState: OK
+        labels:
+          severity: warning
+          service: privycs
+        annotations:
+          summary: Disk usage above 90 percent on {{ $labels.agent_id }}
+          description: >-
+            privycs_system_disk_usage_gb over privycs_system_disk_total_gb exceeded
+            90 percent for 15 minutes. One alert instance is raised per agent_id.
+            Privycs also warns on low disk through its own channels; this fires
+            later and exists so the condition is visible in Grafana alongside the
+            trend.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: privycs-prometheus
+            model:
+              refId: A
+              editorMode: code
+              expr: 100 * privycs_system_disk_usage_gb / clamp_min(privycs_system_disk_total_gb, 1)
+              instant: true
+              range: false
+          - refId: B
+            relativeTimeRange: { from: 0, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - type: query
+                  evaluator: { type: gt, params: [90] }
+                  operator: { type: and }
+                  query: { params: [A] }
+                  reducer: { type: last, params: [] }
