@@ -59,7 +59,7 @@ import (
 //
 // Query Parameters:
 //   - agent_id (optional): Filter by agent UUID
-//   - time_range (optional): Time window [1h, 24h, 7d, 30d]
+//   - time_range (optional): Time window [1h, 24h, 7d, 30d, 1y, all]
 //   - severity (optional): Filter by severity [critical, high, medium, low]
 //   - category (optional): Filter by threat category
 //   - limit (optional): Max results to return (default: 100, 0 = no limit)
@@ -209,7 +209,7 @@ func (g *Gateway) HandleGetAlerts(w http.ResponseWriter, r *http.Request) {
 //
 // Query Parameters:
 //   - agent_id (optional): Filter by agent UUID (empty = all agents)
-//   - time_range (optional): Time window [1h, 24h, 7d, 30d]
+//   - time_range (optional): Time window [1h, 24h, 7d, 30d, 1y, all]
 //
 // Response: SuricataStatisticsResponse
 //   - status: "success"
@@ -230,7 +230,7 @@ func (g *Gateway) HandleGetStatistics(w http.ResponseWriter, r *http.Request) {
 	// Validate time_range if provided
 	if timeRange != "" && !services.IsValidTimeRange(timeRange) {
 		g.sendErrorResponse(w, requestID, http.StatusBadRequest,
-			"VALIDATION_ERROR", "Invalid time_range: must be one of [1h, 24h, 7d, 30d]", "")
+			"VALIDATION_ERROR", "Invalid time_range: must be one of [1h, 24h, 7d, 30d, 1y, all]", "")
 		return
 	}
 
@@ -315,7 +315,7 @@ func (g *Gateway) HandleGetStatistics(w http.ResponseWriter, r *http.Request) {
 //
 // Query Parameters:
 //   - agent_id (required): Agent UUID to query
-//   - time_range (optional): Time window [1h, 24h, 7d, 30d, all]
+//   - time_range (optional): Time window [1h, 24h, 7d, 30d, 1y, all]
 //
 // Response: AlertStatisticsResponse
 //   - status: "success"
@@ -340,7 +340,7 @@ func (g *Gateway) HandleGetAlertStatistics(w http.ResponseWriter, r *http.Reques
 	// Validate time_range if provided
 	if timeRange != "" && !services.IsValidTimeRange(timeRange) {
 		g.sendErrorResponse(w, requestID, http.StatusBadRequest,
-			"VALIDATION_ERROR", "Invalid time_range: must be one of [1h, 24h, 7d, 30d, all]", "")
+			"VALIDATION_ERROR", "Invalid time_range: must be one of [1h, 24h, 7d, 30d, 1y, all]", "")
 		return
 	}
 

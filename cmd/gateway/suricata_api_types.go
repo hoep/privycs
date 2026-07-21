@@ -217,7 +217,7 @@ type SuricataAlertsRequest struct {
 
 	// TimeRange time window for alerts
 	// Valid values: '1h', '24h', '7d', '30d'
-	TimeRange string `json:"time_range" validate:"omitempty,oneof=1h 24h 7d 30d"`
+	TimeRange string `json:"time_range" validate:"omitempty,oneof=1h 24h 7d 30d 1y all"`
 
 	// Severity filter by severity level (optional, empty = all severities)
 	Severity string `json:"severity" validate:"omitempty,oneof=critical high medium low"`
@@ -432,7 +432,7 @@ type SuricataStatisticsRequest struct {
 
 	// TimeRange time window for statistics
 	// Valid values: '1h', '24h', '7d', '30d'
-	TimeRange string `json:"time_range" validate:"omitempty,oneof=1h 24h 7d 30d"`
+	TimeRange string `json:"time_range" validate:"omitempty,oneof=1h 24h 7d 30d 1y all"`
 }
 
 // SuricataStatisticsResponse returns aggregated statistics and analytics.

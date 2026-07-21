@@ -191,6 +191,39 @@ func (r *SuricataRepository) RecordAlert(ctx context.Context, alert *SuricataAle
 	return nil
 }
 
+// suricataTimeRangeInterval maps a time-range token onto the PostgreSQL interval
+// literal used in the WHERE clause, and reports whether a time bound applies.
+//
+// The literal is chosen here instead of interpolating the caller's string into
+// the SQL, so the query text cannot depend on what arrived over HTTP. That also
+// makes the token set additive: a new range is a case here, and a token nobody
+// mapped can no longer reach the database as invalid interval syntax.
+//
+// ok=false means "no time bound" and the caller omits the clause -- that covers
+// both the empty string (no filter requested) and "all" (explicitly unbounded).
+func suricataTimeRangeInterval(timeRange string) (string, bool) {
+	switch timeRange {
+	case "1h":
+		return "1 hour", true
+	case "24h":
+		return "24 hours", true
+	case "7d":
+		return "7 days", true
+	case "30d":
+		return "30 days", true
+	case "1y":
+		return "1 year", true
+	case "", "all":
+		return "", false
+	default:
+		// Handlers validate before reaching the repository, so this is a wiring
+		// mistake rather than user input. Returning everything unbounded is the
+		// safe direction, but it must not pass silently.
+		logger.Warning("[Suricata] Unmapped time range %q -- querying without a time bound", timeRange)
+		return "", false
+	}
+}
+
 // GetAlerts retrieves alerts with filtering (time, severity, category) and pagination
 func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filters *AlertFilters) ([]SuricataAlert, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -222,9 +255,11 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 	paramIndex := 2
 
 	// Apply filters
-	if filters != nil && filters.TimeRange != "" {
-		queryBuilder.WriteString(fmt.Sprintf(" AND timestamp >= NOW() - INTERVAL '%s'", filters.TimeRange))
-		logger.Trace("Applied TimeRange filter: %s", filters.TimeRange)
+	if filters != nil {
+		if iv, ok := suricataTimeRangeInterval(filters.TimeRange); ok {
+			queryBuilder.WriteString(fmt.Sprintf(" AND timestamp >= NOW() - INTERVAL '%s'", iv))
+			logger.Trace("Applied TimeRange filter: %s", filters.TimeRange)
+		}
 	}
 	if filters != nil && filters.Severity != "" {
 		queryBuilder.WriteString(fmt.Sprintf(" AND severity = $%d", paramIndex))
@@ -319,8 +354,10 @@ func (r *SuricataRepository) GetAlertStatistics(ctx context.Context, agentID str
 	params := []interface{}{agentID}
 
 	// Apply time range filter if specified
-	if filters != nil && filters.TimeRange != "" {
-		queryBuilder.WriteString(fmt.Sprintf(" AND timestamp >= NOW() - INTERVAL '%s'", filters.TimeRange))
+	if filters != nil {
+		if iv, ok := suricataTimeRangeInterval(filters.TimeRange); ok {
+			queryBuilder.WriteString(fmt.Sprintf(" AND timestamp >= NOW() - INTERVAL '%s'", iv))
+		}
 	}
 
 	var stats SuricataAlertStatistics

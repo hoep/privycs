@@ -123,8 +123,12 @@ func IsValidServiceAction(action string) bool {
 }
 
 // IsValidTimeRange validates a Suricata time-range parameter.
+//
+// "all" means no time bound. It is accepted because the handlers' own error
+// message has always advertised it -- previously the message named a value this
+// function rejected, so a caller following the error verbatim got another 400.
 func IsValidTimeRange(tr string) bool {
-	return tr == "1h" || tr == "24h" || tr == "7d" || tr == "30d"
+	return tr == "1h" || tr == "24h" || tr == "7d" || tr == "30d" || tr == "1y" || tr == "all"
 }
 
 // IsValidSeverity validates a Suricata severity parameter.

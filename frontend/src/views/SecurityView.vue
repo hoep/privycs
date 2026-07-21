@@ -94,7 +94,7 @@
                 <span class="mk" style="background:rgba(245,158,11,.12);color:var(--warn-fg)"><BellIcon /></span>
               </div>
               <div class="v tabular-nums" style="color:var(--warn-fg)">{{ formatNumber(stats.recentAlerts || 0) }}</div>
-              <div class="d">Recent security events</div>
+              <div class="d">Security events, {{ metricsRangeLabel }}</div>
             </div>
             <div class="dx-kpi">
               <div class="top">
@@ -1283,6 +1283,13 @@ const metricsWindowHours = computed(() => (
 const metricsRangeLabel = computed(() => (
   { '1h': 'last hour', '1d': 'last 24h', '1W': 'last 7d', '1M': 'last 30d', '1Y': 'last year' }[selectedTimeRangeMetrics.value] || 'last 24h'
 ))
+// The Suricata statistics API takes its own token set, so the picker's value is
+// translated rather than passed through. Without this the Total Alerts KPI asked
+// for no window at all and reported the lifetime count -- millions next to a
+// chart showing the selected day, on the same tab and under the same heading.
+const suricataTimeRange = computed(() => (
+  { '1h': '1h', '1d': '24h', '1W': '7d', '1M': '30d', '1Y': '1y' }[selectedTimeRangeMetrics.value] || '24h'
+))
 
 // Pagination state for Intrusion tab
 const currentPage = ref(1)
@@ -1844,7 +1851,7 @@ const loadQuickStats = async () => {
         const [crowdsecStats, decisionsStats, suricataStats] = await Promise.all([
           apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/statistics`),
           apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/decision-statistics`),
-          apiRequest(`/api/v1/admin/suricata/alert-statistics?agent_id=${agent.id}`)
+          apiRequest(`/api/v1/admin/suricata/alert-statistics?agent_id=${agent.id}&time_range=${suricataTimeRange.value}`)
         ])
         return { agent, crowdsecStats, decisionsStats, suricataStats }
       } catch (error) {
@@ -2725,7 +2732,11 @@ watch(selectedTimeRangeIntrusion, async () => {
 // Metrics-tab time filter: persist the choice and reload the reworked panels.
 watch(selectedTimeRangeMetrics, async (v) => {
   try { localStorage.setItem(METRICS_RANGE_KEY, v) } catch { /* private mode */ }
-  await loadMetricsExtras()
+  // loadQuickStats has to run too: it is what sums Total Alerts across every
+  // agent, and it now asks each of them for this window. Refreshing only the
+  // panels below would leave the KPI row answering a different question than
+  // the charts it sits above.
+  await Promise.all([loadMetricsExtras(), loadQuickStats()])
 })
 
 // Computed properties for history stats

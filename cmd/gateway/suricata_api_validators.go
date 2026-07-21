@@ -109,7 +109,7 @@ func parseAlertFilters(r *http.Request) AlertFilters {
 // validateAlertFilters validates alert query filters
 func validateAlertFilters(filters *AlertFilters) error {
 	if filters.TimeRange != "" && !services.IsValidTimeRange(filters.TimeRange) {
-		return fmt.Errorf("time_range must be one of [1h, 24h, 7d, 30d]")
+		return fmt.Errorf("time_range must be one of [1h, 24h, 7d, 30d, 1y, all]")
 	}
 	if filters.Severity != "" && !services.IsValidSeverity(filters.Severity) {
 		return fmt.Errorf("severity must be one of [critical, high, medium, low]")
