@@ -1250,6 +1250,10 @@ watch(activeTab, (newTab) => {
   if (newTab === 'audit' && !auditRunning.value && auditData.value.lastRun === null) {
     runSecurityAudit()
   }
+  // The periodic refresh skips the Metrics panels while the tab is hidden (they
+  // cost one request per agent), so bring them current as it opens instead of
+  // showing whatever was on screen when the user last left.
+  if (newTab === 'metrics') loadMetricsExtras()
 })
 
 const timeRanges = [
@@ -3594,16 +3598,36 @@ onMounted(async () => {
   // })
 
   // Auto-refresh alerts every 30 seconds
-  const alertsRefreshInterval = setInterval(async () => {
+  // One cycle of the periodic refresh. The Metrics panels (What's Attacking Us,
+  // Attack Pressure, engine health) used to be missing here entirely, so they
+  // froze at whatever the initial load produced and only moved again on a range
+  // change or a manual refresh. They fan out one request per agent, so they are
+  // refreshed only while that tab is actually on screen -- the activeTab watcher
+  // brings them current the moment it opens.
+  const refreshCycle = async () => {
     await loadSuricataData()
     await loadHistory() // Also refresh history data for up-to-date charts
+    if (activeTab.value === 'metrics') await loadMetricsExtras()
+  }
+
+  // Nothing polls while the browser tab is in the background: a hidden page has
+  // nobody reading it, and one cycle costs several requests per agent.
+  const alertsRefreshInterval = setInterval(() => {
+    if (document.hidden) return
+    refreshCycle()
   }, 30000)
+
+  // Coming back to a backgrounded tab must not show whatever was on screen when
+  // the user left, so catch up immediately instead of waiting out the interval.
+  const onVisible = () => { if (!document.hidden) refreshCycle() }
+  document.addEventListener('visibilitychange', onVisible)
 
   // Cleanup on unmount
   onUnmounted(() => {
     unsubscribeBanCount()
     // unsubscribeAlertCount() // Disabled - see above
     clearInterval(alertsRefreshInterval)
+    document.removeEventListener('visibilitychange', onVisible)
   })
 })
 </script>
