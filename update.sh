@@ -552,6 +552,86 @@ EOF
 }
 configure_postgres_tuning
 
+# --- PostgreSQL loopback auth: close the IPv6 gap ----------------------------
+# MIRRORED VERBATIM in install.sh and update.sh -- keep both copies identical.
+#
+# Debian and RHEL ship pg_hba.conf with the two loopback families treated
+# differently:
+#     host  all  all  127.0.0.1/32  scram-sha-256
+#     host  all  all  ::1/128       trust
+# Privycs connects to host "localhost", which every modern resolver answers with
+# ::1 first -- so the hardened IPv4 line is the one nobody reaches, and real
+# traffic lands on the trust line. There, ANY local process connects as ANY role
+# with no password at all, including the postgres superuser. Verified on a live
+# host 2026-07-22: `PGPASSWORD=<random> psql -h ::1 -U privycs` succeeded, the
+# same call over 127.0.0.1 failed, and the running gateway's ten pooled
+# connections were all ::1 -- i.e. its password had never been checked.
+#
+# Only ever rewrites a line that still says trust, so it is idempotent.
+harden_postgres_hba() {
+    local hba cfg dbpass dbu dbn svc
+    hba=$(sudo -u postgres psql -t -c "SHOW hba_file;" 2>/dev/null | tr -d ' ')
+    if [ -z "$hba" ] || [ ! -f "$hba" ]; then
+        log_warn "pg_hba.conf not found -- skipping IPv6 loopback hardening"
+        return 0
+    fi
+    # Readability is checked separately from content. grep exits non-zero both
+    # when the line is absent AND when it cannot open the file, so folding the two
+    # together would report "already hardened" for a file we never managed to read
+    # -- silently skipping the fix on exactly the hosts that need it.
+    if [ ! -r "$hba" ]; then
+        log_warn "pg_hba.conf at $hba is not readable -- cannot verify loopback auth; run as root"
+        return 0
+    fi
+    if ! grep -qE '^[[:space:]]*host[[:space:]]+all[[:space:]]+all[[:space:]]+::1/128[[:space:]]+trust[[:space:]]*$' "$hba"; then
+        log_ok "pg_hba.conf: IPv6 loopback already requires a password"
+        return 0
+    fi
+
+    # Refuse to close the door without first proving we hold the key. Under trust
+    # a wrong or stale password still "works", so an install can have been running
+    # for months on a credential that does not match the role. Flipping blind
+    # would take the database away from the app. 127.0.0.1 already enforces
+    # scram-sha-256, so it answers exactly the question we need.
+    cfg="$PRIVYCS_HOME/config/privycs.json"
+    [ -f "$cfg" ] || cfg="/etc/privycs/privycs.json"
+    if [ ! -f "$cfg" ]; then
+        log_warn "privycs.json not found -- leaving pg_hba.conf untouched"
+        return 0
+    fi
+    dbu=$(grep -o '"username":[[:space:]]*"[^"]*"' "$cfg" | head -1 | cut -d'"' -f4)
+    dbn=$(grep -o '"name":[[:space:]]*"[^"]*"' "$cfg" | head -1 | cut -d'"' -f4)
+    # update.sh has resolve_db_password (secrets.env first); install.sh does not,
+    # but has just created the role with $DB_PASSWORD in scope. Same file in both.
+    if declare -f resolve_db_password >/dev/null 2>&1; then
+        dbpass=$(resolve_db_password "$cfg")
+    else
+        dbpass="$DB_PASSWORD"
+    fi
+    [ -n "$dbu" ] || dbu="privycs"
+    [ -n "$dbn" ] || dbn="privycs"
+    if [ -z "$dbpass" ] || ! PGPASSWORD="$dbpass" psql -h 127.0.0.1 -U "$dbu" -d "$dbn" -tAc "SELECT 1" >/dev/null 2>&1; then
+        log_warn "pg_hba.conf: IPv6 loopback still trusts every local process, but the"
+        log_warn "  configured database password does not authenticate over 127.0.0.1."
+        log_warn "  NOT changing it -- that would lock the gateway out. Fix the password"
+        log_warn "  (ALTER USER $dbu WITH PASSWORD ...), then re-run this step."
+        return 0
+    fi
+
+    cp -a "$hba" "$hba.bak-$(date +%Y%m%d-%H%M%S)"
+    sed -i -E 's|^([[:space:]]*host[[:space:]]+all[[:space:]]+all[[:space:]]+::1/128[[:space:]]+)trust[[:space:]]*$|\1scram-sha-256|' "$hba"
+    svc=$(systemctl list-units --type=service --state=active 2>/dev/null | grep -oE 'postgresql(@[0-9]+-main)?\.service|postgresql-[0-9]+\.service' | head -1)
+    [ -n "$svc" ] || svc=postgresql
+    systemctl reload "$svc" 2>/dev/null || log_warn "PostgreSQL reload failed -- run: systemctl reload $svc"
+    sleep 1
+    if PGPASSWORD="wrong-on-purpose-$$" psql -h ::1 -U "$dbu" -d "$dbn" -tAc "SELECT 1" >/dev/null 2>&1; then
+        log_warn "pg_hba.conf rewritten but ::1 still accepts any password -- check $hba"
+    else
+        log_ok "pg_hba.conf: IPv6 loopback (::1) now requires scram-sha-256"
+    fi
+}
+harden_postgres_hba
+
 # --- PostgreSQL log size cap (host-side logrotate maxsize) -------------------
 # MIRRORED VERBATIM in install.sh and update.sh -- keep both copies identical.
 # Debian's postgresql-common rotates /var/log/postgresql/*.log weekly with NO
