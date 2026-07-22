@@ -18,9 +18,18 @@ RANGE="HEAD"
 [ -n "$PREV_TAG" ] && RANGE="${PREV_TAG}..HEAD"
 
 # Keep only user-relevant Conventional-Commit types; drop release-chore noise.
+#
+# The `|| :` on each grep is load-bearing. grep exits 1 when it matches nothing,
+# which under `set -o pipefail` aborts the whole script -- even though python has
+# already written a perfectly valid manifest with an empty notes list. That is not
+# hypothetical: publishing after tagging makes PREV_TAG..HEAD empty, so the first
+# grep sees no input, and the manifest was silently never copied. The Makefile
+# calls this behind `&& ... || true`, so the failure left no trace at all; the
+# published release.json simply stopped moving.
+# An empty release is a normal outcome, not an error.
 git log "$RANGE" --no-merges --pretty=%s 2>/dev/null \
-	| grep -E '^(feat|fix|perf|refactor|security)(\([^)]+\))?!?: ' \
-	| grep -viE '^chore\(release\)' \
+	| { grep -E '^(feat|fix|perf|refactor|security)(\([^)]+\))?!?: ' || :; } \
+	| { grep -viE '^chore\(release\)' || :; } \
 	| head -50 \
 	| VERSION="$VERSION" BUILD="$BUILD" python3 -c '
 import json, sys, os, datetime

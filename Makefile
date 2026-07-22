@@ -11,7 +11,16 @@ help: ## Show this help message
 BIN_DIR := bin
 GO_FILES := $(shell find . -name '*.go' -not -path './vendor/*')
 
-build-all: agent gateway doh-proxy privycs-connect ## Build all binaries (WebSocket-only architecture)
+# privycs-connect-release, not privycs-connect: the plain target only builds the
+# NATIVE binary into bin/ and publishes nothing, so every release refreshed the
+# gateway and the agent while the downloadable client stayed wherever the last
+# manual cross-compile had left it. On 2026-07-22 that was v0.9.4.61 against a
+# gateway on v0.9.5.57 -- and since the version-check endpoint compares the client
+# against the GATEWAY version, it told every client an update was available and
+# then handed back the same old binary. The loop could not converge.
+# Cross-compiling five platforms costs about a minute; drifting does not announce
+# itself at all.
+build-all: agent gateway doh-proxy privycs-connect-release ## Build all binaries (WebSocket-only architecture)
 
 agent-signing-bootstrap: ## DELIBERATE rotate of /etc/privycs/secrets.env PRIVYCS_AGENT_SIGNING_KEY (FLEET-BREAKING -- prints rollout checklist)
 	@./scripts/agent_signing_bootstrap.sh $(BOOTSTRAP_ARGS)
