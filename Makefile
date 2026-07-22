@@ -164,6 +164,23 @@ privycs-connect-release: ## Cross-compile privycs-connect for all platforms (Lin
 	@# Auto-publish to web server and connect-releases
 	@$(MAKE) --no-print-directory publish-downloads
 
+# Run this AFTER the release commits exist and BEFORE tagging. gen_release_manifest
+# derives the notes from <last tag>..HEAD, so when publish-downloads calls it during
+# build-all the release's own commits have not been written yet and the notes come
+# out empty -- the version is right, the "what changed" is not. Re-running it once
+# the bump commit is in fills them in.
+#
+# Deliberately NOT silenced. This used to be an inline `... 2>/dev/null && ... || true`
+# inside publish-downloads, so when the generator started failing (grep's exit 1 on an
+# empty commit range, under pipefail) release.json simply stopped being written and
+# nothing said so for six weeks.
+publish-release-manifest: ## Regenerate downloads/release.json from git (run after the release commits, before tagging)
+	$(eval VERSION := $(shell grep '"version"' frontend/package.json | head -1 | sed 's/.*"version": "\(.*\)".*/\1/'))
+	@bash scripts/gen_release_manifest.sh "$(VERSION)" "$$(cat .build-number-gateway 2>/dev/null || echo '')" /tmp/privycs-release.json
+	@sudo cp -f /tmp/privycs-release.json /var/www/privycs/downloads/release.json
+	@rm -f /tmp/privycs-release.json
+	@echo "release.json published: v$(VERSION), $$(python3 -c 'import json;print(len(json.load(open("/var/www/privycs/downloads/release.json"))["changes"][0]["notes"]))') note(s)"
+
 publish-downloads: ## Copy release binaries to web server and connect-releases directory
 	$(eval VERSION := $(shell grep '"version"' frontend/package.json | head -1 | sed 's/.*"version": "\(.*\)".*/\1/'))
 	@echo "Publishing downloads to www.privycs.com/downloads/ ..."
@@ -179,8 +196,8 @@ publish-downloads: ## Copy release binaries to web server and connect-releases d
 		sudo cp -f update.sh /var/www/privycs/downloads/update.sh 2>/dev/null || true; \
 		sudo cp -f uninstall.sh /var/www/privycs/downloads/uninstall.sh 2>/dev/null || true; \
 		echo "$(VERSION)" | sudo tee /var/www/privycs/downloads/version.txt >/dev/null 2>/dev/null || true; \
-		bash scripts/gen_release_manifest.sh "$(VERSION)" "$$(cat .build-number-gateway 2>/dev/null || echo '')" /tmp/privycs-release.json 2>/dev/null \
-			&& sudo cp -f /tmp/privycs-release.json /var/www/privycs/downloads/release.json 2>/dev/null && rm -f /tmp/privycs-release.json || true; \
+		$(MAKE) --no-print-directory publish-release-manifest \
+			|| echo "WARNING: release.json was NOT updated -- see the error above"; \
 		sudo cp -f migrations/000_baseline_*.up.sql /var/www/privycs/downloads/schema.sql 2>/dev/null || true; \
 		sudo cp -f database/seed_data.sql /var/www/privycs/downloads/seed_data.sql 2>/dev/null || true; \
 		tar czf /tmp/migrations-latest.tar.gz -C . migrations/ database/seed_data.sql 2>/dev/null && \

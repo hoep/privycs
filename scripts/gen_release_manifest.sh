@@ -34,7 +34,7 @@ git log "$RANGE" --no-merges --pretty=%s 2>/dev/null \
 	| VERSION="$VERSION" BUILD="$BUILD" python3 -c '
 import json, sys, os, datetime
 notes = [l.strip() for l in sys.stdin if l.strip()]
-d = datetime.datetime.utcnow().strftime("%Y-%m-%d")
+d = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
 manifest = {
     "version": os.environ["VERSION"],
     "build": os.environ.get("BUILD", ""),
