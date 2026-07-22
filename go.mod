@@ -96,4 +96,3 @@ require (
 	golang.org/x/net v0.55.0 // indirect
 )
 
-replace golang.org/x/sys => golang.org/x/sys v0.15.0
