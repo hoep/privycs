@@ -310,8 +310,12 @@ onUnmounted(() => {
 .dual-metric-chart {
   width: 100%;
   border-radius: 0.5rem;
+  /* position:relative anchors the absolutely-positioned trend badges; it must NOT
+     carry a z-index. z-index:50 here lifted the whole chart above the static page
+     header, so on mobile the CPU/memory charts painted over the hamburger button.
+     Tooltips are portaled by ECharts (their own z-9999), so the container needs no
+     stacking boost of its own. */
   position: relative;
-  z-index: 50;
 }
 
 /* Global ECharts tooltip z-index fix */

@@ -342,6 +342,12 @@
   .app-header {
     background-color: var(--ui-header);
     border-bottom: 1px solid var(--ui-border);
+    /* Establish a stacking layer above page content so positioned content (charts,
+       absolutely-positioned overlays) can never paint over the header -- notably
+       the mobile hamburger. Kept below the mobile backdrop (z-20) and open drawer
+       (z-30) so those still cover the header when the menu is open. */
+    position: relative;
+    z-index: 10;
   }
 
   /* Content area */

@@ -261,8 +261,10 @@ defineExpose({
   border: 1px solid var(--ui-border, rgba(0, 0, 0, 0.1));
   overflow: hidden;
   transition: background-color 0.2s ease, border-color 0.2s ease;
+  /* No z-index: it would lift the chart above the static page header (the mobile
+     hamburger got covered). position:relative alone is enough here; tooltips are
+     portaled by ECharts. */
   position: relative;
-  z-index: 50;
 }
 
 /* Global ECharts tooltip z-index fix */
