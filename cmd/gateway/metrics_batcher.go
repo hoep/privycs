@@ -2,6 +2,7 @@ package main
 
 import (
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -31,10 +32,22 @@ type MetricsBatch struct {
 	Timestamp          time.Time
 }
 
+// flushSnapshot is one accumulated set of per-agent batches handed from the consumer
+// (processBatches) to the flush worker. Ownership of the maps transfers with the send:
+// the consumer starts fresh accumulators, so no map is ever shared between goroutines.
+type flushSnapshot struct {
+	network     map[string][]GatewayMessage
+	system      map[string][]GatewayMessage
+	vpn         map[string][]GatewayMessage
+	health      map[string][]GatewayMessage
+	peerTraffic map[string][]PeerTrafficData
+}
+
 // MetricsBatcher batches all metrics types to reduce database contention
 type MetricsBatcher struct {
 	gateway       *Gateway
 	metricsQueue  chan *MetricsBatch
+	flushCh       chan flushSnapshot
 	batchSize     int
 	flushInterval time.Duration
 	shutdownCh    chan struct{}
@@ -46,17 +59,30 @@ func NewMetricsBatcher(gateway *Gateway, batchSize int, flushInterval time.Durat
 	return &MetricsBatcher{
 		gateway:       gateway,
 		metricsQueue:  make(chan *MetricsBatch, 50000), // Large buffer for high-load bursts (each entry is small; ~ a few MB)
+		flushCh:       make(chan flushSnapshot, 8),     // Decouples DB flush from the queue consumer; bounded backpressure.
 		batchSize:     batchSize,
 		flushInterval: flushInterval,
 		shutdownCh:    make(chan struct{}),
 	}
 }
 
-// Start starts the batch processor
+// Start starts the batch processor and the flush worker.
 func (b *MetricsBatcher) Start() {
-	b.wg.Add(1)
+	b.wg.Add(2)
 	go b.processBatches()
+	go b.flushWorker()
 	logger.Info("MetricsBatcher started (batch_size=%d, flush_interval=%v)", b.batchSize, b.flushInterval)
+}
+
+// flushWorker performs the actual DB writes off the consumer's hot path, so reading
+// the inbound queue never blocks on database I/O. Snapshots arrive already isolated
+// (their maps are no longer touched by the consumer), so flushAccumulatedBatches can
+// run its own bounded write fan-out without further synchronization.
+func (b *MetricsBatcher) flushWorker() {
+	defer b.wg.Done()
+	for snap := range b.flushCh {
+		b.flushAccumulatedBatches(snap.network, snap.system, snap.vpn, snap.health, snap.peerTraffic)
+	}
 }
 
 // Stop stops the batch processor and flushes remaining metrics
@@ -113,6 +139,7 @@ func (b *MetricsBatcher) AddMetrics(agentID string, metrics []GatewayMessage) {
 		// Batch enqueued successfully
 	default:
 		// Queue full - log warning
+		atomic.AddUint64(&metricsBatcherDropped, 1)
 		logger.Warning("MetricsBatcher queue full (buffer: 10000), dropping %d metrics for agent %s",
 			len(metrics), agentID)
 	}
@@ -140,19 +167,23 @@ func (b *MetricsBatcher) AddPeerTraffic(trafficData *PeerTrafficData) {
 		// Batch enqueued successfully
 	default:
 		// Queue full - log warning
+		atomic.AddUint64(&metricsBatcherDropped, 1)
 		logger.Warning("MetricsBatcher queue full (buffer: 10000), dropping peer traffic for agent %s, peer %s",
 			trafficData.AgentID, trafficData.PeerPublicKey)
 	}
 }
 
-// processBatches processes metrics in batches
+// processBatches consumes the inbound queue, accumulates per-agent batches, and hands
+// completed snapshots to the flush worker. It never performs DB writes itself, so a slow
+// database can only ever apply bounded backpressure (via the flushCh buffer), not stall
+// the consumer mid-write the way the old inline flush did.
 func (b *MetricsBatcher) processBatches() {
 	defer b.wg.Done()
 
 	ticker := time.NewTicker(b.flushInterval)
 	defer ticker.Stop()
 
-	// Accumulator for batching multiple agent metrics together
+	// Accumulator for batching multiple agent metrics together.
 	networkBatches := make(map[string][]GatewayMessage)
 	systemBatches := make(map[string][]GatewayMessage)
 	vpnBatches := make(map[string][]GatewayMessage)
@@ -160,79 +191,63 @@ func (b *MetricsBatcher) processBatches() {
 	peerTrafficBatches := make(map[string][]PeerTrafficData)
 	batchCount := 0
 
+	accumulate := func(batch *MetricsBatch) {
+		if len(batch.NetworkMetrics) > 0 {
+			networkBatches[batch.AgentID] = append(networkBatches[batch.AgentID], batch.NetworkMetrics...)
+		}
+		if len(batch.SystemMetrics) > 0 {
+			systemBatches[batch.AgentID] = append(systemBatches[batch.AgentID], batch.SystemMetrics...)
+		}
+		if len(batch.VPNMetrics) > 0 {
+			vpnBatches[batch.AgentID] = append(vpnBatches[batch.AgentID], batch.VPNMetrics...)
+		}
+		if len(batch.HealthMetrics) > 0 {
+			healthBatches[batch.AgentID] = append(healthBatches[batch.AgentID], batch.HealthMetrics...)
+		}
+		if len(batch.PeerTrafficMetrics) > 0 {
+			peerTrafficBatches[batch.AgentID] = append(peerTrafficBatches[batch.AgentID], batch.PeerTrafficMetrics...)
+		}
+		batchCount++
+	}
+
+	// flush hands the accumulated maps to the flush worker and starts fresh accumulators.
+	// The send blocks only as bounded backpressure when the worker is cap(flushCh) behind.
+	flush := func() {
+		if batchCount == 0 {
+			return
+		}
+		b.flushCh <- flushSnapshot{
+			network: networkBatches, system: systemBatches, vpn: vpnBatches,
+			health: healthBatches, peerTraffic: peerTrafficBatches,
+		}
+		networkBatches = make(map[string][]GatewayMessage)
+		systemBatches = make(map[string][]GatewayMessage)
+		vpnBatches = make(map[string][]GatewayMessage)
+		healthBatches = make(map[string][]GatewayMessage)
+		peerTrafficBatches = make(map[string][]PeerTrafficData)
+		batchCount = 0
+	}
+
 	for {
 		select {
 		case batch := <-b.metricsQueue:
-			// Accumulate metrics by agent
-			if len(batch.NetworkMetrics) > 0 {
-				networkBatches[batch.AgentID] = append(networkBatches[batch.AgentID], batch.NetworkMetrics...)
-			}
-			if len(batch.SystemMetrics) > 0 {
-				systemBatches[batch.AgentID] = append(systemBatches[batch.AgentID], batch.SystemMetrics...)
-			}
-			if len(batch.VPNMetrics) > 0 {
-				vpnBatches[batch.AgentID] = append(vpnBatches[batch.AgentID], batch.VPNMetrics...)
-			}
-			if len(batch.HealthMetrics) > 0 {
-				healthBatches[batch.AgentID] = append(healthBatches[batch.AgentID], batch.HealthMetrics...)
-			}
-			if len(batch.PeerTrafficMetrics) > 0 {
-				peerTrafficBatches[batch.AgentID] = append(peerTrafficBatches[batch.AgentID], batch.PeerTrafficMetrics...)
-			}
-			batchCount++
-
-			// Flush if we've accumulated enough batches
+			accumulate(batch)
 			if batchCount >= b.batchSize {
-				b.flushAccumulatedBatches(networkBatches, systemBatches, vpnBatches, healthBatches, peerTrafficBatches)
-				// Clear accumulators
-				networkBatches = make(map[string][]GatewayMessage)
-				systemBatches = make(map[string][]GatewayMessage)
-				vpnBatches = make(map[string][]GatewayMessage)
-				healthBatches = make(map[string][]GatewayMessage)
-				peerTrafficBatches = make(map[string][]PeerTrafficData)
-				batchCount = 0
+				flush()
 			}
-
 		case <-ticker.C:
-			// Periodic flush
-			if batchCount > 0 {
-				b.flushAccumulatedBatches(networkBatches, systemBatches, vpnBatches, healthBatches, peerTrafficBatches)
-				// Clear accumulators
-				networkBatches = make(map[string][]GatewayMessage)
-				systemBatches = make(map[string][]GatewayMessage)
-				vpnBatches = make(map[string][]GatewayMessage)
-				healthBatches = make(map[string][]GatewayMessage)
-				peerTrafficBatches = make(map[string][]PeerTrafficData)
-				batchCount = 0
-			}
-
+			flush()
 		case <-b.shutdownCh:
-			// Shutdown - flush remaining metrics
-			if batchCount > 0 {
-				b.flushAccumulatedBatches(networkBatches, systemBatches, vpnBatches, healthBatches, peerTrafficBatches)
-			}
-			// Drain remaining queue
+			// Flush what we have, drain anything still queued into a final snapshot,
+			// then close flushCh so the worker finishes the remaining snapshots and exits.
+			flush()
 			for {
 				select {
 				case batch := <-b.metricsQueue:
-					// Quick flush remaining
-					if len(batch.NetworkMetrics) > 0 {
-						_ = b.gateway.dbManager.WriteNetworkMetrics(batch.AgentID, batch.NetworkMetrics)
-					}
-					if len(batch.SystemMetrics) > 0 {
-						_ = b.gateway.dbManager.WriteSystemMetrics(batch.AgentID, batch.SystemMetrics)
-					}
-					if len(batch.VPNMetrics) > 0 {
-						_ = b.gateway.dbManager.WriteVPNMetrics(batch.AgentID, batch.VPNMetrics)
-					}
-					if len(batch.HealthMetrics) > 0 {
-						_ = b.gateway.dbManager.WriteHealthStatus(batch.AgentID, batch.HealthMetrics)
-					}
-					if len(batch.PeerTrafficMetrics) > 0 {
-						// Write peer traffic metrics as one chunked batch during shutdown
-						_ = b.gateway.dbManager.StorePeerTrafficMetricsBatch(batch.AgentID, batch.PeerTrafficMetrics)
-					}
+					accumulate(batch)
 				default:
+					flush()
+					close(b.flushCh)
 					return
 				}
 			}
@@ -240,7 +255,21 @@ func (b *MetricsBatcher) processBatches() {
 	}
 }
 
-// flushAccumulatedBatches writes all accumulated metrics to database
+// defaultFlushConcurrency bounds how many per-agent metric writes the flush runs in
+// parallel. It is a ceiling: the effective limit is min(this, pool MaxOpenConnections)
+// so the flush never queues on connections that do not exist, and it stays well under
+// the default 50-connection pool to leave headroom for other query paths.
+const defaultFlushConcurrency = 16
+
+// flushAccumulatedBatches writes all accumulated metrics to database.
+//
+// The per-agent writes are fanned out across the connection pool rather than run one
+// agent at a time. This is safe: each Write* method guards its own shared mutable state
+// (previousMetrics via metricsMutex, PeerStatusManager via peerStatesMu, the overlay
+// caches via their own mutexes) and *sql.DB is safe for concurrent use. The previous
+// serial version used ~1 pool connection regardless of pool size and fell behind at
+// ~300 agents, silently dropping metrics once the 50000-deep queue filled
+// (see docs/load_test_plan.md). Fanning out lets the pool actually be used.
 func (b *MetricsBatcher) flushAccumulatedBatches(
 	networkBatches map[string][]GatewayMessage,
 	systemBatches map[string][]GatewayMessage,
@@ -248,63 +277,74 @@ func (b *MetricsBatcher) flushAccumulatedBatches(
 	healthBatches map[string][]GatewayMessage,
 	peerTrafficBatches map[string][]PeerTrafficData,
 ) {
-	if b.gateway.dbManager == nil {
+	dm := b.gateway.dbManager
+	if dm == nil {
 		return
 	}
 
 	startTime := time.Now()
-	totalMetrics := 0
-	errorCount := 0
+	var totalMetrics, errorCount int64
 
-	// Write network metrics for all agents
+	// Bound parallelism to the pool so writers never queue on absent connections.
+	limit := defaultFlushConcurrency
+	if db := dm.GetDB(); db != nil {
+		if m := db.Stats().MaxOpenConnections; m > 0 && m < limit {
+			limit = m
+		}
+	}
+	if limit < 1 {
+		limit = 1
+	}
+
+	sem := make(chan struct{}, limit)
+	var wg sync.WaitGroup
+
+	// dispatch runs one write job under the concurrency bound and accounts its result.
+	// kind/agentID are used only for the error log line. fn returns the metric count it
+	// wrote plus any error; the count is ignored on error.
+	dispatch := func(kind, agentID string, fn func() (int, error)) {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			n, err := fn()
+			if err != nil {
+				logger.Error("MetricsBatcher: Failed to write %s for %s: %v", kind, agentID, err)
+				atomic.AddInt64(&errorCount, 1)
+				return
+			}
+			atomic.AddInt64(&totalMetrics, int64(n))
+		}()
+	}
+
 	for agentID, metrics := range networkBatches {
-		if err := b.gateway.dbManager.WriteNetworkMetrics(agentID, metrics); err != nil {
-			logger.Error("MetricsBatcher: Failed to write network metrics for %s: %v", agentID, err)
-			errorCount++
-		} else {
-			totalMetrics += len(metrics)
-		}
+		dispatch("network metrics", agentID, func() (int, error) {
+			return len(metrics), dm.WriteNetworkMetrics(agentID, metrics)
+		})
 	}
-
-	// Write system metrics for all agents
 	for agentID, metrics := range systemBatches {
-		if err := b.gateway.dbManager.WriteSystemMetrics(agentID, metrics); err != nil {
-			logger.Error("MetricsBatcher: Failed to write system metrics for %s: %v", agentID, err)
-			errorCount++
-		} else {
-			totalMetrics += len(metrics)
-		}
+		dispatch("system metrics", agentID, func() (int, error) {
+			return len(metrics), dm.WriteSystemMetrics(agentID, metrics)
+		})
 	}
-
-	// Write VPN metrics for all agents
 	for agentID, metrics := range vpnBatches {
-		if err := b.gateway.dbManager.WriteVPNMetrics(agentID, metrics); err != nil {
-			logger.Error("MetricsBatcher: Failed to write VPN metrics for %s: %v", agentID, err)
-			errorCount++
-		} else {
-			totalMetrics += len(metrics)
-		}
+		dispatch("VPN metrics", agentID, func() (int, error) {
+			return len(metrics), dm.WriteVPNMetrics(agentID, metrics)
+		})
 	}
-
-	// Write health metrics for all agents
 	for agentID, metrics := range healthBatches {
-		if err := b.gateway.dbManager.WriteHealthStatus(agentID, metrics); err != nil {
-			logger.Error("MetricsBatcher: Failed to write health status for %s: %v", agentID, err)
-			errorCount++
-		} else {
-			totalMetrics += len(metrics)
-		}
+		dispatch("health status", agentID, func() (int, error) {
+			return len(metrics), dm.WriteHealthStatus(agentID, metrics)
+		})
+	}
+	for agentID, trafficData := range peerTrafficBatches {
+		dispatch("peer traffic", agentID, func() (int, error) {
+			return len(trafficData), dm.StorePeerTrafficMetricsBatch(agentID, trafficData)
+		})
 	}
 
-	// Write peer traffic metrics for all agents (one chunked batch per agent)
-	for agentID, trafficData := range peerTrafficBatches {
-		if err := b.gateway.dbManager.StorePeerTrafficMetricsBatch(agentID, trafficData); err != nil {
-			logger.Error("MetricsBatcher: Failed to write peer traffic for %s: %v", agentID, err)
-			errorCount++
-		} else {
-			totalMetrics += len(trafficData)
-		}
-	}
+	wg.Wait()
 
 	duration := time.Since(startTime)
 	agentCount := len(networkBatches) + len(systemBatches) + len(vpnBatches) + len(healthBatches) + len(peerTrafficBatches)
