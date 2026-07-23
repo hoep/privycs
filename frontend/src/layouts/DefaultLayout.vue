@@ -87,7 +87,7 @@
 
       <!-- Page Content -->
       <main class="flex-1 overflow-auto main-content">
-        <div style="padding:20px 24px;max-width:1398px">
+        <div style="padding:clamp(14px,3vw,20px) clamp(12px,4vw,24px);max-width:1398px">
           <slot />
         </div>
       </main>

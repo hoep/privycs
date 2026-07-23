@@ -158,3 +158,8 @@
   .set-scope .sgrid2, .set-scope .sgrid3 { grid-template-columns: 1fr; }
   .set-scope .stiles { grid-template-columns: 1fr 1fr; }
 }
+
+/* Phone (<=640px): single-column collapse for the settings grids. */
+@media (max-width: 640px) {
+  .set-scope .sgrid2, .set-scope .sgrid3, .set-scope .stiles { grid-template-columns: 1fr; }
+}

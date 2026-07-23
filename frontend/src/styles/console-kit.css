@@ -974,3 +974,43 @@ body.light .dx-menu{background:#fff}
 .dx-menu button,.dx-menu a{display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s;text-decoration:none}
 .dx-menu button:hover,.dx-menu a:hover,.dx-menu .active{background:rgba(0,205,171,.1);color:var(--teal)}
 .dx-menu svg{width:16px;height:16px;flex:none}
+
+/* ===========================================================================
+   Phone (<=640px) -- single-column collapse + tighter chrome.
+
+   The kit's existing 1100/900/760 breakpoints stop at TWO columns for several
+   grids (qa-grid, stats, vpn-protos, the 2-up dx-* grids), which leaves cards
+   squeezed side by side on a phone. Below a phone width every multi-column
+   layout here collapses to one so each card gets the full width. Only layout
+   collapses live here; colours/typography stay theme-driven above.
+   =========================================================================== */
+@media (max-width: 640px) {
+  .qa-grid, .stats, .dx-kpis, .dx-charts, .dx-enr, .dx-tiles,
+  .dx-2, .dx-3, .dx-proto-b, .if-kpis, .vpn-protos,
+  .grid2, .grid2.even, .even, .form-row, .alts {
+    grid-template-columns: 1fr;
+  }
+  /* Page header: stack the title and its actions instead of cramming one row. */
+  .phead { gap: 12px; }
+  .phead h1 { font-size: 21px; }
+  .phact { width: 100%; }
+  .phact > * { flex: 1 1 auto; }
+  /* Quick-action tiles: icon + text sit fine one-up; trim the hover lift jump. */
+  .qa { padding: 13px 14px; }
+
+  /* Wide data tables scroll horizontally inside their own box instead of forcing
+     the whole page to scroll sideways. Making the table a block with overflow-x
+     is the standard responsive-table pattern (the same one GitHub uses on
+     markdown tables); nowrap keeps each row on one line so columns stay readable
+     while the user swipes across. Covers every data-table class in use: the
+     shared .tbl (traffic flows, peers, interfaces, routing, ...), .ltbl / .atbl
+     (site-to-site, backups) and the Tailwind min-w-full tables (pools, shields,
+     clone/move). Tables already inside a scroll wrapper are unaffected -- a
+     block-level table simply fills that wrapper. */
+  table.tbl, table.ltbl, table.atbl, table.min-w-full {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+}

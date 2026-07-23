@@ -203,3 +203,9 @@
   .pf-scope .pnav{justify-content:center}
   .pf-scope .pcontent{padding:20px 16px}
 }
+
+/* Phone (<=640px): single-column collapse for the portal grids. */
+@media (max-width: 640px) {
+  .pf-scope .pstats, .pf-scope .pquick { grid-template-columns: 1fr; }
+  .pf-scope .pcard { padding: 16px; }
+}

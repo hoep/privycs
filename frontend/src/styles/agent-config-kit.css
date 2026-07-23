@@ -279,3 +279,11 @@
   .cfg-scope .scards, .cfg-scope .row3, .cfg-scope .statrow, .cfg-scope .tg4 { grid-template-columns: 1fr 1fr; }
   .cfg-scope .drift-b, .cfg-scope .row2, .cfg-scope .sevgrid { grid-template-columns: 1fr; }
 }
+
+/* Phone (<=640px): single-column collapse for the agent-config grids. */
+@media (max-width: 640px) {
+  .cfg-scope .ag-kpis, .cfg-scope .drift-b, .cfg-scope .icards,
+  .cfg-scope .iginfo, .cfg-scope .row2, .cfg-scope .row3,
+  .cfg-scope .scards, .cfg-scope .statrow, .cfg-scope .tg4,
+  .cfg-scope .sevgrid { grid-template-columns: 1fr; }
+}
