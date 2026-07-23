@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -189,6 +190,7 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 			select {
 			case agentRef.messageQueue <- msg:
 			default:
+				atomic.AddUint64(&dispatcherMessagesDropped, 1)
 				logger.Warning("Message queue full for agent %s, dropping type: %s", agentRef.ID, msg.Type)
 			}
 		}(rawData, messageType)

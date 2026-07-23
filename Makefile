@@ -1,4 +1,4 @@
-.PHONY: help build test clean migrate lint security-scan format deps proto proto-generate build-all start stop agent latency-monitor frontend doh-proxy
+.PHONY: help build test clean migrate lint security-scan format deps proto proto-generate build-all start stop agent latency-monitor frontend doh-proxy loadgen
 
 # Default target
 help: ## Show this help message
@@ -119,6 +119,16 @@ $(BIN_DIR)/doh-proxy: cmd/doh-proxy/main.go
 	@mkdir -p $(BIN_DIR)
 	@echo "Building doh-proxy..."
 	@go build -o $(BIN_DIR)/doh-proxy cmd/doh-proxy/main.go
+
+# loadgen is a standalone fake-agent load harness (cmd/loadgen). It is kept
+# deliberately independent of the gateway/agent targets: NO version ldflags and
+# NO build-number increment, so building it never perturbs a release or triggers
+# an agent self-update. It is a throwaway test tool, never shipped/published.
+loadgen: $(BIN_DIR)/loadgen ## Build fake-agent load harness (test tool - no version ldflags, no build-number bump)
+$(BIN_DIR)/loadgen: $(wildcard cmd/loadgen/*.go)
+	@mkdir -p $(BIN_DIR)
+	@echo "Building loadgen (fake-agent load harness)..."
+	@go build -o $(BIN_DIR)/loadgen ./cmd/loadgen/
 
 privycs-connect: $(BIN_DIR)/privycs-connect ## Build privycs-connect NAT traversal proxy (native platform)
 $(BIN_DIR)/privycs-connect: $(wildcard cmd/privycs-connect/*.go)

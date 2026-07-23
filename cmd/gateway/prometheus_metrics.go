@@ -34,6 +34,7 @@ func (h *PrometheusMetricsHandler) HandleMetrics(w http.ResponseWriter, r *http.
 	h.writeExitHealthMetrics(&b)
 	h.writeSystemMetrics(&b)
 	h.writeWebSocketMetrics(&b)
+	h.writeInternalMetrics(&b)
 
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
