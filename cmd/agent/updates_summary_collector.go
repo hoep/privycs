@@ -26,6 +26,13 @@ var updatesSummaryCache struct {
 	sync.RWMutex
 	summary  *UpdatesSummary
 	lastScan time.Time
+	// lastAptRefresh is when this process last ran `apt-get update`. Tracked
+	// in-process rather than sniffed from apt's own files because those are not
+	// reliable "last refreshed" markers: update-success-stamp is written only by
+	// the apt-daily timer (not a plain apt-get update), and the lists directory
+	// mtime changes only when the file SET changes, not on a refresh. Zero after a
+	// restart, so the first collection refreshes and gets fresh data.
+	lastAptRefresh time.Time
 }
 
 // startUpdatesSummaryCollector runs hourly update checks and sends summary to gateway
@@ -61,6 +68,30 @@ func (w *WebSocketAgent) collectAndSendUpdatesSummary() {
 	pm := detectPackageManager()
 	summary.PackageManager = string(pm)
 	if pm != PackageManagerUnknown {
+		// Refresh the package database first when it has gone stale. countAvailable-
+		// Updates and the crowdsec/suricata candidate lookups all read the LOCAL apt
+		// cache without refreshing it, so if nothing else keeps it current (a broken
+		// apt-daily timer, an offline window) they silently under-report -- typically
+		// 0 while real updates are pending. That is exactly the gap the on-demand
+		// check does not have, because it runs apt-get update first, and it made the
+		// dashboard show "no updates" while a manual check found them. Refresh here
+		// too, but only when actually stale, so a healthy system timer is not doubled
+		// by an hourly apt-get update.
+		if pm == PackageManagerAPT {
+			updatesSummaryCache.RLock()
+			due := shouldRefreshAptCache(updatesSummaryCache.lastAptRefresh, time.Now(), 3*time.Hour)
+			updatesSummaryCache.RUnlock()
+			if due {
+				if err := updatePackageDatabase(pm); err != nil {
+					logger.Warning("[UPDATES] apt cache refresh failed (%v); counting against the existing cache", err)
+				} else {
+					logger.Info("[UPDATES] Refreshed stale apt package database before counting")
+					updatesSummaryCache.Lock()
+					updatesSummaryCache.lastAptRefresh = time.Now()
+					updatesSummaryCache.Unlock()
+				}
+			}
+		}
 		count := countAvailableUpdates(pm)
 		summary.SystemUpdates = count
 		logger.Info("[UPDATES] System updates available: %d (%s)", count, pm)
@@ -105,6 +136,22 @@ func (w *WebSocketAgent) collectAndSendUpdatesSummary() {
 
 	logger.Info("[UPDATES] Summary sent: %d system, crowdsec=%v, suricata=%v, ruleset_stale=%v",
 		summary.SystemUpdates, summary.CrowdSecUpdate, summary.SuricataUpdate, summary.RulesetStale)
+}
+
+// aptPackageDBStale reports whether the apt package lists are older than maxAge,
+// i.e. whether a refresh is due before counting upgradable packages.
+//
+// update-success-stamp is touched by apt after a successful `apt-get update`, so
+// it is the truest "last refreshed" marker; the lists directory mtime is the
+// fallback when the stamp is absent. If neither exists we cannot tell, and the
+// safe answer is "stale" so the caller refreshes rather than trusting an unknown
+// cache.
+// shouldRefreshAptCache decides whether to run apt-get update before counting.
+// It refreshes when this process has never refreshed (lastRefresh zero -> fresh
+// data right after a restart) or when the last refresh is older than maxAge, so a
+// healthy cache is not re-fetched every hour.
+func shouldRefreshAptCache(lastRefresh, now time.Time, maxAge time.Duration) bool {
+	return lastRefresh.IsZero() || now.Sub(lastRefresh) > maxAge
 }
 
 // countAvailableUpdates counts upgradable packages without full parsing
