@@ -76,12 +76,15 @@ func decodeTrafficFlowBody(t *testing.T, w *httptest.ResponseRecorder) map[strin
 // handleListFlows
 // ============================================================================
 
-// listFlowsCols mirrors the 11 columns scanned in handleListFlows (raw path):
+// listFlowsCols mirrors the 13 columns scanned in handleListFlows (raw path):
 // time, agent_id, protocol, src_ip, dst_ip, dst_port, interface_name,
-// process_name, rx_bytes, tx_bytes, connection_count.
+// process_name, rx_bytes, tx_bytes, connection_count, src_device_name,
+// dst_device_name. The last two are the resolved names (client device or overlay
+// exit), COALESCE'd to ” when the address resolves to neither.
 var listFlowsCols = []string{
 	"time", "agent_id", "protocol", "src_ip", "dst_ip", "dst_port",
 	"interface_name", "process_name", "rx_bytes", "tx_bytes", "connection_count",
+	"src_device_name", "dst_device_name",
 }
 
 func TestHandleListFlows_HappyRows(t *testing.T) {
@@ -89,7 +92,7 @@ func TestHandleListFlows_HappyRows(t *testing.T) {
 
 	rows := sqlmock.NewRows(listFlowsCols).
 		AddRow("2026-01-01T00:00:00Z", "agent-1", "tcp", "10.0.0.1", "1.2.3.4",
-			443, "wg0", "curl", int64(100), int64(200), 3)
+			443, "wg0", "curl", int64(100), int64(200), 3, "Alice iPhone", "")
 	mock.ExpectQuery("FROM traffic_flows_timeseries").WillReturnRows(rows)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/traffic-flows", nil)
@@ -113,6 +116,11 @@ func TestHandleListFlows_HappyRows(t *testing.T) {
 	first := flows[0].(map[string]interface{})
 	if first["agent_id"] != "agent-1" || first["dst_ip"] != "1.2.3.4" {
 		t.Errorf("flow row mismatch: %v", first)
+	}
+	// The resolved names are carried through to the response; the unresolved side
+	// stays the empty string the handler emits for a raw-IP fallback.
+	if first["src_device_name"] != "Alice iPhone" || first["dst_device_name"] != "" {
+		t.Errorf("device names: src=%v dst=%v, want \"Alice iPhone\"/\"\"", first["src_device_name"], first["dst_device_name"])
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("unmet expectations: %v", err)
