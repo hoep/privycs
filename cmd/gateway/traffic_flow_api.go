@@ -118,6 +118,28 @@ overlay_names AS (
     FROM openvpn_overlay_exits e
     JOIN openvpn_overlay_providers pr ON pr.id = e.provider_id
     WHERE e.veth_subnet IS NOT NULL AND e.exit_name IS NOT NULL AND e.exit_name != ''
+),
+interface_names AS (
+    -- The server-side address of a VPN interface (its own tunnel gateway IP, e.g.
+    -- 10.100.113.254). Unlike a client /32 this is per-agent unique only, since two
+    -- agents can host an interface with the same tunnel IP -- so the lookup carries
+    -- agent_id and the join pins it. Exact host match (the address minus its prefix),
+    -- DISTINCT ON to settle the rare case of two co-located interfaces sharing one
+    -- server IP (e.g. an IPSec and an OpenVPN mobile interface on the same gateway).
+    SELECT DISTINCT ON (agent_id, ip) agent_id, ip, name FROM (
+        SELECT wi.agent_id, trim(split_part(e, '/', 1)) AS ip, wi.interface_name AS name
+        FROM wireguard_interfaces wi, unnest(string_to_array(wi.address, ',')) e
+        WHERE wi.address IS NOT NULL AND wi.address != '' AND wi.interface_name IS NOT NULL
+        UNION ALL
+        SELECT oi.agent_id, split_part(oi.server_network::text, '/', 1), oi.interface_name
+        FROM openvpn_interfaces oi
+        WHERE oi.server_network IS NOT NULL AND oi.interface_name IS NOT NULL
+        UNION ALL
+        SELECT ii.agent_id, trim(split_part(e, '/', 1)), ii.interface_name
+        FROM ipsec_interfaces ii, unnest(string_to_array(ii.address, ',')) e
+        WHERE ii.address IS NOT NULL AND ii.address != '' AND ii.interface_name IS NOT NULL
+    ) all_ifaces WHERE ip IS NOT NULL AND ip != ''
+    ORDER BY agent_id, ip, name
 ) `
 
 func (h *TrafficFlowAPIHandler) parseTimeRange(r *http.Request) (time.Time, time.Time) {
@@ -186,11 +208,15 @@ func (h *TrafficFlowAPIHandler) handleListFlows(w http.ResponseWriter, r *http.R
 		// A src/dst IP is either an exact client tunnel IP (device_names) or falls
 		// inside an overlay veth subnet (overlay_names) -- never both -- so COALESCE
 		// picks whichever resolved, else '' for the raw-IP fallback.
+		// Resolution priority: exact client device (sd), then overlay exit (so),
+		// then VPN interface server IP (si). They occupy disjoint address ranges so
+		// order rarely matters, but device-before-interface means an s2s peer IP
+		// shows the peer name over the carrying interface's name.
 		selectCols = `f.time, f.agent_id, f.protocol,
 			REGEXP_REPLACE(host(f.src_ip), '^::ffff:', '') as src_ip,
 			REGEXP_REPLACE(host(f.dst_ip), '^::ffff:', '') as dst_ip,
 			f.dst_port, f.interface_name, f.process_name, f.rx_bytes, f.tx_bytes, f.connection_count,
-			COALESCE(sd.name, so.name, '') as src_device_name, COALESCE(dd.name, od.name, '') as dst_device_name`
+			COALESCE(sd.name, so.name, si.name, '') as src_device_name, COALESCE(dd.name, od.name, di.name, '') as dst_device_name`
 	} else {
 		// Aggregated tables drop src_ip (stored as ''), so the src join never
 		// matches there -- but dst_ip survives, so destination names still resolve
@@ -199,7 +225,7 @@ func (h *TrafficFlowAPIHandler) handleListFlows(w http.ResponseWriter, r *http.R
 			''::text as src_ip,
 			REGEXP_REPLACE(host(f.dst_ip), '^::ffff:', '') as dst_ip,
 			f.dst_port, f.interface_name, f.process_name, f.rx_bytes_sum, f.tx_bytes_sum, f.connection_count,
-			''::text as src_device_name, COALESCE(dd.name, od.name, '') as dst_device_name`
+			''::text as src_device_name, COALESCE(dd.name, od.name, di.name, '') as dst_device_name`
 	}
 
 	// device_names is an equality lookup (hash join, one build); overlay_names is a
@@ -217,10 +243,12 @@ func (h *TrafficFlowAPIHandler) handleListFlows(w http.ResponseWriter, r *http.R
 	// `src_ip << net` would match a flow against the wrong agent's exit and
 	// duplicate the row. traffic_flows carries agent_id, so we pin it.
 	joins := ` LEFT JOIN device_names dd ON dd.ip = REGEXP_REPLACE(host(f.dst_ip), '^::ffff:', '')` +
-		` LEFT JOIN overlay_names od ON od.agent_id = f.agent_id AND f.dst_ip << od.net`
+		` LEFT JOIN overlay_names od ON od.agent_id = f.agent_id AND f.dst_ip << od.net` +
+		` LEFT JOIN interface_names di ON di.agent_id = f.agent_id AND di.ip = REGEXP_REPLACE(host(f.dst_ip), '^::ffff:', '')`
 	if isRaw {
 		joins = ` LEFT JOIN device_names sd ON sd.ip = REGEXP_REPLACE(host(f.src_ip), '^::ffff:', '')` +
-			` LEFT JOIN overlay_names so ON so.agent_id = f.agent_id AND f.src_ip << so.net` + joins
+			` LEFT JOIN overlay_names so ON so.agent_id = f.agent_id AND f.src_ip << so.net` +
+			` LEFT JOIN interface_names si ON si.agent_id = f.agent_id AND si.ip = REGEXP_REPLACE(host(f.src_ip), '^::ffff:', '')` + joins
 	}
 
 	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
