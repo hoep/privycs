@@ -201,10 +201,18 @@ const analyticsTabs = [
 async function loadAgents() {
   try {
     const response = await apiRequest('/api/v1/agents')
-    // Exclude the gateway's own system pseudo-agent (privycs-system): it carries the
-    // gateway host's metrics for the dashboard, not a real VPN site to analyse.
+    // Exclude only the VIRTUAL pseudo-agent by id (privycs-system / system-agent):
+    // it carries the gateway host's metrics for the dashboard, not a real VPN site.
+    //
+    // NOT `!a.is_system_agent`: that flag is also true for a REAL agent co-located
+    // with the gateway (agent-privycs-dev runs on the gateway host, so it is marked
+    // is_system_agent + hybrid). The backend's /api/v1/agents already drops the true
+    // pseudo-agent (Conn == nil) and deliberately keeps the co-located real one --
+    // see GetConnectedAgents(). Re-filtering on the flag here dropped that real agent
+    // from every analytics tab, which is exactly the client-side regression the
+    // backend comment warns against.
     agents.value = (response || []).filter(a =>
-      !a.is_system_agent && a.id !== 'privycs-system' && a.id !== 'system-agent')
+      a.id !== 'privycs-system' && a.id !== 'system-agent')
 
     // Select first agent by default
     if (agents.value.length > 0) {
