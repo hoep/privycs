@@ -19,7 +19,7 @@
 
 set -euo pipefail
 
-REPO_ROOT="/home/privycs/projects/privycs"
+REPO_ROOT="${PRIVYCS_REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)}"
 SRC="${PRIVYCS_SRC_CONFIG:-${REPO_ROOT}/config/privycs.json}"
 OUT="${PRIVYCS_SCRATCH_CONFIG:-/tmp/scratch-privycs.json}"
 

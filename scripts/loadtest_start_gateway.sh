@@ -17,7 +17,7 @@
 
 set -euo pipefail
 
-REPO_ROOT="/home/privycs/projects/privycs"
+REPO_ROOT="${PRIVYCS_REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)}"
 GATEWAY_BIN="${REPO_ROOT}/bin/gateway"
 SCRATCH_CONFIG="${PRIVYCS_CONFIG:-/tmp/scratch-privycs.json}"
 PIDFILE="${PRIVYCS_LOADTEST_PIDFILE:-/tmp/loadtest-gateway.pid}"

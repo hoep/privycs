@@ -17,7 +17,7 @@
 
 set -euo pipefail
 
-REPO_ROOT="/home/privycs/projects/privycs"
+REPO_ROOT="${PRIVYCS_REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)}"
 MIGRATIONS_DIR="${REPO_ROOT}/migrations"
 
 DB="${DB:-privycs_loadtest}"
