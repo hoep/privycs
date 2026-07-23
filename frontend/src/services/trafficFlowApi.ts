@@ -11,6 +11,11 @@ export interface TrafficFlow {
   protocol: string
   src_ip?: string
   dst_ip: string
+  // Resolved from the assigned tunnel IP against the peer/client/connection tables;
+  // empty when the address is not a known client (exit/overlay/external). Show the
+  // name when present, fall back to the raw IP otherwise.
+  src_device_name?: string
+  dst_device_name?: string
   dst_port: number
   interface_name: string
   process_name: string

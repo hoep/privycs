@@ -227,8 +227,20 @@
             <td>
               <span class="proto" :class="flow.protocol">{{ flow.protocol }}</span>
             </td>
-            <td class="mono-cell">{{ flow.src_ip || '-' }}</td>
-            <td class="mono-cell">{{ flow.dst_ip }}:{{ flow.dst_port }}</td>
+            <td class="mono-cell">
+              <template v-if="flow.src_device_name">
+                <span style="color:var(--fg);font-family:var(--sans)">{{ flow.src_device_name }}</span>
+                <span class="flow-ip-sub">{{ flow.src_ip }}</span>
+              </template>
+              <template v-else>{{ flow.src_ip || '-' }}</template>
+            </td>
+            <td class="mono-cell">
+              <template v-if="flow.dst_device_name">
+                <span style="color:var(--fg);font-family:var(--sans)">{{ flow.dst_device_name }}</span>
+                <span class="flow-ip-sub">{{ flow.dst_ip }}:{{ flow.dst_port }}</span>
+              </template>
+              <template v-else>{{ flow.dst_ip }}:{{ flow.dst_port }}</template>
+            </td>
             <td class="mono-cell">{{ flow.process_name || '-' }}</td>
             <td class="mono-cell" style="text-align:right">{{ formatBytes(flow.rx_bytes) }}</td>
             <td class="mono-cell" style="text-align:right">{{ formatBytes(flow.tx_bytes) }}</td>
@@ -508,6 +520,8 @@ defineExpose({ refresh: fetchData })
 
 /* ===== row cells (mockup .mono-cell) ===== */
 .mono-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+/* the raw IP shown under a resolved device name */
+.flow-ip-sub{display:block;font-family:var(--mono);font-size:11px;color:var(--fg-3);margin-top:1px}
 
 /* protocol tag (mockup pp()) */
 .proto{font-family:var(--mono);font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:6px;border:1px solid;text-transform:lowercase}

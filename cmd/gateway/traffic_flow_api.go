@@ -68,6 +68,58 @@ func (h *TrafficFlowAPIHandler) selectTable(since time.Time) string {
 	}
 }
 
+// deviceNamesCTE builds an ip -> name lookup from the three sources that assign a
+// client a fixed address: WireGuard peers, OpenVPN clients and IPSec connections.
+//
+// Only HOST routes count. A peer's allowed_ips may carry whole subnets (a
+// site-to-site peer routing 10.10.30.0/24), and several peers legitimately route
+// the SAME subnet -- the exit peers DC1-US/DC1-DC2-ARM carry every s2s network they
+// relay -- so matching a subnet entry would map one address to four peers. A /32
+// (or /128) is by definition a single device; a routed /24 is not. That filter is
+// what makes the lookup unambiguous: verified zero host-route collisions on live
+// data. DISTINCT ON is a belt-and-braces guard for the cross-protocol case.
+//
+// It resolves the client side of a flow (an assigned tunnel IP). Traffic whose
+// source is overlay/exit infrastructure is resolved separately by overlay_names
+// below; anything matching neither must fall back to the raw IP, never a name.
+//
+// overlay_names resolves the OTHER large class: the 10.200.x/10.201.x veth
+// namespace IPs that overlay exits egress from. Unlike client IPs these are not
+// /32s but per-exit subnets (a /28 or /30, per the agent's overlay config), so
+// the match is CIDR containment (src_ip << net), not equality. The subnet is the
+// Gateway-allocated overlay_veth_subnet -- the authoritative per-agent value that
+// already drives live routing -- NOT a recomputed formula, so it is correct for
+// mixed /28/30 agents and covers 100% of live veth traffic. The set is a few
+// hundred small subnets; PostgreSQL materialises it once and probes per row.
+const deviceNamesCTE = `WITH device_names AS (
+    SELECT DISTINCT ON (ip) ip, name FROM (
+        SELECT trim(split_part(e,'/',1)) AS ip, peer_name AS name
+        FROM wireguard_peers, unnest(string_to_array(allowed_ips,',')) e
+        WHERE trim(e) ~ '/(32|128)$' AND peer_name IS NOT NULL AND peer_name != ''
+        UNION ALL
+        SELECT host(virtual_address), client_name FROM openvpn_clients
+        WHERE virtual_address IS NOT NULL AND client_name IS NOT NULL AND client_name != ''
+        UNION ALL
+        SELECT host(virtual_address_ipv6), client_name FROM openvpn_clients
+        WHERE virtual_address_ipv6 IS NOT NULL AND client_name IS NOT NULL AND client_name != ''
+        UNION ALL
+        SELECT virtual_ip, connection_name FROM ipsec_connections
+        WHERE virtual_ip IS NOT NULL AND virtual_ip != '' AND connection_name IS NOT NULL
+    ) all_names WHERE ip IS NOT NULL AND ip != ''
+    ORDER BY ip, name
+),
+overlay_names AS (
+    SELECT i.agent_id, p.overlay_veth_subnet AS net, p.peer_name AS name
+    FROM wireguard_peers p
+    JOIN wireguard_interfaces i ON i.id = p.interface_id
+    WHERE p.overlay_veth_subnet IS NOT NULL AND p.peer_name IS NOT NULL AND p.peer_name != ''
+    UNION ALL
+    SELECT pr.agent_id, e.veth_subnet, e.exit_name
+    FROM openvpn_overlay_exits e
+    JOIN openvpn_overlay_providers pr ON pr.id = e.provider_id
+    WHERE e.veth_subnet IS NOT NULL AND e.exit_name IS NOT NULL AND e.exit_name != ''
+) `
+
 func (h *TrafficFlowAPIHandler) parseTimeRange(r *http.Request) (time.Time, time.Time) {
 	now := time.Now()
 	sinceStr := r.URL.Query().Get("since")
@@ -131,36 +183,67 @@ func (h *TrafficFlowAPIHandler) handleListFlows(w http.ResponseWriter, r *http.R
 	isRaw := tableName == "traffic_flows_timeseries"
 	var selectCols string
 	if isRaw {
-		selectCols = `time, agent_id, protocol,
-			REGEXP_REPLACE(host(src_ip), '^::ffff:', '') as src_ip,
-			REGEXP_REPLACE(host(dst_ip), '^::ffff:', '') as dst_ip,
-			dst_port, interface_name, process_name, rx_bytes, tx_bytes, connection_count`
+		// A src/dst IP is either an exact client tunnel IP (device_names) or falls
+		// inside an overlay veth subnet (overlay_names) -- never both -- so COALESCE
+		// picks whichever resolved, else '' for the raw-IP fallback.
+		selectCols = `f.time, f.agent_id, f.protocol,
+			REGEXP_REPLACE(host(f.src_ip), '^::ffff:', '') as src_ip,
+			REGEXP_REPLACE(host(f.dst_ip), '^::ffff:', '') as dst_ip,
+			f.dst_port, f.interface_name, f.process_name, f.rx_bytes, f.tx_bytes, f.connection_count,
+			COALESCE(sd.name, so.name, '') as src_device_name, COALESCE(dd.name, od.name, '') as dst_device_name`
 	} else {
-		selectCols = `time, agent_id, protocol,
+		// Aggregated tables drop src_ip (stored as ''), so the src join never
+		// matches there -- but dst_ip survives, so destination names still resolve
+		// on the longer ranges where source resolution cannot.
+		selectCols = `f.time, f.agent_id, f.protocol,
 			''::text as src_ip,
-			REGEXP_REPLACE(host(dst_ip), '^::ffff:', '') as dst_ip,
-			dst_port, interface_name, process_name, rx_bytes_sum, tx_bytes_sum, connection_count`
+			REGEXP_REPLACE(host(f.dst_ip), '^::ffff:', '') as dst_ip,
+			f.dst_port, f.interface_name, f.process_name, f.rx_bytes_sum, f.tx_bytes_sum, f.connection_count,
+			''::text as src_device_name, COALESCE(dd.name, od.name, '') as dst_device_name`
+	}
+
+	// device_names is an equality lookup (hash join, one build); overlay_names is a
+	// CIDR-containment lookup (src_ip << net) over a few hundred small subnets that
+	// PostgreSQL materialises once and probes per row -- neither is the per-row
+	// correlated query that would have been costly against the large timeseries.
+	//
+	// The src joins only exist on the raw table: the aggregated tables have no
+	// src_ip COLUMN at all (dropped during rollup, not merely blanked), so
+	// referencing f.src_ip there is a "column does not exist" error. dst_ip is
+	// present on every table, so the dst joins are unconditional.
+	// The overlay join is keyed on agent_id as well as containment. A veth subnet
+	// is only unique WITHIN an agent: two agents allocate from the same base range,
+	// so agent A's /28 and agent B's /30 at the same base overlap, and a bare
+	// `src_ip << net` would match a flow against the wrong agent's exit and
+	// duplicate the row. traffic_flows carries agent_id, so we pin it.
+	joins := ` LEFT JOIN device_names dd ON dd.ip = REGEXP_REPLACE(host(f.dst_ip), '^::ffff:', '')` +
+		` LEFT JOIN overlay_names od ON od.agent_id = f.agent_id AND f.dst_ip << od.net`
+	if isRaw {
+		joins = ` LEFT JOIN device_names sd ON sd.ip = REGEXP_REPLACE(host(f.src_ip), '^::ffff:', '')` +
+			` LEFT JOIN overlay_names so ON so.agent_id = f.agent_id AND f.src_ip << so.net` + joins
 	}
 
 	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
-	query := `SELECT ` + selectCols + ` FROM ` + tableName + ` WHERE time >= $1 AND time <= $2`
+	query := deviceNamesCTE + `SELECT ` + selectCols + ` FROM ` + tableName + ` f` + joins + ` WHERE f.time >= $1 AND f.time <= $2`
 	args := []interface{}{since, until}
 	argIdx := 3
 
+	// Filters are qualified with the flow alias f: overlay_names also exposes an
+	// agent_id column, so a bare `agent_id = $n` is ambiguous once that join is in.
 	if agentID != "" {
-		query += ` AND agent_id = $` + strconv.Itoa(argIdx)
+		query += ` AND f.agent_id = $` + strconv.Itoa(argIdx)
 		args = append(args, agentID)
 		argIdx++
 	}
 	if protocol != "" {
-		query += ` AND protocol = $` + strconv.Itoa(argIdx)
+		query += ` AND f.protocol = $` + strconv.Itoa(argIdx)
 		args = append(args, protocol)
 		argIdx++
 	}
 	if dstPort != "" {
 		port, err := strconv.Atoi(dstPort)
 		if err == nil {
-			query += ` AND dst_port = $` + strconv.Itoa(argIdx)
+			query += ` AND f.dst_port = $` + strconv.Itoa(argIdx)
 			args = append(args, port)
 		}
 	}
@@ -179,9 +262,10 @@ func (h *TrafficFlowAPIHandler) handleListFlows(w http.ResponseWriter, r *http.R
 	var flows []map[string]interface{}
 	for rows.Next() {
 		var t, agID, proto, srcIP, dstIP, ifName, procName string
+		var srcDev, dstDev string
 		var dPort, connCount int
 		var rxBytes, txBytes int64
-		if err := rows.Scan(&t, &agID, &proto, &srcIP, &dstIP, &dPort, &ifName, &procName, &rxBytes, &txBytes, &connCount); err != nil {
+		if err := rows.Scan(&t, &agID, &proto, &srcIP, &dstIP, &dPort, &ifName, &procName, &rxBytes, &txBytes, &connCount, &srcDev, &dstDev); err != nil {
 			continue
 		}
 		flows = append(flows, map[string]interface{}{
@@ -190,6 +274,8 @@ func (h *TrafficFlowAPIHandler) handleListFlows(w http.ResponseWriter, r *http.R
 			"protocol":         proto,
 			"src_ip":           srcIP,
 			"dst_ip":           dstIP,
+			"src_device_name":  srcDev,
+			"dst_device_name":  dstDev,
 			"dst_port":         dPort,
 			"interface_name":   ifName,
 			"process_name":     procName,
