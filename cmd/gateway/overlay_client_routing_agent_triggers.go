@@ -18,6 +18,18 @@ import (
 // so a wedged agent cannot pin a goroutine forever.
 const overlayRoutingCommandTimeout = 30 * time.Second
 
+// overlayRoutingCommandAttempts and overlayRoutingRetryBackoff bound the retry of a
+// TIMED-OUT routing command on the async dispatch path. A timeout means the agent did
+// not answer within overlayRoutingCommandTimeout -- most often a transient
+// reconnect-storm backlog on a busy agent (a shield's peers all reconnecting at once),
+// not a real apply failure. Retrying after a short backoff lets the command land once
+// the burst clears, which removes the spurious "routing not applied" critical without
+// hiding a genuinely wedged agent (which still times out on every attempt, then alerts).
+const (
+	overlayRoutingCommandAttempts = 3
+	overlayRoutingRetryBackoff    = 5 * time.Second
+)
+
 // triggerRoutingUpdate sends a WebSocket command to the agent to update routing
 func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPeerID, serverInterfaceID int) {
 	// Get agent ID for this interface
@@ -239,8 +251,50 @@ func (g *Gateway) sendOverlayRoutingCommandSync(agentID string, cmd map[string]i
 		return fmt.Errorf("agent %s did not apply %s: %w", agentID, cmdName, err)
 	}
 
+	// The command landed. Clear any standing "not applied" alert for this agent: the
+	// condition it reported is now demonstrably fixed. This alert type is CRITICAL and
+	// therefore excluded from age-based auto-resolve, so nothing else would ever close
+	// it -- which is why healed conditions (a transient timeout, or a bug fixed in a
+	// later release) used to linger as open criticals forever.
+	g.resolveOverlayRoutingAlert(agentID)
+
 	logger.Debug("Overlay routing command applied by agent %s: %s", agentID, cmdName)
 	return nil
+}
+
+// isCommandTimeout reports whether err is the agent-command timeout (the agent did not
+// answer), as distinct from an agent-reported apply failure. sendCommandWithTimeout
+// returns a plain "command timeout after <d>" error rather than a wrapped sentinel, so
+// this matches on that text.
+func isCommandTimeout(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "command timeout after")
+}
+
+// resolveOverlayRoutingAlert marks any open overlay_routing_not_applied alert for the
+// agent as resolved after a routing command succeeds. If the condition is in fact still
+// broken for a different peer, the periodic reconciler re-detects it and re-raises the
+// alert on its next cycle, so clearing here is safe and self-correcting. Runs off the
+// caller's goroutine; a failure to resolve is logged, never propagated.
+func (g *Gateway) resolveOverlayRoutingAlert(agentID string) {
+	if g.dbManager == nil {
+		return
+	}
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if _, err := db.ExecContext(ctx, `
+			UPDATE system_alerts_history
+			SET resolved = true, resolved_at = NOW(), resolution_method = 'auto_reconciled'
+			WHERE alert_type = 'overlay_routing_not_applied'
+			  AND resolved = false
+			  AND metadata->>'agent_id' = $1`, agentID); err != nil {
+			logger.Warning("[OverlayRouting] could not auto-resolve alerts for agent %s: %v", agentID, err)
+		}
+	}()
 }
 
 // reportOverlayRoutingFailure makes an unapplied routing command impossible to
@@ -303,7 +357,7 @@ func (g *Gateway) reportOverlayRoutingFailure(agentID string, cmd map[string]int
 func (g *Gateway) dispatchOverlayRoutingCommandsAsync(agentID string, cmds ...map[string]interface{}) {
 	go func() {
 		for i, cmd := range cmds {
-			if err := g.sendOverlayRoutingCommandSync(agentID, cmd); err != nil {
+			if err := g.sendOverlayRoutingCommandWithRetry(agentID, cmd); err != nil {
 				g.reportOverlayRoutingFailure(agentID, cmd, err)
 				if remaining := len(cmds) - i - 1; remaining > 0 {
 					logger.Error("[OverlayRouting] Skipping %d dependent command(s) for agent %s: the preceding command failed",
@@ -313,6 +367,30 @@ func (g *Gateway) dispatchOverlayRoutingCommandsAsync(agentID string, cmds ...ma
 			}
 		}
 	}()
+}
+
+// sendOverlayRoutingCommandWithRetry sends a routing command and, if it TIMES OUT (the
+// agent did not answer -- typically a transient reconnect-storm backlog), retries it
+// after a short backoff before giving up. An agent-reported apply failure is NOT
+// retried, since it would only recur and delay a real alert. This retry is used only on
+// the async dispatch path, where blocking a fresh goroutine is free; the synchronous
+// HTTP callers keep the single-attempt sendOverlayRoutingCommandSync so a manual request
+// can never block for the full retry budget.
+func (g *Gateway) sendOverlayRoutingCommandWithRetry(agentID string, cmd map[string]interface{}) error {
+	var err error
+	for attempt := 1; attempt <= overlayRoutingCommandAttempts; attempt++ {
+		if err = g.sendOverlayRoutingCommandSync(agentID, cmd); err == nil {
+			return nil
+		}
+		if attempt == overlayRoutingCommandAttempts || !isCommandTimeout(err) {
+			break
+		}
+		cmdName, _ := overlayRoutingCommandArgs(cmd)
+		logger.Warning("[OverlayRouting] %s to agent %s timed out (attempt %d/%d); retrying in %v",
+			cmdName, agentID, attempt, overlayRoutingCommandAttempts, overlayRoutingRetryBackoff)
+		time.Sleep(overlayRoutingRetryBackoff)
+	}
+	return err
 }
 
 // sendOverlayRoutingCommand dispatches a single routing command without blocking
