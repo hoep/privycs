@@ -18,7 +18,8 @@ const (
 	MessageTypeWireGuardSync      = "wireguard_interface_sync"
 	MessageTypePeerTraffic        = "peer_traffic"
 	MessageTypeRoutingSync        = "routing_sync"
-	MessageTypeIPRulesSync        = "ip_rules_sync" // v0.9.0.12: per-agent ip rule sync
+	MessageTypeIPRulesSync        = "ip_rules_sync"     // v0.9.0.12: per-agent ip rule sync
+	MessageTypePortForwardSync    = "port_forward_sync" // per-agent inbound port-forwarding (ingress) sync
 	MessageTypeSiteGatewayLatency = "site_latency"
 	MessageTypePeerHealthReport   = "peer_health_report"
 

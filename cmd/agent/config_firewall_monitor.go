@@ -70,14 +70,26 @@ const (
 	// One exit namespace = its own veth pair + its own FORWARD rules; they appear
 	// and vanish as exits and clients come and go (701 rules on agent-privycs-dev).
 	ownerOverlayRouting = "overlay-routing"
+
+	// ownerPortForward: the inbound port-forwarding / ingress subsystem
+	// (cmd/agent/port_forward_sync_handler.go, driven by the Gateway's
+	// port_forward_sync push) owns the PRIVYCS-PORTFWD (nat), PRIVYCS-PORTFWD-FWD
+	// (filter) and PRIVYCS-PORTFWD-MARK (mangle) chains, the jump rules into them,
+	// and the comment-tagged MASQUERADE/CONNMARK rules it places in the builtin
+	// POSTROUTING/PREROUTING/OUTPUT chains. It re-asserts its whole rule set on
+	// every sync push, so firewall_config must never treat these as drift.
+	ownerPortForward = "port-forward"
 )
 
 // privycsSubsystemChains maps a custom chain to the Privycs subsystem that owns
 // it. Rules INSIDE these chains -- and the jump rules INTO them -- belong to
 // that subsystem, never to firewall_config.
 var privycsSubsystemChains = map[string]string{
-	"PRIVYCS-ACCESS":      ownerNetworkAccess,
-	"PRIVYCS_DNS_ENFORCE": ownerDNSEnforcement,
+	"PRIVYCS-ACCESS":       ownerNetworkAccess,
+	"PRIVYCS_DNS_ENFORCE":  ownerDNSEnforcement,
+	"PRIVYCS-PORTFWD":      ownerPortForward,
+	"PRIVYCS-PORTFWD-FWD":  ownerPortForward,
+	"PRIVYCS-PORTFWD-MARK": ownerPortForward,
 }
 
 // overlayDataPlanePrefixes lists the interface-name families of the VPN/overlay
@@ -134,6 +146,15 @@ func firewallRuleOwner(chain, ruleStr, inIface, outIface string) string {
 	// CrowdSec: ipset-backed blocklists, rewritten on every decision.
 	if strings.Contains(lowerRule, ownerCrowdSec) {
 		return ownerCrowdSec
+	}
+
+	// Port-forwarding: the MASQUERADE (nat POSTROUTING) and CONNMARK
+	// (mangle PREROUTING/OUTPUT) rules the ingress subsystem places in the
+	// BUILTIN chains carry the "privycs-portfwd:<id>" comment tag. They live
+	// outside our custom chains, so the chain/jump checks below miss them; the
+	// tag is the unambiguous, collision-free owner marker.
+	if strings.Contains(lowerRule, portForwardCommentPrefix) {
+		return ownerPortForward
 	}
 
 	// Docker: owns its own chains and the interfaces it forwards across.

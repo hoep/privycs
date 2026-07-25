@@ -379,6 +379,10 @@ func (w *WebSocketAgent) dispatchInboundMessage(msg GatewayMessage) {
 	case "ip_rules_sync":
 		// v0.9.0.12: per-agent ip rule (Policy Routing) reconciliation
 		w.handleIPRulesSync(msg)
+	case "port_forward_sync":
+		// Inbound port-forwarding / ingress: reconcile the relay-side (and,
+		// when this agent is the target, target-side) iptables/ip-rule state.
+		w.handlePortForwardSync(msg)
 	case "log_config_update":
 		w.handleLogConfigUpdate(msg)
 	// DNS Configuration Management (CoreDNS)

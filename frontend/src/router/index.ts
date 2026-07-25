@@ -133,6 +133,12 @@ const routes: RouteRecordRaw[] = [
             meta: { requiresAuth: true, title: 'System Configuration' }
           },
           {
+            path: 'port-forwards',
+            name: 'server-config-port-forwards',
+            component: () => import('@/views/servers/tabs/ServerPortForwardsTab.vue'),
+            meta: { requiresAuth: true, title: 'Published Services' }
+          },
+          {
             path: 'vpn-software',
             name: 'server-config-vpn-software',
             component: () => import('@/views/servers/config/VpnSoftwareConfig.vue'),

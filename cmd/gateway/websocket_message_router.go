@@ -99,6 +99,9 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	case MessageTypeIPRulesSync:
 		// v0.9.0.12: Agent sends ip_rules_sync response after applying rules
 		g.handleIPRulesSyncResponse(agent, msg)
+	case MessageTypePortForwardSync:
+		// Agent sends port_forward_sync response after applying inbound forwards
+		g.handlePortForwardSyncResponse(agent, msg)
 	case MessageTypeSiteGatewayLatency:
 		logger.Debug("Processing server latency message from agent %s", agent.ID)
 		g.handleSiteGatewayLatency(agent, msg)

@@ -91,6 +91,7 @@ const groups: { name: string; items: NavItem[] }[] = [
       { id: 'nat-traversal', name: 'NAT Traversal', icon: SignalIcon, keywords: ['tcp tunnel', 'stun', 'turn', 'udp', 'fallback', 'relay'] },
       { id: 'overlay', name: 'Overlay', icon: ShareIcon, keywords: ['veth', 'subnet', 'namespace', 'exit', 'cidr'] },
       { id: 'routing', name: 'IP Rules', icon: ArrowsRightLeftIcon, keywords: ['ip rules', 'policy routing', 'fwmark', 'blackhole', 'source routing', 'priority', 'table'] },
+      { id: 'port-forwards', name: 'Published Services', icon: GlobeAltIcon, keywords: ['port forward', 'ingress', 'dnat', 'expose', 'publish', 'inbound', 'nat', 'reverse tunnel', 'public service'] },
     ],
   },
   {

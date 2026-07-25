@@ -216,6 +216,17 @@ func RegisterRoutingAPIRoutes(router *mux.Router, routingRepo *RoutingRepository
 		RegisterAgentIPRulesAPIRoutes(routingRouter, ipRulesRepo, gateway, authMiddleware)
 	}
 
+	// ============================================================================
+	// AGENT PORT FORWARDS ROUTES -- per-agent inbound port-forwarding (ingress).
+	// Reuses the routing repo's connection pool, mounted under the same
+	// /api/v1/routing subrouter so auth + logging are inherited.
+	// ============================================================================
+	if portForwardsRepo, err := NewAgentPortForwardsRepository(routingRepo.connectionPool); err != nil {
+		logger.Error("[RoutingAPI] Failed to init AgentPortForwardsRepository: %v", err)
+	} else {
+		RegisterAgentPortForwardsAPIRoutes(routingRouter, portForwardsRepo, gateway, authMiddleware)
+	}
+
 	logger.Info("[RoutingAPI] Registered routing API routes")
 }
 

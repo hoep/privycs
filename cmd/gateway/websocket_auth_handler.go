@@ -254,6 +254,15 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 			// Network Access Enforcement Sync: Push per-client iptables rules on connect
 			time.Sleep(50 * time.Millisecond)
 			g.syncNetworkAccessToAgent(agent.ID)
+
+			// Port-forward sync (inbound ingress): pushed LAST on purpose. The
+			// network-access sync above re-inserts the PRIVYCS-ACCESS jump at
+			// FORWARD position 1; running the port-forward sync afterwards lets it
+			// re-assert the PRIVYCS-PORTFWD-FWD jump ABOVE PRIVYCS-ACCESS (H2
+			// ordering contract). Declarative desired-state; re-running on every
+			// connect is also what makes it survive agent/host restarts (H5).
+			time.Sleep(50 * time.Millisecond)
+			g.syncPortForwardsToAgent(agent.ID)
 		}()
 	}
 }
@@ -763,6 +772,10 @@ func (g *Gateway) handleAgentEnrollment(agent *AgentConnection, msg GatewayMessa
 		g.syncDomainRoutingToAgent(agent.ID)
 		time.Sleep(50 * time.Millisecond)
 		g.syncNetworkAccessToAgent(agent.ID)
+		// Port-forward sync last (after network-access), same H2/H5 contract as the
+		// main connect sequence, so the enrollment cascade stays symmetric.
+		time.Sleep(50 * time.Millisecond)
+		g.syncPortForwardsToAgent(agent.ID)
 	}()
 }
 
