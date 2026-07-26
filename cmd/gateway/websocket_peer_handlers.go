@@ -55,6 +55,17 @@ func (g *Gateway) writeStabilizedPeerEventToDB(
 	if !shouldStore {
 		logger.Info("[PEER-DEBOUNCE] Skipped DB write for duplicate PEER_%s event | interface=%s, peer=%s",
 			eventType, interfaceName, peerPublicKey[:8])
+		// A stabilized transition is real even when we suppress its DISPLAY row.
+		// Keep the tracked connection state truthful anyway, otherwise a suppressed
+		// disconnect leaves peer_connection_state stuck at "connected" and every
+		// subsequent connect is treated as a no-op change -- wedging the peer's
+		// activity permanently. Decoupling state-tracking from display-dedup here
+		// is the fix for that wedge.
+		isConnected := (eventType == "connected")
+		if err := repository.NewPeerEventSQL(g.dbManager.GetDB()).UpsertPeerConnectionState(
+			context.Background(), peerPublicKey, interfaceName, isConnected, peerEndpoint, lastHandshake); err != nil {
+			logger.Warning("Failed to upsert peer connection state for suppressed PEER_%s event: %v", eventType, err)
+		}
 		return
 	}
 
@@ -147,11 +158,18 @@ func (g *Gateway) checkPeerEventDuplicate(eventType, peerPublicKey, interfaceNam
 	return false
 }
 
-// peerConnectedRecently checks if peer had connection event in last 24 hours
+// peerConnectedRecently reports whether we currently track this peer as connected.
+//
+// This is based on peer_connection_state (the tracked state), NOT on whether a
+// "connected" event happened to be STORED in the last 24h. A genuine connect can be
+// de-duplicated for display (state already connected -> no-op) and thus never written
+// as a row; keying disconnect-suppression on the tracked state instead ensures a real
+// disconnect of a peer we believe is connected is still persisted, rather than being
+// suppressed and silently wedging the peer's future transitions.
 func (g *Gateway) peerConnectedRecently(peerPublicKey, interfaceName string) bool {
-	var lastConnected time.Time
-	err := repository.NewPeerEventSQL(g.dbManager.GetDB()).GetLastConnectedEventRow(context.Background(), peerPublicKey, interfaceName).Scan(&lastConnected)
-	return err == nil
+	var isConnected bool
+	err := repository.NewPeerEventSQL(g.dbManager.GetDB()).GetPeerConnectionStateRow(context.Background(), peerPublicKey, interfaceName).Scan(&isConnected)
+	return err == nil && isConnected
 }
 
 // getPeerIDFromDatabase retrieves peer ID from database or returns fallback

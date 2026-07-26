@@ -65,26 +65,46 @@ func TestWphCovCheckPeerEventDuplicate(t *testing.T) {
 	if g.checkPeerEventDuplicate("connected", wphCovKey, "wg0") {
 		t.Fatal("connected events must never be flagged duplicate")
 	}
-	// disconnected with no recent connection -> suppressed (DB returns no row).
-	mock.ExpectQuery("FROM peer_activity_events").
+	// disconnected for a peer we do NOT track as connected -> suppressed
+	// (peer_connection_state returns no row).
+	mock.ExpectQuery("FROM peer_connection_state").
 		WithArgs(wphCovKey, "wg0").
 		WillReturnError(errors.New("no rows"))
 	if !g.checkPeerEventDuplicate("disconnected", wphCovKey, "wg0") {
-		t.Fatal("disconnected without recent connection must be suppressed")
+		t.Fatal("disconnected for an untracked peer must be suppressed")
+	}
+
+	// REGRESSION GUARD: a real disconnect for a peer we DO track as connected must
+	// NOT be suppressed. This is the exact wedge that stalled the Live Activity feed:
+	// the disconnect used to be dropped as a "duplicate" (no stored connect in 24h),
+	// leaving peer_connection_state stuck at connected so every later connect no-op'd.
+	mock.ExpectQuery("FROM peer_connection_state").
+		WithArgs(wphCovKey, "wg0").
+		WillReturnRows(sqlmock.NewRows([]string{"is_connected"}).AddRow(true))
+	if g.checkPeerEventDuplicate("disconnected", wphCovKey, "wg0") {
+		t.Fatal("disconnect for a peer tracked as connected must be persisted, not suppressed")
 	}
 }
 
 func TestWphCovPeerConnectedRecently(t *testing.T) {
 	g, mock := wphCovGateway(t)
-	// Found row -> recently connected.
-	rows := sqlmock.NewRows([]string{"max"}).AddRow(time.Now())
-	mock.ExpectQuery("FROM peer_activity_events").WithArgs(wphCovKey, "wg0").WillReturnRows(rows)
+	// Tracked state is_connected=true -> considered connected.
+	rows := sqlmock.NewRows([]string{"is_connected"}).AddRow(true)
+	mock.ExpectQuery("FROM peer_connection_state").WithArgs(wphCovKey, "wg0").WillReturnRows(rows)
 	if !g.peerConnectedRecently(wphCovKey, "wg0") {
-		t.Fatal("expected recently-connected true when row present")
+		t.Fatal("expected true when tracked state is connected")
 	}
 
-	// Error/no row -> not recently connected.
-	mock.ExpectQuery("FROM peer_activity_events").WithArgs(wphCovKey, "wg0").WillReturnError(errors.New("no rows"))
+	// Tracked state is_connected=false -> NOT connected (must persist a real disconnect
+	// only for peers we believe were connected).
+	rowsFalse := sqlmock.NewRows([]string{"is_connected"}).AddRow(false)
+	mock.ExpectQuery("FROM peer_connection_state").WithArgs(wphCovKey, "wg0").WillReturnRows(rowsFalse)
+	if g.peerConnectedRecently(wphCovKey, "wg0") {
+		t.Fatal("expected false when tracked state is disconnected")
+	}
+
+	// Error/no row -> not connected.
+	mock.ExpectQuery("FROM peer_connection_state").WithArgs(wphCovKey, "wg0").WillReturnError(errors.New("no rows"))
 	if g.peerConnectedRecently(wphCovKey, "wg0") {
 		t.Fatal("expected false when lookup errors")
 	}
