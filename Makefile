@@ -1,4 +1,4 @@
-.PHONY: help build test clean migrate lint security-scan format deps proto proto-generate build-all start stop agent latency-monitor frontend doh-proxy loadgen
+.PHONY: help build test clean migrate lint security-scan format deps proto proto-generate build-all start stop agent latency-monitor frontend doh-proxy loadgen test-integration test-integration-containers clean-testcontainers
 
 # Default target
 help: ## Show this help message
@@ -467,11 +467,16 @@ test: ## Run all tests
 test-unit: ## Run unit tests only
 	go test -v -short -race -coverprofile=unit_coverage.out ./...
 
-test-integration: ## Run integration tests only
-	go test -v -run Integration -race ./...
+test-integration: clean-testcontainers ## Run integration tests only (auto-cleans orphaned testcontainers before + after)
+	@go test -v -run Integration -race ./... ; rc=$$? ; $(MAKE) --no-print-directory clean-testcontainers ; exit $$rc
 
-test-integration-containers: ## Run testcontainers-backed integration tests (needs Docker)
-	go test -tags=integration ./...
+test-integration-containers: clean-testcontainers ## Run testcontainers-backed integration tests (needs Docker; auto-cleans orphans before + after)
+	@go test -tags=integration ./... ; rc=$$? ; $(MAKE) --no-print-directory clean-testcontainers ; exit $$rc
+
+clean-testcontainers: ## Remove orphaned testcontainers-go containers + their anonymous volumes (scoped by the org.testcontainers label; safe no-op without Docker)
+	@ids=$$(docker ps -aq --filter label=org.testcontainers=true 2>/dev/null); \
+	 if [ -n "$$ids" ]; then echo "  cleaning $$(echo $$ids | wc -w) orphaned testcontainer(s) + anonymous volumes"; docker rm -f -v $$ids >/dev/null 2>&1 || true; fi; \
+	 docker network prune -f --filter label=org.testcontainers=true >/dev/null 2>&1 || true
 
 test-coverage-floor: ## Phase H ratchet -- fail if any package regressed below docs/coverage_floor.json
 	@./scripts/check_coverage_floor.sh
