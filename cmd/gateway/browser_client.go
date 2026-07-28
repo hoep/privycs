@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,6 +19,8 @@ type BrowserClient struct {
 	gateway       *Gateway
 	authenticated bool
 	clientID      string
+	ip            string     // client IP (from X-Forwarded-For / RemoteAddr), for the admin diagnostic
+	connectedAt   time.Time  // handshake time, for the admin diagnostic
 	writeMutex    sync.Mutex // Protects concurrent writes to WebSocket
 }
 
@@ -60,11 +63,20 @@ func (g *Gateway) HandleBrowserWebSocket(w http.ResponseWriter, r *http.Request)
 		clientID = email
 	}
 
+	// Client IP for the admin diagnostic: prefer the first X-Forwarded-For hop
+	// (nginx sits in front), fall back to the direct RemoteAddr.
+	clientIP := r.RemoteAddr
+	if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
+		clientIP = strings.TrimSpace(strings.Split(fwd, ",")[0])
+	}
+
 	client := &BrowserClient{
 		conn:          conn,
 		gateway:       g,
 		authenticated: authed,
 		clientID:      clientID,
+		ip:            clientIP,
+		connectedAt:   time.Now(),
 	}
 
 	// Register client for broadcasts

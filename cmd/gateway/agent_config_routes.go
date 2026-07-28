@@ -50,6 +50,13 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleListAgents))))).Methods("GET", "OPTIONS")
 
+	// List connected browser (dashboard) WebSocket clients receiving live updates
+	router.HandleFunc("/api/v1/admin/dashboard-clients",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleListDashboardClients))))).Methods("GET", "OPTIONS")
+
 	// Decommission an agent (graceful retire: stop managing, mark decommissioned)
 	router.HandleFunc("/api/v1/admin/agents/{agent_id}/decommission",
 		authMiddleware.CORSMiddleware(

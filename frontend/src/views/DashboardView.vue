@@ -206,6 +206,11 @@
         <SecurityEventsCard />
       </div>
 
+      <!-- Connected dashboards (which sessions receive live updates) -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <ConnectedDashboardsCard />
+      </div>
+
       <!-- Quick Actions (Console .qa-grid) -->
       <div class="phead" style="margin-top:8px;margin-bottom:14px">
         <div><span class="k">[ QUICK ACTIONS ]</span><h1 style="font-size:18px">Common tasks</h1></div>
@@ -278,6 +283,7 @@ import LiveActivityCard from '@/components/dashboard/LiveActivityCard.vue'
 import BandwidthTrendCard from '@/components/dashboard/BandwidthTrendCard.vue'
 import SecurityEventsCard from '@/components/dashboard/SecurityEventsCard.vue'
 import CertExpiryCard from '@/components/dashboard/CertExpiryCard.vue'
+import ConnectedDashboardsCard from '@/components/dashboard/ConnectedDashboardsCard.vue'
 import SystemHealthGauge from '@/components/charts/SystemHealthGauge.vue'
 import SitesLatencyMiniChart from '@/components/charts/SitesLatencyMiniChart.vue'
 import { useHybridMetrics } from '@/composables/useHybridMetrics'
