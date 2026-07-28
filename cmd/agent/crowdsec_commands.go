@@ -89,6 +89,40 @@ func setScenarioDefault(s string) string {
 	return s
 }
 
+// sanitizeCscliReason turns a free-text ban reason -- which may embed a Suricata
+// signature containing shell metacharacters (e.g. > | $) and control characters --
+// into a clean, single-line audit label. The reason is passed as a literal argv
+// element to `cscli` via exec.Command (there is NO shell), so metacharacters here
+// cannot inject a command; this is purely for a readable, well-formed audit trail.
+// It drops control characters and shell metacharacters, collapses whitespace, and
+// caps the length. A never-empty result keeps the --reason flag well-formed.
+func sanitizeCscliReason(reason string) string {
+	var b strings.Builder
+	b.Grow(len(reason))
+	for _, r := range reason {
+		switch {
+		case r == '\n' || r == '\r' || r == '\t':
+			b.WriteByte(' ')
+		case r < 0x20 || r == 0x7f:
+			// drop other control characters
+		case strings.ContainsRune(";&|><$`", r):
+			b.WriteByte(' ')
+		default:
+			b.WriteRune(r)
+		}
+	}
+	// Fields collapses runs of whitespace and trims the ends.
+	out := strings.Join(strings.Fields(b.String()), " ")
+	const maxReasonLen = 200
+	if len(out) > maxReasonLen {
+		out = strings.TrimSpace(out[:maxReasonLen])
+	}
+	if out == "" {
+		out = "Privycs ban"
+	}
+	return out
+}
+
 // convertPermanentDuration converts "0" duration to 100 years
 func convertPermanentDuration(duration string, ip *string, decisionType, reason string) string {
 	isPermanent := (duration == "0")
@@ -127,8 +161,26 @@ func buildBlockCommand(ipAddress, decisionType, duration, reason, scenario strin
 	// Build command based on type
 	cmdArgs := buildCscliCommand(ipAddress, isIP, isCIDR, decisionType, duration, reason, scenario)
 
-	// Validate all arguments
-	if err := security.ValidateArguments(cmdArgs); err != nil {
+	// Validate the STRUCTURAL arguments, but exempt the free-text --reason VALUE.
+	// The reason embeds the Suricata signature, which legitimately contains shell
+	// metacharacters (>, |, $) and words like "exec"/"eval" that the generic
+	// shell-injection validator rejects. cscli is run via exec.Command (no shell),
+	// so the reason is a literal argv element and cannot inject a command --
+	// validating it only produced false-positive ban failures (the IP never got
+	// blocked). It is separately normalised by sanitizeCscliReason above.
+	toValidate := make([]string, 0, len(cmdArgs))
+	skipReasonValue := false
+	for _, a := range cmdArgs {
+		if skipReasonValue {
+			skipReasonValue = false
+			continue // skip the --reason value itself
+		}
+		if a == "--reason" {
+			skipReasonValue = true
+		}
+		toValidate = append(toValidate, a)
+	}
+	if err := security.ValidateArguments(toValidate); err != nil {
 		logger.Error("CrowdSec argument validation failed: %v", err)
 		return nil, fmt.Errorf("argument validation failed: %v", err)
 	}
@@ -156,6 +208,10 @@ func buildCscliCommand(target string, isIP, isCIDR bool, decisionType, duration,
 		// If scenario exists, prepend it to reason with clear separation
 		combinedReason = scenario + ": " + reason
 	}
+	// Suricata signatures embedded in the reason legitimately contain shell
+	// metacharacters and control characters; normalise to a clean single-line
+	// audit label. (Injection-safe regardless: passed as literal argv, no shell.)
+	combinedReason = sanitizeCscliReason(combinedReason)
 
 	cmdArgs = append(cmdArgs,
 		"--type", decisionType,

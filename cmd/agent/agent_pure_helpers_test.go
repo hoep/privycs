@@ -229,6 +229,60 @@ func TestBuildCscliCommand(t *testing.T) {
 	})
 }
 
+// TestBuildBlockCommand_SuricataSignatureReason is a regression guard for the
+// auto-ban failure "argument validation failed: argument 10: ... matches
+// dangerous pattern [;&|><$`]": a Suricata signature embedded in the --reason
+// value legitimately contains shell metacharacters (and words like "exec"), but
+// cscli runs via exec.Command (no shell) so the reason cannot inject a command.
+// The build must SUCCEED and the reason must be normalised to a clean label.
+func TestBuildBlockCommand_SuricataSignatureReason(t *testing.T) {
+	// Mimics a real signature: metacharacters (> | $) AND the reserved word "exec".
+	reason := "ET EXPLOIT possible RCE via <script> $HOME_NET -> exec() | pipe & bg"
+	scenario := "Suricata IDS Alert (severity:high)"
+
+	args, err := buildBlockCommand("157.230.123.113", "ban", "24h", reason, scenario)
+	if err != nil {
+		t.Fatalf("build must succeed for a signature-bearing reason, got error: %v", err)
+	}
+
+	joined := strings.Join(args, " ")
+	if !strings.Contains(joined, "--ip 157.230.123.113") {
+		t.Errorf("expected the IP to be blocked, got %v", args)
+	}
+	// The sanitised --reason value must be free of shell metacharacters.
+	for _, r := range args {
+		if strings.ContainsAny(r, ";&|><$`") {
+			t.Errorf("no arg may contain shell metacharacters after sanitisation, got %q in %v", r, args)
+		}
+	}
+	// The reason should still carry readable signature text (words preserved).
+	if !strings.Contains(joined, "exec") || !strings.Contains(joined, "RCE") {
+		t.Errorf("expected readable signature text preserved in reason, got %v", args)
+	}
+}
+
+func TestSanitizeCscliReason(t *testing.T) {
+	cases := []struct{ name, in, want string }{
+		{"metacharacters dropped", "a > b | c $x `d` e;f&g", "a b c x d e f g"},
+		{"newlines and tabs collapse", "line1\nline2\tline3", "line1 line2 line3"},
+		{"empty falls back", "", "Privycs ban"},
+		{"only-metachars falls back", ">|$;&", "Privycs ban"},
+		{"clean text unchanged", "Suricata IDS Alert (severity:high): ET SCAN", "Suricata IDS Alert (severity:high): ET SCAN"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := sanitizeCscliReason(c.in); got != c.want {
+				t.Errorf("sanitizeCscliReason(%q) = %q, want %q", c.in, got, c.want)
+			}
+		})
+	}
+	// Length cap.
+	long := strings.Repeat("x", 500)
+	if got := sanitizeCscliReason(long); len(got) > 200 {
+		t.Errorf("expected reason capped at 200 chars, got %d", len(got))
+	}
+}
+
 func TestParseAvailableVersionFromApt(t *testing.T) {
 	cases := []struct {
 		name   string
