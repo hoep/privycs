@@ -95,7 +95,7 @@ OS="linux"
 case "$(uname -m)" in
   x86_64|amd64)      ARCH="amd64" ;;
   aarch64|arm64)     ARCH="arm64" ;;
-  armv7l|armv7|armhf) ARCH="arm" ;;
+  armv7l|armv7|armhf|armv6l) ARCH="arm" ;;
   i386|i686)         ARCH="386" ;;
   *) die "unsupported architecture: $(uname -m)" ;;
 esac

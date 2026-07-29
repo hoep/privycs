@@ -48,6 +48,7 @@ detect_os() {
     case "${ARCH}" in
         x86_64|amd64) ARCH="amd64" ;;
         aarch64|arm64) ARCH="arm64" ;;
+        armv7l|armv6l|armhf|arm) ARCH="arm" ;;
         *) echo "ERROR: Unsupported architecture: ${ARCH}"; exit 1 ;;
     esac
 

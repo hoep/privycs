@@ -92,6 +92,7 @@ func TestGenerateInstallScript_ArchSupport(t *testing.T) {
 	for _, want := range []string{
 		"x86_64|amd64) ARCH=\"amd64\"",
 		"aarch64|arm64) ARCH=\"arm64\"",
+		"armv7l|armv6l|armhf|arm) ARCH=\"arm\"",
 		"Unsupported architecture:",
 	} {
 		if !strings.Contains(got, want) {

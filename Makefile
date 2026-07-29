@@ -146,7 +146,7 @@ $(BIN_DIR)/privycs-connect: $(wildcard cmd/privycs-connect/*.go)
 		-o $(BIN_DIR)/privycs-connect ./cmd/privycs-connect/
 
 DIST_DIR := dist
-CONNECT_PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64
+CONNECT_PLATFORMS := linux/amd64 linux/arm64 linux/arm darwin/amd64 darwin/arm64 windows/amd64
 
 privycs-connect-release: ## Cross-compile privycs-connect for all platforms (Linux/macOS/Windows)
 	@mkdir -p $(DIST_DIR)
@@ -161,8 +161,10 @@ privycs-connect-release: ## Cross-compile privycs-connect for all platforms (Lin
 		ext=""; \
 		if [ "$$os" = "windows" ]; then ext=".exe"; fi; \
 		output="$(DIST_DIR)/privycs-connect-$$os-$$arch$$ext"; \
-		echo "  Building $$os/$$arch -> $$output"; \
-		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build \
+		goarm=""; \
+		if [ "$$arch" = "arm" ]; then goarm="GOARM=6"; fi; \
+		echo "  Building $$os/$$arch$${goarm:+ ($$goarm)} -> $$output"; \
+		env CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch $$goarm go build \
 			-ldflags "-s -w -X github.com/hoep/privycs/internal/version.Version=$(VERSION) \
 			          -X github.com/hoep/privycs/internal/version.BuildNumber=$(BUILD_NUMBER) \
 			          -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) \

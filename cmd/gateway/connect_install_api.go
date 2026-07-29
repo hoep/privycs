@@ -90,7 +90,7 @@ func (g *Gateway) HandleConnectBinaryDownload(w http.ResponseWriter, r *http.Req
 
 	// Validate OS/arch
 	validCombos := map[string][]string{
-		"linux":   {"amd64", "arm64"},
+		"linux":   {"amd64", "arm64", "arm"}, // arm = 32-bit (armv6/armv7), e.g. 32-bit Raspberry Pi OS
 		"darwin":  {"amd64", "arm64"},
 		"windows": {"amd64"},
 	}
@@ -211,9 +211,10 @@ esac
 # Detect architecture
 ARCH="$(uname -m)"
 case "$ARCH" in
-    x86_64|amd64)   ARCH="amd64" ;;
-    aarch64|arm64)  ARCH="arm64" ;;
-    *)              error "Unsupported architecture: $ARCH" ;;
+    x86_64|amd64) ARCH="amd64" ;;
+    aarch64|arm64) ARCH="arm64" ;;
+    armv7l|armv6l|armhf|arm) ARCH="arm" ;;
+    *) error "Unsupported architecture: $ARCH" ;;
 esac
 
 info "Detected: $OS/$ARCH"
