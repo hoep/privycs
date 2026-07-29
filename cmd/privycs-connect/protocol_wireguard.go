@@ -64,10 +64,23 @@ func (w *WireGuardProtocol) Up(ctx context.Context) error {
 		return fmt.Errorf("wg-quick up failed: %w", err)
 	}
 	w.connectedAt = time.Now()
+
+	// Router mode: enable IP forwarding + FORWARD/NAT rules + return route(s)
+	// for the advertised downstream LAN. The .conf carries "Table = off" so
+	// wg-quick installed no routes; this step adds exactly what the router needs.
+	if cfg != nil && cfg.Router != nil {
+		ApplyRouterForwarding(cfg.Router, w.ifaceName, w.log)
+	}
 	return nil
 }
 
 func (w *WireGuardProtocol) Down(ctx context.Context) error {
+	// Router mode: remove forwarding BEFORE the interface goes down so the
+	// return route(s) pointing at the interface can still be deleted cleanly.
+	if cfg, err := LoadEnrolledConfig(); err == nil && cfg != nil && cfg.Router != nil {
+		RemoveRouterForwarding(cfg.Router, w.ifaceName, w.log)
+	}
+
 	if err := WireGuardDown(w.confPath, w.ifaceName, w.log); err != nil {
 		return fmt.Errorf("wg-quick down failed: %w", err)
 	}

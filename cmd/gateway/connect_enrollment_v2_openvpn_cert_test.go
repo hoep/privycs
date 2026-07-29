@@ -416,10 +416,12 @@ func TestConnectV2OVPNCert_EnrollmentFailsWhenCertGenerationFails(t *testing.T) 
 			"id", "label", "interface_id", "interface_name", "peer_type",
 			"tunnel_type", "server_networks", "dns_override",
 			"expires_at", "max_uses", "use_count", "is_revoked",
+			"router_mode", "advertised_routes", "router_nat",
 		}).AddRow(
 			11, "laptop", 7, "wg0", "device",
 			"full", nil, nil,
 			future, 5, 0, false,
+			false, nil, false,
 		))
 	mock.ExpectExec(`UPDATE connect_enrollment_tokens SET use_count = use_count \+ 1`).
 		WithArgs(11).

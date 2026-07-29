@@ -68,6 +68,7 @@ func TestConnectEnrollDB_CreateToken_Happy(t *testing.T) {
 			sqlmock.AnyArg(), // token (random hex)
 			"laptop", 7, "device", "split",
 			"10.0.0.0/24", "10.0.0.1", exp, 3, nil,
+			false, "", false, // router_mode, advertised_routes, router_nat
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(42, now))
 
@@ -105,6 +106,7 @@ var enrollTokenListColumns = []string{
 	"id", "token", "label", "interface_id", "interface_name", "peer_type",
 	"tunnel_type", "server_networks", "dns_override",
 	"expires_at", "max_uses", "use_count", "is_revoked", "created_by", "created_at",
+	"router_mode", "advertised_routes", "router_nat",
 }
 
 func TestConnectEnrollDB_GetTokens_AllInterfaces(t *testing.T) {
@@ -115,10 +117,12 @@ func TestConnectEnrollDB_GetTokens_AllInterfaces(t *testing.T) {
 	rows := sqlmock.NewRows(enrollTokenListColumns).
 		AddRow(1, "aa", "lap", 7, "wg0", "device",
 			"split", "10.0.0.0/24", "10.0.0.1",
-			now, 3, 1, false, &created, now).
+			now, 3, 1, false, &created, now,
+			false, "", false).
 		AddRow(2, "bb", "phone", 0, "", "device",
 			"full", "", "",
-			now, 0, 0, true, nil, now)
+			now, 0, 0, true, nil, now,
+			true, "192.168.1.0/24", false)
 	// interfaceID = 0 -> no WHERE clause, no args.
 	mock.ExpectQuery(`FROM connect_enrollment_tokens t\s+LEFT JOIN wireguard_interfaces i.*ORDER BY t\.created_at DESC`).
 		WillReturnRows(rows)
@@ -230,6 +234,7 @@ var connectConsumeSelectColumns = []string{
 	"id", "label", "interface_id", "interface_name", "peer_type",
 	"tunnel_type", "server_networks", "dns_override",
 	"expires_at", "max_uses", "use_count", "is_revoked",
+	"router_mode", "advertised_routes", "router_nat",
 }
 
 // Happy path: valid, unexpired, not-revoked, under max_uses -> use_count is
@@ -245,6 +250,7 @@ func TestConnectEnrollDB_ConsumeToken_Happy_IncrementsInTx(t *testing.T) {
 			11, "lap", 7, "wg0", "device",
 			"split", "10.0.0.0/24", "10.0.0.1",
 			future, 3, 1, false,
+			true, "192.168.1.0/24", false, // router_mode, advertised_routes, router_nat
 		))
 	// Consumption MUST be the same tx as the locking SELECT.
 	mock.ExpectExec(`UPDATE connect_enrollment_tokens SET use_count = use_count \+ 1.*WHERE id = \$1`).
@@ -278,6 +284,7 @@ func TestConnectEnrollDB_ConsumeToken_UnlimitedMaxUses_StillConsumes(t *testing.
 			12, "", 1, "", "device",
 			"full", nil, nil,
 			future, 0, 9999, false,
+			false, nil, false,
 		))
 	mock.ExpectExec(`UPDATE connect_enrollment_tokens SET use_count`).
 		WithArgs(12).
@@ -322,6 +329,7 @@ func TestConnectEnrollDB_ConsumeToken_Revoked_Rejected(t *testing.T) {
 			13, "", 1, "", "device",
 			"full", nil, nil,
 			future, 5, 0, true, // is_revoked = true
+			false, nil, false,
 		))
 	mock.ExpectRollback()
 
@@ -346,6 +354,7 @@ func TestConnectEnrollDB_ConsumeToken_Expired_Rejected(t *testing.T) {
 			14, "", 1, "", "device",
 			"full", nil, nil,
 			past, 5, 0, false,
+			false, nil, false,
 		))
 	mock.ExpectRollback()
 
@@ -367,6 +376,7 @@ func TestConnectEnrollDB_ConsumeToken_MaxUsesReached_Rejected(t *testing.T) {
 			15, "", 1, "", "device",
 			"full", nil, nil,
 			future, 1, 1, false, // max_uses=1, use_count=1 -> exhausted
+			false, nil, false,
 		))
 	mock.ExpectRollback()
 
@@ -388,6 +398,7 @@ func TestConnectEnrollDB_ConsumeToken_UpdateError_NoCommit(t *testing.T) {
 			16, "", 1, "", "device",
 			"full", nil, nil,
 			future, 3, 0, false,
+			false, nil, false,
 		))
 	mock.ExpectExec(`UPDATE connect_enrollment_tokens SET use_count`).
 		WithArgs(16).

@@ -650,6 +650,64 @@
                     </div>
                   </transition>
 
+                  <!-- Router Mode: this client routes for a downstream LAN -->
+                  <div>
+                    <label
+                      class="relative flex cursor-pointer rounded-lg border bg-surface px-4 py-3 focus:outline-none"
+                      :class="newToken.router_mode ? 'border-primary-600 ring-2 ring-primary-600' : 'border-border'"
+                    >
+                      <input v-model="newToken.router_mode" type="checkbox" class="sr-only" />
+                      <div class="flex w-full items-center justify-between">
+                        <div class="text-sm">
+                          <p class="font-medium text-text">Router mode</p>
+                          <p class="text-xs mt-0.5" :class="newToken.router_mode ? 'text-text-secondary' : 'text-text-tertiary'">
+                            This client routes for a downstream LAN (reach devices that can't run a client, e.g. a camera behind a Raspberry Pi)
+                          </p>
+                        </div>
+                        <div v-show="newToken.router_mode" class="shrink-0 text-primary-600">
+                          <CheckCircleIcon class="size-5" />
+                        </div>
+                      </div>
+                    </label>
+                  </div>
+
+                  <!-- Router mode: advertised subnet + NAT option -->
+                  <transition
+                    enter-active-class="transition ease-out duration-200"
+                    enter-from-class="opacity-0 -translate-y-1"
+                    enter-to-class="opacity-100 translate-y-0"
+                    leave-active-class="transition ease-in duration-150"
+                    leave-from-class="opacity-100 translate-y-0"
+                    leave-to-class="opacity-0 -translate-y-1"
+                  >
+                    <div v-if="newToken.router_mode" class="space-y-4">
+                      <div>
+                        <label class="flabel">Advertised Subnet(s)</label>
+                        <input v-model="newToken.advertised_routes" type="text" class="inp" placeholder="192.168.1.0/24, fd00:cafe::/64" />
+                        <p class="fhint">LAN subnet(s) behind this client to make reachable over the VPN. IPv4 and IPv6 (comma-separated CIDRs).</p>
+                      </div>
+                      <div>
+                        <label
+                          class="relative flex cursor-pointer rounded-lg border bg-surface px-4 py-3 focus:outline-none"
+                          :class="newToken.router_nat ? 'border-primary-600 ring-2 ring-primary-600' : 'border-border'"
+                        >
+                          <input v-model="newToken.router_nat" type="checkbox" class="sr-only" />
+                          <div class="flex w-full items-center justify-between">
+                            <div class="text-sm">
+                              <p class="font-medium text-text">NAT to LAN (masquerade)</p>
+                              <p class="text-xs mt-0.5" :class="newToken.router_nat ? 'text-text-secondary' : 'text-text-tertiary'">
+                                Off = pure route-only (needs a static return route on the home router). On = the client masquerades so LAN devices answer out-of-the-box.
+                              </p>
+                            </div>
+                            <div v-show="newToken.router_nat" class="shrink-0 text-primary-600">
+                              <CheckCircleIcon class="size-5" />
+                            </div>
+                          </div>
+                        </label>
+                      </div>
+                    </div>
+                  </transition>
+
                   <!-- Expires & Max Uses (HeadlessUI Listbox) -->
                   <div class="grid grid-cols-2 gap-4">
                     <div>
@@ -1094,6 +1152,9 @@ interface EnrollmentToken {
   use_count: number
   is_revoked: boolean
   created_at: string
+  router_mode?: boolean
+  advertised_routes?: string
+  router_nat?: boolean
 }
 
 interface InterfaceInfo {
@@ -1166,6 +1227,9 @@ const newToken = ref({
   dns_override: '',
   expires_in_hours: 24,
   max_uses: 10,
+  router_mode: false,
+  advertised_routes: '',
+  router_nat: false,
 })
 
 // Listbox options for Create Token modal

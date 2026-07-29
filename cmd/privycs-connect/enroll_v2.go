@@ -90,6 +90,7 @@ func RunEnrollV2(gatewayURL, token string, log *Logger) error {
 		} `json:"ipsec"`
 		NATTraversal *NATTraversalInfo `json:"nat_traversal"`
 		JWTToken     string            `json:"connect_token"`
+		Router       *RouterConfig     `json:"router"`
 		Error        string            `json:"error"`
 	}
 
@@ -120,6 +121,10 @@ func RunEnrollV2(gatewayURL, token string, log *Logger) error {
 	if enrollResp.WireGuard != nil {
 		cfg := &EnrolledConfig{
 			NATTraversal: enrollResp.NATTraversal,
+			Router:       enrollResp.Router,
+		}
+		if cfg.Router != nil && cfg.Router.Enabled {
+			log.Info("Router mode: advertising %s (NAT=%v)", cfg.Router.AdvertisedRoutes, cfg.Router.NAT)
 		}
 		cfg.Interface.PrivateKey = enrollResp.WireGuard.Interface.PrivateKey
 		cfg.Interface.Address = enrollResp.WireGuard.Interface.Address

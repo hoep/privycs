@@ -62,6 +62,22 @@ func (r *ConnectEnrollmentSQL) SetPeerEnrollmentContext(ctx context.Context, arg
 	return err
 }
 
+// SetPeerRouterMode marks an enrolled peer as a route-only router. It writes the
+// advertised downstream subnets to peer_networks (metadata + a hedge against any
+// config-sync path that recomputes allowed_ips from wg_interface_ip+peer_networks)
+// and sets user_id so buildAccessRuleLines emits the infrastructure-peer ACCEPT.
+// NULLIF leaves a column unchanged when the caller passes an empty string.
+func (r *ConnectEnrollmentSQL) SetPeerRouterMode(ctx context.Context, peerID int, peerNetworks, userID string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET peer_networks = COALESCE(NULLIF($1, ''), peer_networks),
+		    user_id       = COALESCE(NULLIF($2, ''), user_id),
+		    updated_at    = NOW()
+		WHERE id = $3
+	`, peerNetworks, userID, peerID)
+	return err
+}
+
 // GetAgentIDByPeerRow -- HandleConnectRefresh agent lookup. SQL preserved
 // verbatim.
 func (r *ConnectEnrollmentSQL) GetAgentIDByPeerRow(ctx context.Context, peerID int) *sql.Row {

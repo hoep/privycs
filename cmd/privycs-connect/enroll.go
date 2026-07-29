@@ -46,6 +46,7 @@ type enrollmentResponse struct {
 	} `json:"config"`
 	NATTraversal *NATTraversalInfo `json:"nat_traversal,omitempty"`
 	JWTToken     string            `json:"connect_token"`
+	Router       *RouterConfig     `json:"router,omitempty"`
 }
 
 // RunEnroll performs the enrollment process
@@ -142,6 +143,10 @@ func RunEnroll(gatewayURL, token string, log *Logger) error {
 	enrolledCfg.Peer.AllowedIPs = result.Config.Peer.AllowedIPs
 	enrolledCfg.Peer.PersistentKeepalive = result.Config.Peer.PersistentKeepalive
 	enrolledCfg.NATTraversal = result.NATTraversal
+	enrolledCfg.Router = result.Router
+	if enrolledCfg.Router != nil && enrolledCfg.Router.Enabled {
+		log.Info("Router mode: advertising %s (NAT=%v)", enrolledCfg.Router.AdvertisedRoutes, enrolledCfg.Router.NAT)
+	}
 	if err := SaveEnrolledConfig(enrolledCfg); err != nil {
 		return fmt.Errorf("failed to save config: %w", err)
 	}
@@ -167,6 +172,8 @@ func RunEnroll(gatewayURL, token string, log *Logger) error {
 func WriteWireGuardConf(cfg *EnrolledConfig, path string) error {
 	var b strings.Builder
 
+	routerMode := cfg.Router != nil && cfg.Router.Enabled
+
 	b.WriteString("[Interface]\n")
 	b.WriteString(fmt.Sprintf("PrivateKey = %s\n", cfg.Interface.PrivateKey))
 	b.WriteString(fmt.Sprintf("Address = %s\n", cfg.Interface.Address))
@@ -174,8 +181,19 @@ func WriteWireGuardConf(cfg *EnrolledConfig, path string) error {
 		b.WriteString(fmt.Sprintf("DNS = %s\n", cfg.Interface.DNS))
 	}
 
-	// For full tunnel: preserve local private network routes
-	if isFullTunnel(cfg.Peer.AllowedIPs) {
+	// Router mode: let wg-quick install NO routes. A router forwards for a
+	// downstream LAN, so wg-quick's default-route/fwmark machinery (especially
+	// for a 0.0.0.0/0 peer) would hijack the LAN and the box's own traffic into
+	// the tunnel. The specific return route(s) into the tunnel are added by the
+	// router-forwarding step after the interface is up.
+	if routerMode {
+		b.WriteString("Table = off\n")
+	}
+
+	// For full tunnel: preserve local private network routes.
+	// Skipped in router mode -- Table=off means wg-quick installs no routes to
+	// preserve, and the router must not full-tunnel.
+	if !routerMode && isFullTunnel(cfg.Peer.AllowedIPs) {
 		postUp, preDown := generateRoutePreservation(cfg.Peer.Endpoint)
 		for _, cmd := range postUp {
 			b.WriteString(fmt.Sprintf("PostUp = %s\n", cmd))

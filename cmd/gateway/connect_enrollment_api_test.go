@@ -105,10 +105,12 @@ func TestConnectEnrollAPI_Enroll_RevokedToken_403_NoProvision(t *testing.T) {
 			"id", "label", "interface_id", "interface_name", "peer_type",
 			"tunnel_type", "server_networks", "dns_override",
 			"expires_at", "max_uses", "use_count", "is_revoked",
+			"router_mode", "advertised_routes", "router_nat",
 		}).AddRow(
 			21, "lap", 7, "wg0", "device",
 			"full", nil, nil,
 			future, 5, 0, true, // is_revoked = true
+			false, nil, false,
 		))
 	mock.ExpectRollback()
 
@@ -142,10 +144,12 @@ func TestConnectEnrollAPI_Enroll_ExpiredToken_403_NoProvision(t *testing.T) {
 			"id", "label", "interface_id", "interface_name", "peer_type",
 			"tunnel_type", "server_networks", "dns_override",
 			"expires_at", "max_uses", "use_count", "is_revoked",
+			"router_mode", "advertised_routes", "router_nat",
 		}).AddRow(
 			22, "lap", 7, "wg0", "device",
 			"full", nil, nil,
 			past, 5, 0, false,
+			false, nil, false,
 		))
 	mock.ExpectRollback()
 
@@ -177,10 +181,12 @@ func TestConnectEnrollAPI_Enroll_ExhaustedToken_403_NoProvision(t *testing.T) {
 			"id", "label", "interface_id", "interface_name", "peer_type",
 			"tunnel_type", "server_networks", "dns_override",
 			"expires_at", "max_uses", "use_count", "is_revoked",
+			"router_mode", "advertised_routes", "router_nat",
 		}).AddRow(
 			23, "lap", 7, "wg0", "device",
 			"full", nil, nil,
 			future, 1, 1, false, // max_uses=1, use_count=1 -> exhausted
+			false, nil, false,
 		))
 	mock.ExpectRollback()
 
@@ -220,6 +226,7 @@ func TestConnectEnrollAPI_CreateToken_201_ReturnsToken(t *testing.T) {
 			sqlmock.AnyArg(), // expires_at
 			sqlmock.AnyArg(), // max_uses (defaulted)
 			nil,              // created_by (no user_id in ctx)
+			false, "", false, // router_mode, advertised_routes, router_nat
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(42, now))
 
@@ -279,6 +286,7 @@ var apiTokenListColumns = []string{
 	"id", "token", "label", "interface_id", "interface_name", "peer_type",
 	"tunnel_type", "server_networks", "dns_override",
 	"expires_at", "max_uses", "use_count", "is_revoked", "created_by", "created_at",
+	"router_mode", "advertised_routes", "router_nat",
 }
 
 func TestConnectEnrollAPI_GetTokens_All_200(t *testing.T) {
@@ -288,7 +296,8 @@ func TestConnectEnrollAPI_GetTokens_All_200(t *testing.T) {
 	rows := sqlmock.NewRows(apiTokenListColumns).
 		AddRow(1, "aa", "lap", 7, "wg0", "device",
 			"split", "10.0.0.0/24", "10.0.0.1",
-			now, 3, 1, false, nil, now)
+			now, 3, 1, false, nil, now,
+			false, "", false)
 	// No interface_id query param -> no WHERE clause, no args.
 	mock.ExpectQuery(`FROM connect_enrollment_tokens t\s+LEFT JOIN wireguard_interfaces i.*ORDER BY t\.created_at DESC`).
 		WillReturnRows(rows)

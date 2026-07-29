@@ -113,11 +113,14 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 	// 6. Insert WireGuard peer
 	peerName := fmt.Sprintf("connect-%s", services.SanitizeAgentID(req.Hostname))
 	allowedIPs := nextIP
+	// Router mode: append the advertised downstream subnet(s) to the server-side
+	// AllowedIPs so crypto-routing sends that LAN's traffic to this peer.
+	serverAllowedIPs := routerModeServerAllowedIPs(allowedIPs, token)
 
 	var peerID int
 	err = wgRepo.InsertPeerForEnrollmentRow(ctx,
 		token.InterfaceID, publicKey, peerName, presharedKeyEncrypted,
-		allowedIPs, 25, token.PeerType,
+		serverAllowedIPs, 25, token.PeerType,
 		privateKeyEncrypted, "aes-256-gcm",
 	).Scan(&peerID)
 	if err != nil {
@@ -150,12 +153,15 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 	// 8. Add peer to running WireGuard interface. obfuscation_enabled
 	// tells the agent whether to write to /etc/amnezia/amneziawg/ +
 	// awg syncconf (AWG) or /etc/wireguard/ + wg syncconf (vanilla).
+	// Router mode: mark peer as infrastructure (user_id='system') + record subnets.
+	g.finalizeRouterModePeer(ctx, peerID, token)
+
 	parentObfEnabled, _ := wgRepo.GetInterfaceObfuscationEnabled(ctx, token.InterfaceID)
 	addPeerArgs := map[string]interface{}{
 		"interface_name":       ifaceName,
 		"public_key":           publicKey,
 		"wg_interface_ip":      bareTunnelIPs(allowedIPs),
-		"allowed_ips":          []string{allowedIPs},
+		"allowed_ips":          []string{serverAllowedIPs},
 		"preshared_key":        presharedKey,
 		"persistent_keepalive": 25,
 		"obfuscation_enabled":  parentObfEnabled,
@@ -206,6 +212,8 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 	if token.TunnelType == "split" && token.ServerNetworks != "" {
 		clientAllowedIPs = token.ServerNetworks
 	}
+	// Router mode overrides this: route only the VPN subnet(s) into the tunnel.
+	clientAllowedIPs, routerCfg := routerModeClientConfig(token, address, clientAllowedIPs)
 	// Subtract excluded networks so enrolled clients match the download paths.
 	clientAllowedIPs = g.computeWGAllowedIPsWithExclusions(ctx, strconv.Itoa(peerID), "", clientAllowedIPs)
 
@@ -243,6 +251,7 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 		NATInfo:            natInfo,
 		JWTToken:           connectJWT,
 		EnrolledAt:         time.Now(),
+		Router:             routerCfg,
 	}
 
 	// 12. Auto-provision OpenVPN client if available.

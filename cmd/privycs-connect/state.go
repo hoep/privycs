@@ -35,6 +35,7 @@ type EnrolledConfig struct {
 		PersistentKeepalive int    `json:"persistent_keepalive"`
 	} `json:"peer"`
 	NATTraversal *NATTraversalInfo `json:"nat_traversal,omitempty"`
+	Router       *RouterConfig     `json:"router,omitempty"`
 }
 
 // stateDir returns the platform-specific state directory.

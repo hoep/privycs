@@ -34,6 +34,7 @@ type ConnectEnrollmentV2Response struct {
 	JWTToken           string                  `json:"connect_token"`
 	EnrolledAt         time.Time               `json:"enrolled_at"`
 	GatewayURL         string                  `json:"gateway_url,omitempty"`
+	Router             *ConnectRouterConfig    `json:"router,omitempty"`
 }
 
 // ConnectOpenVPNConfig holds the complete OpenVPN config for an enrolled client

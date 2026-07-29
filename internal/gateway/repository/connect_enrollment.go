@@ -35,4 +35,10 @@ type ConnectEnrollmentRepository interface {
 	// GetAgentDNSRow returns (dns_ipv4_primary, dns_ipv4_secondary) for
 	// client config DNS resolution (Pattern-D).
 	GetAgentDNSRow(ctx context.Context, agentID string) *sql.Row
+	// SetPeerRouterMode marks an enrolled peer as a route-only router: it stores
+	// the advertised downstream subnets in peer_networks and sets user_id so the
+	// agent's PRIVYCS-ACCESS ACL treats it as an infrastructure peer (single
+	// unconditional ACCEPT, no per-client default-deny). Empty peerNetworks/userID
+	// leave the respective column unchanged.
+	SetPeerRouterMode(ctx context.Context, peerID int, peerNetworks, userID string) error
 }

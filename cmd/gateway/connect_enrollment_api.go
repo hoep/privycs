@@ -37,6 +37,10 @@ func (g *Gateway) HandleCreateConnectEnrollmentToken(w http.ResponseWriter, r *h
 		DNSOverride    string `json:"dns_override"`
 		ExpiresInHours int    `json:"expires_in_hours"`
 		MaxUses        int    `json:"max_uses"`
+		// Router mode (route-only VPN router advertising a downstream LAN).
+		RouterMode       bool   `json:"router_mode"`
+		AdvertisedRoutes string `json:"advertised_routes"`
+		RouterNAT        bool   `json:"router_nat"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
@@ -46,6 +50,19 @@ func (g *Gateway) HandleCreateConnectEnrollmentToken(w http.ResponseWriter, r *h
 	if ve := services.ValidateConnectEnrollmentTokenCreate(req.Label, req.InterfaceID); ve != nil {
 		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
+	}
+
+	// Router mode requires at least one valid advertised subnet (dual-stack CIDRs).
+	req.AdvertisedRoutes = normalizeCIDRList(req.AdvertisedRoutes)
+	if req.RouterMode {
+		if err := validateAdvertisedRoutes(req.AdvertisedRoutes); err != nil {
+			respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+			return
+		}
+	} else {
+		// Ignore stray router fields when the toggle is off.
+		req.AdvertisedRoutes = ""
+		req.RouterNAT = false
 	}
 
 	req.PeerType, req.TunnelType, req.ExpiresInHours, req.MaxUses =
@@ -58,15 +75,18 @@ func (g *Gateway) HandleCreateConnectEnrollmentToken(w http.ResponseWriter, r *h
 	}
 
 	token := &ConnectEnrollmentToken{
-		Label:          req.Label,
-		InterfaceID:    req.InterfaceID,
-		PeerType:       req.PeerType,
-		TunnelType:     req.TunnelType,
-		ServerNetworks: req.ServerNetworks,
-		DNSOverride:    req.DNSOverride,
-		ExpiresAt:      time.Now().Add(time.Duration(req.ExpiresInHours) * time.Hour),
-		MaxUses:        req.MaxUses,
-		CreatedBy:      createdBy,
+		Label:            req.Label,
+		InterfaceID:      req.InterfaceID,
+		PeerType:         req.PeerType,
+		TunnelType:       req.TunnelType,
+		ServerNetworks:   req.ServerNetworks,
+		DNSOverride:      req.DNSOverride,
+		ExpiresAt:        time.Now().Add(time.Duration(req.ExpiresInHours) * time.Hour),
+		MaxUses:          req.MaxUses,
+		CreatedBy:        createdBy,
+		RouterMode:       req.RouterMode,
+		AdvertisedRoutes: req.AdvertisedRoutes,
+		RouterNAT:        req.RouterNAT,
 	}
 
 	if err := g.CreateConnectEnrollmentToken(ctx, token); err != nil {
@@ -215,12 +235,15 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	// 6. Determine peer name and allowed IPs
 	peerName := fmt.Sprintf("connect-%s", services.SanitizeAgentID(req.Hostname))
 	allowedIPs := nextIP // e.g. "10.100.110.5/32"
+	// Router mode: append the advertised downstream subnet(s) so WireGuard
+	// crypto-routing sends that LAN's traffic to this peer (route-only).
+	serverAllowedIPs := routerModeServerAllowedIPs(allowedIPs, token)
 
 	// 7. Insert peer into database
 	var peerID int
 	err = enrollRepo.InsertEnrollmentPeerRow(ctx,
 		token.InterfaceID, publicKey, peerName, presharedKeyEncrypted,
-		allowedIPs, 25, token.PeerType,
+		serverAllowedIPs, 25, token.PeerType,
 		privateKeyEncrypted, "aes-256-gcm").Scan(&peerID)
 	if err != nil {
 		logger.Error("Connect enrollment: failed to create peer: %v", err)
@@ -239,7 +262,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	if clientIP != "" || token.ServerNetworks != "" {
 		_ = enrollRepo.SetPeerEnrollmentContext(ctx, clientIP, token.ServerNetworks, peerID)
 
-		// GeoIP lookup for country flag
+		// GeoIP lookup for country flag (v1)
 		if clientIP != "" {
 			go func(ip string, pid int) {
 				geo := NewGeoIPLookup()
@@ -258,12 +281,16 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	// calls "wg set" which is runtime-only and doesn't persist.
 	// obfuscation_enabled tells the agent whether to use /etc/amnezia/
 	// amneziawg/ + awg syncconf or /etc/wireguard/ + wg syncconf.
+	// Router mode: mark the peer as infrastructure (user_id='system') and record
+	// the advertised subnets in peer_networks so the ACL grants the LAN.
+	g.finalizeRouterModePeer(ctx, peerID, token)
+
 	parentObfEnabled, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).IsInterfaceObfuscationEnabled(ctx, token.InterfaceID)
 	addPeerArgs := map[string]interface{}{
 		"interface_name":       ifaceName,
 		"public_key":           publicKey,
 		"wg_interface_ip":      bareTunnelIPs(allowedIPs),
-		"allowed_ips":          []string{allowedIPs},
+		"allowed_ips":          []string{serverAllowedIPs},
 		"preshared_key":        presharedKey,
 		"persistent_keepalive": 25,
 		"obfuscation_enabled":  parentObfEnabled,
@@ -303,6 +330,9 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	if token.TunnelType == "split" && token.ServerNetworks != "" {
 		clientAllowedIPs = token.ServerNetworks
 	}
+	// Router mode overrides this: the router routes only the VPN subnet(s) into
+	// the tunnel (return path), never a default route.
+	clientAllowedIPs, routerCfg := routerModeClientConfig(token, address, clientAllowedIPs)
 	// Subtract excluded networks so enrolled clients match the download paths.
 	clientAllowedIPs = g.computeWGAllowedIPsWithExclusions(ctx, strconv.Itoa(peerID), "", clientAllowedIPs)
 
@@ -336,6 +366,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 		},
 		NATInfo:  natInfo,
 		JWTToken: connectJWT,
+		Router:   routerCfg,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
