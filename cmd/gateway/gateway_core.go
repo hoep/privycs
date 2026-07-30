@@ -299,6 +299,13 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	// Domain Routing API (domain-based VPN routing via dnsmasq/ipset)
 	g.RegisterDomainRoutingRoutes(router, authMiddleware)
 
+	// DoH provider management API (/api/v1/domain-routing/doh-providers).
+	// These handlers, their repository and the doh_providers table all existed,
+	// and the Domain Routing view calls them, but the registration was never
+	// wired up -- only a unit test called RegisterDohProviderRoutes directly, so
+	// CI stayed green while every request 404'd in production.
+	g.RegisterDohProviderRoutes(router, authMiddleware)
+
 	// Custom DNS record sync API (pull from per-agent AdGuard Home / Pi-hole)
 	g.RegisterDNSSyncRoutes(router, authMiddleware)
 
