@@ -9,10 +9,14 @@ import (
 )
 
 func TestHealthStatusIntegration(t *testing.T) {
-	// Initialize() creates /etc/privycs/openvpn; skip where that path is not
-	// writable (CI runner, non-root). MkdirAll is a no-op if the dir exists.
-	if err := os.MkdirAll("/etc/privycs", 0o755); err != nil {
-		t.Skipf("needs writable /etc/privycs: %v", err)
+	// Initialize() creates both /etc/privycs/openvpn AND /var/log/openvpn, so
+	// both must be writable or the test has to skip. Checking only the config
+	// dir made this fail on runners that allow /etc/privycs but not /var/log.
+	// MkdirAll is a no-op if the directory already exists.
+	for _, dir := range []string{"/etc/privycs", "/var/log/openvpn"} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Skipf("needs writable %s: %v", dir, err)
+		}
 	}
 	manager := NewAgentVPNManager("test-health-001", "us-west-2")
 	ctx := context.Background()
