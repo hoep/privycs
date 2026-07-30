@@ -18,7 +18,8 @@
   /* VPN protocol brand colors (single source of truth; light variants).
      Dark variants live in the .dark block below, so referencing
      var(--color-proto-*) needs no dark: utility. Consumed as the `proto-*`
-     Tailwind color family and via config/protocolColors.js (canvas/charts). */
+     Tailwind color family. Canvas/chart code keeps its own local colour map
+     (see PeersGeoGraph.vue). */
   --color-proto-wireguard: 136 23 26;   /* #88171a */
   --color-proto-openvpn: 234 126 32;    /* #ea7e20 */
   --color-proto-ipsec: 37 99 235;       /* #2563eb */
