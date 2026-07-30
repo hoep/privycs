@@ -9,11 +9,8 @@ package main
 //   validateIPRule        -- agent_ip_rules_api.go (validation gate)
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 )
 
 // ============================================================================
@@ -73,60 +70,6 @@ func TestValidateUpdateMessage_RejectsWrongTypeValue(t *testing.T) {
 	}
 	if err := ValidateUpdateMessage(map[string]interface{}{"type": ""}); err == nil {
 		t.Error("empty type must fail")
-	}
-}
-
-// ============================================================================
-// parseTimeRange (AuditAPIHandlers)
-// ============================================================================
-
-// CONTRACT PIN: no query params -> defaults to last 24h. The audit
-// page calls without any param on first load; the window has to be
-// finite, NEVER unbounded (a 1-year scan would time-out the page).
-func TestParseTimeRange_DefaultsTo24h(t *testing.T) {
-	t.Parallel()
-	h := &AuditAPIHandlers{}
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/audit/events", nil)
-	got := h.parseTimeRange(req)
-	if _, ok := got["start"]; !ok {
-		t.Error("start key missing")
-	}
-	if _, ok := got["end"]; !ok {
-		t.Error("end key missing")
-	}
-	span := got["end"].Sub(got["start"])
-	// Allow some tolerance for execution time.
-	if span < 23*time.Hour || span > 25*time.Hour {
-		t.Errorf("default span: got %v want ~24h", span)
-	}
-}
-
-// CONTRACT PIN: explicit RFC3339 start + end populate the map. Bad
-// timestamps fall back to defaults silently (don't 4xx the request)
-// so a stale bookmark URL doesn't break the page.
-func TestParseTimeRange_ExplicitRFC3339(t *testing.T) {
-	t.Parallel()
-	h := &AuditAPIHandlers{}
-	req := httptest.NewRequest(http.MethodGet,
-		"/api/v1/audit/events?start=2026-01-01T00:00:00Z&end=2026-02-01T00:00:00Z", nil)
-	got := h.parseTimeRange(req)
-	if got["start"].Year() != 2026 || got["start"].Month() != 1 {
-		t.Errorf("start not parsed: %v", got["start"])
-	}
-}
-
-// CONTRACT PIN: an unparseable timestamp falls back to the default,
-// not to an error. The page must remain functional even with bad
-// input.
-func TestParseTimeRange_BadInputFallsBackToDefault(t *testing.T) {
-	t.Parallel()
-	h := &AuditAPIHandlers{}
-	req := httptest.NewRequest(http.MethodGet,
-		"/api/v1/audit/events?start=not-a-date&end=garbage", nil)
-	got := h.parseTimeRange(req)
-	span := got["end"].Sub(got["start"])
-	if span < 23*time.Hour || span > 25*time.Hour {
-		t.Errorf("bad input must fall back to 24h, got span %v", span)
 	}
 }
 

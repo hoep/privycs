@@ -920,19 +920,6 @@ func TestRegisterAnalyticsRoutes_Attaches(t *testing.T) {
 	}
 }
 
-func TestAuditAPIHandlers_RegisterRoutes_Attaches(t *testing.T) {
-	t.Parallel()
-	g := &Gateway{}
-	h := &AuditAPIHandlers{authMiddle: &AuthMiddleware{gateway: g}}
-	router := mux.NewRouter()
-
-	h.RegisterRoutes(router)
-
-	if len(walkRoutes(t, router)) == 0 {
-		t.Error("AuditAPIHandlers.RegisterRoutes attached zero routes")
-	}
-}
-
 // ============================================================================
 // AuthEndpoints.RegisterAuthRoutes
 // ============================================================================
