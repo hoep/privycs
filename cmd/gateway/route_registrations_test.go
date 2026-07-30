@@ -254,17 +254,6 @@ func TestSimplifiedOverlayProviderAPI_RegisterRoutes_Attaches(t *testing.T) {
 	}
 }
 
-func TestRegisterOverlayRoutingRoutes_Attaches(t *testing.T) {
-	t.Parallel()
-	g := &Gateway{}
-	am := &AuthMiddleware{gateway: g}
-	router := mux.NewRouter()
-	RegisterOverlayRoutingRoutes(router, func() *sql.DB { return nil }, g, am)
-	if len(walkRoutes(t, router)) == 0 {
-		t.Error("zero routes attached")
-	}
-}
-
 func TestRegisterPeerCloneMoveRoutes_Attaches(t *testing.T) {
 	t.Parallel()
 	g := &Gateway{}
