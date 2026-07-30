@@ -77,7 +77,7 @@ check_hardcoded_values() {
         # Show remediation guidance if violations found
         if [ $violations -gt 0 ]; then
             echo -e "${YELLOW}📋 REMEDIATION GUIDANCE:${NC}"
-            echo "• Use pkg/config/service_config.go for dynamic configuration"
+            echo "• Read configuration from config/privycs.json or the environment"
             echo "• Replace hardcoded values with environment variables"
             echo "• Implement proper service discovery patterns"
             echo "• Follow enterprise configuration guidelines in CLAUDE.md"

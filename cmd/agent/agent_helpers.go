@@ -7,22 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/hoep/privycs/cmd/agent/infrastructure/timeseries"
 	"github.com/hoep/privycs/pkg/logger"
 )
-
-// initMetricsCollector initializes the metrics collector
-func initMetricsCollector(dbConnString, serverID string) *timeseries.MetricsCollector {
-	interval := getMetricsCollectionInterval()
-	collector, err := timeseries.NewMetricsCollector(dbConnString, serverID, interval)
-	if err != nil {
-		logger.Warning("Failed to initialize metrics collector: %v", err)
-		logger.Info("Time-series metrics will not be stored in database")
-		return nil
-	}
-	logger.Info("Time-series metrics collector initialized successfully")
-	return collector
-}
 
 // getAgentConfiguration loads configuration from environment variables
 func getAgentConfiguration() (string, string, int) {

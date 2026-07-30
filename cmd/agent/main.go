@@ -30,8 +30,6 @@ type Agent struct {
 	serverID          string
 	location          string
 	vpnManager        *vpn.AgentVPNManager
-	deploymentService *vpn.RemoteDeploymentService
-	metricsService    *vpn.MetricsWebSocketService
 	metricsCollector  *WSMetricsCollector
 	wireguardMonitor  *wireguard.WireGuardMonitor
 	wsAgent           *WebSocketAgent
@@ -68,8 +66,6 @@ func NewAgentWithPorts(serverID, location string, apiPort, metricsPort int) (*Ag
 		serverID:          serverID,
 		location:          location,
 		vpnManager:        vpnManager,
-		deploymentService: nil, // Removed - using Gateway WebSocket commands
-		metricsService:    nil, // Removed - using Gateway WebSocket
 		metricsCollector:  metricsCollector,
 		wireguardMonitor:  wireguardMonitor,
 		wsAgent:           wsAgent,

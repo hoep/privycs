@@ -11,8 +11,6 @@
   },
   "packages": {
     "github.com/hoep/privycs/cmd/agent": 66.7,
-    "github.com/hoep/privycs/cmd/agent/infrastructure/openvpn": 70.0,
-    "github.com/hoep/privycs/cmd/agent/infrastructure/timeseries": 79.0,
     "github.com/hoep/privycs/cmd/agent/infrastructure/vpn": 60.0,
     "github.com/hoep/privycs/cmd/agent/infrastructure/wireguard": 63.0,
     "github.com/hoep/privycs/cmd/doh-proxy": 63.3,
@@ -46,7 +44,6 @@
     "github.com/hoep/privycs/internal/vpn-service/infrastructure/openvpn": 68.0,
     "github.com/hoep/privycs/internal/vpn-service/infrastructure/systemd": 75.0,
     "github.com/hoep/privycs/internal/vpn-service/test_helpers": 18.4,
-    "github.com/hoep/privycs/pkg/config": 82.0,
     "github.com/hoep/privycs/pkg/logger": 90.0,
     "github.com/hoep/privycs/pkg/security": 87.1,
     "github.com/hoep/privycs/pkg/testutil": 77.4,

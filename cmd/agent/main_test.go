@@ -83,14 +83,8 @@ func TestNewAgent(t *testing.T) {
 				t.Error("Expected vpnManager to be initialized")
 			}
 
-			// WebSocket-only architecture - HTTP services should be nil
-			if agent.deploymentService != nil {
-				t.Error("Expected deploymentService to be nil in WebSocket-only architecture")
-			}
-
-			if agent.metricsService != nil {
-				t.Error("Expected metricsService to be nil in WebSocket-only architecture")
-			}
+			// WebSocket-only architecture: the HTTP deployment and metrics
+			// services no longer exist as fields at all.
 
 			// Verify WebSocket components are initialized
 			if agent.wsAgent == nil {
@@ -429,17 +423,6 @@ func TestInitFunctions(t *testing.T) {
 	dbConnString := "postgres://test:test@localhost:5432/test?sslmode=disable"
 	serverID := "test-server"
 
-	t.Run("initMetricsCollector", func(t *testing.T) {
-		// Should not panic even if DB connection fails
-		collector := initMetricsCollector(dbConnString, serverID)
-		// Collector might be nil if connection fails, which is expected
-		if collector != nil {
-			t.Log("Metrics collector initialized successfully")
-		} else {
-			t.Log("Metrics collector initialization failed (expected for test)")
-		}
-	})
-
 	t.Run("initWireGuardMonitor", func(t *testing.T) {
 		// Should not panic even if DB connection fails
 		monitor := initWireGuardMonitor(dbConnString, serverID)
@@ -534,14 +517,8 @@ func TestEnterpriseCompliance(t *testing.T) {
 			t.Error("VPN manager should be initialized (dependency injection)")
 		}
 
-		// WebSocket-only architecture - HTTP services should be nil for enterprise compliance
-		if agent.deploymentService != nil {
-			t.Error("Deployment service should be nil (WebSocket-only enterprise architecture)")
-		}
-
-		if agent.metricsService != nil {
-			t.Error("Metrics service should be nil (WebSocket-only enterprise architecture)")
-		}
+		// WebSocket-only architecture: the HTTP deployment and metrics services
+		// no longer exist as fields at all.
 
 		// Verify WebSocket enterprise components are initialized
 		if agent.wsAgent == nil {

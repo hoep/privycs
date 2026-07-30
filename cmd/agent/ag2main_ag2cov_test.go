@@ -84,10 +84,6 @@ func TestAG2Main_NewAgentWithPorts(t *testing.T) {
 	if agent.security == nil {
 		t.Error("expected security services container to be initialized")
 	}
-	if agent.deploymentService != nil {
-		t.Error("expected deploymentService to be nil (removed in favor of Gateway WebSocket)")
-	}
-	if agent.metricsService != nil {
-		t.Error("expected metricsService to be nil (removed in favor of Gateway WebSocket)")
-	}
+	// deploymentService / metricsService were removed in favour of Gateway
+	// WebSocket commands and no longer exist as fields.
 }
