@@ -251,18 +251,12 @@ func (sam *SystemAgentManager) handleLocalWhitelistConfig(agentID string, config
 	// runs for the gateway's own host (the privycs-system pseudo agent) and used
 	// to rewrite the parser and reload on every sync, including the many that
 	// carry an unchanged entry set. Skip those.
-	unchanged := sam.localWhitelistParserUnchanged(entries)
-	if unchanged {
-		logger.Info("Local whitelist already matches the parser file (%d entries): skipping rewrite and CrowdSec reload", len(entries))
-	}
-
-	parserName := localWhitelistParserFileName
-	entriesWritten := len(entries)
 	crowdsecReloaded := true
 
-	if !unchanged {
-		var err error
-		parserName, entriesWritten, err = sam.writeLocalWhitelistParser(entries)
+	if sam.localWhitelistParserUnchanged(entries) {
+		logger.Info("Local whitelist already matches the parser file (%d entries): skipping rewrite and CrowdSec reload", len(entries))
+	} else {
+		parserName, entriesWritten, err := sam.writeLocalWhitelistParser(entries)
 		if err != nil {
 			return fmt.Errorf("failed to write parser file: %w", err)
 		}
