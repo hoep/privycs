@@ -1,9 +1,5 @@
 package main
 
-import (
-	"time"
-)
-
 // Email API Data Transfer Objects
 
 // TestEmailRequest represents test email request from frontend
@@ -11,16 +7,6 @@ type TestEmailRequest struct {
 	ToEmail string `json:"to_email"`
 	Subject string `json:"subject"`
 	Message string `json:"message"`
-}
-
-// TemplateEmailRequest represents template-based email request
-type TemplateEmailRequest struct {
-	TemplateKey  string                 `json:"template_key"`
-	ToEmail      string                 `json:"to_email"`
-	ToName       string                 `json:"to_name"`
-	Variables    map[string]interface{} `json:"variables"`
-	SMTPConfigID string                 `json:"smtp_config_id"`
-	SendAfter    *time.Time             `json:"send_after"`
 }
 
 // FrontendEmailConfig represents simplified email config for frontend
@@ -61,12 +47,6 @@ type SMTPConfigResponse struct {
 	Configurations []*SMTPConfiguration `json:"configurations,omitempty"`
 	Configuration  *SMTPConfiguration   `json:"configuration,omitempty"`
 	Message        string               `json:"message,omitempty"`
-}
-
-// EmailTemplatesResponse represents email templates response
-type EmailTemplatesResponse struct {
-	Success   bool             `json:"success"`
-	Templates []*EmailTemplate `json:"templates"`
 }
 
 // EmailSendResponse represents email send response

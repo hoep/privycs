@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
 
@@ -263,93 +262,6 @@ func (g *Gateway) SendTestEmailHandler(w http.ResponseWriter, r *http.Request) {
 	// Response
 	response := createEmailSendResponse(true, fmt.Sprintf("Test email sent successfully to %s", requestBody.ToEmail), nil, "")
 	writeSuccessResponse(w, response)
-}
-
-// GetEmailTemplatesHandler returns email templates (admin only)
-func (g *Gateway) GetEmailTemplatesHandler(w http.ResponseWriter, r *http.Request) {
-	// Authentication
-	authResult := g.validateEmailAdminAuth(r)
-	if authResult.Error != nil {
-		writeAuthError(w, authResult.Error)
-		return
-	}
-
-	// Extract query parameter
-	category := r.URL.Query().Get("category")
-
-	// Business logic
-	businessLogic := NewEmailBusinessLogic(g.emailService)
-	templates, err := businessLogic.GetEmailTemplates(r.Context(), category)
-	if err != nil {
-		logger.Info("Failed to get email templates: %v", err)
-		writeInternalErrorResponse(w, "Internal server error")
-		return
-	}
-
-	// Response
-	response := EmailTemplatesResponse{
-		Success:   true,
-		Templates: templates,
-	}
-	writeSuccessResponse(w, response)
-}
-
-// SendEmailFromTemplateHandler sends an email using a template (admin only)
-func (g *Gateway) SendEmailFromTemplateHandler(w http.ResponseWriter, r *http.Request) {
-	// Authentication
-	authResult := g.validateEmailAdminAuth(r)
-	if authResult.Error != nil {
-		writeAuthError(w, authResult.Error)
-		return
-	}
-
-	// Parse request
-	var requestBody TemplateEmailRequest
-	if err := json.NewDecoder(r.Body).Decode(&requestBody); err != nil {
-		writeBadRequestResponse(w, "Invalid JSON")
-		return
-	}
-
-	// Business logic
-	businessLogic := NewEmailBusinessLogic(g.emailService)
-	email, err := businessLogic.SendEmailFromTemplate(r.Context(), &requestBody, authResult.Claims.UserID)
-	if err != nil {
-		if validationErr, ok := err.(*EmailValidationError); ok {
-			writeBadRequestResponse(w, validationErr.Error())
-			return
-		}
-		if err.Error() == fmt.Sprintf("email template not found: %s", requestBody.TemplateKey) {
-			writeNotFoundResponse(w, "Template not found")
-			return
-		}
-		if err.Error() == fmt.Sprintf("required template variable missing: %s", "variable") {
-			writeBadRequestResponse(w, err.Error())
-			return
-		}
-		logger.Info("Failed to render email template %s: %v", requestBody.TemplateKey, err)
-		writeInternalErrorResponse(w, "Internal server error")
-		return
-	}
-
-	// Handle immediate vs scheduled sending
-	if email.SendAfter.Before(time.Now()) || email.SendAfter.Equal(time.Now()) {
-		// Send immediately
-		err = businessLogic.SendEmailImmediately(r.Context(), email)
-		if err != nil {
-			logger.Info("Failed to send email: %v", err)
-			response := createEmailSendResponse(false, "Failed to send email", nil, err.Error())
-			writeJSONResponse(w, http.StatusBadRequest, response)
-			return
-		}
-
-		// Response
-		response := createEmailSendResponse(true, fmt.Sprintf("Email sent successfully to %s", requestBody.ToEmail), email, "")
-		writeSuccessResponse(w, response)
-	} else {
-		// Schedule for future sending (TODO: Add to queue)
-		response := createEmailSendResponse(true, fmt.Sprintf("Email scheduled for sending at %s", email.SendAfter.Format(time.RFC3339)), email, "")
-		writeSuccessResponse(w, response)
-	}
 }
 
 // GetEmailConfigHandler returns current email configuration (simplified for frontend)

@@ -61,37 +61,6 @@ func TestP2EmaiBusiLogiSendTestEmail_ConfigLookupDBErrorPropagates(t *testing.T)
 }
 
 // ---------------------------------------------------------------------
-// SendEmailFromTemplate
-// ---------------------------------------------------------------------
-
-func TestP2EmaiBusiLogiSendEmailFromTemplate_MissingTemplateKeyReturnsValidationError(t *testing.T) {
-	t.Parallel()
-	ebl := p2emaibusilogiBizLogic(t)
-	_, err := ebl.SendEmailFromTemplate(context.Background(), &TemplateEmailRequest{ToEmail: "user@example.com"}, "user-1")
-	if err == nil {
-		t.Fatal("expected validation error for missing template_key, got nil")
-	}
-}
-
-func TestP2EmaiBusiLogiSendEmailFromTemplate_InvalidEmailReturnsValidationError(t *testing.T) {
-	t.Parallel()
-	ebl := p2emaibusilogiBizLogic(t)
-	_, err := ebl.SendEmailFromTemplate(context.Background(), &TemplateEmailRequest{TemplateKey: "welcome", ToEmail: "not-an-email"}, "user-1")
-	if err == nil {
-		t.Fatal("expected validation error for invalid email, got nil")
-	}
-}
-
-func TestP2EmaiBusiLogiSendEmailFromTemplate_RenderDBErrorPropagates(t *testing.T) {
-	t.Parallel()
-	ebl := p2emaibusilogiBizLogic(t)
-	_, err := ebl.SendEmailFromTemplate(context.Background(), &TemplateEmailRequest{TemplateKey: "welcome", ToEmail: "user@example.com"}, "user-1")
-	if err == nil {
-		t.Fatal("expected error from template render against unmocked DB, got nil")
-	}
-}
-
-// ---------------------------------------------------------------------
 // SaveFrontendEmailConfig
 // ---------------------------------------------------------------------
 

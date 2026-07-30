@@ -103,18 +103,6 @@ func TestEmCovSendTestEmail_ValidationError(t *testing.T) {
 	}
 }
 
-func TestEmCovSendEmailFromTemplate_ValidationError(t *testing.T) {
-	t.Parallel()
-	pool, mock := emCovPool(t)
-	bl := emCovBL(mock, pool)
-	// Missing TemplateKey -> validateTemplateEmailRequest errors.
-	_, err := bl.SendEmailFromTemplate(context.Background(),
-		&TemplateEmailRequest{ToEmail: "a@b.com"}, "user-1")
-	if err == nil {
-		t.Fatal("expected validation error for missing template_key")
-	}
-}
-
 func TestEmCovSaveFrontendEmailConfig_ValidationError(t *testing.T) {
 	t.Parallel()
 	pool, mock := emCovPool(t)
@@ -258,16 +246,6 @@ func TestEmCovGetSMTPConfiguration_DBError(t *testing.T) {
 	bl := emCovBL(mock, pool)
 	mock.ExpectQuery(`FROM smtp_configurations`).WillReturnError(errors.New("boom"))
 	if _, err := bl.GetSMTPConfiguration(context.Background(), "cfg-1"); err == nil {
-		t.Fatal("expected error")
-	}
-}
-
-func TestEmCovGetEmailTemplates_DBError(t *testing.T) {
-	t.Parallel()
-	pool, mock := emCovPool(t)
-	bl := emCovBL(mock, pool)
-	mock.ExpectQuery(`FROM email_templates`).WillReturnError(errors.New("boom"))
-	if _, err := bl.GetEmailTemplates(context.Background(), "system"); err == nil {
 		t.Fatal("expected error")
 	}
 }

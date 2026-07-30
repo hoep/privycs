@@ -48,19 +48,6 @@ func TestP3EmaiApiTestSMTPConfigurationHandlerNoAuth(t *testing.T) {
 	}
 }
 
-func TestP3EmaiApiSendEmailFromTemplateHandlerNoAuth(t *testing.T) {
-	g := &Gateway{}
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/email/send-template", nil)
-	rec := httptest.NewRecorder()
-
-	g.SendEmailFromTemplateHandler(rec, req)
-
-	if rec.Code != http.StatusUnauthorized {
-		t.Errorf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
-	}
-}
-
 func TestP3EmaiApiGetEmailConfigHandlerNoAuth(t *testing.T) {
 	g := &Gateway{}
 

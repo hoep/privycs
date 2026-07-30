@@ -187,47 +187,6 @@ func TestValidateTestEmailRequest_PreservesUserSubjectAndMessage(t *testing.T) {
 }
 
 // ============================================================================
-// validateTemplateEmailRequest
-// ============================================================================
-
-func TestValidateTemplateEmailRequest_RequiresTemplateKey(t *testing.T) {
-	t.Parallel()
-	err := validateTemplateEmailRequest(&TemplateEmailRequest{ToEmail: "a@x.com"})
-	if vErr, _ := err.(*EmailValidationError); vErr == nil || vErr.Field != "template_key" {
-		t.Errorf("missing template_key not caught: %v", err)
-	}
-}
-
-func TestValidateTemplateEmailRequest_RequiresToEmail(t *testing.T) {
-	t.Parallel()
-	err := validateTemplateEmailRequest(&TemplateEmailRequest{TemplateKey: "welcome"})
-	if vErr, _ := err.(*EmailValidationError); vErr == nil || vErr.Field != "to_email" {
-		t.Errorf("missing to_email not caught: %v", err)
-	}
-}
-
-func TestValidateTemplateEmailRequest_RejectsInvalidEmail(t *testing.T) {
-	t.Parallel()
-	err := validateTemplateEmailRequest(&TemplateEmailRequest{TemplateKey: "x", ToEmail: "garbage"})
-	if vErr, _ := err.(*EmailValidationError); vErr == nil || vErr.Field != "to_email" {
-		t.Errorf("invalid email not caught: %v", err)
-	}
-}
-
-func TestValidateTemplateEmailRequest_InitialisesNilVariables(t *testing.T) {
-	t.Parallel()
-	// Contract pin: nil Variables MUST be initialised to an empty map so
-	// downstream template-render code can safely do req.Variables["k"] = v.
-	req := &TemplateEmailRequest{TemplateKey: "x", ToEmail: "a@x.com", Variables: nil}
-	if err := validateTemplateEmailRequest(req); err != nil {
-		t.Fatal(err)
-	}
-	if req.Variables == nil {
-		t.Error("nil Variables should be initialised to empty map")
-	}
-}
-
-// ============================================================================
 // validateFrontendEmailConfig -- short-circuits when Enabled=false
 // ============================================================================
 

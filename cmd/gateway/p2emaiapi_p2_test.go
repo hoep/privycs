@@ -52,21 +52,6 @@ func TestP2EmaiApiTestSMTPConfigurationHandlerNoAuth(t *testing.T) {
 	}
 }
 
-// TestP2EmaiApiSendEmailFromTemplateHandlerNoAuth verifies a 401 when the
-// request carries no authentication (before the JSON body is even parsed).
-func TestP2EmaiApiSendEmailFromTemplateHandlerNoAuth(t *testing.T) {
-	g := &Gateway{}
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/email/send-template", nil)
-	rec := httptest.NewRecorder()
-
-	g.SendEmailFromTemplateHandler(rec, req)
-
-	if rec.Code != http.StatusUnauthorized {
-		t.Errorf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
-	}
-}
-
 // TestP2EmaiApiGetEmailConfigHandlerNoAuth verifies a 401 when the request
 // carries no authentication.
 func TestP2EmaiApiGetEmailConfigHandlerNoAuth(t *testing.T) {

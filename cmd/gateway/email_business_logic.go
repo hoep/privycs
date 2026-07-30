@@ -92,38 +92,6 @@ func (ebl *EmailBusinessLogic) SendTestEmail(ctx context.Context, configID strin
 	return ebl.emailService.SendEmail(testEmail, smtpConfig)
 }
 
-// GetEmailTemplates retrieves email templates
-func (ebl *EmailBusinessLogic) GetEmailTemplates(ctx context.Context, category string) ([]*EmailTemplate, error) {
-	return ebl.emailService.GetEmailTemplates(ctx, category)
-}
-
-// SendEmailFromTemplate sends email using template
-func (ebl *EmailBusinessLogic) SendEmailFromTemplate(ctx context.Context, req *TemplateEmailRequest, userID string) (*EmailQueueItem, error) {
-	// Validate request
-	if err := validateTemplateEmailRequest(req); err != nil {
-		return nil, err
-	}
-
-	// Render email from template
-	email, err := ebl.emailService.RenderEmailTemplate(ctx, req.TemplateKey, req.Variables)
-	if err != nil {
-		return nil, err
-	}
-
-	// Set recipient and metadata
-	email.ToEmail = req.ToEmail
-	email.ToName = req.ToName
-	email.SMTPConfigID = req.SMTPConfigID
-	email.UserID = userID
-
-	// Set send time
-	if req.SendAfter != nil {
-		email.SendAfter = *req.SendAfter
-	}
-
-	return email, nil
-}
-
 // SendEmailImmediately sends email immediately with SMTP config resolution
 func (ebl *EmailBusinessLogic) SendEmailImmediately(ctx context.Context, email *EmailQueueItem) error {
 	// Get SMTP configuration if not specified

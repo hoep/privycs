@@ -49,26 +49,6 @@ type SMTPConfiguration struct {
 	TestErrorMessage  string     `json:"test_error_message,omitempty"`
 }
 
-// EmailTemplate represents an email template
-type EmailTemplate struct {
-	ID                string    `json:"id"`
-	TemplateKey       string    `json:"template_key"`
-	Name              string    `json:"name"`
-	Description       string    `json:"description,omitempty"`
-	Subject           string    `json:"subject"`
-	HTMLContent       string    `json:"html_content"`
-	TextContent       string    `json:"text_content,omitempty"`
-	RequiredVariables []string  `json:"required_variables"`
-	OptionalVariables []string  `json:"optional_variables,omitempty"`
-	Category          string    `json:"category"`
-	Priority          int       `json:"priority"`
-	Enabled           bool      `json:"enabled"`
-	CreatedAt         time.Time `json:"created_at"`
-	UpdatedAt         time.Time `json:"updated_at"`
-	CreatedBy         string    `json:"created_by,omitempty"`
-	Version           int       `json:"version"`
-}
-
 // EmailQueueItem represents an email in the queue
 type EmailQueueItem struct {
 	ID                string                 `json:"id"`

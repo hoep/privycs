@@ -67,23 +67,6 @@ func validateTestEmailRequest(req *TestEmailRequest) error {
 	return nil
 }
 
-// validateTemplateEmailRequest validates template email request
-func validateTemplateEmailRequest(req *TemplateEmailRequest) error {
-	if req.TemplateKey == "" {
-		return &EmailValidationError{Field: "template_key", Message: "Template key is required"}
-	}
-	if req.ToEmail == "" {
-		return &EmailValidationError{Field: "to_email", Message: "To email is required"}
-	}
-	if !services.IsValidEmail(req.ToEmail) {
-		return &EmailValidationError{Field: "to_email", Message: "Invalid email format"}
-	}
-	if req.Variables == nil {
-		req.Variables = make(map[string]interface{})
-	}
-	return nil
-}
-
 // validateFrontendEmailConfig validates frontend email configuration
 func validateFrontendEmailConfig(config *FrontendEmailConfig) error {
 	if config.Enabled {

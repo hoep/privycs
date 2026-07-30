@@ -82,37 +82,6 @@ func emailAPICovAdminReq(t *testing.T, g *Gateway, r *http.Request) *http.Reques
 }
 
 // ---------------------------------------------------------------------------
-// Unauthenticated branch (no token) -> 401 for every handler's auth gate.
-// ---------------------------------------------------------------------------
-
-func TestEmailAPICov_Unauthenticated401(t *testing.T) {
-	g, _ := emailAPICovGateway(t)
-
-	handlers := map[string]http.HandlerFunc{
-		"GetSMTPConfigurations": g.GetSMTPConfigurationsHandler,
-		"GetSMTPConfiguration":  g.GetSMTPConfigurationHandler,
-		"CreateSMTPConfig":      g.CreateSMTPConfigurationHandler,
-		"UpdateSMTPConfig":      g.UpdateSMTPConfigurationHandler,
-		"DeleteSMTPConfig":      g.DeleteSMTPConfigurationHandler,
-		"TestSMTPConfig":        g.TestSMTPConfigurationHandler,
-		"GetEmailTemplates":     g.GetEmailTemplatesHandler,
-		"GetEmailConfig":        g.GetEmailConfigHandler,
-		"SaveEmailConfig":       g.SaveEmailConfigHandler,
-	}
-
-	for name, h := range handlers {
-		t.Run(name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/api/v1/email/x", nil)
-			rec := httptest.NewRecorder()
-			h(rec, req)
-			if rec.Code != http.StatusUnauthorized {
-				t.Fatalf("%s: expected 401, got %d (body=%s)", name, rec.Code, rec.Body.String())
-			}
-		})
-	}
-}
-
-// ---------------------------------------------------------------------------
 // GetSMTPConfigurationsHandler: 200 round-trip + 500 on DB error.
 // ---------------------------------------------------------------------------
 
@@ -219,23 +188,6 @@ func TestEmailAPICov_UpdateSMTPConfiguration_BadJSON400(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// GetEmailTemplatesHandler: 500 on DB error (clean -- no network).
-// ---------------------------------------------------------------------------
-
-func TestEmailAPICov_GetEmailTemplates_DBError500(t *testing.T) {
-	g, mock := emailAPICovGateway(t)
-	mock.ExpectQuery(`FROM email_templates`).WillReturnError(context.DeadlineExceeded)
-
-	req := emailAPICovAdminReq(t, g, httptest.NewRequest(http.MethodGet, "/api/v1/email/templates", nil))
-	rec := httptest.NewRecorder()
-	g.GetEmailTemplatesHandler(rec, req)
-
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("expected 500, got %d (body=%s)", rec.Code, rec.Body.String())
-	}
-}
-
-// ---------------------------------------------------------------------------
 // SaveEmailConfigHandler / TestEmailConfigHandler: 400 bad JSON.
 // ---------------------------------------------------------------------------
 
@@ -272,17 +224,6 @@ func TestEmailAPICov_SendTestEmail_BadJSON400(t *testing.T) {
 	req = mux.SetURLVars(req, map[string]string{"id": "id-1"})
 	rec := httptest.NewRecorder()
 	g.SendTestEmailHandler(rec, req)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d (body=%s)", rec.Code, rec.Body.String())
-	}
-}
-
-func TestEmailAPICov_SendEmailFromTemplate_BadJSON400(t *testing.T) {
-	g, _ := emailAPICovGateway(t)
-	req := emailAPICovAdminReq(t, g, httptest.NewRequest(http.MethodPost, "/api/v1/email/send-template", bytes.NewBufferString("{")))
-	rec := httptest.NewRecorder()
-	g.SendEmailFromTemplateHandler(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d (body=%s)", rec.Code, rec.Body.String())

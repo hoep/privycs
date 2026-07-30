@@ -49,16 +49,6 @@ func TestP1EmaiApi_SendTestEmailHandler_Unauthorized(t *testing.T) {
 	}
 }
 
-func TestP1EmaiApi_SendEmailFromTemplateHandler_Unauthorized(t *testing.T) {
-	g := &Gateway{}
-	req := httptest.NewRequest(http.MethodPost, "/x", nil)
-	w := httptest.NewRecorder()
-	g.SendEmailFromTemplateHandler(w, req)
-	if w.Code != http.StatusUnauthorized {
-		t.Errorf("want 401, got %d (body=%s)", w.Code, w.Body.String())
-	}
-}
-
 func TestP1EmaiApi_GetEmailConfigHandler_Unauthorized(t *testing.T) {
 	g := &Gateway{}
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
