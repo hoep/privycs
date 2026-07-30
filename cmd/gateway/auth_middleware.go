@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -304,6 +305,51 @@ type rateBucket struct {
 	resetAt time.Time
 }
 
+// rateLimitSweepEvery is how many requests pass between sweeps of
+// rateLimitBuckets. The map is keyed by client IP and every new address adds an
+// entry, so without a sweep it grows for the lifetime of the process -- one
+// entry per address ever seen. A port scan or a botnet turns that into
+// unbounded memory. Sweeping opportunistically on the request path keeps this
+// free of background goroutines (which would leak in tests) and costs one
+// Range every rateLimitSweepEvery requests.
+const rateLimitSweepEvery = 1000
+
+var rateLimitSweepCounter atomic.Uint64
+
+// sweepRateLimitBuckets drops buckets whose window expired long enough ago that
+// a returning client would start a fresh window anyway. grace keeps a bucket
+// that is merely idle between two requests inside the same window.
+func sweepRateLimitBuckets(now time.Time, grace time.Duration) int {
+	removed := 0
+	rateLimitBuckets.Range(func(key, val any) bool {
+		b, ok := val.(*rateBucket)
+		if !ok {
+			rateLimitBuckets.Delete(key)
+			removed++
+			return true
+		}
+		b.mu.Lock()
+		stale := now.Sub(b.resetAt) > grace
+		b.mu.Unlock()
+		if stale {
+			rateLimitBuckets.Delete(key)
+			removed++
+		}
+		return true
+	})
+	return removed
+}
+
+// maybeSweepRateLimitBuckets runs a sweep on every rateLimitSweepEvery-th call.
+func maybeSweepRateLimitBuckets(now time.Time) {
+	if rateLimitSweepCounter.Add(1)%rateLimitSweepEvery != 0 {
+		return
+	}
+	if n := sweepRateLimitBuckets(now, 10*time.Minute); n > 0 {
+		logger.Debug("rate limiter: swept %d stale IP buckets", n)
+	}
+}
+
 // RateLimitMiddleware implements per-IP rate limiting.
 // Default: 100 req/min. Auth endpoints should use AuthRateLimitMiddleware (stricter).
 func (am *AuthMiddleware) RateLimitMiddleware(next http.HandlerFunc) http.HandlerFunc {
@@ -325,6 +371,7 @@ func (am *AuthMiddleware) rateLimitHandler(next http.HandlerFunc, maxReqs int, w
 		ip = strings.TrimSpace(ip)
 
 		now := time.Now()
+		maybeSweepRateLimitBuckets(now)
 		val, _ := rateLimitBuckets.LoadOrStore(ip, &rateBucket{count: 0, resetAt: now.Add(window)})
 		bucket := val.(*rateBucket)
 

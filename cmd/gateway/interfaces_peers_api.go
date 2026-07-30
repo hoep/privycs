@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -1017,21 +1018,57 @@ func (g *Gateway) HandleGetNextFreeIP(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// findNextFreeIPv4 finds the next available IPv4 address in the subnet
+// findNextFreeIPv4 finds the next available IPv4 address in the interface's
+// subnet.
+//
+// The prefix length is honoured. The previous implementation split the address
+// into octets and always scanned .2 through .253 of the third octet, which
+// ignored the mask entirely: on a /25 it handed out addresses beyond the
+// subnet's broadcast, and on anything wider than a /24 it could only ever reach
+// 252 of the available addresses.
+//
+// Behaviour on a /24 is deliberately unchanged: the scan still starts two
+// addresses above the network and stops two below the broadcast, so a /24 keeps
+// yielding .2 through .253 in the same order. That leaves the customary .1 and
+// .254 endpoints untouched, which some deployments use for the interface and a
+// gateway. An address list without a prefix is treated as a /24, as before.
 func findNextFreeIPv4(interfaceIP string, usedIPs map[string]bool) string {
 	if interfaceIP == "" {
 		return ""
 	}
 
-	parts := strings.Split(strings.Split(interfaceIP, "/")[0], ".")
-	if len(parts) != 4 {
+	addrPart := strings.TrimSpace(strings.Split(interfaceIP, "/")[0])
+	cidr := interfaceIP
+	if !strings.Contains(interfaceIP, "/") {
+		cidr = addrPart + "/24"
+	}
+
+	ownIP := net.ParseIP(addrPart).To4()
+	_, ipnet, err := net.ParseCIDR(cidr)
+	if err != nil || ipnet.IP.To4() == nil || ownIP == nil {
 		return ""
 	}
 
-	baseIP := fmt.Sprintf("%s.%s.%s", parts[0], parts[1], parts[2])
+	ones, bits := ipnet.Mask.Size()
+	if bits != 32 || ones > 29 {
+		// /30 and narrower leave no room once the endpoints are reserved.
+		return ""
+	}
 
-	for i := 2; i < 254; i++ {
-		testIP := fmt.Sprintf("%s.%d", baseIP, i)
+	toU32 := func(ip net.IP) uint32 {
+		v := ip.To4()
+		return uint32(v[0])<<24 | uint32(v[1])<<16 | uint32(v[2])<<8 | uint32(v[3])
+	}
+	network := toU32(ipnet.IP)
+	broadcast := network | ^uint32(0)>>uint(ones)
+
+	own := toU32(ownIP)
+	for candidate := network + 2; candidate <= broadcast-2; candidate++ {
+		if candidate == own {
+			continue
+		}
+		testIP := fmt.Sprintf("%d.%d.%d.%d",
+			byte(candidate>>24), byte(candidate>>16), byte(candidate>>8), byte(candidate))
 		if !usedIPs[testIP] {
 			return testIP + "/32"
 		}
