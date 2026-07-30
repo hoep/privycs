@@ -627,6 +627,15 @@ func TestUc6OvpnClientUpdateCCDMkdirDenied(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("running as root: /etc/openvpn/server mkdir would succeed")
 	}
+	// Being non-root is not sufficient: some runners hand out a writable
+	// /etc/openvpn, and then the mkdir this test expects to fail succeeds and the
+	// assertion below reports a false negative. Probe first and skip unless the
+	// directory really is out of reach.
+	probe := "/etc/openvpn/uc6ovpnclient-writability-probe"
+	if err := os.MkdirAll(probe, 0o755); err == nil {
+		_ = os.Remove(probe)
+		t.Skip("/etc/openvpn is writable here: the permission-denied path cannot be exercised")
+	}
 	// Unique interface name so the subdir does not already exist; MkdirAll into
 	// the root-owned const dir then fails with permission denied.
 	w := &WebSocketAgent{}
