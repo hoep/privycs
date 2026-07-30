@@ -245,20 +245,36 @@ func (sam *SystemAgentManager) handleLocalWhitelistConfig(agentID string, config
 
 	logger.Info("Found %d whitelist entries for local system agent", len(entries))
 
-	// Write to local CrowdSec parser file using same writer as agent
-	parserName, entriesWritten, err := sam.writeLocalWhitelistParser(entries)
-	if err != nil {
-		return fmt.Errorf("failed to write parser file: %w", err)
+	// Reloading CrowdSec closes its database for the duration of the reload --
+	// 13 to 43 seconds on a host carrying the CPUQuota=15% drop-in -- and any
+	// auto-ban issued in that window fails with "database is closed". This path
+	// runs for the gateway's own host (the privycs-system pseudo agent) and used
+	// to rewrite the parser and reload on every sync, including the many that
+	// carry an unchanged entry set. Skip those.
+	unchanged := sam.localWhitelistParserUnchanged(entries)
+	if unchanged {
+		logger.Info("Local whitelist already matches the parser file (%d entries): skipping rewrite and CrowdSec reload", len(entries))
 	}
 
-	logger.Info("Successfully wrote %d whitelist entries to parser %s", entriesWritten, parserName)
-
-	// Reload CrowdSec service to apply changes
+	parserName := localWhitelistParserFileName
+	entriesWritten := len(entries)
 	crowdsecReloaded := true
-	if err := sam.reloadLocalCrowdSecService(); err != nil {
-		logger.Warning("Failed to reload CrowdSec service: %v", err)
-		crowdsecReloaded = false
-		// Don't fail - parser file is written, reload may work on next CrowdSec restart
+
+	if !unchanged {
+		var err error
+		parserName, entriesWritten, err = sam.writeLocalWhitelistParser(entries)
+		if err != nil {
+			return fmt.Errorf("failed to write parser file: %w", err)
+		}
+
+		logger.Info("Successfully wrote %d whitelist entries to parser %s", entriesWritten, parserName)
+
+		// Reload CrowdSec service to apply changes
+		if err := sam.reloadLocalCrowdSecService(); err != nil {
+			logger.Warning("Failed to reload CrowdSec service: %v", err)
+			crowdsecReloaded = false
+			// Don't fail - parser file is written, reload may work on next CrowdSec restart
+		}
 	}
 
 	// Also sync to Suricata HOME_NET if Suricata is installed
@@ -311,21 +327,13 @@ type LocalWhitelistEntry struct {
 
 // writeLocalWhitelistParser writes whitelist entries to local CrowdSec parser file
 func (sam *SystemAgentManager) writeLocalWhitelistParser(entries []LocalWhitelistEntry) (string, int, error) {
-	parserDir := "/etc/crowdsec/parsers/s02-enrich"
-	parserFileName := "privycs-whitelist.yaml"
+	parserDir := localWhitelistParserDir
+	parserFileName := localWhitelistParserFileName
 	parserPath := fmt.Sprintf("%s/%s", parserDir, parserFileName)
 
-	// Generate YAML content (rendering moved to services; map the rich
-	// LocalWhitelistEntry rows onto the flat parser projection, nil reason -> "").
-	parserEntries := make([]services.WhitelistParserEntry, 0, len(entries))
-	for _, e := range entries {
-		reason := ""
-		if e.Reason != nil {
-			reason = *e.Reason
-		}
-		parserEntries = append(parserEntries, services.WhitelistParserEntry{CIDR: e.CIDRNotation, Reason: reason})
-	}
-	yamlContent := services.BuildWhitelistParserYAML(os.Getenv("TZ"), parserEntries)
+	// Rendered through the same helper the change check uses, so the two can
+	// never disagree about whether the file needs rewriting.
+	yamlContent := buildLocalWhitelistYAML(entries)
 
 	// Ensure parser directory exists
 	if err := os.MkdirAll(parserDir, 0750); err != nil {
@@ -366,6 +374,41 @@ func (sam *SystemAgentManager) writeLocalWhitelistParser(entries []LocalWhitelis
 // (services.BuildWhitelistParserYAML / services.EscapeYAMLString);
 // writeLocalWhitelistParser maps LocalWhitelistEntry rows onto the flat
 // services.WhitelistParserEntry projection and passes os.Getenv("TZ") in.
+
+const (
+	localWhitelistParserDir      = "/etc/crowdsec/parsers/s02-enrich"
+	localWhitelistParserFileName = "privycs-whitelist.yaml"
+)
+
+// buildLocalWhitelistYAML renders the parser file content for these entries.
+// Shared by the writer and the change check so the two can never disagree about
+// what "unchanged" means.
+func buildLocalWhitelistYAML(entries []LocalWhitelistEntry) string {
+	parserEntries := make([]services.WhitelistParserEntry, 0, len(entries))
+	for _, e := range entries {
+		reason := ""
+		if e.Reason != nil {
+			reason = *e.Reason
+		}
+		parserEntries = append(parserEntries, services.WhitelistParserEntry{CIDR: e.CIDRNotation, Reason: reason})
+	}
+	return services.BuildWhitelistParserYAML(os.Getenv("TZ"), parserEntries)
+}
+
+// localWhitelistParserUnchanged reports whether the parser file already holds
+// exactly what these entries would render to.
+//
+// A read failure answers false: writing and reloading is the safe direction,
+// because a stale whitelist leaves a legitimate peer banned, which is worse
+// than one superfluous reload.
+func (sam *SystemAgentManager) localWhitelistParserUnchanged(entries []LocalWhitelistEntry) bool {
+	path := fmt.Sprintf("%s/%s", localWhitelistParserDir, localWhitelistParserFileName)
+	existing, err := os.ReadFile(path) // #nosec G304 -- fixed internal parser path
+	if err != nil {
+		return false
+	}
+	return string(existing) == buildLocalWhitelistYAML(entries)
+}
 
 // reloadLocalCrowdSecService reloads CrowdSec service to apply parser changes
 func (sam *SystemAgentManager) reloadLocalCrowdSecService() error {
