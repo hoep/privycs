@@ -40,6 +40,26 @@ func NewCrowdSecParserWriter() *CrowdSecParserWriter {
 // ============================================================================
 
 // WriteWhitelistParser writes whitelist entries to CrowdSec parser file
+// WhitelistParserUnchanged reports whether the parser file on disk already has
+// exactly the content these entries would produce.
+//
+// Applying a whitelist reloads CrowdSec, and CrowdSec closes its database while
+// it reloads, so any ban issued in that window fails with "database is closed".
+// The gateway pushes a whitelist sync whenever an agent reconnects -- after
+// every agent update, for instance -- so most syncs rewrite a file that did not
+// change and pay for it with a reload window for nothing. Skipping those keeps
+// the window rare enough to matter.
+//
+// Any read error answers false: writing and reloading is the safe direction,
+// since a stale whitelist would let a legitimate peer stay banned.
+func (w *CrowdSecParserWriter) WhitelistParserUnchanged(entries []WhitelistEntry) bool {
+	existing, err := os.ReadFile(w.parserPath) // #nosec G304 -- parserPath is an internal, validated path
+	if err != nil {
+		return false
+	}
+	return string(existing) == w.generateParserYAML(entries)
+}
+
 func (w *CrowdSecParserWriter) WriteWhitelistParser(entries []WhitelistEntry) (string, int, error) {
 	if len(entries) == 0 {
 		logger.Info("No entries to write, creating empty whitelist")

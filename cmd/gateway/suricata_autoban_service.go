@@ -675,12 +675,71 @@ func (s *SuricataAutoBanService) enforceBanOnAgent(agentID, ipAddress string, de
 		return
 	}
 
-	if _, err := s.gateway.SendCommandAndWait(agentID, "crowdsec_block_ip", args, banEnforcementTimeout); err != nil {
-		s.markBanEnforcementFailed(agentID, ipAddress, decisionID, err.Error())
-		return
+	var lastErr error
+	for attempt := 0; attempt <= len(banEnforcementRetryDelays); attempt++ {
+		if attempt > 0 {
+			delay := banEnforcementRetryDelays[attempt-1]
+			logger.Warning("[AUTOBAN] Ban of %s on agent %s hit a transient error (%v); retrying in %s (attempt %d/%d)",
+				ipAddress, agentID, lastErr, delay, attempt, len(banEnforcementRetryDelays))
+			time.Sleep(delay)
+		}
+
+		_, err := s.gateway.SendCommandAndWait(agentID, "crowdsec_block_ip", args, banEnforcementTimeout)
+		if err == nil {
+			if attempt > 0 {
+				logger.Info("[AUTOBAN] Ban of %s on agent %s succeeded on retry %d", ipAddress, agentID, attempt)
+			}
+			s.markBanEnforcementActive(agentID, ipAddress, decisionID)
+			return
+		}
+
+		lastErr = err
+		if !isTransientBanError(err.Error()) {
+			break
+		}
 	}
 
-	s.markBanEnforcementActive(agentID, ipAddress, decisionID)
+	s.markBanEnforcementFailed(agentID, ipAddress, decisionID, lastErr.Error())
+}
+
+// banEnforcementRetryDelays spaces the retries of a ban that failed for a
+// reason that fixes itself. CrowdSec closes its database while it reloads, and
+// the agent reloads it whenever whitelist or settings are pushed, so a ban
+// issued in that window fails with "database is closed" even though nothing is
+// wrong. Without a retry the decision only gets another chance when the same
+// source triggers a fresh alert, which for a scanner that hit once may be
+// weeks -- the IP stays unblocked in the meantime.
+var banEnforcementRetryDelays = []time.Duration{5 * time.Second, 15 * time.Second, 45 * time.Second}
+
+// transientBanErrorMarkers are substrings of errors that mean "not now" rather
+// than "no". They are matched case-insensitively against the whole error chain
+// reported by the agent, which wraps the cscli output.
+var transientBanErrorMarkers = []string{
+	"database is closed",     // CrowdSec mid-reload: its ent pool is shut
+	"database is locked",     // SQLite contention while CrowdSec writes
+	"connection refused",     // LAPI socket briefly down during reload
+	"connection reset",       //
+	"context deadline",       // LAPI slow while it reloads collections
+	"i/o timeout",            //
+	"eof",                    // LAPI closed the connection mid-request
+	"starting a transaction", // ent could not open a transaction yet
+	"no such host",           // transient resolver hiccup for a remote LAPI
+	"temporary failure",      //
+}
+
+// isTransientBanError reports whether a failed ban is worth retrying shortly.
+// Anything not listed is treated as a real rejection (CrowdSec not installed,
+// invalid arguments, agent gone) and fails immediately, so a genuine
+// misconfiguration is still surfaced at once instead of after a minute of
+// pointless retries.
+func isTransientBanError(msg string) bool {
+	lower := strings.ToLower(msg)
+	for _, marker := range transientBanErrorMarkers {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 // markBanEnforcementActive promotes a pending decision to active: the agent

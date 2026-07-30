@@ -66,6 +66,24 @@ func (w *WebSocketAgent) handleWhitelistSync(data map[string]interface{}) error 
 	logger.Debug("Received sync command: syncID=%s, entries=%d",
 		syncCmd.SyncID, len(syncCmd.Entries))
 
+	// A sync that changes nothing must not reload CrowdSec. The gateway pushes a
+	// whitelist sync on every agent reconnect, and a reload closes CrowdSec's
+	// database for its duration, which makes any ban issued in that window fail
+	// with "database is closed". Most syncs carry the identical entry set, so
+	// skipping them removes the majority of those windows.
+	if NewCrowdSecParserWriter().WhitelistParserUnchanged(syncCmd.Entries) {
+		logger.Info("Whitelist sync %s: %d entries already applied, skipping rewrite and CrowdSec reload",
+			syncCmd.SyncID, len(syncCmd.Entries))
+		w.sendWhitelistSyncResponse(&syncResponseParams{
+			syncID:         syncCmd.SyncID,
+			success:        true,
+			entriesWritten: len(syncCmd.Entries),
+			parserLoaded:   true,
+			parserName:     parserFileName,
+		})
+		return nil
+	}
+
 	// Write parser file
 	parserName, entriesWritten, err := w.writeWhitelistParser(syncCmd.Entries)
 	if err != nil {
