@@ -8,6 +8,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/websocket"
@@ -159,6 +161,21 @@ func (a *AgentConnection) SendMessage(message GatewayMessage) error {
 	if conn == nil {
 		logger.Debug("SendMessage: Connection is nil for agent %s", a.ID)
 		return ErrAgentNotFound
+	}
+
+	// Stamp the fields the agent's replay check needs. Doing it here, at the one
+	// place every message is written, is what makes the guarantee complete: the
+	// individual senders set these inconsistently -- SendCommandAndWait supplies a
+	// RequestID but no Timestamp, and several senders set neither -- so validating
+	// on the agent without stamping here would reject legitimate commands.
+	//
+	// Existing values are never overwritten. A RequestID is a correlation key the
+	// caller waits on, and replacing it would strand that caller.
+	if message.RequestID == "" {
+		message.RequestID = uuid.New().String()
+	}
+	if message.Timestamp.IsZero() {
+		message.Timestamp = time.Now()
 	}
 
 	// Serialize WebSocket writes with dedicated mutex

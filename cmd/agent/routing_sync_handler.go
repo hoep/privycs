@@ -108,7 +108,30 @@ func (w *WebSocketAgent) handleRoutingSync(msg GatewayMessage) {
 		return
 	}
 
-	logger.Info("Routing sync completed successfully - Applied: %d, Removed: %d", appliedCount, removedCount)
+	// Ask the kernel what it actually holds before claiming success. `ip route
+	// add` returning 0 is not proof the route survived: the device can vanish
+	// between the delta and the apply, the table can be gone, another writer can
+	// win a conflict. Reporting "applied" for a route the kernel does not have
+	// leaves the gateway believing routing is in place while traffic takes a
+	// different path.
+	verification := w.verifyRoutesInKernel(delta.RoutesToAdd)
+	if !verification.Success {
+		detail := verification.Error
+		if detail == "" {
+			detail = fmt.Sprintf("%d of %d routes are not present in the kernel: %v",
+				len(verification.Missing), len(delta.RoutesToAdd), verification.Missing)
+		}
+		logger.Error("Routing sync could not be verified: %s", detail)
+		// Reported as a failure so the gateway retries rather than recording a
+		// success it cannot rely on. Nothing is rolled back: the routes that DID
+		// land are correct and still wanted, and removing them would turn a
+		// partial success into an outage.
+		w.sendRoutingSyncResponse(false, appliedCount, removedCount, detail)
+		return
+	}
+
+	logger.Info("Routing sync completed and verified - Applied: %d, Removed: %d, verified in kernel: %d",
+		appliedCount, removedCount, len(verification.VerifiedOK))
 
 	// Send success response to Gateway
 	w.sendRoutingSyncResponse(true, appliedCount, removedCount, "")

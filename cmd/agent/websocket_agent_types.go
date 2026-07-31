@@ -11,8 +11,12 @@ import (
 
 // WebSocketAgent handles WebSocket connection to gateway
 type WebSocketAgent struct {
-	config         *GatewayClientConfig
-	conn           *websocket.Conn
+	config *GatewayClientConfig
+	conn   *websocket.Conn
+	// replayGuard rejects (or, by default, reports) a state-changing gateway
+	// message that repeats a request id or carries a stale timestamp. nil when
+	// switched off via PRIVYCS_REPLAY_GUARD.
+	replayGuard    *commandReplayGuard
 	authenticated  bool
 	encryptionKey  string    // Agent-specific encryption key (memory only)
 	authResponseCh chan bool // Channel for authentication response (buffered, set during connect)

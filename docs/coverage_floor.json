@@ -45,6 +45,7 @@
     "github.com/hoep/privycs/internal/vpn-service/infrastructure/systemd": 75.0,
     "github.com/hoep/privycs/internal/vpn-service/test_helpers": 18.4,
     "github.com/hoep/privycs/pkg/logger": 90.0,
+    "github.com/hoep/privycs/pkg/replayguard": 95.0,
     "github.com/hoep/privycs/pkg/security": 87.1,
     "github.com/hoep/privycs/pkg/testutil": 77.4,
     "github.com/hoep/privycs/tools/agent_smoketest": 0.0

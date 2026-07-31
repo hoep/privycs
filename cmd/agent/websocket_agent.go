@@ -35,6 +35,10 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 			VPNTrafficMetricsInterval:  30 * time.Second,               // Overridden by Gateway
 			OverlayHealthCheckInterval: getOverlayHealthCheckInterval(),
 		},
+		// Replay protection for state-changing gateway messages. Warn-only by
+		// default so a gateway that predates the RequestID/Timestamp stamping
+		// cannot lock this agent out of its own command path.
+		replayGuard: newCommandReplayGuard(),
 	}
 
 	// Initialize whitelist file watcher for bidirectional sync

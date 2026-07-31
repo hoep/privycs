@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/hoep/privycs/pkg/replayguard"
 	"sync"
 	"testing"
 	"time"
@@ -30,7 +31,7 @@ func TestE2ECompleteCommandFlow(t *testing.T) {
 	// Initialize all components
 	commandTracker := NewCommandTracker(db)
 	rateLimiter := NewDefaultCommandRateLimiter()
-	replayProtection := NewDefaultReplayProtection()
+	replayProtection := replayguard.NewDefaultReplayProtection()
 	defer replayProtection.Stop()
 	dlqManager := NewDeadLetterQueueManager(db)
 
@@ -43,7 +44,7 @@ func TestE2ECompleteCommandFlow(t *testing.T) {
 
 	// Step 1: Create command with correct struct
 	commandID := uuid.New()
-	nonce := GenerateNonce(commandID.String())
+	nonce := replayguard.GenerateNonce(commandID.String())
 	timestamp := time.Now()
 
 	command := &Command{
@@ -191,7 +192,7 @@ func TestE2ELoadTesting(t *testing.T) {
 		20.0, 20.0, // Higher agent limits for load testing
 		100.0, 10.0, // Higher user limits for load testing
 	)
-	replayProtection := NewDefaultReplayProtection()
+	replayProtection := replayguard.NewDefaultReplayProtection()
 	defer replayProtection.Stop()
 
 	// Load test parameters
@@ -215,7 +216,7 @@ func TestE2ELoadTesting(t *testing.T) {
 			agentID := fmt.Sprintf("agent-load-%d", index%numAgents)
 			userID := fmt.Sprintf("user-load-%d@example.com", index%numUsers)
 			commandID := uuid.New()
-			nonce := GenerateNonce(commandID.String())
+			nonce := replayguard.GenerateNonce(commandID.String())
 			timestamp := time.Now()
 
 			// Rate limiting check
@@ -418,12 +419,12 @@ func TestE2EConcurrentDuplicateDetection(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	replayProtection := NewDefaultReplayProtection()
+	replayProtection := replayguard.NewDefaultReplayProtection()
 	defer replayProtection.Stop()
 
 	// Same command ID sent by 50 concurrent clients
 	commandID := uuid.New()
-	nonce := GenerateNonce(commandID.String())
+	nonce := replayguard.GenerateNonce(commandID.String())
 	timestamp := time.Now()
 
 	var wg sync.WaitGroup

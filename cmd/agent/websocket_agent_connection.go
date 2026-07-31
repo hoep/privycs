@@ -305,6 +305,15 @@ func (w *WebSocketAgent) messageHandler() {
 
 		logger.Debug("messageHandler received message type: %s", msg.Type)
 
+		// Replay check before the message reaches any handler. Agent commands run
+		// privileged system operations, so a repeated or stale one must be stopped
+		// here rather than after it has taken effect. Warn-only unless
+		// PRIVYCS_REPLAY_GUARD=enforce, so a gateway that does not stamp cannot
+		// silence this agent.
+		if !w.replayGuard.Allow(msg) {
+			continue
+		}
+
 		// Hand off to the dispatch worker via the inbound queue so the read
 		// loop never blocks on a slow handler. If the queue is full we fall
 		// back to dispatching inline rather than dropping the message — that

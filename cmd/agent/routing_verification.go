@@ -1,189 +1,88 @@
 package main
 
 import (
-	"fmt"
-	"strings"
-	"time"
-
 	"github.com/hoep/privycs/pkg/logger"
-	"github.com/hoep/privycs/pkg/security"
 )
 
-// RouteVerificationResult represents result of route verification
+// Verification that applied routes actually reached the kernel.
+//
+// applyRoutingChanges used to be followed straight by a success response: the
+// agent reported what it had ATTEMPTED, not what the kernel ended up with. A
+// route that `ip route add` accepted but the kernel dropped -- a device that
+// disappeared between the delta and the apply, a table that no longer exists, a
+// conflicting entry installed by something else -- was reported as installed.
+// That is the same defect class as a handler claiming success for work it did
+// not do, one layer down.
+//
+// The check re-reads the routing tables and looks for each desired route. That
+// is kernel truth: no ICMP, so a gateway that drops ping cannot produce a false
+// alarm, and no dependency on anything being reachable at the moment of the
+// check.
+//
+// There is deliberately NO rollback here. A missing route means the state is
+// incomplete, not wrong, and the answer to incomplete state is to report it so
+// it can be re-sent -- not to start deleting. A reconciler that removes what is
+// absent from its own desired view destroys live routing whenever that view is
+// itself incomplete, which has taken this system down before.
+
+// RouteVerificationResult reports which desired routes the kernel actually holds.
 type RouteVerificationResult struct {
-	Success      bool     `json:"success"`
-	VerifiedOK   []string `json:"verified_ok"`
-	VerifiedFail []string `json:"verified_fail"`
-	Error        string   `json:"error,omitempty"`
+	Success    bool     `json:"success"`
+	VerifiedOK []string `json:"verified_ok"`
+	Missing    []string `json:"missing"`
+	Error      string   `json:"error,omitempty"`
 }
 
-// RouteRollbackSnapshot stores routing state for rollback
-type RouteRollbackSnapshot struct {
-	Timestamp    time.Time    `json:"timestamp"`
-	Routes       []RouteEntry `json:"routes"`
-	SnapshotHash string       `json:"snapshot_hash"`
-}
-
-// verifyRoutesAfterApply verifies that applied routes are reachable
-// Performs health checks on gateway IPs to ensure routes are functional
-func (w *WebSocketAgent) verifyRoutesAfterApply(appliedRoutes []AgentRouteExpanded, timeout time.Duration) RouteVerificationResult {
+// verifyRoutesInKernel checks that every route the agent was asked to install is
+// present in the kernel's routing tables.
+//
+// Only routes that were meant to be ADDED are checked. Routes the delta left
+// untouched were already present and re-reading them proves nothing, and a
+// removal is verified by its absence, which the same query would report as
+// success for the wrong reason.
+//
+// A failure to read the routing table returns Success=false with the error
+// rather than an empty verification: being unable to check is not the same as
+// having checked and found everything, and reporting the latter would be the
+// exact lie this function exists to prevent.
+func (w *WebSocketAgent) verifyRoutesInKernel(expected []AgentRouteExpanded) RouteVerificationResult {
 	result := RouteVerificationResult{
-		Success:      true,
-		VerifiedOK:   []string{},
-		VerifiedFail: []string{},
+		Success:    true,
+		VerifiedOK: []string{},
+		Missing:    []string{},
+	}
+	if len(expected) == 0 {
+		return result
 	}
 
-	logger.Info("Starting route verification for %d routes (timeout: %v)", len(appliedRoutes), timeout)
+	actual, err := w.getCurrentKernelRoutes()
+	if err != nil {
+		return RouteVerificationResult{
+			Success: false,
+			Error:   "could not read the routing table to verify: " + err.Error(),
+		}
+	}
 
-	for _, route := range appliedRoutes {
-		// Skip routes without gateway (directly connected networks)
-		if route.Gateway == nil || *route.Gateway == "" {
-			logger.Debug("Skipping verification for directly connected route: %s", route.DestinationCIDR)
+	present := make(map[string]bool, len(actual))
+	for _, route := range actual {
+		present[w.getRouteKey(route.DestinationCIDR, route.RoutingTableID)] = true
+	}
+
+	for _, route := range expected {
+		key := w.getRouteKey(route.DestinationCIDR, route.RoutingTableID)
+		if present[key] {
 			result.VerifiedOK = append(result.VerifiedOK, route.DestinationCIDR)
 			continue
 		}
-
-		gateway := *route.Gateway
-
-		// Verify gateway is reachable via ping
-		if w.pingGateway(gateway, timeout) {
-			logger.Debug("Gateway %s is reachable for route %s", gateway, route.DestinationCIDR)
-			result.VerifiedOK = append(result.VerifiedOK, route.DestinationCIDR)
-		} else {
-			logger.Warning("Gateway %s is NOT reachable for route %s", gateway, route.DestinationCIDR)
-			result.VerifiedFail = append(result.VerifiedFail, route.DestinationCIDR)
-			result.Success = false
-		}
+		result.Missing = append(result.Missing, route.DestinationCIDR)
+		result.Success = false
 	}
 
-	logger.Info("Route verification completed - OK: %d, Failed: %d",
-		len(result.VerifiedOK), len(result.VerifiedFail))
-
+	if !result.Success {
+		logger.Warning("Route verification: %d of %d routes are NOT in the kernel: %v",
+			len(result.Missing), len(expected), result.Missing)
+	} else {
+		logger.Debug("Route verification: all %d routes present in the kernel", len(result.VerifiedOK))
+	}
 	return result
-}
-
-// pingGateway checks if gateway IP is reachable via ICMP ping
-func (w *WebSocketAgent) pingGateway(gateway string, timeout time.Duration) bool {
-	// Validate IP address format
-	if err := security.ValidateIPAddress(gateway); err != nil {
-		logger.Warning("Invalid gateway IP format: %s - %v", gateway, err)
-		return false
-	}
-
-	// Execute ping command with timeout
-	timeoutSeconds := int(timeout.Seconds())
-	if timeoutSeconds < 1 {
-		timeoutSeconds = 5 // Default 5 seconds
-	}
-
-	// Arguments are safe: validated IP and integer timeout
-	cmd := execCommand("ping", "-c", "3", "-W", fmt.Sprintf("%d", timeoutSeconds), gateway) // #nosec G204 -- gateway validated by security.ValidateIPAddress above, timeout is integer
-	output, err := cmd.CombinedOutput()
-
-	if err != nil {
-		logger.Debug("Ping to %s failed: %v, output: %s", gateway, err, string(output))
-		return false
-	}
-
-	// Check for successful ping (0% packet loss)
-	outputStr := string(output)
-	if strings.Contains(outputStr, "0% packet loss") || strings.Contains(outputStr, "0.0% packet loss") {
-		return true
-	}
-
-	logger.Debug("Ping to %s succeeded but has packet loss: %s", gateway, outputStr)
-	return false
-}
-
-// rollbackToSnapshot restores routing table to previous snapshot
-// Called when route verification fails or critical error occurs
-func (w *WebSocketAgent) rollbackToSnapshot(snapshot *RouteRollbackSnapshot) error {
-	if snapshot == nil {
-		return fmt.Errorf("cannot rollback - snapshot is nil")
-	}
-
-	logger.Warning("Rolling back routing table to snapshot from %v", snapshot.Timestamp)
-
-	// Get current routes
-	currentRoutes, err := w.getCurrentKernelRoutes()
-	if err != nil {
-		return fmt.Errorf("failed to query current routes for rollback: %w", err)
-	}
-
-	// Calculate what needs to be removed and restored
-	toRemove := []RouteEntry{}
-	toRestore := []RouteEntry{}
-
-	// Find routes to remove (present now but not in snapshot)
-	currentMap := make(map[string]RouteEntry)
-	for _, route := range currentRoutes {
-		key := w.getRouteKey(route.DestinationCIDR, route.RoutingTableID)
-		currentMap[key] = route
-	}
-
-	snapshotMap := make(map[string]RouteEntry)
-	for _, route := range snapshot.Routes {
-		key := w.getRouteKey(route.DestinationCIDR, route.RoutingTableID)
-		snapshotMap[key] = route
-	}
-
-	// Determine differences
-	for key, currentRoute := range currentMap {
-		if _, exists := snapshotMap[key]; !exists {
-			if w.isManageableRoute(currentRoute) {
-				toRemove = append(toRemove, currentRoute)
-			}
-		}
-	}
-
-	for key, snapshotRoute := range snapshotMap {
-		if _, exists := currentMap[key]; !exists {
-			toRestore = append(toRestore, snapshotRoute)
-		}
-	}
-
-	logger.Info("Rollback plan: Remove %d routes, Restore %d routes", len(toRemove), len(toRestore))
-
-	// Remove routes not in snapshot
-	for _, route := range toRemove {
-		if err := w.removeRoute(route); err != nil {
-			logger.Warning("Failed to remove route during rollback: %s - %v", route.DestinationCIDR, err)
-		} else {
-			logger.Debug("Removed route during rollback: %s", route.DestinationCIDR)
-		}
-	}
-
-	// Restore routes from snapshot
-	for _, route := range toRestore {
-		// Convert RouteEntry to AgentRouteExpanded for addRoute
-		expandedRoute := AgentRouteExpanded{
-			DestinationCIDR: route.DestinationCIDR,
-			Gateway:         &route.Gateway,
-			InterfaceName:   &route.Interface,
-			Metric:          route.Metric,
-			RoutingTableID:  route.RoutingTableID,
-		}
-
-		if err := w.addRoute(expandedRoute); err != nil {
-			logger.Warning("Failed to restore route during rollback: %s - %v", route.DestinationCIDR, err)
-		} else {
-			logger.Debug("Restored route during rollback: %s", route.DestinationCIDR)
-		}
-	}
-
-	logger.Info("Rollback completed successfully")
-	return nil
-}
-
-// calculateSnapshotHash generates hash of routing snapshot for integrity check
-func (w *WebSocketAgent) calculateSnapshotHash(routes []RouteEntry) string {
-	// Simple hash based on route count and concatenated CIDRs
-	// In production, use crypto/sha256 for proper hashing
-	hash := fmt.Sprintf("%d-routes", len(routes))
-	for i, route := range routes {
-		if i < 5 { // Only include first 5 for hash
-			hash += "-" + route.DestinationCIDR
-		}
-	}
-	return hash
 }
