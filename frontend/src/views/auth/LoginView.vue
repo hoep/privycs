@@ -64,7 +64,7 @@
     <!-- Alternative auth -->
     <div class="divider"><span class="ln"></span><span>OR</span><span class="ln"></span></div>
     <div class="alts">
-      <button type="button" class="alt" @click="handleUsernamelessPasskey" :disabled="passkeyLoading">
+      <button v-if="passkeySupported" type="button" class="alt" @click="handleUsernamelessPasskey" :disabled="passkeyLoading">
         <svg v-if="passkeyLoading" class="animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
         <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
         {{ passkeyLoading ? 'Authenticating...' : 'Passkey' }}
@@ -182,6 +182,17 @@ const form = reactive<LoginCredentials>({
 
 const showPassword = ref(false)
 const passkeyLoading = ref(false)
+
+// Offer the passkey button only where WebAuthn exists. Feature detection, not a
+// browser-version table: the version thresholds the removed PasskeyLogin
+// component carried (Chrome 67, Firefox 60) date from 2018 and would exclude
+// nobody today, while still misjudging any browser they did not enumerate.
+// Checked once at setup because the capability cannot change while the page
+// lives, and read synchronously so the button is never briefly offered.
+const passkeySupported = ref(
+  typeof navigator !== 'undefined' &&
+    !!(navigator.credentials && navigator.credentials.create && navigator.credentials.get)
+)
 const oauthProviders = ref([])
 const oauthLoading = ref(false)
 const showDisabledModal = ref(false)
