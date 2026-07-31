@@ -221,6 +221,18 @@ func (h *AgentUpdatesAPIHandler) HandleAgentUpdateResult(agentID string, data ma
 			"success": data["success"],
 			"error":   data["error"],
 		})
+
+	case "dkms_host_action_required":
+		// Forwarded verbatim: the agent already rendered the host-side commands,
+		// and the UI shows them unchanged so an operator can copy them.
+		h.gateway.broadcastUpdateEvent(agentID, map[string]interface{}{
+			"type":           "dkms_host_action_required",
+			"container_type": data["container_type"],
+			"kernel":         data["kernel"],
+			"stray_packages": data["stray_packages"],
+			"host_commands":  data["host_commands"],
+			"explanation":    data["explanation"],
+		})
 	}
 }
 

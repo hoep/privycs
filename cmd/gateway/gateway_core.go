@@ -265,6 +265,9 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	// Overlay client routing API (policy-based routing through VPN exits)
 	g.RegisterOverlayClientRoutingRoutes(router)
 
+	// Clients still owed their routing/access rules (dashboard widget)
+	g.RegisterRoutingIntentsRoutes(router, authMiddleware)
+
 	// New simplified overlay provider API
 	simplifiedOverlayAPI := NewSimplifiedOverlayProviderAPI(g)
 	simplifiedOverlayAPI.RegisterRoutes(router, authMiddleware)

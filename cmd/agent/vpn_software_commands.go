@@ -868,72 +868,17 @@ func installAmneziaWGDebian(output *strings.Builder, wantKernelModule, tools, in
 		}
 	}
 
-	// 2. Install kernel headers for DKMS (host only)
+	// 2. Install kernel headers for DKMS (host only).
+	//    ensureKernelHeaders is shared with the system-upgrade and self-heal
+	//    paths (kernel_headers.go), so all three obtain build input the same way
+	//    and cannot drift apart about what "headers present" means.
 	if wantKernelModule && !inContainer {
-		kernel := strings.TrimSpace(runtimeUname())
-		var headersPkg string
-		if strings.HasSuffix(kernel, "-pve") {
-			headersPkg = "proxmox-headers-" + kernel
-		} else {
-			headersPkg = "linux-headers-" + kernel
-		}
-		buildPkgs := []string{"build-essential", "dkms", "dwarves", headersPkg}
-		out, err := runCommand("apt-get", append([]string{"install", "-y", "--no-install-recommends"}, buildPkgs...)...)
-		if err != nil {
-			// Headers for the RUNNING kernel can be missing from the configured
-			// repos (common on cloud images where the booted kernel is older than
-			// the current mirror). Refresh the index once and retry the EXACT
-			// package. We deliberately never SUBSTITUTE a meta headers package
-			// (linux-headers-amd64 / -cloud-amd64) FOR the running-kernel headers
-			// as a fallback here: DKMS must build against headers matching the
-			// running kernel, not the latest one — using a meta package in place
-			// of the pinned headers would only move the failure into the module
-			// build. (The additive meta install below is a separate concern: it
-			// tracks FUTURE kernels for DKMS auto-rebuild and never replaces the
-			// pinned running-kernel headers.)
-			output.WriteString(out)
-			_, _ = runCommand("apt-get", "update")
-			out2, err2 := runCommand("apt-get", append([]string{"install", "-y", "--no-install-recommends"}, buildPkgs...)...)
-			output.WriteString(out2)
-			if err2 != nil {
-				return &CommandResult{
-					Success: false,
-					Error:   kernelHeadersErrorHint(kernel, headersPkg, err2),
-					Result:  map[string]interface{}{"output": output.String()},
-				}
+		if err := ensureKernelHeaders(output); err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   err.Error(),
+				Result:  map[string]interface{}{"output": output.String()},
 			}
-		} else {
-			output.WriteString(out)
-		}
-		output.WriteString("[ok] build prerequisites installed (" + headersPkg + ")\n")
-
-		// Best-effort: also pull the headers METAPACKAGE so a future kernel
-		// upgrade drags in matching headers and DKMS auto-rebuilds AWG on the new
-		// kernel. Never fatal — minimal/offline mirrors may lack it, and the
-		// pinned headers above already cover the running kernel for the immediate
-		// build; a hard failure here would regress "install completes without AWG".
-		// Ubuntu ships linux-headers-generic; plain Debian uses the per-arch
-		// metapackage; Proxmox uses proxmox-default-headers.
-		var headersMeta string
-		switch {
-		case strings.HasSuffix(kernel, "-pve"):
-			headersMeta = "proxmox-default-headers"
-		case osReleaseID() == "ubuntu":
-			headersMeta = "linux-headers-generic"
-		default:
-			arch := "amd64"
-			if aout, aerr := runCommand("dpkg", "--print-architecture"); aerr == nil {
-				if a := strings.TrimSpace(aout); a != "" {
-					arch = a
-				}
-			}
-			headersMeta = "linux-headers-" + arch
-		}
-		if mout, merr := runCommand("apt-get", "install", "-y", "--no-install-recommends", headersMeta); merr != nil {
-			output.WriteString("[warn] headers metapackage " + headersMeta + " unavailable — DKMS auto-rebuild on future kernels may lag: " + merr.Error() + "\n")
-		} else {
-			output.WriteString(mout)
-			output.WriteString("[ok] headers metapackage installed (" + headersMeta + ")\n")
 		}
 	}
 

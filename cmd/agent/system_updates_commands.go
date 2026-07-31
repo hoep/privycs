@@ -147,6 +147,14 @@ func (w *WebSocketAgent) systemUpgrade(args map[string]interface{}) *CommandResu
 	// Send initial status
 	w.sendUpgradeOutput("info", fmt.Sprintf("Starting system upgrade using %s...", pm))
 
+	// Make sure DKMS has something to build against BEFORE the upgrade runs.
+	// An upgrade that carries a new kernel -- or a new amneziawg-dkms -- triggers
+	// a module build from dpkg's post-install step, and without headers matching
+	// the running kernel that build fails with "no kernel headers found". The
+	// module then stays unbuilt while the upgrade itself reports success, so the
+	// breakage only surfaces later when an AWG interface will not come up.
+	w.prepareDKMSBuildInput(pm)
+
 	// Get the appropriate upgrade command
 	cmd, err := getUpgradeCommand(pm)
 	if err != nil {

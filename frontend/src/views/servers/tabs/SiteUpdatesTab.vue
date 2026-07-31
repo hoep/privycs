@@ -166,20 +166,129 @@
         </div>
       </div>
     </template>
+
+    <!-- Host action required: this agent runs in a container where DKMS cannot
+         build. The agent cannot fix that from the inside, so we show the
+         operator the commands to run on the host. -->
+    <TransitionRoot as="template" :show="showDkmsDialog">
+      <Dialog as="div" class="relative z-50" @close="showDkmsDialog = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100"
+          leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="dlg dlg--lg">
+                <div class="dlg-head">
+                  <span class="gi">
+                    <ExclamationTriangleIcon aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span class="k"><span class="br">[</span> KERNEL MODULE <span class="br">]</span></span>
+                    <DialogTitle as="h3">Host action required</DialogTitle>
+                    <p class="sub">
+                      Kernel modules cannot be built inside a container
+                      <template v-if="dkmsInfo.container_type"> ({{ dkmsInfo.container_type }})</template>
+                    </p>
+                  </div>
+                  <button type="button" class="x" aria-label="Close" @click="showDkmsDialog = false">
+                    <XMarkIcon aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div class="dlg-body">
+                  <div class="dlg-sec">
+                    <p class="sec-d">{{ dkmsInfo.explanation }}</p>
+
+                    <div class="f2">
+                      <div>
+                        <label class="flabel">Running kernel</label>
+                        <input class="inp mono" type="text" readonly :value="dkmsInfo.kernel || '—'" />
+                      </div>
+                      <div>
+                        <label class="flabel">Cannot build here</label>
+                        <input
+                          class="inp mono"
+                          type="text"
+                          readonly
+                          :value="(dkmsInfo.stray_packages || []).join(', ') || '—'"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="dlg-sec">
+                    <h4 class="sec-t">Run these on the host</h4>
+                    <p class="sec-d">
+                      The container shares the host kernel, so the module has to be built there.
+                    </p>
+                    <textarea class="inp" rows="7" readonly :value="dkmsCommandText"></textarea>
+                    <p class="fhint">
+                      Removing the stray package leaves the userspace tools in place.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" class="btn btn-ghost" @click="copyDkmsCommands">
+                      <ClipboardDocumentIcon aria-hidden="true" />
+                      {{ dkmsCopied ? 'Copied' : 'Copy commands' }}
+                    </button>
+                    <button type="button" class="btn btn-primary" @click="showDkmsDialog = false">Understood</button>
+                  </div>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
+import {
+  Dialog,
+  DialogPanel,
+  DialogTitle,
+  TransitionChild,
+  TransitionRoot
+} from '@headlessui/vue'
 import {
   ArrowPathIcon,
   ArrowUpCircleIcon,
   CubeIcon,
   ArrowRightIcon,
-  CheckCircleIcon
+  CheckCircleIcon,
+  ClipboardDocumentIcon,
+  ExclamationTriangleIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
+
+interface DkmsHostAction {
+  container_type?: string
+  kernel?: string
+  stray_packages?: string[]
+  host_commands?: string[]
+  explanation?: string
+}
 
 interface Package {
   name: string
@@ -200,6 +309,30 @@ const props = defineProps<{
 }>()
 
 const { showToast } = useToast()
+
+// Host-side DKMS action. Only ever set by the agent when it detects it is
+// containerised and carrying packages that can never build there.
+const showDkmsDialog = ref(false)
+const dkmsInfo = ref<DkmsHostAction>({})
+const dkmsCopied = ref(false)
+const dkmsCommandText = computed(() => (dkmsInfo.value.host_commands || []).join('\n'))
+
+const copyDkmsCommands = async () => {
+  try {
+    await navigator.clipboard.writeText(dkmsCommandText.value)
+  } catch {
+    // Clipboard API needs a secure context; fall back so plain-HTTP dev hosts
+    // can still copy.
+    const ta = document.createElement('textarea')
+    ta.value = dkmsCommandText.value
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    document.body.removeChild(ta)
+  }
+  dkmsCopied.value = true
+  setTimeout(() => { dkmsCopied.value = false }, 2000)
+}
 
 // State
 const isCheckingUpdates = ref(false)
@@ -327,6 +460,24 @@ const handleWebSocketMessage = (data: any) => {
         text: data.line,
         type: data.line_type || 'info'
       })
+      scrollTerminalToBottom()
+      break
+
+    case 'dkms_host_action_required':
+      // The agent is containerised and cannot build the module itself. Surface
+      // the host commands, and keep them in the terminal log too so they remain
+      // readable after the dialog is dismissed.
+      dkmsInfo.value = {
+        container_type: data.container_type,
+        kernel: data.kernel,
+        stray_packages: data.stray_packages || [],
+        host_commands: data.host_commands || [],
+        explanation: data.explanation
+      }
+      showDkmsDialog.value = true
+      for (const cmd of dkmsInfo.value.host_commands || []) {
+        upgradeOutput.value.push({ text: cmd, type: 'warning' })
+      }
       scrollTerminalToBottom()
       break
 

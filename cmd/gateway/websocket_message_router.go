@@ -314,6 +314,12 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	case "upgrade_complete":
 		logger.Debug("Received upgrade_complete from agent %s", agent.ID)
 		g.handleSystemUpdateResult(agent, msg)
+	case "dkms_host_action_required":
+		// A containerised agent found DKMS packages it can never build. It cannot
+		// fix that from the inside, so the finding travels to the UI with the
+		// commands an operator has to run on the host.
+		logger.Debug("Received dkms_host_action_required from agent %s", agent.ID)
+		g.handleSystemUpdateResult(agent, msg)
 
 	case "domain_routing_learned_ips":
 		g.handleDomainRoutingLearnedIPs(agent, msg)

@@ -206,9 +206,11 @@
         <SecurityEventsCard />
       </div>
 
-      <!-- Connected dashboards (which sessions receive live updates) -->
+      <!-- Connected dashboards (which sessions receive live updates) +
+           routing delivery (clients still owed their rules) -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         <ConnectedDashboardsCard />
+        <RoutingIntentsCard />
       </div>
 
       <!-- Quick Actions (Console .qa-grid) -->
@@ -284,6 +286,7 @@ import BandwidthTrendCard from '@/components/dashboard/BandwidthTrendCard.vue'
 import SecurityEventsCard from '@/components/dashboard/SecurityEventsCard.vue'
 import CertExpiryCard from '@/components/dashboard/CertExpiryCard.vue'
 import ConnectedDashboardsCard from '@/components/dashboard/ConnectedDashboardsCard.vue'
+import RoutingIntentsCard from '@/components/dashboard/RoutingIntentsCard.vue'
 import SystemHealthGauge from '@/components/charts/SystemHealthGauge.vue'
 import SitesLatencyMiniChart from '@/components/charts/SitesLatencyMiniChart.vue'
 import { useHybridMetrics } from '@/composables/useHybridMetrics'

@@ -262,12 +262,68 @@ func (g *Gateway) sendOverlayRoutingCommandSync(agentID string, cmd map[string]i
 	return nil
 }
 
+// A dispatch can fail in three ways, and they call for different answers:
+//
+//	transport  the command never reached the agent (not connected, socket write
+//	           failed mid-flight). Nothing ran, so a retry cannot do harm.
+//	timeout    the agent got it but did not answer in time, usually a transient
+//	           reconnect backlog.
+//	apply      the agent ran it and reported why it failed. Retrying would only
+//	           reproduce the same failure and delay a real alert.
+//
+// Retrying the first two is safe because these commands are declarative: each
+// carries the FULL desired set and the agent clears the previous state before
+// applying it (removeStaleBypassRules), so applying one twice lands on the same
+// result as applying it once.
+//
+// Treating transport failures as non-retryable is what let a gateway restart
+// silently drop a client's bypass networks: "failed to send command: connection
+// closed" is not a timeout, so the retry loop gave up after the first attempt
+// even though the agent had demonstrably never seen the command.
+
 // isCommandTimeout reports whether err is the agent-command timeout (the agent did not
 // answer), as distinct from an agent-reported apply failure. sendCommandWithTimeout
 // returns a plain "command timeout after <d>" error rather than a wrapped sentinel, so
 // this matches on that text.
 func isCommandTimeout(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "command timeout after")
+}
+
+// transportFailureMarkers are the errors raised before the agent could act on a
+// command. They come from SendCommandAndWait (no live connection for the agent)
+// and sendCommandWithTimeout (the websocket write itself failed).
+var transportFailureMarkers = []string{
+	"not connected",
+	"failed to send command",
+	"connection closed",
+	"use of closed network connection",
+	"broken pipe",
+	"websocket: close sent",
+}
+
+// isTransportFailure reports whether the command never reached the agent.
+func isTransportFailure(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	// An agent-reported apply failure is always prefixed by the gateway before it
+	// reaches here. Checking it first keeps an agent error that happens to quote a
+	// socket message from being mistaken for a transport failure.
+	if strings.Contains(msg, "agent command failed") {
+		return false
+	}
+	for _, marker := range transportFailureMarkers {
+		if strings.Contains(msg, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+// isRetryableDispatchError reports whether a failed dispatch is worth repeating.
+func isRetryableDispatchError(err error) bool {
+	return isCommandTimeout(err) || isTransportFailure(err)
 }
 
 // resolveOverlayRoutingAlert marks any open overlay_routing_not_applied alert for the
@@ -355,14 +411,28 @@ func (g *Gateway) reportOverlayRoutingFailure(agentID string, cmd map[string]int
 // preceding setup command creates), so continuing after a failed step would
 // install rules against a table that does not exist.
 func (g *Gateway) dispatchOverlayRoutingCommandsAsync(agentID string, cmds ...map[string]interface{}) {
+	// Record every intent BEFORE dispatching anything, on the caller's
+	// goroutine. Doing it here rather than inside the goroutine means the
+	// obligations exist even if the process dies before the goroutine runs --
+	// which is exactly the window a gateway restart opens.
+	hashes := make([]string, len(cmds))
+	for i, cmd := range cmds {
+		hashes[i] = g.recordRoutingIntent(agentID, cmd)
+	}
+
 	go func() {
 		for i, cmd := range cmds {
-			if err := g.sendOverlayRoutingCommandWithRetry(agentID, cmd); err != nil {
+			err := g.sendOverlayRoutingCommandWithRetry(agentID, cmd)
+			g.settleRoutingIntent(agentID, cmd, hashes[i], err)
+			if err != nil {
 				g.reportOverlayRoutingFailure(agentID, cmd, err)
 				if remaining := len(cmds) - i - 1; remaining > 0 {
 					logger.Error("[OverlayRouting] Skipping %d dependent command(s) for agent %s: the preceding command failed",
 						remaining, agentID)
 				}
+				// The skipped commands keep their recorded intents, so the agent is
+				// handed them again on its next connect rather than losing them
+				// because an earlier command in the batch failed.
 				return
 			}
 		}
@@ -382,12 +452,16 @@ func (g *Gateway) sendOverlayRoutingCommandWithRetry(agentID string, cmd map[str
 		if err = g.sendOverlayRoutingCommandSync(agentID, cmd); err == nil {
 			return nil
 		}
-		if attempt == overlayRoutingCommandAttempts || !isCommandTimeout(err) {
+		if attempt == overlayRoutingCommandAttempts || !isRetryableDispatchError(err) {
 			break
 		}
 		cmdName, _ := overlayRoutingCommandArgs(cmd)
-		logger.Warning("[OverlayRouting] %s to agent %s timed out (attempt %d/%d); retrying in %v",
-			cmdName, agentID, attempt, overlayRoutingCommandAttempts, overlayRoutingRetryBackoff)
+		reason := "timed out"
+		if isTransportFailure(err) {
+			reason = "did not reach the agent"
+		}
+		logger.Warning("[OverlayRouting] %s to agent %s %s (attempt %d/%d); retrying in %v",
+			cmdName, agentID, reason, attempt, overlayRoutingCommandAttempts, overlayRoutingRetryBackoff)
 		time.Sleep(overlayRoutingRetryBackoff)
 	}
 	return err

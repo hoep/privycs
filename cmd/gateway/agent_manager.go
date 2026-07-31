@@ -104,6 +104,19 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 		g.broadcastServerCount()
 	}
 
+	// Settle whatever routing and access rules this agent still owes its clients.
+	//
+	// The cache invalidation above already anticipates the failure this repairs --
+	// a dispatch torn down mid-flight leaves the agent without rules the gateway
+	// believes are installed -- but clearing a cache only stops the gateway from
+	// skipping the next attempt; it does not re-send what was already lost. The
+	// intents recorded before each dispatch do, and a reconnect is both the first
+	// moment they can be delivered and a natural rate limit.
+	//
+	// Runs on every (re)connect, not only for new agents: a re-auth is exactly the
+	// case where a command was dropped by the connection that just went away.
+	g.ReconcileRoutingIntentsForAgent(agent.ID)
+
 	// ALWAYS distribute encryption key on every connection/reconnection
 	// The WireGuard monitor depends on receiving this key to start monitoring
 	go func() {

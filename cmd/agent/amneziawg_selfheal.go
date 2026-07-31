@@ -86,6 +86,22 @@ func (w *WebSocketAgent) selfHealAmneziaWGModule() {
 	//    Each command is context-timeout-bounded so a hung dkms/modprobe cannot
 	//    wedge the goroutine.
 	kernel := strings.TrimSpace(runtimeUname())
+
+	//    Headers first. The case this routine exists for is a reboot into a new
+	//    kernel, which is exactly the case where headers for that kernel are not
+	//    installed yet -- so going straight to dkms would fail on the very
+	//    scenario it is meant to repair. Failure is not fatal: dkms is attempted
+	//    regardless, because the headers may already be present through a path
+	//    this check cannot see.
+	if detectPackageManager() == PackageManagerAPT {
+		var hdrOut strings.Builder
+		if err := ensureKernelHeaders(&hdrOut); err != nil {
+			logger.Warning("AWG self-heal: kernel headers for %s unavailable, attempting dkms anyway: %v", kernel, err)
+		} else {
+			logger.Info("AWG self-heal: kernel headers ready for %s", kernel)
+		}
+	}
+
 	if out, err := runAWGHealCommand(awgDKMSTimeout, "dkms", "autoinstall", "-k", kernel); err != nil {
 		logger.Warning("AWG self-heal: 'dkms autoinstall -k %s' failed: %v (output: %s)", kernel, err, strings.TrimSpace(out))
 	} else {

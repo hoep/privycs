@@ -102,6 +102,16 @@ func (r *OpenVPNClientsRepository) Update(ctx context.Context, id int, req *Crea
 
 // Delete deletes an OpenVPN client by ID
 func (r *OpenVPNClientsRepository) Delete(ctx context.Context, id int) error {
+	// Drop any routing obligation recorded for this client first. Both deletion
+	// paths -- the direct one when the agent is offline and the deferred one when
+	// it is not -- pass through here, so this is the single point that keeps a
+	// removed client from leaving an intent the reconciler would keep re-sending.
+	// Best-effort: a client that fails to delete because of this would be worse
+	// than an intent that ages out through its attempt cap.
+	if err := DeleteRoutingIntentsForClient(ctx, r.db, id, "openvpn"); err != nil {
+		logger.Warning("Could not clear routing intents for OpenVPN client %d: %v", id, err)
+	}
+
 	result, err := r.db.ExecContext(ctx, `DELETE FROM openvpn_clients WHERE id = $1`, id)
 	if err != nil {
 		return fmt.Errorf("failed to delete OpenVPN client: %w", err)
