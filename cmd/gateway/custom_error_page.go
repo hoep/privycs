@@ -183,7 +183,16 @@ func renderErrorPage(cfg ErrorPageConfig) ([]byte, error) {
 // loadErrorPageConfig reads the stored config, or the defaults when the row is
 // absent. A malformed row is treated as "not configured" rather than an error:
 // a broken JSON blob must never take the 404 page down.
+//
+// An absent database is treated the same way. The intent above only covered a
+// broken row, so a nil *sql.DB reached QueryRowContext and panicked -- taking
+// down the very page that is supposed to be the last thing standing. Defaults
+// are a complete, renderable configuration, so there is nothing to lose by
+// falling back to them.
 func loadErrorPageConfig(ctx context.Context, db *sql.DB) ErrorPageConfig {
+	if db == nil {
+		return defaultErrorPageConfig()
+	}
 	var raw sql.NullString
 	err := repository.NewSystemConfigKVSQL(db).GetValueRow(ctx, customErrorPageConfigKey).Scan(&raw)
 	if err != nil || !raw.Valid || strings.TrimSpace(raw.String) == "" {

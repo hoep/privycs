@@ -313,9 +313,18 @@ func (dm *DatabaseManager) HealthCheck() bool {
 	return db.Ping() == nil
 }
 
-// GetDB returns the database connection from the connection pool for backward compatibility
+// GetDB returns the database connection from the connection pool for backward compatibility.
+//
+// Nil-safe on the receiver as well as on the pool. The pool check was already
+// here; the receiver check was not, so a caller holding a Gateway whose
+// dbManager is unset crashed with a segfault instead of taking its no-database
+// path. renderCurrentErrorPage (web_access_error_pages.go:51) is the case that
+// exposed it: it promises to "always return usable HTML" so a 404 is never
+// served empty, and a panic is the one outcome that breaks that promise
+// completely. Every caller already handles a nil *sql.DB, so answering nil is
+// strictly better than dereferencing.
 func (dm *DatabaseManager) GetDB() *sql.DB {
-	if dm.connectionPool == nil {
+	if dm == nil || dm.connectionPool == nil {
 		return nil
 	}
 	return dm.connectionPool.GetDB()
