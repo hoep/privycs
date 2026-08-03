@@ -52,11 +52,11 @@ archives:
     format: tar.gz
     files:
       - src: LICENSE
-        dst: .
+        dst: LICENSE
         info:
           mtime: "{{ .CommitDate }}"
       - src: NOTICE
-        dst: .
+        dst: NOTICE
         info:
           mtime: "{{ .CommitDate }}"
 
@@ -67,11 +67,11 @@ archives:
     format: tar.gz
     files:
       - src: LICENSE
-        dst: .
+        dst: LICENSE
         info:
           mtime: "{{ .CommitDate }}"
       - src: NOTICE
-        dst: .
+        dst: NOTICE
         info:
           mtime: "{{ .CommitDate }}"
 
@@ -88,15 +88,15 @@ archives:
     format: tar.gz
     files:
       - src: cmd/privycs-connect/README.md
-        dst: .
+        dst: README.md
         info:
           mtime: "{{ .CommitDate }}"
       - src: LICENSE
-        dst: .
+        dst: LICENSE
         info:
           mtime: "{{ .CommitDate }}"
       - src: NOTICE
-        dst: .
+        dst: NOTICE
         info:
           mtime: "{{ .CommitDate }}"
 
