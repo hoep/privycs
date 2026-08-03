@@ -97,4 +97,19 @@ make privycs-connect-release  # Cross-compile all platforms
 
 ## License
 
-Proprietary. All rights reserved.
+Privycs is licensed under the **Elastic License 2.0 with a supplemental term**.
+The full text is in [LICENSE](LICENSE).
+
+In short:
+
+- **Free to use, for anyone, including companies of any size**, for internal and
+  commercial purposes, with no fee and no user limit.
+- **You may not offer it as a hosted or managed service** to third parties
+  (Elastic License 2.0).
+- **You may not sell it or distribute it for a fee** — on its own, as part of
+  another product, or preinstalled on hardware (supplemental term).
+- **You may charge for your own services around it** — installation,
+  integration, operation on infrastructure the customer controls, training,
+  support — as long as the software itself is supplied free of charge.
+
+Third-party components and their attributions are listed in [NOTICE](NOTICE).

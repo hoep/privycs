@@ -155,6 +155,44 @@ log_err() { echo -e "${RED}[ERROR]${NC} $1"; }
 log_step() { echo -e "\n${CYAN}=== $1 ===${NC}"; }
 
 # ----------------------------------------------------------------------------
+# Shared helper: install the license terms next to the software.
+# The Elastic License 2.0 requires that anyone who receives a copy of any part
+# of the software also receives a copy of the terms, so they are fetched on
+# every install and refreshed on every update. The gateway serves them from
+# $PRIVYCS_HOME at /LICENSE and /NOTICE, which is where the privycs-connect
+# installer gets them -- so a missing file here silently breaks that too.
+# Identical to the copy in update.sh -- keep both in sync.
+# ----------------------------------------------------------------------------
+install_license_files() {
+    local missing=0 f want
+    for f in LICENSE NOTICE; do
+        # "Not empty" is not good enough: a webserver whose SPA fallback answers
+        # 200 with index.html would pass that check and we would install an HTML
+        # page as the licence and report success. Require the known first line.
+        case "$f" in
+            LICENSE) want="Privycs" ;;
+            NOTICE)  want="NOTICE" ;;
+        esac
+        if curl -fsSL $CURL_AUTH -o "$PRIVYCS_HOME/$f.tmp" "$DOWNLOAD_BASE/$f" 2>/dev/null \
+           && [ -s "$PRIVYCS_HOME/$f.tmp" ] \
+           && [ "$(head -1 "$PRIVYCS_HOME/$f.tmp")" = "$want" ]; then
+            mv -f "$PRIVYCS_HOME/$f.tmp" "$PRIVYCS_HOME/$f"
+            chmod 0644 "$PRIVYCS_HOME/$f"
+        else
+            rm -f "$PRIVYCS_HOME/$f.tmp"
+            missing=1
+        fi
+    done
+    if [ "$missing" -eq 0 ]; then
+        log_ok "License terms installed to $PRIVYCS_HOME (LICENSE, NOTICE)"
+    else
+        log_warn "Could not fetch the license terms. Privycs is licensed under the"
+        log_warn "Elastic License 2.0 with a supplemental term; the text is at"
+        log_warn "https://github.com/hoep/privycs/blob/main/LICENSE"
+    fi
+}
+
+# ----------------------------------------------------------------------------
 # Shared helper: ensure the golang-migrate CLI is present.
 # Pinned version for reproducible installs. Sets MIGRATE_BIN on success.
 # Identical to the copy in update.sh -- keep both in sync.
@@ -1295,6 +1333,12 @@ download_binaries() {
     chmod +x agent
     log_ok "Agent downloaded"
 
+    # License terms. ELv2 requires that everyone who receives a copy of the
+    # software also receives the terms, so they are installed alongside the
+    # binaries rather than left on the website. The gateway serves them from
+    # here at /LICENSE and /NOTICE for the privycs-connect installer.
+    install_license_files
+
     # Frontend
     log_info "Downloading frontend..."
     curl -fsSL $CURL_AUTH -o /tmp/frontend-latest.tar.gz "$DOWNLOAD_BASE/frontend-latest.tar.gz" 2>/dev/null || \
@@ -1561,6 +1605,19 @@ server {
     # Named *-connect.sh so they never collide with the server's own
     # install.sh / update.sh ops scripts. One regex covers both.
     location ~ ^/(install|update)-connect\.sh$ {
+        proxy_pass http://127.0.0.1:8090;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # License terms, served by the gateway from the install root. This MUST be
+    # proxied: the "location /" above ends in try_files ... /index.html, so
+    # without this block a request for /LICENSE silently returns the SPA's HTML
+    # and every installer would save that as the licence text.
+    location ~ ^/(LICENSE|NOTICE)$ {
         proxy_pass http://127.0.0.1:8090;
         proxy_http_version 1.1;
         proxy_set_header Host $host;

@@ -519,6 +519,14 @@ remove_files() {
         mark_removed "privycs-connect binary ($cpath)"
     fi
 
+    # License terms the connect installer places next to the binary. The ones
+    # under $PRIVYCS_HOME are already covered by the install-tree removal above.
+    if [ -d /usr/local/share/doc/privycs-connect ]; then
+        rm -rf /usr/local/share/doc/privycs-connect 2>/dev/null || true
+        log_ok "Removed /usr/local/share/doc/privycs-connect"
+        mark_removed "/usr/local/share/doc/privycs-connect"
+    fi
+
     # The golang-migrate CLI is a generic third-party tool: leave it.
     if [ -x /usr/local/bin/migrate ]; then
         log_info "Leaving /usr/local/bin/migrate (generic golang-migrate tool)."

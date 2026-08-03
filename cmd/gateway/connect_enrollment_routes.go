@@ -58,6 +58,14 @@ func (g *Gateway) registerConnectEnrollmentRoutes(router *mux.Router, authMiddle
 	router.HandleFunc("/api/v1/connect/download/{os}/{arch}",
 		g.HandleConnectBinaryDownload).Methods(http.MethodGet, http.MethodOptions)
 
+	// License texts (NO AUTH - public). ELv2 requires that every recipient of a
+	// copy also receives the terms; the connect installer pulls its binary from
+	// this gateway, so it must be able to pull the terms from here too.
+	for _, name := range legalFileNames {
+		router.HandleFunc("/"+name,
+			g.HandleLegalFile(name)).Methods(http.MethodGet, http.MethodOptions)
+	}
+
 	// Connect version check (public - returns version + SHA-256 checksum)
 	router.HandleFunc("/api/v1/connect/version-check",
 		g.HandleConnectVersionCheck).Methods(http.MethodGet, http.MethodOptions)

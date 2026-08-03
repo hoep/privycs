@@ -51,7 +51,14 @@ archives:
       {{ .ProjectName }}_agent_{{ .Version }}_{{ .Os }}_{{ .Arch }}
     format: tar.gz
     files:
-      - none*
+      - src: LICENSE
+        dst: .
+        info:
+          mtime: "{{ .CommitDate }}"
+      - src: NOTICE
+        dst: .
+        info:
+          mtime: "{{ .CommitDate }}"
 
   - id: gateway_archive
     builds: [gateway]
@@ -59,7 +66,14 @@ archives:
       {{ .ProjectName }}_gateway_{{ .Version }}_{{ .Os }}_{{ .Arch }}
     format: tar.gz
     files:
-      - none*
+      - src: LICENSE
+        dst: .
+        info:
+          mtime: "{{ .CommitDate }}"
+      - src: NOTICE
+        dst: .
+        info:
+          mtime: "{{ .CommitDate }}"
 
   - id: connect_archive
     builds: [privycs-connect]
@@ -77,33 +91,53 @@ archives:
         dst: .
         info:
           mtime: "{{ .CommitDate }}"
+      - src: LICENSE
+        dst: .
+        info:
+          mtime: "{{ .CommitDate }}"
+      - src: NOTICE
+        dst: .
+        info:
+          mtime: "{{ .CommitDate }}"
 
 nfpms:
   - id: agent_packages
     builds: [agent]
     package_name: privycs-agent
     vendor: PrivyCS
-    homepage: https://github.com/privycs/privycs
+    homepage: https://github.com/hoep/privycs
     maintainer: PrivyCS Team
     description: PrivyCS Agent
-    license: MIT
+    license: Elastic-2.0 with supplemental terms
     formats:
       - deb
       - rpm
     bindir: /usr/bin
+    # ELv2 requires that everyone who receives a copy also receives the terms.
+    contents:
+      - src: LICENSE
+        dst: /usr/share/doc/privycs-agent/LICENSE
+      - src: NOTICE
+        dst: /usr/share/doc/privycs-agent/NOTICE
 
   - id: gateway_packages
     builds: [gateway]
     package_name: privycs-gateway
     vendor: PrivyCS
-    homepage: https://github.com/privycs/privycs
+    homepage: https://github.com/hoep/privycs
     maintainer: PrivyCS Team
     description: PrivyCS Gateway
-    license: MIT
+    license: Elastic-2.0 with supplemental terms
     formats:
       - deb
       - rpm
     bindir: /usr/bin
+    # ELv2 requires that everyone who receives a copy also receives the terms.
+    contents:
+      - src: LICENSE
+        dst: /usr/share/doc/privycs-gateway/LICENSE
+      - src: NOTICE
+        dst: /usr/share/doc/privycs-gateway/NOTICE
 
 release:
   # Allow replacing/updating existing releases (fixes "already_exists" error on retries)

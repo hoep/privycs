@@ -80,6 +80,44 @@ log_err() { echo -e "${RED}[ERROR]${NC} $1"; }
 log_step() { echo -e "\n${CYAN}=== $1 ===${NC}"; }
 
 # ----------------------------------------------------------------------------
+# Shared helper: install the license terms next to the software.
+# The Elastic License 2.0 requires that anyone who receives a copy of any part
+# of the software also receives a copy of the terms, so they are fetched on
+# every install and refreshed on every update. The gateway serves them from
+# $PRIVYCS_HOME at /LICENSE and /NOTICE, which is where the privycs-connect
+# installer gets them -- so a missing file here silently breaks that too.
+# Identical to the copy in install.sh -- keep both in sync.
+# ----------------------------------------------------------------------------
+install_license_files() {
+    local missing=0 f want
+    for f in LICENSE NOTICE; do
+        # "Not empty" is not good enough: a webserver whose SPA fallback answers
+        # 200 with index.html would pass that check and we would install an HTML
+        # page as the licence and report success. Require the known first line.
+        case "$f" in
+            LICENSE) want="Privycs" ;;
+            NOTICE)  want="NOTICE" ;;
+        esac
+        if curl -fsSL $CURL_AUTH -o "$PRIVYCS_HOME/$f.tmp" "$DOWNLOAD_BASE/$f" 2>/dev/null \
+           && [ -s "$PRIVYCS_HOME/$f.tmp" ] \
+           && [ "$(head -1 "$PRIVYCS_HOME/$f.tmp")" = "$want" ]; then
+            mv -f "$PRIVYCS_HOME/$f.tmp" "$PRIVYCS_HOME/$f"
+            chmod 0644 "$PRIVYCS_HOME/$f"
+        else
+            rm -f "$PRIVYCS_HOME/$f.tmp"
+            missing=1
+        fi
+    done
+    if [ "$missing" -eq 0 ]; then
+        log_ok "License terms refreshed in $PRIVYCS_HOME (LICENSE, NOTICE)"
+    else
+        log_warn "Could not fetch the license terms. Privycs is licensed under the"
+        log_warn "Elastic License 2.0 with a supplemental term; the text is at"
+        log_warn "https://github.com/hoep/privycs/blob/main/LICENSE"
+    fi
+}
+
+# ----------------------------------------------------------------------------
 # Shared helper: ensure the golang-migrate CLI is present.
 # Pinned version for reproducible upgrades. Sets MIGRATE_BIN on success.
 # Identical to the copy in install.sh -- keep both in sync.
@@ -424,6 +462,10 @@ else
     log_err "Agent download failed"
 fi
 
+# License terms -- refreshed on every update so a change to the terms reaches
+# existing installations, not only new ones.
+install_license_files
+
 # Privycs Connect
 if [ "$SKIP_CONNECT" = false ]; then
     log_info "Downloading privycs-connect..."
@@ -750,6 +792,39 @@ ensure_connect_nginx_route() {
     fi
 }
 ensure_connect_nginx_route
+
+# Ensure nginx routes /LICENSE and /NOTICE to the gateway. Without this block the
+# "location /" try_files fallback answers with the SPA's index.html, so every
+# installer would happily save an HTML page as the licence text -- a silent
+# failure, not a visible one. Fresh installs get it from install.sh; this
+# backfills existing boxes. Idempotent and non-fatal.
+ensure_legal_nginx_route() {
+    local changed=0 site
+    for site in /etc/nginx/sites-available/privycs.conf /etc/nginx/conf.d/privycs.conf /etc/nginx/sites-enabled/privycs.com; do
+        [ -f "$site" ] || continue
+        grep -qE 'location ~ \^/\(LICENSE\|NOTICE\)' "$site" && continue
+        grep -qE 'location +/downloads/' "$site" || continue
+        awk '/location +\/downloads\/ \{/ && !ins {
+                print "    location ~ ^/(LICENSE|NOTICE)$ {";
+                print "        proxy_pass http://127.0.0.1:8090;";
+                print "        proxy_http_version 1.1;";
+                print "        proxy_set_header Host $host;";
+                print "        proxy_set_header X-Real-IP $remote_addr;";
+                print "        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;";
+                print "        proxy_set_header X-Forwarded-Proto $scheme;";
+                print "    }"; print "";
+                ins=1
+             } { print }' "$site" > "$site.tmp" && mv "$site.tmp" "$site"
+        changed=1
+    done
+    if [ "$changed" = 1 ] && command -v nginx >/dev/null 2>&1; then
+        if nginx -t >/dev/null 2>&1; then
+            systemctl reload nginx 2>/dev/null || true
+            log_ok "nginx: /LICENSE and /NOTICE routes ensured"
+        fi
+    fi
+}
+ensure_legal_nginx_route
 
 # Ensure nginx serves the branded 404 page from the gateway. Fresh installs get
 # this from install.sh; this backfills EXISTING boxes so the customisable 404

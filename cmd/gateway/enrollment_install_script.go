@@ -92,6 +92,41 @@ download_agent() {
     echo "Agent binary installed to ${INSTALL_DIR}/bin/${BINARY_NAME} ($(du -h "${INSTALL_DIR}/bin/${BINARY_NAME}" | cut -f1))"
 }
 
+# Install the license terms alongside the binary. ELv2 requires that anyone who
+# receives a copy of the software also receives the terms, and enrolling a new
+# server is exactly such a copy. A failure here must not abort the install
+# (set -e is active), so every step is guarded.
+install_license() {
+    legal_ok=1
+    for f in LICENSE NOTICE; do
+        # A gateway whose nginx lacks the /LICENSE route answers 200 with the
+        # SPA's index.html, which is non-empty and would pass a naive check.
+        # Require the known first line so we never install HTML as the licence.
+        case "$f" in
+            LICENSE) want="Privycs" ;;
+            *)       want="NOTICE" ;;
+        esac
+        if curl -fsSL -o "${INSTALL_DIR}/${f}" "${GATEWAY_URL}/${f}" 2>/dev/null \
+           || curl -fsSLk -o "${INSTALL_DIR}/${f}" "${GATEWAY_URL}/${f}" 2>/dev/null; then
+            if [ ! -s "${INSTALL_DIR}/${f}" ] \
+               || [ "$(head -1 "${INSTALL_DIR}/${f}")" != "${want}" ]; then
+                rm -f "${INSTALL_DIR}/${f}"
+                legal_ok=0
+            fi
+        else
+            rm -f "${INSTALL_DIR}/${f}" 2>/dev/null || true
+            legal_ok=0
+        fi
+    done
+    if [ "${legal_ok}" -eq 1 ]; then
+        echo "License terms installed to ${INSTALL_DIR} (LICENSE, NOTICE)"
+    else
+        echo "WARNING: could not fetch the license terms from the gateway."
+        echo "         Privycs is licensed under the Elastic License 2.0 with a"
+        echo "         supplemental term: https://github.com/hoep/privycs/blob/main/LICENSE"
+    fi
+}
+
 # Write configuration
 write_config() {
     HOSTNAME=$(hostname)
@@ -223,6 +258,7 @@ detect_os
 setup_directories
 install_dependencies
 download_agent
+install_license
 write_config
 create_service
 start_service

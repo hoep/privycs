@@ -191,7 +191,7 @@ This documentation is part of the Privycs repository:
 
 ### Found an error?
 
-- **GitHub Issues**: https://github.com/privycs/privycs/issues
+- **GitHub Issues**: https://github.com/hoep/privycs/issues
 - **Email**: docs@privycs.com
 - **Format**: `[DOCS] Filename: Error description`
 
@@ -211,14 +211,17 @@ This documentation is part of the Privycs repository:
 **Language:** English
 **Target audience:** System administrators, IT operators, network engineers
 
-**Copyright © 2025 Privycs. All rights reserved.**
+**Copyright © 2025-2026 Peter Hoellwarth.**
+This documentation is part of Privycs and is provided under the same terms as
+the software: the Elastic License 2.0 with a supplemental term. See the LICENSE
+file distributed with Privycs.
 
 ---
 
 ## Quick Links
 
 - **Privycs Website**: https://privycs.com
-- **GitHub Repository**: https://github.com/privycs/privycs
+- **GitHub Repository**: https://github.com/hoep/privycs
 - **Community Forum**: https://community.privycs.com
 - **Support**: support@privycs.com
 - **Docs**: docs@privycs.com

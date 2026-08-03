@@ -1,0 +1,64 @@
+NOTICE
+
+Privycs incorporates third-party components. Their licenses are listed below.
+This file records attribution required by those licenses; it does not modify
+the terms under which Privycs itself is licensed (see LICENSE).
+
+======================================================================
+Go components linked into the gateway, agent and connect binaries
+======================================================================
+
+  Apache-2.0  github.com/google/go-tpm
+  Apache-2.0  github.com/pquerna/otp
+  Apache-2.0  github.com/tklauser/numcpus
+  BSD-2-Clause  github.com/go-webauthn/x/revoke
+  BSD-2-Clause  github.com/gorilla/websocket
+  BSD-3-Clause  github.com/fsnotify/fsnotify
+  BSD-3-Clause  github.com/go-webauthn/webauthn
+  BSD-3-Clause  github.com/google/uuid
+  BSD-3-Clause  github.com/gorilla/mux
+  BSD-3-Clause  github.com/shirou/gopsutil/v3
+  BSD-3-Clause  github.com/tklauser/go-sysconf
+  BSD-3-Clause  github.com/wlynxg/anet
+  BSD-3-Clause  golang.org/x/crypto
+  BSD-3-Clause  golang.org/x/sys
+  BSD-3-Clause  golang.org/x/text
+  BSD-3-Clause  software.sslmate.com/src/go-pkcs12
+  ISC  github.com/oschwald/geoip2-golang
+  ISC  github.com/oschwald/maxminddb-golang
+  MIT  github.com/Azure/go-ntlmssp
+  MIT  github.com/boombuler/barcode
+  MIT  github.com/fxamacker/cbor/v2
+  MIT  github.com/go-asn1-ber/asn1-ber
+  MIT  github.com/go-ldap/ldap/v3
+  MIT  github.com/golang-jwt/jwt/v4
+  MIT  github.com/golang-jwt/jwt/v5
+  MIT  github.com/lib/pq
+  MIT  github.com/mitchellh/mapstructure
+  MIT  github.com/pion/dtls/v3
+  MIT  github.com/pion/logging
+  MIT  github.com/pion/randutil
+  MIT  github.com/pion/stun/v3
+  MIT  github.com/pion/transport/v4
+  MIT  github.com/pion/turn/v4
+  MIT  github.com/skip2/go-qrcode
+  MIT  github.com/x448/float16
+  MIT  gopkg.in/yaml.v3
+
+======================================================================
+Web interface components
+======================================================================
+
+  The bundled web interface includes packages under the MIT, ISC, BSD-2-Clause,
+  BSD-3-Clause, Apache-2.0, BlueOak-1.0.0, 0BSD, MIT-0, Python-2.0, CC0-1.0
+  and CC-BY-4.0 licenses.
+
+  Attribution required by CC-BY-4.0:
+    caniuse-lite -- browser support data, (c) Alexis Deveria and contributors,
+    licensed CC-BY-4.0. https://github.com/browserslist/caniuse-lite
+
+  DOMPurify is offered under MPL-2.0 or Apache-2.0; Privycs uses it under the
+  Apache License 2.0.
+
+  A complete machine-readable inventory can be regenerated with:
+    cd frontend && npx license-checker --production --json

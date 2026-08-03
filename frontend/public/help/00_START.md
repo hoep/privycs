@@ -418,7 +418,7 @@ These help documents are organized as follows:
 
 **Technical Support:** support@privycs.com
 **Community Forum:** https://community.privycs.com (planned)
-**GitHub Issues:** https://github.com/privycs/privycs/issues
+**GitHub Issues:** https://github.com/hoep/privycs/issues
 
 ---
 
@@ -468,4 +468,7 @@ These help documents are organized as follows:
 **Date:** October 2025
 **For:** Privycs Enterprise VPN Management Platform
 
-**Copyright © 2025 Privycs. All rights reserved.**
+**Copyright © 2025-2026 Peter Hoellwarth.**
+This documentation is part of Privycs and is provided under the same terms as
+the software: the Elastic License 2.0 with a supplemental term. See the LICENSE
+file distributed with Privycs.

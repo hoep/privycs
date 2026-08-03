@@ -424,7 +424,7 @@ dmesg | tail -n 100 > system.log
    - Many problems have been solved
 
 3. **GitHub Issues:**
-   - https://github.com/privycs/privycs/issues
+   - https://github.com/hoep/privycs/issues
    - For bug reports
 
 ---

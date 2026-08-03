@@ -297,6 +297,34 @@ trap - EXIT
 
 info "Installed ${BINARY_NAME} to ${INSTALL_DIR}/${BINARY_NAME}"
 
+# License terms. ELv2 requires that anyone who receives a copy of the software
+# also receives the terms, and this installer is how most people receive it.
+DOC_DIR="/usr/local/share/doc/privycs-connect"
+mkdir -p "$DOC_DIR"
+LEGAL_OK=1
+for f in LICENSE NOTICE; do
+    # A gateway whose nginx lacks the /LICENSE route answers 200 with the SPA's
+    # index.html, which is non-empty and would pass a naive check. Require the
+    # known first line so we never install an HTML page as the licence.
+    case "$f" in
+        LICENSE) want="Privycs" ;;
+        *)       want="NOTICE" ;;
+    esac
+    if ! curl -fsSL --insecure -o "${DOC_DIR}/${f}" "${GATEWAY_URL}/${f}" 2>/dev/null \
+       || [ ! -s "${DOC_DIR}/${f}" ] \
+       || [ "$(head -1 "${DOC_DIR}/${f}")" != "$want" ]; then
+        rm -f "${DOC_DIR}/${f}"
+        LEGAL_OK=0
+    fi
+done
+if [ "$LEGAL_OK" -eq 1 ]; then
+    info "License terms installed to ${DOC_DIR}"
+else
+    warn "Could not fetch the license terms from the gateway. Privycs is licensed"
+    warn "under the Elastic License 2.0 with a supplemental term; the text is at"
+    warn "https://github.com/hoep/privycs/blob/main/LICENSE"
+fi
+
 # Verify
 if ! "${INSTALL_DIR}/${BINARY_NAME}" version >/dev/null 2>&1; then
     error "Installation verification failed"

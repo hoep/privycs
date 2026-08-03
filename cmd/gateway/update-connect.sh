@@ -166,6 +166,34 @@ chmod 0755 "$NEWBIN"
 mv -f "$NEWBIN" "$BIN"
 log "Installed v$LATEST to $BIN"
 
+# Refresh the license terms alongside the binary. ELv2 requires that every
+# recipient of a copy also receives the terms; refreshing them on update is what
+# makes a change to the terms reach clients that are already installed. set -eu
+# is active, so every step is guarded -- a missing licence must not fail the
+# update of a working binary.
+DOC_DIR="/usr/local/share/doc/privycs-connect"
+if mkdir -p "$DOC_DIR" 2>/dev/null; then
+  legal_ok=1
+  for f in LICENSE NOTICE; do
+    # A gateway whose nginx lacks the /LICENSE route answers 200 with the SPA's
+    # index.html, which is non-empty and would pass a naive check. Require the
+    # known first line so we never install an HTML page as the licence.
+    case "$f" in
+      LICENSE) want="Privycs" ;;
+      *)       want="NOTICE" ;;
+    esac
+    if DLO "$GATEWAY/$f" "$DOC_DIR/$f" 2>/dev/null && [ -s "$DOC_DIR/$f" ] \
+       && [ "$(head -1 "$DOC_DIR/$f")" = "$want" ]; then
+      chmod 0644 "$DOC_DIR/$f" 2>/dev/null || true
+    else
+      rm -f "$DOC_DIR/$f" 2>/dev/null || true
+      legal_ok=0
+    fi
+  done
+  [ "$legal_ok" -eq 1 ] && log "License terms refreshed in $DOC_DIR" \
+    || err "could not refresh the license terms; see https://github.com/hoep/privycs/blob/main/LICENSE"
+fi
+
 for s in $WAS_ACTIVE; do
   log "Starting $s ..."
   systemctl start "$s" || err "failed to restart $s — start it manually with: systemctl start $s"

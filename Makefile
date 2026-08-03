@@ -207,6 +207,11 @@ publish-downloads: ## Copy release binaries to web server and connect-releases d
 		sudo cp -f install.sh /var/www/privycs/downloads/install.sh 2>/dev/null || true; \
 		sudo cp -f update.sh /var/www/privycs/downloads/update.sh 2>/dev/null || true; \
 		sudo cp -f uninstall.sh /var/www/privycs/downloads/uninstall.sh 2>/dev/null || true; \
+		: "ELv2: every recipient of a copy must also receive the terms, so"; \
+		: "install.sh and update.sh fetch these two from here. Not '|| true' --"; \
+		: "if the terms cannot be published the release is not distributable."; \
+		sudo cp -f LICENSE /var/www/privycs/downloads/LICENSE; \
+		sudo cp -f NOTICE /var/www/privycs/downloads/NOTICE; \
 		echo "$(VERSION)" | sudo tee /var/www/privycs/downloads/version.txt >/dev/null 2>/dev/null || true; \
 		$(MAKE) --no-print-directory publish-release-manifest \
 			|| echo "WARNING: release.json was NOT updated -- see the error above"; \
