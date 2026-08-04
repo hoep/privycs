@@ -14,8 +14,9 @@ reservierte Ressource und jede Kollisions-Vermeidung ist gegen den Ist-Zustand b
 
 ## 0. Terminologie & Topologie
 
-- **Relay** = Agent mit öffentlicher IP (Entry-Point aus dem Internet). Kandidaten heute:
-  `agent-privycs-us`, `-edge-arm`, `-edge2`, `-dev`, `-site2site`.
+- **Relay** = Agent mit öffentlicher IP (Entry-Point aus dem Internet). Jeder Agent mit
+  erreichbarer öffentlicher Adresse kommt in Frage; welche das in einer konkreten
+  Installation sind, steht in der Agentenliste unter `/servers`.
 - **Target** = der Host/Peer, auf dem der Dienst läuft (`dest_ip:dest_port`).
 - **Hop** = ein WireGuard-Tunnel zwischen zwei Knoten.
 - **Phase 1:** Single-Hop (Relay ↔ Target direkt per WG verbunden). MASQUERADE auf dem Relay →
