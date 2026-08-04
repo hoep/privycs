@@ -11,7 +11,10 @@ PRIVYCS_CONFIG="${PRIVYCS_CONFIG:-/etc/privycs}"
 LOG_FILE="${PRIVYCS_LOG_DIR:-/var/log/privycs}/ssl-auto-renewal.log"
 CONFIG_DIR="${PRIVYCS_CERTBOT_CONFIG:-$PRIVYCS_CONFIG/certbot/config}"
 WORK_DIR="${PRIVYCS_CERTBOT_WORK:-$PRIVYCS_CONFIG/certbot}"
-CLOUDFLARE_INI="${PRIVYCS_CLOUDFLARE_INI:-/etc/letsencrypt/cloudflare.ini}"
+# Must match cmd/gateway/cloudflare_credentials.go and install.sh: the gateway
+# runs as the privycs user and rewrites this file when the API token is rotated,
+# which it cannot do under root-owned /etc/letsencrypt.
+CLOUDFLARE_INI="${PRIVYCS_CLOUDFLARE_INI:-/etc/privycs/cloudflare.ini}"
 
 # Ensure log directory exists
 mkdir -p "$(dirname "$LOG_FILE")"

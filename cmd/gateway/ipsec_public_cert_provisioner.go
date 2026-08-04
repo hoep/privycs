@@ -292,21 +292,19 @@ func (g *Gateway) runIKECertbot(ctx context.Context, domain, lineage string) err
 	if err != nil {
 		return err
 	}
-	ini, err := os.CreateTemp("", "cf-ike-*.ini")
+	// This used to be an os.CreateTemp file removed by a defer. certbot writes
+	// the credentials path into the renewal config and re-reads it months later,
+	// so deleting the file made every IKE certificate unrenewable the moment it
+	// was issued -- nine of the thirteen broken renewal configs found on
+	// 2026-08-04 were these. See cloudflare_credentials.go.
+	iniPath, err := writeCloudflareCredentials(token)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = os.Remove(ini.Name()) }()
-	_ = ini.Chmod(0o600)
-	if _, werr := ini.WriteString("dns_cloudflare_api_token = " + token + "\n"); werr != nil {
-		_ = ini.Close()
-		return werr
-	}
-	_ = ini.Close()
 
 	args := []string{"certbot", "certonly",
 		"--authenticator", "dns-cloudflare",
-		"--dns-cloudflare-credentials", ini.Name(),
+		"--dns-cloudflare-credentials", iniPath,
 		"--dns-cloudflare-propagation-seconds", ipsecPublicCertPropagationSecs,
 		"--key-type", "rsa", "--rsa-key-size", ipsecPublicCertRSAKeySize,
 		"--cert-name", lineage, "-d", domain,

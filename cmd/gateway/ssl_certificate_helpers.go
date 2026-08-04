@@ -109,29 +109,16 @@ func (h *SSLCertificateHelper) createWorkingDirectories() (string, string, strin
 	return certbotWorkDir, certbotConfigDir, certbotLogsDir, nil
 }
 
-// createCloudflareConfig creates cloudflare.ini configuration file
+// createCloudflareConfig writes the cloudflare.ini certbot needs for the DNS-01
+// challenge and returns its path.
+//
+// It used to write into config.SSL.ConfigPath, which resolves relative to the
+// running binary and therefore differed between a source checkout and an
+// install. certbot stores whichever path it was given in the renewal config and
+// re-reads it months later, so a path that moves leaves an unrenewable
+// certificate behind. See cloudflare_credentials.go.
 func (h *SSLCertificateHelper) createCloudflareConfig(apiToken string) (string, error) {
-	// Load configuration to get dynamic paths
-	config, err := loadPrivycsConfig()
-	if err != nil {
-		return "", fmt.Errorf("failed to load config: %w", err)
-	}
-
-	configDir := config.SSL.ConfigPath
-	cloudflareIniPath := filepath.Join(configDir, "cloudflare.ini")
-
-	// Ensure config directory exists
-	if err := os.MkdirAll(configDir, 0700); err != nil {
-		return "", fmt.Errorf("failed to create config directory: %w", err)
-	}
-
-	// Write cloudflare configuration
-	cloudflareConfig := fmt.Sprintf("# Cloudflare API credentials for DNS challenge\n# Get your API token from: https://dash.cloudflare.com/profile/api-tokens\n# Required permissions: Zone:Read, DNS:Edit for all zones\n\ndns_cloudflare_api_token = %s\n", apiToken)
-	if err := os.WriteFile(cloudflareIniPath, []byte(cloudflareConfig), 0600); err != nil {
-		return "", fmt.Errorf("failed to write cloudflare config: %w", err)
-	}
-
-	return cloudflareIniPath, nil
+	return writeCloudflareCredentials(apiToken)
 }
 
 // buildCertbotCommand builds the certbot command arguments
@@ -143,6 +130,9 @@ func (h *SSLCertificateHelper) buildCertbotCommand(domain, email, cloudflareIniP
 	cmdArgs := []string{"certbot", "certonly",
 		"--dns-cloudflare",
 		"--dns-cloudflare-credentials", cloudflareIniPath,
+		// Wildcard: two TXT records land on the same _acme-challenge name and
+		// both must be visible. See cloudflare_credentials.go.
+		"--dns-cloudflare-propagation-seconds", cloudflareWildcardPropagationSecs,
 		"--email", email,
 		"--agree-tos",
 		"--non-interactive",

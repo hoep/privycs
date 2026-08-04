@@ -826,6 +826,123 @@ ensure_legal_nginx_route() {
 }
 ensure_legal_nginx_route
 
+# Repair certificate auto-renewal.
+#
+# certbot stores the --dns-cloudflare-credentials path it was given into
+# /etc/letsencrypt/renewal/<lineage>.conf and re-reads that exact path months
+# later. Releases before 0.9.5.85 handed it paths that do not survive: an
+# os.CreateTemp file deleted by its own defer (the IKE certificates), or a
+# directory derived from wherever the gateway binary happened to run from. Every
+# certificate was therefore issued successfully and could never renew -- silently,
+# because only the daily timer notices, and nobody reads it.
+#
+# Consolidate onto /etc/privycs/cloudflare.ini: the gateway runs as the privycs
+# user and must be able to rewrite this file when the API token is rotated, which
+# it cannot do under root-owned /etc/letsencrypt. Idempotent and non-fatal.
+ensure_cloudflare_credentials_path() {
+    local target="$PRIVYCS_CONFIG/cloudflare.ini" moved=0 fixed=0 f p
+
+    # Carry over the credentials from the pre-0.9.5.85 location if needed.
+    if [ ! -s "$target" ] && [ -s /etc/letsencrypt/cloudflare.ini ]; then
+        mkdir -p "$PRIVYCS_CONFIG"
+        cp -f /etc/letsencrypt/cloudflare.ini "$target"
+        chmod 0600 "$target"
+        chown privycs:privycs "$target" 2>/dev/null || true
+        moved=1
+    fi
+
+    for f in /etc/letsencrypt/renewal/*.conf; do
+        [ -f "$f" ] || continue
+        p=$(grep -hoE '^dns_cloudflare_credentials[[:space:]]*=[[:space:]]*\S+' "$f" 2>/dev/null | awk '{print $3}')
+        [ -n "$p" ] || continue
+        [ "$p" = "$target" ] && continue
+        sed -i "s|^\(dns_cloudflare_credentials[[:space:]]*=[[:space:]]*\).*|\1$target|" "$f"
+        fixed=$((fixed + 1))
+    done
+
+    [ "$moved" -eq 1 ] && log_ok "Cloudflare credentials moved to $target"
+    if [ "$fixed" -gt 0 ]; then
+        log_ok "Certificate auto-renewal repaired: $fixed renewal config(s) repointed to $target"
+        if [ ! -s "$target" ]; then
+            log_warn "No credentials at $target yet -- renewal stays broken until the"
+            log_warn "Cloudflare API token is saved once under Settings -> SSL."
+        fi
+    fi
+}
+ensure_cloudflare_credentials_path
+
+# Retire IKE certificate lineages that no interface asks for any more.
+#
+# The gateway derives the lineage as lower(public_cert_domain) || '-ike-rsa'.
+# Before that lowercasing existed, and under an earlier naming scheme, other
+# names were produced -- "ipsMobile1.zerotrust...", "notrust-ike-rsa". Those
+# lineages stayed behind and still renew.
+#
+# They are not merely clutter. Every lineage for the same host writes its TXT
+# record to the SAME _acme-challenge.<domain> name, so two lineages renewing in
+# one certbot pass overwrite each other's record and one of them fails -- a
+# different one each run, which reads like flakiness and is a collision.
+#
+# The renewal config is MOVED, never deleted, and the certificate and key under
+# live/ and archive/ are left completely alone: if something turns out to depend
+# on one, moving the file back restores it. Only lineages ending in -ike-rsa are
+# considered, so the nginx wildcard certificates are never touched.
+retire_orphan_ike_lineages() {
+    local db_pw wanted f name disabled=0
+    command -v psql >/dev/null 2>&1 || return 0
+    [ -d /etc/letsencrypt/renewal ] || return 0
+
+    db_pw=$(python3 -c "import json;print(json.load(open('$PRIVYCS_CONFIG/privycs.json'))['database']['password'])" 2>/dev/null) || return 0
+    [ -n "$db_pw" ] || return 0
+
+    # The lineages the product actually provisions, straight from the source of truth.
+    wanted=$(PGPASSWORD="$db_pw" psql -h localhost -U privycs -d privycs -tA -c \
+        "SELECT lower(btrim(public_cert_domain)) || '-ike-rsa' FROM ipsec_interfaces
+         WHERE public_cert_domain IS NOT NULL AND btrim(public_cert_domain) <> '';" 2>/dev/null) || return 0
+    # An empty result means the query failed or IPSec is unused -- do nothing
+    # rather than retire every lineage on a false negative.
+    [ -n "$wanted" ] || return 0
+
+    mkdir -p /etc/letsencrypt/renewal-disabled
+    for f in /etc/letsencrypt/renewal/*-ike-rsa.conf; do
+        [ -f "$f" ] || continue
+        name=$(basename "$f" .conf)
+        printf '%s\n' "$wanted" | grep -qxF "$name" && continue
+        mv "$f" /etc/letsencrypt/renewal-disabled/ 2>/dev/null || continue
+        log_info "Retired unused certificate lineage $name (certificate kept, renewal stopped)"
+        disabled=$((disabled + 1))
+    done
+
+    [ "$disabled" -gt 0 ] && log_ok "Retired $disabled orphaned IKE lineage(s); their certificates remain under /etc/letsencrypt/live"
+    return 0
+}
+retire_orphan_ike_lineages
+
+# Wildcard certificates need a longer DNS propagation wait than certbot's
+# 10-second default: "domain" and "*.domain" both write a TXT record to the same
+# _acme-challenge name and Let's Encrypt has to see both. With the default they
+# fail as "Incorrect TXT record found", which looks like a credentials problem
+# and is not. Measured 2026-08-04: three wildcard lineages failed at 10 seconds
+# and all passed at 60.
+ensure_wildcard_propagation_seconds() {
+    local f fixed=0
+    for f in /etc/letsencrypt/renewal/*.conf; do
+        [ -f "$f" ] || continue
+        case "$(basename "$f")" in *-ike-rsa.conf) continue ;; esac
+        grep -q '^dns_cloudflare_credentials' "$f" 2>/dev/null || continue
+        if grep -q '^dns_cloudflare_propagation_seconds' "$f"; then
+            grep -qE '^dns_cloudflare_propagation_seconds[[:space:]]*=[[:space:]]*([6-9][0-9]|[1-9][0-9]{2,})' "$f" && continue
+            sed -i 's|^\(dns_cloudflare_propagation_seconds[[:space:]]*=[[:space:]]*\).*|\160|' "$f"
+        else
+            sed -i '/^dns_cloudflare_credentials/a dns_cloudflare_propagation_seconds = 60' "$f"
+        fi
+        fixed=$((fixed + 1))
+    done
+    [ "$fixed" -gt 0 ] && log_ok "Wildcard DNS propagation wait raised to 60s in $fixed renewal config(s)"
+    return 0
+}
+ensure_wildcard_propagation_seconds
+
 # Ensure nginx serves the branded 404 page from the gateway. Fresh installs get
 # this from install.sh; this backfills EXISTING boxes so the customisable 404
 # (rendered live from system_config, editable under /settings/branding) works

@@ -28,16 +28,16 @@ func generateWildcardCertWithGateway(g *Gateway, baseDomain string) (certPath, k
 		return "", "", time.Time{}, cfErr
 	}
 
-	// Write temporary cloudflare.ini (same pattern as ssl_certificate_helpers.go)
-	sslConfig := getDefaultSSLConfig()
-	configDir := sslConfig.ConfigPath
-	_ = os.MkdirAll(configDir, 0700)
-	cloudflareIniPath := filepath.Join(configDir, "cloudflare.ini")
-
-	cloudflareContent := fmt.Sprintf("dns_cloudflare_api_token = %s\n", apiToken)
-	if writeErr := os.WriteFile(cloudflareIniPath, []byte(cloudflareContent), 0600); writeErr != nil {
-		return "", "", time.Time{}, fmt.Errorf("failed to write cloudflare config: %v", writeErr)
+	// Write the credentials to the one stable path. certbot records this path in
+	// the renewal config and re-reads it at every renewal, so it must not depend
+	// on where the binary happens to run from. See cloudflare_credentials.go.
+	cloudflareIniPath, writeErr := writeCloudflareCredentials(apiToken)
+	if writeErr != nil {
+		return "", "", time.Time{}, writeErr
 	}
+
+	// Still needed for certbot's own config/work/logs directories below.
+	sslConfig := getDefaultSSLConfig()
 
 	logger.Info("[WebAccess] Generating wildcard certificate for *.%s using SSL infrastructure", baseDomain)
 
@@ -45,6 +45,9 @@ func generateWildcardCertWithGateway(g *Gateway, baseDomain string) (certPath, k
 	cmd := execCommand("sudo", "certbot", "certonly",
 		"--dns-cloudflare",
 		"--dns-cloudflare-credentials", cloudflareIniPath,
+		// Wildcard: two TXT records land on the same _acme-challenge name and
+		// both must be visible. See cloudflare_credentials.go.
+		"--dns-cloudflare-propagation-seconds", cloudflareWildcardPropagationSecs,
 		"-d", fmt.Sprintf("*.%s", baseDomain),
 		"-d", baseDomain,
 		"--non-interactive",

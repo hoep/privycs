@@ -1769,12 +1769,19 @@ setup_ssl() {
             log_warn "Could not detect public IP or missing CF credentials - skipping DNS record creation"
         fi
 
-        # Cloudflare DNS challenge for Let's Encrypt
-        mkdir -p /etc/letsencrypt
-        cat > /etc/letsencrypt/cloudflare.ini << CF_INI
+        # Cloudflare DNS challenge for Let's Encrypt.
+        #
+        # This lives under /etc/privycs, not /etc/letsencrypt, because the gateway
+        # runs as the privycs user and must be able to rewrite it when the API
+        # token is rotated -- /etc/letsencrypt is root-owned. certbot records this
+        # path in the renewal config and re-reads it at every renewal, so the two
+        # must agree; cmd/gateway/cloudflare_credentials.go writes the same path.
+        mkdir -p "$PRIVYCS_CONFIG"
+        cat > "$PRIVYCS_CONFIG/cloudflare.ini" << CF_INI
 dns_cloudflare_api_token = $CF_API_TOKEN
 CF_INI
-        chmod 0600 /etc/letsencrypt/cloudflare.ini
+        chmod 0600 "$PRIVYCS_CONFIG/cloudflare.ini"
+        chown privycs:privycs "$PRIVYCS_CONFIG/cloudflare.ini" 2>/dev/null || true
 
         # NOTE: the ssl_configurations DB row is seeded later in run_migrations(),
         # AFTER schema.sql is applied (the table does not exist yet at this point).
@@ -1792,8 +1799,13 @@ CF_INI
         fi
 
         log_info "Requesting SSL certificate via Cloudflare DNS challenge..."
+        # 60s, not certbot's default 10: a wildcard writes TWO TXT records to the
+        # same _acme-challenge name (one for the domain, one for *.domain) and
+        # Let's Encrypt must see both. At 10s it reports "Incorrect TXT record
+        # found", which reads like a credentials error and is not.
         certbot certonly --dns-cloudflare \
-            --dns-cloudflare-credentials /etc/letsencrypt/cloudflare.ini \
+            --dns-cloudflare-credentials "$PRIVYCS_CONFIG/cloudflare.ini" \
+            --dns-cloudflare-propagation-seconds 60 \
             -d "$PRIVYCS_FQDN" \
             -d "*.$PRIVYCS_FQDN" \
             --email "$ADMIN_EMAIL" \

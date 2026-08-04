@@ -642,12 +642,16 @@ remove_certs() {
         return
     fi
 
-    # Cloudflare credentials file written by install.sh
-    if [ -f /etc/letsencrypt/cloudflare.ini ]; then
-        rm -f /etc/letsencrypt/cloudflare.ini 2>/dev/null || true
-        log_ok "Removed /etc/letsencrypt/cloudflare.ini"
-        mark_removed "/etc/letsencrypt/cloudflare.ini"
-    fi
+    # Cloudflare credentials file. /etc/privycs is the current location; the
+    # /etc/letsencrypt one is where installations before 0.9.5.85 kept it, so
+    # both are cleaned up.
+    for _cf in "$PRIVYCS_CONFIG/cloudflare.ini" /etc/letsencrypt/cloudflare.ini; do
+        if [ -f "$_cf" ]; then
+            rm -f "$_cf" 2>/dev/null || true
+            log_ok "Removed $_cf"
+            mark_removed "$_cf"
+        fi
+    done
 
     # The privycs LE lineage (live/archive/renewal). Only the FQDN lineage --
     # never the whole /etc/letsencrypt (it may host unrelated certs).
