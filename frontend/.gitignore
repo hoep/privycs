@@ -1,2 +1,6 @@
 public/config/privycs.json
 frontend/src/cov-iso-ws6b/
+
+# Vite writes a transpiled copy of vite.config.ts next to it on every start
+vite.config.ts.timestamp-*
+vite.config.js.timestamp-*

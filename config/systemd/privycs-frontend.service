@@ -1,5 +1,11 @@
+# OPTIONAL, and not what install.sh sets up.
+#
+# A normal installation serves the built frontend as static files from nginx
+# (/var/www/html), which needs no Node process at all. This unit exists for the
+# case where someone wants to run Vite's preview server instead -- development,
+# or a host without nginx. install.sh does not install it.
 [Unit]
-Description=Privycs Frontend Service (Node.js)
+Description=Privycs Frontend Service (Node.js preview server -- optional)
 Documentation=https://docs.privycs.com
 After=network.target
 
@@ -7,7 +13,7 @@ After=network.target
 Type=simple
 User=privycs
 Group=privycs
-WorkingDirectory=/home/privycs/projects/privycs/frontend
+WorkingDirectory=/opt/privycs/frontend
 ExecStart=/usr/bin/npm run preview
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=always

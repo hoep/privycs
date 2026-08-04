@@ -8,17 +8,20 @@ Wants=postgresql.service
 Type=simple
 User=privycs
 Group=privycs
-WorkingDirectory=/home/privycs/projects/privycs/cmd/gateway
-ExecStart=/home/privycs/projects/privycs/cmd/gateway/gateway
+WorkingDirectory=/opt/privycs/bin
+ExecStart=/opt/privycs/bin/gateway
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=always
 RestartSec=5
 TimeoutStopSec=30
 
-# Environment variables
+# Credentials come from the environment file, never from this unit. A unit is
+# world-readable; putting DATABASE_URL here would publish the database password
+# to every account on the host. install.sh writes secrets.env at 0600.
+EnvironmentFile=/etc/privycs/secrets.env
+
 Environment=GATEWAY_PORT=8080
 Environment=TLS_ENABLED=false
-Environment=DATABASE_URL=postgres://privycs:privycs_dev_pass@localhost:5432/privycs?sslmode=disable
 Environment=DEBUG=false
 
 # Security settings

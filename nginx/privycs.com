@@ -36,8 +36,11 @@ server {
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 
     # Frontend Static Files (Vue.js application)
+    # deploy-frontend.sh publishes the built bundle here; install.sh uses the
+    # same path. Serving straight out of a source checkout works only on a
+    # developer machine.
     location / {
-        root /home/privycs/projects/privycs/frontend/dist;
+        root /var/www/html;
         try_files $uri $uri/ /index.html;
 
         # Cache static assets
