@@ -137,16 +137,35 @@ describe('UsersView.vue', () => {
     expect(wrapper.vm.sortedUsersForAssign.some(u => u.role === 'system')).toBe(true)
   })
 
+  // CONTRACT PIN: these five rules mirror the SERVER policy in
+  // cmd/gateway/password_validator.go. Before 0.9.5.87 the form asked for eight
+  // characters and no symbol while the server enforced twelve with one -- and
+  // CreateUser did not validate at all, so the form was the only gate. Showing
+  // weaker rules than the server enforces enables the submit button for a
+  // password the request then rejects.
   it('passwordValidation flips each rule flag for a strong password', async () => {
     const wrapper = await mountView()
-    wrapper.vm.addForm.password = 'Str0ngPass'
+    wrapper.vm.addForm.password = 'Str0ng-Passphrase!42'
     await flushPromises()
     const v = wrapper.vm.passwordValidation
     expect(v.hasMinLength).toBe(true)
     expect(v.hasUppercase).toBe(true)
     expect(v.hasLowercase).toBe(true)
     expect(v.hasNumber).toBe(true)
+    expect(v.hasSymbol).toBe(true)
     expect(v.isValid).toBe(true)
+  })
+
+  // A password that satisfies the OLD four rules but not the new ones must be
+  // invalid -- otherwise the form would silently drift back to the weaker set.
+  it('passwordValidation rejects a password that only meets the pre-0.9.5.87 rules', async () => {
+    const wrapper = await mountView()
+    wrapper.vm.addForm.password = 'Str0ngPass' // 10 chars, no symbol
+    await flushPromises()
+    const v = wrapper.vm.passwordValidation
+    expect(v.hasMinLength).toBe(false)
+    expect(v.hasSymbol).toBe(false)
+    expect(v.isValid).toBe(false)
   })
 
   it('passwordValidation marks a weak password invalid', async () => {
