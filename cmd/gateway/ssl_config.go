@@ -3,7 +3,6 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -263,9 +262,12 @@ func (h *SSLAPIHandler) GetConfiguration(w http.ResponseWriter, r *http.Request)
 		NotificationLevel string          `json:"notificationLevel"`
 	}
 
+	// The credentials column is now one opaque string (ciphertext, or legacy
+	// plaintext JSON). Scan it as such and decode below.
+	var storedCredentials string
 	err := repository.NewSSLConfigSQL(h.getDB()).GetSSLConfigByDomainRow(r.Context(), domain).Scan(
 		&config.ID, &config.Domain, &config.Email, &config.CertificateType,
-		&config.DNSProvider, &config.DNSCredentials, &config.AutoRenewal,
+		&config.DNSProvider, &storedCredentials, &config.AutoRenewal,
 		&config.Wildcard, &config.KeySize, &config.RenewalFrequency, &config.RenewalThreshold,
 		&config.AutoDeployment, pq.Array(&config.DeploymentTargets), &config.HotReload,
 		&config.WebhookURL, &config.NotificationLevel,
@@ -279,6 +281,19 @@ func (h *SSLAPIHandler) GetConfiguration(w http.ResponseWriter, r *http.Request)
 		logger.Info("Error fetching SSL configuration: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
+	}
+
+	// Decrypt for the response: the settings UI prefills its token field from
+	// dnsCredentials.apiToken, so this endpoint returned them before and still
+	// does. A decode failure is not fatal here -- the rest of the configuration
+	// is still worth showing, and the UI treats a missing token as "not set".
+	if creds, derr := decodeDNSCredentials(storedCredentials); derr != nil {
+		logger.Warning("SSL config %s: DNS credentials unreadable: %v", domain, derr)
+		config.DNSCredentials = json.RawMessage(`{}`)
+	} else if encoded, merr := json.Marshal(creds); merr == nil {
+		config.DNSCredentials = encoded
+	} else {
+		config.DNSCredentials = json.RawMessage(`{}`)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -300,12 +315,23 @@ func (h *SSLAPIHandler) GetDefaultConfiguration(w http.ResponseWriter, r *http.R
 		KeySize         int    `json:"keySize"`
 	}
 
-	// Try to get the most recent configuration
+	// Try to get the most recent configuration. apiToken and accountId used to
+	// be projected out of the JSON in SQL; the value is ciphertext now, so the
+	// query returns it whole and it is decoded here.
+	var storedCredentials string
 	err := repository.NewSSLConfigSQL(h.getDB()).GetDefaultSSLConfigRow(r.Context()).Scan(
 		&config.Domain, &config.Email, &config.DNSProvider,
-		&config.APIToken, &config.AccountID, &config.AutoRenewal,
+		&storedCredentials, &config.AutoRenewal,
 		&config.Wildcard, &config.CertificateType, &config.KeySize,
 	)
+	if err == nil {
+		if creds, derr := decodeDNSCredentials(storedCredentials); derr != nil {
+			logger.Warning("Default SSL config: DNS credentials unreadable: %v", derr)
+		} else {
+			config.APIToken = creds["apiToken"]
+			config.AccountID = creds["accountId"]
+		}
+	}
 
 	if err == sql.ErrNoRows {
 		// Return default values if no configuration exists
@@ -401,8 +427,23 @@ func (h *SSLAPIHandler) SaveConfiguration(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Create DNS credentials JSON
-	dnsCredentials := fmt.Sprintf(`{"apiToken": "%s", "accountId": "%s"}`, config.APIToken, config.AccountID)
+	// Build the DNS credentials and seal them. json.Marshal rather than
+	// fmt.Sprintf: a token containing a quote or backslash used to produce
+	// malformed JSON that only failed much later, at certificate issuance.
+	credentialJSON, cerr := json.Marshal(map[string]string{
+		"apiToken":  config.APIToken,
+		"accountId": config.AccountID,
+	})
+	if cerr != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to encode DNS credentials", cerr)
+		return
+	}
+	dnsCredentials, cerr := encodeDNSCredentials(credentialJSON)
+	if cerr != nil {
+		logger.Error("Refusing to save SSL configuration: %v", cerr)
+		respondWithError(w, http.StatusInternalServerError, "Failed to encrypt DNS credentials", nil)
+		return
+	}
 
 	var id int
 	err := repository.NewSSLConfigSQL(h.getDB()).UpsertSSLConfigRow(r.Context(),

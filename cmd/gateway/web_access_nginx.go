@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/x509"
 	"database/sql"
-	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"os"
@@ -86,17 +85,21 @@ func loadCloudflareCredentials(db *sql.DB, baseDomain string) (apiToken, email s
 	parts := strings.Split(baseDomain, ".")
 	for i := 0; i < len(parts)-1; i++ {
 		candidate := strings.Join(parts[i:], ".")
-		var credJSON []byte
+		var stored string
 		var dbEmail string
-		queryErr := repository.NewSSLConfigSQL(db).GetCloudflareCredentialsByDomainRow(context.Background(), candidate).Scan(&credJSON, &dbEmail)
+		queryErr := repository.NewSSLConfigSQL(db).GetCloudflareCredentialsByDomainRow(context.Background(), candidate).Scan(&stored, &dbEmail)
 
-		if queryErr == nil && len(credJSON) > 0 {
-			var creds map[string]string
-			if json.Unmarshal(credJSON, &creds) == nil {
-				if token, ok := creds["apiToken"]; ok && token != "" {
+		if queryErr == nil && stored != "" {
+			// decodeDNSCredentials accepts both the encrypted value and the
+			// legacy plaintext JSON, so a row the backfill has not reached yet
+			// still resolves. See dns_credentials.go.
+			if creds, derr := decodeDNSCredentials(stored); derr == nil {
+				if token := creds["apiToken"]; token != "" {
 					logger.Info("[WebAccess] Found Cloudflare credentials from SSL config for domain %s", candidate)
 					return token, dbEmail, nil
 				}
+			} else {
+				logger.Warning("[WebAccess] SSL config for %s has unreadable DNS credentials: %v", candidate, derr)
 			}
 		}
 	}

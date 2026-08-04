@@ -148,6 +148,91 @@ func (g *Gateway) backfillRow(ctx context.Context, c encryptedColumnSpec, id, va
 	return rowEncrypted, nil
 }
 
+// backfillDNSCredentials moves ssl_configurations.dns_credentials (plaintext
+// JSONB) into dns_credentials_encrypted and clears the plaintext.
+//
+// It cannot use the loop below: that one encrypts a column IN PLACE and is
+// race-safe by re-checking the same column. Here source and target differ, the
+// source is JSONB rather than text, and the plaintext must be cleared in the
+// same statement -- leaving it would keep the credential readable in a database
+// dump and defeat the change entirely.
+//
+// Same safety properties as the rest of this file: idempotent (a row that
+// already has ciphertext is skipped), self-verifying (the envelope is decrypted
+// and compared before anything is written), race-safe (the UPDATE applies only
+// while the plaintext is still the value that was read), and dry-run capable.
+func (g *Gateway) backfillDNSCredentials(ctx context.Context, dryRun bool) (columnBackfillResult, error) {
+	res := columnBackfillResult{Table: "ssl_configurations", Column: "dns_credentials_encrypted"}
+	km := g.agentKeyManager
+	db := g.dbManager.GetDB()
+
+	type rowKV struct {
+		id, plain string
+	}
+	var kvs []rowKV
+	rs, err := db.QueryContext(ctx, `
+		SELECT id::text, dns_credentials::text
+		FROM ssl_configurations
+		WHERE dns_credentials IS NOT NULL
+		  AND (dns_credentials_encrypted IS NULL OR dns_credentials_encrypted = '')`)
+	if err != nil {
+		return res, fmt.Errorf("query ssl_configurations.dns_credentials: %w", err)
+	}
+	for rs.Next() {
+		var kv rowKV
+		if serr := rs.Scan(&kv.id, &kv.plain); serr != nil {
+			_ = rs.Close()
+			return res, fmt.Errorf("scan ssl_configurations.dns_credentials: %w", serr)
+		}
+		kvs = append(kvs, kv)
+	}
+	if ierr := rs.Err(); ierr != nil {
+		_ = rs.Close()
+		return res, fmt.Errorf("iterate ssl_configurations.dns_credentials: %w", ierr)
+	}
+	_ = rs.Close()
+
+	for _, kv := range kvs {
+		res.Scanned++
+
+		envelope, eerr := km.EncryptKey(kv.plain)
+		if eerr != nil {
+			return res, fmt.Errorf("ssl_configurations id=%s: encrypt: %w", kv.id, eerr)
+		}
+		// Self-verify BEFORE writing: prove the envelope opens back to exactly
+		// what was read. A credential that encrypts to something unreadable is
+		// worse than one left in plaintext.
+		back, derr := km.decryptKey(envelope)
+		if derr != nil || back != kv.plain {
+			return res, fmt.Errorf("ssl_configurations id=%s: self-verification mismatch -- aborting, nothing written", kv.id)
+		}
+		if dryRun {
+			res.Encrypted++
+			continue
+		}
+
+		upd, uerr := db.ExecContext(ctx, `
+			UPDATE ssl_configurations
+			SET dns_credentials_encrypted = $1,
+			    dns_credentials = NULL
+			WHERE id::text = $2 AND dns_credentials::text = $3`,
+			envelope, kv.id, kv.plain)
+		if uerr != nil {
+			return res, fmt.Errorf("ssl_configurations id=%s: update: %w", kv.id, uerr)
+		}
+		if n, _ := upd.RowsAffected(); n == 0 {
+			res.SkippedConcurrent++
+			continue
+		}
+		res.Encrypted++
+	}
+
+	if res.Encrypted > 0 && !dryRun {
+		logger.Info("[EncryptionBackfill] ssl_configurations: %d DNS credential(s) encrypted, plaintext cleared", res.Encrypted)
+	}
+	return res, nil
+}
+
 // runEncryptionBackfill encrypts every plaintext value in the master-key
 // "*_encrypted" columns. See the file header for the safety properties.
 func (g *Gateway) runEncryptionBackfill(ctx context.Context, dryRun bool) (*backfillReport, error) {
@@ -207,6 +292,15 @@ func (g *Gateway) runEncryptionBackfill(ctx context.Context, dryRun bool) (*back
 		}
 		report.Results = append(report.Results, res)
 	}
+
+	// ssl_configurations.dns_credentials is a column PAIR rather than in-place
+	// encryption, so it has its own routine. See backfillDNSCredentials.
+	dnsRes, err := g.backfillDNSCredentials(ctx, dryRun)
+	if err != nil {
+		return nil, err
+	}
+	report.Results = append(report.Results, dnsRes)
+
 	return report, nil
 }
 

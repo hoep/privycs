@@ -42,19 +42,23 @@ func TestSSLConfigSQL_GetDefaultSSLConfigRow(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`dns_credentials->>'apiToken'.*ORDER BY updated_at DESC\s+LIMIT 1`).
-		WillReturnRows(sqlmock.NewRows([]string{"domain", "email", "dns_provider", "api_token", "account_id", "auto_renewal", "wildcard", "certificate_type", "key_size"}).
-			AddRow("example.com", "a@b.c", "cloudflare", "tok", "acc", true, false, "letsencrypt", 2048))
+	// apiToken/accountId are no longer projected out of the JSON in SQL: the
+	// value is ciphertext now and SQL cannot read into it. The query returns
+	// the stored credentials whole and the caller decodes them, so this row has
+	// 8 columns rather than 9.
+	mock.ExpectQuery(`COALESCE\(dns_credentials_encrypted, dns_credentials::text, ''\).*ORDER BY updated_at DESC\s+LIMIT 1`).
+		WillReturnRows(sqlmock.NewRows([]string{"domain", "email", "dns_provider", "credentials", "auto_renewal", "wildcard", "certificate_type", "key_size"}).
+			AddRow("example.com", "a@b.c", "cloudflare", `{"apiToken":"tok"}`, true, false, "letsencrypt", 2048))
 
 	rows := NewSSLConfigSQL(db).GetDefaultSSLConfigRow(context.Background())
-	var domain, email, provider, token, account, certType string
+	var domain, email, provider, credentials, certType string
 	var autoRenew, wildcard bool
 	var keySize int
-	if err := rows.Scan(&domain, &email, &provider, &token, &account, &autoRenew, &wildcard, &certType, &keySize); err != nil {
+	if err := rows.Scan(&domain, &email, &provider, &credentials, &autoRenew, &wildcard, &certType, &keySize); err != nil {
 		t.Fatalf("scan: %v", err)
 	}
-	if token != "tok" {
-		t.Errorf("got %q", token)
+	if credentials != `{"apiToken":"tok"}` {
+		t.Errorf("credentials = %q", credentials)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations: %v", err)
@@ -95,9 +99,9 @@ func TestSSLConfigSQL_GetCloudflareCredentialsByDomainRow(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`(?s)SELECT dns_credentials, email FROM ssl_configurations.+dns_provider = 'cloudflare'`).
+	mock.ExpectQuery(`(?s)SELECT COALESCE\(dns_credentials_encrypted, dns_credentials::text, ''\), email FROM ssl_configurations.+dns_provider = 'cloudflare'`).
 		WithArgs("example.com").
-		WillReturnRows(sqlmock.NewRows([]string{"dns_credentials", "email"}).AddRow([]byte(`{}`), "a@b.c"))
+		WillReturnRows(sqlmock.NewRows([]string{"credentials", "email"}).AddRow([]byte(`{}`), "a@b.c"))
 
 	var cred []byte
 	var email string

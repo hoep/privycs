@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net"
 	"os"
@@ -319,31 +318,58 @@ func (g *Gateway) runIKECertbot(ctx context.Context, domain, lineage string) err
 }
 
 // loadCloudflareTokenForIKE returns the Cloudflare API token managed via the
-// SSL settings UI (ssl_configurations.dns_credentials JSONB), preferring the
-// longest valid token across configured domains.
+// SSL settings UI, preferring the longest valid token across configured domains.
+//
+// The selection used to happen in SQL:
+//
+//	AND      length(dns_credentials::jsonb->>'apiToken') >= 30
+//	ORDER BY length(dns_credentials::jsonb->>'apiToken') DESC
+//
+// which is precisely why the credential could not be encrypted: on ciphertext
+// that filter matches every row and the ordering is meaningless, so the choice
+// would have become silently arbitrary. It happens here now, after decryption.
 func (g *Gateway) loadCloudflareTokenForIKE() (string, error) {
 	db := g.dbManager.GetDB()
 	if db == nil {
 		return "", fmt.Errorf("no database")
 	}
-	var credJSON []byte
-	err := db.QueryRow(
-		`SELECT dns_credentials FROM ssl_configurations
-		 WHERE dns_provider = 'cloudflare' AND dns_credentials IS NOT NULL
-		   AND length(dns_credentials::jsonb->>'apiToken') >= 30
-		 ORDER BY length(dns_credentials::jsonb->>'apiToken') DESC
-		 LIMIT 1`).Scan(&credJSON)
+
+	rows, err := db.Query(
+		`SELECT COALESCE(dns_credentials_encrypted, dns_credentials::text, '')
+		 FROM ssl_configurations
+		 WHERE dns_provider = 'cloudflare'
+		   AND (dns_credentials_encrypted IS NOT NULL OR dns_credentials IS NOT NULL)
+		 ORDER BY updated_at DESC`)
 	if err != nil {
 		return "", fmt.Errorf("no Cloudflare DNS token in ssl_configurations: %w", err)
 	}
-	var creds map[string]string
-	if jerr := json.Unmarshal(credJSON, &creds); jerr != nil {
-		return "", jerr
+	defer func() { _ = rows.Close() }()
+
+	// Same rule as the old SQL: the longest token wins, and anything under 30
+	// characters is a placeholder rather than a credential.
+	const minTokenLen = 30
+	best := ""
+	for rows.Next() {
+		var stored string
+		if serr := rows.Scan(&stored); serr != nil {
+			return "", serr
+		}
+		creds, derr := decodeDNSCredentials(stored)
+		if derr != nil {
+			logger.Warning("IPSec public cert: skipping SSL config with unreadable DNS credentials: %v", derr)
+			continue
+		}
+		if t := strings.TrimSpace(creds["apiToken"]); len(t) >= minTokenLen && len(t) > len(best) {
+			best = t
+		}
 	}
-	if t := strings.TrimSpace(creds["apiToken"]); t != "" {
-		return t, nil
+	if rerr := rows.Err(); rerr != nil {
+		return "", rerr
 	}
-	return "", fmt.Errorf("cloudflare apiToken empty")
+	if best == "" {
+		return "", fmt.Errorf("no Cloudflare apiToken of at least %d characters in ssl_configurations", minTokenLen)
+	}
+	return best, nil
 }
 
 // deployIKEPublicCertToAgent writes the LE cert, chain and key into the agent's

@@ -27,9 +27,9 @@ func UcCfDnsNewMockDB(t *testing.T) (*sql.DB, sqlmock.Sqlmock) {
 func TestUcCfDnsNewCloudflareDNSManagerSuccess(t *testing.T) {
 	db, mock := UcCfDnsNewMockDB(t)
 
-	mock.ExpectQuery(`(?s)SELECT dns_credentials, email FROM ssl_configurations.+cloudflare`).
+	mock.ExpectQuery(`(?s)SELECT ` + sslCredExprRe + `, email FROM ssl_configurations.+cloudflare`).
 		WithArgs("example.com").
-		WillReturnRows(sqlmock.NewRows([]string{"dns_credentials", "email"}).
+		WillReturnRows(sqlmock.NewRows([]string{"credentials", "email"}).
 			AddRow([]byte(`{"apiToken":"tok-abc-123"}`), "ops@example.com"))
 
 	mgr, err := NewCloudflareDNSManager(db, "example.com")
@@ -49,7 +49,7 @@ func TestUcCfDnsNewCloudflareDNSManagerSuccess(t *testing.T) {
 func TestUcCfDnsNewCloudflareDNSManagerNoCreds(t *testing.T) {
 	db, mock := UcCfDnsNewMockDB(t)
 
-	mock.ExpectQuery(`(?s)SELECT dns_credentials, email FROM ssl_configurations.+cloudflare`).
+	mock.ExpectQuery(`(?s)SELECT ` + sslCredExprRe + `, email FROM ssl_configurations.+cloudflare`).
 		WithArgs("example.com").
 		WillReturnError(sql.ErrNoRows)
 

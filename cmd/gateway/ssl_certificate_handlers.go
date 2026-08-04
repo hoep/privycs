@@ -31,11 +31,13 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Load configuration from database
+	// Load configuration from database. The credentials arrive as one opaque
+	// string -- ciphertext, or legacy plaintext JSON for a row the backfill has
+	// not reached. decodeDNSCredentials resolves both.
 	var config struct {
-		Email          string          `db:"email"`
-		DNSProvider    string          `db:"dns_provider"`
-		DNSCredentials json.RawMessage `db:"dns_credentials"`
+		Email          string `db:"email"`
+		DNSProvider    string `db:"dns_provider"`
+		DNSCredentials string `db:"dns_credentials_encrypted"`
 	}
 
 	err := repository.NewSSLConfigSQL(h.getDB()).GetSSLDNSConfigByDomainRow(r.Context(), domain).Scan(
@@ -53,8 +55,8 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Extract API token from DNS credentials
-	var dnsCredentials map[string]string
-	if err := json.Unmarshal(config.DNSCredentials, &dnsCredentials); err != nil {
+	dnsCredentials, err := decodeDNSCredentials(config.DNSCredentials)
+	if err != nil {
 		logger.Info("Error parsing DNS credentials: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Invalid DNS credentials format", nil)
 		return

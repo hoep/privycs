@@ -83,7 +83,13 @@ func TestReadCertExpiry_GarbagePEMFallsBack(t *testing.T) {
 // loadCloudflareCredentials
 // ---------------------------------------------------------------------------
 
-const sslCredQueryRe = `SELECT dns_credentials, email FROM ssl_configurations`
+// sslCredExprRe matches the credentials expression every ssl_configurations
+// projection now uses. It is a regexp fragment, so the parentheses and the
+// quotes are escaped. Shared by the SSL, web-access and IPSec provisioner tests
+// -- a single place to change if the expression ever moves again.
+const sslCredExprRe = `COALESCE\(dns_credentials_encrypted, dns_credentials::text, ''\)`
+
+const sslCredQueryRe = `SELECT ` + sslCredExprRe + `, email FROM ssl_configurations`
 
 // CONTRACT PIN: the domain hierarchy is walked outwards. For
 // "vpn.privycs.com" the exact domain is tried first; when it has no row
@@ -98,7 +104,7 @@ func TestLoadCloudflareCredentials_WalksUpHierarchy(t *testing.T) {
 	// Parent domain: valid Cloudflare creds.
 	mock.ExpectQuery(sslCredQueryRe).
 		WithArgs("privycs.com").
-		WillReturnRows(sqlmock.NewRows([]string{"dns_credentials", "email"}).
+		WillReturnRows(sqlmock.NewRows([]string{"credentials", "email"}).
 			AddRow([]byte(`{"apiToken":"cf-token-123"}`), "ops@privycs.com"))
 
 	token, email, err := loadCloudflareCredentials(db, "vpn.privycs.com")
@@ -127,7 +133,7 @@ func TestLoadCloudflareCredentials_EmptyTokenIgnored(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 	mock.ExpectQuery(sslCredQueryRe).
 		WithArgs("privycs.com").
-		WillReturnRows(sqlmock.NewRows([]string{"dns_credentials", "email"}).
+		WillReturnRows(sqlmock.NewRows([]string{"credentials", "email"}).
 			AddRow([]byte(`{"apiToken":""}`), "ops@privycs.com"))
 
 	_, _, err := loadCloudflareCredentials(db, "privycs.com")

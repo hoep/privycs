@@ -15,23 +15,32 @@ type SSLConfigRepository interface {
 	// (Pattern-D).
 	GetSSLConfigByDomainRow(ctx context.Context, domain string) *sql.Row
 	// GetDefaultSSLConfigRow returns the most recently updated active SSL
-	// config (Pattern-D), projecting apiToken/accountId out of the
-	// dns_credentials JSON.
+	// config (Pattern-D). It used to project apiToken/accountId out of the
+	// dns_credentials JSON in SQL; it returns the stored credentials instead,
+	// because they are ciphertext now and SQL cannot read into them.
 	GetDefaultSSLConfigRow(ctx context.Context) *sql.Row
 	// UpsertSSLConfigRow inserts-or-updates a domain's SSL config and returns
-	// its id (Pattern-D RETURNING; 8 values variadic).
+	// its id (Pattern-D RETURNING; 8 values variadic). The 5th value is the
+	// CIPHERTEXT for dns_credentials_encrypted; the statement clears the legacy
+	// plaintext column.
 	UpsertSSLConfigRow(ctx context.Context, args ...interface{}) *sql.Row
 
 	// GetSSLDNSConfigByDomainRow returns the trimmed (email, dns_provider,
-	// dns_credentials) projection for an active domain -- the cert-issuance
-	// DNS-challenge handler. Pattern-D row-handoff; dns_credentials stays raw
-	// JSON. Distinct from GetSSLConfigByDomainRow's full 16-column projection.
+	// credentials) projection for an active domain -- the cert-issuance
+	// DNS-challenge handler. Distinct from GetSSLConfigByDomainRow's full
+	// 16-column projection.
 	GetSSLDNSConfigByDomainRow(ctx context.Context, domain string) *sql.Row
 
-	// GetCloudflareCredentialsByDomainRow returns (dns_credentials, email) for an
+	// GetCloudflareCredentialsByDomainRow returns (credentials, email) for an
 	// active Cloudflare-provider domain -- the web-access reverse-proxy
-	// credential lookup. Pattern-D row-handoff; dns_credentials stays raw JSON.
-	// Distinct from GetSSLDNSConfigByDomainRow (adds the dns_provider filter and
-	// drops dns_provider from the projection).
+	// credential lookup. Distinct from GetSSLDNSConfigByDomainRow (adds the
+	// dns_provider filter and drops dns_provider from the projection).
 	GetCloudflareCredentialsByDomainRow(ctx context.Context, domain string) *sql.Row
 }
+
+// The credentials column in every projection above is
+// COALESCE(dns_credentials_encrypted, dns_credentials::text, '') -- a single
+// string that is either an AES-GCM envelope or, for a row the backfill has not
+// reached, the legacy plaintext JSON. Callers MUST resolve it through
+// cmd/gateway's decodeDNSCredentials, which accepts both, and MUST NOT parse it
+// as JSON directly.

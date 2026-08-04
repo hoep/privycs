@@ -17,9 +17,9 @@ func TestSSLConfigSQL_GetSSLDNSConfigByDomainRow(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`SELECT email, dns_provider, dns_credentials\s+FROM ssl_configurations\s+WHERE domain = \$1 AND is_active = true`).
+	mock.ExpectQuery(`SELECT email, dns_provider, COALESCE\(dns_credentials_encrypted, dns_credentials::text, ''\)\s+FROM ssl_configurations\s+WHERE domain = \$1 AND is_active = true`).
 		WithArgs("a.example").
-		WillReturnRows(sqlmock.NewRows([]string{"email", "dns_provider", "dns_credentials"}).
+		WillReturnRows(sqlmock.NewRows([]string{"email", "dns_provider", "credentials"}).
 			AddRow("a@b.c", "cloudflare", []byte(`{"apiToken":"x"}`)))
 
 	var email, provider string

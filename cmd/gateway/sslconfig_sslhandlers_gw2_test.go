@@ -179,7 +179,7 @@ func gw2SslNewHandler(t *testing.T) (*SSLAPIHandler, sqlmock.Sqlmock) {
 
 func TestGw2Ssl_GetDefaultConfiguration_NoRows_UsesDefaultsAndDiscoversDomains(t *testing.T) {
 	h, mock := gw2SslNewHandler(t)
-	mock.ExpectQuery(`dns_credentials->>'apiToken'.*ORDER BY updated_at DESC\s+LIMIT 1`).
+	mock.ExpectQuery(sslCredExprRe + `.*ORDER BY updated_at DESC\s+LIMIT 1`).
 		WillReturnError(sql.ErrNoRows)
 
 	gw2SslSetExec(t, gw2SslDiscoverExec(
@@ -224,11 +224,16 @@ func TestGw2Ssl_GetDefaultConfiguration_NoRows_UsesDefaultsAndDiscoversDomains(t
 
 func TestGw2Ssl_GetDefaultConfiguration_FoundRow_ReturnsStoredConfig(t *testing.T) {
 	h, mock := gw2SslNewHandler(t)
+	// One credentials column instead of the api_token/account_id pair: SQL can
+	// no longer project out of the value, so the handler decodes it. Plaintext
+	// JSON here exercises the legacy fallback in decodeDNSCredentials, which is
+	// what a row looks like between migration and backfill.
 	rows := sqlmock.NewRows([]string{
-		"domain", "email", "dns_provider", "api_token", "account_id",
+		"domain", "email", "dns_provider", "credentials",
 		"auto_renewal", "wildcard", "certificate_type", "key_size",
-	}).AddRow("gw2.example.com", "admin@gw2.example.com", "route53", "tok-xyz", "acc-1", true, true, "ecdsa", 4096)
-	mock.ExpectQuery(`dns_credentials->>'apiToken'.*ORDER BY updated_at DESC\s+LIMIT 1`).
+	}).AddRow("gw2.example.com", "admin@gw2.example.com", "route53",
+		`{"apiToken":"tok-xyz","accountId":"acc-1"}`, true, true, "ecdsa", 4096)
+	mock.ExpectQuery(sslCredExprRe + `.*ORDER BY updated_at DESC\s+LIMIT 1`).
 		WillReturnRows(rows)
 
 	// No certificates present on disk for this domain.
@@ -284,9 +289,9 @@ func TestGw2Ssl_GenerateCertificate_ExecSuccess(t *testing.T) {
 	h, mock := gw2SslNewHandler(t)
 
 	creds, _ := json.Marshal(map[string]string{"apiToken": "gw2-valid-token"})
-	mock.ExpectQuery(`SELECT email, dns_provider, dns_credentials`).
+	mock.ExpectQuery("SELECT email, dns_provider, " + sslCredExprRe).
 		WithArgs("gw2success.example").
-		WillReturnRows(sqlmock.NewRows([]string{"email", "dns_provider", "dns_credentials"}).
+		WillReturnRows(sqlmock.NewRows([]string{"email", "dns_provider", "credentials"}).
 			AddRow("admin@gw2success.example", "cloudflare", creds))
 
 	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd {
@@ -322,9 +327,9 @@ func TestGw2Ssl_GenerateCertificate_ExecFailure(t *testing.T) {
 	h, mock := gw2SslNewHandler(t)
 
 	creds, _ := json.Marshal(map[string]string{"apiToken": "gw2-valid-token"})
-	mock.ExpectQuery(`SELECT email, dns_provider, dns_credentials`).
+	mock.ExpectQuery("SELECT email, dns_provider, " + sslCredExprRe).
 		WithArgs("gw2fail.example").
-		WillReturnRows(sqlmock.NewRows([]string{"email", "dns_provider", "dns_credentials"}).
+		WillReturnRows(sqlmock.NewRows([]string{"email", "dns_provider", "credentials"}).
 			AddRow("admin@gw2fail.example", "cloudflare", creds))
 
 	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd {

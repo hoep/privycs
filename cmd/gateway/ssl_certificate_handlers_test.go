@@ -157,7 +157,7 @@ func TestGenerateCertificate(t *testing.T) {
 			name:   "no SSL configuration for domain",
 			domain: "example.com",
 			setupMock: func(mock sqlmock.Sqlmock) {
-				mock.ExpectQuery("SELECT email, dns_provider, dns_credentials").
+				mock.ExpectQuery("SELECT email, dns_provider, " + sslCredExprRe).
 					WithArgs("example.com").
 					WillReturnError(sql.ErrNoRows)
 			},
@@ -167,9 +167,9 @@ func TestGenerateCertificate(t *testing.T) {
 			name:   "API token missing in DNS credentials",
 			domain: "example.com",
 			setupMock: func(mock sqlmock.Sqlmock) {
-				rows := sqlmock.NewRows([]string{"email", "dns_provider", "dns_credentials"}).
+				rows := sqlmock.NewRows([]string{"email", "dns_provider", "credentials"}).
 					AddRow("admin@example.com", "cloudflare", credsNoToken)
-				mock.ExpectQuery("SELECT email, dns_provider, dns_credentials").
+				mock.ExpectQuery("SELECT email, dns_provider, " + sslCredExprRe).
 					WithArgs("example.com").
 					WillReturnRows(rows)
 			},
@@ -179,9 +179,9 @@ func TestGenerateCertificate(t *testing.T) {
 			name:   "incomplete configuration (empty email)",
 			domain: "example.com",
 			setupMock: func(mock sqlmock.Sqlmock) {
-				rows := sqlmock.NewRows([]string{"email", "dns_provider", "dns_credentials"}).
+				rows := sqlmock.NewRows([]string{"email", "dns_provider", "credentials"}).
 					AddRow("", "", credsWithToken)
-				mock.ExpectQuery("SELECT email, dns_provider, dns_credentials").
+				mock.ExpectQuery("SELECT email, dns_provider, " + sslCredExprRe).
 					WithArgs("example.com").
 					WillReturnRows(rows)
 			},
