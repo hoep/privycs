@@ -364,7 +364,7 @@ func TestUmCovCreateUser_InvalidRole_400(t *testing.T) {
 	h, _ := umCovNewHandlers(t)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/users",
-		bytes.NewBufferString(`{"email":"a@b.test","password":"pw","first_name":"A","last_name":"B","role":"wizard"}`))
+		bytes.NewBufferString(`{"email":"a@b.test","password":"Str0ng-Passphrase!42","first_name":"A","last_name":"B","role":"wizard"}`))
 	w := httptest.NewRecorder()
 	h.CreateUser(w, req)
 
@@ -385,7 +385,7 @@ func TestUmCovCreateUser_EmailExists_409(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/users",
-		bytes.NewBufferString(`{"email":"a@b.test","password":"pw","first_name":"A","last_name":"B","role":"user"}`))
+		bytes.NewBufferString(`{"email":"a@b.test","password":"Str0ng-Passphrase!42","first_name":"A","last_name":"B","role":"user"}`))
 	w := httptest.NewRecorder()
 	h.CreateUser(w, req)
 

@@ -163,6 +163,58 @@ func TestSetUserPassword_DoesNotLeakThePassword(t *testing.T) {
 	}
 }
 
+// CONTRACT PIN: creating an account enforces the SAME policy as changing a
+// password.
+//
+// Until 0.9.5.87 CreateUser checked only that the field was not empty, so
+// POST /api/v1/users accepted a one-character password. The browser form asked
+// for eight characters, but a form is not a check -- curl skips it. The
+// asymmetry was the worst part: the same administrator could not CHANGE a
+// password to anything weak, yet could CREATE an account with one, and a new
+// account is where a weak password is most likely and lasts longest.
+func TestCreateUser_RejectsWeakPassword(t *testing.T) {
+	svc, mock := pwTestService(t)
+	h := NewUserManagementHandlers(svc)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/users",
+		strings.NewReader(`{"email":"a@b.test","password":"pw","first_name":"A","last_name":"B","role":"user"}`))
+	w := httptest.NewRecorder()
+	h.CreateUser(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("want 400 for a weak password, got %d: %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(strings.ToLower(w.Body.String()), "at least") {
+		t.Errorf("response should name the failed requirement, got: %s", w.Body.String())
+	}
+	// The policy check runs BEFORE the database is touched: an obviously invalid
+	// request should not cost a round trip, and the duplicate-email lookup in
+	// particular should not run for a request that cannot succeed.
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("no query should have run for a rejected password: %v", err)
+	}
+}
+
+// The service-level policy check is exercised directly too, so a future handler
+// refactor cannot quietly drop it.
+func TestServiceCreateUser_PolicyErrorCarriesMessages(t *testing.T) {
+	svc, _ := pwTestService(t)
+
+	_, err := svc.CreateUser(context.Background(), UserCreateRequest{
+		Email: "a@b.test", Password: "pw", FirstName: "A", LastName: "B", Role: "user",
+	})
+	if err == nil {
+		t.Fatal("expected a policy error for a weak password")
+	}
+	var policy *passwordPolicyError
+	if !errors.As(err, &policy) {
+		t.Fatalf("expected a passwordPolicyError, got %T: %v", err, err)
+	}
+	if len(policy.PolicyMessages()) == 0 {
+		t.Error("the policy error carries no requirement messages")
+	}
+}
+
 // The service-level policy check is exercised directly too, so a future handler
 // refactor cannot quietly drop it.
 func TestServiceSetUserPassword_PolicyErrorCarriesMessages(t *testing.T) {

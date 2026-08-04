@@ -1353,7 +1353,7 @@
                         <div class="flex items-center space-x-2">
                           <CheckCircleIcon v-if="passwordValidation.hasMinLength" class="h-4 w-4 text-success-500" />
                           <XCircleIcon v-else class="h-4 w-4 text-error-500" />
-                          <span :class="passwordValidation.hasMinLength ? 'text-success-600' : 'text-error-600'" class="text-xs">At least 8 characters</span>
+                          <span :class="passwordValidation.hasMinLength ? 'text-success-600' : 'text-error-600'" class="text-xs">At least 12 characters</span>
                         </div>
                         <div class="flex items-center space-x-2">
                           <CheckCircleIcon v-if="passwordValidation.hasUppercase" class="h-4 w-4 text-success-500" />
@@ -1369,6 +1369,11 @@
                           <CheckCircleIcon v-if="passwordValidation.hasNumber" class="h-4 w-4 text-success-500" />
                           <XCircleIcon v-else class="h-4 w-4 text-error-500" />
                           <span :class="passwordValidation.hasNumber ? 'text-success-600' : 'text-error-600'" class="text-xs">One number</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                          <CheckCircleIcon v-if="passwordValidation.hasSymbol" class="h-4 w-4 text-success-500" />
+                          <XCircleIcon v-else class="h-4 w-4 text-error-500" />
+                          <span :class="passwordValidation.hasSymbol ? 'text-success-600' : 'text-error-600'" class="text-xs">One symbol</span>
                         </div>
                       </div>
                     </div>
@@ -2455,15 +2460,22 @@ const removeUserFromGroup = async (user: any) => {
 }
 
 // Password validation computed properties
+// Mirrors the SERVER policy in cmd/gateway/password_validator.go. Until
+// 0.9.5.87 this asked for eight characters and no symbol while the server
+// enforced twelve with one -- and CreateUser did not check at all, so the form
+// was the only gate and curl walked past it. Showing weaker rules than the
+// server enforces means the button enables for a password the request then
+// rejects.
 const passwordValidation = computed(() => {
   const password = addForm.value.password
-  return {
-    hasMinLength: password.length >= 8,
+  const checks = {
+    hasMinLength: password.length >= 12,
     hasUppercase: /[A-Z]/.test(password),
     hasLowercase: /[a-z]/.test(password),
     hasNumber: /\d/.test(password),
-    isValid: password.length >= 8 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /\d/.test(password)
+    hasSymbol: /[^A-Za-z0-9]/.test(password)
   }
+  return { ...checks, isValid: Object.values(checks).every(Boolean) }
 })
 
 const passwordsMatch = computed(() => {

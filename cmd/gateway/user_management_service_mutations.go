@@ -219,6 +219,19 @@ func (s *UserManagementService) CreateUser(ctx context.Context, req UserCreateRe
 		return nil, fmt.Errorf("missing required fields: email, password, first_name, last_name")
 	}
 
+	// Password strength. Until 0.9.5.87 this path checked only that the field
+	// was NOT EMPTY -- POST /api/v1/users would happily create an account whose
+	// password was a single character. The browser form asked for eight
+	// characters, but a form is not a check: curl skips it.
+	//
+	// The asymmetry was the odd part. The same administrator could not CHANGE a
+	// password to anything under twelve characters with a symbol, yet could
+	// CREATE an account with one letter -- and a new account is exactly where a
+	// weak password is most likely and stays longest.
+	if res := NewPasswordValidator().ValidatePassword(req.Password); !res.Valid {
+		return nil, &passwordPolicyError{errs: res.Errors}
+	}
+
 	// Set default role if not provided
 	if req.Role == "" {
 		req.Role = "user"

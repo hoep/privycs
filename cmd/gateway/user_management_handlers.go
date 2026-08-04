@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -221,7 +222,13 @@ func (h *UserManagementHandlers) CreateUser(w http.ResponseWriter, r *http.Reque
 
 	newUser, err := h.service.CreateUser(r.Context(), req)
 	if err != nil {
+		var policy *passwordPolicyError
 		switch {
+		case errors.As(err, &policy):
+			// The individual requirement failures go back verbatim, the same as
+			// the set-password endpoint: "invalid password" leaves the caller
+			// guessing which of five rules it missed.
+			h.sendJSONError(w, policy.Error(), http.StatusBadRequest)
 		case err.Error() == "missing required fields: email, password, first_name, last_name":
 			h.sendJSONError(w, "Missing required fields: email, password, first_name, last_name", http.StatusBadRequest)
 		case err.Error() == "user with this email already exists":
