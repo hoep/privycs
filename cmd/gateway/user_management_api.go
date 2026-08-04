@@ -77,6 +77,15 @@ func (api *UserManagementAPI) RegisterUserManagementEndpoints(router *mux.Router
 				adminOnly(
 					authMiddleware.LoggingMiddleware(api.handlers.UpdateUserRole))))).Methods("PUT", "OPTIONS")
 
+	// Set a user's password (administrator action). Every other password
+	// endpoint is self-service and needs the current password or a mail
+	// round-trip, which leaves a locked-out account unreachable.
+	router.HandleFunc("/api/v1/users/{id}/password",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				adminOnly(
+					authMiddleware.LoggingMiddleware(api.handlers.SetUserPassword))))).Methods("PUT", "OPTIONS")
+
 	// Toggle user active status
 	router.HandleFunc("/api/v1/users/{id}/toggle-active",
 		authMiddleware.CORSMiddleware(

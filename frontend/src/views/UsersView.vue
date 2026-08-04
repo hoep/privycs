@@ -1444,6 +1444,120 @@
     </TransitionRoot>
   </div>
 
+  <!-- Set Password Modal (administrator action) -->
+  <TransitionRoot :show="showPasswordModal" as="template">
+    <Dialog as="div" class="relative z-50" @close="showPasswordModal = false">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
+      </TransitionChild>
+
+      <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="dlg dlg--md">
+              <div class="dlg-head">
+                <span class="gi"><KeyIcon aria-hidden="true" /></span>
+                <div>
+                  <span class="k"><span class="br">[</span> PASSWORD <span class="br">]</span></span>
+                  <DialogTitle as="h3">Set Password</DialogTitle>
+                  <p class="sub">For {{ passwordForm.userName }}</p>
+                </div>
+              </div>
+
+              <form @submit.prevent="submitPassword">
+                <div class="dlg-body">
+                  <p class="text-sm mb-4" style="color:var(--fg-3)">
+                    The user will be signed out of all existing sessions. Any account
+                    lockout and any pending password-reset link are cleared.
+                  </p>
+
+                  <div class="mb-4">
+                    <label class="flabel" for="set-password">New password</label>
+                    <input
+                      type="password"
+                      id="set-password"
+                      v-model="passwordForm.password"
+                      autocomplete="new-password"
+                      :class="['inp', (!passwordForm.password || adminPasswordValidation.isValid) ? '' : 'inp-err']"
+                    />
+                    <div v-if="passwordForm.password" class="mt-2 space-y-1">
+                      <div class="flex items-center gap-2">
+                        <CheckCircleIcon v-if="adminPasswordValidation.hasMinLength" class="h-4 w-4 text-success-500" />
+                        <span :class="adminPasswordValidation.hasMinLength ? 'text-success-600' : 'text-error-600'" class="text-xs">At least 12 characters</span>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <CheckCircleIcon v-if="adminPasswordValidation.hasUppercase" class="h-4 w-4 text-success-500" />
+                        <span :class="adminPasswordValidation.hasUppercase ? 'text-success-600' : 'text-error-600'" class="text-xs">One uppercase letter</span>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <CheckCircleIcon v-if="adminPasswordValidation.hasLowercase" class="h-4 w-4 text-success-500" />
+                        <span :class="adminPasswordValidation.hasLowercase ? 'text-success-600' : 'text-error-600'" class="text-xs">One lowercase letter</span>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <CheckCircleIcon v-if="adminPasswordValidation.hasNumber" class="h-4 w-4 text-success-500" />
+                        <span :class="adminPasswordValidation.hasNumber ? 'text-success-600' : 'text-error-600'" class="text-xs">One number</span>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <CheckCircleIcon v-if="adminPasswordValidation.hasSymbol" class="h-4 w-4 text-success-500" />
+                        <span :class="adminPasswordValidation.hasSymbol ? 'text-success-600' : 'text-error-600'" class="text-xs">One symbol</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="mb-2">
+                    <label class="flabel" for="set-password-confirm">Confirm password</label>
+                    <input
+                      type="password"
+                      id="set-password-confirm"
+                      v-model="passwordForm.passwordConfirm"
+                      autocomplete="new-password"
+                      :class="['inp', adminPasswordsMatch ? '' : 'inp-err']"
+                    />
+                    <p v-if="!adminPasswordsMatch" class="text-xs text-error-600 mt-1">The passwords do not match</p>
+                  </div>
+
+                  <p v-if="passwordError" class="text-sm text-error-600 mt-3">{{ passwordError }}</p>
+                </div>
+
+                <div class="dlg-foot dlg-foot--end">
+                  <div class="foot-btns">
+                    <button type="button" @click="showPasswordModal = false" class="btn btn-ghost">
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      :disabled="!adminPasswordValidation.isValid || !adminPasswordsMatch || passwordSaving"
+                      class="btn btn-primary"
+                      :class="(adminPasswordValidation.isValid && adminPasswordsMatch && !passwordSaving) ? '' : 'btn-disabled'"
+                    >
+                      {{ passwordSaving ? 'Saving...' : 'Set Password' }}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
+      </div>
+    </Dialog>
+  </TransitionRoot>
+
   <!-- Add/Edit Group Modal -->
   <TransitionRoot :show="showAddGroupModal || showEditGroupModal" as="template">
     <Dialog as="div" class="relative z-50" @close="closeGroupModal">
@@ -2039,6 +2153,7 @@ const groupsPage = ref(1)
 const groupsPageSize = 20
 const showAddUserModal = ref(false)
 const showEditModal = ref(false)
+const showPasswordModal = ref(false)
 const showAddGroupModal = ref(false)
 const showEditGroupModal = ref(false)
 const showDeleteGroupModal = ref(false)
@@ -2636,10 +2751,70 @@ const saveAddUser = async () => {
   }
 }
 
-// Reset password (placeholder)
+// Set a user's password (administrator action).
+//
+// Every other password path in the product is self-service and needs the current
+// password or a mail round-trip, so before this existed a locked-out account
+// could not be helped at all.
+const passwordForm = ref({ userId: '', userName: '', password: '', passwordConfirm: '' })
+const passwordSaving = ref(false)
+const passwordError = ref('')
+
+// These mirror the SERVER's policy (cmd/gateway/password_validator.go): 12
+// characters, upper, lower, digit, symbol. Note this is stricter than the
+// create-user form above, which still asks for 8 and no symbol -- the two were
+// never reconciled, and showing the weaker set here would let the dialog accept
+// what the endpoint then rejects.
+const adminPasswordValidation = computed(() => {
+  const p = passwordForm.value.password
+  const checks = {
+    hasMinLength: p.length >= 12,
+    hasUppercase: /[A-Z]/.test(p),
+    hasLowercase: /[a-z]/.test(p),
+    hasNumber: /\d/.test(p),
+    hasSymbol: /[^A-Za-z0-9]/.test(p)
+  }
+  return { ...checks, isValid: Object.values(checks).every(Boolean) }
+})
+
+const adminPasswordsMatch = computed(() =>
+  !passwordForm.value.passwordConfirm ||
+  passwordForm.value.password === passwordForm.value.passwordConfirm
+)
+
 const resetPassword = (userId: string) => {
-  // TODO: Implement reset password functionality
-  showToast('Password reset functionality is not yet implemented', 'warning')
+  const user = users.value.find((u: any) => u.id === userId)
+  passwordForm.value = {
+    userId,
+    userName: user ? (`${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email || userId) : userId,
+    password: '',
+    passwordConfirm: ''
+  }
+  passwordError.value = ''
+  showPasswordModal.value = true
+}
+
+const submitPassword = async () => {
+  if (!adminPasswordValidation.value.isValid || !adminPasswordsMatch.value) return
+  passwordSaving.value = true
+  passwordError.value = ''
+  try {
+    await apiRequest(`/api/v1/users/${passwordForm.value.userId}/password`, {
+      method: 'PUT',
+      body: JSON.stringify({ password: passwordForm.value.password })
+    })
+    showPasswordModal.value = false
+    // Cleared immediately rather than left in reactive state after the dialog
+    // closes -- there is no reason for the plaintext to outlive the request.
+    passwordForm.value = { userId: '', userName: '', password: '', passwordConfirm: '' }
+    showToast('Password updated. The user has been signed out of existing sessions.', 'success')
+  } catch (error: any) {
+    // The server names the requirement that failed; surfacing it beats a
+    // generic failure the operator cannot act on.
+    passwordError.value = error?.message || 'Failed to set the password'
+  } finally {
+    passwordSaving.value = false
+  }
 }
 
 // Helper functions
