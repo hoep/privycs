@@ -13,7 +13,14 @@ OUT="${3:-/dev/stdout}"
 
 # Commits for THIS release = everything since the last tag up to HEAD (at publish
 # time the new version is not tagged yet, so the previous tag is the boundary).
-PREV_TAG="$(git describe --tags --abbrev=0 2>/dev/null || echo '')"
+#
+# --match restricts describe to the dotted four-component release tags
+# (v0.9.5.87). Each release also carries a GoReleaser semver tag on the SAME
+# commit (v0.9.5+87); with both present, an unfiltered `git describe` trips over
+# the '+' form and returns the long "v0.9.5.87-5-g<sha>" name, which as a range
+# start resolves to HEAD -- an empty range, so every changelog silently came out
+# blank. Matching only the dotted form avoids the collision.
+PREV_TAG="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || echo '')"
 RANGE="HEAD"
 [ -n "$PREV_TAG" ] && RANGE="${PREV_TAG}..HEAD"
 
