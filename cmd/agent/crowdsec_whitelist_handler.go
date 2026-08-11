@@ -331,9 +331,13 @@ func (w *WebSocketAgent) syncWhitelistToBouncerExcludeCIDRs(entries []WhitelistE
 		return nil
 	}
 
-	// Read current config
-	cmd := execCommand("cat", bouncerConfig)
-	output, err := cmd.CombinedOutput()
+	// Read current config. Use readFileWithSudo (stdout only) rather than
+	// CombinedOutput: this content is written straight back to the file, and on
+	// a host whose hostname does not resolve, sudo prints "unable to resolve
+	// host <name>" to stderr. CombinedOutput would fold that warning into the
+	// config and persist it, prepending an invalid line that breaks the YAML
+	// (and accumulating one more line on every sync).
+	output, err := readFileWithSudo(bouncerConfig)
 	if err != nil {
 		return fmt.Errorf("failed to read bouncer config: %w", err)
 	}

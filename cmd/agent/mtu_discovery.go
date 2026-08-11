@@ -302,9 +302,12 @@ func (w *WebSocketAgent) updateInterfaceMTU(args map[string]interface{}) *Comman
 	}
 	logger.Info("Updating MTU for %s to %d in %s (awg=%v)", interfaceName, mtu, confPath, isAWG)
 
-	// Read current config
-	cmd := execCommand("cat", confPath)
-	output, err := cmd.CombinedOutput()
+	// Read current config. Use readFileWithSudo (stdout only), not
+	// CombinedOutput: this content is written straight back to confPath, and on
+	// a host whose hostname does not resolve, sudo's "unable to resolve host"
+	// warning goes to stderr. CombinedOutput would fold it into the WireGuard
+	// config and corrupt the interface on the next apply.
+	output, err := readFileWithSudo(confPath)
 	if err != nil {
 		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to read config: %v", err)}
 	}
