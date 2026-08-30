@@ -323,3 +323,74 @@ func (r *AgentMetricsAgentSpecificSQL) GetWGCurrentClientCountRow(ctx context.Co
 			  AND wp.network_namespace IS NOT NULL AND wp.network_namespace != ''
 		), 0)`, agentID)
 }
+
+// GetPeerBandwidthRows -- handlePeerBandwidth. Returns the newest
+// wireguard_metrics_timeseries row per peer for an agent, with a display name
+// resolved against wireguard_peers.
+//
+// Two things the join has to survive:
+//
+//   - public_key is NOT unique: 451 peers share 264 distinct keys, one key
+//     appearing on up to six interfaces (the same device peered into several
+//     overlays). Joining on the key alone multiplies rows and attributes a
+//     foreign interface's name to a peer. The LATERAL ... LIMIT 1 keeps it at
+//     one name per metrics row.
+//   - the metrics carry namespace-suffixed interface names
+//     ("AT-PH-HOME@ns-AT-PH-HOME") that do not exist in
+//     wireguard_interfaces, so an exact (agent, interface, key) match misses
+//     260 peers whose key IS present on another interface. Hence the tiered
+//     ORDER BY: exact interface first, then same agent, then any -- ties broken
+//     by id so the result is deterministic.
+//
+// peer_name is never empty: it falls back to allowed_ips, then endpoint, then a
+// short key prefix. peer_name_resolved reports whether the real name was found.
+func (r *AgentMetricsAgentSpecificSQL) GetPeerBandwidthRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		WITH latest AS (
+			SELECT DISTINCT ON (t.peer_public_key)
+				t.peer_public_key,
+				t.interface_name,
+				t.time,
+				t.rx_rate_bytes_per_sec,
+				t.tx_rate_bytes_per_sec,
+				t.rx_bytes,
+				t.tx_bytes,
+				t.last_handshake_seconds_ago,
+				t.latency_ms
+			FROM wireguard_metrics_timeseries t
+			WHERE t.agent_id = $1
+			AND t.peer_public_key IS NOT NULL
+			ORDER BY t.peer_public_key, t.time DESC
+		)
+		SELECT
+			l.peer_public_key,
+			COALESCE(
+				NULLIF(m.peer_name, ''),
+				NULLIF(m.allowed_ips, ''),
+				NULLIF(m.endpoint, ''),
+				'peer ' || LEFT(l.peer_public_key, 8)
+			) AS peer_name,
+			(NULLIF(m.peer_name, '') IS NOT NULL) AS peer_name_resolved,
+			l.interface_name,
+			l.time,
+			COALESCE(l.rx_rate_bytes_per_sec, 0),
+			COALESCE(l.tx_rate_bytes_per_sec, 0),
+			COALESCE(l.rx_bytes, 0),
+			COALESCE(l.tx_bytes, 0),
+			COALESCE(l.last_handshake_seconds_ago, 0),
+			COALESCE(l.latency_ms, 0)
+		FROM latest l
+		LEFT JOIN LATERAL (
+			SELECT p.peer_name, p.allowed_ips, p.endpoint
+			FROM wireguard_peers p
+			JOIN wireguard_interfaces wi ON wi.id = p.interface_id
+			WHERE p.public_key = l.peer_public_key
+			ORDER BY
+				(wi.agent_id = $1 AND wi.interface_name = l.interface_name) DESC,
+				(wi.agent_id = $1) DESC,
+				p.id
+			LIMIT 1
+		) m ON TRUE
+		ORDER BY peer_name
+	`, agentID)
+}

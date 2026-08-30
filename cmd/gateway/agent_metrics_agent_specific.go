@@ -336,3 +336,87 @@ func (h *AgentMetricsAPIHandler) handleAgentClientHistory(w http.ResponseWriter,
 
 	h.sendJSON(w, response)
 }
+
+// PeerBandwidthPoint is one peer's newest bandwidth sample for the peer
+// bandwidth endpoint.
+type PeerBandwidthPoint struct {
+	PeerPublicKey string `json:"peer_public_key"`
+	PeerName      string `json:"peer_name"`
+	// PeerNameResolved is false when PeerName is a substitute (allowed_ips,
+	// endpoint or a key prefix) because the peer carries no name. Callers that
+	// render a tile can use it to style the label; PeerName is never empty.
+	PeerNameResolved        bool      `json:"peer_name_resolved"`
+	InterfaceName           string    `json:"interface_name"`
+	Time                    time.Time `json:"time"`
+	RxRateBytesPerSec       int64     `json:"rx_rate_bytes_per_sec"`
+	TxRateBytesPerSec       int64     `json:"tx_rate_bytes_per_sec"`
+	RxBytes                 int64     `json:"rx_bytes"`
+	TxBytes                 int64     `json:"tx_bytes"`
+	LastHandshakeSecondsAgo int64     `json:"last_handshake_seconds_ago"`
+	LatencyMs               float64   `json:"latency_ms"`
+}
+
+// handlePeerBandwidth returns the newest bandwidth sample per WireGuard peer for
+// one agent -- one row per peer, both directions. On a site-to-site agent that
+// is exactly one entry per remote site, which is what a status tile needs.
+//
+// The per-peer rows already exist in wireguard_metrics_timeseries but every
+// other handler filters them out with peer_public_key IS NULL, so this is the
+// only endpoint that exposes them.
+func (h *AgentMetricsAPIHandler) handlePeerBandwidth(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agentId"]
+
+	if agentID == "" {
+		respondWithError(w, http.StatusBadRequest, "agentId is required", nil)
+		return
+	}
+
+	if h.gateway.dbManager == nil {
+		respondWithError(w, http.StatusServiceUnavailable, "Database not available", nil)
+		return
+	}
+
+	rows, err := repository.NewAgentMetricsAgentSpecificSQL(h.gateway.dbManager.GetDB()).
+		GetPeerBandwidthRows(r.Context(), agentID)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to query peer bandwidth", err)
+		return
+	}
+	defer func() {
+		_ = rows.Close()
+	}()
+
+	peers := make([]PeerBandwidthPoint, 0)
+	for rows.Next() {
+		var p PeerBandwidthPoint
+		if err := rows.Scan(
+			&p.PeerPublicKey,
+			&p.PeerName,
+			&p.PeerNameResolved,
+			&p.InterfaceName,
+			&p.Time,
+			&p.RxRateBytesPerSec,
+			&p.TxRateBytesPerSec,
+			&p.RxBytes,
+			&p.TxBytes,
+			&p.LastHandshakeSecondsAgo,
+			&p.LatencyMs,
+		); err != nil {
+			logger.Warning("handlePeerBandwidth: skipping unscannable row: %v", err)
+			continue
+		}
+		peers = append(peers, p)
+	}
+	if err := rows.Err(); err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to read peer bandwidth rows", err)
+		return
+	}
+
+	h.sendJSON(w, map[string]interface{}{
+		"success": true,
+		"data":    peers,
+		"count":   len(peers),
+		"agentId": agentID,
+	})
+}

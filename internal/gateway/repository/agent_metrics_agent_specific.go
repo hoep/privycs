@@ -32,4 +32,8 @@ type AgentMetricsAgentSpecificRepository interface {
 	// GetWGCurrentClientCountRow returns the current connected WireGuard peer
 	// count for an agent -- the no-timeseries fallback single point.
 	GetWGCurrentClientCountRow(ctx context.Context, agentID string) *sql.Row
+	// GetPeerBandwidthRows returns the newest metrics row per peer for an agent
+	// (11 cols), with a never-empty display name resolved against
+	// wireguard_peers. Pattern-D rows-handoff.
+	GetPeerBandwidthRows(ctx context.Context, agentID string) (*sql.Rows, error)
 }

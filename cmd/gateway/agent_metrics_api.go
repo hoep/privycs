@@ -287,6 +287,8 @@ func (h *AgentMetricsAPIHandler) RegisterAgentMetricsRoutes(router *mux.Router, 
 		authMiddleware.RequireAdmin(h.handleAgentClientBreakdown)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/agents/{agentId}/clients/history",
 		authMiddleware.RequireAdmin(h.handleAgentClientHistory)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/agents/{agentId}/peers/bandwidth",
+		authMiddleware.RequireAdmin(h.handlePeerBandwidth)).Methods("GET", "OPTIONS")
 }
 
 // checkMetricsFlow checks the health of VPN metrics data flow using WebSocket
