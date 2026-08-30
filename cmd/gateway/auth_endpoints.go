@@ -455,10 +455,14 @@ func (ae *AuthEndpoints) RegisterAuthRoutes(router *mux.Router) {
 				authMiddleware.SecurityHeadersMiddleware(
 					authMiddleware.LoggingMiddleware(ae.HandleRefreshToken))))).Methods("POST", "OPTIONS")
 
+	// Self-registration creates an inactive user row without any authentication,
+	// so it needs the same brute-force ceiling as login. It was the only public
+	// auth endpoint here without one.
 	router.HandleFunc("/api/v1/auth/register",
 		authMiddleware.CORSMiddleware(
-			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(ae.HandleRegister)))).Methods("POST", "OPTIONS")
+			authMiddleware.AuthRateLimitMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(ae.HandleRegister))))).Methods("POST", "OPTIONS")
 
 	// Self-service password reset (public, rate-limited against abuse).
 	router.HandleFunc("/api/v1/auth/forgot-password",

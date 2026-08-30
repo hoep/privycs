@@ -80,15 +80,22 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 					authMiddleware.RequireAdmin(g.TestOAuthProviderHandler))))).Methods("POST", "OPTIONS")
 
 	// OAuth authentication flow - Public endpoints
+	// Both OAuth entry points are unauthenticated by necessity -- the caller has
+	// not logged in yet -- so they carry the same per-IP rate limit as the other
+	// public auth endpoints. /oauth/start in particular inserts an oauth_states
+	// row on every call, which means an unauthenticated caller could otherwise
+	// mint database rows in a loop at the cost of one GET each.
 	router.HandleFunc("/api/v1/oauth/start/{provider}",
 		authMiddleware.CORSMiddleware(
-			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(g.StartOAuthHandler)))).Methods("GET", "OPTIONS")
+			authMiddleware.AuthRateLimitMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(g.StartOAuthHandler))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/oauth/callback/{provider}",
 		authMiddleware.CORSMiddleware(
-			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(g.OAuthCallbackHandler)))).Methods("GET", "OPTIONS")
+			authMiddleware.AuthRateLimitMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(g.OAuthCallbackHandler))))).Methods("GET", "OPTIONS")
 
 	// OAuth user account management - Authenticated users
 	router.HandleFunc("/api/v1/oauth/accounts",
