@@ -47,7 +47,21 @@ func (r *OAuthStateSQL) MarkOAuthStateUsed(ctx context.Context, usedAt interface
 	return err
 }
 
-// DeleteExpiredOAuthStates -- CleanupExpiredStates. SQL preserved verbatim.
+// DeleteExpiredOAuthStates -- CleanupExpiredStates.
+//
+// Deletes every expired row, used or not. The predicate used to carry
+// "AND used_at IS NULL", which meant a state that had been redeemed was never
+// removed -- and since a successful login redeems its state, that was nearly
+// all of them. The table grew monotonically: 188 rows, all with used_at set,
+// the oldest from 2025-09-28, none ever collected.
+//
+// Dropping the condition does not weaken replay protection.
+// ValidateAndConsumeOAuthState rejects a token three ways: no row
+// ("invalid OAuth state token"), used_at set ("already used"), and past
+// expires_at ("expired"). Only rows already past expires_at are deleted here,
+// so a replay of one is refused on the expiry ground before deletion and on
+// the missing-row ground after it. A used but still-fresh state is untouched
+// and keeps reporting "already used".
 func (r *OAuthStateSQL) DeleteExpiredOAuthStates(ctx context.Context) (sql.Result, error) {
-	return r.db.ExecContext(ctx, "DELETE FROM oauth_states WHERE expires_at < NOW() AND used_at IS NULL")
+	return r.db.ExecContext(ctx, "DELETE FROM oauth_states WHERE expires_at < NOW()")
 }

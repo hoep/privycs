@@ -20,7 +20,7 @@ type OAuthStateRepository interface {
 	GetOAuthStateByTokenRow(ctx context.Context, stateToken string) *sql.Row
 	// MarkOAuthStateUsed stamps used_at to make the token single-use.
 	MarkOAuthStateUsed(ctx context.Context, usedAt interface{}, id string) error
-	// DeleteExpiredOAuthStates removes expired, unused state rows; returns
-	// sql.Result so the caller can report the count.
+	// DeleteExpiredOAuthStates removes every expired state row, redeemed or
+	// not; returns sql.Result so the caller can report the count.
 	DeleteExpiredOAuthStates(ctx context.Context) (sql.Result, error)
 }
