@@ -115,6 +115,25 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 2. **OAuth (Google, GitHub)**
 3. **TOTP Multi-Factor Authentication**
 4. **Passkey (WebAuthn)**
+5. **API Key** -- send as `Authorization: Bearer pvcs_...`
+
+### Roles
+
+Authorization is decided by the role of the authenticated **user**. An API key
+inherits the role of the user it belongs to, so a key does not widen what its
+owner may do.
+
+| Role | May do |
+|---|---|
+| `admin` | Everything: read, write, manage. |
+| `api` | **Read-only.** Reaches the read-only data endpoints (agent metrics, per-peer bandwidth) and nothing else. Intended for machine consumers -- a dashboard, a status tile, a monitoring probe. |
+| `user` | Self-service endpoints for the own account and the own devices. |
+| `system` | Internal gateway/agent traffic. Not for external callers. |
+
+A read-only consumer should be given a user with role `api` and an API key with
+the `read` scope. It will receive `403 Insufficient permissions` on every
+writing endpoint, which is intended: displaying a value must not require
+administrative rights over the VPN platform.
 
 ---
 
@@ -1451,6 +1470,79 @@ Authorization: Bearer {access_token}
   }
 }
 ```
+
+---
+
+### Per-Peer Bandwidth
+
+**Endpoint:** `GET /api/v1/agents/{agentId}/peers/bandwidth`
+
+**Description:** Newest bandwidth sample for every WireGuard peer of one agent --
+one entry per peer, both directions. On a site-to-site agent that is one entry
+per remote site, which makes a single call enough to render a status tile.
+
+**Authorization:** `admin` or `api` role (read-only endpoint).
+
+**Response (200):**
+```json
+{
+  "success": true,
+  "count": 2,
+  "agentId": "agent-wireguard-branch",
+  "data": [
+    {
+      "peer_public_key": "h3DaBBnLn1MtLdf7s0QdDj+bV4pFvVoQWDrTx6z+3Gw=",
+      "peer_name": "Site Alpha",
+      "peer_name_resolved": true,
+      "interface_name": "wg0",
+      "time": "2026-08-30T19:08:40Z",
+      "rx_rate_bytes_per_sec": 8030,
+      "tx_rate_bytes_per_sec": 2069,
+      "rx_bytes": 4877474208,
+      "tx_bytes": 1403095144,
+      "last_handshake_seconds_ago": 60,
+      "latency_ms": 109
+    },
+    {
+      "peer_public_key": "yTwlL2KZpxzY7RR2MTDTd4Yf9OOVHTFZi2GODl+fNGw=",
+      "peer_name": "10.8.0.7/32",
+      "peer_name_resolved": false,
+      "interface_name": "wg0",
+      "time": "2026-08-30T19:08:40Z",
+      "rx_rate_bytes_per_sec": 0,
+      "tx_rate_bytes_per_sec": 0,
+      "rx_bytes": 0,
+      "tx_bytes": 0,
+      "last_handshake_seconds_ago": 3600,
+      "latency_ms": 0
+    }
+  ]
+}
+```
+
+**Fields:**
+
+| Field | Meaning |
+|---|---|
+| `peer_public_key` | Identifier. Not unique across interfaces -- the same device may be peered into several overlays. |
+| `peer_name` | Display label. **Never empty.** |
+| `peer_name_resolved` | `false` when `peer_name` is a substitute (see below) rather than the peer's configured name. |
+| `interface_name` | Interface the sample was measured on. May carry a namespace suffix (`X@ns-X`) for overlay peers. |
+| `rx_rate_bytes_per_sec` / `tx_rate_bytes_per_sec` | Current rate per direction. |
+| `rx_bytes` / `tx_bytes` | Lifetime counters. Reset when the interface restarts. |
+| `last_handshake_seconds_ago` | Age of the last WireGuard handshake. A large value means the peer is quiet or gone. |
+| `latency_ms` | Measured round-trip time, `0` when unknown. |
+
+`peer_name` falls back, in order, to the peer's configured name, its
+`allowed_ips`, its `endpoint`, and finally a short key prefix. It is never the
+bare public key alone, so a consumer can always render it. Check
+`peer_name_resolved` if you want to style substituted labels differently.
+
+**Empty result:** an agent with no peer samples returns `200` with
+`"data": []` -- never `null`.
+
+**Errors:** `400` when `agentId` is missing, `503` when the database is
+unavailable, `500` on a query failure.
 
 ---
 
