@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -679,7 +680,7 @@ func (ae *AuthEndpoints) HandleRegister(w http.ResponseWriter, r *http.Request) 
 			break
 		}
 		counter++
-		userID = originalID + "_" + string(rune(counter))
+		userID = originalID + "_" + strconv.Itoa(counter)
 	}
 
 	// Create user as inactive (admin must activate)

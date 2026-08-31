@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"strconv"
 	"time"
 )
 
@@ -356,7 +357,7 @@ func (c *DNSConfiguration) ToCorefile() string {
 
 	// Cache settings
 	if c.CacheEnabled {
-		config += "    cache " + string(rune(c.CacheTTLSeconds)) + "\n"
+		config += "    cache " + strconv.Itoa(c.CacheTTLSeconds) + "\n"
 	}
 
 	// DNSSEC
