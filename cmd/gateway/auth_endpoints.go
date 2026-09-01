@@ -714,6 +714,11 @@ func (ae *AuthEndpoints) HandleRegister(w http.ResponseWriter, r *http.Request) 
 
 	logger.Info("New user registered: %s (inactive - requires admin activation)", registerReq.Email)
 
+	// Tell the admins. Nobody gets in this way -- the account is inactive --
+	// but an unnoticed row in /users is how three uninvited accounts sat around
+	// until they were found by hand.
+	ae.gateway.notifyUserSelfRegistered("the registration form", registerReq.Email, userID, getClientIP(r))
+
 	// Success response
 	response := map[string]interface{}{
 		"success": true,

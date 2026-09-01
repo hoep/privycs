@@ -38,6 +38,12 @@ const (
 	EventSecurityPasswordChanged NotificationEventType = "security_password_changed"
 	EventSecurityMFAChanged      NotificationEventType = "security_mfa_changed"
 	EventSecuritySuspiciousIP    NotificationEventType = "security_suspicious_ip"
+	// EventSecurityUserRegistered fires when someone self-registers, through
+	// the public registration form or through OAuth. Both paths create the
+	// account INACTIVE and refuse the login until an admin activates it, so
+	// this is not a breach -- but without it the only way to learn that a
+	// stranger created an account is to happen to look at /users.
+	EventSecurityUserRegistered NotificationEventType = "security_user_registered"
 
 	// Certificate events
 	EventCertificateExpiringSoon NotificationEventType = "certificate_expiring_soon"

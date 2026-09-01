@@ -76,6 +76,12 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 		// User created but inactive - admin must activate
 		logger.Info("New OAuth user %s created (inactive - requires admin activation)", userInfo.Email)
 
+		// Tell the admins. The login below is refused, but the row stays in
+		// /users and nothing used to surface it.
+		g.notifyUserSelfRegistered(
+			fmt.Sprintf("OAuth (%s)", provider.Name),
+			userInfo.Email, userID, ipAddress)
+
 		// Return error to prevent login until activated
 		return "", nil, fmt.Errorf("user account is pending approval")
 	} else {
