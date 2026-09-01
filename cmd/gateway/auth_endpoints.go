@@ -670,16 +670,35 @@ func (ae *AuthEndpoints) HandleRegister(w http.ResponseWriter, r *http.Request) 
 	// Generate user ID
 	userID := strings.ToLower(strings.ReplaceAll(registerReq.FirstName+"_"+registerReq.LastName, " ", "_"))
 
-	// Check for ID conflicts and append number if needed
+	// Check for ID conflicts and append a number if needed.
+	//
+	// A query error must NOT be read as "the ID is free". It used to share a
+	// branch with count == 0, so a database hiccup let the loop fall through
+	// with the colliding ID still in hand and pushed it into the INSERT below,
+	// which then failed on the primary key and told the caller "Registration
+	// failed" -- an error whose real cause was two steps upstream.
+	//
+	// The suffix search is bounded as well. Without a ceiling a pathological
+	// case (or a stuck count) would spin against the database indefinitely on
+	// an endpoint anyone can call.
+	const maxUserIDSuffix = 100
 	originalID := userID
-	counter := 1
 	userRepo := repository.NewUserSQL(db)
-	for {
+	for counter := 2; ; counter++ {
 		count, err := userRepo.CountByID(r.Context(), userID)
-		if err != nil || count == 0 {
+		if err != nil {
+			logger.Info("Failed to check user ID availability for %s: %v", userID, err)
+			ae.sendInternalError(w, "Registration failed")
+			return
+		}
+		if count == 0 {
 			break
 		}
-		counter++
+		if counter > maxUserIDSuffix {
+			logger.Info("Exhausted user ID suffixes for base %s", originalID)
+			ae.sendInternalError(w, "Registration failed")
+			return
+		}
 		userID = originalID + "_" + strconv.Itoa(counter)
 	}
 
