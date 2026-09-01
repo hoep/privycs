@@ -73,7 +73,11 @@ func WriteRateLimitMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
-		ip := extractClientIP(r)
+		// trustedClientIP, not extractClientIP: this is a rate-limit decision,
+		// and extractClientIP believes X-Forwarded-For from anyone. Measured on
+		// the running gateway: 70 POSTs passed a 60/minute limit simply by
+		// varying the header, while 70 with a fixed one were cut off at 60.
+		ip := trustedClientIP(r)
 		now := time.Now()
 
 		val, _ := writeRateBuckets.LoadOrStore(ip, &writeRateBucket{count: 0, resetAt: now.Add(writeRateWindow)})

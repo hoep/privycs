@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"net"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -307,12 +309,15 @@ func (as *AuthService) RefreshSession(ctx context.Context, refreshToken, ipAddre
 
 // LogAuthEvent logs an authentication event to the audit log
 func (as *AuthService) LogAuthEvent(ctx context.Context, userID, email, action, ipAddress, userAgent string, success bool, message string) {
-	// Store IP address as string to avoid PostgreSQL encoding issues
-	var cleanIPAddress string
-	if ip := net.ParseIP(ipAddress); ip != nil {
+	// ip_address is an inet column: it takes an address or nothing. A caller
+	// that hands over something else (an X-Forwarded-For chain used to arrive
+	// here whole) would fail the insert, so the value is parsed and anything
+	// unparseable becomes NULL rather than an error nobody sees.
+	var cleanIPAddress interface{}
+	if ip := net.ParseIP(strings.TrimSpace(ipAddress)); ip != nil {
 		cleanIPAddress = ip.String()
 	} else {
-		cleanIPAddress = ipAddress
+		cleanIPAddress = nil
 	}
 
 	errorMessage := ""
@@ -320,7 +325,34 @@ func (as *AuthService) LogAuthEvent(ctx context.Context, userID, email, action, 
 		errorMessage = message
 	}
 
-	err := repository.NewAuthSQL(as.getDB()).LogAuthEvent(ctx, userID, email, action, cleanIPAddress, userAgent, success, errorMessage)
+	// Both views of the origin, plus whether the claimed one could be checked.
+	// ClientIPContextMiddleware puts this on every request context; background
+	// work has none, hence the ok guard.
+	metadata := "{}"
+	if info, ok := clientIPFromContext(ctx); ok {
+		entry := map[string]interface{}{
+			"peer_ip": info.Peer,
+		}
+		if info.Claimed != "" {
+			entry["claimed_ip"] = info.Claimed
+		}
+		if info.Unverified {
+			// The request carried a forwarded origin from a peer not entitled
+			// to assert one. Served as usual, but the address must not be read
+			// as fact during an investigation.
+			entry["ip_unverified"] = true
+			entry["ip_note"] = "claimed_ip came from an untrusted peer and was not believed; peer_ip is the address the packets arrived from"
+		}
+		if b, err := json.Marshal(entry); err == nil {
+			metadata = string(b)
+		}
+		// Prefer the address we are willing to stand behind.
+		if ip := net.ParseIP(info.Trusted); ip != nil {
+			cleanIPAddress = ip.String()
+		}
+	}
+
+	err := repository.NewAuthSQL(as.getDB()).LogAuthEvent(ctx, userID, email, action, cleanIPAddress, userAgent, success, errorMessage, metadata)
 	if err != nil {
 		// Log error but don't fail the operation
 		fmt.Printf("Failed to log auth event: %v\n", err)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"os"
@@ -113,4 +114,70 @@ func trustedClientIP(r *http.Request) string {
 		return real
 	}
 	return peer
+}
+
+// ClientIPInfo is what a request lets us say about where it came from.
+//
+// Trusted is the value to hold a caller responsible for and the one worth
+// recording as "the" address. Claimed is what the forwarding headers asserted,
+// which is only meaningful when the peer was allowed to assert it. Peer is the
+// TCP address the packets actually arrived from -- the only field no client can
+// influence.
+type ClientIPInfo struct {
+	Trusted string
+	Claimed string
+	Peer    string
+	// Unverified is true when headers claimed an origin the peer was not
+	// entitled to claim. The request was still served; the claim was simply not
+	// believed. In an audit trail this is the difference between "we know where
+	// this came from" and "someone told us, and we could not check".
+	Unverified bool
+}
+
+// clientIPInfo assembles the three views of a request's origin.
+func clientIPInfo(r *http.Request) ClientIPInfo {
+	peer := peerIP(r)
+	claimed := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0])
+	if claimed == "" {
+		claimed = strings.TrimSpace(r.Header.Get("X-Real-IP"))
+	}
+
+	info := ClientIPInfo{Peer: peer, Claimed: claimed}
+	if isTrustedProxy(peer) {
+		info.Trusted = trustedClientIP(r)
+		return info
+	}
+	info.Trusted = peer
+	// A claim from an untrusted peer is recorded but flagged.
+	info.Unverified = claimed != "" && claimed != peer
+	return info
+}
+
+type clientIPCtxKeyType struct{}
+
+// clientIPCtxKey carries ClientIPInfo down to code that logs but never sees the
+// *http.Request -- the auth service, for instance.
+var clientIPCtxKey clientIPCtxKeyType
+
+// ClientIPContextMiddleware records the origin of every request in its context.
+//
+// It runs globally so that audit logging does not depend on each handler
+// remembering to pass the information down. Handlers keep working unchanged;
+// anything that wants the detail reads it from the context.
+func ClientIPContextMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), clientIPCtxKey, clientIPInfo(r))
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// clientIPFromContext returns the origin recorded for this request, and whether
+// there was one. Background work carries no request, so callers must cope with
+// the false case rather than assume.
+func clientIPFromContext(ctx context.Context) (ClientIPInfo, bool) {
+	if ctx == nil {
+		return ClientIPInfo{}, false
+	}
+	info, ok := ctx.Value(clientIPCtxKey).(ClientIPInfo)
+	return info, ok
 }

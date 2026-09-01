@@ -106,10 +106,10 @@ func TestAuthSQL_LogAuthEvent(t *testing.T) {
 	defer func() { _ = db.Close() }()
 
 	mock.ExpectExec(`INSERT INTO auth_audit_log`).
-		WithArgs("u1", "a@b.c", "login", "1.2.3.4", "UA", true, "").
+		WithArgs("u1", "a@b.c", "login", "1.2.3.4", "UA", true, "", "{}").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
-	if err := NewAuthSQL(db).LogAuthEvent(context.Background(), "u1", "a@b.c", "login", "1.2.3.4", "UA", true, ""); err != nil {
+	if err := NewAuthSQL(db).LogAuthEvent(context.Background(), "u1", "a@b.c", "login", "1.2.3.4", "UA", true, "", "{}"); err != nil {
 		t.Fatalf("LogAuthEvent: %v", err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {

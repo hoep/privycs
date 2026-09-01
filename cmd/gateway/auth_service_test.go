@@ -317,7 +317,7 @@ func TestLogin_Success(t *testing.T) {
 
 	// Mock LogAuthEvent (needs 7 parameters: user_id, email, action, ip, ua, success, error_message)
 	mock.ExpectExec("INSERT INTO auth_audit_log").
-		WithArgs(user.ID, user.Email, "login", "127.0.0.1", "TestAgent", true, "").
+		WithArgs(user.ID, user.Email, "login", "127.0.0.1", "TestAgent", true, "", "{}").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
 	req := LoginRequest{
@@ -501,7 +501,8 @@ func TestLogin_FailedCases(t *testing.T) {
 					WillReturnResult(sqlmock.NewResult(1, 1))
 				mock.ExpectExec("INSERT INTO auth_audit_log").
 					WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
-						sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
+						sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+						sqlmock.AnyArg()).
 					WillReturnResult(sqlmock.NewResult(1, 1))
 			},
 			user:          createTestUser(),
@@ -971,7 +972,8 @@ func TestLogout(t *testing.T) {
 
 	mock.ExpectExec("INSERT INTO auth_audit_log").
 		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
-			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
+			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+			sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
 	err := authService.Logout(context.Background(), sessionID, userID, email, "127.0.0.1", "TestAgent")

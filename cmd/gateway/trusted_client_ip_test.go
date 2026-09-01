@@ -14,6 +14,7 @@ package main
 // Only a trusted peer may now speak for someone else.
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -237,4 +238,102 @@ func TestAuthRateLimit_ClosesBothBypasses(t *testing.T) {
 			t.Errorf("client B was charged for client A's traffic (code %d)", code)
 		}
 	})
+}
+
+// ClientIPInfo must keep the two views apart and say when the claimed one is
+// worthless. An audit trail that silently records an unverifiable address as
+// fact is worse than one that admits it could not check.
+func TestClientIPInfo_UntrustedPeerWithHeader_IsFlagged(t *testing.T) {
+	withTrustedProxies(t, "127.0.0.1/32")
+
+	info := clientIPInfo(reqFrom("198.51.100.7:1234", map[string]string{"X-Forwarded-For": "203.0.113.9"}))
+
+	if info.Peer != "198.51.100.7" {
+		t.Errorf("peer = %q, want the address the packets came from", info.Peer)
+	}
+	if info.Claimed != "203.0.113.9" {
+		t.Errorf("claimed = %q, want the asserted origin preserved", info.Claimed)
+	}
+	if info.Trusted != "198.51.100.7" {
+		t.Errorf("trusted = %q, want the peer -- the claim is not believable here", info.Trusted)
+	}
+	if !info.Unverified {
+		t.Error("Unverified is false although an untrusted peer claimed another origin")
+	}
+}
+
+// Behind a trusted proxy the claim IS the answer, and nothing is flagged --
+// otherwise every real login would be marked suspicious.
+func TestClientIPInfo_TrustedProxy_NotFlagged(t *testing.T) {
+	withTrustedProxies(t, "")
+
+	info := clientIPInfo(reqFrom("127.0.0.1:44321", map[string]string{"X-Forwarded-For": "203.0.113.9"}))
+
+	if info.Trusted != "203.0.113.9" {
+		t.Errorf("trusted = %q, want the forwarded client", info.Trusted)
+	}
+	if info.Peer != "127.0.0.1" {
+		t.Errorf("peer = %q, want the proxy", info.Peer)
+	}
+	if info.Unverified {
+		t.Error("a legitimate forwarded request was flagged as unverified -- every login would look suspicious")
+	}
+}
+
+// No headers at all: nothing was claimed, so nothing is in doubt.
+func TestClientIPInfo_NoHeaders_NotFlagged(t *testing.T) {
+	withTrustedProxies(t, "127.0.0.1/32")
+
+	info := clientIPInfo(reqFrom("198.51.100.7:1234", nil))
+	if info.Claimed != "" {
+		t.Errorf("claimed = %q, want empty", info.Claimed)
+	}
+	if info.Unverified {
+		t.Error("flagged although nothing was claimed")
+	}
+	if info.Trusted != info.Peer {
+		t.Errorf("trusted %q should equal peer %q", info.Trusted, info.Peer)
+	}
+}
+
+// A peer that merely restates its own address claims nothing.
+func TestClientIPInfo_HeaderEqualsPeer_NotFlagged(t *testing.T) {
+	withTrustedProxies(t, "127.0.0.1/32")
+
+	info := clientIPInfo(reqFrom("198.51.100.7:1234", map[string]string{"X-Forwarded-For": "198.51.100.7"}))
+	if info.Unverified {
+		t.Error("flagged although the header repeats the peer address")
+	}
+}
+
+// The middleware must put the information on every request context, so audit
+// logging does not depend on each handler remembering to pass it along.
+func TestClientIPContextMiddleware_PopulatesContext(t *testing.T) {
+	withTrustedProxies(t, "127.0.0.1/32")
+
+	var got ClientIPInfo
+	var ok bool
+	h := ClientIPContextMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got, ok = clientIPFromContext(r.Context())
+	}))
+	h.ServeHTTP(httptest.NewRecorder(), reqFrom("198.51.100.7:1234", map[string]string{"X-Forwarded-For": "203.0.113.9"}))
+
+	if !ok {
+		t.Fatal("no ClientIPInfo in the request context")
+	}
+	if got.Peer != "198.51.100.7" || got.Claimed != "203.0.113.9" || !got.Unverified {
+		t.Errorf("context carries %+v, want peer/claimed/flagged", got)
+	}
+}
+
+// Background work carries no request. The reader must say so instead of
+// returning a zero value that reads like a real address.
+func TestClientIPFromContext_NoRequest_ReportsAbsence(t *testing.T) {
+	if _, ok := clientIPFromContext(context.Background()); ok {
+		t.Error("reported IP information for a context that never saw a request")
+	}
+	//nolint:staticcheck // a nil context is exactly what this guards against
+	if _, ok := clientIPFromContext(nil); ok {
+		t.Error("reported IP information for a nil context")
+	}
 }

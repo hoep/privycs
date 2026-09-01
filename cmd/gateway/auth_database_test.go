@@ -19,6 +19,8 @@ package main
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -568,10 +570,11 @@ func TestAuthDB_LogAuthEvent_FailureRecordsMessage(t *testing.T) {
 	as, mock := newAuthServiceForDBTest(t)
 	// On failure, the message is stored as error_message (success=false).
 	mock.ExpectExec(`INSERT INTO auth_audit_log`).
-		WithArgs("u-1", "u@example.com", "login", "203.0.113.7", "UA", false, "bad password").
+		WithArgs("u-1", "u@example.com", "login", "203.0.113.7", "UA", false, "bad password", "{}").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
 	// LogAuthEvent swallows errors by design; we only assert the SQL shape.
+	// context.Background() carries no request, so metadata stays "{}".
 	as.LogAuthEvent(context.Background(), "u-1", "u@example.com", "login",
 		"203.0.113.7", "UA", false, "bad password")
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -584,7 +587,7 @@ func TestAuthDB_LogAuthEvent_SuccessEmptiesErrorMessage(t *testing.T) {
 	as, mock := newAuthServiceForDBTest(t)
 	// On success the error_message column is "" (the message is not leaked).
 	mock.ExpectExec(`INSERT INTO auth_audit_log`).
-		WithArgs("u-1", "u@example.com", "login", "203.0.113.7", "UA", true, "").
+		WithArgs("u-1", "u@example.com", "login", "203.0.113.7", "UA", true, "", "{}").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
 	as.LogAuthEvent(context.Background(), "u-1", "u@example.com", "login",
@@ -706,5 +709,145 @@ func TestAuthDB_UpdateSessionActivity_DBError(t *testing.T) {
 
 	if err := as.UpdateSessionActivity(context.Background(), "s-x"); err == nil {
 		t.Fatal("expected db error to propagate")
+	}
+}
+
+// ===== LogAuthEvent: origin recorded in metadata =====
+
+// An unverifiable claim must be written down AND marked as unverifiable.
+// Recording it silently as ip_address would put an attacker-chosen address in
+// the audit trail as if it were a fact.
+//
+// The metadata argument is matched by CONTENT, not with AnyArg: a test that
+// accepts whatever the code produces proves only that a statement ran.
+func TestAuthDB_LogAuthEvent_UntrustedClaim_RecordsBothAndFlags(t *testing.T) {
+	as, mock := newAuthServiceForDBTest(t)
+	withTrustedProxies(t, "127.0.0.1/32")
+
+	ctx := context.WithValue(context.Background(), clientIPCtxKey, ClientIPInfo{
+		Trusted:    "198.51.100.7",
+		Claimed:    "203.0.113.9",
+		Peer:       "198.51.100.7",
+		Unverified: true,
+	})
+
+	mock.ExpectExec(`INSERT INTO auth_audit_log`).
+		WithArgs("u-1", "u@example.com", "login",
+			// ip_address must be the address we stand behind, NOT the claim.
+			"198.51.100.7", "UA", true, "",
+			auditMetadataMatcher{
+				peer:       "198.51.100.7",
+				claimed:    "203.0.113.9",
+				unverified: true,
+			}).
+		WillReturnResult(sqlmock.NewResult(1, 1))
+
+	// The caller passes the claimed address; the context must override it.
+	as.LogAuthEvent(ctx, "u-1", "u@example.com", "login", "203.0.113.9", "UA", true, "")
+
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("audit record wrong: %v", err)
+	}
+}
+
+// A request through the trusted proxy records the forwarded client as the
+// address and adds no warning -- otherwise every genuine login looks doubtful.
+func TestAuthDB_LogAuthEvent_TrustedProxy_NoWarning(t *testing.T) {
+	as, mock := newAuthServiceForDBTest(t)
+	withTrustedProxies(t, "127.0.0.1/32")
+
+	ctx := context.WithValue(context.Background(), clientIPCtxKey, ClientIPInfo{
+		Trusted: "203.0.113.9",
+		Claimed: "203.0.113.9",
+		Peer:    "127.0.0.1",
+	})
+
+	mock.ExpectExec(`INSERT INTO auth_audit_log`).
+		WithArgs("u-1", "u@example.com", "login",
+			"203.0.113.9", "UA", true, "",
+			auditMetadataMatcher{
+				peer:       "127.0.0.1",
+				claimed:    "203.0.113.9",
+				unverified: false,
+			}).
+		WillReturnResult(sqlmock.NewResult(1, 1))
+
+	as.LogAuthEvent(ctx, "u-1", "u@example.com", "login", "203.0.113.9", "UA", true, "")
+
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("audit record wrong: %v", err)
+	}
+}
+
+// auditMetadataMatcher checks the metadata JSON rather than accepting anything.
+type auditMetadataMatcher struct {
+	peer       string
+	claimed    string
+	unverified bool
+}
+
+func (m auditMetadataMatcher) Match(v driver.Value) bool {
+	s, ok := v.(string)
+	if !ok {
+		return false
+	}
+	var got map[string]interface{}
+	if err := json.Unmarshal([]byte(s), &got); err != nil {
+		return false
+	}
+	if got["peer_ip"] != m.peer {
+		return false
+	}
+	if m.claimed != "" && got["claimed_ip"] != m.claimed {
+		return false
+	}
+	flagged, _ := got["ip_unverified"].(bool)
+	if flagged != m.unverified {
+		return false
+	}
+	if m.unverified {
+		// A bare boolean is not enough months later; the note explains it.
+		if note, _ := got["ip_note"].(string); note == "" {
+			return false
+		}
+	} else if _, present := got["ip_note"]; present {
+		return false
+	}
+	return true
+}
+
+// The metadata payload itself: both addresses, the flag, and a note a human can
+// read months later without knowing this code.
+func TestClientIPInfo_MetadataShape(t *testing.T) {
+	withTrustedProxies(t, "127.0.0.1/32")
+	info := clientIPInfo(reqFrom("198.51.100.7:1234", map[string]string{"X-Forwarded-For": "203.0.113.9"}))
+
+	if info.Peer == "" {
+		t.Error("peer_ip would be empty -- the one address nobody can fake must always be recorded")
+	}
+	if info.Claimed == "" {
+		t.Error("claimed_ip would be empty -- the assertion is exactly what an investigation wants to see")
+	}
+	if !info.Unverified {
+		t.Error("the claim would be recorded without a warning")
+	}
+}
+
+// ip_address is an inet column. A value that is not an address must become NULL
+// rather than fail the insert -- an audit record that silently does not exist is
+// worse than one with a missing field.
+func TestAuthDB_LogAuthEvent_UnparseableIP_BecomesNull(t *testing.T) {
+	as, mock := newAuthServiceForDBTest(t)
+
+	mock.ExpectExec(`INSERT INTO auth_audit_log`).
+		WithArgs("u-1", "u@example.com", "login", nil, "UA", true, "", "{}").
+		WillReturnResult(sqlmock.NewResult(1, 1))
+
+	// An X-Forwarded-For chain used to reach this function whole.
+	as.LogAuthEvent(context.Background(), "u-1", "u@example.com", "login",
+		"203.0.113.9, 10.0.0.5", "UA", true, "")
+
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("a non-address was not turned into NULL: %v", err)
 	}
 }

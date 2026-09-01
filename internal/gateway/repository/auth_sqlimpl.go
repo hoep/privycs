@@ -175,11 +175,17 @@ func (r *AuthSQL) GetSessionByRefreshTokenRow(ctx context.Context, refreshToken 
 	`, refreshToken)
 }
 
-// LogAuthEvent -- LogAuthEvent. SQL preserved verbatim (7 values variadic).
+// LogAuthEvent -- LogAuthEvent (8 values variadic).
+//
+// ip_address is inet, so it holds the one address that can be relied on. The
+// origin a request merely CLAIMED, and whether that claim could be checked,
+// goes into metadata: an inet column cannot express "someone said 203.0.113.9
+// but we could not verify it", and losing that distinction is what makes an
+// audit trail misleading rather than merely incomplete.
 func (r *AuthSQL) LogAuthEvent(ctx context.Context, args ...interface{}) error {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO auth_audit_log (user_id, email, action, ip_address, user_agent, success, error_message)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO auth_audit_log (user_id, email, action, ip_address, user_agent, success, error_message, metadata)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 	`, args...)
 	return err
 }

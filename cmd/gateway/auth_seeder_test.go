@@ -105,7 +105,7 @@ func TestAuthSeeder_CreateNewUser_HashesPasswordAndAssignsExactRole(t *testing.T
 	// 3) LogAuthEvent INSERT (user_created audit row). success=true -> the
 	//    error_message column is "" (the success message is not leaked).
 	mock.ExpectExec(`INSERT INTO auth_audit_log`).
-		WithArgs("admin", "admin@privycs.com", "user_created", "127.0.0.1", "auth-seeder", true, "").
+		WithArgs("admin", "admin@privycs.com", "user_created", "127.0.0.1", "auth-seeder", true, "", "{}").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
 	err := s.createOrUpdateUser("admin", "admin@privycs.com", plaintext, "admin", "Admin", "User", true)
@@ -226,7 +226,7 @@ func TestAuthSeeder_SeedDefaultUsers_AllNew_SeedsAdminThenSystem(t *testing.T) {
 			exactRoleMatcher{"admin"}, "Admin", "User", true).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectExec(`INSERT INTO auth_audit_log`).
-		WithArgs("admin", "admin@privycs.com", "user_created", "127.0.0.1", "auth-seeder", true, sqlmock.AnyArg()).
+		WithArgs("admin", "admin@privycs.com", "user_created", "127.0.0.1", "auth-seeder", true, sqlmock.AnyArg(), "{}").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
 	// --- system ---
@@ -239,7 +239,7 @@ func TestAuthSeeder_SeedDefaultUsers_AllNew_SeedsAdminThenSystem(t *testing.T) {
 			exactRoleMatcher{"system"}, "System", "Account", true).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectExec(`INSERT INTO auth_audit_log`).
-		WithArgs("system", "system@privycs.com", "user_created", "127.0.0.1", "auth-seeder", true, sqlmock.AnyArg()).
+		WithArgs("system", "system@privycs.com", "user_created", "127.0.0.1", "auth-seeder", true, sqlmock.AnyArg(), "{}").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
 	if err := s.SeedDefaultUsers(); err != nil {
