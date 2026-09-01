@@ -259,8 +259,12 @@ func (rl *RateLimiter) Stop() {
 func (rl *RateLimiter) SecurityRateLimitMiddleware(operation string, tokensRequired int) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// Extract client identifier (IP address)
-			clientIP := getClientIPFromRequest(r)
+			// Extract client identifier. trustedClientIP, not
+			// getClientIPFromRequest: the latter believes X-Forwarded-For from
+			// anyone, which lets a caller choose its own rate-limit key. This
+			// middleware is not wired up today, but it would carry the same
+			// hole the auth limiter had if it ever were.
+			clientIP := trustedClientIP(r)
 
 			// Check rate limit
 			result := rl.CheckLimit(clientIP, operation, tokensRequired)

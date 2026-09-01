@@ -364,11 +364,11 @@ func (am *AuthMiddleware) AuthRateLimitMiddleware(next http.HandlerFunc) http.Ha
 
 func (am *AuthMiddleware) rateLimitHandler(next http.HandlerFunc, maxReqs int, window time.Duration) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		ip := r.RemoteAddr
-		if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
-			ip = strings.Split(fwd, ",")[0]
-		}
-		ip = strings.TrimSpace(ip)
+		// trustedClientIP strips the source port and only believes
+		// X-Forwarded-For from a trusted proxy. Taking r.RemoteAddr raw gave
+		// every TCP connection its own bucket (the port differs each time), and
+		// believing the header unconditionally let a caller pick its own key.
+		ip := trustedClientIP(r)
 
 		now := time.Now()
 		maybeSweepRateLimitBuckets(now)
