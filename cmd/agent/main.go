@@ -106,6 +106,12 @@ func (a *Agent) Start(ctx context.Context) error {
 		logger.Info("Health monitoring enabled")
 	}
 
+	// Catch up on interfaces systemd was meant to start at boot but did not.
+	// Runs in its own goroutine: it shells out to systemctl per interface and
+	// must not hold up the rest of the agent. It is a no-op unless the host
+	// booted minutes ago -- see runBootAutostartRecovery.
+	go a.runBootAutostartRecovery(ctx)
+
 	logger.Info("Privycs Agent started successfully")
 	return nil
 }

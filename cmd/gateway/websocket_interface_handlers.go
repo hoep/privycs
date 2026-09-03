@@ -219,6 +219,19 @@ func (g *Gateway) handleInterfaceSnapshot(agent *AgentConnection, msg GatewayMes
 	for _, row := range candidates {
 		effectiveStatus := g.reconcileSnapshotStatus(agent.ID, row, upSet[row.name], complete)
 		g.reconcileSnapshotAutostart(ctx, db, agent.ID, row, enabledMap, effectiveStatus)
+
+		// An interface set to start by itself and reported down is worth
+		// hearing about. Only act on a COMPLETE snapshot: a partial one omits
+		// interfaces it simply has not covered yet, and reporting those would
+		// train everyone to ignore the alert.
+		if !complete {
+			continue
+		}
+		if row.autostart && effectiveStatus != "active" {
+			g.notifyAutostartInterfaceDown(agent.ID, row.name, effectiveStatus)
+		} else if effectiveStatus == "active" {
+			clearAutostartInterfaceDown(agent.ID, row.name)
+		}
 	}
 }
 
