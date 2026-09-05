@@ -582,6 +582,11 @@ const (
 	banEnforcementStatePending = "pending"
 	banEnforcementStateActive  = "active"
 	banEnforcementStateFailed  = "failed"
+	// banEnforcementStateUnknown is for an outcome nobody observed. A timeout
+	// means the agent never answered -- not that it refused. Claiming "failed"
+	// there puts a wrong fact in the database and raises a critical alert about
+	// an IP that is, more often than not, blocked.
+	banEnforcementStateUnknown = "unknown"
 )
 
 // persistPendingDecision writes the pending decision row.
@@ -699,7 +704,76 @@ func (s *SuricataAutoBanService) enforceBanOnAgent(agentID, ipAddress string, de
 		}
 	}
 
+	// A run of timeouts is not a rejection. The agent never answered, so the
+	// outcome is unobserved -- and unobserved is not the same as failed. Saying
+	// "failed" here writes a wrong fact into the row AND raises a critical alert
+	// about an IP that is usually blocked. Record it honestly and let the
+	// agent's next crowdsec_decisions_full_sync settle it.
+	if isUnobservedBanOutcome(lastErr.Error()) {
+		s.markBanEnforcementUnknown(agentID, ipAddress, decisionID, lastErr.Error())
+		return
+	}
+
 	s.markBanEnforcementFailed(agentID, ipAddress, decisionID, lastErr.Error())
+}
+
+// unobservedBanOutcomeMarkers are errors that mean "the agent did not answer",
+// as opposed to "the agent answered no". After the retries are spent these do
+// not justify claiming the IP is unblocked.
+var unobservedBanOutcomeMarkers = []string{
+	"command timeout",
+	"timeout after",
+	"deadline exceeded",
+	"context deadline",
+	"i/o timeout",
+}
+
+// isUnobservedBanOutcome reports whether the ban's fate is simply unknown.
+func isUnobservedBanOutcome(msg string) bool {
+	lower := strings.ToLower(msg)
+	for _, marker := range unobservedBanOutcomeMarkers {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+// markBanEnforcementUnknown records that nobody saw how the ban ended.
+//
+// The row is left ACTIVE on purpose. Two ways to be wrong here, and they are not
+// equally bad: calling an applied ban failed removes protection from the view
+// and cries wolf, while calling an unapplied ban active overstates protection
+// until the next full sync corrects it -- which happens within minutes. The
+// metadata says plainly that this was never confirmed, so nothing downstream has
+// to guess.
+func (s *SuricataAutoBanService) markBanEnforcementUnknown(agentID, ipAddress string, decisionID int64, reason string) {
+	logger.Warning("[AUTOBAN] Ban outcome UNKNOWN on agent %s: ip=%s, decision=%d, reason=%s - the agent did not answer; the next full sync will settle it",
+		agentID, ipAddress, decisionID, reason)
+
+	const query = `
+		UPDATE crowdsec_decisions
+		SET metadata   = COALESCE(metadata, '{}'::jsonb) || $2::jsonb,
+		    updated_at = NOW()
+		WHERE id = $1`
+
+	patch, err := json.Marshal(map[string]interface{}{
+		"enforcement_state":      banEnforcementStateUnknown,
+		"enforcement_error":      reason,
+		"enforcement_unknown_at": time.Now().UTC().Format(time.RFC3339),
+		"enforcement_note":       "the agent did not answer within the timeout; the ban may or may not have been applied. The next crowdsec_decisions_full_sync reconciles this row against what CrowdSec actually holds.",
+	})
+	if err != nil {
+		logger.Error("[AUTOBAN] Failed to build enforcement patch for decision %d: %v", decisionID, err)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if _, err := s.getDB().ExecContext(ctx, query, decisionID, string(patch)); err != nil {
+		logger.Error("[AUTOBAN] Failed to mark decision %d as unknown: %v", decisionID, err)
+	}
 }
 
 // banEnforcementRetryDelays spaces the retries of a ban that failed for a
@@ -725,6 +799,13 @@ var transientBanErrorMarkers = []string{
 	"starting a transaction", // ent could not open a transaction yet
 	"no such host",           // transient resolver hiccup for a remote LAPI
 	"temporary failure",      //
+	// A timeout is the most transient answer of all: it says "no reply yet",
+	// never "rejected". The command may well have landed -- on 2026-09-05 the
+	// agent timed out at 30s while cscli, starved by a CPUQuota=15% drop-in,
+	// needed 30-45s for any query, and the ban WAS applied every time.
+	"command timeout",
+	"timeout after",
+	"deadline exceeded",
 }
 
 // isTransientBanError reports whether a failed ban is worth retrying shortly.
