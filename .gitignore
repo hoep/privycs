@@ -193,3 +193,10 @@ wg/
 /data/
 /screenshots/
 frontend/src/cov-iso-*/
+
+# Arbeitsnotizen, die absichtlich nicht ins Repo gehoeren.
+# github-support-request.md nennt Commit-SHAs und Infrastrukturdetails der
+# Installation; symcon-agent-prompt.md ist eine Handreichung fuer einen
+# externen Verbraucher. Beide sind Werkzeuge, keine Projektartefakte.
+/github-support-request.md
+/symcon-agent-prompt.md
