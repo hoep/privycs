@@ -373,12 +373,26 @@ func (h *SSLAPIHandler) GetDefaultConfiguration(w http.ResponseWriter, r *http.R
 	})
 }
 
-// discoverCertificateDomains scans the Let's Encrypt live directory
-// and returns all domain names that have actual certificate files.
+// discoverCertificateDomains returns the certificates certbot still MANAGES.
+//
+// It used to return everything under live/ that had a cert.pem, which is not
+// the same thing. A retired lineage keeps its certificate and key on disk by
+// design -- retire_orphan_ike_lineages in update.sh moves only the renewal
+// config to renewal-disabled/, so that putting the file back is enough if
+// something turns out to depend on it. Those leftovers then never renew, expire
+// on schedule, and the dashboard reported them as expired certificates:
+// "ipsMobile1.vpn1.example.com -3d" sitting next to a perfectly healthy
+// "ipsmobile1.vpn1.example.com" that runs for another 56 days, differing
+// only in case. Three of them turned a working renewal into an apparent
+// outage, and the two without a dot in the name were hidden by the domain
+// filter, which made the list look arbitrary on top.
+//
+// The authority on "managed" is the renewal config, not the presence of a file.
 // Uses sudo because /etc/letsencrypt/live/ is root-only (drwx------).
 func (h *SSLAPIHandler) discoverCertificateDomains() []string {
 	sslConfig := getDefaultSSLConfig()
 	liveDir := sslConfig.Certbot.LiveDir
+	renewalDir := filepath.Join(sslConfig.Certbot.ConfigDir, "renewal")
 
 	// Use sudo ls because the live directory is root-only
 	cmd := execCommand("sudo", "ls", "-1", liveDir) // #nosec G204 -- liveDir from config
@@ -400,9 +414,19 @@ func (h *SSLAPIHandler) discoverCertificateDomains() []string {
 		}
 		certPath := filepath.Join(liveDir, name, "cert.pem")
 		checkCmd := execCommand("sudo", "test", "-f", certPath) // #nosec G204 -- path from config
-		if checkCmd.Run() == nil {
-			domains = append(domains, name)
+		if checkCmd.Run() != nil {
+			continue
 		}
+		// A lineage certbot no longer renews is not a certificate this system
+		// has anything to say about. Reporting it invites the reader to chase a
+		// renewal failure that is not happening.
+		renewalPath := filepath.Join(renewalDir, name+".conf")
+		renewalCmd := execCommand("sudo", "test", "-f", renewalPath) // #nosec G204 -- path from config
+		if renewalCmd.Run() != nil {
+			logger.Debug("Certificate %s has no renewal config -- retired, not reporting it", name)
+			continue
+		}
+		domains = append(domains, name)
 	}
 	return domains
 }
