@@ -535,48 +535,91 @@ func (c *Command) CanTransitionTo(newState CommandState) bool {
 	return c.canTransitionToLocked(newState)
 }
 
+// commandStageRank orders the lifecycle stages a command passes through, so a
+// transition can be judged by DIRECTION rather than by an enumerated pair.
+//
+// WHY A RANK AND NOT A TRANSITION TABLE: the table this replaced required the
+// agent's three progress reports (command_ack, command_start, command_complete)
+// to be APPLIED in the order the agent sent them. Nothing guarantees that.
+// processMessageQueue drains one agent's message queue with four parallel
+// workers -- deliberately, so a large metrics message cannot block a small
+// time-critical one -- so three messages that leave the agent in order are
+// applied in whatever order the workers win. On 2026-09-13 a peer.add did
+// exactly that: command_start was applied first and rejected as
+// "pending -> executing", the completion was then rejected as
+// "acknowledged -> success", and a command the agent had confirmed in 5ms was
+// filed 60 seconds later as timed out.
+//
+// Ranking makes the lifecycle what it always was -- a monotonic progression --
+// and lets a skipped stage be exactly that, skipped. Every transition the table
+// allowed still ranks strictly upward, so this is a superset, not a change of
+// policy. The invariant that matters is unchanged and enforced below: a
+// terminal state is absorbing, and the state never moves backwards.
+//
+// Unknown states rank -1 so they can neither be entered nor left.
+func commandStageRank(state CommandState) int {
+	switch state {
+	case CommandStatePending:
+		return 0
+	case CommandStateAcknowledged:
+		return 1
+	case CommandStateExecuting:
+		return 2
+	case CommandStateSuccess, CommandStateFailed, CommandStateTimedOut:
+		return commandStageRankTerminal
+	default:
+		return -1
+	}
+}
+
+// commandStageRankTerminal is the rank shared by success, failed and timed_out.
+// Sharing one rank is what makes terminal states absorbing: no terminal state
+// ranks above another, so success -> failed and timed_out -> success are both
+// refused, exactly as before.
+const commandStageRankTerminal = 3
+
+// isTerminalCommandState reports whether a state ends the command's lifecycle.
+func isTerminalCommandState(state CommandState) bool {
+	return commandStageRank(state) == commandStageRankTerminal
+}
+
 // canTransitionToLocked checks if state transition is valid without locking.
 // The caller MUST hold c.mu (read or write) when calling this method.
 func (c *Command) canTransitionToLocked(newState CommandState) bool {
-	validTransitions := map[CommandState][]CommandState{
-		CommandStatePending: {
-			CommandStateAcknowledged,
-			CommandStateTimedOut,
-		},
-		CommandStateAcknowledged: {
-			CommandStateExecuting,
-			CommandStateTimedOut,
-		},
-		CommandStateExecuting: {
-			CommandStateSuccess,
-			CommandStateFailed,
-			CommandStateTimedOut,
-		},
-		// Terminal states cannot transition
-		CommandStateSuccess:  {},
-		CommandStateFailed:   {},
-		CommandStateTimedOut: {},
-	}
-
-	allowedStates, exists := validTransitions[c.State]
-	if !exists {
+	current, next := commandStageRank(c.State), commandStageRank(newState)
+	if current < 0 || next < 0 {
 		return false
 	}
-
-	for _, allowed := range allowedStates {
-		if allowed == newState {
-			return true
-		}
-	}
-	return false
+	return next > current
 }
 
-// TransitionTo changes command state with validation
+// TransitionTo changes command state with validation.
+//
+// A report for a stage the command has ALREADY PASSED is not an error: with four
+// workers draining one agent's message queue (see commandStageRank), the agent's
+// ack can be applied after its "executing" report. Such a report is recorded --
+// its timestamp is stamped, because the stage genuinely happened and
+// IsTimedOut/GetAcknowledgmentLatencyMs read those timestamps -- but it does NOT
+// move the state backwards, and the method returns nil so the caller does not log
+// a failure for a command that is progressing normally.
+//
+// Refused, and still an error: entering or leaving an unknown state, and any
+// transition out of a terminal one. A second completion cannot overwrite the
+// first, and a timeout cannot overwrite a completion.
 func (c *Command) TransitionTo(newState CommandState) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	if !c.canTransitionToLocked(newState) {
+		// Out-of-order, not invalid: a non-terminal stage that this command has
+		// already advanced past. Terminal reports are excluded deliberately --
+		// they carry an OUTCOME, and silently dropping a conflicting outcome
+		// would hide a real disagreement.
+		if commandStageRank(c.State) >= 0 && commandStageRank(newState) >= 0 &&
+			!isTerminalCommandState(newState) {
+			c.stampStageLocked(newState, time.Now())
+			return nil
+		}
 		return fmt.Errorf("invalid state transition from %s to %s", c.State, newState)
 	}
 
@@ -586,17 +629,35 @@ func (c *Command) TransitionTo(newState CommandState) error {
 
 	// Update timing metrics based on state
 	switch newState {
-	case CommandStateAcknowledged:
-		c.AcknowledgedAt = &now
-	case CommandStateExecuting:
-		c.ExecutingAt = &now
 	case CommandStateSuccess, CommandStateFailed, CommandStateTimedOut:
 		c.CompletedAt = &now
 		success := newState == CommandStateSuccess
 		c.Success = &success
+	default:
+		c.stampStageLocked(newState, now)
 	}
 
 	return nil
+}
+
+// stampStageLocked records WHEN a non-terminal stage was reached without touching
+// the state. The caller MUST hold c.mu for writing.
+//
+// First report wins: a stage is reached once, and a duplicate must not move the
+// timestamp later than the moment it actually happened.
+func (c *Command) stampStageLocked(stage CommandState, at time.Time) {
+	switch stage {
+	case CommandStateAcknowledged:
+		if c.AcknowledgedAt == nil {
+			c.AcknowledgedAt = &at
+			c.UpdatedAt = at
+		}
+	case CommandStateExecuting:
+		if c.ExecutingAt == nil {
+			c.ExecutingAt = &at
+			c.UpdatedAt = at
+		}
+	}
 }
 
 // GetState returns the current command state under a read lock.

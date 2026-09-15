@@ -78,8 +78,17 @@ func TestCommandStateTransitions(t *testing.T) {
 		{"executing to success", CommandStateExecuting, CommandStateSuccess, true},
 		{"executing to failed", CommandStateExecuting, CommandStateFailed, true},
 		{"executing to timed_out", CommandStateExecuting, CommandStateTimedOut, true},
-		{"pending to executing", CommandStatePending, CommandStateExecuting, false},
-		{"pending to success", CommandStatePending, CommandStateSuccess, false},
+		// Forward skips are ALLOWED. These two used to be expected failures, and
+		// that expectation was the bug: the agent's three progress reports are
+		// applied by four parallel queue workers, so "executing" can be applied
+		// before "ack" and a completion before either. Refusing the skip is what
+		// filed a peer.add the agent confirmed in 5ms as timed out 60s later.
+		{"pending to executing (ack applied later)", CommandStatePending, CommandStateExecuting, true},
+		{"pending to success (only the outcome arrived first)", CommandStatePending, CommandStateSuccess, true},
+		{"acknowledged to success (start applied later)", CommandStateAcknowledged, CommandStateSuccess, true},
+		// Backwards and terminal-to-terminal stay refused: that is the invariant.
+		{"executing to acknowledged", CommandStateExecuting, CommandStateAcknowledged, false},
+		{"executing to pending", CommandStateExecuting, CommandStatePending, false},
 		{"success to failed", CommandStateSuccess, CommandStateFailed, false},
 		{"failed to success", CommandStateFailed, CommandStateSuccess, false},
 		{"timed_out to success", CommandStateTimedOut, CommandStateSuccess, false},
@@ -138,13 +147,22 @@ func TestCommandTransitionToSuccess(t *testing.T) {
 	}
 }
 
-// TestCommandTransitionToInvalid tests invalid state transition
+// TestCommandTransitionToInvalid tests invalid state transition.
+//
+// The invalid transition is OUT OF A TERMINAL STATE, not a forward skip:
+// pending -> success is now legitimate (the agent's outcome report can be applied
+// before its ack and start reports), while an outcome that contradicts a recorded
+// one must still be refused so a second report cannot overwrite the first.
 func TestCommandTransitionToInvalid(t *testing.T) {
-	cmd := &Command{State: CommandStatePending}
+	cmd := &Command{State: CommandStateSuccess}
 
-	err := cmd.TransitionTo(CommandStateSuccess)
-	if err == nil {
-		t.Error("Expected error for invalid transition")
+	if err := cmd.TransitionTo(CommandStateFailed); err == nil {
+		t.Error("Expected error transitioning out of the terminal state success")
+	}
+
+	cmd2 := &Command{State: CommandStateSuccess}
+	if err := cmd2.TransitionTo(CommandStateTimedOut); err == nil {
+		t.Error("Expected error: a timeout must not overwrite a recorded completion")
 	}
 }
 

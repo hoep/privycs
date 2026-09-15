@@ -290,7 +290,10 @@ func (ct *CommandTracker) transitionCommand(
 		return fmt.Errorf("failed to update command in DB: %w", err)
 	}
 
-	logger.Info("[CommandTracker] Command state changed: id=%s state=%s", commandID, newState)
+	// The ACTUAL state, not the requested one: TransitionTo accepts a report for
+	// a stage already passed without moving the state, and claiming the command
+	// is now "executing" when it is already "success" would be a log that lies.
+	logger.Info("[CommandTracker] Command state changed: id=%s state=%s", commandID, cmd.GetState())
 	return nil
 }
 
