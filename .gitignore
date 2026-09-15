@@ -200,3 +200,9 @@ frontend/src/cov-iso-*/
 # externen Verbraucher. Beide sind Werkzeuge, keine Projektartefakte.
 /github-support-request.md
 /symcon-agent-prompt.md
+
+# Ausgelesene IP-Listen aus dem DNS-Routing (domain_routing_groups.learned_ips).
+# Momentaufnahmen der Datenbank, keine Quelldateien: sie aendern sich im Betrieb
+# staendig und sind je Installation verschieden. Anker auf das Wurzelverzeichnis,
+# damit nur Dumps hier getroffen werden.
+/*.ip
