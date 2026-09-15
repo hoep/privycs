@@ -617,7 +617,7 @@ import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import PeerObfuscationOverrideSection from '@/components/peers/PeerObfuscationOverrideSection.vue'
 import { apiRequest } from '@/config/api.js'
-import { addPeerBypassNetwork, addPeerExcludedNetwork } from '@/services/overlayClientRoutingApi.js'
+import { addPeerBypassNetworksBatch, addPeerExcludedNetworksBatch } from '@/services/overlayClientRoutingApi.js'
 import { listPeerTemplates } from '@/services/peerTemplatesApi.js'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
@@ -1220,13 +1220,17 @@ const savePeer = async () => {
           .map((n: string) => n.trim())
           .filter((n: string) => n)
 
+        // ONE request for the whole set. Posting these one at a time made the gateway
+        // push the peer's COMPLETE set to the agent per network and wait each time,
+        // so 19 networks cost 28 seconds while the peer row itself took under one.
         if (peerId && bypassNetworks.length > 0) {
-          for (const network of bypassNetworks) {
-            try {
-              await addPeerBypassNetwork(peerId, network)
-            } catch (error) {
-              console.error('Failed to add bypass network:', network, error)
+          try {
+            const result = await addPeerBypassNetworksBatch(peerId, bypassNetworks)
+            if (result?.success === false) {
+              console.error('Bypass networks not fully applied:', result?.message, result?.failed)
             }
+          } catch (error) {
+            console.error('Failed to add bypass networks:', bypassNetworks, error)
           }
         }
       }
@@ -1237,11 +1241,14 @@ const savePeer = async () => {
           .map((n: string) => n.trim())
           .filter((n: string) => n)
 
-        for (const network of excludedNetworks) {
+        if (excludedNetworks.length > 0) {
           try {
-            await addPeerExcludedNetwork(peerId, network)
+            const result = await addPeerExcludedNetworksBatch(peerId, excludedNetworks)
+            if (result?.success === false) {
+              console.error('Excluded networks not fully applied:', result?.message, result?.failed)
+            }
           } catch (error) {
-            console.error('Failed to add excluded network:', network, error)
+            console.error('Failed to add excluded networks:', excludedNetworks, error)
           }
         }
       }

@@ -22,6 +22,10 @@ const { apiRequest, routingApi, showToast } = vi.hoisted(() => ({
     listPeerExcludedNetworks: vi.fn(() => Promise.resolve({ networks: [] })),
     addPeerExcludedNetwork: vi.fn(() => Promise.resolve({})),
     deletePeerExcludedNetwork: vi.fn(() => Promise.resolve({})),
+    // The edit modal sends its DESIRED SET as one PUT instead of applying a delta
+    // request by request; success:true is the shape the component checks.
+    replacePeerBypassNetworks: vi.fn(() => Promise.resolve({ success: true })),
+    replacePeerExcludedNetworks: vi.fn(() => Promise.resolve({ success: true })),
   },
   showToast: vi.fn(),
 }))

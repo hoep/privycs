@@ -198,6 +198,78 @@ export const addPeerBypassNetwork = async (peerId, network, networkType = 'bypas
 }
 
 /**
+ * Add several bypass networks to a peer in ONE request.
+ *
+ * Prefer this over calling addPeerBypassNetwork in a loop. Each single-network
+ * request makes the gateway push the peer's COMPLETE network set to the agent and
+ * wait for it, so N sequential calls cost N round trips of growing size: adding a
+ * client's 19 bypass networks that way took 28 seconds, while the peer row itself
+ * was written in under one. The batch endpoint stores the whole set and pushes once.
+ *
+ * Unlike the single-network call, an invalid CIDR rejects the whole request and
+ * stores nothing, so a typo is reported instead of silently dropped.
+ *
+ * @param {number} peerId - Peer ID
+ * @param {string[]} networks - CIDRs, e.g. ['10.0.0.0/8', '192.168.1.0/24']
+ * @param {string} networkType - Optional: 'bypass' (default) or 'excluded'
+ * @returns {Promise} Result with stored[] and, on partial failure, failed{}
+ */
+export const addPeerBypassNetworksBatch = async (peerId, networks, networkType = 'bypass') => {
+  return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/bypass-networks/batch`, {
+    method: 'POST',
+    data: {
+      networks: networks,
+      network_type: networkType
+    }
+  })
+}
+
+/**
+ * Add several excluded networks to a peer in ONE request.
+ * @param {number} peerId - Peer ID
+ * @param {string[]} networks - CIDRs
+ * @returns {Promise} Result
+ */
+export const addPeerExcludedNetworksBatch = async (peerId, networks) => {
+  return await addPeerBypassNetworksBatch(peerId, networks, 'excluded')
+}
+
+/**
+ * Set a peer's bypass networks to EXACTLY this list, in ONE request.
+ *
+ * Use this wherever a form holds the desired set (the edit modals). Expressing an
+ * edit as a delete per removal plus a post per addition costs one agent push per
+ * difference, because every single-network call pushes the peer's complete set and
+ * waits. The replace endpoint diffs server-side and pushes once.
+ *
+ * An empty array clears the peer's bypass networks.
+ *
+ * @param {number} peerId - Peer ID
+ * @param {string[]} networks - the desired set of CIDRs
+ * @param {string} networkType - Optional: 'bypass' (default) or 'excluded'
+ * @returns {Promise} Result with added[], removed[] and, on partial failure, failed{}
+ */
+export const replacePeerBypassNetworks = async (peerId, networks, networkType = 'bypass') => {
+  return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/bypass-networks`, {
+    method: 'PUT',
+    data: {
+      networks: networks,
+      network_type: networkType
+    }
+  })
+}
+
+/**
+ * Set a peer's excluded networks to EXACTLY this list, in ONE request.
+ * @param {number} peerId - Peer ID
+ * @param {string[]} networks - the desired set of CIDRs
+ * @returns {Promise} Result
+ */
+export const replacePeerExcludedNetworks = async (peerId, networks) => {
+  return await replacePeerBypassNetworks(peerId, networks, 'excluded')
+}
+
+/**
  * Delete a bypass network from a peer
  * @param {number} peerId - Peer ID
  * @param {string} network - CIDR to remove (e.g., 192.168.1.0/24)
@@ -330,6 +402,10 @@ export default {
   deletePeerBypassNetwork,
   listPeerExcludedNetworks,
   addPeerExcludedNetwork,
+  addPeerBypassNetworksBatch,
+  addPeerExcludedNetworksBatch,
+  replacePeerBypassNetworks,
+  replacePeerExcludedNetworks,
   deletePeerExcludedNetwork,
   getPeerGeoInfo,
   updatePeerGeoInfo,

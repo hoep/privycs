@@ -307,7 +307,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { CalculatorIcon } from '@heroicons/vue/24/solid'
 import { apiRequest } from '@/config/api'
-import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork, listPeerExcludedNetworks, addPeerExcludedNetwork, deletePeerExcludedNetwork } from '@/services/overlayClientRoutingApi'
+import { listPeerBypassNetworks, replacePeerBypassNetworks, listPeerExcludedNetworks, replacePeerExcludedNetworks } from '@/services/overlayClientRoutingApi'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
@@ -500,43 +500,28 @@ const handleSubmit = async () => {
       body: JSON.stringify(updateData)
     })
 
-    // Handle bypass networks for overlay clients
+    // Handle bypass networks for overlay clients. The form holds the DESIRED SET,
+    // so it goes as one PUT and the gateway diffs it -- applying the difference one
+    // request at a time cost an agent push per difference, because each
+    // single-network call pushes the client's complete set and waits.
     if (isOverlayClient.value) {
-      const currentBypass = await listPeerBypassNetworks(props.client.id)
-      const currentNetworks = (currentBypass?.networks || []).map(n => n.network)
       const newNetworks = formData.value.bypass_networks
         ? formData.value.bypass_networks.split(',').map(n => n.trim()).filter(n => n)
         : []
-
-      for (const network of currentNetworks) {
-        if (!newNetworks.includes(network)) {
-          await deletePeerBypassNetwork(props.client.id, network)
-        }
-      }
-      for (const network of newNetworks) {
-        if (!currentNetworks.includes(network)) {
-          await addPeerBypassNetwork(props.client.id, network)
-        }
+      const result = await replacePeerBypassNetworks(props.client.id, newNetworks)
+      if (result?.success === false) {
+        throw new Error(result?.message || 'Failed to update bypass networks')
       }
     }
 
-    // Handle excluded networks (for all OpenVPN clients)
+    // Handle excluded networks (for all OpenVPN clients) -- one PUT, see above.
     {
-      const currentExcluded = await listPeerExcludedNetworks(props.client.id)
-      const currentExclNetworks = (currentExcluded?.networks || []).map(n => n.network)
       const newExclNetworks = formData.value.excluded_networks
         ? formData.value.excluded_networks.split(',').map(n => n.trim()).filter(n => n)
         : []
-
-      for (const network of currentExclNetworks) {
-        if (!newExclNetworks.includes(network)) {
-          await deletePeerExcludedNetwork(props.client.id, network)
-        }
-      }
-      for (const network of newExclNetworks) {
-        if (!currentExclNetworks.includes(network)) {
-          await addPeerExcludedNetwork(props.client.id, network)
-        }
+      const result = await replacePeerExcludedNetworks(props.client.id, newExclNetworks)
+      if (result?.success === false) {
+        throw new Error(result?.message || 'Failed to update excluded networks')
       }
     }
 

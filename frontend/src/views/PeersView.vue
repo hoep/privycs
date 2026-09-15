@@ -1737,7 +1737,7 @@ const { showToast } = useToast()
 import { listTemplatesByInterface, listPeerTemplates } from '@/services/peerTemplatesApi'
 import overlayApi from '@/services/overlayApi'
 import { listExitPoints } from '@/services/unifiedVpnApi'
-import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork } from '@/services/overlayClientRoutingApi.js'
+import { replacePeerBypassNetworks } from '@/services/overlayClientRoutingApi.js'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 // Peer data interface
@@ -3836,29 +3836,18 @@ const savePeer = async () => {
 
       // Handle bypass networks for overlay_clients interfaces (stored in separate table)
       if (isOverlayClientInterface(selectedPeer.value.interface_id)) {
-        // Get existing bypass networks
+        // The form holds the DESIRED SET, so it goes as one PUT and the gateway
+        // diffs it. Reading the current set and applying the difference one request
+        // at a time cost an agent push per difference, because each single-network
+        // call pushes the peer's complete set and waits for the agent.
         try {
-          const existingData = await listPeerBypassNetworks(selectedPeer.value.id)
-          const existingNetworks = existingData?.networks || []
-
-          // Parse new bypass networks from form
           const newNetworks = formData.value.bypass_networks
             ? formData.value.bypass_networks.split(',').map((n: string) => n.trim()).filter((n: string) => n)
             : []
 
-          // Delete networks that are no longer in the list
-          for (const existing of existingNetworks) {
-            if (!newNetworks.includes(existing.network)) {
-              await deletePeerBypassNetwork(selectedPeer.value.id, existing.network)
-            }
-          }
-
-          // Add networks that are new
-          const existingNetworkCidrs = existingNetworks.map((n: any) => n.network)
-          for (const network of newNetworks) {
-            if (!existingNetworkCidrs.includes(network)) {
-              await addPeerBypassNetwork(selectedPeer.value.id, network)
-            }
+          const result = await replacePeerBypassNetworks(selectedPeer.value.id, newNetworks)
+          if (result?.success === false) {
+            console.error('Bypass networks not fully updated:', result?.message, result?.failed)
           }
         } catch (error) {
           console.error('Failed to update bypass networks:', error)

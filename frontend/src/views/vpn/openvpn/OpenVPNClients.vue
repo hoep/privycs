@@ -1736,7 +1736,7 @@ import { getOpenVPNClients, getOpenVPNInterfaces, createOpenVPNClient, updateOpe
 import { apiRequest } from '@/config/api'
 import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
 import { getExitHistory as getOpenVPNOverlayExitHistory } from '@/services/openvpnOverlayApi'
-import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork, listPeerExcludedNetworks, addPeerExcludedNetwork, deletePeerExcludedNetwork } from '@/services/overlayClientRoutingApi.js'
+import { addPeerBypassNetworksBatch, addPeerExcludedNetworksBatch, replacePeerBypassNetworks, replacePeerExcludedNetworks } from '@/services/overlayClientRoutingApi.js'
 import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
@@ -3168,13 +3168,16 @@ const submitCreate = async () => {
       const createdClient = response?.data || response
       const clientId = createdClient?.id || createdClient?.client_id
 
+      // ONE request for the whole set -- see AddExtendedPeerModal for why: each
+      // single-network call pushes the client's COMPLETE set to the agent and waits.
       if (clientId && bypassNetworks.length > 0) {
-        for (const network of bypassNetworks) {
-          try {
-            await addPeerBypassNetwork(clientId, network)
-          } catch (error) {
-            console.error('Failed to add bypass network:', network, error)
+        try {
+          const result = await addPeerBypassNetworksBatch(clientId, bypassNetworks)
+          if (result?.success === false) {
+            console.error('Bypass networks not fully applied:', result?.message, result?.failed)
           }
+        } catch (error) {
+          console.error('Failed to add bypass networks:', bypassNetworks, error)
         }
       }
     }
@@ -3190,12 +3193,13 @@ const submitCreate = async () => {
       const clientId = createdClient?.id || createdClient?.client_id
 
       if (clientId && excludedNetworks.length > 0) {
-        for (const network of excludedNetworks) {
-          try {
-            await addPeerExcludedNetwork(clientId, network)
-          } catch (error) {
-            console.error('Failed to add excluded network:', network, error)
+        try {
+          const result = await addPeerExcludedNetworksBatch(clientId, excludedNetworks)
+          if (result?.success === false) {
+            console.error('Excluded networks not fully applied:', result?.message, result?.failed)
           }
+        } catch (error) {
+          console.error('Failed to add excluded networks:', excludedNetworks, error)
         }
       }
     }
@@ -3490,29 +3494,17 @@ const submitEdit = async () => {
 
     // Handle bypass networks for overlay_clients interfaces
     if (iface?.interface_role === 'overlay_clients') {
+      // The form holds the DESIRED SET, so it goes as one PUT and the gateway
+      // diffs it -- applying the difference one request at a time cost an agent
+      // push per difference.
       try {
-        // Get existing bypass networks
-        const existingData = await listPeerBypassNetworks(clientToEdit.value.id)
-        const existingNetworks = existingData?.networks || []
-
-        // Parse new bypass networks from form
         const newNetworks = editFormData.value.bypass_networks
           ? editFormData.value.bypass_networks.split(',').map(n => n.trim()).filter(n => n)
           : []
 
-        // Delete networks that are no longer in the list
-        for (const existing of existingNetworks) {
-          if (!newNetworks.includes(existing.network)) {
-            await deletePeerBypassNetwork(clientToEdit.value.id, existing.network)
-          }
-        }
-
-        // Add networks that are new
-        const existingNetworkCidrs = existingNetworks.map(n => n.network)
-        for (const network of newNetworks) {
-          if (!existingNetworkCidrs.includes(network)) {
-            await addPeerBypassNetwork(clientToEdit.value.id, network)
-          }
+        const result = await replacePeerBypassNetworks(clientToEdit.value.id, newNetworks)
+        if (result?.success === false) {
+          console.error('Bypass networks not fully updated:', result?.message, result?.failed)
         }
       } catch (error) {
         console.error('Failed to update bypass networks:', error)
@@ -3520,27 +3512,15 @@ const submitEdit = async () => {
     }
 
     // Handle excluded networks (client-side local routing) for ALL OpenVPN clients
+    // One PUT with the desired set -- see the bypass block above.
     try {
-      const existingExclData = await listPeerExcludedNetworks(clientToEdit.value.id)
-      const existingExclNetworks = existingExclData?.networks || []
-
       const newExclNetworks = editFormData.value.excluded_networks
         ? editFormData.value.excluded_networks.split(',').map(n => n.trim()).filter(n => n)
         : []
 
-      // Delete networks that are no longer in the list
-      for (const existing of existingExclNetworks) {
-        if (!newExclNetworks.includes(existing.network)) {
-          await deletePeerExcludedNetwork(clientToEdit.value.id, existing.network)
-        }
-      }
-
-      // Add networks that are new
-      const existingExclCidrs = existingExclNetworks.map(n => n.network)
-      for (const network of newExclNetworks) {
-        if (!existingExclCidrs.includes(network)) {
-          await addPeerExcludedNetwork(clientToEdit.value.id, network)
-        }
+      const result = await replacePeerExcludedNetworks(clientToEdit.value.id, newExclNetworks)
+      if (result?.success === false) {
+        console.error('Excluded networks not fully updated:', result?.message, result?.failed)
       }
     } catch (error) {
       console.error('Failed to update excluded networks:', error)

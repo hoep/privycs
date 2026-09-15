@@ -114,6 +114,51 @@ describe('overlayClientRoutingApi', () => {
       })
     })
 
+    it('addPeerBypassNetworksBatch sends the whole set in ONE request', async () => {
+      await api.addPeerBypassNetworksBatch(5, ['10.0.0.0/8', '192.168.1.0/24'])
+      expect(apiRequest).toHaveBeenCalledTimes(1)
+      expect(apiRequest).toHaveBeenCalledWith('/api/v1/overlay/routing/peer/5/bypass-networks/batch', {
+        method: 'POST',
+        data: { networks: ['10.0.0.0/8', '192.168.1.0/24'], network_type: 'bypass' }
+      })
+    })
+
+    it('addPeerExcludedNetworksBatch delegates with the excluded type', async () => {
+      await api.addPeerExcludedNetworksBatch(5, ['192.168.0.0/16'])
+      expect(apiRequest).toHaveBeenCalledTimes(1)
+      expect(apiRequest).toHaveBeenCalledWith('/api/v1/overlay/routing/peer/5/bypass-networks/batch', {
+        method: 'POST',
+        data: { networks: ['192.168.0.0/16'], network_type: 'excluded' }
+      })
+    })
+
+    it('replacePeerBypassNetworks PUTs the desired set in ONE request', async () => {
+      await api.replacePeerBypassNetworks(5, ['10.0.0.0/8', '192.168.1.0/24'])
+      expect(apiRequest).toHaveBeenCalledTimes(1)
+      expect(apiRequest).toHaveBeenCalledWith('/api/v1/overlay/routing/peer/5/bypass-networks', {
+        method: 'PUT',
+        data: { networks: ['10.0.0.0/8', '192.168.1.0/24'], network_type: 'bypass' }
+      })
+    })
+
+    it('replacePeerBypassNetworks sends an empty set to clear the networks', async () => {
+      await api.replacePeerBypassNetworks(5, [])
+      expect(apiRequest).toHaveBeenCalledTimes(1)
+      expect(apiRequest).toHaveBeenCalledWith('/api/v1/overlay/routing/peer/5/bypass-networks', {
+        method: 'PUT',
+        data: { networks: [], network_type: 'bypass' }
+      })
+    })
+
+    it('replacePeerExcludedNetworks delegates with the excluded type', async () => {
+      await api.replacePeerExcludedNetworks(5, ['192.168.0.0/16'])
+      expect(apiRequest).toHaveBeenCalledTimes(1)
+      expect(apiRequest).toHaveBeenCalledWith('/api/v1/overlay/routing/peer/5/bypass-networks', {
+        method: 'PUT',
+        data: { networks: ['192.168.0.0/16'], network_type: 'excluded' }
+      })
+    })
+
     it('deletePeerBypassNetwork sends network and type in the body', async () => {
       await api.deletePeerBypassNetwork(5, '192.168.1.0/24')
       expect(apiRequest).toHaveBeenCalledWith('/api/v1/overlay/routing/peer/5/bypass-networks', {

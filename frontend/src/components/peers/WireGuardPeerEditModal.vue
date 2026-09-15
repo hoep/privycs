@@ -462,7 +462,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { CheckIcon } from '@heroicons/vue/20/solid'
 import { apiRequest } from '@/config/api'
-import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork, listPeerExcludedNetworks, addPeerExcludedNetwork, deletePeerExcludedNetwork } from '@/services/overlayClientRoutingApi'
+import { listPeerBypassNetworks, replacePeerBypassNetworks, listPeerExcludedNetworks, replacePeerExcludedNetworks } from '@/services/overlayClientRoutingApi'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
@@ -863,55 +863,35 @@ const handleSubmit = async () => {
       body: JSON.stringify(updateData)
     })
 
-    // Handle bypass networks for overlay clients
+    // Handle bypass networks for overlay clients.
+    //
+    // The form holds the DESIRED SET, so it is sent as one PUT and the gateway
+    // diffs it. Reading the current set here and applying the difference one
+    // request at a time cost an agent push per difference -- each single-network
+    // call pushes the peer's complete set and waits for the agent.
+    //
+    // The CIDR is the identity throughout: an earlier version of the removal loop
+    // passed the row id, the backend saw `network: <numeric>`, matched no row, and
+    // delete-from-edit-modal silently no-op'd so the entries reappeared next time
+    // the modal opened. Sending the desired set removes that class of mistake --
+    // there is no per-row addressing left to get wrong.
     if (isOverlayClientInterface.value && formData.value.bypass_networks) {
-      // Get current bypass networks
-      const currentBypass = await listPeerBypassNetworks(props.peer.id)
-      const currentNetworks = (currentBypass?.networks || []).map(n => n.network)
       const newNetworks = formData.value.bypass_networks.split(',').map(n => n.trim()).filter(n => n)
-
-      // Delete removed networks. deletePeerBypassNetwork's second arg is
-      // the CIDR string (it goes into the request body as `network`),
-      // not the row id — the previous `networkEntry.id` caused the
-      // backend to see `network: <numeric>` which matched no row, so
-      // delete-from-edit-modal silently no-op'd and the entries
-      // reappeared next time the modal opened. The Network Access
-      // ("VPN Exit Routing") modal already passed the CIDR correctly,
-      // which is why deletes from THAT path worked.
-      for (const network of currentNetworks) {
-        if (!newNetworks.includes(network)) {
-          await deletePeerBypassNetwork(props.peer.id, network)
-        }
-      }
-
-      // Add new networks
-      for (const network of newNetworks) {
-        if (!currentNetworks.includes(network)) {
-          await addPeerBypassNetwork(props.peer.id, network)
-        }
+      const result = await replacePeerBypassNetworks(props.peer.id, newNetworks)
+      if (result?.success === false) {
+        throw new Error(result?.message || 'Failed to update bypass networks')
       }
     }
 
-    // Handle excluded networks for full tunnel peers (all interface types)
+    // Handle excluded networks for full tunnel peers (all interface types).
+    // One PUT with the desired set -- see the bypass block above.
     if (formData.value.tunnel_type === 'full') {
-      const currentExcluded = await listPeerExcludedNetworks(props.peer.id)
-      const currentExclNetworks = (currentExcluded?.networks || []).map(n => n.network)
       const newExclNetworks = formData.value.excluded_networks
         ? formData.value.excluded_networks.split(',').map(n => n.trim()).filter(n => n)
         : []
-
-      // Delete removed excluded networks
-      for (const network of currentExclNetworks) {
-        if (!newExclNetworks.includes(network)) {
-          await deletePeerExcludedNetwork(props.peer.id, network)
-        }
-      }
-
-      // Add new excluded networks
-      for (const network of newExclNetworks) {
-        if (!currentExclNetworks.includes(network)) {
-          await addPeerExcludedNetwork(props.peer.id, network)
-        }
+      const result = await replacePeerExcludedNetworks(props.peer.id, newExclNetworks)
+      if (result?.success === false) {
+        throw new Error(result?.message || 'Failed to update excluded networks')
       }
     }
 

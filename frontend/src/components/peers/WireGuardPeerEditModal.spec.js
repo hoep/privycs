@@ -36,6 +36,10 @@ vi.mock('@/services/overlayClientRoutingApi', () => ({
   listPeerExcludedNetworks: vi.fn().mockResolvedValue([]),
   addPeerExcludedNetwork: vi.fn().mockResolvedValue({}),
   deletePeerExcludedNetwork: vi.fn().mockResolvedValue({}),
+  // The edit modal sends its DESIRED SET as one PUT instead of applying a delta
+  // request by request; success:true is the shape the component checks.
+  replacePeerBypassNetworks: vi.fn().mockResolvedValue({ success: true }),
+  replacePeerExcludedNetworks: vi.fn().mockResolvedValue({ success: true }),
 }))
 
 import WireGuardPeerEditModal from './WireGuardPeerEditModal.vue'

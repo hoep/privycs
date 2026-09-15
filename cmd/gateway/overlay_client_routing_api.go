@@ -50,6 +50,18 @@ func (g *Gateway) RegisterOverlayClientRoutingRoutes(router *mux.Router) {
 		authMiddleware.RequireAdmin(g.HandleAddPeerBypassNetwork)).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/bypass-networks",
 		authMiddleware.RequireAdmin(g.HandleDeletePeerBypassNetwork)).Methods("DELETE", "OPTIONS")
+	// Batch: stores a whole set and pushes to the agent ONCE. Adding a peer's 19
+	// bypass networks one request at a time cost 28 seconds, because each request
+	// pushed the peer's complete set and waited (see
+	// HandleAddPeerBypassNetworksBatch). The single-network route above is kept for
+	// one-off additions.
+	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/bypass-networks/batch",
+		authMiddleware.RequireAdmin(g.HandleAddPeerBypassNetworksBatch)).Methods("POST", "OPTIONS")
+	// Replace: the edit modals hold a DESIRED SET, and expressing that as a delete
+	// per removal plus a post per addition cost one agent push each. PUT takes the
+	// whole set, diffs it here and pushes once.
+	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/bypass-networks",
+		authMiddleware.RequireAdmin(g.HandleReplacePeerBypassNetworks)).Methods("PUT")
 
 	// Client geo info
 	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/geo",
