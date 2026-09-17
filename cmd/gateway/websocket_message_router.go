@@ -35,6 +35,13 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	// websocket_connection_handler.go) so a backlogged worker queue can
 	// no longer masquerade as a disconnect — drops surface as metrics_stale
 	// instead, which is the accurate semantic.
+	// An inbound message proves this connection is alive. If it is nonetheless
+	// absent from the registry, the gateway can read this agent and cannot command
+	// it -- a state that otherwise shows as perfectly healthy everywhere, because
+	// every liveness signal there is is inbound. See
+	// agent_orphaned_connection_watch.go.
+	g.noteAgentConnectionIfOrphaned(agent)
+
 	if g.healthMonitor != nil && agent.ID != "" {
 		g.healthMonitor.UpdateMetricsLastSeen(agent.ID, agent.Hostname)
 	}

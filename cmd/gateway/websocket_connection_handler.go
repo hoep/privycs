@@ -87,13 +87,13 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 	go g.processMessageQueue(agent)
 
 	defer func() {
-		// Only unregister agent if it hasn't been active recently
-		// This prevents removing agents that are reconnecting frequently
-
-		// Check if agent was active in the last 30 seconds
-		if time.Since(agent.LastHeartbeat) > 30*time.Second {
-			g.UnregisterAgent(agent.ID)
-		}
+		// Unregister ONLY IF this connection is still the registered one. A
+		// reconnect replaces the map entry and closes this connection, so this
+		// teardown can be running while a healthy successor holds the agent --
+		// removing the entry by ID would then delete the successor and leave a
+		// live connection that can be read from but never written to. See
+		// UnregisterAgentConn for the incident this comes from.
+		g.UnregisterAgentConn(agent)
 		agent.Close()
 	}()
 

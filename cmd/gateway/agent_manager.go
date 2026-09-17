@@ -301,7 +301,66 @@ func (g *Gateway) sendConfigBaselinesToAgent(agent *AgentConnection) {
 	}
 }
 
-// UnregisterAgent removes an agent connection
+// UnregisterAgentConn removes an agent's entry ONLY IF the given connection is still
+// the registered one. A connection tearing itself down must use this.
+//
+// THE BUG THIS EXISTS FOR. RegisterAgent replaces the map entry on a reconnect and
+// closes the old connection to free it. The old connection's read loop then fails
+// with "use of closed network connection" and runs its teardown -- which used to call
+// UnregisterAgent(agent.ID) and delete the entry belonging to its SUCCESSOR. The
+// whole sequence on 2026-09-17, inside one second:
+//
+//	15:34:22 Closing old connection for agent agent-privycs-us before registering new one
+//	15:34:22 WebSocket normal close ... use of closed network connection
+//	15:34:22 Agent re-registered (already connected) - ID=agent-privycs-us
+//	15:34:22 EVENT [AGENT_DISCONNECTED] reason=unregistered
+//	15:34:22 Agent unregistered - ID=agent-privycs-us, Total agents=4
+//
+// The new connection survived and kept READING -- metrics and logs arrived normally
+// for the next three and a half hours, so last_seen stayed fresh and every dashboard
+// showed the agent online. But it was absent from the map that SendCommandAndWait
+// consults, so nothing could be sent to it: every Suricata auto-ban aimed at that
+// agent failed instantly with "agent not connected", 82 of them, and the operator's
+// only hint was a bans view filling with failures.
+//
+// Inbound working while outbound is dead is the worst shape of this failure, because
+// every liveness signal the system has keeps saying "fine".
+//
+// The guard this replaces was a time heuristic -- "skip the unregister if the agent
+// was active in the last 30 seconds" -- which fails in BOTH directions. It cannot
+// save a successor when the dying connection's own LastHeartbeat is stale, which is
+// exactly when a connection dies; and it leaves a genuinely dead connection
+// registered when its heartbeat happens to be recent, so commands vanish into a
+// closed socket. Identity answers the question the heuristic was approximating.
+func (g *Gateway) UnregisterAgentConn(agent *AgentConnection) {
+	if agent == nil {
+		return
+	}
+
+	g.agentsMutex.RLock()
+	current, exists := g.agents[agent.ID]
+	g.agentsMutex.RUnlock()
+
+	if !exists {
+		return // already gone
+	}
+	if current != agent {
+		// A newer connection owns this agent. Leaving it alone is the entire
+		// point: this teardown belongs to the connection that was replaced.
+		logger.Debug("Agent %s already re-registered on a newer connection; not unregistering", agent.ID)
+		return
+	}
+
+	g.UnregisterAgent(agent.ID)
+}
+
+// UnregisterAgent removes an agent by ID, whatever connection currently holds it.
+//
+// PREFER UnregisterAgentConn. This form cannot tell a dying connection from the one
+// that replaced it, and calling it from a connection's own teardown is what produced
+// the 2026-09-17 outage described there. It remains for callers that genuinely mean
+// "remove this agent, whoever is holding it" -- an administrative eviction -- and for
+// the no-op-on-missing contract its test pins.
 func (g *Gateway) UnregisterAgent(agentID string) {
 	// All agentsMutex-guarded work is scoped into this closure so the lock is
 	// released BEFORE broadcastServerCount() (which RLocks the same non-reentrant
