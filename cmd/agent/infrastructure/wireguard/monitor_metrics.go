@@ -193,14 +193,39 @@ func (m *WireGuardMonitor) enumerateActiveInterfaces() ([]string, bool) {
 		}
 	}
 
-	// 1b. Main namespace — awg. Only meaningful when the module is loaded;
-	// otherwise AWG is authoritatively down and we skip it without tainting
-	// completeness. With the module loaded, an `awg show` error is a genuine
-	// enumeration failure that must mark the snapshot incomplete.
-	if awgModule {
+	// 1b. Main namespace — awg. Only meaningful when AWG could actually be in
+	// use here, which takes BOTH the module and the userspace tool.
+	//
+	// WHY THE TOOL IS CHECKED TOO, AND CHECKED FIRST: an AmneziaWG interface
+	// cannot exist without `awg`, because that is what creates and configures it.
+	// So "awg is not installed" is authoritatively "there are no AWG interfaces
+	// here" -- the same conclusion as a missing module, and not an enumeration
+	// failure.
+	//
+	// The module test alone is wrong on a container, and wrongly in the direction
+	// that hurts: /proc/modules inside an LXC container lists the HOST's modules.
+	// A Proxmox host with amneziawg loaded for one container makes EVERY container
+	// on it report the module as present. On the site2site container -- no awg
+	// installed, amneziawg visible from the host -- that produced
+	// "'awg show interfaces' failed with module loaded" once a second, 86374 lines
+	// in 24 hours, 22.8% of that agent's entire log volume.
+	//
+	// The log noise was the smaller half. Each of those failures set
+	// complete = false, and the gateway acts on a snapshot's completeness: the
+	// "interface is set to autostart and is not active" notification is skipped
+	// for an incomplete snapshot, and reconcileSnapshotStatus never down-flips an
+	// absent interface to inactive. So the alert added in v0.9.5.90 could never
+	// fire on this host -- the one host that keeps failing to bring its tunnel up
+	// at boot. Nobody was told about a nine-hour outage on 2026-09-16, nor about
+	// wg0 being down for twelve minutes after the reboot that followed.
+	//
+	// An `awg` that EXISTS and fails is still a genuine enumeration failure and
+	// still taints completeness.
+	awgTool := awgToolInstalled()
+	if awgModule && awgTool {
 		awgOut, awgErr := privCommand("awg", "show", "interfaces").Output()
 		if awgErr != nil {
-			logger.Warning("agent: 'awg show interfaces' failed with module loaded: %v (snapshot marked incomplete)", awgErr)
+			logger.Warning("agent: 'awg show interfaces' failed although awg is installed and the module is loaded: %v (snapshot marked incomplete)", awgErr)
 			complete = false
 		} else {
 			for _, iface := range strings.Fields(strings.TrimSpace(string(awgOut))) {
@@ -245,6 +270,17 @@ func (m *WireGuardMonitor) enumerateActiveInterfaces() ([]string, bool) {
 // Mirrors cmd/agent's isAmneziaWGModuleLoaded (which lives in a different
 // package and cannot be imported from here). Reads /proc/modules and falls
 // back to lsmod when /proc/modules is unreadable.
+// awgToolInstalled reports whether the AmneziaWG userspace tool is available.
+//
+// This is the authoritative test for "can AWG be in use on this host", because an
+// AWG interface cannot be created without it. It is deliberately independent of
+// amneziaModuleLoaded, whose /proc/modules reading cannot distinguish this
+// container's modules from its host's.
+func awgToolInstalled() bool {
+	_, err := exec.LookPath("awg")
+	return err == nil
+}
+
 func amneziaModuleLoaded() bool {
 	data, err := os.ReadFile("/proc/modules")
 	if err != nil {
