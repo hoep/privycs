@@ -1,7 +1,9 @@
 package main
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
 )
 
@@ -252,18 +254,40 @@ func TestUc9AutostartSetOverlaySuccess(t *testing.T) {
 }
 
 // --- GetAutostartInterfaces ------------------------------------------------
+//
+// These tests used to mock execCommand and feed the parser lines that the real
+// systemctl NEVER emits ("wg-quick@wg0.service enabled enabled"). They passed
+// while the function returned an empty list on every real host, because
+// `list-unit-files --state=enabled` does not match template INSTANCES at all.
+// A mock that invents its dependency's output tests the parser and not the
+// premise. They now build a real wants tree instead.
+
+// uc9AutostartWantsTree creates a fake systemd root and points the discovery at
+// it. Each entry is a unit symlink name to place under multi-user.target.wants.
+func uc9AutostartWantsTree(t *testing.T, units ...string) string {
+	t.Helper()
+	root := t.TempDir()
+	wants := filepath.Join(root, "multi-user.target.wants")
+	if err := os.MkdirAll(wants, 0o755); err != nil {
+		t.Fatalf("mkdir wants: %v", err)
+	}
+	for _, u := range units {
+		if err := os.WriteFile(filepath.Join(wants, u), []byte("[Unit]\n"), 0o644); err != nil {
+			t.Fatalf("write %s: %v", u, err)
+		}
+	}
+	prev := systemdWantsRoot
+	systemdWantsRoot = root
+	t.Cleanup(func() { systemdWantsRoot = prev })
+	return root
+}
 
 func TestUc9AutostartGetAutostartInterfaces(t *testing.T) {
-	Uc9AutostartSwapExec(t, func(name string, args ...string) *exec.Cmd {
-		// args[0] == "list-unit-files", args[1] == the glob pattern.
-		if Uc9AutostartHasArg("wg-quick@*.service", args) {
-			return Uc9AutostartEcho("wg-quick@wg0.service enabled enabled\nwg-quick@wg1.service enabled enabled")
-		}
-		if Uc9AutostartHasArg("awg-quick@*.service", args) {
-			return Uc9AutostartEcho("awg-quick@awg9.service enabled enabled")
-		}
-		return Uc9AutostartTrue()
-	})
+	uc9AutostartWantsTree(t,
+		"wg-quick@wg0.service",
+		"wg-quick@wg1.service",
+		"awg-quick@awg9.service",
+	)
 
 	w := &WebSocketAgent{}
 	ifaces, err := w.GetAutostartInterfaces()
@@ -286,15 +310,7 @@ func TestUc9AutostartGetAutostartInterfaces(t *testing.T) {
 
 func TestUc9AutostartGetAutostartInterfacesDedup(t *testing.T) {
 	// Same iface name enabled under BOTH variants -> deduplicated to one.
-	Uc9AutostartSwapExec(t, func(name string, args ...string) *exec.Cmd {
-		if Uc9AutostartHasArg("wg-quick@*.service", args) {
-			return Uc9AutostartEcho("wg-quick@dup0.service enabled enabled")
-		}
-		if Uc9AutostartHasArg("awg-quick@*.service", args) {
-			return Uc9AutostartEcho("awg-quick@dup0.service enabled enabled")
-		}
-		return Uc9AutostartTrue()
-	})
+	uc9AutostartWantsTree(t, "wg-quick@dup0.service", "awg-quick@dup0.service")
 
 	w := &WebSocketAgent{}
 	ifaces, err := w.GetAutostartInterfaces()
@@ -306,22 +322,15 @@ func TestUc9AutostartGetAutostartInterfacesDedup(t *testing.T) {
 	}
 }
 
-func TestUc9AutostartGetAutostartInterfacesVariantFailureNonFatal(t *testing.T) {
-	// One variant's list-unit-files fails; the OTHER still enumerates.
-	Uc9AutostartSwapExec(t, func(name string, args ...string) *exec.Cmd {
-		if Uc9AutostartHasArg("awg-quick@*.service", args) {
-			return Uc9AutostartFalse() // awg template not installed
-		}
-		if Uc9AutostartHasArg("wg-quick@*.service", args) {
-			return Uc9AutostartEcho("wg-quick@wg0.service enabled enabled")
-		}
-		return Uc9AutostartTrue()
-	})
+func TestUc9AutostartGetAutostartInterfacesVariantAbsentNonFatal(t *testing.T) {
+	// No awg-quick@ instance enabled (package not installed); wg-quick@ still
+	// enumerates. Absence of one variant must not hide the other.
+	uc9AutostartWantsTree(t, "wg-quick@wg0.service")
 
 	w := &WebSocketAgent{}
 	ifaces, err := w.GetAutostartInterfaces()
 	if err != nil {
-		t.Fatalf("expected nil error (per-variant failure is non-fatal), got %v", err)
+		t.Fatalf("expected nil error (a missing variant is not a failure), got %v", err)
 	}
 	if len(ifaces) != 1 || ifaces[0] != "wg0" {
 		t.Fatalf("expected only wg0, got %v", ifaces)
