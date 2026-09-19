@@ -208,6 +208,17 @@ func (a *AgentConnection) SendMessage(message GatewayMessage) error {
 	return err
 }
 
+// IsClosed reports whether this connection has been torn down.
+//
+// Needed by observers that must distinguish a LIVE connection from one that is
+// merely draining: Close() closes messageQueue, but the four queue workers keep
+// processing whatever was already buffered -- on 2026-09-19 for 68 seconds after
+// the socket closed. A check that only asks "is this agent registered" cannot tell
+// those apart. See noteAgentConnectionIfOrphaned.
+func (a *AgentConnection) IsClosed() bool {
+	return a.closed.Load()
+}
+
 // Close closes the agent connection
 func (a *AgentConnection) Close() {
 	a.closeOnce.Do(func() {

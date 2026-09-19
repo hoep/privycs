@@ -34,7 +34,6 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		// Server settings API endpoints
 		serverSettingsHandler := NewServerSettingsAPIHandler(g)
 		serverSettingsHandler.RegisterServerSettingsRoutes(router, authMiddleware)
-		serverSettingsHandler.RegisterReplicationRoutes(router, authMiddleware)
 		logger.Info("Server settings endpoints registered")
 
 		// User Avatar API endpoints

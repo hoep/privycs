@@ -174,54 +174,6 @@ func (cpm *ConnectionPoolManager) RotatePassword(newPassword string) error {
 	return nil
 }
 
-// SwapPrimary hot-swaps the pool to a new database host:port (same credentials
-// and DB name) without restarting the gateway. Used by assisted failover: after
-// the standby is promoted, the gateway is repointed live to the new primary.
-// The new pool is created and TESTED before the swap; on failure the current
-// connection is left untouched.
-func (cpm *ConnectionPoolManager) SwapPrimary(host string, port int) error {
-	cpm.mu.Lock()
-	defer cpm.mu.Unlock()
-
-	if host == "" {
-		return fmt.Errorf("SwapPrimary: empty host")
-	}
-	if port <= 0 {
-		port = 5432
-	}
-	if host == cpm.config.Host && port == cpm.config.Port {
-		return fmt.Errorf("SwapPrimary: already connected to %s:%d", host, port)
-	}
-
-	logger.Info("Failover repoint: swapping DB connection to new primary %s:%d", host, port)
-
-	newConfig := cpm.config
-	newConfig.Host = host
-	newConfig.Port = port
-
-	newDB, err := cpm.createConnectionPool(newConfig)
-	if err != nil {
-		return fmt.Errorf("failed to create connection pool for %s:%d: %w", host, port, err)
-	}
-	if err := cpm.testConnectionPool(newDB); err != nil {
-		_ = newDB.Close()
-		return fmt.Errorf("new primary %s:%d connection test failed: %w", host, port, err)
-	}
-
-	if cpm.healthChecker != nil {
-		cpm.healthChecker.Stop()
-	}
-	oldDB := cpm.currentDB
-	cpm.currentDB = newDB
-	cpm.config = newConfig
-	cpm.healthChecker = NewHealthChecker(newDB, 30*time.Second, 5*time.Second)
-	cpm.healthChecker.Start()
-	go cpm.gracefulShutdown(oldDB)
-
-	logger.Info("Failover repoint complete: gateway now uses primary %s:%d", host, port)
-	return nil
-}
-
 // createConnectionPool creates a new database connection pool
 func (cpm *ConnectionPoolManager) createConnectionPool(config DatabaseConfig) (*sql.DB, error) {
 	// Password is already URL-encoded when coming from URL parsing,

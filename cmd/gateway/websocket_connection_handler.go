@@ -93,8 +93,14 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 		// removing the entry by ID would then delete the successor and leave a
 		// live connection that can be read from but never written to. See
 		// UnregisterAgentConn for the incident this comes from.
-		g.UnregisterAgentConn(agent)
+		// Close BEFORE unregistering. Both orders unregister the same entry, but
+		// this one leaves no instant in which the connection is absent from the
+		// registry while still not marked dead -- an observer catching that
+		// instant cannot distinguish a torn-down connection from the live,
+		// unregistered successor that UnregisterAgentConn exists to protect.
+		// See noteAgentConnectionIfOrphaned for the alert that read it wrong.
 		agent.Close()
+		g.UnregisterAgentConn(agent)
 	}()
 
 	// Set read deadline to prevent hanging connections (24 hours to match nginx proxy timeout)

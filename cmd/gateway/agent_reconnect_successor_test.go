@@ -180,3 +180,67 @@ func TestOrphanedConnectionNoticeClears(t *testing.T) {
 		t.Error("a recurrence after clearing was suppressed")
 	}
 }
+
+// ---------------------------------------------------------------------------
+// The false positive the watchdog itself produced
+// ---------------------------------------------------------------------------
+//
+// v0.9.5.99 shipped the watchdog and it cried wolf the next morning.
+// agent-privycs-dev dropped and reconnected within two seconds:
+//
+//	08:47:02 WebSocket close 1006 (abnormal closure): unexpected EOF
+//	08:47:02 EVENT [AGENT_DISCONNECTED] reason=unregistered, Total agents=3
+//	08:47:03 [AGENT] ... is sending messages but is NOT registered   <- CRITICAL
+//	08:47:04 Agent registered - Total agents=5
+//	08:48:10 Message queue processor stopped (4 workers)
+//
+// Close() closes messageQueue, but the four workers keep draining what was already
+// buffered -- 68 seconds' worth here. Each of those messages found nothing
+// registered and looked exactly like the incident the watchdog was written for. The
+// agent was healthy: a command minutes later returned HTTP 200 in 7ms.
+//
+// The missing distinction is liveness. A closed connection draining its queue is
+// finished, not unreachable; the real incident had a LIVE unregistered successor.
+
+func TestClosedConnectionIsNotReportedAsOrphaned(t *testing.T) {
+	clearOrphanedConnectionNotice("agent-privycs-dev")
+	g := &Gateway{agents: make(map[string]*AgentConnection)}
+
+	// The torn-down connection: unregistered already, still draining its queue.
+	dying := testAgentConn("agent-privycs-dev")
+	dying.Close()
+
+	if g.noteAgentConnectionIfOrphaned(dying) {
+		t.Error("a closed connection draining its queue was reported as orphaned;" +
+			" this is the 2026-09-19 false CRITICAL, and it fired while the agent" +
+			" was healthy and had already re-registered")
+	}
+}
+
+// TestLiveUnregisteredConnectionIsStillReported pins that the fix did not disable
+// the watchdog: the condition it exists for has a LIVE connection.
+func TestLiveUnregisteredConnectionIsStillReported(t *testing.T) {
+	clearOrphanedConnectionNotice("agent-privycs-us")
+	g := &Gateway{agents: make(map[string]*AgentConnection)}
+
+	live := testAgentConn("agent-privycs-us") // never closed, registered nowhere
+
+	if !g.noteAgentConnectionIfOrphaned(live) {
+		t.Error("a LIVE unregistered connection was not reported; that is the" +
+			" 2026-09-17 incident, where the gateway could read an agent for" +
+			" three and a half hours and command nothing")
+	}
+}
+
+// TestIsClosedReflectsClose pins the accessor the distinction rests on.
+func TestIsClosedReflectsClose(t *testing.T) {
+	conn := testAgentConn("agent-x")
+	if conn.IsClosed() {
+		t.Error("a fresh connection reports itself closed")
+	}
+	conn.Close()
+	if !conn.IsClosed() {
+		t.Error("Close() did not mark the connection closed")
+	}
+	conn.Close() // closeOnce: must not panic on a second call
+}

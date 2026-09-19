@@ -63,7 +63,36 @@ func (g *Gateway) noteAgentConnectionIfOrphaned(agent *AgentConnection) bool {
 		return false
 	}
 
-	// Nothing is registered, yet this connection is delivering messages. The
+	// Nothing is registered. Before calling that a split brain, ask whether THIS
+	// connection is still alive -- because a dead one draining its queue looks
+	// identical from here.
+	//
+	// THE FALSE POSITIVE THIS FIXES. On 2026-09-19 agent-privycs-dev dropped and
+	// reconnected within two seconds, and this watchdog raised CRITICAL in the
+	// gap:
+	//
+	//	08:47:02 WebSocket close 1006 (abnormal closure): unexpected EOF
+	//	08:47:02 EVENT [AGENT_DISCONNECTED] reason=unregistered, Total agents=3
+	//	08:47:03 [AGENT] ... is sending messages but is NOT registered
+	//	08:47:04 Agent registered - Total agents=5
+	//	08:48:10 Message queue processor stopped (4 workers)
+	//
+	// Close() closes messageQueue but the four workers keep draining what was
+	// already buffered -- here for 68 seconds after the socket died. Every one of
+	// those messages found nothing registered and looked exactly like the real
+	// incident this watchdog was written for. The agent was healthy throughout: a
+	// command sent minutes later returned HTTP 200 in 7ms, and the alert's own
+	// advice ("restart the agent") was already moot, since it had re-registered
+	// two seconds in.
+	//
+	// A closed connection is not "readable but not commandable". It is finished.
+	// The condition worth reporting needs a LIVE connection, which is what the
+	// real incident had: there the SUCCESSOR was alive and unregistered.
+	if agent.IsClosed() {
+		return false
+	}
+
+	// A live connection delivering messages while nothing is registered: the
 	// gateway can hear this agent and cannot speak to it.
 	if !shouldNotifyOrphanedConnection(agent.ID) {
 		return true
