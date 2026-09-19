@@ -31,6 +31,7 @@ NC='\033[0m'
 
 # --- Defaults ---
 PRIVYCS_HOME="/opt/privycs"
+PRIVYCS_CONFIG="/etc/privycs"
 DOWNLOAD_BASE="https://www.privycs.com/downloads"
 FRONTEND_DIR="/var/www/html"
 DOWNLOAD_TOKEN=""
