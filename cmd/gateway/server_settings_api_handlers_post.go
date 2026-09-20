@@ -37,12 +37,18 @@ func (h *ServerSettingsAPIHandler) SaveSystemSettings(w http.ResponseWriter, r *
 			updated_at = EXCLUDED.updated_at
 	`
 
+	// Capture what this change replaces, for the audit record.
+	priorSettings := h.priorSettingsForAudit(r.Context())
+
 	_, err := h.db.ExecContext(r.Context(), query, systemReq.System.Hostname, systemReq.System.Timezone, systemReq.System.LogLevel, time.Now())
 	if err != nil {
 		logger.Info("Error saving system settings: %v", err)
 		h.sendError(w, "Failed to save system settings", http.StatusInternalServerError)
 		return
 	}
+
+	h.recordConfigChange(r, auditSectionSystem,
+		priorSection(priorSettings, auditSectionSystem), systemReq.System)
 
 	response := map[string]interface{}{
 		"success": true,
@@ -78,12 +84,18 @@ func (h *ServerSettingsAPIHandler) SaveNetworkSettings(w http.ResponseWriter, r 
 			updated_at = EXCLUDED.updated_at
 	`
 
+	// Capture what this change replaces, for the audit record.
+	priorSettings := h.priorSettingsForAudit(r.Context())
+
 	_, err := h.db.ExecContext(r.Context(), query, networkReq.Network.PrimaryDNS, networkReq.Network.SecondaryDNS, networkReq.Network.DefaultGateway, time.Now())
 	if err != nil {
 		logger.Info("Error saving network settings: %v", err)
 		h.sendError(w, "Failed to save network settings", http.StatusInternalServerError)
 		return
 	}
+
+	h.recordConfigChange(r, auditSectionNetwork,
+		priorSection(priorSettings, auditSectionNetwork), networkReq.Network)
 
 	response := map[string]interface{}{
 		"success": true,
@@ -119,6 +131,9 @@ func (h *ServerSettingsAPIHandler) SaveSecuritySettings(w http.ResponseWriter, r
 			updated_at = EXCLUDED.updated_at
 	`
 
+	// Capture what this change replaces, for the audit record.
+	priorSettings := h.priorSettingsForAudit(r.Context())
+
 	_, err := h.db.ExecContext(r.Context(), query, securityReq.Security.FirewallEnabled, securityReq.Security.AutoSecurityUpdates,
 		securityReq.Security.SSHKeyAuthentication, time.Now())
 	if err != nil {
@@ -126,6 +141,9 @@ func (h *ServerSettingsAPIHandler) SaveSecuritySettings(w http.ResponseWriter, r
 		h.sendError(w, "Failed to save security settings", http.StatusInternalServerError)
 		return
 	}
+
+	h.recordConfigChange(r, auditSectionSecurity,
+		priorSection(priorSettings, auditSectionSecurity), securityReq.Security)
 
 	response := map[string]interface{}{
 		"success": true,
@@ -161,12 +179,18 @@ func (h *ServerSettingsAPIHandler) SaveBackupSettings(w http.ResponseWriter, r *
 			updated_at = EXCLUDED.updated_at
 	`
 
+	// Capture what this change replaces, for the audit record.
+	priorSettings := h.priorSettingsForAudit(r.Context())
+
 	_, err := h.db.ExecContext(r.Context(), query, backupReq.Backup.AutomaticBackups, backupReq.Backup.BackupRetention, backupReq.Backup.BackupLocation, time.Now())
 	if err != nil {
 		logger.Info("Error saving backup settings: %v", err)
 		h.sendError(w, "Failed to save backup settings", http.StatusInternalServerError)
 		return
 	}
+
+	h.recordConfigChange(r, auditSectionBackup,
+		priorSection(priorSettings, auditSectionBackup), backupReq.Backup)
 
 	response := map[string]interface{}{
 		"success": true,
@@ -188,6 +212,10 @@ func (h *ServerSettingsAPIHandler) SaveAllSettings(w http.ResponseWriter, r *htt
 		h.sendError(w, "Database table initialization failed", http.StatusInternalServerError)
 		return
 	}
+
+	// Capture what this change replaces, for the audit record. Taken before
+	// the transaction opens: loadSettings reads through h.db, not tx.
+	priorSettings := h.priorSettingsForAudit(r.Context())
 
 	tx, err := h.db.Begin()
 	if err != nil {
@@ -242,6 +270,9 @@ func (h *ServerSettingsAPIHandler) SaveAllSettings(w http.ResponseWriter, r *htt
 		h.sendError(w, "Failed to commit transaction", http.StatusInternalServerError)
 		return
 	}
+
+	h.recordConfigChange(r, auditSectionAll,
+		priorSection(priorSettings, auditSectionAll), &settings)
 
 	response := map[string]interface{}{
 		"success":   true,

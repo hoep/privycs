@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -15,13 +17,18 @@ import (
 type ServerSettingsAPIHandler struct {
 	gateway *Gateway
 	db      *sql.DB
+	// auditLogger records configuration changes into audit_events. See
+	// audit_config_change.go for why this endpoint is where that record starts.
+	auditLogger *AuditLogger
 }
 
 // NewServerSettingsAPIHandler creates a new server settings API handler
 func NewServerSettingsAPIHandler(gateway *Gateway) *ServerSettingsAPIHandler {
+	db := gateway.dbManager.GetDB()
 	return &ServerSettingsAPIHandler{
-		gateway: gateway,
-		db:      gateway.dbManager.GetDB(),
+		gateway:     gateway,
+		db:          db,
+		auditLogger: NewAuditLogger(db),
 	}
 }
 
@@ -47,11 +54,36 @@ func (h *ServerSettingsAPIHandler) RegisterServerSettingsRoutes(router *mux.Rout
 
 // GetSettings retrieves all server settings
 func (h *ServerSettingsAPIHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
+	settings, err := h.loadSettings(r.Context())
+	if err != nil {
+		h.sendError(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	response := map[string]interface{}{
+		"success":  true,
+		"settings": settings,
+	}
+
+	h.sendJSON(w, response)
+}
+
+// loadSettings reads the single server_settings row and returns it as a
+// ServerSettings, falling back to the built-in defaults when no row exists.
+//
+// This is the ONE scan site for those fourteen columns. It was extracted from
+// GetSettings when configuration-change auditing needed the prior state: a
+// second scan of the same column list is how a squash or a column rename ends up
+// half-applied (see the openvpnInterfaceSelectQuery class of bug), so the audit
+// path reuses this loader instead of repeating it.
+//
+// The error returned is already phrased for the client; the detail goes to the
+// log, as it did before.
+func (h *ServerSettingsAPIHandler) loadSettings(ctx context.Context) (*ServerSettings, error) {
 	// First ensure the table exists
 	if err := h.ensureServerSettingsTable(); err != nil {
 		logger.Info("Error ensuring server settings table: %v", err)
-		h.sendError(w, "Database table initialization failed", http.StatusInternalServerError)
-		return
+		return nil, errors.New("Database table initialization failed")
 	}
 
 	settings := &ServerSettings{}
@@ -63,7 +95,7 @@ func (h *ServerSettingsAPIHandler) GetSettings(w http.ResponseWriter, r *http.Re
 	var backupRetention, backupLocation sql.NullString
 	var updatedAt sql.NullTime
 
-	err := repository.NewServerSettingsSQL(h.db).GetServerSettingsRow(r.Context()).Scan(
+	err := repository.NewServerSettingsSQL(h.db).GetServerSettingsRow(ctx).Scan(
 		&settings.ID, &systemHostname, &systemTimezone, &systemLogLevel,
 		&networkPrimaryDNS, &networkSecondaryDNS, &networkDefaultGateway,
 		&securityFirewallEnabled, &securityAutoUpdates, &securitySSHKeyAuth,
@@ -98,8 +130,7 @@ func (h *ServerSettingsAPIHandler) GetSettings(w http.ResponseWriter, r *http.Re
 		}
 	case err != nil:
 		logger.Info("Error fetching server settings: %v", err)
-		h.sendError(w, "Failed to fetch server settings", http.StatusInternalServerError)
-		return
+		return nil, errors.New("Failed to fetch server settings")
 	default:
 		// Convert nullable database values to struct
 		settings.System = &SystemSettings{
@@ -126,13 +157,7 @@ func (h *ServerSettingsAPIHandler) GetSettings(w http.ResponseWriter, r *http.Re
 			settings.UpdatedAt = updatedAt.Time
 		}
 	}
-
-	response := map[string]interface{}{
-		"success":  true,
-		"settings": settings,
-	}
-
-	h.sendJSON(w, response)
+	return settings, nil
 }
 
 // SaveSystemSettings saves system configuration settings
