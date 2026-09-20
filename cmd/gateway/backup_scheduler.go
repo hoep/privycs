@@ -53,6 +53,7 @@ func (bs *BackupScheduler) loop() {
 	defer ticker.Stop()
 
 	lastRunDate := ""
+	var lastSnapshot time.Time
 
 	for {
 		select {
@@ -67,6 +68,27 @@ func (bs *BackupScheduler) loop() {
 			config := bs.getConfig()
 			if !config.enabled {
 				continue
+			}
+
+			// Configuration snapshot, on its own clock. It is deliberately
+			// independent of the daily backup: the point is a short recovery-point
+			// objective for configuration, which a once-a-day schedule cannot give.
+			// It is a COMPLEMENT -- the nightly dump remains the only backup that
+			// carries metrics, alerts and the full history.
+			if snap := bs.getConfigSnapshotSettings(); snap.intervalMinutes > 0 {
+				due := lastSnapshot.IsZero() ||
+					now.Sub(lastSnapshot) >= time.Duration(snap.intervalMinutes)*time.Minute
+				if due {
+					lastSnapshot = now
+					go func(location string, retention int) {
+						if err := bs.snapshotConfig(location); err != nil {
+							logger.Info("[BackupScheduler] Config snapshot failed: %v", err)
+							return
+						}
+						bs.enforceRetentionForPattern(location, "privycs_config_*.sql.gz",
+							retention, "Config snapshot")
+					}(config.location, snap.retentionDays)
+				}
 			}
 
 			// Check if we should run now (correct hour:minute, haven't run today)
@@ -94,6 +116,109 @@ type backupConfig struct {
 	includeGateway     bool
 	includeAgents      bool
 	dbScope            string
+}
+
+// configSnapshotSettings are the two knobs of the configuration snapshot, read
+// with their own small query rather than widened into GetBackupSchedulerConfigRow.
+// That row is shared with other callers; two extra columns there would make every
+// one of them depend on a migration this feature owns.
+type configSnapshotSettings struct {
+	intervalMinutes int
+	retentionDays   int
+}
+
+// getConfigSnapshotSettings reads the snapshot cadence. Zero minutes means off,
+// which is the default: an installation that never enables it behaves exactly as
+// before.
+func (bs *BackupScheduler) getConfigSnapshotSettings() configSnapshotSettings {
+	out := configSnapshotSettings{intervalMinutes: 0, retentionDays: 7}
+	if bs.gateway == nil || bs.gateway.connectionPool == nil {
+		return out
+	}
+	db := bs.gateway.connectionPool.GetDB()
+	if db == nil {
+		return out
+	}
+	var mins, days sql.NullInt64
+	err := db.QueryRowContext(context.Background(), `
+		SELECT COALESCE(backup_config_snapshot_minutes, 0),
+		       COALESCE(backup_config_retention_days, 7)
+		FROM server_settings WHERE id = 1`).Scan(&mins, &days)
+	if err != nil {
+		// Columns missing (pre-migration) or no row: stay off. Reporting this at
+		// Info once per minute would be its own flood, and off is the safe state.
+		return out
+	}
+	if mins.Valid && mins.Int64 > 0 {
+		out.intervalMinutes = int(mins.Int64)
+	}
+	if days.Valid && days.Int64 > 0 {
+		out.retentionDays = int(days.Int64)
+	}
+	return out
+}
+
+// snapshotConfig writes a configuration-only dump.
+//
+// The filename prefix is privycs_config_, NOT privycs_backup_, and that is not
+// cosmetic. Retention globs on privycs_backup_*.sql.gz with the DB retention days
+// (1 on this installation). Snapshots sharing that prefix would land in the same
+// bucket as the nightly full dump, and at 96 snapshots a day the one file the
+// "always keep at least one" guard preserves would almost certainly be a snapshot
+// rather than the full dump. Separate prefix, separate bucket, separate retention.
+func (bs *BackupScheduler) snapshotConfig(location string) error {
+	// The destination is checked FIRST: it is a cheap local test, and there is no
+	// point asking the database for anything when the result cannot be written.
+	//
+	// A configured remote location that is NOT mounted must make the snapshot
+	// SKIP, not fall back to local disk.
+	//
+	// This is the opposite of what runBackup does, deliberately. The nightly dump
+	// falls back because one local copy beats none. A snapshot every 15 minutes
+	// falls back into 3.7 GB a day on a container filesystem with roughly 33 GB
+	// free -- so working around a broken mount would fill the disk that carries
+	// the database itself within days, to protect against a risk far smaller than
+	// the one it creates. An unmounted share is a reason to stop writing, not to
+	// write somewhere worse.
+	if location != gatewayBackupDir {
+		// #nosec G204 -- command name is a constant; location comes from settings
+		if err := exec.Command("mountpoint", "-q", location).Run(); err != nil {
+			return fmt.Errorf("backup location %s is not mounted; snapshot skipped "+
+				"rather than written to local disk", location)
+		}
+	}
+
+	if bs.gateway == nil || bs.gateway.connectionPool == nil {
+		return fmt.Errorf("no database connection")
+	}
+	timestamp := time.Now().Format("20060102_150405")
+	filename := fmt.Sprintf("privycs_config_%s.sql.gz", timestamp)
+	outputPath := filepath.Join(location, filename)
+
+	dbCfg := bs.gateway.connectionPool.GetConfig()
+	script, err := buildDBBackupCommand(context.Background(), bs.gateway.connectionPool.GetDB(),
+		dbCfg, backupScopeConfig, outputPath)
+	if err != nil {
+		return fmt.Errorf("build command: %w", err)
+	}
+
+	// #nosec G204 -- script is assembled from constants and validated identifiers
+	cmd := exec.Command("bash", "-c", script)
+	cmd.Env = append(os.Environ(), "PGPASSWORD="+dbCfg.Password)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
+	}
+
+	info, err := os.Stat(outputPath)
+	if err != nil {
+		return fmt.Errorf("snapshot not written: %w", err)
+	}
+	if info.Size() == 0 {
+		return fmt.Errorf("snapshot is empty: %s", filename)
+	}
+	logger.Info("[BackupScheduler] Config snapshot: %s (%.1f MB)",
+		filename, float64(info.Size())/(1024*1024))
+	return nil
 }
 
 func (bs *BackupScheduler) getConfig() backupConfig {

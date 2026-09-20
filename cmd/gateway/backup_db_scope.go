@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // Database backup scopes (server_settings.backup_db_scope). See BackupTab.vue
@@ -16,12 +18,108 @@ const (
 	backupScopeLast1w   = "last_1w"  // standard + last 7 days of bulk telemetry
 	backupScopeLast1m   = "last_1m"  // standard + last 30 days
 	backupScopeLast1y   = "last_1y"  // standard + last 365 days
+	backupScopeConfig   = "config"   // configuration + audit trail ONLY, no bulk data
 )
+
+// configScopeBulkFamilies are name fragments of table families that are pure
+// telemetry: high volume, regenerable, and worthless for restoring a working
+// configuration. A table whose name contains any of these is excluded from the
+// config scope.
+//
+// These are FAMILIES, matched as substrings, because each spans many tables
+// (wireguard_metrics, wireguard_metrics_1min, wireguard_metrics_hourly, ...).
+var configScopeBulkFamilies = []string{
+	"metrics",
+	"timeseries",
+	"traffic_flows",
+	"latency",
+	"agent_logs",
+}
+
+// configScopeBulkSuffixes are rollup-aggregate suffixes.
+var configScopeBulkSuffixes = []string{"_1min", "_5min", "_1h", "_hourly", "_daily"}
+
+// configScopeBulkTables are the individual high-volume tables that belong to no
+// family above.
+//
+// THIS IS AN EXPLICIT LIST ON PURPOSE. The obvious alternative -- excluding by
+// name suffix (_events, _history, _status, _log) -- is wrong in a way that is easy
+// to miss and expensive to discover: those suffixes are worn by BOTH the bulk
+// tables and the small ones that matter most. system_activity_events is 1.4 GB of
+// feed; audit_events is 184 kB of compliance record. routing_sync_log is 321 MB;
+// auth_audit_log is 224 kB and carries every authentication decision. A suffix
+// rule cannot separate them, and getting it wrong silently drops the audit trail
+// from every snapshot.
+//
+// An explicit list fails in the safe direction: a NEW bulk table that nobody adds
+// here simply gets included, the snapshot grows, and somebody notices. The reverse
+// -- a config table silently excluded -- cannot happen.
+var configScopeBulkTables = []string{
+	"suricata_alerts",
+	"suricata_status",
+	"suricata_auto_bans",
+	"crowdsec_alerts",
+	"crowdsec_decisions",
+	"crowdsec_decisions_churn_backup",
+	"system_activity_events",
+	"service_health_history",
+	"web_access_health_history",
+	"overlay_endpoint_history",
+	"routing_sync_log",
+	"agent_health_status",
+}
+
+// configScopeProtected are name fragments that NEVER get excluded, whatever else
+// matches. The config scope exists to restore a working installation; these carry
+// the configuration and the compliance record that make that possible.
+//
+// crowdsec_whitelist is the reason this list is not merely defensive: it is
+// gateway-managed configuration naming every trusted network, it sits under the
+// crowdsec_ prefix, and losing it means the next deployment bans your own sites.
+var configScopeProtected = []string{
+	"audit",
+	"whitelist",
+	"taxonomy",
+	"_config",
+	"config_",
+	"settings",
+	"template",
+	"credential",
+}
+
+// configScopeExcludesTableData reports whether the config scope drops this
+// table's DATA (its schema is always kept, so a restore recreates it empty).
+func configScopeExcludesTableData(table string) bool {
+	t := strings.ToLower(table)
+
+	for _, p := range configScopeProtected {
+		if strings.Contains(t, p) {
+			return false
+		}
+	}
+	for _, f := range configScopeBulkFamilies {
+		if strings.Contains(t, f) {
+			return true
+		}
+	}
+	for _, sfx := range configScopeBulkSuffixes {
+		if strings.HasSuffix(t, sfx) {
+			return true
+		}
+	}
+	for _, name := range configScopeBulkTables {
+		if t == name {
+			return true
+		}
+	}
+	return false
+}
 
 // isValidBackupScope reports whether s is a recognized backup scope.
 func isValidBackupScope(s string) bool {
 	switch s {
-	case backupScopeFull, backupScopeStandard, backupScopeLast1w, backupScopeLast1m, backupScopeLast1y:
+	case backupScopeFull, backupScopeStandard, backupScopeLast1w, backupScopeLast1m, backupScopeLast1y,
+		backupScopeConfig:
 		return true
 	}
 	return false
@@ -73,7 +171,17 @@ func operationalBulkTables(ctx context.Context, db *sql.DB) ([]bulkTable, error)
 		       OR c.relname LIKE '%latency%' OR c.relname LIKE 'agent_logs%')
 		  AND c.relname NOT LIKE '%audit%'
 		  AND c.relname NOT LIKE 'suricata_alert%'
-		  AND c.relname NOT LIKE 'crowdsec%'
+		  -- crowdsec_ spans two unrelated kinds of table: security records
+		  -- (alerts, decisions, whitelist, taxonomy) that are compliance-relevant,
+		  -- and performance metrics that are pure telemetry. A prefix cannot tell
+		  -- them apart.
+		  --
+		  -- The blanket NOT LIKE 'crowdsec%' this replaces protected nothing it was
+		  -- meant to protect and spared 2.8 GB it was not. Measured on this schema:
+		  -- the security tables match none of the bulk patterns above, so they were
+		  -- never candidates for exclusion, while crowdsec_metrics and its four
+		  -- rollups match %metric% and were rescued by the prefix alone.
+		  AND NOT (c.relname LIKE 'crowdsec%' AND c.relname NOT LIKE '%metric%')
 		ORDER BY c.relname`)
 	if err != nil {
 		return nil, err
@@ -93,6 +201,40 @@ func operationalBulkTables(ctx context.Context, db *sql.DB) ([]bulkTable, error)
 			ts = ""
 		}
 		out = append(out, bulkTable{table: t, tsCol: ts})
+	}
+	return out, rows.Err()
+}
+
+// configScopeExcludedTables lists the tables whose data the config scope drops,
+// read from the live catalog so a table added since this build is classified too.
+//
+// The names are logged by the caller. That is deliberate: the classification is a
+// judgement made by pattern, and a judgement nobody can see is one nobody can
+// correct. A config table that starts matching a bulk family shows up in that log
+// line instead of quietly vanishing from every snapshot.
+func configScopeExcludedTables(ctx context.Context, db *sql.DB) ([]string, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT c.relname
+		FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = 'public' AND c.relkind IN ('r','p')
+		ORDER BY c.relname`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var out []string
+	for rows.Next() {
+		var t string
+		if err := rows.Scan(&t); err != nil {
+			return nil, err
+		}
+		if !safeSQLIdent.MatchString(t) {
+			continue
+		}
+		if configScopeExcludesTableData(t) {
+			out = append(out, t)
+		}
 	}
 	return out, rows.Err()
 }
@@ -168,6 +310,27 @@ func buildDBBackupCommand(ctx context.Context, db *sql.DB, cfg DatabaseConfig, s
 
 	if scope == backupScopeFull {
 		return fmt.Sprintf("set -o pipefail; %s | gzip > %s", base, out), nil
+	}
+
+	// config: configuration and audit trail only. Schema stays complete, so a
+	// restore recreates every excluded table empty and the product starts; what it
+	// will not have is history. This scope is a COMPLEMENT to the nightly dump,
+	// never a replacement -- see backupScopeConfig.
+	if scope == backupScopeConfig {
+		excluded, err := configScopeExcludedTables(ctx, db)
+		if err != nil {
+			return "", err
+		}
+		var cb strings.Builder
+		cb.WriteString("set -o pipefail; ")
+		cb.WriteString(base)
+		for _, t := range excluded {
+			cb.WriteString(" --exclude-table-data=" + shSingleQuote(t))
+		}
+		cb.WriteString(" | gzip > " + out)
+		logger.Info("[Backup] config scope excludes the data of %d bulk table(s): %s",
+			len(excluded), strings.Join(excluded, " "))
+		return cb.String(), nil
 	}
 
 	bulk, err := operationalBulkTables(ctx, db)

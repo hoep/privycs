@@ -236,6 +236,11 @@ var backupScheduleUpdatableColumns = map[string]bool{
 	"backup_include_agents":    true,
 	"backup_location":          true,
 	"backup_db_scope":          true,
+	// Configuration snapshot: cadence in minutes (0 = off) and its own
+	// retention. Separate from backup_retention_db because snapshots live in
+	// their own file-name bucket and arrive far more often.
+	"backup_config_snapshot_minutes": true,
+	"backup_config_retention_days":   true,
 }
 
 // UpdateBackupScheduleField migrated from

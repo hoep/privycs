@@ -13,20 +13,22 @@ func (g *Gateway) HandleGetBackupSchedule(w http.ResponseWriter, r *http.Request
 	db := g.connectionPool.GetDB()
 
 	var config struct {
-		Enabled          bool    `json:"enabled"`
-		RetentionDB      string  `json:"retention_db"`
-		RetentionGateway string  `json:"retention_gateway"`
-		RetentionAgents  string  `json:"retention_agents"`
-		Location         string  `json:"location"`
-		Hour             int     `json:"schedule_hour"`
-		Minute           int     `json:"schedule_minute"`
-		IncludeDB        bool    `json:"include_db"`
-		IncludeGateway   bool    `json:"include_gateway"`
-		IncludeAgents    bool    `json:"include_agents"`
-		LastRun          *string `json:"last_run"`
-		LastStatus       *string `json:"last_status"`
-		LastError        *string `json:"last_error"`
-		DBScope          string  `json:"db_backup_scope"`
+		Enabled           bool    `json:"enabled"`
+		RetentionDB       string  `json:"retention_db"`
+		RetentionGateway  string  `json:"retention_gateway"`
+		RetentionAgents   string  `json:"retention_agents"`
+		Location          string  `json:"location"`
+		Hour              int     `json:"schedule_hour"`
+		Minute            int     `json:"schedule_minute"`
+		IncludeDB         bool    `json:"include_db"`
+		IncludeGateway    bool    `json:"include_gateway"`
+		IncludeAgents     bool    `json:"include_agents"`
+		LastRun           *string `json:"last_run"`
+		LastStatus        *string `json:"last_status"`
+		LastError         *string `json:"last_error"`
+		DBScope           string  `json:"db_backup_scope"`
+		SnapshotMinutes   int     `json:"config_snapshot_minutes"`
+		SnapshotRetention int     `json:"config_retention_days"`
 	}
 
 	err := repository.NewServerSettingsSQL(db).GetBackupScheduleRow(r.Context()).Scan(
@@ -40,6 +42,15 @@ func (g *Gateway) HandleGetBackupSchedule(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// Read separately: GetBackupScheduleRow's column list is shared with other
+	// callers, and widening it would make them all depend on this feature's
+	// migration. A missing column (pre-migration) leaves the zero values, which
+	// read as "snapshot off" -- the same as a fresh install.
+	_ = db.QueryRowContext(r.Context(), `
+		SELECT COALESCE(backup_config_snapshot_minutes, 0),
+		       COALESCE(backup_config_retention_days, 7)
+		FROM server_settings WHERE id = 1`).Scan(&config.SnapshotMinutes, &config.SnapshotRetention)
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
@@ -50,17 +61,19 @@ func (g *Gateway) HandleGetBackupSchedule(w http.ResponseWriter, r *http.Request
 // HandleUpdateBackupSchedule updates the auto-backup configuration
 func (g *Gateway) HandleUpdateBackupSchedule(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Enabled          *bool   `json:"enabled"`
-		RetentionDB      *string `json:"retention_db"`
-		RetentionGateway *string `json:"retention_gateway"`
-		RetentionAgents  *string `json:"retention_agents"`
-		ScheduleHour     *int    `json:"schedule_hour"`
-		ScheduleMinute   *int    `json:"schedule_minute"`
-		IncludeDB        *bool   `json:"include_db"`
-		IncludeGateway   *bool   `json:"include_gateway"`
-		IncludeAgents    *bool   `json:"include_agents"`
-		BackupLocation   *string `json:"backup_location"`
-		DBScope          *string `json:"db_backup_scope"`
+		Enabled           *bool   `json:"enabled"`
+		RetentionDB       *string `json:"retention_db"`
+		RetentionGateway  *string `json:"retention_gateway"`
+		RetentionAgents   *string `json:"retention_agents"`
+		ScheduleHour      *int    `json:"schedule_hour"`
+		ScheduleMinute    *int    `json:"schedule_minute"`
+		IncludeDB         *bool   `json:"include_db"`
+		IncludeGateway    *bool   `json:"include_gateway"`
+		IncludeAgents     *bool   `json:"include_agents"`
+		BackupLocation    *string `json:"backup_location"`
+		DBScope           *string `json:"db_backup_scope"`
+		SnapshotMinutes   *int    `json:"config_snapshot_minutes"`
+		SnapshotRetention *int    `json:"config_retention_days"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request", nil)
@@ -101,6 +114,26 @@ func (g *Gateway) HandleUpdateBackupSchedule(w http.ResponseWriter, r *http.Requ
 	}
 	if req.DBScope != nil && isValidBackupScope(*req.DBScope) {
 		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_db_scope", *req.DBScope)
+	}
+	if req.SnapshotMinutes != nil {
+		// Clamped rather than rejected: the scheduler ticks once a minute, so
+		// anything under that cannot be honoured, and a runaway value would put a
+		// dump on the database every few seconds. Negative means off.
+		m := *req.SnapshotMinutes
+		if m < 0 {
+			m = 0
+		}
+		if m > 0 && m < 5 {
+			m = 5
+		}
+		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_config_snapshot_minutes", m)
+	}
+	if req.SnapshotRetention != nil {
+		d := *req.SnapshotRetention
+		if d < 1 {
+			d = 1
+		}
+		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_config_retention_days", d)
 	}
 
 	logger.Info("[Backup] Schedule updated")
