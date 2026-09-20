@@ -258,9 +258,20 @@ func TestSendInterfaceStateChange_NoAgentIsNoop(t *testing.T) {
 	assert.NotPanics(t, func() { m.sendInterfaceStateChange("wg0", "up") })
 }
 
+// TestSendInterfaceStateChange_EmitsMessage covers the main-namespace case.
+//
+// This test previously passed "ns-exit:wg0" and asserted that the gateway was
+// told about "wg0" -- it pinned the namespace-stripping the sender used to do,
+// with no rationale for why that was right. It was not: those names identify
+// virtual overlay-provider exits, which are tracked as peers and have no row in
+// wireguard_interfaces, so every such event produced a gateway error line, and a
+// stripped name matching a real interface would have flipped the wrong one.
+// sendInterfaceSnapshot had always excluded namespaced interfaces for exactly
+// that reason. The namespaced case now lives in
+// monitor_namespaced_state_test.go, which asserts that nothing is sent.
 func TestSendInterfaceStateChange_EmitsMessage(t *testing.T) {
 	m, ws := newPeerEventMonitor()
-	m.sendInterfaceStateChange("ns-exit:wg0", "down")
+	m.sendInterfaceStateChange("wg0", "down")
 
 	require.Len(t, ws.messages, 1)
 	msg := ws.messages[0]

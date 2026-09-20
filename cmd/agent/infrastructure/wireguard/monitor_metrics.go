@@ -118,12 +118,28 @@ func (m *WireGuardMonitor) sendInterfaceStateChange(interfaceName, state string)
 		return
 	}
 
-	// Strip namespace prefix if present (ns-XXX:interfaceName -> interfaceName)
-	actualInterfaceName := interfaceName
+	// Namespaced interfaces are NOT reported through this path.
+	//
+	// enumerateActiveInterfaces returns per-namespace entries as
+	// "ns-<peer>:<iface>". This function used to strip the prefix and send the
+	// bare name, which the gateway then looked up in wireguard_interfaces. Those
+	// names are virtual overlay-provider exits, tracked as PEERS -- they have no
+	// row in that table, so every event produced
+	// "Failed to query interface status for <name>: sql: no rows in result set"
+	// at Error level: 38 of the last 400 gateway error lines on 2026-09-20.
+	//
+	// The noise was the smaller half. A stripped name that happens to match a
+	// real main-namespace interface would have flipped THAT interface's status
+	// from an event about a different one in a namespace. sendInterfaceSnapshot
+	// already excludes namespaced interfaces for precisely this reason ("so they
+	// can never be accidentally flipped"); this path now agrees with it. Overlay
+	// interfaces are reconciled through the overlay path, not this one.
 	if strings.Contains(interfaceName, ":") {
-		parts := strings.SplitN(interfaceName, ":", 2)
-		actualInterfaceName = parts[1]
+		logger.Debug("agent: Not reporting state change for namespaced interface %s "+
+			"(overlay provider interfaces are reconciled separately)", interfaceName)
+		return
 	}
+	actualInterfaceName := interfaceName
 
 	message := GatewayMessage{
 		Type:      "interface_state_change",

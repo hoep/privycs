@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -77,6 +78,24 @@ func (g *Gateway) checkInterfaceStatusChanged(interfaceName, agentID, newStatus 
 		GetInterfaceStatusByNameRow(context.Background(), interfaceName, agentID).Scan(&currentStatus)
 
 	if err != nil {
+		// No row is not a failure: this gateway does not track an interface of
+		// that name for that agent, so there is nothing to update and dropping
+		// the event is the correct outcome.
+		//
+		// The events that land here are virtual overlay-provider exits, sent by
+		// agents whose build still strips the namespace from "ns-<peer>:<iface>"
+		// before reporting. Those names identify PEERS, not rows in
+		// wireguard_interfaces, so the lookup correctly finds nothing. Logging it
+		// at Error produced 38 of the last 400 error lines on 2026-09-20 and will
+		// keep arriving from the fleet until every agent carries the agent-side
+		// fix, which is why this branch stays tolerant rather than relying on the
+		// sender alone.
+		if errors.Is(err, sql.ErrNoRows) {
+			logger.Debug("gateway: No tracked interface %s on agent %s; dropping its "+
+				"state change (overlay provider exits are tracked as peers)",
+				interfaceName, agentID)
+			return false
+		}
 		logger.Error("gateway: Failed to query interface status for %s: %v", interfaceName, err)
 		return false
 	}
