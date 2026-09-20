@@ -207,10 +207,31 @@ func (g *Gateway) handleSuricataAlertEvent(agent *AgentConnection, msg GatewayMe
 	logger.Trace("Extracted alert fields: src_ip=%s, signature=%s, severity=%s",
 		alert.SrcIP, alert.Signature, alert.Severity)
 
-	// Validate critical fields
+	// Validate critical fields.
+	//
+	// An EMPTY src_ip is not an error and not a missing field. Suricata's engine
+	// events -- signature IDs 2200000-2299999, "SURICATA AF-PACKET truncated
+	// packet" and friends -- report on the engine itself rather than on a flow, so
+	// they carry no source address by construction. The agent always sets the key
+	// (extractString yields "" when the EVE entry has none), so the field is
+	// present and empty, never absent.
+	//
+	// Logged as an ERROR this produced 965182 of 966891 error lines in a single day
+	// on this installation -- 99.8% -- and the message contradicted itself: it
+	// claimed src_ip was missing while printing a key list that contained src_ip.
+	// Measured in eve.json, 9648 of 9728 alerts had no source address; 99 of every
+	// 100 alerts are engine events. A log where two lines in five are errors has
+	// stopped reporting errors.
+	//
+	// Dropping the alert stays correct -- suricata_alerts is keyed on the source
+	// address and there is nothing to store -- so only the severity and the wording
+	// change. The underlying cause is separate and NOT addressed here: truncated
+	// packets come from Suricata not keeping up (a 9.16% drop rate was reported on
+	// this agent on 2026-09-19), which is capture tuning, and the agent forwarding
+	// engine events at all is a second, separate waste.
 	if alert.SrcIP == "" {
-		logger.Error("Suricata alert from agent %s missing src_ip field (data keys: %v)",
-			agentID, getMapKeys(msg.Data))
+		logger.Debug("Suricata alert from agent %s carries an empty src_ip; dropping it "+
+			"(engine events have no source address). Signature: %q", agentID, alert.Signature)
 		return
 	}
 
