@@ -40,6 +40,15 @@ func (h *ServerSettingsAPIHandler) SaveSystemSettings(w http.ResponseWriter, r *
 	// Capture what this change replaces, for the audit record.
 	priorSettings := h.priorSettingsForAudit(r.Context())
 
+	// The host is changed BEFORE the value is stored. A stored setting that the
+	// host refused is the defect this work removes, so a failure here fails the
+	// request and writes nothing. See host_settings_sequence.go.
+	if hostErr := applySystemHostSettings(r.Context(), systemReq.System); hostErr != nil {
+		logger.Warning("Refusing to store system settings the host rejected: %v", hostErr)
+		h.sendError(w, hostSettingsError(hostErr), http.StatusBadRequest)
+		return
+	}
+
 	_, err := h.db.ExecContext(r.Context(), query, systemReq.System.Hostname, systemReq.System.Timezone, systemReq.System.LogLevel, time.Now())
 	if err != nil {
 		logger.Info("Error saving system settings: %v", err)
@@ -138,6 +147,14 @@ func (h *ServerSettingsAPIHandler) SaveSecuritySettings(w http.ResponseWriter, r
 	// Capture what this change replaces, for the audit record.
 	priorSettings := h.priorSettingsForAudit(r.Context())
 
+	// Host first, store second -- see SaveSystemSettings. FirewallEnabled is
+	// stored but not applied; host_settings_sequence.go says why.
+	if hostErr := applySecurityHostSettings(r.Context(), securityReq.Security); hostErr != nil {
+		logger.Warning("Refusing to store security settings the host rejected: %v", hostErr)
+		h.sendError(w, hostSettingsError(hostErr), http.StatusBadRequest)
+		return
+	}
+
 	_, err := h.db.ExecContext(r.Context(), query, securityReq.Security.FirewallEnabled, securityReq.Security.AutoSecurityUpdates,
 		securityReq.Security.SSHKeyAuthentication, time.Now())
 	if err != nil {
@@ -220,6 +237,20 @@ func (h *ServerSettingsAPIHandler) SaveAllSettings(w http.ResponseWriter, r *htt
 	// Capture what this change replaces, for the audit record. Taken before
 	// the transaction opens: loadSettings reads through h.db, not tx.
 	priorSettings := h.priorSettingsForAudit(r.Context())
+
+	// Host first, store second. Both sections are applied before the transaction
+	// opens, and each applier reverts its own changes if a later one fails, so a
+	// rejected host change leaves neither the host nor the database altered.
+	if hostErr := applySystemHostSettings(r.Context(), settings.System); hostErr != nil {
+		logger.Warning("Refusing to store settings the host rejected: %v", hostErr)
+		h.sendError(w, hostSettingsError(hostErr), http.StatusBadRequest)
+		return
+	}
+	if hostErr := applySecurityHostSettings(r.Context(), settings.Security); hostErr != nil {
+		logger.Warning("Refusing to store settings the host rejected: %v", hostErr)
+		h.sendError(w, hostSettingsError(hostErr), http.StatusBadRequest)
+		return
+	}
 
 	tx, err := h.db.Begin()
 	if err != nil {
