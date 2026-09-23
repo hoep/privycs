@@ -34,6 +34,11 @@ type ServerSettingsRepository interface {
 	// true) -- the scheduled-cleanup gate.
 	GetCleanupAutoEnabled(ctx context.Context) (bool, error)
 
+	// GetSystemLogLevel returns the operator-configured log level from
+	// system_log_level, or "" when unset. See cmd/gateway/log_level_runtime.go
+	// for the startup precedence this feeds.
+	GetSystemLogLevel(ctx context.Context) (string, error)
+
 	// Per-column setters (HandleUpdateDiskCleanup). Each updates
 	// exactly one cleanup_* column on the id=1 singleton.
 	SetCleanupSuricataDays(ctx context.Context, v int) error

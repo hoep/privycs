@@ -70,6 +70,20 @@ func (r *ServerSettingsSQL) GetCleanupAutoEnabled(ctx context.Context) (bool, er
 	return enabled, err
 }
 
+// GetSystemLogLevel returns the operator-configured log level, or an empty
+// string when the singleton row is absent or the column is NULL. An empty string
+// means "not configured" -- the caller keeps the level it booted with rather than
+// guessing one.
+func (r *ServerSettingsSQL) GetSystemLogLevel(ctx context.Context) (string, error) {
+	var level sql.NullString
+	err := r.db.QueryRowContext(ctx,
+		"SELECT system_log_level FROM server_settings WHERE id = 1").Scan(&level)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return level.String, err
+}
+
 func (r *ServerSettingsSQL) SetCleanupSuricataDays(ctx context.Context, v int) error {
 	_, err := r.db.ExecContext(ctx, "UPDATE server_settings SET cleanup_suricata_days = $1 WHERE id = 1", v)
 	return err

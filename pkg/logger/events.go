@@ -227,6 +227,27 @@ func InitGlobalEventLogger(component string, level LogLevel) {
 	globalEventLogger = NewEventLogger(component, level)
 }
 
+// SetGlobalEventLevel updates the event logger's level.
+//
+// The event logger carries its OWN Logger, so SetGlobalLevel does not reach it:
+// without this, raising the level to ERROR would silence ordinary log calls while
+// the event logger kept emitting its Info-level peer and gateway events. A
+// runtime level change has to touch both to mean what it says.
+func SetGlobalEventLevel(level LogLevel) {
+	if globalEventLogger != nil && globalEventLogger.logger != nil {
+		globalEventLogger.logger.SetLevel(level)
+	}
+}
+
+// GetGlobalEventLevel returns the event logger's level, or INFO when the event
+// logger has not been initialised.
+func GetGlobalEventLevel() LogLevel {
+	if globalEventLogger != nil && globalEventLogger.logger != nil {
+		return globalEventLogger.logger.GetLevel()
+	}
+	return INFO
+}
+
 // Global event logging functions
 func LogPeerConnected(peerKey, allowedIPs, endpoint, interfaceName string) {
 	if globalEventLogger != nil {

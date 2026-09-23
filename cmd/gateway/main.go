@@ -27,6 +27,11 @@ func main() {
 	config := loadAndInitialize()
 	gateway := createGateway(config)
 
+	// The stored log level can only be applied once the database is reachable;
+	// loadAndInitialize had to bring the logger up before that. See
+	// log_level_runtime.go for the precedence.
+	applyStoredLogLevel(context.Background(), gateway.dbManager.GetDB())
+
 	sigChan := setupSignalHandler()
 	workers := startGatewayAndWorkers(gateway)
 

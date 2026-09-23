@@ -47,6 +47,10 @@ func (h *ServerSettingsAPIHandler) SaveSystemSettings(w http.ResponseWriter, r *
 		return
 	}
 
+	// The stored level governs the running process, so apply it here rather than
+	// waiting for a restart. See log_level_runtime.go.
+	applySavedLogLevel(systemReq.System.LogLevel)
+
 	h.recordConfigChange(r, auditSectionSystem,
 		priorSection(priorSettings, auditSectionSystem), systemReq.System)
 
@@ -270,6 +274,11 @@ func (h *ServerSettingsAPIHandler) SaveAllSettings(w http.ResponseWriter, r *htt
 		h.sendError(w, "Failed to commit transaction", http.StatusInternalServerError)
 		return
 	}
+
+	// SaveAllSettings writes system_log_level too, so it applies it too --
+	// otherwise the level would take effect through one endpoint and not the
+	// other. See log_level_runtime.go.
+	applySavedLogLevel(settings.System.LogLevel)
 
 	h.recordConfigChange(r, auditSectionAll,
 		priorSection(priorSettings, auditSectionAll), &settings)
