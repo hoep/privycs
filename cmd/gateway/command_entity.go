@@ -736,6 +736,53 @@ func (c *Command) IsTerminal() bool {
 		c.State == CommandStateTimedOut
 }
 
+// commandAuditSnapshot is a consistent, lock-free copy of the fields an audit
+// record needs. Every other reader of these fields takes c.mu, and an audit row
+// assembled from unsynchronised reads could pair one transition's state with
+// another's error message -- a record that is wrong in a way nobody would catch.
+type commandAuditSnapshot struct {
+	id           uuid.UUID
+	commandType  CommandType
+	agentID      string
+	state        CommandState
+	userID       string
+	username     string
+	success      bool
+	errorMessage string
+	preState     map[string]interface{}
+	postState    map[string]interface{}
+	durationMs   int64
+	retryCount   int
+}
+
+// auditSnapshot takes one read lock and copies out everything the audit record
+// needs, including the duration -- computing it separately would take the lock a
+// second time and could straddle a transition.
+func (c *Command) auditSnapshot() commandAuditSnapshot {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	duration := time.Since(c.CreatedAt).Milliseconds()
+	if c.CompletedAt != nil {
+		duration = c.CompletedAt.Sub(c.CreatedAt).Milliseconds()
+	}
+
+	return commandAuditSnapshot{
+		id:           c.ID,
+		commandType:  c.CommandType,
+		agentID:      c.AgentID,
+		state:        c.State,
+		userID:       c.InitiatedByUserID,
+		username:     c.InitiatedByUsername,
+		success:      c.Success != nil && *c.Success,
+		errorMessage: c.ErrorMessage,
+		preState:     cloneMap(c.PreState),
+		postState:    cloneMap(c.PostState),
+		durationMs:   duration,
+		retryCount:   c.RetryCount,
+	}
+}
+
 // GetDurationMs returns command execution duration in milliseconds
 func (c *Command) GetDurationMs() int64 {
 	c.mu.RLock()

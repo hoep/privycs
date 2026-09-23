@@ -129,6 +129,10 @@ func (ct *CommandTracker) AcknowledgeCommand(ctx context.Context, commandID uuid
 		return fmt.Errorf("failed to update command in DB: %w", err)
 	}
 
+	// Audits terminal states only; a no-op for the rest. See
+	// audit_command_execution.go for why the guard lives in the callee.
+	recordCommandAuditIfTerminal(ct.db, cmd)
+
 	latency := cmd.GetAcknowledgmentLatencyMs()
 	logger.Info("[CommandTracker] Command acknowledged: id=%s latency=%dms", commandID, latency)
 
@@ -161,6 +165,10 @@ func (ct *CommandTracker) CompleteCommand(
 	if err := ct.updateCommandInDB(ctx, cmd); err != nil {
 		return fmt.Errorf("failed to update command in DB: %w", err)
 	}
+
+	// Audits terminal states only; a no-op for the rest. See
+	// audit_command_execution.go for why the guard lives in the callee.
+	recordCommandAuditIfTerminal(ct.db, cmd)
 
 	// FAILURE SEAM. Everything that turns an agent-reported failure into a
 	// retry decision hangs off this one call, and it is deliberately the ONLY
@@ -290,6 +298,10 @@ func (ct *CommandTracker) transitionCommand(
 		return fmt.Errorf("failed to update command in DB: %w", err)
 	}
 
+	// Audits terminal states only; a no-op for the rest. See
+	// audit_command_execution.go for why the guard lives in the callee.
+	recordCommandAuditIfTerminal(ct.db, cmd)
+
 	// The ACTUAL state, not the requested one: TransitionTo accepts a report for
 	// a stage already passed without moving the state, and claiming the command
 	// is now "executing" when it is already "success" would be a log that lies.
@@ -378,6 +390,10 @@ func (ct *CommandTracker) handleTimeout(ctx context.Context, commandID uuid.UUID
 	if err := ct.updateCommandInDB(ctx, cmd); err != nil {
 		return fmt.Errorf("failed to update command in DB: %w", err)
 	}
+
+	// Audits terminal states only; a no-op for the rest. See
+	// audit_command_execution.go for why the guard lives in the callee.
+	recordCommandAuditIfTerminal(ct.db, cmd)
 
 	duration := cmd.GetDurationMs()
 	ct.maybeEnqueueFailedCommand(ctx,

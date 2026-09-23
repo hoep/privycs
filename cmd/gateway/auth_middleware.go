@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -145,30 +146,55 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 func (am *AuthMiddleware) RequireRole(allowedRoles ...string) func(http.HandlerFunc) http.HandlerFunc {
 	return func(next http.HandlerFunc) http.HandlerFunc {
 		return am.RequireAuthentication(func(w http.ResponseWriter, r *http.Request) {
-			// Get user claims from context
-			claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
-			if !ok {
-				am.sendForbidden(w, "Failed to retrieve user claims")
-				return
-			}
-
-			// Check if user role is allowed
-			roleAllowed := false
-			for _, allowedRole := range allowedRoles {
-				if claims.Role == allowedRole {
-					roleAllowed = true
-					break
-				}
-			}
-
-			if !roleAllowed {
-				am.sendForbidden(w, "Insufficient permissions for this endpoint")
-				return
-			}
-
-			next.ServeHTTP(w, r)
+			am.enforceRole(w, r, allowedRoles, next)
 		})
 	}
+}
+
+// enforceRole is the gateway's authorization gate. Every Require* variant reaches
+// it through RequireRole, and it runs inside RequireAuthentication -- so the
+// account has already proved who it is, and a refusal here is a genuine
+// authorization decision rather than unauthenticated traffic.
+//
+// It is a named method rather than a closure so the gate can be tested directly:
+// reaching it through the middleware chain requires a valid token, which is a
+// large amount of setup for the one decision that matters.
+func (am *AuthMiddleware) enforceRole(
+	w http.ResponseWriter,
+	r *http.Request,
+	allowedRoles []string,
+	next http.HandlerFunc,
+) {
+	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
+	if !ok {
+		am.sendForbidden(w, "Failed to retrieve user claims")
+		// A refusal is the one authorization outcome worth recording; see
+		// audit_authorization.go.
+		recordAuthorizationDenial(am.authorizationAuditDB(), r, nil,
+			authzDenialNoClaims, allowedRoles)
+		return
+	}
+
+	for _, allowedRole := range allowedRoles {
+		if claims.Role == allowedRole {
+			next.ServeHTTP(w, r)
+			return
+		}
+	}
+
+	am.sendForbidden(w, "Insufficient permissions for this endpoint")
+	recordAuthorizationDenial(am.authorizationAuditDB(), r, claims,
+		authzDenialRoleNotAllowed, allowedRoles)
+}
+
+// authorizationAuditDB returns the database handle for authorization audit rows,
+// or nil when the middleware has no gateway wired (as in the narrower tests).
+// recordAuthorizationDenial treats a nil handle as "do not record".
+func (am *AuthMiddleware) authorizationAuditDB() *sql.DB {
+	if am.gateway == nil || am.gateway.dbManager == nil {
+		return nil
+	}
+	return am.gateway.dbManager.GetDB()
 }
 
 // RequireAdmin middleware restricts access to admin users only

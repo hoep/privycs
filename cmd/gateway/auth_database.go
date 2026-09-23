@@ -357,4 +357,17 @@ func (as *AuthService) LogAuthEvent(ctx context.Context, userID, email, action, 
 		// Log error but don't fail the operation
 		fmt.Printf("Failed to log auth event: %v\n", err)
 	}
+
+	// Mirror the event into the unified audit trail. auth_audit_log above keeps
+	// its richer, authentication-specific shape; audit_events records the same
+	// facts in the form shared with authorization, configuration and command
+	// execution. The address passed on is the one this function decided to stand
+	// behind -- see the claimed-vs-trusted handling above. See
+	// audit_authentication.go.
+	auditIP := ""
+	if s, ok := cleanIPAddress.(string); ok {
+		auditIP = s
+	}
+	recordAuthenticationAudit(ctx, as.getDB(), userID, email, action, auditIP,
+		userAgent, success, message)
 }
