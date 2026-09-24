@@ -10,10 +10,26 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 )
 
-// settingsHandlerWithMock builds the real handler over a mocked database.
+// settingsHandlerWithMock builds the real handler over a mocked database and a
+// scripted host.
+//
+// The host fake is not optional. These handlers apply hostname and timezone to the
+// machine before storing them, and an earlier version of this helper omitted the
+// fake: the tests renamed the development host to "new-host" and set its timezone
+// to UTC, and passed while doing it. The appliers now refuse to run real commands
+// from a test binary (errHostCommandInTest), so a missing fake fails the test
+// instead of the machine -- but scripting the host is what makes these tests
+// exercise the path at all.
 func settingsHandlerWithMock(t *testing.T) (*ServerSettingsAPIHandler, sqlmock.Sqlmock) {
 	t.Helper()
 	gw, mock := gwWithMockDB(t)
+
+	f := newFakeHost(t)
+	// The payload these tests send asks for no host change: the fake reports the
+	// values already in place, so both appliers are no-ops.
+	f.replies["timedatectl show -p Timezone --value"] = "UTC"
+	f.replies["hostnamectl hostname"] = "new-host"
+
 	return NewServerSettingsAPIHandler(gw), mock
 }
 

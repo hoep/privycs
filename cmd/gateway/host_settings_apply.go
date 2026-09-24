@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -45,10 +46,29 @@ import (
 // hostCommandTimeout bounds one privileged host command.
 const hostCommandTimeout = 20 * time.Second
 
+// errHostCommandInTest is returned instead of running a privileged command from a
+// test binary.
+//
+// This guard is not defensive tidiness; it is the fix for something that happened.
+// The settings handlers call these appliers, and a handler test that exercised the
+// settings endpoint with a payload of its own -- hostname "new-host", timezone
+// "UTC" -- ran the real commands and renamed THIS machine and changed its
+// timezone. The suite passed while doing it.
+//
+// A test that means to exercise an applier installs a fake runner (see
+// newFakeHost). Any other test now gets this error rather than the host.
+var errHostCommandInTest = fmt.Errorf(
+	"refusing to run a privileged host command from a test binary; " +
+		"install a fake runner if the test means to exercise this")
+
 // hostCommandRunner runs a privileged host command and returns its combined
 // output. It is a variable so tests can drive the appliers without touching the
 // machine they run on.
 var hostCommandRunner = func(ctx context.Context, name string, args ...string) ([]byte, error) {
+	if testing.Testing() {
+		return nil, errHostCommandInTest
+	}
+
 	runCtx, cancel := context.WithTimeout(ctx, hostCommandTimeout)
 	defer cancel()
 
@@ -67,6 +87,10 @@ var hostCommandRunner = func(ctx context.Context, name string, args ...string) (
 // argument: a shell redirect under sudo would be performed by the unprivileged
 // shell, not by the privileged command.
 var hostCommandWithInput = func(ctx context.Context, input, name string, args ...string) ([]byte, error) {
+	if testing.Testing() {
+		return nil, errHostCommandInTest
+	}
+
 	runCtx, cancel := context.WithTimeout(ctx, hostCommandTimeout)
 	defer cancel()
 

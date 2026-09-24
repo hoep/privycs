@@ -202,3 +202,45 @@ func TestHostnameRevertsWhenHostsFileFails(t *testing.T) {
 		t.Error("the hostname was not put back after /etc/hosts failed")
 	}
 }
+
+// TestRealHostCommandsAreRefusedFromTests pins the guard that exists because this
+// suite once renamed the development host.
+//
+// A handler test exercised the settings endpoint with its own payload -- hostname
+// "new-host", timezone "UTC" -- and the appliers ran the real commands against the
+// machine the tests were running on. The suite passed. The guard turns that into a
+// failed test instead of a renamed host.
+func TestRealHostCommandsAreRefusedFromTests(t *testing.T) {
+	// Deliberately NOT installing a fake: this exercises the real runners.
+	//
+	// The commands below are read-only on purpose. An earlier version of this test
+	// asked for "hostnamectl set-hostname wrong", which is a loaded gun: verifying
+	// the guard by removing it then renames the machine, which is exactly what
+	// happened. A test for a safety net must not be the thing that needs the net.
+	if _, err := hostCommandRunner(context.Background(), "hostnamectl", "hostname"); err == nil {
+		t.Fatal("a real privileged command ran from a test binary")
+	} else if !errors.Is(err, errHostCommandInTest) {
+		t.Errorf("error = %v, want errHostCommandInTest", err)
+	}
+
+	if _, err := hostCommandWithInput(context.Background(), "x", "tee", "/dev/null"); err == nil {
+		t.Fatal("a real privileged write ran from a test binary")
+	} else if !errors.Is(err, errHostCommandInTest) {
+		t.Errorf("error = %v, want errHostCommandInTest", err)
+	}
+}
+
+// TestAppliersFailClosedWithoutAFake: an applier reached without a fake must fail,
+// never silently report success.
+func TestAppliersFailClosedWithoutAFake(t *testing.T) {
+	// Values chosen so that even a broken guard cannot apply anything: the
+	// timezone is not a real zone, and the hostname read comes first and fails.
+	if err := applySystemHostSettings(context.Background(),
+		&SystemSettings{Hostname: "privycs-dev", Timezone: "Mars/Olympus"}); err == nil {
+		t.Error("applySystemHostSettings reported success with no fake installed")
+	}
+	if err := applySecurityHostSettings(context.Background(),
+		&SecuritySettings{SSHKeyAuthentication: true}); err == nil {
+		t.Error("applySecurityHostSettings reported success with no fake installed")
+	}
+}
