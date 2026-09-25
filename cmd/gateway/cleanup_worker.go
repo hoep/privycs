@@ -197,7 +197,7 @@ func (w *CleanupWorker) runCleanup() {
 
 	totalRowsDeleted := 0
 
-	// Cleanup functions to call (74 total; migration 001 added the 5 crowdsec_metrics
+	// Cleanup functions to call (75 total; migration 001 added the 5 crowdsec_metrics
 	// tier-cleanup functions + service_health_history, migration 20260925060000
 	// added six missing rollup tiers and picked up four that were never called,
 	// 20260925140000 added cleanup_expired_partitions).
@@ -306,6 +306,15 @@ func (w *CleanupWorker) runCleanup() {
 		"cleanup_security_metrics_source_specific_5min",
 		"cleanup_server_metrics_1min",
 		"cleanup_server_metrics_5min",
+		// Alert auto-resolution (1) -- added by migration 20260925220000, which also
+		// created the function. Nothing resolved an alert before: the function did
+		// not exist, so POST /api/v1/alerts/auto-resolve failed with "function does
+		// not exist" and the active-alert list grew without bound -- 9729 entries in
+		// 4.3 MB reaching back to October 2025 when the operator reported it. Closing
+		// non-critical alerts older than 24 hours is cleanup work and belongs on this
+		// schedule rather than behind an endpoint nobody calls. Critical alerts are
+		// left open for a person.
+		"auto_resolve_old_alerts",
 		// Four functions that existed in the schema and were never called (4).
 		// Nothing referenced them, so their tables aged out only by chance.
 		"cleanup_notification_event_history",
@@ -353,7 +362,9 @@ func (w *CleanupWorker) callCleanupFunction(ctx context.Context, repo *repositor
 		"cleanup_server_metrics_1min":                   true,
 		"cleanup_server_metrics_5min":                   true,
 		// Added by migration 20260925140000.
-		"cleanup_expired_partitions":                     true,
+		"cleanup_expired_partitions": true,
+		// Added by migration 20260925220000.
+		"auto_resolve_old_alerts":                        true,
 		"cleanup_peer_traffic_raw":                       true,
 		"cleanup_peer_traffic_1min":                      true,
 		"cleanup_peer_traffic_5min":                      true,

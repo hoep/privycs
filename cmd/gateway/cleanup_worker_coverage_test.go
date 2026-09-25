@@ -22,9 +22,13 @@ import (
 // one the worker never calls.
 
 var (
-	workerFnPattern    = regexp.MustCompile(`"(cleanup_[a-z0-9_]+)"`)
-	migrationFnPattern = regexp.MustCompile(`(?i)CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+(?:public\.)?(cleanup_[a-z0-9_]+)\s*\(`)
-	migrationDropOnly  = regexp.MustCompile(`(?i)DROP\s+FUNCTION[^;]*?(cleanup_[a-z0-9_]+)`)
+	// Also matches auto_resolve_old_alerts: the worker's list is not limited to
+	// names beginning with cleanup_, and a pattern that assumes otherwise silently
+	// drops entries -- the mistake that made twenty functions look uncalled when the
+	// first version of this audit used [a-z_]+ and missed every _1min name.
+	workerFnPattern    = regexp.MustCompile(`"((?:cleanup|auto_resolve)_[a-z0-9_]+)"`)
+	migrationFnPattern = regexp.MustCompile(`(?i)CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+(?:public\.)?((?:cleanup|auto_resolve)_[a-z0-9_]+)\s*\(`)
+	migrationDropOnly  = regexp.MustCompile(`(?i)DROP\s+FUNCTION[^;]*?((?:cleanup|auto_resolve)_[a-z0-9_]+)`)
 )
 
 // workerCleanupFunctions returns the names the worker calls.
