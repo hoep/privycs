@@ -41,18 +41,18 @@ func (h *SSLAPIHandler) RegisterSSLRoutes(router *mux.Router, authMiddleware *Au
 	router.HandleFunc("/api/v1/ssl/config/test", authMiddleware.RequireAdmin(h.TestConfiguration)).Methods("POST")
 
 	// Certificate management endpoints (protected)
-	router.HandleFunc("/api/v1/ssl/certificate/{domain}/status", authMiddleware.RequireAdmin(h.GetCertificateStatus)).Methods("GET")
+	router.HandleFunc("/api/v1/ssl/certificate/{domain}/status", authMiddleware.RequireAPIAccess(h.GetCertificateStatus)).Methods("GET")
 	router.HandleFunc("/api/v1/ssl/certificate/{domain}/generate", authMiddleware.RequireAdmin(h.GenerateCertificate)).Methods("POST")
 	router.HandleFunc("/api/v1/ssl/certificate/{domain}/renew", authMiddleware.RequireAdmin(h.RenewCertificate)).Methods("POST")
 	router.HandleFunc("/api/v1/ssl/certificate/{domain}/deploy", authMiddleware.RequireAdmin(h.DeployCertificate)).Methods("POST")
 	router.HandleFunc("/api/v1/ssl/certificate/{domain}/export", authMiddleware.RequireAdmin(h.ExportCertificate)).Methods("GET")
 
 	// Auto-renewal endpoints (protected)
-	router.HandleFunc("/api/v1/ssl/auto-renewal/{domain}/status", authMiddleware.RequireAdmin(h.GetAutoRenewalStatus)).Methods("GET")
+	router.HandleFunc("/api/v1/ssl/auto-renewal/{domain}/status", authMiddleware.RequireAPIAccess(h.GetAutoRenewalStatus)).Methods("GET")
 	router.HandleFunc("/api/v1/ssl/auto-renewal/configure", authMiddleware.RequireAdmin(h.ConfigureAutoRenewal)).Methods("POST")
 
 	// Service management endpoints (protected)
-	router.HandleFunc("/api/v1/ssl/services/{domain}/status", authMiddleware.RequireAdmin(h.GetServiceStatus)).Methods("GET")
+	router.HandleFunc("/api/v1/ssl/services/{domain}/status", authMiddleware.RequireAPIAccess(h.GetServiceStatus)).Methods("GET")
 	router.HandleFunc("/api/v1/ssl/services/reload", authMiddleware.RequireAdmin(h.ReloadServices)).Methods("POST")
 	router.HandleFunc("/api/v1/ssl/services/available", authMiddleware.RequireAdmin(h.GetAvailableServices)).Methods("GET")
 
@@ -62,8 +62,8 @@ func (h *SSLAPIHandler) RegisterSSLRoutes(router *mux.Router, authMiddleware *Au
 	router.HandleFunc("/api/v1/ssl/logs/{domain}/stream", authMiddleware.RequireAdmin(h.StreamDeploymentLogs)).Methods("GET")
 
 	// Health and monitoring endpoints (protected)
-	router.HandleFunc("/api/v1/ssl/health/dashboard", authMiddleware.RequireAdmin(h.GetHealthDashboard)).Methods("GET")
-	router.HandleFunc("/api/v1/ssl/health/{domain}/metrics", authMiddleware.RequireAdmin(h.GetHealthMetrics)).Methods("GET")
+	router.HandleFunc("/api/v1/ssl/health/dashboard", authMiddleware.RequireAPIAccess(h.GetHealthDashboard)).Methods("GET")
+	router.HandleFunc("/api/v1/ssl/health/{domain}/metrics", authMiddleware.RequireAPIAccess(h.GetHealthMetrics)).Methods("GET")
 	router.HandleFunc("/api/v1/ssl/health/{domain}/check", authMiddleware.RequireAdmin(h.RunHealthCheck)).Methods("POST")
 	router.HandleFunc("/api/v1/ssl/events/{domain}", authMiddleware.RequireAdmin(h.GetEvents)).Methods("GET")
 }

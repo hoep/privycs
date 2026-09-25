@@ -26,11 +26,11 @@ func NewTrafficFlowAPIHandler(gateway *Gateway) *TrafficFlowAPIHandler {
 
 // RegisterTrafficFlowRoutes registers all traffic flow routes
 func (h *TrafficFlowAPIHandler) RegisterTrafficFlowRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
-	router.Handle("/api/v1/traffic-flows", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleListFlows))).Methods("GET")
-	router.Handle("/api/v1/traffic-flows/top-destinations", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleTopDestinations))).Methods("GET")
-	router.Handle("/api/v1/traffic-flows/top-sources", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleTopSources))).Methods("GET")
-	router.Handle("/api/v1/traffic-flows/by-agent/{agent_id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleFlowsByAgent))).Methods("GET")
-	router.Handle("/api/v1/traffic-flows/summary", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleFlowSummary))).Methods("GET")
+	router.Handle("/api/v1/traffic-flows", authMiddleware.RequireAPIAccess(http.HandlerFunc(h.handleListFlows))).Methods("GET")
+	router.Handle("/api/v1/traffic-flows/top-destinations", authMiddleware.RequireAPIAccess(http.HandlerFunc(h.handleTopDestinations))).Methods("GET")
+	router.Handle("/api/v1/traffic-flows/top-sources", authMiddleware.RequireAPIAccess(http.HandlerFunc(h.handleTopSources))).Methods("GET")
+	router.Handle("/api/v1/traffic-flows/by-agent/{agent_id}", authMiddleware.RequireAPIAccess(http.HandlerFunc(h.handleFlowsByAgent))).Methods("GET")
+	router.Handle("/api/v1/traffic-flows/summary", authMiddleware.RequireAPIAccess(http.HandlerFunc(h.handleFlowSummary))).Methods("GET")
 	router.Handle("/api/v1/traffic-flows/config/interval", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleSetTrafficFlowInterval))).Methods("PUT")
 
 	logger.Info("Traffic flow API endpoints registered")

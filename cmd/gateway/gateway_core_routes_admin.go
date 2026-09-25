@@ -247,7 +247,7 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.HandleGetPeer))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAPIAccess(g.HandleGetPeer))))).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/peers/{id:[0-9]+}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(

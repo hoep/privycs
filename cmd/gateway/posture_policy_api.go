@@ -38,11 +38,11 @@ func (h *PosturePolicyAPIHandler) RegisterPosturePolicyRoutes(router *mux.Router
 	router.Handle("/api/v1/posture/policies/{id}/rules/{rule_id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeletePolicyRule))).Methods("DELETE")
 
 	// Posture Reports
-	router.Handle("/api/v1/posture/reports", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleListReports))).Methods("GET")
-	router.Handle("/api/v1/posture/reports/{agent_id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleGetAgentReport))).Methods("GET")
+	router.Handle("/api/v1/posture/reports", authMiddleware.RequireAPIAccess(http.HandlerFunc(h.handleListReports))).Methods("GET")
+	router.Handle("/api/v1/posture/reports/{agent_id}", authMiddleware.RequireAPIAccess(http.HandlerFunc(h.handleGetAgentReport))).Methods("GET")
 
 	// Compliance Summary
-	router.Handle("/api/v1/posture/compliance/summary", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleComplianceSummary))).Methods("GET")
+	router.Handle("/api/v1/posture/compliance/summary", authMiddleware.RequireAPIAccess(http.HandlerFunc(h.handleComplianceSummary))).Methods("GET")
 
 	// Manual posture check trigger
 	router.Handle("/api/v1/posture/check/{agent_id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleTriggerPostureCheck))).Methods("POST")

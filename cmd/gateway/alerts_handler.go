@@ -48,7 +48,7 @@ func (h *AlertsHandler) RegisterRoutes(router *mux.Router, authMiddleware *AuthM
 	// have let the api role POST to a route it can only read.
 	router.HandleFunc("/api/v1/alerts/create", authMiddleware.RequireAdmin(h.CreateAlert))
 	router.HandleFunc("/api/v1/alerts/active", authMiddleware.RequireAPIAccess(h.GetActiveAlerts))
-	router.HandleFunc("/api/v1/alerts/history", authMiddleware.RequireAdmin(h.GetAlertHistory))
+	router.HandleFunc("/api/v1/alerts/history", authMiddleware.RequireAPIAccess(h.GetAlertHistory))
 	router.HandleFunc("/api/v1/alerts/statistics", authMiddleware.RequireAPIAccess(h.GetAlertStatistics))
 	router.HandleFunc("/api/v1/alerts/acknowledge", authMiddleware.RequireAdmin(h.AcknowledgeAlert))
 	router.HandleFunc("/api/v1/alerts/resolve", authMiddleware.RequireAdmin(h.ResolveAlert))

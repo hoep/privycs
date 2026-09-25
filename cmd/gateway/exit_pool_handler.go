@@ -53,7 +53,7 @@ func (h *ExitPoolHandler) RegisterRoutes(router *mux.Router, authMiddleware *Aut
 	router.HandleFunc("/api/v1/exit-pools/assignments/{id}", authMiddleware.RequireAdmin(h.RemoveAssignment)).Methods("DELETE")
 
 	// Pool statistics endpoint
-	router.HandleFunc("/api/v1/exit-pools/{id}/stats", authMiddleware.RequireAdmin(h.GetPoolStats)).Methods("GET")
+	router.HandleFunc("/api/v1/exit-pools/{id}/stats", authMiddleware.RequireAPIAccess(h.GetPoolStats)).Methods("GET")
 
 	// Visualization data endpoint
 	router.HandleFunc("/api/v1/exit-pools/visualization/{interfaceId}/{vpnType}", authMiddleware.RequireAdmin(h.GetVisualizationData)).Methods("GET")

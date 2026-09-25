@@ -35,7 +35,7 @@ func (h *WireGuardAPIHandler) RegisterWireGuardRoutes(router *mux.Router, auth *
 	// Admin-only routes
 	router.HandleFunc("/api/v1/wireguard/keypair", auth.RequireAdmin(h.GenerateKeyPair)).Methods("POST")
 	router.HandleFunc("/api/v1/wireguard/interfaces/{interface_id}/sync", auth.RequireAdmin(h.SyncInterfacePeers)).Methods("POST")
-	router.HandleFunc("/api/v1/wireguard/interfaces/{interface_id}/status", auth.RequireAdmin(h.GetInterfaceStatus)).Methods("GET")
+	router.HandleFunc("/api/v1/wireguard/interfaces/{interface_id}/status", auth.RequireAPIAccess(h.GetInterfaceStatus)).Methods("GET")
 
 	// System/agent-only routes (hooks called by agent, not browser)
 	router.HandleFunc("/api/v1/vpn/peers/lookup", auth.RequireSystemOrAdmin(h.LookupPeerByPublicKey)).Methods("GET")

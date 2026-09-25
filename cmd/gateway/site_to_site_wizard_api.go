@@ -37,7 +37,7 @@ func (h *SiteToSiteWizardHandler) RegisterSiteToSiteRoutes(router *mux.Router, a
 	// material. The config download below stays admin-only -- it returns a complete
 	// WireGuard configuration including a private key.
 	router.Handle("/api/v1/site-to-site/links", authMiddleware.RequireAPIAccess(http.HandlerFunc(h.handleListLinks))).Methods("GET")
-	router.Handle("/api/v1/site-to-site/links/{id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleGetLink))).Methods("GET")
+	router.Handle("/api/v1/site-to-site/links/{id}", authMiddleware.RequireAPIAccess(http.HandlerFunc(h.handleGetLink))).Methods("GET")
 	router.Handle("/api/v1/site-to-site/links/{id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleUpdateLink))).Methods("PUT")
 	router.Handle("/api/v1/site-to-site/links/{id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeleteLink))).Methods("DELETE")
 	router.Handle("/api/v1/site-to-site/links/{id}/config/{side}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDownloadExternalConfig))).Methods("GET")

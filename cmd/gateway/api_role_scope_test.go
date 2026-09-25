@@ -54,8 +54,44 @@ var apiAccessibleRoutes = []string{
 	// Alerting, read-only
 	"/api/v1/alerts/active",
 	"/api/v1/alerts/statistics",
+	"/api/v1/alerts/history",
 	// Dashboard aggregate
 	"/api/v1/dashboard/updates",
+	// Single-object reads, same responses as their list siblings
+	"/api/v1/peers/{id:[0-9]+}",
+	"/api/v1/site-to-site/links/{id}",
+	"/api/v1/wireguard/interfaces/{interface_id}/status",
+	// Server and site metrics
+	"/api/v1/server/metrics/latest",
+	"/api/v1/server/metrics/history",
+	"/api/v1/server/metrics/timeseries/{metricName}",
+	"/api/v1/site/metrics/latest",
+	"/api/v1/site/metrics/history",
+	"/api/v1/site/metrics/timeseries/{metricName}",
+	// Compliance posture
+	"/api/v1/posture/reports",
+	"/api/v1/posture/reports/{agent_id}",
+	"/api/v1/posture/compliance/summary",
+	// Infrastructure state
+	"/api/v1/firewall/status",
+	"/api/v1/exit-pools/{id}/stats",
+	// Certificate monitoring
+	"/api/v1/ssl/health/dashboard",
+	"/api/v1/ssl/health/{domain}/metrics",
+	"/api/v1/ssl/certificate/{domain}/status",
+	"/api/v1/ssl/auto-renewal/{domain}/status",
+	"/api/v1/ssl/services/{domain}/status",
+	// Traffic flow analytics.
+	//
+	// These carry source and destination addresses of individual connections, so
+	// they are personal data in a way the rest of this list is not. Included on an
+	// explicit decision by the operator, recorded here because a later reader
+	// should see it was a decision and not an oversight.
+	"/api/v1/traffic-flows",
+	"/api/v1/traffic-flows/summary",
+	"/api/v1/traffic-flows/top-sources",
+	"/api/v1/traffic-flows/top-destinations",
+	"/api/v1/traffic-flows/by-agent/{agent_id}",
 }
 
 // secretBearingRoutes must never be reachable by the api role. Each returns key
@@ -63,6 +99,23 @@ var apiAccessibleRoutes = []string{
 var secretBearingRoutes = []string{
 	"/api/v1/site-to-site/links/{id}/config/{side}",
 	"/api/v1/site-to-site/quick-link",
+}
+
+// mutatingNeighbours are routes that sit beside a widened one and must stay
+// admin-only. Each shares a path or a file with something the api role can now
+// read, which is exactly where a careless edit lands: /peers/{id} and
+// /site-to-site/links/{id} are each registered three times, once per method, and
+// only the GET was widened.
+var mutatingNeighbours = map[string]string{
+	"g.HandleUpdatePeer":             "gateway_core_routes_admin.go",
+	"g.HandleDeletePeer":             "gateway_core_routes_admin.go",
+	"h.handleUpdateLink":             "site_to_site_wizard_api.go",
+	"h.handleDeleteLink":             "site_to_site_wizard_api.go",
+	"h.RunHealthCheck":               "ssl_api_handlers.go",
+	"h.handleTriggerPostureCheck":    "posture_policy_api.go",
+	"h.handleSetTrafficFlowInterval": "traffic_flow_api.go",
+	"h.HandleServerMetricsCleanup":   "server_metrics_api.go",
+	"h.ClearDeploymentLogs":          "ssl_api_handlers.go",
 }
 
 // gatewaySources returns every non-test Go file in this package.
@@ -234,6 +287,43 @@ func TestReadOnlyAlertHandlersEnforceTheirMethod(t *testing.T) {
 		if !strings.Contains(head, "r.Method != http.MethodGet") {
 			t.Errorf("%s is reachable by the api role on a route with no .Methods() "+
 				"restriction and does not check r.Method; it would accept POST", fn)
+		}
+	}
+}
+
+// TestMutatingNeighboursStayAdminOnly covers the mistake this change could most
+// easily have made.
+//
+// /api/v1/peers/{id} and /api/v1/site-to-site/links/{id} are each registered three
+// times, once per HTTP method, with identical-looking middleware chains. Only the
+// GET registration was widened. A path-based edit would have caught all three, and
+// the api role would be able to delete a peer. The same shape applies to the
+// cleanup, trigger and interval endpoints sitting in the files that were touched.
+func TestMutatingNeighboursStayAdminOnly(t *testing.T) {
+	for handler, file := range mutatingNeighbours {
+		body, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatalf("read %s: %v", file, err)
+		}
+		text := string(body)
+
+		idx := strings.Index(text, handler+")")
+		if idx < 0 {
+			t.Errorf("%s is no longer registered in %s", handler, file)
+			continue
+		}
+		// Look back only to the start of THIS registration. A fixed-size window
+		// spills into the preceding one, which may legitimately be api-readable --
+		// a first version of this test reported handleUpdateLink as open because
+		// handleGetLink sits on the line above it.
+		from := strings.LastIndex(text[:idx], "router.")
+		if from < 0 {
+			from = 0
+		}
+		window := text[from : idx+len(handler)+1]
+		if strings.Contains(window, "RequireAPIAccess") {
+			t.Errorf("%s changes state and must stay admin-only, but its registration "+
+				"in %s allows the api role:\n%s", handler, file, window)
 		}
 	}
 }
