@@ -197,8 +197,9 @@ func (w *CleanupWorker) runCleanup() {
 
 	totalRowsDeleted := 0
 
-	// Cleanup functions to call (63 total; migration 001 added the 5 crowdsec_metrics
-	// tier-cleanup functions + service_health_history).
+	// Cleanup functions to call (73 total; migration 001 added the 5 crowdsec_metrics
+	// tier-cleanup functions + service_health_history, migration 20260925060000
+	// added six missing rollup tiers and picked up four that were never called).
 	cleanupFunctions := []string{
 		// Peer Traffic (4)
 		"cleanup_peer_traffic_raw",
@@ -285,6 +286,23 @@ func (w *CleanupWorker) runCleanup() {
 		"cleanup_crowdsec_metrics_daily",
 		// Service Health History (1) -- added by migration 001.
 		"cleanup_service_health_history",
+		// Security and server metrics tier ladders (6) -- added by migration
+		// 20260925060000. Only the *_daily variants of these three families had a
+		// cleanup function; the 1min and 5min tiers below them had none at all and
+		// accumulated 1.6 GB, almost entirely past retention. Found while tracing
+		// disk usage at 81 percent.
+		"cleanup_security_metrics_common_1min",
+		"cleanup_security_metrics_common_5min",
+		"cleanup_security_metrics_source_specific_1min",
+		"cleanup_security_metrics_source_specific_5min",
+		"cleanup_server_metrics_1min",
+		"cleanup_server_metrics_5min",
+		// Four functions that existed in the schema and were never called (4).
+		// Nothing referenced them, so their tables aged out only by chance.
+		"cleanup_notification_event_history",
+		"cleanup_old_dns_audit",
+		"cleanup_old_dns_metrics",
+		"cleanup_resolved_dlq_entries",
 	}
 
 	for _, fn := range cleanupFunctions {
@@ -316,6 +334,15 @@ func (w *CleanupWorker) runCleanup() {
 func (w *CleanupWorker) callCleanupFunction(ctx context.Context, repo *repository.CleanupWorkerSQL, functionName string) int {
 	// Functions that return TABLE(rows_deleted integer, time_taken interval)
 	tableFunctions := map[string]bool{
+		// Added by migration 20260925060000. These follow the sibling pattern and
+		// return TABLE(rows_deleted, time_taken); the four never-called functions
+		// added alongside them return a plain integer and are deliberately absent.
+		"cleanup_security_metrics_common_1min":           true,
+		"cleanup_security_metrics_common_5min":           true,
+		"cleanup_security_metrics_source_specific_1min":  true,
+		"cleanup_security_metrics_source_specific_5min":  true,
+		"cleanup_server_metrics_1min":                    true,
+		"cleanup_server_metrics_5min":                    true,
 		"cleanup_peer_traffic_raw":                       true,
 		"cleanup_peer_traffic_1min":                      true,
 		"cleanup_peer_traffic_5min":                      true,

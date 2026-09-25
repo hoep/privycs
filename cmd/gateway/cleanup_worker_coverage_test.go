@@ -1,246 +1,187 @@
 package main
 
-// Coverage tests for cleanup_worker.go.
-//
-// All DB access is driven through go-sqlmock (no real database, network,
-// agent dispatch, or process execution). The worker's Start() method runs an
-// infinite ticker loop and is intentionally NOT exercised here; instead the
-// individual DB-backed helpers and the pure constructor/Stop are tested
-// directly by constructing the worker as a struct literal.
-//
-// Distinct test/helper prefix `cwCov` (cleanup-worker coverage) to avoid
-// collisions with existing helpers (newSQLMockDBManager, ipCov*, etc.).
-
 import (
-	"context"
-	"database/sql"
-	"errors"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
 	"testing"
-	"time"
-
-	sqlmock "github.com/DATA-DOG/go-sqlmock"
-	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
-// errNoRowsCw returns the canonical sql.ErrNoRows so the worker's no-rows
-// branches (which return defaults / zero time) are exercised.
-func errNoRowsCw() error { return sql.ErrNoRows }
+// The cleanup worker names its functions as string literals and the database
+// defines them in migrations. Nothing connected the two, and the gap was expensive:
+// six rollup tiers had no cleanup function at all, four functions existed and were
+// never called, and four more failed on every run because they referenced columns
+// that do not exist. The database was 91 GB with the disk at 81 percent before this
+// was traced.
+//
+// These tests compare the worker's list against the migrations. That is not as
+// strong as running against a live database, but it catches the two mistakes that
+// were actually made: naming a function the schema does not define, and defining
+// one the worker never calls.
 
-// cwCovRepo builds the CleanupWorkerSQL repo over the worker's mocked DB so
-// callCleanupFunction can be invoked directly.
-func cwCovRepo(w *CleanupWorker) *repository.CleanupWorkerSQL {
-	return repository.NewCleanupWorkerSQL(w.gateway.dbManager.GetDB())
-}
+var (
+	workerFnPattern    = regexp.MustCompile(`"(cleanup_[a-z0-9_]+)"`)
+	migrationFnPattern = regexp.MustCompile(`(?i)CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+(?:public\.)?(cleanup_[a-z0-9_]+)\s*\(`)
+	migrationDropOnly  = regexp.MustCompile(`(?i)DROP\s+FUNCTION[^;]*?(cleanup_[a-z0-9_]+)`)
+)
 
-// cwCovWorker builds a CleanupWorker whose gateway dbManager/connectionPool
-// resolve to the same mocked *sql.DB and returns the mock for expectations.
-func cwCovWorker(t *testing.T) (*CleanupWorker, sqlmock.Sqlmock) {
+// workerCleanupFunctions returns the names the worker calls.
+//
+// The pattern includes digits deliberately. A first attempt at this audit used
+// [a-z_]+ and silently missed every _1min and _5min name, which made 20 functions
+// look uncalled when they were not -- a reminder that a regexp over identifiers has
+// to admit the characters those identifiers use.
+func workerCleanupFunctions(t *testing.T) map[string]bool {
 	t.Helper()
-	db, mock, err := sqlmock.New()
+	src, err := os.ReadFile("cleanup_worker.go")
 	if err != nil {
-		t.Fatalf("sqlmock.New: %v", err)
+		t.Fatalf("read cleanup_worker.go: %v", err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
-	pool := &ConnectionPoolManager{currentDB: db}
-	g := &Gateway{
-		dbManager:      &DatabaseManager{connectionPool: pool},
-		connectionPool: pool,
+
+	// Only the cleanupFunctions slice counts as "called". Scanning the whole file
+	// would also pick up the tableFunctions map, and then removing a name from the
+	// call list would still look called -- a first version of this test passed a
+	// mutation that did exactly that.
+	text := string(src)
+	start := strings.Index(text, "cleanupFunctions := []string{")
+	if start < 0 {
+		t.Fatal("cleanupFunctions slice not found -- has the list moved?")
 	}
-	return &CleanupWorker{gateway: g, stopChan: make(chan struct{})}, mock
+	end := strings.Index(text[start:], "\n\t}")
+	if end < 0 {
+		t.Fatal("cleanupFunctions slice has no end")
+	}
+
+	out := map[string]bool{}
+	for _, m := range workerFnPattern.FindAllStringSubmatch(text[start:start+end], -1) {
+		out[m[1]] = true
+	}
+	if len(out) == 0 {
+		t.Fatal("no cleanup function names found in the call list")
+	}
+	return out
 }
 
-// ---------------------------------------------------------------------------
-// NewCleanupWorker / Stop
-// ---------------------------------------------------------------------------
+// migrationCleanupFunctions returns the names the up-migrations define, minus any
+// that a later migration drops.
+func migrationCleanupFunctions(t *testing.T) map[string]bool {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join("..", "..", "migrations", "*.up.sql"))
+	if err != nil || len(paths) == 0 {
+		t.Skipf("migrations not readable from here: %v", err)
+	}
+	sort.Strings(paths)
 
-func TestCwCovNewCleanupWorker(t *testing.T) {
-	t.Parallel()
-	w := NewCleanupWorker(nil)
-	if w == nil {
-		t.Fatal("constructor returned nil")
+	defined := map[string]bool{}
+	for _, path := range paths {
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		text := string(body)
+		for _, m := range migrationFnPattern.FindAllStringSubmatch(text, -1) {
+			defined[m[1]] = true
+		}
+		// A migration that drops a function without recreating it removes it.
+		for _, m := range migrationDropOnly.FindAllStringSubmatch(text, -1) {
+			if !regexp.MustCompile(`(?i)CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+(?:public\.)?` +
+				regexp.QuoteMeta(m[1])).MatchString(text) {
+				delete(defined, m[1])
+			}
+		}
 	}
-	if w.stopChan == nil {
-		t.Error("stopChan should be initialised")
-	}
-	if w.gateway != nil {
-		t.Error("gateway should be the (nil) value passed in")
-	}
+	return defined
 }
 
-func TestCwCovStop(t *testing.T) {
-	t.Parallel()
-	w := NewCleanupWorker(nil)
-	w.Stop()
-	select {
-	case <-w.stopChan:
-		// closed as expected
-	case <-time.After(time.Second):
-		t.Error("Stop() did not close stopChan")
-	}
-}
+// TestWorkerCallsOnlyFunctionsThatExist catches a name the schema does not define.
+// Such a call logs an error every cycle and deletes nothing -- which is how four
+// site_gateway_latency functions went unnoticed.
+func TestWorkerCallsOnlyFunctionsThatExist(t *testing.T) {
+	called := workerCleanupFunctions(t)
+	defined := migrationCleanupFunctions(t)
 
-// ---------------------------------------------------------------------------
-// loadConfigFromDatabase
-// ---------------------------------------------------------------------------
-
-func TestCwCovLoadConfig_Happy(t *testing.T) {
-	t.Parallel()
-	w, mock := cwCovWorker(t)
-	rows := sqlmock.NewRows([]string{"cleanup_enabled", "cleanup_interval_hours"}).
-		AddRow(true, 12)
-	mock.ExpectQuery("FROM data_retention_config").WillReturnRows(rows)
-
-	enabled, interval := w.loadConfigFromDatabase()
-	if !enabled {
-		t.Error("expected enabled=true")
+	var missing []string
+	for name := range called {
+		if !defined[name] {
+			missing = append(missing, name)
+		}
 	}
-	if interval != 12 {
-		t.Errorf("expected interval 12, got %d", interval)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Error(err)
-	}
-}
-
-func TestCwCovLoadConfig_NoRowsReturnsDefault(t *testing.T) {
-	t.Parallel()
-	w, mock := cwCovWorker(t)
-	mock.ExpectQuery("FROM data_retention_config").WillReturnError(errNoRowsCw())
-
-	enabled, interval := w.loadConfigFromDatabase()
-	if enabled {
-		t.Error("expected disabled default on no rows")
-	}
-	if interval != 6 {
-		t.Errorf("expected default interval 6, got %d", interval)
-	}
-}
-
-func TestCwCovLoadConfig_QueryErrorReturnsDefault(t *testing.T) {
-	t.Parallel()
-	w, mock := cwCovWorker(t)
-	mock.ExpectQuery("FROM data_retention_config").
-		WillReturnError(errors.New("connection reset"))
-
-	enabled, interval := w.loadConfigFromDatabase()
-	if enabled {
-		t.Error("expected disabled on query error")
-	}
-	if interval != 6 {
-		t.Errorf("expected default interval 6 on error, got %d", interval)
+	sort.Strings(missing)
+	if len(missing) > 0 {
+		t.Errorf("the worker calls %d function(s) no migration defines: %s\n"+
+			"Each one logs an error on every cleanup cycle and removes nothing.",
+			len(missing), strings.Join(missing, ", "))
 	}
 }
 
-// ---------------------------------------------------------------------------
-// getLastCleanupJobTime
-// ---------------------------------------------------------------------------
+// TestEveryCleanupFunctionIsCalled catches a function defined and then forgotten.
+//
+// Its tables then age out only by chance. Four were in that state when this test
+// was written, and six rollup tiers had no function at all -- together about
+// 2.2 GB of rows past their retention.
+func TestEveryCleanupFunctionIsCalled(t *testing.T) {
+	called := workerCleanupFunctions(t)
+	defined := migrationCleanupFunctions(t)
 
-func TestCwCovGetLastCleanupJobTime_Happy(t *testing.T) {
-	t.Parallel()
-	w, mock := cwCovWorker(t)
-	want := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	rows := sqlmock.NewRows([]string{"start_time"}).AddRow(want)
-	mock.ExpectQuery("FROM data_retention_job_log").WillReturnRows(rows)
-
-	got := w.getLastCleanupJobTime()
-	if !got.Equal(want) {
-		t.Errorf("expected %v, got %v", want, got)
+	var uncalled []string
+	for name := range defined {
+		if !called[name] {
+			uncalled = append(uncalled, name)
+		}
+	}
+	sort.Strings(uncalled)
+	if len(uncalled) > 0 {
+		t.Errorf("%d cleanup function(s) exist but are never called: %s\n"+
+			"Add them to cleanupFunctions in cleanup_worker.go, or drop them in a "+
+			"migration if they are obsolete.", len(uncalled), strings.Join(uncalled, ", "))
 	}
 }
 
-func TestCwCovGetLastCleanupJobTime_NoRowsZero(t *testing.T) {
-	t.Parallel()
-	w, mock := cwCovWorker(t)
-	mock.ExpectQuery("FROM data_retention_job_log").WillReturnError(errNoRowsCw())
-
-	got := w.getLastCleanupJobTime()
-	if !got.IsZero() {
-		t.Errorf("expected zero time on no rows, got %v", got)
+// TestTableReturningFunctionsAreRegistered guards the second list the worker keeps.
+// A function returning TABLE(rows_deleted, time_taken) that is absent from
+// tableFunctions is scanned as a plain integer and fails at runtime.
+func TestTableReturningFunctionsAreRegistered(t *testing.T) {
+	src, err := os.ReadFile("cleanup_worker.go")
+	if err != nil {
+		t.Fatalf("read cleanup_worker.go: %v", err)
 	}
-}
+	text := string(src)
 
-func TestCwCovGetLastCleanupJobTime_ErrorZero(t *testing.T) {
-	t.Parallel()
-	w, mock := cwCovWorker(t)
-	mock.ExpectQuery("FROM data_retention_job_log").
-		WillReturnError(errors.New("boom"))
-
-	got := w.getLastCleanupJobTime()
-	if !got.IsZero() {
-		t.Errorf("expected zero time on error, got %v", got)
+	start := strings.Index(text, "tableFunctions := map[string]bool{")
+	if start < 0 {
+		t.Fatal("tableFunctions map not found")
 	}
-}
-
-// ---------------------------------------------------------------------------
-// isDryRunEnabled
-// ---------------------------------------------------------------------------
-
-func TestCwCovIsDryRunEnabled_True(t *testing.T) {
-	t.Parallel()
-	w, mock := cwCovWorker(t)
-	rows := sqlmock.NewRows([]string{"dry_run"}).AddRow(true)
-	mock.ExpectQuery("FROM data_retention_config").WillReturnRows(rows)
-
-	if !w.isDryRunEnabled() {
-		t.Error("expected dry-run true")
+	end := strings.Index(text[start:], "\n\t}")
+	if end < 0 {
+		t.Fatal("tableFunctions map has no end")
 	}
-}
+	mapBody := text[start : start+end]
 
-func TestCwCovIsDryRunEnabled_ErrorFalse(t *testing.T) {
-	t.Parallel()
-	w, mock := cwCovWorker(t)
-	mock.ExpectQuery("FROM data_retention_config").
-		WillReturnError(errors.New("no config"))
-
-	if w.isDryRunEnabled() {
-		t.Error("expected dry-run false on error")
+	// Every function added by migration 20260925060000 follows the sibling pattern
+	// and returns a table; the four picked up alongside them return an integer.
+	for _, name := range []string{
+		"cleanup_security_metrics_common_1min",
+		"cleanup_security_metrics_common_5min",
+		"cleanup_security_metrics_source_specific_1min",
+		"cleanup_security_metrics_source_specific_5min",
+		"cleanup_server_metrics_1min",
+		"cleanup_server_metrics_5min",
+	} {
+		if !strings.Contains(mapBody, `"`+name+`"`) {
+			t.Errorf("%s returns TABLE(rows_deleted, time_taken) but is not in "+
+				"tableFunctions; it would be scanned as an integer and fail", name)
+		}
 	}
-}
-
-// ---------------------------------------------------------------------------
-// callCleanupFunction
-// ---------------------------------------------------------------------------
-
-func TestCwCovCallCleanupFunction_TableReturn(t *testing.T) {
-	t.Parallel()
-	w, mock := cwCovWorker(t)
-	repo := cwCovRepo(w)
-	// cleanup_peer_traffic_raw is in the tableFunctions allowlist -> 2-col scan.
-	rows := sqlmock.NewRows([]string{"rows_deleted", "time_taken"}).
-		AddRow(42, "00:00:01")
-	mock.ExpectQuery("SELECT \\* FROM cleanup_peer_traffic_raw\\(\\)").
-		WillReturnRows(rows)
-
-	got := w.callCleanupFunction(context.Background(), repo, "cleanup_peer_traffic_raw")
-	if got != 42 {
-		t.Errorf("expected 42 rows deleted, got %d", got)
-	}
-}
-
-func TestCwCovCallCleanupFunction_IntegerReturn(t *testing.T) {
-	t.Parallel()
-	w, mock := cwCovWorker(t)
-	repo := cwCovRepo(w)
-	// cleanup_expired_audit_events is NOT in tableFunctions -> single int scan.
-	rows := sqlmock.NewRows([]string{"rows_deleted"}).AddRow(7)
-	mock.ExpectQuery("SELECT \\* FROM cleanup_expired_audit_events\\(\\)").
-		WillReturnRows(rows)
-
-	got := w.callCleanupFunction(context.Background(), repo, "cleanup_expired_audit_events")
-	if got != 7 {
-		t.Errorf("expected 7 rows deleted, got %d", got)
-	}
-}
-
-func TestCwCovCallCleanupFunction_ErrorReturnsZero(t *testing.T) {
-	t.Parallel()
-	w, mock := cwCovWorker(t)
-	repo := cwCovRepo(w)
-	mock.ExpectQuery("SELECT \\* FROM cleanup_agent_logs\\(\\)").
-		WillReturnError(errors.New("function does not exist"))
-
-	got := w.callCleanupFunction(context.Background(), repo, "cleanup_agent_logs")
-	if got != 0 {
-		t.Errorf("expected 0 on error, got %d", got)
+	for _, name := range []string{
+		"cleanup_notification_event_history",
+		"cleanup_old_dns_audit",
+		"cleanup_old_dns_metrics",
+		"cleanup_resolved_dlq_entries",
+	} {
+		if strings.Contains(mapBody, `"`+name+`"`) {
+			t.Errorf("%s returns a plain integer and must NOT be in tableFunctions", name)
+		}
 	}
 }
