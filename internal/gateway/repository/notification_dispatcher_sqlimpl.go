@@ -56,13 +56,32 @@ func (r *NotificationDispatcherSQL) QueueEmail(ctx context.Context, args ...inte
 	return err
 }
 
-// InsertSystemAlertHistory -- logNotificationEvent. SQL preserved verbatim
-// (7 values variadic).
+// InsertSystemAlertHistory -- logNotificationEvent (8 values variadic).
+//
+// Two columns were added to what this wrote, and both were defects rather than
+// omissions:
+//
+//   - alert_id. Without it the row had no identity, so it could never be
+//     acknowledged or resolved -- both operations key on alert_id -- and reading it
+//     failed outright, because SystemAlert.AlertID is a string and the scan of a
+//     NULL aborts the query. 7376 of 17105 rows in this table were in that state
+//     and GetActiveAlerts returned 500 for months.
+//
+//   - resolved = TRUE. This function records that a notification WAS DISPATCHED,
+//     which is a historical fact, not an open condition. The column defaults to
+//     false, so every notification ever sent -- including the recovery
+//     notifications that report a problem is over -- became a permanently
+//     unresolved alert. 7303 of those rows were still marked active.
+//
+// The row remains visible through GetAlertHistory, which does not filter on
+// resolved. Only the active-alert list stops carrying dispatched notifications,
+// which is what that list is for.
 func (r *NotificationDispatcherSQL) InsertSystemAlertHistory(ctx context.Context, args ...interface{}) error {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO system_alerts_history
-		(alert_type, severity, category, title, message, metadata, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		(alert_id, alert_type, severity, category, title, message, metadata, created_at,
+		 resolved, resolved_at, resolution_method)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE, $8, 'notification_dispatched')
 	`, args...)
 	return err
 }

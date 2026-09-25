@@ -554,8 +554,14 @@ func (d *NotificationDispatcher) logNotificationEvent(event NotificationEvent) {
 
 	metadata, _ := json.Marshal(event.Metadata)
 
+	// Every row in system_alerts_history needs an identity: acknowledge and resolve
+	// both key on alert_id, and a NULL there broke the read path entirely. The
+	// format follows the existing convention in that table, <source>_<nanotime>.
+	alertID := fmt.Sprintf("notification_%s_%d", event.Type, event.Timestamp.UnixNano())
+
 	err := repository.NewNotificationDispatcherSQL(db).InsertSystemAlertHistory(ctx,
-		event.Type, event.Severity, event.Category, event.Title, event.Message, metadata, event.Timestamp)
+		alertID, event.Type, event.Severity, event.Category, event.Title, event.Message,
+		metadata, event.Timestamp)
 
 	if err != nil {
 		logger.Warning("Failed to log notification event: %v", err)

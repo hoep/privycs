@@ -316,16 +316,25 @@ func (r *SiteGatewayLatencyRepository) GetServerHealthRanking(ctx context.Contex
 	rank := 1
 	for rows.Next() {
 		var score ServerHealthScore
+		// Ten destinations for the ten selected columns. This scan used to list
+		// twelve, adding DiskUsagePercent and DiskTotalGB, which v_site_health_ranking
+		// does not provide -- so every row failed and was dropped by the continue
+		// below, and the endpoint returned an empty ranking with nothing but an Info
+		// line to show for it. Disk figures stay at their zero value, which is what
+		// "the view does not report this" means; adding them needs the view to expose
+		// them first.
 		err := rows.Scan(
 			&score.AgentID, &score.GatewayID, &score.Hostname,
 			&score.LatencyMS, &score.PacketLossPercent,
 			&score.CPUUsagePercent, &score.MemoryUsagePercent,
-			&score.DiskUsagePercent, &score.DiskTotalGB,
 			&score.VPNActiveConns, &score.VPNTotalPeers,
 			&score.HealthScore,
 		)
 		if err != nil {
-			logger.Info("Failed to scan server health score: %v", err)
+			// Warning, not Info: a scan failure here means the query and this scan
+			// have drifted apart, which silently empties the response.
+			logger.Warning("Failed to scan server health score (query and scan out of "+
+				"step?): %v", err)
 			continue
 		}
 

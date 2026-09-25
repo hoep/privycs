@@ -310,11 +310,30 @@ func TestSecurityMetricsRepo_GetBanReleaseStatistics_ScanError(t *testing.T) {
 // repository.SiteGatewayLatencyRepository.GetServerHealthRanking
 // ============================================================================
 
+// serverHealthCols are the twelve columns GetAllAgentsHealthRanking selects. Its
+// query computes disk_usage_percent and disk_total_gb from latest_system.
 var serverHealthCols = []string{
 	"agent_id", "gateway_id", "hostname",
 	"latency_ms", "packet_loss_percent",
 	"cpu_usage_percent", "memory_usage_percent",
 	"disk_usage_percent", "disk_total_gb",
+	"vpn_active_connections", "vpn_total_peers",
+	"health_score",
+}
+
+// siteHealthViewCols are the TEN columns GetServerHealthRanking selects from
+// v_site_health_ranking. The view exposes no disk figures.
+//
+// Both tests shared serverHealthCols until 2026-09-25, which meant the
+// single-agent test fed the scan two columns the view never returns. The scan
+// listed twelve destinations to match, so it passed here and failed against the
+// real database on every row -- dropped by a bare continue, so the endpoint
+// returned an empty ranking and logged one Info line. A mock must not invent
+// output its dependency does not produce.
+var siteHealthViewCols = []string{
+	"agent_id", "gateway_id", "hostname",
+	"latency_ms", "packet_loss_percent",
+	"cpu_usage_percent", "memory_usage_percent",
 	"vpn_active_connections", "vpn_total_peers",
 	"health_score",
 }
@@ -330,17 +349,15 @@ func TestSiteGatewayLatencyRepo_GetServerHealthRanking_Happy(t *testing.T) {
 	r, mock := newSiteGatewayLatencyRepoForTest(t)
 	mock.ExpectQuery(`FROM v_site_health_ranking\s+WHERE agent_id = \$1\s+ORDER BY health_score ASC\s+LIMIT 50`).
 		WithArgs("agent-1").
-		WillReturnRows(sqlmock.NewRows(serverHealthCols).
+		WillReturnRows(sqlmock.NewRows(siteHealthViewCols).
 			AddRow("agent-1", "gw-1", "host-1",
 				5.0, 0.1,
 				20.5, 35.0,
-				50.0, 100.0,
 				10, 12,
 				15.5).
 			AddRow("agent-1", "gw-2", "host-2",
 				50.0, 5.0,
 				80.0, 90.0,
-				95.0, 100.0,
 				5, 100,
 				85.0))
 	got, err := r.GetServerHealthRanking(context.Background(), "agent-1")

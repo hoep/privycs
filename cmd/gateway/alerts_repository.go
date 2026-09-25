@@ -158,11 +158,28 @@ func (r *AlertsRepository) ResolveAlert(ctx context.Context, alertID string, met
 
 // GetActiveAlerts retrieves all active (unresolved) alerts
 func (r *AlertsRepository) GetActiveAlerts(ctx context.Context) ([]*SystemAlert, error) {
+	// Three columns in this table hold NULLs that the Go types cannot represent, and
+	// any one of them fails the whole query rather than one row:
+	//
+	//   alert_id           7376 of 17105 rows -- scanned into a string
+	//   actions_available  7401 of 17105 rows -- scanned into json.RawMessage
+	//   actions_taken     17105 of 17105 rows -- scanned into json.RawMessage
+	//
+	// All were written by logNotificationEvent, which supplied neither. This endpoint
+	// returned 500 for months and GetAlertHistory failed for EVERY row, because
+	// actions_taken is NULL in all of them. Nothing noticed: no part of the interface
+	// calls these endpoints.
+	//
+	// COALESCE in the query rather than nullable Go types: the empty values ('' and
+	// '{}') are what those fields mean when absent, the JSON shape the API returns
+	// stays unchanged, and no caller has to learn a new nil case. Existing non-NULL
+	// actions_available values are already '{}'.
 	query := `
 		SELECT
-			id, alert_id, alert_type, severity, category, title, message,
+			id, COALESCE(alert_id, ''), alert_type, severity, category, title, message,
 			metric_value, threshold_value, created_at, acknowledged_at,
-			server_id, agent_id, hostname, actions_available, metadata
+			server_id, agent_id, hostname,
+			COALESCE(actions_available, '{}'::jsonb), COALESCE(metadata, '{}'::jsonb)
 		FROM system_alerts_history
 		WHERE resolved = FALSE
 		ORDER BY
@@ -213,12 +230,16 @@ func (r *AlertsRepository) GetActiveAlerts(ctx context.Context) ([]*SystemAlert,
 
 // GetAlertHistory retrieves alert history with optional filters
 func (r *AlertsRepository) GetAlertHistory(ctx context.Context, hours int, category string, severity string) ([]*SystemAlert, error) {
+	// COALESCE for the same three columns as GetActiveAlerts, plus actions_taken,
+	// which this query also selects and which is NULL in every row of the table.
 	query := `
 		SELECT
-			id, alert_id, alert_type, severity, category, title, message,
+			id, COALESCE(alert_id, ''), alert_type, severity, category, title, message,
 			metric_value, threshold_value, created_at, acknowledged_at,
 			resolved_at, resolved, resolution_method, resolved_by,
-			server_id, agent_id, hostname, actions_available, actions_taken, metadata
+			server_id, agent_id, hostname,
+			COALESCE(actions_available, '{}'::jsonb), COALESCE(actions_taken, '{}'::jsonb),
+			COALESCE(metadata, '{}'::jsonb)
 		FROM system_alerts_history
 		WHERE created_at > CURRENT_TIMESTAMP - INTERVAL '%d hours'`
 

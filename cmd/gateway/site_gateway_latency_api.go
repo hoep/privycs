@@ -179,7 +179,11 @@ func (g *Gateway) handleGetServerHealthRanking(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	rankings, err := g.latencyRepo.GetServerHealthRanking(r.Context(), agentID)
+	// ctx, not r.Context(): the ten-second budget above has to bound the query, or
+	// it expires while the query runs on and the select below reports a timeout for
+	// a request that in fact completed. The underlying view took 11 seconds until
+	// migration 20260925200000 indexed what it sorts, so this was not theoretical.
+	rankings, err := g.latencyRepo.GetServerHealthRanking(ctx, agentID)
 	if err != nil {
 		logger.Error("Failed to get server health ranking for %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve server health ranking", nil)

@@ -75,7 +75,16 @@ var apiAccessibleRoutes = []string{
 	// Infrastructure state
 	"/api/v1/firewall/status",
 	"/api/v1/exit-pools/{id}/stats",
-	// Certificate monitoring
+	// Certificate monitoring.
+	//
+	// Three of these five answer 500 today, and not because of anything here: the
+	// SSL subsystem's code reads six database objects and only ssl_configurations
+	// exists. ssl_dashboard, ssl_health_metrics, ssl_service_deployments, ssl_events
+	// and ssl_deployment_logs were never created by any migration. The permission is
+	// still correct -- certificate monitoring is read-only observation and belongs to
+	// this role -- so the entries stay; they start returning data when that schema
+	// does. /ssl/certificate/{domain}/status and /ssl/auto-renewal/{domain}/status
+	// read ssl_configurations and work.
 	"/api/v1/ssl/health/dashboard",
 	"/api/v1/ssl/health/{domain}/metrics",
 	"/api/v1/ssl/certificate/{domain}/status",
