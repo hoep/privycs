@@ -23,8 +23,8 @@ func (g *Gateway) ValidateSuricataDeployment(agentID string, config *SuricataCon
 	enforcer := NewComplianceEnforcer()
 
 	// Read agent's Suricata handler code
-	agentCode, err := g.fetchAgentCode(agentID, "suricata_handler.go")
-	if err != nil {
+	agentCode, err := g.fetchAgentCode(agentID, "suricata_handler.go") //nolint:staticcheck // SA4023: stub, see fetchAgentCode
+	if err != nil {                                                    //nolint:staticcheck // SA4023: fetchAgentCode is still a stub that always errors
 		return fmt.Errorf("failed to fetch agent code: %w", err)
 	}
 
@@ -87,7 +87,7 @@ func validateSuricataConfig(config *SuricataConfig) error {
 // Returns:
 //   - string: The agent code content
 //   - error: Error if fetch fails
-func (g *Gateway) fetchAgentCode(agentID, filename string) (string, error) {
+func (g *Gateway) fetchAgentCode(agentID, filename string) (string, error) { //nolint:staticcheck // SA4023: stub that always errors until the agent code fetch exists
 	// Placeholder implementation
 	// In production, this would:
 	// 1. Look up agent WebSocket connection

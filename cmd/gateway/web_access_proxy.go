@@ -216,8 +216,13 @@ func (h *WebAccessProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 	proxy := httputil.NewSingleHostReverseProxy(targetURL)
 
 	// Custom director for forwarding headers + path mounting.
-	originalDirector := proxy.Director
-	proxy.Director = func(req *http.Request) {
+	//
+	// Director is deprecated since Go 1.26 in favour of Rewrite. Kept on purpose:
+	// Rewrite is not a drop-in -- SetURL rewrites the outbound Host, and nothing
+	// appends the peer address to X-Forwarded-For -- so switching would change
+	// what every published app receives. That is a separate, deliberate change.
+	originalDirector := proxy.Director         //nolint:staticcheck // SA1019: see above
+	proxy.Director = func(req *http.Request) { //nolint:staticcheck // SA1019: see above
 		originalDirector(req)
 
 		// path_mode 'rewrite': prepend the target_path prefix to EVERY request.

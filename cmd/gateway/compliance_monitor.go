@@ -108,8 +108,8 @@ func (m *ComplianceMonitor) auditAgent(agentID string) error {
 	logger.Info("[COMPLIANCE] Auditing agent %s", agentID)
 
 	// Fetch latest agent code
-	code, err := m.gateway.fetchAgentCode(agentID, "*.go")
-	if err != nil {
+	code, err := m.gateway.fetchAgentCode(agentID, "*.go") //nolint:staticcheck // SA4023: stub, see fetchAgentCode
+	if err != nil {                                        //nolint:staticcheck // SA4023: fetchAgentCode is still a stub that always errors
 		return fmt.Errorf("failed to fetch code: %w", err)
 	}
 
