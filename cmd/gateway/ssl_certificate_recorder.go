@@ -113,6 +113,10 @@ func recordCertificateInventory(db *sql.DB) {
 		recorded++
 	}
 
+	// With the inventory current, record where each certificate is actually being
+	// served. See ssl_service_deployments_recorder.go.
+	recordServiceDeployments(ctx, db)
+
 	switch {
 	case recorded == 0 && unreadable == 0:
 		logger.Debug("ssl: no active configurations to record")
