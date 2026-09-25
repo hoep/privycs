@@ -54,10 +54,28 @@ func (r *SSLHealthSQL) InsertSSLHealthMetric(ctx context.Context, args ...interf
 // ListActiveCertsRows -- notification-monitor cert-expiry sweep. SQL preserved
 // verbatim.
 func (r *SSLHealthSQL) ListActiveCertsRows(ctx context.Context) (*sql.Rows, error) {
+	// expires_at from ssl_certificates, not ssl_configurations.updated_at.
+	//
+	// This query used to return (domain, updated_at) and its caller scanned the second
+	// column into an expiry date -- the row's last-modified timestamp treated as when
+	// the certificate expires. The caller's own comment explained why: "The table has
+	// no ssl_expiry_date column". Measured before the fix: updated_at was 2026-08-04
+	// while the certificate expired 2026-11-02, so the monitor believed a live
+	// certificate had lapsed 52 days earlier and could not see the one lapsing in 38.
+	//
+	// ssl_certificates now holds what is actually installed, refreshed from disk by
+	// recordCertificateInventory. INNER JOIN on purpose: a configuration with no
+	// recorded certificate has no expiry to check, and inventing one is what caused
+	// the original defect.
+	//
+	// The previous version also filtered on ssl_configurations.certificate_path IS NOT
+	// NULL. That condition is subsumed rather than dropped: a row in ssl_certificates
+	// exists only because recordCertificateInventory read an actual certificate from
+	// disk, which is a stronger guarantee than a path being recorded in the config.
 	return r.db.QueryContext(ctx, `
-		SELECT domain, updated_at
-		FROM ssl_configurations
-		WHERE is_active = true
-		AND certificate_path IS NOT NULL
-	`)
+		SELECT c.domain, cert.expires_at
+		FROM ssl_configurations c
+		JOIN ssl_certificates cert ON cert.domain = c.domain
+		WHERE c.is_active = true
+		  AND cert.expires_at IS NOT NULL`)
 }

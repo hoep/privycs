@@ -46,7 +46,16 @@ func (h *SSLAPIHandler) GetEvents(w http.ResponseWriter, r *http.Request) {
 		args = append(args, eventLevel)
 	}
 
-	query += " ORDER BY e.created_at DESC LIMIT $%d OFFSET $%d"
+	// fmt.Sprintf, not a bare string. This line read
+	//
+	//     query += " ORDER BY e.created_at DESC LIMIT $%d OFFSET $%d"
+	//
+	// so the SQL carried the literal text "$%d" instead of a placeholder
+	// number, and the query was a syntax error on every call -- this endpoint
+	// returned 500 unconditionally. The AND clauses a few lines above use
+	// fmt.Sprintf correctly, which is what made the omission easy to miss.
+	query += fmt.Sprintf(" ORDER BY e.created_at DESC LIMIT $%d OFFSET $%d",
+		argCount+1, argCount+2)
 	args = append(args, limit)
 	args = append(args, offset)
 
@@ -111,7 +120,15 @@ func (h *SSLAPIHandler) logEvent(domain, eventType, eventLevel, eventMessage str
 		) VALUES ($1, $2, $3, $4, $5, $6)
 	`
 
-	_, _ = h.getDB().ExecContext(context.Background(), query, configID, eventType, eventLevel, eventMessage, data, "api")
+	// The error was discarded here, which is why nobody noticed that ssl_events did
+	// not exist: nine call sites wrote into nothing for as long as the table was
+	// missing. Logged at Warning rather than Error -- a lost event should not read as
+	// louder than the operation it describes -- but it is no longer silent.
+	if _, err := h.getDB().ExecContext(context.Background(), query,
+		configID, eventType, eventLevel, eventMessage, data, "api"); err != nil {
+		logger.Warning("ssl: cannot record event %q for configuration %d: %v",
+			eventType, configID, err)
+	}
 }
 
 // Helper method for logging deployment operations
@@ -128,7 +145,14 @@ func (h *SSLAPIHandler) logDeployment(domain, operationType, operationStatus, lo
 		) VALUES ($1, $2, $3, $4, $5, $6)
 	`
 
-	_, _ = h.getDB().ExecContext(context.Background(), query, configID, operationType, operationStatus, logLevel, message, progress)
+	// Same reason as logEvent above: twenty-six call sites wrote here and discarded
+	// the result, so a missing ssl_deployment_logs table cost every deployment log
+	// without a trace.
+	if _, err := h.getDB().ExecContext(context.Background(), query,
+		configID, operationType, operationStatus, logLevel, message, progress); err != nil {
+		logger.Warning("ssl: cannot record deployment log %q/%q for configuration %d: %v",
+			operationType, operationStatus, configID, err)
+	}
 }
 
 // Helper method to get configuration ID by domain

@@ -44,7 +44,16 @@ func (h *SSLAPIHandler) GetDeploymentLogs(w http.ResponseWriter, r *http.Request
 		args = append(args, operation)
 	}
 
-	query += " ORDER BY created_at DESC LIMIT $%d OFFSET $%d"
+	// fmt.Sprintf, not a bare string. This line read
+	//
+	//     query += " ORDER BY created_at DESC LIMIT $%d OFFSET $%d"
+	//
+	// so the SQL carried the literal text "$%d" instead of a placeholder
+	// number, and the query was a syntax error on every call -- this endpoint
+	// returned 500 unconditionally. The AND clauses a few lines above use
+	// fmt.Sprintf correctly, which is what made the omission easy to miss.
+	query += fmt.Sprintf(" ORDER BY created_at DESC LIMIT $%d OFFSET $%d",
+		argCount+1, argCount+2)
 	args = append(args, limit)
 	args = append(args, offset)
 

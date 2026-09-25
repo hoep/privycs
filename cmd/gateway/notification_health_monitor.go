@@ -335,9 +335,13 @@ func (h *HealthMonitor) checkCertificates() {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	// Query certificates from ssl_configurations table
-	// Uses is_active (not ssl_enabled) and certificate_path to check for valid certs.
-	// The table has no ssl_expiry_date column — expiry is tracked via renewal_threshold.
+	// Refresh what is actually installed before judging it. Until 2026-09-25 this
+	// check read ssl_configurations.updated_at as the expiry date, because nothing
+	// recorded a real one -- so it compared the moment a config row was last edited
+	// against the warning window. recordCertificateInventory reads the certificates
+	// from disk into ssl_certificates, and ListActiveCertsRows now returns that.
+	recordCertificateInventory(db)
+
 	rows, err := repository.NewSSLHealthSQL(db).ListActiveCertsRows(ctx)
 	if err != nil {
 		logger.Error("Failed to query SSL certificates: %v", err)
