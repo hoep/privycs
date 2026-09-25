@@ -197,7 +197,7 @@ func (w *CleanupWorker) runCleanup() {
 
 	totalRowsDeleted := 0
 
-	// Cleanup functions to call (75 total; migration 001 added the 5 crowdsec_metrics
+	// Cleanup functions to call (78 total; migration 001 added the 5 crowdsec_metrics
 	// tier-cleanup functions + service_health_history, migration 20260925060000
 	// added six missing rollup tiers and picked up four that were never called,
 	// 20260925140000 added cleanup_expired_partitions).
@@ -315,6 +315,12 @@ func (w *CleanupWorker) runCleanup() {
 		// schedule rather than behind an endpoint nobody calls. Critical alerts are
 		// left open for a person.
 		"auto_resolve_old_alerts",
+		// SSL observability tables (3) -- added by migration 20260926120000. The
+		// tables themselves arrived a day earlier with no retention at all; periods
+		// come from data_retention_policies (365 / 90 / 30 days).
+		"cleanup_ssl_events",
+		"cleanup_ssl_deployment_logs",
+		"cleanup_ssl_health_metrics",
 		// Four functions that existed in the schema and were never called (4).
 		// Nothing referenced them, so their tables aged out only by chance.
 		"cleanup_notification_event_history",
@@ -364,7 +370,11 @@ func (w *CleanupWorker) callCleanupFunction(ctx context.Context, repo *repositor
 		// Added by migration 20260925140000.
 		"cleanup_expired_partitions": true,
 		// Added by migration 20260925220000.
-		"auto_resolve_old_alerts":                        true,
+		"auto_resolve_old_alerts": true,
+		// Added by migration 20260926120000.
+		"cleanup_ssl_events":                             true,
+		"cleanup_ssl_deployment_logs":                    true,
+		"cleanup_ssl_health_metrics":                     true,
 		"cleanup_peer_traffic_raw":                       true,
 		"cleanup_peer_traffic_1min":                      true,
 		"cleanup_peer_traffic_5min":                      true,
