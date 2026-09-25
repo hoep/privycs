@@ -376,15 +376,20 @@ func TestUc9AutostartIsSystemdEnabledAWGVariant(t *testing.T) {
 
 // --- StartAutostartInterfaces ----------------------------------------------
 
+// Discovery reads the systemd wants tree, not `systemctl list-unit-files`, since the
+// autostart fix of 2026-09-17 -- list-unit-files never listed template instances such as
+// wg-quick@wg0, which is why discovery found nothing for months. These two tests kept
+// mocking list-unit-files after that change and stopped driving the code: they then
+// discovered whatever wg-quick units were REALLY enabled on the machine running them.
+// On a developer host with six such units they passed; on the CI runner, which has none,
+// StartsWhenNotRunning failed on every run from v0.9.5.99 onwards and SkipsAlreadyRunning
+// passed vacuously, having nothing to skip. Both now build the wants tree themselves.
 func TestUc9AutostartStartInterfacesStartsWhenNotRunning(t *testing.T) {
+	uc9AutostartWantsTree(t, "wg-quick@wg0.service")
+
 	started := false
 	Uc9AutostartSwapExec(t, func(name string, args ...string) *exec.Cmd {
 		switch {
-		case name == "systemctl" && Uc9AutostartHasArg("list-unit-files", args):
-			if Uc9AutostartHasArg("wg-quick@*.service", args) {
-				return Uc9AutostartEcho("wg-quick@wg0.service enabled enabled")
-			}
-			return Uc9AutostartTrue() // awg: no units
 		case name == "ip":
 			// "ip link show wg0" fails => interface not yet running.
 			return Uc9AutostartFalse()
@@ -408,16 +413,17 @@ func TestUc9AutostartStartInterfacesStartsWhenNotRunning(t *testing.T) {
 }
 
 func TestUc9AutostartStartInterfacesSkipsAlreadyRunning(t *testing.T) {
+	uc9AutostartWantsTree(t, "wg-quick@wg0.service")
+
 	started := false
+	checkedWG0 := false
 	Uc9AutostartSwapExec(t, func(name string, args ...string) *exec.Cmd {
 		switch {
-		case name == "systemctl" && Uc9AutostartHasArg("list-unit-files", args):
-			if Uc9AutostartHasArg("wg-quick@*.service", args) {
-				return Uc9AutostartEcho("wg-quick@wg0.service enabled enabled")
-			}
-			return Uc9AutostartTrue()
 		case name == "ip":
 			// "ip link show wg0" succeeds => already running => continue.
+			if Uc9AutostartHasArg("wg0", args) {
+				checkedWG0 = true
+			}
 			return Uc9AutostartTrue()
 		case name == "systemctl" && Uc9AutostartHasArg("start", args):
 			started = true
@@ -430,6 +436,11 @@ func TestUc9AutostartStartInterfacesSkipsAlreadyRunning(t *testing.T) {
 	w := &WebSocketAgent{}
 	if err := w.StartAutostartInterfaces(); err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	// Without this, "nothing was started" is also what happens when nothing was
+	// discovered -- which is how this test passed on the CI runner while proving nothing.
+	if !checkedWG0 {
+		t.Fatalf("wg0 was never checked; discovery did not find the enabled unit")
 	}
 	if started {
 		t.Fatalf("expected start NOT to be invoked for an already-running interface")
