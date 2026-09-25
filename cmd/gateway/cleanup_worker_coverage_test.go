@@ -184,4 +184,49 @@ func TestTableReturningFunctionsAreRegistered(t *testing.T) {
 			t.Errorf("%s returns a plain integer and must NOT be in tableFunctions", name)
 		}
 	}
+	if !strings.Contains(mapBody, `"cleanup_expired_partitions"`) {
+		t.Error("cleanup_expired_partitions returns TABLE(rows_deleted, time_taken) " +
+			"but is not in tableFunctions")
+	}
+}
+
+// TestExpiredPartitionsRunsBeforeEmptyPartitions pins the order of the two
+// partition functions.
+//
+// cleanup_expired_partitions drops whole partitions that lie entirely past
+// retention, which costs nothing and returns the space to the filesystem; on
+// agent_logs a full month came off in zero seconds and gave back 9.5 GB.
+// cleanup_empty_partitions only drops partitions that are ALREADY empty, which is
+// the state a month of row-by-row deletion eventually produces. Running the
+// expired one first leaves the other less to do. The reverse order is not wrong,
+// but it means paying for deletions that a drop would have made unnecessary.
+func TestExpiredPartitionsRunsBeforeEmptyPartitions(t *testing.T) {
+	src, err := os.ReadFile("cleanup_worker.go")
+	if err != nil {
+		t.Fatalf("read cleanup_worker.go: %v", err)
+	}
+	text := string(src)
+
+	start := strings.Index(text, "cleanupFunctions := []string{")
+	if start < 0 {
+		t.Fatal("cleanupFunctions slice not found")
+	}
+	end := strings.Index(text[start:], "\n\t}")
+	if end < 0 {
+		t.Fatal("cleanupFunctions slice has no end")
+	}
+	list := text[start : start+end]
+
+	expired := strings.Index(list, `"cleanup_expired_partitions"`)
+	empty := strings.Index(list, `"cleanup_empty_partitions"`)
+	if expired < 0 {
+		t.Fatal("cleanup_expired_partitions is not called")
+	}
+	if empty < 0 {
+		t.Fatal("cleanup_empty_partitions is not called")
+	}
+	if expired > empty {
+		t.Error("cleanup_empty_partitions runs before cleanup_expired_partitions; " +
+			"the cheap whole-partition drop should come first")
+	}
 }

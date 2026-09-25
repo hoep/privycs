@@ -197,9 +197,10 @@ func (w *CleanupWorker) runCleanup() {
 
 	totalRowsDeleted := 0
 
-	// Cleanup functions to call (73 total; migration 001 added the 5 crowdsec_metrics
+	// Cleanup functions to call (74 total; migration 001 added the 5 crowdsec_metrics
 	// tier-cleanup functions + service_health_history, migration 20260925060000
-	// added six missing rollup tiers and picked up four that were never called).
+	// added six missing rollup tiers and picked up four that were never called,
+	// 20260925140000 added cleanup_expired_partitions).
 	cleanupFunctions := []string{
 		// Peer Traffic (4)
 		"cleanup_peer_traffic_raw",
@@ -262,7 +263,15 @@ func (w *CleanupWorker) runCleanup() {
 		"cleanup_openvpn_client_events",
 		"cleanup_wireguard_peer_events",
 		"cleanup_ipsec_connection_events",
-		// Empty partitions (1)
+		// Partitions (2). Order matters: cleanup_expired_partitions drops whole
+		// partitions that lie entirely past retention, which is the cheap case --
+		// on agent_logs a full month came off in zero seconds and returned 9.5 GB
+		// to the filesystem, where deleting its 9.8 million rows would have taken
+		// ten minutes and returned nothing. cleanup_empty_partitions then picks up
+		// partitions that are already empty, including ones the row-deleting
+		// functions emptied. Running the expired one first means the other has less
+		// to do, never the reverse.
+		"cleanup_expired_partitions",
 		"cleanup_empty_partitions",
 		// Fragmentation Metrics (4)
 		"cleanup_fragmentation_raw",
@@ -337,12 +346,14 @@ func (w *CleanupWorker) callCleanupFunction(ctx context.Context, repo *repositor
 		// Added by migration 20260925060000. These follow the sibling pattern and
 		// return TABLE(rows_deleted, time_taken); the four never-called functions
 		// added alongside them return a plain integer and are deliberately absent.
-		"cleanup_security_metrics_common_1min":           true,
-		"cleanup_security_metrics_common_5min":           true,
-		"cleanup_security_metrics_source_specific_1min":  true,
-		"cleanup_security_metrics_source_specific_5min":  true,
-		"cleanup_server_metrics_1min":                    true,
-		"cleanup_server_metrics_5min":                    true,
+		"cleanup_security_metrics_common_1min":          true,
+		"cleanup_security_metrics_common_5min":          true,
+		"cleanup_security_metrics_source_specific_1min": true,
+		"cleanup_security_metrics_source_specific_5min": true,
+		"cleanup_server_metrics_1min":                   true,
+		"cleanup_server_metrics_5min":                   true,
+		// Added by migration 20260925140000.
+		"cleanup_expired_partitions":                     true,
 		"cleanup_peer_traffic_raw":                       true,
 		"cleanup_peer_traffic_1min":                      true,
 		"cleanup_peer_traffic_5min":                      true,
