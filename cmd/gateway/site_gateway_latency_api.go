@@ -37,17 +37,23 @@ import (
 func (g *Gateway) RegisterSiteGatewayLatencyRoutes(router *mux.Router) {
 	authMiddleware := NewAuthMiddleware(g)
 
-	// Server latency endpoints (protected)
+	// Server latency endpoints.
+	//
+	// RequireAPIAccess, not RequireAdmin: these are pure observation -- measured
+	// latency and a derived health ranking, no configuration and no key material --
+	// which is exactly the shape of the read-only api role (see RequireAPIAccess).
+	// A monitoring integration needs them; granting it admin to read them would be
+	// the larger risk.
 	router.HandleFunc("/api/v1/sites/latency/latest",
-		authMiddleware.RequireAdmin(g.handleGetLatestSiteGatewayLatency)).Methods("GET")
+		authMiddleware.RequireAPIAccess(g.handleGetLatestSiteGatewayLatency)).Methods("GET")
 	router.HandleFunc("/api/v1/sites/latency/history",
-		authMiddleware.RequireAdmin(g.handleGetSiteGatewayLatencyHistory)).Methods("GET")
+		authMiddleware.RequireAPIAccess(g.handleGetSiteGatewayLatencyHistory)).Methods("GET")
 	router.HandleFunc("/api/v1/sites/latency/summary",
-		authMiddleware.RequireAdmin(g.handleGetLatencySummary)).Methods("GET")
+		authMiddleware.RequireAPIAccess(g.handleGetLatencySummary)).Methods("GET")
 	router.HandleFunc("/api/v1/sites/health/ranking",
-		authMiddleware.RequireAdmin(g.handleGetServerHealthRanking)).Methods("GET")
+		authMiddleware.RequireAPIAccess(g.handleGetServerHealthRanking)).Methods("GET")
 	router.HandleFunc("/api/v1/sites/health/ranking/all",
-		authMiddleware.RequireAdmin(g.handleGetAllAgentsHealthRanking)).Methods("GET")
+		authMiddleware.RequireAPIAccess(g.handleGetAllAgentsHealthRanking)).Methods("GET")
 
 	logger.Info("Registered site gateway latency API routes (5 endpoints with authentication)")
 }

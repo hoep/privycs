@@ -230,12 +230,18 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleBackfillRoleMode))))).Methods("POST", "OPTIONS")
 
-	// Peers API endpoints (authenticated)
+	// Peers API endpoints (authenticated).
+	//
+	// The LIST is readable by the api role. BuildPeerBaseResponse emits 28 fields --
+	// names, addresses, connection state, transfer counters and the peer's PUBLIC
+	// key. The preshared key is scanned from the row and deliberately not serialised,
+	// which is what makes this safe to widen; check that again before adding fields.
+	// Everything that mutates a peer stays admin-only.
 	router.HandleFunc("/api/v1/peers",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.HandleGetPeers))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAPIAccess(g.HandleGetPeers))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/peers/{id:[0-9]+}",
 		authMiddleware.CORSMiddleware(
@@ -443,7 +449,7 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.HandleDashboardUpdates))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAPIAccess(g.HandleDashboardUpdates))))).Methods("GET", "OPTIONS")
 
 	// Release-update banner: is a newer Privycs release available in the downloads
 	// folder? Cheap local read of release.json + version compare (admin only).

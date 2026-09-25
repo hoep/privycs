@@ -32,7 +32,11 @@ func NewSiteToSiteWizardHandler(gateway *Gateway) *SiteToSiteWizardHandler {
 // RegisterSiteToSiteRoutes registers all site-to-site wizard routes
 func (h *SiteToSiteWizardHandler) RegisterSiteToSiteRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
 	router.Handle("/api/v1/site-to-site/quick-link", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleCreateQuickLink))).Methods("POST")
-	router.Handle("/api/v1/site-to-site/links", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleListLinks))).Methods("GET")
+	// The link LIST is readable by the api role: handleListLinks builds its own
+	// fourteen-field response of topology, subnets, status and timestamps, with no key
+	// material. The config download below stays admin-only -- it returns a complete
+	// WireGuard configuration including a private key.
+	router.Handle("/api/v1/site-to-site/links", authMiddleware.RequireAPIAccess(http.HandlerFunc(h.handleListLinks))).Methods("GET")
 	router.Handle("/api/v1/site-to-site/links/{id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleGetLink))).Methods("GET")
 	router.Handle("/api/v1/site-to-site/links/{id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleUpdateLink))).Methods("PUT")
 	router.Handle("/api/v1/site-to-site/links/{id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeleteLink))).Methods("DELETE")

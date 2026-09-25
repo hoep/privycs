@@ -37,11 +37,19 @@ func NewAlertsHandler(getDB func() *sql.DB) *AlertsHandler {
 
 // RegisterRoutes registers all alert-related routes
 func (h *AlertsHandler) RegisterRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
-	// All alert endpoints are protected
+	// All alert endpoints are protected. active and statistics are readable by the
+	// api role: they report what is currently wrong and how often, which is what a
+	// monitoring integration exists to collect. create, acknowledge, resolve and
+	// auto-resolve change alert state and stay admin-only.
+	//
+	// These routes carry no .Methods() restriction, so the handlers enforce the
+	// method themselves (GetActiveAlerts returns 405 for anything but GET). That is
+	// what makes widening the role safe here; a handler without that check would
+	// have let the api role POST to a route it can only read.
 	router.HandleFunc("/api/v1/alerts/create", authMiddleware.RequireAdmin(h.CreateAlert))
-	router.HandleFunc("/api/v1/alerts/active", authMiddleware.RequireAdmin(h.GetActiveAlerts))
+	router.HandleFunc("/api/v1/alerts/active", authMiddleware.RequireAPIAccess(h.GetActiveAlerts))
 	router.HandleFunc("/api/v1/alerts/history", authMiddleware.RequireAdmin(h.GetAlertHistory))
-	router.HandleFunc("/api/v1/alerts/statistics", authMiddleware.RequireAdmin(h.GetAlertStatistics))
+	router.HandleFunc("/api/v1/alerts/statistics", authMiddleware.RequireAPIAccess(h.GetAlertStatistics))
 	router.HandleFunc("/api/v1/alerts/acknowledge", authMiddleware.RequireAdmin(h.AcknowledgeAlert))
 	router.HandleFunc("/api/v1/alerts/resolve", authMiddleware.RequireAdmin(h.ResolveAlert))
 	router.HandleFunc("/api/v1/alerts/auto-resolve", authMiddleware.RequireAdmin(h.AutoResolveOldAlerts))
