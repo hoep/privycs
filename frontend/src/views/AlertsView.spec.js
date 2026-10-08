@@ -193,4 +193,37 @@ describe('AlertsView.vue', () => {
     expect(wrapper.vm.getTimeRangeMs('1d')).toBe(24 * 60 * 60 * 1000)
     expect(wrapper.vm.getTimeRangeMs('bogus')).toBe(60 * 60 * 1000)
   })
+
+  // A busy agent returns well over 50k Suricata rows for 24h. The live handler
+  // used to slice the whole feed to 50000 on the first live alert, so the count
+  // collapsed from ~117k to exactly 50000 seconds after every page load.
+  it('a live alert never truncates a feed loaded above the live cap', async () => {
+    const loaded = Array.from({ length: 60000 }, (_, i) => ({
+      id: `s${i}`, signature: 'ET Test', category: 'Misc', src_ip: '1.2.3.4',
+      timestamp: new Date().toISOString(), severity: 'medium'
+    }))
+    apiRequest.mockImplementation((url) => {
+      if (url === '/api/servers') return Promise.resolve([{ id: 'agent-a' }])
+      if (url.includes('/suricata/alerts')) return Promise.resolve({ status: 'success', data: { alerts: loaded } })
+      if (url.includes('/security-events')) return Promise.resolve({ events: [] })
+      return Promise.resolve({ success: true, alerts: [] })
+    })
+    const wrapper = await mountView()
+    expect(wrapper.vm.alerts).toHaveLength(60000)
+
+    const live = wsOn.mock.calls.find(c => c[0] === 'suricata_security_alert')[1]
+    await live({ alert_id: 'live-1', agent_id: 'agent-a', signature: 'ET Live', src_ip: '9.9.9.9' })
+
+    expect(wrapper.vm.alerts).toHaveLength(60000)
+    expect(wrapper.vm.alerts[0].id).toBe('live-1')
+    expect(wrapper.vm.totalAlerts).toBe(60000)
+  })
+
+  it('a live alert grows a feed that is below the live cap', async () => {
+    const wrapper = await mountView()
+    const live = wsOn.mock.calls.find(c => c[0] === 'suricata_security_alert')[1]
+    await live({ alert_id: 'live-1', agent_id: 'agent-a', signature: 'ET Live', src_ip: '9.9.9.9' })
+    expect(wrapper.vm.alerts).toHaveLength(3)
+    expect(wrapper.vm.alerts[0].id).toBe('live-1')
+  })
 })

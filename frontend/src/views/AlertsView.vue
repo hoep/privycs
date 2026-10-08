@@ -250,6 +250,9 @@ const geoLookupResults = ref(new Map())
 // "low". We add them as their own low-severity feed entries, each with a Banned
 // badge, so they show up under Low and the Low KPI counts them.
 const blockedEvents = ref([])
+
+// Live alerts grow the feed up to this size before the oldest rows make room.
+const LIVE_FEED_CAP = 50000
 const blockedIpSet = computed(() => new Set(blockedEvents.value.map(e => e.ip_address)))
 const isBlocked = (ip) => !!ip && blockedIpSet.value.has(ip)
 const effSeverity = (a) => (a && (a.banned || isBlocked(a.ip_address))) ? 'low' : (a?.severity?.toLowerCase() || 'unknown')
@@ -444,8 +447,11 @@ onMounted(async () => {
       signature_id: data.signature_id
     }
 
-    // Newest first; cap to bound memory across long live sessions
-    alerts.value = [newAlert, ...alerts.value].slice(0, 50000)
+    // Newest first. The cap bounds growth across a long live session, but it
+    // must never cut what loadAlerts() already loaded: a busy agent returns well
+    // over 50k rows for 24h, and a fixed cap made the count collapse to exactly
+    // 50000 on the first live alert. Above the cap, the oldest row makes room.
+    alerts.value = [newAlert, ...alerts.value].slice(0, Math.max(LIVE_FEED_CAP, alerts.value.length))
 
     // Geolocate the new source IP for the flag/tooltip
     if (geolocationAvailable.value && newAlert.ip_address && newAlert.ip_address !== 'N/A' && !geoLookupResults.value.get(newAlert.ip_address)) {
