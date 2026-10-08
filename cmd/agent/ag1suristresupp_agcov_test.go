@@ -251,6 +251,40 @@ func TestAG1SuriStreSuppWriteStreamSuppressBlockFresh(t *testing.T) {
 	}
 }
 
+// The upgrade path every deployed agent takes: threshold.config already holds
+// the block written by an older agent, without the per-packet noise SIDs. The
+// block must be replaced -- once, not appended a second time -- and operator
+// lines outside the markers must survive.
+func TestAG1SuriStreSuppWriteStreamSuppressBlockUpgradesOldBlock(t *testing.T) {
+	var old strings.Builder
+	old.WriteString("suppress gen_id 1, sig_id 999, track by_src, ip 10.0.0.1\n\n")
+	old.WriteString(streamSuppressBegin + "\n")
+	for sid := streamSuppressSIDLow; sid <= streamSuppressSIDHigh; sid++ {
+		old.WriteString("suppress gen_id 1, sig_id " + strconv.Itoa(sid) + "\n")
+	}
+	old.WriteString(streamSuppressEnd + "\n")
+
+	var written []byte
+	ag1SuriStreSuppSwapAll(t, nil,
+		func(path string) ([]byte, error) { return []byte(old.String()), nil },
+		func(path string, data []byte, perm os.FileMode) error { written = data; return nil },
+	)
+
+	if !writeStreamSuppressBlock() {
+		t.Fatal("expected true: the old block lacks the noise SIDs")
+	}
+	content := string(written)
+	if !strings.Contains(content, "suppress gen_id 1, sig_id 2100366\n") {
+		t.Errorf("expected the ICMP ping SID 2100366 to be suppressed, got: %q", content)
+	}
+	if n := strings.Count(content, streamSuppressBegin); n != 1 {
+		t.Errorf("expected exactly one managed block, found %d", n)
+	}
+	if !strings.Contains(content, "sig_id 999, track by_src, ip 10.0.0.1") {
+		t.Errorf("operator line outside the markers was lost: %q", content)
+	}
+}
+
 func TestAG1SuriStreSuppWriteStreamSuppressBlockIdempotent(t *testing.T) {
 	// First pass: capture what a fresh write produces.
 	var captured []byte

@@ -31,6 +31,14 @@ const (
 	streamSuppressSIDHigh = 2210099
 )
 
+// noiseSuppressSIDs are individual signatures suppressed alongside the stream
+// block, for the same reason: they fire per packet and carry no threat signal.
+//
+//	2100366  GPL ICMP PING *NIX (classtype misc-activity). One continuous ping
+//	         produced 84,339 alerts in 24h on one agent -- one per packet, all in
+//	         a single flow -- 72% of all alerts, plus 82 auto-bans for a ping.
+var noiseSuppressSIDs = []int{2100366}
+
 // ensureSuricataStreamEventSuppression is idempotent and safe to call on every
 // agent start. It activates threshold.config (restarting Suricata once if it had
 // to change suricata.yaml) and writes the managed suppress block.
@@ -102,6 +110,10 @@ func writeStreamSuppressBlock() bool {
 	for sid := streamSuppressSIDLow; sid <= streamSuppressSIDHigh; sid++ {
 		fmt.Fprintf(&block, "suppress gen_id 1, sig_id %d\n", sid)
 	}
+	block.WriteString("# Per-packet informational signatures (see noiseSuppressSIDs).\n")
+	for _, sid := range noiseSuppressSIDs {
+		fmt.Fprintf(&block, "suppress gen_id 1, sig_id %d\n", sid)
+	}
 	block.WriteString(streamSuppressEnd + "\n")
 
 	existing, _ := readFileWithSudo(suricataThresholdConfigPath)
@@ -120,8 +132,8 @@ func writeStreamSuppressBlock() bool {
 		logger.Warning("Failed to write Suricata threshold.config: %v", err)
 		return false
 	}
-	logger.Info("Wrote Suricata stream-event suppression (SID %d-%d) to %s",
-		streamSuppressSIDLow, streamSuppressSIDHigh, suricataThresholdConfigPath)
+	logger.Info("Wrote Suricata stream-event suppression (SID %d-%d, plus %v) to %s",
+		streamSuppressSIDLow, streamSuppressSIDHigh, noiseSuppressSIDs, suricataThresholdConfigPath)
 	return true
 }
 
