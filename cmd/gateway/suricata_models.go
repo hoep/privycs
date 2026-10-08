@@ -377,6 +377,11 @@ type SuricataConfig struct {
 	// Example: ["Exploit", "Malware", "Botnet"]
 	AutoBanCategories string `db:"auto_ban_categories"`
 
+	// AutoBanExcludedCategories categories that never trigger auto-ban (JSONB),
+	// checked before severity and AutoBanCategories. Empty string means "not set"
+	// and resolves to defaultAutoBanExcludedCategories; "[]" excludes nothing.
+	AutoBanExcludedCategories string `db:"auto_ban_excluded_categories"`
+
 	// ThresholdCount number of alerts required within time window to trigger ban
 	ThresholdCount int `db:"threshold_count"`
 

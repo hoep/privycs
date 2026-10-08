@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+	"unicode"
 
 	"github.com/hoep/privycs/internal/gateway/services"
 )
@@ -162,8 +163,30 @@ func validateConfigUpdateRequest(req *SuricataConfigUpdateRequest) error {
 			return fmt.Errorf("threshold_count must be between 1 and 100")
 		}
 	}
+	// Excluded categories are Suricata classtype descriptions: short, printable.
+	if req.AutoBanExcludedCategories != nil {
+		list := *req.AutoBanExcludedCategories
+		if len(list) > maxExcludedCategories {
+			return fmt.Errorf("auto_ban_excluded_categories allows at most %d entries", maxExcludedCategories)
+		}
+		for _, c := range list {
+			if len(c) > maxExcludedCategoryLen {
+				return fmt.Errorf("auto_ban_excluded_categories entries must be at most %d characters", maxExcludedCategoryLen)
+			}
+			for _, r := range c {
+				if !unicode.IsPrint(r) {
+					return fmt.Errorf("auto_ban_excluded_categories entries must be printable text")
+				}
+			}
+		}
+	}
 	return nil
 }
+
+const (
+	maxExcludedCategories  = 50
+	maxExcludedCategoryLen = 100
+)
 
 // ============================================================================
 // FORMAT VALIDATION FUNCTIONS

@@ -373,6 +373,14 @@ func (s *SuricataAutoBanService) ShouldTriggerAutoBan(alert *SuricataAlertEvent,
 		return false, fmt.Sprintf("Suricata engine event (SID %d, %q) is alert-only -- ban suppressed", alert.SignatureID, alert.Signature)
 	}
 
+	// Check 1.6: Categories the operator excluded from auto-ban. Checked before
+	// severity: the category says what KIND of traffic it is ("Misc activity" is
+	// a ping, "Not Suspicious Traffic" is Suricata saying so), which severity
+	// cannot express. The alert is still recorded and broadcast.
+	if excluded, ok := autoBanCategoryExcluded(alert.Category, config.AutoBanExcludedCategories); ok {
+		return false, fmt.Sprintf("category %q is excluded from auto-ban", excluded)
+	}
+
 	// Check 2: Severity-based filter
 	severityEnabled := false
 	switch alert.Severity {
@@ -412,6 +420,66 @@ func (s *SuricataAutoBanService) ShouldTriggerAutoBan(alert *SuricataAlertEvent,
 	}
 
 	return false, fmt.Sprintf("category %s not in auto-ban filter", alert.Category)
+}
+
+// defaultAutoBanExcludedCategories is the deny list a config row gets when none
+// is set. It must equal the column default in migration 20261008120000.
+const defaultAutoBanExcludedCategories = `["Not Suspicious Traffic", "Misc activity"]`
+
+// autoBanCategoryExcluded reports whether category is on the deny list, and the
+// list entry that matched. An empty list value means "not set" and resolves to
+// the default; a list that does not parse excludes nothing, so a corrupt row
+// cannot silently disable banning.
+func autoBanCategoryExcluded(category, excludedJSON string) (string, bool) {
+	if category == "" {
+		return "", false
+	}
+	if excludedJSON == "" {
+		excludedJSON = defaultAutoBanExcludedCategories
+	}
+	var excluded []string
+	if err := json.Unmarshal([]byte(excludedJSON), &excluded); err != nil {
+		logger.Info("[AUTOBAN] Failed to parse auto_ban_excluded_categories: %v", err)
+		return "", false
+	}
+	for _, c := range excluded {
+		if strings.EqualFold(strings.TrimSpace(c), category) {
+			return c, true
+		}
+	}
+	return "", false
+}
+
+// encodeExcludedCategories stores a validated deny list as JSON: entries trimmed,
+// blanks dropped, case-insensitive duplicates removed. An empty result is "[]",
+// which means "exclude nothing" -- distinct from unset.
+func encodeExcludedCategories(list []string) string {
+	out := make([]string, 0, len(list))
+	seen := make(map[string]bool, len(list))
+	for _, c := range list {
+		c = strings.TrimSpace(c)
+		key := strings.ToLower(c)
+		if c == "" || seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, c)
+	}
+	b, _ := json.Marshal(out)
+	return string(b)
+}
+
+// decodeExcludedCategories returns the deny list for API responses, resolving
+// unset to the default so the settings page shows what is actually in effect.
+func decodeExcludedCategories(excludedJSON string) []string {
+	if excludedJSON == "" {
+		excludedJSON = defaultAutoBanExcludedCategories
+	}
+	out := []string{}
+	if err := json.Unmarshal([]byte(excludedJSON), &out); err != nil {
+		return []string{}
+	}
+	return out
 }
 
 // GetBanDurationForSeverity retrieves the configured ban duration for a given

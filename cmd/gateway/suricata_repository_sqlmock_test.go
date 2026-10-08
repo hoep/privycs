@@ -190,6 +190,7 @@ var suricataConfigColumns = []string{
 	"enable_et_open", "enable_et_pro", "enable_custom_rules",
 	"eve_log_path", "auto_update_enabled", "auto_update_frequency",
 	"auto_update_hour", "auto_update_minute", "created_at", "updated_at",
+	"auto_ban_excluded_categories",
 }
 
 func TestSuricataRepo_GetConfig_Happy(t *testing.T) {
@@ -209,6 +210,7 @@ func TestSuricataRepo_GetConfig_Happy(t *testing.T) {
 			true,
 			true, false, false,
 			"/var/log/suricata/eve.json", true, "1d", 3, 0, now, now,
+			`["Misc activity"]`,
 		))
 	got, err := r.GetConfig(context.Background(), "a-1")
 	if err != nil {
@@ -216,6 +218,9 @@ func TestSuricataRepo_GetConfig_Happy(t *testing.T) {
 	}
 	if got.AgentID != "a-1" || got.Interface != "eth0" {
 		t.Errorf("got %+v", got)
+	}
+	if got.AutoBanExcludedCategories != `["Misc activity"]` {
+		t.Errorf("excluded categories not read back: %q", got.AutoBanExcludedCategories)
 	}
 }
 

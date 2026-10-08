@@ -84,6 +84,31 @@ describe('SuricataConfig.vue', () => {
     expect(wrapper.vm.config.threshold_count).toBe(7)
   })
 
+  it('shows the excluded categories the backend returns, one per line', async () => {
+    const wrapper = await mountView({ config: { auto_ban_excluded_categories: ['Misc activity', 'Not Suspicious Traffic'] } })
+    expect(wrapper.vm.excludedCategoriesText).toBe('Misc activity\nNot Suspicious Traffic')
+  })
+
+  it('edits to the excluded categories reach the saved config as a trimmed list', async () => {
+    const wrapper = await mountView()
+    wrapper.vm.excludedCategoriesText = '  Misc activity \n\nNot Suspicious Traffic\n'
+    await flushPromises()
+    expect(wrapper.vm.config.auto_ban_excluded_categories).toEqual(['Misc activity', 'Not Suspicious Traffic'])
+
+    updateSuricataConfig.mockResolvedValue({ status: 'success' })
+    await wrapper.vm.saveConfiguration()
+    expect(updateSuricataConfig).toHaveBeenCalledWith('agent-3', expect.objectContaining({
+      auto_ban_excluded_categories: ['Misc activity', 'Not Suspicious Traffic']
+    }))
+  })
+
+  it('clearing the excluded categories saves an empty list, not the defaults', async () => {
+    const wrapper = await mountView()
+    wrapper.vm.excludedCategoriesText = ''
+    await flushPromises()
+    expect(wrapper.vm.config.auto_ban_excluded_categories).toEqual([])
+  })
+
   it('updateTime getter zero-pads hour and minute', async () => {
     const wrapper = await mountView()
     wrapper.vm.config.auto_update_hour = 3

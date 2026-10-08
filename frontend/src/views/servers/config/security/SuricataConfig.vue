@@ -262,6 +262,18 @@
               </div>
             </div>
 
+            <!-- Category deny list: checked before severity -->
+            <div class="fld">
+              <label class="fl">Never auto-ban these categories</label>
+              <textarea
+                v-model="excludedCategoriesText"
+                rows="3"
+                placeholder="One category per line, e.g. Misc activity"
+                class="inp mono"
+              ></textarea>
+              <div class="fh">Suricata categories that are still logged but never ban an IP, whatever their severity. One per line; leave empty to allow bans for every category.</div>
+            </div>
+
             <!-- Threshold Configuration -->
             <div class="calc">
               <div class="ch">Alert Threshold Settings</div>
@@ -464,10 +476,25 @@ export default {
       threshold_count: 3,
       threshold_window: '5m',
       respect_crowdsec_whitelist: true,
+      auto_ban_excluded_categories: ['Not Suspicious Traffic', 'Misc activity'],
       auto_update_enabled: false,
       auto_update_frequency: '1d',
       auto_update_hour: 3,
       auto_update_minute: 0
+    })
+
+    // The deny list is an array on the API and one category per line in the form.
+    // Blank lines are dropped; the gateway trims and de-duplicates as well.
+    const excludedCategoriesText = computed({
+      get () {
+        return (config.value.auto_ban_excluded_categories || []).join('\n')
+      },
+      set (val) {
+        config.value.auto_ban_excluded_categories = String(val || '')
+          .split('\n')
+          .map(s => s.trim())
+          .filter(Boolean)
+      }
     })
 
     // Bridge the separate hour/minute ints to a native <input type="time"> value.
@@ -800,6 +827,7 @@ export default {
       status,
       config,
       updateTime,
+      excludedCategoriesText,
       refreshStatus,
       serviceControl,
       openDeploymentModal,

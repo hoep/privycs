@@ -383,6 +383,10 @@ type SuricataConfigUpdateRequest struct {
 	// AutoBanCategories specific threat categories that trigger auto-ban
 	AutoBanCategories []string `json:"auto_ban_categories,omitempty"`
 
+	// AutoBanExcludedCategories categories that never trigger auto-ban. A pointer
+	// so an explicit [] ("exclude nothing") differs from an absent field.
+	AutoBanExcludedCategories *[]string `json:"auto_ban_excluded_categories,omitempty"`
+
 	// ThresholdCount number of alerts required within time window to trigger ban
 	ThresholdCount *int `json:"threshold_count,omitempty" validate:"omitempty,gte=1,lte=100"`
 

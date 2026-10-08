@@ -26,7 +26,8 @@ func (r *SuricataAutoBanSQL) GetSuricataConfigRow(ctx context.Context, agentID s
 		       ban_duration_critical, ban_duration_high, ban_duration_medium, ban_duration_low,
 		       auto_ban_categories, respect_crowdsec_whitelist,
 		       enable_et_open, enable_et_pro, enable_custom_rules,
-		       eve_log_path, created_at, updated_at
+		       eve_log_path, created_at, updated_at,
+		       auto_ban_excluded_categories::text
 		FROM suricata_config
 		WHERE agent_id = $1`, agentID)
 }

@@ -433,7 +433,8 @@ func (r *SuricataRepository) GetConfig(ctx context.Context, agentID string) (*Su
 			enable_et_open, enable_et_pro, enable_custom_rules,
 			eve_log_path, auto_update_enabled, auto_update_frequency,
 			auto_update_hour, auto_update_minute,
-			created_at, updated_at
+			created_at, updated_at,
+			auto_ban_excluded_categories::text
 		FROM suricata_config
 		WHERE agent_id = $1
 	`
@@ -450,6 +451,7 @@ func (r *SuricataRepository) GetConfig(ctx context.Context, agentID string) (*Su
 		&config.EveLogPath, &config.AutoUpdateEnabled, &config.AutoUpdateFrequency,
 		&config.AutoUpdateHour, &config.AutoUpdateMinute,
 		&config.CreatedAt, &config.UpdatedAt,
+		&config.AutoBanExcludedCategories,
 	)
 
 	if err != nil {
@@ -483,6 +485,18 @@ func (r *SuricataRepository) UpsertConfig(ctx context.Context, config *SuricataC
 		categoriesJSON = config.AutoBanCategories
 	}
 
+	// Validate auto_ban_excluded_categories JSON. Unset resolves to the default
+	// rather than to [], so a row created through this path is not left banning
+	// categories every other row excludes.
+	excludedJSON := defaultAutoBanExcludedCategories
+	if config.AutoBanExcludedCategories != "" {
+		var validJSON []string
+		if err := json.Unmarshal([]byte(config.AutoBanExcludedCategories), &validJSON); err != nil {
+			return fmt.Errorf("invalid auto_ban_excluded_categories JSON for agent %s: %w", config.AgentID, err)
+		}
+		excludedJSON = config.AutoBanExcludedCategories
+	}
+
 	query := `
 		INSERT INTO suricata_config (
 			agent_id, interface, home_net, external_net, mode,
@@ -495,11 +509,11 @@ func (r *SuricataRepository) UpsertConfig(ctx context.Context, config *SuricataC
 			respect_crowdsec_whitelist,
 			enable_et_open, enable_et_pro, enable_custom_rules,
 			eve_log_path, auto_update_enabled, auto_update_frequency,
-			auto_update_hour, auto_update_minute, updated_at
+			auto_update_hour, auto_update_minute, auto_ban_excluded_categories, updated_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
 			$11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-			$21, $22, $23, $24, $25, $26, $27, $28, $29, NOW()
+			$21, $22, $23, $24, $25, $26, $27, $28, $29, $30, NOW()
 		)
 		ON CONFLICT (agent_id)
 		DO UPDATE SET
@@ -531,6 +545,7 @@ func (r *SuricataRepository) UpsertConfig(ctx context.Context, config *SuricataC
 			auto_update_frequency = EXCLUDED.auto_update_frequency,
 			auto_update_hour = EXCLUDED.auto_update_hour,
 			auto_update_minute = EXCLUDED.auto_update_minute,
+			auto_ban_excluded_categories = EXCLUDED.auto_ban_excluded_categories,
 			updated_at = NOW()
 	`
 
@@ -543,7 +558,7 @@ func (r *SuricataRepository) UpsertConfig(ctx context.Context, config *SuricataC
 		config.RespectCrowdSecWhitelist,
 		config.EnableETOpen, config.EnableETPro, config.EnableCustomRules, config.EveLogPath,
 		config.AutoUpdateEnabled, config.AutoUpdateFrequency,
-		config.AutoUpdateHour, config.AutoUpdateMinute,
+		config.AutoUpdateHour, config.AutoUpdateMinute, excludedJSON,
 	)
 
 	if err != nil {

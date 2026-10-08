@@ -291,6 +291,7 @@ func (g *Gateway) HandleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 		config.EnableCustomRules = existingConfig.EnableCustomRules
 		config.EveLogPath = existingConfig.EveLogPath
 		config.AutoBanCategories = existingConfig.AutoBanCategories
+		config.AutoBanExcludedCategories = existingConfig.AutoBanExcludedCategories
 
 		// Start with existing auto-ban settings
 		config.AutoBanEnabled = existingConfig.AutoBanEnabled
@@ -364,6 +365,9 @@ func (g *Gateway) HandleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.RespectCrowdSecWhitelist != nil {
 		config.RespectCrowdSecWhitelist = *req.RespectCrowdSecWhitelist
+	}
+	if req.AutoBanExcludedCategories != nil {
+		config.AutoBanExcludedCategories = encodeExcludedCategories(*req.AutoBanExcludedCategories)
 	}
 	if req.AutoUpdateEnabled != nil {
 		config.AutoUpdateEnabled = *req.AutoUpdateEnabled

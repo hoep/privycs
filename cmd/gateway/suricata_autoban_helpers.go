@@ -138,6 +138,7 @@ func (s *SuricataAutoBanService) GetSuricataConfig(ctx context.Context, agentID 
 		&config.AutoBanCategories, &config.RespectCrowdSecWhitelist,
 		&config.EnableETOpen, &config.EnableETPro, &config.EnableCustomRules,
 		&config.EveLogPath, &config.CreatedAt, &config.UpdatedAt,
+		&config.AutoBanExcludedCategories,
 	)
 
 	if err == sql.ErrNoRows {
