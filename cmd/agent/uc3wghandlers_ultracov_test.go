@@ -401,6 +401,8 @@ func TestUc3WgHandlersStopWireguardInterfaceValidation(t *testing.T) {
 func TestUc3WgHandlersStopWireguardInterfaceSuccess(t *testing.T) {
 	w := &WebSocketAgent{}
 	uc3WgHandlersAllOK(t)
+	// Variant detection reads the conf location; keep it off the real host.
+	uc3WgHandlersSwapReadFile(t, func(_ string) ([]byte, error) { return nil, os.ErrNotExist })
 
 	if r := w.stopWireguardInterface(map[string]interface{}{"interface": "wg0"}); !r.Success {
 		t.Fatalf("expected success, got: %s", r.Error)
@@ -410,6 +412,8 @@ func TestUc3WgHandlersStopWireguardInterfaceSuccess(t *testing.T) {
 func TestUc3WgHandlersStopWireguardInterfaceExecFails(t *testing.T) {
 	w := &WebSocketAgent{}
 	uc3WgHandlersSwapExec(t, func(_ string, _ ...string) *exec.Cmd { return uc3WgHandlersFalse() })
+	// Variant detection reads the conf location; keep it off the real host.
+	uc3WgHandlersSwapReadFile(t, func(_ string) ([]byte, error) { return nil, os.ErrNotExist })
 
 	if r := w.stopWireguardInterface(map[string]interface{}{"interface": "wg0"}); r.Success {
 		t.Error("expected failure when wg-quick down fails")

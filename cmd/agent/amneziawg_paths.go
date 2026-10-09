@@ -56,6 +56,29 @@ func VariantFromObfuscationEnabled(enabled bool) InterfaceVariant {
 	return VariantWireGuard
 }
 
+// variantForInterfaceCommand picks the variant for a start/stop command.
+//
+// An explicit obfuscation_enabled argument from the gateway wins. Not every
+// sender passes it, though: for years the start and stop commands carried only
+// the interface name and were hardwired to wg-quick, so an AmneziaWG interface
+// could be restarted from the UI but never started or stopped ("exit status
+// 1"). When the argument is absent, the location of the interface's conf file
+// decides -- the two variants keep their confs in different directories, and
+// that is the same fact awg-quick/wg-quick themselves go by. A conf present
+// under both directories is ambiguous and keeps the legacy wg-quick behaviour.
+func variantForInterfaceCommand(args map[string]interface{}, interfaceName string) InterfaceVariant {
+	if enabled, ok := args["obfuscation_enabled"].(bool); ok {
+		return VariantFromObfuscationEnabled(enabled)
+	}
+	if _, err := readFileWithSudo(VariantAmneziaWG.ConfigPath(interfaceName)); err != nil {
+		return VariantWireGuard
+	}
+	if _, err := readFileWithSudo(VariantWireGuard.ConfigPath(interfaceName)); err == nil {
+		return VariantWireGuard
+	}
+	return VariantAmneziaWG
+}
+
 // String returns the human-readable variant name. Used in log lines.
 func (v InterfaceVariant) String() string {
 	switch v {

@@ -514,7 +514,8 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 		if iface.InterfaceRole == "overlay_providers" {
 			logger.Info("HandleStartUnifiedInterface: skipping host start for overlay_providers interface %s (exits are namespaced)", iface.InterfaceName)
 		} else if err := g.sendUnifiedVPNCommand(iface.AgentID, "start_wireguard_interface", map[string]interface{}{
-			"interface_name": iface.InterfaceName,
+			"interface_name":      iface.InterfaceName,
+			"obfuscation_enabled": iface.ObfuscationEnabled,
 		}); err != nil {
 			logger.Error("HandleStartUnifiedInterface sendCommand: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
@@ -653,7 +654,8 @@ func (g *Gateway) HandleStopUnifiedInterface(w http.ResponseWriter, r *http.Requ
 	switch protocol {
 	case "wireguard":
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "stop_wireguard_interface", map[string]interface{}{
-			"interface_name": iface.InterfaceName,
+			"interface_name":      iface.InterfaceName,
+			"obfuscation_enabled": iface.ObfuscationEnabled,
 		}); err != nil {
 			logger.Error("HandleStopUnifiedInterface sendCommand: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)

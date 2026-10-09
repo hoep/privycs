@@ -476,9 +476,14 @@ func (w *WebSocketAgent) startWireguardInterface(args map[string]interface{}) *C
 		}
 	}
 
+	// AmneziaWG interfaces are started by awg-quick from their own conf
+	// directory, vanilla WireGuard by wg-quick. See variantForInterfaceCommand.
+	variant := variantForInterfaceCommand(args, interfaceName)
+	quick := variant.QuickBinary()
+
 	// Start interface
 	// Validate command and arguments
-	if err := security.ValidateCommand("wg-quick"); err != nil {
+	if err := security.ValidateCommand(quick); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("command validation failed: %v", err),
@@ -496,27 +501,30 @@ func (w *WebSocketAgent) startWireguardInterface(args map[string]interface{}) *C
 	// dev <iface>`, which is only safe inside a namespace; on the host it replaces
 	// the main-table default and severs all connectivity (SSH + gateway). Overlay
 	// exits MUST come up via the namespace path (`ip netns exec ns-<x> wg-quick up`).
-	if data, derr := readFileWithSudo("/etc/wireguard/" + interfaceName + ".conf"); derr == nil {
+	if data, derr := readFileWithSudo(variant.ConfigPath(interfaceName)); derr == nil {
 		c := string(data)
 		if strings.Contains(c, "route replace default") || strings.Contains(c, "route add default") {
 			return &CommandResult{
 				Success: false,
-				Error:   fmt.Sprintf("refusing host wg-quick up %s: its config installs a host default route (must run inside a namespace, else it hijacks the host default)", interfaceName),
+				Error:   fmt.Sprintf("refusing host %s up %s: its config installs a host default route (must run inside a namespace, else it hijacks the host default)", quick, interfaceName),
 			}
 		}
 	}
 
-	cmd := execCommand("wg-quick", upArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	if err := cmd.Run(); err != nil {
+	// The tool's own output is the only place the reason is stated ("Unknown
+	// device type", "does not exist", ...), so it travels with the error.
+	cmd := execCommand(quick, upArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	if output, err := cmd.CombinedOutput(); err != nil {
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to start interface: %v", err),
+			Error:   fmt.Sprintf("failed to start interface via %s: %v - %s", quick, err, strings.TrimSpace(string(output))),
 		}
 	}
 
+	logger.Info("Interface %s started via %s (variant=%s)", interfaceName, quick, variant)
 	return &CommandResult{
 		Success: true,
-		Result:  fmt.Sprintf("WireGuard interface %s started", interfaceName),
+		Result:  fmt.Sprintf("WireGuard interface %s started (variant=%s)", interfaceName, variant),
 	}
 }
 
@@ -539,9 +547,13 @@ func (w *WebSocketAgent) stopWireguardInterface(args map[string]interface{}) *Co
 		}
 	}
 
+	// Same variant selection as startWireguardInterface.
+	variant := variantForInterfaceCommand(args, interfaceName)
+	quick := variant.QuickBinary()
+
 	// Stop interface
 	// Validate command and arguments
-	if err := security.ValidateCommand("wg-quick"); err != nil {
+	if err := security.ValidateCommand(quick); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("command validation failed: %v", err),
@@ -554,17 +566,18 @@ func (w *WebSocketAgent) stopWireguardInterface(args map[string]interface{}) *Co
 			Error:   fmt.Sprintf("argument validation failed: %v", err),
 		}
 	}
-	cmd := execCommand("wg-quick", downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	if err := cmd.Run(); err != nil {
+	cmd := execCommand(quick, downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	if output, err := cmd.CombinedOutput(); err != nil {
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to stop interface: %v", err),
+			Error:   fmt.Sprintf("failed to stop interface via %s: %v - %s", quick, err, strings.TrimSpace(string(output))),
 		}
 	}
 
+	logger.Info("Interface %s stopped via %s (variant=%s)", interfaceName, quick, variant)
 	return &CommandResult{
 		Success: true,
-		Result:  fmt.Sprintf("WireGuard interface %s stopped", interfaceName),
+		Result:  fmt.Sprintf("WireGuard interface %s stopped (variant=%s)", interfaceName, variant),
 	}
 }
 
