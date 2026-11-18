@@ -216,7 +216,7 @@ func generateServiceServerBlock(svc Service, certPath, keyPath, accessBlock stri
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
-    http2 on;
+    # HTTP/2 off: nginx2root (CVE-2026-123007), re-enable once the distro nginx is fixed
     server_name %s;
 
     ssl_certificate %s;
@@ -261,7 +261,7 @@ func generateDefaultServerBlock(suffix, certPath, keyPath string) string {
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
-    http2 on;
+    # HTTP/2 off: nginx2root (CVE-2026-123007), re-enable once the distro nginx is fixed
     server_name *.%s %s;
 
     ssl_certificate %s;
