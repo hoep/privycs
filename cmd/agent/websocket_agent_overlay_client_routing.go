@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net"
+	"net/netip"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -2580,16 +2581,19 @@ func (w *WebSocketAgent) addBypassNetworkRule(clientIP, network string, clientTa
 	// otherwise the kernel's rule-list fallthrough lands on the next per-client
 	// rule (priority 1000 "from <clientV6> lookup xproto_client_*" /
 	// overlay_client_*) and the packet is wrongly sent through the overlay
-	// exit instead of being bypassed via eth0. IPv4 bypass works today because
-	// ensureBypassRoutingTable() copies local main-table routes into table 50;
-	// IPv6 has no equivalent copy for public destinations. Add the destination
-	// explicitly here, resolved to the current default IPv6 gateway.
+	// exit instead of being bypassed via eth0. ensureBypassRoutingTable() only
+	// copies LOCAL main-table routes into table 50, so the same holds for
+	// public IPv4 destinations (e.g. the operator's own servers that block the
+	// exit provider's address). Add the destination explicitly here, resolved
+	// to the current default gateway of its family.
 	// Protocol/interface agnostic - applies to WG (shielded + non-shielded),
 	// OpenVPN (tun*) and IPSec (xfrm) bypass rules alike.
 	if isNetworkIPv6 {
 		if err := ensureBypassRouteIPv6(network); err != nil {
 			logger.Warning("Bypass route for %s in table %s not installed: %v (rule kept, route may be missing)", network, bypassTable, err)
 		}
+	} else if err := ensureBypassRouteIPv4(network); err != nil {
+		logger.Warning("Bypass route for %s in table %s not installed: %v (rule kept, route may be missing)", network, bypassTable, err)
 	}
 
 	// Ensure the bypass RETURN path works. The upstream of a bypass
@@ -2762,6 +2766,93 @@ func ensureBypassRouteIPv6(network string) error {
 
 	logger.Info("Added IPv6 bypass route: %s via %s dev %s table %s", network, gateway, outDev, bypassTable)
 	return nil
+}
+
+// ensureBypassRouteIPv4 is the IPv4 counterpart of ensureBypassRouteIPv6:
+// it installs a route for a PUBLIC IPv4 bypass destination into the bypass
+// routing table via the system's default IPv4 gateway. Idempotent.
+//
+// Private, shared (100.64.0.0/10), loopback and link-local destinations are
+// left alone: they belong to a LAN or site-to-site router whose route
+// ensureBypassRoutingTable() mirrors into table 50, and sending them to the
+// internet gateway while that router is down would leak them. A destination
+// that table 50 already covers (exact or wider route) is left alone too.
+func ensureBypassRouteIPv4(network string) error {
+	prefix, err := netip.ParsePrefix(network)
+	if err != nil {
+		addr, addrErr := netip.ParseAddr(network)
+		if addrErr != nil {
+			return fmt.Errorf("invalid IPv4 bypass network %q: %w", network, err)
+		}
+		prefix = netip.PrefixFrom(addr, addr.BitLen())
+	}
+	addr := prefix.Masked().Addr()
+	if !addr.Is4() || !addr.IsGlobalUnicast() || addr.IsPrivate() ||
+		netip.MustParsePrefix("100.64.0.0/10").Contains(addr) {
+		return nil
+	}
+	network = prefix.Masked().String()
+	bypassTable := strconv.Itoa(bypassRoutingTable)
+
+	checkCmd := execCommand("ip", "-4", "route", "show", "table", bypassTable, "match", network) // #nosec G204
+	if out, err := checkCmd.Output(); err == nil && len(strings.TrimSpace(string(out))) > 0 {
+		logger.Debug("Bypass IPv4 route covering %s already present in table %s", network, bypassTable)
+		return nil
+	}
+
+	gateway, outDev, onlink, err := getDefaultIPv4Gateway()
+	if err != nil {
+		return fmt.Errorf("default IPv4 gateway unresolved: %w", err)
+	}
+
+	args := []string{"-4", "route", "add", network, "via", gateway, "dev", outDev}
+	if onlink {
+		args = append(args, "onlink")
+	}
+	args = append(args, "table", bypassTable)
+	addCmd := execCommand("ip", args...) // #nosec G204
+	if output, err := addCmd.CombinedOutput(); err != nil {
+		if strings.Contains(string(output), "File exists") {
+			return nil
+		}
+		return fmt.Errorf("ip %s failed: %w (%s)", strings.Join(args, " "), err, strings.TrimSpace(string(output)))
+	}
+
+	logger.Info("Added IPv4 bypass route: %s via %s dev %s table %s", network, gateway, outDev, bypassTable)
+	return nil
+}
+
+// getDefaultIPv4Gateway parses `ip -4 route show default` and returns the
+// gateway, outbound device and onlink flag of the first default route.
+// The onlink flag matters on hosts whose gateway is outside the interface
+// subnet (common at hosting providers): copying the route without it fails.
+func getDefaultIPv4Gateway() (gateway string, outDev string, onlink bool, err error) {
+	cmd := execCommand("ip", "-4", "route", "show", "default") // #nosec G204
+	output, err := cmd.Output()
+	if err != nil {
+		return "", "", false, fmt.Errorf("ip -4 route show default failed: %w", err)
+	}
+	for _, line := range strings.Split(string(output), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 0 || fields[0] != "default" {
+			continue
+		}
+		gateway, outDev, onlink = "", "", false
+		for i, f := range fields {
+			switch {
+			case f == "via" && i+1 < len(fields):
+				gateway = fields[i+1]
+			case f == "dev" && i+1 < len(fields):
+				outDev = fields[i+1]
+			case f == "onlink":
+				onlink = true
+			}
+		}
+		if gateway != "" && outDev != "" {
+			return gateway, outDev, onlink, nil
+		}
+	}
+	return "", "", false, fmt.Errorf("no IPv4 default route found")
 }
 
 // getDefaultIPv6Gateway parses `ip -6 route show default` and returns the

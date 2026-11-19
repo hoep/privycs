@@ -1186,3 +1186,93 @@ func TestUc3OvClRouteGetClientIPv6FromPeer(t *testing.T) {
 		t.Fatalf("getClientIPv6FromPeer = %q", got)
 	}
 }
+
+func TestUc3OvClRouteEnsureBypassRouteIPv4(t *testing.T) {
+	// Non-public destinations never touch the routing table.
+	uc3OvClRouteSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		t.Fatalf("unexpected command for non-public destination: %s %v", name, args)
+		return nil
+	})
+	for _, n := range []string{"10.10.10.0/24", "192.168.9.0/24", "172.16.0.0/12", "100.64.1.0/24", "127.0.0.1", "169.254.0.0/16"} {
+		if err := ensureBypassRouteIPv4(n); err != nil {
+			t.Fatalf("ensureBypassRouteIPv4(%s) = %v", n, err)
+		}
+	}
+	if err := ensureBypassRouteIPv4("not-a-network"); err == nil {
+		t.Fatal("expected error for invalid network")
+	}
+
+	// Already covered by table 50 -> nothing added.
+	uc3OvClRouteSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		if uc3OvClRouteHas(args, "match") {
+			return uc3OvClRouteOut("203.0.113.0/29 via 192.0.2.1 dev eth0")
+		}
+		t.Fatalf("unexpected command when route present: %v", args)
+		return nil
+	})
+	if err := ensureBypassRouteIPv4("203.0.113.0/29"); err != nil {
+		t.Fatalf("ensureBypassRouteIPv4 present = %v", err)
+	}
+
+	// Absent -> route added via the default gateway, onlink carried over,
+	// bare host address normalised to /32.
+	var added []string
+	uc3OvClRouteSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		switch {
+		case uc3OvClRouteHas(args, "match"):
+			return uc3OvClRouteOut("")
+		case uc3OvClRouteHas(args, "default"):
+			return uc3OvClRouteOut("default via 172.31.1.1 dev eth0 onlink")
+		case uc3OvClRouteHas(args, "add"):
+			added = args
+		}
+		return uc3OvClRouteOut("")
+	})
+	if err := ensureBypassRouteIPv4("203.0.113.1"); err != nil {
+		t.Fatalf("ensureBypassRouteIPv4 add = %v", err)
+	}
+	want := "-4 route add 203.0.113.1/32 via 172.31.1.1 dev eth0 onlink table 50"
+	if got := strings.Join(added, " "); got != want {
+		t.Fatalf("route add args = %q, want %q", got, want)
+	}
+
+	// Add fails -> error reported; "File exists" is success.
+	uc3OvClRouteSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		switch {
+		case uc3OvClRouteHas(args, "match"):
+			return uc3OvClRouteOut("")
+		case uc3OvClRouteHas(args, "default"):
+			return uc3OvClRouteOut("default via 192.0.2.1 dev eth0")
+		}
+		return exec.Command("sh", "-c", "echo 'RTNETLINK answers: File exists'; exit 2")
+	})
+	if err := ensureBypassRouteIPv4("203.0.113.0/29"); err != nil {
+		t.Fatalf("File exists must be success, got %v", err)
+	}
+	uc3OvClRouteSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		switch {
+		case uc3OvClRouteHas(args, "match"):
+			return uc3OvClRouteOut("")
+		case uc3OvClRouteHas(args, "default"):
+			return uc3OvClRouteOut("")
+		}
+		return uc3OvClRouteOut("")
+	})
+	if err := ensureBypassRouteIPv4("203.0.113.0/29"); err == nil {
+		t.Fatal("expected error without default route")
+	}
+}
+
+func TestUc3OvClRouteGetDefaultIPv4Gateway(t *testing.T) {
+	uc3OvClRouteSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		return uc3OvClRouteOut("default via 198.51.100.162 dev eth0 \n")
+	})
+	gw, dev, onlink, err := getDefaultIPv4Gateway()
+	if err != nil || gw != "198.51.100.162" || dev != "eth0" || onlink {
+		t.Fatalf("getDefaultIPv4Gateway = %q %q %v %v", gw, dev, onlink, err)
+	}
+	uc3OvClRouteSwapExec(t, func(name string, args ...string) *exec.Cmd { return uc3OvClRouteFail() })
+	if _, _, _, err := getDefaultIPv4Gateway(); err == nil {
+		t.Fatal("expected error when ip fails")
+	}
+}
