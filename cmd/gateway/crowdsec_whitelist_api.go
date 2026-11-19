@@ -291,6 +291,9 @@ func syncWhitelistToAgentAndWait(ctx context.Context, g *Gateway, agentID string
 	}
 
 	// REMOTE AGENT: WebSocket command with a synchronous round-trip.
+	// The sync_id is minted BEFORE the entries are read, so the confirmed reply
+	// can never promote an entry written after this snapshot.
+	syncID := newWhitelistSyncID(time.Now())
 	repo := repository.NewWhitelistRepository(g.dbManager.GetDB)
 	entries, err := repo.GetAllEntries(ctx, agentID)
 	if err != nil {
@@ -308,6 +311,7 @@ func syncWhitelistToAgentAndWait(ctx context.Context, g *Gateway, agentID string
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
 			"command": "crowdsec_whitelist_sync",
+			"sync_id": syncID,
 			"entries": entries,
 		},
 		RequestID: fmt.Sprintf("crowdsec-whitelist-sync-%d", time.Now().UnixNano()),
@@ -361,7 +365,9 @@ func sendWhitelistSyncCommand(ctx context.Context, g *Gateway, agentID string) {
 	// REMOTE AGENT: WebSocket command (existing pattern)
 	logger.Info("[WHITELIST] Remote agent detected (%s) - sending WebSocket command", agentID)
 
-	// Get all active entries for this agent
+	// Get all active entries for this agent (sync_id minted first, see
+	// syncWhitelistToAgentAndWait)
+	syncID := newWhitelistSyncID(time.Now())
 	repo := repository.NewWhitelistRepository(g.dbManager.GetDB)
 	entries, err := repo.GetAllEntries(ctx, agentID)
 	if err != nil {
@@ -373,6 +379,7 @@ func sendWhitelistSyncCommand(ctx context.Context, g *Gateway, agentID string) {
 	// EXACTLY like manual ban: sendBlockCommandToAgent(g, agentID, req)
 	err = g.SendCommandToAgent(agentID, map[string]interface{}{
 		"command": "crowdsec_whitelist_sync",
+		"sync_id": syncID,
 		"entries": entries,
 	})
 

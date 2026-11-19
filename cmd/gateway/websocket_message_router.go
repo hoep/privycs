@@ -593,6 +593,10 @@ func (g *Gateway) handleWhitelistSyncResponse(agent *AgentConnection, msg Gatewa
 	g.persistWhitelistSyncStatus(agent.ID, applied, entriesWritten, parserLoaded, errMsg)
 
 	if applied {
+		syncID, _ := msg.Data["sync_id"].(string)
+		if sentAt, ok := whitelistSyncDispatchTime(syncID); ok {
+			g.markWhitelistEntriesSynced(agent.ID, sentAt)
+		}
 		logger.Info("Whitelist sync applied on agent %s (%s): %d entries written, parser verified",
 			agent.ID, agent.Hostname, entriesWritten)
 		// Record the HOME_NET the agent actually applied, so suricata_config.home_net

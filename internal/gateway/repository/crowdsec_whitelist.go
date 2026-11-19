@@ -359,6 +359,35 @@ func (r *WhitelistRepository) CreateOrUpdateSyncStatus(ctx context.Context, stat
 	return nil
 }
 
+// MarkEntriesSynced promotes an agent's active entries to sync_status 'synced'
+// after the agent confirmed a sync that was dispatched at asOf.
+//
+// Only rows last written at or before asOf are touched: an entry added or edited
+// while the sync was in flight was not part of what the agent applied and must
+// stay 'pending' until the next confirmed sync carries it. updated_at is left
+// alone on purpose -- it is the very timestamp this cutoff compares against.
+func (r *WhitelistRepository) MarkEntriesSynced(ctx context.Context, agentID string, asOf time.Time) (int64, error) {
+	query := `
+		UPDATE crowdsec_whitelist
+		SET sync_status = 'synced'
+		WHERE agent_id = $1
+		  AND is_active = true
+		  AND sync_status IS DISTINCT FROM 'synced'
+		  AND COALESCE(updated_at, created_at) <= $2`
+
+	result, err := r.getDB().ExecContext(ctx, query, agentID, asOf)
+	if err != nil {
+		return 0, fmt.Errorf("failed to mark whitelist entries synced: %w", err)
+	}
+
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("failed to get affected rows: %w", err)
+	}
+
+	return affected, nil
+}
+
 // UpdateSyncStatusField updates specific sync status field
 func (r *WhitelistRepository) UpdateSyncStatusField(ctx context.Context, agentID, field string, value interface{}) error {
 	allowedFields := map[string]bool{

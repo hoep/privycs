@@ -212,6 +212,10 @@ func (sam *SystemAgentManager) handleLocalWhitelistConfig(agentID string, config
 	// but executed locally on the gateway server
 	logger.Info("Updating local CrowdSec whitelist for system agent %s", agentID)
 
+	// Snapshot time taken BEFORE the entries are read: only entries that existed
+	// now can be confirmed as applied (see recordLocalWhitelistSync).
+	snapshotAt := time.Now()
+
 	// Get whitelist entries from database
 	rows, err := repository.NewSuricataAutoBanSQL(sam.gateway.connectionPool.GetDB()).
 		ListWhitelistByAgentRows(context.Background(), agentID)
@@ -258,6 +262,7 @@ func (sam *SystemAgentManager) handleLocalWhitelistConfig(agentID string, config
 	} else {
 		parserName, entriesWritten, err := sam.writeLocalWhitelistParser(entries)
 		if err != nil {
+			sam.gateway.recordLocalWhitelistSync(agentID, snapshotAt, 0, err, false)
 			return fmt.Errorf("failed to write parser file: %w", err)
 		}
 
@@ -304,6 +309,7 @@ func (sam *SystemAgentManager) handleLocalWhitelistConfig(agentID string, config
 	}
 
 	logger.Info("Whitelist sync completed: crowdsec=%t, suricata=%t, bouncer=%t", crowdsecReloaded, suricataUpdated, bouncerUpdated)
+	sam.gateway.recordLocalWhitelistSync(agentID, snapshotAt, len(entries), nil, crowdsecReloaded)
 	return nil
 }
 

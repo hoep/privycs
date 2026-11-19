@@ -405,3 +405,39 @@ func TestWhitelistRepo_GetActiveCount_DBError(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestWhitelistRepo_MarkEntriesSynced(t *testing.T) {
+	t.Parallel()
+	r, mock := newWhitelistRepoForTest(t)
+	asOf := time.Unix(1_800_000_000, 0)
+	// The cutoff is what keeps an entry added mid-flight 'pending'; pin it.
+	mock.ExpectExec(`UPDATE crowdsec_whitelist\s+SET sync_status = 'synced'.*COALESCE\(updated_at, created_at\) <= \$2`).
+		WithArgs("a", asOf).
+		WillReturnResult(sqlmock.NewResult(0, 3))
+	n, err := r.MarkEntriesSynced(context.Background(), "a", asOf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 3 {
+		t.Errorf("marked = %d, want 3", n)
+	}
+}
+
+func TestWhitelistRepo_MarkEntriesSynced_DBError(t *testing.T) {
+	t.Parallel()
+	r, mock := newWhitelistRepoForTest(t)
+	mock.ExpectExec(`UPDATE crowdsec_whitelist`).WillReturnError(errors.New("boom"))
+	if _, err := r.MarkEntriesSynced(context.Background(), "a", time.Now()); err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+func TestWhitelistRepo_MarkEntriesSynced_RowsAffectedError(t *testing.T) {
+	t.Parallel()
+	r, mock := newWhitelistRepoForTest(t)
+	mock.ExpectExec(`UPDATE crowdsec_whitelist`).
+		WillReturnResult(sqlmock.NewErrorResult(errors.New("no count")))
+	if _, err := r.MarkEntriesSynced(context.Background(), "a", time.Now()); err == nil {
+		t.Fatal("expected error")
+	}
+}
