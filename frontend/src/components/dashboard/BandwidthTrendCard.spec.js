@@ -17,9 +17,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 
-const apiState = vi.hoisted(() => ({ data: [] }))
+const apiState = vi.hoisted(() => ({ data: [], fail: false, urls: [] }))
 vi.mock('@/config/api', () => ({
-  apiRequest: () => Promise.resolve({ data: apiState.data }),
+  apiRequest: (url) => {
+    apiState.urls.push(url)
+    return apiState.fail ? Promise.reject(new Error('Failed to fetch')) : Promise.resolve({ data: apiState.data })
+  },
 }))
 vi.mock('@/composables/useChartTheme', () => ({
   useChartTheme: () => ({
@@ -57,12 +60,25 @@ function point(time, tx, rx) {
 }
 
 describe('BandwidthTrendCard', () => {
-  beforeEach(() => { apiState.data = []; vi.useFakeTimers() })
+  beforeEach(() => { apiState.data = []; apiState.fail = false; apiState.urls = []; vi.useFakeTimers() })
   afterEach(() => { vi.runOnlyPendingTimers(); vi.useRealTimers(); vi.restoreAllMocks() })
 
   it('shows the no-data state when the history is empty', async () => {
     const wrapper = await mountCard([])
     expect(wrapper.text()).toContain('No bandwidth data available')
+  })
+
+  // Brave Shields drops any request whose path contains /metrics/.
+  it('fetches the history from a path without /metrics/', async () => {
+    await mountCard([])
+    expect(apiState.urls[0]).toBe('/api/v1/dashboard/bandwidth/history?range=1h')
+  })
+
+  it('shows a load error, not the no-data state, when the request fails', async () => {
+    apiState.fail = true
+    const wrapper = await mountCard([])
+    expect(wrapper.text()).toContain('could not be loaded')
+    expect(wrapper.text()).not.toContain('No bandwidth data available')
   })
 
   it('renders the chart and legend once data is present', async () => {

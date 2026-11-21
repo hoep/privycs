@@ -35,6 +35,8 @@ var apiAccessibleRoutes = []string{
 	"/api/v1/agents/status",
 	"/api/v1/metrics/server/history",
 	"/api/v1/metrics/vpn/history",
+	"/api/v1/dashboard/server/history",
+	"/api/v1/dashboard/vpn/history",
 	"/api/v1/agents/bandwidth/current",
 	"/api/v1/agents/bandwidth/history",
 	"/api/v1/agents/{agentId}/system/history",

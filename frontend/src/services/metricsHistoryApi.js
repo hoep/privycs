@@ -13,7 +13,7 @@ import { apiRequest } from '../config/api'
  */
 export async function fetchServerMetricsHistory(limit = 30) {
   try {
-    const response = await apiRequest(`/api/v1/metrics/server/history?limit=${limit}`)
+    const response = await apiRequest(`/api/v1/dashboard/server/history?limit=${limit}`)
 
     if (!response || !response.data) {
       console.warn('[MetricsHistory] No server metrics data received')
@@ -34,7 +34,7 @@ export async function fetchServerMetricsHistory(limit = 30) {
  */
 export async function fetchVPNMetricsHistory(limit = 30) {
   try {
-    const response = await apiRequest(`/api/v1/metrics/vpn/history?limit=${limit}`)
+    const response = await apiRequest(`/api/v1/dashboard/vpn/history?limit=${limit}`)
 
     if (!response || !response.data) {
       console.warn('[MetricsHistory] No VPN metrics data received')

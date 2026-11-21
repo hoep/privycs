@@ -270,6 +270,13 @@ func (h *AgentMetricsAPIHandler) RegisterAgentMetricsRoutes(router *mux.Router, 
 		authMiddleware.RequireAPIAccess(h.handleServerMetricsHistory)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/metrics/vpn/history",
 		authMiddleware.RequireAPIAccess(h.handleVPNMetricsHistory)).Methods("GET", "OPTIONS")
+	// Same handlers under /dashboard/: browser tracker filters (Brave Shields)
+	// drop any request whose path contains /metrics/, so the dashboard uses these.
+	// The /metrics/ paths stay for API clients.
+	router.HandleFunc("/api/v1/dashboard/server/history",
+		authMiddleware.RequireAPIAccess(h.handleServerMetricsHistory)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/dashboard/vpn/history",
+		authMiddleware.RequireAPIAccess(h.handleVPNMetricsHistory)).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/agents/bandwidth/current",
 		authMiddleware.RequireAPIAccess(h.handleCurrentBandwidth)).Methods("GET", "OPTIONS")

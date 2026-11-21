@@ -283,6 +283,9 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 	// Dashboard API endpoints
 	router.HandleFunc("/api/v1/metrics/bandwidth/history",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleBandwidthHistory))).Methods("GET", "OPTIONS")
+	// Alias without /metrics/ for the dashboard; see RegisterAgentMetricsRoutes.
+	router.HandleFunc("/api/v1/dashboard/bandwidth/history",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleBandwidthHistory))).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/dashboard/geo",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleDashboardGeo))).Methods("GET", "OPTIONS")
 	logger.Info("Dashboard API endpoints registered")

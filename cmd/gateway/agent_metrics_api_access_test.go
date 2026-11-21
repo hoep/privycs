@@ -37,6 +37,8 @@ var readOnlyMetricsRoutes = []string{
 	"/api/v1/agents/{agentId}/peers/bandwidth",
 	"/api/v1/metrics/server/history",
 	"/api/v1/metrics/vpn/history",
+	"/api/v1/dashboard/server/history",
+	"/api/v1/dashboard/vpn/history",
 }
 
 // registerAgentMetricsRoutesSource returns the body of RegisterAgentMetricsRoutes.

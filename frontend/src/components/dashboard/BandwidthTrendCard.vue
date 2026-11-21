@@ -13,6 +13,9 @@
       <div v-if="loading" class="flex items-center justify-center h-[200px]">
         <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600"></div>
       </div>
+      <div v-else-if="loadError" class="flex items-center justify-center h-[200px] text-text-tertiary text-sm text-center px-4">
+        Bandwidth data could not be loaded. A browser content blocker may be blocking the request.
+      </div>
       <div v-else-if="!rxData.length" class="flex items-center justify-center h-[200px] text-text-tertiary text-sm">
         No bandwidth data available
       </div>
@@ -167,10 +170,15 @@ const avgRx = computed(() => {
   return formatBandwidth(avg)
 })
 
+// A failed request must not read as "no data": a blocked or failed fetch and an
+// empty history looked identical, which hid a browser filter dropping the call.
+const loadError = ref(false)
+
 async function loadData() {
   loading.value = true
+  loadError.value = false
   try {
-    const response = await apiRequest(`/api/v1/metrics/bandwidth/history?range=${timeRange.value}`)
+    const response = await apiRequest(`/api/v1/dashboard/bandwidth/history?range=${timeRange.value}`)
     const points = response?.data || []
 
     if (Array.isArray(points) && points.length > 0) {
@@ -191,6 +199,7 @@ async function loadData() {
       txData.value = []
     }
   } catch {
+    loadError.value = true
     timeLabels.value = []
     rxData.value = []
     txData.value = []

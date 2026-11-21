@@ -35,14 +35,14 @@ describe('metricsHistoryApi', () => {
       const payload = { data: [{ cpu: 1 }], count: 1, interval_seconds: 2 }
       apiRequest.mockResolvedValue(payload)
       const res = await fetchServerMetricsHistory()
-      expect(apiRequest).toHaveBeenCalledWith('/api/v1/metrics/server/history?limit=30')
+      expect(apiRequest).toHaveBeenCalledWith('/api/v1/dashboard/server/history?limit=30')
       expect(res).toEqual(payload)
     })
 
     it('passes a custom limit', async () => {
       apiRequest.mockResolvedValue({ data: [], count: 0, interval_seconds: 2 })
       await fetchServerMetricsHistory(100)
-      expect(apiRequest).toHaveBeenCalledWith('/api/v1/metrics/server/history?limit=100')
+      expect(apiRequest).toHaveBeenCalledWith('/api/v1/dashboard/server/history?limit=100')
     })
 
     it('returns an empty result shape when response lacks data', async () => {
@@ -63,14 +63,14 @@ describe('metricsHistoryApi', () => {
       const payload = { data: [{ latency: 5 }], count: 1, interval_seconds: 2 }
       apiRequest.mockResolvedValue(payload)
       const res = await fetchVPNMetricsHistory()
-      expect(apiRequest).toHaveBeenCalledWith('/api/v1/metrics/vpn/history?limit=30')
+      expect(apiRequest).toHaveBeenCalledWith('/api/v1/dashboard/vpn/history?limit=30')
       expect(res).toEqual(payload)
     })
 
     it('returns the empty result shape on error', async () => {
       apiRequest.mockRejectedValue(new Error('down'))
       const res = await fetchVPNMetricsHistory(50)
-      expect(apiRequest).toHaveBeenCalledWith('/api/v1/metrics/vpn/history?limit=50')
+      expect(apiRequest).toHaveBeenCalledWith('/api/v1/dashboard/vpn/history?limit=50')
       expect(res).toEqual(EMPTY)
     })
   })
