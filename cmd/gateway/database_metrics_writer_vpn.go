@@ -390,9 +390,15 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 					packetLoss:     services.GetDBFloat64Value(peerData, "packet_loss_percent", 0.0),
 				})
 
-				// Collect peer status update
-				isOverlayProvider := dmw.isOverlayInterface(interfaceName) || dmw.isOverlayProviderPeer(peerPublicKey)
-				if !isOverlayProvider {
+				// Collect peer status update. Overlay-provider peers are decided by
+				// the INTERFACE, never by the public key alone: a site router may use
+				// one key both for its site-to-site tunnel and for the provider exits
+				// it serves, and a key-only check silently froze that routing peer.
+				// Namespaced provider exits are reported as "<exit>@ns-<exit>", which
+				// matches no wireguard_interfaces row, and the UPDATE below excludes
+				// overlay_providers interfaces, so a provider row can never be written
+				// from here.
+				if !dmw.isOverlayInterface(interfaceName) {
 					// Prefer the agent's reported connection state: the agent derives
 					// it RX-counter-first with hysteresis (agent peer_connection_tracker.go),
 					// which does not flap the way a bare handshake-age threshold does.
@@ -454,7 +460,9 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 		// The interface subselect MUST be scoped to the reporting agent: every
 		// agent has a 'wg0', so matching interface_name alone would flip a
 		// same-named peer on a DIFFERENT agent (twins/clones share public keys).
-		// $7 = agentID pins it to this agent's interfaces.
+		// $7 = agentID pins it to this agent's interfaces. overlay_providers
+		// interfaces are excluded: their health is owned by the provider health
+		// checker, not by this handshake projection.
 		updateStmt, err := tx.Prepare(`
 			UPDATE wireguard_peers SET
 				is_connected = $1,
@@ -463,7 +471,8 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 				latency_ms = CASE WHEN $4::float > 0 THEN $4 ELSE latency_ms END,
 				updated_at = NOW()
 			WHERE public_key = $5
-			AND interface_id IN (SELECT id FROM wireguard_interfaces WHERE interface_name = $6 AND agent_id = $7)`)
+			AND interface_id IN (SELECT id FROM wireguard_interfaces WHERE interface_name = $6 AND agent_id = $7
+				AND interface_role IS DISTINCT FROM 'overlay_providers')`)
 		if err != nil {
 			_ = tx.Rollback()
 			return fmt.Errorf("failed to prepare UPDATE statement: %w", err)
