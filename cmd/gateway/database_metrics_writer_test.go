@@ -7,7 +7,6 @@ package main
 //                                          OK because every load* helper
 //                                          short-circuits on nil)
 //   isOverlayInterface                  -- map lookup
-//   isOverlayProviderPeer               -- map lookup
 //   SetExitHealthChangeCallback         -- field setter
 //   SetFragStatsCallback                -- field setter
 //   SetPeerStatusManager                -- field setter
@@ -44,7 +43,7 @@ func TestNewDatabaseMetricsWriter_NilPoolDoesNotPanic(t *testing.T) {
 }
 
 // =========================================================================
-// isOverlayInterface / isOverlayProviderPeer
+// isOverlayInterface
 // =========================================================================
 
 func TestIsOverlayInterface(t *testing.T) {
@@ -58,20 +57,6 @@ func TestIsOverlayInterface(t *testing.T) {
 	}
 	if dmw.isOverlayInterface("wg0") {
 		t.Error("expected NO match for wg0")
-	}
-}
-
-func TestIsOverlayProviderPeer(t *testing.T) {
-	t.Parallel()
-	dmw := NewDatabaseMetricsWriter(nil)
-	dmw.overlayPubKeyMutex.Lock()
-	dmw.overlayProviderPubKeys["abc123pubkey="] = true
-	dmw.overlayPubKeyMutex.Unlock()
-	if !dmw.isOverlayProviderPeer("abc123pubkey=") {
-		t.Error("expected match")
-	}
-	if dmw.isOverlayProviderPeer("otherkey=") {
-		t.Error("expected NO match")
 	}
 }
 

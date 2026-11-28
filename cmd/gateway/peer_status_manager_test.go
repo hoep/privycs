@@ -80,7 +80,7 @@ func TestPeerStatusManager_UpdatePeerStatus_OverlayEarlyReturn(t *testing.T) {
 	// Verify peerStates remains empty.
 	hs := time.Now()
 	lat := 25.0
-	psm.UpdatePeerStatus(SourceMetricsWriter, "", "overlay-peer", true, true, "healthy", &lat, &hs, true)
+	psm.UpdatePeerStatus(SourceMetricsWriter, "a1", "wg0", "", "overlay-peer", true, true, "healthy", &lat, &hs, true)
 	psm.peerStatesMu.RLock()
 	defer psm.peerStatesMu.RUnlock()
 	if len(psm.peerStates) != 0 {
@@ -92,14 +92,14 @@ func TestPeerStatusManager_UpdatePeerStatus_NewPeerConnected_QueuesInitialWrite(
 	t.Parallel()
 	psm, mock := newPeerStatusManagerForTest(t)
 	// New connected peer -> lookupPeerID query + initial write queued.
-	mock.ExpectQuery(`SELECT id FROM wireguard_peers WHERE public_key = \$1`).
-		WithArgs("pubkey-new").
+	mock.ExpectQuery(`SELECT wp.id FROM wireguard_peers wp`).
+		WithArgs("pubkey-new", "a1", "wg0").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(42))
 	hs := time.Now()
 	lat := 25.0
-	psm.UpdatePeerStatus(SourceMetricsWriter, "pubkey-new", "alice", false, true, "healthy", &lat, &hs, true)
+	psm.UpdatePeerStatus(SourceMetricsWriter, "a1", "wg0", "pubkey-new", "alice", false, true, "healthy", &lat, &hs, true)
 	psm.peerStatesMu.RLock()
-	state, exists := psm.peerStates["peer:pubkey-new"]
+	state, exists := psm.peerStates["peer:a1|wg0|pubkey-new"]
 	psm.peerStatesMu.RUnlock()
 	if !exists || state.PeerID != 42 {
 		t.Errorf("new peer state not stored correctly: %+v", state)
@@ -116,11 +116,9 @@ func TestPeerStatusManager_UpdatePeerStatus_NewPeerDisconnected_SkipsInitialWrit
 	t.Parallel()
 	psm, mock := newPeerStatusManagerForTest(t)
 	mock.ExpectQuery(`SELECT id FROM wireguard_peers`).WillReturnError(errors.New("not found"))
-	// Short public key (<= 12 chars) to avoid the getPeerKey truncation
-	// surprise so the test-side key lookup matches.
-	psm.UpdatePeerStatus(SourceMetricsWriter, "shortpk", "bob", false, false, "offline", nil, nil, true)
+	psm.UpdatePeerStatus(SourceMetricsWriter, "a1", "wg0", "shortpk", "bob", false, false, "offline", nil, nil, true)
 	psm.peerStatesMu.RLock()
-	_, exists := psm.peerStates["peer:shortpk"]
+	_, exists := psm.peerStates["peer:a1|wg0|shortpk"]
 	psm.peerStatesMu.RUnlock()
 	if !exists {
 		t.Error("disconnected peer state should still be registered")
@@ -139,19 +137,19 @@ func TestPeerStatusManager_UpdatePeerStatus_NoChangeJustUpdatesTimestamp(t *test
 	// Pre-populate state under the key getPeerKey would derive.
 	hs := time.Now()
 	psm.peerStatesMu.Lock()
-	psm.peerStates["peer:stable"] = &PeerStatusState{
+	psm.peerStates["peer:a1|wg0|stable"] = &PeerStatusState{
 		PublicKey: "stable", PeerName: "stable",
 		IsConnected: true, HealthStatus: "healthy",
 		LastHandshake: &hs,
 	}
-	oldUpdate := psm.peerStates["peer:stable"].LastUpdate
+	oldUpdate := psm.peerStates["peer:a1|wg0|stable"].LastUpdate
 	psm.peerStatesMu.Unlock()
 	time.Sleep(2 * time.Millisecond) // tiny delay to ensure timestamp diff
 	// Same status as pre-populated -> exists=true branch + connection/health
 	// unchanged -> early return after updating LastUpdate timestamp only.
-	psm.UpdatePeerStatus(SourceMetricsWriter, "stable", "stable", false, true, "healthy", nil, &hs, true)
+	psm.UpdatePeerStatus(SourceMetricsWriter, "a1", "wg0", "stable", "stable", false, true, "healthy", nil, &hs, true)
 	psm.peerStatesMu.RLock()
-	newUpdate := psm.peerStates["peer:stable"].LastUpdate
+	newUpdate := psm.peerStates["peer:a1|wg0|stable"].LastUpdate
 	psm.peerStatesMu.RUnlock()
 	if !newUpdate.After(oldUpdate) {
 		t.Error("LastUpdate should advance on no-change call")
@@ -163,15 +161,15 @@ func TestPeerStatusManager_UpdatePeerStatus_IncompleteCycleIgnored(t *testing.T)
 	psm, _ := newPeerStatusManagerForTest(t)
 	// Pre-populate state under the key getPeerKey would derive.
 	psm.peerStatesMu.Lock()
-	psm.peerStates["peer:incomp"] = &PeerStatusState{
+	psm.peerStates["peer:a1|wg0|incomp"] = &PeerStatusState{
 		PublicKey: "incomp", PeerName: "incomp",
 		IsConnected: true, HealthStatus: "healthy",
 	}
 	psm.peerStatesMu.Unlock()
 	// cycleComplete=false from SourceMetricsWriter -> early return.
-	psm.UpdatePeerStatus(SourceMetricsWriter, "incomp", "incomp", false, false, "offline", nil, nil, false)
+	psm.UpdatePeerStatus(SourceMetricsWriter, "a1", "wg0", "incomp", "incomp", false, false, "offline", nil, nil, false)
 	psm.peerStatesMu.RLock()
-	state := psm.peerStates["peer:incomp"]
+	state := psm.peerStates["peer:a1|wg0|incomp"]
 	psm.peerStatesMu.RUnlock()
 	if !state.IsConnected {
 		t.Error("incomplete cycle data must NOT mutate IsConnected")
@@ -293,12 +291,12 @@ func TestPeerStatusManager_getPeerKey(t *testing.T) {
 		want      string
 	}{
 		{"overlay with name", "", "edge-east", true, "overlay:edge-east"},
-		{"short publickey", "short", "name", false, "peer:short"},
-		{"long publickey -> truncate to 12", "thisisverylongkey", "n", false, "peer:thisisverylo"},
+		{"short publickey", "short", "name", false, "peer:a1|wg0|short"},
+		{"long publickey kept whole", "thisisverylongkey", "n", false, "peer:a1|wg0|thisisverylongkey"},
 		{"no key + no overlay -> unknown", "", "named", false, "unknown:named"},
 	}
 	for _, c := range cases {
-		got := psm.getPeerKey(c.pubKey, c.peerName, c.isOverlay)
+		got := psm.getPeerKey("a1", "wg0", c.pubKey, c.peerName, c.isOverlay)
 		if got != c.want {
 			t.Errorf("%s: got %q want %q", c.name, got, c.want)
 		}
@@ -315,7 +313,7 @@ func TestPeerStatusManager_lookupPeerID_OverlayHappy(t *testing.T) {
 	mock.ExpectQuery(`FROM wireguard_peers\s+WHERE peer_name = \$1 AND network_namespace IS NOT NULL`).
 		WithArgs("edge-east").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(99))
-	got := psm.lookupPeerID("", "edge-east", true)
+	got := psm.lookupPeerID("", "", "", "edge-east", true)
 	if got != 99 {
 		t.Errorf("got %d", got)
 	}
@@ -324,10 +322,10 @@ func TestPeerStatusManager_lookupPeerID_OverlayHappy(t *testing.T) {
 func TestPeerStatusManager_lookupPeerID_RegularHappy(t *testing.T) {
 	t.Parallel()
 	psm, mock := newPeerStatusManagerForTest(t)
-	mock.ExpectQuery(`FROM wireguard_peers WHERE public_key = \$1`).
-		WithArgs("pubkey").
+	mock.ExpectQuery(`FROM wireguard_peers wp\s+JOIN wireguard_interfaces wi`).
+		WithArgs("pubkey", "a1", "wg0").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(42))
-	got := psm.lookupPeerID("pubkey", "name", false)
+	got := psm.lookupPeerID("a1", "wg0", "pubkey", "name", false)
 	if got != 42 {
 		t.Errorf("got %d", got)
 	}
@@ -337,7 +335,7 @@ func TestPeerStatusManager_lookupPeerID_DBErrorReturnsZero(t *testing.T) {
 	t.Parallel()
 	psm, mock := newPeerStatusManagerForTest(t)
 	mock.ExpectQuery(`FROM wireguard_peers`).WillReturnError(errors.New("boom"))
-	if got := psm.lookupPeerID("pubkey", "", false); got != 0 {
+	if got := psm.lookupPeerID("a1", "wg0", "pubkey", "", false); got != 0 {
 		t.Errorf("expected 0 on DB error, got %d", got)
 	}
 }
@@ -346,7 +344,7 @@ func TestPeerStatusManager_lookupPeerID_EmptyInputsReturnsZero(t *testing.T) {
 	t.Parallel()
 	psm, _ := newPeerStatusManagerForTest(t)
 	// No publicKey + not overlay -> no query fires -> returns 0.
-	if got := psm.lookupPeerID("", "", false); got != 0 {
+	if got := psm.lookupPeerID("", "", "", "", false); got != 0 {
 		t.Errorf("expected 0 with empty inputs, got %d", got)
 	}
 }

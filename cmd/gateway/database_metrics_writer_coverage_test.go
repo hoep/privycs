@@ -33,11 +33,10 @@ func dmwCovWriter(t *testing.T) (*DatabaseMetricsWriter, sqlmock.Sqlmock) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	dmw := &DatabaseMetricsWriter{
-		connectionPool:         &ConnectionPoolManager{currentDB: db},
-		previousMetrics:        make(map[string]*WireGuardMetricSnapshot),
-		pendingHealthChanges:   make(map[string]*PendingHealthChange),
-		overlayInterfaceNames:  make(map[string]bool),
-		overlayProviderPubKeys: make(map[string]bool),
+		connectionPool:        &ConnectionPoolManager{currentDB: db},
+		previousMetrics:       make(map[string]*WireGuardMetricSnapshot),
+		pendingHealthChanges:  make(map[string]*PendingHealthChange),
+		overlayInterfaceNames: make(map[string]bool),
 	}
 	return dmw, mock
 }

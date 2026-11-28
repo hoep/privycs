@@ -56,11 +56,11 @@ func sharedKeyAllowS2SReconcile(mock sqlmock.Sqlmock) {
 
 // GUARANTEE: a routing peer whose key is ALSO the key of a provider exit is
 // still updated, scoped to the reporting agent and with provider interfaces
-// excluded in SQL.
+// excluded in SQL. No key-based skip set exists any more; the exclusion lives
+// in the interface check and in SQL.
 func TestWriteAgentMetricsVPNData_SharedProviderKeyStillUpdatesRoutingPeer(t *testing.T) {
 	const agentID = "shared-key-site-agent"
 	dmw, mock := mzrWriter(t)
-	dmw.overlayProviderPubKeys[sharedKeyTestPubKey] = true
 
 	sharedKeyExpectTimeseries(mock)
 	mock.ExpectBegin()

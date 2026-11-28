@@ -547,13 +547,16 @@ func (dmw *DatabaseMetricsWriter) StorePeerTrafficMetrics(
 
 	// Route status updates through PeerStatusManager if available
 	if dmw.peerStatusManager != nil {
-		// Check if this is an overlay PROVIDER peer (VPN exit point):
-		// Check by interface name OR by public key (namespace interfaces have different names)
-		isOverlayProvider := dmw.isOverlayInterface(interfaceName) || dmw.isOverlayProviderPeer(peerPublicKey)
-
-		if !isOverlayProvider {
+		// Overlay PROVIDER peers (VPN exit points) are skipped by interface.
+		// Namespaced exits are reported as "<exit>@ns-<exit>"; they match no
+		// interface row, so PeerStatusManager resolves no peer id for them and
+		// writes nothing. The public key alone is not used: a site router may
+		// share it between its site-to-site tunnel and the exits it serves.
+		if !dmw.isOverlayInterface(interfaceName) {
 			dmw.peerStatusManager.UpdatePeerStatus(
 				SourceTrafficHandler,
+				agentID,
+				interfaceName,
 				peerPublicKey,
 				"",    // peerName not needed for non-overlay peers
 				false, // isOverlay = false
@@ -631,13 +634,13 @@ func (dmw *DatabaseMetricsWriter) StorePeerTrafficMetricsBatch(agentID string, i
 	// Per-row side effect, identical to StorePeerTrafficMetrics today.
 	for _, item := range items {
 		if dmw.peerStatusManager != nil {
-			// Check if this is an overlay PROVIDER peer (VPN exit point):
-			// Check by interface name OR by public key (namespace interfaces have different names)
-			isOverlayProvider := dmw.isOverlayInterface(item.InterfaceName) || dmw.isOverlayProviderPeer(item.PeerPublicKey)
-
-			if !isOverlayProvider {
+			// Overlay PROVIDER peers are skipped by interface; see
+			// StorePeerTrafficMetrics for why the public key is not used.
+			if !dmw.isOverlayInterface(item.InterfaceName) {
 				dmw.peerStatusManager.UpdatePeerStatus(
 					SourceTrafficHandler,
+					agentID,
+					item.InterfaceName,
 					item.PeerPublicKey,
 					"",    // peerName not needed for non-overlay peers
 					false, // isOverlay = false

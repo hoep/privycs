@@ -15,7 +15,8 @@ type PeerStatusManager struct {
 	db *sql.DB
 
 	// In-memory state tracking for all peers
-	// Key: peer identifier (public_key or peer_name for overlay peers)
+	// Key: agent + interface + public key (peer_name for overlay peers). A site
+	// router may use one key on several tunnels, so the key alone is not an identity.
 	peerStates   map[string]*PeerStatusState
 	peerStatesMu sync.RWMutex
 
@@ -43,6 +44,8 @@ type PeerStatusManager struct {
 // PeerStatusState tracks the current known state of a peer
 type PeerStatusState struct {
 	PeerID            int
+	AgentID           string
+	InterfaceName     string
 	PublicKey         string
 	PeerName          string
 	IsOverlay         bool
@@ -72,6 +75,8 @@ type PendingStatusChange struct {
 type PeerStatusUpdate struct {
 	PeerKey       string
 	PeerID        int
+	AgentID       string
+	InterfaceName string
 	PublicKey     string
 	PeerName      string
 	IsOverlay     bool
@@ -142,6 +147,8 @@ func (psm *PeerStatusManager) Stop() {
 // This replaces all direct database updates from various handlers
 func (psm *PeerStatusManager) UpdatePeerStatus(
 	source StatusUpdateSource,
+	agentID string,
+	interfaceName string,
 	publicKey string,
 	peerName string,
 	isOverlay bool,
@@ -158,7 +165,7 @@ func (psm *PeerStatusManager) UpdatePeerStatus(
 	}
 
 	// Generate peer key
-	peerKey := psm.getPeerKey(publicKey, peerName, isOverlay)
+	peerKey := psm.getPeerKey(agentID, interfaceName, publicKey, peerName, isOverlay)
 
 	psm.peerStatesMu.Lock()
 	_, exists := psm.peerStates[peerKey]
@@ -166,6 +173,8 @@ func (psm *PeerStatusManager) UpdatePeerStatus(
 	if !exists {
 		// New peer - create initial state
 		state := &PeerStatusState{
+			AgentID:           agentID,
+			InterfaceName:     interfaceName,
 			PublicKey:         publicKey,
 			PeerName:          peerName,
 			IsOverlay:         isOverlay,
@@ -183,7 +192,7 @@ func (psm *PeerStatusManager) UpdatePeerStatus(
 		}
 
 		// Try to get peer ID from database
-		state.PeerID = psm.lookupPeerID(publicKey, peerName, isOverlay)
+		state.PeerID = psm.lookupPeerID(agentID, interfaceName, publicKey, peerName, isOverlay)
 
 		psm.peerStates[peerKey] = state
 		logger.Info("[PeerStatusManager] New peer registered: %s (overlay=%v, connected=%v)", peerKey, isOverlay, isConnected)
@@ -193,14 +202,16 @@ func (psm *PeerStatusManager) UpdatePeerStatus(
 		// Disconnected peers will be updated when they actually connect
 		if isConnected {
 			initialUpdate := &PeerStatusUpdate{
-				PeerKey:      peerKey,
-				PeerID:       state.PeerID,
-				PublicKey:    publicKey,
-				PeerName:     peerName,
-				IsOverlay:    isOverlay,
-				IsConnected:  isConnected,
-				HealthStatus: healthStatus,
-				Timestamp:    time.Now(),
+				PeerKey:       peerKey,
+				PeerID:        state.PeerID,
+				AgentID:       agentID,
+				InterfaceName: interfaceName,
+				PublicKey:     publicKey,
+				PeerName:      peerName,
+				IsOverlay:     isOverlay,
+				IsConnected:   isConnected,
+				HealthStatus:  healthStatus,
+				Timestamp:     time.Now(),
 			}
 			if latencyMs != nil {
 				initialUpdate.LatencyMs = latencyMs
@@ -383,14 +394,16 @@ func (psm *PeerStatusManager) commitStatusChange(peerKey string, lastHandshake *
 
 	// Copy state for update
 	update := &PeerStatusUpdate{
-		PeerKey:      peerKey,
-		PeerID:       state.PeerID,
-		PublicKey:    state.PublicKey,
-		PeerName:     state.PeerName,
-		IsOverlay:    state.IsOverlay,
-		IsConnected:  newConnected,
-		HealthStatus: newHealth,
-		Timestamp:    time.Now(),
+		PeerKey:       peerKey,
+		PeerID:        state.PeerID,
+		AgentID:       state.AgentID,
+		InterfaceName: state.InterfaceName,
+		PublicKey:     state.PublicKey,
+		PeerName:      state.PeerName,
+		IsOverlay:     state.IsOverlay,
+		IsConnected:   newConnected,
+		HealthStatus:  newHealth,
+		Timestamp:     time.Now(),
 	}
 	if latencyMs > 0 {
 		update.LatencyMs = &latencyMs
@@ -554,14 +567,16 @@ func (psm *PeerStatusManager) syncAllPeersToDatabase() {
 		healthStatus := psm.calculateHealthStatusFromState(state, latencyPtr)
 
 		update := &PeerStatusUpdate{
-			PeerKey:      peerKey,
-			PeerID:       state.PeerID,
-			PublicKey:    state.PublicKey,
-			PeerName:     state.PeerName,
-			IsOverlay:    state.IsOverlay,
-			IsConnected:  state.IsConnected,
-			HealthStatus: healthStatus,
-			Timestamp:    time.Now(),
+			PeerKey:       peerKey,
+			PeerID:        state.PeerID,
+			AgentID:       state.AgentID,
+			InterfaceName: state.InterfaceName,
+			PublicKey:     state.PublicKey,
+			PeerName:      state.PeerName,
+			IsOverlay:     state.IsOverlay,
+			IsConnected:   state.IsConnected,
+			HealthStatus:  healthStatus,
+			Timestamp:     time.Now(),
 		}
 		if latencyPtr != nil {
 			update.LatencyMs = latencyPtr
@@ -641,25 +656,49 @@ func (psm *PeerStatusManager) writeRegularPeerStatus(update *PeerStatusUpdate) {
 		argIdx++
 	}
 
-	// CRITICAL: Use PeerID (unique) when available to avoid public key collision
-	// Same public key can exist on multiple interfaces (e.g., clientA on wgVPNProviders1 AND siteB on wgRouter1)
-	if update.PeerID > 0 {
-		query += ` WHERE id = $` + string(rune('0'+argIdx))
-		query += ` AND interface_id NOT IN (SELECT id FROM wireguard_interfaces WHERE interface_role = 'overlay_providers')`
-		args = append(args, update.PeerID)
-	} else {
-		// Fallback to public_key if PeerID not available (should be rare)
-		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
-		query += ` WHERE public_key = $` + string(rune('0'+argIdx))
-		query += ` AND interface_id NOT IN (SELECT id FROM wireguard_interfaces WHERE interface_role = 'overlay_providers')`
-		args = append(args, update.PublicKey)
-		logger.Info("[PeerStatusManager] WARN: Using public_key fallback for %s - may cause collision", update.PublicKey[:8])
+	// The row is addressed by its id ONLY. The id is resolved from agent +
+	// interface + public key (lookupPeerID); a public key alone is not unique,
+	// because one site router may use the same key for its site-to-site tunnel
+	// and for the provider exits it serves. Without an id nothing is written.
+	if update.PeerID <= 0 {
+		update.PeerID = psm.resolvePeerID(update)
+		if update.PeerID <= 0 {
+			logger.Debug("[PeerStatusManager] No peer row for %s, status not written", update.PeerKey)
+			return
+		}
 	}
+	query += ` WHERE id = $` + string(rune('0'+argIdx))
+	query += ` AND interface_id NOT IN (SELECT id FROM wireguard_interfaces WHERE interface_role = 'overlay_providers')`
+	args = append(args, update.PeerID)
 
-	_, err := psm.db.ExecContext(context.Background(), query, args...)
+	res, err := psm.db.ExecContext(context.Background(), query, args...)
 	if err != nil {
-		logger.Info("[PeerStatusManager] Failed to update peer %s: %v", update.PublicKey[:8], err)
+		logger.Info("[PeerStatusManager] Failed to update peer %s: %v", update.PeerKey, err)
+		return
 	}
+	// A cached id can go stale when the peer is deleted and re-created. Look it
+	// up again once and retry with the new id.
+	if n, rerr := res.RowsAffected(); rerr == nil && n == 0 {
+		staleID := update.PeerID
+		if newID := psm.resolvePeerID(update); newID > 0 && newID != staleID {
+			args[len(args)-1] = newID
+			if _, err := psm.db.ExecContext(context.Background(), query, args...); err != nil {
+				logger.Info("[PeerStatusManager] Failed to update peer %s: %v", update.PeerKey, err)
+			}
+		}
+	}
+}
+
+// resolvePeerID looks the peer row up again for an update and stores the result
+// in the in-memory state, so later writes use it.
+func (psm *PeerStatusManager) resolvePeerID(update *PeerStatusUpdate) int {
+	id := psm.lookupPeerID(update.AgentID, update.InterfaceName, update.PublicKey, update.PeerName, update.IsOverlay)
+	psm.peerStatesMu.Lock()
+	if state, ok := psm.peerStates[update.PeerKey]; ok {
+		state.PeerID = id
+	}
+	psm.peerStatesMu.Unlock()
+	return id
 }
 
 // writeOverlayPeerStatus writes status for overlay/namespace peers
@@ -692,33 +731,41 @@ func (psm *PeerStatusManager) logOverlayHealthChange(update *PeerStatusUpdate) {
 }
 
 // getPeerKey generates a unique key for a peer
-func (psm *PeerStatusManager) getPeerKey(publicKey, peerName string, isOverlay bool) string {
+func (psm *PeerStatusManager) getPeerKey(agentID, interfaceName, publicKey, peerName string, isOverlay bool) string {
 	if isOverlay && peerName != "" {
 		return "overlay:" + peerName
 	}
 	if publicKey != "" {
-		if len(publicKey) > 12 {
-			return "peer:" + publicKey[:12]
-		}
-		return "peer:" + publicKey
+		return "peer:" + agentID + "|" + interfaceName + "|" + publicKey
 	}
 	return "unknown:" + peerName
 }
 
-// lookupPeerID retrieves the peer ID from the database
-func (psm *PeerStatusManager) lookupPeerID(publicKey, peerName string, isOverlay bool) int {
+// lookupPeerID retrieves the peer ID from the database. A regular peer is
+// identified by the reporting agent, the interface name and the public key;
+// peers on overlay_providers interfaces are never returned (their health is
+// owned by DirectHealthChecker). Returns 0 when no unique row is known.
+func (psm *PeerStatusManager) lookupPeerID(agentID, interfaceName, publicKey, peerName string, isOverlay bool) int {
 	var peerID int
 	var err error
 
-	if isOverlay && peerName != "" {
+	switch {
+	case isOverlay && peerName != "":
 		err = psm.db.QueryRowContext(context.Background(), `
 			SELECT id FROM wireguard_peers
 			WHERE peer_name = $1 AND network_namespace IS NOT NULL
 		`, peerName).Scan(&peerID)
-	} else if publicKey != "" {
+	case publicKey != "" && agentID != "" && interfaceName != "":
 		err = psm.db.QueryRowContext(context.Background(), `
-			SELECT id FROM wireguard_peers WHERE public_key = $1
-		`, publicKey).Scan(&peerID)
+			SELECT wp.id FROM wireguard_peers wp
+			JOIN wireguard_interfaces wi ON wi.id = wp.interface_id
+			WHERE wp.public_key = $1 AND wi.agent_id = $2 AND wi.interface_name = $3
+			AND wi.interface_role IS DISTINCT FROM 'overlay_providers'
+			ORDER BY wp.id
+			LIMIT 1
+		`, publicKey, agentID, interfaceName).Scan(&peerID)
+	default:
+		return 0
 	}
 
 	if err != nil {

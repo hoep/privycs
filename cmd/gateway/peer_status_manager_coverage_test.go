@@ -45,17 +45,14 @@ func psmCovNew() *PeerStatusManager {
 func TestPsmCovGetPeerKey(t *testing.T) {
 	psm := psmCovNew()
 
-	if got := psm.getPeerKey("", "DE-exit", true); got != "overlay:DE-exit" {
+	if got := psm.getPeerKey("a1", "wg0", "", "DE-exit", true); got != "overlay:DE-exit" {
 		t.Errorf("overlay key: got %q", got)
 	}
 	long := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-	if got := psm.getPeerKey(long, "", false); got != "peer:"+long[:12] {
-		t.Errorf("long pubkey key: got %q", got)
+	if got := psm.getPeerKey("a1", "wg0", long, "", false); got != "peer:a1|wg0|"+long {
+		t.Errorf("long pubkey key must keep the full key: got %q", got)
 	}
-	if got := psm.getPeerKey("short", "", false); got != "peer:short" {
-		t.Errorf("short pubkey key: got %q", got)
-	}
-	if got := psm.getPeerKey("", "name-only", false); got != "unknown:name-only" {
+	if got := psm.getPeerKey("a1", "wg0", "", "name-only", false); got != "unknown:name-only" {
 		t.Errorf("unknown key: got %q", got)
 	}
 }
@@ -210,7 +207,7 @@ func TestPsmCovLookupPeerIDOverlay(t *testing.T) {
 		WithArgs("DE-exit").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(42))
 
-	if id := psm.lookupPeerID("", "DE-exit", true); id != 42 {
+	if id := psm.lookupPeerID("", "", "", "DE-exit", true); id != 42 {
 		t.Fatalf("overlay lookup: want 42, got %d", id)
 	}
 }
@@ -224,11 +221,11 @@ func TestPsmCovLookupPeerIDByPubkey(t *testing.T) {
 	psm := psmCovNew()
 	psm.db = db
 
-	mock.ExpectQuery("SELECT id FROM wireguard_peers WHERE public_key").
-		WithArgs("pk-123").
+	mock.ExpectQuery("SELECT wp.id FROM wireguard_peers wp").
+		WithArgs("pk-123", "agent-a", "wg0").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(7))
 
-	if id := psm.lookupPeerID("pk-123", "", false); id != 7 {
+	if id := psm.lookupPeerID("agent-a", "wg0", "pk-123", "", false); id != 7 {
 		t.Fatalf("pubkey lookup: want 7, got %d", id)
 	}
 }
@@ -242,11 +239,11 @@ func TestPsmCovLookupPeerIDNoRow(t *testing.T) {
 	psm := psmCovNew()
 	psm.db = db
 
-	mock.ExpectQuery("SELECT id FROM wireguard_peers WHERE public_key").
-		WithArgs("missing").
+	mock.ExpectQuery("SELECT wp.id FROM wireguard_peers wp").
+		WithArgs("missing", "agent-a", "wg0").
 		WillReturnError(errPsmCov("no rows"))
 
-	if id := psm.lookupPeerID("missing", "", false); id != 0 {
+	if id := psm.lookupPeerID("agent-a", "wg0", "missing", "", false); id != 0 {
 		t.Fatalf("no-row lookup should return 0, got %d", id)
 	}
 }

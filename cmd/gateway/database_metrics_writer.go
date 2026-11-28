@@ -70,27 +70,20 @@ type DatabaseMetricsWriter struct {
 	// Used to skip PeerStatusManager processing for overlay peers (DirectHealthChecker handles those)
 	overlayInterfaceNames map[string]bool
 	overlayInterfaceMutex sync.RWMutex
-
-	// Cache of overlay provider PUBLIC KEYS - needed because namespace interfaces have different names
-	// When agent reports metrics from wg0 inside a namespace, we check by public key instead
-	overlayProviderPubKeys map[string]bool
-	overlayPubKeyMutex     sync.RWMutex
 }
 
 // NewDatabaseMetricsWriter creates a new database metrics writer
 func NewDatabaseMetricsWriter(connectionPool *ConnectionPoolManager) *DatabaseMetricsWriter {
 	dmw := &DatabaseMetricsWriter{
-		connectionPool:         connectionPool,
-		previousMetrics:        make(map[string]*WireGuardMetricSnapshot),
-		pendingHealthChanges:   make(map[string]*PendingHealthChange),
-		overlayInterfaceNames:  make(map[string]bool),
-		overlayProviderPubKeys: make(map[string]bool),
+		connectionPool:        connectionPool,
+		previousMetrics:       make(map[string]*WireGuardMetricSnapshot),
+		pendingHealthChanges:  make(map[string]*PendingHealthChange),
+		overlayInterfaceNames: make(map[string]bool),
 	}
 	// Ensure disk_usage_percent column exists (added to fix dashboard vs sites discrepancy)
 	dmw.ensureDiskUsagePercentColumn()
-	// Pre-load overlay interface names AND public keys from database
+	// Pre-load overlay interface names from database
 	dmw.loadOverlayInterfaceNames()
-	dmw.loadOverlayProviderPubKeys()
 	return dmw
 }
 
@@ -151,49 +144,6 @@ func (dmw *DatabaseMetricsWriter) isOverlayInterface(interfaceName string) bool 
 	dmw.overlayInterfaceMutex.RLock()
 	defer dmw.overlayInterfaceMutex.RUnlock()
 	return dmw.overlayInterfaceNames[interfaceName]
-}
-
-// loadOverlayProviderPubKeys loads public keys of all overlay provider peers
-// This is needed because namespace interfaces have names like 'wg0' not 'wgVPNProviders1'
-func (dmw *DatabaseMetricsWriter) loadOverlayProviderPubKeys() {
-	if dmw.connectionPool == nil {
-		return
-	}
-	db := dmw.connectionPool.GetDB()
-	if db == nil {
-		return
-	}
-
-	rows, err := db.QueryContext(context.Background(), `
-		SELECT wp.public_key
-		FROM wireguard_peers wp
-		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-		WHERE wi.interface_role = 'overlay_providers'
-	`)
-	if err != nil {
-		logger.Info("[DatabaseMetricsWriter] Failed to load overlay provider public keys: %v", err)
-		return
-	}
-	defer rows.Close()
-
-	dmw.overlayPubKeyMutex.Lock()
-	defer dmw.overlayPubKeyMutex.Unlock()
-
-	for rows.Next() {
-		var pubKey string
-		if err := rows.Scan(&pubKey); err == nil && pubKey != "" {
-			dmw.overlayProviderPubKeys[pubKey] = true
-		}
-	}
-
-	logger.Info("[DatabaseMetricsWriter] Loaded %d overlay provider public keys", len(dmw.overlayProviderPubKeys))
-}
-
-// isOverlayProviderPeer checks if a public key belongs to an overlay provider peer
-func (dmw *DatabaseMetricsWriter) isOverlayProviderPeer(publicKey string) bool {
-	dmw.overlayPubKeyMutex.RLock()
-	defer dmw.overlayPubKeyMutex.RUnlock()
-	return dmw.overlayProviderPubKeys[publicKey]
 }
 
 // SetExitHealthChangeCallback sets the callback for VPN exit health status changes
