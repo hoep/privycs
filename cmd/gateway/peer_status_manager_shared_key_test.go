@@ -2,6 +2,7 @@ package main
 
 import (
 	"testing"
+	"time"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 )
@@ -118,5 +119,32 @@ func TestPeerStatusManager_StaleIDIsResolvedAgain(t *testing.T) {
 	}
 	if got := psm.peerStates[key].PeerID; got != 200 {
 		t.Errorf("state must keep the re-resolved id, got %d", got)
+	}
+}
+
+// GUARANTEE: a new peer reported without a health value (the traffic path
+// passes "") gets a derived health status in its state and in the initial
+// write; an empty value violates wireguard_peers_health_status_check.
+func TestPeerStatusManager_NewPeerWithoutHealthGetsDerivedHealth(t *testing.T) {
+	psm, mock := psmSharedKeyNew(t)
+	mock.ExpectQuery("SELECT wp.id FROM wireguard_peers wp").
+		WithArgs(psmSharedKey, "agent-site", "wg0").
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(743))
+
+	hs := time.Now().Add(-30 * time.Second)
+	psm.UpdatePeerStatus(SourceTrafficHandler, "agent-site", "wg0", psmSharedKey, "", false, true, "", nil, &hs, true)
+
+	key := psm.getPeerKey("agent-site", "wg0", psmSharedKey, "", false)
+	psm.peerStatesMu.RLock()
+	got := psm.peerStates[key].HealthStatus
+	psm.peerStatesMu.RUnlock()
+	if got != "healthy" {
+		t.Errorf("state health: want healthy, got %q", got)
+	}
+
+	psm.updateQueueMu.Lock()
+	defer psm.updateQueueMu.Unlock()
+	if len(psm.updateQueue) != 1 || psm.updateQueue[0].HealthStatus != "healthy" {
+		t.Fatalf("initial write must carry the derived health, got %+v", psm.updateQueue)
 	}
 }

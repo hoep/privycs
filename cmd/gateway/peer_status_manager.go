@@ -171,6 +171,14 @@ func (psm *PeerStatusManager) UpdatePeerStatus(
 	_, exists := psm.peerStates[peerKey]
 
 	if !exists {
+		// Callers may leave health to this manager (the traffic path passes "").
+		// An empty value violates wireguard_peers_health_status_check on the
+		// initial write, and it would make the next cycle register a spurious
+		// health change, so derive it here exactly as later cycles do.
+		if healthStatus == "" {
+			healthStatus = psm.calculateHealthStatus(peerKey, isConnected, latencyMs, lastHandshake)
+		}
+
 		// New peer - create initial state
 		state := &PeerStatusState{
 			AgentID:           agentID,
