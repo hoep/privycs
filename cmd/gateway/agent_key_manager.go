@@ -229,6 +229,30 @@ func (km *AgentKeyManager) DecryptWithAgentKey(agentID string, encryptedData str
 	return string(plaintext), nil
 }
 
+// decryptSecretStrict opens a stored secret (interface private key, peer PSK)
+// that is either a master-key or an agent-key envelope. Unlike
+// decryptKeyMaterial it returns an error when no key opens it, so a caller
+// that renders a WireGuard config can refuse to deploy one without keys.
+func (km *AgentKeyManager) decryptSecretStrict(agentID, stored string) (string, error) {
+	if km == nil {
+		return "", fmt.Errorf("no key manager")
+	}
+	if dec, err := km.decryptKey(stored); err == nil {
+		return dec, nil
+	}
+	if km.getDB == nil || km.getDB() == nil {
+		return "", fmt.Errorf("master key does not open the secret and no DB is available for agent keys")
+	}
+	dec, err := km.DecryptWithAnyAgentKey(agentID, stored)
+	if err != nil {
+		return "", err
+	}
+	if dec == "" {
+		return "", fmt.Errorf("secret of agent %s decrypted to an empty value", agentID)
+	}
+	return dec, nil
+}
+
 // DecryptWithAnyAgentKey tries decryption with ALL agent keys (active and inactive).
 // Used during migration when the source agent's key may have been deactivated.
 func (km *AgentKeyManager) DecryptWithAnyAgentKey(agentID string, encryptedData string) (string, error) {

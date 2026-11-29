@@ -74,12 +74,17 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// Decrypt and set PrivateKey from DB if not provided in request.
 	// The frontend never sends the PrivateKey (security). Without this,
 	// the config generator produces configs without PrivateKey → interface fails to start.
+	// The stored key is a master-key OR an agent-key envelope. If neither
+	// opens it, stop: deploying the config without a PrivateKey takes the
+	// interface down for every client.
 	if req.PrivateKey == "" && privateKeyEncrypted.Valid && privateKeyEncrypted.String != "" && g.agentKeyManager != nil {
-		if decryptedKey, decErr := g.agentKeyManager.decryptKey(privateKeyEncrypted.String); decErr == nil {
-			req.PrivateKey = decryptedKey
-		} else {
-			logger.Warning("Failed to decrypt private key for %s: %v", interfaceName, decErr)
+		decryptedKey, decErr := g.agentKeyManager.decryptSecretStrict(agentID, privateKeyEncrypted.String)
+		if decErr != nil {
+			logger.Error("Failed to decrypt private key for %s: %v (update not deployed)", interfaceName, decErr)
+			respondWithError(w, http.StatusInternalServerError, "Cannot decrypt the interface private key; the update was not deployed", nil)
+			return
 		}
+		req.PrivateKey = decryptedKey
 	}
 
 	// Merge missing scalar/slice fields from DB into req so partial PUTs do not
@@ -331,9 +336,13 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// The config generator only produces the [Interface] block.
 	// Without this, updating any interface setting (DNS, MTU, etc.)
 	// would destroy all peer configurations.
-	peerConfigs, peerErr := g.buildPeerConfigsForInterface(r.Context(), interfaceID)
+	peerConfigs, peerErr := g.buildPeerConfigsForInterface(r.Context(), interfaceID, agentID)
 	if peerErr != nil {
-		logger.Warning("Failed to load peers for interface %s: %v (proceeding without peers)", interfaceID, peerErr)
+		// A config without the peers (or without their PSKs) disconnects
+		// every client, so do not deploy it.
+		logger.Error("Failed to build peers for interface %s: %v (update not deployed)", interfaceID, peerErr)
+		respondWithError(w, http.StatusInternalServerError, "Cannot build the peer configuration; the update was not deployed", nil)
+		return
 	} else if peerConfigs != "" {
 		configContent = configContent + "\n" + peerConfigs
 	}
@@ -465,9 +474,11 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 }
 
 // buildPeerConfigsForInterface loads all peers from DB and generates WireGuard
-// [Peer] blocks. Private keys (PresharedKey) are decrypted using the agent key manager.
+// [Peer] blocks. PresharedKeys are decrypted with the master key or the
+// interface agent's key; a PSK that neither opens is an error, because a peer
+// without its PSK cannot complete a handshake.
 // This is called during interface updates to preserve existing peer configurations.
-func (g *Gateway) buildPeerConfigsForInterface(ctx context.Context, interfaceID string) (string, error) {
+func (g *Gateway) buildPeerConfigsForInterface(ctx context.Context, interfaceID, agentID string) (string, error) {
 	rows, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).ListPeerConfigsForInterfaceRows(ctx, interfaceID)
 	if err != nil {
 		return "", fmt.Errorf("query peers: %w", err)
@@ -492,9 +503,11 @@ func (g *Gateway) buildPeerConfigsForInterface(ctx context.Context, interfaceID 
 
 		// Decrypt PresharedKey if present
 		if pskEncrypted != "" && g.agentKeyManager != nil {
-			if psk, err := g.agentKeyManager.decryptKey(pskEncrypted); err == nil && psk != "" {
-				result.WriteString(fmt.Sprintf("PresharedKey = %s\n", psk))
+			psk, err := g.agentKeyManager.decryptSecretStrict(agentID, pskEncrypted)
+			if err != nil {
+				return "", fmt.Errorf("decrypt preshared key of peer %s: %w", pubkey, err)
 			}
+			result.WriteString(fmt.Sprintf("PresharedKey = %s\n", psk))
 		}
 
 		if allowedIPs != "" {
