@@ -17,8 +17,8 @@ func TestRecommendedMTUForProtocol(t *testing.T) {
 		// Overlay clients: double encapsulation -> lower MTU.
 		{"overlay_clients", "openvpn", 1320},
 		{"overlay_clients", "ipsec", 1320},
-		{"overlay_clients", "wireguard", 1340}, // WG-over-WG, slightly higher than ovpn/ipsec
-		{"overlay_clients", "", 1340},          // default branch
+		{"overlay_clients", "wireguard", 1280}, // WG-over-WG, margin for client lines below 1500
+		{"overlay_clients", "", 1280},          // default branch
 	}
 	for _, c := range cases {
 		t.Run(c.role+"/"+c.protocol, func(t *testing.T) {
@@ -37,7 +37,7 @@ func TestRecommendedMTU_DefaultsToWireGuard(t *testing.T) {
 	if RecommendedMTU("overlay_clients") != RecommendedMTUForProtocol("overlay_clients", "wireguard") {
 		t.Error("RecommendedMTU should equal the wireguard-protocol result")
 	}
-	if got := RecommendedMTU("overlay_clients"); got != 1340 {
-		t.Errorf("RecommendedMTU(overlay_clients) = %d, want 1340", got)
+	if got := RecommendedMTU("overlay_clients"); got != 1280 {
+		t.Errorf("RecommendedMTU(overlay_clients) = %d, want 1280", got)
 	}
 }

@@ -36,7 +36,13 @@ func RecommendedMTUForProtocol(interfaceRole, protocol string) int {
 		// Ethernet(1500) - WG exit(60) - ESP+IKE(~80) - headroom(40) = 1320
 		return 1320
 	default:
-		// WireGuard: Ethernet(1500) - WG exit(60) - WG client(60) - headroom(40) = 1340
-		return 1340
+		// WireGuard and AmneziaWG: 1280, the IPv6 minimum. The arithmetic
+		// 1500 - 60 (client WG) - 60 (exit WG) - 40 headroom gives 1340, but
+		// that assumes the client's own line carries 1500 bytes. Home lines
+		// with PPPoE, DS-Lite or a provider tunnel often carry only ~1400;
+		// measured on one such line, inner packets above 1340 bytes were
+		// dropped without an ICMP error, so 1340 left no margin and large
+		// downloads (video, QUIC) stalled. 1280 leaves 60 bytes for that.
+		return 1280
 	}
 }

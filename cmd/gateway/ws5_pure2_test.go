@@ -159,7 +159,7 @@ func TestWS5Pure2_calculateMTURecommendation(t *testing.T) {
 		wantClient int
 		wantFix    bool
 	}{
-		{"overlay_wg", "overlay_clients", 1420, "wireguard", 1420, 1340, false},
+		{"overlay_wg", "overlay_clients", 1420, "wireguard", 1420, 1280, false},
 		{"overlay_ovpn", "overlay_clients", 1500, "openvpn", 1320, 1320, true},
 		{"overlay_ipsec", "overlay_clients", 1320, "ipsec", 1320, 1320, false},
 		{"overlay_providers", "overlay_providers", 1400, "wireguard", 1420, 0, true},

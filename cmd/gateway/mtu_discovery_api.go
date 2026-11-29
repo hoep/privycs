@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
@@ -113,11 +114,11 @@ func (g *Gateway) HandleMTUDiscoveryInterfaces(w http.ResponseWriter, r *http.Re
 				interfaces = append(interfaces, currentGroup)
 			}
 			// Client MTU depends on interface role:
-			// overlay_clients (shielded): 1340 (double encapsulation)
+			// overlay_clients (shielded): services.RecommendedMTU (double encapsulation)
 			// normal: 1420 (single encapsulation)
 			clientMTU := 1420
 			if ifRole == "overlay_clients" {
-				clientMTU = 1340
+				clientMTU = services.RecommendedMTU("overlay_clients")
 			}
 			currentGroup = map[string]interface{}{
 				"id":         ifID,

@@ -8,6 +8,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -95,9 +96,9 @@ func calculateMTURecommendation(name, role string, currentMTU int, protocol stri
 	switch {
 	case role == "overlay_clients" && protocol == "wireguard":
 		rec.RecommendedMTU = 1420
-		rec.ClientMTU = 1340
+		rec.ClientMTU = services.RecommendedMTU("overlay_clients")
 		rec.EncapsulationInfo = "Double encapsulation (Client WG + Provider WG)"
-		rec.Explanation = "Shielded WireGuard: Client MTU 1340 (1500 - 60 outer WG - 60 inner WG - 40 safety). Server MTU 1420."
+		rec.Explanation = "Shielded WireGuard: Client MTU 1280 (1500 - 60 outer WG - 60 inner WG, with margin for client lines below 1500). Server MTU 1420."
 
 	case role == "overlay_clients" && protocol == "openvpn":
 		rec.RecommendedMTU = 1320

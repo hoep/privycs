@@ -120,7 +120,7 @@ func TestT12MTUDiscoveryInterfaces_AllEmpty_200(t *testing.T) {
 // interface/peer grouping loop across several branches: a host-IP peer, a
 // subnet peer (gateway-candidate derivation), an overlay_providers peer
 // (forced ping to 1.1.1.1 + namespace), and an overlay_clients peer relying
-// on the endpoint fallback (client_mtu 1340). OpenVPN/IPSec queries are left
+// on the endpoint fallback (client_mtu 1280). OpenVPN/IPSec queries are left
 // unmocked -- since order-mode sqlmock has no expectations left for them,
 // they fail and are silently skipped by the handler (err != nil branch).
 func TestT12MTUDiscoveryInterfaces_WGRowsWithPeers_200(t *testing.T) {
@@ -149,8 +149,8 @@ func TestT12MTUDiscoveryInterfaces_WGRowsWithPeers_200(t *testing.T) {
 	if !strings.Contains(body, `"name":"wg0"`) || !strings.Contains(body, `"name":"wg2"`) {
 		t.Errorf("expected wg0/wg2 groups, got %s", body)
 	}
-	if !strings.Contains(body, `"client_mtu":1340`) {
-		t.Errorf("expected overlay_clients client_mtu 1340, got %s", body)
+	if !strings.Contains(body, `"client_mtu":1280`) {
+		t.Errorf("expected overlay_clients client_mtu 1280, got %s", body)
 	}
 	if !strings.Contains(body, `"ping_target":"1.1.1.1"`) {
 		t.Errorf("expected overlay_providers ping_target 1.1.1.1, got %s", body)

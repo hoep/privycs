@@ -259,11 +259,12 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	// Check interface role
 	isOverlayClient := interfaceRole != nil && *interfaceRole == "overlay_clients"
 
-	// Set MTU based on interface role:
-	// - overlay_clients (shielded): 1340 (double WireGuard encapsulation: 1500 - 60 - 60 - 40 headroom)
+	// Set MTU based on interface role (single source: services.RecommendedMTU):
+	// - overlay_clients (shielded): 1280 (double WireGuard encapsulation, with
+	//   margin for client lines that carry less than 1500 bytes)
 	// - normal clients: 1420 (single WireGuard encapsulation: 1500 - 80)
 	if isOverlayClient {
-		config.MTU = 1340
+		config.MTU = services.RecommendedMTU("overlay_clients")
 	} else {
 		config.MTU = 1420
 	}
