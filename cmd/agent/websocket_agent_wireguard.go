@@ -106,6 +106,24 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 	// Determine destination conf path from the variant, NOT hardcoded.
 	configPath := variant.ConfigPath(interfaceName)
 
+	// SAFETY: never turn a running AmneziaWG interface into vanilla WireGuard
+	// unless the gateway explicitly asks for it. A vanilla config for an
+	// interface that has an AmneziaWG conf is almost always a gateway that
+	// lost the obfuscation state; applying it deletes the obfuscation
+	// parameters, which exist nowhere else, and every AmneziaWG client
+	// stops connecting.
+	if variant == VariantWireGuard {
+		if existing, err := readFileWithSudo(VariantAmneziaWG.ConfigPath(interfaceName)); err == nil && strings.Contains(string(existing), "[Interface]") {
+			if allow, _ := args["allow_obfuscation_removal"].(bool); !allow {
+				logger.Error("Refusing vanilla WireGuard config for AmneziaWG interface %s: obfuscation removal not confirmed by the gateway", interfaceName)
+				return &CommandResult{
+					Success: false,
+					Error:   fmt.Sprintf("refusing to replace AmneziaWG interface %s with vanilla WireGuard: obfuscation removal was not confirmed", interfaceName),
+				}
+			}
+		}
+	}
+
 	// SAFETY: Backup existing config before overwriting.
 	backupPath := configPath + ".pre-update"
 	_ = execCommand("cp", "-f", configPath, backupPath).Run()
@@ -122,10 +140,12 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 		// #nosec G204 -- arguments validated by security.ValidateArguments
 		_ = execCommand(v.QuickBinary(), downArgs...).Run() // tolerate "not running"
 		if v != variant {
-			// Remove the OTHER variant's conf file so a future
+			// Move the OTHER variant's conf file aside so a future
 			// reconcile won't think the interface still exists there.
+			// Moved, not deleted: it may hold the only copy of the
+			// AmneziaWG obfuscation parameters.
 			otherPath := v.ConfigPath(interfaceName)
-			_ = execCommand("rm", "-f", otherPath).Run()
+			_ = execCommand("mv", "-f", otherPath, otherPath+".pre-variant-switch").Run() // tolerate "no such file"
 		}
 	}
 

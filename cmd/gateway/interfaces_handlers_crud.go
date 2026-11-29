@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strconv"
@@ -27,11 +28,21 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	var req InterfaceCreateRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	body, readErr := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if readErr != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
+	var req InterfaceCreateRequest
+	if err := json.Unmarshal(body, &req); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
+		return
+	}
+	// obfuscation_enabled is a plain bool, so an omitted field decodes as
+	// false. Record whether the caller sent it: a partial update (e.g. MTU
+	// only) must keep the stored AmneziaWG state, not turn the interface
+	// into vanilla WireGuard.
+	obfuscationSent := jsonHasKey(body, "obfuscation_enabled")
 
 	// Get existing interface to retrieve agent_id, name, encrypted private key, and
 	// existing config-affecting fields for smart restart detection
@@ -150,6 +161,26 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// is legitimate for overlay_clients shielding scenarios). hasEndpoints
 	// is loaded from DB.
 	idInt, _ := strconv.Atoi(interfaceID)
+
+	// Keep the stored AmneziaWG state when the request does not carry it.
+	// Both the DB write and the rendered config below read req, so without
+	// this an MTU-only update stored obfuscation_enabled=false and deployed
+	// vanilla WireGuard (the agent then deleted the AmneziaWG config).
+	storedObfuscation, storedObfuscationConfig, obfErr := g.loadInterfaceObfuscation(r.Context(), idInt)
+	if obfErr != nil {
+		logger.Error("Failed to load AmneziaWG state for interface %s: %v (update not deployed)", interfaceName, obfErr)
+		respondWithError(w, http.StatusInternalServerError, "Cannot load the stored AmneziaWG settings; the update was not deployed", nil)
+		return
+	}
+	if !obfuscationSent {
+		req.ObfuscationEnabled = storedObfuscation
+		req.ObfuscationConfig = storedObfuscationConfig
+	}
+	// The agent refuses to turn an AmneziaWG interface into vanilla
+	// WireGuard unless told so; only an explicit obfuscation_enabled=false
+	// on an interface stored as AmneziaWG confirms that.
+	allowObfuscationRemoval := obfuscationSent && !req.ObfuscationEnabled && storedObfuscation
+
 	if req.InterfaceRole != "" && req.InterfaceMode != "" {
 		listenPortForCheck := req.ListenPort
 		if listenPortForCheck == 0 {
@@ -367,9 +398,10 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		Data: map[string]interface{}{
 			"command": "update_wireguard_config",
 			"arguments": map[string]interface{}{
-				"interface":           req.InterfaceName,
-				"config":              configContent,
-				"obfuscation_enabled": req.ObfuscationEnabled,
+				"interface":                 req.InterfaceName,
+				"config":                    configContent,
+				"obfuscation_enabled":       req.ObfuscationEnabled,
+				"allow_obfuscation_removal": allowObfuscationRemoval,
 				// Authoritative role/MTU so the agent classifies the interface by
 				// data, not by parsing the name (interface_registry / name-agnostic).
 				"interface_role": req.InterfaceRole,
@@ -471,6 +503,38 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		"success": true,
 		"message": fmt.Sprintf("Interface %s updated successfully", req.InterfaceName),
 	})
+}
+
+// jsonHasKey reports whether the top-level JSON object in body has key.
+func jsonHasKey(body []byte, key string) bool {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &fields); err != nil {
+		return false
+	}
+	_, ok := fields[key]
+	return ok
+}
+
+// loadInterfaceObfuscation returns the stored AmneziaWG state of a WireGuard
+// interface. An enabled interface without a parseable config is an error:
+// rendering it would silently drop the obfuscation.
+func (g *Gateway) loadInterfaceObfuscation(ctx context.Context, interfaceID int) (bool, *entities.AWGObfuscationConfig, error) {
+	var enabled bool
+	var raw []byte
+	if err := repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceObfuscationConfigRow(ctx, interfaceID).Scan(&enabled, &raw); err != nil {
+		return false, nil, fmt.Errorf("read obfuscation state: %w", err)
+	}
+	if !enabled {
+		return false, nil, nil
+	}
+	if len(raw) == 0 {
+		return false, nil, fmt.Errorf("obfuscation_enabled=true but obfuscation_config is empty")
+	}
+	var cfg entities.AWGObfuscationConfig
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		return false, nil, fmt.Errorf("parse obfuscation_config: %w", err)
+	}
+	return true, &cfg, nil
 }
 
 // buildPeerConfigsForInterface loads all peers from DB and generates WireGuard

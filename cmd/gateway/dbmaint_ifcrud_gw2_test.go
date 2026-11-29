@@ -432,6 +432,7 @@ func TestGw2IfUpdate_RoleModeInvalidCombination_400(t *testing.T) {
 		"client", "client",
 		nil, "",
 	))
+	gw2ExpectNoObfuscation(mock)
 
 	// Role/mode change to server×server with listen_port=0 -> invalid:
 	// "server mode requires ListenPort to be set". The subsequent
@@ -473,6 +474,7 @@ func TestGw2IfUpdate_OverlayClientsMissingProvider_400(t *testing.T) {
 		"overlay_clients", "server",
 		nil, "",
 	))
+	gw2ExpectNoObfuscation(mock)
 	// GetOverlayProviderInterfaceIDRow is deliberately left unmocked
 	// (Strategy 1): its Scan error leaves existingOverlayProviderID.Valid
 	// false, which is exactly the "no provider link" outcome under test.
@@ -511,6 +513,7 @@ func TestGw2IfUpdate_DBOnlyChange_Success200(t *testing.T) {
 		"", "",
 		nil, "",
 	))
+	gw2ExpectNoObfuscation(mock)
 	// Empty request body -> every field merges back to the existing DB
 	// value -> dbOnlyChange stays true. The subsequent UpdateInterfaceCrudPartial
 	// exec + system-activity-log insert are left unmocked (Strategy 1);
@@ -554,6 +557,7 @@ func TestGw2IfUpdate_AgentNotConnected_404(t *testing.T) {
 		"", "",
 		nil, "",
 	))
+	gw2ExpectNoObfuscation(mock)
 	// mtu differs from the stored value (1420) -> dbOnlyChange=false,
 	// forcing the full agent-push path. buildWireGuardConfigWithRoleMode
 	// falls back to the legacy (Role/Mode empty) generator -- pure
@@ -731,4 +735,11 @@ func TestGw2IfDelete_DeleteInterfaceDBError_500(t *testing.T) {
 	if !strings.Contains(w.Body.String(), "Failed to delete interface from database") {
 		t.Errorf("expected DB-delete-failure message: %s", w.Body.String())
 	}
+}
+
+// gw2ExpectNoObfuscation mocks the stored AmneziaWG state read by
+// HandleUpdateInterface when the request does not carry obfuscation_enabled.
+func gw2ExpectNoObfuscation(mock sqlmock.Sqlmock) {
+	mock.ExpectQuery(`COALESCE\(obfuscation_enabled, false\), obfuscation_config`).
+		WillReturnRows(sqlmock.NewRows([]string{"obfuscation_enabled", "obfuscation_config"}).AddRow(false, nil))
 }
