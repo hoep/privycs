@@ -661,6 +661,11 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 				p.PresharedKey = decPSK
 			} else if decPSK, err := ms.gateway.agentKeyManager.decryptKey(pskEncrypted); err == nil {
 				p.PresharedKey = decPSK
+			} else {
+				// A peer deployed without its PSK cannot complete a
+				// handshake; deploying the rest would disconnect it
+				// silently. Stop before anything reaches the agent.
+				return fmt.Errorf("cannot decrypt preshared key of peer %s (target=%s, source=%s)", p.PeerName, agentID, sourceAgentID)
 			}
 		}
 		peers = append(peers, p)

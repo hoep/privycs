@@ -25,6 +25,11 @@ func (g *Gateway) registerInterfaceTwinRoutes(router *mux.Router, authMiddleware
 		authMiddleware.CORSMiddleware(
 			authMiddleware.RequireAdmin(g.HandleSetInterfaceTwinAutosync))).Methods("POST", "OPTIONS")
 
+	// Set a WireGuard clone's MTU (per-host, never synced) and redeploy it.
+	router.HandleFunc("/api/v1/interfaces/twin/mtu",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.RequireAdmin(g.HandleSetInterfaceTwinMTU))).Methods("POST", "OPTIONS")
+
 	// Twin status for a clone interface (UIs without the unified payload).
 	router.HandleFunc("/api/v1/interfaces/twin/status",
 		authMiddleware.CORSMiddleware(
