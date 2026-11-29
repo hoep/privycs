@@ -249,7 +249,10 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// and only update the DB. This avoids unnecessary interface downtime.
 	newAddressStr := strings.Join(req.Address, ",")
 	newDNSStr := strings.Join(req.DNS, ",")
-	dbOnlyChange := req.ListenPort == existingListenPort &&
+	// The AmneziaWG state is rendered into the conf and selects wg-quick vs
+	// awg-quick, so a change to it needs a deploy, not a DB-only write.
+	dbOnlyChange := sameObfuscation(req.ObfuscationEnabled, req.ObfuscationConfig, storedObfuscation, storedObfuscationConfig) &&
+		req.ListenPort == existingListenPort &&
 		req.MTU == existingMTU &&
 		req.FwMark == existingFwMark &&
 		newAddressStr == existingAddress &&
@@ -503,6 +506,20 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		"success": true,
 		"message": fmt.Sprintf("Interface %s updated successfully", req.InterfaceName),
 	})
+}
+
+// sameObfuscation reports whether two AmneziaWG states render the same conf.
+func sameObfuscation(aEnabled bool, a *entities.AWGObfuscationConfig, bEnabled bool, b *entities.AWGObfuscationConfig) bool {
+	if aEnabled != bEnabled {
+		return false
+	}
+	if !aEnabled {
+		return true
+	}
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 // jsonHasKey reports whether the top-level JSON object in body has key.

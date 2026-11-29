@@ -165,3 +165,22 @@ func TestBuildWireGuardConfig_RendersAWGLines(t *testing.T) {
 		}
 	}
 }
+
+// GUARANTEE: a change of the AmneziaWG state is never treated as DB-only.
+func TestSameObfuscation(t *testing.T) {
+	a := &entities.AWGObfuscationConfig{Jc: 15, H1: 1}
+	b := &entities.AWGObfuscationConfig{Jc: 15, H1: 1}
+	c := &entities.AWGObfuscationConfig{Jc: 16, H1: 1}
+	if !sameObfuscation(true, a, true, b) {
+		t.Error("equal configs must match")
+	}
+	if sameObfuscation(true, a, true, c) {
+		t.Error("different configs must not match")
+	}
+	if sameObfuscation(true, a, false, nil) || sameObfuscation(false, nil, true, a) {
+		t.Error("enabling or disabling must not match")
+	}
+	if !sameObfuscation(false, nil, false, a) {
+		t.Error("two disabled states render the same conf")
+	}
+}
