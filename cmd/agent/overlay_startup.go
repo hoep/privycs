@@ -265,6 +265,7 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 			return fmt.Errorf("failed to move veth to namespace: %s", string(output))
 		}
 	}
+	applyOverlayVethMTU(namespace, vethHost, vethNs)
 
 	// Step 4: Configure host side veth
 	// Use "replace" to ensure correct IP even if veth was recycled with old IP

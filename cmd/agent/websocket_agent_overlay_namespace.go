@@ -142,6 +142,7 @@ func (w *WebSocketAgent) createVethPairByID(namespace string, peerID int) error 
 	checkCmd := execCommand("ip", "link", "show", veth0) // #nosec G204
 	if err := checkCmd.Run(); err == nil {
 		logger.Info("Veth pair %s already exists", veth0)
+		applyOverlayVethMTU(namespace, veth0, veth1)
 		// Ensure interfaces are up
 		_ = execCommand("ip", "link", "set", veth0, "up").Run()                                   // #nosec G204
 		_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up").Run() // #nosec G204
@@ -160,17 +161,7 @@ func (w *WebSocketAgent) createVethPairByID(namespace string, peerID int) error 
 		return fmt.Errorf("move veth to namespace failed: %w, output: %s", err, string(output))
 	}
 
-	// Set MTU to 1420 to match WireGuard tunnel MTU (prevents fragmentation issues)
-	// Host side veth0
-	mtuCmd0 := execCommand("ip", "link", "set", veth0, "mtu", "1420") // #nosec G204
-	if output, err := mtuCmd0.CombinedOutput(); err != nil {
-		logger.Warning("Failed to set MTU on %s: %v, output: %s", veth0, err, string(output))
-	}
-	// Namespace side veth1
-	mtuCmd1 := execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "mtu", "1420") // #nosec G204
-	if output, err := mtuCmd1.CombinedOutput(); err != nil {
-		logger.Warning("Failed to set MTU on %s: %v, output: %s", veth1, err, string(output))
-	}
+	applyOverlayVethMTU(namespace, veth0, veth1)
 
 	// Bring up veth0 in host (requires sudo)
 	upCmd0 := execCommand("ip", "link", "set", veth0, "up") // #nosec G204

@@ -576,11 +576,7 @@ func (r *OverlayHealthRecovery) repairVethPairIfNeeded(entry *OverlayNamespaceEn
 		return
 	}
 
-	// Set MTU (1420 for WireGuard)
-	// #nosec G204
-	_ = execCommand("ip", "link", "set", vethHost, "mtu", "1420").Run()
-	// #nosec G204
-	_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", vethNS, "mtu", "1420").Run()
+	applyOverlayVethMTU(namespace, vethHost, vethNS)
 
 	// Assign IPs
 	if hostIP != "" {
