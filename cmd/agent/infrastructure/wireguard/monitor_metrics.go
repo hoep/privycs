@@ -702,6 +702,12 @@ func (m *WireGuardMonitor) detectPeerConnections(interfaceName string, stats *In
 				m.mu.Lock()
 			}
 
+			if endpoints := m.checkEndpointConflict(peerKey, peerStats.Endpoint, now); endpoints != nil {
+				m.mu.Unlock()
+				m.sendEndpointConflictEvent(interfaceName, peerPublicKey, endpoints, endpointConflictReturns)
+				m.mu.Lock()
+			}
+
 			// Update existing connected state
 			prevState.LastHandshake = *peerStats.LastHandshake
 			prevState.Endpoint = peerStats.Endpoint

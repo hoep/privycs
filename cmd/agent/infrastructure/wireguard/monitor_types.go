@@ -17,6 +17,7 @@ type WireGuardMonitor struct {
 	wsAgent            WebSocketAgentInterface         // Interface for WebSocket communication
 	lastSeenInterfaces map[string]bool                 // Track which interfaces were active in last check
 	lastSeenPeers      map[string]*PeerConnectionState // Track peer connection states for auto-routing
+	endpointFlaps      map[string]*endpointFlapTracker // Endpoint history per peer (two-device detection)
 }
 
 // PeerConnectionState tracks peer connection status for auto-routing trigger

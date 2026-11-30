@@ -125,6 +125,9 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	case "peer_disconnected":
 		// Agent detected peer disconnection
 		g.handlePeerDisconnected(agent, msg)
+	case "peer_endpoint_conflict":
+		// Agent saw a peer's endpoint alternate: config used on two devices
+		go g.handlePeerEndpointConflict(agent, msg)
 	case "config_applied":
 		g.handleConfigApplied(agent, msg)
 	case "drift_detected":

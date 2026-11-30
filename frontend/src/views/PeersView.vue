@@ -454,6 +454,14 @@
                       <ExclamationTriangleIcon class="h-3 w-3" />
                       MTU
                     </span>
+                    <span
+                      v-if="peer.endpoint_conflict_at"
+                      title="Seen in use on two devices at once: the endpoint keeps alternating between them and both lose packets. Give each device its own peer."
+                      class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset cursor-help bg-error-50 text-error-700 ring-error-600/20 dark:bg-error-400/10 dark:text-error-400 dark:ring-error-400/30"
+                    >
+                      <ExclamationTriangleIcon class="h-3 w-3" />
+                      2 devices
+                    </span>
                   </div>
                 </td>
                 <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
@@ -552,6 +560,14 @@
               >
                 <ExclamationTriangleIcon class="h-3 w-3" />
                 MTU
+              </span>
+              <span
+                v-if="peer.endpoint_conflict_at"
+                title="Seen in use on two devices at once: the endpoint keeps alternating between them and both lose packets. Give each device its own peer."
+                class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset cursor-help bg-error-50 text-error-700 ring-error-600/20 dark:bg-error-400/10 dark:text-error-400 dark:ring-error-400/30"
+              >
+                <ExclamationTriangleIcon class="h-3 w-3" />
+                2 devices
               </span>
             </div>
 
@@ -1766,6 +1782,7 @@ interface Peer {
   health_status?: string
   interface_role?: string
   mtu_warning?: { severity: string; interface_mtu: number; recommended_mtu: number } | null
+  endpoint_conflict_at?: string | null
   provider_country_code?: string
   provider_city?: string
 }
@@ -2967,6 +2984,7 @@ const loadPeers = async () => {
       health_status: peer.health_status || 'unknown',
       interface_role: peer.interface_role || 'server',
       mtu_warning: peer.mtu_warning || null,
+      endpoint_conflict_at: peer.endpoint_conflict_at || null,
       transfer_rx: peer.transfer_rx || 0,
       transfer_tx: peer.transfer_tx || 0
     }))

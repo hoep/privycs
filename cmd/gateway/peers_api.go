@@ -46,6 +46,13 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 		_ = rows.Close()
 	}()
 
+	// Peers whose config the agent saw in use on two devices recently. A failed
+	// lookup only hides the hint; the list itself must still load.
+	conflicts, conflictErr := repository.NewWireGuardSQL(db).ListRecentEndpointConflicts(r.Context(), endpointConflictDisplayHours)
+	if conflictErr != nil {
+		logger.Warning("Failed to read peer endpoint conflicts: %v", conflictErr)
+	}
+
 	var peers []map[string]interface{}
 	for rows.Next() {
 		// Scan the wide peer+interface+metrics row into a typed PeerRow; the
@@ -69,6 +76,10 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 		// the system-coupled mtu_warning below.
 		peer := services.BuildPeerBaseResponse(row)
 		peer["mtu_warning"] = nil
+		peer["endpoint_conflict_at"] = nil
+		if at, ok := conflicts[row.ID]; ok && at.Valid {
+			peer["endpoint_conflict_at"] = at.Time
+		}
 
 		// Calculate MTU warning only for overlay_clients with actual fragmentation evidence.
 		// Skip overlay_providers (server-to-server tunnels, MTU managed server-side).
