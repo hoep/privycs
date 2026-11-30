@@ -108,6 +108,9 @@ func (m *OverlayStartupManager) runStartupSequenceInternal(ctx context.Context) 
 				}
 				logger.Debug("Extracted PeerID %d from namespace veth for %s (state not available)", peerID, peerName)
 			}
+			// Running namespaces never pass through startNamespace, so the
+			// veth MTU is converged here as well (non-disruptive on a live link).
+			applyOverlayVethMTU(namespacePrefix+peerName, fmt.Sprintf("v0-%d", peerID), fmt.Sprintf("v1-%d", peerID))
 			m.ensureEndpointRouteForRunningNamespace(peerName, peerID)
 		} else if entry, ok := m.state.GetNamespace(peerName); ok {
 			entry.Status = "partial"
