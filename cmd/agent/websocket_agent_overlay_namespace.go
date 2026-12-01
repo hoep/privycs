@@ -834,16 +834,24 @@ func (w *WebSocketAgent) overlayNamespaceListCommand(args map[string]interface{}
 	// Get detailed status for each
 	var namespaces []map[string]interface{}
 	for _, peerName := range running {
-		status := GetNamespaceStatus(peerName)
+		var entry *OverlayNamespaceEntry
+		if w.overlayState != nil {
+			if e, ok := w.overlayState.GetNamespace(peerName); ok {
+				entry = e
+			}
+		}
+		peerID := 0
+		if entry != nil {
+			peerID = entry.PeerID
+		}
+		status := GetNamespaceStatus(peerName, peerID)
 
 		// Add state info if available
-		if w.overlayState != nil {
-			if entry, ok := w.overlayState.GetNamespace(peerName); ok {
-				status["autostart"] = entry.Autostart
-				status["config_hash"] = entry.ConfigHash
-				status["peer_id"] = entry.PeerID
-				status["interface_id"] = entry.InterfaceID
-			}
+		if entry != nil {
+			status["autostart"] = entry.Autostart
+			status["config_hash"] = entry.ConfigHash
+			status["peer_id"] = entry.PeerID
+			status["interface_id"] = entry.InterfaceID
 		}
 
 		namespaces = append(namespaces, status)

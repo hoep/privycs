@@ -274,23 +274,27 @@ func TestUc3OvlHealthRepairVethRecreateWithRemnant(t *testing.T) {
 	// recreate. VethSubnet empty forces the CalculateVethSubnet fallback path.
 	uc3OvlHealthSwapExec(t, func(joined string) *exec.Cmd {
 		switch {
-		case strings.Contains(joined, "link show veth0-"):
+		case strings.Contains(joined, "netns list"):
+			return exec.Command("printf", "%s", "ns-uc3vp (id: 0)\n")
+		case strings.Contains(joined, "link show v0-"):
 			return uc3OvlHealthOK() // host side present
-		case strings.Contains(joined, "link show veth1-"):
+		case strings.Contains(joined, "link show v1-"):
 			return uc3OvlHealthFail() // ns side missing
 		default:
 			return uc3OvlHealthOK() // delete/create/move/mtu/addr/route/nat all succeed
 		}
 	})
 	r := NewOverlayHealthRecovery(NewOverlayState("a"), nil, time.Minute)
-	r.repairVethPairIfNeeded(&OverlayNamespaceEntry{PeerName: "uc3vp", PeerID: 7})
+	r.repairVethPairIfNeeded(&OverlayNamespaceEntry{PeerName: "uc3vp", PeerID: 7, VethSubnet: "10.156.248.0/28"})
 }
 
 func TestUc3OvlHealthRepairVethCreateFails(t *testing.T) {
 	// Both sides missing, and `ip link add` fails -> warning + early return.
 	uc3OvlHealthSwapExec(t, func(joined string) *exec.Cmd {
 		switch {
-		case strings.Contains(joined, "link show veth"):
+		case strings.Contains(joined, "netns list"):
+			return exec.Command("printf", "%s", "ns-uc3vp (id: 0)\n")
+		case strings.Contains(joined, "link show v"):
 			return uc3OvlHealthFail() // neither side exists
 		case strings.Contains(joined, "link add"):
 			return uc3OvlHealthFail() // creation fails
@@ -309,9 +313,11 @@ func TestUc3OvlHealthRepairVethMoveFails(t *testing.T) {
 	// namespace fails -> warning + early return.
 	uc3OvlHealthSwapExec(t, func(joined string) *exec.Cmd {
 		switch {
-		case strings.Contains(joined, "link show veth"):
+		case strings.Contains(joined, "netns list"):
+			return exec.Command("printf", "%s", "ns-uc3vp (id: 0)\n")
+		case strings.Contains(joined, "link show v"):
 			return uc3OvlHealthFail() // neither side exists
-		case strings.Contains(joined, "link set veth1-") && strings.Contains(joined, "netns ns-"):
+		case strings.Contains(joined, "link set v1-") && strings.Contains(joined, "netns ns-"):
 			return uc3OvlHealthFail() // move into namespace fails
 		default:
 			return uc3OvlHealthOK() // create succeeds

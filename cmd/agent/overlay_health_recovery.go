@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"strings"
 	"sync"
 	"time"
 
@@ -509,7 +508,10 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 	return nil
 }
 
-// repairVethPairIfNeeded checks and repairs the veth pair for a WireGuard namespace
+// repairVethPairIfNeeded checks and repairs the veth pair for a WireGuard namespace.
+// The pair uses the same names and setup as startNamespace (v0-<id> on the host,
+// v1-<id> in the namespace). Any other name never matches the live pair, so the
+// check would always fail and a second, address-less pair would be created.
 func (r *OverlayHealthRecovery) repairVethPairIfNeeded(entry *OverlayNamespaceEntry) {
 	if entry.PeerID == 0 {
 		return // Cannot repair without PeerID
@@ -519,37 +521,37 @@ func (r *OverlayHealthRecovery) repairVethPairIfNeeded(entry *OverlayNamespaceEn
 	namespace := namespacePrefix + peerName
 	peerID := entry.PeerID
 
-	// Calculate expected veth names
-	vethHost := fmt.Sprintf("veth0-%d", peerID)
-	vethNS := fmt.Sprintf("veth1-%d", peerID)
+	vethHost := fmt.Sprintf("v0-%d", peerID)
+	vethNS := fmt.Sprintf("v1-%d", peerID)
 
-	// Get expected IPs
-	var hostIP, nsIP string
-	if entry.VethSubnet != "" {
-		hostIP, nsIP, _, _ = parseSubnetToVethIPs(entry.VethSubnet)
-	} else {
-		hostIP, nsIP, _, _ = CalculateVethSubnet(peerID)
+	// A missing namespace makes the check below fail as well; deleting the
+	// host end then would only break things. A full start rebuilds it.
+	if !IsNamespaceRunning(peerName) {
+		return
 	}
 
-	// Check if host-side veth exists
 	// #nosec G204 -- vethHost is constructed from validated integer peerID
-	checkHostVeth := execCommand("ip", "link", "show", vethHost)
-	hostVethExists := checkHostVeth.Run() == nil
-
-	// Check if namespace-side veth exists
+	hostVethExists := execCommand("ip", "link", "show", vethHost).Run() == nil
 	// #nosec G204 -- namespace and vethNS are validated
-	checkNSVeth := execCommand("ip", "netns", "exec", namespace, "ip", "link", "show", vethNS)
-	nsVethExists := checkNSVeth.Run() == nil
+	nsVethExists := execCommand("ip", "netns", "exec", namespace, "ip", "link", "show", vethNS).Run() == nil
 
 	// If both exist, just verify they're up
 	if hostVethExists && nsVethExists {
-		// Ensure interfaces are up
 		// #nosec G204
 		_ = execCommand("ip", "link", "set", vethHost, "up").Run()
 		// #nosec G204
 		_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", vethNS, "up").Run()
 		return
 	}
+
+	// Only the Gateway-allocated subnet is used, as in startNamespace: a
+	// locally computed one can collide with another exit's subnet.
+	if entry.VethSubnet == "" {
+		logger.Warning("Recovery: Veth pair incomplete for %s but no Gateway subnet known, not recreating", peerName)
+		return
+	}
+	// Expected addresses, each with its prefix length (e.g. 10.200.52.209/28).
+	hostIP, nsIP, hostIPNoMask, _ := parseSubnetToVethIPs(entry.VethSubnet)
 
 	// Veth pair is broken - recreate it
 	logger.Info("Recovery: Veth pair incomplete for %s (host: %v, ns: %v), recreating", peerName, hostVethExists, nsVethExists)
@@ -560,7 +562,6 @@ func (r *OverlayHealthRecovery) repairVethPairIfNeeded(entry *OverlayNamespaceEn
 		_ = execCommand("ip", "link", "delete", vethHost).Run()
 	}
 
-	// Create new veth pair
 	// #nosec G204
 	createCmd := execCommand("ip", "link", "add", vethHost, "type", "veth", "peer", "name", vethNS)
 	if output, err := createCmd.CombinedOutput(); err != nil {
@@ -568,7 +569,6 @@ func (r *OverlayHealthRecovery) repairVethPairIfNeeded(entry *OverlayNamespaceEn
 		return
 	}
 
-	// Move namespace-side veth into namespace
 	// #nosec G204
 	moveCmd := execCommand("ip", "link", "set", vethNS, "netns", namespace)
 	if output, err := moveCmd.CombinedOutput(); err != nil {
@@ -578,41 +578,43 @@ func (r *OverlayHealthRecovery) repairVethPairIfNeeded(entry *OverlayNamespaceEn
 
 	applyOverlayVethMTU(namespace, vethHost, vethNS)
 
-	// Assign IPs
+	// Assign IPs. parseSubnetToVethIPs already returns them with the prefix
+	// length of the Gateway-allocated subnet; no further mask is appended.
 	if hostIP != "" {
 		// #nosec G204
-		_ = execCommand("ip", "addr", "add", hostIP+"/30", "dev", vethHost).Run()
+		_ = execCommand("ip", "addr", "add", hostIP, "dev", vethHost).Run()
 	}
 	if nsIP != "" {
 		// #nosec G204
-		_ = execCommand("ip", "netns", "exec", namespace, "ip", "addr", "add", nsIP+"/30", "dev", vethNS).Run()
+		_ = execCommand("ip", "netns", "exec", namespace, "ip", "addr", "add", nsIP, "dev", vethNS).Run()
 	}
 
-	// Bring up interfaces
 	// #nosec G204
 	_ = execCommand("ip", "link", "set", vethHost, "up").Run()
 	// #nosec G204
 	_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", vethNS, "up").Run()
 
+	// Link-local IPv6 on both ends, as in startNamespace, which the IPv6
+	// routing of the exit depends on. The IPv6 default route itself is not
+	// rebuilt here.
+	// #nosec G204
+	_ = execCommand("ip", "-6", "addr", "add", "fe80::1/64", "dev", vethHost, "scope", "link", "nodad").Run()
+	// #nosec G204
+	_ = execCommand("ip", "netns", "exec", namespace, "ip", "-6", "addr", "add", "fe80::2/64", "dev", vethNS, "scope", "link", "nodad").Run()
+
 	// Add default route in namespace
-	if hostIP != "" {
-		// Remove mask from hostIP for gateway
-		gatewayIP := hostIP
-		if idx := strings.Index(gatewayIP, "/"); idx > 0 {
-			gatewayIP = gatewayIP[:idx]
-		}
+	if hostIPNoMask != "" {
 		// #nosec G204
-		_ = execCommand("ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", gatewayIP).Run()
+		_ = execCommand("ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", hostIPNoMask).Run()
 	}
 
-	// Add NAT rule
+	// NAT for the namespace subnet; same rule as startNamespace, added only once.
 	if nsIP != "" {
-		nsIPOnly := nsIP
-		if idx := strings.Index(nsIPOnly, "/"); idx > 0 {
-			nsIPOnly = nsIPOnly[:idx]
-		}
 		// #nosec G204
-		_ = execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", nsIPOnly+"/32", "-j", "MASQUERADE").Run()
+		if execCommand("iptables", "-t", "nat", "-C", "POSTROUTING", "-s", nsIP, "-j", "MASQUERADE").Run() != nil {
+			// #nosec G204
+			_ = execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", nsIP, "-j", "MASQUERADE").Run()
+		}
 	}
 
 	logger.Info("Recovery: Recreated veth pair %s <-> %s for %s", vethHost, vethNS, peerName)

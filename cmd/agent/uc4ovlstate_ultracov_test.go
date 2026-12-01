@@ -249,7 +249,7 @@ func Uc4OvlStateTestGetNamespaceStatus(t *testing.T) {
 	Uc4OvlStateSwapExec(t, func(name string, args ...string) *exec.Cmd {
 		return Uc4OvlStateOKCmd("ns-peerX (id: 0)\ninterface peerX latest handshake: now\n")
 	})
-	st := GetNamespaceStatus("peerX")
+	st := GetNamespaceStatus("peerX", 3)
 	if st["namespace_exists"] != true {
 		t.Fatalf("expected namespace_exists true: %+v", st)
 	}
@@ -267,7 +267,7 @@ func Uc4OvlStateTestGetNamespaceStatus(t *testing.T) {
 	Uc4OvlStateSwapExec(t, func(name string, args ...string) *exec.Cmd {
 		return Uc4OvlStateOKCmd("something-else\n")
 	})
-	st2 := GetNamespaceStatus("peerX")
+	st2 := GetNamespaceStatus("peerX", 3)
 	if st2["namespace_exists"] != false {
 		t.Fatalf("expected namespace_exists false: %+v", st2)
 	}

@@ -80,6 +80,10 @@ func (m *OverlayStartupManager) runStartupSequenceInternal(ctx context.Context) 
 		len(syncResult.Running), len(syncResult.Expected),
 		len(syncResult.NeedStart), len(syncResult.Orphaned))
 
+	// Step 2a: Remove the unused veth pairs that older health recovery code
+	// created under wrong names (see overlay_stray_recovery_veths.go).
+	removeStrayRecoveryVethPairs()
+
 	// Step 3: Update status for already running namespaces and ensure endpoint routes exist.
 	// Also detect veth subnet mismatches — if the Gateway reassigned a subnet (e.g. collision fix),
 	// tear down the namespace and recreate it with the correct subnet.
@@ -806,7 +810,7 @@ func (m *OverlayStartupManager) getPeerIDFromNamespace(peerName string) int {
 func (m *OverlayStartupManager) GetStatus() []map[string]interface{} {
 	var statuses []map[string]interface{}
 	for _, entry := range m.state.GetAllNamespaces() {
-		status := GetNamespaceStatus(entry.PeerName)
+		status := GetNamespaceStatus(entry.PeerName, entry.PeerID)
 		status["autostart"] = entry.Autostart
 		status["config_hash"] = entry.ConfigHash
 		status["last_start"] = entry.LastStart

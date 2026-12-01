@@ -49,13 +49,12 @@ type OverlayState struct {
 }
 
 const (
-	defaultStatePath    = "/var/lib/privycs/overlay-state.json"
-	maxRetryCount       = 3
-	retryDelaySeconds   = 5
-	namespacePrefix     = "ns-"
-	vethHostPrefix      = "veth0-"
-	vethNamespacePrefix = "veth1-"
-	wireguardConfigDir  = "/etc/wireguard"
+	defaultStatePath   = "/var/lib/privycs/overlay-state.json"
+	maxRetryCount      = 3
+	retryDelaySeconds  = 5
+	namespacePrefix    = "ns-"
+	vethHostPrefix     = "veth0-" // legacy name, only still deleted on cleanup
+	wireguardConfigDir = "/etc/wireguard"
 )
 
 // NewOverlayState creates a new overlay state manager
@@ -311,8 +310,9 @@ func IsWireGuardRunningInNamespace(peerName string) bool {
 	return err == nil
 }
 
-// GetNamespaceStatus returns detailed status of a namespace
-func GetNamespaceStatus(peerName string) map[string]interface{} {
+// GetNamespaceStatus returns detailed status of a namespace. peerID names the
+// veth pair (v0-<id> / v1-<id>); with peerID 0 the veth fields stay false.
+func GetNamespaceStatus(peerName string, peerID int) map[string]interface{} {
 	namespace := namespacePrefix + peerName
 	status := map[string]interface{}{
 		"peer_name":        peerName,
@@ -339,16 +339,20 @@ func GetNamespaceStatus(peerName string) map[string]interface{} {
 		}
 	}
 
+	if peerID <= 0 {
+		return status
+	}
+
 	// Check veth host side
-	vethHost := vethHostPrefix + peerName
-	// #nosec G204 -- vethHost is constructed with validated prefix and internal identifier
+	vethHost := fmt.Sprintf("v0-%d", peerID)
+	// #nosec G204 -- vethHost is constructed from a validated integer peer ID
 	vethHostCmd := execCommand("ip", "link", "show", vethHost)
 	if err := vethHostCmd.Run(); err == nil {
 		status["veth_host_up"] = true
 	}
 
 	// Check veth namespace side
-	vethNs := vethNamespacePrefix + peerName
+	vethNs := fmt.Sprintf("v1-%d", peerID)
 	// #nosec G204 -- namespace and vethNs are constructed with validated prefixes and internal identifiers
 	vethNsCmd := execCommand("ip", "netns", "exec", namespace, "ip", "link", "show", vethNs)
 	if err := vethNsCmd.Run(); err == nil {

@@ -282,6 +282,9 @@ func TestUc5OvlHealthRepairVethRecreate(t *testing.T) {
 	// "ip link show" (veth existence checks) fail => both sides missing =>
 	// full recreate path. All creation commands succeed.
 	uc5OvlHealthSwapExec(t, func(joined, _ string, _ []string) *exec.Cmd {
+		if strings.Contains(joined, "netns list") {
+			return exec.Command("printf", "%s", "ns-peerVeth (id: 0)\n")
+		}
 		if strings.Contains(joined, "link show") {
 			return uc5OvlHealthFail()
 		}
