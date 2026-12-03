@@ -33,6 +33,12 @@ import (
 // operator hears about it well inside the hours this went unnoticed.
 const orphanedConnectionNotifyInterval = 15 * time.Minute
 
+// orphanedConnectionRegistrationGrace is how long a connection that was never
+// registered may send before it counts as orphaned. Authentication sets the
+// agent ID BEFORE several DB steps and RegisterAgent runs only after them; the
+// agent starts sending metrics as soon as it has sent its auth message.
+const orphanedConnectionRegistrationGrace = 60 * time.Second
+
 // orphanedConnectionNotified tracks the last report per agent ID.
 var orphanedConnectionNotified sync.Map
 
@@ -89,6 +95,19 @@ func (g *Gateway) noteAgentConnectionIfOrphaned(agent *AgentConnection) bool {
 	// The condition worth reporting needs a LIVE connection, which is what the
 	// real incident had: there the SUCCESSOR was alive and unregistered.
 	if agent.IsClosed() {
+		return false
+	}
+
+	// THE SECOND FALSE POSITIVE. On 2026-12-03 the gateway restarted and
+	// agent-privycs-us reconnected at 20:13:14; its first metrics arrived at
+	// 20:13:15 and raised CRITICAL, and RegisterAgent completed at 20:13:18.
+	// The connection was not orphaned, it was still being authenticated: the
+	// agent ID is set before the DB steps of the auth handler, registration
+	// happens after them, and a busy DB right after a restart stretches that
+	// gap to seconds. The real incident had a connection that HAD been
+	// registered and then lost its entry. A connection that never was is only
+	// suspicious once it has sent for longer than any authentication takes.
+	if !agent.registered.Load() && time.Since(agent.ConnectedAt) < orphanedConnectionRegistrationGrace {
 		return false
 	}
 

@@ -46,6 +46,7 @@ type AgentConnection struct {
 	messageQueue   chan GatewayMessage // Incoming messages from agent for async processing (buffer: 10000)
 	closeOnce      sync.Once
 	closed         atomic.Bool // set by Close(); writers skip a connection being torn down (reconnect race)
+	registered     atomic.Bool // set once RegisterAgent put this connection in the registry
 	// System Agent fields
 	IsSystemAgent  bool   // true if this agent runs on gateway server (local or virtual)
 	DeploymentMode string // "local" (standalone gateway), "hybrid" (gateway+agent), "remote" (separate server)

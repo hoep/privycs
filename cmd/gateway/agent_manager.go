@@ -32,6 +32,7 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 		}
 
 		g.agents[agent.ID] = agent
+		agent.registered.Store(true)
 		isNewAgent = !alreadyRegistered
 
 		// Invalidate the overlay-routing state cache for this agent on every

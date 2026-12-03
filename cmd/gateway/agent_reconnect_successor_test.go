@@ -118,6 +118,7 @@ func TestOrphanedConnectionDetected(t *testing.T) {
 	g := &Gateway{agents: make(map[string]*AgentConnection)}
 
 	orphan := testAgentConn("agent-privycs-us") // delivering messages, registered nowhere
+	orphan.registered.Store(true)               // it WAS registered, then lost its entry
 
 	if !g.noteAgentConnectionIfOrphaned(orphan) {
 		t.Error("a connection that is sending while unregistered was not recognised;" +
@@ -224,11 +225,42 @@ func TestLiveUnregisteredConnectionIsStillReported(t *testing.T) {
 	g := &Gateway{agents: make(map[string]*AgentConnection)}
 
 	live := testAgentConn("agent-privycs-us") // never closed, registered nowhere
+	live.registered.Store(true)               // the successor had been registered
 
 	if !g.noteAgentConnectionIfOrphaned(live) {
 		t.Error("a LIVE unregistered connection was not reported; that is the" +
 			" 2026-09-17 incident, where the gateway could read an agent for" +
 			" three and a half hours and command nothing")
+	}
+}
+
+// TestConnectionStillAuthenticatingIsNotReported is the 2026-12-03 false
+// CRITICAL: right after a gateway restart the agent sent metrics while its
+// authentication was still running (ID set, RegisterAgent three seconds away).
+func TestConnectionStillAuthenticatingIsNotReported(t *testing.T) {
+	clearOrphanedConnectionNotice("agent-privycs-us")
+	g := &Gateway{agents: make(map[string]*AgentConnection)}
+
+	authenticating := testAgentConn("agent-privycs-us") // ID set, not yet registered
+
+	if g.noteAgentConnectionIfOrphaned(authenticating) {
+		t.Error("a connection still inside its authentication was reported as orphaned;" +
+			" this is the 2026-12-03 false CRITICAL after a gateway restart")
+	}
+}
+
+// TestNeverRegisteredConnectionReportedAfterGrace pins that the grace period
+// does not hide a registration that never happens.
+func TestNeverRegisteredConnectionReportedAfterGrace(t *testing.T) {
+	clearOrphanedConnectionNotice("agent-privycs-us")
+	g := &Gateway{agents: make(map[string]*AgentConnection)}
+
+	stuck := testAgentConn("agent-privycs-us")
+	stuck.ConnectedAt = time.Now().Add(-2 * orphanedConnectionRegistrationGrace)
+
+	if !g.noteAgentConnectionIfOrphaned(stuck) {
+		t.Error("a live connection that sent for longer than any authentication" +
+			" takes and was never registered was not reported")
 	}
 }
 
