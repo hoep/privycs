@@ -76,7 +76,7 @@ func TestD2SiteToSite_ApplyMixedSide_DBError(t *testing.T) {
 		transitIP: "10.100.50.2/32",
 	}
 
-	_, err := h.applyMixedSide(ctx, "link-1", "s2s-test", req, self, peer)
+	_, err := h.applyMixedSide(ctx, "link-1", "s2s-test", req, self, peer, "")
 	if err == nil {
 		t.Fatal("expected error from applyMixedSide when UpdateLinkExternalSide fails against unmocked DB")
 	}

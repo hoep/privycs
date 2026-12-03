@@ -270,3 +270,44 @@ func (r *SiteToSiteSQL) PruneStaleS2SPeers(ctx context.Context, interfaceID int,
 	n, _ := res.RowsAffected()
 	return n, nil
 }
+
+// SetS2SPeerPresharedKey stores the (already encrypted) preshared key of a
+// site-to-site routing peer. The interface config is rebuilt from the DB on
+// several paths (autostart, reconnect), so a key that exists only in the live
+// .conf would be dropped on the next rebuild.
+func (r *SiteToSiteSQL) SetS2SPeerPresharedKey(ctx context.Context, interfaceID int, pubKey, pskEncrypted string) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE wireguard_peers SET preshared_key_encrypted = $3, encryption_method = 'aes-256-gcm', updated_at = NOW()
+		 WHERE interface_id = $1 AND public_key = $2`,
+		interfaceID, pubKey, pskEncrypted)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return fmt.Errorf("peer %d/%s: %d rows updated, want 1", interfaceID, pubKey, n)
+	}
+	return nil
+}
+
+// GetS2SPeerPresharedKey returns the encrypted preshared key of a routing peer
+// (” when the peer has none).
+func (r *SiteToSiteSQL) GetS2SPeerPresharedKey(ctx context.Context, interfaceID int, pubKey string) (string, error) {
+	var enc sql.NullString
+	err := r.db.QueryRowContext(ctx,
+		`SELECT preshared_key_encrypted FROM wireguard_peers WHERE interface_id = $1 AND public_key = $2`,
+		interfaceID, pubKey).Scan(&enc)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return enc.String, err
+}
+
+// GetInterfaceNameAndPublicKey returns the live interface name and public key
+// of a WireGuard interface.
+func (r *SiteToSiteSQL) GetInterfaceNameAndPublicKey(ctx context.Context, interfaceID int) (string, string, error) {
+	var name, pub string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(interface_name, ''), COALESCE(public_key, '') FROM wireguard_interfaces WHERE id = $1`,
+		interfaceID).Scan(&name, &pub)
+	return name, pub, err
+}

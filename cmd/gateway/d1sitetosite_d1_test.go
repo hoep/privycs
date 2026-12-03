@@ -107,7 +107,7 @@ func TestD1SiteToSite_applyMixedSide_externalDBError(t *testing.T) {
 		transitIP: "10.0.0.2/32",
 	}
 
-	ifaceID, err := h.applyMixedSide(context.Background(), "link-1", "s2s-ext", req, self, peer)
+	ifaceID, err := h.applyMixedSide(context.Background(), "link-1", "s2s-ext", req, self, peer, "")
 	if err == nil {
 		t.Fatalf("expected error from DB failure on UpdateLinkExternalSide, got ifaceID=%d", ifaceID)
 	}

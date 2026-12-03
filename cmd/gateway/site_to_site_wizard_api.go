@@ -40,6 +40,7 @@ func (h *SiteToSiteWizardHandler) RegisterSiteToSiteRoutes(router *mux.Router, a
 	router.Handle("/api/v1/site-to-site/links/{id}", authMiddleware.RequireAPIAccess(http.HandlerFunc(h.handleGetLink))).Methods("GET")
 	router.Handle("/api/v1/site-to-site/links/{id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleUpdateLink))).Methods("PUT")
 	router.Handle("/api/v1/site-to-site/links/{id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeleteLink))).Methods("DELETE")
+	router.Handle("/api/v1/site-to-site/links/{id}/preshared-key", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleRotateLinkPSK))).Methods("POST")
 	router.Handle("/api/v1/site-to-site/links/{id}/config/{side}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDownloadExternalConfig))).Methods("GET")
 	router.Handle("/api/v1/site-to-site/available-agents", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleAvailableAgents))).Methods("GET")
 	router.Handle("/api/v1/site-to-site/suggest-subnet", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleSuggestSubnet))).Methods("GET")
@@ -82,6 +83,9 @@ type quickLinkSide struct {
 	// (agent-as-client). When set, the agent uses this key + Subnet (the file's
 	// [Interface] Address) instead of generating a fresh keypair on the agent.
 	PrivateKey string `json:"private_key"`
+	// PresharedKey is the PresharedKey of that uploaded device config. The
+	// device already uses it, so the agent must use the same key.
+	PresharedKey string `json:"preshared_key"`
 }
 
 type quickLinkRequest struct {
@@ -661,7 +665,7 @@ func (h *SiteToSiteWizardHandler) renderExternalPeerBlock(ctx context.Context, l
 		}
 		if strings.TrimSpace(ifacePub.String) == "" && agentID.String != "" {
 			name := sanitizeInterfaceName(linkName)
-			_ = db.QueryRowContext(ctx, `SELECT public_key, listen_port FROM wireguard_interfaces WHERE interface_name = $1 AND agent_id = $2 LIMIT 1`, name, agentID.String).Scan(&ifacePub, &ifacePort)
+			_ = db.QueryRowContext(ctx, `SELECT id, public_key, listen_port FROM wireguard_interfaces WHERE interface_name = $1 AND agent_id = $2 LIMIT 1`, name, agentID.String).Scan(&ifaceID, &ifacePub, &ifacePort)
 		}
 		if pubKey == "" {
 			pubKey = strings.TrimSpace(ifacePub.String)
@@ -703,10 +707,18 @@ func (h *SiteToSiteWizardHandler) renderExternalPeerBlock(ctx context.Context, l
 		return "", fmt.Errorf("the agent side has no transit or LAN networks to announce")
 	}
 
+	psk, err := h.externalBlockPSK(ctx, linkID, peerSide, agentID.String, ifaceID.Int64)
+	if err != nil {
+		return "", err
+	}
+
 	var b strings.Builder
 	wl := func(s string) { b.WriteString(s); b.WriteByte('\n') }
 	wl("[Peer]")
 	wl("PublicKey = " + pubKey)
+	if psk != "" {
+		wl("PresharedKey = " + psk)
+	}
 	wl("AllowedIPs = " + strings.Join(allowed, ", "))
 	if ep != "" {
 		wl("Endpoint = " + ep)

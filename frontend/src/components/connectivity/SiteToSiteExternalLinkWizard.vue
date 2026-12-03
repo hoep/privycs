@@ -417,6 +417,8 @@ const form = ref({
   device_endpoint: '',
   // Agent-as-client upload: the key the agent adopts from the router's .conf.
   agent_private_key: '',
+  // The PresharedKey of the uploaded .conf: the router already uses it.
+  agent_preshared_key: '',
   uploaded_name: ''
 })
 const uploadError = ref('')
@@ -425,7 +427,7 @@ const uploadError = ref('')
 // key + endpoint + AllowedIPs, and the identity ([Interface]) the router minted for
 // us (private key + address) so the agent can adopt it.
 const parseWgConf = (text: string) => {
-  const out = { ifacePrivate: '', ifaceAddress: '', peerPublic: '', peerEndpoint: '', peerAllowed: [] as string[] }
+  const out = { ifacePrivate: '', ifaceAddress: '', peerPublic: '', peerPreshared: '', peerEndpoint: '', peerAllowed: [] as string[] }
   let section = ''
   for (let raw of text.split(/\r?\n/)) {
     let line = raw.trim()
@@ -444,6 +446,7 @@ const parseWgConf = (text: string) => {
       else if (key === 'address') out.ifaceAddress = val.split(',')[0].trim()
     } else if (section === 'peer') {
       if (key === 'publickey') out.peerPublic = val
+      else if (key === 'presharedkey') out.peerPreshared = val
       else if (key === 'endpoint') out.peerEndpoint = val
       else if (key === 'allowedips') out.peerAllowed = val.split(',').map(s => s.trim()).filter(Boolean)
     }
@@ -461,6 +464,7 @@ const onConfUpload = async (e: Event) => {
     if (!p.peerPublic) { uploadError.value = 'No [Peer] PublicKey found — is this a WireGuard config exported by the router?'; return }
     form.value.uploaded_name = file.name
     form.value.agent_private_key = p.ifacePrivate
+    form.value.agent_preshared_key = p.peerPreshared
     if (p.ifaceAddress) form.value.agent_tunnel_address = p.ifaceAddress
     form.value.device_public_key = p.peerPublic
     form.value.device_endpoint = p.peerEndpoint
@@ -553,6 +557,7 @@ const buildPayload = () => {
   // Upload => the agent adopts the private key the router minted for it.
   if (form.value.direction === 'upload' && form.value.agent_private_key.trim()) {
     agentSide.private_key = form.value.agent_private_key.trim()
+    if (form.value.agent_preshared_key.trim()) agentSide.preshared_key = form.value.agent_preshared_key.trim()
   }
   return {
     site_a: agentSide,
@@ -643,7 +648,7 @@ const resetState = () => {
     persistent_keepalive: 25, mtu: 1420,
     agent_tunnel_address: '', agent_lan_str: '', device_address: '', device_lan_str: '',
     direction: 'generate', device_public_key: '', device_endpoint: '',
-    agent_private_key: '', uploaded_name: ''
+    agent_private_key: '', agent_preshared_key: '', uploaded_name: ''
   }
   uploadError.value = ''
   agentDummy.value = ''

@@ -24,6 +24,8 @@ export interface SiteConfig {
   // Agent-as-client: a private key adopted from an uploaded device config, so the
   // agent uses it (+ tunnel_address from the file) instead of generating a key.
   private_key?: string
+  // The PresharedKey of that uploaded config (the device already uses it).
+  preshared_key?: string
 }
 
 export interface SiteToSiteLink {

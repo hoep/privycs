@@ -49,6 +49,11 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 		updateStatus("error", fmt.Sprintf("Failed to generate keys on Site B: %v", err))
 		return
 	}
+	psk, err := generateWGPresharedKey()
+	if err != nil {
+		updateStatus("error", fmt.Sprintf("Failed to generate preshared key: %v", err))
+		return
+	}
 
 	// Step 3b: Parse the user-defined tunnel addresses. Each side's Address is its
 	// gateway IP within the SHARED virtual tunnel network (e.g. 10.100.50.254/24),
@@ -84,6 +89,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 		peerLANNetworks: req.SiteB.LANNetworks,
 		keepalive:       req.PersistentKeepalive,
 		isServer:        aIsServer,
+		presharedKey:    psk,
 	})
 	if err != nil {
 		updateStatus("error", fmt.Sprintf("Failed to deploy Site A: %v", err))
@@ -108,6 +114,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 		peerLANNetworks: req.SiteA.LANNetworks,
 		keepalive:       req.PersistentKeepalive,
 		isServer:        !aIsServer,
+		presharedKey:    psk,
 	})
 	if err != nil {
 		updateStatus("error", fmt.Sprintf("Failed to deploy Site B: %v", err))
@@ -276,12 +283,18 @@ func (h *SiteToSiteWizardHandler) deployQuickLinkMixed(linkID string, req quickL
 		}
 	}
 
-	ifaceIDA, err := h.applyMixedSide(ctx, linkID, ifaceName, req, sideA, sideB)
+	psk, err := mixedLinkPSK(req, sideA, sideB)
+	if err != nil {
+		updateStatus("error", err.Error())
+		return
+	}
+
+	ifaceIDA, err := h.applyMixedSide(ctx, linkID, ifaceName, req, sideA, sideB, psk)
 	if err != nil {
 		updateStatus("error", "Site A: "+err.Error())
 		return
 	}
-	ifaceIDB, err := h.applyMixedSide(ctx, linkID, ifaceName, req, sideB, sideA)
+	ifaceIDB, err := h.applyMixedSide(ctx, linkID, ifaceName, req, sideB, sideA, psk)
 	if err != nil {
 		updateStatus("error", "Site B: "+err.Error())
 		return
@@ -320,7 +333,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLinkMixed(linkID string, req quickL
 // routing interface + the single remote peer and return the interface DB id.
 // External sides persist their identity (+ an encrypted downloadable .conf when we
 // generated their keypair) and return 0.
-func (h *SiteToSiteWizardHandler) applyMixedSide(ctx context.Context, linkID, ifaceName string, req quickLinkRequest, self, peer mixedSide) (int, error) {
+func (h *SiteToSiteWizardHandler) applyMixedSide(ctx context.Context, linkID, ifaceName string, req quickLinkRequest, self, peer mixedSide, psk string) (int, error) {
 	if !self.external {
 		return h.deployLinkSide(ctx, linkSideParams{
 			localAgent:      self.agent,
@@ -340,6 +353,7 @@ func (h *SiteToSiteWizardHandler) applyMixedSide(ctx context.Context, linkID, if
 			keepalive:       req.PersistentKeepalive,
 			isServer:        self.isServer,
 			peerIsExternal:  peer.external,
+			presharedKey:    psk,
 		})
 	}
 
@@ -359,6 +373,7 @@ func (h *SiteToSiteWizardHandler) applyMixedSide(ctx context.Context, linkID, if
 			devicePrivateKey: self.privKey,
 			deviceAddress:    self.deviceAddr,
 			serverPublicKey:  peer.pubKey,
+			presharedKey:     psk,
 			allowedIPs:       far,
 		}
 		if self.isServer {
@@ -404,8 +419,9 @@ type linkSideParams struct {
 	peerTransitIP   string // remote side's tunnel /32 (prepended to AllowedIPs)
 	peerLANNetworks []string
 	keepalive       int
-	isServer        bool // this side LISTENS (no peer Endpoint/keepalive in its .conf); else it dials the server
-	peerIsExternal  bool // the REMOTE side is an external device (router/FRITZ!Box) → this link's routes get the preferred (lower) metric
+	isServer        bool   // this side LISTENS (no peer Endpoint/keepalive in its .conf); else it dials the server
+	peerIsExternal  bool   // the REMOTE side is an external device (router/FRITZ!Box) → this link's routes get the preferred (lower) metric
+	presharedKey    string // the link's WireGuard preshared key ("" only for an uploaded device config without one)
 }
 
 // deployLinkSide deploys one side of a site-to-site link: it pushes the routing
@@ -456,18 +472,7 @@ func (h *SiteToSiteWizardHandler) deployLinkSide(ctx context.Context, p linkSide
 	// when we know the peer's reachable Endpoint (e.g. a FRITZ!Box with a MyFRITZ!/
 	// DynDNS address), the agent ALSO dials it + keepalive even in the server role, so
 	// the tunnel can come up from either side and the handshake is reliable.
-	var peerConfig string
-	if p.isServer && strings.TrimSpace(p.peerEndpoint) == "" {
-		peerConfig = fmt.Sprintf("[Peer]\nPublicKey = %s\nAllowedIPs = %s\n",
-			p.peerPubKey, allowedIPs)
-	} else {
-		keepalive := p.keepalive
-		if keepalive <= 0 {
-			keepalive = 25
-		}
-		peerConfig = fmt.Sprintf("[Peer]\nPublicKey = %s\nEndpoint = %s\nAllowedIPs = %s\nPersistentKeepalive = %d\n",
-			p.peerPubKey, p.peerEndpoint, allowedIPs, keepalive)
-	}
+	peerConfig := s2sPeerConfig(p, allowedIPs)
 
 	// Per-link route metric: external (direct device) links are preferred (lower
 	// metric) over agent-agent transit links; the listen port is a tiebreaker so two
@@ -487,8 +492,32 @@ func (h *SiteToSiteWizardHandler) deployLinkSide(ctx context.Context, p linkSide
 	if err := h.addPeerOnAgent(p.localAgent, p.ifaceName, p.peerPubKey, p.peerEndpoint, allowedIPs, p.keepalive, ifaceID, netutil.S2SPeerName(p.linkName, p.remoteAgentID)); err != nil {
 		return 0, fmt.Errorf("peer apply failed: %w", err)
 	}
+	// The live .conf already carries the key; the DB copy keeps it across
+	// config rebuilds (interface PUT), so a missing copy fails the deploy.
+	if err := h.storeS2SPeerPSK(ctx, p.localAgentID, ifaceID, p.peerPubKey, p.presharedKey); err != nil {
+		return 0, fmt.Errorf("preshared key not stored: %w", err)
+	}
 
 	return ifaceID, nil
+}
+
+// s2sPeerConfig renders the [Peer] block for the remote side of a link,
+// including the link's preshared key.
+func s2sPeerConfig(p linkSideParams, allowedIPs string) string {
+	pskLine := ""
+	if p.presharedKey != "" {
+		pskLine = "PresharedKey = " + p.presharedKey + "\n"
+	}
+	if p.isServer && strings.TrimSpace(p.peerEndpoint) == "" {
+		return fmt.Sprintf("[Peer]\nPublicKey = %s\n%sAllowedIPs = %s\n",
+			p.peerPubKey, pskLine, allowedIPs)
+	}
+	keepalive := p.keepalive
+	if keepalive <= 0 {
+		keepalive = 25
+	}
+	return fmt.Sprintf("[Peer]\nPublicKey = %s\n%sEndpoint = %s\nAllowedIPs = %s\nPersistentKeepalive = %d\n",
+		p.peerPubKey, pskLine, p.peerEndpoint, allowedIPs, keepalive)
 }
 
 // finalizeLinkStatus sets the link status based on an ACTUAL WireGuard
@@ -833,6 +862,11 @@ func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceName, aAgentID, bAge
 		updateStatus("error", fmt.Sprintf("Failed to generate keys on Site B: %v", err))
 		return
 	}
+	psk, err := generateWGPresharedKey()
+	if err != nil {
+		updateStatus("error", fmt.Sprintf("Failed to generate preshared key: %v", err))
+		return
+	}
 
 	// Tunnel addresses come from the (edited) request; derive each side's /32 + role.
 	addrA, errA := netip.ParsePrefix(strings.TrimSpace(req.SiteA.Subnet))
@@ -850,6 +884,7 @@ func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceName, aAgentID, bAge
 		localPrivKey: privKeyA, localPubKey: pubKeyA, localTransitIP: req.SiteA.Subnet, mtu: req.MTU, linkName: req.LinkName,
 		peerPubKey: pubKeyB, peerEndpoint: fmt.Sprintf("%s:%d", endpointB, portB), peerTransitIP: peerBIP,
 		peerLANNetworks: req.SiteB.LANNetworks, keepalive: req.PersistentKeepalive, isServer: aIsServer,
+		presharedKey: psk,
 	}); err != nil {
 		updateStatus("error", fmt.Sprintf("Failed to re-deploy Site A: %v", err))
 		return
@@ -860,6 +895,7 @@ func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceName, aAgentID, bAge
 		localPrivKey: privKeyB, localPubKey: pubKeyB, localTransitIP: req.SiteB.Subnet, mtu: req.MTU, linkName: req.LinkName,
 		peerPubKey: pubKeyA, peerEndpoint: fmt.Sprintf("%s:%d", endpointA, portA), peerTransitIP: peerAIP,
 		peerLANNetworks: req.SiteA.LANNetworks, keepalive: req.PersistentKeepalive, isServer: !aIsServer,
+		presharedKey: psk,
 	}); err != nil {
 		updateStatus("error", fmt.Sprintf("Failed to re-deploy Site B: %v", err))
 		return

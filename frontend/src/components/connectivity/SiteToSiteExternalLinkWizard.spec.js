@@ -55,6 +55,7 @@ Address = 10.100.51.2/24, fd00::2/128
 
 [Peer]
 PublicKey = BBBBpubkeyBBBB=
+PresharedKey = CCCCpskCCCC=
 Endpoint = vpn.example.net:51820
 AllowedIPs = 192.168.178.0/24, 0.0.0.0/0
 `
@@ -88,6 +89,7 @@ describe('SiteToSiteExternalLinkWizard', () => {
     expect(p.ifacePrivate).toBe('AAAAprivkeyAAAA=')
     expect(p.ifaceAddress).toBe('10.100.51.2/24')
     expect(p.peerPublic).toBe('BBBBpubkeyBBBB=')
+    expect(p.peerPreshared).toBe('CCCCpskCCCC=')
     expect(p.peerEndpoint).toBe('vpn.example.net:51820')
     expect(p.peerAllowed).toEqual(['192.168.178.0/24', '0.0.0.0/0'])
   })
@@ -147,6 +149,19 @@ describe('SiteToSiteExternalLinkWizard', () => {
     expect(payload.site_b.public_key).toBe('PUB==')
     expect(payload.site_b.endpoint_type).toBe('fritzbox')
     expect(payload.server_side).toBe('b') // device is the server
+  })
+
+  it('buildPayload passes the uploaded PresharedKey to the agent side', async () => {
+    const wrapper = mountCmp()
+    await flushPromises()
+    Object.assign(wrapper.vm.form, {
+      agent_id: 'agent-x', link_name: 'Up', server: 'device', direction: 'upload',
+      agent_tunnel_address: '10.100.51.2/24', device_public_key: 'PUB==',
+      agent_private_key: 'PRIV==', agent_preshared_key: 'PSK==', device_lan_str: '192.168.178.0/24',
+    })
+    expect(wrapper.vm.buildPayload().site_a.preshared_key).toBe('PSK==')
+    wrapper.vm.form.agent_preshared_key = ''
+    expect(wrapper.vm.buildPayload().site_a.preshared_key).toBeUndefined()
   })
 
   it('sortedAgents orders agent ids case-insensitively', async () => {
