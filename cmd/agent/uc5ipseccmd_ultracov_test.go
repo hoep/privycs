@@ -249,31 +249,37 @@ func TestUc5IpsecCmdBuildPPKAndEAPCompanion(t *testing.T) {
 	cfg := buildSwanctlConfigFromRequest(&IPSecCommandRequest{
 		InterfaceName: "ipsec0",
 		LocalID:       "srv",
-		PPKID:         "ppk1",
-		PPKSecret:     "abcdef", // no 0x prefix -> should get prefixed
-		EAPEnabled:    true,
-		EAPUsers:      []IPSecEAPUser{{Username: "bob", Password: "pw"}},
+		PPKRequired:   true,
+		PPKs: []IPSecPPK{
+			{ID: "ppk-0123456789abcdef01234567", Secret: strings.Repeat("ab", 32)}, // no 0x -> prefixed
+		},
+		EAPEnabled: true,
+		EAPUsers:   []IPSecEAPUser{{Username: "bob", Password: "pw"}},
 	})
-	// EAP companion connection created.
-	if _, ok := cfg.Connections["ipsec0-eap"]; !ok {
-		t.Error("missing EAP companion connection")
+	// EAP companion connection created, without a PPK requirement (Windows
+	// EAP clients cannot do RFC 8784).
+	eap, ok := cfg.Connections["ipsec0-eap"]
+	if !ok {
+		t.Fatal("missing EAP companion connection")
 	}
-	// PPK secret prefixed and wired onto auth blocks.
+	if eap.PPKRequired != "" {
+		t.Errorf("EAP companion must not require a PPK, got %q", eap.PPKRequired)
+	}
+	// PPK secret prefixed and named after its id.
 	var ppkFound bool
 	for _, s := range cfg.Secrets {
 		if s.Type == "ppk" {
 			ppkFound = true
-			if !strings.HasPrefix(s.Secret, "0x") {
-				t.Errorf("ppk secret not 0x-prefixed: %q", s.Secret)
+			if !strings.HasPrefix(s.Secret, "0x") || s.Name != "ppk-0123456789abcdef01234567" {
+				t.Errorf("ppk secret = %+v", s)
 			}
 		}
 	}
 	if !ppkFound {
 		t.Error("missing ppk secret")
 	}
-	conn := cfg.Connections["ipsec0"]
-	if conn.Local.PPKID != "ppk1" || conn.Local.PPKRequired != "yes" {
-		t.Errorf("ppk not wired to local auth: %+v", conn.Local)
+	if conn := cfg.Connections["ipsec0"]; conn.PPKRequired != "yes" {
+		t.Errorf("ppk_required not set on the connection: %q", conn.PPKRequired)
 	}
 }
 

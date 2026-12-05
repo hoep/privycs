@@ -828,6 +828,13 @@ func (g *Gateway) provisionConnectIPSec(ctx context.Context, agentID, connName s
 		return nil, fmt.Errorf("no IPSec interface found: %w", err)
 	}
 
+	// ConnectIPSecConfig carries no post-quantum PPK, so a client enrolled on
+	// an interface that requires one could never connect. Fail here; the
+	// caller drops the protocol instead of shipping a dead profile.
+	if policy, perr := ipsecRepo.GetInterfacePPKPolicy(ctx, ipsecIfaceID); perr == nil && policy.PQSafe && policy.Required {
+		return nil, fmt.Errorf("IPSec interface %s requires a post-quantum PPK, which privycs-connect does not support", ipsecIfaceName)
+	}
+
 	// Load the full interface so we can issue a client cert against its CA.
 	// ConnectIPSecConfig is cert-only (no EAP/PSK fields), so a non-pubkey
 	// interface can never produce a usable profile -- fail loudly here rather

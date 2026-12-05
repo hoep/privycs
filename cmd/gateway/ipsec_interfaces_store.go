@@ -7,7 +7,6 @@ import (
 
 	"github.com/hoep/privycs/internal/gateway/netutil"
 	"github.com/hoep/privycs/internal/gateway/repository"
-	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
@@ -173,24 +172,10 @@ func (g *Gateway) getIPSecInterfaceByName(ctx context.Context, agentID, name str
 func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInterfaceRequest) (*IPSecInterface, error) {
 	db := g.dbManager.GetDB()
 
-	// Post-quantum safe (RFC 8784) PPK material is generated up front when
-	// the interface is flagged pq_safe. The identifier is public; the
-	// secret is encrypted with the gateway master key and persisted on
-	// the interface row so every connection that lands on this interface
-	// shares the same PPK material at IKE_AUTH time.
+	// Post-quantum safe (RFC 8784): pq_safe starts the interface in
+	// "optional" mode. Every client gets its own PPK (ipsec_ppk_mode.go), so
+	// the interface-level ppk_id/ppk_secret_encrypted columns stay empty.
 	var ppkID, ppkSecretEncrypted *string
-	if req.PQSafe {
-		id, secretHex, err := services.GenerateIPSecPPK()
-		if err != nil {
-			return nil, fmt.Errorf("generate PPK: %w", err)
-		}
-		encrypted, err := g.encryptForAgent(req.AgentID, secretHex)
-		if err != nil {
-			return nil, fmt.Errorf("encrypt PPK: %w", err)
-		}
-		ppkID = &id
-		ppkSecretEncrypted = &encrypted
-	}
 
 	// Encrypt PSK if provided (reads go through decryptKeyMaterial, tolerant).
 	var pskEncrypted *string

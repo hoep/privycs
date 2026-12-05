@@ -123,12 +123,21 @@ type IPSecCommandRequest struct {
 	// during IKEv2 negotiation. Works across ALL platforms (Windows, iOS, Android, Linux).
 	ConnectionOverrides []IPSecConnectionOverride `json:"connection_overrides"`
 
-	// Post-quantum safe (RFC 8784) PPK material. Optional — empty means
-	// classical-only. When set, the agent emits a `ppk` secret block plus
-	// `ppk_id`/`ppk_required = yes` on both local and remote auth blocks.
-	// Secret is sent as `0x`-prefixed hex (256-bit canonical form).
-	PPKID     string `json:"ppk_id,omitempty"`
-	PPKSecret string `json:"ppk_secret,omitempty"`
+	// Post-quantum safe (RFC 8784): one PPK per client. As responder,
+	// strongSwan looks the PPK up by the PPK_IDENTITY the client sends, so
+	// the connection carries no ppk_id and any loaded PPK is accepted.
+	// PPKRequired refuses clients that do not use one; without it a client
+	// that has no PPK still connects (classical only). Empty PPKs means
+	// classical-only.
+	PPKRequired bool       `json:"ppk_required,omitempty"`
+	PPKs        []IPSecPPK `json:"ppks,omitempty"`
+}
+
+// IPSecPPK is one client's RFC 8784 post-quantum preshared key. Secret is
+// 256-bit hex, with or without a 0x prefix.
+type IPSecPPK struct {
+	ID     string `json:"id"`
+	Secret string `json:"secret"`
 }
 
 // IPSecEAPUser represents an EAP-MSCHAPv2 credential for Windows IKEv2 clients
@@ -1792,30 +1801,10 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 		}
 	}
 
-	// Post-quantum safe (RFC 8784) PPK wiring. When the gateway sends PPK
-	// material with the connection, emit a `ppk` secret block plus
-	// ppk_id/ppk_required attributes on both local and remote auth blocks.
-	// `ppk_required = yes` means the IKE_AUTH fails if the peer cannot
-	// prove possession of the same PPK, which is the strict PQ-Safe stance.
-	if req.PPKID != "" && req.PPKSecret != "" {
-		ppkSecret := req.PPKSecret
-		if !strings.HasPrefix(ppkSecret, "0x") {
-			ppkSecret = "0x" + ppkSecret
-		}
-		config.Secrets = append(config.Secrets, &SwanctlSecret{
-			Type:   "ppk",
-			ID:     req.PPKID,
-			Secret: ppkSecret,
-		})
-		if conn.Local != nil {
-			conn.Local.PPKID = req.PPKID
-			conn.Local.PPKRequired = "yes"
-		}
-		if conn.Remote != nil {
-			conn.Remote.PPKID = req.PPKID
-			conn.Remote.PPKRequired = "yes"
-		}
-	}
+	// Post-quantum safe (RFC 8784): one secret block per client PPK, plus
+	// ppk_required on the connection (a connection-level option in swanctl;
+	// strongSwan discards a connection that carries it in an auth block).
+	addClientPPKs(config, conn, req)
 
 	// Add EAP companion connection for Windows IKEv2 clients
 	if req.EAPEnabled && len(req.EAPUsers) > 0 {
@@ -1944,6 +1933,9 @@ func addBypassTSOverrideConnections(config *SwanctlConfig, req *IPSecCommandRequ
 			DPDDelay:      baseConn.DPDDelay,
 			DPDTimeout:    baseConn.DPDTimeout,
 			Pools:         baseConn.Pools,
+			// A client matching its bypass block must face the same PPK
+			// policy as on the base connection.
+			PPKRequired: baseConn.PPKRequired,
 			// Server authenticates with same credentials as base connection
 			Local: &SwanctlAuth{
 				Auth:    baseConn.Local.Auth,

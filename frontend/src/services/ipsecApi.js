@@ -248,6 +248,56 @@ export async function setIPSecInterfaceAutostart(id, autostart) {
 }
 
 // ============================================================================
+// POST-QUANTUM PPK (RFC 8784), ONE KEY PER CLIENT
+// ============================================================================
+
+export const PPK_MODES = ['off', 'optional', 'required']
+
+/**
+ * Get the post-quantum PPK mode of an interface
+ * @param {string|number} id - Interface ID
+ * @returns {Promise<{mode: string, clients_total: number, clients_with_ppk: number}>}
+ */
+export async function getIPSecInterfacePPK(id) {
+  if (!id) {
+    throw new Error('Interface ID is required')
+  }
+  return await apiRequest(`${API_BASE}/interfaces/${id}/ppk`, { method: 'GET' })
+}
+
+/**
+ * Set the post-quantum PPK mode of an interface. Clients without a PPK get
+ * one; a running interface is reloaded.
+ * @param {string|number} id - Interface ID
+ * @param {string} mode - off, optional or required
+ * @returns {Promise<Object>} Status incl. applied / apply_error
+ */
+export async function setIPSecInterfacePPK(id, mode) {
+  if (!id) {
+    throw new Error('Interface ID is required')
+  }
+  if (!PPK_MODES.includes(mode)) {
+    throw new Error(`Invalid PPK mode: ${mode}`)
+  }
+  return await apiRequest(`${API_BASE}/interfaces/${id}/ppk`, {
+    method: 'PUT',
+    data: { mode }
+  })
+}
+
+/**
+ * Give one client a new PPK. The client needs a fresh profile afterwards.
+ * @param {string|number} connectionId - Connection ID
+ * @returns {Promise<Object>} Status incl. applied / apply_error
+ */
+export async function rotateIPSecConnectionPPK(connectionId) {
+  if (!connectionId) {
+    throw new Error('Connection ID is required')
+  }
+  return await apiRequest(`${API_BASE}/connections/${connectionId}/ppk/rotate`, { method: 'POST' })
+}
+
+// ============================================================================
 // CONNECTION (CHILD SA) MANAGEMENT
 // ============================================================================
 

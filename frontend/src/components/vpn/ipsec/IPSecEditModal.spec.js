@@ -16,11 +16,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
-const { updateIPSecInterface, toast } = vi.hoisted(() => ({
+const { updateIPSecInterface, getIPSecInterfacePPK, setIPSecInterfacePPK, toast } = vi.hoisted(() => ({
   updateIPSecInterface: vi.fn(() => Promise.resolve({})),
-  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), showToast: vi.fn() },
+  getIPSecInterfacePPK: vi.fn(() => Promise.resolve({ mode: 'off', clients_total: 0, clients_with_ppk: 0 })),
+  setIPSecInterfacePPK: vi.fn(() => Promise.resolve({})),
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), showToast: vi.fn() },
 }))
-vi.mock('@/services/ipsecApi', () => ({ updateIPSecInterface }))
+vi.mock('@/services/ipsecApi', () => ({ updateIPSecInterface, getIPSecInterfacePPK, setIPSecInterfacePPK }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => toast }))
 
 import IPSecEditModal from './IPSecEditModal.vue'
@@ -74,6 +76,10 @@ describe('IPSecEditModal', () => {
   beforeEach(() => {
     updateIPSecInterface.mockReset()
     updateIPSecInterface.mockResolvedValue({})
+    getIPSecInterfacePPK.mockReset()
+    getIPSecInterfacePPK.mockResolvedValue({ mode: 'off', clients_total: 3, clients_with_ppk: 0 })
+    setIPSecInterfacePPK.mockReset()
+    setIPSecInterfacePPK.mockResolvedValue({})
     Object.values(toast).forEach(fn => fn.mockReset && fn.mockReset())
   })
   afterEach(() => { vi.restoreAllMocks() })
@@ -174,5 +180,43 @@ describe('IPSecEditModal', () => {
     const [, payload] = updateIPSecInterface.mock.calls[0]
     expect(payload.remote_addrs).toEqual(['1.1.1.1', '2.2.2.2'])
     expect(payload.restart_required).toBeUndefined()
+  })
+
+  it('loads the PPK mode and saves a changed mode through its own endpoint', async () => {
+    const wrapper = mountModal()
+    await flushPromises()
+    expect(getIPSecInterfacePPK).toHaveBeenCalledWith(1)
+    expect(wrapper.vm.ppkMode).toBe('off')
+    wrapper.vm.ppkMode = 'optional'
+    await save(wrapper)
+    expect(setIPSecInterfacePPK).toHaveBeenCalledWith(1, 'optional')
+    expect(toast.warning).not.toHaveBeenCalled()
+  })
+
+  it('does not call the PPK endpoint when the mode is unchanged', async () => {
+    const wrapper = mountModal()
+    await flushPromises()
+    await save(wrapper)
+    expect(updateIPSecInterface).toHaveBeenCalledTimes(1)
+    expect(setIPSecInterfacePPK).not.toHaveBeenCalled()
+  })
+
+  it('warns when the PPK mode was stored but not applied to the running interface', async () => {
+    setIPSecInterfacePPK.mockResolvedValue({ mode: 'required', apply_error: 'agent offline' })
+    const wrapper = mountModal()
+    await flushPromises()
+    wrapper.vm.ppkMode = 'required'
+    await save(wrapper)
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('agent offline'))
+  })
+
+  it('disables the PPK selector when the mode cannot be loaded', async () => {
+    getIPSecInterfacePPK.mockRejectedValue(new Error('boom'))
+    const wrapper = mountModal()
+    await flushPromises()
+    expect(wrapper.vm.ppkUnavailable).toBe(true)
+    wrapper.vm.ppkMode = 'required'
+    await save(wrapper)
+    expect(setIPSecInterfacePPK).not.toHaveBeenCalled()
   })
 })

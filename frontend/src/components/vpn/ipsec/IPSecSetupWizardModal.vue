@@ -182,7 +182,7 @@
                       <div class="ftb">
                         <b>PQ-Safe (Post-Quantum Resistant)</b>
                         <p>Generates a 256-bit RFC 8784 Postquantum Preshared Key (PPK) and mixes it into every IKE_AUTH exchange. The tunnel stays confidential against future quantum attacks as long as either the classical (EC)DH agreement or the PPK remains unbroken.</p>
-                        <p v-if="formData.pq_safe" class="ftwarn"><b>Compatibility:</b> Requires strongSwan &ge; 5.9.6 on both ends. iOS native VPN and Windows IKEv2 do NOT support PPK and will fail to connect. Use only for strongSwan-to-strongSwan deployments.</p>
+                        <p v-if="formData.pq_safe" class="ftwarn">Starts in <b>optional</b> mode: every client gets its own key in its profile; clients that cannot use it (Windows IKEv2, the native iOS/macOS profile) still connect without it. Switch to <b>required</b> in the interface settings once all clients have a fresh profile.</p>
                       </div>
                     </div>
                   </div>
@@ -589,9 +589,8 @@ const formData = ref({
   local_cert_id: '',
   ca_cert_id: '',
   autostart: true,
-  // Post-quantum safe (RFC 8784 PPK). Default OFF — see AddIPSecInterface
-  // for the rationale. Mobile clients (iOS NEVPN, Windows IKEv2) do not
-  // support PPK and would fail to connect to a PQ-Safe interface.
+  // Post-quantum safe (RFC 8784 PPK). Default OFF. When on, the interface
+  // starts in "optional" mode: clients without PPK support still connect.
   pq_safe: false,
   // Overlay client specific
   overlay_provider_interface_id: null,

@@ -569,11 +569,11 @@
                     PQ-Safe (Post-Quantum Resistant)
                   </label>
                   <p class="mt-1 text-xs" :class="formData.pq_safe ? 'text-success-700 dark:text-success-300' : 'text-text-secondary'">
-                    Generates a 256-bit RFC 8784 Postquantum Preshared Key (PPK) and mixes it into every IKE_AUTH exchange. The tunnel stays confidential against future quantum attacks as long as either the classical (EC)DH agreement or the PPK remains unbroken — the same defence-in-depth WireGuard uses.
+                    Gives every client its own 256-bit RFC 8784 Postquantum Preshared Key (PPK), mixed into the IKE_AUTH exchange. The tunnel stays confidential against future quantum attacks as long as either the classical (EC)DH agreement or the PPK remains unbroken, the same protection the WireGuard preshared keys give.
                   </p>
                   <div v-if="formData.pq_safe" class="mt-2 rounded bg-warning-50 dark:bg-warning-900/30 p-2 border border-warning-200 dark:border-warning-800">
                     <p class="text-xs text-warning-800 dark:text-warning-200">
-                      <strong>Compatibility:</strong> Requires strongSwan ≥ 5.9.6 on both ends. iOS native VPN and Windows IKEv2 do <strong>not</strong> support PPK and will fail to connect to a PQ-Safe interface. Use only for strongSwan-to-strongSwan deployments (Privycs gateway ↔ Privycs agent, site-to-site between two strongSwan hosts).
+                      Starts in <strong>optional</strong> mode: clients that cannot use a PPK (Windows IKEv2, the native iOS/macOS profile) still connect without it. Switch to <strong>required</strong> in the interface settings once all clients have a fresh profile.
                     </p>
                   </div>
                 </div>
@@ -817,13 +817,10 @@ const formData = ref({
   close_action: 'none',
   mobike: true,
   autostart: false,
-  // Post-quantum safe (RFC 8784 PPK). When true, the gateway generates a
-  // 256-bit PPK on interface create; strongSwan mixes it into the
-  // IKE_AUTH exchange alongside the classical (EC)DH agreement, so the
-  // tunnel stays confidential as long as either input remains unbroken.
-  // Defaults to off because mobile clients (iOS NEVPN, Windows IKEv2) do
-  // not support PPK and would fail to connect; opt in only when both
-  // sides run strongSwan >= 5.9.6.
+  // Post-quantum safe (RFC 8784 PPK). When true, every client gets its own
+  // 256-bit PPK; strongSwan mixes it into the IKE_AUTH exchange alongside
+  // the classical (EC)DH agreement. The interface starts in "optional" mode,
+  // so clients without PPK support still connect.
   pq_safe: false
 })
 

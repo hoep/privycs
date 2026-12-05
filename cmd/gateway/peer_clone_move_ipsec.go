@@ -192,6 +192,15 @@ func (g *Gateway) processOneIPSecConnection(
 			connID, newConnID, err)
 	}
 
+	// Carry the client's post-quantum PPK: the same client (and, on a twin,
+	// the same profile) must present the same key on the target. Sealed with
+	// the gateway master key, so a verbatim copy opens on any agent. A failure
+	// is a warning: the target's next deploy gives the client a key of its
+	// own, and twin sync copies the source's key on its next pass.
+	if err := repository.NewIPSecSQL(db).CopyConnectionPPK(ctx, newConnID, connID); err != nil {
+		logger.Warning("[PeerCloneMove] Failed to copy IPSec PPK for connection %d → %d: %v", connID, newConnID, err)
+	}
+
 	if mode == "move" {
 		g.removeIPSecConnectionFromSource(ctx, db, connID, src)
 	}

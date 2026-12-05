@@ -97,6 +97,10 @@ type SwanctlConnection struct {
 	// Certificate options
 	SendCertReq string `json:"send_certreq,omitempty"`
 	SendCert    string `json:"send_cert,omitempty"`
+
+	// Post-quantum safe (RFC 8784): "yes" refuses a peer that does not use
+	// a PPK. A connection-level option; strongSwan rejects it in auth blocks.
+	PPKRequired string `json:"ppk_required,omitempty"`
 }
 
 // SwanctlAuth represents authentication configuration
@@ -110,13 +114,6 @@ type SwanctlAuth struct {
 	Pubkeys    []string `json:"pubkeys,omitempty"`
 	Groups     []string `json:"groups,omitempty"`
 	CertPolicy []string `json:"cert_policy,omitempty"`
-
-	// Post-quantum safe (RFC 8784) PPK fields. PPKID is the public
-	// identifier sent in the PPK_IDENTITY notify. When PPKRequired is
-	// "yes", strongSwan refuses the IKE_AUTH if the peer cannot prove
-	// possession of the same PPK. Empty values render no PPK lines.
-	PPKID       string `json:"ppk_id,omitempty"`
-	PPKRequired string `json:"ppk_required,omitempty"` // "yes" or "no"
 }
 
 // SwanctlChild represents a Child SA (IPSec SA) configuration
@@ -160,6 +157,9 @@ type SwanctlChild struct {
 
 // SwanctlSecret represents a secret (PSK, EAP, etc.)
 type SwanctlSecret struct {
+	// Name is the block name; empty falls back to "<type>-<index>". Must be
+	// unique across all conf.d files, which swanctl merges into one tree.
+	Name   string   `json:"-"`
 	Type   string   `json:"type"` // ike, eap, xauth, ntlm, ppk
 	ID     string   `json:"id,omitempty"`
 	Secret string   `json:"secret,omitempty"`
@@ -330,6 +330,9 @@ func (g *IPSecConfigGenerator) writeConnection(buf *bytes.Buffer, name string, c
 	if conn.Unique != "" {
 		buf.WriteString(fmt.Sprintf("%s    unique = %s\n", prefix, conn.Unique))
 	}
+	if conn.PPKRequired != "" {
+		buf.WriteString(fmt.Sprintf("%s    ppk_required = %s\n", prefix, conn.PPKRequired))
+	}
 
 	// Lifetime
 	if conn.RekeyTime != "" {
@@ -415,16 +418,6 @@ func (g *IPSecConfigGenerator) writeAuth(buf *bytes.Buffer, name string, auth *S
 	if len(auth.Groups) > 0 {
 		buf.WriteString(fmt.Sprintf("%s    groups = %s\n", prefix, strings.Join(auth.Groups, ", ")))
 	}
-	// Post-quantum safe PPK fields per RFC 8784. ppk_id is mandatory for the
-	// peer to find the matching secret block; ppk_required = yes makes the
-	// PPK mandatory rather than optional (strongSwan default is "no").
-	if auth.PPKID != "" {
-		buf.WriteString(fmt.Sprintf("%s    ppk_id = %s\n", prefix, auth.PPKID))
-	}
-	if auth.PPKRequired != "" {
-		buf.WriteString(fmt.Sprintf("%s    ppk_required = %s\n", prefix, auth.PPKRequired))
-	}
-
 	buf.WriteString(fmt.Sprintf("%s}\n", prefix))
 }
 
@@ -539,7 +532,10 @@ func (g *IPSecConfigGenerator) writeSecret(buf *bytes.Buffer, index int, secret 
 	prefix := strings.Repeat("    ", indent)
 
 	// Generate unique name based on type and index
-	secretName := fmt.Sprintf("%s-%d", secret.Type, index)
+	secretName := secret.Name
+	if secretName == "" {
+		secretName = fmt.Sprintf("%s-%d", secret.Type, index)
+	}
 	buf.WriteString(fmt.Sprintf("%s%s {\n", prefix, secretName))
 
 	if secret.ID != "" {

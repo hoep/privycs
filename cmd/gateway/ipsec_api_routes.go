@@ -30,6 +30,11 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 	router.Handle("/api/v1/ipsec/interfaces/{id}", wrap(g.HandleGetIPSecInterface)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/ipsec/interfaces/{id}", wrap(g.HandleUpdateIPSecInterface)).Methods("PUT", "OPTIONS")
 	router.Handle("/api/v1/ipsec/interfaces/{id}", wrap(g.HandleDeleteIPSecInterface)).Methods("DELETE", "OPTIONS")
+	// Post-quantum PPK (RFC 8784), one key per client: mode per interface,
+	// rotation per client (ipsec_ppk_mode.go).
+	router.Handle("/api/v1/ipsec/interfaces/{id}/ppk", wrap(g.HandleGetIPSecInterfacePPK)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/ipsec/interfaces/{id}/ppk", wrap(g.HandleSetIPSecInterfacePPK)).Methods("PUT", "OPTIONS")
+	router.Handle("/api/v1/ipsec/connections/{id}/ppk/rotate", wrap(g.HandleRotateIPSecConnectionPPK)).Methods("POST", "OPTIONS")
 
 	// ========================================================================
 	// Interface Control Routes

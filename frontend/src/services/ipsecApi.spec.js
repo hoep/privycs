@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
+  getIPSecInterfacePPK,
+  setIPSecInterfacePPK,
+  rotateIPSecConnectionPPK,
   getIPSecInterfaces,
   listIPSecInterfaces,
   getIPSecInterface,
@@ -366,5 +369,29 @@ describe('ipsecApi', () => {
   it('propagates apiRequest errors', async () => {
     apiRequest.mockRejectedValue(new Error('vici down'))
     await expect(getIPSecInterfaces()).rejects.toThrow('vici down')
+  })
+
+  describe('post-quantum PPK', () => {
+    it('reads and sets the PPK mode of an interface', async () => {
+      apiRequest.mockResolvedValue({ mode: 'optional' })
+      await getIPSecInterfacePPK(7)
+      expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/interfaces/7/ppk`, { method: 'GET' })
+      await setIPSecInterfacePPK(7, 'required')
+      expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/interfaces/7/ppk`, { method: 'PUT', data: { mode: 'required' } })
+    })
+
+    it('refuses an unknown mode and missing ids before any request', async () => {
+      apiRequest.mockClear()
+      await expect(setIPSecInterfacePPK(7, 'on')).rejects.toThrow('Invalid PPK mode')
+      await expect(getIPSecInterfacePPK()).rejects.toThrow('Interface ID is required')
+      await expect(rotateIPSecConnectionPPK()).rejects.toThrow('Connection ID is required')
+      expect(apiRequest).not.toHaveBeenCalled()
+    })
+
+    it('rotates one client key', async () => {
+      apiRequest.mockResolvedValue({})
+      await rotateIPSecConnectionPPK(42)
+      expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/connections/42/ppk/rotate`, { method: 'POST' })
+    })
   })
 })

@@ -109,7 +109,7 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 			 mode, compress, fragmentation, mobike, encap, replay_window,
 			 start_action, close_action, local_ts, remote_ts,
 			 eap_enabled, eap_identity, eap_method,
-			 pq_safe, ppk_id, ppk_secret_encrypted,
+			 pq_safe, ppk_required, ppk_id, ppk_secret_encrypted,
 			 virtual_ip_pool, virtual_ip_pool_ipv6, push_dns, push_routes,
 			 overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
 			 status, is_running, autostart,
@@ -126,7 +126,7 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 			mode, compress, fragmentation, mobike, encap, replay_window,
 			start_action, close_action, local_ts, remote_ts,
 			eap_enabled, eap_identity, eap_method,
-			pq_safe, ppk_id, ppk_secret_encrypted,
+			pq_safe, ppk_required, ppk_id, ppk_secret_encrypted,
 			virtual_ip_pool, virtual_ip_pool_ipv6, push_dns, push_routes,
 			overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
 			'inactive', false, autostart,
@@ -181,6 +181,9 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 	// eap_password_encrypted are re-sealed for the target agent by
 	// reEncryptIPSecConnectionSecretsForAgent, and remote_cert_id is repointed
 	// at the clone's own mirrored cert by cloneIPSecPKIForInterface.
+	// ppk_id / ppk_secret_encrypted are copied verbatim: the client uses one
+	// profile against source and clone, so both must hold its PPK, and the
+	// secret is sealed with the gateway master key, not an agent key.
 	_, err = db.ExecContext(ctx, `
 		INSERT INTO ipsec_connections
 			(interface_id, connection_name, description,
@@ -190,7 +193,7 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 			 eap_identity, eap_password_encrypted,
 			 virtual_ip, virtual_ip_ipv6, request_virtual_ip,
 			 user_id, device_type, peer_networks, server_networks,
-			 rekey_time, expires_at,
+			 rekey_time, expires_at, ppk_id, ppk_secret_encrypted,
 			 created_at, updated_at)
 		SELECT $1, connection_name, description,
 			remote_id, remote_id_type, remote_address, remote_port,
@@ -199,7 +202,7 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 			eap_identity, eap_password_encrypted,
 			virtual_ip, virtual_ip_ipv6, request_virtual_ip,
 			user_id, device_type, peer_networks, server_networks,
-			rekey_time, expires_at,
+			rekey_time, expires_at, ppk_id, ppk_secret_encrypted,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM ipsec_connections WHERE interface_id = $2`,
 		targetInterfaceID, req.InterfaceID)

@@ -212,6 +212,9 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 	// Re-fetch to include the updated remote_cert_id
 	created, _ = g.getIPSecConnectionByID(r.Context(), created.ID)
 
+	// With post-quantum PPKs on, the new client's key must reach strongSwan.
+	g.afterIPSecClientChange(r.Context(), interfaceID)
+
 	// Rebuild NGINX access control (new IPSec connection may affect allowed IPs)
 	go g.rebuildWebPKINginx()
 
@@ -288,6 +291,9 @@ func (g *Gateway) HandleDeleteIPSecConnection(w http.ResponseWriter, r *http.Req
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete connection", nil)
 		return
 	}
+
+	// With post-quantum PPKs on, the deleted client's key must leave strongSwan.
+	g.afterIPSecClientChange(r.Context(), conn.InterfaceID)
 
 	// Rebuild NGINX access control (deleted IPSec connection may affect allowed IPs)
 	go g.rebuildWebPKINginx()

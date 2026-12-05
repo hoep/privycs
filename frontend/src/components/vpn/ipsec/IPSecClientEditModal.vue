@@ -114,6 +114,25 @@
                       />
                       <div class="fhint">Assign a specific client certificate for mobile profile generation.</div>
                     </div>
+
+                    <!-- Post-quantum PPK (only when the interface has PPKs on) -->
+                    <div v-if="ppkMode && ppkMode !== 'off'" data-testid="ppk-section">
+                      <label class="flabel">Post-Quantum Key (PPK)</label>
+                      <button
+                        type="button"
+                        class="btn btn-ghost inline-flex items-center gap-2"
+                        :disabled="ppkRotating"
+                        data-testid="ppk-rotate"
+                        @click="rotatePPK"
+                      >
+                        <ArrowPathIcon class="h-4 w-4" :class="{ 'animate-spin': ppkRotating }" />
+                        Issue new key
+                      </button>
+                      <div class="fhint">
+                        Replaces this client's key, e.g. after a lost device. The client needs a fresh profile
+                        afterwards; until then it connects without the key ({{ ppkMode === 'required' ? 'refused, mode is required' : 'classical only' }}).
+                      </div>
+                    </div>
                   </div>
 
                   <!-- PAGE 3: Networks -->
@@ -213,6 +232,8 @@ import {
   listIPSecBypassNetworks,
   addIPSecBypassNetwork,
   deleteIPSecBypassNetwork,
+  getIPSecInterfacePPK,
+  rotateIPSecConnectionPPK,
 } from '@/services/ipsecApi'
 import { useToast } from '@/composables/useToast'
 
@@ -242,6 +263,39 @@ const effectiveRole = computed(() => {
 
 const isOverlayClient = computed(() => effectiveRole.value === 'overlay_clients')
 const isRoutingLike = computed(() => ['routing', 'server', 'client'].includes(effectiveRole.value))
+
+// Post-quantum PPK of the client's interface; null = unknown / not shown.
+const ppkMode = ref(null)
+const ppkRotating = ref(false)
+const ppkConnectionId = ref(null)
+
+async function loadPPKMode(interfaceId) {
+  ppkMode.value = null
+  if (!interfaceId) return
+  try {
+    const status = await getIPSecInterfacePPK(interfaceId)
+    ppkMode.value = status?.mode || 'off'
+  } catch (e) {
+    console.warn('Could not load PPK mode:', e)
+  }
+}
+
+async function rotatePPK() {
+  if (!ppkConnectionId.value) return
+  ppkRotating.value = true
+  try {
+    const result = await rotateIPSecConnectionPPK(ppkConnectionId.value)
+    if (result?.apply_error) {
+      showToast(`New key stored but not applied yet: ${result.apply_error}`, 'warning')
+    } else {
+      showToast('New key issued. The client needs a fresh profile.', 'success')
+    }
+  } catch (e) {
+    showToast(e?.message || 'Failed to issue a new key', 'error')
+  } finally {
+    ppkRotating.value = false
+  }
+}
 
 const formData = ref({
   connection_name: '',
@@ -277,6 +331,9 @@ watch(() => props.open, async (isOpen) => {
           console.warn('Could not hydrate IPSec connection from API, using passed data:', e)
         }
       }
+
+      ppkConnectionId.value = fullClient.id || null
+      loadPPKMode(fullClient.interface_id)
 
       formData.value = {
         connection_name: fullClient.connection_name || fullClient.name || '',

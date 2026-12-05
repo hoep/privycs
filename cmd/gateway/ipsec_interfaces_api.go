@@ -719,35 +719,10 @@ func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInt
 	if existing.PSKEncrypted != nil {
 		startData["psk"] = g.decryptKeyMaterial(existing.AgentID, *existing.PSKEncrypted)
 	}
-	// Post-quantum safe (RFC 8784) PPK: decrypt the persisted secret with
-	// the gateway's master key and push the cleartext to the agent.
-	//
-	// ppk_secret_encrypted is sealed with the gateway MASTER key
-	// (ipsec_interfaces_store.go:187 -> encryptForAgent -> AgentKeyManager.EncryptKey,
-	// which ignores the agentID), so the master key must be tried FIRST. This code
-	// used to call DecryptWithAnyAgentKey ONLY, which tries agent keys and nothing
-	// else: it therefore failed on every PQ-Safe interface with "failed to decrypt
-	// with any agent key", logged one Warning, and started classical-only. The
-	// agent-key fallback below covers a value re-sealed by an older cross-agent
-	// clone path.
-	//
-	// Do NOT use decryptKeyMaterial here: it is deliberately tolerant and returns an
-	// unopenable blob VERBATIM. charon would then load the raw base64 envelope as the
-	// PPK and every IKE_AUTH mixin would use the wrong secret — the exact failure mode
-	// that hit ipsec_eap_users (see peer_clone_move_ipsec.go:485). If neither key opens
-	// the value, the PPK must be omitted, not forwarded.
-	if existing.PQSafe && existing.PPKID != nil && existing.PPKSecretEncrypted != nil {
-		decrypted, decErr := g.agentKeyManager.decryptKey(*existing.PPKSecretEncrypted)
-		if decErr != nil {
-			decrypted, decErr = g.agentKeyManager.DecryptWithAnyAgentKey(existing.AgentID, *existing.PPKSecretEncrypted)
-		}
-		if decErr != nil {
-			logger.Error("IPSec interface %s: PPK decrypt failed (%v) — falling back to classical-only start; PQ-Safe (RFC 8784) is NOT active on this interface", existing.InterfaceName, decErr)
-		} else {
-			startData["ppk_id"] = *existing.PPKID
-			startData["ppk_secret"] = decrypted
-			logger.Info("IPSec interface %s: pushing PQ-Safe PPK material (id=%s)", existing.InterfaceName, *existing.PPKID)
-		}
+	// Post-quantum safe (RFC 8784): one PPK per client plus the interface's
+	// required/optional setting (ipsec_ppk_mode.go).
+	if existing.PQSafe {
+		g.applyClientPPKs(ctx, startData, existing)
 	}
 	if existing.StartAction != nil {
 		startData["start_action"] = *existing.StartAction
@@ -796,6 +771,8 @@ func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInt
 // the agent has no working incremental ipsec_add_connection path, so a
 // connection change only reaches strongSwan via a full interface re-deploy.
 func (g *Gateway) deployIPSecInterfaceToAgent(ctx context.Context, interfaceID int) error {
+	unlock := lockIPSecDeploy(interfaceID)
+	defer unlock()
 	existing, err := g.getIPSecInterfaceByID(ctx, interfaceID)
 	if err != nil {
 		return fmt.Errorf("load ipsec interface %d: %w", interfaceID, err)

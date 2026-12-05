@@ -255,6 +255,37 @@
                         <div class="fhint">Time before peer is considered dead</div>
                       </div>
                     </div>
+
+                    <div class="subh mt"><ShieldCheckIcon /> Post-Quantum Key (PPK)</div>
+                    <div class="nf" style="margin:0">
+                      <label class="flabel">PPK Mode <span class="kd">RFC 8784</span></label>
+                      <AppListbox
+                        v-model="ppkMode"
+                        :options="ppkModeOptions"
+                        :disabled="ppkLoading || ppkUnavailable"
+                        data-testid="ppk-mode"
+                      />
+                      <div class="fhint">
+                        Each client gets its own key, mixed into the key exchange so recorded traffic stays
+                        protected even if the classical exchange is broken later.
+                        <template v-if="ppkStatus">
+                          {{ ppkStatus.clients_with_ppk }} of {{ ppkStatus.clients_total }} clients have a key.
+                        </template>
+                      </div>
+                    </div>
+                    <div v-if="ppkMode === 'required'" class="infobox warn" style="margin-top:12px">
+                      <span class="ii"><ExclamationTriangleIcon /></span>
+                      <p>
+                        <b>Required</b> refuses every certificate client that does not use its key: Windows IKEv2
+                        with a certificate, the native iOS/macOS profile, privycs-connect and app versions without
+                        PPK support. Clients need a fresh profile first. EAP (username/password) logins cannot use
+                        a PPK and stay classical.
+                      </p>
+                    </div>
+                    <div v-else-if="ppkMode === 'optional' && ppkOriginal === 'off'" class="infobox" style="margin-top:12px">
+                      <span class="ii"><InformationCircleIcon /></span>
+                      <p>Clients use their key after downloading a fresh profile. Clients without one keep connecting.</p>
+                    </div>
                   </div>
 
                   <!-- TAB: OPTIONS -->
@@ -344,11 +375,13 @@ import {
   Cog6ToothIcon,
   CheckIcon,
   ChevronLeftIcon,
-  ChevronRightIcon
+  ChevronRightIcon,
+  ShieldCheckIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
-import { updateIPSecInterface } from '@/services/ipsecApi'
+import AppListbox from '@/components/ui/AppListbox.vue'
+import { updateIPSecInterface, getIPSecInterfacePPK, setIPSecInterfacePPK } from '@/services/ipsecApi'
 import { useToast } from '@/composables/useToast'
 import { cidrOverlap } from '@/composables/useInterfaceValidation.js'
 
@@ -423,6 +456,45 @@ const checkNetworkConflict = () => {
       }
     }
   }
+}
+
+// Post-quantum PPK mode (separate endpoint; saved together with the form).
+const ppkModeOptions = [
+  { value: 'off', label: 'Off' },
+  { value: 'optional', label: 'Optional (clients without a key still connect)' },
+  { value: 'required', label: 'Required (clients without a key are refused)' }
+]
+const ppkMode = ref('off')
+const ppkOriginal = ref('off')
+const ppkStatus = ref(null)
+const ppkLoading = ref(false)
+const ppkUnavailable = ref(false)
+
+async function loadPPK(id) {
+  ppkStatus.value = null
+  ppkUnavailable.value = false
+  if (!id) return
+  ppkLoading.value = true
+  try {
+    const status = await getIPSecInterfacePPK(id)
+    ppkStatus.value = status
+    ppkMode.value = status?.mode || 'off'
+    ppkOriginal.value = ppkMode.value
+  } catch (error) {
+    console.error('Failed to load PPK mode:', error)
+    ppkUnavailable.value = true
+  } finally {
+    ppkLoading.value = false
+  }
+}
+
+// Applies a changed PPK mode. Returns a warning text when the mode was stored
+// but could not be applied to the running interface yet.
+async function savePPKMode() {
+  if (ppkUnavailable.value || ppkMode.value === ppkOriginal.value) return ''
+  const result = await setIPSecInterfacePPK(props.interfaceData.id, ppkMode.value)
+  ppkOriginal.value = ppkMode.value
+  return result?.apply_error ? `PPK mode saved but not applied yet: ${result.apply_error}` : ''
 }
 
 // Tab definitions
@@ -520,6 +592,7 @@ watch(() => props.interfaceData, (data) => {
     // Store original identity values
     originalIdentity.local_id = data.local_id || ''
     originalIdentity.remote_id = data.remote_id || ''
+    loadPPK(data.id)
   }
 }, { immediate: true })
 
@@ -629,8 +702,10 @@ async function handleSubmit() {
     }
 
     await updateIPSecInterface(props.interfaceData.id, updateData)
+    const ppkWarning = await savePPKMode()
 
     toast.success(identityChanged.value ? 'Interface updated and restarted' : 'Interface updated')
+    if (ppkWarning) toast.warning(ppkWarning)
     emit('saved')
     emit('close')
   } catch (error) {

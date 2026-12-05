@@ -1433,6 +1433,8 @@ func (r *IPSecSQL) SyncConnectionFieldsToClone(ctx context.Context, srcConnID, c
 			device_type        = s.device_type,
 			rekey_time         = s.rekey_time,
 			expires_at         = s.expires_at,
+			ppk_id               = s.ppk_id,
+			ppk_secret_encrypted = s.ppk_secret_encrypted,
 			updated_at         = now()
 		FROM ipsec_connections AS s
 		WHERE c.id = $1 AND s.id = $2 AND (
@@ -1455,7 +1457,9 @@ func (r *IPSecSQL) SyncConnectionFieldsToClone(ctx context.Context, srcConnID, c
 			c.user_id            IS DISTINCT FROM s.user_id            OR
 			c.device_type        IS DISTINCT FROM s.device_type        OR
 			c.rekey_time         IS DISTINCT FROM s.rekey_time         OR
-			c.expires_at         IS DISTINCT FROM s.expires_at
+			c.expires_at         IS DISTINCT FROM s.expires_at         OR
+			c.ppk_id               IS DISTINCT FROM s.ppk_id           OR
+			c.ppk_secret_encrypted IS DISTINCT FROM s.ppk_secret_encrypted
 		)`, cloneConnID, srcConnID)
 	if err != nil {
 		return false, err
@@ -1645,6 +1649,7 @@ func (r *IPSecSQL) SyncInterfaceFieldsToClone(ctx context.Context, srcID, cloneI
 			eap_identity           = s.eap_identity,
 			eap_method             = s.eap_method,
 			pq_safe                = s.pq_safe,
+			ppk_required           = s.ppk_required,
 			ppk_id                 = s.ppk_id,
 			ppk_secret_encrypted   = s.ppk_secret_encrypted,
 			push_dns               = s.push_dns,
@@ -1693,6 +1698,7 @@ func (r *IPSecSQL) SyncInterfaceFieldsToClone(ctx context.Context, srcID, cloneI
 			c.eap_identity           IS DISTINCT FROM s.eap_identity           OR
 			c.eap_method             IS DISTINCT FROM s.eap_method             OR
 			c.pq_safe                IS DISTINCT FROM s.pq_safe                OR
+			c.ppk_required           IS DISTINCT FROM s.ppk_required           OR
 			c.ppk_id                 IS DISTINCT FROM s.ppk_id                 OR
 			c.ppk_secret_encrypted   IS DISTINCT FROM s.ppk_secret_encrypted   OR
 			c.push_dns               IS DISTINCT FROM s.push_dns               OR
@@ -3161,7 +3167,7 @@ func (r *IPSecSQL) GetMobileProfileConnectionRow(ctx context.Context, connection
 		       ic.peer_networks,
 		       ic.server_networks,
 		       COALESCE(ii.interface_role, 'server'),
-		       ii.pq_safe, ii.ppk_id, ii.ppk_secret_encrypted, ii.agent_id
+		       ii.pq_safe, ic.ppk_id, ic.ppk_secret_encrypted, ii.agent_id
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		LEFT JOIN agent_configurations ac ON ii.agent_id = ac.agent_id

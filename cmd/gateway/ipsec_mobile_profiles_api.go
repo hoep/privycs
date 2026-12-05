@@ -80,10 +80,9 @@ type connectionProfileData struct {
 	// Internal domain suffixes for SupplementalMatchDomains (iOS)
 	DomainSuffixes []string
 
-	// PQ-Safe / RFC 8784 PPK material from ipsec_interfaces. Populated only
-	// when the interface has pq_safe=true AND ppk_id/ppk_secret_encrypted are
-	// set AND decryption with the agent key succeeds. PPKSecret is the raw
-	// hex-encoded 64-char string of the 256-bit secret.
+	// PQ-Safe / RFC 8784: this client's own PPK (ipsec_connections). Set only
+	// when the interface has pq_safe=true, the client has a key and it opens.
+	// PPKSecret is the 64-char hex form of the 256-bit secret.
 	PPKID     string
 	PPKSecret string
 }
@@ -129,12 +128,16 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 	var remoteAddress, remoteID, localID, ikeProposals, espProposals, publicFQDN sql.NullString
 	var certID sql.NullInt64
 	var pqSafe sql.NullBool
-	// agent_id is NOT NULL on ipsec_interfaces, but ppk_id and
-	// ppk_secret_encrypted are nullable until pq_safe is enabled.
+	// agent_id is NOT NULL on ipsec_interfaces; the connection's ppk_id and
+	// ppk_secret_encrypted are NULL until it gets a PPK.
 	var ppkID, ppkSecretEncrypted sql.NullString
 	var agentID string
 
 	var interfaceRole sql.NullString
+	// A client on a PPK interface gets its key before the profile is read.
+	if ifaceID := resolveIPSecConnInterface(ctx, g.dbManager.GetDB(), connectionID); ifaceID > 0 {
+		g.ensureClientPPKForProfile(ctx, ifaceID)
+	}
 	err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetMobileProfileConnectionRow(ctx, connectionID).Scan(
 		&data.ConnectionName,
 		&remoteAddress, &remoteID, &localID,
@@ -164,42 +167,19 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 		data.InterfaceRole = interfaceRole.String
 	}
 
-	// PQ-Safe / PPK plumbing for mobile profiles. Only emit PPK material when
-	// the interface is flagged pq_safe and both id + encrypted secret are
-	// present; otherwise omit the PPK fields rather than aborting the whole
-	// profile download (the client still negotiates over the certificate path,
-	// just without the RFC 8784 mixin).
-	//
-	// ppk_secret_encrypted is sealed with the gateway MASTER key
-	// (ipsec_interfaces_store.go:187 -> encryptForAgent -> AgentKeyManager.EncryptKey,
-	// which discards the agentID), so the master key must be tried FIRST — the same
-	// ordering as the server-side deploy path in ipsec_interfaces_api.go:740.
-	//
-	// This code used to call DecryptWithAnyAgentKey ONLY. That function unwraps the
-	// AGENT key with the master key and then opens the DATA with that agent key, so a
-	// master-sealed PPK never authenticates: it always fails with "cipher: message
-	// authentication failed" -> "failed to decrypt with any agent key". The PPK was
-	// therefore omitted from EVERY mobile profile, one Warning was logged, and the
-	// iOS/Android client silently negotiated WITHOUT RFC 8784 — PQ-Safe degraded to
-	// classical on the client side while the server-side deploy path believed it was
-	// active. The agent-key fallback below covers a value re-sealed by an older
-	// cross-agent clone path.
-	//
-	// Do NOT use decryptKeyMaterial here: it is deliberately tolerant and returns an
-	// unopenable blob VERBATIM, which would hand the client the raw base64 envelope as
-	// its PPK and break IKE_AUTH outright instead of degrading. If neither key opens
-	// the value, the PPK must be omitted, not forwarded.
+	// PQ-Safe / PPK (RFC 8784): the profile carries THIS client's own PPK
+	// (ipsec_connections.ppk_id / ppk_secret_encrypted, ipsec_ppk_mode.go).
+	// It is emitted only when the interface has PPKs on and the client has a
+	// key; otherwise the profile is still valid, just classical-only.
+	// openPPKSecret never forwards an unopenable value: the client would mix
+	// the raw envelope in as its key and IKE_AUTH would fail outright.
 	if pqSafe.Valid && pqSafe.Bool && ppkID.Valid && ppkSecretEncrypted.Valid {
-		decrypted, decErr := g.agentKeyManager.decryptKey(ppkSecretEncrypted.String)
-		if decErr != nil {
-			decrypted, decErr = g.agentKeyManager.DecryptWithAnyAgentKey(agentID, ppkSecretEncrypted.String)
-		}
-		if decErr != nil {
-			logger.Warning("loadConnectionProfileData: PPK decrypt failed for connection %d (agent=%s): %v — omitting PPK from profile; PQ-Safe (RFC 8784) is NOT active for this client",
+		if secret, decErr := g.openPPKSecret(agentID, ppkSecretEncrypted.String); decErr != nil {
+			logger.Warning("loadConnectionProfileData: PPK of connection %d cannot be opened (agent=%s): %v; profile without PPK",
 				connectionID, agentID, decErr)
 		} else {
 			data.PPKID = ppkID.String
-			data.PPKSecret = decrypted
+			data.PPKSecret = secret
 		}
 	}
 

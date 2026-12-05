@@ -392,7 +392,7 @@ func TestGenerateConfigPools(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// writeAuth - PPK fields and groups
+// writeAuth groups; ppk_required belongs to the connection, not the auth block
 // ---------------------------------------------------------------------------
 
 func TestGenerateConfigAuthPPK(t *testing.T) {
@@ -401,12 +401,11 @@ func TestGenerateConfigAuthPPK(t *testing.T) {
 	config := &SwanctlConfig{
 		Connections: map[string]*SwanctlConnection{
 			"c": {
+				PPKRequired: "yes",
 				Local: &SwanctlAuth{
-					Auth:        "pubkey",
-					ID:          "server",
-					Groups:      []string{"vpn-users", "admins"},
-					PPKID:       "ppkid1",
-					PPKRequired: "yes",
+					Auth:   "pubkey",
+					ID:     "server",
+					Groups: []string{"vpn-users", "admins"},
 				},
 				Children: map[string]*SwanctlChild{"c-child": {LocalTS: []string{"0.0.0.0/0"}}},
 			},
@@ -419,12 +418,16 @@ func TestGenerateConfigAuthPPK(t *testing.T) {
 	}
 	for _, want := range []string{
 		"groups = vpn-users, admins",
-		"ppk_id = ppkid1",
 		"ppk_required = yes",
 	} {
 		if !strings.Contains(out, want) {
-			t.Errorf("auth config missing %q:\n%s", want, out)
+			t.Errorf("config missing %q:\n%s", want, out)
 		}
+	}
+	// strongSwan's vici parser knows ppk_required only on the connection;
+	// inside "local {" it would discard the whole connection.
+	if strings.Index(out, "ppk_required") > strings.Index(out, "local {") {
+		t.Errorf("ppk_required rendered inside the auth block:\n%s", out)
 	}
 }
 

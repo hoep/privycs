@@ -26,6 +26,8 @@ const { api, showToast } = vi.hoisted(() => ({
     listIPSecBypassNetworks: vi.fn(() => Promise.resolve({ networks: [] })),
     addIPSecBypassNetwork: vi.fn(() => Promise.resolve({})),
     deleteIPSecBypassNetwork: vi.fn(() => Promise.resolve({})),
+    getIPSecInterfacePPK: vi.fn(() => Promise.resolve({ mode: 'off' })),
+    rotateIPSecConnectionPPK: vi.fn(() => Promise.resolve({})),
   },
   showToast: vi.fn(),
 }))
@@ -166,5 +168,38 @@ describe('IPSecClientEditModal', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('server boom')
     expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Failed to update'), 'error')
+  })
+
+  it('offers a new PPK only when the interface has PPKs on', async () => {
+    api.getIPSecInterfacePPK.mockResolvedValue({ mode: 'off' })
+    const off = mountModal({ client: fullClient({ interface_id: 7 }) })
+    await flushPromises()
+    expect(api.getIPSecInterfacePPK).toHaveBeenCalledWith(7)
+    expect(off.find('[data-testid="ppk-section"]').exists()).toBe(false)
+
+    api.getIPSecInterfacePPK.mockResolvedValue({ mode: 'optional' })
+    const on = mountModal({ client: fullClient({ interface_id: 7 }) })
+    await flushPromises()
+    expect(on.find('[data-testid="ppk-section"]').exists()).toBe(true)
+  })
+
+  it('rotates this client\'s PPK and tells the operator a fresh profile is needed', async () => {
+    api.getIPSecInterfacePPK.mockResolvedValue({ mode: 'required' })
+    const wrapper = mountModal({ client: fullClient({ interface_id: 7 }) })
+    await flushPromises()
+    await wrapper.find('[data-testid="ppk-rotate"]').trigger('click')
+    await flushPromises()
+    expect(api.rotateIPSecConnectionPPK).toHaveBeenCalledWith(42)
+    expect(showToast).toHaveBeenCalledWith(expect.stringContaining('fresh profile'), 'success')
+  })
+
+  it('warns when the new PPK was stored but not applied yet', async () => {
+    api.getIPSecInterfacePPK.mockResolvedValue({ mode: 'optional' })
+    api.rotateIPSecConnectionPPK.mockResolvedValue({ apply_error: 'agent offline' })
+    const wrapper = mountModal({ client: fullClient({ interface_id: 7 }) })
+    await flushPromises()
+    await wrapper.find('[data-testid="ppk-rotate"]').trigger('click')
+    await flushPromises()
+    expect(showToast).toHaveBeenCalledWith(expect.stringContaining('agent offline'), 'warning')
   })
 })
