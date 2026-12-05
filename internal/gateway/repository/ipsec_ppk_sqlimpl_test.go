@@ -79,3 +79,48 @@ func TestIPSecPPKReads(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// GUARANTEE: database errors (query, scan, exec, rows-affected) reach the
+// caller; none is turned into an empty result or a success.
+func TestIPSecPPKErrorsPropagate(t *testing.T) {
+	r, mock := ppkRepo(t)
+	ctx := context.Background()
+	boom := sqlmock.ErrCancelled
+
+	mock.ExpectExec(`UPDATE ipsec_interfaces SET pq_safe`).WillReturnError(boom)
+	mock.ExpectExec(`UPDATE ipsec_connections SET ppk_id`).WillReturnError(boom)
+	mock.ExpectExec(`UPDATE ipsec_connections AS c`).WillReturnError(boom)
+	mock.ExpectExec(`UPDATE ipsec_connections AS c`).WillReturnResult(sqlmock.NewErrorResult(boom))
+	mock.ExpectQuery(`SELECT id FROM ipsec_connections`).WillReturnError(boom)
+	mock.ExpectQuery(`SELECT id FROM ipsec_connections`).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("not-int"))
+	mock.ExpectQuery(`SELECT id, ppk_id, ppk_secret_encrypted`).WillReturnError(boom)
+	mock.ExpectQuery(`SELECT id, ppk_id, ppk_secret_encrypted`).WillReturnRows(sqlmock.NewRows([]string{"id", "p", "s"}).AddRow("x", "p", "s"))
+
+	if r.SetInterfacePPKPolicy(ctx, 1, true, true) == nil {
+		t.Error("SetInterfacePPKPolicy: exec error lost")
+	}
+	if r.SetConnectionPPK(ctx, 1, "p", "s") == nil {
+		t.Error("SetConnectionPPK: exec error lost")
+	}
+	if r.CopyConnectionPPK(ctx, 1, 2) == nil {
+		t.Error("CopyConnectionPPK: exec error lost")
+	}
+	if r.CopyConnectionPPK(ctx, 1, 2) == nil {
+		t.Error("CopyConnectionPPK: rows-affected error lost")
+	}
+	if _, err := r.ListConnectionsWithoutPPK(ctx, 1); err == nil {
+		t.Error("ListConnectionsWithoutPPK: query error lost")
+	}
+	if _, err := r.ListConnectionsWithoutPPK(ctx, 1); err == nil {
+		t.Error("ListConnectionsWithoutPPK: scan error lost")
+	}
+	if _, err := r.ListInterfacePPKs(ctx, 1); err == nil {
+		t.Error("ListInterfacePPKs: query error lost")
+	}
+	if _, err := r.ListInterfacePPKs(ctx, 1); err == nil {
+		t.Error("ListInterfacePPKs: scan error lost")
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
