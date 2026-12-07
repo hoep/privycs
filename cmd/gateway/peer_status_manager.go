@@ -39,6 +39,12 @@ type PeerStatusManager struct {
 
 	// Callback for health status changes (for WebSocket broadcast)
 	onHealthChange func(event ExitHealthChangeEvent)
+
+	// Called (in its own goroutine) when a peer's connection is confirmed LOST
+	// after debouncing. Overlay provider exits show up here as a regular peer of
+	// their own namespaced interface, so this is the fastest signal that an exit's
+	// tunnel died; the receiver decides whether the interface is an exit.
+	onConnectionLost func(agentID, interfaceName string)
 }
 
 // PeerStatusState tracks the current known state of a peer
@@ -130,6 +136,11 @@ func NewPeerStatusManager(db *sql.DB) *PeerStatusManager {
 // SetHealthChangeCallback sets the callback for health status change broadcasts
 func (psm *PeerStatusManager) SetHealthChangeCallback(callback func(event ExitHealthChangeEvent)) {
 	psm.onHealthChange = callback
+}
+
+// SetConnectionLostCallback sets the callback for confirmed connection losses.
+func (psm *PeerStatusManager) SetConnectionLostCallback(callback func(agentID, interfaceName string)) {
+	psm.onConnectionLost = callback
 }
 
 // Stop gracefully shuts down the peer status manager
@@ -380,6 +391,7 @@ func (psm *PeerStatusManager) commitStatusChange(peerKey string, lastHandshake *
 	newHealth := pending.NewHealth
 	latencyMs := pending.LatencyMs
 	oldHealth := pending.OldHealth
+	oldConnected := pending.OldConnected
 
 	delete(psm.pendingChanges, peerKey)
 	psm.pendingChangesMu.Unlock()
@@ -427,6 +439,11 @@ func (psm *PeerStatusManager) commitStatusChange(peerKey string, lastHandshake *
 
 	// Queue for batch database write
 	psm.queueUpdate(update)
+
+	// A confirmed connection loss is reported once, on the true -> false edge only.
+	if oldConnected && !newConnected && psm.onConnectionLost != nil {
+		go psm.onConnectionLost(update.AgentID, update.InterfaceName)
+	}
 
 	// Trigger health change callback if health changed
 	if oldHealth != newHealth && psm.onHealthChange != nil {

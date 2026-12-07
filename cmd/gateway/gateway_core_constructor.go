@@ -420,9 +420,16 @@ func (g *Gateway) registerExitHealthChangeCallback() {
 		logger.Info("Fragmentation stats callback registered on DatabaseManager")
 	}
 
-	// NOTE: PeerStatusManager callback REMOVED - it handles regular peers, NOT VPN exits!
-	// PeerStatusManager health changes are for client peers, not overlay exit points.
-	// Only DirectHealthChecker should broadcast exit health changes.
+	// NOTE: PeerStatusManager HEALTH callback stays unregistered - it handles regular
+	// peers, NOT VPN exits, so its health changes must not be broadcast as exit
+	// health. Only its confirmed CONNECTION LOSS is used, and only after
+	// handleExitConnectionLost has verified the interface is an overlay provider
+	// exit: that marks the exit offline and reroutes minutes before the next
+	// agent health report would (see exit_fast_failover.go).
+	if g.peerStatusManager != nil {
+		g.peerStatusManager.SetConnectionLostCallback(g.handleExitConnectionLost)
+		logger.Info("Exit fast failover registered on PeerStatusManager (connection loss -> offline + reroute)")
+	}
 
 	// DirectHealthChecker callback DISABLED - agents now report health via peer_health_report
 	// Health change broadcasting is handled by handlePeerHealthReport -> checkAndBroadcastHealthChange
