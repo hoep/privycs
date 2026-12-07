@@ -456,6 +456,11 @@
                       <button v-if="cluster.master.interface_role === 'overlay_clients'" type="button" @click="viewInterfaceDetails(cluster.master)" title="Manage Exit Pool">
                         <EyeIcon class="h-5 w-5" />
                       </button>
+                      <AppTooltip v-if="cluster.master.interface_role === 'overlay_providers' && (cluster.master.protocol || 'wireguard') === 'wireguard'" text="Provider Server Catalog">
+                        <button type="button" @click="openProviderCatalog(cluster.master)">
+                          <ServerStackIcon class="h-5 w-5" />
+                        </button>
+                      </AppTooltip>
                       <AppTooltip text="Edit Interface">
                         <button type="button" @click="handleEdit(cluster.master)">
                           <PencilIcon class="h-5 w-5" />
@@ -848,6 +853,13 @@
       @created="handleInterfaceCreated"
     />
 
+    <!-- Provider Server Catalog for overlay_providers -->
+    <ProviderCatalogModal
+      :is-open="showProviderCatalogModal"
+      :interface-id="selectedProviderCatalogInterface?.id"
+      @close="showProviderCatalogModal = false"
+    />
+
     <!-- Exit Pool Config Modal for overlay_clients -->
     <ExitPoolConfigModal
       :is-open="showExitPoolConfigModal"
@@ -1026,7 +1038,8 @@ import {
   ShieldCheckIcon,
   PlusIcon,
   ExclamationTriangleIcon,
-  XMarkIcon
+  XMarkIcon,
+  ServerStackIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import AmneziaWGIcon from '@/components/ui/AmneziaWGIcon.vue'
@@ -1039,6 +1052,7 @@ import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import UnifiedAddInterfaceModal from '@/components/vpn/unified/UnifiedAddInterfaceModal.vue'
 import AddTwinModal from '@/components/vpn/unified/AddTwinModal.vue'
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
+import ProviderCatalogModal from '@/components/overlay/ProviderCatalogModal.vue'
 import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeModal.vue'
 import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
 import IPSecEditModal from '@/components/vpn/ipsec/IPSecEditModal.vue'
@@ -1129,6 +1143,8 @@ const agents = ref([])
 
 // Exit Pool Config Modal state
 const showExitPoolConfigModal = ref(false)
+const showProviderCatalogModal = ref(false)
+const selectedProviderCatalogInterface = ref(null)
 const selectedInterfaceForExitPool = ref(null)
 
 // WireGuard Edit Modal state
@@ -1639,6 +1655,11 @@ const executeDeleteInterface = async () => {
     showToast(`Failed to delete interface "${iface.interface_name}": ${err.response?.data?.message || err.message}`, 'error')
     deleteLoading.value = false
   }
+}
+
+const openProviderCatalog = (iface) => {
+  selectedProviderCatalogInterface.value = iface
+  showProviderCatalogModal.value = true
 }
 
 const viewInterfaceDetails = (iface) => {

@@ -1,0 +1,310 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/providercatalog"
+	"github.com/hoep/privycs/internal/gateway/repository"
+)
+
+// Not parallel: providerCatalog, exitKeyDrift and reapplyExitConfig are
+// package-level.
+
+func pcGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
+	t.Helper()
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mock.MatchExpectationsInOrder(false)
+	t.Cleanup(func() { _ = db.Close() })
+	g := kdGateway(t, db) // master-key manager, see exit_key_drift_flow_test.go
+	return g, mock
+}
+
+func pcStubReapply(t *testing.T) *int32 {
+	t.Helper()
+	orig := reapplyExitConfig
+	t.Cleanup(func() { reapplyExitConfig = orig })
+	var n int32
+	reapplyExitConfig = func(*Gateway, context.Context, int, int) error { atomic.AddInt32(&n, 1); return nil }
+	return &n
+}
+
+func pcRelays() []providercatalog.Relay {
+	return []providercatalog.Relay{
+		{Hostname: "at-vie-wg-101", PublicKey: "SRV-VIE", IPv4: "2.2.2.2", Country: "at", City: "vie", Active: true},
+		{Hostname: "fr-bod-wg-001", PublicKey: "SRV-BOD", IPv4: "134.49.82.3", Country: "fr", City: "bod", Active: true},
+		{Hostname: "fr-bod-wg-002", PublicKey: "SRV-BOD2", IPv4: "134.49.82.4", Country: "fr", City: "bod", Active: true},
+	}
+}
+
+func pcExitRows(g *Gateway, t *testing.T) *sqlmock.Rows {
+	enc := kdEncrypt(t, g, kdTestPriv)
+	return sqlmock.NewRows([]string{"id", "name", "pk", "ep", "active", "enc"}).
+		AddRow(1, "AT-VIE-MV-101", "SRV-VIE", "2.2.2.2:51820", true, enc).
+		AddRow(2, "FR-BOD-MV-001", "SRV-BOD", "45.134.79.67:51820", true, enc).
+		AddRow(3, "FR-BOD-MV-009", "SRV-GONE", "9.9.9.9:51820", false, enc)
+}
+
+func TestProviderCatalogCheckInterface_AutoUpdate(t *testing.T) {
+	kdIsolate(t)
+	reapplies := pcStubReapply(t)
+	g, mock := pcGateway(t)
+	mock.ExpectQuery(`FROM wireguard_peers p`).WithArgs(5).WillReturnRows(pcExitRows(g, t))
+	mock.ExpectExec(`UPDATE wireguard_peers\s+SET endpoint`).
+		WithArgs("134.49.82.3:51820", 2, "45.134.79.67:51820").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`SET catalog_status`).WithArgs("ok", "", 1).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`SET catalog_status`).WithArgs("endpoint_updated", sqlmock.AnyArg(), 2).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`SET catalog_status`).WithArgs("server_gone", "suggested replacement: fr-bod-wg-002", 3).WillReturnResult(sqlmock.NewResult(0, 1))
+
+	w := NewProviderCatalogWorker(g)
+	ci := repository.CatalogInterface{ID: 5, AgentID: "agent-1", InterfaceName: "wgVPNProviders1", Catalog: "mullvad",
+		AutoUpdateEndpoint: true, MaxConnectionsPerKey: 1}
+	sum := w.checkInterface(context.Background(), repository.NewProviderCatalogSQL(g.dbManager.GetDB()), ci, pcRelays())
+
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("db: %v", err)
+	}
+	if *reapplies != 1 {
+		t.Errorf("reapplies = %d, want 1 (only the deployed exit whose server moved)", *reapplies)
+	}
+	if sum.Updated != 1 || sum.Counts["ok"] != 1 || sum.Counts["endpoint_updated"] != 1 || sum.Counts["server_gone"] != 1 {
+		t.Errorf("summary = %+v", sum)
+	}
+	// Both deployed reachable exits share one key -> 2 > limit 1.
+	if len(sum.KeyLoad) != 1 || sum.KeyLoad[0].Active != 2 || !sum.KeyLoad[0].Over {
+		t.Errorf("key load = %+v", sum.KeyLoad)
+	}
+}
+
+func TestProviderCatalogCheckInterface_ReportOnly(t *testing.T) {
+	kdIsolate(t)
+	reapplies := pcStubReapply(t)
+	g, mock := pcGateway(t)
+	mock.ExpectQuery(`FROM wireguard_peers p`).WillReturnRows(pcExitRows(g, t))
+	mock.ExpectExec(`SET catalog_status`).WithArgs("ok", "", 1).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`SET catalog_status`).WithArgs("endpoint_changed", "new address 134.49.82.3:51820 (was 45.134.79.67:51820)", 2).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`SET catalog_status`).WithArgs("server_gone", sqlmock.AnyArg(), 3).WillReturnResult(sqlmock.NewResult(0, 1))
+
+	w := NewProviderCatalogWorker(g)
+	ci := repository.CatalogInterface{ID: 5, AgentID: "agent-1", Catalog: "mullvad"}
+	sum := w.checkInterface(context.Background(), repository.NewProviderCatalogSQL(g.dbManager.GetDB()), ci, pcRelays())
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("db: %v", err)
+	}
+	if *reapplies != 0 || sum.Updated != 0 {
+		t.Errorf("report-only must not change anything: reapplies=%d updated=%d", *reapplies, sum.Updated)
+	}
+	if len(sum.KeyLoad) != 1 || sum.KeyLoad[0].Active != 1 || sum.KeyLoad[0].Over {
+		t.Errorf("key load = %+v (no limit set, only the current exit counts)", sum.KeyLoad)
+	}
+}
+
+func TestProviderCatalogCheckInterface_ListError(t *testing.T) {
+	g, mock := pcGateway(t)
+	mock.ExpectQuery(`FROM wireguard_peers p`).WillReturnError(sql.ErrConnDone)
+	w := NewProviderCatalogWorker(g)
+	sum := w.checkInterface(context.Background(), repository.NewProviderCatalogSQL(g.dbManager.GetDB()),
+		repository.CatalogInterface{ID: 5}, pcRelays())
+	if sum.Error == "" {
+		t.Error("list error must be reported in the summary")
+	}
+}
+
+func pcMullvadServer(t *testing.T, body string, status int) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	m := providercatalog.Get("mullvad").(*providercatalog.MullvadCatalog)
+	orig := m.URL
+	m.URL = srv.URL
+	t.Cleanup(func() { m.URL = orig })
+}
+
+func TestProviderCatalogRunOnce(t *testing.T) {
+	kdIsolate(t)
+	pcStubReapply(t)
+	pcMullvadServer(t, `[{"hostname":"at-vie-wg-101","country_code":"at","city_code":"vie","active":true,"ipv4_addr_in":"2.2.2.2","pubkey":"SRV-VIE","type":"wireguard"}]`, 200)
+	g, mock := pcGateway(t)
+	mock.ExpectQuery(`provider_catalog <> ''`).WillReturnRows(
+		sqlmock.NewRows([]string{"id", "agent_id", "interface_name", "provider_catalog", "auto", "max"}).
+			AddRow(5, "agent-1", "wgVPNProviders1", "mullvad", true, 16).
+			AddRow(6, "agent-1", "wgOther", "nosuch", false, 0))
+	mock.ExpectQuery(`FROM wireguard_peers p`).WithArgs(5).WillReturnRows(
+		sqlmock.NewRows([]string{"id", "name", "pk", "ep", "active", "enc"}).AddRow(1, "AT-VIE-MV-101", "SRV-VIE", "2.2.2.2:51820", false, ""))
+	mock.ExpectExec(`SET catalog_status`).WithArgs("ok", "", 1).WillReturnResult(sqlmock.NewResult(0, 1))
+
+	w := NewProviderCatalogWorker(g)
+	w.RunOnce(context.Background())
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+	if s, ok := w.Summary(5); !ok || s.Error != "" || s.Counts["ok"] != 1 {
+		t.Errorf("summary 5 = %+v", s)
+	}
+	if s, ok := w.Summary(6); !ok || !strings.Contains(s.Error, "unknown catalog") {
+		t.Errorf("summary 6 = %+v", s)
+	}
+}
+
+func TestProviderCatalogRunOnce_FetchError(t *testing.T) {
+	pcMullvadServer(t, "", 503)
+	g, mock := pcGateway(t)
+	mock.ExpectQuery(`provider_catalog <> ''`).WillReturnRows(
+		sqlmock.NewRows([]string{"id", "agent_id", "interface_name", "provider_catalog", "auto", "max"}).
+			AddRow(5, "agent-1", "wgVPNProviders1", "mullvad", true, 16))
+	w := NewProviderCatalogWorker(g)
+	w.RunOnce(context.Background())
+	if s, _ := w.Summary(5); s.Error == "" {
+		t.Error("fetch error must be reported, and no exit status written")
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Error(err)
+	}
+	(&ProviderCatalogWorker{}).RunOnce(context.Background()) // no gateway: no-op
+}
+
+func TestProviderCatalogWorkerLoop(t *testing.T) {
+	g, mock := pcGateway(t)
+	mock.ExpectQuery(`provider_catalog <> ''`).WillReturnRows(sqlmock.NewRows([]string{"id"}))
+	w := NewProviderCatalogWorker(g)
+	w.delay = time.Hour
+	done := make(chan struct{})
+	go func() { w.Start(); close(done) }()
+	w.Trigger()
+	w.Trigger() // coalesced, must not block
+	deadline := time.Now().Add(2 * time.Second)
+	for mock.ExpectationsWereMet() != nil && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	w.Stop()
+	<-done
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("triggered run did not happen: %v", err)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// API
+// ---------------------------------------------------------------------------
+
+func pcAPI(t *testing.T) (*SimplifiedOverlayProviderAPI, sqlmock.Sqlmock) {
+	t.Helper()
+	g, mock := pcGateway(t)
+	return &SimplifiedOverlayProviderAPI{getDB: g.dbManager.GetDB, gateway: g}, mock
+}
+
+func pcDo(h http.HandlerFunc, method, id, body string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, "/x", bytes.NewBufferString(body))
+	if id != "" {
+		r = mux.SetURLVars(r, map[string]string{"id": id})
+	}
+	rec := httptest.NewRecorder()
+	h(rec, r)
+	return rec
+}
+
+var pcSettingsCols = []string{"id", "agent_id", "interface_name", "provider_catalog", "auto", "max"}
+
+func TestCatalogSettingsRequestValidate(t *testing.T) {
+	ok := catalogSettingsRequest{ProviderCatalog: " Mullvad ", MaxConnectionsPerKey: 16}
+	if err := ok.validate(); err != nil || ok.ProviderCatalog != "mullvad" {
+		t.Errorf("valid request rejected: %v %+v", err, ok)
+	}
+	for _, bad := range []catalogSettingsRequest{{ProviderCatalog: "nope"}, {MaxConnectionsPerKey: -1}, {MaxConnectionsPerKey: 1001}} {
+		if err := bad.validate(); err == nil {
+			t.Errorf("invalid request accepted: %+v", bad)
+		}
+	}
+}
+
+func TestHandleGetProviderCatalog(t *testing.T) {
+	api, mock := pcAPI(t)
+	mock.ExpectQuery(`WHERE id = \$1 AND interface_role = 'overlay_providers'`).WithArgs(5).
+		WillReturnRows(sqlmock.NewRows(pcSettingsCols).AddRow(5, "agent-1", "wgVPNProviders1", "mullvad", true, 16))
+	rec := pcDo(api.HandleGetProviderCatalog, "GET", "5", "")
+	if rec.Code != 200 {
+		t.Fatalf("code %d %s", rec.Code, rec.Body)
+	}
+	var resp catalogSettingsResponse
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	if resp.ProviderCatalog != "mullvad" || resp.MaxConnectionsPerKey != 16 || len(resp.AvailableCatalogs) == 0 {
+		t.Errorf("resp = %+v", resp)
+	}
+
+	mock.ExpectQuery(`interface_role = 'overlay_providers'`).WillReturnError(sql.ErrNoRows)
+	if rec := pcDo(api.HandleGetProviderCatalog, "GET", "6", ""); rec.Code != 404 {
+		t.Errorf("non-provider interface: code %d", rec.Code)
+	}
+	if rec := pcDo(api.HandleGetProviderCatalog, "GET", "x", ""); rec.Code != 400 {
+		t.Errorf("bad id: code %d", rec.Code)
+	}
+}
+
+func TestHandleUpdateProviderCatalog(t *testing.T) {
+	orig := providerCatalog
+	t.Cleanup(func() { providerCatalog = orig })
+	api, mock := pcAPI(t)
+	providerCatalog = NewProviderCatalogWorker(api.gateway)
+
+	mock.ExpectExec(`UPDATE wireguard_interfaces\s+SET provider_catalog`).WithArgs("mullvad", true, 16, 5).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(`WHERE id = \$1 AND interface_role = 'overlay_providers'`).WithArgs(5).
+		WillReturnRows(sqlmock.NewRows(pcSettingsCols).AddRow(5, "agent-1", "wgVPNProviders1", "mullvad", true, 16))
+	rec := pcDo(api.HandleUpdateProviderCatalog, "PUT", "5",
+		`{"provider_catalog":"mullvad","catalog_auto_update_endpoint":true,"max_connections_per_key":16}`)
+	if rec.Code != 200 {
+		t.Fatalf("code %d %s", rec.Code, rec.Body)
+	}
+	select {
+	case <-providerCatalog.trigger:
+	default:
+		t.Error("saving a catalog must trigger a check")
+	}
+
+	if rec := pcDo(api.HandleUpdateProviderCatalog, "PUT", "5", `{"provider_catalog":"nope"}`); rec.Code != 400 {
+		t.Errorf("unknown catalog: code %d", rec.Code)
+	}
+	if rec := pcDo(api.HandleUpdateProviderCatalog, "PUT", "5", `{`); rec.Code != 400 {
+		t.Errorf("bad body: code %d", rec.Code)
+	}
+	if rec := pcDo(api.HandleUpdateProviderCatalog, "PUT", "0", `{}`); rec.Code != 400 {
+		t.Errorf("bad id: code %d", rec.Code)
+	}
+	mock.ExpectExec(`UPDATE wireguard_interfaces`).WillReturnResult(sqlmock.NewResult(0, 0))
+	if rec := pcDo(api.HandleUpdateProviderCatalog, "PUT", "9", `{}`); rec.Code != 404 {
+		t.Errorf("non-provider interface: code %d", rec.Code)
+	}
+}
+
+func TestHandleListExitCatalogStatus(t *testing.T) {
+	api, mock := pcAPI(t)
+	mock.ExpectQuery(`p\.catalog_status <> ''`).WillReturnRows(
+		sqlmock.NewRows([]string{"id", "name", "iface", "agent", "status", "note", "at"}).
+			AddRow(1, "FR-BOD-MV-001", 5, "agent-1", "endpoint_updated", "x", time.Now()).
+			AddRow(2, "FR-BOD-MV-009", 5, "agent-1", "server_gone", "y", nil))
+	rec := pcDo(api.HandleListExitCatalogStatus, "GET", "", "")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"total":2`) {
+		t.Fatalf("code %d body %s", rec.Code, rec.Body)
+	}
+	mock.ExpectQuery(`p\.catalog_status <> ''`).WillReturnError(sql.ErrConnDone)
+	if rec := pcDo(api.HandleListExitCatalogStatus, "GET", "", ""); rec.Code != 500 {
+		t.Errorf("db error: code %d", rec.Code)
+	}
+}

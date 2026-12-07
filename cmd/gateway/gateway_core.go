@@ -130,6 +130,11 @@ func (g *Gateway) startBackgroundServices() {
 		g.exitRecoveryWorker.Start()
 	}
 
+	// Start ProviderCatalogWorker - compares provider server lists with the
+	// overlay exits of interfaces that have a catalog selected (opt-in)
+	providerCatalog = NewProviderCatalogWorker(g)
+	go providerCatalog.Start()
+
 	// Start PeerExpiryWorker - deactivates peers with expired TTL
 	peerExpiryWorker := NewPeerExpiryWorker(g)
 	go peerExpiryWorker.Start()

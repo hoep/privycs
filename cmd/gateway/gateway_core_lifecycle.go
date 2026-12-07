@@ -101,6 +101,9 @@ func (g *Gateway) Stop() error {
 	}
 
 	// Stop ExitRecoveryWorker
+	if providerCatalog != nil {
+		providerCatalog.Stop()
+	}
 	if g.exitRecoveryWorker != nil {
 		g.exitRecoveryWorker.Stop()
 		logger.Info("ExitRecoveryWorker stopped")
