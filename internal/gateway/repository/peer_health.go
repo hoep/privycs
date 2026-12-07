@@ -15,6 +15,11 @@ import (
 // change-detection / broadcast / reroute-trigger logic stays in the
 // handler; only the SQL boundary moves.
 type PeerHealthRepository interface {
+	// GetWGProviderPeerKey returns id, interface_id and the encrypted
+	// local private key of a WireGuard overlay-provider peer on one
+	// agent (exit key drift check).
+	GetWGProviderPeerKey(ctx context.Context, agentID, peerName string) (peerID, interfaceID int, encPrivateKey string, err error)
+
 	// GetWGPeerHealthByName returns COALESCE(health_status, 'unknown')
 	// for a WireGuard overlay-provider peer matched by peer_name on an
 	// agent's overlay_providers interfaces. The caller falls back to

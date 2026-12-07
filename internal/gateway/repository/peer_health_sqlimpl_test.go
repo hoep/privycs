@@ -236,3 +236,33 @@ func TestPeerHealthSQL_UpdateIPSecExitHealth_DBError(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+// ===== GetWGProviderPeerKey =====
+
+func TestPeerHealthSQL_GetWGProviderPeerKey_Happy(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectQuery(`SELECT p\.id, p\.interface_id,\s+COALESCE\(NULLIF\(p\.private_key_encrypted, ''\), i\.private_key_encrypted, ''\)\s+FROM wireguard_peers p\s+JOIN wireguard_interfaces i`).
+		WithArgs("AT-VIE-MV-001", "agent-1").
+		WillReturnRows(sqlmock.NewRows([]string{"id", "interface_id", "private_key_encrypted"}).AddRow(7, 3, "enc"))
+
+	id, iface, enc, err := NewPeerHealthSQL(db).GetWGProviderPeerKey(context.Background(), "agent-1", "AT-VIE-MV-001")
+	if err != nil {
+		t.Fatalf("GetWGProviderPeerKey: %v", err)
+	}
+	if id != 7 || iface != 3 || enc != "enc" {
+		t.Errorf("got (%d, %d, %q), want (7, 3, \"enc\")", id, iface, enc)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}
+
+func TestPeerHealthSQL_GetWGProviderPeerKey_DBError(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectQuery(`FROM wireguard_peers p`).WillReturnError(errors.New("boom"))
+	if _, _, _, err := NewPeerHealthSQL(db).GetWGProviderPeerKey(context.Background(), "a", "p"); err == nil {
+		t.Fatal("expected error")
+	}
+}

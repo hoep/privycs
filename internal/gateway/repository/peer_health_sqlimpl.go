@@ -140,3 +140,25 @@ func (r *PeerHealthSQL) UpdateIPSecExitHealth(ctx context.Context, exitName, hea
 	`, healthStatus, exitName)
 	return err
 }
+
+// GetWGProviderPeerKey returns id, interface_id and the encrypted local private
+// key of a WireGuard overlay-provider peer, matched by peer_name on one agent's
+// overlay_providers interfaces. Used by the exit key drift check to derive the
+// public key the agent is expected to run. The key follows the same rule as
+// GetPeerForNamespaceActivationRow (peer key, else the provider interface key),
+// so the check expects exactly what activation deploys. No key at all is
+// returned as "", never as an error.
+func (r *PeerHealthSQL) GetWGProviderPeerKey(ctx context.Context, agentID, peerName string) (peerID, interfaceID int, encPrivateKey string, err error) {
+	err = r.db.QueryRowContext(ctx, `
+		SELECT p.id, p.interface_id,
+		       COALESCE(NULLIF(p.private_key_encrypted, ''), i.private_key_encrypted, '')
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON i.id = p.interface_id
+		WHERE p.peer_name = $1
+		  AND i.agent_id = $2
+		  AND i.interface_role = 'overlay_providers'
+		ORDER BY p.id
+		LIMIT 1
+	`, peerName, agentID).Scan(&peerID, &interfaceID, &encPrivateKey)
+	return peerID, interfaceID, encPrivateKey, err
+}

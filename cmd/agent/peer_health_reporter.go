@@ -38,6 +38,10 @@ type PeerHealthEntry struct {
 	NamespaceUp   bool    `json:"namespace_up"`
 	WireGuardUp   bool    `json:"wireguard_up"`
 	LastHandshake bool    `json:"has_recent_handshake"`
+	// Public keys (never private ones) of the running interface and of the
+	// on-disk config, for the gateway's exit key drift check. Empty = unknown.
+	LivePublicKey   string `json:"live_public_key,omitempty"`
+	ConfigPublicKey string `json:"config_public_key,omitempty"`
 }
 
 // NewPeerHealthReporter creates a new peer health reporter
@@ -309,18 +313,26 @@ func (r *PeerHealthReporter) checkWireGuardNamespace(peerName string, peerID, in
 		healthStatus = "offline"
 	}
 
+	var livePub, configPub string
+	if nsUp && wgUp {
+		livePub = liveInterfacePublicKey(namespace, peerName)
+	}
+	configPub = configFilePublicKey(peerName)
+
 	return PeerHealthEntry{
-		PeerName:      peerName,
-		PeerID:        peerID,
-		InterfaceID:   interfaceID,
-		Namespace:     namespace,
-		ExitType:      "wireguard",
-		HealthStatus:  healthStatus,
-		IsConnected:   isConnected,
-		LatencyMs:     latencyMs,
-		NamespaceUp:   nsUp,
-		WireGuardUp:   wgUp,
-		LastHandshake: hasHandshake,
+		LivePublicKey:   livePub,
+		ConfigPublicKey: configPub,
+		PeerName:        peerName,
+		PeerID:          peerID,
+		InterfaceID:     interfaceID,
+		Namespace:       namespace,
+		ExitType:        "wireguard",
+		HealthStatus:    healthStatus,
+		IsConnected:     isConnected,
+		LatencyMs:       latencyMs,
+		NamespaceUp:     nsUp,
+		WireGuardUp:     wgUp,
+		LastHandshake:   hasHandshake,
 	}
 }
 

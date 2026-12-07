@@ -53,6 +53,9 @@ func (g *Gateway) handlePeerHealthReport(agent *AgentConnection, msg GatewayMess
 			if updateErr == nil {
 				wgCount++
 			}
+			livePub, _ := peer["live_public_key"].(string)
+			configPub, _ := peer["config_public_key"].(string)
+			g.checkExitKeyDrift(ctx, agent.ID, peerName, livePub, configPub)
 		case "openvpn":
 			updateErr = updateOpenVPNExitHealth(ctx, db, peerName, healthStatus, latencyMs)
 			if updateErr == nil {

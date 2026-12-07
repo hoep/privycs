@@ -271,28 +271,54 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 		}
 	}
 
-	// Step 3: Decrypt private key before generating config
+	// Steps 3-4: decrypt the stored keys and render the WireGuard config.
+	configContent, err := m.renderProviderPeerConfig(agentID, peerNameStr, privateKey, wgInterfaceIP,
+		allowedIPs, dns, mtu, peerPublicKey, peerEndpoint, presharedKey, keepalive)
+	if err != nil {
+		return err
+	}
+
+	// Step 5: Start WireGuard via agent (peerID needed for endpoint route persistence in config)
+	if err := m.StartWireGuardViaAgent(ctx, agentID, peerNameStr, peerID, configContent); err != nil {
+		return fmt.Errorf("failed to start WireGuard: %w", err)
+	}
+
+	// Update namespace and set peer as active in database
+	nsName := fmt.Sprintf("ns-%s", peerNameStr)
+	_ = repository.NewWireGuardSQL(db).SetPeerNamespaceActive(ctx, nsName, peerID)
+
+	logger.Info("Successfully activated peer %s in namespace %s via agent %s", peerNameStr, nsName, agentID)
+	return nil
+}
+
+// renderProviderPeerConfig decrypts a provider peer's stored private key and
+// preshared key and renders its WireGuard config. Keys are tried with the agent
+// key first (encrypted by the agent monitor), then with the gateway master key
+// (imported keys). A private key that cannot be decrypted is an error; a
+// preshared key that cannot be decrypted is logged and left out.
+func (m *OverlayNamespaceManager) renderProviderPeerConfig(
+	agentID, peerName string,
+	privateKey, wgInterfaceIP, allowedIPs, dns sql.NullString,
+	mtu sql.NullInt64,
+	peerPublicKey, peerEndpoint, presharedKey sql.NullString,
+	keepalive sql.NullInt64,
+) (string, error) {
 	var decryptedPrivateKey sql.NullString
 	if privateKey.Valid && privateKey.String != "" {
-		// Try to decrypt with Agent Key first (for keys encrypted by Agent Monitor)
 		decrypted, err := m.gateway.agentKeyManager.DecryptWithAgentKey(agentID, privateKey.String)
 		if err != nil {
-			// Fallback: try Gateway Master Key (for imported keys)
 			decrypted, err = m.gateway.agentKeyManager.decryptKey(privateKey.String)
 			if err != nil {
-				return fmt.Errorf("failed to decrypt private key: %w", err)
+				return "", fmt.Errorf("failed to decrypt private key: %w", err)
 			}
 		}
 		decryptedPrivateKey = sql.NullString{String: decrypted, Valid: true}
 	}
 
-	// Step 3b: Decrypt preshared key before generating config
 	var decryptedPresharedKey sql.NullString
 	if presharedKey.Valid && presharedKey.String != "" {
-		// Try to decrypt with Agent Key first (for keys encrypted by Agent Monitor)
 		decrypted, err := m.gateway.agentKeyManager.DecryptWithAgentKey(agentID, presharedKey.String)
 		if err != nil {
-			// Fallback: try Gateway Master Key (for imported keys)
 			decrypted, err = m.gateway.agentKeyManager.decryptKey(presharedKey.String)
 			if err != nil {
 				// Not fatal - just log and continue without preshared key
@@ -306,20 +332,47 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 		}
 	}
 
-	// Step 4: Generate WireGuard config content with decrypted keys
-	configContent := m.generateWireGuardConfigContent(peerNameStr, decryptedPrivateKey, wgInterfaceIP, allowedIPs, dns, mtu, peerPublicKey, peerEndpoint, decryptedPresharedKey, keepalive)
+	return m.generateWireGuardConfigContent(peerName, decryptedPrivateKey, wgInterfaceIP, allowedIPs, dns, mtu,
+		peerPublicKey, peerEndpoint, decryptedPresharedKey, keepalive), nil
+}
 
-	// Step 5: Start WireGuard via agent (peerID needed for endpoint route persistence in config)
-	if err := m.StartWireGuardViaAgent(ctx, agentID, peerNameStr, peerID, configContent); err != nil {
-		return fmt.Errorf("failed to start WireGuard: %w", err)
+// ReapplyWireGuardConfig rewrites a provider peer's WireGuard config on its agent
+// from the database and restarts the tunnel inside its EXISTING namespace (the
+// agent re-applies with down/up when the interface already exists). Unlike
+// ActivatePeerNamespace it does not create the namespace, allocate a veth subnet
+// or touch routing, so it cannot tear down a working namespace. Used to repair a
+// key drift between the database and the agent.
+func (m *OverlayNamespaceManager) ReapplyWireGuardConfig(ctx context.Context, peerID, interfaceID int) error {
+	var peerName, endpoint, countryCode, privateKey, wgInterfaceIP, allowedIPs, dns sql.NullString
+	var peerPublicKey, peerEndpoint, presharedKey sql.NullString
+	var mtu, keepalive sql.NullInt64
+	err := repository.NewWireGuardSQL(m.getDB()).GetPeerForNamespaceActivationRow(ctx, peerID, interfaceID).Scan(
+		&peerName, &endpoint, &countryCode,
+		&privateKey, &wgInterfaceIP, &allowedIPs, &dns, &mtu,
+		&peerPublicKey, &peerEndpoint, &presharedKey, &keepalive,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to get peer details: %w", err)
+	}
+	if !peerName.Valid || peerName.String == "" {
+		return fmt.Errorf("peer_name is required to re-apply a config")
+	}
+	if !privateKey.Valid || privateKey.String == "" {
+		// Without a stored key the agent would invent a random one: never re-apply.
+		return fmt.Errorf("peer %s has no stored private key", peerName.String)
 	}
 
-	// Update namespace and set peer as active in database
-	nsName := fmt.Sprintf("ns-%s", peerNameStr)
-	_ = repository.NewWireGuardSQL(db).SetPeerNamespaceActive(ctx, nsName, peerID)
+	agentID, err := m.getAgentIDForInterface(ctx, interfaceID)
+	if err != nil {
+		return fmt.Errorf("failed to get agent ID: %w", err)
+	}
 
-	logger.Info("Successfully activated peer %s in namespace %s via agent %s", peerNameStr, nsName, agentID)
-	return nil
+	configContent, err := m.renderProviderPeerConfig(agentID, peerName.String, privateKey, wgInterfaceIP,
+		allowedIPs, dns, mtu, peerPublicKey, peerEndpoint, presharedKey, keepalive)
+	if err != nil {
+		return err
+	}
+	return m.StartWireGuardViaAgent(ctx, agentID, peerName.String, peerID, configContent)
 }
 
 // generateWireGuardConfigContent creates the WireGuard configuration content
