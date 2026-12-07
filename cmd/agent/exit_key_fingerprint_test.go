@@ -136,3 +136,26 @@ func TestExitConfigPaths_Default(t *testing.T) {
 		t.Errorf("unexpected paths %v", paths)
 	}
 }
+
+// The report is sent as healthEntryPayload's map, not as the struct: the key
+// fingerprints must be IN that map or the gateway never sees them.
+func TestHealthEntryPayload_CarriesKeyFingerprints(t *testing.T) {
+	m := healthEntryPayload(PeerHealthEntry{PeerName: "EX", ExitType: "wireguard",
+		LivePublicKey: fpTestPub, ConfigPublicKey: fpTestPub})
+	if m["live_public_key"] != fpTestPub || m["config_public_key"] != fpTestPub {
+		t.Errorf("fingerprints missing from the wire payload: %v", m)
+	}
+	if m["peer_name"] != "EX" || m["exit_type"] != "wireguard" {
+		t.Errorf("base fields missing: %v", m)
+	}
+}
+
+func TestHealthEntryPayload_OmitsUnknownFingerprints(t *testing.T) {
+	m := healthEntryPayload(PeerHealthEntry{PeerName: "EX"})
+	if _, ok := m["live_public_key"]; ok {
+		t.Error("empty live key must be omitted")
+	}
+	if _, ok := m["config_public_key"]; ok {
+		t.Error("empty config key must be omitted")
+	}
+}

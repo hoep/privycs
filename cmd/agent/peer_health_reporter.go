@@ -167,19 +167,7 @@ func (r *PeerHealthReporter) collectAndReport() {
 	// Build entries as []interface{} for JSON serialization
 	entriesData := make([]interface{}, len(allEntries))
 	for i, e := range allEntries {
-		entriesData[i] = map[string]interface{}{
-			"peer_name":            e.PeerName,
-			"peer_id":              e.PeerID,
-			"interface_id":         e.InterfaceID,
-			"namespace":            e.Namespace,
-			"exit_type":            e.ExitType,
-			"health_status":        e.HealthStatus,
-			"is_connected":         e.IsConnected,
-			"latency_ms":           e.LatencyMs,
-			"namespace_up":         e.NamespaceUp,
-			"wireguard_up":         e.WireGuardUp,
-			"has_recent_handshake": e.LastHandshake,
-		}
+		entriesData[i] = healthEntryPayload(e)
 	}
 
 	// Send to gateway
@@ -194,6 +182,33 @@ func (r *PeerHealthReporter) collectAndReport() {
 	if err := r.agent.SendMessage(msg); err != nil {
 		logger.Warning("[PeerHealthReporter] Failed to send health report: %v", err)
 	}
+}
+
+// healthEntryPayload is the wire form of one PeerHealthEntry. Every field the
+// gateway reads must be listed here: the report is sent as this map, not as the
+// struct, so a field added only to PeerHealthEntry never reaches the gateway.
+// The key fingerprints are included only when known.
+func healthEntryPayload(e PeerHealthEntry) map[string]interface{} {
+	m := map[string]interface{}{
+		"peer_name":            e.PeerName,
+		"peer_id":              e.PeerID,
+		"interface_id":         e.InterfaceID,
+		"namespace":            e.Namespace,
+		"exit_type":            e.ExitType,
+		"health_status":        e.HealthStatus,
+		"is_connected":         e.IsConnected,
+		"latency_ms":           e.LatencyMs,
+		"namespace_up":         e.NamespaceUp,
+		"wireguard_up":         e.WireGuardUp,
+		"has_recent_handshake": e.LastHandshake,
+	}
+	if e.LivePublicKey != "" {
+		m["live_public_key"] = e.LivePublicKey
+	}
+	if e.ConfigPublicKey != "" {
+		m["config_public_key"] = e.ConfigPublicKey
+	}
+	return m
 }
 
 // collectWireGuardOverlayHealth checks all WireGuard overlay namespaces.
