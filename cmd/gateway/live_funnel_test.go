@@ -36,13 +36,15 @@ func TestLiveRate(t *testing.T) {
 
 func TestLiveSeriesPoints(t *testing.T) {
 	cl, s2 := lk("dev", "wgShield1", "A"), lk("dev", "wgRouter1", "R")
-	meta := map[liveSeriesKey]livePeerMeta{cl: {Kind: "client"}, s2: {Kind: "s2s"}}
+	unl := lk("dev", "awgShield1", "U")
+	meta := map[liveSeriesKey]livePeerMeta{cl: {Kind: "client", PeerID: 1}, unl: {Kind: "client", PeerID: 2}, s2: {Kind: "s2s"}}
 	m1, m2 := liveT0, liveT0.Add(time.Minute)
 	pts := liveSeriesPoints([]liveSample{
 		{cl, m1, 0}, {cl, m2, 7500000}, // 7.5 MB/min = 1 Mbit/s
 		{s2, m1, 0}, {s2, m2, 15000000}, // 2 Mbit/s
+		{unl, m1, 0}, {unl, m2, 99999999}, // client without exit link: not counted
 		{lk("x", "y", "z"), m1, 0}, {lk("x", "y", "z"), m2, 999999999}, // unknown: ignored
-	}, meta)
+	}, meta, map[int64]liveShieldLink{1: {ExitName: "AT-VIE-MV-001", Country: "AT"}})
 	if len(pts) != 1 || pts[0].ClientMbps != 1 || pts[0].S2SMbps != 2 || !pts[0].At.Equal(m2) {
 		t.Fatalf("points = %+v", pts)
 	}
@@ -68,7 +70,8 @@ func TestBuildLiveTrafficMergesTwinsAndAggregates(t *testing.T) {
 		Series: []LiveTrafficPoint{{At: liveT0, ClientMbps: 2}, {At: liveT0.Add(time.Minute), ClientMbps: 6}},
 	}
 	r := buildLiveTraffic(in)
-	if r.ClientCount != 3 || r.ClientMbps != 4.75 || r.S2SMbps != 4 || r.ExitMbps != 3.502 {
+	// only the linked Phone counts: Tablet (no link) and the OpenVPN client are hidden
+	if r.ClientCount != 1 || r.ClientMbps != 3.5 || r.S2SMbps != 4 || r.ExitMbps != 3.502 || len(r.Clients) != 1 {
 		t.Fatalf("totals = %d %v %v %v", r.ClientCount, r.ClientMbps, r.S2SMbps, r.ExitMbps)
 	}
 	phone := r.Clients[0]
@@ -84,7 +87,7 @@ func TestBuildLiveTrafficMergesTwinsAndAggregates(t *testing.T) {
 			t.Fatalf("ingress order = %+v", r.Ingress)
 		}
 	}
-	if r.Ingress[0].Mbps != 3.5 || r.Ingress[1].Mbps != 1 || r.Ingress[2].Mbps != 0 || r.Ingress[3].Mbps != 0.25 || r.Ingress[4].Mbps != 4 {
+	if r.Ingress[0].Mbps != 3.5 || r.Ingress[1].Mbps != 0 || r.Ingress[2].Mbps != 0 || r.Ingress[3].Mbps != 0 || r.Ingress[4].Mbps != 4 {
 		t.Fatalf("ingress = %+v", r.Ingress)
 	}
 	if r.SeriesPeakMb != 6 || len(r.SiteToSite) != 1 || r.SiteToSite[0].Name != "Home" {
@@ -246,5 +249,55 @@ func TestHandleAttackFunnel(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestBuildLiveInterfacesFlows(t *testing.T) {
+	phone := lk("agent-privycs-dev", "wgShield1", "K1")
+	idle := lk("agent-privycs-dev", "awgShield1", "K1")
+	mobile := lk("agent-privycs-dev", "wgMobile1", "M")
+	home := lk("agent-privycs-dev", "wgRouter1", "R")
+	ex := lk("agent-privycs-dev", "AT-VIE-MV-001", "E")
+	exIdle := lk("agent-privycs-dev", "JP-OSA-MV-001", "F")
+	in := liveTrafficInput{
+		Meta: map[liveSeriesKey]livePeerMeta{
+			phone:  {Kind: "client", Name: "Phone", Protocol: liveProtoWireGuard, PeerID: 1},
+			idle:   {Kind: "client", Name: "Phone", Protocol: liveProtoAmneziaWG, PeerID: 2},
+			mobile: {Kind: "client", Name: "Laptop", Protocol: liveProtoWireGuard, PeerID: 3},
+			home:   {Kind: "s2s", Name: "Home", Protocol: liveProtoSiteToSite},
+			ex:     {Kind: "exit", Name: "AT-VIE-MV-001", Country: "AT", Provider: "wgVPNProviders1"},
+			exIdle: {Kind: "exit", Name: "JP-OSA-MV-001", Country: "JP", Provider: "wgVPNProviders2"},
+		},
+		Rates: map[liveSeriesKey]float64{phone: 3, idle: 0.004, mobile: 1, home: 2, ex: 3.1, exIdle: 0.002},
+		Links: map[int64]liveShieldLink{1: {ExitName: "AT-VIE-MV-001", Country: "AT"}},
+		Extra: []LiveTrafficClient{{Name: "alice", Agent: "agent-privycs-us", Interface: "ovpn0", Protocol: liveProtoOpenVPN, Mbps: 0.5}},
+	}
+	ifaces, providers, flows := buildLiveInterfaces(in)
+	if len(ifaces) != 5 || ifaces[0].Name != "wgShield1" || ifaces[0].Agent != "dev" || ifaces[0].Active != 1 {
+		t.Fatalf("ifaces = %+v", ifaces)
+	}
+	for _, i := range ifaces {
+		if i.Name == "awgShield1" && i.Active != 0 {
+			t.Fatalf("keepalive-only interface counted active: %+v", i)
+		}
+	}
+	if len(providers) != 2 || providers[0].Name != "wgVPNProviders1" || providers[0].Busy != 1 || providers[1].Busy != 0 {
+		t.Fatalf("providers = %+v", providers)
+	}
+	want := map[string]LiveTrafficFlow{
+		"wgShield1":  {Provider: "wgVPNProviders1", Country: "AT", Mbps: 3},
+		"wgRouter1":  {Provider: liveFlowS2S, Mbps: 2},
+		"wgMobile1":  {Provider: liveFlowDirect, Mbps: 1},
+		"ovpn0":      {Provider: liveFlowDirect, Mbps: 0.5},
+		"awgShield1": {Provider: liveFlowDirect, Mbps: 0.004},
+	}
+	if len(flows) != len(want) || flows[0].Interface != "wgShield1" {
+		t.Fatalf("flows = %+v", flows)
+	}
+	for _, f := range flows {
+		w := want[f.Interface]
+		if f.Provider != w.Provider || f.Country != w.Country || f.Mbps != w.Mbps {
+			t.Fatalf("flow %s = %+v, want %+v", f.Interface, f, w)
+		}
 	}
 }

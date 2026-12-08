@@ -15,7 +15,8 @@
 </template>
 
 <script setup>
-// Dashboard card: live traffic funnel (clients -> ingress -> agent -> exit).
+// Dashboard card: live traffic funnel (client interface -> agent -> provider
+// interface -> exit country).
 // The full view is the Analytics tab "Live traffic".
 import { ref, onMounted } from 'vue'
 import { ArrowsRightLeftIcon } from '@heroicons/vue/24/outline'
@@ -24,14 +25,14 @@ import { useLiveTraffic } from '@/composables/useLiveTraffic'
 import LiveSparkTile from './LiveSparkTile.vue'
 
 const live = useLiveTraffic()
-const { data, hist, error, statusText, tiles, rings, poll } = live
+const { data, hist, error, statusText, tiles, rings, flowPath, poll } = live
 const cardCanvas = ref(null)
 
 onMounted(() => {
   if (cardCanvas.value) live.attach(createFunnel(cardCanvas.value, live.funnelCfg(true, funnelLogo())), true)
 })
 
-defineExpose({ poll, data, hist, rings, statusText })
+defineExpose({ poll, data, hist, rings, flowPath, statusText })
 </script>
 
 <style scoped>

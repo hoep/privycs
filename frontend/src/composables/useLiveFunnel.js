@@ -94,10 +94,18 @@ export function createFunnel(canvas, cfg) {
     return -Math.PI / 2 + ((i + 0.5) / nodes.length) * Math.PI * 2 + l * 0.35
   }
 
+  // A path entry that is null or not (any more) a node continues the
+  // particle straight in from the previous ring instead of jumping.
+  function baseAngle(p, l) {
+    if (l === 0) return p.a0
+    const a = p.path[l] == null ? null : angleOf(l, p.path[l], null)
+    return a == null ? baseAngle(p, l - 1) : a
+  }
+
   function pointOf(p, l) {
     if (l >= 4) return { x: cx, y: ringY(4) }
     if (l === 0) return ringPt(0, p.a0)
-    return ringPt(l, angleOf(l, p.path[l], p.a0 + l) + p.jit)
+    return ringPt(l, baseAngle(p, l) + p.jit)
   }
 
   function position(p) {

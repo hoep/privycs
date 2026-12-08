@@ -26,6 +26,22 @@ const sample = {
   exits: [{ country: 'AT', mbps: 3.3, exits: 9, busy: 2 }, { country: 'US', mbps: 0.08, exits: 51, busy: 0 }],
   site_to_site: [{ name: 'Home', agent: 'site2site', mbps: 5.6 }],
   series: [{ t: '2026-12-08T16:00:00Z', clients_mbps: 1, s2s_mbps: 4 }, { t: '2026-12-08T16:01:00Z', clients_mbps: 2, s2s_mbps: 5 }],
+  client_interfaces: [
+    { name: 'wgRouter1', agent: 'dev', protocol: 'site_to_site', mbps: 5.6, active_peers: 2 },
+    { name: 'wgShield1', agent: 'dev', protocol: 'wireguard', mbps: 2.7, active_peers: 1 },
+    { name: 'wgShield1', agent: 'us', protocol: 'wireguard', mbps: 0.2, active_peers: 1 },
+    { name: 'awgShield1', agent: 'dev', protocol: 'amneziawg', mbps: 0.004, active_peers: 0 },
+  ],
+  provider_interfaces: [
+    { name: 'wgVPNProviders1', agent: 'dev', mbps: 3.3, exits: 60, busy: 2 },
+    { name: 'wgVPNProviders4', agent: 'us', mbps: 0.05, exits: 50, busy: 0 },
+  ],
+  flows: [
+    { interface: 'wgRouter1', agent: 'dev', provider: 'site_to_site', country: '', mbps: 5.6 },
+    { interface: 'wgShield1', agent: 'dev', provider: 'wgVPNProviders1', country: 'AT', mbps: 2.7 },
+    { interface: 'wgShield1', agent: 'us', provider: 'other', country: 'US', mbps: 0.2 },
+    { interface: 'awgShield1', agent: 'dev', provider: 'direct', country: '', mbps: 0.004 },
+  ],
 }
 
 beforeEach(() => {
@@ -48,7 +64,8 @@ describe('LiveTrafficFunnelCard', () => {
     expect(tiles).toHaveLength(4)
     expect(tiles[0].text()).toContain('3.79')
     expect(tiles[1].text()).toContain('5.7')
-    expect(tiles[2].text()).toContain('2')
+    expect(tiles[2].text()).toContain('3') // three interfaces above keepalive
+    expect(tiles[2].text()).toContain('of 4 client interfaces')
     expect(tiles[3].text()).toContain('of 259 reporting')
     expect(w.vm.statusText).toBe('live')
     w.unmount()
@@ -59,10 +76,16 @@ describe('LiveTrafficFunnelCard', () => {
     const w = mount(LiveTrafficFunnelCard)
     await flushPromises()
     const rings = w.vm.rings()
-    expect(rings[0].nodes).toEqual(['Phone', 'Tablet'])
-    expect(rings[1].nodes).toEqual(['WireGuard', 'AmneziaWG', 'IPSec', 'OpenVPN', 'Site-to-site'])
-    expect(rings[2].nodes).toEqual(['site2site', 'dev'])
-    expect(rings[3].nodes).toEqual(['AT', 'Other exits', 'Site-to-site', 'No exit link']) // US has no busy exit
+    // the same interface name on two agents is labelled with its agent
+    expect(rings[0].nodes).toEqual(['wgRouter1', 'wgShield1@dev', 'wgShield1@us', 'awgShield1'])
+    expect(rings[1].nodes).toEqual(['site2site', 'dev'])
+    expect(rings[2].nodes).toEqual(['wgVPNProviders1', 'Direct', 'Site-to-site']) // idle provider hidden
+    expect(rings[3].nodes).toEqual(['AT', 'Other']) // US has no busy exit
+    const r3 = rings[3].nodes
+    expect(w.vm.flowPath(sample.flows[1], r3)).toEqual(['wgShield1@dev', 'dev', 'wgVPNProviders1', 'AT'])
+    expect(w.vm.flowPath(sample.flows[0], r3)).toEqual(['wgRouter1', 'dev', 'Site-to-site', null])
+    expect(w.vm.flowPath(sample.flows[2], r3)).toEqual(['wgShield1@us', 'us', null, 'Other'])
+    expect(w.vm.flowPath(sample.flows[3], r3)).toEqual(['awgShield1', 'dev', 'Direct', null])
     w.unmount()
   })
 
@@ -73,7 +96,7 @@ describe('LiveTrafficFunnelCard', () => {
     await flushPromises()
     await vi.advanceTimersByTimeAsync(5000)
     expect(apiRequest).toHaveBeenCalledTimes(2)
-    expect(w.vm.hist.clients).toEqual([2, 2])
+    expect(w.vm.hist.ifaces).toEqual([3, 3])
     w.unmount()
   })
 

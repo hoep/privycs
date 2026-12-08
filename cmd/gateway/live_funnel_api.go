@@ -79,7 +79,7 @@ func (api *LiveFunnelAPI) liveTraffic(ctx context.Context, now time.Time) (LiveT
 	if err != nil {
 		return LiveTrafficResponse{}, err
 	}
-	series := liveSeriesPoints(minutes, meta)
+	series := liveSeriesPoints(minutes, meta, links)
 	if len(series) > liveSeriesMinutes {
 		series = series[len(series)-liveSeriesMinutes:]
 	}

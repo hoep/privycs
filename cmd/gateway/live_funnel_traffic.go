@@ -41,6 +41,7 @@ type livePeerMeta struct {
 	Name     string
 	Protocol string
 	Country  string // exits: provider country
+	Provider string // exits: the (virtual) provider interface carrying the exit
 	PeerID   int64
 }
 
@@ -92,21 +93,62 @@ type LiveTrafficPoint struct {
 
 // LiveTrafficResponse is the payload of GET /api/v1/live/traffic-funnel.
 type LiveTrafficResponse struct {
-	GeneratedAt  time.Time           `json:"generated_at"`
-	ClientMbps   float64             `json:"clients_mbps"`
-	S2SMbps      float64             `json:"s2s_mbps"`
-	ExitMbps     float64             `json:"exits_mbps"`
-	ClientCount  int                 `json:"client_count"`
-	ExitCount    int                 `json:"exit_count"`
-	ExitBusy     int                 `json:"exit_busy"`
-	Clients      []LiveTrafficClient `json:"clients"`
-	Ingress      []LiveTrafficNamed  `json:"ingress"`
-	Agents       []LiveTrafficNamed  `json:"agents"`
-	Exits        []LiveTrafficExit   `json:"exits"`
-	SiteToSite   []LiveTrafficNamed  `json:"site_to_site"`
-	Series       []LiveTrafficPoint  `json:"series"`
-	SeriesPeakMb float64             `json:"series_peak_mbps"`
+	GeneratedAt  time.Time             `json:"generated_at"`
+	ClientMbps   float64               `json:"clients_mbps"`
+	S2SMbps      float64               `json:"s2s_mbps"`
+	ExitMbps     float64               `json:"exits_mbps"`
+	ClientCount  int                   `json:"client_count"`
+	ExitCount    int                   `json:"exit_count"`
+	ExitBusy     int                   `json:"exit_busy"`
+	Clients      []LiveTrafficClient   `json:"clients"`
+	Ingress      []LiveTrafficNamed    `json:"ingress"`
+	Agents       []LiveTrafficNamed    `json:"agents"`
+	Exits        []LiveTrafficExit     `json:"exits"`
+	SiteToSite   []LiveTrafficNamed    `json:"site_to_site"`
+	Series       []LiveTrafficPoint    `json:"series"`
+	SeriesPeakMb float64               `json:"series_peak_mbps"`
+	Interfaces   []LiveTrafficIface    `json:"client_interfaces"`
+	Providers    []LiveTrafficProvider `json:"provider_interfaces"`
+	Flows        []LiveTrafficFlow     `json:"flows"`
 }
+
+// LiveTrafficIface is one client-side interface (WireGuard, AmneziaWG,
+// OpenVPN, IPSec or site-to-site) on one agent.
+type LiveTrafficIface struct {
+	Name     string  `json:"name"`
+	Agent    string  `json:"agent"`
+	Protocol string  `json:"protocol"`
+	Mbps     float64 `json:"mbps"`
+	Active   int     `json:"active_peers"`
+}
+
+// LiveTrafficProvider is one (virtual) provider interface carrying exits.
+type LiveTrafficProvider struct {
+	Name  string  `json:"name"`
+	Agent string  `json:"agent"`
+	Mbps  float64 `json:"mbps"`
+	Exits int     `json:"exits"`
+	Busy  int     `json:"busy"`
+}
+
+// LiveTrafficFlow is the traffic from a client interface through an agent to
+// a provider interface and exit country. Provider is "direct" for traffic not
+// routed through an exit and "site_to_site" for site-to-site peers; the split
+// of an interface across providers follows its clients' exit links.
+type LiveTrafficFlow struct {
+	Interface string  `json:"interface"`
+	Agent     string  `json:"agent"`
+	Provider  string  `json:"provider"`
+	Country   string  `json:"country"`
+	Mbps      float64 `json:"mbps"`
+}
+
+const (
+	liveFlowDirect = "direct"
+	liveFlowS2S    = "site_to_site"
+	liveFlowOther  = "other"
+	liveMaxFlows   = 80
+)
 
 // liveRate turns cumulative counter samples into Mbit/s per series. Samples
 // must be ordered by series and time. A counter reset (negative delta) or a
@@ -137,8 +179,9 @@ func liveRate(samples []liveSample) map[liveSeriesKey]float64 {
 }
 
 // liveSeriesPoints turns per-minute cumulative samples into Mbit/s per minute
-// and classifies them as client or site-to-site traffic.
-func liveSeriesPoints(samples []liveSample, meta map[liveSeriesKey]livePeerMeta) []LiveTrafficPoint {
+// and classifies them as client (only clients with an exit link, like the
+// live view) or site-to-site traffic.
+func liveSeriesPoints(samples []liveSample, meta map[liveSeriesKey]livePeerMeta, links map[int64]liveShieldLink) []LiveTrafficPoint {
 	type acc struct{ c, s float64 }
 	byMin := map[time.Time]*acc{}
 	for i := 1; i < len(samples); i++ {
@@ -159,7 +202,9 @@ func liveSeriesPoints(samples []liveSample, meta map[liveSeriesKey]livePeerMeta)
 		rate := float64(d) * 8 / dt / 1e6
 		switch m.Kind {
 		case "client":
-			a.c += rate
+			if _, linked := links[m.PeerID]; linked {
+				a.c += rate
+			}
 		case "s2s":
 			a.s += rate
 		}
@@ -217,12 +262,134 @@ func buildLiveTraffic(in liveTrafficInput) LiveTrafficResponse {
 		clients[c.Protocol+"/"+c.Agent+"/"+c.Name] = &cc
 		agents[c.Agent] += c.Mbps
 	}
-	for _, c := range clients {
+	for k, c := range clients {
+		if !c.ExitLinked {
+			// only clients routed through an exit are shown (owner decision:
+			// twins carrying only keepalives and direct clients add noise)
+			delete(clients, k)
+			continue
+		}
 		addLiveNamed(ingress, c.Protocol, "", c.Mbps)
 		resp.ClientMbps += c.Mbps
 	}
 	finishLiveTraffic(&resp, clients, exits, s2s, ingress, agents)
+	resp.Interfaces, resp.Providers, resp.Flows = buildLiveInterfaces(in)
 	return resp
+}
+
+type liveExitRef struct{ agent, name string }
+
+// buildLiveInterfaces aggregates the counter series per client interface and
+// per provider interface and derives the flows between them.
+func buildLiveInterfaces(in liveTrafficInput) ([]LiveTrafficIface, []LiveTrafficProvider, []LiveTrafficFlow) {
+	ifaces := map[string]*LiveTrafficIface{}
+	providers := map[string]*LiveTrafficProvider{}
+	flows := map[LiveTrafficFlow]float64{} // key with Mbps zero
+	exitIdx := map[liveExitRef]livePeerMeta{}
+	for k, m := range in.Meta {
+		if m.Kind == "exit" {
+			exitIdx[liveExitRef{k.Agent, m.Name}] = m
+		}
+	}
+	for k, m := range in.Meta {
+		rate, seen := in.Rates[k]
+		if !seen {
+			continue
+		}
+		switch m.Kind {
+		case "exit":
+			addLiveProvider(providers, shortAgentName(k.Agent), m.Provider, rate)
+		case "s2s", "client":
+			addLiveIface(ifaces, shortAgentName(k.Agent), k.Iface, m.Protocol, rate)
+			f := LiveTrafficFlow{Interface: k.Iface, Agent: shortAgentName(k.Agent), Provider: liveFlowDirect}
+			if m.Kind == "s2s" {
+				f.Provider = liveFlowS2S
+			} else if l, ok := in.Links[m.PeerID]; ok {
+				f.Provider, f.Country = liveFlowOther, l.Country
+				if e, ok := exitIdx[liveExitRef{k.Agent, l.ExitName}]; ok {
+					f.Provider, f.Country = e.Provider, e.Country
+				}
+			}
+			flows[f] += rate
+		}
+	}
+	for _, c := range in.Extra {
+		addLiveIface(ifaces, shortAgentName(c.Agent), c.Interface, c.Protocol, c.Mbps)
+		flows[LiveTrafficFlow{Interface: c.Interface, Agent: shortAgentName(c.Agent), Provider: liveFlowDirect}] += c.Mbps
+	}
+	return sortedLiveIfaces(ifaces), sortedLiveProviders(providers), sortedLiveFlows(flows)
+}
+
+func addLiveIface(m map[string]*LiveTrafficIface, agent, name, proto string, rate float64) {
+	i := m[agent+"/"+name]
+	if i == nil {
+		i = &LiveTrafficIface{Name: name, Agent: agent, Protocol: proto}
+		m[agent+"/"+name] = i
+	}
+	i.Mbps += rate
+	if rate >= liveIdleMbps {
+		i.Active++
+	}
+}
+
+func addLiveProvider(m map[string]*LiveTrafficProvider, agent, name string, rate float64) {
+	p := m[agent+"/"+name]
+	if p == nil {
+		p = &LiveTrafficProvider{Name: name, Agent: agent}
+		m[agent+"/"+name] = p
+	}
+	p.Mbps += rate
+	p.Exits++
+	if rate >= liveIdleMbps {
+		p.Busy++
+	}
+}
+
+func sortedLiveIfaces(m map[string]*LiveTrafficIface) []LiveTrafficIface {
+	out := make([]LiveTrafficIface, 0, len(m))
+	for _, i := range m {
+		i.Mbps = round3(i.Mbps)
+		out = append(out, *i)
+	}
+	sort.Slice(out, func(a, b int) bool {
+		if out[a].Mbps != out[b].Mbps {
+			return out[a].Mbps > out[b].Mbps
+		}
+		return out[a].Agent+out[a].Name < out[b].Agent+out[b].Name
+	})
+	return out
+}
+
+func sortedLiveProviders(m map[string]*LiveTrafficProvider) []LiveTrafficProvider {
+	out := make([]LiveTrafficProvider, 0, len(m))
+	for _, p := range m {
+		p.Mbps = round3(p.Mbps)
+		out = append(out, *p)
+	}
+	sort.Slice(out, func(a, b int) bool {
+		if out[a].Mbps != out[b].Mbps {
+			return out[a].Mbps > out[b].Mbps
+		}
+		return out[a].Agent+out[a].Name < out[b].Agent+out[b].Name
+	})
+	return out
+}
+
+// sortedLiveFlows drops idle flows and returns the largest first.
+func sortedLiveFlows(m map[LiveTrafficFlow]float64) []LiveTrafficFlow {
+	out := make([]LiveTrafficFlow, 0, len(m))
+	for f, v := range m {
+		if v <= 0 {
+			continue
+		}
+		f.Mbps = round3(v)
+		out = append(out, f)
+	}
+	sort.Slice(out, func(a, b int) bool { return out[a].Mbps > out[b].Mbps })
+	if len(out) > liveMaxFlows {
+		out = out[:liveMaxFlows]
+	}
+	return out
 }
 
 func addLiveExit(exits map[string]*LiveTrafficExit, cc string, rate float64) {
@@ -356,7 +523,7 @@ func loadLivePeerMeta(ctx context.Context, db *sql.DB) (map[liveSeriesKey]livePe
 		}
 		switch role {
 		case "overlay_providers":
-			meta[liveSeriesKey{agent, name, key}] = livePeerMeta{Kind: "exit", Name: name, Country: strings.ToUpper(cc), PeerID: id}
+			meta[liveSeriesKey{agent, name, key}] = livePeerMeta{Kind: "exit", Name: name, Country: strings.ToUpper(cc), Provider: iface, PeerID: id}
 		case "routing":
 			meta[liveSeriesKey{agent, iface, key}] = livePeerMeta{Kind: "s2s", Name: name, Protocol: liveProtoSiteToSite, PeerID: id}
 		default:

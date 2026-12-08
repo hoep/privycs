@@ -1,7 +1,7 @@
 <template>
   <LiveFunnelLayout
     title="Live traffic"
-    subtitle="Clients through ingress and agent to their exit, from the VPN byte counters. Updated every 5 seconds."
+    subtitle="Client interfaces through agent and provider interface to the exit country, from the VPN byte counters. Updated every 5 seconds."
     :status="statusText"
     :error="error"
     tone="teal"
@@ -10,39 +10,52 @@
     <template #tiles><LiveSparkTile v-for="t in tiles" :key="t.label" v-bind="t" /></template>
     <template #left>
       <div class="lf-box">
-        <div class="lf-box-h">Top clients <span class="k">Mbit/s</span></div>
-        <table v-if="topClients.length" class="lf-tbl">
+        <div class="lf-box-h">Client interfaces <span class="k">Mbit/s</span></div>
+        <table v-if="data.client_interfaces.length" class="lf-tbl">
           <tbody>
-            <tr v-for="c in topClients" :key="c.protocol + c.agent + c.name">
-              <td>{{ c.name }}<div class="sub">{{ protoLabel(c.protocol) }} · {{ c.agent }} → {{ c.exit_linked ? c.exit : 'no exit link' }}</div></td>
-              <td>{{ fmt(c.mbps) }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <div v-else class="lf-empty">No client traffic right now.</div>
-      </div>
-      <div class="lf-box">
-        <div class="lf-box-h">Ingress <span class="k">Mbit/s</span></div>
-        <table class="lf-tbl">
-          <tbody>
-            <tr v-for="i in data.ingress" :key="i.name">
-              <td :class="{ dim: !i.mbps }">{{ protoLabel(i.name) }}<div class="sub">{{ i.count ? i.count + (i.name === 'site_to_site' ? ' peers' : ' clients') : 'no connection' }}</div></td>
+            <tr v-for="i in data.client_interfaces.slice(0, 12)" :key="i.agent + i.name">
+              <td :class="{ dim: i.mbps < 0.01 }">{{ i.name }}<div class="sub">{{ protoLabel(i.protocol) }} · {{ i.agent }} · {{ i.active_peers }} active</div></td>
               <td>{{ fmt(i.mbps) }}</td>
             </tr>
           </tbody>
         </table>
+        <div v-else class="lf-empty">No interface reported counters.</div>
+      </div>
+      <div class="lf-box">
+        <div class="lf-box-h">Top clients <span class="k">Mbit/s</span></div>
+        <table v-if="topClients.length" class="lf-tbl">
+          <tbody>
+            <tr v-for="c in topClients" :key="c.protocol + c.agent + c.name">
+              <td>{{ c.name }}<div class="sub">{{ protoLabel(c.protocol) }} · {{ c.agent }} → {{ c.exit }}</div></td>
+              <td>{{ fmt(c.mbps) }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-else class="lf-empty">No client routed through an exit right now.</div>
       </div>
     </template>
     <template #center>
       <canvas ref="fullCanvas" class="lf-canvas-full" aria-label="Live traffic funnel"></canvas>
       <div class="lf-legend">
-        <span><span class="lf-dot" style="background: var(--teal)"></span>client with active exit link</span>
-        <span><span class="lf-dot" style="background: var(--teal-2); opacity: .6"></span>client without exit link</span>
-        <span><span class="lf-dot" style="background: var(--fg-2)"></span>site-to-site</span>
-        <span>particle size = throughput</span>
+        <span><span class="lf-dot" style="background: var(--teal)"></span>through an exit</span>
+        <span><span class="lf-dot" style="background: var(--fg-3)"></span>direct (no exit)</span>
+        <span><span class="lf-dot" style="background: rgb(var(--color-info-500))"></span>site-to-site</span>
+        <span>particle size = throughput · split of an interface across providers follows its clients' exits</span>
       </div>
     </template>
     <template #right>
+      <div class="lf-box">
+        <div class="lf-box-h">Provider interfaces <span class="k">Mbit/s</span></div>
+        <table v-if="data.provider_interfaces.length" class="lf-tbl">
+          <tbody>
+            <tr v-for="p in data.provider_interfaces" :key="p.agent + p.name">
+              <td :class="{ dim: !p.busy }">{{ p.name }}<div class="sub">{{ p.agent }} · {{ p.busy }} of {{ p.exits }} exits carrying traffic</div></td>
+              <td>{{ fmt(p.mbps) }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-else class="lf-empty">No provider interface reported counters.</div>
+      </div>
       <div class="lf-box">
         <div class="lf-box-h">Exits by country <span class="k">Mbit/s</span></div>
         <table v-if="data.exits.length" class="lf-tbl">
@@ -59,9 +72,9 @@
         <div class="lf-box-h">Site-to-site <span class="k">Mbit/s</span></div>
         <table v-if="data.site_to_site.length" class="lf-tbl">
           <tbody>
-            <tr v-for="s in data.site_to_site.slice(0, 8)" :key="s.agent + s.name">
-              <td>{{ s.name }}<div class="sub">{{ s.agent }}</div></td>
-              <td>{{ fmt(s.mbps) }}</td>
+            <tr v-for="x in data.site_to_site.slice(0, 8)" :key="x.agent + x.name">
+              <td>{{ x.name }}<div class="sub">{{ x.agent }}</div></td>
+              <td>{{ fmt(x.mbps) }}</td>
             </tr>
           </tbody>
         </table>
