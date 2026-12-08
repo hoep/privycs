@@ -71,10 +71,10 @@ func pcRelays() []providercatalog.Relay {
 
 func pcExitRows(g *Gateway, t *testing.T) *sqlmock.Rows {
 	enc := kdEncrypt(t, g, kdTestPriv)
-	return sqlmock.NewRows([]string{"id", "name", "pk", "ep", "active", "enc"}).
-		AddRow(1, "AT-VIE-MV-101", "SRV-VIE", "2.2.2.2:51820", true, enc).
-		AddRow(2, "FR-BOD-MV-001", "SRV-BOD", "45.134.79.67:51820", true, enc).
-		AddRow(3, "FR-BOD-MV-009", "SRV-GONE", "9.9.9.9:51820", false, enc)
+	return sqlmock.NewRows([]string{"id", "name", "pk", "ep", "active", "enc", "addr"}).
+		AddRow(1, "AT-VIE-MV-101", "SRV-VIE", "2.2.2.2:51820", true, enc, "").
+		AddRow(2, "FR-BOD-MV-001", "SRV-BOD", "45.134.79.67:51820", true, enc, "").
+		AddRow(3, "FR-BOD-MV-009", "SRV-GONE", "9.9.9.9:51820", false, enc, "")
 }
 
 func TestProviderCatalogCheckInterface_AutoUpdate(t *testing.T) {
@@ -162,11 +162,11 @@ func TestProviderCatalogRunOnce(t *testing.T) {
 	pcMullvadServer(t, `{"locations":{},"wireguard":{"relays":[{"hostname":"at-vie-wg-101","location":"at-vie","active":true,"ipv4_addr_in":"2.2.2.2","public_key":"SRV-VIE"}]}}`, 200)
 	g, mock := pcGateway(t)
 	mock.ExpectQuery(`provider_catalog <> ''`).WillReturnRows(
-		sqlmock.NewRows([]string{"id", "agent_id", "interface_name", "provider_catalog", "auto", "max"}).
-			AddRow(5, "agent-1", "wgVPNProviders1", "mullvad", true, 16).
-			AddRow(6, "agent-1", "wgOther", "nosuch", false, 0))
+		sqlmock.NewRows([]string{"id", "agent_id", "interface_name", "provider_catalog", "auto", "max", "fix"}).
+			AddRow(5, "agent-1", "wgVPNProviders1", "mullvad", true, 16, false).
+			AddRow(6, "agent-1", "wgOther", "nosuch", false, 0, false))
 	mock.ExpectQuery(`FROM wireguard_peers p`).WithArgs(5).WillReturnRows(
-		sqlmock.NewRows([]string{"id", "name", "pk", "ep", "active", "enc"}).AddRow(1, "AT-VIE-MV-101", "SRV-VIE", "2.2.2.2:51820", false, ""))
+		sqlmock.NewRows([]string{"id", "name", "pk", "ep", "active", "enc", "addr"}).AddRow(1, "AT-VIE-MV-101", "SRV-VIE", "2.2.2.2:51820", false, "", ""))
 	mock.ExpectExec(`SET catalog_status`).WithArgs("ok", "", 1).WillReturnResult(sqlmock.NewResult(0, 1))
 
 	w := NewProviderCatalogWorker(g)
@@ -186,8 +186,8 @@ func TestProviderCatalogRunOnce_FetchError(t *testing.T) {
 	pcMullvadServer(t, "", 503)
 	g, mock := pcGateway(t)
 	mock.ExpectQuery(`provider_catalog <> ''`).WillReturnRows(
-		sqlmock.NewRows([]string{"id", "agent_id", "interface_name", "provider_catalog", "auto", "max"}).
-			AddRow(5, "agent-1", "wgVPNProviders1", "mullvad", true, 16))
+		sqlmock.NewRows([]string{"id", "agent_id", "interface_name", "provider_catalog", "auto", "max", "fix"}).
+			AddRow(5, "agent-1", "wgVPNProviders1", "mullvad", true, 16, true))
 	w := NewProviderCatalogWorker(g)
 	w.RunOnce(context.Background())
 	if s, _ := w.Summary(5); s.Error == "" {
@@ -239,7 +239,7 @@ func pcDo(h http.HandlerFunc, method, id, body string) *httptest.ResponseRecorde
 	return rec
 }
 
-var pcSettingsCols = []string{"id", "agent_id", "interface_name", "provider_catalog", "auto", "max"}
+var pcSettingsCols = []string{"id", "agent_id", "interface_name", "provider_catalog", "auto", "max", "fix"}
 
 func TestCatalogSettingsRequestValidate(t *testing.T) {
 	ok := catalogSettingsRequest{ProviderCatalog: " Mullvad ", MaxConnectionsPerKey: 16}
@@ -256,7 +256,7 @@ func TestCatalogSettingsRequestValidate(t *testing.T) {
 func TestHandleGetProviderCatalog(t *testing.T) {
 	api, mock := pcAPI(t)
 	mock.ExpectQuery(`WHERE id = \$1 AND interface_role = 'overlay_providers'`).WithArgs(5).
-		WillReturnRows(sqlmock.NewRows(pcSettingsCols).AddRow(5, "agent-1", "wgVPNProviders1", "mullvad", true, 16))
+		WillReturnRows(sqlmock.NewRows(pcSettingsCols).AddRow(5, "agent-1", "wgVPNProviders1", "mullvad", true, 16, true))
 	rec := pcDo(api.HandleGetProviderCatalog, "GET", "5", "")
 	if rec.Code != 200 {
 		t.Fatalf("code %d %s", rec.Code, rec.Body)
@@ -282,12 +282,12 @@ func TestHandleUpdateProviderCatalog(t *testing.T) {
 	api, mock := pcAPI(t)
 	providerCatalog = NewProviderCatalogWorker(api.gateway)
 
-	mock.ExpectExec(`UPDATE wireguard_interfaces\s+SET provider_catalog`).WithArgs("mullvad", true, 16, 5).
+	mock.ExpectExec(`UPDATE wireguard_interfaces\s+SET provider_catalog`).WithArgs("mullvad", true, 16, true, 5).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery(`WHERE id = \$1 AND interface_role = 'overlay_providers'`).WithArgs(5).
-		WillReturnRows(sqlmock.NewRows(pcSettingsCols).AddRow(5, "agent-1", "wgVPNProviders1", "mullvad", true, 16))
+		WillReturnRows(sqlmock.NewRows(pcSettingsCols).AddRow(5, "agent-1", "wgVPNProviders1", "mullvad", true, 16, true))
 	rec := pcDo(api.HandleUpdateProviderCatalog, "PUT", "5",
-		`{"provider_catalog":"mullvad","catalog_auto_update_endpoint":true,"max_connections_per_key":16}`)
+		`{"provider_catalog":"mullvad","catalog_auto_update_endpoint":true,"max_connections_per_key":16,"catalog_auto_fix_address":true}`)
 	if rec.Code != 200 {
 		t.Fatalf("code %d %s", rec.Code, rec.Body)
 	}
@@ -386,11 +386,11 @@ func TestProviderCatalogCheckInterface_Identity(t *testing.T) {
 	g, mock := pcGateway(t)
 	enc := kdEncrypt(t, g, kdTestPriv)
 	mock.ExpectQuery(`FROM wireguard_peers p`).WithArgs(5).WillReturnRows(
-		sqlmock.NewRows([]string{"id", "name", "pk", "ep", "active", "enc"}).
-			AddRow(1, "AT-VIE-MV-101", "SRV-VIE", "2.2.2.2:51820", true, enc).
-			AddRow(2, "FR-BOD-MV-002", "SRV-BOD2", "134.49.82.4:51820", true, enc).
-			AddRow(3, "FR-BOD-MV-001", "SRV-BOD", "134.49.82.3:51820", true, enc).
-			AddRow(4, "FR-BOD-MV-003", "SRV-BOD3", "134.49.82.5:51820", false, enc))
+		sqlmock.NewRows([]string{"id", "name", "pk", "ep", "active", "enc", "addr"}).
+			AddRow(1, "AT-VIE-MV-101", "SRV-VIE", "2.2.2.2:51820", true, enc, "").
+			AddRow(2, "FR-BOD-MV-002", "SRV-BOD2", "134.49.82.4:51820", true, enc, "").
+			AddRow(3, "FR-BOD-MV-001", "SRV-BOD", "134.49.82.3:51820", true, enc, "").
+			AddRow(4, "FR-BOD-MV-003", "SRV-BOD3", "134.49.82.5:51820", false, enc, ""))
 	asked := pcStubIdentity(t, map[string]interface{}{
 		// leaves via the configured server, but from a blocklisted address
 		"AT-VIE-MV-101": map[string]interface{}{"status": float64(200), "body": `{"ip":"2.2.2.2","mullvad_exit_ip":true,"mullvad_exit_ip_hostname":"at-vie-wg-101","blacklisted":{"blacklisted":true}}`},

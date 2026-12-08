@@ -73,6 +73,14 @@
                     <AppSwitch v-model="form.catalog_auto_update_endpoint" :disabled="!form.provider_catalog" size="md" />
                   </div>
 
+                  <div class="flex items-center justify-between gap-4">
+                    <div>
+                      <p class="text-sm font-medium text-text">Correct tunnel addresses automatically</p>
+                      <p class="text-xs text-text-secondary">Needs a registered provider account. An exit whose tunnel address is not the one of its key gets its key's address and its tunnel restarted.</p>
+                    </div>
+                    <AppSwitch v-model="form.catalog_auto_fix_address" :disabled="!form.provider_catalog" size="md" />
+                  </div>
+
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Warn above active connections per key</label>
                     <NumberInput v-model="form.max_connections_per_key" :min="0" :max="1000" input-class="w-full" :disabled="!form.provider_catalog" />
@@ -97,16 +105,17 @@
                       <h3 class="text-sm font-semibold text-text mb-2">Active connections per key</h3>
                       <table class="tbl w-full">
                         <thead>
-                          <tr><th>Key</th><th>Active</th><th>Limit</th><th>Status</th></tr>
+                          <tr><th>Key</th><th>Active here</th><th>All agents</th><th>Limit</th><th>Status</th></tr>
                         </thead>
                         <tbody>
                           <tr v-for="k in lastCheck.key_load" :key="k.key_prefix">
                             <td class="font-mono text-xs">{{ k.key_prefix }}</td>
                             <td>{{ k.active }}</td>
+                            <td>{{ k.total_active || k.active }}</td>
                             <td>{{ k.limit || '-' }}</td>
                             <td>
-                              <span class="pill" :class="k.over_limit ? 'off' : 'on'">
-                                <span class="pdot"></span>{{ k.over_limit ? 'Over limit' : 'OK' }}
+                              <span class="pill" :class="(k.over_limit || k.over_total) ? 'off' : 'on'">
+                                <span class="pdot"></span>{{ (k.over_limit || k.over_total) ? 'Over limit' : 'OK' }}
                               </span>
                             </td>
                           </tr>
@@ -182,7 +191,7 @@ const loading = ref(false)
 const saving = ref(false)
 const error = ref(null)
 const settings = ref(null)
-const form = ref({ provider_catalog: '', catalog_auto_update_endpoint: false, max_connections_per_key: 0 })
+const form = ref({ provider_catalog: '', catalog_auto_update_endpoint: false, max_connections_per_key: 0, catalog_auto_fix_address: false })
 
 const lastCheck = computed(() => settings.value?.last_check || null)
 const exitStatus = ref([])
@@ -192,7 +201,7 @@ const togglingId = ref(null)
 // notice or an identity finding, plus excluded exits.
 const exitFindings = computed(() =>
   exitStatus.value.filter((e) => e.interface_id === props.interfaceId &&
-    (!['ok', 'endpoint_updated'].includes(e.catalog_status) || (e.catalog_note || '').includes('provider notice:')))
+    (!['ok', 'endpoint_updated', 'address_updated'].includes(e.catalog_status) || (e.catalog_note || '').includes('provider notice:')))
 )
 
 const catalogOptions = computed(() => [
@@ -232,7 +241,8 @@ function applySettings(data) {
   form.value = {
     provider_catalog: data.provider_catalog || '',
     catalog_auto_update_endpoint: !!data.catalog_auto_update_endpoint,
-    max_connections_per_key: data.max_connections_per_key || 0
+    max_connections_per_key: data.max_connections_per_key || 0,
+    catalog_auto_fix_address: !!data.catalog_auto_fix_address
   }
 }
 
@@ -258,7 +268,8 @@ async function save() {
       data: {
         provider_catalog: form.value.provider_catalog,
         catalog_auto_update_endpoint: !!form.value.catalog_auto_update_endpoint,
-        max_connections_per_key: Number(form.value.max_connections_per_key) || 0
+        max_connections_per_key: Number(form.value.max_connections_per_key) || 0,
+        catalog_auto_fix_address: !!form.value.catalog_auto_fix_address
       }
     })
     applySettings(data)
@@ -304,6 +315,9 @@ const STATUS_LABELS = {
   server_gone: 'Server removed',
   identity_mismatch: 'Wrong exit server',
   exit_ip_listed: 'Exit IP blocklisted',
+  key_unregistered: 'Key not in any account',
+  address_mismatch: 'Wrong tunnel address',
+  address_updated: 'Address corrected',
   excluded: 'Excluded'
 }
 
@@ -312,8 +326,8 @@ function statusLabel(status) {
 }
 
 function statusPillClass(status) {
-  if (status === 'ok' || status === 'endpoint_updated') return 'on'
-  if (['endpoint_changed', 'server_inactive', 'identity_mismatch', 'exit_ip_listed'].includes(status)) return 'warn'
+  if (['ok', 'endpoint_updated', 'address_updated'].includes(status)) return 'on'
+  if (['endpoint_changed', 'server_inactive', 'identity_mismatch', 'exit_ip_listed', 'address_mismatch', 'key_unregistered'].includes(status)) return 'warn'
   if (status === 'excluded') return 'off'
   return 'off'
 }

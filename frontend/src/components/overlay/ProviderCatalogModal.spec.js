@@ -97,7 +97,7 @@ describe('ProviderCatalogModal', () => {
     apiRequest.mockResolvedValueOnce(settings())
     const wrapper = mountModal()
     await flushPromises()
-    Object.assign(wrapper.vm.form, { provider_catalog: 'mullvad', catalog_auto_update_endpoint: true, max_connections_per_key: 16 })
+    Object.assign(wrapper.vm.form, { provider_catalog: 'mullvad', catalog_auto_update_endpoint: true, max_connections_per_key: 16, catalog_auto_fix_address: true })
     apiRequest.mockResolvedValueOnce(settings({
       provider_catalog: 'mullvad', catalog_auto_update_endpoint: true, max_connections_per_key: 16,
       last_check: { checked_at: '2026-12-07T21:00:00Z', counts: { ok: 3 }, key_load: [{ key_prefix: 'abc...', active: 3, limit: 16, over_limit: false }] },
@@ -106,7 +106,7 @@ describe('ProviderCatalogModal', () => {
     await flushPromises()
     expect(apiRequest).toHaveBeenLastCalledWith('/api/v1/overlay/providers/interfaces/5/catalog', {
       method: 'PUT',
-      data: { provider_catalog: 'mullvad', catalog_auto_update_endpoint: true, max_connections_per_key: 16 },
+      data: { provider_catalog: 'mullvad', catalog_auto_update_endpoint: true, max_connections_per_key: 16, catalog_auto_fix_address: true },
     })
     expect(wrapper.emitted('saved')).toBeTruthy()
     expect(wrapper.vm.lastCheck.counts.ok).toBe(3)
@@ -137,6 +137,9 @@ describe('ProviderCatalogModal', () => {
     expect(wrapper.vm.statusPillClass('server_gone')).toBe('off')
     expect(wrapper.vm.statusPillClass('identity_mismatch')).toBe('warn')
     expect(wrapper.vm.statusLabel('exit_ip_listed')).toBe('Exit IP blocklisted')
+    expect(wrapper.vm.statusLabel('address_mismatch')).toBe('Wrong tunnel address')
+    expect(wrapper.vm.statusPillClass('key_unregistered')).toBe('warn')
+    expect(wrapper.vm.statusPillClass('address_updated')).toBe('on')
     expect(wrapper.vm.formatTime('')).toBe('')
   })
 

@@ -1549,7 +1549,10 @@ const CATALOG_BADGES = {
   server_inactive: { label: 'Server deactivated', cls: 'warn' },
   server_gone: { label: 'Server removed', cls: 'off' },
   identity_mismatch: { label: 'Wrong exit server', cls: 'warn' },
-  exit_ip_listed: { label: 'Exit IP blocklisted', cls: 'warn' }
+  exit_ip_listed: { label: 'Exit IP blocklisted', cls: 'warn' },
+  key_unregistered: { label: 'Key not in any account', cls: 'warn' },
+  address_mismatch: { label: 'Wrong tunnel address', cls: 'warn' },
+  address_updated: { label: 'Address corrected', cls: 'on' }
 }
 const NOTICE_BADGE = { label: 'Provider notice', cls: 'warn' }
 const loadCatalogStatus = async () => {

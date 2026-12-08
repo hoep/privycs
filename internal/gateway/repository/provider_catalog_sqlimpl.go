@@ -24,6 +24,7 @@ type CatalogInterface struct {
 	Catalog              string
 	AutoUpdateEndpoint   bool
 	MaxConnectionsPerKey int
+	AutoFixAddress       bool // correct tunnel addresses from the provider account
 }
 
 // ListCatalogInterfaces returns all overlay provider interfaces that have a
@@ -31,7 +32,7 @@ type CatalogInterface struct {
 func (r *ProviderCatalogSQL) ListCatalogInterfaces(ctx context.Context) ([]CatalogInterface, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT id, agent_id, interface_name, provider_catalog,
-		       catalog_auto_update_endpoint, max_connections_per_key
+		       catalog_auto_update_endpoint, max_connections_per_key, catalog_auto_fix_address
 		FROM wireguard_interfaces
 		WHERE interface_role = 'overlay_providers' AND provider_catalog <> ''
 		ORDER BY id
@@ -44,7 +45,7 @@ func (r *ProviderCatalogSQL) ListCatalogInterfaces(ctx context.Context) ([]Catal
 	for rows.Next() {
 		var c CatalogInterface
 		if err := rows.Scan(&c.ID, &c.AgentID, &c.InterfaceName, &c.Catalog,
-			&c.AutoUpdateEndpoint, &c.MaxConnectionsPerKey); err != nil {
+			&c.AutoUpdateEndpoint, &c.MaxConnectionsPerKey, &c.AutoFixAddress); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -60,6 +61,7 @@ type CatalogExit struct {
 	Endpoint        string
 	Active          bool   // has a namespace (tunnel deployed)
 	EncPrivateKey   string // local key, peer key else interface key (as activation uses)
+	TunnelAddress   string // wg_interface_ip
 }
 
 // ListCatalogExits returns the exits of one overlay provider interface that
@@ -68,7 +70,8 @@ func (r *ProviderCatalogSQL) ListCatalogExits(ctx context.Context, interfaceID i
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT p.id, p.peer_name, COALESCE(p.public_key, ''), COALESCE(p.endpoint, ''),
 		       p.network_namespace IS NOT NULL,
-		       COALESCE(NULLIF(p.private_key_encrypted, ''), i.private_key_encrypted, '')
+		       COALESCE(NULLIF(p.private_key_encrypted, ''), i.private_key_encrypted, ''),
+		       COALESCE(p.wg_interface_ip, '')
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON i.id = p.interface_id
 		WHERE p.interface_id = $1 AND COALESCE(p.peer_name, '') <> '' AND NOT p.catalog_excluded
@@ -81,7 +84,7 @@ func (r *ProviderCatalogSQL) ListCatalogExits(ctx context.Context, interfaceID i
 	var out []CatalogExit
 	for rows.Next() {
 		var e CatalogExit
-		if err := rows.Scan(&e.ID, &e.Name, &e.ServerPublicKey, &e.Endpoint, &e.Active, &e.EncPrivateKey); err != nil {
+		if err := rows.Scan(&e.ID, &e.Name, &e.ServerPublicKey, &e.Endpoint, &e.Active, &e.EncPrivateKey, &e.TunnelAddress); err != nil {
 			return nil, err
 		}
 		out = append(out, e)
@@ -121,21 +124,22 @@ func (r *ProviderCatalogSQL) GetCatalogSettings(ctx context.Context, interfaceID
 	var c CatalogInterface
 	err := r.db.QueryRowContext(ctx, `
 		SELECT id, agent_id, interface_name, provider_catalog,
-		       catalog_auto_update_endpoint, max_connections_per_key
+		       catalog_auto_update_endpoint, max_connections_per_key, catalog_auto_fix_address
 		FROM wireguard_interfaces
 		WHERE id = $1 AND interface_role = 'overlay_providers'
-	`, interfaceID).Scan(&c.ID, &c.AgentID, &c.InterfaceName, &c.Catalog, &c.AutoUpdateEndpoint, &c.MaxConnectionsPerKey)
+	`, interfaceID).Scan(&c.ID, &c.AgentID, &c.InterfaceName, &c.Catalog, &c.AutoUpdateEndpoint, &c.MaxConnectionsPerKey, &c.AutoFixAddress)
 	return c, err
 }
 
 // UpdateCatalogSettings stores the catalog settings of an overlay provider
 // interface. Returns false when id is not an overlay provider interface.
-func (r *ProviderCatalogSQL) UpdateCatalogSettings(ctx context.Context, interfaceID int, catalog string, autoUpdate bool, maxPerKey int) (bool, error) {
+func (r *ProviderCatalogSQL) UpdateCatalogSettings(ctx context.Context, interfaceID int, catalog string, autoUpdate bool, maxPerKey int, autoFixAddress bool) (bool, error) {
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE wireguard_interfaces
-		SET provider_catalog = $1, catalog_auto_update_endpoint = $2, max_connections_per_key = $3, updated_at = NOW()
-		WHERE id = $4 AND interface_role = 'overlay_providers'
-	`, catalog, autoUpdate, maxPerKey, interfaceID)
+		SET provider_catalog = $1, catalog_auto_update_endpoint = $2, max_connections_per_key = $3,
+		    catalog_auto_fix_address = $4, updated_at = NOW()
+		WHERE id = $5 AND interface_role = 'overlay_providers'
+	`, catalog, autoUpdate, maxPerKey, autoFixAddress, interfaceID)
 	if err != nil {
 		return false, err
 	}

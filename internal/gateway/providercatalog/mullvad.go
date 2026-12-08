@@ -30,6 +30,7 @@ const maxCatalogBytes = 10 << 20
 type MullvadCatalog struct {
 	URL       string // server list (app format)
 	NoticeURL string // status messages ("" = none)
+	APIBase   string // account API ("" = MullvadAPIBase)
 	Client    *http.Client
 }
 

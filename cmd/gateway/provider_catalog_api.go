@@ -36,6 +36,7 @@ type catalogSettingsResponse struct {
 	ProviderCatalog           string          `json:"provider_catalog"`
 	CatalogAutoUpdateEndpoint bool            `json:"catalog_auto_update_endpoint"`
 	MaxConnectionsPerKey      int             `json:"max_connections_per_key"`
+	CatalogAutoFixAddress     bool            `json:"catalog_auto_fix_address"`
 	AvailableCatalogs         []catalogOption `json:"available_catalogs"`
 	LastCheck                 *catalogSummary `json:"last_check,omitempty"`
 }
@@ -44,6 +45,7 @@ type catalogSettingsRequest struct {
 	ProviderCatalog           string `json:"provider_catalog"`
 	CatalogAutoUpdateEndpoint bool   `json:"catalog_auto_update_endpoint"`
 	MaxConnectionsPerKey      int    `json:"max_connections_per_key"`
+	CatalogAutoFixAddress     bool   `json:"catalog_auto_fix_address"`
 }
 
 // validate normalises the request and rejects unknown catalogs and bad limits.
@@ -84,7 +86,8 @@ func (api *SimplifiedOverlayProviderAPI) catalogSettingsResponse(r *http.Request
 	resp := &catalogSettingsResponse{
 		InterfaceID: ci.ID, InterfaceName: ci.InterfaceName, AgentID: ci.AgentID,
 		ProviderCatalog: ci.Catalog, CatalogAutoUpdateEndpoint: ci.AutoUpdateEndpoint,
-		MaxConnectionsPerKey: ci.MaxConnectionsPerKey, AvailableCatalogs: availableCatalogs(),
+		MaxConnectionsPerKey: ci.MaxConnectionsPerKey, CatalogAutoFixAddress: ci.AutoFixAddress,
+		AvailableCatalogs: availableCatalogs(),
 	}
 	if providerCatalog != nil {
 		if s, ok := providerCatalog.Summary(id); ok {
@@ -130,7 +133,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleUpdateProviderCatalog(w http.Resp
 		return
 	}
 	updated, err := repository.NewProviderCatalogSQL(api.getDB()).UpdateCatalogSettings(r.Context(), id,
-		req.ProviderCatalog, req.CatalogAutoUpdateEndpoint, req.MaxConnectionsPerKey)
+		req.ProviderCatalog, req.CatalogAutoUpdateEndpoint, req.MaxConnectionsPerKey, req.CatalogAutoFixAddress)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "failed to store catalog settings", nil)
 		return
@@ -144,7 +147,8 @@ func (api *SimplifiedOverlayProviderAPI) HandleUpdateProviderCatalog(w http.Resp
 			EventType: "provider_catalog_settings_changed", EventCategory: "configuration", Severity: "info", Success: true,
 			TargetType: "wireguard_interface", TargetID: strconv.Itoa(id),
 			Metadata: map[string]interface{}{"provider_catalog": req.ProviderCatalog,
-				"auto_update_endpoint": req.CatalogAutoUpdateEndpoint, "max_connections_per_key": req.MaxConnectionsPerKey},
+				"auto_update_endpoint": req.CatalogAutoUpdateEndpoint, "max_connections_per_key": req.MaxConnectionsPerKey,
+				"auto_fix_address": req.CatalogAutoFixAddress},
 		})
 	}
 	if providerCatalog != nil && req.ProviderCatalog != "" {

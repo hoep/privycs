@@ -461,6 +461,11 @@
                           <ServerStackIcon class="h-5 w-5" />
                         </button>
                       </AppTooltip>
+                      <AppTooltip v-if="cluster.master.interface_role === 'overlay_providers' && (cluster.master.protocol || 'wireguard') === 'wireguard'" text="Provider Accounts">
+                        <button type="button" @click="showProviderAccountsModal = true">
+                          <IdentificationIcon class="h-5 w-5" />
+                        </button>
+                      </AppTooltip>
                       <AppTooltip text="Edit Interface">
                         <button type="button" @click="handleEdit(cluster.master)">
                           <PencilIcon class="h-5 w-5" />
@@ -860,6 +865,12 @@
       @close="showProviderCatalogModal = false"
     />
 
+    <!-- Provider accounts (read-only device lists) -->
+    <ProviderAccountsModal
+      :is-open="showProviderAccountsModal"
+      @close="showProviderAccountsModal = false"
+    />
+
     <!-- Exit Pool Config Modal for overlay_clients -->
     <ExitPoolConfigModal
       :is-open="showExitPoolConfigModal"
@@ -1039,7 +1050,8 @@ import {
   PlusIcon,
   ExclamationTriangleIcon,
   XMarkIcon,
-  ServerStackIcon
+  ServerStackIcon,
+  IdentificationIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import AmneziaWGIcon from '@/components/ui/AmneziaWGIcon.vue'
@@ -1053,6 +1065,7 @@ import UnifiedAddInterfaceModal from '@/components/vpn/unified/UnifiedAddInterfa
 import AddTwinModal from '@/components/vpn/unified/AddTwinModal.vue'
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
 import ProviderCatalogModal from '@/components/overlay/ProviderCatalogModal.vue'
+import ProviderAccountsModal from '@/components/overlay/ProviderAccountsModal.vue'
 import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeModal.vue'
 import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
 import IPSecEditModal from '@/components/vpn/ipsec/IPSecEditModal.vue'
@@ -1144,6 +1157,7 @@ const agents = ref([])
 // Exit Pool Config Modal state
 const showExitPoolConfigModal = ref(false)
 const showProviderCatalogModal = ref(false)
+const showProviderAccountsModal = ref(false)
 const selectedProviderCatalogInterface = ref(null)
 const selectedInterfaceForExitPool = ref(null)
 

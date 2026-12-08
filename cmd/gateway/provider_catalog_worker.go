@@ -41,6 +41,10 @@ type catalogKeyLoad struct {
 	Active    int    `json:"active"`
 	Limit     int    `json:"limit"`
 	Over      bool   `json:"over_limit"`
+	// TotalActive counts the key's reachable exits on ALL catalog interfaces
+	// (all agents): the provider's limit applies per key, not per agent.
+	TotalActive int  `json:"total_active"`
+	OverTotal   bool `json:"over_total"`
 }
 
 // catalogSummary is the result of the last check of one interface.
@@ -62,6 +66,7 @@ type ProviderCatalogWorker struct {
 	mu       sync.Mutex
 	runMu    sync.Mutex
 	summary  map[int]catalogSummary
+	accounts *accountInventory // device inventory of the current run
 	interval time.Duration
 	delay    time.Duration
 }
@@ -131,8 +136,10 @@ func (w *ProviderCatalogWorker) RunOnce(ctx context.Context) {
 		logger.Warning("[ProviderCatalog] listing interfaces failed: %v", err)
 		return
 	}
+	w.accounts = w.syncProviderAccounts(ctx, repo)
 	relaysByCatalog := map[string][]providercatalog.Relay{}
 	fetchErr := map[string]error{}
+	var checked []catalogSummary
 	for _, ci := range ifaces {
 		cat := providercatalog.Get(ci.Catalog)
 		if cat == nil {
@@ -153,7 +160,10 @@ func (w *ProviderCatalogWorker) RunOnce(ctx context.Context) {
 			w.store(catalogSummary{InterfaceID: ci.ID, Catalog: ci.Catalog, CheckedAt: time.Now(), Error: ferr.Error()})
 			continue
 		}
-		w.store(w.checkInterface(ctx, repo, ci, relaysByCatalog[cat.Name()]))
+		checked = append(checked, w.checkInterface(ctx, repo, ci, relaysByCatalog[cat.Name()]))
+	}
+	for _, sum := range applyKeyTotals(checked) {
+		w.store(sum)
 	}
 }
 
@@ -199,6 +209,8 @@ func (w *ProviderCatalogWorker) checkInterface(ctx context.Context, repo *reposi
 				if status == providercatalog.StatusIdentityMismatch {
 					identityBlockExit(w.g, ci.AgentID, f.Exit.Name)
 				}
+			} else if st, n, ok := w.accountCheck(ctx, repo, ci, byID[f.Exit.ID], w.accounts, &reapplied); ok {
+				status, note = st, n
 			}
 		case providercatalog.StatusEndpointChanged:
 			note = fmt.Sprintf("new address %s (was %s)", f.NewEndpoint, f.Exit.Endpoint)
@@ -258,15 +270,7 @@ func (w *ProviderCatalogWorker) keyLoad(ci repository.CatalogInterface, exits []
 		if !e.Active || !reachable[e.ID] || e.EncPrivateKey == "" {
 			continue
 		}
-		pub, err := exitKeyDrift.expectedPublicKey(exitKeyDriftID(ci.AgentID, e.Name), e.EncPrivateKey, func(enc string) (string, error) {
-			if w.g.agentKeyManager == nil {
-				return "", fmt.Errorf("no key manager")
-			}
-			if plain, aerr := w.g.agentKeyManager.DecryptWithAgentKey(ci.AgentID, enc); aerr == nil {
-				return plain, nil
-			}
-			return w.g.agentKeyManager.decryptKey(enc)
-		})
+		pub, err := w.exitPublicKey(ci.AgentID, e)
 		if err != nil {
 			continue
 		}
@@ -381,4 +385,37 @@ func identityAnswer(v interface{}) (string, int) {
 var identityBlockExit = func(g *Gateway, agentID, exitName string) {
 	logger.Warning("[ProviderCatalog] exit %s on %s does not leave via its provider server: taking it out of service", exitName, agentID)
 	g.handleExitConnectionLost(agentID, exitName)
+}
+
+// exitPublicKey returns the public key of an exit's local private key (cached
+// per encrypted value by the key drift checker).
+func (w *ProviderCatalogWorker) exitPublicKey(agentID string, e repository.CatalogExit) (string, error) {
+	return exitKeyDrift.expectedPublicKey(exitKeyDriftID(agentID, e.Name), e.EncPrivateKey, func(enc string) (string, error) {
+		if w.g == nil || w.g.agentKeyManager == nil {
+			return "", fmt.Errorf("no key manager")
+		}
+		if plain, aerr := w.g.agentKeyManager.DecryptWithAgentKey(agentID, enc); aerr == nil {
+			return plain, nil
+		}
+		return w.g.agentKeyManager.decryptKey(enc)
+	})
+}
+
+// applyKeyTotals sums each key's reachable exits over all interfaces of the
+// run and marks keys above an interface's limit in total.
+func applyKeyTotals(sums []catalogSummary) []catalogSummary {
+	total := map[string]int{}
+	for _, s := range sums {
+		for _, k := range s.KeyLoad {
+			total[k.KeyPrefix] += k.Active
+		}
+	}
+	for i := range sums {
+		for j := range sums[i].KeyLoad {
+			k := &sums[i].KeyLoad[j]
+			k.TotalActive = total[k.KeyPrefix]
+			k.OverTotal = k.Limit > 0 && k.TotalActive > k.Limit
+		}
+	}
+	return sums
 }

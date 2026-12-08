@@ -825,6 +825,11 @@ func (api *SimplifiedOverlayProviderAPI) RegisterRoutes(router *mux.Router, auth
 	router.HandleFunc("/api/v1/overlay/providers/interfaces/{id:[0-9]+}/catalog", authChain(api.HandleUpdateProviderCatalog)).Methods("PUT", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/providers/catalog-status", authChain(api.HandleListExitCatalogStatus)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/providers/interfaces/{id:[0-9]+}/catalog/exits/{exitId:[0-9]+}", authChain(api.HandleSetExitCatalogExcluded)).Methods("PUT", "OPTIONS")
+	// Provider accounts (provider_accounts_api.go)
+	router.HandleFunc("/api/v1/overlay/providers/accounts", authChain(api.HandleListProviderAccounts)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/overlay/providers/accounts", authChain(api.HandleCreateProviderAccount)).Methods("POST")
+	router.HandleFunc("/api/v1/overlay/providers/accounts/{id:[0-9]+}", authChain(api.HandleDeleteProviderAccount)).Methods("DELETE", "OPTIONS")
+	router.HandleFunc("/api/v1/overlay/providers/accounts/{id:[0-9]+}/sync", authChain(api.HandleSyncProviderAccount)).Methods("POST", "OPTIONS")
 
 	// Provider peers
 	router.HandleFunc("/api/v1/overlay/providers", authChain(api.HandleListProviderPeers)).Methods("GET", "OPTIONS")
