@@ -26,6 +26,10 @@ type PeerHealthRepository interface {
 	// GetWGPeerHealthByID on error.
 	GetWGPeerHealthByName(ctx context.Context, peerName, agentID string) (string, error)
 
+	// GetWGPeerCatalogStatus returns the provider catalog status of a
+	// WireGuard overlay-provider peer on one agent ('' when never checked).
+	GetWGPeerCatalogStatus(ctx context.Context, agentID, peerName string) (string, error)
+
 	// GetWGPeerHealthByID returns COALESCE(health_status, 'unknown')
 	// for a WireGuard peer by id (the by-name fallback).
 	GetWGPeerHealthByID(ctx context.Context, peerID int) (string, error)

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/providercatalog"
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -41,6 +42,11 @@ func (g *Gateway) handlePeerHealthReport(agent *AgentConnection, msg GatewayMess
 
 		if peerName == "" || exitType == "" {
 			continue
+		}
+		if exitType == "wireguard" && healthStatus == "healthy" && exitIdentityBlocked(ctx, db, agent.ID, peerName) {
+			// The tunnel carries traffic, but not via the configured provider
+			// server (provider catalog identity check): never offer it to clients.
+			healthStatus, isConnected = "offline", false
 		}
 
 		// Query current status BEFORE update to detect changes
@@ -149,4 +155,14 @@ func updateOpenVPNExitHealth(ctx context.Context, db *sql.DB, exitName, healthSt
 // updateIPSecExitHealth updates health status for an IPSec overlay exit
 func updateIPSecExitHealth(ctx context.Context, db *sql.DB, exitName, healthStatus string, latencyMs float64) error {
 	return repository.NewPeerHealthSQL(db).UpdateIPSecExitHealth(ctx, exitName, healthStatus)
+}
+
+// exitIdentityBlocked reports whether the provider catalog found that the
+// exit's traffic leaves via another server or not via the provider at all.
+func exitIdentityBlocked(ctx context.Context, db *sql.DB, agentID, peerName string) bool {
+	if db == nil {
+		return false
+	}
+	status, err := repository.NewPeerHealthSQL(db).GetWGPeerCatalogStatus(ctx, agentID, peerName)
+	return err == nil && status == providercatalog.StatusIdentityMismatch
 }

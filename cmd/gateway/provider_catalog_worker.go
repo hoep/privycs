@@ -196,6 +196,9 @@ func (w *ProviderCatalogWorker) checkInterface(ctx context.Context, repo *reposi
 			reachable[f.Exit.ID] = true
 			if r, ok := identity[f.Exit.ID]; ok {
 				status, note = r[0], r[1]
+				if status == providercatalog.StatusIdentityMismatch {
+					identityBlockExit(w.g, ci.AgentID, f.Exit.Name)
+				}
 			}
 		case providercatalog.StatusEndpointChanged:
 			note = fmt.Sprintf("new address %s (was %s)", f.NewEndpoint, f.Exit.Endpoint)
@@ -370,4 +373,12 @@ func identityAnswer(v interface{}) (string, int) {
 		return body, s
 	}
 	return body, 0
+}
+
+// identityBlockExit takes an exit whose traffic does not leave via its provider
+// server out of service at once (offline + reroute of its clients), instead of
+// waiting for the next health report. A DI seam for tests.
+var identityBlockExit = func(g *Gateway, agentID, exitName string) {
+	logger.Warning("[ProviderCatalog] exit %s on %s does not leave via its provider server: taking it out of service", exitName, agentID)
+	g.handleExitConnectionLost(agentID, exitName)
 }

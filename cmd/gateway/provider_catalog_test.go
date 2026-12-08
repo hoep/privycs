@@ -405,6 +405,11 @@ func TestProviderCatalogCheckInterface_Identity(t *testing.T) {
 	mock.ExpectExec(`SET catalog_status`).WithArgs("ok", "", 3).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`SET catalog_status`).WithArgs("server_gone", sqlmock.AnyArg(), 4).WillReturnResult(sqlmock.NewResult(0, 1))
 
+	origBlock := identityBlockExit
+	t.Cleanup(func() { identityBlockExit = origBlock })
+	var blocked []string
+	identityBlockExit = func(_ *Gateway, agentID, name string) { blocked = append(blocked, agentID+"/"+name) }
+
 	w := NewProviderCatalogWorker(g)
 	ci := repository.CatalogInterface{ID: 5, AgentID: "agent-1", Catalog: "mullvad"}
 	relays := append(pcRelays(), providercatalog.Relay{Hostname: "fr-bod-wg-003", PublicKey: "SRV-BOD3-NEW", IPv4: "134.49.82.6", Country: "fr", City: "bod", Active: true})
@@ -419,6 +424,9 @@ func TestProviderCatalogCheckInterface_Identity(t *testing.T) {
 	}
 	if sum.Counts["exit_ip_listed"] != 1 || sum.Counts["identity_mismatch"] != 1 || sum.Counts["ok"] != 1 {
 		t.Errorf("counts %+v", sum.Counts)
+	}
+	if strings.Join(blocked, ",") != "agent-1/FR-BOD-MV-002" {
+		t.Errorf("blocked %v: only the exit leaving via another server is taken out of service", blocked)
 	}
 	// Identity findings still use the key: all three deployed current exits count.
 	if len(sum.KeyLoad) != 1 || sum.KeyLoad[0].Active != 3 {
@@ -458,5 +466,14 @@ func TestRunExitIdentityCheckSeam(t *testing.T) {
 	g, _ := pcGateway(t)
 	if _, err := real(g, "agent-not-connected", providercatalog.MullvadIdentityURL, []string{"A"}); err == nil {
 		t.Error("no agent connected must fail")
+	}
+}
+
+func TestIdentityBlockExitSeam(t *testing.T) {
+	g, mock := pcGateway(t)
+	mock.ExpectQuery(`SELECT COALESCE\(health_status, 'unknown'\)`).WillReturnError(sql.ErrNoRows)
+	identityBlockExit(g, "agent-1", "EXIT-A") // not a provider exit: no update, no panic
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Error(err)
 	}
 }

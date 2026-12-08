@@ -266,3 +266,22 @@ func TestPeerHealthSQL_GetWGProviderPeerKey_DBError(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestPeerHealthSQL_GetWGPeerCatalogStatus(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectQuery(`SELECT COALESCE\(catalog_status, ''\)\s+FROM wireguard_peers\s+WHERE peer_name = \$1`).
+		WithArgs("DE-BER-1", "agent-1").
+		WillReturnRows(sqlmock.NewRows([]string{"catalog_status"}).AddRow("identity_mismatch"))
+	mock.ExpectQuery(`FROM wireguard_peers`).WillReturnError(errors.New("boom"))
+	repo := NewPeerHealthSQL(db)
+	if got, err := repo.GetWGPeerCatalogStatus(context.Background(), "agent-1", "DE-BER-1"); err != nil || got != "identity_mismatch" {
+		t.Fatalf("got %q err %v", got, err)
+	}
+	if _, err := repo.GetWGPeerCatalogStatus(context.Background(), "agent-1", "x"); err == nil {
+		t.Error("expected error")
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}

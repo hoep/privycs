@@ -15,6 +15,22 @@ func NewPeerHealthSQL(db *sql.DB) *PeerHealthSQL {
 	return &PeerHealthSQL{db: db}
 }
 
+// GetWGPeerCatalogStatus returns wireguard_peers.catalog_status of an
+// overlay-provider peer matched by name on one agent.
+func (r *PeerHealthSQL) GetWGPeerCatalogStatus(ctx context.Context, agentID, peerName string) (string, error) {
+	var status string
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(catalog_status, '')
+		FROM wireguard_peers
+		WHERE peer_name = $1
+		  AND interface_id IN (
+		      SELECT id FROM wireguard_interfaces
+		      WHERE agent_id = $2 AND interface_role = 'overlay_providers'
+		  )
+	`, peerName, agentID).Scan(&status)
+	return status, err
+}
+
 // GetWGPeerHealthByName migrated from
 // cmd/gateway/websocket_peer_health_handler.go's
 // queryCurrentHealthStatus WG primary. SQL preserved verbatim
