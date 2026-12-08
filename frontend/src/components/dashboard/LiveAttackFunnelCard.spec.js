@@ -85,6 +85,10 @@ describe('LiveAttackFunnelCard', () => {
     const plain = w.vm.particleFor({ category: 'Suspicious Traffic', agent: 'dev', severity: 'medium' }, false)
     expect(plain.stop).toBe(3)
     expect(plain.color).toBe('warn')
+    const highOnly = w.vm.particleFor({ category: 'Data Exfiltration', agent: 'dev', severity: 'critical', banned: false }, false)
+    expect(highOnly.path[3]).toBe('Alert only')
+    expect(highOnly.color).toBe('warn') // red is reserved for banned
+    expect(highOnly.size).toBeGreaterThan(plain.size)
     const wl = w.vm.particleFor({ category: 'Suspicious Traffic', agent: 'dev', banned: true, whitelisted: true }, false)
     expect(wl.path[3]).toBe('Whitelisted')
     expect(wl.stop).toBe(3)

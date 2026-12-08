@@ -56,7 +56,8 @@ export function useLiveAttacks() {
     const response = e.whitelisted ? RESPONSE[2] : e.banned ? RESPONSE[1] : RESPONSE[0]
     return {
       path: [null, e.category, e.agent, response], stop: e.banned && !e.whitelisted ? 4 : 3,
-      color: e.whitelisted ? 'teal' : e.banned || isHigh(e.severity) ? 'danger' : 'warn',
+      // colour = response only (red means banned); severity sets the size
+      color: e.whitelisted ? 'teal' : e.banned ? 'danger' : 'warn',
       size: (e.banned ? 3.4 : isHigh(e.severity) ? 2.8 : 1.7) * (compact ? 0.9 : 1), flash: 1,
     }
   }

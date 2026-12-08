@@ -31,8 +31,8 @@
     <template #center>
       <canvas ref="fullCanvas" class="lf-canvas-full" aria-label="Live attack funnel"></canvas>
       <div class="lf-legend">
-        <span><span class="lf-dot" style="background: var(--warn-fg)"></span>alert</span>
-        <span><span class="lf-dot" style="background: var(--danger-fg)"></span>high or critical, banned</span>
+        <span><span class="lf-dot" style="background: var(--warn-fg)"></span>alert only (larger = high or critical)</span>
+        <span><span class="lf-dot" style="background: var(--danger-fg)"></span>banned</span>
         <span><span class="lf-dot" style="background: var(--teal)"></span>whitelisted</span>
         <span>alert-only particles stop at RESPONSE; banned sources fall into the centre</span>
       </div>

@@ -45,8 +45,12 @@ defineProps({
 .lf-layout .lf-box { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-width: 0; }
 .lf-layout .lf-box-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 13px; }
 .lf-layout .lf-box-h .k { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; color: var(--teal); text-transform: uppercase; font-weight: 500; }
-.lf-layout .lf-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
-.lf-layout .lf-tbl td { padding: 6px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+/* fixed layout: a long client or signature name wraps instead of pushing
+   the value column out of the box */
+.lf-layout .lf-tbl { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
+.lf-layout .lf-tbl td { padding: 6px 12px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.lf-layout .lf-tbl td:first-child { width: auto; }
+.lf-layout .lf-tbl td:last-child { width: 76px; padding-left: 4px; }
 .lf-layout .lf-tbl tr:last-child td { border-bottom: 0; }
 .lf-layout .lf-tbl td:last-child { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--fg-2); white-space: nowrap; }
 .lf-layout .lf-tbl .sub { color: var(--fg-3); font-size: 11px; }
