@@ -305,17 +305,16 @@ func TestHandleProviderAccountsAPI(t *testing.T) {
 		t.Errorf("delete bad id: %d", rec.Code)
 	}
 
-	// sync
-	mock.ExpectQuery(`FROM provider_accounts WHERE id = \$1`).WithArgs(4).WillReturnRows(sqlmock.NewRows(paAccountCols).
-		AddRow(4, "mullvad", "17X", "E", "3456", nil, 0, nil, ""))
+	// sync: lifts the minimum read interval for this account
+	mock.ExpectExec(`UPDATE provider_accounts SET last_sync_at = NULL WHERE id = \$1`).WithArgs(4).WillReturnResult(sqlmock.NewResult(0, 1))
 	if rec := pcDo(api.HandleSyncProviderAccount, "POST", "4", ""); rec.Code != 202 {
 		t.Errorf("sync: %d", rec.Code)
 	}
-	mock.ExpectQuery(`FROM provider_accounts WHERE id`).WillReturnError(sql.ErrNoRows)
+	mock.ExpectExec(`SET last_sync_at = NULL`).WillReturnResult(sqlmock.NewResult(0, 0))
 	if rec := pcDo(api.HandleSyncProviderAccount, "POST", "8", ""); rec.Code != 404 {
 		t.Errorf("sync unknown: %d", rec.Code)
 	}
-	mock.ExpectQuery(`FROM provider_accounts WHERE id`).WillReturnError(sql.ErrConnDone)
+	mock.ExpectExec(`SET last_sync_at = NULL`).WillReturnError(sql.ErrConnDone)
 	if rec := pcDo(api.HandleSyncProviderAccount, "POST", "8", ""); rec.Code != 500 {
 		t.Errorf("sync error: %d", rec.Code)
 	}
@@ -348,5 +347,27 @@ func TestReadProviderAccountSeam(t *testing.T) {
 	m := providercatalog.Get("mullvad").(providercatalog.AccountReader)
 	if _, err := readProviderAccount(context.Background(), m, "1"); err == nil {
 		t.Error("invalid number must fail")
+	}
+}
+
+func TestSyncProviderAccounts_MinInterval(t *testing.T) {
+	g, mock := pcGateway(t)
+	calls := paStubRead(t, providercatalog.AccountInfo{}, nil)
+	recent := time.Now().Add(-5 * time.Minute)
+	mock.ExpectQuery(`FROM provider_accounts ORDER BY`).WillReturnRows(sqlmock.NewRows(paAccountCols).
+		AddRow(1, "mullvad", "17X", "E", "3456", nil, 0, recent, "").
+		AddRow(2, "mullvad", "19X", "E", "1111", nil, 0, recent, "HTTP 429"))
+	mock.ExpectQuery(`FROM provider_account_devices d`).WillReturnRows(sqlmock.NewRows(paDeviceCols).
+		AddRow(1, "17X", "mullvad", "eager dove", kdTestPub, "10.67.85.10/32", "", nil))
+	inv := NewProviderCatalogWorker(g).syncProviderAccounts(context.Background(), repository.NewProviderCatalogSQL(g.dbManager.GetDB()))
+	if *calls != 0 {
+		t.Errorf("accounts read %d times within the minimum interval", *calls)
+	}
+	if _, ok := inv.device(kdTestPub); !ok || inv.complete["mullvad"] {
+		t.Errorf("stored devices must be used; a stored error keeps the provider incomplete: %+v", inv)
+	}
+	if !accountReadDue(repository.ProviderAccount{}, time.Now()) ||
+		!accountReadDue(repository.ProviderAccount{LastSyncAt: sql.NullTime{Time: time.Now().Add(-20 * time.Minute), Valid: true}}, time.Now()) {
+		t.Error("never read / long ago must be due")
 	}
 }

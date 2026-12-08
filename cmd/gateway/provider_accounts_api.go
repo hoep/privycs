@@ -210,20 +210,21 @@ func (api *SimplifiedOverlayProviderAPI) HandleDeleteProviderAccount(w http.Resp
 	writeCatalogJSON(w, map[string]interface{}{"id": id, "deleted": true})
 }
 
-// HandleSyncProviderAccount schedules a read of all accounts (and a catalog
-// check) now.
+// HandleSyncProviderAccount reads this account at the next run, which starts
+// now (the per-account minimum read interval is lifted for it).
 func (api *SimplifiedOverlayProviderAPI) HandleSyncProviderAccount(w http.ResponseWriter, r *http.Request) {
 	id, ok := providerAccountID(r)
 	if !ok {
 		respondWithError(w, http.StatusBadRequest, "invalid account id", nil)
 		return
 	}
-	if _, err := repository.NewProviderCatalogSQL(api.getDB()).GetProviderAccount(r.Context(), id); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			respondWithError(w, http.StatusNotFound, "provider account not found", nil)
-			return
-		}
-		respondWithError(w, http.StatusInternalServerError, "failed to load provider account", nil)
+	found, err := repository.NewProviderCatalogSQL(api.getDB()).MarkAccountDue(r.Context(), id)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "failed to schedule the read", nil)
+		return
+	}
+	if !found {
+		respondWithError(w, http.StatusNotFound, "provider account not found", nil)
 		return
 	}
 	if providerCatalog != nil {

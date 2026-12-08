@@ -177,3 +177,21 @@ func TestProviderAccounts_UpdateExitAddress(t *testing.T) {
 		t.Error("exec error expected")
 	}
 }
+
+func TestProviderAccounts_MarkAccountDue(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectExec(`UPDATE provider_accounts SET last_sync_at = NULL WHERE id = \$1`).WithArgs(3).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`SET last_sync_at = NULL`).WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec(`SET last_sync_at = NULL`).WillReturnError(errors.New("boom"))
+	repo := NewProviderCatalogSQL(db)
+	if ok, err := repo.MarkAccountDue(context.Background(), 3); !ok || err != nil {
+		t.Errorf("mark %v %v", ok, err)
+	}
+	if ok, _ := repo.MarkAccountDue(context.Background(), 4); ok {
+		t.Error("unknown id must report false")
+	}
+	if _, err := repo.MarkAccountDue(context.Background(), 5); err == nil {
+		t.Error("exec error expected")
+	}
+}

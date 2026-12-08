@@ -42,8 +42,9 @@
               <div class="dlg-body space-y-6">
                 <p class="text-sm text-text-secondary">
                   Privycs reads each account's devices (WireGuard keys with the tunnel address the provider
-                  assigned) and its expiry date every hour. Nothing is changed at the provider. The account
-                  number is stored encrypted and never shown again.
+                  assigned) and its expiry date every hour, at most every 15 minutes. Nothing is changed at
+                  the provider. The account number is stored encrypted and never shown again; check the
+                  listed devices after adding an account.
                 </p>
 
                 <div v-if="loading" class="flex items-center justify-center py-8">
@@ -100,11 +101,11 @@
                     </div>
                     <div>
                       <label class="block text-sm font-medium text-text mb-1">Name</label>
-                      <input v-model="form.label" type="text" maxlength="64" class="inp w-full" placeholder="e.g. 17X" />
+                      <input v-model="form.label" type="text" name="provider-account-label" autocomplete="off" maxlength="64" class="inp w-full" placeholder="e.g. 17X" />
                     </div>
                     <div>
                       <label class="block text-sm font-medium text-text mb-1">Account number</label>
-                      <input v-model="form.account_number" type="password" autocomplete="off" class="inp w-full" placeholder="16 digits" />
+                      <input v-model="form.account_number" type="password" name="provider-account-number" autocomplete="new-password" data-lpignore="true" data-1p-ignore class="inp w-full" placeholder="16 digits" />
                     </div>
                   </div>
                 </div>

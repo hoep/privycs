@@ -172,3 +172,14 @@ func (r *ProviderCatalogSQL) UpdateExitAddress(ctx context.Context, peerID int, 
 	n, err := res.RowsAffected()
 	return n > 0, err
 }
+
+// MarkAccountDue clears the last read time so the next run reads the account
+// (an explicit "read now"). Returns false when the id is unknown.
+func (r *ProviderCatalogSQL) MarkAccountDue(ctx context.Context, id int) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `UPDATE provider_accounts SET last_sync_at = NULL WHERE id = $1`, id)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}

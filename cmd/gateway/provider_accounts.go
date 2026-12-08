@@ -19,6 +19,18 @@ import (
 // Expiry warning thresholds in days (largest first).
 var accountExpiryWarnDays = []int{30, 7}
 
+// accountMinReadInterval: an account is read at most this often. Every read
+// logs in at the provider, and Mullvad throttles (HTTP 429) frequent logins;
+// several catalog runs in a row (adding accounts, saving settings) would
+// otherwise all log in again. In between, the stored device list is used.
+const accountMinReadInterval = 15 * time.Minute
+
+// accountReadDue reports whether an account should be read now: never read,
+// or the last read (successful or not) is older than accountMinReadInterval.
+func accountReadDue(a repository.ProviderAccount, now time.Time) bool {
+	return !a.LastSyncAt.Valid || now.Sub(a.LastSyncAt.Time) >= accountMinReadInterval
+}
+
 // accountInventory is the device list of all registered accounts.
 type accountInventory struct {
 	byKey map[string]repository.AccountDeviceRow // public key -> device
@@ -54,6 +66,14 @@ func (w *ProviderCatalogWorker) syncProviderAccounts(ctx context.Context, repo *
 	for _, a := range accounts {
 		if _, seen := complete[a.Provider]; !seen {
 			complete[a.Provider] = true
+		}
+		if !accountReadDue(a, time.Now()) {
+			// Read recently: keep the stored devices; a stored error still
+			// means the device list may be incomplete.
+			if a.LastError != "" {
+				complete[a.Provider] = false
+			}
+			continue
 		}
 		if !w.syncAccount(ctx, repo, a) {
 			complete[a.Provider] = false
