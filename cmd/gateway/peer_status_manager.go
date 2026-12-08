@@ -307,6 +307,17 @@ func (psm *PeerStatusManager) handleStatusChange(
 
 	// Check for existing pending change
 	if pending, exists := psm.pendingChanges[peerKey]; exists {
+		// A report that confirms the pending change keeps its timer running:
+		// the change commits once it has been stable for the debounce time
+		// since it was FIRST seen. Restarting the timer on every confirming
+		// report meant a peer reporting more often than the debounce time
+		// (every 2-16 s) never committed its return to online.
+		if pending.StabilizeTimer != nil && pending.NewConnected == newConnected && pending.NewHealth == newHealth {
+			if latencyMs != nil {
+				pending.LatencyMs = *latencyMs
+			}
+			return
+		}
 		// Cancel existing timer
 		if pending.StabilizeTimer != nil {
 			pending.StabilizeTimer.Stop()
