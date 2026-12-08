@@ -228,4 +228,26 @@ describe('UnifiedExitPointsView', () => {
     wrapper.vm.toggleExitSelection(exit)
     expect(wrapper.vm.isExitSelected(exit)).toBe(false)
   })
+
+  it('catalogBadge maps catalog results, provider notices and identity findings', async () => {
+    const { wrapper } = await mountView([makeExit()])
+    const key = (n) => `agent-1|${n}`
+    wrapper.vm.catalogStatus = {
+      [key('A')]: { catalog_status: 'ok', catalog_note: '' },
+      [key('B')]: { catalog_status: 'ok', catalog_note: 'provider notice: maintenance' },
+      [key('C')]: { catalog_status: 'server_gone', catalog_note: 'no active server in the same city; nearest: x' },
+      [key('D')]: { catalog_status: 'identity_mismatch', catalog_note: 'exits via de-ber-wg-001' },
+      [key('E')]: { catalog_status: 'exit_ip_listed', catalog_note: 'blocklisted' },
+      [key('F')]: { catalog_status: 'excluded', catalog_note: '' },
+    }
+    const badge = (n, over = {}) => wrapper.vm.catalogBadge(makeExit({ agent_id: 'agent-1', exit_name: n, ...over }))
+    expect(badge('A')).toBe(null)
+    expect(badge('B')).toMatchObject({ label: 'Provider notice', cls: 'warn', note: 'provider notice: maintenance' })
+    expect(badge('C')).toMatchObject({ label: 'Server removed', cls: 'off' })
+    expect(badge('D')).toMatchObject({ label: 'Wrong exit server', cls: 'warn' })
+    expect(badge('E')).toMatchObject({ label: 'Exit IP blocklisted', cls: 'warn' })
+    expect(badge('F')).toBe(null)
+    expect(badge('Z')).toBe(null)
+    expect(badge('B', { protocol: 'openvpn' })).toBe(null)
+  })
 })

@@ -119,6 +119,7 @@
                     <p class="text-xs text-text-secondary">
                       Exclude exits that do not use a server of this provider, such as your own server.
                       Excluded exits are not checked, not updated and not counted per key.
+                      For a city without an active server the nearest city is suggested.
                     </p>
                     <table class="tbl w-full">
                       <thead>
@@ -143,7 +144,7 @@
                     </table>
                   </div>
                   <p v-else-if="settings.provider_catalog" class="text-xs text-text-secondary">
-                    No check since the gateway started. A check runs after saving and every 6 hours.
+                    No check since the gateway started. A check runs after saving and every hour.
                   </p>
                 </div>
               </div>
@@ -187,9 +188,11 @@ const lastCheck = computed(() => settings.value?.last_check || null)
 const exitStatus = ref([])
 const togglingId = ref(null)
 
-// Exits of this interface whose server is not current, plus excluded exits.
+// Exits of this interface whose server is not current, that carry a provider
+// notice or an identity finding, plus excluded exits.
 const exitFindings = computed(() =>
-  exitStatus.value.filter((e) => e.interface_id === props.interfaceId && !['ok', 'endpoint_updated'].includes(e.catalog_status))
+  exitStatus.value.filter((e) => e.interface_id === props.interfaceId &&
+    (!['ok', 'endpoint_updated'].includes(e.catalog_status) || (e.catalog_note || '').includes('provider notice:')))
 )
 
 const catalogOptions = computed(() => [
@@ -299,6 +302,8 @@ const STATUS_LABELS = {
   endpoint_changed: 'Address changed',
   server_inactive: 'Server deactivated',
   server_gone: 'Server removed',
+  identity_mismatch: 'Wrong exit server',
+  exit_ip_listed: 'Exit IP blocklisted',
   excluded: 'Excluded'
 }
 
@@ -308,7 +313,7 @@ function statusLabel(status) {
 
 function statusPillClass(status) {
   if (status === 'ok' || status === 'endpoint_updated') return 'on'
-  if (status === 'endpoint_changed' || status === 'server_inactive') return 'warn'
+  if (['endpoint_changed', 'server_inactive', 'identity_mismatch', 'exit_ip_listed'].includes(status)) return 'warn'
   if (status === 'excluded') return 'off'
   return 'off'
 }

@@ -1540,14 +1540,18 @@ const getExitStatusBadge = (exit) => {
 
 // Map exit status to a console .pill modifier class (on/warn/off)
 // Provider server catalog results (only exits of interfaces with a catalog
-// selected have one). Keyed by agent + exit name; 'ok' shows no badge.
+// selected have one). Keyed by agent + exit name; 'ok' shows no badge unless
+// the provider published a status message for the server.
 const catalogStatus = ref({})
 const CATALOG_BADGES = {
   endpoint_updated: { label: 'Address updated', cls: 'on' },
   endpoint_changed: { label: 'Address changed', cls: 'warn' },
   server_inactive: { label: 'Server deactivated', cls: 'warn' },
-  server_gone: { label: 'Server removed', cls: 'off' }
+  server_gone: { label: 'Server removed', cls: 'off' },
+  identity_mismatch: { label: 'Wrong exit server', cls: 'warn' },
+  exit_ip_listed: { label: 'Exit IP blocklisted', cls: 'warn' }
 }
+const NOTICE_BADGE = { label: 'Provider notice', cls: 'warn' }
 const loadCatalogStatus = async () => {
   try {
     const res = await apiRequest('/api/v1/overlay/providers/catalog-status')
@@ -1561,7 +1565,10 @@ const loadCatalogStatus = async () => {
 const catalogBadge = (exit) => {
   if (exit.protocol && exit.protocol !== 'wireguard') return null
   const s = catalogStatus.value[`${exit.agent_id}|${exit.exit_name}`]
-  const b = s && CATALOG_BADGES[s.catalog_status]
+  if (!s) return null
+  // A current server can still carry a provider status message (maintenance).
+  const b = CATALOG_BADGES[s.catalog_status] ||
+    ((s.catalog_note || '').includes('provider notice:') ? NOTICE_BADGE : null)
   return b ? { ...b, note: s.catalog_note } : null
 }
 

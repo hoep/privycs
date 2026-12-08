@@ -77,15 +77,27 @@ func TestRegistry(t *testing.T) {
 	if n := Names(); len(n) == 0 || n[0] != "mullvad" {
 		t.Errorf("Names() = %v", n)
 	}
-	if Get("mullvad").DefaultMaxConnectionsPerKey() != 16 {
+	if Get("mullvad").DefaultMaxConnectionsPerKey() != 15 {
 		t.Error("mullvad default limit")
 	}
 }
 
-const sampleList = `[
- {"hostname":"al-tia-wg-001","country_code":"AL","city_code":"TIA","active":true,"ipv4_addr_in":"45.142.26.2","pubkey":"K1","type":"wireguard"},
- {"hostname":"x-openvpn","country_code":"al","city_code":"tia","active":true,"ipv4_addr_in":"1.1.1.1","pubkey":"K2","type":"openvpn"},
- {"hostname":"no-key","country_code":"al","city_code":"tia","active":true,"ipv4_addr_in":"1.1.1.2","pubkey":""}
+const sampleList = `{
+ "locations": {
+  "al-tia": {"country":"Albania","city":"Tirana","latitude":41.33,"longitude":19.82},
+  "es-mad": {"country":"Spain","city":"Madrid","latitude":40.41,"longitude":-3.70}
+ },
+ "wireguard": {"relays": [
+  {"hostname":"al-tia-wg-001","location":"al-tia","active":true,"ipv4_addr_in":"45.142.26.2","public_key":"K1","weight":100},
+  {"hostname":"es-mad-wg-101","location":"es-mad","active":false,"ipv4_addr_in":"1.1.1.1","public_key":"K2","weight":0},
+  {"hostname":"no-key","location":"al-tia","active":true,"ipv4_addr_in":"1.1.1.2","public_key":""},
+  {"hostname":"xx-unk-wg-001","location":"xx-unk","active":true,"ipv4_addr_in":"1.1.1.3","public_key":"K3"}
+ ]}
+}`
+
+const sampleNotices = `[
+ {"hostname":"al-tia-wg-001","status_messages":["Planned  maintenance\n tonight", {"message":"Degraded"}, 42]},
+ {"hostname":"es-mad-wg-101","status_messages":[]}
 ]`
 
 func TestParseMullvadRelays(t *testing.T) {
@@ -93,10 +105,18 @@ func TestParseMullvadRelays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0].Country != "al" || got[0].City != "tia" || got[0].PublicKey != "K1" || !got[0].Active {
-		t.Errorf("got %+v", got)
+	if len(got) != 3 {
+		t.Fatalf("got %+v", got)
 	}
-	if _, err := parseMullvadRelays([]byte(`[]`)); err == nil {
+	tia := got[0]
+	if tia.Country != "al" || tia.City != "tia" || tia.PublicKey != "K1" || !tia.Active || tia.Weight != 100 ||
+		!tia.HasLocation || tia.CityName != "Tirana" || tia.Latitude != 41.33 {
+		t.Errorf("tirana = %+v", tia)
+	}
+	if got[2].HasLocation {
+		t.Error("server without published location must not get coordinates")
+	}
+	if _, err := parseMullvadRelays([]byte(`{"wireguard":{"relays":[]}}`)); err == nil {
 		t.Error("empty list must be refused")
 	}
 	if _, err := parseMullvadRelays([]byte(`{`)); err == nil {
@@ -104,16 +124,52 @@ func TestParseMullvadRelays(t *testing.T) {
 	}
 }
 
+func TestApplyMullvadNotices(t *testing.T) {
+	rs, _ := parseMullvadRelays([]byte(sampleList))
+	applyMullvadNotices(rs, []byte(sampleNotices))
+	if n := rs[0].Notices; len(n) != 2 || n[0] != "Planned maintenance tonight" || n[1] != "Degraded" {
+		t.Errorf("notices = %q", n)
+	}
+	if rs[1].Notices != nil {
+		t.Errorf("no messages expected, got %q", rs[1].Notices)
+	}
+	applyMullvadNotices(rs, []byte(`{`)) // broken list: unchanged, no panic
+	if len(rs[0].Notices) != 2 {
+		t.Error("broken notice list must not clear notices")
+	}
+	long := strings.Repeat("ä", maxNoticeLen+10)
+	if got := noticeText([]byte(`"` + long + `"`)); len([]rune(got)) != maxNoticeLen {
+		t.Errorf("long notice not cut to %d runes", maxNoticeLen)
+	}
+}
+
 func TestMullvadFetch(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/notices") {
+			_, _ = w.Write([]byte(sampleNotices))
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, "/down") {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
 		_, _ = w.Write([]byte(sampleList))
 	}))
 	defer srv.Close()
 	c := NewMullvadCatalog()
-	c.URL = srv.URL
+	c.URL, c.NoticeURL = srv.URL, srv.URL+"/notices"
 	got, err := c.Fetch(context.Background())
-	if err != nil || len(got) != 1 {
+	if err != nil || len(got) != 3 || len(got[0].Notices) != 2 {
 		t.Fatalf("Fetch: %v %+v", err, got)
+	}
+	// The notice list is optional: a failing one still returns the servers.
+	c.NoticeURL = srv.URL + "/down"
+	if got, err := c.Fetch(context.Background()); err != nil || len(got) != 3 || got[0].Notices != nil {
+		t.Fatalf("Fetch without notices: %v %+v", err, got)
+	}
+	c.NoticeURL = ""
+	if _, err := c.Fetch(context.Background()); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -123,10 +179,15 @@ func TestMullvadFetchErrors(t *testing.T) {
 			_, _ = w.Write([]byte(strings.Repeat(" ", maxCatalogBytes+10)))
 			return
 		}
+		if strings.HasSuffix(r.URL.Path, "/bad") {
+			_, _ = w.Write([]byte(`{`))
+			return
+		}
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 	defer srv.Close()
 	c := NewMullvadCatalog()
+	c.NoticeURL = ""
 	c.URL = srv.URL
 	if _, err := c.Fetch(context.Background()); err == nil {
 		t.Error("HTTP 503 must fail")
@@ -135,8 +196,76 @@ func TestMullvadFetchErrors(t *testing.T) {
 	if _, err := c.Fetch(context.Background()); err == nil {
 		t.Error("oversized response must fail")
 	}
+	c.URL = srv.URL + "/bad"
+	if _, err := c.Fetch(context.Background()); err == nil {
+		t.Error("broken JSON must fail")
+	}
 	c.URL = "http://127.0.0.1:1"
 	if _, err := c.Fetch(context.Background()); err == nil {
 		t.Error("unreachable host must fail")
+	}
+	c.URL = "http://[::1]:namedport"
+	if _, err := c.Fetch(context.Background()); err == nil {
+		t.Error("invalid URL must fail")
+	}
+}
+
+// located builds a relay with coordinates for the nearest-city tests.
+func located(host, key, cc, city, name string, lat, lon float64, active bool, weight int) Relay {
+	return Relay{Hostname: host, PublicKey: key, IPv4: "10.0.0.1", Country: cc, City: city, Active: active,
+		HasLocation: true, Latitude: lat, Longitude: lon, CityName: name, Weight: weight}
+}
+
+func TestEvaluateNearestCityAndWeight(t *testing.T) {
+	rs := []Relay{
+		located("es-vlc-wg-001", "K-VLC", "es", "vlc", "Valencia", 39.47, -0.38, false, 100),
+		located("es-mad-wg-101", "K-MAD1", "es", "mad", "Madrid", 40.41, -3.70, true, 100),
+		located("es-mad-wg-102", "K-MAD2", "es", "mad", "Madrid", 40.41, -3.70, true, 300),
+		located("fr-par-wg-001", "K-PAR", "fr", "par", "Paris", 48.85, 2.35, true, 100),
+		located("de-ber-wg-001", "K-BER1", "de", "ber", "Berlin", 52.52, 13.40, true, 100),
+		located("de-ber-wg-002", "K-BER2", "de", "ber", "Berlin", 52.52, 13.40, true, 200),
+	}
+	rs[0].Notices = []string{"Hardware failure"}
+	exits := []Exit{
+		{ID: 1, Name: "ES-VLC-MV-001", PublicKey: "K-VLC", Endpoint: "10.0.0.1:51820"},
+		{ID: 2, Name: "ES-VLC-MV-002", PublicKey: "K-VLC", Endpoint: "10.0.0.1:51820"},
+		{ID: 3, Name: "DE-BER-MV-009", PublicKey: "K-GONE", Endpoint: "9.9.9.9:51820"},
+		{ID: 4, Name: "ZZ-NOP-MV-001", PublicKey: "K-GONE2", Endpoint: "9.9.9.8:51820"},
+	}
+	got := byName(Evaluate(exits, rs))
+	a, b := got["ES-VLC-MV-001"], got["ES-VLC-MV-002"]
+	// Valencia has no active server: the nearest city is Madrid, the higher
+	// weight first, and the second exit gets the other Madrid server.
+	if a.Replacement != "es-mad-wg-102" || a.ReplacementCity != "Madrid" || a.ReplacementDistanceKm < 250 || a.ReplacementDistanceKm > 320 {
+		t.Errorf("first valencia exit: %+v", a)
+	}
+	if b.Replacement != "es-mad-wg-101" {
+		t.Errorf("second valencia exit: %+v", b)
+	}
+	if !strings.Contains(a.Note(), "nearest: es-mad-wg-102 (Madrid,") || !strings.Contains(a.Note(), "provider notice: Hardware failure") {
+		t.Errorf("note = %q", a.Note())
+	}
+	// Same city first, by provider weight.
+	if f := got["DE-BER-MV-009"]; f.Replacement != "de-ber-wg-002" || f.ReplacementCity != "" || f.Note() != "suggested replacement: de-ber-wg-002" {
+		t.Errorf("berlin: %+v note %q", f, f.Note())
+	}
+	// Unknown city without coordinates: no suggestion.
+	if f := got["ZZ-NOP-MV-001"]; f.Replacement != "" || f.Note() != "no active server in the same city or nearby" {
+		t.Errorf("unknown city: %+v", f)
+	}
+}
+
+func TestFindingNoteOK(t *testing.T) {
+	if n := (Finding{Status: StatusOK}).Note(); n != "" {
+		t.Errorf("ok without notice: %q", n)
+	}
+	if n := (Finding{Status: StatusOK, Notices: []string{"a", "b"}}).Note(); n != "provider notice: a; b" {
+		t.Errorf("ok with notices: %q", n)
+	}
+}
+
+func TestCityLabel(t *testing.T) {
+	if cityLabel(Relay{Country: "es", City: "mad"}) != "ES-MAD" || cityLabel(Relay{CityName: "Madrid"}) != "Madrid" {
+		t.Error("cityLabel")
 	}
 }

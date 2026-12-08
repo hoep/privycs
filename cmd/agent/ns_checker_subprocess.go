@@ -74,6 +74,9 @@ func runNSCheckerSubprocess() {
 			}
 			nsHandleBatch(scanner, count)
 
+		case "HTTPBATCH":
+			nsHandleHTTPBatch(scanner, fields, os.Stdout)
+
 		default:
 			fmt.Printf("FAIL unknown_command:%s\n", fields[0])
 		}

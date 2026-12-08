@@ -5,8 +5,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -30,7 +32,24 @@ func pcGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 	mock.MatchExpectationsInOrder(false)
 	t.Cleanup(func() { _ = db.Close() })
 	g := kdGateway(t, db) // master-key manager, see exit_key_drift_flow_test.go
+	pcStubIdentity(t, nil, errors.New("no agent in tests"))
 	return g, mock
+}
+
+// pcStubIdentity replaces the agent round trip of the identity check.
+func pcStubIdentity(t *testing.T, answers map[string]interface{}, err error) *[]string {
+	t.Helper()
+	orig := runExitIdentityCheck
+	t.Cleanup(func() { runExitIdentityCheck = orig })
+	var asked []string
+	runExitIdentityCheck = func(_ *Gateway, agentID, url string, exits []string) (map[string]interface{}, error) {
+		if url != providercatalog.MullvadIdentityURL {
+			t.Errorf("identity url %q", url)
+		}
+		asked = append(asked, exits...)
+		return answers, err
+	}
+	return &asked
 }
 
 func pcStubReapply(t *testing.T) *int32 {
@@ -132,15 +151,15 @@ func pcMullvadServer(t *testing.T, body string, status int) {
 	}))
 	t.Cleanup(srv.Close)
 	m := providercatalog.Get("mullvad").(*providercatalog.MullvadCatalog)
-	orig := m.URL
-	m.URL = srv.URL
-	t.Cleanup(func() { m.URL = orig })
+	orig, origNotice := m.URL, m.NoticeURL
+	m.URL, m.NoticeURL = srv.URL, "" // never reach the real notice list from a test
+	t.Cleanup(func() { m.URL, m.NoticeURL = orig, origNotice })
 }
 
 func TestProviderCatalogRunOnce(t *testing.T) {
 	kdIsolate(t)
 	pcStubReapply(t)
-	pcMullvadServer(t, `[{"hostname":"at-vie-wg-101","country_code":"at","city_code":"vie","active":true,"ipv4_addr_in":"2.2.2.2","pubkey":"SRV-VIE","type":"wireguard"}]`, 200)
+	pcMullvadServer(t, `{"locations":{},"wireguard":{"relays":[{"hostname":"at-vie-wg-101","location":"at-vie","active":true,"ipv4_addr_in":"2.2.2.2","public_key":"SRV-VIE"}]}}`, 200)
 	g, mock := pcGateway(t)
 	mock.ExpectQuery(`provider_catalog <> ''`).WillReturnRows(
 		sqlmock.NewRows([]string{"id", "agent_id", "interface_name", "provider_catalog", "auto", "max"}).
@@ -358,5 +377,86 @@ func TestHandleSetExitCatalogExcluded(t *testing.T) {
 	}
 	if rec := pcDoExit(api.HandleSetExitCatalogExcluded, "5", "7", `{`); rec.Code != 400 {
 		t.Errorf("bad body: code %d", rec.Code)
+	}
+}
+
+func TestProviderCatalogCheckInterface_Identity(t *testing.T) {
+	kdIsolate(t)
+	pcStubReapply(t)
+	g, mock := pcGateway(t)
+	enc := kdEncrypt(t, g, kdTestPriv)
+	mock.ExpectQuery(`FROM wireguard_peers p`).WithArgs(5).WillReturnRows(
+		sqlmock.NewRows([]string{"id", "name", "pk", "ep", "active", "enc"}).
+			AddRow(1, "AT-VIE-MV-101", "SRV-VIE", "2.2.2.2:51820", true, enc).
+			AddRow(2, "FR-BOD-MV-002", "SRV-BOD2", "134.49.82.4:51820", true, enc).
+			AddRow(3, "FR-BOD-MV-001", "SRV-BOD", "134.49.82.3:51820", true, enc).
+			AddRow(4, "FR-BOD-MV-003", "SRV-BOD3", "134.49.82.5:51820", false, enc))
+	asked := pcStubIdentity(t, map[string]interface{}{
+		// leaves via the configured server, but from a blocklisted address
+		"AT-VIE-MV-101": map[string]interface{}{"status": float64(200), "body": `{"ip":"2.2.2.2","mullvad_exit_ip":true,"mullvad_exit_ip_hostname":"at-vie-wg-101","blacklisted":{"blacklisted":true}}`},
+		// leaves via another server
+		"FR-BOD-MV-002": map[string]interface{}{"status": 200, "body": `{"ip":"9.9.9.9","mullvad_exit_ip":true,"mullvad_exit_ip_hostname":"fr-bod-wg-001","blacklisted":{"blacklisted":false}}`},
+		// no answer through the tunnel: not judged
+		"FR-BOD-MV-001": map[string]interface{}{"error": "tls_failed"},
+		"UNKNOWN":       map[string]interface{}{"status": float64(200), "body": `{}`},
+	}, nil)
+	mock.ExpectExec(`SET catalog_status`).WithArgs("exit_ip_listed", "egress address 2.2.2.2 is on a blocklist", 1).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`SET catalog_status`).WithArgs("identity_mismatch", "traffic leaves via fr-bod-wg-001 instead of fr-bod-wg-002", 2).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`SET catalog_status`).WithArgs("ok", "", 3).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`SET catalog_status`).WithArgs("server_gone", sqlmock.AnyArg(), 4).WillReturnResult(sqlmock.NewResult(0, 1))
+
+	w := NewProviderCatalogWorker(g)
+	ci := repository.CatalogInterface{ID: 5, AgentID: "agent-1", Catalog: "mullvad"}
+	relays := append(pcRelays(), providercatalog.Relay{Hostname: "fr-bod-wg-003", PublicKey: "SRV-BOD3-NEW", IPv4: "134.49.82.6", Country: "fr", City: "bod", Active: true})
+	sum := w.checkInterface(context.Background(), repository.NewProviderCatalogSQL(g.dbManager.GetDB()), ci, relays)
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("db: %v", err)
+	}
+	got := append([]string(nil), *asked...)
+	sort.Strings(got)
+	if strings.Join(got, ",") != "AT-VIE-MV-101,FR-BOD-MV-001,FR-BOD-MV-002" {
+		t.Errorf("asked %v (only deployed exits with a current server)", *asked)
+	}
+	if sum.Counts["exit_ip_listed"] != 1 || sum.Counts["identity_mismatch"] != 1 || sum.Counts["ok"] != 1 {
+		t.Errorf("counts %+v", sum.Counts)
+	}
+	// Identity findings still use the key: all three deployed current exits count.
+	if len(sum.KeyLoad) != 1 || sum.KeyLoad[0].Active != 3 {
+		t.Errorf("key load %+v", sum.KeyLoad)
+	}
+}
+
+func TestExitIdentities_Skips(t *testing.T) {
+	w := NewProviderCatalogWorker(nil)
+	f := []providercatalog.Finding{{Exit: providercatalog.Exit{ID: 1, Name: "A"}, Status: providercatalog.StatusOK}}
+	active := map[int]repository.CatalogExit{1: {ID: 1, Active: true}}
+	if w.exitIdentities(repository.CatalogInterface{Catalog: "mullvad"}, f, active, nil) != nil {
+		t.Error("no gateway: skipped")
+	}
+	g, _ := pcGateway(t)
+	w = NewProviderCatalogWorker(g)
+	if w.exitIdentities(repository.CatalogInterface{Catalog: "nosuch"}, f, active, nil) != nil {
+		t.Error("catalog without identity service: skipped")
+	}
+	if w.exitIdentities(repository.CatalogInterface{Catalog: "mullvad"}, f, map[int]repository.CatalogExit{}, nil) != nil {
+		t.Error("no deployed exit: skipped")
+	}
+	if w.exitIdentities(repository.CatalogInterface{Catalog: "mullvad"}, f, active, nil) != nil {
+		t.Error("agent error: skipped") // pcGateway stubs an error
+	}
+	pcStubIdentity(t, map[string]interface{}{"A": map[string]interface{}{"status": float64(200), "body": `{`}}, nil)
+	if got := w.exitIdentities(repository.CatalogInterface{Catalog: "mullvad"}, f, active, nil); len(got) != 0 {
+		t.Errorf("unparsable answer must not judge: %v", got)
+	}
+	if b, s := identityAnswer("x"); b != "" || s != 0 {
+		t.Error("identityAnswer of a non-map")
+	}
+}
+
+func TestRunExitIdentityCheckSeam(t *testing.T) {
+	real := runExitIdentityCheck // captured before pcGateway stubs it
+	g, _ := pcGateway(t)
+	if _, err := real(g, "agent-not-connected", providercatalog.MullvadIdentityURL, []string{"A"}); err == nil {
+		t.Error("no agent connected must fail")
 	}
 }

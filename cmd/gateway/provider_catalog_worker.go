@@ -24,10 +24,12 @@ import (
 //
 // It also counts, per local key, the deployed exits whose server is current and
 // warns when that exceeds the interface's max_connections_per_key (Mullvad
-// rejects a key used on more than 16 servers at once).
+// rejects a key used on too many servers at once), and -- for providers with an
+// identity service -- asks the agent which server each deployed exit's traffic
+// really leaves from (exit_identity_check).
 
 const (
-	providerCatalogInterval     = 6 * time.Hour
+	providerCatalogInterval     = 1 * time.Hour
 	providerCatalogInitialDelay = 2 * time.Minute
 	// providerCatalogMaxReapply caps tunnel restarts per interface and run.
 	providerCatalogMaxReapply = 10
@@ -185,11 +187,16 @@ func (w *ProviderCatalogWorker) checkInterface(ctx context.Context, repo *reposi
 
 	reachable := map[int]bool{}
 	reapplied := 0
-	for _, f := range providercatalog.Evaluate(refs, relays) {
-		status, note := f.Status, ""
+	findings := providercatalog.Evaluate(refs, relays)
+	identity := w.exitIdentities(ci, findings, byID, relays)
+	for _, f := range findings {
+		status, note := f.Status, f.Note()
 		switch f.Status {
 		case providercatalog.StatusOK:
 			reachable[f.Exit.ID] = true
+			if r, ok := identity[f.Exit.ID]; ok {
+				status, note = r[0], r[1]
+			}
 		case providercatalog.StatusEndpointChanged:
 			note = fmt.Sprintf("new address %s (was %s)", f.NewEndpoint, f.Exit.Endpoint)
 			if ci.AutoUpdateEndpoint && (reapplied < providerCatalogMaxReapply || !byID[f.Exit.ID].Active) {
@@ -202,12 +209,6 @@ func (w *ProviderCatalogWorker) checkInterface(ctx context.Context, repo *reposi
 						reapplied++
 					}
 				}
-			}
-		case providercatalog.StatusServerGone, providercatalog.StatusServerInactive:
-			if f.Replacement != "" {
-				note = "suggested replacement: " + f.Replacement
-			} else {
-				note = "no active server in the same city"
 			}
 		}
 		sum.Counts[status]++
@@ -285,4 +286,88 @@ func (w *ProviderCatalogWorker) keyLoad(ci repository.CatalogInterface, exits []
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Active > out[j].Active })
 	return out
+}
+
+// identityCheckTimeout bounds one agent's identity batch (exits run in parallel
+// on the agent, 8s each).
+const identityCheckTimeout = 3 * time.Minute
+
+// runExitIdentityCheck asks the agent to fetch the identity URL through the
+// named exits and returns the per-exit answers. A DI seam for tests.
+var runExitIdentityCheck = func(g *Gateway, agentID, url string, exits []string) (map[string]interface{}, error) {
+	list := make([]interface{}, len(exits))
+	for i, e := range exits {
+		list[i] = e
+	}
+	raw, err := g.SendCommandAndWait(agentID, "exit_identity_check",
+		map[string]interface{}{"url": url, "exits": list}, identityCheckTimeout)
+	if err != nil {
+		return nil, err
+	}
+	result, _ := raw["result"].(map[string]interface{})
+	answers, _ := result["results"].(map[string]interface{})
+	return answers, nil
+}
+
+// exitIdentities checks, for providers with an identity service, the deployed
+// exits whose server is current. It returns [status, note] for every exit whose
+// traffic leaves via another server or from a blocklisted address. Exits
+// without an answer are not judged: an unreachable check proves nothing.
+func (w *ProviderCatalogWorker) exitIdentities(ci repository.CatalogInterface, findings []providercatalog.Finding,
+	byID map[int]repository.CatalogExit, relays []providercatalog.Relay) map[int][2]string {
+	checker, ok := providercatalog.Get(ci.Catalog).(providercatalog.IdentityChecker)
+	if !ok || w.g == nil {
+		return nil
+	}
+	hostByKey := make(map[string]string, len(relays))
+	for _, r := range relays {
+		hostByKey[r.PublicKey] = r.Hostname
+	}
+	idByName := map[string]int{}
+	expected := map[string]string{}
+	var names []string
+	for _, f := range findings {
+		if f.Status == providercatalog.StatusOK && byID[f.Exit.ID].Active {
+			names = append(names, f.Exit.Name)
+			idByName[f.Exit.Name] = f.Exit.ID
+			expected[f.Exit.Name] = hostByKey[f.Exit.PublicKey]
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	answers, err := runExitIdentityCheck(w.g, ci.AgentID, checker.IdentityCheckURL(), names)
+	if err != nil {
+		logger.Info("[ProviderCatalog] identity check on %s skipped: %v", ci.AgentID, err)
+		return nil
+	}
+	out := map[int][2]string{}
+	for name, v := range answers {
+		id, known := idByName[name]
+		body, status := identityAnswer(v)
+		if !known || status != 200 || body == "" {
+			continue
+		}
+		ident, err := checker.ParseIdentity([]byte(body))
+		if err != nil {
+			continue
+		}
+		if st, note := providercatalog.CheckIdentity(expected[name], ident); st != providercatalog.StatusOK {
+			out[id] = [2]string{st, note}
+		}
+	}
+	return out
+}
+
+// identityAnswer extracts body and HTTP status from one agent answer.
+func identityAnswer(v interface{}) (string, int) {
+	m, _ := v.(map[string]interface{})
+	body, _ := m["body"].(string)
+	switch s := m["status"].(type) {
+	case float64:
+		return body, int(s)
+	case int:
+		return body, s
+	}
+	return body, 0
 }

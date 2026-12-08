@@ -201,6 +201,10 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.removeOverlayClientRoutingCommand(args)
 	case "get_overlay_client_routing_status":
 		return w.getOverlayClientRoutingStatusCommand(args)
+	case "exit_identity_check":
+		// Read-only: fetch a provider's "where do I leave from" URL through
+		// each named exit namespace (exit_identity_check.go).
+		return w.exitIdentityCheckCommand(args)
 	case "list_overlay_client_routing":
 		// Read-only inventory of kernel-level overlay-client routing
 		// artefacts. Used by the Gateway cleanup worker (ADR-008) to
