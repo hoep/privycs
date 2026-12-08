@@ -172,7 +172,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, shallowRef, computed, onMounted, onUnmounted, watch } from 'vue'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import {
   BellIcon,
@@ -194,7 +194,10 @@ import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import ThreatCategoryBadge from '@/components/security/ThreatCategoryBadge.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
 
-const alerts = ref([])
+// shallowRef: the feed holds up to ~120k rows and is only ever replaced as a
+// whole (never mutated per row). A deep ref wrapped every row in a proxy and
+// tracked every field read in the computeds -- seconds of work per change.
+const alerts = shallowRef([])
 const agents = ref([])
 // Alphabetical (case-insensitive) agent list for the agent filter dropdown.
 const sortedAgents = computed(() =>
@@ -289,13 +292,21 @@ const timeRanges = [
   { label: '1Y', value: '1y' }
 ]
 
+// Newest first by the time pick(row) returns. Each row's time is parsed once
+// up front: building two Date objects per comparison cost ~0.8 s for a 60k
+// feed (a busy agent returns well over 50k rows), the decorated sort ~50 ms.
+function sortNewestFirst(rows, pick) {
+  return rows
+    .map((row) => [Date.parse(pick(row)), row])
+    .sort((a, b) => b[0] - a[0])
+    .map((e) => e[1])
+}
+
 // Real Suricata alerts + blocked-repeat events, newest first. Sorted once here
 // so downstream filters don't re-sort.
 const mergedAlerts = computed(() => {
   if (blockedEvents.value.length === 0) return alerts.value
-  const merged = [...blockedEvents.value, ...alerts.value]
-  merged.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
-  return merged
+  return sortNewestFirst([...blockedEvents.value, ...alerts.value], (a) => a.created_at || 0)
 })
 
 // Filter alerts by selected severities and agent
@@ -650,13 +661,7 @@ const loadAlerts = async () => {
     })
 
     // Sort by date (newest first) - use timestamp OR created_at
-    filteredAlerts.sort((a, b) => {
-      const aTime = new Date(a.timestamp || a.created_at)
-      const bTime = new Date(b.timestamp || b.created_at)
-      return bTime - aTime
-    })
-
-    alerts.value = filteredAlerts
+    alerts.value = sortNewestFirst(filteredAlerts, (a) => a.timestamp || a.created_at)
   } catch (error) {
     console.error('Failed to load alerts:', error)
     alerts.value = []
