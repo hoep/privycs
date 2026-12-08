@@ -308,3 +308,55 @@ func TestHandleListExitCatalogStatus(t *testing.T) {
 		t.Errorf("db error: code %d", rec.Code)
 	}
 }
+
+func pcDoExit(h http.HandlerFunc, id, exitID, body string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest("PUT", "/x", bytes.NewBufferString(body))
+	r = mux.SetURLVars(r, map[string]string{"id": id, "exitId": exitID})
+	rec := httptest.NewRecorder()
+	h(rec, r)
+	return rec
+}
+
+func TestHandleSetExitCatalogExcluded(t *testing.T) {
+	orig := providerCatalog
+	t.Cleanup(func() { providerCatalog = orig })
+	api, mock := pcAPI(t)
+	providerCatalog = NewProviderCatalogWorker(api.gateway)
+
+	mock.ExpectExec(`UPDATE wireguard_peers p\s+SET catalog_excluded`).WithArgs(true, "excluded", 7, 5).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	rec := pcDoExit(api.HandleSetExitCatalogExcluded, "5", "7", `{"excluded":true}`)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"excluded":true`) {
+		t.Fatalf("exclude: code %d %s", rec.Code, rec.Body)
+	}
+	select {
+	case <-providerCatalog.trigger:
+		t.Error("excluding must not trigger a check")
+	default:
+	}
+
+	mock.ExpectExec(`UPDATE wireguard_peers p`).WithArgs(false, "", 7, 5).WillReturnResult(sqlmock.NewResult(0, 1))
+	if rec := pcDoExit(api.HandleSetExitCatalogExcluded, "5", "7", `{"excluded":false}`); rec.Code != 200 {
+		t.Fatalf("include: code %d", rec.Code)
+	}
+	select {
+	case <-providerCatalog.trigger:
+	default:
+		t.Error("including must trigger a check")
+	}
+
+	mock.ExpectExec(`UPDATE wireguard_peers p`).WillReturnResult(sqlmock.NewResult(0, 0))
+	if rec := pcDoExit(api.HandleSetExitCatalogExcluded, "5", "8", `{"excluded":true}`); rec.Code != 404 {
+		t.Errorf("foreign exit: code %d", rec.Code)
+	}
+	mock.ExpectExec(`UPDATE wireguard_peers p`).WillReturnError(sql.ErrConnDone)
+	if rec := pcDoExit(api.HandleSetExitCatalogExcluded, "5", "7", `{"excluded":true}`); rec.Code != 500 {
+		t.Errorf("db error: code %d", rec.Code)
+	}
+	if rec := pcDoExit(api.HandleSetExitCatalogExcluded, "5", "x", `{}`); rec.Code != 400 {
+		t.Errorf("bad exit id: code %d", rec.Code)
+	}
+	if rec := pcDoExit(api.HandleSetExitCatalogExcluded, "5", "7", `{`); rec.Code != 400 {
+		t.Errorf("bad body: code %d", rec.Code)
+	}
+}

@@ -137,4 +137,43 @@ describe('ProviderCatalogModal', () => {
     expect(wrapper.vm.statusPillClass('server_gone')).toBe('off')
     expect(wrapper.vm.formatTime('')).toBe('')
   })
+
+  it('lists exits needing attention of this interface and excludes one', async () => {
+    apiRequest.mockResolvedValueOnce(settings())
+    apiRequest.mockResolvedValueOnce({ exits: [
+      { exit_id: 1, exit_name: 'AT-PH-HOME', interface_id: 5, catalog_status: 'server_gone', catalog_note: 'no active server in the same city' },
+      { exit_id: 2, exit_name: 'DE-FRA-MV-001', interface_id: 5, catalog_status: 'ok', catalog_note: '' },
+      { exit_id: 3, exit_name: 'NL-AMS-MV-001', interface_id: 9, catalog_status: 'server_gone', catalog_note: '' },
+    ] })
+    const wrapper = mountModal()
+    await flushPromises()
+    expect(apiRequest).toHaveBeenCalledWith('/api/v1/overlay/providers/catalog-status')
+    expect(wrapper.vm.exitFindings.map((e) => e.exit_id)).toEqual([1])
+
+    apiRequest.mockResolvedValueOnce({ excluded: true })
+    await wrapper.vm.setExcluded(wrapper.vm.exitFindings[0], true)
+    expect(apiRequest).toHaveBeenLastCalledWith('/api/v1/overlay/providers/interfaces/5/catalog/exits/1', {
+      method: 'PUT', data: { excluded: true },
+    })
+    expect(wrapper.vm.exitFindings[0].catalog_status).toBe('excluded')
+    expect(wrapper.vm.statusLabel('excluded')).toBe('Excluded')
+
+    apiRequest.mockResolvedValueOnce({ excluded: false })
+    await wrapper.vm.setExcluded(wrapper.vm.exitFindings[0], false)
+    expect(wrapper.vm.exitFindings[0].catalog_status).toBe('')
+  })
+
+  it('shows an exclusion error and tolerates a failing status list', async () => {
+    apiRequest.mockResolvedValueOnce(settings())
+    apiRequest.mockRejectedValueOnce(new Error('status down'))
+    const wrapper = mountModal()
+    await flushPromises()
+    expect(wrapper.vm.exitFindings).toEqual([])
+    const exit = { exit_id: 4, catalog_status: 'server_gone' }
+    apiRequest.mockRejectedValueOnce(new Error('denied'))
+    await wrapper.vm.setExcluded(exit, true)
+    expect(wrapper.vm.error).toBe('denied')
+    expect(exit.catalog_status).toBe('server_gone')
+    expect(wrapper.vm.togglingId).toBe(null)
+  })
 })

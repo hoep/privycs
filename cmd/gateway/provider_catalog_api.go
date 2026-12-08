@@ -19,6 +19,7 @@ import (
 //	GET  /api/v1/overlay/providers/interfaces/{id}/catalog  settings, catalogs, last result
 //	PUT  /api/v1/overlay/providers/interfaces/{id}/catalog  store settings, trigger a check
 //	GET  /api/v1/overlay/providers/catalog-status           per-exit results
+//	PUT  /api/v1/overlay/providers/interfaces/{id}/catalog/exits/{exitId}  exclude/include one exit
 
 // maxConnectionsPerKeyLimit bounds the configurable warning threshold.
 const maxConnectionsPerKeyLimit = 1000
@@ -185,4 +186,47 @@ func (api *SimplifiedOverlayProviderAPI) HandleListExitCatalogStatus(w http.Resp
 		items = append(items, it)
 	}
 	writeCatalogJSON(w, map[string]interface{}{"exits": items, "total": len(items)})
+}
+
+type exitCatalogExcludeRequest struct {
+	Excluded bool `json:"excluded"`
+}
+
+// HandleSetExitCatalogExcluded excludes one exit of a provider interface from
+// the catalog check (an own server next to provider servers), or includes it
+// again. Including triggers a check so the exit gets a fresh result.
+//
+//	PUT /api/v1/overlay/providers/interfaces/{id}/catalog/exits/{exitId}  {"excluded": true}
+func (api *SimplifiedOverlayProviderAPI) HandleSetExitCatalogExcluded(w http.ResponseWriter, r *http.Request) {
+	id, ok := catalogInterfaceID(r)
+	exitID, err := strconv.Atoi(mux.Vars(r)["exitId"])
+	if !ok || err != nil || exitID <= 0 {
+		respondWithError(w, http.StatusBadRequest, "invalid interface or exit id", nil)
+		return
+	}
+	var req exitCatalogExcludeRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&req); err != nil {
+		respondWithError(w, http.StatusBadRequest, "invalid request body", nil)
+		return
+	}
+	updated, err := repository.NewProviderCatalogSQL(api.getDB()).SetExitCatalogExcluded(r.Context(), id, exitID, req.Excluded)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "failed to store exclusion", nil)
+		return
+	}
+	if !updated {
+		respondWithError(w, http.StatusNotFound, "exit not found on this overlay provider interface", nil)
+		return
+	}
+	if api.gateway != nil {
+		_ = api.gateway.LogSystemEvent(&SystemActivityEvent{
+			EventType: "provider_catalog_exit_exclusion_changed", EventCategory: "configuration", Severity: "info", Success: true,
+			TargetType: "wireguard_peer", TargetID: strconv.Itoa(exitID),
+			Metadata: map[string]interface{}{"interface_id": id, "excluded": req.Excluded},
+		})
+	}
+	if providerCatalog != nil && !req.Excluded {
+		providerCatalog.Trigger()
+	}
+	writeCatalogJSON(w, map[string]interface{}{"exit_id": exitID, "interface_id": id, "excluded": req.Excluded})
 }

@@ -42,7 +42,7 @@ func TestProviderCatalogSQL_ListCatalogInterfaces_Errors(t *testing.T) {
 func TestProviderCatalogSQL_ListCatalogExits(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
-	mock.ExpectQuery(`FROM wireguard_peers p\s+JOIN wireguard_interfaces i ON i\.id = p\.interface_id\s+WHERE p\.interface_id = \$1`).
+	mock.ExpectQuery(`FROM wireguard_peers p\s+JOIN wireguard_interfaces i ON i\.id = p\.interface_id\s+WHERE p\.interface_id = \$1 .*AND NOT p\.catalog_excluded`).
 		WithArgs(3).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "name", "pk", "ep", "active", "enc"}).
 			AddRow(7, "AT-VIE-MV-101", "SRV", "1.2.3.4:51820", true, "enc"))
@@ -143,5 +143,28 @@ func TestProviderCatalogSQL_ListExitCatalogStatus(t *testing.T) {
 	mock3.ExpectQuery(`FROM wireguard_peers p`).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("x"))
 	if _, err := NewProviderCatalogSQL(db3).ListExitCatalogStatus(context.Background()); err == nil {
 		t.Error("scan error expected")
+	}
+}
+
+func TestProviderCatalogSQL_SetExitCatalogExcluded(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectExec(`UPDATE wireguard_peers p\s+SET catalog_excluded = \$1, catalog_status = \$2`).
+		WithArgs(true, "excluded", 7, 3).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`UPDATE wireguard_peers p`).
+		WithArgs(false, "", 7, 3).WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec(`UPDATE wireguard_peers p`).WillReturnError(errors.New("boom"))
+	repo := NewProviderCatalogSQL(db)
+	if ok, err := repo.SetExitCatalogExcluded(context.Background(), 3, 7, true); err != nil || !ok {
+		t.Fatalf("exclude: ok=%v err=%v", ok, err)
+	}
+	if ok, err := repo.SetExitCatalogExcluded(context.Background(), 3, 7, false); err != nil || ok {
+		t.Fatalf("include of foreign exit: ok=%v err=%v", ok, err)
+	}
+	if _, err := repo.SetExitCatalogExcluded(context.Background(), 3, 7, true); err == nil {
+		t.Error("exec error expected")
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Error(err)
 	}
 }

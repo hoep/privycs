@@ -824,6 +824,7 @@ func (api *SimplifiedOverlayProviderAPI) RegisterRoutes(router *mux.Router, auth
 	router.HandleFunc("/api/v1/overlay/providers/interfaces/{id:[0-9]+}/catalog", authChain(api.HandleGetProviderCatalog)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/providers/interfaces/{id:[0-9]+}/catalog", authChain(api.HandleUpdateProviderCatalog)).Methods("PUT", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/providers/catalog-status", authChain(api.HandleListExitCatalogStatus)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/overlay/providers/interfaces/{id:[0-9]+}/catalog/exits/{exitId:[0-9]+}", authChain(api.HandleSetExitCatalogExcluded)).Methods("PUT", "OPTIONS")
 
 	// Provider peers
 	router.HandleFunc("/api/v1/overlay/providers", authChain(api.HandleListProviderPeers)).Methods("GET", "OPTIONS")

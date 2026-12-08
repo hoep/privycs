@@ -114,6 +114,34 @@
                       </table>
                     </div>
                   </div>
+                  <div v-if="exitFindings.length" class="space-y-2">
+                    <h3 class="text-sm font-semibold text-text">Exits needing attention</h3>
+                    <p class="text-xs text-text-secondary">
+                      Exclude exits that do not use a server of this provider, such as your own server.
+                      Excluded exits are not checked, not updated and not counted per key.
+                    </p>
+                    <table class="tbl w-full">
+                      <thead>
+                        <tr><th>Exit</th><th>Status</th><th>Detail</th><th></th></tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="e in exitFindings" :key="e.exit_id">
+                          <td class="font-mono text-xs">{{ e.exit_name }}</td>
+                          <td>
+                            <span class="pill" :class="statusPillClass(e.catalog_status)">
+                              <span class="pdot"></span>{{ statusLabel(e.catalog_status) }}
+                            </span>
+                          </td>
+                          <td class="text-xs text-text-secondary">{{ e.catalog_note }}</td>
+                          <td class="text-right">
+                            <button type="button" class="btn btn-ghost btn-sm" :disabled="togglingId === e.exit_id" @click="setExcluded(e, e.catalog_status !== 'excluded')">
+                              {{ e.catalog_status === 'excluded' ? 'Include' : 'Exclude' }}
+                            </button>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
                   <p v-else-if="settings.provider_catalog" class="text-xs text-text-secondary">
                     No check since the gateway started. A check runs after saving and every 6 hours.
                   </p>
@@ -156,6 +184,13 @@ const settings = ref(null)
 const form = ref({ provider_catalog: '', catalog_auto_update_endpoint: false, max_connections_per_key: 0 })
 
 const lastCheck = computed(() => settings.value?.last_check || null)
+const exitStatus = ref([])
+const togglingId = ref(null)
+
+// Exits of this interface whose server is not current, plus excluded exits.
+const exitFindings = computed(() =>
+  exitStatus.value.filter((e) => e.interface_id === props.interfaceId && !['ok', 'endpoint_updated'].includes(e.catalog_status))
+)
 
 const catalogOptions = computed(() => [
   { value: '', label: 'None (off)' },
@@ -203,6 +238,7 @@ async function load() {
   error.value = null
   try {
     applySettings(await apiRequest(`/api/v1/overlay/providers/interfaces/${props.interfaceId}/catalog`))
+    await loadExitStatus()
   } catch (e) {
     error.value = e?.message || 'Failed to load catalog settings'
   } finally {
@@ -231,12 +267,39 @@ async function save() {
   }
 }
 
+async function loadExitStatus() {
+  try {
+    const res = await apiRequest('/api/v1/overlay/providers/catalog-status')
+    exitStatus.value = res?.exits || []
+  } catch {
+    exitStatus.value = []
+  }
+}
+
+async function setExcluded(exit, excluded) {
+  togglingId.value = exit.exit_id
+  error.value = null
+  try {
+    await apiRequest(`/api/v1/overlay/providers/interfaces/${props.interfaceId}/catalog/exits/${exit.exit_id}`, {
+      method: 'PUT',
+      data: { excluded }
+    })
+    exit.catalog_status = excluded ? 'excluded' : ''
+    exit.catalog_note = excluded ? '' : 'Included again, checked shortly'
+  } catch (e) {
+    error.value = e?.message || 'Failed to change the exclusion'
+  } finally {
+    togglingId.value = null
+  }
+}
+
 const STATUS_LABELS = {
   ok: 'Current',
   endpoint_updated: 'Address updated',
   endpoint_changed: 'Address changed',
   server_inactive: 'Server deactivated',
-  server_gone: 'Server removed'
+  server_gone: 'Server removed',
+  excluded: 'Excluded'
 }
 
 function statusLabel(status) {
@@ -246,6 +309,7 @@ function statusLabel(status) {
 function statusPillClass(status) {
   if (status === 'ok' || status === 'endpoint_updated') return 'on'
   if (status === 'endpoint_changed' || status === 'server_inactive') return 'warn'
+  if (status === 'excluded') return 'off'
   return 'off'
 }
 

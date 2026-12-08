@@ -62,7 +62,8 @@ type CatalogExit struct {
 	EncPrivateKey   string // local key, peer key else interface key (as activation uses)
 }
 
-// ListCatalogExits returns the exits of one overlay provider interface.
+// ListCatalogExits returns the exits of one overlay provider interface that
+// take part in the catalog check (excluded exits are left out).
 func (r *ProviderCatalogSQL) ListCatalogExits(ctx context.Context, interfaceID int) ([]CatalogExit, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT p.id, p.peer_name, COALESCE(p.public_key, ''), COALESCE(p.endpoint, ''),
@@ -70,7 +71,7 @@ func (r *ProviderCatalogSQL) ListCatalogExits(ctx context.Context, interfaceID i
 		       COALESCE(NULLIF(p.private_key_encrypted, ''), i.private_key_encrypted, '')
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON i.id = p.interface_id
-		WHERE p.interface_id = $1 AND COALESCE(p.peer_name, '') <> ''
+		WHERE p.interface_id = $1 AND COALESCE(p.peer_name, '') <> '' AND NOT p.catalog_excluded
 		ORDER BY p.peer_name
 	`, interfaceID)
 	if err != nil {
@@ -175,4 +176,30 @@ func (r *ProviderCatalogSQL) ListExitCatalogStatus(ctx context.Context) ([]ExitC
 		out = append(out, s)
 	}
 	return out, rows.Err()
+}
+
+// CatalogStatusExcluded marks an exit that is excluded from the catalog check.
+const CatalogStatusExcluded = "excluded"
+
+// SetExitCatalogExcluded excludes an exit of an overlay provider interface from
+// the catalog check, or includes it again. Excluding sets catalog_status
+// 'excluded'; including clears it until the next check. Returns false when the
+// exit does not belong to that overlay provider interface.
+func (r *ProviderCatalogSQL) SetExitCatalogExcluded(ctx context.Context, interfaceID, peerID int, excluded bool) (bool, error) {
+	status := ""
+	if excluded {
+		status = CatalogStatusExcluded
+	}
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers p
+		SET catalog_excluded = $1, catalog_status = $2, catalog_note = '', catalog_checked_at = NOW()
+		FROM wireguard_interfaces i
+		WHERE p.id = $3 AND p.interface_id = $4 AND i.id = p.interface_id
+		  AND i.interface_role = 'overlay_providers'
+	`, excluded, status, peerID, interfaceID)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
