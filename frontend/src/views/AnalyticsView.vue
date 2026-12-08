@@ -38,6 +38,12 @@
           <button class="sectab" :class="{ on: activeTab === 'fragmentation' }" @click="activeTab = 'fragmentation'">
             <span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg></span>Fragmentation
           </button>
+          <button class="sectab" :class="{ on: activeTab === 'live-traffic' }" @click="activeTab = 'live-traffic'">
+            <span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg></span>Live Traffic
+          </button>
+          <button class="sectab" :class="{ on: activeTab === 'live-attacks' }" @click="activeTab = 'live-attacks'">
+            <span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z"/><path d="M12 8v5M12 16h.01"/></svg></span>Attacks Live
+          </button>
         </div>
       </div>
     </div>
@@ -129,6 +135,10 @@
             </div>
           </div>
         </div>
+
+        <!-- Live funnels (mounted only while open, so they poll only then) -->
+        <LiveTrafficAnalyticsTab v-if="activeTab === 'live-traffic'" />
+        <LiveAttackAnalyticsTab v-if="activeTab === 'live-attacks'" />
       </template>
     </div>
   </div>
@@ -144,12 +154,14 @@ import NetworkAnalyticsTab from '@/components/analytics/NetworkAnalyticsTab.vue'
 import VpnAnalyticsTab from '@/components/analytics/VpnAnalyticsTab.vue'
 import PeerAnalyticsTab from '@/components/analytics/PeerAnalyticsTab.vue'
 import FragmentationAnalyticsTab from '@/components/analytics/FragmentationAnalyticsTab.vue'
+import LiveTrafficAnalyticsTab from '@/components/analytics/LiveTrafficAnalyticsTab.vue'
+import LiveAttackAnalyticsTab from '@/components/analytics/LiveAttackAnalyticsTab.vue'
 import { apiRequest } from '@/config/api'
 
 // Active tab (URL-synced via child route path)
 const route = useRoute()
 const router = useRouter()
-const analyticsTabs2 = ['security', 'network', 'vpn', 'peers', 'fragmentation']
+const analyticsTabs2 = ['security', 'network', 'vpn', 'peers', 'fragmentation', 'live-traffic', 'live-attacks']
 const getTabFromPath = () => {
   const segment = route.path.split('/').filter(Boolean).pop() || ''
   return analyticsTabs2.includes(segment) ? segment : 'security'

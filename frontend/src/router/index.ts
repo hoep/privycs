@@ -680,7 +680,7 @@ const routes: RouteRecordRaw[] = [
     redirect: '/analytics/security'
   },
   {
-    path: '/analytics/:tab(security|network|vpn|peers|fragmentation)',
+    path: '/analytics/:tab(security|network|vpn|peers|fragmentation|live-traffic|live-attacks)',
     name: 'Analytics',
     component: () => import('@/views/AnalyticsView.vue'),
     meta: {

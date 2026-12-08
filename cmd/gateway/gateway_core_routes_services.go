@@ -184,6 +184,9 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		trafficFlowAPI := NewTrafficFlowAPIHandler(g)
 		trafficFlowAPI.RegisterTrafficFlowRoutes(router, authMiddleware)
 
+		// Live dashboard funnels (traffic and attacks, read only)
+		NewLiveFunnelAPI(func() *sql.DB { return g.connectionPool.GetDB() }).RegisterLiveFunnelRoutes(router, authMiddleware)
+
 		// Gateway Log Rotation settings endpoints
 		router.HandleFunc("/api/v1/settings/log-rotation",
 			authMiddleware.CORSMiddleware(

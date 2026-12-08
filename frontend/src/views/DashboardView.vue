@@ -192,6 +192,12 @@
         <RealtimeMetricsPanel />
       </div>
 
+      <!-- Live funnels: traffic and attacks, side by side -->
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-8">
+        <LiveTrafficFunnelCard />
+        <LiveAttackFunnelCard />
+      </div>
+
       <!-- Bandwidth + Certificates - 2/3 + 1/3 -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         <div class="lg:col-span-2">
@@ -282,6 +288,8 @@ import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import RealtimeMetricsPanel from '@/components/dashboard/RealtimeMetricsPanel.vue'
 import RealtimeAlertsPanel from '@/components/dashboard/RealtimeAlertsPanel.vue'
 import LiveActivityCard from '@/components/dashboard/LiveActivityCard.vue'
+import LiveTrafficFunnelCard from '@/components/dashboard/LiveTrafficFunnelCard.vue'
+import LiveAttackFunnelCard from '@/components/dashboard/LiveAttackFunnelCard.vue'
 import BandwidthTrendCard from '@/components/dashboard/BandwidthTrendCard.vue'
 import SecurityEventsCard from '@/components/dashboard/SecurityEventsCard.vue'
 import CertExpiryCard from '@/components/dashboard/CertExpiryCard.vue'

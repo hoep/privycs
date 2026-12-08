@@ -90,6 +90,8 @@ const stubs = {
   RealtimeMetricsPanel: true,
   RealtimeAlertsPanel: true,
   LiveActivityCard: true,
+  LiveTrafficFunnelCard: true,
+  LiveAttackFunnelCard: true,
   BandwidthTrendCard: true,
   SecurityEventsCard: true,
   CertExpiryCard: true,
