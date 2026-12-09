@@ -332,6 +332,9 @@ func (w *WebSocketAgent) makeIptablesPersistent(method string) error {
 				logger.Info("IPv6 iptables rules saved to /etc/iptables/rules.v6")
 			}
 		}
+
+		// The rules match on ipsets; without them the boot restore fails.
+		persistIPSets()
 	}
 
 	// Try netfilter-persistent service

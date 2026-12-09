@@ -381,6 +381,9 @@ func (w *WebSocketAgent) persistIPTablesRules() {
 	} else {
 		logger.Debug("Persisted ip6tables rules to /etc/iptables/rules.v6")
 	}
+
+	// The rules match on ipsets; without them the boot restore fails.
+	persistIPSets()
 }
 
 // detectVPNSubnetsIPv6 returns IPv6 VPN subnets from local interfaces
