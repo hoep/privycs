@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"net"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -70,9 +71,12 @@ func (r *CrowdSecRepository) GetUnsynchronizedSuricataBans(agentID string) ([]*C
 	for rows.Next() {
 		decision := &CrowdSecDecision{}
 		var durationInterval *string
+		// inet arrives as text; scanning it straight into net.IP kept the
+		// ASCII bytes and logged the address as hex ("?3132...").
+		var ipStr string
 
 		err := rows.Scan(
-			&decision.ID, &decision.AgentID, &decision.DecisionID, &decision.IPAddress,
+			&decision.ID, &decision.AgentID, &decision.DecisionID, &ipStr,
 			&decision.DecisionType, &decision.Origin, &decision.Scenario, &decision.Scope,
 			&decision.Value, &durationInterval, &decision.CreatedAt, &decision.ExpiresAt,
 			&decision.IsActive, &decision.Reason, &decision.Metadata, &decision.CreatedBy,
@@ -81,6 +85,7 @@ func (r *CrowdSecRepository) GetUnsynchronizedSuricataBans(agentID string) ([]*C
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan decision: %w", err)
 		}
+		decision.IPAddress = net.ParseIP(ipStr)
 
 		// Parse duration interval
 		if durationInterval != nil && *durationInterval != "" {

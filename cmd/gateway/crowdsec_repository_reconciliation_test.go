@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/hoep/privycs/pkg/testutil"
@@ -63,6 +64,34 @@ func TestGetUnsynchronizedSuricataBans_Happy(t *testing.T) {
 	}
 	if len(got) != 0 {
 		t.Errorf("empty expected, got %v", got)
+	}
+}
+
+// inet arrives as text: the scanned address must be the IP, not its ASCII
+// bytes (logged as "?3132..." before).
+func TestGetUnsynchronizedSuricataBans_ParsesInetText(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	r := NewCrowdSecRepository(func() *sql.DB { return db })
+
+	cols := []string{
+		"id", "agent_id", "decision_id", "ip_address", "decision_type", "origin",
+		"scenario", "scope", "value", "duration", "created_at", "expires_at",
+		"is_active", "reason", "metadata", "created_by", "updated_at", "cidr_range",
+	}
+	now := time.Now()
+	mock.ExpectQuery(`FROM crowdsec_decisions`).
+		WithArgs("agent-1").
+		WillReturnRows(sqlmock.NewRows(cols).AddRow(
+			int64(7), "agent-1", nil, "122.100.139.67", "ban", "suricata",
+			nil, "Ip", "122.100.139.67", nil, now, now, true, nil, []byte(`{}`), nil, now, nil))
+
+	got, err := r.GetUnsynchronizedSuricataBans("agent-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].IPAddress.String() != "122.100.139.67" {
+		t.Fatalf("got %+v, want IP 122.100.139.67", got)
 	}
 }
 

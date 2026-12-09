@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"net"
 	"strconv"
 	"strings"
 	"time"
@@ -354,7 +355,20 @@ func (r *CrowdSecReporter) reportRecentAlerts() {
 	}
 }
 
-// syncDecisions synchronizes CrowdSec decisions with gateway using Full Sync approach
+// canonicalDecisionIP returns an IP in its canonical text form. cscli
+// reports IPv6 decisions fully expanded (2001:0470:0001:...) while ipset
+// lists them compressed (2001:470:1:...): with two forms the ipset pass did
+// not recognise a decision's IP, reported it a second time as a
+// community-blocklist entry without decision id, and that copy overwrote the
+// real decision on the gateway. Values that are not a plain IP (ranges) are
+// returned unchanged.
+func canonicalDecisionIP(v string) string {
+	if ip := net.ParseIP(v); ip != nil {
+		return ip.String()
+	}
+	return v
+}
+
 // getIPsFromIPSet reads all IPs from ipset (both IPv4 and IPv6)
 // Returns map of IP -> timeout (seconds remaining)
 func (r *CrowdSecReporter) getIPsFromIPSet() map[string]int {
@@ -380,7 +394,7 @@ func (r *CrowdSecReporter) getIPsFromIPSet() map[string]int {
 			// Parse line: "1.2.3.4 timeout 12345"
 			parts := strings.Fields(line)
 			if len(parts) >= 3 && parts[1] == "timeout" {
-				ip := parts[0]
+				ip := canonicalDecisionIP(parts[0])
 				timeout, _ := strconv.Atoi(parts[2])
 				ipsFromIPSet[ip] = timeout
 			}
@@ -407,7 +421,7 @@ func (r *CrowdSecReporter) getIPsFromIPSet() map[string]int {
 			// Parse line: "2001:db8::1 timeout 12345"
 			parts := strings.Fields(line)
 			if len(parts) >= 3 && parts[1] == "timeout" {
-				ip := parts[0]
+				ip := canonicalDecisionIP(parts[0])
 				timeout, _ := strconv.Atoi(parts[2])
 				ipsFromIPSet[ip] = timeout
 			}
@@ -469,7 +483,7 @@ func (r *CrowdSecReporter) syncDecisions() {
 
 			ipAddress := ""
 			if val, ok := decision["value"].(string); ok {
-				ipAddress = val
+				ipAddress = canonicalDecisionIP(val)
 				currentDecisionIPs[ipAddress] = true
 			}
 
