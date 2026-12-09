@@ -595,7 +595,7 @@ func TestUc4BackupRestartServicesAllSuccess(t *testing.T) {
 
 func TestUc4BackupRestartServicesAllFailure(t *testing.T) {
 	// Everything fails: exercises failure branches, the wireguard glob fallback,
-	// and the nested strongswan-starter -> strongswan fallback.
+	// and the nested strongswan -> strongswan-swanctl fallback.
 	uc4BackupSwapExec(t, func(name string, args ...string) *exec.Cmd {
 		return uc4BackupCmdFail()
 	})
@@ -630,5 +630,48 @@ func TestUc4BackupRestartServicesNone(t *testing.T) {
 	res := w.restartAffectedServices([]string{"/var/lib/privycs/state.json"})
 	if len(res) != 0 {
 		t.Errorf("expected empty result, got %#v", res)
+	}
+}
+
+// A restore of swanctl config must never start the legacy strongswan-starter
+// (a second charon splits the IKE sockets from the loaded connections). It
+// disables the starter first, then restarts the swanctl charon, falling back
+// to the older Debian unit name.
+func TestUc4BackupRestartStrongSwanNeverStartsStarter(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		failUnit   string
+		wantLast   string
+		wantResult string
+	}{
+		{"strongswan unit", "", "systemctl restart strongswan", "restarted"},
+		{"older debian name", "strongswan", "systemctl restart strongswan-swanctl", "restarted"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls []string
+			uc4BackupSwapExec(t, func(name string, args ...string) *exec.Cmd {
+				line := name + " " + strings.Join(args, " ")
+				calls = append(calls, line)
+				if tc.failUnit != "" && line == "systemctl restart "+tc.failUnit {
+					return uc4BackupCmdFail()
+				}
+				return uc4BackupCmdOK("")
+			})
+			res := uc4BackupAgent().restartAffectedServices([]string{"/etc/swanctl/swanctl.conf"})
+			if res["strongswan"] != tc.wantResult {
+				t.Errorf("strongswan = %q, want %q", res["strongswan"], tc.wantResult)
+			}
+			if len(calls) == 0 || calls[0] != "systemctl disable --now strongswan-starter" {
+				t.Errorf("first call = %v, want the starter disabled first", calls)
+			}
+			if calls[len(calls)-1] != tc.wantLast {
+				t.Errorf("last call = %q, want %q", calls[len(calls)-1], tc.wantLast)
+			}
+			for _, c := range calls {
+				if strings.Contains(c, "restart strongswan-starter") || strings.Contains(c, "start strongswan-starter") {
+					t.Errorf("legacy starter started: %q", c)
+				}
+			}
+		})
 	}
 }

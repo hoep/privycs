@@ -495,9 +495,15 @@ func (w *WebSocketAgent) restartAffectedServices(restoredFiles []string) map[str
 	}
 
 	if needsStrongSwan {
-		cmd := execCommand("systemctl", "restart", "strongswan-starter")
+		// The restored files are swanctl config, served by the swanctl
+		// charon ("strongswan", named "strongswan-swanctl" on older Debian).
+		// Never start the legacy strongswan-starter: a second charon splits
+		// the UDP 500/4500 sockets from the loaded connections. Stop it
+		// first so the restarted charon can bind the IKE ports.
+		ensureSingleStrongSwanDaemon()
+		cmd := execCommand("systemctl", "restart", "strongswan")
 		if output, err := cmd.CombinedOutput(); err != nil {
-			cmd2 := execCommand("systemctl", "restart", "strongswan")
+			cmd2 := execCommand("systemctl", "restart", "strongswan-swanctl")
 			if output2, err2 := cmd2.CombinedOutput(); err2 != nil {
 				results["strongswan"] = fmt.Sprintf("failed: %v - %s / %v - %s", err, output, err2, output2)
 			} else {
