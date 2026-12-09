@@ -496,6 +496,11 @@ func (g *Gateway) logExitHealthChangeEvent(event ExitHealthChangeEvent) {
 	if err == sql.ErrNoRows {
 		// Not found in WireGuard - try OpenVPN exits
 		err = repository.NewOverlayEndpointHistorySQL(db).GetOpenVPNExitDetailsRow(ctx, event.PeerName).Scan(&exitPeerID, &exitEndpoint, &exitCountry, &agentID)
+		// exit_peer_id references wireguard_peers; an OpenVPN exit id is not
+		// a WireGuard peer id. Storing it failed the insert (FK violation) or,
+		// when the number happened to exist, linked the event to an unrelated
+		// WireGuard peer. The exit stays identified by exit_peer_name.
+		exitPeerID.Valid = false
 	}
 
 	if err != nil && err != sql.ErrNoRows {

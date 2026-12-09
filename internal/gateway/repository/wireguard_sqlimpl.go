@@ -4,8 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-
-	"github.com/hoep/privycs/pkg/logger"
 )
 
 // WireGuardSQL is the production *sql.DB-backed WireGuardRepository.
@@ -3488,15 +3486,13 @@ func (r *WireGuardSQL) remapExitBindingsToCloneAgent(ctx context.Context, srcPee
 		return sql.NullInt64{}, sql.NullInt64{}, sql.NullInt64{}, err
 	}
 
-	if srcHasProvider && !providerPeerID.Valid {
-		logger.Warning("twin sync: source peer %d is bound to an overlay provider peer that has no counterpart (same public_key) on the clone interface %d's agent - leaving routing_provider_peer_id NULL", srcPeerID, cloneInterfaceID)
-	}
-	if srcHasOpenVPNExit && !openvpnExitID.Valid {
-		logger.Warning("twin sync: source peer %d is bound to an OpenVPN overlay exit that has no counterpart (same exit_name/provider_id) on the clone interface %d's agent - leaving openvpn_exit_id NULL", srcPeerID, cloneInterfaceID)
-	}
-	if srcHasIPSecExit && !ipsecExitID.Valid {
-		logger.Warning("twin sync: source peer %d is bound to an IPSec overlay exit that has no counterpart (same exit_name/provider_id) on the clone interface %d's agent - leaving ipsec_overlay_exit_id NULL", srcPeerID, cloneInterfaceID)
-	}
+	key := fmt.Sprintf("%d|%d|", srcPeerID, cloneInterfaceID)
+	logTwinSyncMiss(key+"provider", srcHasProvider && !providerPeerID.Valid,
+		"twin sync: source peer %d is bound to an overlay provider peer that has no counterpart (same public_key) on the clone interface %d's agent - leaving routing_provider_peer_id NULL", srcPeerID, cloneInterfaceID)
+	logTwinSyncMiss(key+"openvpn", srcHasOpenVPNExit && !openvpnExitID.Valid,
+		"twin sync: source peer %d is bound to an OpenVPN overlay exit that has no counterpart (same exit_name/provider_id) on the clone interface %d's agent - leaving openvpn_exit_id NULL", srcPeerID, cloneInterfaceID)
+	logTwinSyncMiss(key+"ipsec", srcHasIPSecExit && !ipsecExitID.Valid,
+		"twin sync: source peer %d is bound to an IPSec overlay exit that has no counterpart (same exit_name/provider_id) on the clone interface %d's agent - leaving ipsec_overlay_exit_id NULL", srcPeerID, cloneInterfaceID)
 
 	return providerPeerID, openvpnExitID, ipsecExitID, nil
 }

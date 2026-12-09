@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"math/big"
 	"strings"
@@ -197,7 +198,8 @@ func (ts *TOTPService) DisableTOTP(ctx context.Context, userID string) error {
 		return fmt.Errorf("failed to begin transaction: %w", err)
 	}
 	defer func() {
-		if err := tx.Rollback(); err != nil {
+		// ErrTxDone = already committed: the deferred rollback is a no-op then
+		if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
 			logger.Warning("Failed to rollback transaction: %v", err)
 		}
 	}()
@@ -290,7 +292,8 @@ func (ts *TOTPService) markTOTPVerified(ctx context.Context, userID string) erro
 		return fmt.Errorf("failed to begin transaction: %w", err)
 	}
 	defer func() {
-		if err := tx.Rollback(); err != nil {
+		// ErrTxDone = already committed: the deferred rollback is a no-op then
+		if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
 			logger.Warning("Failed to rollback transaction: %v", err)
 		}
 	}()

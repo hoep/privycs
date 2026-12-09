@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -104,9 +105,36 @@ func (g *Gateway) handleSiteGatewayLatency(agent *AgentConnection, msg GatewayMe
 	}
 
 	// Log quality assessment
-	quality := latency.GetQuality()
-	if quality == "poor" || !latency.MeasurementSuccess {
+	poor := latency.GetQuality() == "poor" || !latency.MeasurementSuccess
+	switch latencyQualityChange(agent.ID, poor) {
+	case "poor":
 		logger.Warning("Poor connection quality detected - Agent: %s, Server: %s, Latency: %.2fms, Loss: %.2f%%",
 			agent.ID, latencyMsg.GatewayID, latencyMsg.LatencyMS, latencyMsg.PacketLossPercent)
+	case "recovered":
+		logger.Info("Connection quality recovered - Agent: %s, Server: %s, Latency: %.2fms, Loss: %.2f%%",
+			agent.ID, latencyMsg.GatewayID, latencyMsg.LatencyMS, latencyMsg.PacketLossPercent)
 	}
+}
+
+// poorLatencyAgents holds the agents whose last measurement was poor.
+// Agents measure every few seconds; an agent whose normal latency sits at the
+// "poor" threshold (agent-privycs-us: ~100.7 ms against the 100 ms limit)
+// logged the warning ~18 times a minute. Logging only the change keeps the
+// warning visible without burying every other one.
+var poorLatencyAgents sync.Map
+
+// latencyQualityChange records the agent's current state and returns "poor"
+// when it just turned poor, "recovered" when it just stopped being poor and
+// "" when nothing changed.
+func latencyQualityChange(agentID string, poor bool) string {
+	if poor {
+		if _, was := poorLatencyAgents.LoadOrStore(agentID, true); !was {
+			return "poor"
+		}
+		return ""
+	}
+	if _, was := poorLatencyAgents.LoadAndDelete(agentID); was {
+		return "recovered"
+	}
+	return ""
 }

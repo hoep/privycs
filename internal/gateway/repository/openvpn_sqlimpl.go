@@ -7,8 +7,6 @@ import (
 	"fmt"
 
 	"github.com/lib/pq"
-
-	"github.com/hoep/privycs/pkg/logger"
 )
 
 // OpenVPNSQL is the production *sql.DB-backed OpenVPNRepository.
@@ -1214,8 +1212,9 @@ func (r *OpenVPNSQL) remapExitToCloneAgent(ctx context.Context, query, kind stri
 	}
 	var mapped sql.NullInt64
 	err := r.db.QueryRowContext(ctx, query, srcID.Int64, agentID).Scan(&mapped)
+	key := fmt.Sprintf("openvpn|%d|%s|%d|%s", cloneClientID, kind, srcID.Int64, agentID)
 	if errors.Is(err, sql.ErrNoRows) {
-		logger.Warning(
+		logTwinSyncMiss(key, true,
 			"[TwinSync] openvpn client %d: %s %d has no counterpart on clone agent %s -- leaving the binding NULL (the clone's optimizer selects on connect)",
 			cloneClientID, kind, srcID.Int64, agentID)
 		return sql.NullInt64{}, nil
@@ -1223,6 +1222,7 @@ func (r *OpenVPNSQL) remapExitToCloneAgent(ctx context.Context, query, kind stri
 	if err != nil {
 		return sql.NullInt64{}, err
 	}
+	logTwinSyncMiss(key, false, "")
 	return mapped, nil
 }
 
