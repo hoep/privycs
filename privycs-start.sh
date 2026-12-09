@@ -436,7 +436,10 @@ echo ""
 if [ "$connection_established" = true ]; then
     echo -e "${GREEN}SUCCESS: Agent connected to Gateway (WebSocket established)${NC}"
     # Show the connection confirmation from agent logs
-    agent_connection_msg=$(grep "Initial gateway connection established" "$LOG_DIR/agent.log" 2>/dev/null | tail -1)
+    # "|| true": under set -euo pipefail a grep without a match (e.g. the agent
+    # rolled back and its fresh log holds only the rollback line) would abort
+    # the whole start and fail the unit although the gateway is running.
+    agent_connection_msg=$(grep "Initial gateway connection established" "$LOG_DIR/agent.log" 2>/dev/null | tail -1 || true)
     [ -n "$agent_connection_msg" ] && echo "Agent: $agent_connection_msg"
 else
     echo -e "${YELLOW}WebSocket connection not yet established after ${max_connection_wait}s. Checking status...${NC}"
