@@ -375,14 +375,15 @@ func sortedLiveProviders(m map[string]*LiveTrafficProvider) []LiveTrafficProvide
 	return out
 }
 
-// sortedLiveFlows drops idle flows and returns the largest first.
+// sortedLiveFlows drops idle flows and returns the largest first. A flow
+// that rounds to 0 Mbit/s is idle too: the funnel draws nothing for it.
 func sortedLiveFlows(m map[LiveTrafficFlow]float64) []LiveTrafficFlow {
 	out := make([]LiveTrafficFlow, 0, len(m))
 	for f, v := range m {
-		if v <= 0 {
+		f.Mbps = round3(v)
+		if f.Mbps <= 0 {
 			continue
 		}
-		f.Mbps = round3(v)
 		out = append(out, f)
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a].Mbps > out[b].Mbps })

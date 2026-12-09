@@ -301,3 +301,14 @@ func TestBuildLiveInterfacesFlows(t *testing.T) {
 		}
 	}
 }
+
+func TestSortedLiveFlowsDropsRoundedZero(t *testing.T) {
+	flows := sortedLiveFlows(map[LiveTrafficFlow]float64{
+		{Interface: "wgShield1", Agent: "dev", Provider: "wgVPNProviders1", Country: "JP"}: 1.3204,
+		{Interface: "wgShield2", Agent: "dev", Provider: "direct"}:                         0.0004,
+		{Interface: "wg0", Agent: "s2s", Provider: "site_to_site"}:                         0,
+	})
+	if len(flows) != 1 || flows[0].Interface != "wgShield1" || flows[0].Mbps != 1.32 {
+		t.Fatalf("flows = %+v, want only wgShield1 at 1.32", flows)
+	}
+}
