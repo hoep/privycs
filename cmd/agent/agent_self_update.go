@@ -235,6 +235,27 @@ func removeUpdateMarker() {
 	}
 }
 
+// clearBootAttemptOnDeliberateStop is called from the SIGTERM/SIGINT shutdown path.
+// A stop that arrives through the signal handler is deliberate (systemctl restart,
+// an operator, a release), not a crash: a panic, SIGKILL, the OOM killer or a failed
+// start never reach the handler. Without this, a restart inside the post-update
+// confirmation window left the boot-attempt flag behind and the next start rolled
+// back a healthy update (seen on v0.9.5.55 and v0.9.5.140). Clearing the flag makes
+// the next start a first boot again: the health check runs once more, and a crash
+// after that still rolls back. The update marker and the backup stay in place.
+func clearBootAttemptOnDeliberateStop() {
+	currentBinary, err := canonicalBinaryPath()
+	if err != nil {
+		return
+	}
+	bootAttemptPath := currentBinary + updateBootAttemptSuffix
+	if err := os.Remove(bootAttemptPath); err == nil {
+		logger.Info("Deliberate stop before the update was confirmed - the next start re-runs the post-update health check instead of rolling back")
+	} else if !os.IsNotExist(err) {
+		logger.Warning("Failed to clear post-update boot-attempt flag: %v", err)
+	}
+}
+
 // postUpdateHealthCheck runs after the agent reconnects to the gateway following
 // a binary update. It verifies that the agent is operational and reports health
 // status to the gateway.

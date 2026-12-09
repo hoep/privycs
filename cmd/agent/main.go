@@ -417,6 +417,10 @@ func main() {
 	// Wait for shutdown signal
 	<-sigChan
 	logger.Info("Received shutdown signal")
+	// A signal stop is deliberate, not a crash: it must not trigger the
+	// post-update rollback on the next start. Done first, so it holds even if
+	// the graceful shutdown below hangs and is killed.
+	clearBootAttemptOnDeliberateStop()
 
 	// Cancel the main context FIRST to stop all context-based goroutines
 	// (SecurityMetricsCollector, etc.)

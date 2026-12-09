@@ -481,3 +481,81 @@ func TestUc8SelfUpdateHandleBinaryUpdateInvalidURL(t *testing.T) {
 		t.Fatalf("expected a failed status message, got none")
 	}
 }
+
+// TestUc8SelfUpdateDeliberateStopDoesNotRollBack pins the v0.9.5.140 incident: a
+// service restart inside the post-update confirmation window was read as a crash
+// and rolled back a healthy update. A signal stop clears the boot-attempt flag, so
+// the next start is a first boot again. A crash (no signal handler) still rolls
+// back: see TestUc8SelfUpdateSecondBootRollsBack.
+func TestUc8SelfUpdateDeliberateStopDoesNotRollBack(t *testing.T) {
+	bin := uc8SelfUpdateBinPath(t)
+	uc8SelfUpdateCleanupArtifacts(t, bin)
+
+	// If the fix regresses, the rollback renames .previous over the test binary:
+	// seed it with the binary's own bytes so that stays harmless.
+	orig, err := os.ReadFile(bin)
+	if err != nil {
+		t.Skipf("cannot read test binary: %v", err)
+	}
+	t.Cleanup(func() {
+		if _, statErr := os.Stat(bin); os.IsNotExist(statErr) {
+			_ = os.WriteFile(bin, orig, 0o755)
+		}
+		uc8SelfUpdateCleanupArtifacts(t, bin)
+	})
+
+	markerPath := bin + updateMarkerSuffix
+	previousPath := bin + updatePreviousSuffix
+	bootAttemptPath := bin + updateBootAttemptSuffix
+
+	if err := os.WriteFile(previousPath, orig, 0o755); err != nil {
+		t.Fatalf("write previous: %v", err)
+	}
+	if err := os.WriteFile(markerPath, []byte(strconv.FormatInt(time.Now().Unix(), 10)), 0600); err != nil {
+		t.Fatalf("write marker: %v", err)
+	}
+
+	// First boot after the update records the attempt.
+	if checkAndRollbackAfterCrash() {
+		t.Fatal("first boot rolled back")
+	}
+	if _, err := os.Stat(bootAttemptPath); err != nil {
+		t.Fatalf("first boot did not record the attempt: %v", err)
+	}
+
+	// Deliberate stop before health is confirmed.
+	clearBootAttemptOnDeliberateStop()
+	if _, err := os.Stat(bootAttemptPath); !os.IsNotExist(err) {
+		t.Fatalf("deliberate stop left the boot-attempt flag: %v", err)
+	}
+	for _, p := range []string{markerPath, previousPath} {
+		if _, err := os.Stat(p); err != nil {
+			t.Fatalf("deliberate stop removed %s: %v", p, err)
+		}
+	}
+
+	// Next start: no rollback, health check pending again.
+	if checkAndRollbackAfterCrash() {
+		t.Fatal("start after a deliberate stop rolled back a healthy update")
+	}
+	if _, err := os.Stat(bootAttemptPath); err != nil {
+		t.Fatalf("next start did not record a new attempt: %v", err)
+	}
+	if _, err := os.Stat(bin + ".rollback-pending"); !os.IsNotExist(err) {
+		t.Fatalf("rollback indicator written after a deliberate stop: %v", err)
+	}
+}
+
+// Without a pending update the deliberate-stop hook is a no-op.
+func TestUc8SelfUpdateDeliberateStopWithoutUpdate(t *testing.T) {
+	bin := uc8SelfUpdateBinPath(t)
+	uc8SelfUpdateCleanupArtifacts(t, bin)
+	t.Cleanup(func() { uc8SelfUpdateCleanupArtifacts(t, bin) })
+
+	clearBootAttemptOnDeliberateStop()
+	for _, suffix := range []string{updateMarkerSuffix, updatePreviousSuffix, updateBootAttemptSuffix, ".rollback-pending"} {
+		if _, err := os.Stat(bin + suffix); !os.IsNotExist(err) {
+			t.Fatalf("%s created by a stop without an update: %v", suffix, err)
+		}
+	}
+}
