@@ -62,6 +62,32 @@ jobs:
           tar -czf ./artifacts/frontend-${VERSION}.tar.gz -C ./frontend/dist .
           echo "Frontend packaged into ./artifacts/frontend-${VERSION}.tar.gz"
 
+      - name: Stage install/update files for the release
+        # install.sh and update.sh fetch these from
+        # github.com/hoep/privycs/releases/latest/download/<name>; the names must
+        # match what those scripts request (and what www.privycs.com/downloads
+        # serves). GoReleaser attaches everything in ./artifacts (extra_files).
+        run: |
+          VERSION=${GITHUB_REF_NAME#v}
+          cp ./artifacts/frontend-${VERSION}.tar.gz ./artifacts/frontend-latest.tar.gz
+          cp install.sh update.sh uninstall.sh scripts/install_amneziawg.sh LICENSE NOTICE ./artifacts/
+          echo "${VERSION}" > ./artifacts/version.txt
+          BASELINE=$(ls migrations/000_baseline_*.up.sql | head -1)
+          test -n "${BASELINE}"
+          cp "${BASELINE}" ./artifacts/schema.sql
+          cp database/seed_data.sql ./artifacts/seed_data.sql
+          tar czf ./artifacts/migrations-latest.tar.gz migrations/ database/seed_data.sql
+          ls -l ./artifacts
+
+      - name: Read version and build numbers for the binary ldflags
+        # Same values the Makefile embeds: the dotted version and the committed
+        # per-component build counters of this release commit.
+        run: |
+          echo "PRIVYCS_VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_ENV
+          echo "AGENT_BUILD=$(cat .build-number-agent)" >> $GITHUB_ENV
+          echo "GATEWAY_BUILD=$(cat .build-number-gateway)" >> $GITHUB_ENV
+          echo "CONNECT_BUILD=$(cat .build-number-privycs-connect)" >> $GITHUB_ENV
+
       - name: Clean Git working directory
         run: git checkout -- frontend/package-lock.json
 
@@ -127,6 +153,34 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GORELEASER_CURRENT_TAG: ${{ env.SEMVER_TAG }}
+
+      - name: Attach .sha256 sidecars for the fixed-name binaries
+        # update.sh verifies every binary against <url>.sha256 (one line,
+        # "<hash>  <name>", as sha256sum writes it).
+        # GoReleaser uploads a `format: binary` archive under its name_template
+        # but leaves the file at its build path, so dist/artifacts.json is the
+        # only place that maps the published name to the file.
+        run: |
+          mkdir -p sidecars
+          python3 - <<'PY'
+          import hashlib, json, re
+          names = set()
+          for a in json.load(open("dist/artifacts.json")):
+              n = a["name"]
+              if not re.match(r"^privycs-(agent|gateway|connect)-(linux|darwin|windows)-[a-z0-9]+(\.exe)?$", n):
+                  continue
+              if n in names:
+                  raise SystemExit("duplicate artifact name: " + n)
+              names.add(n)
+              h = hashlib.sha256(open(a["path"], "rb").read()).hexdigest()
+              open("sidecars/" + n + ".sha256", "w").write(h + "  " + n + "\n")
+          if len(names) < 4:
+              raise SystemExit("expected fixed-name binaries, found: %s" % sorted(names))
+          print("sidecars:", sorted(names))
+          PY
+          gh release upload "${SEMVER_TAG}" sidecars/*.sha256 --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Cleanup temporary tag
         if: always()

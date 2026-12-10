@@ -246,7 +246,14 @@ publish-github-release: ## Download latest GitHub release assets from privycs + 
 	echo "Downloading GitHub release $$TAG assets from hoep/privycs..."; \
 	rm -rf /tmp/gh-release-download; \
 	mkdir -p /tmp/gh-release-download; \
-	cd /tmp/gh-release-download && gh release download "$$TAG" --repo hoep/privycs --skip-existing; \
+	: "Only the versioned packages, archives and checksums. The release also"; \
+	: "carries fixed-name raw binaries (built in CI WITHOUT the agent-signing"; \
+	: "pubkey) plus install/update scripts for the public GitHub download path."; \
+	: "Copying those here would overwrite the pubkey-pinned binaries that"; \
+	: "publish-server-multiarch just placed, which this gateway's fleet updates from."; \
+	cd /tmp/gh-release-download && gh release download "$$TAG" --repo hoep/privycs --skip-existing \
+		-p '*.deb' -p '*.rpm' -p 'privycs_*_*.tar.gz' -p 'privycs-connect_*' \
+		-p 'privycs_*_checksums.txt' -p 'frontend-[0-9]*.tar.gz'; \
 	if [ -d /var/www/privycs/downloads ]; then \
 		sudo rm -f /var/www/privycs/downloads/privycs-*_*.deb 2>/dev/null; \
 		sudo rm -f /var/www/privycs/downloads/privycs-*_*.rpm 2>/dev/null; \

@@ -17,6 +17,17 @@ builds:
     goarch:
       - amd64
       - arm64
+    # Same version ldflags as the Makefile. The values come from the release
+    # workflow (PRIVYCS_VERSION = dotted tag, *_BUILD = the committed
+    # .build-number-* files), so a GitHub binary reports exactly what the
+    # locally built one of the same release reports. No signing pubkey is
+    # embedded: a public binary cannot know the signing key of the gateway
+    # that will serve its updates.
+    ldflags:
+      - -X github.com/hoep/privycs/internal/version.Version={{ .Env.PRIVYCS_VERSION }}
+      - -X github.com/hoep/privycs/internal/version.BuildNumber={{ .Env.AGENT_BUILD }}
+      - -X github.com/hoep/privycs/internal/version.GitCommit={{ .FullCommit }}
+      - -X github.com/hoep/privycs/internal/version.BuildTime={{ .Date }}
 
   - id: gateway
     binary: gateway
@@ -28,6 +39,11 @@ builds:
     goarch:
       - amd64
       - arm64
+    ldflags:
+      - -X github.com/hoep/privycs/internal/version.Version={{ .Env.PRIVYCS_VERSION }}
+      - -X github.com/hoep/privycs/internal/version.BuildNumber={{ .Env.GATEWAY_BUILD }}
+      - -X github.com/hoep/privycs/internal/version.GitCommit={{ .FullCommit }}
+      - -X github.com/hoep/privycs/internal/version.BuildTime={{ .Date }}
 
   - id: privycs-connect
     binary: privycs-connect
@@ -41,8 +57,22 @@ builds:
     goarch:
       - amd64
       - arm64
+      - arm
+    # One 32-bit ARM build at GOARM=6, like the Makefile: it runs on armv6
+    # (Pi 1/Zero) and armv7 (Pi 2/3/4). Only Linux needs it.
+    goarm:
+      - "6"
+    ignore:
+      - goos: darwin
+        goarch: arm
+      - goos: windows
+        goarch: arm
     ldflags:
       - -s -w
+      - -X github.com/hoep/privycs/internal/version.Version={{ .Env.PRIVYCS_VERSION }}
+      - -X github.com/hoep/privycs/internal/version.BuildNumber={{ .Env.CONNECT_BUILD }}
+      - -X github.com/hoep/privycs/internal/version.GitCommit={{ .FullCommit }}
+      - -X github.com/hoep/privycs/internal/version.BuildTime={{ .Date }}
 
 archives:
   - id: agent_archive
@@ -100,6 +130,25 @@ archives:
         info:
           mtime: "{{ .CommitDate }}"
 
+  # Raw binaries under FIXED names, so install.sh / update.sh can fetch them
+  # from github.com/hoep/privycs/releases/latest/download/<name> -- the same
+  # names www.privycs.com/downloads has always used. The release workflow
+  # adds a <name>.sha256 sidecar for each (update.sh verifies those).
+  - id: agent_raw
+    builds: [agent]
+    format: binary
+    name_template: "privycs-agent-{{ .Os }}-{{ .Arch }}"
+
+  - id: gateway_raw
+    builds: [gateway]
+    format: binary
+    name_template: "privycs-gateway-{{ .Os }}-{{ .Arch }}"
+
+  - id: connect_raw
+    builds: [privycs-connect]
+    format: binary
+    name_template: "privycs-connect-{{ .Os }}-{{ .Arch }}"
+
 nfpms:
   - id: agent_packages
     builds: [agent]
@@ -142,8 +191,11 @@ nfpms:
 release:
   # Allow replacing/updating existing releases (fixes "already_exists" error on retries)
   mode: replace
+  # Everything install.sh / update.sh fetch besides the binaries (scripts,
+  # licence terms, schema + migrations, frontend, version.txt), staged into
+  # ./artifacts by the release workflow under the names the scripts expect.
   extra_files:
-    - glob: ./artifacts/frontend-*.tar.gz
+    - glob: ./artifacts/*
 
 changelog:
   sort: asc

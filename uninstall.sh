@@ -16,7 +16,7 @@
 #   sudo bash uninstall.sh [--yes] [--keep-db] [--keep-user] \
 #                          [--purge-certs] [--purge-network] [--fqdn DOMAIN]
 #
-#   curl -sL -u 'dl:TOKEN' https://www.privycs.com/downloads/uninstall.sh \
+#   curl -fsSL https://github.com/hoep/privycs/releases/latest/download/uninstall.sh \
 #        | sudo bash -s -- --yes
 #
 # Options:
@@ -40,7 +40,7 @@
 #          undo. Take a backup first if you might want the data back.
 # ============================================================================
 
-UNINSTALL_SCRIPT_VERSION="1.0.0"
+UNINSTALL_SCRIPT_VERSION="1.0.1"
 
 # NOTE: deliberately NO `set -e`. An uninstaller must be idempotent and keep
 # going on a partially-installed / already-virgin box; every removal below is
@@ -831,8 +831,8 @@ print_summary() {
     for item in "${KEPT[@]}"; do echo "    - $item"; done
     echo ""
     echo -e "${YELLOW}  To reinstall:${NC}"
-    echo "    curl -sL -u 'dl:TOKEN' https://www.privycs.com/downloads/install.sh \\"
-    echo "      | sudo bash -s -- --token TOKEN --fqdn vpn.example.com --yes"
+    echo "    curl -fsSL https://github.com/hoep/privycs/releases/latest/download/install.sh \\"
+    echo "      | sudo bash -s -- --fqdn vpn.example.com --yes"
     echo ""
     echo -e "${GREEN}============================================================================${NC}"
 }

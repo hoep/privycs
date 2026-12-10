@@ -3,10 +3,11 @@
 # Privycs Enterprise VPN Management Platform - Installation Script
 # ============================================================================
 # Supports: Debian 12+, Ubuntu 22.04+, RHEL 9+, CentOS Stream 9+, Rocky 9+
-# Usage: curl -sL -u 'dl:TOKEN' https://www.privycs.com/downloads/install.sh | sudo bash -s -- --token TOKEN --fqdn vpn.example.com --yes
-#    or: sudo bash install.sh --token TOKEN --fqdn vpn.example.com --email admin@example.com --yes
+# Usage: curl -fsSL https://github.com/hoep/privycs/releases/latest/download/install.sh | sudo bash -s -- --fqdn vpn.example.com --yes
+#    or: sudo bash install.sh --fqdn vpn.example.com --email admin@example.com --yes
 # Options:
-#   --token TOKEN    Download authentication token (required)
+#   --token TOKEN    Optional: download from the token-protected mirror on
+#                    www.privycs.com instead of the public GitHub release
 #   --fqdn DOMAIN    Server FQDN (required, or prompted interactively)
 #   --email EMAIL    Admin email (default: admin@FQDN)
 #   --cf-token TOKEN  Cloudflare API token (creates DNS records + SSL certificates)
@@ -15,7 +16,7 @@
 #   --yes / -y        Non-interactive mode (accept all defaults, install all protocols)
 # ============================================================================
 
-INSTALL_SCRIPT_VERSION="1.1.7"
+INSTALL_SCRIPT_VERSION="1.2.0"
 
 set -e
 
@@ -40,7 +41,9 @@ PRIVYCS_DATA="/var/lib/privycs"
 # PostgreSQL major version installed on RHEL/AlmaLinux (from PGDG, so pg_cron is
 # available). On Debian the distro's default cluster is used instead.
 PG_MAJOR="16"
-DOWNLOAD_BASE="https://www.privycs.com/downloads"
+DOWNLOAD_BASE_GITHUB="https://github.com/hoep/privycs/releases/latest/download"
+DOWNLOAD_BASE_MIRROR="https://www.privycs.com/downloads"
+DOWNLOAD_BASE="$DOWNLOAD_BASE_GITHUB"
 FRONTEND_DIR="/var/www/html"
 WEB_DIR="/var/www/privycs"
 DOWNLOAD_TOKEN=""
@@ -113,7 +116,18 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ -n "$DOWNLOAD_TOKEN" ]; then
+# Download source. Public releases come from GitHub; a --token selects the
+# token-protected mirror on www.privycs.com (the source every installation used
+# before the GitHub releases), so existing commands keep working unchanged.
+# PRIVYCS_DOWNLOAD_BASE overrides both. The token is only ever sent to the
+# mirror: GitHub answers a request carrying unknown basic-auth credentials with
+# 401 instead of serving the public file.
+if [ -n "${PRIVYCS_DOWNLOAD_BASE:-}" ]; then
+    DOWNLOAD_BASE="${PRIVYCS_DOWNLOAD_BASE%/}"
+elif [ -n "$DOWNLOAD_TOKEN" ]; then
+    DOWNLOAD_BASE="$DOWNLOAD_BASE_MIRROR"
+fi
+if [ -n "$DOWNLOAD_TOKEN" ] && [ "$DOWNLOAD_BASE" != "$DOWNLOAD_BASE_GITHUB" ]; then
     CURL_AUTH="-u dl:$DOWNLOAD_TOKEN"
 fi
 
@@ -245,7 +259,7 @@ if [ "$ARG_NONINTERACTIVE" != true ]; then
     else
         log_err "Non-interactive run detected (piped, no terminal) but --yes was not given."
         log_err "Re-run with --yes plus the required flags, e.g.:"
-        log_err "  curl ... | sudo bash -s -- --token TOKEN --fqdn FQDN --yes"
+        log_err "  curl ... | sudo bash -s -- --fqdn FQDN --yes"
         exit 1
     fi
 fi

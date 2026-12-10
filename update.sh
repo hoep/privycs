@@ -3,15 +3,16 @@
 # Privycs Update Script
 # ============================================================================
 # Downloads latest binaries and restarts all services.
-# Usage: curl -sL -u 'dl:TOKEN' https://www.privycs.com/downloads/update.sh | sudo bash -s -- --token TOKEN
-#    or: sudo bash update.sh --token TOKEN
+# Usage: curl -fsSL https://github.com/hoep/privycs/releases/latest/download/update.sh | sudo bash
+#    or: sudo bash update.sh
 # Options:
-#   --token TOKEN    Download authentication token (required)
+#   --token TOKEN    Optional: download from the token-protected mirror on
+#                    www.privycs.com instead of the public GitHub release
 #   --skip-frontend  Skip frontend (dashboard) update
 #   --skip-connect   Skip privycs-connect update
 # ============================================================================
 
-UPDATE_SCRIPT_VERSION="1.3.1"
+UPDATE_SCRIPT_VERSION="1.4.0"
 
 set -e
 
@@ -32,7 +33,9 @@ NC='\033[0m'
 # --- Defaults ---
 PRIVYCS_HOME="/opt/privycs"
 PRIVYCS_CONFIG="/etc/privycs"
-DOWNLOAD_BASE="https://www.privycs.com/downloads"
+DOWNLOAD_BASE_GITHUB="https://github.com/hoep/privycs/releases/latest/download"
+DOWNLOAD_BASE_MIRROR="https://www.privycs.com/downloads"
+DOWNLOAD_BASE="$DOWNLOAD_BASE_GITHUB"
 FRONTEND_DIR="/var/www/html"
 DOWNLOAD_TOKEN=""
 CURL_AUTH=""
@@ -69,7 +72,18 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ -n "$DOWNLOAD_TOKEN" ]; then
+# Download source. Public releases come from GitHub; a --token selects the
+# token-protected mirror on www.privycs.com (the source every installation used
+# before the GitHub releases), so existing commands keep working unchanged.
+# PRIVYCS_DOWNLOAD_BASE overrides both. The token is only ever sent to the
+# mirror: GitHub answers a request carrying unknown basic-auth credentials with
+# 401 instead of serving the public file.
+if [ -n "${PRIVYCS_DOWNLOAD_BASE:-}" ]; then
+    DOWNLOAD_BASE="${PRIVYCS_DOWNLOAD_BASE%/}"
+elif [ -n "$DOWNLOAD_TOKEN" ]; then
+    DOWNLOAD_BASE="$DOWNLOAD_BASE_MIRROR"
+fi
+if [ -n "$DOWNLOAD_TOKEN" ] && [ "$DOWNLOAD_BASE" != "$DOWNLOAD_BASE_GITHUB" ]; then
     CURL_AUTH="-u dl:$DOWNLOAD_TOKEN"
 fi
 
