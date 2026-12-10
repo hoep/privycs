@@ -45,26 +45,33 @@ var agentSigningPubKeyHex string
 //     function returns an error and the caller aborts the install. The
 //     gateway must sign every published binary (which it does: see
 //     cmd/gateway/agent_signing.go lazy-init + cached signing).
+//
+//   - Agents without an embedded key (public GitHub release builds) enforce
+//     the same way once they have pinned their gateway's key on first use
+//     (agent_signing_tofu.go). Before that first pin there is no key, and the
+//     legacy SHA-256-only path above applies.
 func verifyAgentBinarySignature(binaryPath, sigB64 string) error {
-	// Legacy build without an embedded pubkey: no enforcement possible.
-	if agentSigningPubKeyHex == "" {
+	pubKeyHex, source := effectiveSigningPubKeyHex()
+
+	// No embedded and no pinned key: no enforcement possible.
+	if pubKeyHex == "" {
 		if sigB64 == "" {
-			logger.Info("[AgentSign] no signature and no embedded pubkey -- legacy agent build, skipping verification (SHA-256 still applies)")
+			logger.Info("[AgentSign] no signature and no signing key (neither embedded nor pinned) -- skipping verification (SHA-256 still applies)")
 		} else {
-			logger.Info("[AgentSign] signature provided but this agent build has no embedded pubkey -- legacy build, skipping verification")
+			logger.Info("[AgentSign] signature provided but this agent has no signing key (neither embedded nor pinned) -- skipping verification")
 		}
 		return nil
 	}
 
-	// Signing-capable build: enforce.
+	// Signing-capable agent: enforce.
 	if sigB64 == "" {
-		logger.Error("[AgentSign] update has NO signature but this agent enforces signing -- rejecting install")
+		logger.Error("[AgentSign] update has NO signature but this agent enforces signing (%s key) -- rejecting install", source)
 		return fmt.Errorf("agent-update lacks an Ed25519 signature (this agent enforces signing; gateway misconfigured?)")
 	}
-	pub, err := hex.DecodeString(agentSigningPubKeyHex)
+	pub, err := hex.DecodeString(pubKeyHex)
 	if err != nil || len(pub) != ed25519.PublicKeySize {
-		logger.Error("[AgentSign] embedded pubkey is invalid (%d bytes, err=%v) -- rejecting for safety", len(pub), err)
-		return fmt.Errorf("embedded agent-signing pubkey is invalid (%d bytes)", len(pub))
+		logger.Error("[AgentSign] %s pubkey is invalid (%d bytes, err=%v) -- rejecting for safety", source, len(pub), err)
+		return fmt.Errorf("%s agent-signing pubkey is invalid (%d bytes)", source, len(pub))
 	}
 	sig, err := base64.StdEncoding.DecodeString(sigB64)
 	if err != nil || len(sig) != ed25519.SignatureSize {

@@ -41,6 +41,15 @@ func TestMain(m *testing.M) {
 	// leaking readers that race the DI-based var-swap tests.
 	startAgentBackgroundLoops = false
 
+	// The TOFU signing-key pin must never read or write the host's real file
+	// next to /opt/privycs/config/privycs.json. Point it at a temp dir for the
+	// whole run (tests that pin set their own path per test).
+	pinDir, err := os.MkdirTemp("", "privycs-agent-pin-")
+	if err != nil {
+		panic(err)
+	}
+	pinnedSigningKeyPathOverride = pinDir + "/" + pinnedSigningKeyFileName
+
 	realRun := runCommand
 	runCommand = func(name string, args ...string) (string, error) {
 		if strings.Contains(name+" "+strings.Join(args, " "), "netns list") {
@@ -80,5 +89,7 @@ func TestMain(m *testing.M) {
 		return realExec(name, args...)
 	}
 
-	os.Exit(m.Run())
+	code := m.Run()
+	_ = os.RemoveAll(pinDir)
+	os.Exit(code)
 }

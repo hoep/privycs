@@ -12,7 +12,7 @@
 #   --skip-connect   Skip privycs-connect update
 # ============================================================================
 
-UPDATE_SCRIPT_VERSION="1.4.0"
+UPDATE_SCRIPT_VERSION="1.4.1"
 
 set -e
 
@@ -130,6 +130,84 @@ install_license_files() {
         log_warn "Elastic License 2.0 with a supplemental term; the text is at"
         log_warn "https://github.com/hoep/privycs/blob/main/LICENSE"
     fi
+}
+
+# ----------------------------------------------------------------------------
+# Agent binaries for remote sites, one per architecture.
+#
+# Remote agents install and self-update from this gateway: the enrollment
+# script fetches <gateway>/downloads/privycs-agent-linux-<arch>, and the
+# gateway serves /var/www/privycs/downloads/privycs-agent-linux-<arch>. When
+# that file is missing it falls back to its OWN agent binary -- the gateway's
+# architecture -- so an ARM site behind an amd64 gateway received an amd64
+# agent. Placing both architectures here closes that gap.
+#
+# A binary that embeds this gateway's own update-signing public key was built
+# on this server by `make` (the project's build host, whose downloads folder
+# is also the public mirror). It is never replaced by a downloaded one.
+# ----------------------------------------------------------------------------
+install_agent_downloads() {
+    local dir="${PRIVYCS_DOWNLOADS_DIR:-/var/www/privycs/downloads}"
+    local pub="" a f
+    if [ -s "$PRIVYCS_CONFIG/agent_signing_pub.key" ]; then
+        pub=$(tr -d '[:space:]' < "$PRIVYCS_CONFIG/agent_signing_pub.key")
+    fi
+    mkdir -p "$dir" || { log_warn "Cannot create $dir -- remote agents get this gateway's own architecture only"; return 0; }
+    for a in amd64 arm64; do
+        f="privycs-agent-linux-$a"
+        if [ -n "$pub" ] && [ -f "$dir/$f" ] && grep -qaF "$pub" "$dir/$f"; then
+            log_info "$f was built on this server (embeds its signing key) -- keeping it"
+            continue
+        fi
+        if fetch_verified_binary "$f" "$dir"; then
+            log_ok "Agent for remote $a sites: $dir/$f"
+        fi
+    done
+}
+
+# ----------------------------------------------------------------------------
+# privycs-connect binaries for every platform the gateway offers.
+#
+# install-connect.sh, update-connect.sh, `privycs-connect update` and the
+# dashboard downloads all fetch the client from this gateway, which serves it
+# from the connect-releases folder next to its own binary. Nothing filled that
+# folder outside the project's build host, so on every other gateway each of
+# those requests ended in "Binary not available".
+# ----------------------------------------------------------------------------
+install_connect_downloads() {
+    local dir="$PRIVYCS_HOME/bin/connect-releases" f n=0
+    mkdir -p "$dir" || { log_warn "Cannot create $dir -- privycs-connect cannot be installed from this gateway"; return 0; }
+    for f in privycs-connect-linux-amd64 privycs-connect-linux-arm64 privycs-connect-linux-arm \
+             privycs-connect-darwin-amd64 privycs-connect-darwin-arm64 \
+             privycs-connect-windows-amd64.exe privycs-connect-windows-arm64.exe; do
+        if fetch_verified_binary "$f" "$dir"; then
+            n=$((n + 1))
+        fi
+    done
+    log_ok "privycs-connect for remote devices: $n of 7 platforms in $dir"
+}
+
+# fetch_verified_binary <name> <dir>: download $DOWNLOAD_BASE/<name> into
+# <dir>/<name>, accepted only if it matches <name>.sha256. On any failure the
+# current file stays and the function returns 1 (callers carry on).
+fetch_verified_binary() {
+    local f="$1" dir="$2" url expected actual
+    url="$DOWNLOAD_BASE/$f"
+    if ! curl -fsSL $CURL_AUTH -o "$dir/$f.new" "$url" 2>/dev/null; then
+        rm -f "$dir/$f.new"
+        log_warn "Could not download $f -- keeping the current one"
+        return 1
+    fi
+    expected=$(curl -fsSL $CURL_AUTH "$url.sha256" 2>/dev/null | awk '{print $1}' || true)
+    actual=$(sha256sum "$dir/$f.new" | awk '{print $1}')
+    if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
+        rm -f "$dir/$f.new"
+        log_warn "Checksum check failed for $f -- keeping the current one"
+        return 1
+    fi
+    chmod 0755 "$dir/$f.new"
+    mv -f "$dir/$f.new" "$dir/$f"
+    return 0
 }
 
 # ----------------------------------------------------------------------------
@@ -475,6 +553,14 @@ if curl -fsSL $CURL_AUTH -o agent.new "$AG_URL" 2>/dev/null; then
 else
     rm -f agent.new
     log_err "Agent download failed"
+fi
+
+# Agent binaries for remote sites of every architecture.
+install_agent_downloads
+
+# privycs-connect for remote devices of every platform.
+if [ "$SKIP_CONNECT" = false ]; then
+    install_connect_downloads
 fi
 
 # License terms -- refreshed on every update so a change to the terms reaches

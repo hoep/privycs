@@ -20,6 +20,11 @@ func (w *WebSocketAgent) handleAuth(msg GatewayMessage) {
 
 	if authenticated {
 		logger.Info("Successfully authenticated with gateway")
+		// Pin the gateway's update-signing key on first use. Runs before any
+		// later message (an update can only follow this auth response), so a
+		// first update is already verified against the pinned key.
+		announcedKey, _ := msg.Data["agent_signing_pub_key_hex"].(string)
+		pinGatewaySigningKey(announcedKey)
 		// Request autostart overlay peers after successful authentication
 		go w.requestAutostartOverlayPeers()
 	} else {

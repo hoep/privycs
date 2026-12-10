@@ -34,6 +34,10 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 	// (the v0.9.0.3 fleet-update outage). Logging a Warning here surfaces
 	// it BEFORE the broken update gets attempted.
 	agentPinnedPubKey, _ := msg.Data["agent_signing_pub_key_hex"].(string)
+	// Agents from the public release embed no key; they pin the key this
+	// gateway announces in the auth response on first use (TOFU). Such an
+	// agent reports an empty key on its very first connect.
+	agentDoesTOFU, _ := msg.Data["agent_signing_tofu"].(bool)
 	// AmneziaWG capability — agent reports whether the host has the
 	// amneziawg kernel module loaded plus awg/awg-quick on PATH. Older
 	// agents that pre-date this field send no value and we conservatively
@@ -96,7 +100,7 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 	agent.Hostname = agentID // Use agent ID for notifications (e.g., agent-example)
 	agent.Version = version
 	agent.BuildNumber = buildNumber
-	agent.PinnedAgentSigningPubKeyHex = agentPinnedPubKey
+	agent.PinnedAgentSigningPubKeyHex = effectivePinnedAgentKey(agentPinnedPubKey, agentDoesTOFU, announcedAgentSigningPubKeyHex())
 
 	// Persist AWG capability + local subnets so the gateway/frontend can
 	// read them without an in-memory lookup of the live agent connection.
@@ -195,15 +199,7 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 
 // sendAuthResponse sends authentication response to agent
 func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message string) {
-	response := GatewayMessage{
-		Type:      MessageTypeAuth,
-		Timestamp: time.Now(),
-		Data: map[string]interface{}{
-			"authenticated": success,
-			"agent_id":      agent.ID,
-			"message":       message,
-		},
-	}
+	response := authResponseMessage(agent.ID, success, message, announcedAgentSigningPubKeyHex())
 	if err := agent.SendMessage(response); err != nil {
 		logger.Warning("Failed to send WebSocket message: %v", err)
 	}

@@ -245,12 +245,18 @@ func (w *WebSocketAgent) authenticate() error {
 			// deploy_dns_stack command for this agent.
 			"dns_routing_capable": isDnsmasqPresent(),
 			"coredns_installed":   isCoreDNSPresent(),
-			// Pinned gateway-signing pubkey this agent was built with
-			// (empty if legacy build without ldflag embed). Lets the
-			// gateway log a Warning on drift BEFORE the first failed
-			// agent_binary_update -- proactive detection of the v0.9.0.3
-			// silent-key-drift failure mode.
-			"agent_signing_pub_key_hex": agentSigningPubKeyHex,
+			// Gateway-signing pubkey this agent verifies updates against:
+			// the one embedded at build time, else the one pinned on first
+			// use (empty before the first pin). Lets the gateway log a
+			// Warning on drift BEFORE the first failed agent_binary_update
+			// -- proactive detection of the v0.9.0.3 silent-key-drift
+			// failure mode.
+			"agent_signing_pub_key_hex": effectiveSigningPubKeyHexOnly(),
+			// This agent pins the key announced in the auth response when it
+			// has none yet (agent_signing_tofu.go). The gateway then treats
+			// it as pinned to its active key right away instead of skipping
+			// it in auto-update rollouts until the next reconnect.
+			"agent_signing_tofu": true,
 		},
 	}
 
