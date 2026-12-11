@@ -315,7 +315,14 @@ func buildLiveInterfaces(in liveTrafficInput) ([]LiveTrafficIface, []LiveTraffic
 	}
 	for _, c := range in.Extra {
 		addLiveIface(ifaces, shortAgentName(c.Agent), c.Interface, c.Protocol, c.Mbps)
-		flows[LiveTrafficFlow{Interface: c.Interface, Agent: shortAgentName(c.Agent), Provider: liveFlowDirect}] += c.Mbps
+		f := LiveTrafficFlow{Interface: c.Interface, Agent: shortAgentName(c.Agent), Provider: liveFlowDirect}
+		if c.ExitLinked {
+			f.Provider, f.Country = liveFlowOther, c.ExitCC
+			if e, ok := exitIdx[liveExitRef{c.Agent, c.Exit}]; ok {
+				f.Provider, f.Country = e.Provider, e.Country
+			}
+		}
+		flows[f] += c.Mbps
 	}
 	return sortedLiveIfaces(ifaces), sortedLiveProviders(providers), sortedLiveFlows(flows)
 }
@@ -590,10 +597,51 @@ func loadLiveShieldLinks(ctx context.Context, db *sql.DB) (map[int64]liveShieldL
 }
 
 // liveOpenVPNClients turns OpenVPN counter samples into client rates.
-func liveOpenVPNClients(samples []liveSample) []LiveTrafficClient {
+func liveOpenVPNClients(samples []liveSample, links map[liveSeriesKey]liveShieldLink) []LiveTrafficClient {
 	var out []LiveTrafficClient
 	for k, r := range liveRate(samples) {
-		out = append(out, LiveTrafficClient{Name: k.Key, Agent: k.Agent, Interface: k.Iface, Protocol: liveProtoOpenVPN, Mbps: round3(r)})
+		c := LiveTrafficClient{Name: k.Key, Agent: k.Agent, Interface: k.Iface, Protocol: liveProtoOpenVPN, Mbps: round3(r)}
+		if l, ok := links[k]; ok {
+			c.Exit, c.ExitCC, c.ExitLinked = l.ExitName, l.Country, true
+		}
+		out = append(out, c)
 	}
 	return out
+}
+
+// loadLiveOpenVPNExitLinks returns the WireGuard exit of every OpenVPN client
+// on a shielded interface, keyed like its counter series (agent, interface,
+// common name). The exit comes from the client's routing rule, which the
+// gateway updates whenever it selects an exit for that client. A client is
+// matched by its name and by its certificate CN, since the counters carry the
+// OpenVPN common name.
+func loadLiveOpenVPNExitLinks(ctx context.Context, db *sql.DB) (map[liveSeriesKey]liveShieldLink, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT i.agent_id, i.interface_name, COALESCE(c.client_name,''), COALESCE(c.certificate_cn,''),
+		       COALESCE(p.peer_name,''), COALESCE(NULLIF(p.provider_country_code,''), p.country_code, '')
+		FROM peer_routing_rules r
+		JOIN openvpn_clients c ON c.id = r.openvpn_client_id
+		JOIN openvpn_interfaces i ON i.id = c.interface_id
+		JOIN wireguard_peers p ON p.id = r.routing_provider_peer_id
+		WHERE r.client_protocol = 'openvpn' AND r.enabled
+		  AND i.overlay_provider_interface_id IS NOT NULL`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[liveSeriesKey]liveShieldLink{}
+	for rows.Next() {
+		var agent, iface, name, cn string
+		var l liveShieldLink
+		if err := rows.Scan(&agent, &iface, &name, &cn, &l.ExitName, &l.Country); err != nil {
+			return nil, err
+		}
+		l.Country = strings.ToUpper(l.Country)
+		for _, k := range []string{name, cn} {
+			if k != "" {
+				out[liveSeriesKey{agent, iface, k}] = l
+			}
+		}
+	}
+	return out, rows.Err()
 }

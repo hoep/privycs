@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -71,6 +72,10 @@ func (api *LiveFunnelAPI) liveTraffic(ctx context.Context, now time.Time) (LiveT
 	if err != nil {
 		return LiveTrafficResponse{}, err
 	}
+	ovpnLinks, err := loadLiveOpenVPNExitLinks(ctx, db)
+	if err != nil {
+		return LiveTrafficResponse{}, err
+	}
 	ipsec, err := api.liveIPSecClients(ctx, db)
 	if err != nil {
 		return LiveTrafficResponse{}, err
@@ -85,7 +90,7 @@ func (api *LiveFunnelAPI) liveTraffic(ctx context.Context, now time.Time) (LiveT
 	}
 	return buildLiveTraffic(liveTrafficInput{
 		Meta: meta, Rates: liveRate(raw), Links: links,
-		Extra:  append(liveOpenVPNClients(ovpn), ipsec...),
+		Extra:  append(liveOpenVPNClients(ovpn, ovpnLinks), ipsec...),
 		Series: series, Generate: now,
 	}), nil
 }
@@ -93,9 +98,15 @@ func (api *LiveFunnelAPI) liveTraffic(ctx context.Context, now time.Time) (LiveT
 // liveIPSecClients reads connected IPSec connections. Only the latest counter
 // is stored per connection, so the rate comes from the previous poll.
 func (api *LiveFunnelAPI) liveIPSecClients(ctx context.Context, db *sql.DB) ([]LiveTrafficClient, error) {
+	// The exit comes from the connection's routing rule (updated whenever the
+	// gateway selects an exit for it), only on interfaces bound to a provider.
 	rows, err := db.QueryContext(ctx, `SELECT c.id, i.agent_id, i.interface_name, COALESCE(c.connection_name,''),
-		COALESCE(c.bytes_in,0) + COALESCE(c.bytes_out,0), c.updated_at
+		COALESCE(c.bytes_in,0) + COALESCE(c.bytes_out,0), c.updated_at,
+		COALESCE(p.peer_name,''), COALESCE(NULLIF(p.provider_country_code,''), p.country_code, '')
 		FROM ipsec_connections c JOIN ipsec_interfaces i ON i.id = c.interface_id
+		LEFT JOIN peer_routing_rules r ON r.ipsec_connection_id = c.id AND r.client_protocol = 'ipsec'
+		     AND r.enabled AND i.overlay_provider_interface_id IS NOT NULL
+		LEFT JOIN wireguard_peers p ON p.id = r.routing_provider_peer_id
 		WHERE c.is_connected AND c.updated_at IS NOT NULL`)
 	if err != nil {
 		return nil, err
@@ -107,9 +118,11 @@ func (api *LiveFunnelAPI) liveIPSecClients(ctx context.Context, db *sql.DB) ([]L
 		var c LiveTrafficClient
 		var bytes int64
 		var at time.Time
-		if err := rows.Scan(&id, &c.Agent, &c.Interface, &c.Name, &bytes, &at); err != nil {
+		if err := rows.Scan(&id, &c.Agent, &c.Interface, &c.Name, &bytes, &at, &c.Exit, &c.ExitCC); err != nil {
 			return nil, err
 		}
+		c.ExitCC = strings.ToUpper(c.ExitCC)
+		c.ExitLinked = c.Exit != ""
 		c.Protocol = liveProtoIPSec
 		c.Mbps = round3(api.ipsec.rate(id, bytes, at))
 		out = append(out, c)

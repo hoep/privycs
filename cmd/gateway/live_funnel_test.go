@@ -181,8 +181,11 @@ func TestHandleTrafficFunnel(t *testing.T) {
 	mock.ExpectQuery(regexp.QuoteMeta("FROM v_active_shields")).WillReturnRows(
 		sqlmock.NewRows([]string{"id", "exit", "cc"}).AddRow(10, "AT-VIE-MV-001", "at"))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM openvpn_traffic_timeseries")).WillReturnRows(sqlmock.NewRows([]string{"a", "i", "k", "t", "b"}))
+	mock.ExpectQuery(regexp.QuoteMeta("FROM peer_routing_rules r")).WillReturnRows(
+		sqlmock.NewRows([]string{"agent", "iface", "name", "cn", "exit", "cc"}).
+			AddRow("agent-privycs-dev", "ovnShield1", "alice", "alice@example.com", "AT-VIE-MV-001", "at"))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM ipsec_connections c")).WillReturnRows(
-		sqlmock.NewRows([]string{"id", "agent", "iface", "name", "bytes", "at"}).AddRow(1, "agent-privycs-dev", "ipsec0", "laptop", 100, now))
+		sqlmock.NewRows([]string{"id", "agent", "iface", "name", "bytes", "at", "exit", "cc"}).AddRow(1, "agent-privycs-dev", "ipsec0", "laptop", 100, now, "", ""))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM peer_traffic_metrics_1min")).WillReturnRows(sqlmock.NewRows([]string{"a", "i", "k", "t", "b"}))
 
 	rec := httptest.NewRecorder()
@@ -310,5 +313,71 @@ func TestSortedLiveFlowsDropsRoundedZero(t *testing.T) {
 	})
 	if len(flows) != 1 || flows[0].Interface != "wgShield1" || flows[0].Mbps != 1.32 {
 		t.Fatalf("flows = %+v, want only wgShield1 at 1.32", flows)
+	}
+}
+
+// OpenVPN and IPSec clients on a shielded interface leave through a WireGuard
+// exit. They used to be drawn as direct traffic and left out of the client
+// list, the "clients -> exits" total and the ingress ring.
+func TestLiveExtraClientsFollowTheirExit(t *testing.T) {
+	ex := lk("agent-privycs-dev", "AT-VIE-MV-001", "E")
+	in := liveTrafficInput{
+		Meta:  map[liveSeriesKey]livePeerMeta{ex: {Kind: "exit", Name: "AT-VIE-MV-001", Country: "AT", Provider: "wgVPNProviders1"}},
+		Rates: map[liveSeriesKey]float64{ex: 2},
+		Extra: []LiveTrafficClient{
+			{Name: "alice", Agent: "agent-privycs-dev", Interface: "ovnShield1", Protocol: liveProtoOpenVPN, Mbps: 1.5,
+				Exit: "AT-VIE-MV-001", ExitCC: "AT", ExitLinked: true},
+			{Name: "bob", Agent: "agent-privycs-dev", Interface: "ipsShield1", Protocol: liveProtoIPSec, Mbps: 0.5,
+				Exit: "CH-ZRH-MV-002", ExitCC: "CH", ExitLinked: true}, // exit without counters
+			{Name: "carol", Agent: "agent-privycs-dev", Interface: "ovnMobile1", Protocol: liveProtoOpenVPN, Mbps: 0.25},
+		},
+	}
+	_, _, flows := buildLiveInterfaces(in)
+	want := map[string]LiveTrafficFlow{
+		"ovnShield1": {Provider: "wgVPNProviders1", Country: "AT", Mbps: 1.5},
+		"ipsShield1": {Provider: liveFlowOther, Country: "CH", Mbps: 0.5},
+		"ovnMobile1": {Provider: liveFlowDirect, Mbps: 0.25},
+	}
+	if len(flows) != len(want) {
+		t.Fatalf("flows = %+v", flows)
+	}
+	for _, f := range flows {
+		w := want[f.Interface]
+		if f.Provider != w.Provider || f.Country != w.Country || f.Mbps != w.Mbps {
+			t.Fatalf("flow %s = %+v, want %+v", f.Interface, f, w)
+		}
+	}
+
+	resp := buildLiveTraffic(in)
+	if len(resp.Clients) != 2 || resp.ClientMbps != 2 {
+		t.Fatalf("clients = %+v, total %v; want alice and bob, 2 Mbit/s", resp.Clients, resp.ClientMbps)
+	}
+	for _, c := range resp.Clients {
+		if c.Name == "carol" {
+			t.Fatalf("direct client listed: %+v", c)
+		}
+	}
+}
+
+func TestLiveOpenVPNClientsCarryTheirExitLink(t *testing.T) {
+	t0 := time.Now()
+	samples := []liveSample{
+		{Key: lk("agent-privycs-dev", "ovnShield1", "alice"), At: t0, Bytes: 0},
+		{Key: lk("agent-privycs-dev", "ovnShield1", "alice"), At: t0.Add(time.Second), Bytes: 125000},
+		{Key: lk("agent-privycs-dev", "ovnMobile1", "carol"), At: t0, Bytes: 0},
+		{Key: lk("agent-privycs-dev", "ovnMobile1", "carol"), At: t0.Add(time.Second), Bytes: 125000},
+	}
+	links := map[liveSeriesKey]liveShieldLink{
+		lk("agent-privycs-dev", "ovnShield1", "alice"): {ExitName: "AT-VIE-MV-001", Country: "AT"},
+	}
+	got := map[string]LiveTrafficClient{}
+	for _, c := range liveOpenVPNClients(samples, links) {
+		got[c.Name] = c
+	}
+	if a := got["alice"]; !a.ExitLinked || a.Exit != "AT-VIE-MV-001" || a.ExitCC != "AT" {
+		t.Fatalf("alice = %+v", a)
+	}
+	if c := got["carol"]; c.ExitLinked || c.Exit != "" {
+		t.Fatalf("carol = %+v", c)
 	}
 }
