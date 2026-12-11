@@ -84,15 +84,23 @@ func (g *Gateway) HandleConnectVersionCheck(w http.ResponseWriter, r *http.Reque
 // HandleConnectBinaryDownload serves the privycs-connect binary for a given OS/arch
 // GET /api/v1/connect/download/{os}/{arch} (NO AUTH)
 func (g *Gateway) HandleConnectBinaryDownload(w http.ResponseWriter, r *http.Request) {
+	g.serveConnectBinary(w, r, g.getConnectReleasesDir())
+}
+
+// serveConnectBinary validates the OS/arch pair and serves the matching binary
+// from releasesDir.
+func (g *Gateway) serveConnectBinary(w http.ResponseWriter, r *http.Request, releasesDir string) {
 	vars := mux.Vars(r)
 	targetOS := strings.ToLower(vars["os"])
 	targetArch := strings.ToLower(vars["arch"])
 
-	// Validate OS/arch
+	// Validate OS/arch. Every pair is served only where its binary is present
+	// in releasesDir (the local release build, or install.sh/update.sh from
+	// the GitHub release); a missing one answers 404 below.
 	validCombos := map[string][]string{
 		"linux":   {"amd64", "arm64", "arm"}, // arm = 32-bit (armv6/armv7), e.g. 32-bit Raspberry Pi OS
 		"darwin":  {"amd64", "arm64"},
-		"windows": {"amd64"},
+		"windows": {"amd64", "arm64"},
 	}
 
 	arches, ok := validCombos[targetOS]
@@ -120,7 +128,6 @@ func (g *Gateway) HandleConnectBinaryDownload(w http.ResponseWriter, r *http.Req
 	}
 
 	// Look for binary in releases directory
-	releasesDir := g.getConnectReleasesDir()
 	binaryPath := filepath.Join(releasesDir, filename)
 
 	// #nosec G304 -- gateway-internal file path, not unsanitized external input

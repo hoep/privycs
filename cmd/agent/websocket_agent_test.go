@@ -1,7 +1,6 @@
 package main
 
 import (
-	"os"
 	"testing"
 	"time"
 )
@@ -76,11 +75,12 @@ func TestWebSocketAgent(t *testing.T) {
 	})
 
 	t.Run("agent_methods_exist", func(t *testing.T) {
-		// Skip this test to avoid WebSocket connection issues
-		if os.Getenv("CI") != "" || os.Getenv("PRE_COMMIT") != "" {
-			t.Skip("Skipping agent_methods_exist in CI/pre-commit to avoid WebSocket issues")
-		}
-
+		// Start() is deliberately not called here: it launches the full agent
+		// (OpenVPN collector, firewall drift, log and config monitors) against
+		// the real host, and Stop() does not wait for a round already in
+		// flight. That round ran into the following tests and showed up in
+		// their exec recorders (wg_start_stop_variant_test.go), so the suite
+		// failed at random. Construction and Stop are covered without it.
 		config := &GatewayClientConfig{
 			GatewayURL:        "wss://test.local/ws",
 			AgentID:           "test-methods",
@@ -89,21 +89,11 @@ func TestWebSocketAgent(t *testing.T) {
 		}
 
 		agent := NewWebSocketAgent(config)
-
-		// Test that Start method exists and doesn't panic
-		defer func() {
-			if r := recover(); r != nil {
-				t.Errorf("Start method panicked: %v", r)
-			}
-		}()
-
-		// Start the agent (it may fail to connect but shouldn't panic)
-		err := agent.Start()
-		// We expect this to fail since we're not connecting to a real server
-		// but it shouldn't panic
-		if err == nil {
-			// If it succeeded, clean up
-			agent.Stop()
+		if agent == nil {
+			t.Fatal("expected an agent")
+		}
+		if err := agent.Stop(); err != nil {
+			t.Errorf("Stop on a constructed agent: %v", err)
 		}
 	})
 

@@ -146,7 +146,7 @@ $(BIN_DIR)/privycs-connect: $(wildcard cmd/privycs-connect/*.go)
 		-o $(BIN_DIR)/privycs-connect ./cmd/privycs-connect/
 
 DIST_DIR := dist
-CONNECT_PLATFORMS := linux/amd64 linux/arm64 linux/arm darwin/amd64 darwin/arm64 windows/amd64
+CONNECT_PLATFORMS := linux/amd64 linux/arm64 linux/arm darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
 
 privycs-connect-release: ## Cross-compile privycs-connect for all platforms (Linux/macOS/Windows)
 	@mkdir -p $(DIST_DIR)
