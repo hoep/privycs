@@ -187,6 +187,10 @@ func TestHandleTrafficFunnel(t *testing.T) {
 	mock.ExpectQuery(regexp.QuoteMeta("FROM ipsec_connections c")).WillReturnRows(
 		sqlmock.NewRows([]string{"id", "agent", "iface", "name", "bytes", "at", "exit", "cc"}).AddRow(1, "agent-privycs-dev", "ipsec0", "laptop", 100, now, "", ""))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM peer_traffic_metrics_1min")).WillReturnRows(sqlmock.NewRows([]string{"a", "i", "k", "t", "b"}))
+	mock.ExpectQuery(regexp.QuoteMeta("FROM openvpn_traffic_timeseries")).WillReturnRows(sqlmock.NewRows([]string{"a", "i", "k", "t", "b"}))
+	mock.ExpectQuery(regexp.QuoteMeta("JOIN ipsec_connections c ON c.id = r.ipsec_connection_id")).WillReturnRows(
+		sqlmock.NewRows([]string{"agent", "iface", "remote", "exit", "cc"}))
+	mock.ExpectQuery(regexp.QuoteMeta("FROM ipsec_traffic_timeseries")).WillReturnRows(sqlmock.NewRows([]string{"a", "i", "k", "t", "b"}))
 
 	rec := httptest.NewRecorder()
 	api.HandleTrafficFunnel(rec, httptest.NewRequest(http.MethodGet, "/api/v1/live/traffic-funnel", nil))
@@ -379,5 +383,49 @@ func TestLiveOpenVPNClientsCarryTheirExitLink(t *testing.T) {
 	}
 	if c := got["carol"]; c.ExitLinked || c.Exit != "" {
 		t.Fatalf("carol = %+v", c)
+	}
+}
+
+// The history counts OpenVPN and IPSec clients routed through an exit: bytes
+// per minute over the minute, merged into the WireGuard points.
+func TestAddLiveExtraSeries(t *testing.T) {
+	m0 := liveT0.Truncate(time.Minute)
+	alice := lk("agent-privycs-dev", "ovnShield1", "alice")
+	carol := lk("agent-privycs-dev", "ovnMobile1", "carol")
+	vpn := lk("agent-privycs-dev", "ipsShield1", "bob@example.com")
+	links := map[liveSeriesKey]liveShieldLink{alice: {ExitName: "AT-VIE-MV-001", Country: "AT"}, vpn: {ExitName: "AT-VIE-MV-001", Country: "AT"}}
+	points := []LiveTrafficPoint{{At: m0.Add(time.Minute), ClientMbps: 1, S2SMbps: 2}}
+	samples := []liveSample{
+		// OpenVPN, one sample a minute: 7.5 MB in the minute = 1 Mbit/s
+		{Key: alice, At: m0, Bytes: 0},
+		{Key: alice, At: m0.Add(time.Minute), Bytes: 7500000},
+		{Key: alice, At: m0.Add(2 * time.Minute), Bytes: 15000000},
+		// counter reset: no rate
+		{Key: alice, At: m0.Add(3 * time.Minute), Bytes: 10},
+		// not routed through an exit
+		{Key: carol, At: m0, Bytes: 0},
+		{Key: carol, At: m0.Add(time.Minute), Bytes: 7500000},
+	}
+	ipsec := []liveSample{
+		// IPSec, several samples within one minute: summed, not added as rates
+		{Key: vpn, At: m0.Add(2 * time.Minute), Bytes: 0},
+		{Key: vpn, At: m0.Add(2*time.Minute + 15*time.Second), Bytes: 3750000},
+		{Key: vpn, At: m0.Add(2*time.Minute + 30*time.Second), Bytes: 7500000},
+	}
+	got := addLiveExtraSeries(addLiveExtraSeries(points, samples, links), ipsec, links)
+	want := []LiveTrafficPoint{
+		{At: m0.Add(time.Minute), ClientMbps: 2, S2SMbps: 2},
+		{At: m0.Add(2 * time.Minute), ClientMbps: 2},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("points = %+v", got)
+	}
+	for i := range want {
+		if !got[i].At.Equal(want[i].At) || got[i].ClientMbps != want[i].ClientMbps || got[i].S2SMbps != want[i].S2SMbps {
+			t.Fatalf("point %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+	if out := addLiveExtraSeries(nil, samples, nil); len(out) != 0 {
+		t.Fatalf("no links must add nothing, got %+v", out)
 	}
 }

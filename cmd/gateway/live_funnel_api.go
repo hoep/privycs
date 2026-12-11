@@ -84,7 +84,10 @@ func (api *LiveFunnelAPI) liveTraffic(ctx context.Context, now time.Time) (LiveT
 	if err != nil {
 		return LiveTrafficResponse{}, err
 	}
-	series := liveSeriesPoints(minutes, meta, links)
+	series, err := api.liveSeries(ctx, db, now, minutes, meta, links, ovpnLinks)
+	if err != nil {
+		return LiveTrafficResponse{}, err
+	}
 	if len(series) > liveSeriesMinutes {
 		series = series[len(series)-liveSeriesMinutes:]
 	}
@@ -93,6 +96,28 @@ func (api *LiveFunnelAPI) liveTraffic(ctx context.Context, now time.Time) (LiveT
 		Extra:  append(liveOpenVPNClients(ovpn, ovpnLinks), ipsec...),
 		Series: series, Generate: now,
 	}), nil
+}
+
+// liveSeries builds the 15-minute history: WireGuard from the per-minute
+// rollup, plus OpenVPN and IPSec clients routed through an exit.
+func (api *LiveFunnelAPI) liveSeries(ctx context.Context, db *sql.DB, now time.Time, minutes []liveSample,
+	meta map[liveSeriesKey]livePeerMeta, links map[int64]liveShieldLink, ovpnLinks map[liveSeriesKey]liveShieldLink) ([]LiveTrafficPoint, error) {
+	since := now.Add(-(liveSeriesMinutes + 1) * time.Minute)
+	series := liveSeriesPoints(minutes, meta, links)
+	ovpn, err := loadLiveSamples(ctx, db, liveOpenVPNSamplesSQL, since)
+	if err != nil {
+		return nil, err
+	}
+	series = addLiveExtraSeries(series, ovpn, ovpnLinks)
+	ipsecLinks, err := loadLiveIPSecExitLinks(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	ipsec, err := loadLiveSamples(ctx, db, liveIPSecSamplesSQL, since)
+	if err != nil {
+		return nil, err
+	}
+	return addLiveExtraSeries(series, ipsec, ipsecLinks), nil
 }
 
 // liveIPSecClients reads connected IPSec connections. Only the latest counter

@@ -178,9 +178,10 @@ func liveRate(samples []liveSample) map[liveSeriesKey]float64 {
 	return out
 }
 
-// liveSeriesPoints turns per-minute cumulative samples into Mbit/s per minute
-// and classifies them as client (only clients with an exit link, like the
-// live view) or site-to-site traffic.
+// liveSeriesPoints turns per-minute cumulative WireGuard samples into Mbit/s
+// per minute and classifies them as client (only clients with an exit link,
+// like the live view) or site-to-site traffic. OpenVPN and IPSec clients are
+// added by addLiveExtraSeries.
 func liveSeriesPoints(samples []liveSample, meta map[liveSeriesKey]livePeerMeta, links map[int64]liveShieldLink) []LiveTrafficPoint {
 	type acc struct{ c, s float64 }
 	byMin := map[time.Time]*acc{}
@@ -215,6 +216,44 @@ func liveSeriesPoints(samples []liveSample, meta map[liveSeriesKey]livePeerMeta,
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].At.Before(out[j].At) })
 	return out
+}
+
+// addLiveExtraSeries adds the per-minute traffic of OpenVPN or IPSec clients
+// routed through an exit to the clients line of the history. Bytes are summed
+// per minute and divided by the minute, so it holds for samples once a minute
+// (OpenVPN) as well as for a faster, irregular cadence (IPSec).
+func addLiveExtraSeries(points []LiveTrafficPoint, samples []liveSample, links map[liveSeriesKey]liveShieldLink) []LiveTrafficPoint {
+	bytes := map[time.Time]int64{}
+	for i := 1; i < len(samples); i++ {
+		prev, cur := samples[i-1], samples[i]
+		if prev.Key != cur.Key {
+			continue
+		}
+		if _, linked := links[cur.Key]; !linked {
+			continue
+		}
+		if d := cur.Bytes - prev.Bytes; d >= 0 && cur.At.After(prev.At) {
+			bytes[cur.At.Truncate(time.Minute)] += d
+		}
+	}
+	if len(bytes) == 0 {
+		return points
+	}
+	idx := make(map[time.Time]int, len(points))
+	for i, p := range points {
+		idx[p.At] = i
+	}
+	for t, b := range bytes {
+		mbps := float64(b) * 8 / 60 / 1e6
+		if i, ok := idx[t]; ok {
+			points[i].ClientMbps = round3(points[i].ClientMbps + mbps)
+			continue
+		}
+		idx[t] = len(points)
+		points = append(points, LiveTrafficPoint{At: t, ClientMbps: round3(mbps)})
+	}
+	sort.Slice(points, func(i, j int) bool { return points[i].At.Before(points[j].At) })
+	return points
 }
 
 func round3(v float64) float64 { return float64(int64(v*1000+0.5)) / 1000 }
@@ -573,6 +612,9 @@ const (
 	liveOpenVPNSamplesSQL = `SELECT agent_id, interface_name, common_name, "time", bytes_received + bytes_sent
 		FROM openvpn_traffic_timeseries WHERE "time" > $1 AND is_connected
 		ORDER BY agent_id, interface_name, common_name, "time"`
+	liveIPSecSamplesSQL = `SELECT agent_id, interface_name, remote_id, "time", COALESCE(bytes_in,0) + COALESCE(bytes_out,0)
+		FROM ipsec_traffic_timeseries WHERE "time" > $1 AND is_connected AND remote_id IS NOT NULL
+		ORDER BY agent_id, interface_name, remote_id, "time"`
 )
 
 // loadLiveShieldLinks returns the active client -> exit links by client peer id.
@@ -607,6 +649,36 @@ func liveOpenVPNClients(samples []liveSample, links map[liveSeriesKey]liveShield
 		out = append(out, c)
 	}
 	return out
+}
+
+// loadLiveIPSecExitLinks returns the WireGuard exit of every IPSec connection
+// on a shielded interface, keyed like its counter series (agent, interface,
+// remote id), for the history; the live view joins the rule directly.
+func loadLiveIPSecExitLinks(ctx context.Context, db *sql.DB) (map[liveSeriesKey]liveShieldLink, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT i.agent_id, i.interface_name, c.remote_id,
+		       COALESCE(p.peer_name,''), COALESCE(NULLIF(p.provider_country_code,''), p.country_code, '')
+		FROM peer_routing_rules r
+		JOIN ipsec_connections c ON c.id = r.ipsec_connection_id
+		JOIN ipsec_interfaces i ON i.id = c.interface_id
+		JOIN wireguard_peers p ON p.id = r.routing_provider_peer_id
+		WHERE r.client_protocol = 'ipsec' AND r.enabled AND c.remote_id IS NOT NULL
+		  AND i.overlay_provider_interface_id IS NOT NULL`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[liveSeriesKey]liveShieldLink{}
+	for rows.Next() {
+		var k liveSeriesKey
+		var l liveShieldLink
+		if err := rows.Scan(&k.Agent, &k.Iface, &k.Key, &l.ExitName, &l.Country); err != nil {
+			return nil, err
+		}
+		l.Country = strings.ToUpper(l.Country)
+		out[k] = l
+	}
+	return out, rows.Err()
 }
 
 // loadLiveOpenVPNExitLinks returns the WireGuard exit of every OpenVPN client
