@@ -12,7 +12,7 @@
 #   --skip-connect   Skip privycs-connect update
 # ============================================================================
 
-UPDATE_SCRIPT_VERSION="1.4.4"
+UPDATE_SCRIPT_VERSION="1.4.5"
 
 set -e
 
@@ -1046,6 +1046,31 @@ ensure_nginx_http2_compat() {
     fi
 }
 ensure_nginx_http2_compat
+
+# CrowdSec firewall bouncer without API key. MIRRORED from install.sh
+# (ensure_crowdsec_bouncer_key). install.sh installed crowdsec and the bouncer
+# in one transaction; the bouncer was configured first, could not register,
+# kept the <API_KEY> placeholder and never ran -- CrowdSec detected attacks but
+# blocked nothing. Only acts when the placeholder is still there; the key is
+# written to the config only, never printed.
+ensure_crowdsec_bouncer_key() {
+    local cfg=/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml key
+    [ -f "$cfg" ] && command -v cscli >/dev/null 2>&1 || return 0
+    grep -qE '^api_key:[[:space:]]*(<API_KEY>|\$\{?API_KEY\}?)?[[:space:]]*$' "$cfg" || return 0
+    key=$(cscli bouncers add "crowdsec-firewall-bouncer-$(date +%s)" -o raw 2>/dev/null | tail -1) || key=""
+    if [ -z "$key" ] || ! [[ "$key" =~ ^[A-Za-z0-9+/=_-]+$ ]]; then
+        log_warn "CrowdSec firewall bouncer has no API key and could not be registered -- bans are not enforced"
+        return 0
+    fi
+    sed -i "s|^api_key:.*|api_key: ${key}|" "$cfg"
+    systemctl enable crowdsec-firewall-bouncer >/dev/null 2>&1 || true
+    if systemctl restart crowdsec-firewall-bouncer 2>/dev/null; then
+        log_ok "CrowdSec firewall bouncer registered and running -- bans are enforced again"
+    else
+        log_warn "CrowdSec firewall bouncer registered but did not start -- check: journalctl -u crowdsec-firewall-bouncer"
+    fi
+}
+ensure_crowdsec_bouncer_key
 
 # Ensure nginx routes the privycs-connect install/update scripts to the gateway.
 # Fresh installs get this from install.sh; this keeps EXISTING boxes working after

@@ -16,7 +16,7 @@
 #   --yes / -y        Non-interactive mode (accept all defaults, install all protocols)
 # ============================================================================
 
-INSTALL_SCRIPT_VERSION="1.2.3"
+INSTALL_SCRIPT_VERSION="1.2.4"
 
 set -e
 
@@ -560,6 +560,28 @@ collect_input() {
     fi
 }
 
+# Make sure the CrowdSec firewall bouncer has a real API key and runs. Its
+# package normally registers itself; if it could not (key still the
+# placeholder), register it here. The key is written to the config only,
+# never printed.
+ensure_crowdsec_bouncer_key() {
+    local cfg=/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
+    [ -f "$cfg" ] || { log_warn "CrowdSec bouncer config missing ($cfg)"; return 0; }
+    if grep -qE '^api_key:[[:space:]]*(<API_KEY>|\$\{?API_KEY\}?)?[[:space:]]*$' "$cfg"; then
+        local key
+        key=$(cscli bouncers add "crowdsec-firewall-bouncer-$(date +%s)" -o raw 2>/dev/null | tail -1) || key=""
+        if [ -z "$key" ] || ! [[ "$key" =~ ^[A-Za-z0-9+/=_-]+$ ]]; then
+            log_warn "Could not register the CrowdSec firewall bouncer - bans will not be enforced"
+            return 0
+        fi
+        sed -i "s|^api_key:.*|api_key: ${key}|" "$cfg"
+        log_info "CrowdSec firewall bouncer registered"
+    fi
+    systemctl enable crowdsec-firewall-bouncer >/dev/null 2>&1 || true
+    systemctl restart crowdsec-firewall-bouncer 2>/dev/null \
+        || log_warn "CrowdSec firewall bouncer did not start - check: journalctl -u crowdsec-firewall-bouncer"
+}
+
 # ============================================================================
 # Step 2: Install System Dependencies
 # ============================================================================
@@ -631,7 +653,11 @@ install_dependencies() {
     # can build regardless of VPN-install ordering or success. Best-effort on
     # kernel headers: the exact running-kernel package is not always in the repos
     # (kernel updated but not rebooted), and that must never abort the install.
-    if [ "$OS_FAMILY" = "debian" ]; then
+    # In a container (LXC, Docker) the kernel is the host's: modules cannot be
+    # built or loaded here, so its headers are neither available nor useful.
+    if systemd-detect-virt --container -q 2>/dev/null; then
+        log_info "Container detected: kernel modules come from the host, skipping kernel headers"
+    elif [ "$OS_FAMILY" = "debian" ]; then
         $PKG_INSTALL build-essential dkms 2>/dev/null || log_warn "build-essential/dkms install had issues"
         $PKG_INSTALL "linux-headers-$(uname -r)" 2>/dev/null || log_warn "linux-headers-$(uname -r) unavailable; DKMS modules may need matching headers"
         # Best-effort headers METAPACKAGE so a future kernel upgrade pulls matching
@@ -1051,8 +1077,17 @@ PRIVYCS_AMNEZIAWG_INSTALLER_EOF
         # install, so both steps only warn.
         curl -fsSL https://install.crowdsec.net | bash \
             || log_warn "CrowdSec repository setup failed"
-        if $PKG_INSTALL crowdsec crowdsec-firewall-bouncer-iptables 2>/dev/null; then
-            log_ok "CrowdSec installed"
+        # Two steps on purpose: in one transaction the bouncer package is
+        # configured before crowdsec, its postinst finds no
+        # /etc/crowdsec/config.yaml, cannot create an API key, and the bouncer
+        # stays down -- CrowdSec then detects attacks but blocks nothing.
+        if $PKG_INSTALL crowdsec 2>/dev/null; then
+            if $PKG_INSTALL crowdsec-firewall-bouncer-iptables 2>/dev/null; then
+                ensure_crowdsec_bouncer_key
+                log_ok "CrowdSec installed"
+            else
+                log_warn "CrowdSec firewall bouncer install failed - bans will not be enforced"
+            fi
         else
             log_warn "CrowdSec install failed - can be installed later from the dashboard"
         fi
@@ -2621,6 +2656,10 @@ main() {
     # Safe here: the whole script, including the final `main "$@"; exit` line,
     # has been read by the time main runs.
     [ "$STDIN_FROM_TTY" = true ] && exec </dev/tty
+    # Distro Python packages (suricata-update, the Cloudflare module) predate
+    # Python 3.12 and print dozens of harmless "invalid escape sequence"
+    # SyntaxWarnings while they are compiled during the install.
+    export PYTHONWARNINGS="ignore::SyntaxWarning"
     check_root
     detect_os
     ensure_dns
