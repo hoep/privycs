@@ -533,6 +533,13 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 			respondWithError(w, http.StatusInternalServerError, "Agent failed to create interface: "+errorMsg, nil)
 			return
 		}
+
+		// Creating the interface brings it up but leaves systemd alone, and
+		// req.Autostart was never acted on: the wizard showed "Auto-Start:
+		// Enabled" and the interface was gone after the next reboot.
+		if req.Autostart {
+			g.enableAutostartAfterCreate(agent, req)
+		}
 	} else {
 		logger.Info("Overlay provider interface %s on %s — skipping wg-quick (DB-only, namespaces via overlay_config_sync)", req.InterfaceName, req.AgentID)
 	}

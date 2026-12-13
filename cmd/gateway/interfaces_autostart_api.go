@@ -322,3 +322,35 @@ func (g *Gateway) handleGetAutostartOverlayPeers(agent *AgentConnection, msg Gat
 		},
 	})
 }
+
+// enableAutostartAfterCreate enables boot autostart for a freshly created
+// interface with the same agent command the autostart toggle sends
+// (set_interface_autostart -> systemctl enable wg-quick@/awg-quick@). The
+// interface already exists at this point, so a failure is logged and does not
+// undo the creation; the agent's next snapshot reports the real systemd state
+// to the database either way.
+func (g *Gateway) enableAutostartAfterCreate(agent *AgentConnection, req InterfaceCreateRequest) {
+	msg := GatewayMessage{
+		Type:      "command",
+		AgentID:   req.AgentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"command":             "set_interface_autostart",
+			"interface_name":      req.InterfaceName,
+			"autostart":           true,
+			"obfuscation_enabled": req.ObfuscationEnabled,
+		},
+		RequestID: fmt.Sprintf("autostart-create-%s-%d", req.InterfaceName, time.Now().UnixNano()),
+	}
+	response, err := g.sendCommandWithTimeout(agent, msg, 30*time.Second)
+	if err != nil {
+		logger.Warning("Interface %s created, but enabling autostart failed: %v", req.InterfaceName, err)
+		return
+	}
+	if ok, _ := response.Data["success"].(bool); !ok {
+		errMsg, _ := response.Data["error"].(string)
+		logger.Warning("Interface %s created, but the agent did not enable autostart: %s", req.InterfaceName, errMsg)
+		return
+	}
+	logger.Info("Autostart enabled for new interface %s on %s", req.InterfaceName, req.AgentID)
+}
