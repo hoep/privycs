@@ -16,7 +16,7 @@
 #   --yes / -y        Non-interactive mode (accept all defaults, install all protocols)
 # ============================================================================
 
-INSTALL_SCRIPT_VERSION="1.2.1"
+INSTALL_SCRIPT_VERSION="1.2.2"
 
 set -e
 
@@ -332,7 +332,9 @@ ensure_migrate_cli() {
 # controlling terminal exists, route prompts to it so piped installs still work;
 # otherwise require --yes and fail loudly instead of breaking silently.
 if [ "$ARG_NONINTERACTIVE" != true ]; then
-    if [ -e /dev/tty ]; then
+    # Not "-e /dev/tty": the node exists even without a controlling terminal,
+    # and redirecting from it then aborts the script.
+    if { : </dev/tty; } 2>/dev/null; then
         exec </dev/tty
     else
         log_err "Non-interactive run detected (piped, no terminal) but --yes was not given."
@@ -584,7 +586,15 @@ install_dependencies() {
         # against PGDG's postgresql<ver>. The AppStream module MUST be disabled
         # first or dnf silently installs the AppStream build instead.
         EL_MAJOR=$(rpm -E %rhel 2>/dev/null || echo "${OS_VERSION%%.*}")
-        $PKG_INSTALL "https://download.postgresql.org/pub/repos/yum/reporpms/EL-${EL_MAJOR}-x86_64/pgdg-redhat-repo-latest.noarch.rpm" 2>/dev/null || true
+        $PKG_INSTALL "https://download.postgresql.org/pub/repos/yum/reporpms/EL-${EL_MAJOR}-$(uname -m)/pgdg-redhat-repo-latest.noarch.rpm" 2>/dev/null || true
+        # PGDG builds its URLs from $releasever_major.$releasever_minor. CentOS
+        # Stream has no minor release, so every PGDG repo resolved to
+        # "rhel-9.-x86_64" (404) and, with one repo unreachable, every later dnf
+        # call in this script failed. PGDG serves the same tree without a minor.
+        if [ "$OS_ID" = "centos" ] && [ -f /etc/yum.repos.d/pgdg-redhat-all.repo ]; then
+            sed -i 's/\$releasever_major\.\$releasever_minor/$releasever_major/g' \
+                /etc/yum.repos.d/pgdg-redhat-all.repo
+        fi
         dnf -qy module disable postgresql 2>/dev/null || true
         $PKG_INSTALL "postgresql${PG_MAJOR}-server" "postgresql${PG_MAJOR}-contrib" "pg_cron_${PG_MAJOR}" || \
             log_warn "PGDG PostgreSQL/pg_cron install had issues -- check the pgdg repo"
@@ -603,8 +613,11 @@ install_dependencies() {
             logrotate procps-ng psmisc util-linux \
             dnsmasq nginx \
             certbot python3-certbot-dns-cloudflare \
-            coreutils hostname kmod \
+            hostname kmod \
             cifs-utils nfs-utils sshfs
+        # coreutils is deliberately not listed: it is always present, and minimal
+        # and cloud images ship coreutils-single, which conflicts with the full
+        # package -- naming it fails the whole transaction above.
     fi
 
     # DKMS build toolchain -- a first-class prerequisite so any out-of-tree kernel
@@ -1027,20 +1040,49 @@ PRIVYCS_AMNEZIAWG_INSTALLER_EOF
     # Security tools
     if [ "$INSTALL_CROWDSEC" = true ]; then
         log_info "Installing CrowdSec..."
-        if [ "$OS_FAMILY" = "debian" ]; then
-            curl -s https://install.crowdsec.net | bash
-            $PKG_INSTALL crowdsec crowdsec-firewall-bouncer-iptables 2>/dev/null || log_warn "CrowdSec install failed - can be installed later from the dashboard"
+        # The repository setup script is third-party and fails on distros it does
+        # not know yet; under set -e a failing pipeline would abort the whole
+        # install, so both steps only warn.
+        curl -fsSL https://install.crowdsec.net | bash \
+            || log_warn "CrowdSec repository setup failed"
+        if $PKG_INSTALL crowdsec crowdsec-firewall-bouncer-iptables 2>/dev/null; then
+            log_ok "CrowdSec installed"
         else
-            curl -s https://install.crowdsec.net | bash
-            $PKG_INSTALL crowdsec crowdsec-firewall-bouncer-iptables 2>/dev/null || log_warn "CrowdSec install failed"
+            log_warn "CrowdSec install failed - can be installed later from the dashboard"
         fi
-        log_ok "CrowdSec installed"
     fi
 
     if [ "$INSTALL_SURICATA" = true ]; then
         log_info "Installing Suricata..."
-        $PKG_INSTALL suricata 2>/dev/null || log_warn "Suricata install failed - can be installed later from the dashboard"
-        log_ok "Suricata installed"
+        # Debian 12 has no suricata in its main archive, only in backports.
+        local suri_target=""
+        if [ "$OS_ID" = "debian" ] && [ -n "${VERSION_CODENAME:-}" ] \
+           && apt-cache policy suricata 2>/dev/null | grep -q 'Candidate: (none)'; then
+            echo "deb http://deb.debian.org/debian ${VERSION_CODENAME}-backports main" \
+                > /etc/apt/sources.list.d/privycs-backports.list
+            apt-get update -qq 2>/dev/null || true
+            suri_target="-t ${VERSION_CODENAME}-backports"
+            log_info "Suricata comes from ${VERSION_CODENAME}-backports on this release"
+        fi
+        if $PKG_INSTALL $suri_target suricata 2>/dev/null; then
+            log_ok "Suricata installed"
+            # The package ships no rules. Without a first download `suricata -T`
+            # fails ("No rule files match"), and the agent's tuning step with it.
+            if command -v suricata-update >/dev/null 2>&1 \
+               && timeout 600 suricata-update -q >/dev/null 2>&1; then
+                # suricata-update writes /var/lib/suricata/rules; Suricata 6
+                # (Ubuntu 22.04) still looks in /etc/suricata/rules. Same two
+                # edits as the agent's own installer (cmd/agent/suricata_install.go).
+                sed -i -e 's|  - suricata.rules|  - /var/lib/suricata/rules/suricata.rules|g' \
+                       -e 's|^default-rule-path: /etc/suricata/rules|#default-rule-path: /etc/suricata/rules  # Disabled to avoid duplicates|g' \
+                       /etc/suricata/suricata.yaml 2>/dev/null || true
+                log_ok "Suricata rules downloaded"
+            else
+                log_warn "Suricata rule download failed - run: suricata-update"
+            fi
+        else
+            log_warn "Suricata install failed - install it manually later"
+        fi
     fi
 }
 
@@ -1088,6 +1130,10 @@ SUDOERS
     mkdir -p /etc/wireguard
     mkdir -p /etc/coredns/zones
     mkdir -p /etc/dnsmasq.d
+    # The agent saves its firewall rules to /etc/iptables/rules.v4/v6 and the
+    # ipsets next to them. Only Debian's iptables-persistent creates this dir,
+    # which install.sh does not install, so every save failed on fresh hosts.
+    mkdir -p /etc/iptables
 
     chown -R "$PRIVYCS_USER:$PRIVYCS_USER" "$PRIVYCS_HOME"
     chown -R "$PRIVYCS_USER:$PRIVYCS_USER" "$PRIVYCS_CONFIG"
@@ -1753,8 +1799,27 @@ NGINX_CONF
             || log_warn "Could not generate self-signed placeholder certificate"
     fi
 
-    nginx -t && systemctl enable nginx && systemctl restart nginx
-    log_ok "nginx configured for $PRIVYCS_FQDN"
+    # `http2 on;` exists only since nginx 1.25.1. Debian 12 (1.22), Ubuntu
+    # 22.04/24.04 (1.18/1.24) and RHEL 9 (1.20) reject it as an unknown
+    # directive, so nginx never started there. Those versions take http2 as a
+    # parameter of the listen line instead.
+    local nginx_ver
+    nginx_ver=$(nginx -v 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+    if [ -n "$nginx_ver" ] && [ "$(printf '%s\n' 1.25.1 "$nginx_ver" | sort -V | head -1)" != "1.25.1" ]; then
+        sed -i -e '/^[[:space:]]*http2 on;/d' \
+               -e 's/^\([[:space:]]*listen .*443 ssl\);/\1 http2;/' "$NGINX_SITE"
+        log_info "nginx $nginx_ver: HTTP/2 enabled on the listen lines (no 'http2' directive before 1.25.1)"
+    fi
+
+    if nginx -t 2>/tmp/privycs-nginx-test.log; then
+        systemctl enable nginx
+        systemctl restart nginx
+        log_ok "nginx configured for $PRIVYCS_FQDN"
+    else
+        log_err "nginx rejected the configuration -- the dashboard will not be reachable:"
+        cat /tmp/privycs-nginx-test.log
+    fi
+    rm -f /tmp/privycs-nginx-test.log
 
     # Best-effort SELinux + firewalld accommodation. No-ops on Debian/Ubuntu
     # (no enforcing SELinux, firewalld usually absent). On RHEL-family these are
@@ -1926,6 +1991,65 @@ CF_INI
     fi
 }
 
+# ----------------------------------------------------------------------------
+# dnsmasq base config: the resolver's own upstreams.
+#
+# Without it, two things broke fresh installs:
+#  - Debian: dnsmasq's unit registers 127.0.0.1 as the ONLY nameserver through
+#    resolvconf (openresolv comes with WireGuard) and takes its own upstreams
+#    from /run/dnsmasq/resolv.conf, which is empty. After the first dnsmasq
+#    restart -- the agent does one on its first sync -- the whole host could
+#    not resolve any name.
+#  - Ubuntu: dnsmasq binds the wildcard address by default, the systemd-resolved
+#    stub already holds 127.0.0.53:53, so dnsmasq failed to start.
+# The agent writes the same file (buildDnsmasqBaseConfig in
+# cmd/agent/websocket_agent_domain_routing.go) but only when it installs
+# dnsmasq itself, and it keeps any existing file that names a default upstream.
+# Keep the two in sync. Upstreams: resolv.conf minus 127.0.0.1/::1, else public.
+# ----------------------------------------------------------------------------
+write_dnsmasq_base_config() {
+    local f=/etc/dnsmasq.d/00-privycs-base.conf ns servers=""
+    mkdir -p /etc/dnsmasq.d
+    # RHEL 9's stock /etc/dnsmasq.conf sets "interface=lo" and "bind-interfaces".
+    # bind-interfaces cannot be combined with bind-dynamic (dnsmasq refuses to
+    # start), and interface=lo would keep VPN clients from ever reaching it.
+    # Open-resolver protection is the agent's iptables INPUT rules.
+    if [ -f /etc/dnsmasq.conf ] \
+       && grep -qE '^[[:space:]]*(bind-interfaces|interface=lo)[[:space:]]*$' /etc/dnsmasq.conf; then
+        sed -i -E 's/^[[:space:]]*(bind-interfaces|interface=lo)[[:space:]]*$/# \1  # disabled by privycs: conflicts with bind-dynamic/' \
+            /etc/dnsmasq.conf
+        log_info "dnsmasq.conf: disabled bind-interfaces/interface=lo (conflict with bind-dynamic)"
+        [ -f "$f" ] && systemctl restart dnsmasq 2>/dev/null || true
+    fi
+    if [ -f "$f" ] && grep -qE '^[[:space:]]*server=[^/[:space:]]' "$f"; then
+        log_info "dnsmasq base config already names upstream resolvers ($f)"
+        return 0
+    fi
+    for ns in $(awk '/^[[:space:]]*nameserver[[:space:]]/{print $2}' /etc/resolv.conf 2>/dev/null); do
+        case "$ns" in
+            127.0.0.1|::1) ;;
+            *) servers="$servers $ns" ;;
+        esac
+    done
+    [ -n "$servers" ] || servers="1.1.1.1 8.8.8.8"
+    {
+        echo "# Privycs dnsmasq base config - auto-generated"
+        echo "# Local DNS forwarder for VPN clients"
+        echo ""
+        for ns in $servers; do echo "server=$ns"; done
+        echo ""
+        echo "# bind-dynamic: listen on interfaces as they appear/disappear (VPN tunnels)."
+        echo "bind-dynamic"
+        echo "# Disable local-service restriction so VPN clients on non-local subnets can query."
+        echo "except-interface=nonexistent0"
+        echo "# Open resolver protection is handled by iptables INPUT chain rules."
+        echo "no-resolv"
+        echo "cache-size=1000"
+    } > "$f"
+    chmod 0644 "$f"
+    log_ok "dnsmasq base config written (upstreams:$servers)"
+}
+
 # ============================================================================
 # Step 9: Create systemd Services
 # ============================================================================
@@ -1940,6 +2064,22 @@ create_services() {
         SYSTEM_FILE_MAX=65535
     fi
     log_ok "Using LimitNOFILE=$SYSTEM_FILE_MAX (from fs.file-max, min 65535)"
+
+    # Without a Let's Encrypt certificate (no Cloudflare token, or certbot
+    # failed) nginx serves the self-signed placeholder. The local agent rejected
+    # it (x509) and never came online. That agent only ever talks to the gateway
+    # on this same host, so pin the FQDN to loopback and let this one agent skip
+    # verification. Remote agents keep full certificate verification.
+    local agent_tls_env=""
+    if [ ! -f "/etc/letsencrypt/live/$PRIVYCS_FQDN/fullchain.pem" ]; then
+        sed -i 's/^\(        "api_port": 8080,\)$/\1\n        "skip_tls_verify": true,/' \
+            "$PRIVYCS_HOME/config/privycs.json"
+        grep -qxF "127.0.0.1 $PRIVYCS_FQDN" /etc/hosts || echo "127.0.0.1 $PRIVYCS_FQDN" >> /etc/hosts
+        agent_tls_env="Environment=PRIVYCS_SKIP_TLS_VERIFY=true"
+        log_warn "No trusted certificate: the local agent skips TLS verification to its own"
+        log_warn "  gateway ($PRIVYCS_FQDN pinned to 127.0.0.1). Remote agents need a trusted"
+        log_warn "  certificate - configure Let's Encrypt under Settings > SSL."
+    fi
 
     # Gateway service
     cat > /etc/systemd/system/privycs-gateway.service << SERVICE
@@ -1980,10 +2120,13 @@ ExecStart=$PRIVYCS_HOME/bin/agent
 Restart=always
 RestartSec=5
 LimitNOFILE=$SYSTEM_FILE_MAX
+$agent_tls_env
 
 [Install]
 WantedBy=multi-user.target
 SERVICE
+
+    write_dnsmasq_base_config
 
     # dnsmasq FD limit override
     mkdir -p /etc/systemd/system/dnsmasq.service.d
@@ -2337,7 +2480,9 @@ start_services() {
         echo "127.0.0.1 $PRIVYCS_FQDN" >> /etc/hosts
     fi
 
-    systemctl start dnsmasq 2>/dev/null || true
+    # restart, not start: apt started dnsmasq before its base config existed.
+    systemctl enable dnsmasq 2>/dev/null || true
+    systemctl restart dnsmasq 2>/dev/null || log_warn "dnsmasq did not start - check: journalctl -u dnsmasq"
     systemctl start privycs-gateway
     sleep 5
     systemctl start privycs-agent
@@ -2400,6 +2545,12 @@ except:
         log_ok "Gateway is running"
     else
         log_err "Gateway failed to start - check: journalctl -u privycs-gateway"
+    fi
+
+    if systemctl is-active --quiet nginx; then
+        log_ok "nginx is running"
+    else
+        log_err "nginx is not running - the dashboard is unreachable; check: nginx -t"
     fi
 
     if systemctl is-active --quiet privycs-agent; then

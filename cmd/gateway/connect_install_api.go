@@ -183,8 +183,8 @@ func generateConnectInstallScript(gatewayURL string) string {
 	return fmt.Sprintf(`#!/bin/sh
 # privycs-connect installer
 # Usage:
-#   sudo curl -fsSL %s/install-connect.sh | bash
-#   sudo curl -fsSL %s/install-connect.sh | bash -s -- <enrollment-token>
+#   curl -fsSL %s/install-connect.sh | sudo bash
+#   curl -fsSL %s/install-connect.sh | sudo bash -s -- <enrollment-token>
 #
 set -e
 
@@ -226,6 +226,13 @@ esac
 
 info "Detected: $OS/$ARCH"
 
+# sudo resets PATH to secure_path, which on macOS lacks Homebrew's prefix
+# (/opt/homebrew on Apple Silicon): an installed wg was reported missing.
+if [ "$OS" = "darwin" ]; then
+    PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+    export PATH
+fi
+
 # Check for WireGuard
 if ! command -v wg >/dev/null 2>&1; then
     warn "WireGuard tools not found."
@@ -249,8 +256,14 @@ if ! command -v wg >/dev/null 2>&1; then
             ;;
         darwin)
             if command -v brew >/dev/null 2>&1; then
-                info "Installing wireguard-tools via brew..."
-                brew install wireguard-tools
+                # Homebrew refuses to run as root, so install as the user who
+                # called sudo.
+                if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+                    info "Installing wireguard-tools via brew (as $SUDO_USER)..."
+                    sudo -u "$SUDO_USER" brew install wireguard-tools
+                else
+                    error "Homebrew cannot run as root. Run 'brew install wireguard-tools' as your user, then re-run this installer"
+                fi
             else
                 error "Install wireguard-tools: brew install wireguard-tools"
             fi
@@ -297,7 +310,8 @@ if [ ! -s "$TMPFILE" ] || [ "$HTTP_CODE" != "200" ]; then
     error "Download failed (HTTP $HTTP_CODE). Check that the gateway is reachable."
 fi
 
-# Install binary
+# Install binary (/usr/local/bin does not exist on a fresh macOS)
+mkdir -p "$INSTALL_DIR"
 chmod +x "$TMPFILE"
 mv "$TMPFILE" "${INSTALL_DIR}/${BINARY_NAME}"
 trap - EXIT
@@ -348,24 +362,25 @@ chmod 700 /etc/privycs/connect
 TOKEN="${1:-}"
 if [ -n "$TOKEN" ]; then
     info "Enrolling with gateway..."
-    "${INSTALL_DIR}/${BINARY_NAME}" enroll "$GATEWAY_URL" "$TOKEN"
-
-    if [ $? -eq 0 ]; then
-        info "Enrollment successful!"
-
-        # Install and enable systemd service for auto-start
-        if command -v systemctl >/dev/null 2>&1; then
-            info "Installing systemd service..."
-            "${INSTALL_DIR}/${BINARY_NAME}" service install 2>/dev/null && \
-            "${INSTALL_DIR}/${BINARY_NAME}" service enable 2>/dev/null && \
-            info "Service installed and enabled (auto-start on boot)"
-        fi
-
-        info ""
-        info "To connect:  sudo privycs-connect up"
-        info "To check:    privycs-connect status"
-        info "Auto-start:  sudo privycs-connect service enable"
+    # Under set -e a failing enroll used to end the script without a word;
+    # the "$? -eq 0" check that followed could never see a failure.
+    if ! "${INSTALL_DIR}/${BINARY_NAME}" enroll "$GATEWAY_URL" "$TOKEN"; then
+        error "Enrollment failed. privycs-connect is installed; retry with: sudo privycs-connect enroll ${GATEWAY_URL} <token>"
     fi
+    info "Enrollment successful!"
+
+    # Install and enable systemd service for auto-start
+    if command -v systemctl >/dev/null 2>&1; then
+        info "Installing systemd service..."
+        "${INSTALL_DIR}/${BINARY_NAME}" service install 2>/dev/null && \
+        "${INSTALL_DIR}/${BINARY_NAME}" service enable 2>/dev/null && \
+        info "Service installed and enabled (auto-start on boot)"
+    fi
+
+    info ""
+    info "To connect:  sudo privycs-connect up"
+    info "To check:    privycs-connect status"
+    info "Auto-start:  sudo privycs-connect service enable"
 else
     info ""
     info "Installation complete. To enroll this device:"

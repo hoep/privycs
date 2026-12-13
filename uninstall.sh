@@ -193,7 +193,7 @@ confirm() {
     fi
     # Pipe-safe prompt: route the read from the controlling terminal so that a
     # `curl ... | sudo bash` invocation does not consume the script body.
-    if [ ! -e /dev/tty ]; then
+    if ! { : </dev/tty; } 2>/dev/null; then
         log_err "Non-interactive run detected (piped, no terminal) but --yes was not given."
         log_err "Re-run with --yes to proceed, e.g.:  curl ... | sudo bash -s -- --yes"
         exit 1
@@ -382,7 +382,8 @@ remove_dns_config() {
     # dnsmasq: remove only the privycs-written drop-ins (NOT the whole dir).
     local dropins="00-privycs-base.conf 01-block-resolver-arpa.conf \
         02-coredns-forwarding.conf 03-custom-records.conf privycs-blocklist.conf \
-        privycs-domain-routing.conf privycs-services.conf 00-base.conf"
+        privycs-domain-routing.conf privycs-services.conf 00-base.conf \
+        privycs-allowlist.conf"
     local removed_dnsmasq=false
     local f
     for f in $dropins; do

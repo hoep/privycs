@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -27,7 +28,8 @@ func (g *Gateway) registerEnrollmentRoutes(router *mux.Router, authMiddleware *A
 	router.HandleFunc("/api/v1/admin/enrollment-tokens/{id}",
 		authChain(g.handleRevokeEnrollmentToken)).Methods(http.MethodDelete, http.MethodOptions)
 
-	// Install script endpoint (public - the enrollment token itself is the auth)
+	// Install script endpoint (public - the caller must pass the enrollment
+	// token itself as ?token=; the id alone is not enough)
 	router.HandleFunc("/api/v1/admin/enrollment-tokens/{id}/install-script",
 		g.handleGetInstallScript).Methods(http.MethodGet, http.MethodOptions)
 
@@ -173,12 +175,27 @@ func (g *Gateway) handleGetInstallScript(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	// This route is public and the script embeds the plaintext enrollment
+	// token, so the caller must already hold that token. Keyed by the
+	// sequential id alone it handed a valid token to anyone who could reach
+	// the gateway (id 1 is the local agent's long-lived token).
+	provided := r.URL.Query().Get("token")
+	if provided == "" {
+		respondWithError(w, http.StatusUnauthorized, "Enrollment token required (?token=...)", nil)
+		return
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	svc := NewEnrollmentService(g.dbManager.GetDB())
 	token, err := svc.GetEnrollmentToken(ctx, id)
 	if err != nil {
+		respondWithError(w, http.StatusNotFound, "Token not found", nil)
+		return
+	}
+	// A wrong token answers exactly like an unknown id: no existence oracle.
+	if subtle.ConstantTimeCompare([]byte(provided), []byte(token.Token)) != 1 {
 		respondWithError(w, http.StatusNotFound, "Token not found", nil)
 		return
 	}

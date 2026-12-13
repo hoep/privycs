@@ -131,7 +131,10 @@ const wsUrl = computed(() => {
 
 const installCommand = computed(() => {
   if (!props.token) return ''
-  return `curl -fsSL ${gatewayBaseUrl.value}/api/v1/admin/enrollment-tokens/${props.token.id}/install-script | sudo bash`
+  // The gateway only serves the script to a caller that already holds the
+  // token; quoted because "?" is a glob character (zsh aborts on no match).
+  const url = `${gatewayBaseUrl.value}/api/v1/admin/enrollment-tokens/${props.token.id}/install-script?token=${encodeURIComponent(props.token.token)}`
+  return `curl -fsSL "${url}" | sudo bash`
 })
 
 const manualConfig = computed(() => {

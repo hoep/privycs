@@ -15,6 +15,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/DATA-DOG/go-sqlmock"
 
 	"github.com/gorilla/mux"
 )
@@ -124,12 +127,60 @@ func TestP3EnroRoutInstallScript_InvalidID(t *testing.T) {
 
 func TestP3EnroRoutInstallScript_DBErrorReturns404(t *testing.T) {
 	g := &Gateway{dbManager: newSQLMockDBManager(t)}
-	req := p3EnroRoutReqWithID(http.MethodGet, "/api/v1/admin/enrollment-tokens/5/install-script", "5")
+	req := p3EnroRoutReqWithID(http.MethodGet, "/api/v1/admin/enrollment-tokens/5/install-script?token=abc", "5")
 	w := httptest.NewRecorder()
 
 	g.handleGetInstallScript(w, req)
 
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("want 404 when token lookup fails, got %d body=%s", w.Code, w.Body.String())
+	}
+}
+
+// The id alone must not hand out the script: it embeds the plaintext token.
+func TestP3EnroRoutInstallScript_MissingTokenReturns401(t *testing.T) {
+	g := &Gateway{dbManager: newSQLMockDBManager(t)}
+	req := p3EnroRoutReqWithID(http.MethodGet, "/api/v1/admin/enrollment-tokens/1/install-script", "1")
+	w := httptest.NewRecorder()
+
+	g.handleGetInstallScript(w, req)
+
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("want 401 without ?token=, got %d body=%s", w.Code, w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), "ENROLLMENT_TOKEN") {
+		t.Fatalf("install script served without the token")
+	}
+}
+
+func TestP3EnroRoutInstallScript_WrongAndRightToken(t *testing.T) {
+	const secret = "0123456789abcdef0123456789abcdef"
+	cols := []string{"id", "token", "label", "created_by", "location", "agent_tags",
+		"expires_at", "used_at", "used_by_agent_id", "used_from_ip",
+		"max_uses", "use_count", "is_revoked", "created_at"}
+	run := func(provided string) *httptest.ResponseRecorder {
+		db, mock, err := sqlmock.New()
+		if err != nil {
+			t.Fatalf("sqlmock.New: %v", err)
+		}
+		t.Cleanup(func() { _ = db.Close() })
+		mock.ExpectQuery("FROM agent_enrollment_tokens").WithArgs(1).WillReturnRows(
+			sqlmock.NewRows(cols).AddRow(1, secret, "site", nil, nil, "{}",
+				time.Now().Add(time.Hour), nil, nil, nil, 10, 0, false, time.Now()))
+		g := &Gateway{dbManager: &DatabaseManager{connectionPool: &ConnectionPoolManager{currentDB: db}}}
+		req := p3EnroRoutReqWithID(http.MethodGet,
+			"/api/v1/admin/enrollment-tokens/1/install-script?token="+provided, "1")
+		w := httptest.NewRecorder()
+		g.handleGetInstallScript(w, req)
+		return w
+	}
+
+	if w := run("ffffffffffffffffffffffffffffffff"); w.Code != http.StatusNotFound ||
+		strings.Contains(w.Body.String(), secret) {
+		t.Fatalf("wrong token: want 404 without the secret, got %d body=%s", w.Code, w.Body.String())
+	}
+	if w := run(secret); w.Code != http.StatusOK ||
+		!strings.Contains(w.Body.String(), `ENROLLMENT_TOKEN="`+secret+`"`) {
+		t.Fatalf("right token: want 200 with the script, got %d body=%.200s", w.Code, w.Body.String())
 	}
 }

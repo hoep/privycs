@@ -12,7 +12,7 @@
 #   --skip-connect   Skip privycs-connect update
 # ============================================================================
 
-UPDATE_SCRIPT_VERSION="1.4.3"
+UPDATE_SCRIPT_VERSION="1.4.4"
 
 set -e
 
@@ -557,7 +557,9 @@ if [ -n "$AVAILABLE_VERSION" ] && [ -n "$CURRENT_GW_VER" ]; then
         log_ok "Already on latest version (v${CURRENT_GW_VER})"
         if [ "$FORCE" = true ]; then
             log_info "--force given: re-applying anyway."
-        elif [ -e /dev/tty ]; then
+        # Not "-e /dev/tty": the node exists even without a controlling
+        # terminal (ssh without -t, CI, containers), and reading it then fails.
+        elif { : </dev/tty; } 2>/dev/null; then
             echo ""
             read -p "Continue anyway? [y/N] " -n 1 -r </dev/tty
             echo ""
@@ -964,6 +966,86 @@ if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewa
     done
     firewall-cmd --reload >/dev/null 2>&1 || true
 fi
+
+# dnsmasq base config. MIRRORED from install.sh (write_dnsmasq_base_config) --
+# keep both copies identical apart from the restart. Hosts installed with
+# install.sh up to 1.2.1 never got this file: on Debian the first dnsmasq
+# restart left the whole host without name resolution, on Ubuntu dnsmasq could
+# not start next to the systemd-resolved stub. A file that already names an
+# upstream is kept untouched.
+write_dnsmasq_base_config() {
+    local f=/etc/dnsmasq.d/00-privycs-base.conf ns servers=""
+    command -v dnsmasq >/dev/null 2>&1 || return 0
+    mkdir -p /etc/dnsmasq.d
+    # RHEL 9's stock /etc/dnsmasq.conf sets "interface=lo" and "bind-interfaces".
+    # bind-interfaces cannot be combined with bind-dynamic (dnsmasq refuses to
+    # start), and interface=lo would keep VPN clients from ever reaching it.
+    # Open-resolver protection is the agent's iptables INPUT rules.
+    if [ -f /etc/dnsmasq.conf ] \
+       && grep -qE '^[[:space:]]*(bind-interfaces|interface=lo)[[:space:]]*$' /etc/dnsmasq.conf; then
+        sed -i -E 's/^[[:space:]]*(bind-interfaces|interface=lo)[[:space:]]*$/# \1  # disabled by privycs: conflicts with bind-dynamic/' \
+            /etc/dnsmasq.conf
+        log_info "dnsmasq.conf: disabled bind-interfaces/interface=lo (conflict with bind-dynamic)"
+        [ -f "$f" ] && systemctl restart dnsmasq 2>/dev/null || true
+    fi
+    if [ -f "$f" ] && grep -qE '^[[:space:]]*server=[^/[:space:]]' "$f"; then
+        log_info "dnsmasq base config already names upstream resolvers ($f)"
+        return 0
+    fi
+    for ns in $(awk '/^[[:space:]]*nameserver[[:space:]]/{print $2}' /etc/resolv.conf 2>/dev/null); do
+        case "$ns" in
+            127.0.0.1|::1) ;;
+            *) servers="$servers $ns" ;;
+        esac
+    done
+    [ -n "$servers" ] || servers="1.1.1.1 8.8.8.8"
+    {
+        echo "# Privycs dnsmasq base config - auto-generated"
+        echo "# Local DNS forwarder for VPN clients"
+        echo ""
+        for ns in $servers; do echo "server=$ns"; done
+        echo ""
+        echo "# bind-dynamic: listen on interfaces as they appear/disappear (VPN tunnels)."
+        echo "bind-dynamic"
+        echo "# Disable local-service restriction so VPN clients on non-local subnets can query."
+        echo "except-interface=nonexistent0"
+        echo "# Open resolver protection is handled by iptables INPUT chain rules."
+        echo "no-resolv"
+        echo "cache-size=1000"
+    } > "$f"
+    chmod 0644 "$f"
+    systemctl restart dnsmasq 2>/dev/null || true
+    log_ok "dnsmasq base config written (upstreams:$servers)"
+}
+write_dnsmasq_base_config
+
+# `http2 on;` exists only since nginx 1.25.1. install.sh wrote it unconditionally
+# up to 1.2.1, so on Debian 12, Ubuntu 22.04/24.04 and RHEL 9 nginx rejected the
+# whole site and never started. Rewrite it to the listen-parameter form those
+# versions understand and bring nginx up. Idempotent and non-fatal.
+ensure_nginx_http2_compat() {
+    local changed=0 site ver
+    command -v nginx >/dev/null 2>&1 || return 0
+    ver=$(nginx -v 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+    [ -n "$ver" ] || return 0
+    [ "$(printf '%s\n' 1.25.1 "$ver" | sort -V | head -1)" = "1.25.1" ] && return 0
+    for site in /etc/nginx/sites-available/privycs.conf /etc/nginx/conf.d/privycs.conf /etc/nginx/sites-enabled/privycs.com; do
+        [ -f "$site" ] || continue
+        grep -qE '^[[:space:]]*http2 on;' "$site" || continue
+        sed -i -e '/^[[:space:]]*http2 on;/d' \
+               -e 's/^\([[:space:]]*listen .*443 ssl\);/\1 http2;/' "$site"
+        changed=1
+    done
+    [ "$changed" = 1 ] || return 0
+    if nginx -t >/dev/null 2>&1; then
+        systemctl enable nginx >/dev/null 2>&1 || true
+        systemctl reload-or-restart nginx 2>/dev/null || true
+        log_ok "nginx $ver: 'http2 on' replaced by the listen parameter -- nginx running again"
+    else
+        log_warn "nginx $ver: rewrote 'http2 on', but nginx -t still fails -- check: nginx -t"
+    fi
+}
+ensure_nginx_http2_compat
 
 # Ensure nginx routes the privycs-connect install/update scripts to the gateway.
 # Fresh installs get this from install.sh; this keeps EXISTING boxes working after

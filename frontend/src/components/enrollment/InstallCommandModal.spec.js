@@ -117,8 +117,8 @@ describe('InstallCommandModal', () => {
     expect(document.body.textContent).toContain('edge-site')
     const pre = document.body.querySelector('pre').textContent
     expect(pre).toContain('curl -fsSL')
-    expect(pre).toContain('/api/v1/admin/enrollment-tokens/tok-123/install-script')
-    expect(pre).toContain('| sudo bash')
+    expect(pre).toContain('/api/v1/admin/enrollment-tokens/tok-123/install-script?token=')
+    expect(pre).toContain('" | sudo bash')
   })
 
   it('produces an empty install command when no token is set', async () => {
