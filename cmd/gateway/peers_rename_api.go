@@ -154,7 +154,7 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 	// returns ErrAgentNotFound for it, handled below with the same 503 + revert.
 	cmd, err := g.dispatchTrackedOverlayNamespaceRename(
 		r.Context(), agentID, peerID, oldPeerName, req.NewPeerName,
-		userEmailStr, userEmailStr,
+		commandInitiatorID(r), userEmailStr,
 	)
 	if err != nil {
 		logger.Error("Failed to dispatch tracked rename_overlay_namespace to agent %s: %v - reverting", agentID, err)

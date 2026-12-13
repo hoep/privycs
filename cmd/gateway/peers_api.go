@@ -577,7 +577,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		// 503 + revert the inline check produced.
 		_, err = g.dispatchTrackedOverlayNamespaceDelete(
 			r.Context(), agentID, peerID, peerName.String, namespaceName, interfaceName,
-			userEmailStr, userEmailStr,
+			commandInitiatorID(r), userEmailStr,
 		)
 		if err != nil {
 			// Dispatch failed. Revert PHASE 1 exactly as the legacy path did, so the
@@ -650,7 +650,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		// (finalizeTrackedPeerRemove), not here.
 		_, err = g.dispatchTrackedPeerRemove(
 			r.Context(), agentID, interfaceName, publicKey, obfEnabled, peerID,
-			userEmailStr, userEmailStr,
+			commandInitiatorID(r), userEmailStr,
 		)
 		if err != nil {
 			// Dispatch failed (agent offline, or the command could not be sent):
