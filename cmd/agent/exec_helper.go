@@ -128,6 +128,21 @@ var writeFileWithSudo = func(path string, data []byte, perm os.FileMode) error {
 	return nil
 }
 
+// removeFilesWithSudo is the counterpart of writeFileWithSudo: it deletes
+// files in root-owned locations (/etc/wireguard, /etc/openvpn, /var/run, ...)
+// with sudo rm -f. os.Remove fails there with "permission denied" when the
+// agent runs as an unprivileged sudo user. Missing files are not an error.
+var removeFilesWithSudo = func(paths ...string) error {
+	if len(paths) == 0 {
+		return nil
+	}
+	args := append([]string{"-f", "--"}, paths...)
+	if output, err := execCommand("rm", args...).CombinedOutput(); err != nil { // #nosec G204 -- fixed command, paths are agent-built
+		return fmt.Errorf("sudo rm failed: %v - %s", err, strings.TrimSpace(string(output)))
+	}
+	return nil
+}
+
 // readFileWithSudo reads a file from a privileged location using sudo cat.
 //
 // Usage:

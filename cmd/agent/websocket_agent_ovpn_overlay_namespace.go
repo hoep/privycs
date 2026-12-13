@@ -1209,10 +1209,11 @@ func (w *WebSocketAgent) ovpnOverlayRenameCommand(args map[string]interface{}) *
 	oldConfigPath := GetOvpnConfigPath(oldExitName)
 	oldAuthPath := GetOvpnAuthPath(oldExitName)
 	oldLogPath := GetOvpnLogPath(oldExitName)
-	_ = os.Remove(oldConfigPath)
-	_ = os.Remove(oldAuthPath)
-	_ = os.Remove(oldLogPath)
-	_ = os.Remove(oldPidPath)
+	// Root-owned locations (/etc/openvpn/overlays, /var/log, /var/run), and the
+	// auth file holds provider credentials: remove with sudo, log a failure.
+	if err := removeFilesWithSudo(oldConfigPath, oldAuthPath, oldLogPath, oldPidPath); err != nil {
+		logger.Warning("Failed to remove old files of OpenVPN exit %s: %v", oldExitName, err)
+	}
 
 	// Step 3: Delete old namespace and veth (MUST succeed before creating new)
 	veth0, _ := GetOvpnVethNames(exitIDInt)
@@ -1346,11 +1347,12 @@ func CleanupOvpnOverlayNamespace(exitName string, exitID int) error {
 	cmd = execCommand("ip", "link", "delete", veth0)
 	_ = cmd.Run()
 
-	// Step 4: Delete config, auth, pid, and log files
-	_ = os.Remove(configPath)
-	_ = os.Remove(authPath)
-	_ = os.Remove(pidPath)
-	_ = os.Remove(logPath)
+	// Step 4: Delete config, auth, pid, and log files. They live in root-owned
+	// locations and the auth file holds provider credentials: remove with
+	// sudo (os.Remove failed silently for an unprivileged agent).
+	if err := removeFilesWithSudo(configPath, authPath, pidPath, logPath); err != nil {
+		logger.Warning("Failed to remove files of OpenVPN exit %s: %v", exitName, err)
+	}
 
 	logger.Info("Cleanup completed for OpenVPN overlay namespace %s", exitName)
 	return nil

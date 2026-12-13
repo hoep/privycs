@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -637,9 +636,11 @@ func (w *WebSocketAgent) deleteWireguardInterface(args map[string]interface{}) *
 	cmd := execCommand("wg-quick", downArgs...) // #nosec G204 -- arguments validated
 	_ = cmd.Run()                               // Ignore error - interface might already be down
 
-	// Remove config file
+	// Remove config file. /etc/wireguard is root-owned; the agent normally runs
+	// as an unprivileged sudo user, so os.Remove failed with "permission
+	// denied" and every interface delete was refused.
 	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
-	if err := os.Remove(configPath); err != nil && !os.IsNotExist(err) {
+	if err := removeFilesWithSudo(configPath); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to remove config file: %v", err),

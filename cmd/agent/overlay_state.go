@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -387,8 +386,8 @@ func CleanupNamespace(peerName string) error {
 	cmd = execCommand("ip", "link", "delete", vethHostOld)
 	_ = cmd.Run() // Ignore error - might not exist
 
-	// Step 4: Delete config file
-	if err := os.Remove(configPath); err != nil && !os.IsNotExist(err) {
+	// Step 4: Delete config file (root-owned /etc/wireguard: needs sudo)
+	if err := removeFilesWithSudo(configPath); err != nil {
 		logger.Warning("Failed to remove config file %s: %v", configPath, err)
 	}
 
@@ -421,8 +420,8 @@ func CleanupNamespaceWithID(peerName string, peerID int) error {
 	cmd = execCommand("ip", "link", "delete", vethHost)
 	_ = cmd.Run() // Ignore error - might not exist
 
-	// Step 4: Delete config file
-	if err := os.Remove(configPath); err != nil && !os.IsNotExist(err) {
+	// Step 4: Delete config file (root-owned /etc/wireguard: needs sudo)
+	if err := removeFilesWithSudo(configPath); err != nil {
 		logger.Warning("Failed to remove config file %s: %v", configPath, err)
 	}
 

@@ -440,10 +440,45 @@ func TestUc3WgHandlersDeleteWireguardInterfaceSuccess(t *testing.T) {
 	w := &WebSocketAgent{}
 	uc3WgHandlersAllOK(t)
 
-	// The config path for this (non-existent) interface does not exist, so
-	// os.Remove returns IsNotExist and is tolerated -> success.
+	// rm -f (stubbed to succeed) is a no-op for a missing config -> success.
 	args := map[string]interface{}{"interface": "uc3wgnope0"}
 	if r := w.deleteWireguardInterface(args); !r.Success {
 		t.Fatalf("expected success, got: %s", r.Error)
+	}
+}
+
+// The config lives in root-owned /etc/wireguard: it must be removed through
+// execCommand (sudo), not os.Remove, which failed with "permission denied"
+// for the unprivileged agent user and refused every interface delete.
+func TestUc3WgHandlersDeleteWireguardInterfaceRemovesConfigViaExec(t *testing.T) {
+	w := &WebSocketAgent{}
+	var calls []string
+	uc3WgHandlersSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		calls = append(calls, name+" "+strings.Join(args, " "))
+		return uc3WgHandlersTrue()
+	})
+	if r := w.deleteWireguardInterface(map[string]interface{}{"interface": "wg7"}); !r.Success {
+		t.Fatalf("expected success, got: %s", r.Error)
+	}
+	want := "rm -f -- /etc/wireguard/wg7.conf"
+	for _, c := range calls {
+		if c == want {
+			return
+		}
+	}
+	t.Fatalf("config not removed via execCommand; calls: %v", calls)
+}
+
+func TestUc3WgHandlersDeleteWireguardInterfaceReportsRemoveFailure(t *testing.T) {
+	w := &WebSocketAgent{}
+	uc3WgHandlersSwapExec(t, func(name string, _ ...string) *exec.Cmd {
+		if name == "rm" {
+			return uc3WgHandlersStderr("rm: cannot remove: Read-only file system")
+		}
+		return uc3WgHandlersTrue()
+	})
+	r := w.deleteWireguardInterface(map[string]interface{}{"interface": "wg7"})
+	if r.Success || !strings.Contains(r.Error, "Read-only file system") {
+		t.Fatalf("expected a failure carrying rm's message, got success=%v error=%q", r.Success, r.Error)
 	}
 }
