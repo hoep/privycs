@@ -12,7 +12,7 @@
 #   --skip-connect   Skip privycs-connect update
 # ============================================================================
 
-UPDATE_SCRIPT_VERSION="1.4.2"
+UPDATE_SCRIPT_VERSION="1.4.3"
 
 set -e
 
@@ -377,34 +377,92 @@ run_db_migrations() {
     return 0
 }
 
-# verify_checksum downloads .sha256 sidecar and verifies binary integrity.
-# Usage: verify_checksum <binary_file> <download_url>
-# Returns 0 on success (or if no checksum available), 1 on mismatch.
 # check_db_reachable refuses to start the update while the database is down.
 # Everything after it stops the services and swaps binaries; without a database
 # the migrations cannot run and the new gateway cannot serve a login, so the box
 # would be left half-updated. pg_isready asks the server itself, not systemd: on
 # Debian postgresql.service is a wrapper that stays "active" even when the real
-# cluster (postgresql@<ver>-main) failed to start.
+# cluster (postgresql@<ver>-main) failed to start. PGDG packages on RHEL keep it
+# in /usr/pgsql-<ver>/bin, outside PATH; without any pg_isready a plain TCP
+# connect to the port is the fallback.
 check_db_reachable() {
-    local cfg="$PRIVYCS_HOME/config/privycs.json" dbh dbp
+    local cfg="$PRIVYCS_HOME/config/privycs.json" dbh dbp isready ok=false
     [ -f "$cfg" ] || return 0
-    if ! command -v pg_isready >/dev/null 2>&1; then
-        log_warn "pg_isready not found - cannot check the database before updating"
-        return 0
-    fi
     dbh=$(grep -o '"host":[[:space:]]*"[^"]*"' "$cfg" | head -1 | cut -d'"' -f4 || true)
     dbp=$(grep -o '"port":[[:space:]]*[0-9]*' "$cfg" | head -1 | grep -o '[0-9]*' || true)
     dbh="${dbh:-localhost}"; dbp="${dbp:-5432}"
-    if pg_isready -q -h "$dbh" -p "$dbp" -t 10; then
+    isready=$(command -v pg_isready 2>/dev/null \
+        || ls -1 /usr/pgsql-*/bin/pg_isready /usr/lib/postgresql/*/bin/pg_isready 2>/dev/null | tail -1 \
+        || true)
+    if [ -n "$isready" ]; then
+        "$isready" -q -h "$dbh" -p "$dbp" -t 10 && ok=true
+    elif timeout 10 bash -c ">/dev/tcp/$dbh/$dbp" 2>/dev/null; then
+        ok=true
+    fi
+    if [ "$ok" = true ]; then
         log_ok "Database reachable ($dbh:$dbp)"
         return 0
     fi
     log_err "Database not reachable at $dbh:$dbp - nothing was changed."
-    log_err "Start PostgreSQL first (Debian: systemctl status 'postgresql@*'), then re-run the update."
+    log_err "Start PostgreSQL first (systemctl status 'postgresql*'), then re-run the update."
     exit 1
 }
 
+# check_disk_space refuses to start the update without room for the downloads
+# (binaries for every platform, frontend and migrations: about 250 MB). On a
+# full disk every download failed, then mktemp in the maintenance step ended
+# the script with the services stopped.
+UPDATE_MIN_FREE_MB=500
+check_disk_space() {
+    local d free short=false
+    for d in "$PRIVYCS_HOME" /tmp; do
+        [ -d "$d" ] || continue
+        free=$(df -Pm "$d" 2>/dev/null | awk 'NR==2{print $4}' || true)
+        [ -n "$free" ] || continue
+        if [ "$free" -lt "$UPDATE_MIN_FREE_MB" ]; then
+            log_err "Only ${free} MB free for $d (need ${UPDATE_MIN_FREE_MB} MB)."
+            short=true
+        fi
+    done
+    if [ "$short" = true ]; then
+        log_err "Free some disk space (df -h; du -xh / --max-depth=3 | sort -h), then re-run the update. Nothing was changed."
+        exit 1
+    fi
+    log_ok "Disk space sufficient (>= ${UPDATE_MIN_FREE_MB} MB free)"
+}
+
+# start_privycs_services prefers the installed systemd-aware wrapper and falls
+# back to direct systemctl (older dev-tree paths are gone on a real /opt install).
+start_privycs_services() {
+    if [ -x "$PRIVYCS_HOME/scripts/privycs-start.sh" ]; then
+        bash "$PRIVYCS_HOME/scripts/privycs-start.sh" 2>/dev/null || true
+    else
+        systemctl start privycs-gateway 2>/dev/null || true
+        sleep 3
+        systemctl start privycs-agent 2>/dev/null || true
+        sleep 2
+    fi
+}
+
+# restart_services_on_abort runs on every exit. set -e can end the script at any
+# command after the services were stopped; without this trap they stayed down,
+# and with them the web login. SERVICES_STOPPED is cleared once the regular
+# start below has run.
+SERVICES_STOPPED=false
+restart_services_on_abort() {
+    local rc=$?
+    if [ "$SERVICES_STOPPED" = true ]; then
+        SERVICES_STOPPED=false
+        log_err "Update aborted (exit $rc) - starting the Privycs services again"
+        start_privycs_services
+        log_err "Fix the cause above, then re-run the update."
+    fi
+}
+trap restart_services_on_abort EXIT
+
+# verify_checksum downloads .sha256 sidecar and verifies binary integrity.
+# Usage: verify_checksum <binary_file> <download_url>
+# Returns 0 on success (or if no checksum available), 1 on mismatch.
 verify_checksum() {
     local file="$1"
     local url="$2"
@@ -526,11 +584,13 @@ if [ -n "$AVAILABLE_VERSION" ] && [ -n "$CURRENT_GW_VER" ]; then
 fi
 
 # --- Database must be up before anything is changed ---
-log_step "Checking Database"
+log_step "Checking Database and Disk Space"
 check_db_reachable
+check_disk_space
 
 # --- Stop services ---
 log_step "Stopping Privycs Services"
+SERVICES_STOPPED=true
 
 # Use privycs-stop.sh if available
 if [ -f "$PRIVYCS_HOME/../privycs-stop.sh" ]; then
@@ -1131,17 +1191,8 @@ log_ok "System maintenance complete"
 
 # --- Start services ---
 log_step "Starting Privycs Services"
-
-# Prefer the installed systemd-aware wrapper; fall back to direct systemctl.
-# (Older dev-tree paths are gone on a real /opt install.)
-if [ -x "$PRIVYCS_HOME/scripts/privycs-start.sh" ]; then
-    bash "$PRIVYCS_HOME/scripts/privycs-start.sh" 2>/dev/null || true
-else
-    systemctl start privycs-gateway 2>/dev/null || true
-    sleep 3
-    systemctl start privycs-agent 2>/dev/null || true
-    sleep 2
-fi
+start_privycs_services
+SERVICES_STOPPED=false
 
 # Verify
 sleep 2
