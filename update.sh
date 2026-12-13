@@ -12,7 +12,7 @@
 #   --skip-connect   Skip privycs-connect update
 # ============================================================================
 
-UPDATE_SCRIPT_VERSION="1.4.1"
+UPDATE_SCRIPT_VERSION="1.4.2"
 
 set -e
 
@@ -283,10 +283,15 @@ resolve_db_password() {
 #     from schema.sql == baseline, so we `force 0` to record the baseline, then
 #     `up`. Without this, a naive `up` would try to re-apply the baseline dump
 #     and fail (the baseline is a pg_dump with psql meta-commands).
-#   * version 0: already on the recorded baseline -> just `up`.
-#   * legacy numeric version (e.g. 125 from the old historical sequence): only
-#     migrations with a higher version (timestamped incrementals) are applied;
-#     the baseline (0) is skipped. -> just `up`.
+#   * version 0 or a version shipped in the bundle -> just `up`.
+#   * legacy version (e.g. 125 from the old historical sequence, before the
+#     2026-06-24 baseline): golang-migrate refuses `up` from a version it has
+#     no file for, and the box's schema relative to the baseline is unknown.
+#     Reported as an error; the schema is left alone.
+#
+# Every migrate call is written `x="$(cmd)" || rc=$?`. Under set -e the form
+# `x="$(cmd)"; rc=$?` exits the whole script when cmd fails -- that stopped
+# updates right here, with the services stopped and no message at all.
 run_db_migrations() {
     local cfg="$PRIVYCS_HOME/config/privycs.json"
     if [ ! -f "$cfg" ]; then
@@ -321,7 +326,7 @@ run_db_migrations() {
         return 0
     fi
     rm -rf /tmp/privycs-migrations && mkdir -p /tmp/privycs-migrations
-    tar xzf /tmp/privycs-migrations.tar.gz -C /tmp/privycs-migrations 2>/dev/null
+    tar xzf /tmp/privycs-migrations.tar.gz -C /tmp/privycs-migrations 2>/dev/null || true
     local mdir="/tmp/privycs-migrations/migrations"
     if [ ! -d "$mdir" ]; then
         log_warn "Migrations directory missing in bundle - skipping migrations"
@@ -330,18 +335,33 @@ run_db_migrations() {
     fi
 
     # Probe the recorded version; if unset, record the baseline first.
-    local verout vrc
-    verout="$("$MIGRATE_BIN" -path "$mdir" -database "$url" version 2>&1)"; vrc=$?
-    if [ $vrc -ne 0 ] || echo "$verout" | grep -qiE "no migration|does not exist"; then
+    local verout vrc=0 ver
+    verout="$("$MIGRATE_BIN" -path "$mdir" -database "$url" version 2>&1)" || vrc=$?
+    if [ $vrc -ne 0 ]; then
+        if ! echo "$verout" | grep -qiE "no migration"; then
+            log_err "Could not read the migration version - schema NOT upgraded:"
+            echo "$verout" | sed 's#://[^@]*@#://***@#g'
+            rm -rf /tmp/privycs-migrations /tmp/privycs-migrations.tar.gz
+            return 0
+        fi
         log_info "No migration version recorded - registering baseline (force 0)"
         "$MIGRATE_BIN" -path "$mdir" -database "$url" force 0 >/dev/null 2>&1 || true
     else
         log_info "Current migration version: $verout"
+        ver="${verout%% *}"   # "<version>" or "<version> (dirty)"
+        if [ "$ver" != "0" ] && ! ls "$mdir/${ver}_"*.up.sql >/dev/null 2>&1; then
+            log_err "Recorded migration version $ver is not part of this release's migrations."
+            log_err "The database predates the 2026-06-24 schema baseline and cannot be"
+            log_err "upgraded automatically - the schema was NOT changed. Reinstall, or bring"
+            log_err "the schema to the baseline by hand and record it with 'migrate force 0'."
+            rm -rf /tmp/privycs-migrations /tmp/privycs-migrations.tar.gz
+            return 0
+        fi
     fi
 
     # Apply pending migrations. Treat "no change" as success.
-    local out rc
-    out="$("$MIGRATE_BIN" -path "$mdir" -database "$url" up 2>&1)"; rc=$?
+    local out rc=0
+    out="$("$MIGRATE_BIN" -path "$mdir" -database "$url" up 2>&1)" || rc=$?
     if echo "$out" | grep -qiE "no change"; then
         log_ok "Database already up to date (no change)"
     elif [ $rc -eq 0 ]; then
@@ -349,7 +369,7 @@ run_db_migrations() {
         [ -n "$out" ] && echo "$out"
     else
         log_err "Database migration FAILED - schema may be out of date:"
-        echo "$out"
+        echo "$out" | sed 's#://[^@]*@#://***@#g'
         log_err "Resolve and re-run, or apply manually with scripts/migrate.sh up"
     fi
 
@@ -360,6 +380,31 @@ run_db_migrations() {
 # verify_checksum downloads .sha256 sidecar and verifies binary integrity.
 # Usage: verify_checksum <binary_file> <download_url>
 # Returns 0 on success (or if no checksum available), 1 on mismatch.
+# check_db_reachable refuses to start the update while the database is down.
+# Everything after it stops the services and swaps binaries; without a database
+# the migrations cannot run and the new gateway cannot serve a login, so the box
+# would be left half-updated. pg_isready asks the server itself, not systemd: on
+# Debian postgresql.service is a wrapper that stays "active" even when the real
+# cluster (postgresql@<ver>-main) failed to start.
+check_db_reachable() {
+    local cfg="$PRIVYCS_HOME/config/privycs.json" dbh dbp
+    [ -f "$cfg" ] || return 0
+    if ! command -v pg_isready >/dev/null 2>&1; then
+        log_warn "pg_isready not found - cannot check the database before updating"
+        return 0
+    fi
+    dbh=$(grep -o '"host":[[:space:]]*"[^"]*"' "$cfg" | head -1 | cut -d'"' -f4 || true)
+    dbp=$(grep -o '"port":[[:space:]]*[0-9]*' "$cfg" | head -1 | grep -o '[0-9]*' || true)
+    dbh="${dbh:-localhost}"; dbp="${dbp:-5432}"
+    if pg_isready -q -h "$dbh" -p "$dbp" -t 10; then
+        log_ok "Database reachable ($dbh:$dbp)"
+        return 0
+    fi
+    log_err "Database not reachable at $dbh:$dbp - nothing was changed."
+    log_err "Start PostgreSQL first (Debian: systemctl status 'postgresql@*'), then re-run the update."
+    exit 1
+}
+
 verify_checksum() {
     local file="$1"
     local url="$2"
@@ -479,6 +524,10 @@ if [ -n "$AVAILABLE_VERSION" ] && [ -n "$CURRENT_GW_VER" ]; then
         log_info "Updating: v${CURRENT_GW_VER} -> v${AVAILABLE_VERSION}"
     fi
 fi
+
+# --- Database must be up before anything is changed ---
+log_step "Checking Database"
+check_db_reachable
 
 # --- Stop services ---
 log_step "Stopping Privycs Services"

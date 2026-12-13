@@ -201,7 +201,8 @@ publish-downloads: ## Copy release binaries to web server and connect-releases d
 	@if [ -d /var/www/privycs/downloads ]; then \
 		sudo mkdir -p /var/www/privycs/downloads; \
 		sudo cp -f $(DIST_DIR)/privycs-connect-* /var/www/privycs/downloads/ 2>/dev/null || true; \
-		for c in privycs-connect-linux-amd64 privycs-connect-linux-arm64; do \
+		: "Every connect platform needs its .sha256: update.sh refuses a binary without one."; \
+		for c in $$(cd $(DIST_DIR) && ls privycs-connect-* 2>/dev/null | grep -v '\.sha256$$'); do \
 			if [ -f "/var/www/privycs/downloads/$$c" ]; then (cd /var/www/privycs/downloads && sudo sh -c "sha256sum $$c > $$c.sha256"); fi; \
 		done; \
 		sudo cp -f install.sh /var/www/privycs/downloads/install.sh 2>/dev/null || true; \

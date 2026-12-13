@@ -2070,7 +2070,7 @@ apply_incremental_migrations() {
     # Obtain the migrations directory (the schema-success path above did not need it).
     if curl -fsSL $CURL_AUTH -o /tmp/privycs-migrations.tar.gz "$DOWNLOAD_BASE/migrations-latest.tar.gz" 2>/dev/null; then
         rm -rf /tmp/privycs-migrations && mkdir -p /tmp/privycs-migrations
-        tar xzf /tmp/privycs-migrations.tar.gz -C /tmp/privycs-migrations 2>/dev/null
+        tar xzf /tmp/privycs-migrations.tar.gz -C /tmp/privycs-migrations 2>/dev/null || true
         mig_dir="/tmp/privycs-migrations/migrations"
     fi
     if [ -z "${mig_dir:-}" ] || [ ! -d "$mig_dir" ]; then
@@ -2083,14 +2083,18 @@ apply_incremental_migrations() {
     "$MIGRATE_BIN" -path "$mig_dir" -database "$mig_url" force 0 >/dev/null 2>&1 || true
 
     # Apply incremental migrations (anything after the baseline).
-    out="$("$MIGRATE_BIN" -path "$mig_dir" -database "$mig_url" up 2>&1)" && true
+    # `|| rc=$?`, not `; rc=$?`: under set -e the latter exits on failure.
+    local rc=0
+    out="$("$MIGRATE_BIN" -path "$mig_dir" -database "$mig_url" up 2>&1)" || rc=$?
     if echo "$out" | grep -qiE "no change"; then
         log_ok "No incremental migrations to apply"
-    elif [ -n "$out" ]; then
+    elif [ $rc -eq 0 ]; then
         log_ok "Incremental migrations applied"
-        echo "$out"
+        [ -n "$out" ] && echo "$out"
     else
-        log_ok "Incremental migrations applied"
+        log_err "Incremental migrations FAILED - schema may be out of date:"
+        echo "$out" | sed 's#://[^@]*@#://***@#g'
+        log_err "Resolve and re-run with scripts/migrate.sh up"
     fi
 
     rm -rf /tmp/privycs-migrations /tmp/privycs-migrations.tar.gz
