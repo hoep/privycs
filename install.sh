@@ -16,7 +16,7 @@
 #   --yes / -y        Non-interactive mode (accept all defaults, install all protocols)
 # ============================================================================
 
-INSTALL_SCRIPT_VERSION="1.2.2"
+INSTALL_SCRIPT_VERSION="1.2.3"
 
 set -e
 
@@ -331,11 +331,17 @@ ensure_migrate_cli() {
 # `read` would consume the remaining script text and silently abort. If a
 # controlling terminal exists, route prompts to it so piped installs still work;
 # otherwise require --yes and fail loudly instead of breaking silently.
+#
+# The switch to the terminal happens at the start of main(), not here: bash
+# reads a piped script one line at a time, so an `exec </dev/tty` at this
+# point made it read the REST OF THE SCRIPT from the keyboard -- the install
+# hung silently and anything typed ran as a root command.
+STDIN_FROM_TTY=false
 if [ "$ARG_NONINTERACTIVE" != true ]; then
     # Not "-e /dev/tty": the node exists even without a controlling terminal,
     # and redirecting from it then aborts the script.
     if { : </dev/tty; } 2>/dev/null; then
-        exec </dev/tty
+        STDIN_FROM_TTY=true
     else
         log_err "Non-interactive run detected (piped, no terminal) but --yes was not given."
         log_err "Re-run with --yes plus the required flags, e.g.:"
@@ -2612,6 +2618,9 @@ print_summary() {
 # ============================================================================
 
 main() {
+    # Safe here: the whole script, including the final `main "$@"; exit` line,
+    # has been read by the time main runs.
+    [ "$STDIN_FROM_TTY" = true ] && exec </dev/tty
     check_root
     detect_os
     ensure_dns
@@ -2632,4 +2641,6 @@ main() {
     print_summary
 }
 
-main "$@"
+# One line on purpose: bash has read it whole before main runs, so after a
+# piped install it exits instead of reading more input from the terminal.
+main "$@"; exit $?
