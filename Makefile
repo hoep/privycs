@@ -188,6 +188,14 @@ privycs-connect-release: ## Cross-compile privycs-connect for all platforms (Lin
 # nothing said so for six weeks.
 publish-release-manifest: ## Regenerate downloads/release.json from git (run after the release commits, before tagging)
 	$(eval VERSION := $(shell grep '"version"' frontend/package.json | head -1 | sed 's/.*"version": "\(.*\)".*/\1/'))
+	@: "The GitHub release binaries take their build numbers from the tagged"; \
+	: ".build-number-* files, this manifest from the working tree. If build-all's"; \
+	: "increments are not committed, every GitHub install reports an update to"; \
+	: "the version it already runs (v0.9.5.151 shipped that way)."; \
+	if ! git diff --quiet HEAD -- .build-number-gateway .build-number-agent .build-number-privycs-connect; then \
+		echo "ERROR: .build-number-* files differ from HEAD. Commit them in the version bump commit first."; \
+		exit 1; \
+	fi
 	@bash scripts/gen_release_manifest.sh "$(VERSION)" "$$(cat .build-number-gateway 2>/dev/null || echo '')" /tmp/privycs-release.json
 	@sudo cp -f /tmp/privycs-release.json /var/www/privycs/downloads/release.json
 	@rm -f /tmp/privycs-release.json

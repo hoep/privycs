@@ -741,18 +741,23 @@ const stats = ref([
 
       const details = []
 
+      // A running host never reports exactly 0% memory in use: both values at 0
+      // means the first gateway sample has not arrived yet (missing fields are
+      // coerced to 0 upstream). Show that as pending instead of a false 0.0%.
+      const awaitingSample = cpu === 0 && memory === 0
+
       // CPU Health
       details.push({
         name: 'CPU Usage',
-        status: cpu <= 60 ? 'good' : cpu <= 75 ? 'warning' : cpu <= 90 ? 'critical' : 'error',
-        value: `${cpu.toFixed(1)}%`
+        status: awaitingSample ? 'unknown' : cpu <= 60 ? 'good' : cpu <= 75 ? 'warning' : cpu <= 90 ? 'critical' : 'error',
+        value: awaitingSample ? '—' : `${cpu.toFixed(1)}%`
       })
 
       // Memory Health
       details.push({
         name: 'Memory Usage',
-        status: memory <= 75 ? 'good' : memory <= 85 ? 'warning' : memory <= 95 ? 'critical' : 'error',
-        value: `${memory.toFixed(1)}%`
+        status: awaitingSample ? 'unknown' : memory <= 75 ? 'good' : memory <= 85 ? 'warning' : memory <= 95 ? 'critical' : 'error',
+        value: awaitingSample ? '—' : `${memory.toFixed(1)}%`
       })
 
       // SSL Health - show days remaining with color coding

@@ -127,15 +127,56 @@ describe('useAgentMetrics', () => {
     await m.refresh()
 
     const h = m.overallHealth.value
-    // With empty vpn data, aggregatedVpn still yields a value: availability is
-    // 0% (<95 -> -20) and the default metrics_flow is unhealthy (-50). Plus
-    // total_interfaces===0 (-15). agent_connectivity 10/10 = 1.0 is fine.
-    // 100 - 15 - 20 - 50 = 15.
-    expect(h.score).toBe(15)
+    // With empty vpn data, aggregatedVpn still yields a value whose default
+    // metrics_flow is unhealthy (-50). Plus total_interfaces===0 (-15).
+    // No traffic is not an availability problem, and with no agents listed in
+    // status there is no connectivity ratio to judge.
+    // 100 - 15 - 50 = 35.
+    expect(h.score).toBe(35)
     expect(h.issues).toContain('No VPN interfaces active')
-    expect(h.issues).toContain('Low VPN availability')
     expect(h.issues).toContain('Metrics flow disconnected')
+    expect(h.issues).not.toContain('Low VPN availability')
+    expect(h.issues).not.toContain('Low agent connectivity')
     expect(h.status).toBe('critical')
+  })
+
+  it('overallHealth does not mark an idle, freshly installed system as degraded', async () => {
+    // Shape of a new installation: one agent online, no VPN interfaces or
+    // traffic yet, metrics flowing. Only the missing interfaces count.
+    routeApi({
+      summary: { total_agents: 0, vpn_endpoints: 0 },
+      vpn: {
+        total_bandwidth_mbps: 0,
+        metrics_flow: { status: 'active', seconds_since_update: 0, healthy: true },
+      },
+      status: { agents: [{ agent_id: 'a1', status: 'online' }] },
+    })
+    const m = useAgentMetrics({ autoRefresh: false })
+    await m.refresh()
+
+    const h = m.overallHealth.value
+    expect(h.score).toBe(85)
+    expect(h.issues).toEqual(['No VPN interfaces active'])
+    expect(h.status).toBe('excellent')
+  })
+
+  it('overallHealth penalises agents that are offline', async () => {
+    routeApi({
+      summary: { vpn_endpoints: 2 },
+      vpn: { metrics_flow: { status: 'active', healthy: true } },
+      status: {
+        agents: [
+          { agent_id: 'a1', status: 'online' },
+          { agent_id: 'a2', status: 'offline' },
+        ],
+      },
+    })
+    const m = useAgentMetrics({ autoRefresh: false })
+    await m.refresh()
+
+    const h = m.overallHealth.value
+    expect(h.score).toBe(80)
+    expect(h.issues).toEqual(['Low agent connectivity'])
   })
 
   it('updateRefreshInterval mutates the exposed config', () => {

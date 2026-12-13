@@ -328,8 +328,11 @@ export function useAgentMetrics(options = {}) {
     let healthScore = 100
     let issues = []
 
-    // Agent connectivity health
-    if (summaryData?.health.agent_connectivity < 0.9) {
+    // Agent connectivity health: share of known agents that are online.
+    // summary.health.agent_connectivity is total/total (always 1, or 0 when the
+    // summary counts no agents with recent VPN data), so it cannot measure this.
+    const knownAgents = statusData?.agents?.length || 0
+    if (knownAgents > 0 && (statusData.online_count || 0) / knownAgents < 0.9) {
       healthScore -= 20
       issues.push('Low agent connectivity')
     }
@@ -363,10 +366,9 @@ export function useAgentMetrics(options = {}) {
       issues.push('High packet loss')
     }
 
-    if (vpnData?.availability_percentage < 95) {
-      healthScore -= 20
-      issues.push('Low VPN availability')
-    }
+    // availability_percentage is only "bandwidth > 0 ? 100 : 0", so an idle but
+    // healthy system read as unavailable. It is not a health signal; the
+    // metrics-flow check below covers a VPN side that stopped reporting.
 
     // Metrics Flow health - subtract 50% if disconnected (>30s old)
     if (vpnData?.metrics_flow && !vpnData.metrics_flow.healthy) {
