@@ -215,6 +215,18 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 		}
 	}
 
+	// A client-facing interface hands out addresses from its pool. The console
+	// wizard asks for the client network as "Server Address" and sends it as
+	// address only, so the interface was created without a pool and clients
+	// could connect but got no virtual IP. Derive the pool from that network
+	// when none is given, as the existing interfaces are configured.
+	if (req.VirtualIPPool == nil || *req.VirtualIPPool == "") && req.Address != nil &&
+		(interfaceRole == "server" || interfaceRole == "overlay_clients") {
+		if pool := netutil.CIDRToSubnet(strings.TrimSpace(*req.Address)); pool != "" {
+			req.VirtualIPPool = &pool
+		}
+	}
+
 	var id int
 	var createdAt, updatedAt time.Time
 	err := repository.NewIPSecSQL(db).InsertInterfaceRow(ctx,
