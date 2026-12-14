@@ -1038,7 +1038,13 @@ const closeWizard = () => {
       rotationIntervalMinutes: 0
     },
     description: '',
-    autostart: true
+    autostart: true,
+    // Must be restored too: completeWizard reads obfuscation.* and the
+    // second interface created in the same session crashed without it.
+    obfuscation: {
+      obfuscation_enabled: false,
+      obfuscation_config: null,
+    },
   }
   emit('close')
 }
@@ -1063,9 +1069,12 @@ const completeWizard = () => {
     address: addresses,
     dns: [],
     mtu: wizardData.value.mtu,
+    // A NAT role with an IPv6 range needs IPv6 NAT too, otherwise IPv6
+    // clients get an address but no route out. The wizard has no separate
+    // switch for it, so the IPv6 address decides.
     nat_config: recommendedConfig.value.natEnabled ? {
       enable_ipv4_nat: wizardData.value.natConfig.enableIPv4NAT,
-      enable_ipv6_nat: wizardData.value.natConfig.enableIPv6NAT
+      enable_ipv6_nat: wizardData.value.natConfig.enableIPv6NAT || !!wizardData.value.ipv6Address
     } : {
       enable_ipv4_nat: false,
       enable_ipv6_nat: false

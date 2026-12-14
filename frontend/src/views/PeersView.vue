@@ -2953,7 +2953,10 @@ const loadPeers = async () => {
       interface_name: iface.interface_name,
       interface_role: iface.interface_role,
       status: iface.status,
-      obfuscation_enabled: iface.obfuscation_enabled || false
+      obfuscation_enabled: iface.obfuscation_enabled || false,
+      // The add-peer modal derives the next free tunnel IP from these.
+      address: iface.address,
+      address_ipv6: iface.address_ipv6
     }))
 
     // Map peers data

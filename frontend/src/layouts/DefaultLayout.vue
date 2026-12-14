@@ -280,6 +280,9 @@ onMounted(() => {
 watch(() => authStore.isAuthenticated, (isAuthenticated) => {
   if (isAuthenticated) {
     loadSecurityAlertsCount()
+    // onMounted skipped this while auth was still loading; without it the
+    // strip shows "0/0 agents online" until the 30 s timer fires.
+    if (!hideSidebar.value) loadGatewayStatus()
   } else {
     securityAlertsCount.value = 0
   }

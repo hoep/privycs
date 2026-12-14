@@ -1175,6 +1175,24 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
   }
 })
 
+// The sidebar outlives page changes, so counts loaded at mount go stale as
+// soon as something is created or deleted on a page ("Users 4" next to a list
+// of 5). Counts without a WebSocket push are re-read on every navigation.
+watch(() => route.path, (newPath, oldPath) => {
+  if (!oldPath || !authStore.isAuthenticated) return
+  loadUserCount()
+  loadInterfaceCount()
+  loadPeerCount()
+  loadOpenVPNInterfaceCount()
+  loadOpenVPNClientCount()
+  loadPKICount()
+  loadUnifiedVPNCounts()
+  loadIPSecInterfaceCount()
+  loadIPSecConnectionCount()
+  loadConnectClientCount()
+  loadWebAccessCount()
+})
+
 // Watch for VPN route changes to auto-expand menu
 watch(() => route.path, (newPath) => {
   if (newPath.startsWith('/vpn') || newPath.startsWith('/interfaces') || newPath.startsWith('/peers')) {

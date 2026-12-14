@@ -177,4 +177,34 @@ describe('InterfaceSetupWizard', () => {
     await nextTick()
     expect(wrapper.vm.currentStep).toBe(1)
   })
+  it('enables IPv6 NAT for a NAT role when an IPv6 range is set', async () => {
+    const wrapper = mountWizard()
+    await flushPromises()
+    wrapper.vm.wizardData.role = 'server'
+    wrapper.vm.wizardData.mode = 'server'
+    wrapper.vm.wizardData.ipv4Address = '10.8.0.1/24'
+    wrapper.vm.wizardData.ipv6Address = 'fd42:8::1/64'
+    await nextTick()
+    wrapper.vm.completeWizard()
+    const payload = wrapper.emitted('complete')[0][0]
+    expect(payload.address).toEqual(['10.8.0.1/24', 'fd42:8::1/64'])
+    expect(payload.nat_config).toEqual({ enable_ipv4_nat: true, enable_ipv6_nat: true })
+  })
+
+  it('keeps IPv6 NAT off without an IPv6 range and for routing roles', async () => {
+    const wrapper = mountWizard()
+    await flushPromises()
+    wrapper.vm.wizardData.role = 'server'
+    wrapper.vm.wizardData.mode = 'server'
+    wrapper.vm.wizardData.ipv4Address = '10.8.0.1/24'
+    await nextTick()
+    wrapper.vm.completeWizard()
+    expect(wrapper.emitted('complete')[0][0].nat_config.enable_ipv6_nat).toBe(false)
+
+    wrapper.vm.wizardData.role = 'routing'
+    wrapper.vm.wizardData.ipv6Address = 'fd42:8::1/64'
+    await nextTick()
+    wrapper.vm.completeWizard()
+    expect(wrapper.emitted('complete')[1][0].nat_config).toEqual({ enable_ipv4_nat: false, enable_ipv6_nat: false })
+  })
 })

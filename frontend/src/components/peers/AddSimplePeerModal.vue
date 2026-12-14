@@ -568,7 +568,10 @@
 
                 <!-- Action Buttons -->
                 <div class="dlg-foot">
-                  <span class="foot-hint">step {{ page + 1 }} of 4</span>
+                  <span v-if="page === 3 && !saving && missingRequirements.length" class="foot-hint text-error-600 dark:text-error-400" data-testid="create-peer-missing">
+                    Missing: {{ missingRequirements.join(', ') }}
+                  </span>
+                  <span v-else class="foot-hint">step {{ page + 1 }} of 4</span>
                   <div class="foot-btns">
                     <button v-if="page === 0" type="button" @click="$emit('close')" class="btn btn-ghost">Cancel</button>
                     <button v-else type="button" @click="page--" class="btn btn-ghost">Back</button>
@@ -867,6 +870,23 @@ const validationErrors = computed(() => {
   return errors
 })
 
+// Human-readable reasons why "Create Peer" is disabled, shown next to the
+// button so the user is not left guessing which step still needs input.
+const missingRequirements = computed(() => {
+  const missing: string[] = []
+  if (!formData.value.interface_id) missing.push('interface')
+  if (!formData.value.public_key) missing.push('public key')
+  if (formData.value.interface_id) {
+    if (isOverlayProviderInterface.value) {
+      if (!formData.value.endpoint) missing.push('endpoint')
+    } else if (!formData.value.wg_interface_ip) {
+      missing.push('tunnel IPv4 address')
+    }
+  }
+  missing.push(...Object.values(validationErrors.value).map(e => e.toLowerCase()))
+  return missing
+})
+
 const isFormValid = computed(() => {
   // Basic required fields
   if (!formData.value.interface_id) return false
@@ -886,6 +906,7 @@ const isFormValid = computed(() => {
 
 // Watch for interface changes to suggest next available IP
 watch(() => formData.value.interface_id, async (newInterfaceId) => {
+  ensureClientKeyPair()
   if (newInterfaceId) {
     await suggestNextAvailableIP(parseInt(newInterfaceId))
   }
@@ -902,6 +923,7 @@ watch(() => props.open, async (isOpen) => {
     // PSK generation is fast and independent — fire-and-forget so the field
     // populates quickly even when other init calls are slow
     ensurePQSafeKey()
+    ensureClientKeyPair()
     await loadTemplates()
     if (formData.value.interface_id) {
       await suggestNextAvailableIP(parseInt(formData.value.interface_id))
@@ -917,6 +939,7 @@ onMounted(async () => {
       formData.value.interface_id = String(props.defaultInterfaceId)
     }
     ensurePQSafeKey()
+    ensureClientKeyPair()
     await loadTemplates()
     if (formData.value.interface_id) {
       await suggestNextAvailableIP(parseInt(formData.value.interface_id))
@@ -1186,6 +1209,32 @@ const handlePqSafeToggle = async () => {
 }
 
 // Ensure a PSK is present whenever PQ-Safe is active and none is set yet
+// A client peer gets a fresh key pair up front, so the simple path needs no
+// extra click. Provider interfaces are the exception: their keys come from
+// the imported .conf, so an auto-generated pair is dropped again there.
+let keyPairPending = false
+const ensureClientKeyPair = async () => {
+  if (isOverlayProviderInterface.value) {
+    if (generatedPrivateKey.value) {
+      formData.value.public_key = ''
+      generatedPrivateKey.value = ''
+    }
+    return
+  }
+  if (formData.value.public_key || keyPairPending) return
+  keyPairPending = true
+  try {
+    await generateKeyPair()
+  } finally {
+    keyPairPending = false
+  }
+  // The interface may have switched to a provider while the request ran.
+  if (isOverlayProviderInterface.value) {
+    formData.value.public_key = ''
+    generatedPrivateKey.value = ''
+  }
+}
+
 const ensurePQSafeKey = async () => {
   if (pqSafeEnabled.value && !formData.value.preshared_key) {
     await generatePresharedKey()
