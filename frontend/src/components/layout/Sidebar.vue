@@ -288,7 +288,7 @@ import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
-import { apiRequest } from '@/config/api'
+import { apiRequest, API_MUTATION_EVENT } from '@/config/api'
 import { useWebSocket } from '@/composables/useWebSocket'
 import {
   HomeIcon,
@@ -1178,8 +1178,8 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
 // The sidebar outlives page changes, so counts loaded at mount go stale as
 // soon as something is created or deleted on a page ("Users 4" next to a list
 // of 5). Counts without a WebSocket push are re-read on every navigation.
-watch(() => route.path, (newPath, oldPath) => {
-  if (!oldPath || !authStore.isAuthenticated) return
+const reloadEntityCounts = () => {
+  if (!authStore.isAuthenticated) return
   loadUserCount()
   loadInterfaceCount()
   loadPeerCount()
@@ -1191,6 +1191,23 @@ watch(() => route.path, (newPath, oldPath) => {
   loadIPSecConnectionCount()
   loadConnectClientCount()
   loadWebAccessCount()
+}
+
+watch(() => route.path, (newPath, oldPath) => {
+  if (oldPath) reloadEntityCounts()
+})
+
+// Creating or deleting on the same page does not navigate, so successful write
+// requests also trigger a reload. Debounced: a bulk action fires many requests.
+let mutationReloadTimer = null
+const onApiMutation = () => {
+  clearTimeout(mutationReloadTimer)
+  mutationReloadTimer = setTimeout(reloadEntityCounts, 800)
+}
+window.addEventListener(API_MUTATION_EVENT, onApiMutation)
+onUnmounted(() => {
+  clearTimeout(mutationReloadTimer)
+  window.removeEventListener(API_MUTATION_EVENT, onApiMutation)
 })
 
 // Watch for VPN route changes to auto-expand menu

@@ -175,6 +175,17 @@ export const buildWSUrl = (endpoint) => {
   return endpoint
 }
 
+// Fired after every successful write request, so long-lived components that
+// show counts (the sidebar) can refresh without each page having to tell them.
+export const API_MUTATION_EVENT = 'privycs:api-mutation'
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+const notifyApiMutation = (method) => {
+  if (typeof window === 'undefined' || !method) return
+  if (!MUTATING_METHODS.has(String(method).toUpperCase())) return
+  window.dispatchEvent(new CustomEvent(API_MUTATION_EVENT, { detail: { method } }))
+}
+
 // Fetch wrapper with error handling and dynamic URL building
 export const apiRequest = async (url, options = {}) => {
   try {
@@ -321,6 +332,8 @@ export const apiRequest = async (url, options = {}) => {
       error.status = response.status
       throw error
     }
+
+    notifyApiMutation(fetchOptions.method)
 
     // Handle blob response type
     if (responseType === 'blob') {
