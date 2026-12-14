@@ -60,6 +60,33 @@ func (r *CrowdSecRepository) CreateDecision(ctx context.Context, decision *Crowd
 			threat_severity, threat_priority, mitre_tactic_id,
 			classification_confidence, classified_at
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
+		ON CONFLICT (agent_id, ip_address) DO UPDATE SET
+			decision_id   = EXCLUDED.decision_id,
+			cidr_range    = EXCLUDED.cidr_range,
+			decision_type = EXCLUDED.decision_type,
+			origin        = CASE WHEN crowdsec_decisions.is_active AND crowdsec_decisions.origin = 'manual' THEN 'manual' ELSE EXCLUDED.origin END,
+			reason        = CASE WHEN crowdsec_decisions.is_active AND crowdsec_decisions.origin = 'manual' THEN crowdsec_decisions.reason ELSE EXCLUDED.reason END,
+			created_by    = CASE WHEN crowdsec_decisions.is_active AND crowdsec_decisions.origin = 'manual' THEN crowdsec_decisions.created_by ELSE EXCLUDED.created_by END,
+			scenario      = EXCLUDED.scenario,
+			scope         = EXCLUDED.scope,
+			value         = EXCLUDED.value,
+			duration      = EXCLUDED.duration,
+			expires_at    = EXCLUDED.expires_at,
+			metadata      = EXCLUDED.metadata,
+			is_active     = EXCLUDED.is_active,
+			threat_domain             = EXCLUDED.threat_domain,
+			threat_category_id        = EXCLUDED.threat_category_id,
+			threat_category_name      = EXCLUDED.threat_category_name,
+			threat_subcategory_id     = EXCLUDED.threat_subcategory_id,
+			threat_subcategory_name   = EXCLUDED.threat_subcategory_name,
+			threat_severity           = EXCLUDED.threat_severity,
+			threat_priority           = EXCLUDED.threat_priority,
+			mitre_tactic_id           = EXCLUDED.mitre_tactic_id,
+			classification_confidence = EXCLUDED.classification_confidence,
+			classified_at             = EXCLUDED.classified_at,
+			created_at    = CASE WHEN crowdsec_decisions.is_active THEN crowdsec_decisions.created_at ELSE NOW() END,
+			deleted_at    = NULL,
+			updated_at    = NOW()
 		RETURNING id, created_at, updated_at`
 
 	// Debug: Log what we're about to insert
