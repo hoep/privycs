@@ -276,9 +276,9 @@ func (r *OpenVPNSQL) GetInterfaceServerNetworkIPv6(ctx context.Context, ifaceID 
 	return srvV6, err
 }
 
-// UpsertInterfaceFromSync -- storeOpenVPNInterface config-sync upsert. SQL
-// preserved verbatim (24 values variadic, ON CONFLICT (agent_id,
-// interface_name)).
+// UpsertInterfaceFromSync -- storeOpenVPNInterface config-sync upsert (24
+// values variadic, ON CONFLICT (agent_id, interface_name)). server_network is
+// only overwritten by a non-empty report.
 func (r *OpenVPNSQL) UpsertInterfaceFromSync(ctx context.Context, args ...interface{}) error {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO openvpn_interfaces (
@@ -296,7 +296,9 @@ func (r *OpenVPNSQL) UpsertInterfaceFromSync(ctx context.Context, args ...interf
 			listen_port = EXCLUDED.listen_port,
 			protocol = EXCLUDED.protocol,
 			device_type = EXCLUDED.device_type,
-			server_network = EXCLUDED.server_network,
+			-- An empty report keeps the stored network: the agent reads only a
+			-- "server" directive, and a config built with "ifconfig" reports ''.
+			server_network = COALESCE(NULLIF(EXCLUDED.server_network, ''), openvpn_interfaces.server_network),
 			management_port = EXCLUDED.management_port,
 			max_clients = EXCLUDED.max_clients,
 			cipher = EXCLUDED.cipher,
