@@ -69,6 +69,7 @@ func TestConnectEnrollDB_CreateToken_Happy(t *testing.T) {
 			"laptop", 7, "device", "split",
 			"10.0.0.0/24", "10.0.0.1", exp, 3, nil,
 			false, "", false, // router_mode, advertised_routes, router_nat
+			"", // user_id
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(42, now))
 
@@ -106,7 +107,7 @@ var enrollTokenListColumns = []string{
 	"id", "token", "label", "interface_id", "interface_name", "peer_type",
 	"tunnel_type", "server_networks", "dns_override",
 	"expires_at", "max_uses", "use_count", "is_revoked", "created_by", "created_at",
-	"router_mode", "advertised_routes", "router_nat",
+	"router_mode", "advertised_routes", "router_nat", "user_id",
 }
 
 func TestConnectEnrollDB_GetTokens_AllInterfaces(t *testing.T) {
@@ -118,11 +119,11 @@ func TestConnectEnrollDB_GetTokens_AllInterfaces(t *testing.T) {
 		AddRow(1, "aa", "lap", 7, "wg0", "device",
 			"split", "10.0.0.0/24", "10.0.0.1",
 			now, 3, 1, false, &created, now,
-			false, "", false).
+			false, "", false, "").
 		AddRow(2, "bb", "phone", 0, "", "device",
 			"full", "", "",
 			now, 0, 0, true, nil, now,
-			true, "192.168.1.0/24", false)
+			true, "192.168.1.0/24", false, "")
 	// interfaceID = 0 -> no WHERE clause, no args.
 	mock.ExpectQuery(`FROM connect_enrollment_tokens t\s+LEFT JOIN wireguard_interfaces i.*ORDER BY t\.created_at DESC`).
 		WillReturnRows(rows)
@@ -234,7 +235,7 @@ var connectConsumeSelectColumns = []string{
 	"id", "label", "interface_id", "interface_name", "peer_type",
 	"tunnel_type", "server_networks", "dns_override",
 	"expires_at", "max_uses", "use_count", "is_revoked",
-	"router_mode", "advertised_routes", "router_nat",
+	"router_mode", "advertised_routes", "router_nat", "user_id",
 }
 
 // Happy path: valid, unexpired, not-revoked, under max_uses -> use_count is
@@ -250,7 +251,7 @@ func TestConnectEnrollDB_ConsumeToken_Happy_IncrementsInTx(t *testing.T) {
 			11, "lap", 7, "wg0", "device",
 			"split", "10.0.0.0/24", "10.0.0.1",
 			future, 3, 1, false,
-			true, "192.168.1.0/24", false, // router_mode, advertised_routes, router_nat
+			true, "192.168.1.0/24", false, "", // router_mode, advertised_routes, router_nat, user_id
 		))
 	// Consumption MUST be the same tx as the locking SELECT.
 	mock.ExpectExec(`UPDATE connect_enrollment_tokens SET use_count = use_count \+ 1.*WHERE id = \$1`).
@@ -284,7 +285,7 @@ func TestConnectEnrollDB_ConsumeToken_UnlimitedMaxUses_StillConsumes(t *testing.
 			12, "", 1, "", "device",
 			"full", nil, nil,
 			future, 0, 9999, false,
-			false, nil, false,
+			false, nil, false, "",
 		))
 	mock.ExpectExec(`UPDATE connect_enrollment_tokens SET use_count`).
 		WithArgs(12).
@@ -329,7 +330,7 @@ func TestConnectEnrollDB_ConsumeToken_Revoked_Rejected(t *testing.T) {
 			13, "", 1, "", "device",
 			"full", nil, nil,
 			future, 5, 0, true, // is_revoked = true
-			false, nil, false,
+			false, nil, false, "",
 		))
 	mock.ExpectRollback()
 
@@ -354,7 +355,7 @@ func TestConnectEnrollDB_ConsumeToken_Expired_Rejected(t *testing.T) {
 			14, "", 1, "", "device",
 			"full", nil, nil,
 			past, 5, 0, false,
-			false, nil, false,
+			false, nil, false, "",
 		))
 	mock.ExpectRollback()
 
@@ -376,7 +377,7 @@ func TestConnectEnrollDB_ConsumeToken_MaxUsesReached_Rejected(t *testing.T) {
 			15, "", 1, "", "device",
 			"full", nil, nil,
 			future, 1, 1, false, // max_uses=1, use_count=1 -> exhausted
-			false, nil, false,
+			false, nil, false, "",
 		))
 	mock.ExpectRollback()
 
@@ -398,7 +399,7 @@ func TestConnectEnrollDB_ConsumeToken_UpdateError_NoCommit(t *testing.T) {
 			16, "", 1, "", "device",
 			"full", nil, nil,
 			future, 3, 0, false,
-			false, nil, false,
+			false, nil, false, "",
 		))
 	mock.ExpectExec(`UPDATE connect_enrollment_tokens SET use_count`).
 		WithArgs(16).
@@ -549,5 +550,69 @@ func TestConnectEnrollDB_ValidateJWT_Garbage_Rejected(t *testing.T) {
 	g, _ := newConnectEnrollGateway(t)
 	if _, err := g.ValidateConnectClientJWT(context.Background(), "not-a-jwt"); err == nil {
 		t.Fatal("expected garbage token to be rejected")
+	}
+}
+
+// A token with an owner passes the user id as the 14th INSERT argument (the
+// SQL stores it via NULLIF($14, ”), so "" means no owner).
+func TestConnectEnrollDB_CreateToken_PassesUserID(t *testing.T) {
+	t.Parallel()
+	g, mock := newConnectEnrollGateway(t)
+	now := time.Now().Truncate(time.Second)
+	exp := now.Add(time.Hour)
+	tok := &ConnectEnrollmentToken{
+		Label: "laptop", InterfaceID: 7, PeerType: "device", TunnelType: "split",
+		ExpiresAt: exp, MaxUses: 1, UserID: "u1",
+	}
+	mock.ExpectQuery(`INSERT INTO connect_enrollment_tokens .*user_id.*NULLIF\(\$14, ''\)`).
+		WithArgs(
+			sqlmock.AnyArg(),
+			"laptop", 7, "device", "split",
+			"", "", exp, 1, nil,
+			false, "", false,
+			"u1", // user_id
+		).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(43, now))
+
+	if err := g.CreateConnectEnrollmentToken(context.Background(), tok); err != nil {
+		t.Fatalf("unexpected err: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Error(err)
+	}
+}
+
+// The token list scans user_id into UserID ("" for tokens without an owner).
+func TestConnectEnrollDB_GetTokens_ScansUserID(t *testing.T) {
+	t.Parallel()
+	g, mock := newConnectEnrollGateway(t)
+	now := time.Now().Truncate(time.Second)
+	rows := sqlmock.NewRows(enrollTokenListColumns).
+		AddRow(1, "aa", "lap", 7, "wg0", "device",
+			"split", "", "",
+			now, 1, 0, false, nil, now,
+			false, "", false, "u1").
+		AddRow(2, "bb", "phone", 7, "wg0", "device",
+			"split", "", "",
+			now, 1, 0, false, nil, now,
+			false, "", false, "")
+	mock.ExpectQuery(`COALESCE\(t\.user_id, ''\)\s+FROM connect_enrollment_tokens t`).
+		WillReturnRows(rows)
+
+	got, err := g.GetConnectEnrollmentTokens(context.Background(), 0)
+	if err != nil {
+		t.Fatalf("unexpected err: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("got %d tokens", len(got))
+	}
+	if got[0].UserID != "u1" {
+		t.Errorf("row0 UserID = %q, want u1", got[0].UserID)
+	}
+	if got[1].UserID != "" {
+		t.Errorf("row1 UserID = %q, want empty", got[1].UserID)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Error(err)
 	}
 }

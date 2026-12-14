@@ -205,15 +205,17 @@ func (w *WebSocketAgent) buildAccessRuleLines(rules []NetworkAccessRuleAgent, vp
 			fmt.Sprintf("-A %s -o v0-+ -j ACCEPT", privycsAccessChain))
 	}
 
-	// Allow internet exit for non-shielded clients: packets forwarded to the
-	// external interface (eth0/ens+) must pass through. Access control governs
-	// internal network access only, not general internet routing.
-	// Without this, the per-client DROP blocks all internet traffic for
-	// non-overlay clients on wgMobile/server/standard interfaces.
+	// Internet exit for non-shielded clients: packets to the external
+	// interface go through PRIVYCS-INET, which accepts public destinations
+	// and returns private ones (LAN, CGNAT, ULA, the uplink's own IPv6
+	// prefixes) to the per-client rules below, so an internal network on the
+	// uplink needs a grant like any other. This used to be a plain ACCEPT:
+	// on a server with one network card every VPN client reached the whole
+	// LAN without a grant.
 	extIface := detectExternalInterface()
 	if extIface != "" {
 		ruleLines = append(ruleLines,
-			fmt.Sprintf("-A %s -o %s -j ACCEPT", privycsAccessChain, extIface))
+			fmt.Sprintf("-A %s -o %s -j %s", privycsAccessChain, extIface, privycsInetChain))
 	}
 
 	// Per-client rules
@@ -460,6 +462,8 @@ func (w *WebSocketAgent) ensureVPNSubnetForwarding() {
 	if extIface == "" {
 		extIface = "eth0"
 	}
+	// The chain the FORWARD rules below and PRIVYCS-ACCESS jump to.
+	ensureInternetChain(extIface)
 
 	// Get all VPN interface addresses (IPv4)
 	addrCmd := execCommand("ip", "-4", "-o", "addr", "show")
@@ -496,16 +500,9 @@ func (w *WebSocketAgent) ensureVPNSubnetForwarding() {
 		}
 		subnet := ipNet.String() // Proper network CIDR
 
-		// Ensure FORWARD ACCEPT for this VPN subnet (before PRIVYCS-ACCESS)
-		checkCmd := execCommand("iptables", "-C", "FORWARD", "-s", subnet, "-o", extIface, "-j", "ACCEPT")
-		if checkCmd.Run() != nil {
-			insertCmd := execCommand("iptables", "-I", "FORWARD", "1", "-s", subnet, "-o", extIface, "-j", "ACCEPT")
-			if out, err := insertCmd.CombinedOutput(); err != nil {
-				logger.Error("Failed to add FORWARD ACCEPT for %s: %v (%s)", subnet, err, strings.TrimSpace(string(out)))
-			} else {
-				logger.Info("Added FORWARD ACCEPT for VPN subnet %s -> %s", subnet, extIface)
-			}
-		}
+		// Internet exit for this VPN subnet (before PRIVYCS-ACCESS); private
+		// destinations fall through to the access rules.
+		ensureInternetForward("iptables", subnet, extIface)
 
 		// Ensure MASQUERADE for this VPN subnet
 		checkNat := execCommand("iptables", "-t", "nat", "-C", "POSTROUTING", "-s", subnet, "-o", extIface, "-j", "MASQUERADE")
@@ -547,12 +544,8 @@ func (w *WebSocketAgent) ensureVPNSubnetForwarding() {
 		}
 		cidr = ipNet6.String()
 
-		// IPv6 FORWARD
-		checkCmd := execCommand("ip6tables", "-C", "FORWARD", "-s", cidr, "-o", extIface, "-j", "ACCEPT")
-		if checkCmd.Run() != nil {
-			insertCmd := execCommand("ip6tables", "-I", "FORWARD", "1", "-s", cidr, "-o", extIface, "-j", "ACCEPT")
-			_ = insertCmd.Run()
-		}
+		// IPv6 internet exit, private destinations to the access rules
+		ensureInternetForward("ip6tables", cidr, extIface)
 
 		// IPv6 MASQUERADE
 		checkNat := execCommand("ip6tables", "-t", "nat", "-C", "POSTROUTING", "-s", cidr, "-o", extIface, "-j", "MASQUERADE")
@@ -633,16 +626,8 @@ func (w *WebSocketAgent) ensureIPSecPoolForwarding(extIface string) {
 			iptablesCmd = "ip6tables"
 		}
 
-		// FORWARD ACCEPT
-		checkFwd := execCommand(iptablesCmd, "-C", "FORWARD", "-s", subnet, "-o", extIface, "-j", "ACCEPT")
-		if checkFwd.Run() != nil {
-			insertFwd := execCommand(iptablesCmd, "-I", "FORWARD", "1", "-s", subnet, "-o", extIface, "-j", "ACCEPT")
-			if out, err := insertFwd.CombinedOutput(); err != nil {
-				logger.Error("Failed to add FORWARD for IPSec pool %s: %v (%s)", subnet, err, strings.TrimSpace(string(out)))
-			} else {
-				logger.Info("Added FORWARD ACCEPT for IPSec pool %s -> %s", subnet, extIface)
-			}
-		}
+		// Internet exit, private destinations to the access rules
+		ensureInternetForward(iptablesCmd, subnet, extIface)
 
 		// MASQUERADE with -o extIface. With xfrmi (route-based IPSec), decapsulated
 		// packets arrive on xfrm-N and are forwarded to extIface, so -o eth0 works
@@ -815,4 +800,140 @@ func (w *WebSocketAgent) sendNetworkAccessAck(success bool, errMsg string) {
 	if err := w.sendMessage(ack); err != nil {
 		logger.Error("Failed to send network access ack: %v", err)
 	}
+}
+
+// privycsInetChain accepts forwarded traffic to public destinations and
+// returns traffic to private ones to the caller, so that internal networks
+// reachable through the uplink stay subject to the access rules.
+const privycsInetChain = "PRIVYCS-INET"
+
+// privateDestinations are never "internet": private and shared address
+// space that an operator's LAN or provider network uses.
+var privateDestinations4 = []string{
+	"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", // RFC 1918
+	"100.64.0.0/10",  // shared address space (CGNAT)
+	"169.254.0.0/16", // link-local
+}
+
+var privateDestinations6 = []string{
+	"fc00::/7",  // unique local
+	"fe80::/10", // link-local
+}
+
+// internetChainRules returns the PRIVYCS-INET rules for one address family:
+// RETURN for each private range and for extra (the uplink's own on-link
+// IPv6 prefixes, which a LAN uses with global addresses), then ACCEPT.
+func internetChainRules(ipv6 bool, extra []string) [][]string {
+	ranges := privateDestinations4
+	if ipv6 {
+		ranges = append(append([]string{}, privateDestinations6...), extra...)
+	}
+	rules := make([][]string, 0, len(ranges)+1)
+	for _, r := range ranges {
+		rules = append(rules, []string{"-A", privycsInetChain, "-d", r, "-j", "RETURN"})
+	}
+	return append(rules, []string{"-A", privycsInetChain, "-j", "ACCEPT"})
+}
+
+// uplinkOnLinkPrefixes6 returns the global IPv6 prefixes configured on the
+// uplink interface (e.g. the LAN's 2001:db8:1::/64).
+func uplinkOnLinkPrefixes6(extIface string) []string {
+	out, err := execCommand("ip", "-6", "-o", "addr", "show", "dev", extIface, "scope", "global").Output()
+	if err != nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	var prefixes []string
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		fields := strings.Fields(line)
+		for i := 0; i+1 < len(fields); i++ {
+			if fields[i] != "inet6" {
+				continue
+			}
+			_, ipNet, err := net.ParseCIDR(fields[i+1])
+			if err != nil || ipNet.IP.To4() != nil {
+				continue
+			}
+			if p := ipNet.String(); !seen[p] {
+				seen[p] = true
+				prefixes = append(prefixes, p)
+			}
+		}
+	}
+	return prefixes
+}
+
+// ensureInternetChain (re)builds PRIVYCS-INET for IPv4 and IPv6.
+func ensureInternetChain(extIface string) {
+	for _, family := range []struct {
+		bin  string
+		ipv6 bool
+	}{{"iptables", false}, {"ip6tables", true}} {
+		_ = execCommand(family.bin, "-N", privycsInetChain).Run() // exists: fine
+		var extra []string
+		if family.ipv6 {
+			extra = uplinkOnLinkPrefixes6(extIface)
+		}
+		rules := internetChainRules(family.ipv6, extra)
+		// Rebuild only on change: a flush leaves the chain empty for a moment,
+		// and an empty chain returns everything to the per-client DROPs.
+		if current, err := execCommand(family.bin, "-S", privycsInetChain).Output(); err == nil &&
+			internetChainMatches(string(current), rules) {
+			continue
+		}
+		if out, err := execCommand(family.bin, "-F", privycsInetChain).CombinedOutput(); err != nil {
+			logger.Error("Failed to flush %s (%s): %v (%s)", privycsInetChain, family.bin, err, strings.TrimSpace(string(out)))
+			continue
+		}
+		for _, rule := range rules {
+			if out, err := execCommand(family.bin, rule...).CombinedOutput(); err != nil {
+				logger.Error("Failed to add %s rule (%s %s): %v (%s)", privycsInetChain, family.bin,
+					strings.Join(rule, " "), err, strings.TrimSpace(string(out)))
+			}
+		}
+	}
+}
+
+// ensureInternetForward puts "-s subnet -o extIface -j PRIVYCS-INET" at the
+// top of FORWARD and removes the plain ACCEPT earlier versions inserted
+// there, which let VPN clients reach internal networks on the uplink
+// without a grant.
+func ensureInternetForward(bin, subnet, extIface string) {
+	legacy := []string{"FORWARD", "-s", subnet, "-o", extIface, "-j", "ACCEPT"}
+	for i := 0; i < 8 && execCommand(bin, append([]string{"-C"}, legacy...)...).Run() == nil; i++ {
+		if out, err := execCommand(bin, append([]string{"-D"}, legacy...)...).CombinedOutput(); err != nil {
+			logger.Error("Failed to remove legacy FORWARD ACCEPT for %s: %v (%s)", subnet, err, strings.TrimSpace(string(out)))
+			break
+		}
+		logger.Info("Removed FORWARD ACCEPT for %s -> %s: internal networks now need a grant", subnet, extIface)
+	}
+	rule := []string{"FORWARD", "-s", subnet, "-o", extIface, "-j", privycsInetChain}
+	if execCommand(bin, append([]string{"-C"}, rule...)...).Run() == nil {
+		return
+	}
+	if out, err := execCommand(bin, append([]string{"-I", "FORWARD", "1"}, rule[1:]...)...).CombinedOutput(); err != nil {
+		logger.Error("Failed to add FORWARD internet exit for %s: %v (%s)", subnet, err, strings.TrimSpace(string(out)))
+	} else {
+		logger.Info("Added FORWARD internet exit for VPN subnet %s -> %s", subnet, extIface)
+	}
+}
+
+// internetChainMatches reports whether "iptables -S PRIVYCS-INET" output
+// already holds exactly rules, in order.
+func internetChainMatches(listing string, rules [][]string) bool {
+	var got []string
+	for _, line := range strings.Split(strings.TrimSpace(listing), "\n") {
+		if strings.HasPrefix(line, "-A ") {
+			got = append(got, strings.Join(strings.Fields(line), " "))
+		}
+	}
+	if len(got) != len(rules) {
+		return false
+	}
+	for i, r := range rules {
+		if got[i] != strings.Join(r, " ") {
+			return false
+		}
+	}
+	return true
 }

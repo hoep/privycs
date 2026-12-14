@@ -28,6 +28,9 @@ type ConnectEnrollmentToken struct {
 	IsRevoked        bool      `json:"is_revoked"`
 	CreatedBy        *string   `json:"created_by,omitempty"`
 	CreatedAt        time.Time `json:"created_at"`
+	// UserID is the user the enrolled devices belong to; they get that user's
+	// network access grants. Empty: no owner, internal networks stay closed.
+	UserID string `json:"user_id"`
 }
 
 // ConnectEnrollmentRequest is the payload sent by privycs-connect during enrollment

@@ -22,10 +22,16 @@ import { h } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 
 const getEnrollmentTokens = vi.fn()
+const createEnrollmentToken = vi.fn()
+const apiRequest = vi.fn()
+
+vi.mock('@/config/api.js', () => ({
+  apiRequest: (...a) => apiRequest(...a),
+}))
 
 vi.mock('@/services/connectEnrollmentApi', () => ({
   getEnrollmentTokens: (...a) => getEnrollmentTokens(...a),
-  createEnrollmentToken: vi.fn(),
+  createEnrollmentToken: (...a) => createEnrollmentToken(...a),
   revokeEnrollmentToken: vi.fn(),
   deleteEnrollmentToken: vi.fn(),
 }))
@@ -88,6 +94,10 @@ beforeEach(() => {
   getEnrollmentTokens.mockReset()
   // loadTokens does `tokens.value = data || []` — the real API resolves an array.
   getEnrollmentTokens.mockResolvedValue([])
+  createEnrollmentToken.mockReset().mockResolvedValue({ id: 1, token: 't', label: 'L' })
+  apiRequest.mockReset().mockResolvedValue({
+    users: [{ id: 'anna_berger', email: 'anna@example.com', full_name: 'Anna Berger' }],
+  })
 })
 
 afterEach(() => {
@@ -163,5 +173,20 @@ describe('ConnectClientsTab', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('No connect clients')
     expect(getEnrollmentTokens).toHaveBeenCalled()
+  })
+
+  it('offers the users as token owners and sends the chosen user_id', async () => {
+    const wrapper = mountTab()
+    await flushPromises()
+    expect(apiRequest).toHaveBeenCalledWith('/api/v1/users')
+    const opts = wrapper.vm.userOptions
+    expect(opts[0]).toEqual({ value: '', label: 'No user' })
+    expect(opts[1]).toEqual({ value: 'anna_berger', label: 'Anna Berger (anna@example.com)' })
+
+    wrapper.vm.newToken.label = 'Laptops'
+    wrapper.vm.newToken.interface_id = 1
+    wrapper.vm.newToken.user_id = 'anna_berger'
+    await wrapper.vm.createToken()
+    expect(createEnrollmentToken.mock.calls[0][0].user_id).toBe('anna_berger')
   })
 })

@@ -155,6 +155,7 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 	// awg syncconf (AWG) or /etc/wireguard/ + wg syncconf (vanilla).
 	// Router mode: mark peer as infrastructure (user_id='system') + record subnets.
 	g.finalizeRouterModePeer(ctx, peerID, token)
+	g.applyConnectTokenOwner(ctx, peerID, token)
 
 	parentObfEnabled, _ := wgRepo.GetInterfaceObfuscationEnabled(ctx, token.InterfaceID)
 	addPeerArgs := map[string]interface{}{

@@ -181,7 +181,7 @@ func TestUc3NetAccessBuildAccessRuleLinesEmpty(t *testing.T) {
 	if !strings.Contains(joined, "ESTABLISHED,RELATED -j ACCEPT") {
 		t.Fatalf("missing ESTABLISHED baseline: %v", lines)
 	}
-	if !strings.Contains(joined, "-o eth0 -j ACCEPT") {
+	if !strings.Contains(joined, "-o eth0 -j PRIVYCS-INET") {
 		t.Fatalf("missing external interface accept: %v", lines)
 	}
 	if !strings.HasSuffix(lines[len(lines)-1], "-j RETURN") {
@@ -223,7 +223,7 @@ func TestUc3NetAccessBuildAccessRuleLinesIPv4(t *testing.T) {
 		"10.100.10.150 -p udp --dport 53 -j ACCEPT", // DNS UDP
 		"10.100.10.150 -p tcp --dport 53 -j ACCEPT", // DNS TCP
 		"-o v0-+ -j ACCEPT",                         // overlay veth wildcard
-		"-o eth0 -j ACCEPT",                         // external interface
+		"-o eth0 -j PRIVYCS-INET",                   // external interface via internet chain
 		"10.8.0.5/32 -d 172.16.0.0/24 -j DROP",      // deny first, normalized /32
 		"10.8.0.5/32 -d 10.8.0.0/24 -j ACCEPT",      // VPN subnet allow
 		"10.8.0.5/32 -d 192.168.1.0/24 -j ACCEPT",   // per-network allow

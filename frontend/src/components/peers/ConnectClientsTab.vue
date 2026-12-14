@@ -606,6 +606,13 @@
                     </Listbox>
                   </div>
 
+                  <!-- Owner: devices enrolled with this token get the user's network grants -->
+                  <div>
+                    <label class="flabel">User</label>
+                    <AppListbox v-model="newToken.user_id" :options="userOptions" placeholder="No user" />
+                    <p class="fhint">Devices enrolled with this token belong to this user and get the user's network access. Without a user they reach no internal networks.</p>
+                  </div>
+
                   <!-- Tunnel Type (HeadlessUI RadioGroup) -->
                   <div>
                     <RadioGroup v-model="newToken.tunnel_type">
@@ -1120,6 +1127,8 @@ import { useGeolocation } from '@/composables/useGeolocation'
 import { useToast } from '@/composables/useToast'
 import { useDialog } from '@/composables/useDialog'
 import { getEnrollmentTokens, createEnrollmentToken, revokeEnrollmentToken, deleteEnrollmentToken } from '@/services/connectEnrollmentApi'
+import { apiRequest } from '@/config/api.js'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 interface Peer {
@@ -1230,7 +1239,26 @@ const newToken = ref({
   router_mode: false,
   advertised_routes: '',
   router_nat: false,
+  user_id: '',
 })
+
+// Users for the token's owner field
+const users = ref<Array<{ id: string; email?: string; full_name?: string }>>([])
+const userOptions = computed(() => [
+  { value: '', label: 'No user' },
+  ...users.value.map((u) => ({
+    value: u.id,
+    label: u.full_name ? `${u.full_name} (${u.email || u.id})` : (u.email || u.id),
+  })),
+])
+const loadUsers = async () => {
+  try {
+    const data = await apiRequest('/api/v1/users')
+    users.value = data?.users || []
+  } catch (e) {
+    console.error('Failed to load users:', e)
+  }
+}
 
 // Listbox options for Create Token modal
 const tunnelTypeOptions = [
@@ -1689,6 +1717,7 @@ const copyInstallCommand = (tokenValue: string) => {
 // Load tokens and geo data on mount
 onMounted(async () => {
   loadTokens()
+  loadUsers()
   await checkGeolocationStatus()
   if (connectPeers.value.length > 0) {
     loadGeoData()

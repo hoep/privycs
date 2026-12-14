@@ -103,3 +103,17 @@ func (r *ConnectEnrollmentSQL) GetAgentDNSRow(ctx context.Context, agentID strin
 		FROM agent_configurations WHERE agent_id = $1
 	`, agentID)
 }
+
+// SetPeerOwner assigns an enrolled peer to the user named on its enrollment
+// token, so the user's network access grants apply to it.
+func (r *ConnectEnrollmentSQL) SetPeerOwner(ctx context.Context, peerID int, userID string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE wireguard_peers SET user_id = $1, updated_at = NOW() WHERE id = $2`, userID, peerID)
+	return err
+}
+
+// UserExists reports whether a user with this id exists.
+func (r *ConnectEnrollmentSQL) UserExists(ctx context.Context, userID string) (bool, error) {
+	var exists bool
+	err := r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE id = $1)`, userID).Scan(&exists)
+	return exists, err
+}

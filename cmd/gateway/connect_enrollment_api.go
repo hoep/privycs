@@ -41,6 +41,8 @@ func (g *Gateway) HandleCreateConnectEnrollmentToken(w http.ResponseWriter, r *h
 		RouterMode       bool   `json:"router_mode"`
 		AdvertisedRoutes string `json:"advertised_routes"`
 		RouterNAT        bool   `json:"router_nat"`
+		// UserID: optional owner of the enrolled devices (network access grants).
+		UserID string `json:"user_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
@@ -65,6 +67,12 @@ func (g *Gateway) HandleCreateConnectEnrollmentToken(w http.ResponseWriter, r *h
 		req.RouterNAT = false
 	}
 
+	req.UserID = strings.TrimSpace(req.UserID)
+	if req.UserID != "" && !g.connectTokenUserExists(ctx, req.UserID) {
+		respondWithError(w, http.StatusBadRequest, "Unknown user", nil)
+		return
+	}
+
 	req.PeerType, req.TunnelType, req.ExpiresInHours, req.MaxUses =
 		services.DefaultConnectEnrollmentTokenFields(req.PeerType, req.TunnelType, req.ExpiresInHours, req.MaxUses)
 
@@ -87,6 +95,7 @@ func (g *Gateway) HandleCreateConnectEnrollmentToken(w http.ResponseWriter, r *h
 		RouterMode:       req.RouterMode,
 		AdvertisedRoutes: req.AdvertisedRoutes,
 		RouterNAT:        req.RouterNAT,
+		UserID:           req.UserID,
 	}
 
 	if err := g.CreateConnectEnrollmentToken(ctx, token); err != nil {
@@ -284,6 +293,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	// Router mode: mark the peer as infrastructure (user_id='system') and record
 	// the advertised subnets in peer_networks so the ACL grants the LAN.
 	g.finalizeRouterModePeer(ctx, peerID, token)
+	g.applyConnectTokenOwner(ctx, peerID, token)
 
 	parentObfEnabled, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).IsInterfaceObfuscationEnabled(ctx, token.InterfaceID)
 	addPeerArgs := map[string]interface{}{

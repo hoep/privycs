@@ -77,7 +77,7 @@ var v2ConsumeSelectColumns = []string{
 	"id", "label", "interface_id", "interface_name", "peer_type",
 	"tunnel_type", "server_networks", "dns_override",
 	"expires_at", "max_uses", "use_count", "is_revoked",
-	"router_mode", "advertised_routes", "router_nat",
+	"router_mode", "advertised_routes", "router_nat", "user_id",
 }
 
 // ===========================================================================
@@ -174,7 +174,7 @@ func TestConnectEnrollV2API_Enroll_RevokedToken_403_NoProvision(t *testing.T) {
 			31, "lap", 7, "wg0", "device",
 			"full", nil, nil,
 			future, 5, 0, true, // is_revoked = true
-			false, nil, false,
+			false, nil, false, "",
 		))
 	mock.ExpectRollback()
 
@@ -209,7 +209,7 @@ func TestConnectEnrollV2API_Enroll_ExpiredToken_403_NoProvision(t *testing.T) {
 			32, "lap", 7, "wg0", "device",
 			"full", nil, nil,
 			past, 5, 0, false,
-			false, nil, false,
+			false, nil, false, "",
 		))
 	mock.ExpectRollback()
 
@@ -241,7 +241,7 @@ func TestConnectEnrollV2API_Enroll_ExhaustedToken_403_NoProvision(t *testing.T) 
 			33, "lap", 7, "wg0", "device",
 			"full", nil, nil,
 			future, 1, 1, false, // max_uses=1, use_count=1 -> exhausted
-			false, nil, false,
+			false, nil, false, "",
 		))
 	mock.ExpectRollback()
 
@@ -278,7 +278,7 @@ func TestConnectEnrollV2API_Enroll_ValidTokenConsumed_ThenInterfaceMissing_500(t
 			34, "lap", 7, "wg0", "device",
 			"full", nil, nil,
 			future, 5, 0, false,
-			false, nil, false,
+			false, nil, false, "",
 		))
 	// Single-use consumption MUST happen in the same tx as the locking SELECT.
 	mock.ExpectExec(`UPDATE connect_enrollment_tokens SET use_count = use_count \+ 1.*WHERE id = \$1`).
@@ -572,6 +572,7 @@ func TestConnectEnrollV2API_EnrollQR_Happy_201_NoSecretLeak(t *testing.T) {
 			sqlmock.AnyArg(), // max_uses (defaulted -> 1)
 			nil,              // created_by (no user_id in ctx)
 			false, "", false, // router_mode, advertised_routes, router_nat (QR = no router mode)
+			"", // user_id
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(101, now))
 

@@ -26,12 +26,12 @@ func (g *Gateway) CreateConnectEnrollmentToken(ctx context.Context, t *ConnectEn
 		INSERT INTO connect_enrollment_tokens (
 			token, label, interface_id, peer_type, tunnel_type,
 			server_networks, dns_override, expires_at, max_uses, created_by,
-			router_mode, advertised_routes, router_nat
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			router_mode, advertised_routes, router_nat, user_id
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NULLIF($14, ''))
 		RETURNING id, created_at
 	`, t.Token, t.Label, t.InterfaceID, t.PeerType, t.TunnelType,
 		t.ServerNetworks, t.DNSOverride, t.ExpiresAt, t.MaxUses, t.CreatedBy,
-		t.RouterMode, t.AdvertisedRoutes, t.RouterNAT,
+		t.RouterMode, t.AdvertisedRoutes, t.RouterNAT, t.UserID,
 	).Scan(&t.ID, &t.CreatedAt)
 }
 
@@ -43,7 +43,8 @@ func (g *Gateway) GetConnectEnrollmentTokens(ctx context.Context, interfaceID in
 		SELECT t.id, t.token, t.label, t.interface_id, COALESCE(i.interface_name, ''), t.peer_type,
 			   t.tunnel_type, COALESCE(t.server_networks, ''), COALESCE(t.dns_override, ''),
 			   t.expires_at, t.max_uses, t.use_count, t.is_revoked, t.created_by, t.created_at,
-			   COALESCE(t.router_mode, false), COALESCE(t.advertised_routes, ''), COALESCE(t.router_nat, false)
+			   COALESCE(t.router_mode, false), COALESCE(t.advertised_routes, ''), COALESCE(t.router_nat, false),
+			   COALESCE(t.user_id, '')
 		FROM connect_enrollment_tokens t
 		LEFT JOIN wireguard_interfaces i ON i.id = t.interface_id
 	`
@@ -66,7 +67,7 @@ func (g *Gateway) GetConnectEnrollmentTokens(ctx context.Context, interfaceID in
 		if err := rows.Scan(&t.ID, &t.Token, &t.Label, &t.InterfaceID, &t.InterfaceName, &t.PeerType,
 			&t.TunnelType, &t.ServerNetworks, &t.DNSOverride,
 			&t.ExpiresAt, &t.MaxUses, &t.UseCount, &t.IsRevoked, &t.CreatedBy, &t.CreatedAt,
-			&t.RouterMode, &t.AdvertisedRoutes, &t.RouterNAT); err != nil {
+			&t.RouterMode, &t.AdvertisedRoutes, &t.RouterNAT, &t.UserID); err != nil {
 			return nil, err
 		}
 		tokens = append(tokens, t)
@@ -105,7 +106,8 @@ func (g *Gateway) ValidateAndConsumeConnectToken(ctx context.Context, tokenStr s
 		SELECT t.id, t.label, t.interface_id, COALESCE(i.interface_name, ''), t.peer_type,
 			   t.tunnel_type, t.server_networks, t.dns_override,
 			   t.expires_at, t.max_uses, t.use_count, t.is_revoked,
-			   COALESCE(t.router_mode, false), t.advertised_routes, COALESCE(t.router_nat, false)
+			   COALESCE(t.router_mode, false), t.advertised_routes, COALESCE(t.router_nat, false),
+			   COALESCE(t.user_id, '')
 		FROM connect_enrollment_tokens t
 		LEFT JOIN wireguard_interfaces i ON i.id = t.interface_id
 		WHERE t.token = $1
@@ -113,7 +115,7 @@ func (g *Gateway) ValidateAndConsumeConnectToken(ctx context.Context, tokenStr s
 	`, tokenStr).Scan(&t.ID, &t.Label, &t.InterfaceID, &t.InterfaceName, &t.PeerType,
 		&t.TunnelType, &serverNetworks, &dnsOverride,
 		&t.ExpiresAt, &t.MaxUses, &t.UseCount, &t.IsRevoked,
-		&t.RouterMode, &advertisedRoutes, &t.RouterNAT)
+		&t.RouterMode, &advertisedRoutes, &t.RouterNAT, &t.UserID)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, fmt.Errorf("invalid enrollment token")

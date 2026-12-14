@@ -105,12 +105,12 @@ func TestConnectEnrollAPI_Enroll_RevokedToken_403_NoProvision(t *testing.T) {
 			"id", "label", "interface_id", "interface_name", "peer_type",
 			"tunnel_type", "server_networks", "dns_override",
 			"expires_at", "max_uses", "use_count", "is_revoked",
-			"router_mode", "advertised_routes", "router_nat",
+			"router_mode", "advertised_routes", "router_nat", "user_id",
 		}).AddRow(
 			21, "lap", 7, "wg0", "device",
 			"full", nil, nil,
 			future, 5, 0, true, // is_revoked = true
-			false, nil, false,
+			false, nil, false, "",
 		))
 	mock.ExpectRollback()
 
@@ -144,12 +144,12 @@ func TestConnectEnrollAPI_Enroll_ExpiredToken_403_NoProvision(t *testing.T) {
 			"id", "label", "interface_id", "interface_name", "peer_type",
 			"tunnel_type", "server_networks", "dns_override",
 			"expires_at", "max_uses", "use_count", "is_revoked",
-			"router_mode", "advertised_routes", "router_nat",
+			"router_mode", "advertised_routes", "router_nat", "user_id",
 		}).AddRow(
 			22, "lap", 7, "wg0", "device",
 			"full", nil, nil,
 			past, 5, 0, false,
-			false, nil, false,
+			false, nil, false, "",
 		))
 	mock.ExpectRollback()
 
@@ -181,12 +181,12 @@ func TestConnectEnrollAPI_Enroll_ExhaustedToken_403_NoProvision(t *testing.T) {
 			"id", "label", "interface_id", "interface_name", "peer_type",
 			"tunnel_type", "server_networks", "dns_override",
 			"expires_at", "max_uses", "use_count", "is_revoked",
-			"router_mode", "advertised_routes", "router_nat",
+			"router_mode", "advertised_routes", "router_nat", "user_id",
 		}).AddRow(
 			23, "lap", 7, "wg0", "device",
 			"full", nil, nil,
 			future, 1, 1, false, // max_uses=1, use_count=1 -> exhausted
-			false, nil, false,
+			false, nil, false, "",
 		))
 	mock.ExpectRollback()
 
@@ -227,6 +227,7 @@ func TestConnectEnrollAPI_CreateToken_201_ReturnsToken(t *testing.T) {
 			sqlmock.AnyArg(), // max_uses (defaulted)
 			nil,              // created_by (no user_id in ctx)
 			false, "", false, // router_mode, advertised_routes, router_nat
+			"", // user_id
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(42, now))
 
@@ -286,7 +287,7 @@ var apiTokenListColumns = []string{
 	"id", "token", "label", "interface_id", "interface_name", "peer_type",
 	"tunnel_type", "server_networks", "dns_override",
 	"expires_at", "max_uses", "use_count", "is_revoked", "created_by", "created_at",
-	"router_mode", "advertised_routes", "router_nat",
+	"router_mode", "advertised_routes", "router_nat", "user_id",
 }
 
 func TestConnectEnrollAPI_GetTokens_All_200(t *testing.T) {
@@ -297,7 +298,7 @@ func TestConnectEnrollAPI_GetTokens_All_200(t *testing.T) {
 		AddRow(1, "aa", "lap", 7, "wg0", "device",
 			"split", "10.0.0.0/24", "10.0.0.1",
 			now, 3, 1, false, nil, now,
-			false, "", false)
+			false, "", false, "")
 	// No interface_id query param -> no WHERE clause, no args.
 	mock.ExpectQuery(`FROM connect_enrollment_tokens t\s+LEFT JOIN wireguard_interfaces i.*ORDER BY t\.created_at DESC`).
 		WillReturnRows(rows)
@@ -549,5 +550,71 @@ func TestConnectEnrollAPI_Enroll_ConsumeBeginError_403(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("handler ran extra queries after BeginTx failure: %v", err)
+	}
+}
+
+// An owner that does not exist is rejected with 400 before anything is stored.
+func TestConnectEnrollAPI_CreateToken_UnknownUser_400(t *testing.T) {
+	t.Parallel()
+	g, mock := newConnectEnrollGateway(t)
+	mock.ExpectQuery(`SELECT EXISTS\(SELECT 1 FROM users WHERE id = \$1\)`).
+		WithArgs("u1").
+		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+
+	body := `{"label":"laptop","interface_id":7,"user_id":"u1"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/connect/enrollment-tokens", bytes.NewBufferString(body))
+	w := httptest.NewRecorder()
+
+	g.HandleCreateConnectEnrollmentToken(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("want 400, got %d (body=%s)", w.Code, w.Body.String())
+	}
+	if !bytes.Contains(w.Body.Bytes(), []byte("Unknown user")) {
+		t.Errorf("want 'Unknown user' error, got %s", w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Error(err)
+	}
+}
+
+// An existing owner is stored on the token: the INSERT receives the user id.
+func TestConnectEnrollAPI_CreateToken_WithUser_201(t *testing.T) {
+	t.Parallel()
+	g, mock := newConnectEnrollGateway(t)
+	now := time.Now().Truncate(time.Second)
+	mock.ExpectQuery(`SELECT EXISTS\(SELECT 1 FROM users WHERE id = \$1\)`).
+		WithArgs("u1").
+		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+	mock.ExpectQuery(`INSERT INTO connect_enrollment_tokens`).
+		WithArgs(
+			sqlmock.AnyArg(), "laptop", 7,
+			sqlmock.AnyArg(), sqlmock.AnyArg(),
+			"", "",
+			sqlmock.AnyArg(), sqlmock.AnyArg(),
+			nil,
+			false, "", false,
+			"u1", // user_id
+		).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(44, now))
+
+	body := `{"label":"laptop","interface_id":7,"user_id":" u1 "}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/connect/enrollment-tokens", bytes.NewBufferString(body))
+	w := httptest.NewRecorder()
+
+	g.HandleCreateConnectEnrollmentToken(w, req)
+
+	if w.Code != http.StatusCreated {
+		t.Fatalf("want 201, got %d (body=%s)", w.Code, w.Body.String())
+	}
+	var out ConnectEnrollmentToken
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+		t.Fatalf("response not a token: %v (%s)", err, w.Body.String())
+	}
+	if out.UserID != "u1" {
+		t.Errorf("response UserID = %q, want u1", out.UserID)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Error(err)
 	}
 }
