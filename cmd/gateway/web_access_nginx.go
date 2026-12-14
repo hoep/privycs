@@ -169,9 +169,11 @@ server {
         proxy_pass http://127.0.0.1:%s;
         proxy_http_version 1.1;
 
-        # WebSocket support
+        # WebSocket support. Passes the client's Connection header through;
+        # an upgrade map variable would need a map block in nginx.conf, which
+        # a standard install does not have, and nginx -t would reject the file.
         proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Connection $http_connection;
 
         # Forwarding headers
         proxy_set_header Host $host;

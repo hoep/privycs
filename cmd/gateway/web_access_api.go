@@ -331,9 +331,14 @@ func (h *WebAccessAPIHandler) HandleGenerateCert(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// Generate nginx config after successful cert generation
+	// Generate nginx config after successful cert generation. Without it no
+	// resource on this domain is reachable, so a failure must not be reported
+	// as success. certbot keeps a certificate that is not yet due, so a retry
+	// does not issue a new one.
 	if err := generateNginxWebAccessConfig(domain.BaseDomain, certPath, keyPath); err != nil {
-		logger.Info("[WebAccess] Failed to generate nginx config for %s: %v", domain.BaseDomain, err)
+		logger.Error("[WebAccess] Failed to generate nginx config for %s: %v", domain.BaseDomain, err)
+		h.sendError(w, http.StatusInternalServerError, "Certificate issued, but activating it in nginx failed: "+err.Error())
+		return
 	}
 
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{

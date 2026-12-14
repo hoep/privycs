@@ -30,6 +30,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -296,5 +297,34 @@ func TestGw2WebNginxDeployWebPKINginx_DNSSettingsQueryError(t *testing.T) {
 	err := DeployWebPKINginx(context.Background(), db)
 	if err == nil {
 		t.Fatal("expected an error when the global DNS settings query fails")
+	}
+}
+
+// The generated server block must only use variables nginx defines itself.
+// $connection_upgrade needs a map in the http block that a standard install
+// does not have; with it nginx -t rejected the file and Web Access never came
+// up on a fresh server.
+func TestGw2WebNginxGenerateConfig_UsesNoUndefinedVariables(t *testing.T) {
+	captured := filepath.Join(t.TempDir(), "conf")
+	gw2wnSwapExec(t, func(_ string, args []string) *exec.Cmd {
+		if len(args) > 0 && args[0] == "tee" {
+			return exec.Command("sh", "-c", `cat > "$1"`, "sh", captured)
+		}
+		return exec.Command("true")
+	})
+	if err := generateNginxWebAccessConfig("example.test", "/certs/fullchain.pem", "/certs/privkey.pem"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	raw, err := os.ReadFile(captured)
+	if err != nil {
+		t.Fatalf("config was not written via tee: %v", err)
+	}
+	conf := string(raw)
+	if strings.Contains(conf, "$connection_upgrade") {
+		t.Fatal("config uses $connection_upgrade, which a standard nginx install does not define")
+	}
+	if !strings.Contains(conf, "proxy_set_header Connection $http_connection;") ||
+		!strings.Contains(conf, "server_name *.example.test;") {
+		t.Fatalf("unexpected config:\n%s", conf)
 	}
 }
