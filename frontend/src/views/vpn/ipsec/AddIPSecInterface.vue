@@ -912,9 +912,10 @@ async function fetchAgents() {
     const response = await apiRequest('/api/v1/agents', { method: 'GET' })
     // API returns array directly, not wrapped in object
     const list = Array.isArray(response) ? response : (response.agents || [])
-    // Exclude the gateway-host pseudo-agent (privycs-system) — real IPSec
-    // interfaces cannot be created on it.
-    agents.value = list.filter(a => !a.is_system_agent && a.id !== 'privycs-system' && a.id !== 'system-agent')
+    // Exclude the gateway-host pseudo-agent (privycs-system) by id only: the
+    // backend already drops it, and is_system_agent is also true for a REAL
+    // agent on the gateway host, which must stay selectable.
+    agents.value = list.filter(a => a.id !== 'privycs-system' && a.id !== 'system-agent')
   } catch (error) {
     console.error('Failed to fetch agents:', error)
   }

@@ -87,11 +87,13 @@ describe('AddOpenVPNInterface', () => {
         { interface_name: 'ovpn0', listen_port: 1194 },
         { interface_name: 'ovpn1', listen_port: 1195 },
       ],
-      agents: [{ id: 'agent-1' }, { id: 'privycs-system', is_system_agent: true }],
+      // agent-host: a real agent on the gateway host (is_system_agent, connected);
+      // it must stay selectable. Only the virtual pseudo-agent is dropped.
+      agents: [{ id: 'agent-1' }, { id: 'agent-host', is_system_agent: true }, { id: 'privycs-system', is_system_agent: true }],
     })
     expect(wrapper.vm.formData.port).toBe(1196)
     expect(wrapper.vm.formData.interface_name).toBe('ovpn2')
-    expect(wrapper.vm.agents.map((a) => a.id)).toEqual(['agent-1'])
+    expect(wrapper.vm.agents.map((a) => a.id)).toEqual(['agent-1', 'agent-host'])
   })
 
   it('usedPorts / usedNames reflect existing interfaces', async () => {

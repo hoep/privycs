@@ -1188,10 +1188,11 @@ onMounted(async () => {
   try {
     const response = await apiRequest('/api/v1/agents')
     if (response && Array.isArray(response)) {
-      // Exclude the gateway-host pseudo-agent (privycs-system) — real OpenVPN
-      // interfaces cannot be created on it.
+      // Exclude the gateway-host pseudo-agent (privycs-system) by id only: the
+      // backend already drops it, and is_system_agent is also true for a REAL
+      // agent on the gateway host, which must stay selectable.
       agents.value = response
-        .filter(agent => !agent.is_system_agent && agent.id !== 'privycs-system' && agent.id !== 'system-agent')
+        .filter(agent => agent.id !== 'privycs-system' && agent.id !== 'system-agent')
         .map(agent => ({
           id: agent.id,
           name: agent.id,

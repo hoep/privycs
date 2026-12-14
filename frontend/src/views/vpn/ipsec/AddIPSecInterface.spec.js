@@ -84,11 +84,13 @@ describe('AddIPSecInterface', () => {
     const { wrapper } = await mountView({
       agents: [
         { id: 'agent-1' },
+        { id: 'agent-host', is_system_agent: true },
         { id: 'privycs-system', is_system_agent: true },
         { id: 'system-agent' },
       ],
     })
-    expect(wrapper.vm.agents.map((a) => a.id)).toEqual(['agent-1'])
+    // agent-host is a real agent on the gateway host and must stay selectable.
+    expect(wrapper.vm.agents.map((a) => a.id)).toEqual(['agent-1', 'agent-host'])
   })
 
   it('fetches certificates only when CAs exist', async () => {

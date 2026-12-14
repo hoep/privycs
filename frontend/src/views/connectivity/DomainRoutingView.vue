@@ -1252,12 +1252,12 @@ const templates = ref([])
 const availableExits = ref([])    // for modal (filtered by selected agent)
 const allExitsMap = ref({})       // global lookup: "protocol:exit_id" -> exit object
 
-// Real (selectable) agents only — exclude the gateway-host pseudo-agent
-// (`privycs-system`, flagged via is_system_agent). It is not a real site and
-// must never appear in any agent selector here. `agents.value` itself is left
-// untouched (it may be used elsewhere, e.g. agentName() lookups).
+// Real (selectable) agents only — exclude the gateway-host pseudo-agent by id
+// (`privycs-system`). Not by is_system_agent: that flag is also true for a REAL
+// agent on the gateway host, which must stay selectable. `agents.value` itself
+// is left untouched (it may be used elsewhere, e.g. agentName() lookups).
 const realAgents = computed(() =>
-  (agents.value ?? []).filter(a => !a.is_system_agent)
+  (agents.value ?? []).filter(a => a.id !== 'privycs-system' && a.id !== 'system-agent')
 )
 
 // Alphabetical (case-insensitive) entity lists for the rule-editor dropdowns.
