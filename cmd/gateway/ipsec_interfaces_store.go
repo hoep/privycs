@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/netutil"
@@ -284,9 +285,18 @@ func (g *Gateway) updateIPSecInterface(ctx context.Context, id int, req *UpdateI
 // This ensures VPN subnets appear in /connectivity/networks and in the network group management modal.
 // vpnType should be "IPSec", "OpenVPN", or "WireGuard" for log messages and descriptions.
 func (g *Gateway) ensureVPNNetwork(ctx context.Context, vpnType, interfaceName, subnetCIDR, agentID string) {
+	// Callers pass interface addresses ("10.11.0.254/24"); the networks table
+	// stores the network ("10.11.0.0/24") in a cidr column, which rejects host
+	// bits. Normalise here so no caller can forget it.
+	subnetCIDR = netutil.CIDRToSubnet(strings.TrimSpace(subnetCIDR))
 	if subnetCIDR == "" {
 		return
 	}
+	// Callers run this in a goroutine with their request context, which is
+	// cancelled as soon as the response is written. Keep the values, drop the
+	// cancellation, and bound the work instead.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+	defer cancel()
 
 	netRepo := repository.NewNetworksSQL(g.dbManager.GetDB())
 	networkName := interfaceName + " VPN Net"
