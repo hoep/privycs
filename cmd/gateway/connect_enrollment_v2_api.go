@@ -174,6 +174,12 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 	// The peer row is deliberately NOT deleted -- the command may have been
 	// applied and only its reply lost, and deleting live routing state blind is
 	// how production breaks. It is logged with its id for cleanup instead.
+	// Mark the row as on the interface BEFORE dispatching: a delete reads the
+	// flag, and a row left at the INSERT default false was treated as orphaned
+	// and dropped without removing the device from the interface.
+	if flagErr := repository.NewWireGuardSQL(g.dbManager.GetDB()).SetPeerInConfigFile(ctx, peerID, true); flagErr != nil {
+		logger.Error("Connect enrollment: peer %d in_config_file=true failed: %v - the next WireGuard sync corrects it", peerID, flagErr)
+	}
 	_, err = g.SendCommandAndWait(agentID, "peer.add", addPeerArgs, 30*time.Second)
 	if err != nil {
 		logger.Error("Connect v2: peer %d could not be added to running interface %s: %v (enrollment aborted)",

@@ -305,6 +305,12 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 		"persistent_keepalive": 25,
 		"obfuscation_enabled":  parentObfEnabled,
 	}
+	// Mark the row as on the interface BEFORE dispatching: a delete reads the
+	// flag, and a row left at the INSERT default false was treated as orphaned
+	// and dropped without removing the device from the interface.
+	if flagErr := repository.NewWireGuardSQL(g.dbManager.GetDB()).SetPeerInConfigFile(ctx, peerID, true); flagErr != nil {
+		logger.Error("Connect enrollment: peer %d in_config_file=true failed: %v - the next WireGuard sync corrects it", peerID, flagErr)
+	}
 	_, err = g.SendCommandAndWait(agentID, "peer.add", addPeerArgs, 30*time.Second)
 	if err != nil {
 		logger.Warning("Connect enrollment: failed to add peer to running interface (peer saved in DB): %v", err)

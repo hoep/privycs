@@ -392,6 +392,11 @@ func (g *Gateway) processOnePeerWithOverrideIPs(
 	}
 
 	result.NewPeerID = newPeerID
+	// The agent confirmed the peer above; record it, or a later delete treats the
+	// row as orphaned (see HandleDeletePeer).
+	if flagErr := repository.NewWireGuardSQL(db).SetPeerInConfigFile(ctx, newPeerID, true); flagErr != nil {
+		logger.Warning("[PeerCloneMove] peer %d in_config_file=true failed: %v - the next WireGuard sync corrects it", newPeerID, flagErr)
+	}
 	g.copyPeerRelatedData(ctx, db, peerID, newPeerID, src.InterfaceID, target.ID, isCrossAgent)
 
 	if mode == "move" {

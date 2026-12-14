@@ -630,9 +630,16 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	}
 	logger.Info("PHASE 1: Peer %d (%s) marked pending_deletion=true", peerID, keyPreview)
 
-	// PHASE 2: If peer was in config file, send delete command to agent
-	// Agent response handler will complete deletion (handlePeerCommandResponse)
-	if inConfigFile {
+	// PHASE 2: Send the delete command to the agent and let its confirmation
+	// complete the deletion (finalizeTrackedPeerRemove). This also runs for a
+	// row flagged in_config_file=false whenever it has a key: several creation
+	// paths (Connect enrollment, clone/move) put the peer on the live interface
+	// without ever setting the flag, and treating such a row as orphaned dropped
+	// it from the database while the device kept its tunnel. Removing a peer the
+	// interface does not have succeeds on the agent, so asking costs nothing.
+	removeOnAgent := inConfigFile || publicKey != ""
+	orphanedOffline := false
+	if removeOnAgent {
 		logger.Info("PHASE 2: Sending remove_wireguard_peer command to agent for peer %d", peerID)
 
 		// obfuscation_enabled tells the agent which conf dir + userspace
@@ -658,6 +665,21 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 			r.Context(), agentID, interfaceName, publicKey, obfEnabled, peerID,
 			commandInitiatorID(r), userEmailStr,
 		)
+		if err != nil && !inConfigFile && errors.Is(err, ErrAgentNotFound) {
+			// A row the last WireGuard sync did not find on the interface, and the
+			// agent is offline: keep the historical immediate delete. The tracked
+			// command is persisted; when its acknowledgment times out it enters the
+			// dead-letter queue, whose fenced retry (no live row remains) removes
+			// the key once the agent is back.
+			logger.Info("Peer %d (%s) not in config and agent %s offline, deleting from database immediately", peerID, keyPreview, agentID)
+			if _, delErr := repository.NewWireGuardSQL(db).DeletePeer(r.Context(), peerID); delErr != nil {
+				logger.Error("Failed to delete orphaned peer %d from database: %v", peerID, delErr)
+				respondWithError(w, http.StatusInternalServerError, "Failed to delete orphaned peer from database", nil)
+				return
+			}
+			orphanedOffline = true
+			err = nil
+		}
 		if err != nil {
 			// Dispatch failed (agent offline, or the command could not be sent):
 			// revert PHASE 1 exactly as the legacy path did, so the operator sees
@@ -675,7 +697,9 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		logger.Info("Sent tracked remove_wireguard_peer command to agent %s for peer %d - waiting for confirmation", agentID, peerID)
+		if !orphanedOffline {
+			logger.Info("Sent tracked remove_wireguard_peer command to agent %s for peer %d - waiting for confirmation", agentID, peerID)
+		}
 	} else {
 		// Peer is ORPHANED (not in config file) - delete immediately
 		logger.Info("Peer %d (%s) was ORPHANED (in_config_file=false), deleting from database immediately", peerID, keyPreview)
@@ -695,7 +719,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	g.respondJSON(w, map[string]interface{}{
 		"success":  true,
 		"message":  "Peer deleted successfully",
-		"orphaned": !inConfigFile,
+		"orphaned": !removeOnAgent || orphanedOffline,
 	})
 }
 
