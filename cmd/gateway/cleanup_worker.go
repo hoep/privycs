@@ -215,6 +215,15 @@ func (w *CleanupWorker) runCleanup() {
 	// added six missing rollup tiers and picked up four that were never called,
 	// 20260925140000 added cleanup_expired_partitions).
 	cleanupFunctions := []string{
+		// Partitions first. cleanup_expired_partitions drops whole partitions
+		// that lie entirely past retention, which is the cheap case -- on
+		// agent_logs a full month came off in zero seconds and returned 9.5 GB
+		// to the filesystem, where deleting its 9.8 million rows would have
+		// taken ten minutes and returned nothing. It used to run near the end,
+		// after cleanup_agent_logs: on an installation with a months-long
+		// backlog that function then spent over 40 minutes deleting rows of
+		// partitions about to be dropped anyway.
+		"cleanup_expired_partitions",
 		// Peer Traffic (4)
 		"cleanup_peer_traffic_raw",
 		"cleanup_peer_traffic_1min",
@@ -276,16 +285,6 @@ func (w *CleanupWorker) runCleanup() {
 		"cleanup_openvpn_client_events",
 		"cleanup_wireguard_peer_events",
 		"cleanup_ipsec_connection_events",
-		// Partitions (2). Order matters: cleanup_expired_partitions drops whole
-		// partitions that lie entirely past retention, which is the cheap case --
-		// on agent_logs a full month came off in zero seconds and returned 9.5 GB
-		// to the filesystem, where deleting its 9.8 million rows would have taken
-		// ten minutes and returned nothing. cleanup_empty_partitions then picks up
-		// partitions that are already empty, including ones the row-deleting
-		// functions emptied. Running the expired one first means the other has less
-		// to do, never the reverse.
-		"cleanup_expired_partitions",
-		"cleanup_empty_partitions",
 		// Fragmentation Metrics (4)
 		"cleanup_fragmentation_raw",
 		"cleanup_fragmentation_1min",
@@ -340,6 +339,8 @@ func (w *CleanupWorker) runCleanup() {
 		"cleanup_old_dns_audit",
 		"cleanup_old_dns_metrics",
 		"cleanup_resolved_dlq_entries",
+		// Last: partitions the row-deleting functions above have emptied.
+		"cleanup_empty_partitions",
 	}
 
 	for _, fn := range cleanupFunctions {
