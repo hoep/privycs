@@ -320,7 +320,7 @@
                         <ThreatIntelPopover :ip="decision.ip_address" />
                       </span>
                     </td>
-                    <td><div class="mono-cell scenario-cell" :title="decision.origin === 'manual' ? 'Manual ban' : (decision.scenario || 'Manual Ban')">{{ decision.origin === 'manual' ? 'Manual ban' : (decision.scenario || 'Manual Ban') }}</div></td>
+                    <td><div class="mono-cell scenario-cell" :title="manualBanLabel(decision)">{{ manualBanLabel(decision) }}</div></td>
                     <td><span class="origin" :class="decision.origin === 'manual' ? 'manual' : 'crowdsec'">{{ decision.origin }}</span></td>
                     <td class="exp-cell">{{ formatExpiry(decision.expires_at) }}</td>
                     <td style="text-align:right">
@@ -371,7 +371,7 @@
                       <p class="mt-2 text-sm font-medium" style="color:var(--fg)">CrowdSec Automatic Bans</p>
                       <p class="text-xs mt-2" style="color:var(--fg-3)">
                         To view CrowdSec automatic bans, navigate to:<br/>
-                        <strong>Servers &rarr; [Select Agent] &rarr; Security &rarr; CrowdSec</strong>
+                        <strong>Sites &rarr; [Select Site] &rarr; Configuration &rarr; Security &rarr; CrowdSec</strong>
                       </p>
                       <p class="text-xs mt-2" style="color:var(--fg-4)">
                         Note: Database currently tracks only manual bans. View agent-specific page for CrowdSec decisions.
@@ -3059,6 +3059,12 @@ const addManualBan = async () => {
 }
 
 // Delete manual ban - open confirmation modal
+// A manual ban shows the reason the admin entered; without one, "Manual ban".
+const manualBanLabel = (decision) => {
+  if (decision.origin === 'manual') return decision.reason || 'Manual ban'
+  return decision.scenario || 'Manual ban'
+}
+
 const deleteManualBan = (decision) => {
   banToDelete.value = decision
   showDeleteConfirmModal.value = true
