@@ -184,6 +184,9 @@ func (a *Agent) startSecurityReporters(ctx context.Context) {
 	// on the WAN floods the feed with non-threat SYN-resend/invalid-ack events).
 	// Runs in the background since it may restart Suricata.
 	go ensureSuricataStreamEventSuppression()
+
+	// Keep the IPv6 default route learned by RA while the host forwards IPv6.
+	go ensureUplinkAcceptsRouterAdverts()
 	if isSuricataInstalled() {
 		logger.Info("Suricata reporter started (installed)")
 	} else {
