@@ -120,7 +120,11 @@ export async function createIPSecInterface(data) {
   }
 
   // Certificates required for pubkey auth (local_certs or ca_certs must be provided)
-  if (data.auth_method === 'pubkey' && (!data.local_certs || data.local_certs.length === 0) && (!data.ca_certs || data.ca_certs.length === 0)) {
+  // The API takes the certificate by id (local_cert_id, ca_id), which is what
+  // the wizard sends; local_certs/ca_certs are accepted for older callers.
+  const hasCertRef = data.local_cert_id || data.ca_id ||
+    (data.local_certs && data.local_certs.length > 0) || (data.ca_certs && data.ca_certs.length > 0)
+  if (data.auth_method === 'pubkey' && !hasCertRef) {
     throw new Error('Local certificates or CA certificates are required for certificate authentication')
   }
 

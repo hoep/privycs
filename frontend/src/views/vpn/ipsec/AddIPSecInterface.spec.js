@@ -188,6 +188,27 @@ describe('AddIPSecInterface', () => {
     expect(push).toHaveBeenCalledWith('/vpn/ipsec/interfaces')
   })
 
+  it('createInterface sends the certificate and CA under the API field names', async () => {
+    const { wrapper } = await mountView()
+    createIPSecInterface.mockResolvedValue({ id: 1 })
+    Object.assign(wrapper.vm.formData, {
+      agent_id: 'agent-1',
+      interface_name: 'ips0',
+      interface_type: 'roadwarrior',
+      auth_method: 'pubkey',
+      local_id: 'vpn.example',
+      local_cert_id: 7,
+      ca_cert_id: 3,
+      address: '10.12.0.254/24',
+    })
+    await wrapper.vm.createInterface()
+    await flushPromises()
+    const payload = createIPSecInterface.mock.calls[0][0]
+    expect(payload.local_cert_id).toBe(7)
+    expect(payload.ca_id).toBe(3)
+    expect(payload.ca_cert_id).toBeUndefined()
+  })
+
   it('createInterface surfaces an error toast and clears creating on failure', async () => {
     const { wrapper } = await mountView()
     createIPSecInterface.mockRejectedValue(new Error('nope'))

@@ -985,7 +985,8 @@ async function createInterface() {
       data.psk = formData.value.psk
     } else if (formData.value.auth_method === 'pubkey') {
       if (formData.value.local_cert_id) data.local_cert_id = formData.value.local_cert_id
-      if (formData.value.ca_cert_id) data.ca_cert_id = formData.value.ca_cert_id
+      // The API field is ca_id (CreateIPSecInterfaceRequest); ca_cert_id was ignored.
+      if (formData.value.ca_cert_id) data.ca_id = formData.value.ca_cert_id
     } else if (formData.value.auth_method === 'eap-mschapv2') {
       data.eap_identity = formData.value.eap_identity
       data.eap_secret = formData.value.eap_secret

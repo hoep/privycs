@@ -103,6 +103,13 @@ describe('ipsecApi', () => {
       ).rejects.toThrow('Local certificates or CA certificates are required')
     })
 
+    it('createIPSecInterface accepts the certificate by id, as the wizard sends it', async () => {
+      apiRequest.mockResolvedValue({})
+      const data = { agent_id: 'a1', interface_name: 'c1', auth_method: 'pubkey', local_id: 'vpn.example', local_cert_id: 7, ca_id: 3 }
+      await createIPSecInterface(data)
+      expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/interfaces`, { method: 'POST', data })
+    })
+
     it('createIPSecInterface POSTs valid psk config', async () => {
       apiRequest.mockResolvedValue({})
       const data = { agent_id: 'a1', interface_name: 'c1', auth_method: 'psk', local_id: '@x', psk: 'secret' }
