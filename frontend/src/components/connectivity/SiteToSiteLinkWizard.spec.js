@@ -157,4 +157,26 @@ describe('SiteToSiteLinkWizard', () => {
     vi.clearAllTimers()
     vi.useRealTimers()
   })
+  it('reports a missing handshake after the poll window instead of success', async () => {
+    const wrapper = mountCmp()
+    await flushPromises()
+    vi.useFakeTimers()
+    Object.assign(wrapper.vm.form, {
+      link_name: 'My Link', server_side: 'a',
+      site_a: { agent_id: 'a', tunnel_address: '10.100.50.254/24', lan_networks_str: '' },
+      site_b: { agent_id: 'b', tunnel_address: '10.100.50.253/24', lan_networks_str: '' },
+    })
+    await wrapper.vm.deploy()
+    for (let i = 0; i < 30; i++) {
+      await vi.advanceTimersByTimeAsync(2000)
+    }
+    expect(wrapper.vm.deployStatus).toBe('pending')
+    expect(wrapper.vm.deployLabel).toMatch(/no handshake yet/)
+    const steps = wrapper.vm.deploySteps
+    expect(steps[steps.length - 1].done).toBe(false)
+    expect(steps[0].done).toBe(true)
+    expect(wrapper.emitted('created')).toBeTruthy()
+    vi.clearAllTimers()
+    vi.useRealTimers()
+  })
 })

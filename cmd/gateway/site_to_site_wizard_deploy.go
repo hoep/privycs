@@ -84,7 +84,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 		mtu:             req.MTU,
 		linkName:        req.LinkName,
 		peerPubKey:      pubKeyB,
-		peerEndpoint:    fmt.Sprintf("%s:%d", endpointB, portB),
+		peerEndpoint:    s2sEndpoint(endpointB, portB),
 		peerTransitIP:   peerBIP,
 		peerLANNetworks: req.SiteB.LANNetworks,
 		keepalive:       req.PersistentKeepalive,
@@ -109,7 +109,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 		mtu:             req.MTU,
 		linkName:        req.LinkName,
 		peerPubKey:      pubKeyA,
-		peerEndpoint:    fmt.Sprintf("%s:%d", endpointA, portA),
+		peerEndpoint:    s2sEndpoint(endpointA, portA),
 		peerTransitIP:   peerAIP,
 		peerLANNetworks: req.SiteA.LANNetworks,
 		keepalive:       req.PersistentKeepalive,
@@ -185,7 +185,7 @@ func (h *SiteToSiteWizardHandler) resolveMixedSide(side quickLinkSide, letter st
 		}
 		port := h.findAvailablePort(side.AgentID)
 		ms.listenPort = port
-		ms.endpoint = fmt.Sprintf("%s:%d", ms.endpoint, port)
+		ms.endpoint = s2sEndpoint(ms.endpoint, port)
 		if strings.TrimSpace(side.PrivateKey) != "" {
 			// Agent-as-client: adopt the private key from an uploaded device config
 			// (the device already trusts the matching public key).
@@ -602,23 +602,49 @@ func (h *SiteToSiteWizardHandler) broadcastS2SCount(ctx context.Context) {
 // --- Helper Functions ---
 
 func (h *SiteToSiteWizardHandler) detectEndpoint(agentID string) string {
-	ip, _ := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).GetAgentEndpointIP(context.Background(), agentID)
-	if ip != "" {
+	ctx := context.Background()
+	db := h.gateway.connectionPool.GetDB()
+	// The site's configured public endpoint first (Sites > Endpoints: FQDN,
+	// IPv4, IPv6 and the preference between them), the same resolution the
+	// client configs use. This used to read only public_ipv4/agent_public_ip,
+	// so a site published by FQDN or IPv6 fell through to the fallback below.
+	if ep := resolveAgentPublicEndpoint(ctx, db, agentID); usableEndpointHost(ep) {
+		return ep
+	}
+	if ip, _ := repository.NewSiteToSiteSQL(db).GetAgentEndpointIP(ctx, agentID); usableEndpointHost(ip) {
 		return ip
 	}
-	// Fallback: use WebSocket remote address
+	// Fallback: the agent's address as the gateway sees it. ClientIP honours
+	// the trusted X-Forwarded-For; the raw socket address is nginx itself
+	// (127.0.0.1) and once ended up as the tunnel endpoint on both sides.
 	h.gateway.agentsMutex.RLock()
 	agent, exists := h.gateway.agents[agentID]
 	h.gateway.agentsMutex.RUnlock()
-	if exists && agent != nil && agent.Conn != nil {
-		addr := agent.Conn.RemoteAddr().String()
-		// Strip port
-		if idx := strings.LastIndex(addr, ":"); idx >= 0 {
-			return addr[:idx]
-		}
-		return addr
+	if exists && agent != nil && usableEndpointHost(agent.ClientIP) {
+		return agent.ClientIP
 	}
 	return ""
+}
+
+// usableEndpointHost reports whether host can be handed to the other site as
+// a WireGuard endpoint: not empty, and not an address that only means
+// something on this machine (loopback, unspecified, link-local).
+func usableEndpointHost(host string) bool {
+	host = strings.TrimSpace(host)
+	if host == "" {
+		return false
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	if ip == nil {
+		return true // a hostname
+	}
+	return !ip.IsLoopback() && !ip.IsUnspecified() && !ip.IsLinkLocalUnicast()
+}
+
+// s2sEndpoint joins host and port; IPv6 literals get the brackets WireGuard
+// needs ("[2001:db8::1]:51830"), which "%s:%d" left out.
+func s2sEndpoint(host string, port int) string {
+	return net.JoinHostPort(strings.Trim(host, "[]"), strconv.Itoa(port))
 }
 
 func (h *SiteToSiteWizardHandler) findAvailablePort(agentID string) int {
@@ -882,7 +908,7 @@ func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceName, aAgentID, bAge
 	if _, err := h.deployLinkSide(ctx, linkSideParams{
 		localAgent: agentA, localAgentID: aAgentID, ifaceName: ifaceName, listenPort: portA,
 		localPrivKey: privKeyA, localPubKey: pubKeyA, localTransitIP: req.SiteA.Subnet, mtu: req.MTU, linkName: req.LinkName,
-		peerPubKey: pubKeyB, peerEndpoint: fmt.Sprintf("%s:%d", endpointB, portB), peerTransitIP: peerBIP,
+		peerPubKey: pubKeyB, peerEndpoint: s2sEndpoint(endpointB, portB), peerTransitIP: peerBIP,
 		peerLANNetworks: req.SiteB.LANNetworks, keepalive: req.PersistentKeepalive, isServer: aIsServer,
 		presharedKey: psk,
 	}); err != nil {
@@ -893,7 +919,7 @@ func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceName, aAgentID, bAge
 	if _, err := h.deployLinkSide(ctx, linkSideParams{
 		localAgent: agentB, localAgentID: bAgentID, ifaceName: ifaceName, listenPort: portB,
 		localPrivKey: privKeyB, localPubKey: pubKeyB, localTransitIP: req.SiteB.Subnet, mtu: req.MTU, linkName: req.LinkName,
-		peerPubKey: pubKeyA, peerEndpoint: fmt.Sprintf("%s:%d", endpointA, portA), peerTransitIP: peerAIP,
+		peerPubKey: pubKeyA, peerEndpoint: s2sEndpoint(endpointA, portA), peerTransitIP: peerAIP,
 		peerLANNetworks: req.SiteA.LANNetworks, keepalive: req.PersistentKeepalive, isServer: !aIsServer,
 		presharedKey: psk,
 	}); err != nil {

@@ -672,7 +672,7 @@ func (h *SiteToSiteWizardHandler) renderExternalPeerBlock(ctx context.Context, l
 		}
 		if ep == "" && agentID.String != "" && ifacePort.Valid && ifacePort.Int64 > 0 {
 			if host := h.detectEndpoint(agentID.String); host != "" {
-				ep = fmt.Sprintf("%s:%d", host, ifacePort.Int64)
+				ep = s2sEndpoint(host, int(ifacePort.Int64))
 			}
 		}
 	}

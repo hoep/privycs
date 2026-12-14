@@ -313,7 +313,7 @@
             </div>
             <div class="h-2.5 bg-surface-tertiary rounded-full overflow-hidden">
               <div class="h-full rounded-full transition-all duration-500"
-                :class="deployStatus === 'error' ? 'bg-error-500' : deployStatus === 'connected' ? 'bg-success-500' : 'bg-primary-600'"
+                :class="deployStatus === 'error' ? 'bg-error-500' : deployStatus === 'connected' ? 'bg-success-500' : deployStatus === 'pending' ? 'bg-warning-500' : 'bg-primary-600'"
                 :style="{ width: deployProgress + '%' }"></div>
             </div>
           </div>
@@ -338,13 +338,13 @@
           </div>
 
           <!-- Done Button -->
-          <div v-if="deployStatus === 'connected' || deployStatus === 'error'" class="flex justify-end">
+          <div v-if="deployStatus === 'connected' || deployStatus === 'pending' || deployStatus === 'error'" class="flex justify-end">
             <button @click="close"
               :class="[
-                deployStatus === 'connected' ? 'bg-success-600 hover:bg-success-700' : 'bg-error-600 hover:bg-error-700',
+                deployStatus === 'error' ? 'bg-error-600 hover:bg-error-700' : 'bg-success-600 hover:bg-success-700',
                 'px-4 py-2 text-white rounded-lg text-sm font-medium transition-colors'
               ]">
-              {{ deployStatus === 'connected' ? 'Done' : 'Close' }}
+              {{ deployStatus === 'error' ? 'Close' : 'Done' }}
             </button>
           </div>
         </div>
@@ -515,7 +515,7 @@ const close = () => {
 }
 
 const closeIfIdle = () => {
-  if (step.value < 4 || deployStatus.value === 'connected' || deployStatus.value === 'error') close()
+  if (step.value < 4 || deployStatus.value === 'connected' || deployStatus.value === 'pending' || deployStatus.value === 'error') close()
 }
 
 const simulateProgress = (stepIdx: number, pct: number, label: string) => {
@@ -584,11 +584,15 @@ const deploy = async () => {
         }
 
         if (attempts >= maxAttempts) {
+          // Interfaces and peers are in place, but the sites have not reached
+          // each other yet. Say so: this used to tick "Verifying handshake"
+          // and report success for a tunnel that never came up.
           clearInterval(pollInterval)
-          deploySteps.value.forEach(s => { s.done = true; s.active = false })
-          deployProgress.value = 100
-          deployLabel.value = 'Deployment completed (verify connection manually)'
-          deployStatus.value = 'connected'
+          const last = deploySteps.value.length - 1
+          deploySteps.value.forEach((s, i) => { s.done = i < last; s.active = false })
+          deployProgress.value = 90
+          deployLabel.value = 'Link deployed, no handshake yet. It turns connected in the list once the sites reach each other.'
+          deployStatus.value = 'pending'
           emit('created')
         }
       } catch {
