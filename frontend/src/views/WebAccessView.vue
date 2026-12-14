@@ -203,6 +203,7 @@
       :show="showResourceDialog"
       :resource="editingResource"
       :domains="domains"
+      :users="accessUsers"
       :saving="saving"
       :health-checking="dialogHealthChecking"
       @close="showResourceDialog = false"
@@ -287,11 +288,15 @@ import {
 import type { WebAccessResource, WebAccessDomain, WebAccessStats } from '@/services/webAccessApi'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 import WebAccessResourceDialog from '@/components/web-access/WebAccessResourceDialog.vue'
+import { apiRequest } from '@/config/api'
 import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 
 // State
 const resources = ref<WebAccessResource[]>([])
 const domains = ref<WebAccessDomain[]>([])
+// Users for the per-resource access list. Groups are not offered: the proxy
+// does not evaluate group membership yet, so a group would lock everyone out.
+const accessUsers = ref<{ id: string; name: string }[]>([])
 const stats = ref<WebAccessStats>({ total: 0, active: 0, healthy: 0, unhealthy: 0 })
 const loading = ref(true)
 const saving = ref(false)
@@ -373,10 +378,25 @@ const loadData = async () => {
     resources.value = res
     domains.value = dom
     stats.value = st
+    loadAccessUsers()
   } catch (error) {
     console.error('Failed to load web access data:', error)
   } finally {
     loading.value = false
+  }
+}
+
+const loadAccessUsers = async () => {
+  try {
+    const data = await apiRequest('/api/v1/users')
+    accessUsers.value = (data?.users || [])
+      .filter((u: any) => u.id && u.id !== 'system')
+      .map((u: any) => ({
+        id: String(u.id),
+        name: [u.first_name, u.last_name].filter(Boolean).join(' ') || u.email || String(u.id),
+      }))
+  } catch (error) {
+    console.error('Failed to load users for web access:', error)
   }
 }
 

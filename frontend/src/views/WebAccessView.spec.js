@@ -45,6 +45,9 @@ vi.mock('@/services/webAccessApi', () => ({
   getHealthHistory: (...a) => api.getHealthHistory(...a),
 }))
 
+const apiRequest = vi.fn()
+vi.mock('@/config/api', () => ({ apiRequest: (...a) => apiRequest(...a) }))
+
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = class {
     observe() {}
@@ -77,6 +80,26 @@ describe('WebAccessView', () => {
     api.getDomains.mockResolvedValue([])
     api.getStats.mockResolvedValue({ total: 3, active: 2, healthy: 1, unhealthy: 1 })
     api.getHealthHistory.mockResolvedValue([])
+    apiRequest.mockReset()
+    apiRequest.mockResolvedValue({ users: [] })
+  })
+
+  // The dialog only shows "Allowed Users" when it gets users. The view never
+  // passed any, so per-user access could not be set in the console.
+  it('passes the users (without the system account) to the resource dialog', async () => {
+    apiRequest.mockResolvedValue({ users: [
+      { id: 'u-1', first_name: 'Anna', last_name: 'Berger', email: 'anna@example.com' },
+      { id: 'u-2', email: 'nobody@example.com' },
+      { id: 'system', first_name: 'System' },
+    ] })
+    const DialogStub = { name: 'WebAccessResourceDialog', props: ['users'], template: '<div class="dialog-stub" />' }
+    const wrapper = mount(WebAccessView, { global: { stubs: { ...stubs, WebAccessResourceDialog: DialogStub } } })
+    await flushPromises()
+    expect(apiRequest).toHaveBeenCalledWith('/api/v1/users')
+    expect(wrapper.findComponent(DialogStub).props('users')).toEqual([
+      { id: 'u-1', name: 'Anna Berger' },
+      { id: 'u-2', name: 'nobody@example.com' },
+    ])
   })
 
   afterEach(() => {
