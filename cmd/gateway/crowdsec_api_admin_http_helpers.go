@@ -113,13 +113,46 @@ func validateIPOrCIDRInput(input string) (isIP bool, isCIDR bool, err error) {
 // parseIPForStorage / normalizeDecisionType moved to
 // internal/gateway/services (crowdsec_decision_service.go)
 
-// extractUsername extracts username from request headers
+// extractUsername returns who is making the request, from the verified token.
+// It used to read the client-supplied X-User-Email header, which the console
+// never sent and anyone could set, so every ban was recorded as "admin".
 func extractUsername(r *http.Request) string {
-	username := r.Header.Get("X-User-Email")
-	if username == "" {
-		username = "admin"
+	if claims, ok := GetUserClaims(r); ok && claims != nil {
+		if claims.Email != "" {
+			return claims.Email
+		}
+		if claims.UserID != "" {
+			return claims.UserID
+		}
 	}
-	return username
+	return "admin"
+}
+
+// auditManualBan writes a manual ban or unban to the audit log (auth_audit_log,
+// the table the Audit Log page shows), with the admin and their address.
+func (g *Gateway) auditManualBan(r *http.Request, action, details string) {
+	if g.dbManager == nil {
+		return
+	}
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return
+	}
+	userID := ""
+	if claims, ok := GetUserClaims(r); ok && claims != nil {
+		userID = claims.UserID
+	}
+	var ip interface{}
+	if parsed := net.ParseIP(trustedClientIP(r)); parsed != nil {
+		ip = parsed.String()
+	}
+	_, err := db.ExecContext(r.Context(), `
+		INSERT INTO auth_audit_log (user_id, action, event_type, metadata, ip_address, user_agent, success, created_at)
+		VALUES (NULLIF($1, ''), $2, $2, jsonb_build_object('details', $3::text), $4::inet, $5, true, NOW())`,
+		userID, action, details, ip, r.UserAgent())
+	if err != nil {
+		logger.Warning("Failed to write audit entry %s: %v", action, err)
+	}
 }
 
 // calculateBanConfig calculates ban duration configuration

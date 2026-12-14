@@ -326,11 +326,15 @@ func (r *CrowdSecRepository) DeleteDecision(ctx context.Context, agentID string,
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
-		return fmt.Errorf("no active decision found for IP %s", ipAddress.String())
+		return fmt.Errorf("%w for IP %s", errNoActiveDecision, ipAddress.String())
 	}
 
 	return nil
 }
+
+// errNoActiveDecision: DeleteDecision found no active row. After the agent has
+// removed the rule this means the address is unbanned already.
+var errNoActiveDecision = errors.New("no active decision found")
 
 // GetExpiredDecisions returns decisions that are expired (for broadcasting before deletion)
 func (r *CrowdSecRepository) GetExpiredDecisions(ctx context.Context) ([]CrowdSecDecision, error) {

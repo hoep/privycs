@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -423,6 +424,16 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	reason := ""
+	if req.Reason != nil {
+		reason = *req.Reason
+	}
+	duration := "default"
+	if req.Duration != nil && *req.Duration != "" {
+		duration = *req.Duration
+	}
+	g.auditManualBan(r, "IP_BANNED", fmt.Sprintf("Banned %s on %s for %s. Reason: %s", req.IPAddress, agentID, duration, reason))
+
 	// Broadcast and notify
 	broadcastDecisionUpdates(g, decision)
 
@@ -486,7 +497,10 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 
 	// Delete decision from database - the agent has confirmed the rule is gone
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
-	if err := repo.DeleteDecision(r.Context(), agentID, ipAddress); err != nil {
+	if err := repo.DeleteDecision(r.Context(), agentID, ipAddress); errors.Is(err, errNoActiveDecision) {
+		// Nothing active to remove: the address is not banned (any more).
+		logger.Info("Unblock of %s on agent %s: no active ban record, nothing to remove", req.IPAddress, agentID)
+	} else if err != nil {
 		logger.Error("Failed to delete decision for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError,
 			fmt.Sprintf("IP %s was unblocked on the agent but the ban record could not be removed", req.IPAddress), err)
@@ -494,6 +508,7 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	logger.Info("[SUCCESS] Manual unblock confirmed by agent %s (IP: %s)", agentID, req.IPAddress)
+	g.auditManualBan(r, "IP_UNBANNED", fmt.Sprintf("Unbanned %s on %s", req.IPAddress, agentID))
 
 	// Broadcast updates to frontend
 	g.broadcastActiveBansCount()
