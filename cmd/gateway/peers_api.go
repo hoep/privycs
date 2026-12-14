@@ -323,14 +323,23 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// An omitted name keeps the stored one. The console's vpn_exit rename flow
+	// renames through /rename first and then sends the remaining fields without
+	// peer_name; writing "" here blanked the name the exit's namespace is keyed
+	// on. Likewise an omitted type keeps the stored type.
+	effectivePeerName := updateData.PeerName
+	if effectivePeerName == "" {
+		effectivePeerName = currentPeerName
+	}
+
 	// Update peer in database (metadata only - NEVER update keys!)
 	// public_key and preshared_key_encrypted are NEVER updated for security reasons
 	var result sql.Result
 	wgRepo := repository.NewWireGuardSQL(db)
 	if updateData.ClearExpiry || updateData.ExpiresAt != nil {
 		result, err = wgRepo.UpdatePeerMetadataWithExpiry(r.Context(),
-			updateData.PeerName,
-			updateData.PeerType,
+			effectivePeerName,
+			effectivePeerType,
 			allowedIPsStr,
 			combinedWgInterfaceIP,
 			updateData.PeerNetworks,
@@ -345,8 +354,8 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	} else {
 		// No expiry change — preserve existing value
 		result, err = wgRepo.UpdatePeerMetadataNoExpiry(r.Context(),
-			updateData.PeerName,
-			updateData.PeerType,
+			effectivePeerName,
+			effectivePeerType,
 			allowedIPsStr,
 			combinedWgInterfaceIP,
 			updateData.PeerNetworks,
