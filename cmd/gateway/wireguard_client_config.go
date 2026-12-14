@@ -144,13 +144,35 @@ func (g *Gateway) computeWGAllowedIPsWithExclusions(ctx context.Context, peerIDS
 	return services.ApplyExcludedNetworksToAllowedIPs(baseAllowedIPs, excludedCIDRs)
 }
 
-func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	peerIDStr := vars["peer_id"]
+// peerClientConfigError is why a client configuration could not be built,
+// with the HTTP answer the admin endpoint has always given for it.
+type peerClientConfigError struct {
+	status  int
+	message string
+	// soft: answered as 200 {"success": false, "error": ...}, as before.
+	soft bool
+}
 
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-	defer cancel()
+func (e *peerClientConfigError) respond(w http.ResponseWriter) {
+	if e.soft {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(e.status)
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"error":   e.message,
+		})
+		return
+	}
+	respondWithError(w, e.status, e.message, nil)
+}
 
+// buildPeerClientConfig assembles everything a WireGuard client needs for the
+// peer: tunnel address, AllowedIPs (full/split tunnel, router fallback,
+// exclusions), endpoint, keys, DNS, MTU and AmneziaWG lines. It is shared by
+// the admin client-config endpoint and the self-service portal, so both hand
+// out the same configuration. requestHost is the last-resort endpoint when the
+// agent has none configured. The agent ID is returned for follow-up lookups.
+func (g *Gateway) buildPeerClientConfig(ctx context.Context, peerIDStr, requestHost string) (*ClientConfigData, string, *peerClientConfigError) {
 	db := g.dbManager.GetDB()
 
 	// Query peer with interface details AND agent endpoint configuration.
@@ -218,8 +240,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 
 	if err != nil {
 		logger.Error("Failed to fetch peer config: %v", err)
-		respondWithError(w, http.StatusNotFound, "peer not found", nil)
-		return
+		return nil, "", &peerClientConfigError{status: http.StatusNotFound, message: "peer not found"}
 	}
 
 	// Set PeerAddress from allowed_ips (peers do NOT have wg_interface_ip)
@@ -337,7 +358,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	serverEndpoint := determineEndpoint(publicFQDN, publicIPv4, publicIPv6, endpointPreference)
 	if serverEndpoint == "" {
 		// Fallback to request host if no agent endpoint configured
-		serverEndpoint = r.Host
+		serverEndpoint = requestHost
 		if serverEndpoint == "" || strings.HasPrefix(serverEndpoint, "localhost") {
 			// Last resort: this server's own hostname, not a foreign brand domain
 			// (gateway.privycs.com would be wrong on every other deployment).
@@ -362,22 +383,20 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 			// Fallback: try Gateway Master Key (for imported keys)
 			decryptedKey, err = g.agentKeyManager.decryptKey(*privateKeyEncrypted)
 			if err != nil {
+				// Digital-twin / shielded clones are sealed with the source
+				// agent's key (cross-agent clone path).
+				decryptedKey, err = g.agentKeyManager.DecryptWithAnyAgentKey(agentID, *privateKeyEncrypted)
+			}
+			if err != nil {
 				logger.Error("Failed to decrypt peer private key with both agent and master key: %v", err)
-				respondWithError(w, http.StatusInternalServerError, "failed to decrypt private key", nil)
-				return
+				return nil, "", &peerClientConfigError{status: http.StatusInternalServerError, message: "failed to decrypt private key"}
 			}
 		}
 		config.PeerPrivateKey = decryptedKey
 	} else {
 		// Private key not stored in database (client-generated key)
 		logger.Warning("Peer %s does not have encrypted private key in database", peerIDStr)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
-			"success": false,
-			"error":   "private key not available - peer uses client-generated key",
-		})
-		return
+		return nil, "", &peerClientConfigError{status: http.StatusOK, message: "private key not available - peer uses client-generated key", soft: true}
 	}
 
 	// Decrypt preshared key if present (non-fatal -- config works without PSK)
@@ -387,6 +406,9 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		if err != nil {
 			// Fallback: try Gateway Master Key (for imported keys)
 			decryptedPSK, err = g.agentKeyManager.decryptKey(*presharedKeyEncrypted)
+			if err != nil {
+				decryptedPSK, err = g.agentKeyManager.DecryptWithAnyAgentKey(agentID, *presharedKeyEncrypted)
+			}
 			if err != nil {
 				logger.Warning("Failed to decrypt preshared key (skipping PSK in config): %v", err)
 				// Continue without PSK -- config still works, just without preshared key
@@ -443,12 +465,28 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		}
 	}
 
+	return &config, agentID, nil
+}
+
+func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	peerIDStr := vars["peer_id"]
+
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+
+	config, agentID, cfgErr := g.buildPeerClientConfig(ctx, peerIDStr, r.Host)
+	if cfgErr != nil {
+		cfgErr.respond(w)
+		return
+	}
+
 	// Build NAT traversal info if STUN/TURN is configured
 	natInfo := g.buildNATTraversalInfo(ctx, agentID, peerIDStr, config.ServerEndpoint)
 
 	response := map[string]interface{}{
 		"success": true,
-		"config":  config,
+		"config":  *config,
 	}
 	if natInfo != nil {
 		response["nat_traversal"] = natInfo
@@ -630,4 +668,43 @@ func (g *Gateway) RegisterWireGuardClientConfigRoutes(router *mux.Router, authMi
 					authMiddleware.RequireAdmin(g.handleGetPeerClientConfig))))).Methods("GET", "OPTIONS")
 
 	logger.Info("Registered WireGuard client config API routes")
+}
+
+// renderWireGuardClientConf renders the platform-neutral .conf for cfg, the
+// same text the admin download dialog produces for Windows and mobile (no
+// Linux/macOS PostUp route lines). name is written as a comment.
+func renderWireGuardClientConf(cfg *ClientConfigData, name string) string {
+	var b strings.Builder
+	b.WriteString("[Interface]\n")
+	if name != "" {
+		fmt.Fprintf(&b, "# %s\n", name)
+	}
+	fmt.Fprintf(&b, "PrivateKey = %s\n", cfg.PeerPrivateKey)
+	if cfg.PeerAddress != "" {
+		fmt.Fprintf(&b, "Address = %s\n", cfg.PeerAddress)
+	}
+	if cfg.DNS != "" {
+		fmt.Fprintf(&b, "DNS = %s\n", cfg.DNS)
+	}
+	if cfg.MTU > 0 {
+		fmt.Fprintf(&b, "MTU = %d\n", cfg.MTU)
+	}
+	if cfg.ObfuscationEnabled && cfg.ObfuscationConfigLines != "" {
+		b.WriteString(cfg.ObfuscationConfigLines)
+	}
+	b.WriteString("\n[Peer]\n")
+	fmt.Fprintf(&b, "PublicKey = %s\n", cfg.ServerPublicKey)
+	if cfg.PresharedKey != nil && *cfg.PresharedKey != "" {
+		fmt.Fprintf(&b, "PresharedKey = %s\n", *cfg.PresharedKey)
+	}
+	fmt.Fprintf(&b, "AllowedIPs = %s\n", cfg.AllowedIPs)
+	host := cfg.ServerEndpoint
+	if ip := net.ParseIP(host); ip != nil && ip.To4() == nil {
+		host = "[" + host + "]" // IPv6 literal: WireGuard needs brackets
+	}
+	fmt.Fprintf(&b, "Endpoint = %s:%d\n", host, cfg.ServerPort)
+	if cfg.PersistentKeepalive > 0 {
+		fmt.Fprintf(&b, "PersistentKeepalive = %d\n", cfg.PersistentKeepalive)
+	}
+	return b.String()
 }

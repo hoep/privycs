@@ -38,7 +38,10 @@ func newSelfServiceTestGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 
 	g := &Gateway{
 		connectionPool: &ConnectionPoolManager{currentDB: db},
-		agents:         map[string]*AgentConnection{},
+		// The device config shares the admin client-config builder, which
+		// reads through dbManager.
+		dbManager: &DatabaseManager{connectionPool: &ConnectionPoolManager{currentDB: db}},
+		agents:    map[string]*AgentConnection{},
 	}
 	// Wire the real AuthManager to the same mocked DB so GetUserByID etc. work.
 	g.authManager = NewAuthManager(func() *sql.DB { return g.connectionPool.GetDB() })

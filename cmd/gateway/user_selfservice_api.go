@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strconv"
 
@@ -380,52 +379,20 @@ func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Decrypt the private key with the TOLERANT accessor. Shielded / digital-twin
-	// clones are sealed with the clone's own agent key (the cross-agent clone
-	// path), which the master-only decryptKey() cannot open — it fails with
-	// "cipher: message authentication failed". decryptKeyMaterial tries the
-	// master-key AND agent-key envelopes (and passes legacy plaintext through),
-	// so an overlay/shielded device's config downloads like any other.
-	privateKey := ""
-	if privateKeyEnc.Valid && privateKeyEnc.String != "" {
-		privateKey = g.decryptKeyMaterial(agentID, privateKeyEnc.String)
-	}
-
-	if privateKey == "" {
-		respondWithError(w, http.StatusNotFound, "Config not available (no private key stored)", nil)
+	// The ownership check above passed. Build the configuration with the same
+	// builder as the admin download: the portal used to assemble its own, with
+	// no Address line, the peer's tunnel address as AllowedIPs (so nothing was
+	// routed through the tunnel) and the agent's host name as Endpoint.
+	cfg, _, cfgErr := g.buildPeerClientConfig(r.Context(), strconv.Itoa(deviceID), r.Host)
+	if cfgErr != nil {
+		if cfgErr.soft {
+			respondWithError(w, http.StatusNotFound, "Config not available (no private key stored)", nil)
+		} else {
+			cfgErr.respond(w)
+		}
 		return
 	}
-
-	// Build WireGuard config
-	config := fmt.Sprintf("[Interface]\n# %s\nPrivateKey = %s\n", peerName, privateKey)
-	if dns.Valid && dns.String != "" {
-		config += fmt.Sprintf("DNS = %s\n", dns.String)
-	}
-
-	config += fmt.Sprintf("\n[Peer]\n# %s\n", interfaceName)
-	// Get server public key
-	var serverPubKey string
-	if err := ss.GetServerPublicKeyRow(r.Context(), interfaceName, agentID).Scan(&serverPubKey); err == nil {
-		config += fmt.Sprintf("PublicKey = %s\n", serverPubKey)
-	}
-	// Add preshared key if available
-	if presharedKeyEnc.Valid && presharedKeyEnc.String != "" {
-		// Same tolerant accessor as the private key: an overlay/twin clone's PSK
-		// is agent-key sealed, so a master-only decrypt would silently drop it
-		// and hand the client a PSK-less config that cannot handshake.
-		if psk := g.decryptKeyMaterial(agentID, presharedKeyEnc.String); psk != "" {
-			config += fmt.Sprintf("PresharedKey = %s\n", psk)
-		}
-	}
-	config += fmt.Sprintf("AllowedIPs = %s\n", allowedIPs)
-	if endpoint.Valid && endpoint.String != "" {
-		port := 51820
-		if listenPort.Valid {
-			port = int(listenPort.Int64)
-		}
-		config += fmt.Sprintf("Endpoint = %s:%d\n", endpoint.String, port)
-	}
-	config += "PersistentKeepalive = 25\n"
+	config := renderWireGuardClientConf(cfg, peerName)
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
