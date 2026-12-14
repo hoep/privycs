@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"html"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -725,8 +727,14 @@ func (h *WebAccessProxyHandler) isUserAllowed(claims *JWTClaims, resource *repos
 }
 
 // buildLoginURL constructs the absolute login URL on the main app domain.
-// Derives app.{root-domain} from the agent's public FQDN (e.g., vpn1.example.com -> app.privycs.com)
+// The console URL the installer configured (frontend.api_base_url) wins. Only
+// without it is app.{root-domain} derived from the agent's public FQDN, which
+// is right only where the console really runs on "app.".
 func (h *WebAccessProxyHandler) buildLoginURL(redirectURL string) string {
+	if consoleURL := consoleBaseURLFromConfig(privycsConfigPath()); consoleURL != "" {
+		return fmt.Sprintf("%s/login?redirect=%s", consoleURL, url.QueryEscape(redirectURL))
+	}
+
 	fqdn := ""
 	if h.gateway.connectionPool != nil {
 		_ = repository.NewServiceDiscoverySQL(h.gateway.connectionPool.GetDB()).
@@ -745,6 +753,29 @@ func (h *WebAccessProxyHandler) buildLoginURL(redirectURL string) string {
 	}
 
 	return fmt.Sprintf("https://%s/login?redirect=%s", appHost, url.QueryEscape(redirectURL))
+}
+
+// consoleBaseURLFromConfig returns frontend.api_base_url from the config file
+// without a trailing slash, or "" when it is missing or not an https URL with
+// a host.
+func consoleBaseURLFromConfig(path string) string {
+	data, err := os.ReadFile(path) // #nosec G304 -- fixed config path
+	if err != nil {
+		return ""
+	}
+	var cfg struct {
+		Frontend struct {
+			APIBaseURL string `json:"api_base_url"`
+		} `json:"frontend"`
+	}
+	if json.Unmarshal(data, &cfg) != nil {
+		return ""
+	}
+	u, err := url.Parse(strings.TrimSpace(cfg.Frontend.APIBaseURL))
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		return ""
+	}
+	return "https://" + u.Host
 }
 
 // isWebSocketUpgrade checks if the request is a WebSocket upgrade
