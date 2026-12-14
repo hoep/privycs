@@ -550,7 +550,7 @@ const closeActionOptions = [
 const certificateOptions = computed(() => {
   return certificates.value.map(cert => ({
     value: cert.id,
-    label: `${cert.common_name} (${cert.issuer_cn || 'self-signed'})`
+    label: `${cert.common_name} (${cert.ca_name || cert.issuer_cn || 'self-signed'})`
   }))
 })
 

@@ -188,6 +188,15 @@ describe('AddIPSecInterface', () => {
     expect(push).toHaveBeenCalledWith('/vpn/ipsec/interfaces')
   })
 
+  it('labels certificates with their CA name (the API has no issuer_cn)', async () => {
+    const { wrapper } = await mountView()
+    wrapper.vm.formData.auth_method = 'pubkey'
+    wrapper.vm.currentStep = 2
+    wrapper.vm.certificates = [{ id: 7, common_name: 'vpn.example', ca_name: 'Office CA' }]
+    await flushPromises()
+    expect(wrapper.html()).not.toContain('undefined')
+  })
+
   it('createInterface sends the certificate and CA under the API field names', async () => {
     const { wrapper } = await mountView()
     createIPSecInterface.mockResolvedValue({ id: 1 })

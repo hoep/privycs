@@ -175,7 +175,7 @@
             <!-- Remote Addresses -->
             <div>
               <label class="flex items-center text-sm font-medium text-text mb-2">
-                Remote Addresses <span class="text-danger-500 ml-1">*</span>
+                Remote Addresses <span v-if="formData.interface_type !== 'roadwarrior' && formData.interface_type !== 'overlay_clients'" class="text-danger-500 ml-1">*</span>
                 <HelpTooltip :text="helpTexts.remoteAddrs" />
               </label>
               <input
@@ -346,7 +346,7 @@
                 </label>
                 <AppListbox
                   v-model="formData.local_cert_id"
-                  :options="certificates.map(c => ({ value: c.id, label: `${c.common_name} (${c.issuer_cn})` }))"
+                  :options="certificates.map(c => ({ value: c.id, label: c.ca_name ? `${c.common_name} (${c.ca_name})` : c.common_name }))"
                   placeholder="Select certificate..."
                 />
               </div>
