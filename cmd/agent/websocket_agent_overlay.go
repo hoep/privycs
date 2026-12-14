@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -363,6 +362,10 @@ func (w *WebSocketAgent) parseSwitchEndpointArgs(
 	if !ok || interfaceName == "" {
 		return "", "", nil, fmt.Errorf("interface_name is required")
 	}
+	// interface_name becomes a file name under /etc/wireguard written with sudo.
+	if !isValidNamespaceName(interfaceName) {
+		return "", "", nil, fmt.Errorf("invalid interface_name")
+	}
 
 	providerID, ok := args["provider_id"].(string)
 	if !ok || providerID == "" {
@@ -386,8 +389,8 @@ func (w *WebSocketAgent) updateAndSyncConfig(
 	configPath := filepath.Join("/etc/wireguard", interfaceName+".conf")
 
 	// Read current configuration
-	// #nosec G304 -- interfaceName is from validated command args, reading WireGuard config
-	currentConfig, err := os.ReadFile(configPath)
+	// /etc/wireguard is root-only (0700, files 0600): read and write with sudo.
+	currentConfig, err := readFileWithSudo(configPath)
 	if err != nil {
 		return fmt.Errorf("read config failed: %w", err)
 	}
@@ -399,16 +402,14 @@ func (w *WebSocketAgent) updateAndSyncConfig(
 	}
 
 	// Write updated configuration
-	// #nosec G703 -- configPath is rooted at /etc/wireguard from a gateway-supplied interface name over an authenticated WebSocket
-	if err := os.WriteFile(configPath, []byte(newConfig), 0600); err != nil {
-		_ = os.WriteFile(configPath, currentConfig, 0600)
+	if err := writeRootConfigWithSudo(configPath, []byte(newConfig)); err != nil {
+		_ = writeRootConfigWithSudo(configPath, currentConfig)
 		return fmt.Errorf("write config failed: %w", err)
 	}
 
 	// Zero-downtime sync with wg syncconf
-	// #nosec G703 -- configPath is rooted at /etc/wireguard from a gateway-supplied interface name over an authenticated WebSocket
 	if err := w.syncWireGuardConfig(interfaceName); err != nil {
-		_ = os.WriteFile(configPath, currentConfig, 0600)
+		_ = writeRootConfigWithSudo(configPath, currentConfig)
 		_ = w.syncWireGuardConfig(interfaceName)
 		return fmt.Errorf("wg syncconf failed: %w", err)
 	}

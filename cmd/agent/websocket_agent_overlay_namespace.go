@@ -289,6 +289,10 @@ func (w *WebSocketAgent) overlayNamespaceStartWireguardCommand(args map[string]i
 	if peerName == "" {
 		return &CommandResult{Success: false, Error: "peer_name required"}
 	}
+	// peer_name becomes a file name under /etc/wireguard that is written with sudo.
+	if !isValidNamespaceName(peerName) {
+		return &CommandResult{Success: false, Error: "invalid peer_name"}
+	}
 
 	namespace := fmt.Sprintf("ns-%s", peerName)
 	interfaceName := peerName // Config file and interface name = peer_name
@@ -317,17 +321,9 @@ func (w *WebSocketAgent) overlayNamespaceStartWireguardCommand(args map[string]i
 		if err := os.MkdirAll("/etc/wireguard", 0755); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("mkdir failed: %v", err)}
 		}
-		if err := os.WriteFile(configPath, []byte(modifiedConfig), 0600); err != nil {
+		// /etc/wireguard is root-only; the agent may run as a sudo user.
+		if err := writeRootConfigWithSudo(configPath, []byte(modifiedConfig)); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("write config failed: %v", err)}
-		}
-
-		// Try to set ownership to root:root (UID=0, GID=0) if running as root
-		// WireGuard configs should be owned by root for security, but this is optional
-		// If agent runs as non-root user, wg-quick will still work with current user ownership
-		if os.Getuid() == 0 {
-			if err := os.Chown(configPath, 0, 0); err != nil {
-				logger.Warning("Failed to set config ownership to root (non-critical): %v", err)
-			}
 		}
 
 		logger.Info("Wrote WireGuard config to %s", configPath)
@@ -698,14 +694,9 @@ func (w *WebSocketAgent) overlayNamespaceActivateCommand(args map[string]interfa
 		if err := os.MkdirAll("/etc/wireguard", 0755); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("mkdir failed: %v", err)}
 		}
-		if err := os.WriteFile(configPath, []byte(modifiedConfig), 0600); err != nil {
+		// Written with sudo and owned by root:root (agent may run as a sudo user).
+		if err := writeRootConfigWithSudo(configPath, []byte(modifiedConfig)); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("write config failed: %v", err)}
-		}
-
-		// Set ownership to root:root (UID=0, GID=0)
-		// WireGuard configs must be owned by root for security
-		if err := os.Chown(configPath, 0, 0); err != nil {
-			return &CommandResult{Success: false, Error: fmt.Sprintf("failed to set config ownership to root: %v", err)}
 		}
 
 		// Create namespace

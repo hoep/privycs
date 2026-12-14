@@ -236,11 +236,9 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 		}
 		logger.Info("Config file missing for %s, generating from state data", peerName)
 		config := m.generateConfigFromState(entry, entry.VethSubnet)
-		if writeErr := os.WriteFile(configPath, []byte(config), 0600); writeErr != nil {
+		if writeErr := writeRootConfigWithSudo(configPath, []byte(config)); writeErr != nil {
 			return fmt.Errorf("failed to write generated config: %w", writeErr)
 		}
-		chownCmd := execCommand("chown", "root:root", configPath)
-		_ = chownCmd.Run()
 	}
 
 	// Step 2: Create namespace if not exists
@@ -600,16 +598,10 @@ func (m *OverlayStartupManager) ActivateNamespace(ctx context.Context, peerName 
 	modifiedConfig := AddEndpointRouteToConfig(configContent, peerID, peerName, vethSubnet)
 
 	configPath := filepath.Join(wireguardConfigDir, peerName+".conf")
-	if err := os.WriteFile(configPath, []byte(modifiedConfig), 0600); err != nil {
+	// Written with sudo and owned by root:root: /etc/wireguard is root-only
+	// and the agent may run as an unprivileged sudo user.
+	if err := writeRootConfigWithSudo(configPath, []byte(modifiedConfig)); err != nil {
 		return fmt.Errorf("failed to write config: %w", err)
-	}
-
-	// Set ownership to root:root (UID=0, GID=0)
-	// WireGuard configs must be owned by root for security
-	// #nosec G204 -- config path is derived from validated peer name
-	chownCmd := execCommand("chown", "root:root", configPath)
-	if output, err := chownCmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("failed to set config ownership to root: %s", string(output))
 	}
 
 	// Create state entry

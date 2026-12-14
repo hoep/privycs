@@ -128,6 +128,21 @@ var writeFileWithSudo = func(path string, data []byte, perm os.FileMode) error {
 	return nil
 }
 
+// writeRootConfigWithSudo writes a secret config file (WireGuard .conf with a
+// private key) into a root-owned directory: mode 0600, owner root:root.
+// writeFileWithSudo moves a temp file owned by the agent user into place, so
+// the ownership has to be fixed afterwards or the key file would belong to
+// the agent user.
+var writeRootConfigWithSudo = func(path string, data []byte) error {
+	if err := writeFileWithSudo(path, data, 0600); err != nil {
+		return err
+	}
+	if output, err := execCommand("chown", "root:root", path).CombinedOutput(); err != nil { // #nosec G204 -- fixed command, path is agent-built
+		return fmt.Errorf("sudo chown failed: %v - %s", err, strings.TrimSpace(string(output)))
+	}
+	return nil
+}
+
 // removeFilesWithSudo is the counterpart of writeFileWithSudo: it deletes
 // files in root-owned locations (/etc/wireguard, /etc/openvpn, /var/run, ...)
 // with sudo rm -f. os.Remove fails there with "permission denied" when the
