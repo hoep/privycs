@@ -141,6 +141,31 @@ func (r *NetworkAccessSyncSQL) ListUnassignedClientPeersRows(ctx context.Context
 	`, agentID)
 }
 
+// ListClientSubnetSourcesRows returns the address and pool strings of every
+// client-facing interface on the agent (roles server and overlay_clients):
+// WireGuard addresses, OpenVPN server networks and IPsec virtual IP pools.
+// Values can hold several comma-separated CIDRs; the caller parses them.
+// Routing and provider interfaces are left out: their peers are sites and
+// upstreams, not clients.
+func (r *NetworkAccessSyncSQL) ListClientSubnetSourcesRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT COALESCE(address, '') FROM wireguard_interfaces
+		WHERE agent_id = $1 AND interface_role IN ('server', 'overlay_clients')
+		UNION ALL
+		SELECT COALESCE(server_network, '') FROM openvpn_interfaces
+		WHERE agent_id = $1 AND interface_role IN ('server', 'overlay_clients')
+		UNION ALL
+		SELECT COALESCE(server_network_ipv6, '') FROM openvpn_interfaces
+		WHERE agent_id = $1 AND interface_role IN ('server', 'overlay_clients')
+		UNION ALL
+		SELECT COALESCE(virtual_ip_pool::text, '') FROM ipsec_interfaces
+		WHERE agent_id = $1 AND interface_role IN ('server', 'overlay_clients')
+		UNION ALL
+		SELECT COALESCE(virtual_ip_pool_ipv6::text, '') FROM ipsec_interfaces
+		WHERE agent_id = $1 AND interface_role IN ('server', 'overlay_clients')
+	`, agentID)
+}
+
 // GetUserEmailRow -- resolveUserNetworkAccess email lookup. SQL preserved
 // verbatim.
 func (r *NetworkAccessSyncSQL) GetUserEmailRow(ctx context.Context, userID string) *sql.Row {

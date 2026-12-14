@@ -85,6 +85,11 @@ func (g *Gateway) syncNetworkAccessToAgent(agentID string) {
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
 			"rules": rules,
+			// Client networks of this agent. The agent drops traffic from them
+			// that no per-client rule matched, so a client the rules above do
+			// not know (no owner row, an address the database does not have)
+			// is denied instead of falling through to the FORWARD policy.
+			"client_subnets": g.clientSubnetsForAgent(ctx, agentID),
 		},
 	}
 
@@ -164,10 +169,6 @@ func (g *Gateway) resolveAccessRulesForAgent(ctx context.Context, agentID string
 	clientMappings, err := getVPNClientUserMappings(ctx, db, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get VPN client mappings: %w", err)
-	}
-
-	if len(clientMappings) == 0 {
-		return []NetworkAccessSyncRule{}, nil
 	}
 
 	// Step 2: For each user, resolve combined network access (direct + group).

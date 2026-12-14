@@ -99,8 +99,12 @@ func (w *WebSocketAgent) handleNetworkAccessSync(msg GatewayMessage) {
 
 	logger.Info("Processing network access rules for %d VPN clients", len(rules))
 
+	// Client networks to close after the per-client rules. Absent from older
+	// gateways: the chain then ends with RETURN only, as before.
+	clientSubnets := parseClientSubnets(msg.Data["client_subnets"])
+
 	// Apply iptables rules
-	if err := w.applyNetworkAccessRules(rules); err != nil {
+	if err := w.applyNetworkAccessRules(rules, clientSubnets); err != nil {
 		logger.Error("Failed to apply network access rules: %v", err)
 		w.sendNetworkAccessAck(false, fmt.Sprintf("apply error: %v", err))
 		return
@@ -114,7 +118,7 @@ func (w *WebSocketAgent) handleNetworkAccessSync(msg GatewayMessage) {
 
 // applyNetworkAccessRules atomically rebuilds the PRIVYCS-ACCESS chain for
 // both IPv4 (iptables) and IPv6 (ip6tables), then persists to rules.v4/v6.
-func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent) error {
+func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent, clientSubnets []string) error {
 	// Step 1: Ensure chain exists and is in FORWARD (both IPv4 and IPv6)
 	w.ensureAccessChain()
 
@@ -146,9 +150,9 @@ func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent)
 	mgmtIPv6s := w.detectManagementIPv6s()
 
 	// Step 2: Build IPv4 rules
-	ruleLines4 := w.buildAccessRuleLines(rules, vpnSubnets4, mgmtIPs, false)
+	ruleLines4 := withClientSubnetDrops(w.buildAccessRuleLines(rules, vpnSubnets4, mgmtIPs, false), clientSubnets, false)
 	// Step 3: Build IPv6 rules (mirror with IPv6 source addresses)
-	ruleLines6 := w.buildAccessRuleLines(rules, vpnSubnets6, mgmtIPv6s, true)
+	ruleLines6 := withClientSubnetDrops(w.buildAccessRuleLines(rules, vpnSubnets6, mgmtIPv6s, true), clientSubnets, true)
 
 	// Step 4: Apply IPv4 atomically
 	if err := w.applyRestoreRules("iptables-restore", ruleLines4); err != nil {
@@ -936,4 +940,51 @@ func internetChainMatches(listing string, rules [][]string) bool {
 		}
 	}
 	return true
+}
+
+// parseClientSubnets reads the gateway's client_subnets list. Anything that is
+// not a list of CIDR strings is ignored.
+func parseClientSubnets(raw interface{}) []string {
+	list, ok := raw.([]interface{})
+	if !ok {
+		return nil
+	}
+	var out []string
+	for _, v := range list {
+		s, ok := v.(string)
+		if !ok {
+			continue
+		}
+		if _, ipNet, err := net.ParseCIDR(s); err == nil {
+			out = append(out, ipNet.String())
+		}
+	}
+	return out
+}
+
+// withClientSubnetDrops inserts one DROP per client network of the matching
+// address family before the chain's final RETURN. Per-client rules come first
+// and keep their meaning; these lines only catch traffic from a client network
+// that no per-client rule matched, which used to fall through to RETURN and the
+// FORWARD policy (ACCEPT). Traffic to the internet is decided before this chain
+// (PRIVYCS-INET), and established flows are accepted at its top.
+func withClientSubnetDrops(lines, clientSubnets []string, ipv6 bool) []string {
+	if len(clientSubnets) == 0 || len(lines) == 0 {
+		return lines
+	}
+	var drops []string
+	for _, subnet := range clientSubnets {
+		if ipv6 != strings.Contains(subnet, ":") {
+			continue
+		}
+		drops = append(drops, fmt.Sprintf("-A %s -s %s -j DROP", privycsAccessChain, subnet))
+	}
+	if len(drops) == 0 {
+		return lines
+	}
+	last := len(lines) - 1
+	out := make([]string, 0, len(lines)+len(drops))
+	out = append(out, lines[:last]...)
+	out = append(out, drops...)
+	return append(out, lines[last])
 }

@@ -30,6 +30,9 @@ type NetworkAccessSyncRepository interface {
 	// ListUnassignedClientPeersRows returns client-facing WG peers with no
 	// user_id (default-deny targets) for an agent (Pattern-D).
 	ListUnassignedClientPeersRows(ctx context.Context, agentID string) (*sql.Rows, error)
+	// ListClientSubnetSourcesRows returns the raw address/pool strings of the
+	// agent's client-facing interfaces (WG, OpenVPN, IPsec), one per row.
+	ListClientSubnetSourcesRows(ctx context.Context, agentID string) (*sql.Rows, error)
 	// GetUserEmailRow returns a user's email for logging/display (Pattern-D).
 	GetUserEmailRow(ctx context.Context, userID string) *sql.Row
 	// ListDirectNetworkAccessRows returns direct user_network_access grants
