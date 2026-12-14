@@ -24,6 +24,28 @@ func NewCleanupWorker(gateway *Gateway) *CleanupWorker {
 }
 
 // Start begins the periodic cleanup process reading config from data_retention_config
+// cleanupFirstRunDelay is how long a worker that has never cleaned up waits
+// after start: long enough for the gateway to settle, short enough that the
+// first run happens between updates.
+const cleanupFirstRunDelay = 5 * time.Minute
+
+// cleanupInitialDelay decides when the first cleanup after a worker start
+// runs. Overdue: run now, then a full interval. Never run before: after
+// cleanupFirstRunDelay -- waiting a full interval restarted on every gateway
+// restart (each update), so an installation that never cleaned up, the one
+// with the largest backlog, could postpone its first run forever. Otherwise
+// at the next scheduled time.
+func cleanupInitialDelay(lastRun, now time.Time, interval time.Duration) (delay time.Duration, overdue bool) {
+	if lastRun.IsZero() {
+		return cleanupFirstRunDelay, false
+	}
+	next := lastRun.Add(interval)
+	if now.After(next) {
+		return interval, true
+	}
+	return next.Sub(now), false
+}
+
 func (w *CleanupWorker) Start() {
 	logger.Info("[CleanupWorker] Starting (configuration-controlled)")
 
@@ -38,28 +60,19 @@ func (w *CleanupWorker) Start() {
 
 	if enabled {
 		lastJobTime := w.getLastCleanupJobTime()
-		if !lastJobTime.IsZero() {
-			nextRunDue := lastJobTime.Add(time.Duration(intervalHours) * time.Hour)
-			now := time.Now()
-
-			if now.After(nextRunDue) {
-				logger.Info("[CleanupWorker] Cleanup is overdue (last run: %s, next due: %s) - running immediately",
-					lastJobTime.Format("2006-01-02 15:04:05"), nextRunDue.Format("2006-01-02 15:04:05"))
-				w.runCleanup()
-				// After immediate cleanup, set ticker to full interval from now
-				initialTickerDuration = time.Duration(intervalHours) * time.Hour
-			} else {
-				// Set ticker to fire at the exact next scheduled time
-				timeUntilNext := nextRunDue.Sub(now)
-				initialTickerDuration = timeUntilNext
-				logger.Info("[CleanupWorker] Next cleanup scheduled for %s (in %v)",
-					nextRunDue.Format("2006-01-02 15:04:05"), timeUntilNext.Round(time.Minute))
-			}
-		} else {
-			// No previous run found, use full interval
-			initialTickerDuration = time.Duration(intervalHours) * time.Hour
-			logger.Info("[CleanupWorker] No previous cleanup job found - first run in %v", initialTickerDuration)
+		interval := time.Duration(intervalHours) * time.Hour
+		delay, overdue := cleanupInitialDelay(lastJobTime, time.Now(), interval)
+		switch {
+		case overdue:
+			logger.Info("[CleanupWorker] Cleanup is overdue (last run: %s) - running immediately",
+				lastJobTime.Format("2006-01-02 15:04:05"))
+			w.runCleanup()
+		case lastJobTime.IsZero():
+			logger.Info("[CleanupWorker] No previous cleanup job found - first run in %v", delay)
+		default:
+			logger.Info("[CleanupWorker] Next cleanup scheduled in %v", delay.Round(time.Minute))
 		}
+		initialTickerDuration = delay
 	} else {
 		// Cleanup disabled, use default interval for monitoring
 		initialTickerDuration = time.Duration(intervalHours) * time.Hour
