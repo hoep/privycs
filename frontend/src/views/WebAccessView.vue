@@ -482,6 +482,8 @@ const handleHealthCheck = async (resource: WebAccessResource) => {
     if (idx !== -1) {
       resources.value[idx].health_status = status
     }
+    // The healthy/unhealthy cards count from the server; refresh them too.
+    stats.value = await getStats()
   } catch (error) {
     console.error('Failed to trigger health check:', error)
   }

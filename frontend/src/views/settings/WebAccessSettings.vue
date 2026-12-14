@@ -46,8 +46,8 @@
           <div v-for="domain in paginatedDomains" :key="domain.id" class="prow">
             <div class="pi"><GlobeAltIcon class="h-5 w-5" /></div>
             <div class="pm">
-              <b>*.{{ domain.base_domain }}</b>
-              <span>
+              <b class="block">*.{{ domain.base_domain }}</b>
+              <span class="block">
                 {{ domain.cert_expiry ? 'Expires ' + formatDate(domain.cert_expiry) : 'No certificate expiry' }}
               </span>
             </div>

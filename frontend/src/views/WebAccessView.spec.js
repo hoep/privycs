@@ -172,6 +172,14 @@ describe('WebAccessView', () => {
     expect(wrapper.vm.resources.find((r) => r.id === 1).health_status).toBe('unhealthy')
   })
 
+  it('handleHealthCheck also refreshes the healthy/unhealthy cards', async () => {
+    const wrapper = await mountView()
+    api.triggerHealthCheck.mockResolvedValueOnce('healthy')
+    api.getStats.mockResolvedValueOnce({ total: 3, active: 2, healthy: 2, unhealthy: 0 })
+    await wrapper.vm.handleHealthCheck({ id: 3 })
+    expect(wrapper.vm.stats).toEqual({ total: 3, active: 2, healthy: 2, unhealthy: 0 })
+  })
+
   it('KPI cards filter the table and toggle back off when re-clicked', async () => {
     const wrapper = await mountView()
     const cards = wrapper.findAll('.dx-kpi.is-clickable')

@@ -71,6 +71,11 @@
 .set-scope .scard-h .st.active { color: var(--ok-fg); background: rgba(34, 197, 94, .12); border: 1px solid rgba(34, 197, 94, .28); }
 .set-scope .scard-h .st.warn { color: var(--warn-fg); background: rgba(245, 158, 11, .12); border: 1px solid rgba(245, 158, 11, .3); }
 .set-scope .scard-b { padding: 20px; }
+/* Status chips inside a list row (e.g. Web Access domains): same look as the
+   card header chips, without pushing themselves to the right edge. */
+.set-scope .prow .st { flex: none; font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 8px; color: var(--fg-3); background: var(--surface-2); border: 1px solid var(--line); white-space: nowrap; }
+.set-scope .prow .st.active { color: var(--ok-fg); background: rgba(34, 197, 94, .12); border-color: rgba(34, 197, 94, .28); }
+.set-scope .prow .st.warn { color: var(--warn-fg); background: rgba(245, 158, 11, .12); border-color: rgba(245, 158, 11, .3); }
 
 /* ---------- form grids + controls ---------- */
 .set-scope .sgrid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
