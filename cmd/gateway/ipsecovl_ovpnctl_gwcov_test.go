@@ -352,7 +352,9 @@ func gwCovOpenVPNGatewayWithAgent(t *testing.T, agentID string, connected bool) 
 	return g, mock
 }
 
-func TestGwCovOpenVPNStart_Success200(t *testing.T) {
+// The command cannot be persisted (no INSERT expectation), so it never
+// reaches the site: the handler must not report success.
+func TestGwCovOpenVPNStart_DispatchFailure503(t *testing.T) {
 	g, mock := gwCovOpenVPNGatewayWithAgent(t, "agent-1", true)
 	mock.ExpectQuery(`FROM openvpn_interfaces oi`).
 		WithArgs(1).
@@ -363,12 +365,14 @@ func TestGwCovOpenVPNStart_Success200(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleStartOpenVPNInterface(w, req)
 
-	if w.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("want 503, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
-func TestGwCovOpenVPNStop_Success200(t *testing.T) {
+// The command cannot be persisted (no INSERT expectation), so it never
+// reaches the site: the handler must not report success.
+func TestGwCovOpenVPNStop_DispatchFailure503(t *testing.T) {
 	g, mock := gwCovOpenVPNGatewayWithAgent(t, "agent-1", true)
 	mock.ExpectQuery(`FROM openvpn_interfaces oi`).
 		WithArgs(1).
@@ -379,12 +383,14 @@ func TestGwCovOpenVPNStop_Success200(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleStopOpenVPNInterface(w, req)
 
-	if w.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("want 503, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
-func TestGwCovOpenVPNRestart_Success200(t *testing.T) {
+// The command cannot be persisted (no INSERT expectation), so it never
+// reaches the site: the handler must not report success.
+func TestGwCovOpenVPNRestart_DispatchFailure503(t *testing.T) {
 	g, mock := gwCovOpenVPNGatewayWithAgent(t, "agent-1", true)
 	mock.ExpectQuery(`FROM openvpn_interfaces oi`).
 		WithArgs(1).
@@ -395,8 +401,8 @@ func TestGwCovOpenVPNRestart_Success200(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleRestartOpenVPNInterface(w, req)
 
-	if w.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("want 503, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
@@ -418,7 +424,9 @@ func TestGwCovOpenVPNReload_DBError500(t *testing.T) {
 	}
 }
 
-func TestGwCovOpenVPNReload_Success200(t *testing.T) {
+// The command cannot be persisted (no INSERT expectation), so it never
+// reaches the site: the handler must not report success.
+func TestGwCovOpenVPNReload_DispatchFailure503(t *testing.T) {
 	g, mock := gwCovOpenVPNGatewayWithAgent(t, "agent-1", true)
 	mock.ExpectQuery(`FROM openvpn_interfaces oi`).
 		WithArgs(1).
@@ -429,8 +437,8 @@ func TestGwCovOpenVPNReload_Success200(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleReloadOpenVPNInterface(w, req)
 
-	if w.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("want 503, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -123,14 +124,14 @@ var openvpnControlRollbackStatus = map[CommandType]string{
 // The payload is passed through verbatim -- the tracked bridge hands Payload
 // straight to the legacy openvpn_* handler as its args, and those handlers read
 // `interface_name`, which is exactly what the callers supply.
-func (g *Gateway) sendOpenVPNControlCommand(ctx *openvpnControlContext, data map[string]interface{}) {
+func (g *Gateway) sendOpenVPNControlCommand(ctx *openvpnControlContext, data map[string]interface{}) (*Command, error) {
 	commandType, tracked := openvpnControlCommandTypes[ctx.CommandType]
 	if !tracked {
 		// Fail closed and LOUDLY rather than silently falling back to
 		// fire-and-forget: an unmapped verb reaching here is a wiring bug, and
 		// quietly sending it untracked is precisely the hole this path closes.
 		logger.Error("sendOpenVPNControlCommand: %s has no tracked command type; refusing to dispatch untracked", ctx.CommandType)
-		return
+		return nil, fmt.Errorf("%s has no tracked command type", ctx.CommandType)
 	}
 
 	cmd, err := g.DispatchTrackedCommand(context.Background(), TrackedDispatchRequest{
@@ -147,11 +148,54 @@ func (g *Gateway) sendOpenVPNControlCommand(ctx *openvpnControlContext, data map
 	if err != nil {
 		logger.Error("Failed to dispatch tracked %s command to agent %s: %v",
 			ctx.CommandType, ctx.Interface.AgentID, err)
-		return
+		return cmd, err
 	}
 
 	logger.Info("Sent tracked %s command to agent %s (command_id: %s, interface: %s)",
 		ctx.CommandType, ctx.Interface.AgentID, cmd.ID, ctx.Interface.InterfaceName)
+	return cmd, nil
+}
+
+// openvpnControlWait bounds how long a control request waits for the agent's
+// outcome. Starting a server takes a few seconds (service start, routes).
+var openvpnControlWait = 20 * time.Second
+
+// respondOpenVPNControlOutcome answers a control request with what the agent
+// actually reported. These handlers used to answer "... successfully" right
+// after dispatching, so a server that crashed on start showed a success toast
+// and "active" until the next refresh.
+func (g *Gateway) respondOpenVPNControlOutcome(w http.ResponseWriter, cmd *Command, dispatchErr error, verb, okMessage string) {
+	if dispatchErr != nil || cmd == nil {
+		respondWithError(w, http.StatusServiceUnavailable, fmt.Sprintf("Could not send the %s command to the site", verb), dispatchErr)
+		return
+	}
+	deadline := time.Now().Add(openvpnControlWait)
+	for !cmd.IsTerminal() && time.Now().Before(deadline) {
+		time.Sleep(200 * time.Millisecond)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	switch cmd.GetState() {
+	case CommandStateSuccess:
+		g.respondJSON(w, map[string]interface{}{"success": true, "message": okMessage})
+	case CommandStateFailed, CommandStateTimedOut:
+		cmd.mu.RLock()
+		reason := cmd.ErrorMessage
+		cmd.mu.RUnlock()
+		if reason == "" {
+			reason = string(cmd.GetState())
+		}
+		w.WriteHeader(http.StatusBadGateway)
+		g.respondJSON(w, map[string]interface{}{
+			"success": false,
+			"message": fmt.Sprintf("The site could not %s the interface: %s", verb, reason),
+		})
+	default:
+		g.respondJSON(w, map[string]interface{}{
+			"success": true,
+			"pending": true,
+			"message": fmt.Sprintf("The %s command was sent; the site has not confirmed it yet", verb),
+		})
+	}
 }
 
 // finalizeTrackedOpenVPNControl is the CommandTracker completion hook for the
@@ -239,17 +283,12 @@ func (g *Gateway) HandleStartOpenVPNInterface(w http.ResponseWriter, r *http.Req
 	//      overwrite the truth and make the DB lie about the service again.
 	g.updateOpenVPNInterfaceStatus(r.Context(), ctx.Repository, ctx.InterfaceID, "active")
 
-	g.sendOpenVPNControlCommand(ctx, map[string]interface{}{
+	cmd, err := g.sendOpenVPNControlCommand(ctx, map[string]interface{}{
 		"interface_name": ctx.Interface.InterfaceName,
 	})
 
-	g.logOpenVPNControlEvent(ctx.Interface.AgentID, ctx.Interface.InterfaceName, "start", r, true, "")
-
-	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "Interface started successfully",
-	})
+	g.logOpenVPNControlEvent(ctx.Interface.AgentID, ctx.Interface.InterfaceName, "start", r, err == nil, "")
+	g.respondOpenVPNControlOutcome(w, cmd, err, "start", "Interface started successfully")
 }
 
 // HandleStopOpenVPNInterface stops an OpenVPN interface.
@@ -264,17 +303,12 @@ func (g *Gateway) HandleStopOpenVPNInterface(w http.ResponseWriter, r *http.Requ
 	// for why (durable intent for the fence + no clobber of finalizeTrackedOpenVPNControl).
 	g.updateOpenVPNInterfaceStatus(r.Context(), ctx.Repository, ctx.InterfaceID, "inactive")
 
-	g.sendOpenVPNControlCommand(ctx, map[string]interface{}{
+	cmd, err := g.sendOpenVPNControlCommand(ctx, map[string]interface{}{
 		"interface_name": ctx.Interface.InterfaceName,
 	})
 
-	g.logOpenVPNControlEvent(ctx.Interface.AgentID, ctx.Interface.InterfaceName, "stop", r, true, "")
-
-	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "Interface stopped successfully",
-	})
+	g.logOpenVPNControlEvent(ctx.Interface.AgentID, ctx.Interface.InterfaceName, "stop", r, err == nil, "")
+	g.respondOpenVPNControlOutcome(w, cmd, err, "stop", "Interface stopped successfully")
 }
 
 // HandleRestartOpenVPNInterface restarts an OpenVPN interface.
@@ -285,18 +319,15 @@ func (g *Gateway) HandleRestartOpenVPNInterface(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	g.sendOpenVPNControlCommand(ctx, map[string]interface{}{
+	// Requested state first, as in HandleStartOpenVPNInterface: writing it after
+	// the dispatch overwrote the status a fast failure had already corrected.
+	g.updateOpenVPNInterfaceStatus(r.Context(), ctx.Repository, ctx.InterfaceID, "active")
+	cmd, err := g.sendOpenVPNControlCommand(ctx, map[string]interface{}{
 		"interface_name": ctx.Interface.InterfaceName,
 	})
 
-	g.updateOpenVPNInterfaceStatus(r.Context(), ctx.Repository, ctx.InterfaceID, "active")
-	g.logOpenVPNControlEvent(ctx.Interface.AgentID, ctx.Interface.InterfaceName, "restart", r, true, "")
-
-	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "Interface restarted successfully",
-	})
+	g.logOpenVPNControlEvent(ctx.Interface.AgentID, ctx.Interface.InterfaceName, "restart", r, err == nil, "")
+	g.respondOpenVPNControlOutcome(w, cmd, err, "restart", "Interface restarted successfully")
 }
 
 // HandleReloadOpenVPNInterface reloads an OpenVPN interface configuration.
@@ -307,17 +338,12 @@ func (g *Gateway) HandleReloadOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	g.sendOpenVPNControlCommand(ctx, map[string]interface{}{
+	cmd, err := g.sendOpenVPNControlCommand(ctx, map[string]interface{}{
 		"interface_name": ctx.Interface.InterfaceName,
 	})
 
-	g.logOpenVPNControlEvent(ctx.Interface.AgentID, ctx.Interface.InterfaceName, "reload", r, true, "")
-
-	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "Interface configuration reloaded successfully",
-	})
+	g.logOpenVPNControlEvent(ctx.Interface.AgentID, ctx.Interface.InterfaceName, "reload", r, err == nil, "")
+	g.respondOpenVPNControlOutcome(w, cmd, err, "reload", "Interface configuration reloaded successfully")
 }
 
 // HandleGetOpenVPNInterfaceStatus returns the current status of an OpenVPN interface.
