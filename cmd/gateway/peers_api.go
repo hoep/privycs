@@ -377,6 +377,12 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A new owner brings different network access grants: push the access
+	// rules now instead of leaving the old ones in place until the next sync.
+	if updateData.UserID != nil {
+		go g.syncNetworkAccessToAllAgents()
+	}
+
 	// Update dns_only flag if provided (separate query to avoid breaking existing update logic)
 	if updateData.DNSOnly != nil {
 		err := repository.NewWireGuardSQL(db).SetPeerDNSOnly(r.Context(), peerID, *updateData.DNSOnly)
