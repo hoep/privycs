@@ -109,6 +109,27 @@ describe('AddIPSecInterface', () => {
     expect(wrapper.vm.canProceed).toBeTruthy()
   })
 
+  it('canProceed on the network step: road warrior needs its address, site-to-site its peer', async () => {
+    const { wrapper } = await mountView()
+    wrapper.vm.currentStep = 1
+    wrapper.vm.formData.interface_type = 'roadwarrior'
+    wrapper.vm.formData.address = ''
+    wrapper.vm.formData.remote_addrs = ''
+    await flushPromises()
+    expect(wrapper.vm.canProceed).toBe(false)
+    // Clients connect from anywhere: no remote address is required.
+    wrapper.vm.formData.address = '10.12.0.254/24'
+    await flushPromises()
+    expect(wrapper.vm.canProceed).toBe(true)
+
+    wrapper.vm.formData.interface_type = 'site_to_site'
+    await flushPromises()
+    expect(wrapper.vm.canProceed).toBe(false)
+    wrapper.vm.formData.remote_addrs = '203.0.113.1'
+    await flushPromises()
+    expect(wrapper.vm.canProceed).toBe(true)
+  })
+
   it('canProceed enforces auth-method-specific requirements', async () => {
     const { wrapper } = await mountView()
     wrapper.vm.currentStep = 2

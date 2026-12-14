@@ -886,7 +886,13 @@ const canProceed = computed(() => {
     case 0: // Basic
       return formData.value.agent_id && formData.value.interface_name && formData.value.interface_type
     case 1: // Network
-      return formData.value.remote_addrs
+      // A road-warrior server accepts clients from anywhere (remote %any, the
+      // strongSwan default when unset); what it needs is its own address and
+      // pool. Only a site-to-site tunnel must name its peer.
+      if (formData.value.interface_type === 'roadwarrior' || formData.value.interface_type === 'overlay_clients') {
+        return !!formData.value.address
+      }
+      return !!formData.value.remote_addrs
     case 2: // Auth
       if (!formData.value.auth_method || !formData.value.local_id) return false
       if (formData.value.auth_method === 'psk' && !formData.value.psk) return false
