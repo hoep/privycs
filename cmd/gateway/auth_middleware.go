@@ -322,7 +322,7 @@ func (am *AuthMiddleware) CORSMiddleware(next http.HandlerFunc) http.HandlerFunc
 	}
 }
 
-// rateLimitBuckets tracks request counts per IP for rate limiting
+// rateLimitBuckets tracks request counts per limit and IP for rate limiting
 var rateLimitBuckets sync.Map // map[string]*rateBucket
 
 type rateBucket struct {
@@ -395,10 +395,14 @@ func (am *AuthMiddleware) rateLimitHandler(next http.HandlerFunc, maxReqs int, w
 		// every TCP connection its own bucket (the port differs each time), and
 		// believing the header unconditionally let a caller pick its own key.
 		ip := trustedClientIP(r)
+		// One bucket per limit and IP. A shared bucket let ordinary API calls
+		// (100/min) use up the 30/min of the login and refresh endpoints, so a
+		// busy console session locked its own IP out of signing in.
+		key := fmt.Sprintf("%d/%s|%s", maxReqs, window, ip)
 
 		now := time.Now()
 		maybeSweepRateLimitBuckets(now)
-		val, _ := rateLimitBuckets.LoadOrStore(ip, &rateBucket{count: 0, resetAt: now.Add(window)})
+		val, _ := rateLimitBuckets.LoadOrStore(key, &rateBucket{count: 0, resetAt: now.Add(window)})
 		bucket := val.(*rateBucket)
 
 		// All reads and writes of count/resetAt happen under bucket.mu.

@@ -574,3 +574,31 @@ func TestRequireMFA_ReturnsHandlerFunc(t *testing.T) {
 		t.Fatal("RequireMFA must return a non-nil handler")
 	}
 }
+
+// Ordinary API traffic must not use up the stricter login limit of the same
+// IP: with one shared bucket, a busy console session got 429 on sign-in.
+func TestRateLimitHandler_GeneralTrafficDoesNotConsumeAuthLimit(t *testing.T) {
+	t.Parallel()
+	am := newTestAuthMiddleware()
+	const testIP = "203.0.113.77:4242"
+	ok := func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }
+	general := am.RateLimitMiddleware(ok)
+	login := am.AuthRateLimitMiddleware(ok)
+
+	for i := 0; i < 60; i++ {
+		r := httptest.NewRequest("GET", "/api/v1/peers", nil)
+		r.RemoteAddr = testIP
+		w := httptest.NewRecorder()
+		general(w, r)
+		if w.Code != http.StatusOK {
+			t.Fatalf("general request %d: got %d", i, w.Code)
+		}
+	}
+	r := httptest.NewRequest("POST", "/api/v1/auth/login", nil)
+	r.RemoteAddr = testIP
+	w := httptest.NewRecorder()
+	login(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("login after 60 general requests: got %d, want 200", w.Code)
+	}
+}
