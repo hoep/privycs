@@ -509,7 +509,7 @@ interface User {
 }
 
 interface Group {
-  id: number
+  id: string
   name: string
 }
 
@@ -596,7 +596,7 @@ function freshForm() {
     // Security
     require_mfa: false,
     allowed_user_ids: [] as string[],
-    allowed_group_ids: [] as number[],
+    allowed_group_ids: [] as string[],
     block_common_exploits: false,
     rate_limit_rpm: 0,
     basic_auth_user: '',

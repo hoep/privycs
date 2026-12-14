@@ -51,7 +51,7 @@ type WebAccessResource struct {
 	IsActive                   bool              `json:"is_active"`
 	RequireMFA                 bool              `json:"require_mfa"`
 	AllowedUserIDs             []string          `json:"allowed_user_ids"`
-	AllowedGroupIDs            []int             `json:"allowed_group_ids"`
+	AllowedGroupIDs            []string          `json:"allowed_group_ids"` // user_groups.id (UUID)
 	HealthStatus               string            `json:"health_status"`
 	HealthCheckPath            string            `json:"health_check_path"`
 	HealthCheckIntervalSeconds int               `json:"health_check_interval_seconds"`
@@ -421,7 +421,7 @@ func (r *WebAccessRepository) CreateResource(ctx context.Context, res *WebAccess
 		res.AllowedUserIDs = []string{}
 	}
 	if res.AllowedGroupIDs == nil {
-		res.AllowedGroupIDs = []int{}
+		res.AllowedGroupIDs = []string{}
 	}
 	if res.CustomLocations == nil {
 		res.CustomLocations = []CustomLocation{}
@@ -486,7 +486,7 @@ func (r *WebAccessRepository) UpdateResource(ctx context.Context, id int, res *W
 		res.AllowedUserIDs = []string{}
 	}
 	if res.AllowedGroupIDs == nil {
-		res.AllowedGroupIDs = []int{}
+		res.AllowedGroupIDs = []string{}
 	}
 	if res.CustomLocations == nil {
 		res.CustomLocations = []CustomLocation{}
@@ -585,7 +585,7 @@ func scanResourceRow(rows *sql.Rows, res *WebAccessResource) error {
 	var customLocationsJSON []byte
 	var responseHeadersJSON []byte
 	var allowedUserIDs pq.StringArray
-	var allowedGroupIDs pq.Int64Array
+	var allowedGroupIDs pq.StringArray
 
 	err := rows.Scan(
 		&res.ID, &res.Name, &res.Subdomain, &res.DomainID, &res.TargetHost, &res.TargetPort,
@@ -610,10 +610,7 @@ func scanResourceRow(rows *sql.Rows, res *WebAccessResource) error {
 	}
 
 	res.AllowedUserIDs = []string(allowedUserIDs)
-	res.AllowedGroupIDs = make([]int, len(allowedGroupIDs))
-	for i, v := range allowedGroupIDs {
-		res.AllowedGroupIDs[i] = int(v)
-	}
+	res.AllowedGroupIDs = []string(allowedGroupIDs)
 
 	if len(customHeadersJSON) > 0 {
 		_ = json.Unmarshal(customHeadersJSON, &res.CustomHeaders)
@@ -636,4 +633,24 @@ func scanResourceRow(rows *sql.Rows, res *WebAccessResource) error {
 		res.ResponseHeaders = make(map[string]string)
 	}
 	return nil
+}
+
+// IsUserInAnyGroup reports whether userID is an active member of at least one
+// active user group among groupIDs (user_groups.id as text).
+func (r *WebAccessRepository) IsUserInAnyGroup(ctx context.Context, userID string, groupIDs []string) (bool, error) {
+	if userID == "" || len(groupIDs) == 0 {
+		return false, nil
+	}
+	var ok bool
+	err := r.db.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM user_group_members m
+			JOIN user_groups g ON g.id = m.user_group_id
+			WHERE m.user_id = $1
+			  AND COALESCE(m.is_active, true)
+			  AND COALESCE(g.is_active, true)
+			  AND g.id::text = ANY($2)
+		)`, userID, pq.Array(groupIDs)).Scan(&ok)
+	return ok, err
 }

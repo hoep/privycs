@@ -39,6 +39,10 @@ type WebAccessProxyHandler struct {
 	repo    *repository.WebAccessRepository
 	gateway *Gateway
 
+	// groupMember answers "is this user in one of these groups"; nil means
+	// h.repo.IsUserInAnyGroup. A field so tests need no database.
+	groupMember func(ctx context.Context, userID string, groupIDs []string) (bool, error)
+
 	// rateMu guards rateBuckets, the in-memory per-principal sliding-window
 	// rate-limit state keyed by "<resourceID>:<userID|clientIP>".
 	rateMu      sync.Mutex
@@ -721,8 +725,22 @@ func (h *WebAccessProxyHandler) isUserAllowed(claims *JWTClaims, resource *repos
 		}
 	}
 
-	// Group check would require DB lookup - for now, user-based ACL is sufficient
-	// Group integration can be added when needed
+	// Group check: an active member of one of the allowed, active groups.
+	// A lookup error denies access (fail closed).
+	if len(resource.AllowedGroupIDs) > 0 && (h.groupMember != nil || h.repo != nil) {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		lookup := h.groupMember
+		if lookup == nil {
+			lookup = h.repo.IsUserInAnyGroup
+		}
+		member, err := lookup(ctx, claims.UserID, resource.AllowedGroupIDs)
+		if err != nil {
+			logger.Warning("[WebAccess] group check for user %s on %s failed, denying: %v", claims.UserID, resource.Subdomain, err)
+			return false
+		}
+		return member
+	}
 	return false
 }
 

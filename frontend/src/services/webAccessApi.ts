@@ -38,7 +38,7 @@ export interface WebAccessResource {
   is_active: boolean
   require_mfa: boolean
   allowed_user_ids: string[]
-  allowed_group_ids: number[]
+  allowed_group_ids: string[] // user_groups.id (UUID)
   health_status: string
   health_check_path: string
   health_check_interval_seconds?: number

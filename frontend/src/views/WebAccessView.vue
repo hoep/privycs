@@ -204,6 +204,7 @@
       :resource="editingResource"
       :domains="domains"
       :users="accessUsers"
+      :groups="accessGroups"
       :saving="saving"
       :health-checking="dialogHealthChecking"
       @close="showResourceDialog = false"
@@ -294,9 +295,9 @@ import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 // State
 const resources = ref<WebAccessResource[]>([])
 const domains = ref<WebAccessDomain[]>([])
-// Users for the per-resource access list. Groups are not offered: the proxy
-// does not evaluate group membership yet, so a group would lock everyone out.
+// Users and user groups for the per-resource access list.
 const accessUsers = ref<{ id: string; name: string }[]>([])
+const accessGroups = ref<{ id: string; name: string }[]>([])
 const stats = ref<WebAccessStats>({ total: 0, active: 0, healthy: 0, unhealthy: 0 })
 const loading = ref(true)
 const saving = ref(false)
@@ -379,6 +380,7 @@ const loadData = async () => {
     domains.value = dom
     stats.value = st
     loadAccessUsers()
+    loadAccessGroups()
   } catch (error) {
     console.error('Failed to load web access data:', error)
   } finally {
@@ -397,6 +399,17 @@ const loadAccessUsers = async () => {
       }))
   } catch (error) {
     console.error('Failed to load users for web access:', error)
+  }
+}
+
+const loadAccessGroups = async () => {
+  try {
+    const data = await apiRequest('/api/v1/user-groups')
+    accessGroups.value = (data?.data || [])
+      .filter((g: any) => g.id && g.is_active !== false)
+      .map((g: any) => ({ id: String(g.id), name: g.group_name || String(g.id) }))
+  } catch (error) {
+    console.error('Failed to load user groups for web access:', error)
   }
 }
 

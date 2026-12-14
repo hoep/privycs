@@ -102,6 +102,21 @@ describe('WebAccessView', () => {
     ])
   })
 
+  it('passes the active user groups to the resource dialog', async () => {
+    apiRequest.mockImplementation(async (url) => url === '/api/v1/user-groups'
+      ? { data: [
+          { id: '6f1c1b2e-0000-4000-8000-000000000001', group_name: 'Engineering', is_active: true },
+          { id: '6f1c1b2e-0000-4000-8000-000000000002', group_name: 'Old team', is_active: false },
+        ] }
+      : { users: [] })
+    const DialogStub = { name: 'WebAccessResourceDialog', props: ['users', 'groups'], template: '<div class="dialog-stub" />' }
+    const wrapper = mount(WebAccessView, { global: { stubs: { ...stubs, WebAccessResourceDialog: DialogStub } } })
+    await flushPromises()
+    expect(wrapper.findComponent(DialogStub).props('groups')).toEqual([
+      { id: '6f1c1b2e-0000-4000-8000-000000000001', name: 'Engineering' },
+    ])
+  })
+
   afterEach(() => {
     vi.clearAllMocks()
   })
