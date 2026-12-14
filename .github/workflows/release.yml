@@ -138,6 +138,29 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Prepare release notes
+        # release-notes/<tag>.md (written with the version bump) becomes the
+        # release text, followed by the commit list since the previous
+        # release. Without that file GoReleaser keeps its own commit list.
+        run: |
+          notes="release-notes/${GITHUB_REF_NAME}.md"
+          if [ -f "$notes" ]; then
+            prev=$(git describe --tags --abbrev=0 --match 'v*.*.*.*' "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+            {
+              cat "$notes"
+              echo
+              echo "## Commits"
+              echo
+              if [ -n "$prev" ]; then
+                git log --no-merges --format='* %h %s' "${prev}..${GITHUB_REF_NAME}" | grep -Ev ' (docs|test|chore): ' || true
+              fi
+            } > "${RUNNER_TEMP}/release-notes.md"
+            echo "NOTES_ARG=--release-notes=${RUNNER_TEMP}/release-notes.md" >> "$GITHUB_ENV"
+            echo "Using $notes (previous release: ${prev:-none})"
+          else
+            echo "No $notes -- GoReleaser writes the commit list"
+          fi
+
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@f06c13b6b1a9625abc9e6e439d9c05a8f2190e94  # v7.2.3
         with:
@@ -149,7 +172,7 @@ jobs:
           # release behaviour byte-identical to the proven v0.8.4.x releases.
           # A deliberate GoReleaser v2 migration can follow as its own task.
           version: '~> v1'
-          args: release --clean --skip=validate
+          args: release --clean --skip=validate ${{ env.NOTES_ARG }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GORELEASER_CURRENT_TAG: ${{ env.SEMVER_TAG }}
