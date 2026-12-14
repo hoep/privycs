@@ -225,6 +225,11 @@ install_dependencies() {
         apt-get update -y >/dev/null 2>&1 || true
         apt-get install -y resolvconf wireguard-tools iproute2 >/dev/null 2>&1 \
             || echo "WARNING: failed to install one or more of: resolvconf wireguard-tools iproute2 -- install manually if VPN DNS/interfaces misbehave"
+        # Firewall tools the agent drives directly (access rules, NAT, CrowdSec
+        # ipsets, connection tracking). A separate call, so one missing package
+        # above cannot leave the host without a firewall tool.
+        apt-get install -y iptables ipset conntrack >/dev/null 2>&1 \
+            || echo "WARNING: failed to install one or more of: iptables ipset conntrack -- access rules and NAT will not work until they are installed"
         # Preserve host DNS + add globally-reachable public fallbacks, so installing
         # resolvconf never leaves /etc/resolv.conf empty and the agent can always
         # resolve the gateway to bootstrap (incl. right after a reboot, before the
@@ -246,8 +251,12 @@ install_dependencies() {
         fi
     elif command -v dnf >/dev/null 2>&1; then
         dnf install -y wireguard-tools iproute >/dev/null 2>&1 || echo "WARNING: dependency install via dnf failed"
+        dnf install -y iptables ipset conntrack-tools >/dev/null 2>&1 \
+            || echo "WARNING: failed to install one or more of: iptables ipset conntrack-tools"
     elif command -v yum >/dev/null 2>&1; then
         yum install -y wireguard-tools iproute >/dev/null 2>&1 || echo "WARNING: dependency install via yum failed"
+        yum install -y iptables ipset conntrack-tools >/dev/null 2>&1 \
+            || echo "WARNING: failed to install one or more of: iptables ipset conntrack-tools"
     else
         echo "WARNING: unknown package manager -- ensure 'resolvconf' and 'wireguard-tools' are installed for VPN DNS to work"
     fi

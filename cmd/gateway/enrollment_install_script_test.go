@@ -100,3 +100,19 @@ func TestGenerateInstallScript_ArchSupport(t *testing.T) {
 		}
 	}
 }
+
+// An enrolled site needs the firewall tools the agent drives directly; without
+// them every access-rule and NAT sync failed ("iptables: executable file not
+// found"). They are installed in their own package call.
+func TestGenerateInstallScript_InstallsFirewallTools(t *testing.T) {
+	script := generateInstallScript("tok", "https://console.example.org", "wss://console.example.org/ws/agent")
+	for _, want := range []string{
+		"apt-get install -y iptables ipset conntrack",
+		"dnf install -y iptables ipset conntrack-tools",
+		"yum install -y iptables ipset conntrack-tools",
+	} {
+		if !strings.Contains(script, want) {
+			t.Errorf("install script lacks %q", want)
+		}
+	}
+}
