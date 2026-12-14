@@ -119,6 +119,7 @@ func TestUc6OvpnPkiGetPKIPaths(t *testing.T) {
 func TestUc6OvpnPkiCreatePKIDirectorySuccess(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd { return uc6OvpnPkiOKCmd() }
 
 	if err := createPKIDirectory("/etc/openvpn/pki/x"); err != nil {
@@ -129,6 +130,7 @@ func TestUc6OvpnPkiCreatePKIDirectorySuccess(t *testing.T) {
 func TestUc6OvpnPkiCreatePKIDirectoryMkdirError(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd { return uc6OvpnPkiFailCmd() }
 
 	if err := createPKIDirectory("/etc/openvpn/pki/x"); err == nil {
@@ -140,6 +142,7 @@ func TestUc6OvpnPkiCreatePKIDirectoryChmodError(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
 	var call int
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		call++
 		if call == 1 { // mkdir succeeds
@@ -276,6 +279,7 @@ func TestUc6OvpnPkiLoadCAKeyBadDER(t *testing.T) {
 func TestUc6OvpnPkiGenerateDHParamsSuccess(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd { return uc6OvpnPkiOKCmd() }
 
 	if err := generateDHParams(GetPKIPaths("dhok")); err != nil {
@@ -286,6 +290,7 @@ func TestUc6OvpnPkiGenerateDHParamsSuccess(t *testing.T) {
 func TestUc6OvpnPkiGenerateDHParamsGenError(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd { return uc6OvpnPkiFailCmd() }
 
 	if err := generateDHParams(GetPKIPaths("dhfail")); err == nil {
@@ -297,6 +302,7 @@ func TestUc6OvpnPkiGenerateDHParamsMoveError(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
 	var call int
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		call++
 		if call == 1 { // openssl dhparam succeeds
@@ -314,6 +320,7 @@ func TestUc6OvpnPkiGenerateDHParamsChmodError(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
 	var call int
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		call++
 		if call <= 2 { // gen + mv succeed
@@ -334,6 +341,7 @@ func TestUc6OvpnPkiGenerateDHParamsChmodError(t *testing.T) {
 func TestUc6OvpnPkiGenerateTLSAuthKeySuccess(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd { return uc6OvpnPkiOKCmd() }
 
 	if err := generateTLSAuthKey(GetPKIPaths("taok")); err != nil {
@@ -344,6 +352,7 @@ func TestUc6OvpnPkiGenerateTLSAuthKeySuccess(t *testing.T) {
 func TestUc6OvpnPkiGenerateTLSAuthKeyGenError(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd { return uc6OvpnPkiFailCmd() }
 
 	if err := generateTLSAuthKey(GetPKIPaths("tafail")); err == nil {
@@ -355,6 +364,7 @@ func TestUc6OvpnPkiGenerateTLSAuthKeyMoveError(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
 	var call int
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		call++
 		if call == 1 {
@@ -372,6 +382,7 @@ func TestUc6OvpnPkiGenerateTLSAuthKeyChmodError(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
 	var call int
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		call++
 		if call <= 2 {
@@ -622,6 +633,7 @@ func TestUc6OvpnPkiGeneratePKISuccess(t *testing.T) {
 		writeFileWithSudo = origW
 	})
 
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd { return uc6OvpnPkiOKCmd() }
 	writeFileWithSudo = fs.write
 	readFileWithSudo = fs.read
@@ -644,6 +656,7 @@ func TestUc6OvpnPkiGeneratePKISuccess(t *testing.T) {
 func TestUc6OvpnPkiGeneratePKIDirError(t *testing.T) {
 	origExec := execCommand
 	t.Cleanup(func() { execCommand = origExec })
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd { return uc6OvpnPkiFailCmd() }
 
 	if _, err := GeneratePKI("direrr"); err == nil {
@@ -655,6 +668,7 @@ func TestUc6OvpnPkiGeneratePKICAError(t *testing.T) {
 	origExec := execCommand
 	origW := writeFileWithSudo
 	t.Cleanup(func() { execCommand = origExec; writeFileWithSudo = origW })
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd { return uc6OvpnPkiOKCmd() }
 	writeFileWithSudo = func(path string, data []byte, perm os.FileMode) error { return os.ErrPermission }
 

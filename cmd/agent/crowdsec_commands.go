@@ -880,7 +880,9 @@ func installCrowdSecDebian() error {
 	_ = gpgTmpFile.Close()
 	defer func() { _ = os.Remove(gpgTmpPath) }()
 
-	curlCmd := execCommand("curl", "-fsSL", "-o", gpgTmpPath, "https://packagecloud.io/crowdsec/crowdsec/gpgkey")
+	// Without sudo: root may not write the agent user's file in sticky /tmp
+	// (fs.protected_regular). The download needs no privileges.
+	curlCmd := execCommandWithoutSudo("curl", "-fsSL", "-o", gpgTmpPath, "https://packagecloud.io/crowdsec/crowdsec/gpgkey")
 	if output, err := curlCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to download CrowdSec GPG key: %v - %s", err, string(output))
 	}

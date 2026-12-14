@@ -41,6 +41,7 @@ func TestAG1WebsAgenOpen_startOpenVPNInterfaceCommand_MissingName(t *testing.T) 
 func TestAG1WebsAgenOpen_startOpenVPNInterfaceCommand_Success(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		for _, a := range args {
 			if a == "is-active" {
@@ -82,6 +83,7 @@ func TestAG1WebsAgenOpen_restartOpenVPNInterfaceCommand_MissingName(t *testing.T
 func TestAG1WebsAgenOpen_restartOpenVPNInterfaceCommand_RestartFails(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		for _, a := range args {
 			if a == "restart" {
@@ -106,6 +108,7 @@ func TestAG1WebsAgenOpen_restartOpenVPNInterfaceCommand_RestartFails(t *testing.
 func TestAG1WebsAgenOpen_restartOpenVPNInterfaceCommand_Success(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		for _, a := range args {
 			if a == "is-active" {

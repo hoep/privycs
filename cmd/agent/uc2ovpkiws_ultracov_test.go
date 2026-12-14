@@ -27,6 +27,7 @@ func uc2OvPkiWsInstallExec(t *testing.T, version string, fail bool) {
 	t.Helper()
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
+	routeNoSudoThroughExecCommand(t)
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		for _, a := range args {
 			if a == "--version" {

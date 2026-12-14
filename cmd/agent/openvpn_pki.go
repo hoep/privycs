@@ -243,7 +243,10 @@ func generateDHParams(paths PKIPaths) error {
 	tmpFile := tmpFileHandle.Name()
 	_ = tmpFileHandle.Close()
 	defer func() { _ = os.Remove(tmpFile) }()
-	cmd := execCommand("openssl", "dhparam", "-out", tmpFile, "2048")
+	// Without sudo: the temp file belongs to the agent user, and with
+	// fs.protected_regular (Debian/Ubuntu default) root may not open another
+	// user's file in sticky /tmp, so openssl failed after the whole generation.
+	cmd := execCommandWithoutSudo("openssl", "dhparam", "-out", tmpFile, "2048")
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to generate DH params: %v", err)
 	}
@@ -276,7 +279,8 @@ func generateTLSAuthKey(paths PKIPaths) error {
 	tmpFile := taTmpHandle.Name()
 	_ = taTmpHandle.Close()
 	defer func() { _ = os.Remove(tmpFile) }()
-	cmd := execCommand("openvpn", "--genkey", "secret", tmpFile)
+	// Without sudo, for the same reason as generateDHParams.
+	cmd := execCommandWithoutSudo("openvpn", "--genkey", "secret", tmpFile)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to generate TLS-Auth key: %v", err)
 	}
