@@ -160,6 +160,15 @@ func (w *WebSocketAgent) connect() error {
 		return fmt.Errorf("authentication timeout")
 	}
 
+	// Tell the gateway where clients can reach this agent. On every connect:
+	// an address change usually breaks the connection, so the next connect
+	// reports the new address.
+	go func() {
+		if err := w.reportPublicEndpoints(); err != nil {
+			logger.Warning("Failed to report public endpoints: %v", err)
+		}
+	}()
+
 	logger.Info("DEBUG: connect() - Sending route discovery...")
 	// Send route discovery to Gateway (discover existing kernel routes)
 	go w.discoverAndSendRoutes()

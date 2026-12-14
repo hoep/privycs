@@ -133,15 +133,8 @@ func (a *Agent) startWebSocketServices(ctx context.Context) {
 		logger.Warning("Failed to initialize structured logging: %v", err)
 	}
 
-	// Detect and report public IPs to gateway
-	go func() {
-		time.Sleep(2 * time.Second) // Wait for WebSocket connection to stabilize
-		gatewayURL := "http://localhost:8090"
-		reporter := NewPublicIPReporter(gatewayURL, a.serverID)
-		if err := reporter.DetectAndReport(); err != nil {
-			logger.Warning("Failed to report public IPs: %v", err)
-		}
-	}()
+	// Public endpoints are reported after each WebSocket connect
+	// (websocket_agent_connection.go, reportPublicEndpoints).
 
 	// Start security reporters
 	a.startSecurityReporters(ctx)

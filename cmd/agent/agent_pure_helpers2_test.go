@@ -114,46 +114,6 @@ func TestPh2FormatNamespace(t *testing.T) {
 	ph2AssertString(t, "formatNamespace name", formatNamespace("AT-VIE-001"), "ns-AT-VIE-001")
 }
 
-func TestPh2PublicIPDetectorValidation(t *testing.T) {
-	d := NewPublicIPDetector()
-	if d == nil {
-		t.Fatal("NewPublicIPDetector returned nil")
-	}
-	if len(d.ipv4Services) == 0 || len(d.ipv6Services) == 0 {
-		t.Fatal("NewPublicIPDetector should populate service lists")
-	}
-
-	v4 := []struct {
-		ip   string
-		want bool
-	}{
-		{"1.2.3.4", true},
-		{"255.255.255.255", true},
-		{"::1", false},
-		{"2001:db8::1", false},
-		{"not-an-ip", false},
-		{"", false},
-	}
-	for _, c := range v4 {
-		ph2AssertBool(t, "isValidIPv4("+c.ip+")", d.isValidIPv4(c.ip), c.want)
-	}
-
-	v6 := []struct {
-		ip   string
-		want bool
-	}{
-		{"::1", true},
-		{"2001:db8::1", true},
-		{"fe80::1", true},
-		{"1.2.3.4", false},
-		{"garbage", false},
-		{"", false},
-	}
-	for _, c := range v6 {
-		ph2AssertBool(t, "isValidIPv6("+c.ip+")", d.isValidIPv6(c.ip), c.want)
-	}
-}
-
 func TestPh2IsIPAddress(t *testing.T) {
 	cases := []struct {
 		in   string

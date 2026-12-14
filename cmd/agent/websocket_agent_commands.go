@@ -505,25 +505,18 @@ func (w *WebSocketAgent) updateConfig(_ map[string]interface{}) *CommandResult {
 // NETWORK DETECTION COMMANDS
 // ============================================================================
 
-// detectPublicIP triggers public IP detection and reports to gateway
+// detectPublicIP re-reports the public endpoints to the gateway on request.
 func (w *WebSocketAgent) detectPublicIP(args map[string]interface{}) *CommandResult {
 	logger.Info("Received command to detect public IP")
-
-	// Use existing PublicIPReporter
-	reporter := NewPublicIPReporter(w.config.GatewayURL, w.config.AgentID)
-
-	// Trigger detection and report
-	if err := reporter.DetectAndReport(); err != nil {
-		logger.Error("Failed to detect and report public IP: %v", err)
+	if err := w.reportPublicEndpoints(); err != nil {
+		logger.Error("Failed to report public endpoints: %v", err)
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("Failed to detect public IP: %v", err),
+			Error:   fmt.Sprintf("Failed to report public endpoints: %v", err),
 		}
 	}
-
-	logger.Info("Public IP detected and reported to gateway")
 	return &CommandResult{
 		Success: true,
-		Result:  "Public IP detection completed successfully",
+		Result:  "Public endpoints reported to gateway",
 	}
 }
