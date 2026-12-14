@@ -117,6 +117,19 @@ func (g *Gateway) storeOpenVPNInterface(agentID string, payload *OpenVPNInterfac
 		compress = "lzo"
 	}
 
+	// A sync the agent sent before it processed a delete still lists the
+	// interface. Its upsert re-inserted the row the delete had just removed,
+	// and no later sync removes it (syncs never delete), so the deleted
+	// interface came back as an inactive leftover. Do not re-create a row
+	// while a delete of that interface is in flight or just completed.
+	if g.openvpnDeleteRecentlyRequested(agentID, payload.Name) {
+		exists, existsErr := repository.NewOpenVPNSQL(g.dbManager.GetDB()).InterfaceExists(context.Background(), agentID, payload.Name)
+		if existsErr == nil && !exists {
+			logger.Info("OpenVPN config sync: not re-creating %s on %s, a delete of it is in progress", payload.Name, agentID)
+			return nil
+		}
+	}
+
 	// Upsert interface using existing table schema
 	err := repository.NewOpenVPNSQL(g.dbManager.GetDB()).UpsertInterfaceFromSync(context.Background(),
 		agentID, payload.Name, payload.ConfigFilePath, payload.ConfigFileMTime,
@@ -137,4 +150,28 @@ func (g *Gateway) storeOpenVPNInterface(agentID string, payload *OpenVPNInterfac
 	}
 
 	return nil
+}
+
+// openvpnDeleteRecentWindow is how long after a delete request a config sync
+// may still carry the deleted interface (it was sent before the agent acted).
+const openvpnDeleteRecentWindow = time.Minute
+
+// openvpnDeleteRecentlyRequested reports whether a delete of this OpenVPN
+// interface is in flight on the agent, or was requested within the window.
+func (g *Gateway) openvpnDeleteRecentlyRequested(agentID, interfaceName string) bool {
+	if g.commandTracker == nil {
+		return false
+	}
+	for _, cmd := range g.commandTracker.GetAgentCommands(agentID) {
+		if cmd.CommandType != CommandTypeOpenVPNInterfaceDelete {
+			continue
+		}
+		if name, _ := cmd.Payload["interface_name"].(string); name != interfaceName {
+			continue
+		}
+		if !cmd.IsTerminal() || time.Since(cmd.CreatedAt) < openvpnDeleteRecentWindow {
+			return true
+		}
+	}
+	return false
 }

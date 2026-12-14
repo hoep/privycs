@@ -276,6 +276,16 @@ func (r *OpenVPNSQL) GetInterfaceServerNetworkIPv6(ctx context.Context, ifaceID 
 	return srvV6, err
 }
 
+// InterfaceExists reports whether the agent has an OpenVPN interface row with
+// this name.
+func (r *OpenVPNSQL) InterfaceExists(ctx context.Context, agentID, interfaceName string) (bool, error) {
+	var exists bool
+	err := r.db.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM openvpn_interfaces WHERE agent_id = $1 AND interface_name = $2)`,
+		agentID, interfaceName).Scan(&exists)
+	return exists, err
+}
+
 // UpsertInterfaceFromSync -- storeOpenVPNInterface config-sync upsert (24
 // values variadic, ON CONFLICT (agent_id, interface_name)). server_network is
 // only overwritten by a non-empty report.
