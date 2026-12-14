@@ -1,8 +1,6 @@
 package main
 
 import (
-	"net/http"
-
 	"github.com/gorilla/mux"
 )
 
@@ -34,10 +32,14 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 					authMiddleware.RequireAdmin(g.handleReportDrift))))).Methods("POST", "OPTIONS")
 
 	// Agent reports public endpoints (IPv4, IPv6, FQDN) - self-detection
+	// Admin only: agents report over their authenticated WebSocket
+	// (public_endpoints_report). Without auth anyone could set the endpoint
+	// that client configurations point to.
 	router.HandleFunc("/api/v1/agent/{agent_id}/endpoints",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(g.handleAgentReportPublicEndpoints)))).Methods("POST", "OPTIONS")
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleAgentReportPublicEndpoints))))).Methods("POST", "OPTIONS")
 
 	// ========================================================================
 	// ADMIN ENDPOINTS (UI → Gateway)
@@ -125,14 +127,14 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					http.HandlerFunc(g.handleAgentReportPublicEndpoints))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleAgentReportPublicEndpoints))))).Methods("POST", "OPTIONS")
 
 	// Agent checking endpoint configuration before auto-detection
 	router.HandleFunc("/api/v1/agent/{agent_id}/config/endpoint",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					http.HandlerFunc(g.handleGetEndpointConfig))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleGetEndpointConfig))))).Methods("GET", "OPTIONS")
 
 	// Get active firewall rules from agent (real-time system state)
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/config/firewall_config/active",

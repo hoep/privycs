@@ -28,13 +28,17 @@ func isClosedConnErr(err error) bool {
 
 // AgentConnection represents a connected agent
 type AgentConnection struct {
-	ID             string
-	Location       string
-	Conn           *websocket.Conn
-	Authenticated  bool
-	LastHeartbeat  time.Time
-	Certificate    string
-	RemoteAddr     string
+	ID            string
+	Location      string
+	Conn          *websocket.Conn
+	Authenticated bool
+	LastHeartbeat time.Time
+	Certificate   string
+	RemoteAddr    string
+	// ClientIP is the agent's address as seen by the gateway (trusted
+	// X-Forwarded-For behind nginx, else the TCP peer). Used to fill in the
+	// public IPv4 of agents behind NAT.
+	ClientIP       string
 	ConnectedAt    time.Time
 	MetricsBuffer  []GatewayMessage
 	LatestMetrics  map[string]interface{}

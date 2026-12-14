@@ -54,6 +54,19 @@ func (r *AgentConfigEndpointsSQL) UpdateAgentEndpoints(ctx context.Context, args
 	return err
 }
 
+// UpdateAgentPublicIPs writes only the auto-detected public addresses. An
+// empty value keeps the stored one, and FQDN, preference and DNS servers are
+// never touched.
+func (r *AgentConfigEndpointsSQL) UpdateAgentPublicIPs(ctx context.Context, agentID, ipv4, ipv6 string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE agent_configurations
+		SET public_ipv4 = COALESCE(NULLIF($1, ''), public_ipv4),
+		    public_ipv6 = COALESCE(NULLIF($2, ''), public_ipv6),
+		    updated_at = NOW()
+		WHERE agent_id = $3`, ipv4, ipv6, agentID)
+	return err
+}
+
 // UpsertEndpointConfigModule -- updateEndpoints config-stream write. SQL
 // preserved verbatim.
 func (r *AgentConfigEndpointsSQL) UpsertEndpointConfigModule(ctx context.Context, agentID, desiredState string) error {

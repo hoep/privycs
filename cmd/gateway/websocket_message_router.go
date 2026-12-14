@@ -114,6 +114,9 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleSiteGatewayLatency(agent, msg)
 	case MessageTypePeerHealthReport:
 		g.handlePeerHealthReport(agent, msg)
+	case "public_endpoints_report":
+		// Agent reports its public addresses over the authenticated socket.
+		go g.handleAgentPublicEndpointsReport(agent, msg)
 	case "route_discovery":
 		// Agent sends route discovery with existing kernel routes
 		g.handleRouteDiscovery(agent, msg)

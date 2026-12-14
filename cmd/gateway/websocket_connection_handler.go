@@ -29,6 +29,7 @@ func (g *Gateway) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	agent := NewAgentConnection(conn, r.RemoteAddr)
+	agent.ClientIP = trustedClientIP(r)
 
 	// Extract client certificate if mTLS is enabled
 	if g.config.EnableMTLS && r.TLS != nil && len(r.TLS.PeerCertificates) > 0 {
