@@ -43,6 +43,29 @@
               </div>
 
               <div class="dlg-body">
+                <!-- Optional VPN protocols, baked into the generated script -->
+                <div style="margin-bottom:20px">
+                  <label class="flabel">VPN protocols on this site</label>
+                  <p class="fhint" style="margin-bottom:10px">WireGuard is always installed. Choose which other protocols the installer sets up.</p>
+                  <div
+                    v-for="p in protocolOptions"
+                    :key="p.key"
+                    class="flex items-center justify-between"
+                    style="padding:6px 0"
+                  >
+                    <span class="text-sm" style="color:var(--fg)">{{ p.label }}</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      :aria-checked="protocols[p.key]"
+                      :aria-label="`Install ${p.label}`"
+                      :data-protocol="p.key"
+                      :class="['tg', protocols[p.key] ? 'on' : '']"
+                      @click="protocols[p.key] = !protocols[p.key]"
+                    ></button>
+                  </div>
+                </div>
+
                 <!-- One-liner -->
                 <div>
                   <label class="flabel">One-liner Install</label>
@@ -102,7 +125,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { CommandLineIcon, XMarkIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
@@ -116,6 +139,14 @@ defineEmits(['close'])
 const { addToast } = useToast()
 const copied = ref(false)
 const showManual = ref(false)
+
+// Optional protocols for the new site. Sent as 0/1 query parameters; the
+// gateway writes them into the script so it does not ask on the terminal.
+const protocolOptions = [
+  { key: 'openvpn', label: 'OpenVPN' },
+  { key: 'ipsec', label: 'strongSwan (IPsec/IKEv2)' }
+]
+const protocols = reactive({ openvpn: true, ipsec: true })
 
 const gatewayBaseUrl = computed(() => {
   const protocol = window.location.protocol
@@ -133,7 +164,8 @@ const installCommand = computed(() => {
   if (!props.token) return ''
   // The gateway only serves the script to a caller that already holds the
   // token; quoted because "?" is a glob character (zsh aborts on no match).
-  const url = `${gatewayBaseUrl.value}/api/v1/admin/enrollment-tokens/${props.token.id}/install-script?token=${encodeURIComponent(props.token.token)}`
+  const url = `${gatewayBaseUrl.value}/api/v1/admin/enrollment-tokens/${props.token.id}/install-script?token=${encodeURIComponent(props.token.token)}` +
+    `&openvpn=${protocols.openvpn ? 1 : 0}&ipsec=${protocols.ipsec ? 1 : 0}`
   return `curl -fsSL "${url}" | sudo bash`
 })
 

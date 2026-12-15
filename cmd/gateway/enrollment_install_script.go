@@ -3,8 +3,29 @@ package main
 import "fmt"
 
 // generateInstallScript creates a bash script for automated agent installation
-// The script detects the OS, downloads the agent binary, writes config, and starts the service
+// The script detects the OS, downloads the agent binary, writes config, and starts the service.
+// Without a protocol choice the script asks on the terminal.
 func generateInstallScript(enrollmentToken, gatewayURL, wsURL string) string {
+	return generateInstallScriptWithProtocols(enrollmentToken, gatewayURL, wsURL, "", "")
+}
+
+// protocolChoiceFromQuery maps the "0"/"1" query value the console sends to the
+// script preset. Anything else yields "" so the script asks instead; only the
+// two fixed literals ever reach the template.
+func protocolChoiceFromQuery(v string) string {
+	switch v {
+	case "1":
+		return "true"
+	case "0":
+		return "false"
+	default:
+		return ""
+	}
+}
+
+// generateInstallScriptWithProtocols is generateInstallScript with the OpenVPN
+// and strongSwan choice made in the console: "true", "false", or "" to ask.
+func generateInstallScriptWithProtocols(enrollmentToken, gatewayURL, wsURL, openvpn, strongswan string) string {
 	return fmt.Sprintf(`#!/usr/bin/env bash
 set -euo pipefail
 
@@ -18,6 +39,9 @@ INSTALL_DIR="${PRIVYCS_HOME:-/opt/privycs}"
 CONFIG_DIR="${PRIVYCS_CONFIG_DIR:-/etc/privycs}"
 CONFIG_FILE="${CONFIG_DIR}/privycs.json"
 BINARY_NAME="privycs-agent"
+# Protocol choice made in the console when the command was copied; empty = ask.
+PRESET_OPENVPN="%s"
+PRESET_STRONGSWAN="%s"
 
 echo "============================================"
 echo "  Privycs Agent Installer"
@@ -262,14 +286,79 @@ install_dependencies() {
     fi
 }
 
+# Ask which additional VPN protocols this site should support. WireGuard is
+# always installed. The script normally runs as "curl ... | sudo bash", so stdin
+# is the script itself: the questions read from /dev/tty. Without a terminal
+# both protocols are installed, as install.sh does in non-interactive mode.
+# A choice made in the console (PRESET_*) or INSTALL_OPENVPN /
+# INSTALL_STRONGSWAN (true/false) in the environment skips the question.
+ask_yes_no() {
+    local answer=""
+    if ( : < /dev/tty ) 2>/dev/null; then
+        printf '%%s [Y/n]: ' "$1" > /dev/tty
+        read -r answer < /dev/tty || answer=""
+    fi
+    case "${answer:-y}" in
+        [Nn]*) return 1 ;;
+        *) return 0 ;;
+    esac
+}
+
+select_protocols() {
+    INSTALL_OPENVPN="${INSTALL_OPENVPN:-${PRESET_OPENVPN}}"
+    INSTALL_STRONGSWAN="${INSTALL_STRONGSWAN:-${PRESET_STRONGSWAN}}"
+    if [ -z "${INSTALL_OPENVPN}" ]; then
+        INSTALL_OPENVPN=false
+        ask_yes_no "Install OpenVPN on this site?" && INSTALL_OPENVPN=true
+    fi
+    if [ -z "${INSTALL_STRONGSWAN}" ]; then
+        INSTALL_STRONGSWAN=false
+        ask_yes_no "Install strongSwan (IPsec/IKEv2) on this site?" && INSTALL_STRONGSWAN=true
+    fi
+    echo "OpenVPN: ${INSTALL_OPENVPN}  strongSwan: ${INSTALL_STRONGSWAN}"
+}
+
+# Install the optional protocol packages chosen in select_protocols. Non-fatal
+# like the other dependencies: a failure warns, the agent install continues.
+install_vpn_protocols() {
+    if [ "${INSTALL_OPENVPN}" = true ]; then
+        echo "Installing OpenVPN..."
+        if command -v apt-get >/dev/null 2>&1; then
+            apt-get install -y openvpn >/dev/null 2>&1 || echo "WARNING: failed to install openvpn"
+        elif command -v dnf >/dev/null 2>&1; then
+            dnf install -y openvpn >/dev/null 2>&1 || echo "WARNING: failed to install openvpn (RHEL needs EPEL)"
+        elif command -v yum >/dev/null 2>&1; then
+            yum install -y openvpn >/dev/null 2>&1 || echo "WARNING: failed to install openvpn (RHEL needs EPEL)"
+        else
+            echo "WARNING: unknown package manager -- install openvpn manually"
+        fi
+        mkdir -p /var/log/openvpn
+    fi
+    if [ "${INSTALL_STRONGSWAN}" = true ]; then
+        echo "Installing strongSwan..."
+        if command -v apt-get >/dev/null 2>&1; then
+            apt-get install -y strongswan strongswan-swanctl libcharon-extra-plugins >/dev/null 2>&1 \
+                || echo "WARNING: failed to install strongswan"
+        elif command -v dnf >/dev/null 2>&1; then
+            dnf install -y strongswan >/dev/null 2>&1 || echo "WARNING: failed to install strongswan (RHEL needs EPEL)"
+        elif command -v yum >/dev/null 2>&1; then
+            yum install -y strongswan >/dev/null 2>&1 || echo "WARNING: failed to install strongswan (RHEL needs EPEL)"
+        else
+            echo "WARNING: unknown package manager -- install strongswan manually"
+        fi
+    fi
+}
+
 # Main
 detect_os
+select_protocols
 setup_directories
 install_dependencies
+install_vpn_protocols
 download_agent
 install_license
 write_config
 create_service
 start_service
-`, enrollmentToken, gatewayURL, wsURL)
+`, enrollmentToken, gatewayURL, wsURL, openvpn, strongswan)
 }

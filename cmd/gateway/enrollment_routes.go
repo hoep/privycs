@@ -223,7 +223,9 @@ func (g *Gateway) handleGetInstallScript(w http.ResponseWriter, r *http.Request)
 	}
 	wsURL := fmt.Sprintf("%s://%s/ws/agent", wsScheme, r.Host)
 
-	script := generateInstallScript(token.Token, gatewayURL, wsURL)
+	q := r.URL.Query()
+	script := generateInstallScriptWithProtocols(token.Token, gatewayURL, wsURL,
+		protocolChoiceFromQuery(q.Get("openvpn")), protocolChoiceFromQuery(q.Get("ipsec")))
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Content-Disposition", "inline")

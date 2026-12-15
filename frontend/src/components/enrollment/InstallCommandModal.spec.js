@@ -121,6 +121,22 @@ describe('InstallCommandModal', () => {
     expect(pre).toContain('" | sudo bash')
   })
 
+  it('asks for OpenVPN and strongSwan by default and drops a protocol when switched off', async () => {
+    mountModal()
+    await flushPromises()
+    const pre = () => document.body.querySelector('pre').textContent
+    expect(pre()).toContain('&openvpn=1&ipsec=1"')
+    const ipsec = document.body.querySelector('button[data-protocol="ipsec"]')
+    expect(ipsec.getAttribute('aria-checked')).toBe('true')
+    ipsec.click()
+    await flushPromises()
+    expect(ipsec.getAttribute('aria-checked')).toBe('false')
+    expect(pre()).toContain('&openvpn=1&ipsec=0"')
+    document.body.querySelector('button[data-protocol="openvpn"]').click()
+    await flushPromises()
+    expect(pre()).toContain('&openvpn=0&ipsec=0"')
+  })
+
   it('produces an empty install command when no token is set', async () => {
     mountModal({ token: null })
     await flushPromises()
