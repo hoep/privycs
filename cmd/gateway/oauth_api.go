@@ -244,8 +244,11 @@ func (g *Gateway) DeleteOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 			respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 			return
 		}
-		if err.Error() == fmt.Sprintf("cannot delete provider: %d user accounts are linked to this provider", 0) {
-			respondWithError(w, http.StatusConflict, "Cannot delete provider: user accounts are linked to this provider", nil)
+		var inUse errOAuthProviderInUse
+		if errors.As(err, &inUse) {
+			respondWithError(w, http.StatusConflict, fmt.Sprintf(
+				"Cannot delete the provider: %d user account(s) are linked to it. Turn it off instead, or delete those users first.",
+				inUse.linked), nil)
 			return
 		}
 		logger.Info("Failed to delete OAuth provider %s: %v", providerID, err)

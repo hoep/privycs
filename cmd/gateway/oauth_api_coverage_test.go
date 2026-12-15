@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
@@ -268,6 +269,25 @@ func TestOaCovDeleteProvider_NotFound_404(t *testing.T) {
 	g.DeleteOAuthProviderHandler(rec, r)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("want 404, got %d (%s)", rec.Code, rec.Body.String())
+	}
+}
+
+// A provider with linked accounts is refused with 409 and the number, not 500.
+func TestOaCovDeleteProvider_InUse_409(t *testing.T) {
+	t.Parallel()
+	g, mock := oaCovGateway(t)
+	mock.ExpectQuery("SELECT COUNT").
+		WithArgs("p1").
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
+
+	rec := httptest.NewRecorder()
+	r := oaCovVars(httptest.NewRequest(http.MethodDelete, "/providers/p1", nil), map[string]string{"id": "p1"})
+	g.DeleteOAuthProviderHandler(rec, r)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d (%s)", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "2 user account(s) are linked") {
+		t.Fatalf("message must name the linked accounts: %s", rec.Body.String())
 	}
 }
 

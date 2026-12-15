@@ -403,7 +403,7 @@ func (s *OAuthProviderService) DeleteProvider(providerID string) error {
 	}
 
 	if accountCount > 0 {
-		return fmt.Errorf("cannot delete provider: %d user accounts are linked to this provider", accountCount)
+		return errOAuthProviderInUse{linked: accountCount}
 	}
 
 	// Delete provider
@@ -458,4 +458,12 @@ func (s *OAuthProviderService) TestProvider(providerID string) error {
 	}
 
 	return nil
+}
+
+// errOAuthProviderInUse refuses deleting a provider that user accounts are
+// still linked to; the handler answers 409 with the number.
+type errOAuthProviderInUse struct{ linked int }
+
+func (e errOAuthProviderInUse) Error() string {
+	return fmt.Sprintf("cannot delete provider: %d user accounts are linked to this provider", e.linked)
 }
