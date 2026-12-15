@@ -415,6 +415,11 @@ async function triggerSync() {
   }
 }
 
+// Tell the page when a sync has finished, so it reloads its list of directory
+// users. The first status load only records the starting point.
+const emit = defineEmits(['synced'])
+let lastSyncSeen
+
 async function loadStatus() {
   try {
     const response = await apiRequest('/api/v1/settings/ldap/status')
@@ -425,6 +430,9 @@ async function loadStatus() {
           syncStatus[key] = data[key]
         }
       })
+      const now = syncStatus.last_sync_at ?? null
+      if (lastSyncSeen !== undefined && now && now !== lastSyncSeen) emit('synced')
+      lastSyncSeen = now
     }
   } catch {
     // Silently ignore status polling errors
@@ -432,6 +440,7 @@ async function loadStatus() {
 }
 
 let statusInterval = null
+
 
 onMounted(() => {
   loadConfig()

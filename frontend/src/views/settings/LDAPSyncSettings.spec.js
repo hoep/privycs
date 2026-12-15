@@ -68,6 +68,31 @@ describe('LDAPSyncSettings.vue', () => {
     vi.clearAllMocks()
   })
 
+  it('emits synced when a sync finishes after mount, also from no earlier sync', async () => {
+    let last = null
+    apiRequest.mockImplementation((url, opts) => url === '/api/v1/settings/ldap/status'
+      ? Promise.resolve({ data: { last_sync_at: last, sync_running: false } })
+      : Promise.resolve(routeData(url, opts)))
+    const wrapper = await mountView()
+    expect(wrapper.emitted('synced')).toBeUndefined()
+    await wrapper.vm.loadStatus()
+    expect(wrapper.emitted('synced')).toBeUndefined()
+    last = '2026-12-15T08:58:19Z'
+    await wrapper.vm.loadStatus()
+    expect(wrapper.emitted('synced')).toHaveLength(1)
+    await wrapper.vm.loadStatus()
+    expect(wrapper.emitted('synced')).toHaveLength(1)
+  })
+
+  it('does not emit synced for the sync that was already done at mount', async () => {
+    apiRequest.mockImplementation((url, opts) => url === '/api/v1/settings/ldap/status'
+      ? Promise.resolve({ data: { last_sync_at: '2026-12-14T03:00:00Z' } })
+      : Promise.resolve(routeData(url, opts)))
+    const wrapper = await mountView()
+    await wrapper.vm.loadStatus()
+    expect(wrapper.emitted('synced')).toBeUndefined()
+  })
+
   it('loads config and status on mount and merges known keys only', async () => {
     const wrapper = await mountView()
     expect(apiRequest).toHaveBeenCalledWith('/api/v1/settings/ldap')

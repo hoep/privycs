@@ -1132,7 +1132,7 @@
 
       <!-- AD/LDAP Tab -->
       <div v-show="activeTab === 'ldap'">
-        <LDAPSyncSettings />
+        <LDAPSyncSettings @synced="fetchLdapUsers" />
 
         <!-- LDAP Stats -->
         <div class="dx-kpis" style="grid-template-columns:repeat(3,1fr);margin-top:22px">
