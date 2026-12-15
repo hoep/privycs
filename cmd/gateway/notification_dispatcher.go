@@ -103,6 +103,7 @@ type NotificationDispatcher struct {
 
 	// Cooldown tracking to prevent notification spam
 	cooldowns        map[string]time.Time
+	cooldownTypes    map[string]string // event type that set each cooldown
 	cooldownMutex    sync.RWMutex
 	cooldownDuration time.Duration
 
@@ -186,7 +187,7 @@ func (d *NotificationDispatcher) handleEvent(event NotificationEvent) {
 	// a disconnect followed by a quick reconnect (or vice versa) shares the
 	// same cooldown window, preventing rapid notification pairs.
 	cooldownKey := d.getCooldownKey(event)
-	if d.isInCooldown(cooldownKey) {
+	if d.isInCooldownFor(cooldownKey, string(event.Type)) {
 		logger.Debug("Event %s in cooldown, skipping notification", cooldownKey)
 		return
 	}
@@ -610,12 +611,37 @@ func (d *NotificationDispatcher) isInCooldown(key string) bool {
 	return false
 }
 
+// isInCooldownFor reports whether an event is throttled. Paired events share
+// one key (agent down/up, peer, VPN interface), and the cooldown only holds back
+// a REPEAT of the state that set it: a change of state against the last
+// delivered notification always goes out. Holding back the change made a site
+// that recovered within five minutes of its "disconnected" alert stay down for
+// every recipient, and an outage shortly after a recovery go unreported. Rapid
+// oscillation is suppressed upstream by the flapping detector.
+func (d *NotificationDispatcher) isInCooldownFor(key, eventType string) bool {
+	d.cooldownMutex.RLock()
+	defer d.cooldownMutex.RUnlock()
+
+	until, exists := d.cooldowns[key]
+	if !exists || !time.Now().Before(until) {
+		return false
+	}
+	if last, ok := d.cooldownTypes[key]; ok && last != eventType {
+		return false
+	}
+	return true
+}
+
 // setCooldown sets a cooldown for an event key, using a per-type duration.
 func (d *NotificationDispatcher) setCooldown(key, eventType string) {
 	d.cooldownMutex.Lock()
 	defer d.cooldownMutex.Unlock()
 
 	d.cooldowns[key] = time.Now().Add(d.cooldownDurationFor(eventType))
+	if d.cooldownTypes == nil {
+		d.cooldownTypes = make(map[string]string)
+	}
+	d.cooldownTypes[key] = eventType
 }
 
 // cooldownDurationFor returns the throttle window for an event type. Most events use
