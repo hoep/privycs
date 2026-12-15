@@ -304,8 +304,10 @@ func (bs *BackupScheduler) runBackup(config backupConfig) {
 		}
 	}
 
-	// Ensure backup directory exists
-	_ = os.MkdirAll(config.location, 0750)
+	// Ensure the backup directory exists and the gateway can write the dump.
+	if err := ensureBackupDirWritable(config.location); err != nil {
+		logger.Info("[BackupScheduler] %v", err)
+	}
 
 	// 1. Database backup
 	if config.includeDB {

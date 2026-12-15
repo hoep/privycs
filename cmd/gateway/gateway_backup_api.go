@@ -130,7 +130,12 @@ func (h *GatewayBackupHandler) HandleCreateGatewayBackup(w http.ResponseWriter, 
 		backupDir := h.getActiveBackupDir(r.Context())
 
 		// Ensure backup directory exists
-		if err := os.MkdirAll(backupDir, 0750); err != nil {
+		// The archive is written with sudo tar, so the directory only has to
+		// exist; the repair also lets the gateway's own database dump write here.
+		if err := ensureBackupDirWritable(backupDir); err != nil {
+			logger.Info("[GatewayBackup] %v", err)
+		}
+		if st, err := os.Stat(backupDir); err != nil || !st.IsDir() {
 			setOperationCompleted("gateway_backup_create", false, "", fmt.Sprintf("Failed to create backup dir: %v", err))
 			return
 		}

@@ -149,8 +149,8 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 	backupDir := h.getBackupLocation(r.Context())
 
 	// Ensure backup directory exists
-	if err := os.MkdirAll(backupDir, 0750); err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to create backup directory", err)
+	if err := ensureBackupDirWritable(backupDir); err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Backup directory is not writable", err)
 		return
 	}
 
