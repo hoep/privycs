@@ -44,6 +44,9 @@ func (r *WireGuardSQL) DeleteInterface(ctx context.Context, ifaceID int) error {
 		`DELETE FROM wireguard_interfaces WHERE id = $1`,
 		ifaceID,
 	)
+	if err == nil {
+		DeleteTwinLinks(ctx, r.db, "wireguard", ifaceID)
+	}
 	return err
 }
 

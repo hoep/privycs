@@ -36,6 +36,9 @@ func (r *OpenVPNSQL) DeleteInterface(ctx context.Context, ifaceID int) error {
 		`DELETE FROM openvpn_interfaces WHERE id = $1`,
 		ifaceID,
 	)
+	if err == nil {
+		DeleteTwinLinks(ctx, r.db, "openvpn", ifaceID)
+	}
 	return err
 }
 

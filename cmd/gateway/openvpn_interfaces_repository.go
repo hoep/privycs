@@ -8,6 +8,8 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/lib/pq"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // ============================================================================
@@ -140,6 +142,7 @@ func (r *OpenVPNInterfacesRepository) Delete(ctx context.Context, id int) error 
 	if err != nil {
 		return fmt.Errorf("failed to delete OpenVPN interface: %w", err)
 	}
+	repository.DeleteTwinLinks(ctx, r.db, "openvpn", id)
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {

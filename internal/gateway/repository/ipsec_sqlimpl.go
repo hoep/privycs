@@ -1154,6 +1154,9 @@ func (r *IPSecSQL) DeleteConnectionsByInterfaceID(ctx context.Context, ifaceID i
 // DeleteInterface migrated from cmd/gateway/ipsec_interfaces_api.go.
 func (r *IPSecSQL) DeleteInterface(ctx context.Context, ifaceID int) error {
 	_, err := r.db.ExecContext(ctx, "DELETE FROM ipsec_interfaces WHERE id = $1", ifaceID)
+	if err == nil {
+		DeleteTwinLinks(ctx, r.db, "ipsec", ifaceID)
+	}
 	return err
 }
 
