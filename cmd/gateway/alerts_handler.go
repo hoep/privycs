@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -68,44 +69,17 @@ func (h *AlertsHandler) CreateAlert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Set hostname if not provided
-	if alert.Hostname == nil || *alert.Hostname == "" {
-		alert.Hostname = &h.hostname
-	}
-
-	// Generate alert ID if not provided
-	if alert.AlertID == "" {
-		alert.AlertID = fmt.Sprintf("alert_%d_%s", time.Now().Unix(), generateRandomString(8))
-	}
-
-	// Check cooldown if this is a recurring alert type
-	if alert.CooldownUntil == nil {
-		inCooldown, err := h.repository.CheckAlertCooldown(r.Context(), alert.AlertType)
-		if err == nil && inCooldown {
-			w.WriteHeader(http.StatusTooManyRequests)
-			h.respondJSON(w, map[string]string{
-				"status":  "cooldown",
-				"message": "Alert type is in cooldown period",
-			})
-			return
-		}
-
-		// Set cooldown for 5 minutes
-		cooldownTime := time.Now().Add(5 * time.Minute)
-		alert.CooldownUntil = &cooldownTime
-	}
-
-	// Ensure JSON fields are not nil to avoid PostgreSQL errors
-	if alert.ActionsAvailable == nil {
-		alert.ActionsAvailable = []byte("{}")
-	}
-	if alert.Metadata == nil {
-		alert.Metadata = []byte("{}")
-	}
-
-	// Save to database
-	if err := h.repository.CreateAlert(r.Context(), &alert); err != nil {
+	stored, err := storeSystemAlert(r.Context(), h.repository, h.hostname, &alert)
+	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to create alert", err)
+		return
+	}
+	if !stored {
+		w.WriteHeader(http.StatusTooManyRequests)
+		h.respondJSON(w, map[string]string{
+			"status":  "cooldown",
+			"message": "Alert type is in cooldown period",
+		})
 		return
 	}
 
@@ -311,4 +285,35 @@ func generateRandomString(length int) string {
 		b[i] = charset[time.Now().UnixNano()%int64(len(charset))]
 	}
 	return string(b)
+}
+
+// storeSystemAlert fills in hostname, ID, the 5-minute cooldown of its alert
+// type and empty JSON fields, then saves the alert. It returns false when the
+// alert type is in its cooldown. Used by the HTTP handler and, directly, by the
+// system alerts generator.
+func storeSystemAlert(ctx context.Context, repo *AlertsRepository, hostname string, alert *SystemAlert) (bool, error) {
+	if alert.Hostname == nil || *alert.Hostname == "" {
+		alert.Hostname = &hostname
+	}
+	if alert.AlertID == "" {
+		alert.AlertID = fmt.Sprintf("alert_%d_%s", time.Now().Unix(), generateRandomString(8))
+	}
+	if alert.CooldownUntil == nil {
+		inCooldown, err := repo.CheckAlertCooldown(ctx, alert.AlertType)
+		if err == nil && inCooldown {
+			return false, nil
+		}
+		cooldownTime := time.Now().Add(5 * time.Minute)
+		alert.CooldownUntil = &cooldownTime
+	}
+	if alert.ActionsAvailable == nil {
+		alert.ActionsAvailable = []byte("{}")
+	}
+	if alert.Metadata == nil {
+		alert.Metadata = []byte("{}")
+	}
+	if err := repo.CreateAlert(ctx, alert); err != nil {
+		return false, err
+	}
+	return true, nil
 }

@@ -10,6 +10,7 @@ package main
 // not invoked. DB health is checked via a sqlmock-backed pool ping.
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -31,17 +32,17 @@ func sagCovGateway(agents map[string]*AgentConnection) *Gateway {
 	}
 }
 
-// sagCovAlertSink returns a generator wired to an httptest loopback endpoint
-// that counts received alerts. Callers must close the returned server.
+// sagCovAlertSink returns a generator whose store counts the alerts it is
+// given. The returned server is an idle loopback kept for the callers' Close.
 func sagCovAlertSink(t *testing.T, g *Gateway) (*SystemAlertsGenerator, *int32, *httptest.Server) {
 	t.Helper()
 	var count int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		atomic.AddInt32(&count, 1)
-		w.WriteHeader(http.StatusOK)
-	}))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
 	sag := NewSystemAlertsGenerator(g)
-	sag.alertEndpoint = srv.URL
+	sag.store = func(_ context.Context, _ *SystemAlert) (bool, error) {
+		atomic.AddInt32(&count, 1)
+		return true, nil
+	}
 	return sag, &count, srv
 }
 
@@ -56,8 +57,8 @@ func TestSagCovNewSystemAlertsGenerator(t *testing.T) {
 	if sag.knownAgents == nil {
 		t.Fatalf("knownAgents map not initialised")
 	}
-	if sag.alertEndpoint != "http://localhost:8090/api/v1/alerts/create" {
-		t.Fatalf("unexpected default alert endpoint: %q", sag.alertEndpoint)
+	if sag.store == nil {
+		t.Fatalf("alert store not wired")
 	}
 }
 
@@ -234,5 +235,29 @@ func TestSagCovCheckGatewayHealthHealthyNoAlerts(t *testing.T) {
 
 	if atomic.LoadInt32(count) != 0 {
 		t.Fatalf("expected zero alerts for healthy gateway with two agents, got %d", atomic.LoadInt32(count))
+	}
+}
+
+// The generator stores its alerts in the database itself. It used to post them
+// to the gateway's own admin-only API without credentials and got 403, so no
+// system alert (site disconnected/reconnected) was ever stored.
+func TestSagCovCreateAlertWritesToDatabase(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	g := sagCovGateway(nil)
+	g.connectionPool = &ConnectionPoolManager{currentDB: db}
+	mock.ExpectQuery(`SELECT COUNT\(\*\)`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectQuery(`INSERT INTO system_alerts_history`).WillReturnRows(
+		sqlmock.NewRows([]string{"id", "created_at"}).AddRow(1, time.Now()))
+
+	sag := NewSystemAlertsGenerator(g)
+	sag.createAlert(AlertData{AlertType: "agent_disconnected", Severity: "critical", Category: "agent",
+		Title: "Agent Disconnected: site-a", Message: "gone", ServerID: "site-a"})
+
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("alert was not written to the database: %v", err)
 	}
 }

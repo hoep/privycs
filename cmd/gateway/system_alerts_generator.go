@@ -1,10 +1,11 @@
 package main
 
 import (
-	"bytes"
+	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
-	"net/http"
+	"os"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -15,16 +16,27 @@ type SystemAlertsGenerator struct {
 	gateway        *Gateway
 	lastAgentCheck time.Time
 	knownAgents    map[string]time.Time // agent_id -> last_seen
-	alertEndpoint  string
+	// store saves an alert. It writes to the alerts table directly: posting to
+	// the gateway's own /api/v1/alerts/create without credentials was rejected
+	// (403) since that route requires an admin, so no system alert was stored.
+	store func(ctx context.Context, alert *SystemAlert) (bool, error)
 }
 
 // NewSystemAlertsGenerator creates a new system alerts generator
 func NewSystemAlertsGenerator(gateway *Gateway) *SystemAlertsGenerator {
-	return &SystemAlertsGenerator{
-		gateway:       gateway,
-		knownAgents:   make(map[string]time.Time),
-		alertEndpoint: fmt.Sprintf("http://localhost:%d/api/v1/alerts/create", defaultGatewayPort),
+	sag := &SystemAlertsGenerator{
+		gateway:     gateway,
+		knownAgents: make(map[string]time.Time),
 	}
+	hostname, _ := os.Hostname()
+	sag.store = func(ctx context.Context, alert *SystemAlert) (bool, error) {
+		if sag.gateway == nil || sag.gateway.connectionPool == nil {
+			return false, fmt.Errorf("no database")
+		}
+		repo := NewAlertsRepository(func() *sql.DB { return sag.gateway.connectionPool.GetDB() })
+		return storeSystemAlert(ctx, repo, hostname, alert)
+	}
+	return sag
 }
 
 // StartMonitoring starts monitoring agents and gateway status
@@ -216,38 +228,30 @@ func (sag *SystemAlertsGenerator) createAlert(alertData AlertData) {
 		metadataJSON = []byte("{}")
 	}
 
-	// Prepare alert payload
-	payload := map[string]interface{}{
-		"alert_id":   alertID,
-		"alert_type": alertData.AlertType,
-		"severity":   alertData.Severity,
-		"category":   alertData.Category,
-		"title":      alertData.Title,
-		"message":    alertData.Message,
-		"server_id":  alertData.ServerID,
-		"metadata":   json.RawMessage(metadataJSON),
+	alert := &SystemAlert{
+		AlertID:   alertID,
+		AlertType: alertData.AlertType,
+		Severity:  AlertSeverity(alertData.Severity),
+		Category:  alertData.Category,
+		Title:     alertData.Title,
+		Message:   alertData.Message,
+		Metadata:  json.RawMessage(metadataJSON),
+	}
+	if alertData.ServerID != "" {
+		sid := alertData.ServerID
+		alert.ServerID = &sid
+		alert.AgentID = &sid
 	}
 
-	// Convert to JSON
-	jsonData, err := json.Marshal(payload)
-	if err != nil {
-		logger.Info("Failed to marshal alert data: %v", err)
-		return
-	}
-
-	// Send HTTP request
-	resp, err := http.Post(sag.alertEndpoint, "application/json", bytes.NewBuffer(jsonData))
-	if err != nil {
-		logger.Info("Failed to send alert: %v", err)
-		return
-	}
-	defer func() {
-		_ = resp.Body.Close()
-	}()
-
-	if resp.StatusCode != http.StatusOK {
-		logger.Info("Alert endpoint returned status %d for alert: %s", resp.StatusCode, alertData.Title)
-	} else {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	stored, err := sag.store(ctx, alert)
+	switch {
+	case err != nil:
+		logger.Info("Failed to store system alert %q: %v", alertData.Title, err)
+	case !stored:
+		logger.Debug("System alert %q skipped: type in cooldown", alertData.Title)
+	default:
 		logger.Info("System alert created: [%s] %s", alertData.Severity, alertData.Title)
 	}
 }
