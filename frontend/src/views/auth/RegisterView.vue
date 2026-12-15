@@ -14,7 +14,7 @@
           Your account has been created successfully. An administrator will review and activate your account shortly.
         </p>
         <p class="mt-2 text-xs text-primary-600 dark:text-primary-400">
-          You will receive an email notification once your account is activated.
+          You can sign in once your account is active.
         </p>
       </div>
       <router-link

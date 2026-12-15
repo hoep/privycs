@@ -25,7 +25,7 @@
           Account Pending Approval
         </h3>
         <p class="text-sm text-warning-700 dark:text-warning-300 mb-4">
-          Your account has been created successfully and is pending admin approval. You will receive an email notification once your account is activated.
+          Your account has been created and is waiting for an administrator to activate it. You can sign in once it is active.
         </p>
         <button
           @click="redirectToLogin"
