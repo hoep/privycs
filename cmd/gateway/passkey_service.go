@@ -2,12 +2,16 @@ package main
 
 import (
 	"fmt"
+	"net/url"
+	"strings"
 
 	"github.com/go-webauthn/webauthn/webauthn"
 )
 
-// NewPasskeyService creates a new passkey service
-func NewPasskeyService(gateway *Gateway, rpID, rpOrigin string) (*PasskeyService, error) {
+// NewPasskeyService creates a new passkey service. extraOrigins are the origins
+// the console is actually served from (gateway.cors_origins and
+// frontend.api_base_url); only https origins within the RP ID domain are kept.
+func NewPasskeyService(gateway *Gateway, rpID, rpOrigin string, extraOrigins ...string) (*PasskeyService, error) {
 	// Include all valid origins for this RP ID
 	origins := []string{rpOrigin}
 	if rpID != "localhost" {
@@ -17,6 +21,14 @@ func NewPasskeyService(gateway *Gateway, rpID, rpOrigin string) (*PasskeyService
 			fmt.Sprintf("https://app.%s", rpID),
 			fmt.Sprintf("https://www.%s", rpID),
 		)
+		// A console under another name (e.g. vpn.example.com) was not in the
+		// list, so registering a passkey there failed with "Error validating
+		// origin".
+		for _, o := range extraOrigins {
+			if passkeyOriginInScope(o, rpID) {
+				origins = append(origins, strings.TrimSuffix(o, "/"))
+			}
+		}
 	}
 	// Deduplicate
 	seen := make(map[string]bool)
@@ -43,4 +55,17 @@ func NewPasskeyService(gateway *Gateway, rpID, rpOrigin string) (*PasskeyService
 		webAuthn: webAuthn,
 		gateway:  gateway,
 	}, nil
+}
+
+// passkeyOriginInScope reports whether origin is an https origin whose host is
+// the RP ID or a subdomain of it: the only origins a WebAuthn credential for
+// that RP ID may be used from.
+func passkeyOriginInScope(origin, rpID string) bool {
+	u, err := url.Parse(strings.TrimSuffix(origin, "/"))
+	if err != nil || u.Scheme != "https" || u.Path != "" {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	rp := strings.ToLower(rpID)
+	return host == rp || strings.HasSuffix(host, "."+rp)
 }

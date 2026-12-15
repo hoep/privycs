@@ -244,6 +244,7 @@ func (g *Gateway) InitializeGatewayAuth() error {
 	// Initialize PasskeyService for WebAuthn - read from config
 	rpID := "localhost"                 // fallback
 	rpOrigin := "http://localhost:8090" // fallback
+	var consoleOrigins []string
 
 	if g.config != nil {
 		// Read domain configuration from privycs.json
@@ -255,6 +256,7 @@ func (g *Gateway) InitializeGatewayAuth() error {
 			if err := json.Unmarshal(configData, &config); err != nil {
 				logger.Warning("Could not parse config/privycs.json for WebAuthn: %v", err)
 			} else if systemConfig, exists := config["system_config"].(map[string]interface{}); exists {
+				consoleOrigins = consoleOriginsFromConfig(config)
 				if domain, ok := systemConfig["domain"].(string); ok {
 					rpID = domain
 
@@ -280,7 +282,7 @@ func (g *Gateway) InitializeGatewayAuth() error {
 		}
 	}
 
-	passkeyService, err := NewPasskeyService(g, rpID, rpOrigin)
+	passkeyService, err := NewPasskeyService(g, rpID, rpOrigin, consoleOrigins...)
 	if err != nil {
 		logger.Warning("Failed to initialize passkey service: %v", err)
 		logger.Info("Continuing without passkey support")
@@ -510,4 +512,25 @@ func (g *Gateway) StartAuthMaintenanceScheduler() {
 	}()
 
 	logger.Info("Auth maintenance scheduler started")
+}
+
+// consoleOriginsFromConfig returns the origins the console is served from, as
+// written by the installer: gateway.cors_origins and frontend.api_base_url.
+func consoleOriginsFromConfig(config map[string]interface{}) []string {
+	var out []string
+	if gw, ok := config["gateway"].(map[string]interface{}); ok {
+		if list, ok := gw["cors_origins"].([]interface{}); ok {
+			for _, v := range list {
+				if s, ok := v.(string); ok && s != "" {
+					out = append(out, s)
+				}
+			}
+		}
+	}
+	if fe, ok := config["frontend"].(map[string]interface{}); ok {
+		if s, ok := fe["api_base_url"].(string); ok && s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
 }
