@@ -33,12 +33,14 @@ export function niceAxisMax(...series) {
 }
 
 // Compact axis label for a value in the chart's base unit (MB or MB/s):
-// 0, 0.5, 12, 320k (sub-unit), 2.1G (>=1024 base units). Never collapses to "0"
-// for a non-zero value.
+// 0, 512B, 320k, 2.1M, 12M, 2.1G. Every non-zero label carries its unit (a bare
+// "1.0" next to "512k" read as one byte), and it never collapses to "0k".
 export function compactNum(v) {
   v = Math.abs(v)
   if (v === 0) return '0'
   if (v >= 1024) return (v / 1024).toFixed(1) + 'G'
-  if (v >= 1) return v.toFixed(v >= 10 ? 0 : 1)
-  return (v * 1024).toFixed(0) + 'k'
+  if (v >= 1) return v.toFixed(v >= 10 ? 0 : 1) + 'M'
+  const kb = v * 1024
+  if (kb >= 1) return kb.toFixed(0) + 'k'
+  return Math.max(1, Math.round(kb * 1024)) + 'B'
 }

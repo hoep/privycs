@@ -52,9 +52,14 @@ describe('compactNum', () => {
   })
 
   it('renders mid-range values with adaptive precision', () => {
-    expect(compactNum(2.1)).toBe('2.1')
-    expect(compactNum(12)).toBe('12')
-    expect(compactNum(320)).toBe('320')
+    expect(compactNum(2.1)).toBe('2.1M')
+    expect(compactNum(12)).toBe('12M')
+    expect(compactNum(320)).toBe('320M')
+  })
+
+  it('renders values below one kilobyte in bytes instead of 0k', () => {
+    expect(compactNum(0.0001)).toBe('105B')
+    expect(compactNum(1e-9)).toBe('1B')
   })
 
   it('renders large values with a G suffix', () => {
@@ -63,6 +68,6 @@ describe('compactNum', () => {
   })
 
   it('uses absolute value of negatives', () => {
-    expect(compactNum(-12)).toBe('12')
+    expect(compactNum(-12)).toBe('12M')
   })
 })
