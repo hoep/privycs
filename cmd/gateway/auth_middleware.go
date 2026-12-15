@@ -385,8 +385,12 @@ func (am *AuthMiddleware) RateLimitMiddleware(next http.HandlerFunc) http.Handle
 // AuthRateLimitMiddleware implements stricter rate limiting for auth endpoints.
 // 30 requests per minute per IP to prevent brute force attacks.
 func (am *AuthMiddleware) AuthRateLimitMiddleware(next http.HandlerFunc) http.HandlerFunc {
-	return am.rateLimitHandler(next, 30, time.Minute)
+	return am.rateLimitHandler(next, authRateLimitPerMinute, time.Minute)
 }
+
+// authRateLimitPerMinute is the per-IP budget of the login and refresh
+// endpoints; it is never replaced by the per-user budget.
+const authRateLimitPerMinute = 30
 
 func (am *AuthMiddleware) rateLimitHandler(next http.HandlerFunc, maxReqs int, window time.Duration) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -399,6 +403,14 @@ func (am *AuthMiddleware) rateLimitHandler(next http.HandlerFunc, maxReqs int, w
 		// (100/min) use up the 30/min of the login and refresh endpoints, so a
 		// busy console session locked its own IP out of signing in.
 		key := fmt.Sprintf("%d/%s|%s", maxReqs, window, ip)
+		// The general API budget (not the stricter auth one) is per user for a
+		// signed-in request, so users behind one address do not share it.
+		if maxReqs != authRateLimitPerMinute {
+			if uid := am.rateLimitSubject(r); uid != "" {
+				maxReqs = userRateLimitPerMinute
+				key = fmt.Sprintf("%d/%s|user:%s", maxReqs, window, uid)
+			}
+		}
 
 		now := time.Now()
 		maybeSweepRateLimitBuckets(now)
@@ -421,6 +433,7 @@ func (am *AuthMiddleware) rateLimitHandler(next http.HandlerFunc, maxReqs int, w
 		bucket.mu.Unlock()
 
 		if over {
+			logger.Info("SECURITY: API rate limit (%d/%s) exceeded for %s on %s", maxReqs, window, rateLimitLogKey(key), r.URL.Path)
 			w.Header().Set("Retry-After", fmt.Sprintf("%d", retryAfter))
 			respondWithError(w, http.StatusTooManyRequests, "Rate limit exceeded", nil)
 			return
