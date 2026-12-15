@@ -401,8 +401,9 @@ async function loadForwards() {
   loading.value = true
   try {
     const resp = await listPortForwards(props.serverId)
-    // Accept either a raw array or a { forwards: [...] } envelope.
-    forwards.value = Array.isArray(resp) ? resp : (resp?.forwards ?? [])
+    // The gateway answers { success, data: [...], count }; a raw array is
+    // accepted too.
+    forwards.value = Array.isArray(resp) ? resp : (Array.isArray(resp?.data) ? resp.data : [])
   } catch (error) {
     console.error('Failed to load port-forwards:', error)
     forwards.value = []
