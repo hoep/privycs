@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"time"
 
@@ -421,12 +423,15 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	jwtToken, user, err := g.processOAuthAuthentication(provider, userInfo, tokenResponse, ipAddress, userAgent)
 	if err != nil {
 		logger.Info("Failed to process OAuth authentication: %v", err)
-		if err.Error() == "user registration not allowed" {
-			http.Redirect(w, r, "/login?error=oauth_error&message=registration_not_allowed", http.StatusTemporaryRedirect)
+		switch {
+		case errors.Is(err, errOAuthRegistrationNotAllowed):
+			http.Redirect(w, r, "/login?error=oauth_error&message="+url.QueryEscape("No account exists for this address, and "+provider.Name+" may not create new accounts."), http.StatusTemporaryRedirect)
 			return
-		}
-		if err.Error() == "email verification required" {
-			http.Redirect(w, r, "/login?error=oauth_error&message=email_verification_required", http.StatusTemporaryRedirect)
+		case errors.Is(err, errOAuthEmailNotVerified):
+			http.Redirect(w, r, "/login?error=oauth_error&message="+url.QueryEscape(provider.Name+" has not confirmed this email address."), http.StatusTemporaryRedirect)
+			return
+		case errors.Is(err, errOAuthAccountNotLinked):
+			http.Redirect(w, r, "/login?error=oauth_error&message="+url.QueryEscape("An account with this email address exists, but it is not linked to "+provider.Name+". Sign in with your password."), http.StatusTemporaryRedirect)
 			return
 		}
 		if err.Error() == "user account is disabled" {

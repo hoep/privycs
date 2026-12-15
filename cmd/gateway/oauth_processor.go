@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -38,6 +39,14 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 	// Handle user registration or login
 	var userID string
 	if !userExists {
+		// The provider's switches decide whether it may create users at all,
+		// and whether only confirmed email addresses are accepted.
+		if !provider.AllowRegistration {
+			return "", nil, errOAuthRegistrationNotAllowed
+		}
+		if provider.RequireEmailVerification && !userInfo.Verified {
+			return "", nil, errOAuthEmailNotVerified
+		}
 		// Create new user from OAuth (self-registration)
 		userID = generateID()
 
@@ -76,6 +85,16 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 		// User created but inactive - admin must activate
 		logger.Info("New OAuth user %s created (inactive - requires admin activation)", userInfo.Email)
 
+		// The account was created from this provider identity, so link it now:
+		// the sign-in after the activation is then a sign-in of a linked
+		// account and needs no auto-linking.
+		accessToken, _ := tokenResponse["access_token"].(string)
+		refreshToken, _ := tokenResponse["refresh_token"].(string)
+		if err := o.InsertOAuthAccount(context.Background(), generateID(), userID, provider.ID, userInfo.ID,
+			userInfo.Email, userInfo.Name, accessToken, refreshToken, nil); err != nil {
+			logger.Warning("Failed to link OAuth account of new user %s: %v", userInfo.Email, err)
+		}
+
 		// Tell the admins. The login below is refused, but the row stays in
 		// /users and nothing used to surface it.
 		g.notifyUserSelfRegistered(
@@ -85,6 +104,25 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 		// Return error to prevent login until activated
 		return "", nil, fmt.Errorf("user account is pending approval")
 	} else {
+		// An existing user is signed in only through a provider identity that
+		// is linked to it. Linking an identity merely because its email matches
+		// would hand the account -- an administrator's too -- to whoever holds
+		// that address at the provider; it happens only when the provider
+		// allows auto-linking, and with a confirmed address when it asks so.
+		linked, lerr := o.OAuthAccountExists(context.Background(), user.ID, provider.ID, userInfo.ID)
+		if lerr != nil {
+			return "", nil, fmt.Errorf("failed to check linked OAuth account: %w", lerr)
+		}
+		if !linked {
+			if !provider.AutoLinkAccounts {
+				logger.Warning("OAuth sign-in refused: %s exists and is not linked to provider %s", userInfo.Email, provider.Name)
+				return "", nil, errOAuthAccountNotLinked
+			}
+			if provider.RequireEmailVerification && !userInfo.Verified {
+				return "", nil, errOAuthEmailNotVerified
+			}
+		}
+
 		// Check if user is active
 		if !user.IsActive {
 			// Existing user but not yet activated - same as new user pending approval
@@ -343,3 +381,11 @@ func (g *Gateway) validateJWTFromRequest(r *http.Request) (*JWTClaims, error) {
 
 	return nil, fmt.Errorf("no valid authentication token found")
 }
+
+// Sign-ins refused by the provider's switches. The callback handler turns
+// each into a message on the login page.
+var (
+	errOAuthRegistrationNotAllowed = errors.New("user registration not allowed")
+	errOAuthEmailNotVerified       = errors.New("email verification required")
+	errOAuthAccountNotLinked       = errors.New("oauth account not linked")
+)

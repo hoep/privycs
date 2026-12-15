@@ -325,7 +325,12 @@ func (s *OAuthProviderService) normalizeUserInfo(provider *OAuthProvider, data m
 		} else if avatar, ok := data["picture"].(string); ok {
 			userInfo.AvatarURL = avatar
 		}
-		userInfo.Verified = true // Assume verified for custom providers
+		// OpenID Connect providers say whether the address is confirmed; a
+		// provider that does not say so is taken as confirmed.
+		userInfo.Verified = true
+		if verified, ok := data["email_verified"].(bool); ok {
+			userInfo.Verified = verified
+		}
 	}
 
 	return userInfo

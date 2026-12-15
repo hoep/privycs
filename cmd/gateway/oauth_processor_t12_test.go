@@ -13,6 +13,7 @@ package main
 
 import (
 	"database/sql"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -136,8 +137,10 @@ func TestT12OAuthProcessAuth_NewUser_PendingApproval(t *testing.T) {
 	mock.ExpectQuery(`SELECT id, email, first_name, last_name, role, is_active, created_at, last_login_at`).
 		WillReturnError(sql.ErrNoRows)
 	mock.ExpectExec(`INSERT INTO users`).WillReturnResult(sqlmock.NewResult(0, 1))
+	// The new account is linked to the identity it was created from.
+	mock.ExpectExec(`INSERT INTO user_oauth_accounts`).WillReturnResult(sqlmock.NewResult(0, 1))
 
-	provider := &OAuthProvider{ID: "provider-1", Name: "Test Provider"}
+	provider := &OAuthProvider{ID: "provider-1", Name: "Test Provider", AllowRegistration: true}
 	userInfo := &OAuthUserInfo{ID: "ext-1", Email: "newuser@example.com", Name: "New User"}
 
 	token, user, err := g.processOAuthAuthentication(provider, userInfo, map[string]interface{}{}, "1.2.3.4", "test-agent")
@@ -162,6 +165,7 @@ func TestT12OAuthProcessAuth_ExistingInactiveUser_PendingApproval(t *testing.T) 
 	)
 	mock.ExpectQuery(`SELECT id, email, first_name, last_name, role, is_active, created_at, last_login_at`).
 		WillReturnRows(rows)
+	mock.ExpectQuery(`SELECT EXISTS`).WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
 
 	provider := &OAuthProvider{ID: "provider-1", Name: "Test Provider"}
 	userInfo := &OAuthUserInfo{ID: "ext-1", Email: "inactive@example.com", Name: "In Active"}
@@ -175,5 +179,87 @@ func TestT12OAuthProcessAuth_ExistingInactiveUser_PendingApproval(t *testing.T) 
 	}
 	if token != "" || user != nil {
 		t.Errorf("expected empty token/nil user, got token=%q user=%+v", token, user)
+	}
+}
+
+// A provider that may not create accounts creates none.
+func TestOAuthProcessAuth_NewUser_RegistrationNotAllowed(t *testing.T) {
+	t.Parallel()
+	g, mock := t12OAuthNewGateway(t)
+	mock.ExpectQuery(`SELECT id, email, first_name, last_name, role, is_active, created_at, last_login_at`).
+		WillReturnError(sql.ErrNoRows)
+
+	provider := &OAuthProvider{ID: "p", Name: "SSO", AllowRegistration: false}
+	_, _, err := g.processOAuthAuthentication(provider, &OAuthUserInfo{ID: "x", Email: "new@example.com", Verified: true}, map[string]interface{}{}, "1.2.3.4", "ua")
+	if !errors.Is(err, errOAuthRegistrationNotAllowed) {
+		t.Fatalf("want registration not allowed, got %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOAuthProcessAuth_NewUser_UnverifiedEmailRefused(t *testing.T) {
+	t.Parallel()
+	g, mock := t12OAuthNewGateway(t)
+	mock.ExpectQuery(`SELECT id, email, first_name, last_name, role, is_active, created_at, last_login_at`).
+		WillReturnError(sql.ErrNoRows)
+
+	provider := &OAuthProvider{ID: "p", Name: "SSO", AllowRegistration: true, RequireEmailVerification: true}
+	_, _, err := g.processOAuthAuthentication(provider, &OAuthUserInfo{ID: "x", Email: "new@example.com", Verified: false}, map[string]interface{}{}, "1.2.3.4", "ua")
+	if !errors.Is(err, errOAuthEmailNotVerified) {
+		t.Fatalf("want email verification required, got %v", err)
+	}
+}
+
+// An identity whose email matches an existing (here: admin) account is not
+// signed in as that account unless the provider may auto-link.
+func TestOAuthProcessAuth_ExistingUser_NotLinked_Refused(t *testing.T) {
+	t.Parallel()
+	g, mock := t12OAuthNewGateway(t)
+	cols := []string{"id", "email", "first_name", "last_name", "role", "is_active", "created_at", "last_login_at"}
+	mock.ExpectQuery(`SELECT id, email, first_name, last_name, role, is_active, created_at, last_login_at`).
+		WillReturnRows(sqlmock.NewRows(cols).AddRow("admin-1", "admin@example.com", "A", "D", "admin", true, time.Now(), time.Now()))
+	mock.ExpectQuery(`SELECT EXISTS`).WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+
+	provider := &OAuthProvider{ID: "p", Name: "SSO", AllowRegistration: true, AutoLinkAccounts: false}
+	token, user, err := g.processOAuthAuthentication(provider, &OAuthUserInfo{ID: "attacker", Email: "admin@example.com", Verified: true}, map[string]interface{}{}, "1.2.3.4", "ua")
+	if !errors.Is(err, errOAuthAccountNotLinked) {
+		t.Fatalf("want not linked, got %v", err)
+	}
+	if token != "" || user != nil {
+		t.Fatalf("must not sign in: token=%q user=%+v", token, user)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOAuthProcessAuth_ExistingUser_AutoLinkNeedsVerifiedEmail(t *testing.T) {
+	t.Parallel()
+	g, mock := t12OAuthNewGateway(t)
+	cols := []string{"id", "email", "first_name", "last_name", "role", "is_active", "created_at", "last_login_at"}
+	mock.ExpectQuery(`SELECT id, email, first_name, last_name, role, is_active, created_at, last_login_at`).
+		WillReturnRows(sqlmock.NewRows(cols).AddRow("u-1", "user@example.com", "U", "S", "user", true, time.Now(), time.Now()))
+	mock.ExpectQuery(`SELECT EXISTS`).WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+
+	provider := &OAuthProvider{ID: "p", Name: "SSO", AutoLinkAccounts: true, RequireEmailVerification: true}
+	_, _, err := g.processOAuthAuthentication(provider, &OAuthUserInfo{ID: "x", Email: "user@example.com", Verified: false}, map[string]interface{}{}, "1.2.3.4", "ua")
+	if !errors.Is(err, errOAuthEmailNotVerified) {
+		t.Fatalf("want email verification required, got %v", err)
+	}
+}
+
+// A custom (OpenID Connect) provider that reports an unconfirmed address is
+// not taken as confirmed.
+func TestOAuthNormalizeUserInfo_CustomHonoursEmailVerified(t *testing.T) {
+	t.Parallel()
+	s := &OAuthProviderService{}
+	p := &OAuthProvider{ProviderType: "custom"}
+	if s.normalizeUserInfo(p, map[string]interface{}{"sub": "1", "email": "a@b.c", "email_verified": false}).Verified {
+		t.Fatal("email_verified=false must not be verified")
+	}
+	if !s.normalizeUserInfo(p, map[string]interface{}{"sub": "1", "email": "a@b.c"}).Verified {
+		t.Fatal("a provider that does not report it stays verified")
 	}
 }
