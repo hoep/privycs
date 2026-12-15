@@ -24,7 +24,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg>
           </span>
         </div>
-        <div class="v">—</div>
+        <div class="v" data-testid="storage-used">{{ storageUsed }}</div>
         <div class="d">
           <template v-if="mount.mounted && mount.free_space">{{ mount.free_space }} remote free</template>
           <template v-else-if="backupLocation">{{ backupLocation }}</template>
@@ -811,6 +811,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api'
+import { formatBytes } from '@/services/analyticsApi'
 import {
   ArrowPathIcon,
   PlusIcon,
@@ -1232,6 +1233,17 @@ const gatewayRunningOperation = ref(null)
 
 // ===== AGENT BACKUP STATE =====
 const agentBackups = ref([])
+
+// Size of all listed backups (database, gateway and site configs). The site
+// list reports size_bytes, the other two size.
+const storageUsed = computed(() => {
+  const all = [...backups.value, ...gatewayBackups.value, ...agentBackups.value]
+  const bytes = all.reduce((sum, b) => {
+    const n = Number(b?.size ?? b?.size_bytes)
+    return sum + (n > 0 ? n : 0)
+  }, 0)
+  return bytes > 0 ? formatBytes(bytes, 1) : '—'
+})
 const agentLoading = ref(false)
 const creatingAgentBackup = ref(false)
 const agentRunningOperation = ref(null)

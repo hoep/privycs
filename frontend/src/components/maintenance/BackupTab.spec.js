@@ -82,6 +82,24 @@ describe('BackupTab', () => {
     expect(apiRequest).toHaveBeenCalled()
   })
 
+  it('Storage Used sums the sizes of all listed backups', async () => {
+    apiRequest.mockImplementation(async (url) => {
+      if (url.startsWith('/api/v1/backup/list')) return { success: true, data: [{ name: 'a.sql.gz', size: 1024 * 1024 }] }
+      if (url.startsWith('/api/v1/backup/gateway/list')) return { success: true, data: [{ name: 'g.tar.gz', size: 512 * 1024 }] }
+      if (url.startsWith('/api/v1/backup/agent/list')) return { success: true, data: [{ name: 'x.tar.gz', size_bytes: 512 * 1024 }] }
+      return {}
+    })
+    const wrapper = mountTab()
+    await flushPromises()
+    expect(wrapper.find('[data-testid="storage-used"]').text()).toBe('2.0 MB')
+  })
+
+  it('Storage Used shows a dash without backups', async () => {
+    const wrapper = mountTab()
+    await flushPromises()
+    expect(wrapper.find('[data-testid="storage-used"]').text()).toBe('—')
+  })
+
   it('formatBackupTime returns Never for empty input', async () => {
     const wrapper = mountTab()
     await flushPromises()
