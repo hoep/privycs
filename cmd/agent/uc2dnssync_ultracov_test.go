@@ -86,7 +86,7 @@ func TestUc2DnsSyncWriteDnsmasqConfigSuccess(t *testing.T) {
 		{ServiceID: 3, DNSName: "db.privycs.internal", InternalIP: "10.0.0.7"},
 	}
 
-	if err := writeServiceDNSConfigDnsmasq(entries, "privycs.internal", "192.168.1.1"); err != nil {
+	if _, err := writeServiceDNSConfigDnsmasq(entries, "privycs.internal", "192.168.1.1", nil, nil); err != nil {
 		t.Fatalf("expected success, got %v", err)
 	}
 	if cap.Path != dnsmasqServiceConfPath {
@@ -115,7 +115,7 @@ func TestUc2DnsSyncWriteDnsmasqConfigFallbackInternalIP(t *testing.T) {
 		{ServiceID: 1, DNSName: "svc.privycs.internal", InternalIP: "10.9.9.9"},
 	}
 	// Empty nginxIP -> falls back to the entry's InternalIP.
-	if err := writeServiceDNSConfigDnsmasq(entries, "privycs.internal", ""); err != nil {
+	if _, err := writeServiceDNSConfigDnsmasq(entries, "privycs.internal", "", nil, nil); err != nil {
 		t.Fatalf("expected success, got %v", err)
 	}
 	if !strings.Contains(cap.Content, "address=/svc.privycs.internal/10.9.9.9") {
@@ -127,9 +127,9 @@ func TestUc2DnsSyncWriteDnsmasqConfigWriteError(t *testing.T) {
 	uc2DnsSyncStubMkdirOK(t)
 	uc2DnsSyncStubWrite(t, fmt.Errorf("disk full"))
 
-	err := writeServiceDNSConfigDnsmasq(
+	_, err := writeServiceDNSConfigDnsmasq(
 		[]ServiceDNSEntry{{DNSName: "x.privycs.internal", InternalIP: "10.0.0.1"}},
-		"privycs.internal", "")
+		"privycs.internal", "", nil, nil)
 	if err == nil {
 		t.Fatal("expected error from writeFileWithSudo, got nil")
 	}
