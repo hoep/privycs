@@ -239,25 +239,36 @@ func searchLDAPUsers(conn *ldap.Conn, config *LDAPConfig) ([]LDAPUser, error) {
 
 // syncUsers performs a full LDAP user sync
 func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
-	config, err := loadLDAPConfig(ctx, g)
-	if err != nil {
-		return nil, fmt.Errorf("failed to load LDAP config: %w", err)
+	if !ldapSyncActive.CompareAndSwap(false, true) {
+		return nil, errLDAPSyncRunning
 	}
-
-	if !config.Enabled {
-		return nil, fmt.Errorf("LDAP sync is not enabled")
-	}
+	defer ldapSyncActive.Store(false)
 
 	db := g.connectionPool.GetDB()
 
-	// Mark sync as running
+	// Mark sync as running for the console, and clear it on EVERY exit,
+	// including the early ones below. The clear must not depend on ctx: a
+	// cancelled ctx would leave the column set.
 	adminRepo := repository.NewAdminConfigSQL(db)
 	_ = adminRepo.SetLDAPSyncRunning(ctx, true)
-
-	// Ensure sync_running is cleared on exit
 	defer func() {
-		_ = adminRepo.SetLDAPSyncRunning(ctx, false)
+		clearCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		_ = adminRepo.SetLDAPSyncRunning(clearCtx, false)
 	}()
+
+	config, err := loadLDAPConfig(ctx, g)
+	if err != nil {
+		err = fmt.Errorf("failed to load LDAP config: %w", err)
+		updateSyncStatus(ctx, db, "", err.Error())
+		return nil, err
+	}
+
+	if !config.Enabled {
+		err := fmt.Errorf("LDAP sync is not enabled")
+		updateSyncStatus(ctx, db, "", err.Error())
+		return nil, err
+	}
 
 	conn, err := connectLDAP(config)
 	if err != nil {
@@ -568,7 +579,9 @@ func runScheduledLDAPSync(g *Gateway) {
 		return
 	}
 
-	if !config.Enabled || config.SyncRunning {
+	// The in-process guard decides whether a sync runs; the sync_running
+	// column may be left over from an aborted run.
+	if !config.Enabled || ldapSyncActive.Load() {
 		return
 	}
 

@@ -175,10 +175,8 @@ func (g *Gateway) HandleTestLDAPConnection(w http.ResponseWriter, r *http.Reques
 
 // HandleTriggerLDAPSync starts an LDAP user sync in the background
 func (g *Gateway) HandleTriggerLDAPSync(w http.ResponseWriter, r *http.Request) {
-	// Check if sync is already running
-	repo := repository.NewLdapSQL(g.connectionPool.GetDB())
-	syncRunning, _ := repo.GetSyncRunning(r.Context())
-	if syncRunning {
+	// Check if sync is already running (in this process; see ldapSyncActive)
+	if ldapSyncActive.Load() {
 		respondWithJSON(w, http.StatusConflict, map[string]interface{}{
 			"success": false,
 			"message": "LDAP sync is already running",
@@ -186,11 +184,13 @@ func (g *Gateway) HandleTriggerLDAPSync(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Mark as running and start in background
-	_ = repo.SetSyncRunning(r.Context(), true)
-
+	// Start in background, detached from the request: its context is
+	// cancelled as soon as this handler answers. syncUsers marks and clears
+	// sync_running itself.
+	ctx, cancel := ldapManualSyncContext(r.Context())
 	go func() {
-		result, err := syncUsers(r.Context(), g)
+		defer cancel()
+		result, err := syncUsers(ctx, g)
 		if err != nil {
 			logger.Info("[LDAP] Manual sync failed: %v", err)
 		} else {
@@ -221,7 +221,8 @@ func (g *Gateway) HandleGetLDAPSyncStatus(w http.ResponseWriter, r *http.Request
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data": map[string]interface{}{
-			"sync_running":     syncRunning,
+			// The column can be stale after an aborted run; the process knows.
+			"sync_running":     syncRunning && ldapSyncActive.Load(),
 			"last_sync_at":     lastSyncAt,
 			"last_sync_result": lastSyncResult,
 			"last_sync_error":  lastSyncError,

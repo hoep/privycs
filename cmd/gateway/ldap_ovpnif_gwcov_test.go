@@ -129,10 +129,12 @@ func TestGwCovHandleTestLDAPConnection_ConfigLoadFails_ReportsFailure(t *testing
 
 // When a sync is already flagged running, the handler answers 409 without
 // spawning the background sync goroutine (avoids exercising syncUsers()).
+// A sync running in this process answers 409 without touching the database;
+// the sync_running column alone (possibly left over) no longer blocks.
 func TestGwCovHandleTriggerLDAPSync_AlreadyRunning_Conflict(t *testing.T) {
 	g, mock := gwCovLdapOvpnGateway(t)
-	mock.ExpectQuery(`SELECT sync_running FROM ldap_configurations WHERE id = 1`).
-		WillReturnRows(sqlmock.NewRows([]string{"sync_running"}).AddRow(true))
+	ldapSyncActive.Store(true)
+	t.Cleanup(func() { ldapSyncActive.Store(false) })
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/ldap/sync", nil)
 	w := httptest.NewRecorder()
