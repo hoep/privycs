@@ -234,13 +234,17 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 		// Source-vs-target subnet remap of the copied peers happens in
 		// Phase 2b (remapClonedPeerSubnets); here we only set the target
 		// interface ADDRESS, whose row already exists pre-copy.
-		newAddress := req.AddressOverride
+		// A bare subnet keeps the source's host number (10.8.0.1 -> 10.18.0.1).
+		srcAddrList, _ := repository.NewWireGuardSQL(db).GetInterfaceAddress(ctx, req.InterfaceID)
+		v4Override := cloneAddressKeepHost(req.AddressOverride, sourceAddressOfFamily(srcAddrList.String, true))
+		v6Override := cloneAddressKeepHost(req.IPv6AddressOverride, sourceAddressOfFamily(srcAddrList.String, false))
+		newAddress := v4Override
 		if newAddress == "" {
 			targetAddr, _ := repository.NewWireGuardSQL(db).GetInterfaceAddress(ctx, targetInterfaceID)
 			newAddress = targetAddr.String
 		}
-		if req.IPv6AddressOverride != "" && newAddress != "" {
-			newAddress = newAddress + "," + req.IPv6AddressOverride
+		if v6Override != "" && newAddress != "" {
+			newAddress = newAddress + "," + v6Override
 		}
 		if newAddress != "" {
 			err = repository.NewWireGuardSQL(db).SetInterfaceAddress(ctx, targetInterfaceID, newAddress)
