@@ -93,6 +93,16 @@ describe('LDAPSyncSettings.vue', () => {
     expect(wrapper.emitted('synced')).toBeUndefined()
   })
 
+  it('uses AppListbox for every dropdown, the sync interval stays a number', async () => {
+    const wrapper = await mountView()
+    expect(wrapper.findAll('select')).toHaveLength(0)
+    const boxes = wrapper.findAllComponents({ name: 'AppListbox' })
+    expect(boxes).toHaveLength(6)
+    const interval = boxes.find(b => b.props('options').some(o => o && o.label === 'Every 6 hours'))
+    expect(interval).toBeTruthy()
+    expect(interval.props('options').every(o => typeof o.value === 'number')).toBe(true)
+  })
+
   it('loads config and status on mount and merges known keys only', async () => {
     const wrapper = await mountView()
     expect(apiRequest).toHaveBeenCalledWith('/api/v1/settings/ldap')

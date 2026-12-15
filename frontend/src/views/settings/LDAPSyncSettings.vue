@@ -97,40 +97,24 @@
             <div class="lf2">
               <div class="lf">
                 <label>Username Attribute</label>
-                <div class="lddrop">
-                  <select v-model="config.username_attr" class="lsel">
-                    <option v-for="attr in usernameAttrs" :key="attr" :value="attr">{{ attr }}</option>
-                  </select>
-                </div>
+                <AppListbox v-model="config.username_attr" :options="usernameAttrs" />
                 <small>LDAP attribute used as the username</small>
               </div>
               <div class="lf">
                 <label>Email Attribute</label>
-                <div class="lddrop">
-                  <select v-model="config.email_attr" class="lsel">
-                    <option v-for="attr in emailAttrs" :key="attr" :value="attr">{{ attr }}</option>
-                  </select>
-                </div>
+                <AppListbox v-model="config.email_attr" :options="emailAttrs" />
                 <small>LDAP attribute containing the user email address</small>
               </div>
             </div>
             <div class="lf2">
               <div class="lf">
                 <label>First Name Attribute</label>
-                <div class="lddrop">
-                  <select v-model="config.firstname_attr" class="lsel">
-                    <option v-for="attr in firstnameAttrs" :key="attr" :value="attr">{{ attr }}</option>
-                  </select>
-                </div>
+                <AppListbox v-model="config.firstname_attr" :options="firstnameAttrs" />
                 <small>LDAP attribute for the user first name</small>
               </div>
               <div class="lf">
                 <label>Last Name Attribute</label>
-                <div class="lddrop">
-                  <select v-model="config.lastname_attr" class="lsel">
-                    <option v-for="attr in lastnameAttrs" :key="attr" :value="attr">{{ attr }}</option>
-                  </select>
-                </div>
+                <AppListbox v-model="config.lastname_attr" :options="lastnameAttrs" />
                 <small>LDAP attribute for the user last name</small>
               </div>
             </div>
@@ -154,11 +138,7 @@
             </div>
             <div class="lf" style="max-width:300px">
               <label>Default Role</label>
-              <div class="lddrop">
-                <select v-model="config.default_role" class="lsel">
-                  <option v-for="role in roles" :key="role" :value="role">{{ role }}</option>
-                </select>
-              </div>
+              <AppListbox v-model="config.default_role" :options="roles" />
               <small>Role assigned to synced users who are not in the admin group</small>
             </div>
           </div>
@@ -171,13 +151,7 @@
             </div>
             <div v-if="config.auto_sync_enabled" class="lf" style="max-width:320px">
               <label>Sync Interval</label>
-              <div class="lddrop">
-                <select v-model.number="config.sync_interval_hours" class="lsel">
-                  <option v-for="interval in syncIntervals" :key="interval" :value="interval">
-                    Every {{ interval }} {{ interval === 1 ? 'hour' : 'hours' }}
-                  </option>
-                </select>
-              </div>
+              <AppListbox v-model="config.sync_interval_hours" :options="syncIntervalOptions" />
               <small>How often to synchronize users from the directory</small>
             </div>
             <div class="lf">
@@ -231,6 +205,7 @@
 <script setup>
 import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
   ServerStackIcon,
@@ -288,6 +263,7 @@ const emailAttrs = ['mail', 'email', 'userPrincipalName']
 const firstnameAttrs = ['givenName', 'cn', 'displayName']
 const lastnameAttrs = ['sn', 'surname']
 const syncIntervals = [1, 3, 6, 12, 24]
+const syncIntervalOptions = syncIntervals.map(h => ({ value: h, label: `Every ${h} ${h === 1 ? 'hour' : 'hours'}` }))
 const roles = ['user', 'admin']
 
 function formatDate(dateStr) {
@@ -490,10 +466,6 @@ onUnmounted(() => {
 .linp-pw{position:relative}
 .linp-pw .pwshow{position:absolute;right:6px;top:6px;bottom:6px;padding:0 12px;font-family:var(--mono);font-size:12px;color:var(--fg-3);background:transparent;border:0;cursor:pointer}
 .linp-pw .pwshow:hover{color:var(--teal)}
-.lddrop{position:relative}
-.lsel{width:100%;appearance:none;font-family:var(--mono);font-size:13px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:11px 38px 11px 14px;cursor:pointer;outline:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235C7280' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center}
-:global(body.light) .lsel{background-color:#fff}
-.lsel:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.15)}
 .tog.warn{background:var(--warn-fg)}
 .tog.warn.off{background:var(--line-2)}
 .syncstatus{border:1px solid var(--line);border-radius:13px;background:var(--surface-2);padding:16px 18px}
