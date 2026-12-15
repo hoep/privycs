@@ -155,7 +155,7 @@
 
       <!-- Active Sites (Console .dx-site) -->
       <div class="phead" style="margin-bottom:14px">
-        <div><span class="k">[ ACTIVE SITES ]</span><h1 style="font-size:18px">{{ servers.length }} {{ servers.length === 1 ? 'agent' : 'agents' }} online</h1></div>
+        <div><span class="k">[ ACTIVE SITES ]</span><h1 style="font-size:18px">{{ connectedServers }} of {{ servers.length }} {{ servers.length === 1 ? 'agent' : 'agents' }} online</h1></div>
       </div>
       <div v-if="servers.length === 0" class="empty">
         <div class="ic"><ServerIcon /></div>

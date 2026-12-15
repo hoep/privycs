@@ -187,6 +187,8 @@ describe('ServersView.vue', () => {
     expect(wrapper.vm.healthyServers).toBe(2)   // a + c have health_percentage === 100
     expect(wrapper.vm.degradedServers).toBe(1)  // b: 80 < 100
     expect(wrapper.vm.connectedServers).toBe(2) // a + b authenticated => online
+    // The heading counts the online sites, not all of them.
+    expect(wrapper.text()).toContain('2 of 3 agents online')
   })
 
   it('averages latency / cpu / memory from health-ranking data, ignoring nulls', async () => {
