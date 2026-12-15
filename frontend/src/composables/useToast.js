@@ -61,8 +61,15 @@ export function useToast() {
     toasts.value = []
   }
 
-  // Convenience function for simple toast messages
+  // Convenience function for simple toast messages: showToast(message, type,
+  // duration). Many callers use the addToast shorthand showToast(title,
+  // message, type) instead; read that form when the third argument is a toast
+  // type and the second is not, so the message and the type are not lost.
+  const TOAST_TYPES = ['success', 'error', 'warning', 'info']
   const showToast = (message, type = 'info', duration = 5000) => {
+    if (TOAST_TYPES.includes(duration) && !TOAST_TYPES.includes(type)) {
+      return addToast({ title: message, message: type ?? '', type: duration })
+    }
     return addToast({
       message,
       type,

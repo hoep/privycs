@@ -32,6 +32,26 @@ describe('useToast', () => {
     expect(t.type).toBe('error')
   })
 
+  it('showToast(title, message, type) keeps the message and the type', () => {
+    const { showToast, toasts } = useToast()
+    showToast('Ban Failed', 'CrowdSec is not installed on this site', 'error')
+    const t = toasts.value[0]
+    expect(t.title).toBe('Ban Failed')
+    expect(t.message).toBe('CrowdSec is not installed on this site')
+    expect(t.type).toBe('error')
+    expect(t.duration).toBe(5000)
+  })
+
+  it('showToast(message, type, duration) is unchanged', () => {
+    const { showToast, toasts } = useToast()
+    showToast('Saved', 'success', 3000)
+    const t = toasts.value[0]
+    expect(t.title).toBeUndefined()
+    expect(t.message).toBe('Saved')
+    expect(t.type).toBe('success')
+    expect(t.duration).toBe(3000)
+  })
+
   it('single non-object argument becomes the message', () => {
     const { addToast, toasts } = useToast()
     addToast('just a message')
