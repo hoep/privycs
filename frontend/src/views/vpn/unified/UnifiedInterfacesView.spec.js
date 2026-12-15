@@ -110,6 +110,26 @@ describe('UnifiedInterfacesView', () => {
     vi.restoreAllMocks()
   })
 
+  it('lists interface names used more than once, without regard to case', async () => {
+    const wrapper = await mountView([
+      makeIface({ id: 1, interface_name: 'wg_DC1_DC2', agent_id: 'a' }),
+      makeIface({ id: 2, interface_name: 'WG_DC1_DC2', agent_id: 'b' }),
+      makeIface({ id: 3, interface_name: 'wg0', agent_id: 'a' }),
+    ])
+    const banner = wrapper.find('[data-testid="duplicate-names"]')
+    expect(banner.exists()).toBe(true)
+    expect(banner.text()).toContain('wg_DC1_DC2')
+    expect(banner.text()).not.toContain('wg0,')
+  })
+
+  it('shows no duplicate-names notice when every name is unique', async () => {
+    const wrapper = await mountView([
+      makeIface({ id: 1, interface_name: 'wg_HQ_to_Branch', agent_id: 'a' }),
+      makeIface({ id: 2, interface_name: 'wg_Branch_to_HQ', agent_id: 'b' }),
+    ])
+    expect(wrapper.find('[data-testid="duplicate-names"]').exists()).toBe(false)
+  })
+
   it('fans out fetches on mount and clears loading', async () => {
     const wrapper = await mountView([makeIface()])
     expect(listInterfaces).toHaveBeenCalled()

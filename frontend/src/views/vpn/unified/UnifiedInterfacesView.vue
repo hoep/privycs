@@ -24,6 +24,22 @@
       </div>
     </div>
 
+    <!-- Interface names are unique; names created before that rule still used twice -->
+    <div
+      v-if="duplicateNames.length > 0"
+      data-testid="duplicate-names"
+      role="status"
+      style="display:flex;gap:10px;align-items:flex-start;margin:0 0 18px;padding:12px 16px;border-radius:12px;border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.08);color:var(--fg-2);font-size:13px"
+    >
+      <ExclamationTriangleIcon style="width:18px;height:18px;flex:none;color:var(--warn-fg)" aria-hidden="true" />
+      <div>
+        <b style="color:var(--fg)">Interface names used more than once:</b>
+        <span class="mono"> {{ duplicateNames.join(', ') }}</span>.
+        Interface names must be unique across all sites. Rename all but one of each (site-to-site links from before
+        v0.9.5.199 name both ends alike; create them again to give each end its own name).
+      </div>
+    </div>
+
     <div class="pb-8">
       <!-- KPI STRIP. Total/Active own a filters.status value, the three protocol
            cards own a filters.protocol value; clicking the active card clears
@@ -1273,6 +1289,19 @@ const roleLabel = computed(() => {
 })
 
 // Sorted interfaces
+// Names used by more than one interface (compared without regard to case).
+// New names are refused by the gateway; this lists those from before.
+const duplicateNames = computed(() => {
+  const seen = new Map()
+  for (const iface of interfaces.value || []) {
+    const name = iface.interface_name || iface.name
+    if (!name) continue
+    const key = name.toLowerCase()
+    seen.set(key, { name: seen.get(key)?.name || name, count: (seen.get(key)?.count || 0) + 1 })
+  }
+  return [...seen.values()].filter((v) => v.count > 1).map((v) => v.name).sort()
+})
+
 const sortedInterfaces = computed(() => {
   let list = interfaces.value
   if (sortColumn.value && sortOrder.value) {
