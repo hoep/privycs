@@ -143,6 +143,35 @@ describe('useClusterGrouping', () => {
     expect(s2s.twins.map((t) => t.agent_id)).toEqual(['agent-b'])
   })
 
+  it('folds the two ends of a link by the link, although their names differ', () => {
+    const list = ref([
+      { id: 1, protocol: 'wireguard', interface_name: 'wg_HQ_to_Branch', agent_id: 'agent-a' },
+      { id: 2, protocol: 'wireguard', interface_name: 'wg_Branch_to_HQ', agent_id: 'agent-b' },
+      { id: 3, protocol: 'wireguard', interface_name: 'wgOther', agent_id: 'agent-b' },
+    ])
+    const links = new Map([[1, 'link-1'], [2, 'link-1']])
+    const { clusters } = useClusterGrouping(list, () => null, protocolOf, {
+      groupSiteToSite: true,
+      s2sLinkOf: (i) => links.get(i.id) ?? null,
+    })
+    expect(clusters.value).toHaveLength(2)
+    const s2s = clusters.value.find((c) => c.isSiteToSite)
+    expect(s2s.master.interface_name).toBe('wg_HQ_to_Branch')
+    expect(s2s.twins.map((t) => t.interface_name)).toEqual(['wg_Branch_to_HQ'])
+  })
+
+  it('does not fold different names without a common link', () => {
+    const list = ref([
+      { id: 1, protocol: 'wireguard', interface_name: 'wg_HQ_to_Branch', agent_id: 'agent-a' },
+      { id: 2, protocol: 'wireguard', interface_name: 'wg_Branch_to_HQ', agent_id: 'agent-b' },
+    ])
+    const { clusters } = useClusterGrouping(list, () => null, protocolOf, {
+      groupSiteToSite: true,
+      s2sLinkOf: () => null,
+    })
+    expect(clusters.value.some((c) => c.isSiteToSite)).toBe(false)
+  })
+
   it('does NOT fold a same-name interface that lives on only one agent', () => {
     const list = ref([
       { id: 1, protocol: 'wireguard', interface_name: 'wg0', agent_id: 'agent-a' },

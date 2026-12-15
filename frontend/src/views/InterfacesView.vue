@@ -1124,6 +1124,7 @@ import TwinClusterConnector from '@/components/vpn/unified/TwinClusterConnector.
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import { useTwinLinks, groupTwinsAdjacent } from '@/composables/useTwinLinks'
 import { useClusterGrouping } from '@/composables/useClusterGrouping'
+import { useS2SLinkPairs } from '@/composables/useS2SLinkPairs'
 import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 
 const { showToast } = useToast()
@@ -1346,11 +1347,12 @@ const sortedInterfaces = computed(() => {
 // twin master + clones, and both endpoints of a site-to-site tunnel, stay in
 // one group even across a page boundary (previously grouping only the paginated
 // slice split them across pages).
+const { s2sLinkOf, loadS2SLinks } = useS2SLinkPairs()
 const { clusters: allClusters, isCollapsed, toggleCollapsed } = useClusterGrouping(
   sortedInterfaces,
   twinFor,
   () => 'wireguard',
-  { groupSiteToSite: true }
+  { groupSiteToSite: true, s2sLinkOf }
 )
 const totalPages = computed(() => Math.max(1, Math.ceil(allClusters.value.length / pageSize.value)))
 const tableClusters = computed(() => {
@@ -2057,6 +2059,7 @@ const AUTO_REFRESH_INTERVAL = 30000
 let refreshIntervalId: ReturnType<typeof setInterval> | null = null
 
 onMounted(async () => {
+  loadS2SLinks()
   loadInterfaces()
   fetchAllAgents()
 

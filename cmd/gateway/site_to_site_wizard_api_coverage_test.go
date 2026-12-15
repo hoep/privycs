@@ -449,17 +449,19 @@ func TestS2SCov_HandleListLinks_OneRow_200(t *testing.T) {
 		"site_b_agent_id", "site_b_subnet", "site_b_lan_networks",
 		"status", "error_message", "created_at",
 		"site_a_hostname", "site_b_hostname", "transit_subnet", "server_side",
+		"site_a_interface_id", "site_b_interface_id",
 	}
 	mock.ExpectQuery(`FROM site_to_site_links`).WillReturnRows(
 		sqlmock.NewRows(linkCols).AddRow(
 			"link-1", "DC1-DC2", "agent-a", "10.100.50.254/24", "192.168.1.0/24",
 			"agent-b", "10.100.50.1/24", "192.168.2.0/24",
 			"connected", "", "2026-06-01T00:00:00Z",
-			"host-a", "host-b", "10.255.0.0/30", "a",
+			"host-a", "host-b", "10.255.0.0/30", "a", 11, 12,
 		),
 	)
 	// The live-stats query is best-effort; an error leaves stats empty but the
-	// handler still returns 200 with the link.
+	// handler still returns 200 with the link. Both ends' interface ids are
+	// returned so the console can pair them.
 	mock.ExpectQuery(`FROM site_to_site_links l`).WillReturnError(errors.New("no stats"))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/site-to-site/links", nil)
@@ -477,6 +479,8 @@ func TestS2SCov_HandleListLinks_OneRow_200(t *testing.T) {
 		`"site_a_hostname":"host-a"`,
 		`"transit_subnet":"10.255.0.0/30"`,
 		`"server_side":"a"`,
+		`"site_a_interface_id":11`,
+		`"site_b_interface_id":12`,
 		`"gateway_hostname"`,
 	} {
 		if !strings.Contains(body, want) {

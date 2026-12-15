@@ -62,7 +62,11 @@ export function useClusterGrouping(interfacesRef, twinForFn, protocolOf, options
   // Backward compatible: the 4th arg used to be `disabledRef`; it is now an
   // options object { disabledRef, groupSiteToSite }. No caller passed the old
   // ref form, so a plain-object options is safe.
-  const { disabledRef, groupSiteToSite } = options
+  // s2sLinkOf(iface) returns the id of the site-to-site link an interface is an
+  // end of (or null). Ends of a link have different names (interface names are
+  // unique), so they are paired by the link; links that still name both ends
+  // alike are paired by that name.
+  const { disabledRef, groupSiteToSite, s2sLinkOf } = options
 
   // Build the cluster array reactively from the interface list.
   const clusters = computed(() => {
@@ -175,10 +179,14 @@ export function useClusterGrouping(interfacesRef, twinForFn, protocolOf, options
       !twinForFn(protocolOf(c.master), c.master.id) &&
       !!c.master.interface_name
 
+    const pairKey = (iface) => {
+      const link = typeof s2sLinkOf === 'function' ? s2sLinkOf(iface) : null
+      return link ? `link:${link}` : `name:${iface.interface_name}`
+    }
     const byName = new Map()
     for (const c of result) {
       if (!foldable(c)) continue
-      const name = c.master.interface_name
+      const name = pairKey(c.master)
       if (!byName.has(name)) byName.set(name, [])
       byName.get(name).push(c)
     }
@@ -192,7 +200,7 @@ export function useClusterGrouping(interfacesRef, twinForFn, protocolOf, options
     const out = []
     const done = new Set()
     for (const c of result) {
-      const name = c.master.interface_name
+      const name = pairKey(c.master)
       if (!(foldable(c) && s2sNames.has(name))) {
         out.push(c)
         continue

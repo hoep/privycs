@@ -153,7 +153,8 @@ func (r *SiteToSiteSQL) ListLinksRows(ctx context.Context) (*sql.Rows, error) {
 		        COALESCE(a1.agent_hostname, l.site_a_agent_id) as site_a_hostname,
 		        COALESCE(a2.agent_hostname, l.site_b_agent_id) as site_b_hostname,
 		        COALESCE(l.transit_subnet, '') as transit_subnet,
-		        COALESCE(l.server_side, 'a') as server_side
+		        COALESCE(l.server_side, 'a') as server_side,
+		        l.site_a_interface_id, l.site_b_interface_id
 		 FROM site_to_site_links l
 		 LEFT JOIN agent_configurations a1 ON a1.agent_id = l.site_a_agent_id
 		 LEFT JOIN agent_configurations a2 ON a2.agent_id = l.site_b_agent_id

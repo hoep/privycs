@@ -1073,6 +1073,7 @@ import TwinChipMenu from '@/components/vpn/unified/TwinChipMenu.vue'
 import TwinClusterConnector from '@/components/vpn/unified/TwinClusterConnector.vue'
 import { useTwinLinks, groupTwinsAdjacent } from '@/composables/useTwinLinks'
 import { useClusterGrouping } from '@/composables/useClusterGrouping'
+import { useS2SLinkPairs } from '@/composables/useS2SLinkPairs'
 import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
@@ -1319,11 +1320,12 @@ const filteredStats = computed(() => {
 // keeps a twin master and its clones -- and both endpoints of a site-to-site
 // tunnel -- in the same group even when they would straddle a page boundary
 // (previously grouping only the paginated slice split them across pages).
+const { s2sLinkOf, loadS2SLinks } = useS2SLinkPairs()
 const { clusters: allClusters, isCollapsed, toggleCollapsed } = useClusterGrouping(
   sortedInterfaces,
   twinFor,
   (iface) => iface.protocol,
-  { groupSiteToSite: true }
+  { groupSiteToSite: true, s2sLinkOf }
 )
 const totalPages = computed(() => Math.max(1, Math.ceil(allClusters.value.length / pageSize.value)))
 const pagedClusters = computed(() => {
@@ -1879,6 +1881,7 @@ const handleInterfaceStatusUpdate = (data) => {
 // Lifecycle
 onMounted(() => {
   fetchStats()
+  loadS2SLinks()
   fetchInterfaces()
   fetchAgents()
   fetchWireGuardInterfaces()

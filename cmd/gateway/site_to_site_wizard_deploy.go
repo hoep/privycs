@@ -23,8 +23,8 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 		_ = s2s.UpdateLinkStatus(ctx, status, errMsg, linkID)
 	}
 
-	// Sanitize link name for interface naming (max 15 chars for Linux interfaces)
-	ifaceName := sanitizeInterfaceName(req.LinkName)
+	// Each end gets its own unique name, after its direction (max 15 chars).
+	ifaceNameA, ifaceNameB := s2sNewEndNames(ctx, h.gateway.connectionPool.GetDB(), req.LinkName)
 
 	// Step 1: Detect endpoints (public IPs)
 	endpointA := h.detectEndpoint(req.SiteA.AgentID)
@@ -76,7 +76,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 		localAgent:      agentA,
 		localAgentID:    req.SiteA.AgentID,
 		remoteAgentID:   req.SiteB.AgentID,
-		ifaceName:       ifaceName,
+		ifaceName:       ifaceNameA,
 		listenPort:      portA,
 		localPrivKey:    privKeyA,
 		localPubKey:     pubKeyA,
@@ -101,7 +101,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 		localAgent:      agentB,
 		localAgentID:    req.SiteB.AgentID,
 		remoteAgentID:   req.SiteA.AgentID,
-		ifaceName:       ifaceName,
+		ifaceName:       ifaceNameB,
 		listenPort:      portB,
 		localPrivKey:    privKeyB,
 		localPubKey:     pubKeyB,
@@ -255,7 +255,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLinkMixed(linkID string, req quickL
 	s2s := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB())
 	updateStatus := func(status, errMsg string) { _ = s2s.UpdateLinkStatus(ctx, status, errMsg, linkID) }
 
-	ifaceName := sanitizeInterfaceName(req.LinkName)
+	ifaceNameA, ifaceNameB := s2sNewEndNames(ctx, h.gateway.connectionPool.GetDB(), req.LinkName)
 
 	sideA, err := h.resolveMixedSide(req.SiteA, "a", extA, req.ServerSide)
 	if err != nil {
@@ -289,12 +289,12 @@ func (h *SiteToSiteWizardHandler) deployQuickLinkMixed(linkID string, req quickL
 		return
 	}
 
-	ifaceIDA, err := h.applyMixedSide(ctx, linkID, ifaceName, req, sideA, sideB, psk)
+	ifaceIDA, err := h.applyMixedSide(ctx, linkID, ifaceNameA, req, sideA, sideB, psk)
 	if err != nil {
 		updateStatus("error", "Site A: "+err.Error())
 		return
 	}
-	ifaceIDB, err := h.applyMixedSide(ctx, linkID, ifaceName, req, sideB, sideA, psk)
+	ifaceIDB, err := h.applyMixedSide(ctx, linkID, ifaceNameB, req, sideB, sideA, psk)
 	if err != nil {
 		updateStatus("error", "Site B: "+err.Error())
 		return
@@ -858,7 +858,7 @@ func (h *SiteToSiteWizardHandler) addPeerOnAgent(agent *AgentConnection, ifaceNa
 // changed) via deployLinkSide, reusing the EXISTING interface keys + ports so the
 // peer is PERSISTED in the .conf (a wg-set-only peer is dropped by the agent's
 // config-file sync and never connects). The transit /32s are unchanged.
-func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceName, aAgentID, bAgentID string, agentA, agentB *AgentConnection, ifaceIDA, ifaceIDB int, req quickLinkRequest) {
+func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceNameA, ifaceNameB, aAgentID, bAgentID string, agentA, agentB *AgentConnection, ifaceIDA, ifaceIDB int, req quickLinkRequest) {
 	ctx := context.Background()
 	s2s := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB())
 	updateStatus := func(status, errMsg string) { _ = s2s.UpdateLinkStatus(ctx, status, errMsg, linkID) }
@@ -906,7 +906,7 @@ func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceName, aAgentID, bAge
 	aIsServer := req.ServerSide == "a"
 
 	if _, err := h.deployLinkSide(ctx, linkSideParams{
-		localAgent: agentA, localAgentID: aAgentID, ifaceName: ifaceName, listenPort: portA,
+		localAgent: agentA, localAgentID: aAgentID, ifaceName: ifaceNameA, listenPort: portA,
 		localPrivKey: privKeyA, localPubKey: pubKeyA, localTransitIP: req.SiteA.Subnet, mtu: req.MTU, linkName: req.LinkName,
 		peerPubKey: pubKeyB, peerEndpoint: s2sEndpoint(endpointB, portB), peerTransitIP: peerBIP,
 		peerLANNetworks: req.SiteB.LANNetworks, keepalive: req.PersistentKeepalive, isServer: aIsServer,
@@ -917,7 +917,7 @@ func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceName, aAgentID, bAge
 	}
 
 	if _, err := h.deployLinkSide(ctx, linkSideParams{
-		localAgent: agentB, localAgentID: bAgentID, ifaceName: ifaceName, listenPort: portB,
+		localAgent: agentB, localAgentID: bAgentID, ifaceName: ifaceNameB, listenPort: portB,
 		localPrivKey: privKeyB, localPubKey: pubKeyB, localTransitIP: req.SiteB.Subnet, mtu: req.MTU, linkName: req.LinkName,
 		peerPubKey: pubKeyA, peerEndpoint: s2sEndpoint(endpointA, portA), peerTransitIP: peerAIP,
 		peerLANNetworks: req.SiteA.LANNetworks, keepalive: req.PersistentKeepalive, isServer: !aIsServer,

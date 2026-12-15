@@ -267,14 +267,19 @@ func (h *SiteToSiteWizardHandler) handleListLinks(w http.ResponseWriter, r *http
 	var links []map[string]interface{}
 	for rows.Next() {
 		var id, linkName, aAgent, aSubnet, aLAN, bAgent, bSubnet, bLAN, status, errMsg, createdAt, aHost, bHost, serverSide string
+		var listAIfaceID, listBIfaceID sql.NullInt64
 		var transitSubnet sql.NullString
-		if err := rows.Scan(&id, &linkName, &aAgent, &aSubnet, &aLAN, &bAgent, &bSubnet, &bLAN, &status, &errMsg, &createdAt, &aHost, &bHost, &transitSubnet, &serverSide); err != nil {
+		if err := rows.Scan(&id, &linkName, &aAgent, &aSubnet, &aLAN, &bAgent, &bSubnet, &bLAN, &status, &errMsg, &createdAt, &aHost, &bHost, &transitSubnet, &serverSide, &listAIfaceID, &listBIfaceID); err != nil {
 			continue
 		}
 		linkMap := map[string]interface{}{
-			"id":                  id,
-			"link_name":           linkName,
-			"site_a_agent_id":     aAgent,
+			"id":              id,
+			"link_name":       linkName,
+			"site_a_agent_id": aAgent,
+			// Interface ids of both ends: the console pairs the two ends of a link
+			// by these, not by name (the ends have different names).
+			"site_a_interface_id": s2sNullableID(listAIfaceID),
+			"site_b_interface_id": s2sNullableID(listBIfaceID),
 			"site_a_hostname":     aHost,
 			"site_a_subnet":       aSubnet,
 			"site_a_lan_networks": splitCSV(aLAN),
@@ -412,11 +417,13 @@ func (h *SiteToSiteWizardHandler) handleUpdateLink(w http.ResponseWriter, r *htt
 	// "DC1-DC3" -> wg_DC1_DC3) that collided with the old interface's routes on
 	// re-deploy ("RTNETLINK answers: File exists"). Fall back to the link-derived
 	// name only if the interface row can't be read.
-	ifaceName := sanitizeInterfaceName(origLinkName)
-	if aIfaceID.Valid {
-		if liveName, nerr := s2s.GetInterfaceNameByID(ctx, int(aIfaceID.Int64)); nerr == nil && liveName != "" {
-			ifaceName = liveName
-		}
+	//
+	// Each end has its own name (interface names are unique; older links named
+	// both ends alike), so each is read by its own interface id.
+	ifaceNameA := s2sEndName(ctx, db, aIfaceID, origLinkName, "a")
+	ifaceNameB := s2sEndName(ctx, db, bIfaceID, origLinkName, "b")
+	if !bIfaceID.Valid && aIfaceID.Valid {
+		ifaceNameB = ifaceNameA // legacy link without a stored B id: same name on both ends
 	}
 
 	// Tunnel addresses + server/client role come from the request now
@@ -443,7 +450,7 @@ func (h *SiteToSiteWizardHandler) handleUpdateLink(w http.ResponseWriter, r *htt
 
 	// Re-deploy asynchronously (peers only -- existing keys/ports preserved) and
 	// return the updated link immediately.
-	go h.redeployLink(linkID, ifaceName, aAgent, bAgent, agentA, agentB, int(aIfaceID.Int64), int(bIfaceID.Int64), req)
+	go h.redeployLink(linkID, ifaceNameA, ifaceNameB, aAgent, bAgent, agentA, agentB, int(aIfaceID.Int64), int(bIfaceID.Int64), req)
 
 	// Persist the edited values immediately so a follow-up GET reflects them.
 	if err := s2s.UpdateLinkFields(ctx, linkID, req.LinkName,
@@ -493,7 +500,11 @@ func (h *SiteToSiteWizardHandler) handleDeleteLink(w http.ResponseWriter, r *htt
 		return
 	}
 
-	sanitizedName := sanitizeInterfaceName(ifaceName)
+	// Each end by its own name (read by interface id; derived when the id is
+	// missing). Links created before v0.9.5.199 use one name on both ends.
+	nameA := s2sEndName(r.Context(), db, aIfaceID, ifaceName, "a")
+	nameB := s2sEndName(r.Context(), db, bIfaceID, ifaceName, "b")
+	legacyName := sanitizeInterfaceName(ifaceName)
 
 	// Delete interfaces on both agents
 	h.gateway.agentsMutex.RLock()
@@ -502,10 +513,10 @@ func (h *SiteToSiteWizardHandler) handleDeleteLink(w http.ResponseWriter, r *htt
 	h.gateway.agentsMutex.RUnlock()
 
 	if agentA != nil {
-		h.deleteInterfaceOnAgent(agentA, sanitizedName)
+		h.deleteInterfaceOnAgent(agentA, nameA)
 	}
 	if agentB != nil {
-		h.deleteInterfaceOnAgent(agentB, sanitizedName)
+		h.deleteInterfaceOnAgent(agentB, nameB)
 	}
 
 	// Clean up database
@@ -526,13 +537,15 @@ func (h *SiteToSiteWizardHandler) handleDeleteLink(w http.ResponseWriter, r *htt
 	// live interface itself was already removed by name via deleteInterfaceOnAgent).
 	// Clean any leftover by interface name + agent on both sides, idempotently.
 	wgByName := repository.NewWireGuardSQL(db)
-	for _, ag := range []string{aAgent, bAgent} {
-		if strings.TrimSpace(ag) == "" {
+	for _, end := range []struct{ agent, name string }{{aAgent, nameA}, {bAgent, nameB}} {
+		if strings.TrimSpace(end.agent) == "" {
 			continue
 		}
-		if id, e := wgByName.GetInterfaceIDByNameAndAgent(r.Context(), sanitizedName, ag); e == nil && id > 0 {
-			_ = wgByName.DeletePeersByInterfaceID(r.Context(), id)
-			_ = wgByName.DeleteInterface(r.Context(), id)
+		for _, name := range uniqueStrings(end.name, legacyName) {
+			if id, e := wgByName.GetInterfaceIDByNameAndAgent(r.Context(), name, end.agent); e == nil && id > 0 {
+				_ = wgByName.DeletePeersByInterfaceID(r.Context(), id)
+				_ = wgByName.DeleteInterface(r.Context(), id)
+			}
 		}
 	}
 
@@ -664,8 +677,12 @@ func (h *SiteToSiteWizardHandler) renderExternalPeerBlock(ctx context.Context, l
 			_ = db.QueryRowContext(ctx, `SELECT public_key, listen_port FROM wireguard_interfaces WHERE id = $1`, ifaceID.Int64).Scan(&ifacePub, &ifacePort)
 		}
 		if strings.TrimSpace(ifacePub.String) == "" && agentID.String != "" {
-			name := sanitizeInterfaceName(linkName)
-			_ = db.QueryRowContext(ctx, `SELECT id, public_key, listen_port FROM wireguard_interfaces WHERE interface_name = $1 AND agent_id = $2 LIMIT 1`, name, agentID.String).Scan(&ifaceID, &ifacePub, &ifacePort)
+			for _, name := range uniqueStrings(s2sEndBaseName(linkName, peerSide), sanitizeInterfaceName(linkName)) {
+				_ = db.QueryRowContext(ctx, `SELECT id, public_key, listen_port FROM wireguard_interfaces WHERE interface_name = $1 AND agent_id = $2 LIMIT 1`, name, agentID.String).Scan(&ifaceID, &ifacePub, &ifacePort)
+				if strings.TrimSpace(ifacePub.String) != "" {
+					break
+				}
+			}
 		}
 		if pubKey == "" {
 			pubKey = strings.TrimSpace(ifacePub.String)
@@ -822,4 +839,12 @@ func (h *SiteToSiteWizardHandler) handleSuggestSubnet(w http.ResponseWriter, r *
 	}
 
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{"success": true, "subnet": firstSubnet})
+}
+
+// s2sNullableID returns the value of n, or nil when it is NULL.
+func s2sNullableID(n sql.NullInt64) interface{} {
+	if !n.Valid {
+		return nil
+	}
+	return n.Int64
 }
