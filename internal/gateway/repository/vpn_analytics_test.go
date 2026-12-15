@@ -234,3 +234,24 @@ func TestVPNAnalytics_GetPeerStats_EnrichmentErrorIgnored(t *testing.T) {
 		t.Errorf("expected 1 stat, got %d", len(got))
 	}
 }
+
+// The peer_traffic rollups store the bytes of each bucket (deltas), so the
+// summary must SUM them per peer, like GetPeerStats. MAX - MIN of deltas
+// showed a few KB for hundreds of KB of traffic.
+func TestVPNAnalytics_GetVPNMetrics_SumsRollupDeltas(t *testing.T) {
+	t.Parallel()
+	r, mock := newVPNAnalyticsRepoForTest(t)
+	from := time.Now().Add(-1 * time.Hour)
+	to := time.Now()
+	mock.ExpectQuery(`SUM\(rx_bytes\) as rx_delta,\s+SUM\(tx_bytes\) as tx_delta`).
+		WithArgs("agent-1", from, to).
+		WillReturnRows(sqlmock.NewRows([]string{
+			"total_traffic", "total_rx", "total_tx", "avg_connected",
+			"max_total_peers", "avg_latency", "avg_packet_loss", "row_count",
+		}).AddRow(int64(0), int64(0), int64(0), 0.0, 0, 0.0, 0.0, int64(0)))
+	mock.ExpectQuery(`COALESCE\(AVG\(latency_ms\), 0\)`).
+		WillReturnRows(sqlmock.NewRows([]string{"avg_latency", "avg_packet_loss"}).AddRow(0.0, 0.0))
+	if _, err := r.GetVPNMetrics(context.Background(), "agent-1", from, to); err != nil {
+		t.Fatalf("summary must sum the rollup deltas: %v", err)
+	}
+}

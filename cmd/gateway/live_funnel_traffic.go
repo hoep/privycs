@@ -178,21 +178,18 @@ func liveRate(samples []liveSample) map[liveSeriesKey]float64 {
 	return out
 }
 
-// liveSeriesPoints turns per-minute cumulative WireGuard samples into Mbit/s
-// per minute and classifies them as client (only clients with an exit link,
-// like the live view) or site-to-site traffic. OpenVPN and IPSec clients are
-// added by addLiveExtraSeries.
+// liveSeriesPoints turns the WireGuard minute rollups into Mbit/s per minute
+// and classifies them as client (only clients with an exit link, like the live
+// view) or site-to-site traffic. peer_traffic_metrics_1min holds the bytes of
+// each minute (a delta computed by aggregate_peer_traffic_to_1min), not a
+// counter, so every sample is one minute of traffic on its own. OpenVPN and
+// IPSec clients are added by addLiveExtraSeries.
 func liveSeriesPoints(samples []liveSample, meta map[liveSeriesKey]livePeerMeta, links map[int64]liveShieldLink) []LiveTrafficPoint {
 	type acc struct{ c, s float64 }
 	byMin := map[time.Time]*acc{}
-	for i := 1; i < len(samples); i++ {
-		prev, cur := samples[i-1], samples[i]
-		if prev.Key != cur.Key {
-			continue
-		}
-		d, dt := cur.Bytes-prev.Bytes, cur.At.Sub(prev.At).Seconds()
+	for _, cur := range samples {
 		m, ok := meta[cur.Key]
-		if !ok || d < 0 || dt <= 0 {
+		if !ok || cur.Bytes < 0 {
 			continue
 		}
 		a := byMin[cur.At.Truncate(time.Minute)]
@@ -200,7 +197,7 @@ func liveSeriesPoints(samples []liveSample, meta map[liveSeriesKey]livePeerMeta,
 			a = &acc{}
 			byMin[cur.At.Truncate(time.Minute)] = a
 		}
-		rate := float64(d) * 8 / dt / 1e6
+		rate := float64(cur.Bytes) * 8 / 60 / 1e6
 		switch m.Kind {
 		case "client":
 			if _, linked := links[m.PeerID]; linked {

@@ -228,13 +228,14 @@ func getPeerMetricsAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 			args = append(args, ptmArgs...)
 		}
 	} else {
-		// AGGREGATED TABLE
+		// AGGREGATED TABLE: the rollups (1min/5min/hourly/daily) store the
+		// traffic of each bucket as a delta, not a counter -- sum them.
 		if peerID != nil {
 			query = `
 				WITH peer_deltas AS (
 					SELECT ptm.peer_public_key,
-						(MAX(ptm.rx_bytes) - MIN(ptm.rx_bytes)) as rx_delta,
-						(MAX(ptm.tx_bytes) - MIN(ptm.tx_bytes)) as tx_delta,
+						SUM(ptm.rx_bytes) as rx_delta, -- rollups hold per-bucket deltas
+						SUM(ptm.tx_bytes) as tx_delta,
 						(array_agg(ptm.is_connected ORDER BY ptm.` + timeColumn + ` DESC))[1] as is_connected,
 						MAX(ptm.last_handshake) as last_handshake
 					FROM ` + tableName + ` ptm
@@ -254,8 +255,8 @@ func getPeerMetricsAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 			query = `
 				WITH peer_deltas AS (
 					SELECT ptm.peer_public_key,
-						(MAX(ptm.rx_bytes) - MIN(ptm.rx_bytes)) as rx_delta,
-						(MAX(ptm.tx_bytes) - MIN(ptm.tx_bytes)) as tx_delta,
+						SUM(ptm.rx_bytes) as rx_delta, -- rollups hold per-bucket deltas
+						SUM(ptm.tx_bytes) as tx_delta,
 						(array_agg(ptm.is_connected ORDER BY ptm.` + timeColumn + ` DESC))[1] as is_connected,
 						MAX(ptm.last_handshake) as last_handshake
 					FROM ` + tableName + ` ptm
@@ -362,8 +363,8 @@ func getPeerTrafficAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 					GROUP BY ptm.` + timeColumn + ` ORDER BY ptm.` + timeColumn + ` ASC
 				)
 				SELECT ` + timeColumn + `,
-					GREATEST(COALESCE(total_rx - LAG(total_rx) OVER (ORDER BY ` + timeColumn + `), 0), 0) as rx_bytes,
-					GREATEST(COALESCE(total_tx - LAG(total_tx) OVER (ORDER BY ` + timeColumn + `), 0), 0) as tx_bytes
+					total_rx as rx_bytes, -- rollups hold per-bucket deltas: the sum IS the traffic
+					total_tx as tx_bytes
 				FROM time_totals ORDER BY ` + timeColumn + ` ASC
 			`
 			args = []interface{}{startTime, *peerID}
@@ -377,8 +378,8 @@ func getPeerTrafficAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 					GROUP BY ptm.` + timeColumn + ` ORDER BY ptm.` + timeColumn + ` ASC
 				)
 				SELECT ` + timeColumn + `,
-					GREATEST(COALESCE(total_rx - LAG(total_rx) OVER (ORDER BY ` + timeColumn + `), 0), 0) as rx_bytes,
-					GREATEST(COALESCE(total_tx - LAG(total_tx) OVER (ORDER BY ` + timeColumn + `), 0), 0) as tx_bytes
+					total_rx as rx_bytes, -- rollups hold per-bucket deltas: the sum IS the traffic
+					total_tx as tx_bytes
 				FROM time_totals ORDER BY ` + timeColumn + ` ASC
 			`
 			args = []interface{}{startTime}

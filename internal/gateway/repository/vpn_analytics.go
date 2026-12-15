@@ -130,13 +130,14 @@ func (r *VPNAnalyticsRepository) GetVPNMetrics(ctx context.Context, agentID stri
 	// Use peer_traffic_metrics table (same as GetPeerStats) for consistency
 	tableName := r.selectPeerTrafficMetricsTable(from, to)
 
-	// Tables contain cumulative values - calculate MAX - MIN delta per peer
+	// The rollups store the traffic of each bucket as a delta: sum them per
+	// peer (as GetPeerStats does). MAX - MIN of deltas is meaningless.
 	query := fmt.Sprintf(`
 		WITH peer_deltas AS (
 			SELECT
 				peer_public_key,
-				(MAX(rx_bytes) - MIN(rx_bytes)) as rx_delta,
-				(MAX(tx_bytes) - MIN(tx_bytes)) as tx_delta,
+				SUM(rx_bytes) as rx_delta,
+				SUM(tx_bytes) as tx_delta,
 				(array_agg(is_connected ORDER BY time DESC))[1] as is_connected
 			FROM %s
 			WHERE agent_id = $1

@@ -38,14 +38,19 @@ func TestLiveSeriesPoints(t *testing.T) {
 	cl, s2 := lk("dev", "wgShield1", "A"), lk("dev", "wgRouter1", "R")
 	unl := lk("dev", "awgShield1", "U")
 	meta := map[liveSeriesKey]livePeerMeta{cl: {Kind: "client", PeerID: 1}, unl: {Kind: "client", PeerID: 2}, s2: {Kind: "s2s"}}
+	// Samples are what peer_traffic_metrics_1min holds: the bytes of each
+	// minute (deltas from aggregate_peer_traffic_to_1min), not counters.
 	m1, m2 := liveT0, liveT0.Add(time.Minute)
 	pts := liveSeriesPoints([]liveSample{
-		{cl, m1, 0}, {cl, m2, 7500000}, // 7.5 MB/min = 1 Mbit/s
-		{s2, m1, 0}, {s2, m2, 15000000}, // 2 Mbit/s
-		{unl, m1, 0}, {unl, m2, 99999999}, // client without exit link: not counted
-		{lk("x", "y", "z"), m1, 0}, {lk("x", "y", "z"), m2, 999999999}, // unknown: ignored
+		{cl, m1, 3750000}, {cl, m2, 7500000}, // 3.75 MB in a minute = 0.5 Mbit/s, then 1
+		{s2, m1, 0}, {s2, m2, 15000000}, // 0, then 2 Mbit/s
+		{unl, m1, 1}, {unl, m2, 99999999}, // client without exit link: not counted
+		{lk("x", "y", "z"), m2, 999999999}, // unknown: ignored
 	}, meta, map[int64]liveShieldLink{1: {ExitName: "AT-VIE-MV-001", Country: "AT"}})
-	if len(pts) != 1 || pts[0].ClientMbps != 1 || pts[0].S2SMbps != 2 || !pts[0].At.Equal(m2) {
+	if len(pts) != 2 || !pts[0].At.Equal(m1) || !pts[1].At.Equal(m2) {
+		t.Fatalf("points = %+v", pts)
+	}
+	if pts[0].ClientMbps != 0.5 || pts[0].S2SMbps != 0 || pts[1].ClientMbps != 1 || pts[1].S2SMbps != 2 {
 		t.Fatalf("points = %+v", pts)
 	}
 }
