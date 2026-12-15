@@ -1790,6 +1790,9 @@ onMounted(() => {
 onUnmounted(() => {
   stopPolling()
 })
+
+// The page header of the maintenance view has its own Create Backup button.
+defineExpose({ createBackup, creatingBackup })
 </script>
 
 <style scoped>

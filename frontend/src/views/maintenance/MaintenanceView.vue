@@ -37,6 +37,9 @@
             <button
               v-else
               class="btn btn-primary btn-sm"
+              data-testid="header-create-backup"
+              @click="backupTab?.createBackup()"
+              :disabled="backupTab?.creatingBackup"
             >
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:6px"><path d="M12 5v14M5 12h14"/></svg>
               Create Backup
@@ -672,7 +675,7 @@
 
         <!-- ===== TAB 3: BACKUPS ===== -->
         <div v-show="activeTab === 'backup'">
-          <BackupTab />
+          <BackupTab ref="backupTab" />
         </div>
       </template>
     </div>
@@ -984,6 +987,8 @@ const getTabFromPath = () => {
   return maintenanceTabs2.includes(segment) ? segment : 'aggregation'
 }
 const activeTab = ref(getTabFromPath())
+// Backups tab, for the Create Backup button in the page header.
+const backupTab = ref(null)
 watch(activeTab, (newTab) => {
   const targetPath = `/maintenance/${newTab}`
   if (route.path !== targetPath) router.replace(targetPath)
