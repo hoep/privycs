@@ -177,6 +177,9 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		respondWithError(w, http.StatusConflict, "Interface with this name already exists", nil)
 		return
 	}
+	if rejectTakenInterfaceName(w, r, g.dbManager.GetDB(), req.InterfaceName, "", 0) {
+		return
+	}
 
 	// Validate Role+Mode combination before processing
 	if req.InterfaceRole != "" && req.InterfaceMode != "" {

@@ -145,6 +145,9 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		respondWithError(w, http.StatusConflict, "Interface with this name already exists", nil)
 		return
 	}
+	if rejectTakenInterfaceName(w, r, g.dbManager.GetDB(), req.InterfaceName, "", 0) {
+		return
+	}
 
 	// Set defaults for required fields.
 	// Note: InterfaceRole and InterfaceMode are derived in createIPSecInterface

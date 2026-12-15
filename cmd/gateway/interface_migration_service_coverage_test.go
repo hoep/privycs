@@ -98,16 +98,12 @@ func TestImsCovMigrationTargetName_FreeName(t *testing.T) {
 	mock.ExpectQuery("SELECT interface_name FROM ipsec_interfaces").
 		WithArgs(7).
 		WillReturnRows(sqlmock.NewRows([]string{"interface_name"}).AddRow("ipsec0"))
-	// Collision probe: no existing row -> exists=0 -> name returned as-is.
-	mock.ExpectQuery("SELECT 1 FROM ipsec_interfaces").
-		WithArgs("tgt", "ipsec0").
-		WillReturnRows(sqlmock.NewRows([]string{"?column?"})) // empty -> exists stays 0
-
+	// A move keeps the source's name: no probe.
 	ms := &MigrationService{}
-	req := MigrationRequest{InterfaceID: 7, TargetAgentID: "tgt"}
+	req := MigrationRequest{InterfaceID: 7, TargetAgentID: "tgt", Mode: "move"}
 	got := ms.migrationTargetName(context.Background(), db, req, "ipsec_interfaces")
 	if got != "ipsec0" {
-		t.Errorf("expected free base name ipsec0, got %q", got)
+		t.Errorf("expected the source name ipsec0 for a move, got %q", got)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)
@@ -121,20 +117,19 @@ func TestImsCovMigrationTargetName_Collision(t *testing.T) {
 	mock.ExpectQuery("SELECT interface_name FROM ipsec_interfaces").
 		WithArgs(7).
 		WillReturnRows(sqlmock.NewRows([]string{"interface_name"}).AddRow("ipsec0"))
-	// First probe (name "ipsec0"): exists -> 1 (collision).
-	mock.ExpectQuery("SELECT 1 FROM ipsec_interfaces").
-		WithArgs("tgt", "ipsec0").
-		WillReturnRows(sqlmock.NewRows([]string{"?column?"}).AddRow(1))
-	// Second probe (name "ipsec0-2"): free.
-	mock.ExpectQuery("SELECT 1 FROM ipsec_interfaces").
-		WithArgs("tgt", "ipsec0-2").
-		WillReturnRows(sqlmock.NewRows([]string{"?column?"}))
+	// A clone needs a name no interface of any protocol uses. "ipsec0-2" is
+	// taken (by any protocol, on any site), "ipsec0-3" is free.
+	nameRows := []string{"protocol", "id", "agent_id", "interface_name"}
+	mock.ExpectQuery("UNION ALL").WithArgs("ipsec0-2").
+		WillReturnRows(sqlmock.NewRows(nameRows).AddRow("wireguard", 3, "other", "ipsec0-2"))
+	mock.ExpectQuery("UNION ALL").WithArgs("ipsec0-3").
+		WillReturnRows(sqlmock.NewRows(nameRows))
 
 	ms := &MigrationService{}
-	req := MigrationRequest{InterfaceID: 7, TargetAgentID: "tgt"}
+	req := MigrationRequest{InterfaceID: 7, TargetAgentID: "tgt", Mode: "clone"}
 	got := ms.migrationTargetName(context.Background(), db, req, "ipsec_interfaces")
-	if got != "ipsec0-2" {
-		t.Errorf("expected suffixed name ipsec0-2 on collision, got %q", got)
+	if got != "ipsec0-3" {
+		t.Errorf("expected the first free variant ipsec0-3, got %q", got)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)

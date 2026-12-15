@@ -64,6 +64,12 @@ func (g *Gateway) HandleCreateInterfaceTwin(w http.ResponseWriter, r *http.Reque
 		respondWithError(w, http.StatusBadRequest, "protocol must be wireguard, openvpn or ipsec", nil)
 		return
 	}
+	// A name given for the twin must be free; without one the clone gets a
+	// unique numbered variant of the source's name.
+	if strings.TrimSpace(req.NameOverride) != "" &&
+		rejectTakenInterfaceName(w, r, g.dbManager.GetDB(), req.NameOverride, "", 0) {
+		return
+	}
 
 	userID := ""
 	if claims, ok := GetUserClaims(r); ok {

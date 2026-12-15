@@ -96,8 +96,8 @@
                 <!-- New interface name -->
                 <div style="margin-top:18px">
                   <label class="flabel">New interface name</label>
-                  <input v-model="nameOverride" type="text" class="inp mono" placeholder="Leave empty to keep the source name" />
-                  <div class="fhint">The cloned interface is created with this name on the target agent.</div>
+                  <input v-model="nameOverride" type="text" class="inp mono" maxlength="15" placeholder="Leave empty for a unique name based on the source" />
+                  <div class="fhint">Interface names are unique across all sites. Without a name the twin gets a numbered variant of the source's name (for example wg0 becomes wg2).</div>
                 </div>
 
                 <!-- Optional subnet overrides -->

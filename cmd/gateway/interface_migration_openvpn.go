@@ -101,25 +101,26 @@ func (ms *MigrationService) previewOpenVPN(ctx context.Context, db *sql.DB, req 
 // for the auto-derived name and, on collision, append "-2", "-3", ...
 // until we find a free slot. NameOverride still wins verbatim so
 // the operator can pick whatever they want.
+//
+// Interface names are unique across all sites and protocols. A move keeps the
+// source's name (the source goes away); a clone gets the first free "-2",
+// "-3", ... variant, checked against every interface, not just the target
+// agent's.
 func (ms *MigrationService) migrationTargetName(ctx context.Context, db *sql.DB, req MigrationRequest, table string) string {
 	if n := strings.TrimSpace(req.NameOverride); n != "" {
 		return n
 	}
 	var base string
 	_ = db.QueryRowContext(ctx, "SELECT interface_name FROM "+table+" WHERE id = $1", req.InterfaceID).Scan(&base)
-	if base == "" {
+	if base == "" || req.Mode != "clone" {
 		return base
 	}
 	name := base
 	for i := 2; i < 100; i++ {
-		var exists int
-		_ = db.QueryRowContext(ctx,
-			"SELECT 1 FROM "+table+" WHERE agent_id = $1 AND interface_name = $2 LIMIT 1",
-			req.TargetAgentID, name).Scan(&exists)
-		if exists == 0 {
+		name = fmt.Sprintf("%s-%d", base, i)
+		if !interfaceNameTakenGlobally(ctx, db, name) {
 			return name
 		}
-		name = fmt.Sprintf("%s-%d", base, i)
 	}
 	return name
 }

@@ -275,10 +275,10 @@ func (ms *MigrationService) generateUniqueInterfaceName(ctx context.Context, db 
 		originalName = "wgClone"
 	}
 
-	// Check if the name is already globally unique (no other interface has it)
-	var count int
-	count, _ = repository.NewWireGuardSQL(db).CountInterfacesByName(ctx, originalName)
-	if count <= 1 {
+	// A move keeps the source's name: the source goes away. A clone needs a
+	// name no interface of any protocol uses -- the source itself has this
+	// one, so a clone always gets a numbered variant.
+	if req.Mode != "clone" || !interfaceNameTakenGlobally(ctx, db, originalName) {
 		return originalName
 	}
 
@@ -300,9 +300,7 @@ func (ms *MigrationService) generateUniqueInterfaceName(ctx context.Context, db 
 		if len(candidate) > 15 {
 			candidate = candidate[:15]
 		}
-		var exists int
-		exists, _ = repository.NewWireGuardSQL(db).CountInterfacesByName(ctx, candidate)
-		if exists == 0 {
+		if !interfaceNameTakenGlobally(ctx, db, candidate) {
 			return candidate
 		}
 	}

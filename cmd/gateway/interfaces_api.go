@@ -410,6 +410,9 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
+	if rejectTakenInterfaceName(w, r, g.dbManager.GetDB(), req.InterfaceName, "", 0) {
+		return
+	}
 
 	// Validate Role+Mode combination (NEW: v0.7.1.2 compliance)
 	if statusCode, errMsg := validateRoleModeCombination(req); statusCode != 0 {

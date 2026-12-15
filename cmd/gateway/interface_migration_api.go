@@ -45,6 +45,22 @@ func (g *Gateway) HandleMigrationExecute(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	// A name given for the target must be free (a move may keep the source's
+	// own name). Without one, a clone gets a unique numbered variant.
+	if name := strings.TrimSpace(req.NameOverride); name != "" {
+		protocol := req.Protocol
+		if protocol == "" {
+			protocol = "wireguard"
+		}
+		selfID := req.InterfaceID
+		if req.Mode == "clone" {
+			selfID = 0
+		}
+		if rejectTakenInterfaceName(w, r, g.dbManager.GetDB(), name, protocol, selfID) {
+			return
+		}
+	}
+
 	// Get user from context
 	userID := ""
 	claims, ok := GetUserClaims(r)

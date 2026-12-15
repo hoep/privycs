@@ -185,7 +185,6 @@ func (g *Gateway) HandleCreateUnifiedInterface(w http.ResponseWriter, r *http.Re
 		respondWithError(w, http.StatusBadRequest, "interface_name is required", nil)
 		return
 	}
-
 	// Validate port is not already in use by another interface on the same agent
 	if req.ListenPort > 0 {
 		if err := g.validatePortAvailable(r.Context(), req.AgentID, req.Protocol, 0, req.ListenPort); err != nil {
@@ -197,8 +196,14 @@ func (g *Gateway) HandleCreateUnifiedInterface(w http.ResponseWriter, r *http.Re
 	// Dispatch to protocol-specific handler
 	switch req.Protocol {
 	case "wireguard":
+		if rejectTakenInterfaceName(w, r, g.dbManager.GetDB(), req.InterfaceName, "", 0) {
+			return
+		}
 		g.createWireGuardInterfaceUnified(w, r, req)
 	case "openvpn":
+		if rejectTakenInterfaceName(w, r, g.dbManager.GetDB(), req.InterfaceName, "", 0) {
+			return
+		}
 		g.createOpenVPNInterfaceUnified(w, r, req)
 	case "ipsec":
 		respondWithError(w, http.StatusNotImplemented, "IPSec not yet implemented", nil)

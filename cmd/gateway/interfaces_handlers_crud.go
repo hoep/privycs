@@ -81,6 +81,13 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	if req.InterfaceName == "" {
 		req.InterfaceName = interfaceName
 	}
+	// A rename must not take a name another interface uses.
+	if !strings.EqualFold(req.InterfaceName, interfaceName) {
+		ifID, _ := strconv.Atoi(interfaceID)
+		if rejectTakenInterfaceName(w, r, g.dbManager.GetDB(), req.InterfaceName, "wireguard", ifID) {
+			return
+		}
+	}
 
 	// Decrypt and set PrivateKey from DB if not provided in request.
 	// The frontend never sends the PrivateKey (security). Without this,
