@@ -371,6 +371,14 @@ func (c *OpenVPNMetricsCollector) discoverInterfaces() {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
+	// An interface whose config file is gone was deleted; the loop below only
+	// visits existing files, so without this it would be polled until restart.
+	present := make(map[string]bool, len(confFiles))
+	for _, confPath := range confFiles {
+		present[strings.TrimSuffix(filepath.Base(confPath), ".conf")] = true
+	}
+	c.pruneDeletedInterfaces(present)
+
 	// Check each config file
 	for _, confPath := range confFiles {
 		interfaceName := strings.TrimSuffix(filepath.Base(confPath), ".conf")
@@ -400,6 +408,17 @@ func (c *OpenVPNMetricsCollector) discoverInterfaces() {
 				delete(c.interfaces, interfaceName)
 				log.Printf("[INFO] agent: Removed inactive OpenVPN interface: %s", interfaceName)
 			}
+		}
+	}
+}
+
+// pruneDeletedInterfaces drops tracked interfaces that have no config file
+// any more. The caller holds c.mutex.
+func (c *OpenVPNMetricsCollector) pruneDeletedInterfaces(present map[string]bool) {
+	for name := range c.interfaces {
+		if !present[name] {
+			delete(c.interfaces, name)
+			log.Printf("[INFO] agent: Removed deleted OpenVPN interface: %s", name)
 		}
 	}
 }
