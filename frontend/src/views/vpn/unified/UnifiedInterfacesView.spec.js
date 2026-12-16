@@ -21,6 +21,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 
+const createSpies = vi.hoisted(() => ({
+  createInterface: vi.fn(async () => ({ success: true })),
+  createOpenVPNInterface: vi.fn(async () => ({})),
+  createIPSecInterface: vi.fn(async () => ({})),
+}))
+vi.mock('@/services/interfacesApi.js', () => ({ createInterface: createSpies.createInterface }))
+vi.mock('@/services/openvpnApi.js', () => ({ createOpenVPNInterface: createSpies.createOpenVPNInterface }))
+vi.mock('@/services/ipsecApi.js', () => ({ createIPSecInterface: createSpies.createIPSecInterface }))
+
 vi.mock('@/services/unifiedVpnApi', () => ({
   listInterfaces: vi.fn(),
   getInterfaceStats: vi.fn(),
@@ -282,5 +291,26 @@ describe('UnifiedInterfacesView', () => {
     })
     await wrapper.vm.fetchStats()
     expect(wrapper.vm.stats).toEqual({ total: 6, active: 4, wireguard: 2, openvpn: 1, ipsec: 3 })
+  })
+})
+
+describe('UnifiedInterfacesView create completion', () => {
+  beforeEach(() => {
+    Object.values(createSpies).forEach((fn) => fn.mockClear())
+    Object.values(toast).forEach((fn) => fn.mockReset())
+  })
+
+  it('creates a WireGuard interface from the form data', async () => {
+    const wrapper = await mountView()
+    await wrapper.vm.handleInterfaceCreated({ protocol: 'wireguard', data: { interface_name: 'wg-x' } })
+    expect(createSpies.createInterface).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not create OpenVPN or IPsec a second time: the dialog already did', async () => {
+    const wrapper = await mountView()
+    await wrapper.vm.handleInterfaceCreated({ protocol: 'openvpn', data: { id: 7, interface_name: 'ovpn-x' } })
+    await wrapper.vm.handleInterfaceCreated({ protocol: 'ipsec', data: { id: 8, interface_name: 'ips-x' } })
+    expect(createSpies.createOpenVPNInterface).not.toHaveBeenCalled()
+    expect(createSpies.createIPSecInterface).not.toHaveBeenCalled()
   })
 })

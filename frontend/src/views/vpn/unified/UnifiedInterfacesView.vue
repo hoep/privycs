@@ -1864,7 +1864,9 @@ const handleInterfaceCreated = async (result) => {
   showAddInterfaceModal.value = false
 
   // UnifiedAddInterfaceModal emits 'complete' with a {protocol, data}
-  // result that still needs the create call here. AddTwinModal emits
+  // result. For WireGuard, data is the form and the create call happens here;
+  // for OpenVPN and IPsec the dialog already created the interface and data
+  // is the gateway's answer. AddTwinModal emits
   // 'created' with NO payload -- its clone job already started
   // server-side, so there is nothing to create, only the refresh below.
   if (result && result.protocol && result.data) {
@@ -1875,18 +1877,17 @@ const handleInterfaceCreated = async (result) => {
       if (result.protocol === 'wireguard') {
         const { createInterface } = await import('@/services/interfacesApi.js')
         await createInterface(result.data)
-      } else if (result.protocol === 'openvpn') {
-        const { createOpenVPNInterface } = await import('@/services/openvpnApi.js')
-        const created = await createOpenVPNInterface(result.data)
-        // Created, but not started or not enabled for boot: say so instead
-        // of reporting plain success.
-        if (created?.warning) {
-          showToast(`Interface "${ifaceName}": ${created.warning}`, 'warning')
+      } else if (result.protocol === 'openvpn' || result.protocol === 'ipsec') {
+        // The OpenVPN and IPsec dialogs (wizard and expert) create the
+        // interface themselves and pass on the gateway's answer. Creating it
+        // here again sent a second request that failed with "Interface with
+        // this name already exists", so the console reported an error for an
+        // interface it had just created.
+        if (result.data?.warning) {
+          // Created, but not started or not enabled for boot.
+          showToast(`Interface "${ifaceName}": ${result.data.warning}`, 'warning')
           createWarned = true
         }
-      } else if (result.protocol === 'ipsec') {
-        const { createIPSecInterface } = await import('@/services/ipsecApi.js')
-        await createIPSecInterface(result.data)
       }
       if (!createWarned) showToast(`Interface "${ifaceName}" created successfully`, 'success')
     } catch (err) {
