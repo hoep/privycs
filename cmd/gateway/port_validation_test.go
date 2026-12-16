@@ -64,6 +64,8 @@ func TestGateway_validatePortAvailable_OpenVPNConflict(t *testing.T) {
 	}
 }
 
+// A WireGuard or OpenVPN interface must not take a port an IPsec interface
+// listens on.
 func TestGateway_validatePortAvailable_IPSecConflict(t *testing.T) {
 	t.Parallel()
 	gw, mock := gwWithMockDB(t)
@@ -78,12 +80,34 @@ func TestGateway_validatePortAvailable_IPSecConflict(t *testing.T) {
 		WithArgs("agent-C", 500, 0).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
 
-	err := gw.validatePortAvailable(context.Background(), "agent-C", "ipsec", 0, 500)
+	err := gw.validatePortAvailable(context.Background(), "agent-C", "wireguard", 0, 500)
 	if err == nil {
 		t.Fatal("expected conflict error from IPSec branch")
 	}
 	if !strings.Contains(err.Error(), "IPSec") {
 		t.Fatalf("expected IPSec in error, got: %v", err)
+	}
+}
+
+// IPsec interfaces share strongSwan's IKE and NAT-T sockets, so a second
+// IPsec interface on port 500 is not a conflict: the IPsec table is not even
+// asked. (sqlmock fails the test on an unexpected query.)
+func TestGateway_validatePortAvailable_IPSecSharesPortWithIPSec(t *testing.T) {
+	t.Parallel()
+	gw, mock := gwWithMockDB(t)
+
+	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM wireguard_interfaces`).
+		WithArgs("agent-C", 500, 0).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM openvpn_interfaces`).
+		WithArgs("agent-C", 500, 0).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+
+	if err := gw.validatePortAvailable(context.Background(), "agent-C", "ipsec", 0, 500); err != nil {
+		t.Fatalf("a second IPsec interface on port 500 must be allowed, got: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unexpected query / unmet expectation: %v", err)
 	}
 }
 
@@ -106,9 +130,12 @@ func TestGateway_validatePortAvailable_HappyPath(t *testing.T) {
 	}
 }
 
-// REGRESSION GUARD -- excludeID is wired through to every of the 3
-// queries so a port-keeping UPDATE doesn't reject itself.
-func TestGateway_validatePortAvailable_excludeID_propagates(t *testing.T) {
+// REGRESSION GUARD -- excludeID (the interface's own ID on an update)
+// reaches only the interface's own table, so a port-keeping UPDATE doesn't
+// reject itself. The other tables number their rows independently: excluding
+// the same ID there hid a conflict with another protocol's interface that
+// happened to have the same ID.
+func TestGateway_validatePortAvailable_excludeID_onlyOwnTable(t *testing.T) {
 	t.Parallel()
 	gw, mock := gwWithMockDB(t)
 
@@ -117,10 +144,10 @@ func TestGateway_validatePortAvailable_excludeID_propagates(t *testing.T) {
 		WithArgs("agent-E", 51820, excludeID).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM openvpn_interfaces`).
-		WithArgs("agent-E", 51820, excludeID).
+		WithArgs("agent-E", 51820, 0).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM ipsec_interfaces`).
-		WithArgs("agent-E", 51820, excludeID).
+		WithArgs("agent-E", 51820, 0).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 
 	if err := gw.validatePortAvailable(context.Background(), "agent-E", "wireguard", excludeID, 51820); err != nil {

@@ -13,13 +13,30 @@ import (
 // three protocol tables (WireGuard, OpenVPN, IPSec) to prevent cross-protocol
 // port conflicts.
 //
-// excludeID: interface ID to exclude from the check (for updates, 0 for creates)
+// protocol names the table of the interface being checked ("wireguard",
+// "openvpn", "ipsec"; "" when picking a port for nothing in particular).
+// excludeID is that interface's own ID on updates (0 for creates). It only
+// applies to the interface's own table: the three tables number their rows
+// independently, so excluding the same ID from the other two tables hid a
+// real conflict with an interface of another protocol that had the same ID.
+//
+// IPsec interfaces never conflict with each other: strongSwan (charon) owns
+// the IKE and NAT-T sockets for all connections on the site, and the
+// connections are told apart by their identities, not by port. Rejecting a
+// second IPsec interface on port 500 made it impossible to create more than
+// one IPsec interface per site.
 func (g *Gateway) validatePortAvailable(ctx context.Context, agentID, protocol string, excludeID, listenPort int) error {
 	portRepo := repository.NewPortValidationSQL(g.dbManager.GetDB())
+	ownID := func(table string) int {
+		if table == protocol {
+			return excludeID
+		}
+		return 0
+	}
 
 	// Check WireGuard interfaces
 	var wgConflict int
-	err := portRepo.CountWGPortConflictRow(ctx, agentID, listenPort, excludeID).Scan(&wgConflict)
+	err := portRepo.CountWGPortConflictRow(ctx, agentID, listenPort, ownID("wireguard")).Scan(&wgConflict)
 	if err == nil && wgConflict > 0 {
 		logger.Warning("Port %d already used by WireGuard interface on agent %s", listenPort, agentID)
 		return fmt.Errorf("port %d is already in use by a WireGuard interface on this agent", listenPort)
@@ -27,15 +44,18 @@ func (g *Gateway) validatePortAvailable(ctx context.Context, agentID, protocol s
 
 	// Check OpenVPN interfaces (listen_port AND management_port)
 	var ovpnConflict int
-	err = portRepo.CountOpenVPNPortConflictRow(ctx, agentID, listenPort, excludeID).Scan(&ovpnConflict)
+	err = portRepo.CountOpenVPNPortConflictRow(ctx, agentID, listenPort, ownID("openvpn")).Scan(&ovpnConflict)
 	if err == nil && ovpnConflict > 0 {
 		logger.Warning("Port %d already used by OpenVPN interface on agent %s", listenPort, agentID)
 		return fmt.Errorf("port %d is already in use by an OpenVPN interface on this agent", listenPort)
 	}
 
-	// Check IPSec interfaces
+	// Check IPSec interfaces, unless the interface being checked is one.
+	if protocol == "ipsec" {
+		return nil
+	}
 	var ipsecConflict int
-	err = portRepo.CountIPSecPortConflictRow(ctx, agentID, listenPort, excludeID).Scan(&ipsecConflict)
+	err = portRepo.CountIPSecPortConflictRow(ctx, agentID, listenPort, 0).Scan(&ipsecConflict)
 	if err == nil && ipsecConflict > 0 {
 		logger.Warning("Port %d already used by IPSec interface on agent %s", listenPort, agentID)
 		return fmt.Errorf("port %d is already in use by an IPSec interface on this agent", listenPort)

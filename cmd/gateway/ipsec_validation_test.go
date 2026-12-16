@@ -289,17 +289,16 @@ func TestGatewaySelfHosts_DeduplicatesEntries(t *testing.T) {
 // validateIPSecPortAvailable
 // =========================================================================
 
-// Mocks the 3-table sequence performed by validatePortAvailable.
-// Order: wireguard_interfaces, openvpn_interfaces, ipsec_interfaces.
-func expectPortChainOK(mock sqlmock.Sqlmock, agentID string, port, excludeID int) {
+// Mocks the queries validatePortAvailable runs for an IPsec interface:
+// wireguard_interfaces, then openvpn_interfaces. The IPsec table is not asked
+// (IPsec interfaces share strongSwan's ports), and the interface's own ID
+// only applies to its own table, so the other two always get 0.
+func expectPortChainOK(mock sqlmock.Sqlmock, agentID string, port int) {
 	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM wireguard_interfaces`).
-		WithArgs(agentID, port, excludeID).
+		WithArgs(agentID, port, 0).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM openvpn_interfaces`).
-		WithArgs(agentID, port, excludeID).
-		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
-	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM ipsec_interfaces`).
-		WithArgs(agentID, port, excludeID).
+		WithArgs(agentID, port, 0).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 }
 
@@ -308,8 +307,8 @@ func TestValidateIPSecPortAvailable_HappyDistinctPorts(t *testing.T) {
 	gw, mock := gwWithMockDB(t)
 
 	// Primary IKE port (500) check + NAT-T port (4500) check.
-	expectPortChainOK(mock, "a", 500, 0)
-	expectPortChainOK(mock, "a", 4500, 0)
+	expectPortChainOK(mock, "a", 500)
+	expectPortChainOK(mock, "a", 4500)
 
 	if err := gw.validateIPSecPortAvailable(context.Background(), "a", 0, 500); err != nil {
 		t.Fatalf("expected nil err, got %v", err)
@@ -342,15 +341,12 @@ func TestValidateIPSecPortAvailable_NATTConflictWraps(t *testing.T) {
 	t.Parallel()
 	gw, mock := gwWithMockDB(t)
 
-	expectPortChainOK(mock, "a", 500, 0)
-	// Now the 4500 chain: wg ok, ovpn ok, ipsec conflict.
+	expectPortChainOK(mock, "a", 500)
+	// Now the 4500 chain: wg ok, an OpenVPN interface listens on 4500.
 	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM wireguard_interfaces`).
 		WithArgs("a", 4500, 0).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM openvpn_interfaces`).
-		WithArgs("a", 4500, 0).
-		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
-	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM ipsec_interfaces`).
 		WithArgs("a", 4500, 0).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
@@ -367,7 +363,7 @@ func TestValidateIPSecPortAvailable_Port4500SkipsSecondaryCheck(t *testing.T) {
 	t.Parallel()
 	gw, mock := gwWithMockDB(t)
 
-	expectPortChainOK(mock, "a", 4500, 0)
+	expectPortChainOK(mock, "a", 4500)
 	// No second chain expected.
 
 	if err := gw.validateIPSecPortAvailable(context.Background(), "a", 0, 4500); err != nil {
