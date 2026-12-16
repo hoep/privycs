@@ -940,7 +940,9 @@ const selectInterface = (iface: WireguardInterface) => {
 const loadTemplates = async () => {
   try {
     const response = await listPeerTemplates()
-    templates.value = response?.data || response || []
+    // {count, data, success}; data is null when there are no templates, and
+    // falling back to the whole response then put an object where .filter runs.
+    templates.value = Array.isArray(response?.data) ? response.data : (Array.isArray(response) ? response : [])
   } catch (error) {
     console.error('Failed to load templates:', error)
     templates.value = []
