@@ -541,12 +541,32 @@ func TestUc5IpsecCmdStopInterface(t *testing.T) {
 }
 
 func TestUc5IpsecCmdStopInterfaceTerminateFails(t *testing.T) {
-	// Terminate fails but Stop still unloads and reports success.
+	// Terminate fails (no SA to end) but the reload that unloads the
+	// interface works: Stop reports success.
 	w := Uc5IpsecCmdAgent()
-	Uc5IpsecCmdSwapExec(t, Uc5IpsecCmdFail())
+	fail, ok := Uc5IpsecCmdFail(), Uc5IpsecCmdOK()
+	Uc5IpsecCmdSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		for _, a := range args {
+			if a == "--terminate" {
+				return fail(name, args...)
+			}
+		}
+		return ok(name, args...)
+	})
 	res := w.ipsecStopInterfaceCommand(map[string]interface{}{"interface_name": "ipsec0"})
 	if !res.Success {
 		t.Errorf("stop should still succeed despite terminate error, err=%q", res.Error)
+	}
+}
+
+func TestUc5IpsecCmdStopInterfaceReloadFails(t *testing.T) {
+	// If strongSwan does not reload, the interface stays loaded: Stop must
+	// not report success.
+	w := Uc5IpsecCmdAgent()
+	Uc5IpsecCmdSwapExec(t, Uc5IpsecCmdFail())
+	res := w.ipsecStopInterfaceCommand(map[string]interface{}{"interface_name": "ipsec0"})
+	if res.Success || !strings.Contains(res.Error, "did not reload") {
+		t.Errorf("want a reload error, got success=%v err=%q", res.Success, res.Error)
 	}
 }
 

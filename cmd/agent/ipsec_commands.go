@@ -422,18 +422,23 @@ func (w *WebSocketAgent) ipsecDeleteInterfaceCommand(args map[string]interface{}
 		// Continue anyway
 	}
 
-	// Unload the connection
-	if err := unloadConnection(interfaceName); err != nil {
-		logger.Warning("IPSec: Failed to unload connection: %v", err)
-		// Continue anyway
-	}
-
 	// Delete configuration file
 	generator := NewIPSecConfigGenerator()
 	if err := generator.DeleteConfig(interfaceName); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to delete config file: %v", err),
+		}
+	}
+
+	// Reload so strongSwan drops the connection that is no longer in conf.d.
+	// This used to call swanctl --unload-conn, which swanctl does not have:
+	// the deleted interface stayed loaded and kept accepting clients until
+	// some later reload.
+	if err := loadSwanctlConfig(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("config of %s deleted, but strongSwan did not reload and may still serve it: %v", interfaceName, err),
 		}
 	}
 
@@ -663,27 +668,20 @@ func (w *WebSocketAgent) ipsecStopInterfaceCommand(args map[string]interface{}) 
 		// Continue anyway - we still want to unload the connection
 	}
 
-	// Unload the connection configuration
-	unloadArgs := []string{"--unload-conn", "--ike", interfaceName}
-	if err := security.ValidateArguments(unloadArgs); err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("argument validation failed: %v", err),
-		}
-	}
-
-	cmd = execCommand("swanctl", unloadArgs...)
-	unloadOutput, unloadErr := cmd.CombinedOutput()
-	if unloadErr != nil {
-		logger.Warning("IPSec: Unload connection failed: %v - %s", unloadErr, string(unloadOutput))
-	}
-
-	// Park the config so that no later --load-all (DNS sync, overlay
-	// recovery, PPK changes) and no reboot loads the interface again. A
-	// single child stop leaves the interface loaded.
+	// Unload the interface: park its config (.conf.off) and reload, which
+	// makes strongSwan drop every connection that is no longer in conf.d.
+	// swanctl has no --unload-conn (strongSwan 6.0 answers "unrecognized
+	// option"); the call that used to be here failed with only a warning, so
+	// a stopped server kept its connection loaded and accepted new clients.
+	// Parking also keeps the interface stopped across later --load-all runs
+	// (DNS sync, overlay recovery, PPK changes) and reboots. A single child
+	// stop only terminates that child above.
 	if childName == "" {
 		if err := deactivateIPSecConfig(interfaceName); err != nil {
-			return &CommandResult{Success: false, Error: fmt.Sprintf("interface %s was unloaded, but would load again: %v", interfaceName, err)}
+			return &CommandResult{Success: false, Error: fmt.Sprintf("interface %s: SAs terminated, but its config could not be parked: %v", interfaceName, err)}
+		}
+		if err := loadSwanctlConfig(); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("interface %s: config parked, but strongSwan did not reload: %v", interfaceName, err)}
 		}
 	}
 
