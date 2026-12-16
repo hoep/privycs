@@ -131,9 +131,7 @@ func (am *AuthManager) UpdateJWTSecret(secret string) error {
 		return fmt.Errorf("JWT secret cannot be empty")
 	}
 
-	// Update the JWT secret in auth service
-	am.authService.jwtSecret = []byte(secret)
-	am.authService.config.JWTSecret = secret
+	am.setJWTSecret(secret)
 
 	// Invalidate all existing sessions in the database
 	err := am.invalidateAllSessions("jwt_secret_rotation")
@@ -227,19 +225,19 @@ func (g *Gateway) InitializeGatewayAuth() error {
 	// Create auth manager
 	g.authManager = NewAuthManager(func() *sql.DB { return g.connectionPool.GetDB() })
 
-	// Update JWT secret from gateway config if available
-	if g.config != nil && g.config.JWTSecret != "" {
-		if err := g.authManager.UpdateJWTSecret(g.config.JWTSecret); err != nil {
-			logger.Warning("Failed to update JWT secret: %v", err)
-		}
-	} else {
+	// Use the JWT secret from the gateway config. Starting does not sign
+	// anyone out; sessions are revoked only when the secret differs from the
+	// one the previous start used (checked below, once the store is ready).
+	if g.config == nil || g.config.JWTSecret == "" {
 		return fmt.Errorf("JWT secret not configured in privycs.json security section")
 	}
+	g.authManager.setJWTSecret(g.config.JWTSecret)
 
 	// Initialize the authentication system
 	if err := g.authManager.Initialize(); err != nil {
 		return fmt.Errorf("failed to initialize gateway authentication: %w", err)
 	}
+	g.authManager.revokeSessionsIfJWTSecretChanged(context.Background(), g.config.JWTSecret)
 
 	// Initialize PasskeyService for WebAuthn - read from config
 	rpID := "localhost"                 // fallback

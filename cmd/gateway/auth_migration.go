@@ -153,7 +153,19 @@ func (m *AuthMigration) RunMigration() error {
 		{
 			name: "fix_ip_address_column_type",
 			sql: `
-				-- Fix IP address column type from INET to VARCHAR and increase token size
+				-- Fix IP address column type from INET to VARCHAR and increase token size.
+				-- Rebuilds the table only while it still has the old shape. This list
+				-- runs on every gateway start; unguarded, the DROP deleted every
+				-- session on each restart, so every console user was signed out as
+				-- soon as the access token expired.
+				DO $$
+				BEGIN
+				IF EXISTS (
+					SELECT 1 FROM information_schema.columns
+					WHERE table_schema = current_schema() AND table_name = 'user_sessions'
+					  AND ((column_name = 'ip_address' AND data_type = 'inet')
+					    OR (column_name IN ('session_token', 'refresh_token') AND data_type <> 'text'))
+				) THEN
 				DROP TABLE IF EXISTS user_sessions;
 				CREATE TABLE user_sessions (
 					id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -175,6 +187,8 @@ func (m *AuthMigration) RunMigration() error {
 				CREATE INDEX idx_sessions_token ON user_sessions(session_token);
 				CREATE INDEX idx_sessions_refresh_token ON user_sessions(refresh_token);
 				CREATE INDEX idx_sessions_expires ON user_sessions(expires_at);
+				END IF;
+				END $$;
 			`,
 		},
 		{
