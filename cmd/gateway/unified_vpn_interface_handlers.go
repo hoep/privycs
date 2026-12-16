@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -212,47 +214,63 @@ func (g *Gateway) HandleCreateUnifiedInterface(w http.ResponseWriter, r *http.Re
 	}
 }
 
-// createWireGuardInterfaceUnified dispatches to existing WireGuard creation logic
+// createWireGuardInterfaceUnified creates a WireGuard interface through the
+// same flow as POST /api/v1/interfaces, which the console uses.
+//
+// It used to send update_wireguard_config to the agent without config
+// content: the agent refused with "config content required", no database row
+// was written, and the caller got "failed to send command to agent". The
+// legacy handler generates the key pair, validates role, mode, subnets and
+// port, writes the row and deploys the config; doing all of that a second
+// time here would be a copy that drifts.
+//
+// protocol_config takes the legacy request's fields (dns, mtu, peers, ...);
+// address may be one CIDR as a string or a list. The top-level fields of the
+// unified request take precedence.
 func (g *Gateway) createWireGuardInterfaceUnified(w http.ResponseWriter, r *http.Request, req CreateUnifiedInterfaceRequest) {
-	// Extract WireGuard-specific config
-	var privateKey, address string
-	if req.ProtocolConfig != nil {
-		if pk, ok := req.ProtocolConfig["private_key"].(string); ok {
-			privateKey = pk
-		}
-		if addr, ok := req.ProtocolConfig["address"].(string); ok {
-			address = addr
-		}
-	}
-
-	// Send command to agent via WebSocket
-	cmdData := map[string]interface{}{
-		"interface_name": req.InterfaceName,
-		"listen_port":    req.ListenPort,
-		"autostart":      req.Autostart,
-		// Authoritative role so the agent classifies by data, not name.
-		"interface_role": req.InterfaceRole,
-	}
-	if privateKey != "" {
-		cmdData["private_key"] = privateKey
-	}
-	if address != "" {
-		cmdData["address"] = address
-	}
-
-	if err := g.sendUnifiedVPNCommand(req.AgentID, "update_wireguard_config", cmdData); err != nil {
-		logger.Error("createWireGuardInterfaceUnified sendCommand: %v", err)
-		respondAgentCommandError(w, err)
+	legacy, err := wireGuardCreateFromUnified(req)
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
 		return
 	}
-
-	w.WriteHeader(http.StatusAccepted)
-	if err := json.NewEncoder(w).Encode(map[string]string{
-		"status":  "creating",
-		"message": "Interface creation command sent to agent",
-	}); err != nil {
-		logger.Error("createWireGuardInterfaceUnified encode: %v", err)
+	body, err := json.Marshal(legacy)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "failed to build interface request", nil)
+		return
 	}
+	forwarded := r.Clone(r.Context())
+	forwarded.Body = io.NopCloser(bytes.NewReader(body))
+	forwarded.ContentLength = int64(len(body))
+	g.HandleCreateInterface(w, forwarded)
+}
+
+// wireGuardCreateFromUnified maps a unified create request onto the legacy
+// WireGuard create request.
+func wireGuardCreateFromUnified(req CreateUnifiedInterfaceRequest) (InterfaceCreateRequest, error) {
+	var legacy InterfaceCreateRequest
+	if len(req.ProtocolConfig) > 0 {
+		cfg := make(map[string]interface{}, len(req.ProtocolConfig))
+		for k, v := range req.ProtocolConfig {
+			cfg[k] = v
+		}
+		if addr, ok := cfg["address"].(string); ok {
+			cfg["address"] = []string{addr}
+		}
+		raw, err := json.Marshal(cfg)
+		if err != nil {
+			return legacy, fmt.Errorf("invalid protocol_config")
+		}
+		if err := json.Unmarshal(raw, &legacy); err != nil {
+			return legacy, fmt.Errorf("invalid protocol_config: %v", err)
+		}
+	}
+	legacy.AgentID = req.AgentID
+	legacy.InterfaceName = req.InterfaceName
+	legacy.InterfaceRole = req.InterfaceRole
+	legacy.InterfaceMode = req.InterfaceMode
+	legacy.ListenPort = req.ListenPort
+	legacy.Autostart = req.Autostart
+	return legacy, nil
 }
 
 // createOpenVPNInterfaceUnified dispatches to existing OpenVPN creation logic

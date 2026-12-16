@@ -23,6 +23,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -263,29 +264,38 @@ func TestUcUvpnIfCreate_UnsupportedProtocol_400(t *testing.T) {
 	}
 }
 
-// WireGuard dispatch with no connected agent -> 500.
-func TestUcUvpnIfCreate_WireGuardAgentNil_500(t *testing.T) {
-	g, _ := UcUvpnIfGateway(t)
-	body := `{"protocol":"wireguard","agent_id":"a-1","interface_name":"wg0","protocol_config":{"private_key":"pk","address":"10.0.0.1/24"}}`
+// ucUvpnIfExpectNameFree answers the global interface-name check with "unused".
+func ucUvpnIfExpectNameFree(mock sqlmock.Sqlmock) {
+	mock.ExpectQuery(`SELECT 'wireguard', id, agent_id, interface_name FROM wireguard_interfaces`).
+		WillReturnRows(sqlmock.NewRows([]string{"protocol", "id", "agent_id", "interface_name"}))
+}
+
+// WireGuard create runs the POST /api/v1/interfaces flow: its validation, not
+// a bare agent command, answers a request without an address.
+func TestUcUvpnIfCreate_WireGuard_UsesInterfaceCreateFlow(t *testing.T) {
+	g, mock := UcUvpnIfGateway(t)
+	ucUvpnIfExpectNameFree(mock)
+	body := `{"protocol":"wireguard","agent_id":"a-1","interface_name":"wg0","protocol_config":{"private_key":"pk"}}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/vpn/interfaces", bytes.NewBufferString(body))
 	w := httptest.NewRecorder()
 	g.HandleCreateUnifiedInterface(w, req)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "at least one address is required") {
+		t.Fatalf("want 400 from the interface create flow, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
-// OpenVPN dispatch with no connected agent -> 500.
-func TestUcUvpnIfCreate_OpenVPNAgentNil_500(t *testing.T) {
-	g, _ := UcUvpnIfGateway(t)
+// OpenVPN dispatch with no connected agent -> 409 site_offline.
+func TestUcUvpnIfCreate_OpenVPNAgentNil_409(t *testing.T) {
+	g, mock := UcUvpnIfGateway(t)
+	ucUvpnIfExpectNameFree(mock)
 	body := `{"protocol":"openvpn","agent_id":"a-1","interface_name":"tun0","protocol_config":{"ca_id":2,"protocol":"udp","server_network":"10.9.0.0/24"}}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/vpn/interfaces", bytes.NewBufferString(body))
 	w := httptest.NewRecorder()
 	g.HandleCreateUnifiedInterface(w, req)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), siteOfflineCode) {
+		t.Fatalf("want 409 site_offline, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
