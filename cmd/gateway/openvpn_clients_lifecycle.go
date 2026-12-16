@@ -99,6 +99,13 @@ func readRedirectGatewayFromConfig(interfaceName string) string {
 // 4. Stores generated certificate in DB
 // 5. Generates .ovpn config file
 func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Request) {
+	// Work stored after the site has generated the client certificate uses
+	// persistCtx, which does not end when the client disconnects. With the
+	// request context, leaving the page while the site worked left a client
+	// row without its certificate (an unusable config), and even the cleanup
+	// on failure could not run.
+	persistCtx := context.WithoutCancel(r.Context())
+
 	vars := mux.Vars(r)
 	interfaceID, err := strconv.Atoi(vars["id"])
 	if err != nil {
@@ -290,7 +297,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		logger.Error("Agent certificate generation failed: %v", err)
 		// Delete the client entry since cert generation failed
-		_ = clientRepo.Delete(r.Context(), created.ID)
+		_ = clientRepo.Delete(persistCtx, created.ID)
 		respondWithError(w, http.StatusInternalServerError, "Certificate generation failed", err)
 		return
 	}
@@ -298,7 +305,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	// Process agent response
 	if resp == nil || resp.Data == nil {
 		logger.Error("Empty response from agent for certificate generation")
-		_ = clientRepo.Delete(r.Context(), created.ID)
+		_ = clientRepo.Delete(persistCtx, created.ID)
 		respondWithError(w, http.StatusInternalServerError, "Empty response from agent", nil)
 		return
 	}
@@ -307,7 +314,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if !success {
 		errMsg, _ := resp.Data["error"].(string)
 		logger.Error("Agent reported failure: %s", errMsg)
-		_ = clientRepo.Delete(r.Context(), created.ID)
+		_ = clientRepo.Delete(persistCtx, created.ID)
 		respondWithError(w, http.StatusInternalServerError, "Certificate generation failed: "+errMsg, nil)
 		return
 	}
@@ -316,7 +323,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	result, ok := resp.Data["result"].(map[string]interface{})
 	if !ok {
 		logger.Error("Invalid result format from agent")
-		_ = clientRepo.Delete(r.Context(), created.ID)
+		_ = clientRepo.Delete(persistCtx, created.ID)
 		respondWithError(w, http.StatusInternalServerError, "Invalid response format from agent", nil)
 		return
 	}
@@ -330,7 +337,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 
 	if certPEM == "" || keyPEM == "" {
 		logger.Error("Agent returned empty certificate or key")
-		_ = clientRepo.Delete(r.Context(), created.ID)
+		_ = clientRepo.Delete(persistCtx, created.ID)
 		respondWithError(w, http.StatusInternalServerError, "Agent returned empty certificate data", nil)
 		return
 	}
@@ -346,7 +353,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	} else {
 		logger.Error("Failed to encrypt OpenVPN client key: %v", encErr)
 	}
-	err = clientRepo.UpdateCertificate(r.Context(), created.ID, &UpdateCertificateRequest{
+	err = clientRepo.UpdateCertificate(persistCtx, created.ID, &UpdateCertificateRequest{
 		CertificatePEM:      certPEM,
 		PrivateKeyEncrypted: encKeyPEM,
 		CertificateCN:       req.ClientName,
@@ -365,7 +372,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	// config generator can embed it in the client .ovpn.
 	if iface.TLSMode == "tls-crypt-v2" {
 		if v2ClientKey, _ := result["tls_crypt_v2_client_key"].(string); v2ClientKey != "" {
-			if err := clientRepo.UpdateTLSCryptV2ClientKey(r.Context(), created.ID, v2ClientKey); err != nil {
+			if err := clientRepo.UpdateTLSCryptV2ClientKey(persistCtx, created.ID, v2ClientKey); err != nil {
 				logger.Error("Failed to store TLS-Crypt-v2 client key for client %d: %v", created.ID, err)
 			}
 		} else {
@@ -375,7 +382,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 
 	// Generate .ovpn config file
 	configGenerator := NewOpenVPNConfigGenerator(g.dbManager.GetDB(), g.agentKeyManager)
-	if err := configGenerator.UpdateClientConfigFile(r.Context(), created.ID); err != nil {
+	if err := configGenerator.UpdateClientConfigFile(persistCtx, created.ID); err != nil {
 		logger.Warning("Failed to generate config file: %v", err)
 		// Don't fail the request, config can be regenerated later
 	}
@@ -405,7 +412,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			// Derive matching IPv6 so every dual-stack client gets a unique
 			// ifconfig-ipv6-push. Without this, ifconfig-ipv6-pool hands out
 			// the same pool-start IPv6 to every client.
-			for k, v := range g.buildOpenVPNCCDIPv6Fields(r.Context(), iface.ID, *dbReq.AssignedIP) {
+			for k, v := range g.buildOpenVPNCCDIPv6Fields(persistCtx, iface.ID, *dbReq.AssignedIP) {
 				ccdData[k] = v
 			}
 		}
@@ -419,7 +426,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			ccdData["iroutes"] = strings.Join(dbReq.IRoute, ",")
 		}
 		// Send interface DNS servers
-		resolvedCCDDNS := g.resolveOpenVPNPushDNS(r.Context(), iface.PushDNS, iface.AgentID)
+		resolvedCCDDNS := g.resolveOpenVPNPushDNS(persistCtx, iface.PushDNS, iface.AgentID)
 		if len(resolvedCCDDNS) > 0 {
 			ccdData["push_dns"] = strings.Join(resolvedCCDDNS, ",")
 		}
@@ -458,7 +465,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		// Refusing the push is the honest outcome -- better an operator-visible
 		// failure than a client silently given the wrong routing.
 		routingMgr := NewOverlayClientRoutingManager(g)
-		excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(r.Context(), createdClientID, "excluded")
+		excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(persistCtx, createdClientID, "excluded")
 		if exclErr != nil {
 			return fmt.Errorf("excluded networks for client %d: %w", createdClientID, exclErr)
 		}
@@ -492,7 +499,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Fetch updated client
-	updatedClient, err := clientRepo.GetByID(r.Context(), created.ID)
+	updatedClient, err := clientRepo.GetByID(persistCtx, created.ID)
 	if err != nil {
 		logger.Error("Failed to fetch updated client: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Client created but failed to fetch updated data", nil)

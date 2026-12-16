@@ -154,6 +154,16 @@ func (g *Gateway) HandleGetOpenVPNInterface(w http.ResponseWriter, r *http.Reque
 // HandleCreateOpenVPNInterface creates a new OpenVPN interface.
 // POST /api/v1/openvpn/interfaces
 func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Request) {
+	// The site needs a minute or two to build the PKI. Everything stored after
+	// that uses persistCtx, which does not end when the client disconnects:
+	// closing or reloading the console during "Creating..." canceled the
+	// request context, so the CA record (its key generated on the site and
+	// stored nowhere else) and the interface row were never written, and the
+	// row the site's sync created later had default TLS mode and no autostart.
+	// The background tasks started below used the request context as well and
+	// failed as soon as the handler returned.
+	persistCtx := context.WithoutCancel(r.Context())
+
 	var req OpenVPNInterfaceCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
@@ -449,7 +459,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			caName := fmt.Sprintf("Privycs OpenVPN CA - %s", req.InterfaceName)
 
 			// Check if CA already exists (from a previous attempt)
-			existingCA, err := caRepo.GetByName(r.Context(), req.AgentID, caName)
+			existingCA, err := caRepo.GetByName(persistCtx, req.AgentID, caName)
 			if err == nil && existingCA != nil {
 				// CA already exists, reuse it
 				caID = &existingCA.ID
@@ -482,7 +492,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 					},
 				}
 
-				createdCA, err := caRepo.Create(r.Context(), caReq)
+				createdCA, err := caRepo.Create(persistCtx, caReq)
 				if err != nil {
 					logger.Error("Failed to create CA for interface %s: %v", req.InterfaceName, err)
 					// Continue without CA - interface can still be created, CA can be linked later
@@ -614,7 +624,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		},
 	}
 
-	created, err := repo.Create(r.Context(), dbReq)
+	created, err := repo.Create(persistCtx, dbReq)
 	if err != nil {
 		logger.Error("Failed to create interface: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create interface", nil)
@@ -623,7 +633,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 
 	// Ensure VPN network entry exists in networks table for this interface's server_network
 	if req.ServerNetwork != "" {
-		go g.ensureVPNNetwork(r.Context(), "OpenVPN", req.InterfaceName, req.ServerNetwork, req.AgentID)
+		go g.ensureVPNNetwork(persistCtx, "OpenVPN", req.InterfaceName, req.ServerNetwork, req.AgentID)
 	}
 
 	// Auto-create Shield-Provider Link for overlay_clients with provider selection
@@ -645,7 +655,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 				RoutingPolicy:       routingPolicy,
 			}
 
-			if err := g.AutoCreateShieldProviderLink(r.Context(), linkConfig); err != nil {
+			if err := g.AutoCreateShieldProviderLink(persistCtx, linkConfig); err != nil {
 				logger.Warning("Failed to auto-create Shield-Provider Link for OpenVPN %s: %v", interfaceName, err)
 			} else {
 				logger.Info("Auto-created Shield-Provider Link for OpenVPN overlay_clients %s -> provider %d", interfaceName, providerID)
@@ -657,7 +667,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 
 	var warning string
 	if req.Autostart {
-		if err := bringUpNewOpenVPNInterface(r.Context(), g.SendCommandAndWait, repo, created); err != nil {
+		if err := bringUpNewOpenVPNInterface(persistCtx, g.SendCommandAndWait, repo, created); err != nil {
 			logger.Error("OpenVPN %s: %v", req.InterfaceName, err)
 			warning = err.Error()
 		}
