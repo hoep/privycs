@@ -295,6 +295,9 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		// Agent detected new IPSec client SA - trigger auto-routing
 		logger.Info("Received ipsec_client_connected from agent %s", agent.ID)
 		go g.handleIPSecClientConnected(agent, msg)
+	case "ipsec_loaded_conns":
+		// Which IPsec connections strongSwan has loaded on the site.
+		go g.handleIPSecLoadedConns(agent.ID, msg.Data)
 	case "ipsec_client_disconnected":
 		// Agent detected IPSec client SA removal - cleanup routing
 		logger.Info("Received ipsec_client_disconnected from agent %s", agent.ID)

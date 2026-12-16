@@ -78,6 +78,8 @@ type ipsecSAMonitor struct {
 	mu                 sync.Mutex
 	stopCh             chan struct{}
 	running            bool
+	lastLoaded         string // loaded connection names last reported
+	loadedSent         bool
 }
 
 // startIPSecSAMonitor launches the SA polling goroutine.
@@ -124,6 +126,8 @@ func (w *WebSocketAgent) startIPSecSAMonitor() {
 
 // checkSAChanges polls swanctl and diffs against known state
 func (m *ipsecSAMonitor) checkSAChanges() {
+	m.reportLoadedConns()
+
 	// Run swanctl --list-sas
 	cmd := execCommand("swanctl", "--list-sas") // #nosec G204
 	output, err := cmd.Output()

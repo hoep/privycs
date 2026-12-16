@@ -1058,8 +1058,10 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 		}
 	}
 
-	// Update status in database
-	if err := g.updateIPSecInterfaceStatus(r.Context(), id, "running"); err != nil {
+	// Update status in database. "running" is not a value the column allows
+	// (active, inactive, error, starting, stopping): the update failed and a
+	// restarted interface kept its old status.
+	if err := g.updateIPSecInterfaceStatus(r.Context(), id, "active"); err != nil {
 		logger.Warning("Failed to update interface status: %v", err)
 	}
 
