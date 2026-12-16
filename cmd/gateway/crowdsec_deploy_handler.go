@@ -109,7 +109,7 @@ func (g *Gateway) handleCrowdSecDeployWithSession(w http.ResponseWriter, r *http
 	g.agentsMutex.RUnlock()
 
 	if !exists || agent == nil {
-		respondWithError(w, http.StatusNotFound, `{"success":false,"error":"Agent not connected"}`, nil)
+		respondSiteOffline(w)
 		return
 	}
 

@@ -157,7 +157,7 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 	// Verify agent is connected
 	agent := g.GetAgentByID(iface.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -514,7 +514,7 @@ func (g *Gateway) HandleInitiateIPSecConnection(w http.ResponseWriter, r *http.R
 	// Verify agent is connected
 	agent := g.GetAgentByID(iface.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -594,7 +594,7 @@ func (g *Gateway) HandleTerminateIPSecConnection(w http.ResponseWriter, r *http.
 	// Verify agent is connected
 	agent := g.GetAgentByID(iface.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 

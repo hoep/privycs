@@ -464,14 +464,14 @@ func TestWS5C_HandleGetVPNSoftwareStatus_MissingAgentID_400(t *testing.T) {
 	}
 }
 
-func TestWS5C_HandleGetVPNSoftwareStatus_AgentNotConnected_404(t *testing.T) {
+func TestWS5C_HandleGetVPNSoftwareStatus_AgentNotConnected_409(t *testing.T) {
 	g, _ := newReadHandlerGateway(t) // agents map is empty
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/agent/agent-1/vpn-software/status", nil)
 	req = mux.SetURLVars(req, map[string]string{"agent-id": "agent-1"})
 	w := httptest.NewRecorder()
 	g.HandleGetVPNSoftwareStatus(w, req)
 
-	if w.Code != http.StatusNotFound {
-		t.Errorf("unconnected agent should be 404, got %d", w.Code)
+	if w.Code != http.StatusConflict {
+		t.Errorf("unconnected agent should be 409, got %d", w.Code)
 	}
 }

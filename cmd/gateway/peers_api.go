@@ -603,7 +603,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 			_ = repository.NewWireGuardSQL(db).RevertPeerPendingDeletionActive(r.Context(), peerID)
 
 			if errors.Is(err, ErrAgentNotFound) {
-				respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot cleanup namespace", nil)
+				respondSiteOffline(w)
 			} else {
 				respondWithError(w, http.StatusInternalServerError, "Failed to send cleanup command to agent", err)
 			}
@@ -699,7 +699,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 			_ = repository.NewWireGuardSQL(db).RevertPeerPendingDeletionInConfig(r.Context(), peerID)
 
 			if errors.Is(err, ErrAgentNotFound) {
-				respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot delete peer from config", err)
+				respondSiteOffline(w)
 			} else {
 				respondWithError(w, http.StatusInternalServerError, "Failed to send delete command to agent", err)
 			}

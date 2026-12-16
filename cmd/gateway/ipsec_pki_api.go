@@ -106,7 +106,7 @@ func (g *Gateway) HandleCreateIPSecCA(w http.ResponseWriter, r *http.Request) {
 	// Verify agent exists
 	agent := g.GetAgentByID(req.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 

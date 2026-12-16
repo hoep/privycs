@@ -436,11 +436,11 @@ func (h *SiteToSiteWizardHandler) handleUpdateLink(w http.ResponseWriter, r *htt
 	agentB, existsB := h.gateway.agents[bAgent]
 	h.gateway.agentsMutex.RUnlock()
 	if !existsA || agentA == nil {
-		h.sendError(w, http.StatusBadRequest, "Site A agent not connected: "+aAgent)
+		respondSiteOfflineWith(w, "Site A ("+aAgent+") is offline. Try again once it has reconnected.")
 		return
 	}
 	if !existsB || agentB == nil {
-		h.sendError(w, http.StatusBadRequest, "Site B agent not connected: "+bAgent)
+		respondSiteOfflineWith(w, "Site B ("+bAgent+") is offline. Try again once it has reconnected.")
 		return
 	}
 	if !aIfaceID.Valid || !bIfaceID.Valid {

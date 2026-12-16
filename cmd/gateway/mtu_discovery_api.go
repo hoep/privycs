@@ -47,7 +47,7 @@ func (g *Gateway) HandleMTUDiscoveryStart(w http.ResponseWriter, r *http.Request
 	// Send typed message to agent via WebSocket
 	agent := g.GetAgentByID(agentID)
 	if agent == nil {
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -62,7 +62,7 @@ func (g *Gateway) HandleMTUDiscoveryStart(w http.ResponseWriter, r *http.Request
 
 	if err := agent.SendCommand(msg); err != nil {
 		logger.Info("[MTU Discovery] Failed to send command to agent %s: %v", agentID, err)
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 

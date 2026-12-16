@@ -303,7 +303,7 @@ func (g *Gateway) handleLogConfigUpdate(w http.ResponseWriter, r *http.Request) 
 	g.agentsMutex.RUnlock()
 
 	if !exists {
-		respondWithError(w, http.StatusNotFound, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 

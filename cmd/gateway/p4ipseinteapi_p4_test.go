@@ -86,7 +86,7 @@ func TestP4IpseInteApiCreate_MissingRequiredFieldsReturns400(t *testing.T) {
 	}
 }
 
-func TestP4IpseInteApiCreate_AgentNotConnectedReturns404(t *testing.T) {
+func TestP4IpseInteApiCreate_AgentNotConnectedReturns409(t *testing.T) {
 	g := p4IpseInteApiGateway(t)
 	body := `{"agent_id":"agent-nope","interface_name":"ipsec0","auth_method":"psk"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/ipsec/interfaces", strings.NewReader(body))
@@ -94,8 +94,8 @@ func TestP4IpseInteApiCreate_AgentNotConnectedReturns404(t *testing.T) {
 
 	g.HandleCreateIPSecInterface(w, req)
 
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404 when agent not connected, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409 when agent not connected, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 

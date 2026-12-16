@@ -94,7 +94,7 @@ func (g *Gateway) HandleGetVPNSoftwareStatus(w http.ResponseWriter, r *http.Requ
 	// Get agent connection
 	agent := g.GetAgentByID(agentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -171,7 +171,7 @@ func (g *Gateway) HandleInstallVPNSoftware(w http.ResponseWriter, r *http.Reques
 	// Get agent connection
 	agent := g.GetAgentByID(agentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -233,7 +233,7 @@ func (g *Gateway) HandleEnableVPNSoftware(w http.ResponseWriter, r *http.Request
 
 	agent := g.GetAgentByID(agentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -290,7 +290,7 @@ func (g *Gateway) HandleDisableVPNSoftware(w http.ResponseWriter, r *http.Reques
 
 	agent := g.GetAgentByID(agentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 

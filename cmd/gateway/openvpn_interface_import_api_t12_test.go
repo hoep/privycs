@@ -61,7 +61,7 @@ func TestT12D_HandleImportOpenVPNInterface_AgentNotFound_404(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(body))
 	w := httptest.NewRecorder()
 	g.HandleImportOpenVPNInterface(w, req)
-	if w.Code != http.StatusNotFound {
-		t.Errorf("want 404, got %d: %s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Errorf("want 409, got %d: %s", w.Code, w.Body.String())
 	}
 }

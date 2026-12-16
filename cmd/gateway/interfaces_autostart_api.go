@@ -57,7 +57,7 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 	// Get connected agent
 	agent := g.GetAgentByID(agentID)
 	if agent == nil {
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 

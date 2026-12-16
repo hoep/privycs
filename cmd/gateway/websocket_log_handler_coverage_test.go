@@ -247,8 +247,8 @@ func TestWlhCovHandleLogConfigUpdateAgentNotConnected(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{"agent_id":"missing"}`))
 	w := httptest.NewRecorder()
 	g.handleLogConfigUpdate(w, req)
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404, got %d", w.Code)
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d", w.Code)
 	}
 }
 

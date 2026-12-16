@@ -74,7 +74,7 @@ func (h *AgentBackupHandler) getAgent(w http.ResponseWriter, agentID string) (*A
 	if agentID != "" {
 		agent, exists := h.gateway.agents[agentID]
 		if !exists || agent == nil {
-			respondWithError(w, http.StatusNotFound, fmt.Sprintf("Agent %s not connected", agentID), nil)
+			respondSiteOffline(w)
 			return nil, false
 		}
 		return agent, true

@@ -231,7 +231,11 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		}
 
 		g.rollbackPeerCreation(ctx, peerID, interfaceID, agentID, interfaceName, req.PublicKey, mayBeOnAgent)
-		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf(`{"error":"failed to add peer to agent: %v"}`, err), nil)
+		if isAgentOffline(err) {
+			respondSiteOffline(w)
+			return
+		}
+		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf("failed to add peer to agent: %v", err), nil)
 		return
 	}
 

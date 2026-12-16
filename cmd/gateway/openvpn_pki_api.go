@@ -228,7 +228,7 @@ func (g *Gateway) HandleCreateOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 
 	agent := g.GetAgentByID(req.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -375,7 +375,7 @@ func (g *Gateway) HandleRevokeOpenVPNClientCert(w http.ResponseWriter, r *http.R
 
 	agent := g.GetAgentByID(iface.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -437,7 +437,7 @@ func (g *Gateway) HandleUpdateOpenVPNCRL(w http.ResponseWriter, r *http.Request)
 
 	agent := g.GetAgentByID(ca.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -585,7 +585,7 @@ func (g *Gateway) HandleGenerateDHParams(w http.ResponseWriter, r *http.Request)
 
 	agent := g.GetAgentByID(ca.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -638,7 +638,7 @@ func (g *Gateway) HandleGenerateTLSAuth(w http.ResponseWriter, r *http.Request) 
 
 	agent := g.GetAgentByID(ca.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 

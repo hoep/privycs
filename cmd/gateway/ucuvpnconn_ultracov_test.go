@@ -340,7 +340,7 @@ func TestUcUvpnConnUpdate_UserIDDBError_500(t *testing.T) {
 // because no agent is connected (synchronous, no goroutine spawned).
 // ===========================================================================
 
-func TestUcUvpnConnCreate_WireGuardAgentUnavailable_500(t *testing.T) {
+func TestUcUvpnConnCreate_WireGuardAgentUnavailable_409(t *testing.T) {
 	g, mock := UcUvpnConnGateway(t)
 	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
 		WithArgs("wireguard", 3).
@@ -352,12 +352,12 @@ func TestUcUvpnConnCreate_WireGuardAgentUnavailable_500(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleCreateUnifiedConnection(w, req)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
-func TestUcUvpnConnCreate_OpenVPNAgentUnavailable_500(t *testing.T) {
+func TestUcUvpnConnCreate_OpenVPNAgentUnavailable_409(t *testing.T) {
 	g, mock := UcUvpnConnGateway(t)
 	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
 		WithArgs("openvpn", 3).
@@ -369,8 +369,8 @@ func TestUcUvpnConnCreate_OpenVPNAgentUnavailable_500(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleCreateUnifiedConnection(w, req)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
@@ -413,7 +413,7 @@ func TestUcUvpnConnDisconnect_OpenVPNNotConnected_400(t *testing.T) {
 }
 
 // Connected OpenVPN client, agent not connected -> 500 (reaches agent dispatch).
-func TestUcUvpnConnDisconnect_OpenVPNAgentUnavailable_500(t *testing.T) {
+func TestUcUvpnConnDisconnect_OpenVPNAgentUnavailable_409(t *testing.T) {
 	g, mock := UcUvpnConnGateway(t)
 	mock.ExpectQuery(`FROM unified_vpn_connections`).
 		WithArgs("openvpn", 3).
@@ -424,8 +424,8 @@ func TestUcUvpnConnDisconnect_OpenVPNAgentUnavailable_500(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleDisconnectUnifiedConnection(w, req)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 

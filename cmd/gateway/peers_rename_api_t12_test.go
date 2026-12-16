@@ -191,7 +191,7 @@ func TestT12ARenamePeer_NameConflictCheckDBError_500(t *testing.T) {
 	}
 }
 
-func TestT12ARenamePeer_AgentOffline_503(t *testing.T) {
+func TestT12ARenamePeer_AgentOffline_409(t *testing.T) {
 	g, mock := t12ARenameGateway(t)
 	mock.ExpectQuery(`FROM wireguard_peers`).WithArgs(7).
 		WillReturnRows(t12ARenameDetailRows("oldname", "vpn_exit", 1, "agent-offline"))
@@ -214,8 +214,8 @@ func TestT12ARenamePeer_AgentOffline_503(t *testing.T) {
 
 	g.HandleRenamePeer(w, req)
 
-	if w.Code != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503, got %d (body=%s)", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d (body=%s)", w.Code, w.Body.String())
 	}
 }
 

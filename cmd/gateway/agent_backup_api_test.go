@@ -44,10 +44,10 @@ func TestGetAgent_NotFound_404(t *testing.T) {
 	if ok || got != nil {
 		t.Errorf("missing agent must yield (nil, false), got (%v, %v)", got, ok)
 	}
-	if w.Code != http.StatusNotFound {
-		t.Errorf("want 404, got %d", w.Code)
+	if w.Code != http.StatusConflict {
+		t.Errorf("want 409, got %d", w.Code)
 	}
-	if !strings.Contains(w.Body.String(), "not connected") {
+	if !strings.Contains(w.Body.String(), `"code":"site_offline"`) {
 		t.Errorf("wording missing: %s", w.Body.String())
 	}
 }

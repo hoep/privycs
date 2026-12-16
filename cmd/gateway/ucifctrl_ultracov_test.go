@@ -141,7 +141,7 @@ func TestUcIfCtrlStart_DBError_500(t *testing.T) {
 	}
 }
 
-func TestUcIfCtrlStart_StandardAgentMissing_503(t *testing.T) {
+func TestUcIfCtrlStart_StandardAgentMissing_409(t *testing.T) {
 	g, mock := ucIfCtrlGateway(t)
 	mock.ExpectQuery("FROM wireguard_interfaces").WithArgs("3").
 		WillReturnRows(sqlmock.NewRows([]string{"id", "agent_id", "interface_name", "interface_role"}).
@@ -158,8 +158,8 @@ func TestUcIfCtrlStart_StandardAgentMissing_503(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleStartInterface(w, ucIfCtrlReq(http.MethodPost, "3"))
 
-	if w.Code != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503, got %d (body=%s)", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d (body=%s)", w.Code, w.Body.String())
 	}
 }
 
@@ -216,7 +216,7 @@ func TestUcIfCtrlStop_NotFound_404(t *testing.T) {
 	}
 }
 
-func TestUcIfCtrlStop_StandardAgentMissing_503(t *testing.T) {
+func TestUcIfCtrlStop_StandardAgentMissing_409(t *testing.T) {
 	g, mock := ucIfCtrlGateway(t)
 	mock.ExpectQuery("FROM wireguard_interfaces").WithArgs("4").
 		WillReturnRows(sqlmock.NewRows([]string{"id", "agent_id", "interface_name", "interface_role"}).
@@ -230,8 +230,8 @@ func TestUcIfCtrlStop_StandardAgentMissing_503(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleStopInterface(w, ucIfCtrlReq(http.MethodPost, "4"))
 
-	if w.Code != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503, got %d (body=%s)", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d (body=%s)", w.Code, w.Body.String())
 	}
 }
 
@@ -308,7 +308,7 @@ func TestUcIfCtrlRestart_DBError_500(t *testing.T) {
 	}
 }
 
-func TestUcIfCtrlRestart_StandardAgentMissing_503(t *testing.T) {
+func TestUcIfCtrlRestart_StandardAgentMissing_409(t *testing.T) {
 	g, mock := ucIfCtrlGateway(t)
 	mock.ExpectQuery("FROM wireguard_interfaces").WithArgs("5").
 		WillReturnRows(sqlmock.NewRows(ucIfCtrlRestartCols()).
@@ -322,8 +322,8 @@ func TestUcIfCtrlRestart_StandardAgentMissing_503(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleRestartInterface(w, ucIfCtrlReq(http.MethodPost, "5"))
 
-	if w.Code != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503, got %d (body=%s)", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d (body=%s)", w.Code, w.Body.String())
 	}
 }
 

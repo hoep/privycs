@@ -366,7 +366,7 @@ func handleTriggerAgentPortForwardsSync(w http.ResponseWriter, r *http.Request, 
 
 	if err := gw.triggerPortForwardResync(agentID); err != nil {
 		if err == ErrAgentNotFound {
-			respondWithError(w, http.StatusNotFound, "Agent not connected", nil)
+			respondSiteOffline(w)
 			return
 		}
 		respondWithError(w, http.StatusInternalServerError, "Failed to trigger sync", err)

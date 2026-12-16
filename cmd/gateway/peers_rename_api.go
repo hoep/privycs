@@ -151,7 +151,7 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 	// dlqNeverRetryCommandTypes. Tracked and outcome-visible is the whole win here.
 	//
 	// The agent-offline check is no longer done inline: DispatchTrackedCommand
-	// returns ErrAgentNotFound for it, handled below with the same 503 + revert.
+	// returns ErrAgentNotFound for it, handled below with the same 409 site_offline + revert.
 	cmd, err := g.dispatchTrackedOverlayNamespaceRename(
 		r.Context(), agentID, peerID, oldPeerName, req.NewPeerName,
 		commandInitiatorID(r), userEmailStr,
@@ -161,7 +161,7 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 		_ = wgRepo.RevertPeerPendingRename(r.Context(), peerID)
 
 		if errors.Is(err, ErrAgentNotFound) {
-			respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot rename peer", nil)
+			respondSiteOffline(w)
 		} else {
 			respondWithError(w, http.StatusInternalServerError, "Failed to send rename command to agent", err)
 		}

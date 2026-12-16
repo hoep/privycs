@@ -413,32 +413,32 @@ func TestHandleSyncDNSSourceNow_DBError_500(t *testing.T) {
 
 // ----------------------------------------------------------------------------
 // crowdsec_settings_api.go -- WebSocket-relay update handlers.
-// With an empty agents map the agent is "not connected" -> 503.
+// With an empty agents map the agent is "not connected" -> 409 site_offline.
 // ----------------------------------------------------------------------------
 
-func TestHandleCrowdSecCheckUpdate_AgentNotConnected_503(t *testing.T) {
+func TestHandleCrowdSecCheckUpdate_AgentNotConnected_409(t *testing.T) {
 	t.Parallel()
 	g := &Gateway{agents: map[string]*AgentConnection{}}
 	req := httptest.NewRequest(http.MethodPost, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"agent_id": "agent-1"})
 	w := httptest.NewRecorder()
 	g.handleCrowdSecCheckUpdate(w, req)
-	if w.Code != http.StatusServiceUnavailable {
-		t.Fatalf("want 503, got %d (body=%s)", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d (body=%s)", w.Code, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), "not connected") {
-		t.Errorf("body must explain the agent is not connected: %s", w.Body.String())
+	if !strings.Contains(w.Body.String(), `"code":"site_offline"`) {
+		t.Errorf("body must explain the site is offline: %s", w.Body.String())
 	}
 }
 
-func TestHandleCrowdSecPerformUpdate_AgentNotConnected_503(t *testing.T) {
+func TestHandleCrowdSecPerformUpdate_AgentNotConnected_409(t *testing.T) {
 	t.Parallel()
 	g := &Gateway{agents: map[string]*AgentConnection{}}
 	req := httptest.NewRequest(http.MethodPost, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"agent_id": "agent-1"})
 	w := httptest.NewRecorder()
 	g.handleCrowdSecPerformUpdate(w, req)
-	if w.Code != http.StatusServiceUnavailable {
-		t.Fatalf("want 503, got %d (body=%s)", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d (body=%s)", w.Code, w.Body.String())
 	}
 }

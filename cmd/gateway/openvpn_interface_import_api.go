@@ -39,7 +39,7 @@ func (g *Gateway) HandleImportOpenVPNInterface(w http.ResponseWriter, r *http.Re
 
 	agent := g.GetAgentByID(req.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 

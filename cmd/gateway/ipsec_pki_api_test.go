@@ -178,10 +178,10 @@ func TestHandleCreateIPSecCA_AgentNotConnected_404(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(body))
 	w := httptest.NewRecorder()
 	g.HandleCreateIPSecCA(w, req)
-	if w.Code != http.StatusNotFound {
-		t.Errorf("want 404, got %d", w.Code)
+	if w.Code != http.StatusConflict {
+		t.Errorf("want 409, got %d", w.Code)
 	}
-	if !strings.Contains(w.Body.String(), "not connected") {
+	if !strings.Contains(w.Body.String(), `"code":"site_offline"`) {
 		t.Errorf("wording missing, got %s", w.Body.String())
 	}
 }

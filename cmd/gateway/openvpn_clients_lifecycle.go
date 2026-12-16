@@ -136,7 +136,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 
 	agent := g.GetAgentByID(iface.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -927,7 +927,7 @@ func (g *Gateway) HandleDisconnectOpenVPNClient(w http.ResponseWriter, r *http.R
 
 	agent := g.GetAgentByID(iface.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -1003,7 +1003,7 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 
 	agent := g.GetAgentByID(iface.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 

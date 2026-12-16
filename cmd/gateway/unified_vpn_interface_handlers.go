@@ -28,7 +28,7 @@ import (
 func (g *Gateway) sendUnifiedVPNCommand(agentID string, command string, data map[string]interface{}) error {
 	agent := g.GetAgentByID(agentID)
 	if agent == nil {
-		return fmt.Errorf("agent %s not connected", agentID)
+		return fmt.Errorf("agent %s not connected: %w", agentID, ErrAgentNotFound)
 	}
 
 	// Create command message with proper RequestID for response tracking
@@ -242,7 +242,7 @@ func (g *Gateway) createWireGuardInterfaceUnified(w http.ResponseWriter, r *http
 
 	if err := g.sendUnifiedVPNCommand(req.AgentID, "update_wireguard_config", cmdData); err != nil {
 		logger.Error("createWireGuardInterfaceUnified sendCommand: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+		respondAgentCommandError(w, err)
 		return
 	}
 
@@ -278,7 +278,7 @@ func (g *Gateway) createOpenVPNInterfaceUnified(w http.ResponseWriter, r *http.R
 
 	if err := g.sendUnifiedVPNCommand(req.AgentID, "openvpn_create_interface", cmdData); err != nil {
 		logger.Error("createOpenVPNInterfaceUnified sendCommand: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+		respondAgentCommandError(w, err)
 		return
 	}
 
@@ -343,7 +343,7 @@ func (g *Gateway) HandleUpdateUnifiedInterface(w http.ResponseWriter, r *http.Re
 		}
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "update_wireguard_config", cmdData); err != nil {
 			logger.Error("HandleUpdateUnifiedInterface sendCommand: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+			respondAgentCommandError(w, err)
 			return
 		}
 
@@ -365,7 +365,7 @@ func (g *Gateway) HandleUpdateUnifiedInterface(w http.ResponseWriter, r *http.Re
 		}
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "openvpn_update_interface", cmdData); err != nil {
 			logger.Error("HandleUpdateUnifiedInterface sendCommand: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+			respondAgentCommandError(w, err)
 			return
 		}
 
@@ -526,7 +526,7 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 			"obfuscation_enabled": iface.ObfuscationEnabled,
 		}); err != nil {
 			logger.Error("HandleStartUnifiedInterface sendCommand: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+			respondAgentCommandError(w, err)
 			return
 		}
 
@@ -535,7 +535,7 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
 			logger.Error("HandleStartUnifiedInterface sendCommand: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+			respondAgentCommandError(w, err)
 			return
 		}
 
@@ -597,7 +597,7 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 		// IPSec start is async because swanctl config generation + load can take >60s
 		agent := g.GetAgentByID(iface.AgentID)
 		if agent == nil {
-			respondWithError(w, http.StatusServiceUnavailable, "agent not connected", nil)
+			respondSiteOffline(w)
 			return
 		}
 		startMsg := GatewayMessage{
@@ -666,7 +666,7 @@ func (g *Gateway) HandleStopUnifiedInterface(w http.ResponseWriter, r *http.Requ
 			"obfuscation_enabled": iface.ObfuscationEnabled,
 		}); err != nil {
 			logger.Error("HandleStopUnifiedInterface sendCommand: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+			respondAgentCommandError(w, err)
 			return
 		}
 
@@ -675,7 +675,7 @@ func (g *Gateway) HandleStopUnifiedInterface(w http.ResponseWriter, r *http.Requ
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
 			logger.Error("HandleStopUnifiedInterface sendCommand: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+			respondAgentCommandError(w, err)
 			return
 		}
 
@@ -685,7 +685,7 @@ func (g *Gateway) HandleStopUnifiedInterface(w http.ResponseWriter, r *http.Requ
 			"interface_id":   id,
 		}); err != nil {
 			logger.Error("HandleStopUnifiedInterface sendCommand: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+			respondAgentCommandError(w, err)
 			return
 		}
 
@@ -735,7 +735,7 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 			"obfuscation_enabled": iface.ObfuscationEnabled,
 		}); err != nil {
 			logger.Error("HandleRestartUnifiedInterface sendCommand: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+			respondAgentCommandError(w, err)
 			return
 		}
 
@@ -744,7 +744,7 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
 			logger.Error("HandleRestartUnifiedInterface sendCommand: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+			respondAgentCommandError(w, err)
 			return
 		}
 
@@ -753,7 +753,7 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 		// (stopping connections, reloading certs, re-establishing SAs)
 		agent := g.GetAgentByID(iface.AgentID)
 		if agent == nil {
-			respondWithError(w, http.StatusServiceUnavailable, "agent not connected", nil)
+			respondSiteOffline(w)
 			return
 		}
 		restartMsg := GatewayMessage{
@@ -864,7 +864,7 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 			"obfuscation_enabled": iface.ObfuscationEnabled,
 		}); err != nil {
 			logger.Error("HandleSetUnifiedInterfaceAutostart sendCommand: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+			respondAgentCommandError(w, err)
 			return
 		}
 
@@ -887,7 +887,7 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 			"autostart":      req.Autostart,
 		}); err != nil {
 			logger.Error("HandleSetUnifiedInterfaceAutostart sendCommand: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+			respondAgentCommandError(w, err)
 			return
 		}
 

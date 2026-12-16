@@ -391,7 +391,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// Send command to agent
 	agent := g.GetAgentByID(req.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -756,7 +756,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 				logger.Warning("Agent %s not connected, force deleting interface %s from DB only", agentID, interfaceName)
 				goto deleteFromDB
 			}
-			respondWithError(w, http.StatusNotFound, "Agent not found or not connected. Use ?force=true to delete orphaned DB entry.", nil)
+			respondSiteOfflineWith(w, "The site is offline. Use ?force=true to remove the interface from the console only.")
 			return
 		}
 

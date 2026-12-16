@@ -193,17 +193,17 @@ func TestUcOvIfacesCreateInterface_MissingRequiredFields_400(t *testing.T) {
 
 // With both required fields present but no matching connected agent,
 // GetAgentByID returns nil and the handler answers 404 before touching the DB.
-func TestUcOvIfacesCreateInterface_AgentNotFound_404(t *testing.T) {
+func TestUcOvIfacesCreateInterface_AgentNotFound_409(t *testing.T) {
 	t.Parallel()
 	g := &Gateway{agents: map[string]*AgentConnection{}}
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/openvpn/interfaces",
 		bytes.NewBufferString(`{"agent_id":"ghost","interface_name":"ovpn0"}`))
 	w := httptest.NewRecorder()
 	g.HandleCreateOpenVPNInterface(w, req)
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), "Agent not found or not connected") {
+	if !strings.Contains(w.Body.String(), `"code":"site_offline"`) {
 		t.Errorf("unexpected body: %s", w.Body.String())
 	}
 }

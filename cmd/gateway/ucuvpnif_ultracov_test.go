@@ -363,7 +363,7 @@ func TestUcUvpnIfUpdate_UnsupportedProtocol_400(t *testing.T) {
 	}
 }
 
-func TestUcUvpnIfUpdate_WireGuardAgentNil_500(t *testing.T) {
+func TestUcUvpnIfUpdate_WireGuardAgentNil_409(t *testing.T) {
 	g, mock := UcUvpnIfGateway(t)
 	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
 		WithArgs("wireguard", 3).
@@ -376,12 +376,12 @@ func TestUcUvpnIfUpdate_WireGuardAgentNil_500(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleUpdateUnifiedInterface(w, req)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
-func TestUcUvpnIfUpdate_OpenVPNAgentNil_500(t *testing.T) {
+func TestUcUvpnIfUpdate_OpenVPNAgentNil_409(t *testing.T) {
 	g, mock := UcUvpnIfGateway(t)
 	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
 		WithArgs("openvpn", 3).
@@ -394,8 +394,8 @@ func TestUcUvpnIfUpdate_OpenVPNAgentNil_500(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleUpdateUnifiedInterface(w, req)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
@@ -515,7 +515,7 @@ func TestUcUvpnIfStart_NotFound_404(t *testing.T) {
 	}
 }
 
-func TestUcUvpnIfStart_WireGuardAgentNil_500(t *testing.T) {
+func TestUcUvpnIfStart_WireGuardAgentNil_409(t *testing.T) {
 	g, mock := UcUvpnIfGateway(t)
 	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
 		WithArgs("wireguard", 3).
@@ -526,8 +526,8 @@ func TestUcUvpnIfStart_WireGuardAgentNil_500(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleStartUnifiedInterface(w, req)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
@@ -567,7 +567,7 @@ func TestUcUvpnIfStop_NotFound_404(t *testing.T) {
 	}
 }
 
-func TestUcUvpnIfStop_WireGuardAgentNil_500(t *testing.T) {
+func TestUcUvpnIfStop_WireGuardAgentNil_409(t *testing.T) {
 	g, mock := UcUvpnIfGateway(t)
 	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
 		WithArgs("wireguard", 3).
@@ -578,12 +578,12 @@ func TestUcUvpnIfStop_WireGuardAgentNil_500(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleStopUnifiedInterface(w, req)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
-func TestUcUvpnIfStop_IPSecAgentNil_500(t *testing.T) {
+func TestUcUvpnIfStop_IPSecAgentNil_409(t *testing.T) {
 	g, mock := UcUvpnIfGateway(t)
 	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
 		WithArgs("ipsec", 3).
@@ -594,8 +594,8 @@ func TestUcUvpnIfStop_IPSecAgentNil_500(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleStopUnifiedInterface(w, req)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
@@ -635,7 +635,7 @@ func TestUcUvpnIfRestart_NotFound_404(t *testing.T) {
 	}
 }
 
-func TestUcUvpnIfRestart_WireGuardAgentNil_500(t *testing.T) {
+func TestUcUvpnIfRestart_WireGuardAgentNil_409(t *testing.T) {
 	g, mock := UcUvpnIfGateway(t)
 	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
 		WithArgs("wireguard", 3).
@@ -646,8 +646,8 @@ func TestUcUvpnIfRestart_WireGuardAgentNil_500(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleRestartUnifiedInterface(w, req)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
@@ -766,7 +766,7 @@ func TestUcUvpnIfAutostart_UnsupportedProtocol_400(t *testing.T) {
 }
 
 // WireGuard autostart with no connected agent -> 500 (before the DB persist).
-func TestUcUvpnIfAutostart_WireGuardAgentNil_500(t *testing.T) {
+func TestUcUvpnIfAutostart_WireGuardAgentNil_409(t *testing.T) {
 	g, mock := UcUvpnIfGateway(t)
 	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
 		WithArgs("wireguard", 3).
@@ -778,8 +778,8 @@ func TestUcUvpnIfAutostart_WireGuardAgentNil_500(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleSetUnifiedInterfaceAutostart(w, req)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 

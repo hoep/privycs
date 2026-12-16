@@ -142,7 +142,7 @@ func TestP1AgenIpRuleHandleTriggerAgentIPRulesSyncAgentNotConnected(t *testing.T
 
 	handleTriggerAgentIPRulesSync(rec, req, gw)
 
-	if rec.Code != http.StatusNotFound {
-		t.Errorf("expected 404 for a disconnected/unknown agent, got %d", rec.Code)
+	if rec.Code != http.StatusConflict {
+		t.Errorf("expected 409 for a disconnected/unknown agent, got %d", rec.Code)
 	}
 }

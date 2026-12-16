@@ -350,7 +350,7 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		// Get agent connection
 		agent := g.GetAgentByID(provider.AgentID)
 		if agent == nil {
-			respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot rename exit (name change requires agent)", nil)
+			respondSiteOffline(w)
 			return
 		}
 
@@ -667,7 +667,7 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 
 		agent := g.GetAgentByID(provider.AgentID)
 		if agent == nil {
-			respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot deactivate active exit for deletion", nil)
+			respondSiteOffline(w)
 			return
 		}
 

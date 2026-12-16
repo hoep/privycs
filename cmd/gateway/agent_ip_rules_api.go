@@ -337,9 +337,9 @@ func handleTriggerAgentIPRulesSync(w http.ResponseWriter, r *http.Request, gw *G
 	}
 
 	if err := gw.triggerIPRulesResync(agentID); err != nil {
-		// ErrAgentNotFound -> 404, anything else -> 500.
+		// ErrAgentNotFound -> 409 site_offline, anything else -> 500.
 		if err == ErrAgentNotFound {
-			respondWithError(w, http.StatusNotFound, "Agent not connected", nil)
+			respondSiteOffline(w)
 			return
 		}
 		respondWithError(w, http.StatusInternalServerError, "Failed to trigger sync", err)

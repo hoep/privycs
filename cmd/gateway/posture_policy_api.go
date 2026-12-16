@@ -493,7 +493,7 @@ func (h *PosturePolicyAPIHandler) handleTriggerPostureCheck(w http.ResponseWrite
 	h.gateway.agentsMutex.RUnlock()
 
 	if !exists || agent == nil {
-		h.sendError(w, http.StatusNotFound, "Agent not connected: "+agentID)
+		respondSiteOffline(w)
 		return
 	}
 

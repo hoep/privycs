@@ -13,7 +13,7 @@ func (g *Gateway) SendCommandAndWait(agentID string, command string, args map[st
 	// Get agent connection
 	agent := g.GetAgentByID(agentID)
 	if agent == nil {
-		return nil, fmt.Errorf("agent %s not connected", agentID)
+		return nil, fmt.Errorf("agent %s not connected: %w", agentID, ErrAgentNotFound)
 	}
 
 	// Create unique request ID

@@ -445,7 +445,7 @@ func TestGwCovOpenVPNReload_DispatchFailure503(t *testing.T) {
 // The interface is found but no matching agent connection is registered:
 // prepareOpenVPNControlContext's "agent not found" 404 branch, unreached by
 // any sibling test file (all others fail earlier, at the DB lookup itself).
-func TestGwCovOpenVPNStart_AgentNotConnected404(t *testing.T) {
+func TestGwCovOpenVPNStart_AgentNotConnected409(t *testing.T) {
 	g, mock := gwCovOpenVPNGatewayWithAgent(t, "agent-1", false)
 	mock.ExpectQuery(`FROM openvpn_interfaces oi`).
 		WithArgs(1).
@@ -456,8 +456,8 @@ func TestGwCovOpenVPNStart_AgentNotConnected404(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleStartOpenVPNInterface(w, req)
 
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 

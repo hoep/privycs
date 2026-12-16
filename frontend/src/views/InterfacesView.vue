@@ -1126,6 +1126,7 @@ import { useTwinLinks, groupTwinsAdjacent } from '@/composables/useTwinLinks'
 import { useClusterGrouping } from '@/composables/useClusterGrouping'
 import { useS2SLinkPairs } from '@/composables/useS2SLinkPairs'
 import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
+import { isSiteOffline } from '@/composables/useOfflineInterfaceDelete'
 
 const { showToast } = useToast()
 
@@ -1846,7 +1847,7 @@ const deleteInterface = async (force: boolean = false) => {
     const errorMsg = err.message || 'Unknown error'
     deleteErrorMessage.value = errorMsg
     // If error suggests using force, enable force mode
-    if (errorMsg.includes('force=true') || errorMsg.includes('Agent not found') || errorMsg.includes('not connected')) {
+    if (isSiteOffline(err) || errorMsg.includes('force=true') || errorMsg.includes('Agent not found') || errorMsg.includes('not connected')) {
       forceDeleteMode.value = true
     } else {
       showToast(`Failed to delete interface: ${errorMsg}`, 'error')

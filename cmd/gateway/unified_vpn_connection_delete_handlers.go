@@ -62,7 +62,7 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 
 		if err := g.sendUnifiedVPNCommand(conn.AgentID, "remove_wireguard_peer", cmdData); err != nil {
 			logger.Error("HandleDeleteUnifiedConnection sendCommand: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+			respondAgentCommandError(w, err)
 			return
 		}
 
@@ -76,7 +76,7 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 
 		if err := g.sendUnifiedVPNCommand(conn.AgentID, "openvpn_delete_client", cmdData); err != nil {
 			logger.Error("HandleDeleteUnifiedConnection sendCommand: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+			respondAgentCommandError(w, err)
 			return
 		}
 
@@ -106,7 +106,7 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 
 		if err := g.sendUnifiedVPNCommand(conn.AgentID, "ipsec_remove_connection", cmdData); err != nil {
 			logger.Error("HandleDeleteUnifiedConnection sendCommand: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+			respondAgentCommandError(w, err)
 			return
 		}
 
@@ -358,7 +358,7 @@ func (g *Gateway) HandleDisconnectUnifiedConnection(w http.ResponseWriter, r *ht
 
 		if err := g.sendUnifiedVPNCommand(conn.AgentID, "openvpn_disconnect_client", cmdData); err != nil {
 			logger.Error("HandleDisconnectUnifiedConnection sendCommand: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+			respondAgentCommandError(w, err)
 			return
 		}
 

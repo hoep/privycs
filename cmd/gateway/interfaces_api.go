@@ -497,7 +497,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		// Send command to agent to create and start the interface
 		agent := g.GetAgentByID(req.AgentID)
 		if agent == nil {
-			respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+			respondSiteOffline(w)
 			return
 		}
 

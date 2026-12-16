@@ -311,7 +311,7 @@ func TestOvpkiCovUpdateCRLBadID400(t *testing.T) {
 	}
 }
 
-func TestOvpkiCovUpdateCRLAgentNotConnected404(t *testing.T) {
+func TestOvpkiCovUpdateCRLAgentNotConnected409(t *testing.T) {
 	g, mock := newHandlerCovGateway(t)
 	g.agents = map[string]*AgentConnection{} // no agent connected
 	mock.ExpectQuery(`FROM openvpn_certificate_authorities ca`).
@@ -321,8 +321,8 @@ func TestOvpkiCovUpdateCRLAgentNotConnected404(t *testing.T) {
 	req = mux.SetURLVars(req, map[string]string{"id": "2"})
 	w := httptest.NewRecorder()
 	g.HandleUpdateOpenVPNCRL(w, req)
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404 (agent not connected), got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409 (agent not connected), got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
@@ -339,7 +339,7 @@ func TestOvpkiCovGenerateDHBadKeySize400(t *testing.T) {
 	}
 }
 
-func TestOvpkiCovGenerateDHAgentNotConnected404(t *testing.T) {
+func TestOvpkiCovGenerateDHAgentNotConnected409(t *testing.T) {
 	g, mock := newHandlerCovGateway(t)
 	g.agents = map[string]*AgentConnection{}
 	mock.ExpectQuery(`FROM openvpn_certificate_authorities ca`).
@@ -350,12 +350,12 @@ func TestOvpkiCovGenerateDHAgentNotConnected404(t *testing.T) {
 	req = mux.SetURLVars(req, map[string]string{"id": "4"})
 	w := httptest.NewRecorder()
 	g.HandleGenerateDHParams(w, req)
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404 (agent not connected), got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409 (agent not connected), got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
-func TestOvpkiCovGenerateTLSAuthAgentNotConnected404(t *testing.T) {
+func TestOvpkiCovGenerateTLSAuthAgentNotConnected409(t *testing.T) {
 	g, mock := newHandlerCovGateway(t)
 	g.agents = map[string]*AgentConnection{}
 	mock.ExpectQuery(`FROM openvpn_certificate_authorities ca`).
@@ -365,8 +365,8 @@ func TestOvpkiCovGenerateTLSAuthAgentNotConnected404(t *testing.T) {
 	req = mux.SetURLVars(req, map[string]string{"id": "6"})
 	w := httptest.NewRecorder()
 	g.HandleGenerateTLSAuth(w, req)
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404 (agent not connected), got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409 (agent not connected), got %d body=%s", w.Code, w.Body.String())
 	}
 }
 

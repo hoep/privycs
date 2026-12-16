@@ -28,8 +28,8 @@ func TestP4AgenSelfUpdaHandleTriggerAgentBinaryUpdateNotConnected(t *testing.T) 
 
 	g.handleTriggerAgentBinaryUpdate(rec, req)
 
-	if rec.Code != http.StatusNotFound {
-		t.Errorf("expected 404, got %d body=%s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusConflict {
+		t.Errorf("expected 409, got %d body=%s", rec.Code, rec.Body.String())
 	}
 }
 

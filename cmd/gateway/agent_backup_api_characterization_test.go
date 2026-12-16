@@ -137,7 +137,7 @@ func TestCharBackup_Create_SpecificAgentSendFails_500(t *testing.T) {
 
 // CONTRACT PIN: ?agent_id= pointing at an agent that is NOT in the map yields
 // 404 from getAgent (single-agent path), distinct from the no-agents 503.
-func TestCharBackup_Create_SpecificAgentMissing_404(t *testing.T) {
+func TestCharBackup_Create_SpecificAgentMissing_409(t *testing.T) {
 	resetBackupGlobals(t)
 
 	g := newBackupAPITestGateway(t, map[string]*AgentConnection{
@@ -149,8 +149,8 @@ func TestCharBackup_Create_SpecificAgentMissing_404(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.HandleCreateAgentBackup(w, req)
 
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404, got %d -- body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d -- body=%s", w.Code, w.Body.String())
 	}
 }
 
@@ -234,7 +234,7 @@ func TestCharBackup_List_WithCache_200(t *testing.T) {
 
 // CONTRACT PIN: ?agent_id= for an agent that is not connected returns 404 via
 // getAgent (the list endpoint's specific-agent branch, lines 212-217).
-func TestCharBackup_List_SpecificAgentMissing_404(t *testing.T) {
+func TestCharBackup_List_SpecificAgentMissing_409(t *testing.T) {
 	resetBackupGlobals(t)
 
 	g := newBackupAPITestGateway(t, nil)
@@ -244,8 +244,8 @@ func TestCharBackup_List_SpecificAgentMissing_404(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.HandleListAgentBackups(w, req)
 
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404, got %d -- body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d -- body=%s", w.Code, w.Body.String())
 	}
 }
 
@@ -392,7 +392,7 @@ func TestCharBackup_Restore_EmptyFilename_400(t *testing.T) {
 // CONTRACT PIN: valid filename but the resolved agent is not connected returns
 // 404 from getAgent. This pins the ORDER of checks: agent resolution happens
 // AFTER body validation but BEFORE the already-running guard (lines 414-422).
-func TestCharBackup_Restore_AgentMissing_404(t *testing.T) {
+func TestCharBackup_Restore_AgentMissing_409(t *testing.T) {
 	resetBackupGlobals(t)
 
 	g := newBackupAPITestGateway(t, nil)
@@ -402,8 +402,8 @@ func TestCharBackup_Restore_AgentMissing_404(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.HandleRestoreAgentBackup(w, req)
 
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404, got %d -- body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d -- body=%s", w.Code, w.Body.String())
 	}
 }
 

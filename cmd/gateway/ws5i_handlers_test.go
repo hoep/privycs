@@ -553,7 +553,7 @@ func TestWS5I_HandleCrossProtocolStats_DBError_500(t *testing.T) {
 // No DB. With no agent in g.agents for the requested agent_id, the handler
 // short-circuits with 503 before any WebSocket command is sent.
 
-func TestWS5I_HandleGetActiveFirewallRules_AgentNotConnected_503(t *testing.T) {
+func TestWS5I_HandleGetActiveFirewallRules_AgentNotConnected_409(t *testing.T) {
 	g, _ := newReadHandlerGateway(t) // g.agents is empty
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/agents/agent-x/firewall/rules", nil)
@@ -561,8 +561,8 @@ func TestWS5I_HandleGetActiveFirewallRules_AgentNotConnected_503(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.handleGetActiveFirewallRules(w, req)
 
-	if w.Code != http.StatusServiceUnavailable {
-		t.Errorf("want 503, got %d (%s)", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Errorf("want 409, got %d (%s)", w.Code, w.Body.String())
 	}
 }
 

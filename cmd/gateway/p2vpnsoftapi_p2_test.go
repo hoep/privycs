@@ -35,7 +35,7 @@ func TestP2VpnSoftApiGetStatusMissingAgentIDReturns400(t *testing.T) {
 	}
 }
 
-func TestP2VpnSoftApiGetStatusAgentNotConnectedReturns404(t *testing.T) {
+func TestP2VpnSoftApiGetStatusAgentNotConnectedReturns409(t *testing.T) {
 	g := p2VpnSoftApiNewGateway()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/agent/ghost-agent/vpn-software/status", nil)
 	req = p2VpnSoftApiSetVars(req, "ghost-agent")
@@ -43,8 +43,8 @@ func TestP2VpnSoftApiGetStatusAgentNotConnectedReturns404(t *testing.T) {
 
 	g.HandleGetVPNSoftwareStatus(w, req)
 
-	if w.Code != http.StatusNotFound {
-		t.Errorf("want 404 for disconnected agent, got %d", w.Code)
+	if w.Code != http.StatusConflict {
+		t.Errorf("want 409 for disconnected agent, got %d", w.Code)
 	}
 }
 
@@ -100,7 +100,7 @@ func TestP2VpnSoftApiInstallInvalidSoftwareNameReturns400(t *testing.T) {
 	}
 }
 
-func TestP2VpnSoftApiInstallAgentNotConnectedReturns404(t *testing.T) {
+func TestP2VpnSoftApiInstallAgentNotConnectedReturns409(t *testing.T) {
 	g := p2VpnSoftApiNewGateway()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/agent/ghost-agent/vpn-software/install", strings.NewReader(`{"software":"openvpn"}`))
 	req = p2VpnSoftApiSetVars(req, "ghost-agent")
@@ -108,8 +108,8 @@ func TestP2VpnSoftApiInstallAgentNotConnectedReturns404(t *testing.T) {
 
 	g.HandleInstallVPNSoftware(w, req)
 
-	if w.Code != http.StatusNotFound {
-		t.Errorf("want 404 for disconnected agent, got %d", w.Code)
+	if w.Code != http.StatusConflict {
+		t.Errorf("want 409 for disconnected agent, got %d", w.Code)
 	}
 }
 
@@ -126,7 +126,7 @@ func TestP2VpnSoftApiEnableMissingSoftwareReturns400(t *testing.T) {
 	}
 }
 
-func TestP2VpnSoftApiEnableAgentNotConnectedReturns404(t *testing.T) {
+func TestP2VpnSoftApiEnableAgentNotConnectedReturns409(t *testing.T) {
 	g := p2VpnSoftApiNewGateway()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/agent/ghost-agent/vpn-software/enable", strings.NewReader(`{"software":"wireguard"}`))
 	req = p2VpnSoftApiSetVars(req, "ghost-agent")
@@ -134,8 +134,8 @@ func TestP2VpnSoftApiEnableAgentNotConnectedReturns404(t *testing.T) {
 
 	g.HandleEnableVPNSoftware(w, req)
 
-	if w.Code != http.StatusNotFound {
-		t.Errorf("want 404 for disconnected agent, got %d", w.Code)
+	if w.Code != http.StatusConflict {
+		t.Errorf("want 409 for disconnected agent, got %d", w.Code)
 	}
 }
 
@@ -152,7 +152,7 @@ func TestP2VpnSoftApiDisableInvalidJSONBodyReturns400(t *testing.T) {
 	}
 }
 
-func TestP2VpnSoftApiDisableAgentNotConnectedReturns404(t *testing.T) {
+func TestP2VpnSoftApiDisableAgentNotConnectedReturns409(t *testing.T) {
 	g := p2VpnSoftApiNewGateway()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/agent/ghost-agent/vpn-software/disable", strings.NewReader(`{"software":"strongswan"}`))
 	req = p2VpnSoftApiSetVars(req, "ghost-agent")
@@ -160,7 +160,7 @@ func TestP2VpnSoftApiDisableAgentNotConnectedReturns404(t *testing.T) {
 
 	g.HandleDisableVPNSoftware(w, req)
 
-	if w.Code != http.StatusNotFound {
-		t.Errorf("want 404 for disconnected agent, got %d", w.Code)
+	if w.Code != http.StatusConflict {
+		t.Errorf("want 409 for disconnected agent, got %d", w.Code)
 	}
 }

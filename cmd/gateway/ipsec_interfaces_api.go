@@ -135,7 +135,7 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	// Verify agent exists and is connected
 	agent := g.GetAgentByID(req.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -326,7 +326,7 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	// Verify agent is connected
 	agent := g.GetAgentByID(existing.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -581,7 +581,7 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 	// Verify agent is connected
 	agent := g.GetAgentByID(existing.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -833,7 +833,7 @@ func (g *Gateway) HandleStopIPSecInterface(w http.ResponseWriter, r *http.Reques
 	// Verify agent is connected
 	agent := g.GetAgentByID(existing.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -905,7 +905,7 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	// Verify agent is connected
 	agent := g.GetAgentByID(existing.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 

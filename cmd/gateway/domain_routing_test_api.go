@@ -43,7 +43,7 @@ func (g *Gateway) HandleTestDomainRoutingGroup(w http.ResponseWriter, r *http.Re
 	g.agentsMutex.RUnlock()
 
 	if !exists {
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 

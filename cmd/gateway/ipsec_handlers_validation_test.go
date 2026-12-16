@@ -68,8 +68,8 @@ func TestHandleCreateIPSecOverlayProvider_AgentNotConnected_404(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(body))
 	w := httptest.NewRecorder()
 	g.HandleCreateIPSecOverlayProvider(w, req)
-	if w.Code != http.StatusNotFound {
-		t.Errorf("want 404, got %d", w.Code)
+	if w.Code != http.StatusConflict {
+		t.Errorf("want 409, got %d", w.Code)
 	}
 }
 

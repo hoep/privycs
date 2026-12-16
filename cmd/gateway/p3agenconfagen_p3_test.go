@@ -102,7 +102,7 @@ func TestP3AgenConfAgenHandleRemoveActiveFirewallRuleAgentNotFound(t *testing.T)
 
 	g.handleRemoveActiveFirewallRule(rec, req)
 
-	if rec.Code != 503 {
-		t.Fatalf("expected 503 for agent not connected, got %d", rec.Code)
+	if rec.Code != 409 {
+		t.Fatalf("expected 409 for agent not connected, got %d", rec.Code)
 	}
 }

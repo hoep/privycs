@@ -338,12 +338,7 @@ func (g *Gateway) handleCrowdSecCheckUpdate(w http.ResponseWriter, r *http.Reque
 
 	if !exists {
 		logger.Error("Agent %s not connected", agentID)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusServiceUnavailable)
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": "Agent not connected",
-		})
+		respondSiteOffline(w)
 		return
 	}
 
@@ -395,12 +390,7 @@ func (g *Gateway) handleCrowdSecPerformUpdate(w http.ResponseWriter, r *http.Req
 
 	if !exists {
 		logger.Error("Agent %s not connected", agentID)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusServiceUnavailable)
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": "Agent not connected",
-		})
+		respondSiteOffline(w)
 		return
 	}
 

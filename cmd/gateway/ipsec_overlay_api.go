@@ -105,7 +105,7 @@ func (g *Gateway) HandleCreateIPSecOverlayProvider(w http.ResponseWriter, r *htt
 	// Verify agent exists
 	agent := g.GetAgentByID(req.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -321,7 +321,7 @@ func (g *Gateway) HandleCreateIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 	// Verify agent is connected
 	agent := g.GetAgentByID(provider.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -479,7 +479,7 @@ func (g *Gateway) HandleConnectIPSecOverlayExit(w http.ResponseWriter, r *http.R
 	// Verify agent is connected
 	agent := g.GetAgentByID(provider.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -566,7 +566,7 @@ func (g *Gateway) HandleDisconnectIPSecOverlayExit(w http.ResponseWriter, r *htt
 	// Verify agent is connected
 	agent := g.GetAgentByID(provider.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 

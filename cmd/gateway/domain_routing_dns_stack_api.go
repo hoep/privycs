@@ -58,7 +58,7 @@ func (g *Gateway) HandleDeployDNSStack(w http.ResponseWriter, r *http.Request) {
 
 	// Verify the agent is currently connected before attempting the command.
 	if g.GetAgentByID(agentID) == nil {
-		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 

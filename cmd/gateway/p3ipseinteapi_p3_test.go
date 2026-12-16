@@ -97,8 +97,8 @@ func TestP3IpseInteApiCreate_AgentNotConnected(t *testing.T) {
 
 	g.HandleCreateIPSecInterface(w, req)
 
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404 when agent not connected, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409 when agent not connected, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 

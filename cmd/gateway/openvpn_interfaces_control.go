@@ -57,7 +57,7 @@ func (g *Gateway) prepareOpenVPNControlContext(w http.ResponseWriter, r *http.Re
 
 	agent := g.GetAgentByID(iface.AgentID)
 	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+		respondSiteOffline(w)
 		return nil, false
 	}
 
@@ -165,6 +165,10 @@ var openvpnControlWait = 20 * time.Second
 // after dispatching, so a server that crashed on start showed a success toast
 // and "active" until the next refresh.
 func (g *Gateway) respondOpenVPNControlOutcome(w http.ResponseWriter, cmd *Command, dispatchErr error, verb, okMessage string) {
+	if isAgentOffline(dispatchErr) {
+		respondSiteOffline(w)
+		return
+	}
 	if dispatchErr != nil || cmd == nil {
 		respondWithError(w, http.StatusServiceUnavailable, fmt.Sprintf("Could not send the %s command to the site", verb), dispatchErr)
 		return

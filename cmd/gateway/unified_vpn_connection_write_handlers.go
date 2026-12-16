@@ -97,7 +97,7 @@ func (g *Gateway) createWireGuardConnectionUnified(w http.ResponseWriter, r *htt
 
 	if err := g.sendUnifiedVPNCommand(iface.AgentID, "add_wireguard_peer", cmdData); err != nil {
 		logger.Error("createWireGuardConnectionUnified sendCommand: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+		respondAgentCommandError(w, err)
 		return
 	}
 
@@ -140,7 +140,7 @@ func (g *Gateway) createOpenVPNConnectionUnified(w http.ResponseWriter, r *http.
 
 	if err := g.sendUnifiedVPNCommand(iface.AgentID, "openvpn_create_client", cmdData); err != nil {
 		logger.Error("createOpenVPNConnectionUnified sendCommand: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+		respondAgentCommandError(w, err)
 		return
 	}
 
@@ -257,7 +257,7 @@ func (g *Gateway) HandleUpdateUnifiedConnection(w http.ResponseWriter, r *http.R
 
 			if err := g.sendUnifiedVPNCommand(conn.AgentID, "peer.update", cmdData); err != nil {
 				logger.Error("HandleUpdateUnifiedConnection sendCommand: %v", err)
-				respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+				respondAgentCommandError(w, err)
 				return
 			}
 
@@ -293,7 +293,7 @@ func (g *Gateway) HandleUpdateUnifiedConnection(w http.ResponseWriter, r *http.R
 
 			if err := g.sendUnifiedVPNCommand(conn.AgentID, "openvpn_update_client_ccd", cmdData); err != nil {
 				logger.Error("HandleUpdateUnifiedConnection sendCommand: %v", err)
-				respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+				respondAgentCommandError(w, err)
 				return
 			}
 

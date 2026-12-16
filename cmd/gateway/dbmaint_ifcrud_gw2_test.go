@@ -536,7 +536,7 @@ func TestGw2IfUpdate_DBOnlyChange_Success200(t *testing.T) {
 	}
 }
 
-func TestGw2IfUpdate_AgentNotConnected_404(t *testing.T) {
+func TestGw2IfUpdate_AgentNotConnected_409(t *testing.T) {
 	g, mock := gw2IfGateway(t)
 	mock.ExpectQuery(`interface_twins WHERE protocol`).
 		WillReturnRows(sqlmock.NewRows([]string{"1"}))
@@ -572,10 +572,10 @@ func TestGw2IfUpdate_AgentNotConnected_404(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleUpdateInterface(w, req)
 
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404, got %d (%s)", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d (%s)", w.Code, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), "Agent not found or not connected") {
+	if !strings.Contains(w.Body.String(), `"code":"site_offline"`) {
 		t.Errorf("expected agent-not-connected message: %s", w.Body.String())
 	}
 }
@@ -666,7 +666,7 @@ func TestGw2IfDelete_OverlayCleanup_Success200(t *testing.T) {
 	}
 }
 
-func TestGw2IfDelete_AgentNotConnectedNoForce_404(t *testing.T) {
+func TestGw2IfDelete_AgentNotConnectedNoForce_409(t *testing.T) {
 	g, mock := gw2IfGateway(t)
 	mock.ExpectQuery(`interface_twins WHERE protocol`).
 		WillReturnRows(sqlmock.NewRows([]string{"1"}))
@@ -679,8 +679,8 @@ func TestGw2IfDelete_AgentNotConnectedNoForce_404(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleDeleteInterface(w, req)
 
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404, got %d (%s)", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d (%s)", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "Use ?force=true") {
 		t.Errorf("expected force-hint message: %s", w.Body.String())

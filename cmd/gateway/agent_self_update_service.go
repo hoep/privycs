@@ -309,7 +309,7 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 	g.agentsMutex.RUnlock()
 
 	if !exists {
-		respondWithError(w, http.StatusNotFound, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 

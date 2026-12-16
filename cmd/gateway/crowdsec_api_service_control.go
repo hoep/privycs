@@ -164,15 +164,10 @@ func (g *Gateway) lookupAgent(agentID string) (*AgentConnection, bool) {
 	return agent, exists
 }
 
-// respondAgentNotFound sends a 404 response when agent is not found
+// respondAgentNotFound answers 409 site_offline when the agent is not connected
 func (g *Gateway) respondAgentNotFound(w http.ResponseWriter, agentID string) {
 	logger.Error("Agent %s not connected", agentID)
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusNotFound)
-	g.respondJSON(w, map[string]interface{}{
-		"success": false,
-		"message": "Agent not connected",
-	})
+	respondSiteOffline(w)
 }
 
 // respondDeployCommandFailed sends a 500 response when deploy command fails

@@ -52,7 +52,7 @@ func (h *AgentUpdatesAPIHandler) HandleCheckAgentUpdates(w http.ResponseWriter, 
 	h.gateway.agentsMutex.RUnlock()
 
 	if !exists {
-		respondWithError(w, http.StatusNotFound, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 
@@ -108,7 +108,7 @@ func (h *AgentUpdatesAPIHandler) HandleUpgradeAgent(w http.ResponseWriter, r *ht
 	h.gateway.agentsMutex.RUnlock()
 
 	if !exists {
-		respondWithError(w, http.StatusNotFound, "Agent not connected", nil)
+		respondSiteOffline(w)
 		return
 	}
 

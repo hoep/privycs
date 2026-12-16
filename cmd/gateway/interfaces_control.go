@@ -281,6 +281,10 @@ func (g *Gateway) HandleStartInterface(w http.ResponseWriter, r *http.Request) {
 	g.logInterfaceControlEvent(r.Context(), dbInterfaceID, interfaceName, agentID, "start", userEmail.(string), success, errMsg, command)
 
 	if !success {
+		if isAgentOffline(err) {
+			respondSiteOffline(w)
+			return
+		}
 		respondWithError(w, http.StatusServiceUnavailable, "Failed to send command to agent", err)
 		return
 	}
@@ -485,6 +489,10 @@ func (g *Gateway) HandleStopInterface(w http.ResponseWriter, r *http.Request) {
 	g.logInterfaceControlEvent(r.Context(), dbInterfaceID, interfaceName, agentID, "stop", userEmail.(string), success, errMsg, command)
 
 	if !success {
+		if isAgentOffline(err) {
+			respondSiteOffline(w)
+			return
+		}
 		respondWithError(w, http.StatusServiceUnavailable, "Failed to send command to agent", err)
 		return
 	}
@@ -690,6 +698,10 @@ func (g *Gateway) HandleRestartInterface(w http.ResponseWriter, r *http.Request)
 	g.logInterfaceControlEvent(r.Context(), dbInterfaceID, interfaceName, agentID, "restart", userEmail.(string), success, errMsg, command)
 
 	if !success {
+		if isAgentOffline(err) {
+			respondSiteOffline(w)
+			return
+		}
 		respondWithError(w, http.StatusServiceUnavailable, "Failed to send command to agent", err)
 		return
 	}

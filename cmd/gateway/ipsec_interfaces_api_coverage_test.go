@@ -439,7 +439,7 @@ func TestIpifCovHandleSetIPSecAutostart_UpdateError_500(t *testing.T) {
 // live WebSocket.
 // ===========================================================================
 
-func TestIpifCovHandleStartIPSecInterface_AgentNotConnected_503(t *testing.T) {
+func TestIpifCovHandleStartIPSecInterface_AgentNotConnected_409(t *testing.T) {
 	g, mock := ipifCovGateway(t)
 	rows := sqlmock.NewRows(ipifCovInterfaceColumns)
 	ipifCovAddInterfaceRow(rows, 4, "agent-offline", "ipsec0")
@@ -452,12 +452,12 @@ func TestIpifCovHandleStartIPSecInterface_AgentNotConnected_503(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleStartIPSecInterface(w, req)
 
-	if w.Code != http.StatusServiceUnavailable {
-		t.Fatalf("want 503, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
-func TestIpifCovHandleStopIPSecInterface_AgentNotConnected_503(t *testing.T) {
+func TestIpifCovHandleStopIPSecInterface_AgentNotConnected_409(t *testing.T) {
 	g, mock := ipifCovGateway(t)
 	rows := sqlmock.NewRows(ipifCovInterfaceColumns)
 	ipifCovAddInterfaceRow(rows, 4, "agent-offline", "ipsec0")
@@ -470,8 +470,8 @@ func TestIpifCovHandleStopIPSecInterface_AgentNotConnected_503(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleStopIPSecInterface(w, req)
 
-	if w.Code != http.StatusServiceUnavailable {
-		t.Fatalf("want 503, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 

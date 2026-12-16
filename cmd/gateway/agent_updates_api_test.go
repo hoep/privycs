@@ -65,7 +65,7 @@ func newAgentUpdatesRouter(method, path string,
 	return r
 }
 
-func TestHandleCheckAgentUpdates_AgentNotConnectedReturns404(t *testing.T) {
+func TestHandleCheckAgentUpdates_AgentNotConnectedReturns409(t *testing.T) {
 	t.Parallel()
 	gw := &Gateway{agents: map[string]*AgentConnection{}}
 	h := NewAgentUpdatesAPIHandler(gw)
@@ -76,12 +76,12 @@ func TestHandleCheckAgentUpdates_AgentNotConnectedReturns404(t *testing.T) {
 		"/api/v1/admin/agents/unknown-agent/updates/check", nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
-	if w.Code != http.StatusNotFound {
-		t.Errorf("expected 404, got %d", w.Code)
+	if w.Code != http.StatusConflict {
+		t.Errorf("expected 409, got %d", w.Code)
 	}
 }
 
-func TestHandleUpgradeAgent_AgentNotConnectedReturns404(t *testing.T) {
+func TestHandleUpgradeAgent_AgentNotConnectedReturns409(t *testing.T) {
 	t.Parallel()
 	gw := &Gateway{agents: map[string]*AgentConnection{}}
 	h := NewAgentUpdatesAPIHandler(gw)
@@ -92,8 +92,8 @@ func TestHandleUpgradeAgent_AgentNotConnectedReturns404(t *testing.T) {
 		"/api/v1/admin/agents/unknown-agent/updates/upgrade", nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
-	if w.Code != http.StatusNotFound {
-		t.Errorf("expected 404, got %d", w.Code)
+	if w.Code != http.StatusConflict {
+		t.Errorf("expected 409, got %d", w.Code)
 	}
 }
 

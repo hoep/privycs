@@ -354,9 +354,9 @@ func TestHandleCrowdSecDeploy_ValidRequest(t *testing.T) {
 	rr := httptest.NewRecorder()
 	gateway.handleCrowdSecDeploy(rr, req)
 
-	// Should return 404 since agent doesn't exist
-	if rr.Code != http.StatusNotFound {
-		t.Errorf("Expected status 404, got %d", rr.Code)
+	// Should return 409 site_offline since agent doesn't exist
+	if rr.Code != http.StatusConflict {
+		t.Errorf("Expected status 409, got %d", rr.Code)
 	}
 
 	var response map[string]interface{}
@@ -395,8 +395,8 @@ func TestHandleCrowdSecDeploy_EmptyBody(t *testing.T) {
 	gateway.handleCrowdSecDeploy(rr, req)
 
 	// Should handle gracefully
-	if rr.Code != http.StatusNotFound && rr.Code != http.StatusOK {
-		t.Errorf("Expected status 404 or 200, got %d", rr.Code)
+	if rr.Code != http.StatusConflict && rr.Code != http.StatusOK {
+		t.Errorf("Expected status 409 or 200, got %d", rr.Code)
 	}
 }
 
@@ -415,9 +415,9 @@ func TestHandleCrowdSecDeploy_ConfigureIPSetFalse(t *testing.T) {
 	rr := httptest.NewRecorder()
 	gateway.handleCrowdSecDeploy(rr, req)
 
-	// Agent doesn't exist, should return 404
-	if rr.Code != http.StatusNotFound {
-		t.Errorf("Expected status 404, got %d", rr.Code)
+	// Agent doesn't exist, should return 409 site_offline
+	if rr.Code != http.StatusConflict {
+		t.Errorf("Expected status 409, got %d", rr.Code)
 	}
 }
 

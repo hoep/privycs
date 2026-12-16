@@ -45,8 +45,8 @@ func TestT12MTUDiscoveryStart_AgentOffline_503(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleMTUDiscoveryStart(w, req)
 
-	if w.Code != http.StatusServiceUnavailable {
-		t.Fatalf("want 503, got %d (%s)", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d (%s)", w.Code, w.Body.String())
 	}
 }
 
@@ -63,8 +63,8 @@ func TestT12MTUDiscoveryStart_SendCommandError_503(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleMTUDiscoveryStart(w, req)
 
-	if w.Code != http.StatusServiceUnavailable {
-		t.Fatalf("want 503, got %d (%s)", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d (%s)", w.Code, w.Body.String())
 	}
 }
 
