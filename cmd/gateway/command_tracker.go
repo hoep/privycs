@@ -489,6 +489,9 @@ func (ct *CommandTracker) maybeEnqueueFailedCommand(
 	// does not survive a gateway restart.
 	entry.Metadata[dlqMetadataPayloadKey] = map[string]interface{}(cmd.Payload)
 	entry.Metadata[dlqMetadataUsernameKey] = cmd.InitiatedByUsername
+	if meta := commandMetadataForRetry(cmd.Metadata); meta != nil {
+		entry.Metadata[dlqMetadataCommandMetaKey] = meta
+	}
 	entry.OriginalTimestamp = cmd.CreatedAt
 
 	if err := ct.dlq.AddFailedCommand(ctx, entry); err != nil {

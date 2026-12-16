@@ -71,6 +71,13 @@ const (
 	// dlqMetadataEntryKey links a retry command back to its DLQ entry.
 	dlqMetadataEntryKey = "dlq_entry_id"
 
+	// dlqMetadataCommandMetaKey stores the original command's metadata. The
+	// completion hooks read it: peer.remove finalizes the row by its peer_id.
+	// Without it a retried peer.remove succeeded on the site, the hook logged
+	// "no peer_id in metadata", the entry was resolved, and the peer row stayed
+	// pending_deletion for good, shown in the console but gone from the site.
+	dlqMetadataCommandMetaKey = "command_metadata"
+
 	// dlqErrorCodeExecutionFailed marks an agent-reported execution failure.
 	dlqErrorCodeExecutionFailed = "execution_failed"
 
@@ -1068,6 +1075,11 @@ func buildRetryCommand(entry *DeadLetterQueueEntry) *Command {
 	cmd.ParentCommandID = &parentID
 	cmd.RetryCount = entry.RetryCount
 	cmd.MaxRetries = entry.MaxRetries
+	if stored, ok := entry.Metadata[dlqMetadataCommandMetaKey].(map[string]interface{}); ok {
+		for k, v := range stored {
+			cmd.Metadata[k] = v
+		}
+	}
 	cmd.Metadata[dlqMetadataEntryKey] = entry.ID.String()
 
 	return cmd
@@ -1224,4 +1236,19 @@ func (w *DLQRetryWorker) forgetInflight(entryID uuid.UUID) {
 	w.inflightMu.Lock()
 	defer w.inflightMu.Unlock()
 	delete(w.inflight, entryID)
+}
+
+// commandMetadataForRetry copies a command's metadata for its DLQ entry,
+// without the link to an earlier entry. Nil when there is none.
+func commandMetadataForRetry(metadata map[string]interface{}) map[string]interface{} {
+	if len(metadata) == 0 {
+		return nil
+	}
+	meta := make(map[string]interface{}, len(metadata))
+	for k, v := range metadata {
+		if k != dlqMetadataEntryKey {
+			meta[k] = v
+		}
+	}
+	return meta
 }

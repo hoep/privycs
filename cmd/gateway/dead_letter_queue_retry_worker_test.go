@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -899,3 +900,29 @@ func TestNotifyPermanentFailure_DispatchesToOperators(t *testing.T) {
 }
 
 var errDLQTest = errors.New("database unavailable")
+
+// A retried peer.remove must still carry the peer_id its completion hook
+// finalizes by, also after the entry went through the database (JSON).
+func TestBuildRetryCommand_KeepsCommandMetadataForHooks(t *testing.T) {
+	original := map[string]interface{}{"peer_id": 42, dlqMetadataEntryKey: "older-entry"}
+	entry := pendingEntry()
+	entry.Metadata[dlqMetadataCommandMetaKey] = commandMetadataForRetry(original)
+
+	raw, err := json.Marshal(entry.Metadata)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var roundTripped map[string]interface{}
+	if err := json.Unmarshal(raw, &roundTripped); err != nil {
+		t.Fatal(err)
+	}
+	entry.Metadata = roundTripped
+
+	cmd := buildRetryCommand(entry)
+	if id, ok := metadataPeerID(cmd.Metadata); !ok || id != 42 {
+		t.Fatalf("retry lost peer_id: %v", cmd.Metadata)
+	}
+	if cmd.Metadata[dlqMetadataEntryKey] != entry.ID.String() {
+		t.Fatalf("retry must link to its own entry, got %v", cmd.Metadata[dlqMetadataEntryKey])
+	}
+}
