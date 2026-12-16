@@ -314,3 +314,25 @@ describe('UnifiedInterfacesView create completion', () => {
     expect(createSpies.createIPSecInterface).not.toHaveBeenCalled()
   })
 })
+
+describe('UnifiedInterfacesView edit modals', () => {
+  it('gives the edited interface only to the edit modal that is open', async () => {
+    const wrapper = await mountView()
+    const ipsecModal = () => wrapper.findComponent({ name: 'IPSecEditModal' })
+    const openvpnModal = () => wrapper.findComponent({ name: 'OpenVPNEditModal' })
+
+    // Editing a WireGuard interface: the IPsec and OpenVPN modals stay
+    // mounted but must not receive it (the IPsec one would load the PPK
+    // of an IPsec interface with the same ID).
+    await wrapper.vm.handleEdit({ id: 9, protocol: 'wireguard', interface_name: 'wg9', agent_id: 'a' })
+    await flushPromises()
+    expect(ipsecModal().props('interfaceData')).toBeNull()
+    expect(openvpnModal().props('interfaceData')).toBeNull()
+
+    wrapper.vm.showWireGuardEditModal = false
+    await wrapper.vm.handleEdit({ id: 9, protocol: 'ipsec', interface_name: 'ips9', agent_id: 'a' })
+    await flushPromises()
+    expect(ipsecModal().props('interfaceData')).toMatchObject({ id: 9, interface_name: 'ips9' })
+    expect(openvpnModal().props('interfaceData')).toBeNull()
+  })
+})

@@ -906,10 +906,14 @@
       @submit="handleWireGuardEditSubmit"
     />
 
-    <!-- OpenVPN Edit Modal -->
+    <!-- OpenVPN Edit Modal. Both edit modals stay mounted and load data as
+         soon as interface-data changes, so each one only gets the interface
+         while it is the one open: otherwise editing a WireGuard interface
+         made the IPsec modal ask for the PPK of an IPsec interface with the
+         WireGuard interface's ID. -->
     <OpenVPNEditModal
       :open="showOpenVPNEditModal"
-      :interface-data="editingInterface"
+      :interface-data="showOpenVPNEditModal ? editingInterface : null"
       :existing-interfaces="allInterfaces"
       @close="showOpenVPNEditModal = false; editingInterface = null"
       @updated="fetchInterfaces"
@@ -918,7 +922,7 @@
     <!-- IPSec Edit Modal -->
     <IPSecEditModal
       :open="showIPSecEditModal"
-      :interface-data="editingInterface"
+      :interface-data="showIPSecEditModal ? editingInterface : null"
       :existing-interfaces="allInterfaces"
       @close="showIPSecEditModal = false; editingInterface = null"
       @saved="fetchInterfaces"
