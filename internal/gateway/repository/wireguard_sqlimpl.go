@@ -255,6 +255,17 @@ func (r *WireGuardSQL) SetInterfaceAutostartByName(ctx context.Context, agentID,
 	return err
 }
 
+// SetInterfaceDescriptionByName stores an interface's description. The
+// create path writes the row through UpsertWireGuardInterface, which has no
+// description column, so the setup wizard's description was dropped.
+func (r *WireGuardSQL) SetInterfaceDescriptionByName(ctx context.Context, agentID, name, description string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE wireguard_interfaces SET description = $3 WHERE agent_id = $1 AND interface_name = $2`,
+		agentID, name, description,
+	)
+	return err
+}
+
 // SetPeerInConfigFile migrated from
 // cmd/gateway/interfaces_peers_api.go. SQL preserved verbatim.
 func (r *WireGuardSQL) SetPeerInConfigFile(ctx context.Context, peerID int, inConfigFile bool) error {

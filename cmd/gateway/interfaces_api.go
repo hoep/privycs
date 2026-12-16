@@ -617,6 +617,13 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		if isVirtualInterface {
 			_ = repository.NewWireGuardSQL(g.dbManager.GetDB()).SetInterfaceAutostartByName(r.Context(), req.AgentID, req.InterfaceName)
 		}
+		// The upsert has no description column; the setup wizard's
+		// description was dropped until it is written here.
+		if req.Description != "" {
+			if err := repository.NewWireGuardSQL(g.dbManager.GetDB()).SetInterfaceDescriptionByName(r.Context(), req.AgentID, req.InterfaceName, req.Description); err != nil {
+				logger.Warning("Interface %s: description not stored: %v", req.InterfaceName, err)
+			}
+		}
 	}
 
 	// For overlay_clients role, we need to update the overlay fields and create Shield-Provider Link
