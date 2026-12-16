@@ -119,3 +119,11 @@ func TestDownloadAgent_InsecureFallbackNeedsChecksum(t *testing.T) {
 		t.Fatalf("self-signed gateway with matching checksum must install: err=%v got=%q out=%s", err, got, out)
 	}
 }
+
+// A reinstall must put the new binary and config into effect now.
+func TestInstallScript_RestartsTheAgent(t *testing.T) {
+	body := shellFunc(t, generateInstallScript("tok", "https://gw", "wss://gw/ws/agent"), "start_service")
+	if !strings.Contains(body, "restart privycs-agent") || strings.Contains(body, "systemctl start privycs-agent") {
+		t.Fatalf("start_service must restart the agent:\n%s", body)
+	}
+}

@@ -77,8 +77,9 @@ func TestGenerateInstallScript_SystemdUnitName(t *testing.T) {
 	if !strings.Contains(got, "systemctl enable privycs-agent") {
 		t.Error("script must enable the agent service for auto-start at boot")
 	}
-	if !strings.Contains(got, "systemctl start privycs-agent") {
-		t.Error("script must start the agent service immediately")
+	// restart also starts a stopped agent, and puts a reinstall into effect.
+	if !strings.Contains(got, "systemctl restart privycs-agent") {
+		t.Error("script must (re)start the agent service immediately")
 	}
 }
 

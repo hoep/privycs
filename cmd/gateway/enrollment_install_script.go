@@ -254,7 +254,10 @@ SERVICEEOF
 start_service() {
     echo "Enabling and starting privycs-agent..."
     systemctl enable privycs-agent
-    systemctl start privycs-agent
+    # restart, not start: on a reinstall the agent is already running, and
+    # start left it on the old binary and config until the next reboot while
+    # this script reported the installation complete.
+    systemctl restart privycs-agent
     echo ""
     echo "============================================"
     echo "  Installation Complete"
