@@ -41,6 +41,9 @@ func TestLoadPeerReapplyRow_BuildsPayloadFromRow(t *testing.T) {
 		!reflect.DeepEqual(row.payload.AllowedIPs, []string{"10.0.0.2/32", "fd00::2/128"}) || row.payload.PersistentKeepalive != 25 {
 		t.Fatalf("unexpected row: %+v", row)
 	}
+	if row.payload.WgInterfaceIP != "10.0.0.2/32" {
+		t.Fatalf("a stored tunnel address must be used as is, got %q", row.payload.WgInterfaceIP)
+	}
 	if row.payload.PresharedKey != "" {
 		t.Fatal("the payload must not carry the stored (encrypted) key; it is decrypted only when sent")
 	}
@@ -70,5 +73,19 @@ func TestCommandTracker_TimeoutHookRuns(t *testing.T) {
 	_ = ct.handleTimeout(context.Background(), cmd.ID)
 	if got == nil || got.ID != cmd.ID {
 		t.Fatal("the timeout hook must see the timed-out command")
+	}
+}
+
+func TestTunnelAddressFromAllowedIPs(t *testing.T) {
+	cases := map[string][]string{
+		"10.18.0.3/32,fd42:18::3/128": {"10.18.0.3/32", "fd42:18::3/128"},
+		"10.100.50.254/32":            {"10.100.50.254/32", "192.168.40.0/24"},
+		"192.168.40.0/24":             {"192.168.40.0/24"},
+		"":                            nil,
+	}
+	for want, in := range cases {
+		if got := tunnelAddressFromAllowedIPs(in); got != want {
+			t.Errorf("%v: got %q want %q", in, got, want)
+		}
 	}
 }

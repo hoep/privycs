@@ -136,5 +136,27 @@ func loadPeerReapplyRow(ctx context.Context, db *sql.DB, peerID int) (*peerReapp
 			r.payload.AllowedIPs = append(r.payload.AllowedIPs, a)
 		}
 	}
+	if r.payload.WgInterfaceIP == "" {
+		r.payload.WgInterfaceIP = tunnelAddressFromAllowedIPs(r.payload.AllowedIPs)
+	}
 	return &r, nil
+}
+
+// tunnelAddressFromAllowedIPs returns the peer's tunnel address for the
+// agent's wg_interface_ip field. Peer rows leave the wg_interface_ip column
+// empty; the address is the host entries (/32, /128) of allowed_ips, which is
+// what the create request sent. The agent rejects a peer.add without it, so
+// the first repeat of a timed-out add was refused with "wg_interface_ip is
+// required". Falls back to the first entry for a peer without a host entry.
+func tunnelAddressFromAllowedIPs(allowed []string) string {
+	var hosts []string
+	for _, a := range allowed {
+		if strings.HasSuffix(a, "/32") || strings.HasSuffix(a, "/128") {
+			hosts = append(hosts, a)
+		}
+	}
+	if len(hosts) == 0 && len(allowed) > 0 {
+		hosts = allowed[:1]
+	}
+	return strings.Join(hosts, ",")
 }
