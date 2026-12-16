@@ -800,6 +800,13 @@ func (h *SiteToSiteWizardHandler) deployInterface(ctx context.Context, agent *Ag
 		return 0, fmt.Errorf("DB upsert failed: %w", err)
 	}
 
+	// The update_wireguard_config above writes and brings up the interface but
+	// does not enable it for boot; without this the tunnel stays down after a
+	// reboot of this site.
+	if req.Autostart {
+		h.gateway.enableNewS2SInterfaceAutostart(ctx, req.AgentID, result.ID, req.InterfaceName, req.ObfuscationEnabled)
+	}
+
 	return result.ID, nil
 }
 
