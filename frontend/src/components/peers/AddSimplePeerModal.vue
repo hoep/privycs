@@ -617,6 +617,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
+import { warnIfPeerNotApplied } from '@/composables/usePeerApplyWarning'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { ChevronDownIcon, KeyIcon, ClipboardDocumentIcon, ExclamationCircleIcon, SparklesIcon, ArrowUpTrayIcon, ShieldCheckIcon, ExclamationTriangleIcon, XMarkIcon, UserPlusIcon } from '@heroicons/vue/24/outline'
@@ -1394,6 +1395,7 @@ const savePeer = async () => {
         }
       }
 
+      warnIfPeerNotApplied(response)
       emit('created')
     } else {
       formError.value = response?.error || response?.message || 'Failed to create peer'

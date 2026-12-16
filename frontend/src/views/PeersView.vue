@@ -1748,6 +1748,7 @@ import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModa
 import { useGeolocation } from '@/composables/useGeolocation'
 import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 import { useToast } from '@/composables/useToast'
+import { warnIfPeerNotApplied } from '@/composables/usePeerApplyWarning'
 
 const { showToast } = useToast()
 import { listTemplatesByInterface, listPeerTemplates } from '@/services/peerTemplatesApi'
@@ -3828,10 +3829,11 @@ const savePeer = async () => {
     if (modalMode.value === 'add') {
       // Add new peer
       const interfaceId = parseInt(formData.value.interface_id)
-      await apiRequest(`/api/interfaces/${interfaceId}/peers`, {
+      const created = await apiRequest(`/api/interfaces/${interfaceId}/peers`, {
         method: 'POST',
         body: JSON.stringify(peerData)
       })
+      warnIfPeerNotApplied(created)
     } else if (selectedPeer.value) {
       // Update existing peer
       // CRITICAL: vpn_exit peers require special rename flow via agent

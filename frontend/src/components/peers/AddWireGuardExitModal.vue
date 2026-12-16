@@ -240,6 +240,7 @@ import AppListbox from '@/components/ui/AppListbox.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
+import { warnIfPeerNotApplied } from '@/composables/usePeerApplyWarning'
 
 const props = defineProps({
   open: {
@@ -442,13 +443,13 @@ async function handleSubmit() {
       dns_only: form.value.dns_only === true,
     }
 
-    await apiRequest(`/api/interfaces/${form.value.interface_id}/peers`, {
+    const created = await apiRequest(`/api/interfaces/${form.value.interface_id}/peers`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(peerData)
     })
 
-    showToast('Exit point created', 'success')
+    if (!warnIfPeerNotApplied(created)) showToast('Exit point created', 'success')
     emit('created')
   } catch (err) {
     error.value = err.message || 'Failed to create exit point'

@@ -215,7 +215,8 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		logger.Error("Failed to set in_config_file=true for peer %d: %v - will be corrected by WireGuard sync", peerID, err)
 	}
 
-	if err := g.sendAddPeerCommand(ctx, agentID, peerID, wsPayload); err != nil {
+	addCmd, err := g.dispatchAddPeerCommand(ctx, agentID, peerID, wsPayload)
+	if err != nil {
 		// Only errPeerNeverDispatched proves the peer never reached the agent. Any
 		// other failure (a dead WebSocket write, a timeout) leaves it UNKNOWN
 		// whether the peer was applied to the live interface, so the rollback has
@@ -276,13 +277,21 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 	// Rebuild NGINX access control (new peer may affect allowed IPs)
 	go g.rebuildWebPKINginx()
 
-	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
+	outcome := waitPeerAddOutcome(addCmd, peerAddConfirmWait)
+	resp := map[string]interface{}{
 		"success":     true,
 		"peer_id":     peerID,
 		"message":     "Peer created successfully",
 		"tunnel_type": req.TunnelType,
-	})
+		"applied":     outcome.applied,
+	}
+	if !outcome.applied {
+		resp["message"] = "Peer saved"
+		resp["warning"] = outcome.warning
+		resp["pending"] = outcome.pending
+	}
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, resp)
 }
 
 // Common placeholder patterns that indicate incomplete configuration
@@ -707,16 +716,23 @@ var errPeerNeverDispatched = errors.New("add_peer command was never dispatched t
 // correlate the agent's outcome back to the row whose in_config_file flag the
 // caller optimistically set.
 func (g *Gateway) sendAddPeerCommand(ctx context.Context, agentID string, peerID int, payload AddPeerWebSocketPayload) error {
+	_, err := g.dispatchAddPeerCommand(ctx, agentID, peerID, payload)
+	return err
+}
+
+// dispatchAddPeerCommand is sendAddPeerCommand returning the tracked command,
+// so a caller can wait for the site's outcome.
+func (g *Gateway) dispatchAddPeerCommand(ctx context.Context, agentID string, peerID int, payload AddPeerWebSocketPayload) (*Command, error) {
 	// Convert payload to map: the tracked payload must carry the same keys the
 	// legacy args map did, so the agent handler reads an identical shape.
 	payloadBytes, err := json.Marshal(payload)
 	if err != nil {
-		return fmt.Errorf("failed to marshal payload: %v: %w", err, errPeerNeverDispatched)
+		return nil, fmt.Errorf("failed to marshal payload: %v: %w", err, errPeerNeverDispatched)
 	}
 
 	var payloadMap map[string]interface{}
 	if err := json.Unmarshal(payloadBytes, &payloadMap); err != nil {
-		return fmt.Errorf("failed to convert payload: %v: %w", err, errPeerNeverDispatched)
+		return nil, fmt.Errorf("failed to convert payload: %v: %w", err, errPeerNeverDispatched)
 	}
 
 	cmd, err := g.DispatchTrackedCommand(ctx, TrackedDispatchRequest{
@@ -735,7 +751,7 @@ func (g *Gateway) sendAddPeerCommand(ctx context.Context, agentID string, peerID
 		// mayBeOnAgent decision, and the underlying error must stay in the chain so
 		// the caller's errors.Is(err, context.DeadlineExceeded) check -- which
 		// distinguishes a 504 from a 500 -- keeps working.
-		return fmt.Errorf("failed to dispatch tracked peer.add to agent %s: %w: %w",
+		return nil, fmt.Errorf("failed to dispatch tracked peer.add to agent %s: %w: %w",
 			agentID, err, errPeerNeverDispatched)
 	}
 
@@ -744,7 +760,7 @@ func (g *Gateway) sendAddPeerCommand(ctx context.Context, agentID string, peerID
 	logger.Info("Sent tracked peer.add command to agent %s (command_id: %s, interface: %s, public_key: %s)",
 		agentID, cmd.ID, payload.InterfaceName, payload.PublicKey[:12])
 
-	return nil
+	return cmd, nil
 }
 
 // peerAddActor resolves the acting user for a tracked peer.add. Command.Validate
