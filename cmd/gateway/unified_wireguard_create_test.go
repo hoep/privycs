@@ -59,3 +59,23 @@ func TestWireGuardCreateFromUnified_RejectsWrongTypes(t *testing.T) {
 		t.Fatal("want an error for a string mtu")
 	}
 }
+
+func TestDecodeProtocolConfig_OpenVPNFields(t *testing.T) {
+	var got OpenVPNInterfaceCreateRequest
+	err := decodeProtocolConfig(map[string]interface{}{
+		"protocol":       "udp",
+		"server_network": "10.75.0.0/24",
+		"ca_id":          float64(2),
+		"push_routes":    []interface{}{"192.168.10.0/24"},
+	}, &got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Protocol != "udp" || got.ServerNetwork != "10.75.0.0/24" || got.CAID != 2 ||
+		!reflect.DeepEqual(got.PushRoutes, []string{"192.168.10.0/24"}) {
+		t.Fatalf("fields not taken: %+v", got)
+	}
+	if err := decodeProtocolConfig(nil, &got); err != nil {
+		t.Fatalf("empty config must be accepted: %v", err)
+	}
+}

@@ -1869,6 +1869,7 @@ const handleInterfaceCreated = async (result) => {
   // server-side, so there is nothing to create, only the refresh below.
   if (result && result.protocol && result.data) {
     const ifaceName = result?.data?.interface_name || 'interface'
+    let createWarned = false
 
     try {
       if (result.protocol === 'wireguard') {
@@ -1876,12 +1877,18 @@ const handleInterfaceCreated = async (result) => {
         await createInterface(result.data)
       } else if (result.protocol === 'openvpn') {
         const { createOpenVPNInterface } = await import('@/services/openvpnApi.js')
-        await createOpenVPNInterface(result.data)
+        const created = await createOpenVPNInterface(result.data)
+        // Created, but not started or not enabled for boot: say so instead
+        // of reporting plain success.
+        if (created?.warning) {
+          showToast(`Interface "${ifaceName}": ${created.warning}`, 'warning')
+          createWarned = true
+        }
       } else if (result.protocol === 'ipsec') {
         const { createIPSecInterface } = await import('@/services/ipsecApi.js')
         await createIPSecInterface(result.data)
       }
-      showToast(`Interface "${ifaceName}" created successfully`, 'success')
+      if (!createWarned) showToast(`Interface "${ifaceName}" created successfully`, 'success')
     } catch (err) {
       console.error('Failed to create interface:', err)
       const msg = err?.response?.data?.message || err?.message || 'Unknown error'

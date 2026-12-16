@@ -233,36 +233,50 @@ func (g *Gateway) createWireGuardInterfaceUnified(w http.ResponseWriter, r *http
 		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
 		return
 	}
-	body, err := json.Marshal(legacy)
+	g.forwardCreate(w, r, legacy, g.HandleCreateInterface)
+}
+
+// forwardCreate runs handler with body as the request's JSON body.
+func (g *Gateway) forwardCreate(w http.ResponseWriter, r *http.Request, body interface{}, handler http.HandlerFunc) {
+	raw, err := json.Marshal(body)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "failed to build interface request", nil)
 		return
 	}
 	forwarded := r.Clone(r.Context())
-	forwarded.Body = io.NopCloser(bytes.NewReader(body))
-	forwarded.ContentLength = int64(len(body))
-	g.HandleCreateInterface(w, forwarded)
+	forwarded.Body = io.NopCloser(bytes.NewReader(raw))
+	forwarded.ContentLength = int64(len(raw))
+	handler(w, forwarded)
+}
+
+// decodeProtocolConfig fills target from a unified request's protocol_config.
+func decodeProtocolConfig(cfg map[string]interface{}, target interface{}) error {
+	if len(cfg) == 0 {
+		return nil
+	}
+	raw, err := json.Marshal(cfg)
+	if err != nil {
+		return fmt.Errorf("invalid protocol_config")
+	}
+	if err := json.Unmarshal(raw, target); err != nil {
+		return fmt.Errorf("invalid protocol_config: %v", err)
+	}
+	return nil
 }
 
 // wireGuardCreateFromUnified maps a unified create request onto the legacy
 // WireGuard create request.
 func wireGuardCreateFromUnified(req CreateUnifiedInterfaceRequest) (InterfaceCreateRequest, error) {
 	var legacy InterfaceCreateRequest
-	if len(req.ProtocolConfig) > 0 {
-		cfg := make(map[string]interface{}, len(req.ProtocolConfig))
-		for k, v := range req.ProtocolConfig {
-			cfg[k] = v
-		}
-		if addr, ok := cfg["address"].(string); ok {
-			cfg["address"] = []string{addr}
-		}
-		raw, err := json.Marshal(cfg)
-		if err != nil {
-			return legacy, fmt.Errorf("invalid protocol_config")
-		}
-		if err := json.Unmarshal(raw, &legacy); err != nil {
-			return legacy, fmt.Errorf("invalid protocol_config: %v", err)
-		}
+	cfg := make(map[string]interface{}, len(req.ProtocolConfig))
+	for k, v := range req.ProtocolConfig {
+		cfg[k] = v
+	}
+	if addr, ok := cfg["address"].(string); ok {
+		cfg["address"] = []string{addr}
+	}
+	if err := decodeProtocolConfig(cfg, &legacy); err != nil {
+		return legacy, err
 	}
 	legacy.AgentID = req.AgentID
 	legacy.InterfaceName = req.InterfaceName
@@ -273,40 +287,34 @@ func wireGuardCreateFromUnified(req CreateUnifiedInterfaceRequest) (InterfaceCre
 	return legacy, nil
 }
 
-// createOpenVPNInterfaceUnified dispatches to existing OpenVPN creation logic
+// createOpenVPNInterfaceUnified creates an OpenVPN interface through the same
+// flow as POST /api/v1/openvpn/interfaces, which the console uses.
+//
+// It used to send a bare openvpn_create_interface (name, port, protocol,
+// network) and answer 202. The row then appeared only through the site's
+// sync, without role, mode, TLS mode, CA record or autostart, so a server
+// created with autostart stayed stopped. The console handler does all of
+// that, and starts and enables the server when autostart is set.
+//
+// protocol_config takes the console request's fields (protocol,
+// server_network, ca_id, push_routes, ...); the top-level fields of the
+// unified request take precedence.
 func (g *Gateway) createOpenVPNInterfaceUnified(w http.ResponseWriter, r *http.Request, req CreateUnifiedInterfaceRequest) {
-	// Extract OpenVPN-specific config
-	cmdData := map[string]interface{}{
-		"interface_name": req.InterfaceName,
-		"listen_port":    req.ListenPort,
-		"autostart":      req.Autostart,
-	}
-
-	if req.ProtocolConfig != nil {
-		if caID, ok := req.ProtocolConfig["ca_id"].(float64); ok {
-			cmdData["ca_id"] = int(caID)
-		}
-		if protocol, ok := req.ProtocolConfig["protocol"].(string); ok {
-			cmdData["protocol"] = protocol
-		}
-		if serverNetwork, ok := req.ProtocolConfig["server_network"].(string); ok {
-			cmdData["server_network"] = serverNetwork
-		}
-	}
-
-	if err := g.sendUnifiedVPNCommand(req.AgentID, "openvpn_create_interface", cmdData); err != nil {
-		logger.Error("createOpenVPNInterfaceUnified sendCommand: %v", err)
-		respondAgentCommandError(w, err)
+	var legacy OpenVPNInterfaceCreateRequest
+	if err := decodeProtocolConfig(req.ProtocolConfig, &legacy); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
 		return
 	}
-
-	w.WriteHeader(http.StatusAccepted)
-	if err := json.NewEncoder(w).Encode(map[string]string{
-		"status":  "creating",
-		"message": "Interface creation command sent to agent",
-	}); err != nil {
-		logger.Error("createOpenVPNInterfaceUnified encode: %v", err)
+	legacy.AgentID = req.AgentID
+	legacy.InterfaceName = req.InterfaceName
+	legacy.InterfaceRole = req.InterfaceRole
+	legacy.InterfaceMode = req.InterfaceMode
+	legacy.ListenPort = req.ListenPort
+	legacy.Autostart = req.Autostart
+	if legacy.InterfaceType == "" {
+		legacy.InterfaceType = "server"
 	}
+	g.forwardCreate(w, r, legacy, g.HandleCreateOpenVPNInterface)
 }
 
 // HandleUpdateUnifiedInterface handles PUT /api/v1/vpn/interfaces/{protocol}/{id}

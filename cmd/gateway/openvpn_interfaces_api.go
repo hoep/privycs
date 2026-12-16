@@ -332,6 +332,8 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 				"listen_port":             req.ListenPort,
 				"protocol":                req.Protocol,
 				"server_network":          req.ServerNetwork,
+				"server_network_ipv6":     req.ServerNetworkIPv6,
+				"push_routes":             req.PushRoutes,
 				"push_dns":                resolvedDNS,
 				"cipher":                  req.Cipher,
 				"use_existing_ca":         true, // Tell agent to skip CA generation
@@ -383,6 +385,8 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 				"listen_port":             req.ListenPort,
 				"protocol":                req.Protocol,
 				"server_network":          req.ServerNetwork,
+				"server_network_ipv6":     req.ServerNetworkIPv6,
+				"push_routes":             req.PushRoutes,
 				"push_dns":                resolvedDNSNew,
 				"cipher":                  req.Cipher,
 				"tls_mode":                req.TLSMode,
@@ -499,6 +503,15 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		serverNetwork = &req.ServerNetwork
 	}
 
+	// The IPv6 pool the site was configured with: only one the operator
+	// entered. The pool derived below is not sent to the site, so storing it
+	// would make the console show an IPv6 pool the server does not have.
+	var requestedIPv6 *string
+	if req.ServerNetworkIPv6 != "" {
+		v6 := req.ServerNetworkIPv6
+		requestedIPv6 = &v6
+	}
+
 	// Auto-generate IPv6 pool from the IPv4 pool if the user did not
 	// supply one. Keeps the IPv4/IPv6 pair deterministic: e.g.
 	// 10.100.130.254/24 -> fd0a:64:82::/112. Identical logic to the
@@ -571,11 +584,16 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		InterfaceName: req.InterfaceName,
 		InterfaceType: req.InterfaceType,
 		InterfaceRole: req.InterfaceRole,
+		InterfaceMode: req.InterfaceMode,
+		Description:   req.Description,
+		Autostart:     req.Autostart,
 		OVPNInterfaceNetwork: OVPNInterfaceNetwork{
-			ListenPort:    req.ListenPort,
-			Protocol:      req.Protocol,
-			ServerNetwork: serverNetwork,
-			PushDNS:       req.PushDNS,
+			ListenPort:        req.ListenPort,
+			Protocol:          req.Protocol,
+			ServerNetwork:     serverNetwork,
+			ServerNetworkIPv6: requestedIPv6,
+			PushRoutes:        req.PushRoutes,
+			PushDNS:           req.PushDNS,
 		},
 		OVPNInterfaceConnection: OVPNInterfaceConnection{
 			TunMTU: defaultTunMTU,
@@ -637,9 +655,17 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 
 	g.logOpenVPNControlEvent(req.AgentID, req.InterfaceName, "create", r, true, "")
 
+	var warning string
+	if req.Autostart {
+		if err := bringUpNewOpenVPNInterface(r.Context(), g.SendCommandAndWait, repo, created); err != nil {
+			logger.Error("OpenVPN %s: %v", req.InterfaceName, err)
+			warning = err.Error()
+		}
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	g.respondJSON(w, convertOpenVPNInterfaceToResponse(*created))
+	g.respondJSON(w, openvpnCreateResponse(convertOpenVPNInterfaceToResponse(*created), warning))
 }
 
 // HandleUpdateOpenVPNInterface updates an OpenVPN interface.
