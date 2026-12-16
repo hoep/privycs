@@ -89,8 +89,7 @@ func (w *WebSocketAgent) addPeerToInterface(args map[string]interface{}) *Comman
 		}
 	}
 
-	peerSection := buildPeerSection(&peerPayload)
-	newContent := originalContent + "\n" + peerSection
+	newContent := configWithPeer(originalContent, &peerPayload)
 
 	if err := writeConfigFile(configPath, newContent); err != nil {
 		return &CommandResult{
@@ -113,6 +112,19 @@ func (w *WebSocketAgent) addPeerToInterface(args map[string]interface{}) *Comman
 		Success: true,
 		Result:  fmt.Sprintf("Peer %s added to interface %s", peerPayload.PublicKey[:12], peerPayload.InterfaceName),
 	}
+}
+
+// configWithPeer returns the config with the peer's [Peer] section. It is
+// idempotent: a section with the same key is replaced, not added a second
+// time. The gateway repeats a peer.add whose outcome it does not know (a slow
+// link, a connection that broke while the command was in flight); appending
+// again would leave two [Peer] sections with the same key.
+func configWithPeer(content string, payload *AddPeerPayload) string {
+	base := content
+	if stripped, found := removePeerFromConfig(content, payload.PublicKey); found {
+		base = stripped
+	}
+	return strings.TrimRight(base, "\n") + "\n" + buildPeerSection(payload)
 }
 
 // validatePeerPayload validates the peer payload from gateway

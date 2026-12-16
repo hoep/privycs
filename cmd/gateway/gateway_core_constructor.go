@@ -238,6 +238,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// sit pending_deletion forever and a started interface would never leave
 	// 'inactive'.
 	gateway.commandTracker.SetCompletionHook(gateway.finalizeTrackedCommand)
+	gateway.commandTracker.SetTimeoutHook(gateway.handleTrackedCommandTimeout)
 	logger.Info("Command tracker initialized for Enterprise C&C")
 
 	// Initialize Server Latency Repository (Task 5.1)

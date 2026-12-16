@@ -53,6 +53,16 @@ type CommandTracker struct {
 	// failure). Nil disables it. It is set post-construction via SetCompletionHook
 	// because the finalizer is a *Gateway method and the tracker is built first.
 	onComplete func(cmd *Command)
+
+	// onTimeout is invoked after a command was marked timed out, outside
+	// ct.mu. A timeout means the outcome is unknown; the hook decides per
+	// command type how to settle it. Nil disables it.
+	onTimeout func(cmd *Command)
+}
+
+// SetTimeoutHook installs the hook invoked after a command timed out.
+func (ct *CommandTracker) SetTimeoutHook(hook func(cmd *Command)) {
+	ct.onTimeout = hook
 }
 
 // SetCompletionHook installs the terminal-completion hook invoked by
@@ -403,6 +413,10 @@ func (ct *CommandTracker) handleTimeout(ctx context.Context, commandID uuid.UUID
 	)
 
 	logger.Info("[CommandTracker] Command timed out: id=%s duration=%dms", commandID, duration)
+
+	if ct.onTimeout != nil {
+		ct.onTimeout(cmd)
+	}
 
 	return nil
 }
