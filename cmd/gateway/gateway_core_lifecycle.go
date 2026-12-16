@@ -140,11 +140,18 @@ func (g *Gateway) Stop() error {
 func (g *Gateway) startHTTPServer(handler http.Handler) error {
 	// Configure HTTPS server
 	g.httpServer = &http.Server{
-		Addr:         fmt.Sprintf("%s:%d", g.config.Host, g.config.Port),
-		Handler:      handler,
-		TLSConfig:    g.tlsConfig,
-		ReadTimeout:  30 * time.Second,
-		WriteTimeout: 60 * time.Second,
+		Addr:        fmt.Sprintf("%s:%d", g.config.Host, g.config.Port),
+		Handler:     handler,
+		TLSConfig:   g.tlsConfig,
+		ReadTimeout: 30 * time.Second,
+		// Handlers wait up to 300 s for a site (certificate generation,
+		// overlay activation). At 60 s the server dropped such responses
+		// and nginx answered "502 Bad Gateway" although the gateway had an
+		// answer. Kept below nginx's /api/ read timeout (330 s) so the
+		// gateway's own answer, or its 504, always reaches the client. Only
+		// nginx on this host reads from this server, so a slow reader
+		// cannot hold it.
+		WriteTimeout: gatewayWriteTimeout,
 		IdleTimeout:  60 * time.Second,
 	}
 
@@ -175,3 +182,7 @@ func (g *Gateway) startHTTPServer(handler http.Handler) error {
 		return g.httpServer.ListenAndServe()
 	}
 }
+
+// gatewayWriteTimeout is the HTTP server's write budget: above the longest
+// handler wait for a site (300 s), below nginx's /api/ read timeout (330 s).
+const gatewayWriteTimeout = 320 * time.Second
