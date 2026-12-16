@@ -607,6 +607,7 @@ import { PlusIcon, EyeIcon, ArrowLeftIcon, LockClosedIcon, CheckCircleIcon, XCir
 import { ChevronUpDownIcon, ChevronDownIcon, ChevronUpIcon } from '@heroicons/vue/20/solid'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { getOpenVPNCAs, createOpenVPNCA, getOpenVPNInterfaces, getOpenVPNClients } from '@/services/openvpnApi'
+import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
@@ -745,12 +746,17 @@ const loadCAs = async () => {
   }
 }
 
-// Load available agents from interfaces
+// Load the connected sites. A CA is generated on its site, so every connected
+// site is a valid choice -- also one without OpenVPN yet, where the first CA is
+// created. This used to list the sites of existing OpenVPN interfaces and read
+// them from response.data, which that endpoint does not have
+// ({interfaces, total, ...}): "t.map is not a function", and the list was
+// always empty.
 const loadAvailableAgents = async () => {
   try {
-    const response = await getOpenVPNInterfaces()
-    const interfaces = response.data || response || []
-    const agents = new Set(interfaces.map(iface => iface.agent_id).filter(Boolean))
+    const response = await apiRequest('/api/v1/agents')
+    const list = Array.isArray(response) ? response : (response?.agents || response?.data || [])
+    const agents = new Set(list.map(a => a.agent_id || a.id).filter(Boolean))
     availableAgents.value = Array.from(agents).sort()
 
     // If no agents, add default

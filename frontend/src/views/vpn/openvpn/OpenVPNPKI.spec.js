@@ -18,6 +18,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { apiRequest } from '@/config/api'
 import { createRouter, createMemoryHistory } from 'vue-router'
 
 vi.mock('@/services/openvpnApi', () => ({
@@ -26,6 +27,8 @@ vi.mock('@/services/openvpnApi', () => ({
   getOpenVPNInterfaces: vi.fn(),
   getOpenVPNClients: vi.fn(),
 }))
+
+vi.mock('@/config/api', () => ({ apiRequest: vi.fn() }))
 
 const showToast = vi.fn()
 vi.mock('@/composables/useToast', () => ({
@@ -138,9 +141,13 @@ describe('OpenVPNPKI', () => {
 
   it('openCreateModal opens the modal and loads available agents', async () => {
     const wrapper = await mountView({ cas: [] })
-    getOpenVPNInterfaces.mockResolvedValue({ data: [{ agent_id: 'agent-b' }, { agent_id: 'agent-a' }] })
+    // The real shape of GET /api/v1/agents: the connected sites as a list.
+    // The old version mocked getOpenVPNInterfaces with { data: [...] }, a
+    // shape that endpoint never returns, so the empty list went unnoticed.
+    apiRequest.mockResolvedValue([{ id: 'agent-b', status: 'connected' }, { id: 'agent-a', status: 'connected' }])
     wrapper.vm.openCreateModal()
     await flushPromises()
+    expect(apiRequest).toHaveBeenCalledWith('/api/v1/agents')
     expect(wrapper.vm.showCreateModal).toBe(true)
     expect(wrapper.vm.availableAgents).toEqual(['agent-a', 'agent-b'])
   })
