@@ -1,6 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // generateInstallScript creates a bash script for automated agent installation
 // The script detects the OS, downloads the agent binary, writes config, and starts the service.
@@ -42,6 +45,10 @@ BINARY_NAME="privycs-agent"
 # Protocol choice made in the console when the command was copied; empty = ask.
 PRESET_OPENVPN="%s"
 PRESET_STRONGSWAN="%s"
+# SHA-256 of the agent binary per architecture, from the gateway that wrote
+# this script. Empty when the gateway could not compute it.
+AGENT_SHA256_AMD64="__AGENT_SHA256_AMD64__"
+AGENT_SHA256_ARM64="__AGENT_SHA256_ARM64__"
 
 echo "============================================"
 echo "  Privycs Agent Installer"
@@ -88,31 +95,57 @@ setup_directories() {
     mkdir -p /var/lib/privycs
 }
 
-# Download agent binary
-download_agent() {
-    echo "Downloading agent binary..."
-    DOWNLOAD_URL="${GATEWAY_URL}/downloads/privycs-agent-${ARCH}"
-
+# Download agent binary.
+# Fetched to a temporary file next to the target and moved into place, so a
+# reinstall can replace a running agent (writing over the running binary
+# fails with "text file busy"). If the TLS-verified download fails, a gateway
+# with a self-signed certificate is tried without verification; the binary
+# is then only installed when it matches the SHA-256 this script carries,
+# which came from the gateway over the connection that delivered the script.
+fetch_file() {
     if command -v curl >/dev/null 2>&1; then
-        # Try with SSL verification first, fall back to insecure if it fails (self-signed/internal CA)
-        curl -fsSL -o "${INSTALL_DIR}/bin/${BINARY_NAME}" "${DOWNLOAD_URL}" 2>/dev/null || \
-        curl -fsSLk -o "${INSTALL_DIR}/bin/${BINARY_NAME}" "${DOWNLOAD_URL}" || {
-            echo "ERROR: Failed to download agent binary from ${DOWNLOAD_URL}"
-            echo "Check: DNS resolution, network connectivity, gateway availability"
-            exit 1
-        }
+        curl -fsSL -o "$2" "$1" 2>/dev/null && return 0
+        curl -fsSLk -o "$2" "$1" 2>/dev/null && { FETCH_INSECURE=1; return 0; }
     elif command -v wget >/dev/null 2>&1; then
-        wget -q -O "${INSTALL_DIR}/bin/${BINARY_NAME}" "${DOWNLOAD_URL}" 2>/dev/null || \
-        wget -q --no-check-certificate -O "${INSTALL_DIR}/bin/${BINARY_NAME}" "${DOWNLOAD_URL}" || {
-            echo "ERROR: Failed to download agent binary from ${DOWNLOAD_URL}"
-            exit 1
-        }
+        wget -q -O "$2" "$1" 2>/dev/null && return 0
+        wget -q --no-check-certificate -O "$2" "$1" 2>/dev/null && { FETCH_INSECURE=1; return 0; }
     else
         echo "ERROR: Neither curl nor wget found. Cannot download agent binary."
         exit 1
     fi
+    return 1
+}
 
-    chmod +x "${INSTALL_DIR}/bin/${BINARY_NAME}"
+download_agent() {
+    echo "Downloading agent binary..."
+    DOWNLOAD_URL="${GATEWAY_URL}/downloads/privycs-agent-${ARCH}"
+    case "${ARCH}" in
+        amd64) WANT_SHA256="${AGENT_SHA256_AMD64}" ;;
+        arm64) WANT_SHA256="${AGENT_SHA256_ARM64}" ;;
+        *)     WANT_SHA256="" ;;
+    esac
+    FETCH_INSECURE=0
+    TMP_BIN="$(mktemp "${INSTALL_DIR}/bin/.${BINARY_NAME}.XXXXXX")"
+    if ! fetch_file "${DOWNLOAD_URL}" "${TMP_BIN}"; then
+        rm -f "${TMP_BIN}"
+        echo "ERROR: Failed to download agent binary from ${DOWNLOAD_URL}"
+        echo "Check: DNS resolution, network connectivity, gateway availability"
+        exit 1
+    fi
+    if [ -n "${WANT_SHA256}" ]; then
+        GOT_SHA256="$(sha256sum "${TMP_BIN}" | cut -d' ' -f1)"
+        if [ "${GOT_SHA256}" != "${WANT_SHA256}" ]; then
+            rm -f "${TMP_BIN}"
+            echo "ERROR: The downloaded agent binary does not match the checksum from the gateway. Nothing was installed."
+            exit 1
+        fi
+    elif [ "${FETCH_INSECURE}" = 1 ]; then
+        rm -f "${TMP_BIN}"
+        echo "ERROR: The agent binary could only be downloaded without TLS verification, and the gateway sent no checksum to check it. Nothing was installed."
+        exit 1
+    fi
+    chmod 0755 "${TMP_BIN}"
+    mv -f "${TMP_BIN}" "${INSTALL_DIR}/bin/${BINARY_NAME}"
     echo "Agent binary installed to ${INSTALL_DIR}/bin/${BINARY_NAME} ($(du -h "${INSTALL_DIR}/bin/${BINARY_NAME}" | cut -f1))"
 }
 
@@ -361,4 +394,30 @@ write_config
 create_service
 start_service
 `, enrollmentToken, gatewayURL, wsURL, openvpn, strongswan)
+}
+
+// withAgentChecksums fills the script's AGENT_SHA256_* lines. A value that is
+// not a 64-digit hex string is left empty, so nothing else can be injected
+// into the script.
+func withAgentChecksums(script string, sums map[string]string) string {
+	for arch, marker := range map[string]string{"amd64": "__AGENT_SHA256_AMD64__", "arm64": "__AGENT_SHA256_ARM64__"} {
+		v := strings.ToLower(sums[arch])
+		if !isSHA256Hex(v) {
+			v = ""
+		}
+		script = strings.Replace(script, marker, v, 1)
+	}
+	return script
+}
+
+func isSHA256Hex(s string) bool {
+	if len(s) != 64 {
+		return false
+	}
+	for _, c := range s {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
 }

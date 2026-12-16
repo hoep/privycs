@@ -226,6 +226,15 @@ func (g *Gateway) handleGetInstallScript(w http.ResponseWriter, r *http.Request)
 	q := r.URL.Query()
 	script := generateInstallScriptWithProtocols(token.Token, gatewayURL, wsURL,
 		protocolChoiceFromQuery(q.Get("openvpn")), protocolChoiceFromQuery(q.Get("ipsec")))
+	sums := map[string]string{}
+	for _, arch := range []string{"amd64", "arm64"} {
+		if sum, _, err := g.getAgentBinaryChecksum(arch); err == nil {
+			sums[arch] = sum
+		} else {
+			logger.Warning("Install script: no checksum for the %s agent binary: %v", arch, err)
+		}
+	}
+	script = withAgentChecksums(script, sums)
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Content-Disposition", "inline")
