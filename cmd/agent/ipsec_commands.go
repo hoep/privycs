@@ -462,6 +462,11 @@ func (w *WebSocketAgent) ipsecStartInterfaceCommand(args map[string]interface{})
 
 	logger.Info("IPSec: Starting interface %s (create_config=%v)", interfaceName, createConfig)
 
+	// A stopped interface's config is parked; make it loadable again.
+	if err := activateIPSecConfig(interfaceName); err != nil {
+		return &CommandResult{Success: false, Error: err.Error()}
+	}
+
 	// Check if configuration exists, create if needed
 	configPath := filepath.Join(SwanctlConfigDir, sanitizeConfigName(interfaceName)+".conf")
 	if _, err := os.Stat(configPath); os.IsNotExist(err) || createConfig {
@@ -671,6 +676,15 @@ func (w *WebSocketAgent) ipsecStopInterfaceCommand(args map[string]interface{}) 
 	unloadOutput, unloadErr := cmd.CombinedOutput()
 	if unloadErr != nil {
 		logger.Warning("IPSec: Unload connection failed: %v - %s", unloadErr, string(unloadOutput))
+	}
+
+	// Park the config so that no later --load-all (DNS sync, overlay
+	// recovery, PPK changes) and no reboot loads the interface again. A
+	// single child stop leaves the interface loaded.
+	if childName == "" {
+		if err := deactivateIPSecConfig(interfaceName); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("interface %s was unloaded, but would load again: %v", interfaceName, err)}
+		}
 	}
 
 	logger.Info("IPSec: Interface %s stopped successfully", interfaceName)
@@ -917,7 +931,7 @@ func (w *WebSocketAgent) ipsecAddConnectionCommand(args map[string]interface{}) 
 
 	logger.Info("IPSec: Adding child SA %s to interface %s", childName, interfaceName)
 
-	configPath := filepath.Join(SwanctlConfigDir, sanitizeConfigName(interfaceName)+".conf")
+	configPath := ipsecInterfaceConfigPath(interfaceName)
 	original, err := readFileWithSudo(configPath)
 	if err != nil {
 		return &CommandResult{
@@ -987,7 +1001,7 @@ func (w *WebSocketAgent) ipsecRemoveConnectionCommand(args map[string]interface{
 		}
 	}
 
-	configPath := filepath.Join(SwanctlConfigDir, sanitizeConfigName(interfaceName)+".conf")
+	configPath := ipsecInterfaceConfigPath(interfaceName)
 
 	// No config file means the child SA is verifiably not configured: the SA was
 	// terminated and there is nothing to rewrite. Report the absence explicitly

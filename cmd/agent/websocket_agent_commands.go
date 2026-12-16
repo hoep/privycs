@@ -330,6 +330,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.ipsecStartInterfaceCommand(args)
 	case "ipsec_stop_interface", "ipsec_stop":
 		return w.ipsecStopInterfaceCommand(args)
+	case "ipsec_set_autostart":
+		return w.ipsecSetAutostartCommand(args)
 	case "ipsec_restart_interface", "ipsec_restart":
 		return w.ipsecRestartInterfaceCommand(args)
 	// IPSec Status and Metrics Commands

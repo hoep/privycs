@@ -924,9 +924,9 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 
 	case "ipsec":
 		// Use existing IPSec autostart update function
-		if err := g.updateIPSecInterfaceAutostart(ctx, id, req.Autostart); err != nil {
+		if err := g.updateIPSecInterfaceAutostart(ctx, id, iface.AgentID, iface.InterfaceName, req.Autostart); err != nil {
 			logger.Error("HandleSetUnifiedInterfaceAutostart ipsec update: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "failed to update autostart", nil)
+			respondIPSecAutostartError(w, err)
 			return
 		}
 

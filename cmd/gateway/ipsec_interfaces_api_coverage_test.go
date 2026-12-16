@@ -375,18 +375,15 @@ func TestIpifCovHandleSetIPSecAutostart_NotFound_404(t *testing.T) {
 	}
 }
 
-func TestIpifCovHandleSetIPSecAutostart_RoundTrip_200(t *testing.T) {
+// The site is asked before the row changes: with no site connected the
+// answer is 409 site_offline and the row stays as it is.
+func TestIpifCovHandleSetIPSecAutostart_SiteOffline_409(t *testing.T) {
 	g, mock := ipifCovGateway(t)
 	rows := sqlmock.NewRows(ipifCovInterfaceColumns)
 	ipifCovAddInterfaceRow(rows, 3, "agent-1", "ipsec0")
 	mock.ExpectQuery(`FROM ipsec_interfaces i`).
 		WithArgs(3).
 		WillReturnRows(rows)
-	mock.ExpectExec(`UPDATE ipsec_interfaces SET autostart`).
-		WithArgs(3, true).
-		WillReturnResult(sqlmock.NewResult(0, 1))
-	// logIPSecControlEvent inserts a control-event audit row (best-effort).
-	mock.ExpectExec(`.*`).WillReturnResult(sqlmock.NewResult(0, 1))
 
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/ipsec/interfaces/3/autostart",
 		httpBody(`{"enabled":true}`))
@@ -394,40 +391,11 @@ func TestIpifCovHandleSetIPSecAutostart_RoundTrip_200(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleSetIPSecAutostart(w, req)
 
-	if w.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), siteOfflineCode) {
+		t.Fatalf("want 409 site_offline, got %d body=%s", w.Code, w.Body.String())
 	}
-	var body struct {
-		Success   bool `json:"success"`
-		Autostart bool `json:"autostart"`
-	}
-	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if !body.Success || !body.Autostart {
-		t.Errorf("want success=true autostart=true, got %+v", body)
-	}
-}
-
-func TestIpifCovHandleSetIPSecAutostart_UpdateError_500(t *testing.T) {
-	g, mock := ipifCovGateway(t)
-	rows := sqlmock.NewRows(ipifCovInterfaceColumns)
-	ipifCovAddInterfaceRow(rows, 3, "agent-1", "ipsec0")
-	mock.ExpectQuery(`FROM ipsec_interfaces i`).
-		WithArgs(3).
-		WillReturnRows(rows)
-	mock.ExpectExec(`UPDATE ipsec_interfaces SET autostart`).
-		WithArgs(3, true).
-		WillReturnError(sqlmock.ErrCancelled)
-
-	req := httptest.NewRequest(http.MethodPut, "/api/v1/ipsec/interfaces/3/autostart",
-		httpBody(`{"enabled":true}`))
-	req = mux.SetURLVars(req, map[string]string{"id": "3"})
-	w := httptest.NewRecorder()
-	g.HandleSetIPSecAutostart(w, req)
-
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("unmet expectations: %v", err)
 	}
 }
 
@@ -516,20 +484,6 @@ func TestIpifCovUpdateIPSecInterfaceStatus_RoundTrip(t *testing.T) {
 
 	if err := g.updateIPSecInterfaceStatus(context.Background(), 11, "active"); err != nil {
 		t.Fatalf("updateIPSecInterfaceStatus: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("unmet expectations: %v", err)
-	}
-}
-
-func TestIpifCovUpdateIPSecInterfaceAutostart_RoundTrip(t *testing.T) {
-	g, mock := ipifCovGateway(t)
-	mock.ExpectExec(`UPDATE ipsec_interfaces SET autostart`).
-		WithArgs(11, true).
-		WillReturnResult(sqlmock.NewResult(0, 1))
-
-	if err := g.updateIPSecInterfaceAutostart(context.Background(), 11, true); err != nil {
-		t.Fatalf("updateIPSecInterfaceAutostart: %v", err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("unmet expectations: %v", err)

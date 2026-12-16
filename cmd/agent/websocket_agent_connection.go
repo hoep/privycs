@@ -476,6 +476,8 @@ func (w *WebSocketAgent) dispatchInboundMessage(msg GatewayMessage) {
 		w.handleIPSecCommand(msg, "ipsec_start_interface")
 	case "ipsec_stop_interface", "ipsec_stop":
 		w.handleIPSecCommand(msg, "ipsec_stop_interface")
+	case "ipsec_set_autostart":
+		w.handleIPSecCommand(msg, "ipsec_set_autostart")
 	case "ipsec_restart_interface", "ipsec_restart":
 		w.handleIPSecCommand(msg, "ipsec_restart_interface")
 	case "ipsec_get_status", "ipsec_status":

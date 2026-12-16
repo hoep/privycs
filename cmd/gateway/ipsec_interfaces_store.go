@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -352,6 +353,32 @@ func (g *Gateway) updateIPSecInterfaceStatus(ctx context.Context, id int, status
 	return repository.NewIPSecSQL(g.dbManager.GetDB()).SetInterfaceStatus(ctx, id, status)
 }
 
-func (g *Gateway) updateIPSecInterfaceAutostart(ctx context.Context, id int, enabled bool) error {
-	return repository.NewIPSecSQL(g.dbManager.GetDB()).SetInterfaceAutostart(ctx, id, enabled)
+func (g *Gateway) updateIPSecInterfaceAutostart(ctx context.Context, id int, agentID, name string, enabled bool) error {
+	return setIPSecAutostartOnSite(ctx, g.SendCommandAndWait,
+		repository.NewIPSecSQL(g.dbManager.GetDB()).SetInterfaceAutostart, agentID, id, name, enabled)
+}
+
+// setIPSecAutostartOnSite tells the site whether the interface starts with
+// the system, then records it. Until 0.9.5.210 only the row changed: strongSwan
+// loads every conf.d file at boot, so every IPsec interface started with the
+// system whatever the console showed.
+func setIPSecAutostartOnSite(ctx context.Context, send agentCommandFunc, setDB func(context.Context, int, bool) error,
+	agentID string, id int, name string, enabled bool) error {
+	if _, err := send(agentID, "ipsec_set_autostart", map[string]interface{}{
+		"interface_name": name,
+		"autostart":      enabled,
+	}, 30*time.Second); err != nil {
+		return fmt.Errorf("site %s: %w", agentID, err)
+	}
+	return setDB(ctx, id, enabled)
+}
+
+// respondIPSecAutostartError answers a failed autostart change: 409
+// site_offline when the site is not connected, otherwise 500 with the reason.
+func respondIPSecAutostartError(w http.ResponseWriter, err error) {
+	if isAgentOffline(err) {
+		respondSiteOffline(w)
+		return
+	}
+	respondWithError(w, http.StatusInternalServerError, "Failed to update autostart: "+err.Error(), nil)
 }

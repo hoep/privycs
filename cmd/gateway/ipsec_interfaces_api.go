@@ -232,6 +232,20 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	// The actual swanctl configuration will be deployed when the interface is started
 	logger.Info("Creating IPSec interface %s in database (agent deployment pending strongSwan installation)", req.InterfaceName)
 
+	// A site starts every IPsec interface with the system unless it is on
+	// its autostart off list, so an interface created without autostart is
+	// put there first; if the site cannot record it, nothing is created.
+	if !req.Autostart {
+		if _, err := g.SendCommandAndWait(req.AgentID, "ipsec_set_autostart", map[string]interface{}{
+			"interface_name": req.InterfaceName,
+			"autostart":      false,
+		}, 30*time.Second); err != nil {
+			logger.Error("IPSec %s: autostart off not recorded on the site: %v", req.InterfaceName, err)
+			respondIPSecAutostartError(w, err)
+			return
+		}
+	}
+
 	// Create interface in database
 	created, err := g.createIPSecInterface(r.Context(), &req)
 	if err != nil {
@@ -1173,9 +1187,9 @@ func (g *Gateway) HandleSetIPSecAutostart(w http.ResponseWriter, r *http.Request
 	}
 
 	// Update autostart in database
-	if err := g.updateIPSecInterfaceAutostart(r.Context(), id, req.Enabled); err != nil {
+	if err := g.updateIPSecInterfaceAutostart(r.Context(), id, existing.AgentID, existing.InterfaceName, req.Enabled); err != nil {
 		logger.Error("Failed to update IPSec interface autostart: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to update autostart", nil)
+		respondIPSecAutostartError(w, err)
 		return
 	}
 

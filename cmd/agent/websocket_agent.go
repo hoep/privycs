@@ -423,6 +423,12 @@ func (w *WebSocketAgent) Start() error {
 	w.openvpnConfigMonitor.Start()
 	logger.Info("OpenVPN config monitor started (interval: configurable via Gateway)")
 
+	// IPsec: strongSwan's boot hook sets each interface to its autostart
+	// before strongSwan loads conf.d (stopped interfaces are parked as .off).
+	if err := ensureIPSecBootHook(); err != nil {
+		logger.Warning("IPSec boot autostart hook not installed: %v", err)
+	}
+
 	// Robust initial connection with retry mechanism for post-reboot scenarios
 	// Network stack and DNS may not be fully ready immediately after system boot
 	// CRITICAL: This MUST be synchronous so metrics collectors start AFTER connection is established

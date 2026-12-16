@@ -621,6 +621,11 @@ func (g *IPSecConfigGenerator) WriteConfig(name string, config *SwanctlConfig) (
 	// Sanitize filename
 	safeName := sanitizeConfigName(name)
 	configPath := filepath.Join(g.configDir, safeName+".conf")
+	// A stopped interface keeps its config parked (.conf.off), so a config
+	// change does not load it again; starting it activates the file.
+	if g.configDir == SwanctlConfigDir && ipsecInterfaceStopped(name) {
+		configPath = ipsecOffPath(name)
+	}
 
 	// Write file with secure permissions (using sudo for privileged paths)
 	if err := writeFileWithSudo(configPath, []byte(content), 0600); err != nil {
@@ -635,7 +640,7 @@ func (g *IPSecConfigGenerator) DeleteConfig(name string) error {
 	safeName := sanitizeConfigName(name)
 	configPath := filepath.Join(g.configDir, safeName+".conf")
 
-	cmd := execCommand("rm", "-f", configPath)
+	cmd := execCommand("rm", "-f", configPath, configPath+".off")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to delete config file: %v - %s", err, string(output))
 	}
@@ -648,8 +653,7 @@ func (g *IPSecConfigGenerator) ConfigExists(name string) bool {
 	safeName := sanitizeConfigName(name)
 	configPath := filepath.Join(g.configDir, safeName+".conf")
 
-	_, err := os.Stat(configPath)
-	return err == nil
+	return fileExists(configPath) || fileExists(configPath+".off")
 }
 
 // ListConfigs returns all configuration file names in the config directory
@@ -664,8 +668,13 @@ func (g *IPSecConfigGenerator) ListConfigs() ([]string, error) {
 
 	var configs []string
 	for _, entry := range entries {
-		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".conf") {
-			name := strings.TrimSuffix(entry.Name(), ".conf")
+		if entry.IsDir() {
+			continue
+		}
+		// A stopped interface (.conf.off) still exists.
+		if name, ok := strings.CutSuffix(entry.Name(), ".conf"); ok {
+			configs = append(configs, name)
+		} else if name, ok := strings.CutSuffix(entry.Name(), ipsecOffSuffix); ok && !fileExists(filepath.Join(g.configDir, name+".conf")) {
 			configs = append(configs, name)
 		}
 	}

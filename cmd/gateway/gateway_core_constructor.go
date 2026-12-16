@@ -368,6 +368,13 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Start authentication maintenance scheduler
 	gateway.StartAuthMaintenanceScheduler()
 
+	// IPsec rows said autostart off although their sites started them at boot.
+	if gateway.dbManager != nil {
+		if err := applyIPSecAutostartTruthOnce(context.Background(), gateway.dbManager.GetDB()); err != nil {
+			logger.Warning("IPsec autostart correction not applied: %v", err)
+		}
+	}
+
 	// Register exit health change callback for live activity broadcasts
 	gateway.registerExitHealthChangeCallback()
 
