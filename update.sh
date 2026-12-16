@@ -1110,6 +1110,52 @@ ensure_connect_nginx_route() {
 }
 ensure_connect_nginx_route
 
+# Give the /api/ location a read timeout above the gateway's longest wait for
+# a site. nginx's default is 60 s: every request that waited longer (certificate
+# generation, overlay activation, a slow site) ended in nginx's HTML "502 Bad
+# Gateway" before the gateway could answer. Fresh installs get this from
+# install.sh. Only adds the lines when the /api/ block has no read timeout of
+# its own; restores the file if nginx rejects the result. Idempotent, non-fatal.
+ensure_api_nginx_timeout() {
+    local changed=0 site
+    for site in /etc/nginx/sites-available/privycs.conf /etc/nginx/conf.d/privycs.conf /etc/nginx/sites-enabled/privycs.com; do
+        [ -f "$site" ] || continue
+        awk '
+            /^[[:space:]]*location \/api\/ \{/ { inb=1; buf=$0 "\n"; has=0; next }
+            inb {
+                buf = buf $0 "\n"
+                if ($0 ~ /proxy_read_timeout/) has=1
+                if ($0 ~ /^    \}/) {
+                    if (!has) sub(/\n/, "\n        proxy_read_timeout 330s;\n        proxy_send_timeout 330s;\n", buf)
+                    printf "%s", buf; inb=0
+                }
+                next
+            }
+            { print }
+            END { if (inb) printf "%s", buf }
+        ' "$site" > "$site.tmp" || { rm -f "$site.tmp"; continue; }
+        if cmp -s "$site" "$site.tmp"; then
+            rm -f "$site.tmp"
+            continue
+        fi
+        cp -p "$site" "$site.bak-api-timeout"
+        mv "$site.tmp" "$site"
+        changed=1
+    done
+    [ "$changed" = 1 ] || return 0
+    command -v nginx >/dev/null 2>&1 || return 0
+    if nginx -t >/dev/null 2>&1; then
+        systemctl reload nginx 2>/dev/null || true
+        log_ok "nginx: /api/ read timeout set to 330 s"
+    else
+        for site in /etc/nginx/sites-available/privycs.conf /etc/nginx/conf.d/privycs.conf /etc/nginx/sites-enabled/privycs.com; do
+            [ -f "$site.bak-api-timeout" ] && mv -f "$site.bak-api-timeout" "$site"
+        done
+        log_warn "nginx: rejected the /api/ read timeout; left the configuration as it was"
+    fi
+}
+ensure_api_nginx_timeout
+
 # Ensure nginx routes /LICENSE and /NOTICE to the gateway. Without this block the
 # "location /" try_files fallback answers with the SPA's index.html, so every
 # installer would happily save an HTML page as the licence text -- a silent

@@ -1738,6 +1738,11 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # Some site operations (certificate generation, overlay activation)
+        # take minutes. Without this nginx cut every request off after its
+        # 60 s default with an HTML 502, before the gateway could answer.
+        proxy_read_timeout 330s;
+        proxy_send_timeout 330s;
 
         # CORS
         add_header Access-Control-Allow-Origin https://PRIVYCS_FQDN_PLACEHOLDER always;

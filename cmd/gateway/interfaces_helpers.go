@@ -178,7 +178,7 @@ func (g *Gateway) sendCommandWithTimeout(agent *AgentConnection, msg GatewayMess
 		return response, nil
 	case <-time.After(timeout):
 		logger.Error("sendCommandWithTimeout: Timeout after %v for agent %s, command=%s, requestID=%s", timeout, agent.ID, cmdName, msg.RequestID)
-		return nil, fmt.Errorf("command timeout after %v", timeout)
+		return nil, fmt.Errorf("%w after %v", ErrCommandTimeout, timeout)
 	}
 }
 

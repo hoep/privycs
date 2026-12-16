@@ -80,3 +80,15 @@ func TestSendCommandAndWait_OfflineIsRecognised(t *testing.T) {
 		t.Fatalf("want an offline error, got %v", err)
 	}
 }
+
+func TestRespondAgentCommandError_TimeoutIs504(t *testing.T) {
+	err := fmt.Errorf("command failed: %w", fmt.Errorf("%w after %v", ErrCommandTimeout, "45s"))
+	if err.Error() != "command failed: command timeout after 45s" {
+		t.Fatalf("the error text must stay as before, got %q", err.Error())
+	}
+	w := httptest.NewRecorder()
+	respondAgentCommandError(w, err)
+	if w.Code != http.StatusGatewayTimeout || decodeSiteOfflineBody(t, w)["code"] != siteTimeoutCode {
+		t.Fatalf("want 504 site_timeout, got %d %s", w.Code, w.Body.String())
+	}
+}
