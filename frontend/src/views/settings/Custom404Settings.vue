@@ -222,7 +222,9 @@ async function onImage(ev) {
     const csrf = document.cookie.split('; ').find(r => r.startsWith('csrf-token='))?.split('=')[1] || ''
     const res = await fetch(buildApiUrl('/api/v1/admin/branding/error-page/image'), {
       method: 'POST', credentials: 'include',
-      headers: { 'X-CSRF-Token': csrf },
+      // X-Requested-With is required by the gateway's CSRF check for signed-in
+      // requests; without it every upload was refused with 401.
+      headers: { 'X-CSRF-Token': csrf, 'X-Requested-With': 'XMLHttpRequest' },
       body: fd,
     })
     if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.message || `HTTP ${res.status}`)
@@ -246,7 +248,9 @@ async function refreshPreview() {
     const csrf = document.cookie.split('; ').find(r => r.startsWith('csrf-token='))?.split('=')[1] || ''
     const res = await fetch(buildApiUrl('/api/v1/admin/branding/error-page/preview'), {
       method: 'POST', credentials: 'include',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+      // X-Requested-With is required by the gateway's CSRF check; without it
+      // every preview was refused with 401 and the frame stayed empty.
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'X-Requested-With': 'XMLHttpRequest' },
       body: JSON.stringify({ ...form }),
     })
     if (!res.ok) return

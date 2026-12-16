@@ -96,6 +96,11 @@ export function useLiveAttacks() {
 
   function applyResponse(r) {
     Object.assign(stats, { per_minute: [], categories: [], agents: [], signatures: [], ports: [] }, r.stats || {})
+    // The gateway sends null for an empty list (no alerts in the hour); a null
+    // here broke the dashboard with "Cannot read properties of null (reading 'map')".
+    for (const k of ['per_minute', 'categories', 'agents', 'signatures', 'ports']) {
+      if (!Array.isArray(stats[k])) stats[k] = []
+    }
     Object.assign(cursor, r.cursor || {})
     enqueue(r.events || [])
     const bans = [...(r.bans || [])].sort((a, b) => new Date(b.t) - new Date(a.t))
