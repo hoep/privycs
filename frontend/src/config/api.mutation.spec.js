@@ -45,3 +45,17 @@ describe('apiRequest mutation event', () => {
     expect(events).toEqual([])
   })
 })
+
+describe('apiRequest error code', () => {
+  it('passes the code of an error answer on to the caller', async () => {
+    global.fetch = vi.fn(async () => ({
+      ok: false, status: 409, statusText: 'Conflict',
+      json: async () => ({ success: false, code: 'site_offline', message: 'Site x is offline' }),
+      text: async () => '',
+    }))
+    const err = await apiRequest('/api/v1/ipsec/interfaces/4', { method: 'DELETE' }).catch((e) => e)
+    expect(err.status).toBe(409)
+    expect(err.code).toBe('site_offline')
+    expect(err.message).toContain('Site x is offline')
+  })
+})

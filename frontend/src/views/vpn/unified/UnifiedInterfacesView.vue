@@ -1077,6 +1077,7 @@ import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import InterfaceMigrationDialog from '@/components/migration/InterfaceMigrationDialog.vue'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
+import { useOfflineInterfaceDelete, isSiteOffline } from '@/composables/useOfflineInterfaceDelete'
 import UnifiedAddInterfaceModal from '@/components/vpn/unified/UnifiedAddInterfaceModal.vue'
 import AddTwinModal from '@/components/vpn/unified/AddTwinModal.vue'
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
@@ -1675,6 +1676,23 @@ const closeDeleteModal = () => {
   deleteLoading.value = false
 }
 
+const { confirmConsoleOnly } = useOfflineInterfaceDelete()
+
+// The site is offline: the gateway refused the delete. Removing the interface
+// from the console only is the admin's explicit choice.
+const deleteFromConsoleOnly = async (iface) => {
+  closeDeleteModal()
+  if (!(await confirmConsoleOnly(iface.interface_name))) return
+  try {
+    await deleteInterface(iface.protocol, iface.id, { force: true })
+    showToast(`Interface "${iface.interface_name}" removed from the console. It still runs on its site.`, 'warning')
+    await fetchInterfaces()
+    await fetchStats()
+  } catch (err) {
+    showToast(`Failed to delete interface "${iface.interface_name}": ${err.message}`, 'error')
+  }
+}
+
 // Execute delete after confirmation
 const executeDeleteInterface = async () => {
   if (!interfaceToDelete.value) return
@@ -1696,6 +1714,10 @@ const executeDeleteInterface = async () => {
       await fetchStats()
     }, 1500)
   } catch (err) {
+    if (isSiteOffline(err)) {
+      await deleteFromConsoleOnly(iface)
+      return
+    }
     console.error('Failed to delete interface:', err)
     showToast(`Failed to delete interface "${iface.interface_name}": ${err.response?.data?.message || err.message}`, 'error')
     deleteLoading.value = false

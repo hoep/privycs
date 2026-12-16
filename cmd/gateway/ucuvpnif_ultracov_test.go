@@ -442,7 +442,7 @@ func TestUcUvpnIfDelete_UnsupportedProtocol_400(t *testing.T) {
 		WithArgs("carrier-pigeon", 3).
 		WillReturnRows(UcUvpnIfIfaceRow("carrier-pigeon", 3))
 
-	req := httptest.NewRequest(http.MethodDelete, "/api/v1/vpn/interfaces/carrier-pigeon/3", nil)
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/vpn/interfaces/carrier-pigeon/3?force=true", nil)
 	req = mux.SetURLVars(req, UcUvpnIfVars("carrier-pigeon", "3"))
 	w := httptest.NewRecorder()
 	g.HandleDeleteUnifiedInterface(w, req)
@@ -452,8 +452,8 @@ func TestUcUvpnIfDelete_UnsupportedProtocol_400(t *testing.T) {
 	}
 }
 
-// Full WireGuard delete: agent dispatch fails (logged), then peers + interface
-// are deleted from the DB -> 200.
+// Full WireGuard delete of an offline site with ?force=true: agent dispatch
+// fails (logged), then peers + interface are deleted from the DB -> 200.
 func TestUcUvpnIfDelete_WireGuardSuccess_200(t *testing.T) {
 	g, mock := UcUvpnIfGateway(t)
 	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
@@ -464,7 +464,7 @@ func TestUcUvpnIfDelete_WireGuardSuccess_200(t *testing.T) {
 	mock.ExpectExec(`DELETE FROM wireguard_interfaces`).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
-	req := httptest.NewRequest(http.MethodDelete, "/api/v1/vpn/interfaces/wireguard/3", nil)
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/vpn/interfaces/wireguard/3?force=true", nil)
 	req = mux.SetURLVars(req, UcUvpnIfVars("wireguard", "3"))
 	w := httptest.NewRecorder()
 	g.HandleDeleteUnifiedInterface(w, req)
@@ -485,7 +485,7 @@ func TestUcUvpnIfDelete_WireGuardDBError_500(t *testing.T) {
 	mock.ExpectExec(`DELETE FROM wireguard_interfaces`).
 		WillReturnError(sqlmock.ErrCancelled)
 
-	req := httptest.NewRequest(http.MethodDelete, "/api/v1/vpn/interfaces/wireguard/3", nil)
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/vpn/interfaces/wireguard/3?force=true", nil)
 	req = mux.SetURLVars(req, UcUvpnIfVars("wireguard", "3"))
 	w := httptest.NewRecorder()
 	g.HandleDeleteUnifiedInterface(w, req)

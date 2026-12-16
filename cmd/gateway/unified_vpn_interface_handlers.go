@@ -403,6 +403,9 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 		respondWithError(w, http.StatusNotFound, "interface not found", nil)
 		return
 	}
+	if g.interfaceDeleteBlockedOffline(w, r, iface.AgentID, iface.InterfaceName) {
+		return
+	}
 
 	// Send delete command to agent (non-blocking, agent will handle stop and file deletion)
 	switch protocol {

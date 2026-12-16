@@ -511,6 +511,10 @@ func (g *Gateway) HandleDeleteIPSecInterface(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	if g.interfaceDeleteBlockedOffline(w, r, existing.AgentID, existing.InterfaceName) {
+		return
+	}
+
 	// Verify agent is connected
 	agent := g.GetAgentByID(existing.AgentID)
 	if agent != nil {

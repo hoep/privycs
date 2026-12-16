@@ -78,14 +78,14 @@ func TestT12C2HandleCreateOpenVPNInterface_NameConflict_409(t *testing.T) {
 
 func TestT12C2HandleDeleteOpenVPNInterface_Success_200(t *testing.T) {
 	g, mock := t12OvIfacesGateway(t)
-	// No agent registered for "agent-1" -> GetAgentByID returns nil, so the
-	// async agent-notify goroutine branch is skipped entirely.
+	// No agent registered for "agent-1": the site is offline, so the delete
+	// goes through only with ?force=true (console-only removal).
 	mock.ExpectQuery(`FROM openvpn_interfaces oi`).
 		WillReturnRows(openvpnInterfaceFullRow(7))
 	mock.ExpectExec(`DELETE FROM openvpn_interfaces`).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
-	req := httptest.NewRequest(http.MethodDelete, "/api/v1/openvpn/interfaces/7", nil)
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/openvpn/interfaces/7?force=true", nil)
 	req = req.WithContext(WithTwinEngineWriter(req.Context()))
 	req = mux.SetURLVars(req, map[string]string{"id": "7"})
 	w := httptest.NewRecorder()

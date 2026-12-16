@@ -848,6 +848,7 @@ import AddTwinModal from '@/components/vpn/unified/AddTwinModal.vue'
 import TwinChipMenu from '@/components/vpn/unified/TwinChipMenu.vue'
 import TwinClusterConnector from '@/components/vpn/unified/TwinClusterConnector.vue'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
+import { useOfflineInterfaceDelete, isSiteOffline } from '@/composables/useOfflineInterfaceDelete'
 import { useTwinLinks, groupTwinsAdjacent } from '@/composables/useTwinLinks'
 import { useClusterGrouping } from '@/composables/useClusterGrouping'
 import { useRouter } from 'vue-router'
@@ -1129,17 +1130,36 @@ function confirmDelete(iface) {
   showDeleteModal.value = true
 }
 
+const { confirmConsoleOnly } = useOfflineInterfaceDelete()
+
 async function deleteInterface() {
   if (!interfaceToDelete.value) return
 
+  const iface = interfaceToDelete.value
   deleting.value = true
   try {
-    await deleteIPSecInterface(interfaceToDelete.value.id)
-    toast.success(`Interface ${interfaceToDelete.value.interface_name} deleted`)
+    await deleteIPSecInterface(iface.id)
+    toast.success(`Interface ${iface.interface_name} deleted`)
     showDeleteModal.value = false
     interfaceToDelete.value = null
     fetchInterfaces()
   } catch (error) {
+    if (isSiteOffline(error)) {
+      // The site is offline: removing it from the console only is the
+      // admin's explicit choice.
+      showDeleteModal.value = false
+      interfaceToDelete.value = null
+      if (await confirmConsoleOnly(iface.interface_name)) {
+        try {
+          await deleteIPSecInterface(iface.id, { force: true })
+          toast.warning(`Interface ${iface.interface_name} removed from the console. It still runs on its site.`)
+          fetchInterfaces()
+        } catch (err) {
+          toast.error(`Failed to delete interface: ${err.message}`)
+        }
+      }
+      return
+    }
     console.error('Failed to delete interface:', error)
     toast.error(`Failed to delete interface: ${error.message}`)
   } finally {

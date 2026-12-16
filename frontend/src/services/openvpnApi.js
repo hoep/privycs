@@ -138,12 +138,12 @@ export async function updateOpenVPNInterface(id, data) {
  * @param {string} id - Interface ID
  * @returns {Promise<Object>} Deletion result
  */
-export async function deleteOpenVPNInterface(id) {
+export async function deleteOpenVPNInterface(id, { force = false } = {}) {
   if (!id) {
     throw new Error('Interface ID is required')
   }
 
-  return await apiRequest(`${API_BASE}/interfaces/${id}`, {
+  return await apiRequest(`${API_BASE}/interfaces/${id}${force ? '?force=true' : ''}`, {
     method: 'DELETE'
   })
 }

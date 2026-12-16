@@ -86,10 +86,11 @@ export const updateInterface = async (protocol, id, data) => {
  * Delete interface
  * @param {string} protocol - Protocol type
  * @param {number} id - Interface ID
+ * @param {{force?: boolean}} [options] - force: remove from the console even if the site is offline
  * @returns {Promise<Object>} Deletion result
  */
-export const deleteInterface = async (protocol, id) => {
-  return await apiRequest(`/api/v1/vpn/interfaces/${protocol}/${id}`, { method: 'DELETE' })
+export const deleteInterface = async (protocol, id, { force = false } = {}) => {
+  return await apiRequest(`/api/v1/vpn/interfaces/${protocol}/${id}${force ? '?force=true' : ''}`, { method: 'DELETE' })
 }
 
 /**

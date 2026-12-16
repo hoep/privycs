@@ -86,6 +86,12 @@ describe('unifiedVpnApi', () => {
       expect(apiRequest).toHaveBeenCalledWith('/api/v1/vpn/interfaces/wireguard/3', { method: 'DELETE' })
     })
 
+    it('deleteInterface with force removes from the console only', async () => {
+      apiRequest.mockResolvedValue({})
+      await deleteInterface('ipsec', 4, { force: true })
+      expect(apiRequest).toHaveBeenCalledWith('/api/v1/vpn/interfaces/ipsec/4?force=true', { method: 'DELETE' })
+    })
+
     it.each([
       ['startInterface', startInterface, 'start'],
       ['stopInterface', stopInterface, 'stop'],

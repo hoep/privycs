@@ -1195,9 +1195,11 @@ import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModa
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
 import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
+import { useOfflineInterfaceDelete, isSiteOffline } from '@/composables/useOfflineInterfaceDelete'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { showConfirm, showAlert } = useDialog()
+const { confirmConsoleOnly } = useOfflineInterfaceDelete()
 const { showToast } = useToast()
 const router = useRouter()
 
@@ -1957,6 +1959,10 @@ const confirmDeleteInterface = async (iface) => {
     await loadInterfaces()
     showToast(`Interface "${iface.interface_name}" deleted`, 'success')
   } catch (error) {
+    if (isSiteOffline(error)) {
+      await removeFromConsoleOnly([iface])
+      return
+    }
     console.error('Failed to delete interface:', error)
     showAlert({
       title: 'Delete Failed',
@@ -2022,14 +2028,24 @@ const confirmBulkDelete = async () => {
   const interfaceNames = selectedInterfaces.value.map(i => i.interface_name).join(', ')
 
   try {
-    // Delete all selected interfaces in parallel
+    // Delete all selected interfaces in parallel. Interfaces on an offline
+    // site are refused by the gateway; they are collected and offered for a
+    // console-only removal once, after the others are done.
+    const offline = []
     await Promise.all(
-      selectedInterfaces.value.map(iface => deleteOpenVPNInterface(iface.id))
+      selectedInterfaces.value.map(iface => deleteOpenVPNInterface(iface.id).catch((err) => {
+        if (!isSiteOffline(err)) throw err
+        offline.push(iface)
+      }))
     )
 
     clearSelection()
     await loadInterfaces()
-    showToast(`${count} interface${count > 1 ? 's' : ''} deleted: ${interfaceNames}`, 'success')
+    if (offline.length < count) {
+      const done = selectedNamesExcept(interfaceNames, offline)
+      showToast(`${count - offline.length} interface${count - offline.length > 1 ? 's' : ''} deleted: ${done}`, 'success')
+    }
+    if (offline.length) await removeFromConsoleOnly(offline)
   } catch (error) {
     console.error('Failed to delete interfaces:', error)
     showAlert({
@@ -2040,6 +2056,26 @@ const confirmBulkDelete = async () => {
     // Reload to refresh state
     await loadInterfaces()
   }
+}
+
+// Names from the comma-joined list that are not in the offline set.
+const selectedNamesExcept = (joined, offline) => {
+  const skip = new Set(offline.map(i => i.interface_name))
+  return joined.split(', ').filter(n => !skip.has(n)).join(', ')
+}
+
+// The gateway refused these because their site is offline. Removing them
+// from the console only is the admin's explicit choice.
+const removeFromConsoleOnly = async (ifaces) => {
+  const names = ifaces.map(i => i.interface_name).join(', ')
+  if (!(await confirmConsoleOnly(names))) return
+  try {
+    await Promise.all(ifaces.map(i => deleteOpenVPNInterface(i.id, { force: true })))
+    showToast(`Removed from the console: ${names}. They still run on their site.`, 'warning')
+  } catch (error) {
+    showAlert({ title: 'Delete Failed', message: error.message || 'Unknown error', type: 'error' })
+  }
+  await loadInterfaces()
 }
 
 const getStatusClass = (status) => {

@@ -1045,6 +1045,10 @@ func (g *Gateway) HandleDeleteOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	if g.interfaceDeleteBlockedOffline(w, r, iface.AgentID, iface.InterfaceName) {
+		return
+	}
+
 	// Send the delete command to the agent on the TRACKED path.
 	//
 	// THIS IS THE ONE THAT LEAKED. The DB row is deleted unconditionally below, so

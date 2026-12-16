@@ -309,8 +309,10 @@ export const apiRequest = async (url, options = {}) => {
     if (!response.ok) {
       // Try to read error message from response body
       let errorMessage = response.statusText
+      let errorCode
       try {
         const errorData = await response.json()
+        errorCode = errorData.code
         if (errorData.message) {
           errorMessage = errorData.message
         } else if (errorData.error) {
@@ -330,6 +332,7 @@ export const apiRequest = async (url, options = {}) => {
 
       const error = new Error(`HTTP ${response.status}: ${errorMessage}`)
       error.status = response.status
+      if (errorCode) error.code = errorCode
       throw error
     }
 
