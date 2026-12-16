@@ -350,28 +350,9 @@ func (g *Gateway) HandleUpdateUnifiedInterface(w http.ResponseWriter, r *http.Re
 	// Dispatch to protocol-specific update
 	switch protocol {
 	case "wireguard":
-		cmdData := map[string]interface{}{
-			"interface_name": iface.InterfaceName,
-			// Authoritative role/MTU so the agent classifies by data, not name.
-			"interface_role": iface.InterfaceRole,
-			"mtu":            iface.MTU,
-		}
-		if req.ListenPort != nil {
-			cmdData["listen_port"] = *req.ListenPort
-		}
-		if req.Autostart != nil {
-			cmdData["autostart"] = *req.Autostart
-		}
-		if req.ProtocolConfig != nil {
-			for k, v := range req.ProtocolConfig {
-				cmdData[k] = v
-			}
-		}
-		if err := g.sendUnifiedVPNCommand(iface.AgentID, "update_wireguard_config", cmdData); err != nil {
-			logger.Error("HandleUpdateUnifiedInterface sendCommand: %v", err)
-			respondAgentCommandError(w, err)
-			return
-		}
+		// Runs the console's update; see unified_wireguard_update.go.
+		g.updateWireGuardInterfaceUnified(w, r, id, iface, req)
+		return
 
 	case "openvpn":
 		cmdData := map[string]interface{}{

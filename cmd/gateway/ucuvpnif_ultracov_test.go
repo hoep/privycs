@@ -373,11 +373,17 @@ func TestUcUvpnIfUpdate_UnsupportedProtocol_400(t *testing.T) {
 	}
 }
 
-func TestUcUvpnIfUpdate_WireGuardAgentNil_409(t *testing.T) {
+// The WireGuard update runs the console's PUT /api/v1/interfaces/{id}: its
+// own lookup answers, not a bare agent command.
+func TestUcUvpnIfUpdate_WireGuard_UsesConsoleUpdate(t *testing.T) {
 	g, mock := UcUvpnIfGateway(t)
 	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
 		WithArgs("wireguard", 3).
 		WillReturnRows(UcUvpnIfIfaceRow("wireguard", 3))
+	mock.ExpectQuery(`SELECT COALESCE\(description, ''\) FROM wireguard_interfaces`).
+		WithArgs(3).
+		WillReturnRows(sqlmock.NewRows([]string{"description"}).AddRow("office"))
+	mock.ExpectQuery(`FROM wireguard_interfaces`).WillReturnError(sql.ErrNoRows)
 
 	body := `{"listen_port":51821,"autostart":true,"protocol_config":{"address":"10.0.0.2/24"}}`
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/vpn/interfaces/wireguard/3",
@@ -386,8 +392,8 @@ func TestUcUvpnIfUpdate_WireGuardAgentNil_409(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleUpdateUnifiedInterface(w, req)
 
-	if w.Code != http.StatusConflict {
-		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), "Interface not found") {
+		t.Fatalf("want the console update's 404, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 
