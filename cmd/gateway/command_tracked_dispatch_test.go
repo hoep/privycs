@@ -105,12 +105,24 @@ func TestCtdUnlistedTypeFallsBackToDefaultTimeout(t *testing.T) {
 // the two deadlines have to stay separate.
 func TestCtdPendingUsesAckDeadlineNotExecutionDeadline(t *testing.T) {
 	cmd := NewCommand(CommandType(MsgTypeSystemUpgrade), CommandPayload{}, "a1", "u-1", "admin")
-	cmd.CreatedAt = time.Now().Add(-2 * time.Second) // past the 500ms ack deadline
+	// Just past the acknowledgment deadline.
+	cmd.CreatedAt = time.Now().Add(-time.Duration(DefaultAcknowledgmentTimeoutMs+1000) * time.Millisecond)
 
 	if !cmd.IsTimedOut() {
 		t.Fatalf("a pending system_upgrade (exec budget %dms) that was never acknowledged "+
-			"is not timed out after 2s: an offline agent would hang for the full "+
+			"is not timed out after the ack deadline: an offline agent would hang for the full "+
 			"execution budget", cmd.ExecutionTimeoutMs)
+	}
+}
+
+// A site on a slow link acknowledges after a second or two. That is not a
+// lost command: at 500 ms such commands were marked timed out although the
+// site carried them out.
+func TestCtdPendingSlowAckIsNotTimedOut(t *testing.T) {
+	cmd := NewCommand(CommandType("peer.add"), CommandPayload{}, "a1", "u-1", "admin")
+	cmd.CreatedAt = time.Now().Add(-2 * time.Second)
+	if cmd.IsTimedOut() {
+		t.Fatal("a command not yet acknowledged after 2s must not count as timed out")
 	}
 }
 

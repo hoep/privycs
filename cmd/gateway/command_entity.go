@@ -224,10 +224,13 @@ const (
 
 const (
 	// DefaultAcknowledgmentTimeoutMs is how long an agent has to acknowledge
-	// receipt of a command. It is deliberately short: acknowledgment is a
-	// WebSocket round-trip and nothing else, so exceeding it means the command
-	// did not reach the agent (offline, connection torn down mid-flight).
-	DefaultAcknowledgmentTimeoutMs = 500
+	// receipt of a command. Acknowledgment is one WebSocket round-trip, but on
+	// a slow or lossy link (satellite, mobile, retransmissions) that alone can
+	// take well over a second. At 500 ms, a site 400 ms away had its peer adds
+	// and removes marked timed out although it carried them out, and the
+	// console then undid changes the site had made. Exceeding this budget
+	// means the outcome is unknown, not that the command was lost.
+	DefaultAcknowledgmentTimeoutMs = 10000
 
 	// DefaultExecutionTimeoutMs is the fallback execution budget for command
 	// types that have no entry in commandExecutionTimeoutsMs.
