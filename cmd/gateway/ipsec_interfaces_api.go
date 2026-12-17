@@ -228,6 +228,15 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// A chosen CA or certificate must belong to this site; checked before
+	// anything is written. Only a certificate chosen: link its CA.
+	linkedCA, pkiErr := g.validateIPSecPKIChoice(r.Context(), req.AgentID, req.CAID, req.LocalCertID)
+	if pkiErr != nil {
+		respondIPSecPKIChoiceError(w, pkiErr)
+		return
+	}
+	req.CAID = linkedCA
+
 	// The interface is stored first; with autostart it is then started on
 	// the site below, which writes and loads its swanctl configuration.
 	logger.Info("Creating IPSec interface %s", req.InterfaceName)
@@ -261,9 +270,14 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	// Log control event
 	g.logIPSecControlEvent(req.AgentID, req.InterfaceName, "create", r, true, "")
 
-	// Auto-provision PKI when auth_method is pubkey and no CA/cert was explicitly provided
-	if req.AuthMethod == "pubkey" && req.CAID == nil && req.LocalCertID == nil {
-		g.autoProvisonIPSecPKI(persistCtx, req.AgentID, req.InterfaceName, &req, created.ID)
+	// Certificate authentication without a chosen certificate: issue the
+	// server certificate from the chosen CA, or from a new CA of its own.
+	if req.AuthMethod == "pubkey" && req.LocalCertID == nil {
+		if req.CAID != nil {
+			g.provisionIPSecServerCertFromCA(persistCtx, &req, created.ID)
+		} else {
+			g.autoProvisonIPSecPKI(persistCtx, req.AgentID, req.InterfaceName, &req, created.ID)
+		}
 		// Re-fetch the interface so the response includes ca_id and local_cert_id
 		refreshed, err := g.getIPSecInterfaceByID(persistCtx, created.ID)
 		if err == nil {
@@ -313,6 +327,16 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		logger.Error("Failed to get IPSec interface %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
+	}
+
+	// A CA or certificate changed on edit must belong to the interface's site.
+	if req.CAID != nil || req.LocalCertID != nil {
+		linkedCA, pkiErr := g.validateIPSecPKIChoice(r.Context(), existing.AgentID, req.CAID, req.LocalCertID)
+		if pkiErr != nil {
+			respondIPSecPKIChoiceError(w, pkiErr)
+			return
+		}
+		req.CAID = linkedCA
 	}
 
 	// Validate subnet overlap + local-interface overlap if VIP pool changed.

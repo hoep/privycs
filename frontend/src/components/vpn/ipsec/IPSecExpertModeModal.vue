@@ -240,13 +240,13 @@
 
                     <div v-if="formData.auth_method === 'pubkey'" class="f2" style="margin:0">
                       <div class="nf" style="margin:0">
-                        <label class="flabel">CA Certificate <span class="req">*</span></label>
-                        <ThemedSelect v-model="formData.ca_cert_id" :options="caOptions" placeholder="Select CA..." />
+                        <label class="flabel">CA Certificate <span class="opt">(Optional)</span></label>
+                        <ThemedSelect v-model="formData.ca_cert_id" :options="caOptions" :placeholder="siteCAs.length ? 'New CA for this interface' : 'No CA on this site: a new one is created'" />
                       </div>
                       <div class="nf" style="margin:0">
-                        <label class="flabel">Local Certificate</label>
-                        <ThemedSelect v-model="formData.local_cert_id" :options="certificateOptions" placeholder="Select certificate..." />
-                        <div v-if="!formData.local_cert_id && formData.ca_cert_id" class="fhint teal">Auto-create "{{ formData.interface_name || 'interface' }}-cert" on submit</div>
+                        <label class="flabel">Server Certificate <span class="opt">(Optional)</span></label>
+                        <ThemedSelect v-model="formData.local_cert_id" :options="certificateOptions" :placeholder="formData.ca_cert_id ? 'Issue a new one from this CA' : 'Issued automatically'" />
+                        <div v-if="!formData.local_cert_id && formData.ca_cert_id" class="fhint teal">A server certificate for "{{ formData.local_id || 'the local identity' }}" is issued from this CA on create</div>
                       </div>
                     </div>
 
@@ -394,7 +394,8 @@ import {
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
-import { createIPSecInterface, getIPSecCAs, getIPSecCertificates, issueIPSecCertificate } from '@/services/ipsecApi'
+import { createIPSecInterface, getIPSecCAs, getIPSecCertificates } from '@/services/ipsecApi'
+import { useIPSecSitePKI, ipsecPKIPayload } from '@/composables/useIPSecSitePKI'
 import { getProviderInterfaces } from '@/services/overlayApi'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import { useToast } from '@/composables/useToast'
@@ -547,19 +548,8 @@ const closeActionOptions = [
   { value: 'restart', label: 'Restart' }
 ]
 
-const certificateOptions = computed(() => {
-  return certificates.value.map(cert => ({
-    value: cert.id,
-    label: `${cert.common_name} (${cert.ca_name || cert.issuer_cn || 'self-signed'})`
-  }))
-})
-
-const caOptions = computed(() => {
-  return cas.value.map(ca => ({
-    value: ca.id,
-    label: `${ca.name} (${ca.common_name})`
-  }))
-})
+// CA / certificate choice limited to the selected site (shared with the wizard)
+const { siteCAs, caOptions, certificateOptions } = useIPSecSitePKI(formData, cas, certificates)
 
 // Tab validation
 const isTabValid = (tabId) => {
@@ -574,7 +564,6 @@ const isTabValid = (tabId) => {
     case 'auth':
       if (!formData.value.auth_method) return false
       if (formData.value.auth_method === 'psk' && !formData.value.psk) return false
-      if (formData.value.auth_method === 'pubkey' && !formData.value.local_cert_id && !formData.value.ca_cert_id) return false
       if (formData.value.auth_method === 'eap-mschapv2' && (!formData.value.eap_identity || !formData.value.eap_secret)) return false
       return true
     case 'security':
@@ -717,27 +706,6 @@ const createInterface = async () => {
   try {
     creating.value = true
 
-    // Auto-create certificate if pubkey auth with CA but no cert selected
-    if (formData.value.auth_method === 'pubkey' && formData.value.ca_cert_id && !formData.value.local_cert_id) {
-      try {
-        const certName = `${formData.value.interface_name}-cert`
-        showToast(`Auto-creating certificate "${certName}"...`, 'info')
-        const certResponse = await issueIPSecCertificate(formData.value.ca_cert_id, {
-          common_name: certName,
-          cert_type: 'client',
-          validity_days: 365
-        })
-        const newCert = certResponse.certificate || certResponse
-        formData.value.local_cert_id = newCert.id
-        certificates.value = [...certificates.value, newCert]
-      } catch (certError) {
-        console.error('Failed to auto-create certificate:', certError)
-        showToast('Failed to auto-create certificate: ' + (certError.message || 'Unknown error'), 'error')
-        creating.value = false
-        return
-      }
-    }
-
     // Build request payload with all provided values
     const payload = {
       agent_id: formData.value.agent_id,
@@ -782,13 +750,9 @@ const createInterface = async () => {
     if (formData.value.auth_method === 'psk') {
       payload.psk = formData.value.psk
     } else if (formData.value.auth_method === 'pubkey') {
-      // API expects local_certs and ca_certs as arrays
-      if (formData.value.local_cert_id) {
-        payload.local_certs = [formData.value.local_cert_id]
-      }
-      if (formData.value.ca_cert_id) {
-        payload.ca_certs = [formData.value.ca_cert_id]
-      }
+      // Without a CA the gateway creates one for the interface; without a
+      // certificate it issues a server certificate from the CA.
+      Object.assign(payload, ipsecPKIPayload(formData.value))
     } else if (formData.value.auth_method === 'eap-mschapv2') {
       payload.eap_identity = formData.value.eap_identity
       payload.eap_secret = formData.value.eap_secret

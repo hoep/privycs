@@ -36,6 +36,7 @@ vi.mock('@/services/overlayApi', () => ({
 }))
 
 import IPSecSetupWizardModal from './IPSecSetupWizardModal.vue'
+import { createIPSecInterface, issueIPSecCertificate } from '@/services/ipsecApi'
 
 const passthrough = (name) => ({
   name,
@@ -155,12 +156,35 @@ describe('IPSecSetupWizardModal', () => {
     expect(wrapper.vm.getAuthName('psk')).toBe('Pre-Shared Key')
   })
 
-  it('certificateOptions and caOptions build labelled select entries', async () => {
+  it('certificateOptions and caOptions build labelled entries for the selected site', async () => {
     const wrapper = await mountModal()
-    wrapper.vm.cas = [{ id: 1, name: 'root', common_name: 'Root CA' }]
-    wrapper.vm.certificates = [{ id: 9, common_name: 'client-a', issuer_cn: 'Root CA' }]
+    wrapper.vm.formData.agent_id = 'site-a'
+    wrapper.vm.cas = [
+      { id: 1, agent_id: 'site-a', name: 'root', common_name: 'Root CA' },
+      { id: 2, agent_id: 'site-b', name: 'other', common_name: 'Other CA' },
+    ]
+    wrapper.vm.certificates = [{ id: 9, ca_id: 1, ca_name: 'root', common_name: 'server-a', certificate_type: 'server' }]
+    wrapper.vm.formData.ca_cert_id = 1
     await flushPromises()
     expect(wrapper.vm.caOptions).toEqual([{ value: 1, label: 'root (Root CA)' }])
-    expect(wrapper.vm.certificateOptions).toEqual([{ value: 9, label: 'client-a (Root CA)' }])
+    expect(wrapper.vm.certificateOptions).toEqual([{ value: 9, label: 'server-a (root)' }])
+  })
+
+  it('sends the chosen CA as ca_id and issues no client certificate', async () => {
+    const wrapper = await mountModal()
+    createIPSecInterface.mockResolvedValueOnce({ id: 6 })
+    issueIPSecCertificate.mockClear()
+    Object.assign(wrapper.vm.formData, {
+      agent_id: 'site-a', interface_name: 'ips-ui', interface_type: 'roadwarrior',
+      auth_method: 'pubkey', local_id: 'ips-ui.test', ca_cert_id: 2, local_cert_id: '',
+    })
+    await wrapper.vm.createInterface()
+
+    expect(issueIPSecCertificate).not.toHaveBeenCalled()
+    const payload = createIPSecInterface.mock.calls.at(-1)[0]
+    expect(payload.ca_id).toBe(2)
+    expect(payload).not.toHaveProperty('local_cert_id')
+    expect(payload).not.toHaveProperty('ca_certs')
+    expect(payload).not.toHaveProperty('local_certs')
   })
 })

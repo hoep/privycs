@@ -187,7 +187,16 @@ func (g *Gateway) autoProvisonIPSecPKI(ctx context.Context, agentID, interfaceNa
 		logger.Warning("Auto-PKI: failed to deploy CA to agent (can retry later): %v", deployErr)
 	}
 
-	// 4. Get serial number and generate server certificate
+	// 4.-7. Issue, store, deploy and link the server certificate.
+	g.issueIPSecInterfaceServerCert(ctx, agentID, interfaceName, req, interfaceID, ca, certPEM, keyPEM)
+}
+
+// issueIPSecInterfaceServerCert issues a new IPsec interface's server
+// certificate from ca (caCertPEM/caKeyPEM are its certificate and plain key),
+// stores it, deploys it to the site and links CA and certificate to the
+// interface. Shared by the automatic PKI and a CA chosen in the wizard.
+// Failures are logged; the interface then stays linked to the CA only.
+func (g *Gateway) issueIPSecInterfaceServerCert(ctx context.Context, agentID, interfaceName string, req *CreateIPSecInterfaceRequest, interfaceID int, ca *IPSecCertificateAuthority, caCertPEM, caKeyPEM string) {
 	serial, err := g.getAndIncrementCASerial(ctx, ca.ID)
 	if err != nil {
 		logger.Warning("Auto-PKI: failed to get serial for CA %d: %v", ca.ID, err)
@@ -205,14 +214,14 @@ func (g *Gateway) autoProvisonIPSecPKI(ctx context.Context, agentID, interfaceNa
 		CRLDistributionPoints: ca.CRLDistributionPoints,
 	}
 
-	serverCertPEM, serverKeyPEM, err := generateIPSecCertKeyPair(certPEM, keyPEM, certReq, serial)
+	serverCertPEM, serverKeyPEM, err := generateIPSecCertKeyPair(caCertPEM, caKeyPEM, certReq, serial)
 	if err != nil {
 		logger.Warning("Auto-PKI: failed to generate server cert for interface %s: %v", interfaceName, err)
 		g.linkCertToInterface(ctx, interfaceID, ca.ID, 0)
 		return
 	}
 
-	// 5. Store server certificate in database
+	// Store the server certificate in the database
 	cert, err := g.createIPSecCertificate(ctx, certReq, serverCertPEM, serverKeyPEM)
 	if err != nil {
 		logger.Warning("Auto-PKI: failed to create server cert in DB for interface %s: %v", interfaceName, err)
@@ -221,12 +230,12 @@ func (g *Gateway) autoProvisonIPSecPKI(ctx context.Context, agentID, interfaceNa
 	}
 	logger.Info("Auto-PKI: issued server cert %q (id=%d) for interface %s", cert.CommonName, cert.ID, interfaceName)
 
-	// 6. Deploy server cert and key to agent (fire-and-forget)
+	// Deploy server cert and key to agent (fire-and-forget)
 	if deployErr := g.deployIPSecCertToAgent(agentID, cert.ID, certReq.CommonName, serverCertPEM, serverKeyPEM); deployErr != nil {
 		logger.Warning("Auto-PKI: failed to deploy server cert to agent (can retry later): %v", deployErr)
 	}
 
-	// 7. Link CA and cert to the interface
+	// Link CA and cert to the interface
 	g.linkCertToInterface(ctx, interfaceID, ca.ID, cert.ID)
 }
 
