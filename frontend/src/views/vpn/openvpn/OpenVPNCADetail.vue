@@ -16,7 +16,7 @@
                 <LockClosedIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <span class="ekg">// CA  CANAME  LOADING</span>
+                <span class="ekg">// OPENVPN · CA</span>
               <h1 class="text-2xl font-semibold text-text">
                   {{ ca ? ca.name : 'Loading...' }}
                 </h1>

@@ -18,7 +18,7 @@
                 <UserIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <span class="ekg">// CLIENTCLIENTNAME  LOADING</span>
+                <span class="ekg">// OPENVPN · CLIENT</span>
               <h1 class="text-2xl font-semibold text-text">
                   {{ client?.client_name || 'Loading...' }}
                 </h1>
@@ -438,8 +438,11 @@ const loadClient = async () => {
     loadingClient.value = true
     const response = await getOpenVPNClient(clientId)
 
-    if (response.status === 'success' && response.data) {
-      client.value = response.data
+    // The API answers with the client itself; an older envelope put it under
+    // data. Expecting only the envelope left every client "not found".
+    const data = response?.status === 'success' ? response.data : response
+    if (data && data.id) {
+      client.value = data
     }
   } catch (error) {
     console.error('Failed to load OpenVPN client:', error)

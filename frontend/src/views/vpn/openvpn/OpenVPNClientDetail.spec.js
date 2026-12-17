@@ -184,3 +184,18 @@ describe('OpenVPNClientDetail config download failure', () => {
     expect(wrapper.vm.loading).toBe(false)
   })
 })
+
+describe('OpenVPNClientDetail with the real API response', () => {
+  // GET /api/v1/openvpn/clients/{id} answers with the client itself, not
+  // {status, data}. The page only accepted the envelope, so every client
+  // showed "Client not found".
+  it('shows the client the API returns directly', async () => {
+    const client = makeClient({ client_name: 'laptop-7' })
+    const { wrapper } = await mountView({ client })
+    wrapper.vm.client = null
+    getOpenVPNClient.mockResolvedValue(client)
+    await wrapper.vm.loadClient()
+    expect(wrapper.vm.client?.client_name).toBe('laptop-7')
+  })
+})
+
