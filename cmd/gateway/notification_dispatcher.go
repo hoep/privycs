@@ -107,6 +107,9 @@ type NotificationDispatcher struct {
 	cooldownMutex    sync.RWMutex
 	cooldownDuration time.Duration
 
+	// Which channels received a "down" alert, so its recovery follows it
+	alarms alarmDeliveries
+
 	// Shutdown
 	shutdown chan struct{}
 	wg       sync.WaitGroup
@@ -205,6 +208,10 @@ func (d *NotificationDispatcher) handleEvent(event NotificationEvent) {
 	// Send notifications to each user based on their preferences
 	for _, user := range users {
 		d.notifyUser(user, event)
+	}
+	// The recovery went to everyone the alarm reached; the pair is closed.
+	if isPairedRecoveryEvent(event.Type) {
+		d.alarms.clear(cooldownKey)
 	}
 
 	// Set cooldown
@@ -412,43 +419,26 @@ func (d *NotificationDispatcher) SendTestNotificationToUser(userID string) (int,
 
 // notifyUser sends notifications to a specific user based on their preferences
 func (d *NotificationDispatcher) notifyUser(user UserNotificationPrefs, event NotificationEvent) {
-	category := string(event.Category)
-
-	// Check if user wants Pushover notifications for this category
-	if user.PushoverEnabled {
-		if enabled, ok := user.Categories["pushover_"+category]; ok && enabled {
-			d.sendPushoverNotification(user.UserID, event)
-		} else if event.Severity == SeverityCritical {
-			// Always send critical alerts via Pushover if enabled
-			d.sendPushoverNotification(user.UserID, event)
-		}
+	// Each channel: category enabled, Critical (always sent), or the
+	// recovery of an alarm that channel received (wantsChannel).
+	if user.PushoverEnabled && d.wantsChannel(user, event, "pushover") {
+		d.sendPushoverNotification(user.UserID, event)
+		d.noteDelivery(user, event, "pushover")
 	}
 
-	// Check if user wants Email notifications for this category
-	if user.EmailEnabled && user.Email != "" {
-		if enabled, ok := user.Categories["email_"+category]; ok && enabled {
-			d.sendEmailNotification(user, event)
-		} else if event.Severity == SeverityCritical {
-			d.sendEmailNotification(user, event)
-		}
+	if user.EmailEnabled && user.Email != "" && d.wantsChannel(user, event, "email") {
+		d.sendEmailNotification(user, event)
+		d.noteDelivery(user, event, "email")
 	}
 
-	// Check if user wants Telegram notifications for this category
-	if user.TelegramEnabled {
-		if enabled, ok := user.Categories["telegram_"+category]; ok && enabled {
-			d.sendTelegramNotification(user.UserID, event)
-		} else if event.Severity == SeverityCritical {
-			d.sendTelegramNotification(user.UserID, event)
-		}
+	if user.TelegramEnabled && d.wantsChannel(user, event, "telegram") {
+		d.sendTelegramNotification(user.UserID, event)
+		d.noteDelivery(user, event, "telegram")
 	}
 
-	// Check if user wants Webhook notifications for this category
-	if user.WebhookEnabled {
-		if enabled, ok := user.Categories["webhook_"+category]; ok && enabled {
-			d.sendWebhookNotification(user.UserID, event)
-		} else if event.Severity == SeverityCritical {
-			d.sendWebhookNotification(user.UserID, event)
-		}
+	if user.WebhookEnabled && d.wantsChannel(user, event, "webhook") {
+		d.sendWebhookNotification(user.UserID, event)
+		d.noteDelivery(user, event, "webhook")
 	}
 }
 
