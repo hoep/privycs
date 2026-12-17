@@ -628,16 +628,22 @@ const sortOrder = ref<'asc' | 'desc'>('asc')
 
 // Grant Access Modal
 const showGrantModal = ref(false)
-const grantForm = ref({
+// The empty grant form, for the initial state, opening and closing alike.
+// Opening and closing used to reset the form without network_target_type:
+// the dialog then showed "Select target type" with the network-group field,
+// and a grant saved that way carried no network at all. network_id starts
+// empty so the network is always chosen, never "All Networks" by default.
+const emptyGrantForm = () => ({
   grant_type: 'user', // 'user' or 'group'
   user_id: '',
   group_id: '',
   network_target_type: 'network', // 'network' or 'network_group'
-  network_id: 'all', // Default to 'All Networks'
+  network_id: '',
   network_group_id: '',
   access_type: 'full',
   expires_at: ''
 })
+const grantForm = ref(emptyGrantForm())
 const userGroups = ref([])
 const networkGroups = ref([])
 
@@ -871,28 +877,13 @@ const fetchData = async () => {
 }
 
 const openGrantModal = () => {
-  grantForm.value = {
-    grant_type: 'user',
-    user_id: '',
-    group_id: '',
-    network_id: '',
-    access_type: 'full',
-    expires_at: ''
-  }
+  grantForm.value = emptyGrantForm()
   showGrantModal.value = true
 }
 
 const closeGrantModal = () => {
   showGrantModal.value = false
-  // Reset form to defaults
-  grantForm.value = {
-    grant_type: 'user',
-    user_id: '',
-    group_id: '',
-    network_id: 'all',
-    access_type: 'full',
-    expires_at: ''
-  }
+  grantForm.value = emptyGrantForm()
 }
 
 const saveGrant = async () => {

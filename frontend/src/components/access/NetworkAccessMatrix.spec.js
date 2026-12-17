@@ -144,9 +144,28 @@ describe('NetworkAccessMatrix', () => {
     wrapper.vm.openGrantModal()
     expect(wrapper.vm.showGrantModal).toBe(true)
     expect(wrapper.vm.grantForm.grant_type).toBe('user')
+    // Opening used to drop network_target_type: the dialog showed "Select
+    // target type" with the network-group field and saved no network.
+    expect(wrapper.vm.grantForm.network_target_type).toBe('network')
+    expect(wrapper.vm.selectedNetworkTargetTypeLabel).toBe('Individual Network')
+    expect(wrapper.vm.grantForm.network_id).toBe('')
     wrapper.vm.closeGrantModal()
     expect(wrapper.vm.showGrantModal).toBe(false)
-    expect(wrapper.vm.grantForm.network_id).toBe('all')
+    expect(wrapper.vm.grantForm.network_target_type).toBe('network')
+    expect(wrapper.vm.grantForm.network_id).toBe('')
+  })
+
+  it('a grant made right after opening carries the chosen network', async () => {
+    const wrapper = mountMatrix()
+    await flushPromises()
+    wrapper.vm.openGrantModal()
+    wrapper.vm.grantForm.user_id = 'user-9'
+    wrapper.vm.grantForm.network_id = 'net-7'
+    await wrapper.vm.saveGrant()
+    const post = apiRequest.mock.calls.find(([, opts]) => opts?.method === 'POST')
+    const body = JSON.parse(post[1].body)
+    expect(body.network_id).toBe('net-7')
+    expect(body).not.toHaveProperty('network_group_id')
   })
 
   it('saveGrant POSTs an access-control payload then reloads', async () => {
