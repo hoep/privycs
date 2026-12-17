@@ -1182,3 +1182,25 @@ func openvpnServerCAFile(interfaceName string) (string, func(), error) {
 	}
 	return GetPKIPaths(interfaceName).CACertPath, noop, nil
 }
+
+// openvpnCRLUsable reports why the CRL at crlPath cannot be enabled for the
+// interface's server: not readable, not signed by the server's CA, or not
+// valid until validUntil. nil means it is usable.
+func openvpnCRLUsable(interfaceName, crlPath string, validUntil time.Time) error {
+	data, err := readFileWithSudo(crlPath)
+	if err != nil {
+		return fmt.Errorf("not readable: %v", err)
+	}
+	block, _ := pem.Decode(data)
+	if block == nil {
+		return fmt.Errorf("not a PEM CRL")
+	}
+	list, err := x509.ParseRevocationList(block.Bytes)
+	if err != nil {
+		return fmt.Errorf("not a CRL: %v", err)
+	}
+	if list.NextUpdate.Before(validUntil) {
+		return fmt.Errorf("it expires %s", list.NextUpdate.UTC().Format(time.RFC3339))
+	}
+	return verifyCRLAgainstServerCA(interfaceName, crlPath)
+}

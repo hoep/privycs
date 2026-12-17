@@ -957,12 +957,19 @@ func preservePKIFromExistingConfig(configPath string, args map[string]interface{
 			}
 		}
 
-		// CRL path: a server whose PKI has a CRL checks it (servers created
-		// before crl-verify existed get it on their next regeneration).
+		// CRL path: a server whose PKI has a usable CRL starts checking it
+		// (servers created before crl-verify existed get it on their next
+		// regeneration). Only a CRL signed by the server's CA and valid for
+		// at least another day: with crl-verify, an expired or foreign CRL
+		// makes OpenVPN reject every client.
 		if _, exists := args["crl_path"]; !exists {
 			crlPath := filepath.Join(pkiDir, "crl.pem")
 			if fileExistsWithSudo(crlPath) {
-				args["crl_path"] = crlPath
+				if err := openvpnCRLUsable(interfaceName, crlPath, time.Now().Add(24*time.Hour)); err == nil {
+					args["crl_path"] = crlPath
+				} else {
+					logger.Warning("OpenVPN %s: not enabling crl-verify, its CRL is not usable: %v", interfaceName, err)
+				}
 			}
 		}
 	}

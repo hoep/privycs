@@ -268,8 +268,10 @@ func TestUc4OvpnPreservePKIFallback(t *testing.T) {
 	if args["tls_auth_key_path"] != "/etc/openvpn/pki/tun0/ta.key" {
 		t.Errorf("expected fallback ta.key, got %v", args["tls_auth_key_path"])
 	}
-	if args["crl_path"] != "/etc/openvpn/pki/tun0/crl.pem" {
-		t.Errorf("expected fallback crl path, got %v", args["crl_path"])
+	// The CRL cannot be read here, so crl-verify is not enabled: an
+	// unusable CRL would make OpenVPN reject every client.
+	if _, set := args["crl_path"]; set {
+		t.Errorf("crl-verify must not be enabled for an unreadable CRL, got %v", args["crl_path"])
 	}
 }
 

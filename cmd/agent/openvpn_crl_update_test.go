@@ -1,9 +1,18 @@
 package main
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The CRL update refuses input it would otherwise write somewhere: an
@@ -70,5 +79,55 @@ func TestOpenVPNServerCAFile(t *testing.T) {
 	readFileWithSudo = func(string) ([]byte, error) { return nil, os.ErrNotExist }
 	if path, _, _ := openvpnServerCAFile("ovpn0"); path != GetPKIPaths("ovpn0").CACertPath {
 		t.Fatalf("want the PKI CA without a config, got %q", path)
+	}
+}
+
+// testCRL is a CRL signed by a throwaway CA, valid until next.
+func testCRL(t *testing.T, next time.Time) []byte {
+	t.Helper()
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "test CA"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(1000 * 24 * time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+	}
+	der, _ := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	ca, _ := x509.ParseCertificate(der)
+	crl, err := x509.CreateRevocationList(rand.Reader, &x509.RevocationList{
+		Number: big.NewInt(1), ThisUpdate: time.Now(), NextUpdate: next,
+	}, ca, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pem.EncodeToMemory(&pem.Block{Type: "X509 CRL", Bytes: crl})
+}
+
+// Older servers gain crl-verify on regeneration only for a CRL that is
+// signed by the server's CA and valid for at least another day.
+func TestPreservePKIEnablesOnlyAUsableCRL(t *testing.T) {
+	origRead, origExec := readFileWithSudo, execCommand
+	t.Cleanup(func() { readFileWithSudo, execCommand = origRead, origExec })
+	execCommand = func(name string, args ...string) *exec.Cmd {
+		if name == "openssl" {
+			return exec.Command("printf", "verify OK")
+		}
+		return exec.Command("true") // test -f: the files exist
+	}
+	run := func(crl []byte) interface{} {
+		readFileWithSudo = func(path string) ([]byte, error) {
+			if strings.HasSuffix(path, "crl.pem") {
+				return crl, nil
+			}
+			return nil, os.ErrNotExist // no server config: fall back to the PKI
+		}
+		args := map[string]interface{}{"interface_name": "ovnShield1"}
+		preservePKIFromExistingConfig("/etc/openvpn/server/ovnShield1.conf", args)
+		return args["crl_path"]
+	}
+	if got := run(testCRL(t, time.Now().Add(300*24*time.Hour))); got != "/etc/openvpn/pki/ovnShield1/crl.pem" {
+		t.Errorf("a valid CRL must enable crl-verify, got %v", got)
+	}
+	if got := run(testCRL(t, time.Now().Add(2*time.Hour))); got != nil {
+		t.Errorf("a CRL that runs out within a day must not enable crl-verify, got %v", got)
 	}
 }
