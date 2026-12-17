@@ -20,11 +20,12 @@ func NewNotificationSQL(db *sql.DB) *NotificationSQL {
 
 // GetThresholdsRow migrated from
 // cmd/gateway/notification_threshold_service.go's GetThresholds. SQL
-// preserved verbatim (31-col projection).
+// preserved (31-col projection). The threshold queries take a user ID; an
+// empty one means the system-wide row (user_id NULL), the one the checks read.
 func (r *NotificationSQL) GetThresholdsRow(ctx context.Context, userID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT
-			id, user_id, preset_name,
+			id, COALESCE(user_id, ''), preset_name,
 			agent_disconnect_threshold_seconds, agent_reconnect_cooldown_seconds,
 			agent_flap_protection_enabled, agent_flap_window_seconds, agent_flap_threshold_count,
 			vpn_metrics_stale_threshold_seconds, vpn_metrics_failure_count,
@@ -38,7 +39,7 @@ func (r *NotificationSQL) GetThresholdsRow(ctx context.Context, userID string) *
 			escalation_enabled, escalation_tier2_count, escalation_tier3_count, escalation_window_minutes,
 			event_type_overrides, created_at, updated_at
 		FROM notification_thresholds
-		WHERE user_id = $1
+		WHERE user_id IS NOT DISTINCT FROM NULLIF($1, '')
 	`, userID)
 }
 
@@ -64,7 +65,7 @@ func (r *NotificationSQL) InsertThresholdsRow(ctx context.Context, args ...inter
 			escalation_enabled, escalation_tier2_count, escalation_tier3_count, escalation_window_minutes,
 			event_type_overrides
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+			NULLIF($1, ''), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
 			$21, $22, $23, $24, $25, $26, $27, $28, $29
 		)
 		RETURNING id, created_at, updated_at
@@ -91,7 +92,7 @@ func (r *NotificationSQL) UpdateThresholds(ctx context.Context, args ...interfac
 			escalation_enabled = $25, escalation_tier2_count = $26, escalation_tier3_count = $27, escalation_window_minutes = $28,
 			event_type_overrides = $29,
 			updated_at = CURRENT_TIMESTAMP
-		WHERE user_id = $1
+		WHERE user_id IS NOT DISTINCT FROM NULLIF($1, '')
 	`, args...)
 	return err
 }

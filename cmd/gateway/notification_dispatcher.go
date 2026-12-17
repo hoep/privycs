@@ -54,6 +54,15 @@ const (
 	EventHighCPUUsage           NotificationEventType = "high_cpu_usage"
 	EventHighMemoryUsage        NotificationEventType = "high_memory_usage"
 	EventDiskSpaceLow           NotificationEventType = "disk_space_low"
+
+	// All-clears of the site health alerts, and packet loss on a site's
+	// connection to the gateway (notification_health_sites.go).
+	EventHighCPUUsageResolved    NotificationEventType = "high_cpu_usage_resolved"
+	EventHighMemoryUsageResolved NotificationEventType = "high_memory_usage_resolved"
+	EventDiskSpaceResolved       NotificationEventType = "disk_space_resolved"
+	EventVPNHighLatencyResolved  NotificationEventType = "vpn_high_latency_resolved"
+	EventVPNPacketLoss           NotificationEventType = "vpn_packet_loss"
+	EventVPNPacketLossResolved   NotificationEventType = "vpn_packet_loss_resolved"
 )
 
 // NotificationSeverity is an alias for AlertSeverity for compatibility
@@ -109,6 +118,9 @@ type NotificationDispatcher struct {
 
 	// Which channels received a "down" alert, so its recovery follows it
 	alarms alarmDeliveries
+
+	// System-wide thresholds: cooldowns, minimum severity, escalation
+	policy dispatchPolicy
 
 	// Shutdown
 	shutdown chan struct{}
@@ -190,8 +202,15 @@ func (d *NotificationDispatcher) handleEvent(event NotificationEvent) {
 	// a disconnect followed by a quick reconnect (or vice versa) shares the
 	// same cooldown window, preventing rapid notification pairs.
 	cooldownKey := d.getCooldownKey(event)
+	settings := d.policy.current()
+	// Counted before the cooldown, so recurring throttled alerts escalate.
+	event = d.policy.escalate(settings, event, cooldownKey, time.Now())
 	if d.isInCooldownFor(cooldownKey, string(event.Type)) {
 		logger.Debug("Event %s in cooldown, skipping notification", cooldownKey)
+		return
+	}
+	if !d.policy.allows(settings, event, cooldownKey) {
+		logger.Debug("Event %s below the minimum severity, not sent", cooldownKey)
 		return
 	}
 
@@ -215,7 +234,7 @@ func (d *NotificationDispatcher) handleEvent(event NotificationEvent) {
 	}
 
 	// Set cooldown
-	d.setCooldown(cooldownKey, string(event.Type))
+	d.setCooldownFor(cooldownKey, string(event.Type), d.policy.cooldownFor(settings, string(event.Type), d.cooldownDurationFor(string(event.Type))))
 }
 
 // UserNotificationPrefs holds a user's notification preferences
@@ -573,6 +592,16 @@ func (d *NotificationDispatcher) getCooldownKey(event NotificationEvent) string 
 		return fmt.Sprintf("peer_status:%s", event.SourceID)
 	case EventVPNInterfaceDown, EventVPNInterfaceUp:
 		return fmt.Sprintf("vpn_interface_status:%s", event.SourceID)
+	case EventHighCPUUsage, EventHighCPUUsageResolved:
+		return "site_cpu:" + event.SourceID
+	case EventHighMemoryUsage, EventHighMemoryUsageResolved:
+		return "site_memory:" + event.SourceID
+	case EventDiskSpaceLow, EventDiskSpaceResolved:
+		return "site_disk:" + event.SourceID
+	case EventVPNHighLatency, EventVPNHighLatencyResolved:
+		return "site_latency:" + event.SourceID
+	case EventVPNPacketLoss, EventVPNPacketLossResolved:
+		return "site_packet_loss:" + event.SourceID
 	case "overlay_routing_not_applied":
 		// A persistently-failing routing command (e.g. a down interface's subnet that
 		// cannot be mirrored) recurs every reconcile cycle across MANY peers. The
@@ -624,10 +653,14 @@ func (d *NotificationDispatcher) isInCooldownFor(key, eventType string) bool {
 
 // setCooldown sets a cooldown for an event key, using a per-type duration.
 func (d *NotificationDispatcher) setCooldown(key, eventType string) {
+	d.setCooldownFor(key, eventType, d.cooldownDurationFor(eventType))
+}
+
+// setCooldownFor throttles key for duration.
+func (d *NotificationDispatcher) setCooldownFor(key, eventType string, duration time.Duration) {
 	d.cooldownMutex.Lock()
 	defer d.cooldownMutex.Unlock()
-
-	d.cooldowns[key] = time.Now().Add(d.cooldownDurationFor(eventType))
+	d.cooldowns[key] = time.Now().Add(duration)
 	if d.cooldownTypes == nil {
 		d.cooldownTypes = make(map[string]string)
 	}
@@ -767,15 +800,10 @@ func CreateVPNMetricsStoppedEvent(agentID, hostname string, lastSeen time.Time) 
 }
 
 // CreateCertificateExpiryEvent creates a certificate expiry warning event
-func CreateCertificateExpiryEvent(domain string, daysUntilExpiry int, expiryDate time.Time) NotificationEvent {
-	severity := SeverityWarning
-	if daysUntilExpiry <= 7 {
-		severity = SeverityCritical
-	}
-
-	return NotificationEvent{
+func CreateCertificateExpiryEvent(domain string, daysUntilExpiry int, expiryDate time.Time, criticalDays int) NotificationEvent {
+	ev := NotificationEvent{
 		Type:     EventCertificateExpiringSoon,
-		Severity: severity,
+		Severity: SeverityWarning,
 		Category: CategoryCertificateExpiry,
 		Title:    fmt.Sprintf("SSL Certificate Expiring: %s", domain),
 		Message:  fmt.Sprintf("The SSL certificate for '%s' will expire in %d days (on %s). Please renew it before it expires.", domain, daysUntilExpiry, expiryDate.Format("2006-01-02")),
@@ -788,6 +816,16 @@ func CreateCertificateExpiryEvent(domain string, daysUntilExpiry int, expiryDate
 		},
 		NotifyAll: true,
 	}
+	switch certificateExpiryStage(daysUntilExpiry, time.Now().After(expiryDate), criticalDays) {
+	case "expired":
+		ev.Type = EventCertificateExpired
+		ev.Severity = SeverityCritical
+		ev.Title = fmt.Sprintf("SSL Certificate Expired: %s", domain)
+		ev.Message = fmt.Sprintf("The SSL certificate for '%s' expired on %s. Please renew it.", domain, expiryDate.Format("2006-01-02"))
+	case "critical":
+		ev.Severity = SeverityCritical
+	}
+	return ev
 }
 
 // CreateSecurityEvent creates a security-related notification event

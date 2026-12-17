@@ -80,7 +80,7 @@ func TestNewNotificationThresholdService(t *testing.T) {
 func TestThresholdService_GetThresholds_HappyDBHit(t *testing.T) {
 	t.Parallel()
 	s, mock := newThresholdServiceForTest(t)
-	mock.ExpectQuery(`FROM notification_thresholds\s+WHERE user_id = \$1`).
+	mock.ExpectQuery(`FROM notification_thresholds\s+WHERE user_id IS NOT DISTINCT FROM NULLIF\(\$1, ''\)`).
 		WithArgs("user-1").
 		WillReturnRows(thresholdRow("user-1"))
 	got, err := s.GetThresholds(context.Background(), "user-1")
@@ -163,6 +163,7 @@ func TestThresholdService_CreateDefaultThresholds_DBError(t *testing.T) {
 func TestThresholdService_UpdateThresholds_Happy(t *testing.T) {
 	t.Parallel()
 	s, mock := newThresholdServiceForTest(t)
+	primeThresholdCache(s, "user-1")
 	mock.ExpectExec(`UPDATE notification_thresholds SET`).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	tlds := s.getBalancedDefaults()
@@ -209,6 +210,7 @@ func TestThresholdService_UpdateThresholds_DBError(t *testing.T) {
 func TestThresholdService_ApplyPreset_Relaxed(t *testing.T) {
 	t.Parallel()
 	s, mock := newThresholdServiceForTest(t)
+	primeThresholdCache(s, "user-1")
 	mock.ExpectExec(`UPDATE notification_thresholds`).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery(`FROM notification_thresholds`).
@@ -225,6 +227,7 @@ func TestThresholdService_ApplyPreset_Relaxed(t *testing.T) {
 func TestThresholdService_ApplyPreset_Aggressive(t *testing.T) {
 	t.Parallel()
 	s, mock := newThresholdServiceForTest(t)
+	primeThresholdCache(s, "user-1")
 	mock.ExpectExec(`UPDATE notification_thresholds`).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery(`FROM notification_thresholds`).
@@ -237,6 +240,7 @@ func TestThresholdService_ApplyPreset_Aggressive(t *testing.T) {
 func TestThresholdService_ApplyPreset_DefaultBranchIsBalanced(t *testing.T) {
 	t.Parallel()
 	s, mock := newThresholdServiceForTest(t)
+	primeThresholdCache(s, "user-1")
 	mock.ExpectExec(`UPDATE notification_thresholds`).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery(`FROM notification_thresholds`).
@@ -250,6 +254,7 @@ func TestThresholdService_ApplyPreset_DefaultBranchIsBalanced(t *testing.T) {
 func TestThresholdService_ApplyPreset_UpdateError(t *testing.T) {
 	t.Parallel()
 	s, mock := newThresholdServiceForTest(t)
+	primeThresholdCache(s, "user-1")
 	mock.ExpectExec(`UPDATE notification_thresholds`).WillReturnError(errors.New("boom"))
 	if _, err := s.ApplyPreset(context.Background(), "u", PresetBalanced); err == nil {
 		t.Fatal("expected error from UpdateThresholds")
@@ -538,4 +543,13 @@ func TestNotificationThresholds_ToHealthMonitorConfig(t *testing.T) {
 	if cfg.CPUWarningThreshold != 85.0 {
 		t.Errorf("CPUWarningThreshold = %v", cfg.CPUWarningThreshold)
 	}
+}
+
+// primeThresholdCache marks the user's row as existing, so UpdateThresholds
+// does not load it first.
+func primeThresholdCache(s *NotificationThresholdService, userID string) {
+	s.cacheMutex.Lock()
+	defer s.cacheMutex.Unlock()
+	s.cache[userID] = &NotificationThresholds{UserID: userID}
+	s.lastCacheTime[userID] = time.Now()
 }

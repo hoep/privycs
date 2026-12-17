@@ -129,7 +129,7 @@ func TestNtCov_GetThresholds_Unauthorized(t *testing.T) {
 func TestNtCov_GetThresholds_DBError(t *testing.T) {
 	api, mock := ntCovAPI(t)
 	mock.ExpectQuery("FROM notification_thresholds").
-		WithArgs("u-nt").
+		WithArgs(SystemThresholdsKey).
 		WillReturnError(sql.ErrConnDone)
 
 	req := ntCovClaims(httptest.NewRequest(http.MethodGet, "/api/v1/user/notifications/thresholds", nil))
@@ -143,7 +143,7 @@ func TestNtCov_GetThresholds_DBError(t *testing.T) {
 func TestNtCov_GetThresholds_OK(t *testing.T) {
 	api, mock := ntCovAPI(t)
 	mock.ExpectQuery("FROM notification_thresholds").
-		WithArgs("u-nt").
+		WithArgs(SystemThresholdsKey).
 		WillReturnRows(ntCovThresholdRow())
 
 	req := ntCovClaims(httptest.NewRequest(http.MethodGet, "/api/v1/user/notifications/thresholds", nil))
@@ -224,10 +224,15 @@ func TestNtCov_UpdateThresholds_OK(t *testing.T) {
 	valid := ntCovValidThresholds()
 	body, _ := json.Marshal(valid)
 
+	// The service loads the system row first (it must exist), updates it and
+	// reads it back.
+	mock.ExpectQuery("FROM notification_thresholds").
+		WithArgs(SystemThresholdsKey).
+		WillReturnRows(ntCovThresholdRow())
 	mock.ExpectExec("UPDATE notification_thresholds").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery("FROM notification_thresholds").
-		WithArgs("u-nt").
+		WithArgs(SystemThresholdsKey).
 		WillReturnRows(ntCovThresholdRow())
 
 	req := ntCovClaims(httptest.NewRequest(http.MethodPut, "/api/v1/user/notifications/thresholds", bytes.NewBuffer(body)))
@@ -318,10 +323,14 @@ func TestNtCov_ApplyPreset_InvalidPreset(t *testing.T) {
 func TestNtCov_ApplyPreset_OK(t *testing.T) {
 	api, mock := ntCovAPI(t)
 	// ApplyPreset -> UpdateThresholds (Exec) then GetThresholds (Query).
+	// The system row is loaded first (it must exist).
+	mock.ExpectQuery("FROM notification_thresholds").
+		WithArgs(SystemThresholdsKey).
+		WillReturnRows(ntCovThresholdRow())
 	mock.ExpectExec("UPDATE notification_thresholds").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery("FROM notification_thresholds").
-		WithArgs("u-nt").
+		WithArgs(SystemThresholdsKey).
 		WillReturnRows(ntCovThresholdRow())
 
 	req := ntCovClaims(httptest.NewRequest(http.MethodPost, "/api/v1/user/notifications/thresholds/apply-preset", bytes.NewBufferString(`{"preset":"aggressive"}`)))
@@ -371,10 +380,14 @@ func TestNtCov_ResetToDefaults_DBError(t *testing.T) {
 
 func TestNtCov_ResetToDefaults_OK(t *testing.T) {
 	api, mock := ntCovAPI(t)
+	// The system row is loaded first (it must exist).
+	mock.ExpectQuery("FROM notification_thresholds").
+		WithArgs(SystemThresholdsKey).
+		WillReturnRows(ntCovThresholdRow())
 	mock.ExpectExec("UPDATE notification_thresholds").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery("FROM notification_thresholds").
-		WithArgs("u-nt").
+		WithArgs(SystemThresholdsKey).
 		WillReturnRows(ntCovThresholdRow())
 
 	req := ntCovClaims(httptest.NewRequest(http.MethodPost, "/api/v1/user/notifications/thresholds/reset", nil))

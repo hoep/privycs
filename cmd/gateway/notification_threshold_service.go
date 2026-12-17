@@ -116,6 +116,17 @@ func NewNotificationThresholdService(getDB func() *sql.DB) *NotificationThreshol
 	}
 }
 
+// SystemThresholdsKey addresses the system-wide thresholds (the row with
+// user_id NULL). They are the only ones the checks read; the settings page
+// shows and changes them (admins only).
+const SystemThresholdsKey = ""
+
+// SystemThresholds returns the system-wide thresholds, creating them with the
+// defaults on first use.
+func (s *NotificationThresholdService) SystemThresholds(ctx context.Context) (*NotificationThresholds, error) {
+	return s.GetThresholds(ctx, SystemThresholdsKey)
+}
+
 // GetThresholds retrieves thresholds for a user, creating defaults if not exists
 func (s *NotificationThresholdService) GetThresholds(ctx context.Context, userID string) (*NotificationThresholds, error) {
 	// Check cache first
@@ -219,6 +230,11 @@ func (s *NotificationThresholdService) CreateDefaultThresholds(ctx context.Conte
 
 // UpdateThresholds updates user thresholds
 func (s *NotificationThresholdService) UpdateThresholds(ctx context.Context, userID string, thresholds *NotificationThresholds) error {
+	// The row must exist, or the UPDATE changes nothing and the next read
+	// creates the defaults: the saved values would be lost silently.
+	if _, err := s.GetThresholds(ctx, userID); err != nil {
+		return fmt.Errorf("failed to load thresholds before the update: %w", err)
+	}
 	db := s.getDB()
 
 	var eventTypeOverridesJSON []byte
@@ -424,7 +440,7 @@ func (f *FlappingDetector) RecordStateChange(ctx context.Context, userID, source
 	defer f.mutex.Unlock()
 
 	// Get user thresholds
-	thresholds, err := f.thresholdService.GetThresholds(ctx, userID)
+	thresholds, err := f.thresholdService.SystemThresholds(ctx)
 	if err != nil {
 		return false, "", fmt.Errorf("failed to get thresholds: %w", err)
 	}
@@ -512,13 +528,21 @@ func (t *NotificationThresholds) ToHealthMonitorConfig() HealthMonitorConfig {
 	return HealthMonitorConfig{
 		VPNMetricsCheckInterval:  30 * time.Second, // Fixed check interval
 		VPNMetricsStaleThreshold: time.Duration(t.VPNMetricsStaleThresholdSeconds) * time.Second,
+		VPNMetricsFailureCount:   t.VPNMetricsFailureCount,
+		VPNHighLatencyMs:         float64(t.VPNHighLatencyThresholdMs),
+		VPNPacketLossPercent:     float64(t.VPNPacketLossThresholdPercent),
 		AgentCheckInterval:       30 * time.Second, // Fixed check interval
 		AgentStaleThreshold:      time.Duration(t.AgentDisconnectThresholdSeconds) * time.Second,
 		CertCheckInterval:        time.Duration(t.CertCheckIntervalHours) * time.Hour,
 		CertWarningDays:          t.CertWarningDays,
+		CertCriticalDays:         t.CertCriticalDays,
 		ResourceCheckInterval:    60 * time.Second, // Fixed check interval
 		CPUWarningThreshold:      float64(t.CPUWarningThresholdPercent),
+		CPUCriticalThreshold:     float64(t.CPUCriticalThresholdPercent),
 		MemoryWarningThreshold:   float64(t.MemoryWarningThresholdPercent),
+		MemoryCriticalThreshold:  float64(t.MemoryCriticalThresholdPercent),
 		DiskWarningThreshold:     float64(t.DiskWarningThresholdPercent),
+		DiskCriticalThreshold:    float64(t.DiskCriticalThresholdPercent),
+		MinSeverity:              t.MinSeverity,
 	}
 }

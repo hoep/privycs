@@ -16,6 +16,15 @@ type HealthMonitorConfig struct {
 	// VPN metrics monitoring
 	VPNMetricsCheckInterval  time.Duration // How often to check for stale metrics
 	VPNMetricsStaleThreshold time.Duration // How long before metrics are considered stale
+	// VPNMetricsFailureCount is how many checks in a row must find a site's
+	// metrics stale before it is reported (one check every
+	// VPNMetricsCheckInterval).
+	VPNMetricsFailureCount int
+
+	// Site connection quality (latency and packet loss each site measures to
+	// the gateway); reported when it stays above the threshold.
+	VPNHighLatencyMs     float64
+	VPNPacketLossPercent float64
 
 	// Agent monitoring
 	AgentCheckInterval  time.Duration // How often to check agent connectivity
@@ -24,12 +33,20 @@ type HealthMonitorConfig struct {
 	// Certificate monitoring
 	CertCheckInterval time.Duration // How often to check certificate expiry
 	CertWarningDays   int           // Days before expiry to start warning
+	CertCriticalDays  int           // Days before expiry from which the alert is critical
 
-	// Resource monitoring
-	ResourceCheckInterval  time.Duration // How often to check CPU/memory/disk
-	CPUWarningThreshold    float64       // CPU usage percentage to trigger warning
-	MemoryWarningThreshold float64       // Memory usage percentage to trigger warning
-	DiskWarningThreshold   float64       // Disk usage percentage to trigger warning
+	// Resource monitoring (per site); warning and critical levels in percent.
+	ResourceCheckInterval   time.Duration // How often to check CPU/memory/disk and connection quality
+	CPUWarningThreshold     float64
+	CPUCriticalThreshold    float64
+	MemoryWarningThreshold  float64
+	MemoryCriticalThreshold float64
+	DiskWarningThreshold    float64
+	DiskCriticalThreshold   float64
+
+	// MinSeverity: system alerts below it are not sent ("info", "warning",
+	// "critical"). Applied by the dispatcher.
+	MinSeverity string
 }
 
 // DefaultHealthMonitorConfig returns sensible default configuration
@@ -37,17 +54,26 @@ func DefaultHealthMonitorConfig() HealthMonitorConfig {
 	return HealthMonitorConfig{
 		VPNMetricsCheckInterval:  30 * time.Second,
 		VPNMetricsStaleThreshold: 180 * time.Second, // 3 minutes
+		VPNMetricsFailureCount:   1,
+		VPNHighLatencyMs:         200,
+		VPNPacketLossPercent:     10,
 
 		AgentCheckInterval:  30 * time.Second,
 		AgentStaleThreshold: 180 * time.Second, // 3 minutes - tolerates multiple missed heartbeats
 
 		CertCheckInterval: 1 * time.Hour,
 		CertWarningDays:   30,
+		CertCriticalDays:  7,
 
-		ResourceCheckInterval:  60 * time.Second,
-		CPUWarningThreshold:    90.0,
-		MemoryWarningThreshold: 90.0,
-		DiskWarningThreshold:   85.0,
+		ResourceCheckInterval:   60 * time.Second,
+		CPUWarningThreshold:     90.0,
+		CPUCriticalThreshold:    95.0,
+		MemoryWarningThreshold:  90.0,
+		MemoryCriticalThreshold: 95.0,
+		DiskWarningThreshold:    85.0,
+		DiskCriticalThreshold:   95.0,
+
+		MinSeverity: "info",
 	}
 }
 
@@ -68,6 +94,11 @@ type HealthMonitor struct {
 	alertedAgents   map[string]bool      // agentID -> already alerted
 	alertedMetrics  map[string]bool      // agentID -> already alerted for metrics
 	alertedCerts    map[string]bool      // domain -> already alerted
+	staleChecks     map[string]int       // agentID -> stale metrics checks in a row
+
+	// Site CPU/memory/disk and connection quality (notification_health_sites.go).
+	siteSource func() []siteHealthSample
+	siteHealth siteHealthTracker
 
 	mutex sync.RWMutex
 
@@ -91,16 +122,18 @@ func NewHealthMonitor(
 		alertedAgents:   make(map[string]bool),
 		alertedMetrics:  make(map[string]bool),
 		alertedCerts:    make(map[string]bool),
+		staleChecks:     make(map[string]int),
 		shutdown:        make(chan struct{}),
 	}
 }
 
 // Start begins health monitoring
 func (h *HealthMonitor) Start() {
-	h.wg.Add(3)
+	h.wg.Add(4)
 	go h.monitorAgentConnectivity()
 	go h.monitorVPNMetrics()
 	go h.monitorCertificates()
+	go h.monitorSiteHealth()
 	logger.Info("[INFO] Health monitor started")
 }
 
@@ -118,24 +151,16 @@ func (h *HealthMonitor) SetThresholdService(thresholdService *NotificationThresh
 	logger.Info("[INFO] Health monitor configured with threshold service")
 }
 
-// getEffectiveConfig returns the effective configuration, using user thresholds if available
+// getEffectiveConfig returns the configuration in effect: the system-wide
+// notification thresholds, or the defaults while they cannot be read.
 func (h *HealthMonitor) getEffectiveConfig(ctx context.Context) HealthMonitorConfig {
 	if h.thresholdService == nil {
 		return h.config
 	}
-
-	// Get admin users' thresholds (for system-wide alerts, we use first admin's config)
-	db := h.getDB()
-	adminUserID, err := repository.NewUserSQL(db).GetOldestAdminID(ctx)
+	thresholds, err := h.thresholdService.SystemThresholds(ctx)
 	if err != nil {
 		return h.config
 	}
-
-	thresholds, err := h.thresholdService.GetThresholds(ctx, adminUserID)
-	if err != nil {
-		return h.config
-	}
-
 	return thresholds.ToHealthMonitorConfig()
 }
 
@@ -294,9 +319,13 @@ func (h *HealthMonitor) checkVPNMetrics() {
 		if agentLastSeen, exists := h.agentLastSeen[agentID]; exists {
 			if now.Sub(agentLastSeen) <= config.AgentStaleThreshold {
 				// Agent is connected, check metrics using configurable threshold
-				if now.Sub(lastSeen) > config.VPNMetricsStaleThreshold {
-					// Only alert if not already alerted
-					if !h.alertedMetrics[agentID] {
+				if now.Sub(lastSeen) <= config.VPNMetricsStaleThreshold {
+					h.staleChecks[agentID] = 0
+				} else {
+					// Reported once it was stale for the configured number
+					// of checks in a row.
+					h.staleChecks[agentID]++
+					if h.staleChecks[agentID] >= max(config.VPNMetricsFailureCount, 1) && !h.alertedMetrics[agentID] {
 						h.alertedMetrics[agentID] = true
 						logger.Warning("VPN metrics stale for agent: %s, last metrics: %s (threshold: %v)",
 							hostname, lastSeen.Format(time.RFC3339), config.VPNMetricsStaleThreshold)
@@ -316,14 +345,18 @@ func (h *HealthMonitor) monitorCertificates() {
 	// Initial check
 	h.checkCertificates()
 
-	ticker := time.NewTicker(h.config.CertCheckInterval)
-	defer ticker.Stop()
-
+	// The interval is a setting: read it again before every wait.
 	for {
+		interval := h.getEffectiveConfig(context.Background()).CertCheckInterval
+		if interval <= 0 {
+			interval = h.config.CertCheckInterval
+		}
+		timer := time.NewTimer(interval)
 		select {
 		case <-h.shutdown:
+			timer.Stop()
 			return
-		case <-ticker.C:
+		case <-timer.C:
 			h.checkCertificates()
 		}
 	}
@@ -349,8 +382,9 @@ func (h *HealthMonitor) checkCertificates() {
 	}
 	defer rows.Close()
 
+	cfg := h.getEffectiveConfig(ctx)
 	now := time.Now()
-	warningThreshold := now.AddDate(0, 0, h.config.CertWarningDays)
+	warningThreshold := now.AddDate(0, 0, cfg.CertWarningDays)
 
 	for rows.Next() {
 		var domain string
@@ -365,8 +399,11 @@ func (h *HealthMonitor) checkCertificates() {
 		if expiryDate.Before(warningThreshold) {
 			daysUntilExpiry := int(expiryDate.Sub(now).Hours() / 24)
 
+			// One alert per stage (expiring, critical, expired): crossing
+			// into the next stage alerts again.
+			stage := certificateExpiryStage(daysUntilExpiry, expiryDate.Before(now), cfg.CertCriticalDays)
 			h.mutex.Lock()
-			alertKey := domain + "-" + expiryDate.Format("2006-01-02")
+			alertKey := domain + "-" + expiryDate.Format("2006-01-02") + "-" + stage
 			alreadyAlerted := h.alertedCerts[alertKey]
 			h.mutex.Unlock()
 
@@ -376,9 +413,22 @@ func (h *HealthMonitor) checkCertificates() {
 				h.mutex.Unlock()
 
 				logger.Warning("SSL certificate expiring: %s in %d days", domain, daysUntilExpiry)
-				go h.dispatcher.Dispatch(CreateCertificateExpiryEvent(domain, daysUntilExpiry, expiryDate))
+				go h.dispatcher.Dispatch(CreateCertificateExpiryEvent(domain, daysUntilExpiry, expiryDate, cfg.CertCriticalDays))
 			}
 		}
+	}
+}
+
+// certificateExpiryStage names the alert stage of a certificate: "expired",
+// "critical" (within criticalDays) or "warning".
+func certificateExpiryStage(daysUntilExpiry int, expired bool, criticalDays int) string {
+	switch {
+	case expired:
+		return "expired"
+	case daysUntilExpiry <= criticalDays:
+		return "critical"
+	default:
+		return "warning"
 	}
 }
 

@@ -15,7 +15,7 @@ import (
 func TestNotificationSQL_GetThresholdsRow(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
-	mock.ExpectQuery(`(?s)SELECT\s+id, user_id, preset_name,.+FROM notification_thresholds\s+WHERE user_id = \$1`).
+	mock.ExpectQuery(`(?s)SELECT\s+id, COALESCE\(user_id, ''\), preset_name,.+FROM notification_thresholds\s+WHERE user_id IS NOT DISTINCT FROM NULLIF\(\$1, ''\)`).
 		WithArgs("u1").
 		WillReturnRows(sqlmock.NewRows([]string{"preset_name"}).AddRow("default"))
 
@@ -58,7 +58,7 @@ func TestNotificationSQL_InsertThresholdsRow(t *testing.T) {
 func TestNotificationSQL_UpdateThresholds(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
-	mock.ExpectExec(`(?s)UPDATE notification_thresholds SET.+updated_at = CURRENT_TIMESTAMP\s+WHERE user_id = \$1`).
+	mock.ExpectExec(`(?s)UPDATE notification_thresholds SET.+updated_at = CURRENT_TIMESTAMP\s+WHERE user_id IS NOT DISTINCT FROM NULLIF\(\$1, ''\)`).
 		WithArgs("u1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 

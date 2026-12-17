@@ -138,7 +138,8 @@ func TestDispatcher_getCooldownKey(t *testing.T) {
 		{"agent_connected -> unified agent_status", EventAgentConnected, "agent-1", "agent_status:agent-1"},
 		{"vpn_interface_down -> unified vpn_interface_status", EventVPNInterfaceDown, "wg0", "vpn_interface_status:wg0"},
 		{"vpn_interface_up -> unified vpn_interface_status", EventVPNInterfaceUp, "wg0", "vpn_interface_status:wg0"},
-		{"other event -> type:source default", EventHighCPUUsage, "agent-1", "high_cpu_usage:agent-1"},
+		{"other event -> type:source default", EventDatabaseConnectionLost, "agent-1", "database_connection_lost:agent-1"},
+		{"site cpu alarm and all-clear share a key", EventHighCPUUsageResolved, "agent-1", "site_cpu:agent-1"},
 	}
 	for _, c := range cases {
 		got := d.getCooldownKey(NotificationEvent{Type: c.eventType, SourceID: c.sourceID})
@@ -292,7 +293,7 @@ func TestCreateVPNMetricsStoppedEvent(t *testing.T) {
 func TestCreateCertificateExpiryEvent_WarningThreshold(t *testing.T) {
 	t.Parallel()
 	expiry := time.Now().Add(20 * 24 * time.Hour)
-	got := CreateCertificateExpiryEvent("example.com", 20, expiry)
+	got := CreateCertificateExpiryEvent("example.com", 20, expiry, 7)
 	// > 7 days -> warning severity.
 	if got.Severity != SeverityWarning {
 		t.Errorf("severity should be warning for 20-day expiry, got %q", got.Severity)
@@ -305,10 +306,26 @@ func TestCreateCertificateExpiryEvent_WarningThreshold(t *testing.T) {
 func TestCreateCertificateExpiryEvent_CriticalThreshold(t *testing.T) {
 	t.Parallel()
 	expiry := time.Now().Add(5 * 24 * time.Hour)
-	got := CreateCertificateExpiryEvent("example.com", 5, expiry)
+	got := CreateCertificateExpiryEvent("example.com", 5, expiry, 7)
 	// <= 7 days -> critical severity.
 	if got.Severity != SeverityCritical {
 		t.Errorf("severity should be critical for 5-day expiry, got %q", got.Severity)
+	}
+}
+
+// The critical stage follows the setting, and an expired certificate gets
+// its own event.
+func TestCreateCertificateExpiryEvent_FollowsCriticalDaysAndExpiry(t *testing.T) {
+	t.Parallel()
+	if got := CreateCertificateExpiryEvent("example.com", 10, time.Now().Add(10*24*time.Hour), 14); got.Severity != SeverityCritical {
+		t.Errorf("10 days with critical at 14 must be critical, got %q", got.Severity)
+	}
+	if got := CreateCertificateExpiryEvent("example.com", 5, time.Now().Add(5*24*time.Hour), 3); got.Severity != SeverityWarning {
+		t.Errorf("5 days with critical at 3 must be a warning, got %q", got.Severity)
+	}
+	got := CreateCertificateExpiryEvent("example.com", -2, time.Now().Add(-48*time.Hour), 7)
+	if got.Type != EventCertificateExpired || got.Severity != SeverityCritical || !strings.Contains(got.Title, "Expired") {
+		t.Errorf("expired certificate: %+v", got)
 	}
 }
 

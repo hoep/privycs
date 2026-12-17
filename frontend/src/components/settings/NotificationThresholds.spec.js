@@ -92,6 +92,21 @@ describe('NotificationThresholds', () => {
     expect(showToast).toHaveBeenCalledWith('Failed to load notification thresholds', 'error')
   })
 
+  // The critical levels and the escalation tiers take effect, so they can be
+  // set; the tiers only while escalation is on.
+  it('offers the critical levels and the escalation tiers', async () => {
+    global.fetch = vi.fn().mockResolvedValue(okJson({ escalation_enabled: true }))
+    const wrapper = mountNT()
+    await flushPromises()
+    const html = wrapper.html()
+    for (const label of ['CPU Critical', 'Memory Critical', 'Disk Critical', 'One level up after', 'Critical after', 'Within (minutes)']) {
+      expect(html).toContain(label)
+    }
+    wrapper.vm.thresholds.escalation_enabled = false
+    await flushPromises()
+    expect(wrapper.html()).not.toContain('One level up after')
+  })
+
   it('formatDuration buckets seconds into h / m / s', async () => {
     const wrapper = mountNT()
     await flushPromises()

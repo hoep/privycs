@@ -15,7 +15,8 @@ import "sync"
 // isPairedDownEvent reports whether t is the "down" half of a pair.
 func isPairedDownEvent(t NotificationEventType) bool {
 	switch t {
-	case EventAgentDisconnected, EventPeerDisconnected, EventVPNInterfaceDown:
+	case EventAgentDisconnected, EventPeerDisconnected, EventVPNInterfaceDown,
+		EventHighCPUUsage, EventHighMemoryUsage, EventDiskSpaceLow, EventVPNHighLatency, EventVPNPacketLoss:
 		return true
 	}
 	return false
@@ -24,7 +25,9 @@ func isPairedDownEvent(t NotificationEventType) bool {
 // isPairedRecoveryEvent reports whether t is the recovery half of a pair.
 func isPairedRecoveryEvent(t NotificationEventType) bool {
 	switch t {
-	case EventAgentConnected, EventPeerConnected, EventVPNInterfaceUp:
+	case EventAgentConnected, EventPeerConnected, EventVPNInterfaceUp,
+		EventHighCPUUsageResolved, EventHighMemoryUsageResolved, EventDiskSpaceResolved,
+		EventVPNHighLatencyResolved, EventVPNPacketLossResolved:
 		return true
 	}
 	return false

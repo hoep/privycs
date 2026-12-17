@@ -76,9 +76,9 @@ func (api *NotificationThresholdAPI) GetThresholds(w http.ResponseWriter, r *htt
 		return
 	}
 
-	thresholds, err := api.thresholdService.GetThresholds(r.Context(), claims.UserID)
+	thresholds, err := api.thresholdService.GetThresholds(r.Context(), SystemThresholdsKey)
 	if err != nil {
-		logger.Error("Failed to get thresholds for user %s: %v", claims.UserID, err)
+		logger.Error("Failed to get the system notification thresholds (requested by %s): %v", claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get thresholds", nil)
 		return
 	}
@@ -110,14 +110,14 @@ func (api *NotificationThresholdAPI) UpdateThresholds(w http.ResponseWriter, r *
 	// Mark as custom preset if values differ from presets
 	thresholds.PresetName = "custom"
 
-	if err := api.thresholdService.UpdateThresholds(r.Context(), claims.UserID, &thresholds); err != nil {
-		logger.Error("Failed to update thresholds for user %s: %v", claims.UserID, err)
+	if err := api.thresholdService.UpdateThresholds(r.Context(), SystemThresholdsKey, &thresholds); err != nil {
+		logger.Error("Failed to update the system notification thresholds (by %s): %v", claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update thresholds", nil)
 		return
 	}
 
 	// Return updated thresholds
-	updated, err := api.thresholdService.GetThresholds(r.Context(), claims.UserID)
+	updated, err := api.thresholdService.GetThresholds(r.Context(), SystemThresholdsKey)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to get updated thresholds", nil)
 		return
@@ -187,9 +187,9 @@ func (api *NotificationThresholdAPI) ApplyPreset(w http.ResponseWriter, r *http.
 		return
 	}
 
-	thresholds, err := api.thresholdService.ApplyPreset(r.Context(), claims.UserID, preset)
+	thresholds, err := api.thresholdService.ApplyPreset(r.Context(), SystemThresholdsKey, preset)
 	if err != nil {
-		logger.Error("Failed to apply preset %s for user %s: %v", preset, claims.UserID, err)
+		logger.Error("Failed to apply preset %s to the system notification thresholds (by %s): %v", preset, claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to apply preset", nil)
 		return
 	}
@@ -216,9 +216,9 @@ func (api *NotificationThresholdAPI) ResetToDefaults(w http.ResponseWriter, r *h
 		return
 	}
 
-	thresholds, err := api.thresholdService.ApplyPreset(r.Context(), claims.UserID, PresetBalanced)
+	thresholds, err := api.thresholdService.ApplyPreset(r.Context(), SystemThresholdsKey, PresetBalanced)
 	if err != nil {
-		logger.Error("Failed to reset thresholds for user %s: %v", claims.UserID, err)
+		logger.Error("Failed to reset the system notification thresholds (by %s): %v", claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to reset thresholds", nil)
 		return
 	}

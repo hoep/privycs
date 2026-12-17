@@ -15,7 +15,7 @@
       <div class="scard">
         <div class="scard-h">
           <span class="ci"><AdjustmentsHorizontalIcon class="h-5 w-5" /></span>
-          <div><b>Notification Thresholds</b><div class="sub">Configure when alerts are triggered and how often you receive them</div></div>
+          <div><b>Notification Thresholds</b><div class="sub">When alerts are triggered and how often they are sent. These thresholds apply to the whole installation.</div></div>
         </div>
         <div class="scard-b">
           <label class="fl">Quick Preset</label>
@@ -253,6 +253,44 @@
               </div>
             </div>
           </div>
+          <div class="sgrid3" style="margin-top:14px">
+            <div>
+              <label class="fl">CPU Critical</label>
+              <div class="nt-slider">
+                <AppSlider
+                  v-model.number="thresholds.cpu_critical_threshold_percent"
+                  :min="60"
+                  :max="100"
+                  :step="1"
+                />
+                <span class="txt-xs mono nt-val">{{ thresholds.cpu_critical_threshold_percent }}%</span>
+              </div>
+            </div>
+            <div>
+              <label class="fl">Memory Critical</label>
+              <div class="nt-slider">
+                <AppSlider
+                  v-model.number="thresholds.memory_critical_threshold_percent"
+                  :min="60"
+                  :max="100"
+                  :step="1"
+                />
+                <span class="txt-xs mono nt-val">{{ thresholds.memory_critical_threshold_percent }}%</span>
+              </div>
+            </div>
+            <div>
+              <label class="fl">Disk Critical</label>
+              <div class="nt-slider">
+                <AppSlider
+                  v-model.number="thresholds.disk_critical_threshold_percent"
+                  :min="60"
+                  :max="100"
+                  :step="1"
+                />
+                <span class="txt-xs mono nt-val">{{ thresholds.disk_critical_threshold_percent }}%</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -289,9 +327,47 @@
           <div class="setrow">
             <div>
               <div class="t">Escalation</div>
-              <div class="d">Increase priority on repeated events</div>
+              <div class="d">Raise the severity of an alert that keeps recurring</div>
             </div>
             <AppSwitch v-model="thresholds.escalation_enabled" size="md" />
+          </div>
+          <div v-if="thresholds.escalation_enabled" class="sgrid3" style="margin-top:14px">
+            <div>
+              <label class="fl">One level up after (repeats)</label>
+              <div class="nt-slider">
+                <AppSlider
+                  v-model.number="thresholds.escalation_tier2_count"
+                  :min="1"
+                  :max="20"
+                  :step="1"
+                />
+                <span class="txt-xs mono nt-val">{{ thresholds.escalation_tier2_count }}x</span>
+              </div>
+            </div>
+            <div>
+              <label class="fl">Critical after (repeats)</label>
+              <div class="nt-slider">
+                <AppSlider
+                  v-model.number="thresholds.escalation_tier3_count"
+                  :min="2"
+                  :max="30"
+                  :step="1"
+                />
+                <span class="txt-xs mono nt-val">{{ thresholds.escalation_tier3_count }}x</span>
+              </div>
+            </div>
+            <div>
+              <label class="fl">Within (minutes)</label>
+              <div class="nt-slider">
+                <AppSlider
+                  v-model.number="thresholds.escalation_window_minutes"
+                  :min="5"
+                  :max="60"
+                  :step="1"
+                />
+                <span class="txt-xs mono nt-val">{{ thresholds.escalation_window_minutes }}m</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>

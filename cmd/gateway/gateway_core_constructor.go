@@ -358,6 +358,12 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Wire up threshold service to health monitor for user-configurable thresholds
 	if gateway.healthMonitor != nil {
 		gateway.healthMonitor.SetThresholdService(gateway.thresholdService, gateway.flappingDetector)
+		gateway.healthMonitor.SetSiteHealthSource(gateway.siteHealthSamples)
+	}
+	// The dispatch follows the same system-wide thresholds (cooldowns,
+	// minimum severity, escalation).
+	if gateway.notificationDispatcher != nil {
+		gateway.notificationDispatcher.SetThresholdSource(gateway.thresholdService.SystemThresholds)
 	}
 
 	// Initialize authentication system

@@ -59,12 +59,14 @@ func TestFlowNotification(t *testing.T) {
 		`{"frequency": "immediate", "server_status": false, "security_alerts": true}`)
 
 	// ---- Sub-path 1: effective threshold overrides code default -----------
-	// Seed a custom agent-disconnect threshold for the OLDEST admin (the user
-	// getEffectiveConfig resolves to). 999s is intentionally unlike any preset
-	// default (balanced=180, relaxed=300, aggressive=90) and unlike the code
-	// DefaultHealthMonitorConfig (180s), so a match proves the DB value won.
+	// The checks read the system-wide thresholds (user_id NULL). 999s is
+	// intentionally unlike any preset default (balanced=180, relaxed=300,
+	// aggressive=90) and unlike the code DefaultHealthMonitorConfig (180s), so
+	// a match proves the DB value won. The oldest admin's own row (which the
+	// checks used before thresholds became system-wide) must no longer count.
 	const customDisconnectSeconds = 999
-	notifFlowSeedThresholds(t, db, "admin-old", customDisconnectSeconds)
+	notifFlowSeedThresholds(t, db, "admin-old", 777)
+	notifFlowSeedThresholds(t, db, SystemThresholdsKey, customDisconnectSeconds)
 
 	thresholdSvc := NewNotificationThresholdService(g.dbManager.GetDB)
 	hm := NewHealthMonitor(g.dbManager.GetDB, nil, DefaultHealthMonitorConfig())
@@ -81,10 +83,10 @@ func TestFlowNotification(t *testing.T) {
 		t.Fatal("effective threshold equals code default; DB override did not take effect")
 	}
 
-	// Confirm GetThresholds itself read the seeded row from the real DB.
-	loaded, err := thresholdSvc.GetThresholds(ctx, "admin-old")
+	// Confirm the service itself read the seeded system row from the real DB.
+	loaded, err := thresholdSvc.SystemThresholds(ctx)
 	if err != nil {
-		t.Fatalf("GetThresholds(admin-old): %v", err)
+		t.Fatalf("SystemThresholds: %v", err)
 	}
 	if loaded.AgentDisconnectThresholdSeconds != customDisconnectSeconds {
 		t.Fatalf("loaded threshold: expected %d, got %d", customDisconnectSeconds, loaded.AgentDisconnectThresholdSeconds)
@@ -212,11 +214,13 @@ func notifFlowSeedUserSettings(t *testing.T, db *sql.DB, userID, emailNotifsJSON
 // custom agent_disconnect_threshold_seconds; all other NOT NULL columns fall
 // back to their schema defaults. This is the DB value getEffectiveConfig must
 // surface over the code default.
+// notifFlowSeedThresholds stores thresholds for userID; SystemThresholdsKey
+// ("") stores the system-wide row.
 func notifFlowSeedThresholds(t *testing.T, db *sql.DB, userID string, disconnectSeconds int) {
 	t.Helper()
 	if _, err := db.Exec(
 		`INSERT INTO notification_thresholds (user_id, agent_disconnect_threshold_seconds)
-		 VALUES ($1, $2)`,
+		 VALUES (NULLIF($1, ''), $2)`,
 		userID, disconnectSeconds,
 	); err != nil {
 		t.Fatalf("seed notification_thresholds %q: %v", userID, err)

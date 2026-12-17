@@ -1263,7 +1263,8 @@
           </div>
 
           <!-- Notification Thresholds -->
-          <NotificationThresholds />
+          <!-- System-wide; only admins can read and change them. -->
+          <NotificationThresholds v-if="authStore.hasRole('admin')" />
         </div>
 
         <!-- API Keys Tab -->
