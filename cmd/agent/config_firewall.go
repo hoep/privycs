@@ -681,7 +681,10 @@ func (w *WebSocketAgent) parseIptablesRule(line string) *IptablesRule {
 	// Remove "-A " prefix
 	line = strings.TrimPrefix(line, "-A ")
 
-	parts := strings.Fields(line)
+	// Quote-aware: iptables -S prints a comment with spaces as one quoted
+	// argument ("ui fw test"); splitting on spaces kept only its first word,
+	// and adopting such a rule into the configuration stored that word.
+	parts := splitIptablesArgs(line)
 	if len(parts) < 2 {
 		return nil
 	}
@@ -744,4 +747,39 @@ func (w *WebSocketAgent) parseIptablesRule(line string) *IptablesRule {
 	}
 
 	return rule
+}
+
+// splitIptablesArgs splits an iptables -S rule line into its arguments,
+// keeping a double-quoted argument (with its quotes) as one, as iptables -S
+// prints it; a backslash escapes the next character inside quotes.
+func splitIptablesArgs(line string) []string {
+	var args []string
+	var cur strings.Builder
+	inQuotes, escaped, started := false, false, false
+	for _, r := range line {
+		switch {
+		case escaped:
+			cur.WriteRune(r)
+			escaped = false
+		case inQuotes && r == '\\':
+			escaped = true
+		case r == '"':
+			inQuotes = !inQuotes
+			cur.WriteRune(r)
+			started = true
+		case !inQuotes && (r == ' ' || r == '\t'):
+			if started {
+				args = append(args, cur.String())
+				cur.Reset()
+				started = false
+			}
+		default:
+			cur.WriteRune(r)
+			started = true
+		}
+	}
+	if started {
+		args = append(args, cur.String())
+	}
+	return args
 }
