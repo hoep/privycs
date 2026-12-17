@@ -4,8 +4,7 @@ import {
   isValidIPv6,
   isValidIP,
   getIPVersion,
-  formatIPValidationError
-} from './ipValidation'
+  formatIPValidationError, isInternalAddress, endpointHost } from './ipValidation'
 
 describe('ipValidation', () => {
   describe('isValidIPv4', () => {
@@ -95,3 +94,26 @@ describe('ipValidation', () => {
     })
   })
 })
+
+describe('isInternalAddress', () => {
+  it('recognises internal addresses', () => {
+    for (const h of ['10.100.10.151', '172.16.0.1', '172.31.255.1', '192.168.1.1', '100.64.0.1', '127.0.0.1', '169.254.1.1', 'fd00::1', 'fe80::1', '::1', '[fd45::4]']) {
+      expect(isInternalAddress(h), h).toBe(true)
+    }
+  })
+  it('treats public addresses and host names as reachable', () => {
+    for (const h of ['203.0.113.7', '172.32.0.1', '100.128.0.1', '2a01:4f8::1', 'vpn.example.com', '']) {
+      expect(isInternalAddress(h), h).toBe(false)
+    }
+  })
+})
+
+describe('endpointHost', () => {
+  it('strips the port, keeps v6 literals and host names', () => {
+    expect(endpointHost('10.0.0.5:51820')).toBe('10.0.0.5')
+    expect(endpointHost('[fd00::1]:51820')).toBe('fd00::1')
+    expect(endpointHost('vpn.example.com:51820')).toBe('vpn.example.com')
+    expect(endpointHost('fd00::1')).toBe('fd00::1')
+  })
+})
+

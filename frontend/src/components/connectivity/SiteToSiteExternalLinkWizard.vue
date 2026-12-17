@@ -321,6 +321,11 @@
                 <ArrowDownTrayIcon class="h-4 w-4" /> Download .conf
               </button>
             </div>
+            <!-- The router dials this endpoint; an internal address only works
+                 from inside the same network. -->
+            <div v-if="endpointWarning" class="mt-3 rounded-lg border border-warning-300 bg-warning-50 dark:bg-warning-900/20 dark:border-warning-700 p-3 text-xs text-warning-800 dark:text-warning-200" role="alert">
+              {{ endpointWarning }}
+            </div>
             <div v-if="form.device_type === 'fritzbox'" class="mt-3 text-xs text-text-secondary space-y-1">
               <p class="font-medium text-text">FRITZ!Box import (FRITZ!OS 7.50+):</p>
               <p>1. Internet → Freigaben → VPN (WireGuard) → <em>Verbindung hinzufügen</em> → <em>Datei importieren</em>.</p>
@@ -367,9 +372,11 @@ import {
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import {
-  createQuickLink, getAvailableAgents, suggestSubnet, getLink, downloadExternalConfig,
+  createQuickLink, getAvailableAgents, suggestSubnet, getLink, downloadExternalConfig, fetchExternalConfig,
   type AvailableAgent, type SiteConfig
 } from '@/services/siteToSiteApi'
+import { isInternalAddress, endpointHost } from '@/utils/ipValidation'
+import { useToast } from '@/composables/useToast'
 
 type DeviceType = 'standard' | 'fritzbox'
 
@@ -632,17 +639,43 @@ const deploy = async () => {
   }
 }
 
+const { showToast } = useToast()
+
 const downloadConfig = async () => {
   try {
     const base = (form.value.link_name.trim() || 'external-link').replace(/[^a-zA-Z0-9._-]/g, '-')
     await downloadExternalConfig(createdLinkId.value, 'b', `${base}-${form.value.device_type}.conf`)
-  } catch (err) {
+  } catch (err: any) {
     console.error('Failed to download config:', err)
+    showToast('Failed to download the configuration: ' + (err?.message || 'Unknown error'), 'error')
   }
 }
 
+// The generated .conf tells the router where to reach the agent. When the site
+// has no public address, that is the address the gateway sees the agent at,
+// often an internal one a router elsewhere cannot reach: say so before the
+// download instead of leaving the operator with a tunnel that never connects.
+const endpointWarning = ref('')
+const checkConfigEndpoint = async () => {
+  endpointWarning.value = ''
+  if (form.value.direction !== 'generate' || !createdLinkId.value) return
+  try {
+    const text = await fetchExternalConfig(createdLinkId.value, 'b')
+    const endpoint = ((text.match(/^Endpoint\s*=\s*(.+)$/m) || [])[1] || '').trim()
+    const host = endpointHost(endpoint)
+    if (host && isInternalAddress(host)) {
+      endpointWarning.value = `The router will connect to ${endpoint}, an internal address. A router outside that network cannot reach it. ` +
+        'Set the site\'s public IPv4, IPv6 or FQDN under Sites > the site > Configuration > Endpoints, then create the link again.'
+    }
+  } catch { /* the download button reports errors itself */ }
+}
+watch(deployStatus, (status) => {
+  if (status === 'ready' || status === 'connected') checkConfigEndpoint()
+})
+
 const resetState = () => {
   step.value = 1
+  endpointWarning.value = ''
   form.value = {
     agent_id: '', device_type: 'fritzbox', link_name: '', server: 'agent',
     persistent_keepalive: 25, mtu: 1420,

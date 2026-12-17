@@ -120,12 +120,19 @@ export async function suggestSubnet(): Promise<string> {
   return response.subnet || ''
 }
 
+// fetchExternalConfig returns the generated WireGuard .conf of an external link
+// side as text (the wizard reads its Endpoint before offering the download).
+export async function fetchExternalConfig(linkId: string, side: 'a' | 'b'): Promise<string> {
+  const blob = await apiRequest(`${BASE}/links/${linkId}/config/${side}`, { responseType: 'blob' })
+  return await blob.text()
+}
+
 // downloadExternalConfig fetches the generated WireGuard .conf for an external link
 // side ('a' | 'b') and triggers a browser download. Only generated (not ingested)
 // external sides have a downloadable config.
 export async function downloadExternalConfig(linkId: string, side: 'a' | 'b', filename: string): Promise<void> {
-  const blob = await apiRequest(`${BASE}/links/${linkId}/config/${side}`, { responseType: 'blob' })
-  const url = URL.createObjectURL(blob)
+  const text = await fetchExternalConfig(linkId, side)
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
   const a = document.createElement('a')
   a.href = url
   a.download = filename

@@ -101,8 +101,8 @@ describe('siteToSiteApi', () => {
   })
 
   it('downloadExternalConfig fetches a blob and triggers a browser download', async () => {
-    const blob = new Blob(['[Interface]'], { type: 'text/plain' })
-    mockApiRequest.mockResolvedValue(blob)
+    // jsdom's Blob has no text(); browsers' does. Stand in for the response.
+    mockApiRequest.mockResolvedValue({ text: async () => '[Interface]' })
 
     const createObjectURL = vi.fn(() => 'blob:fake')
     const revokeObjectURL = vi.fn()
@@ -115,7 +115,9 @@ describe('siteToSiteApi', () => {
     try {
       await api.downloadExternalConfig('L1', 'a', 'site-a.conf')
       expect(mockApiRequest).toHaveBeenCalledWith(`${BASE}/links/L1/config/a`, { responseType: 'blob' })
-      expect(createObjectURL).toHaveBeenCalledWith(blob)
+      // The download is built from the fetched text (fetchExternalConfig).
+      const saved = createObjectURL.mock.calls[0][0] as Blob
+      expect(saved.size).toBe('[Interface]'.length)
       expect(clickSpy).toHaveBeenCalledOnce()
       expect(revokeObjectURL).toHaveBeenCalledWith('blob:fake')
     } finally {
@@ -123,5 +125,12 @@ describe('siteToSiteApi', () => {
       URL.revokeObjectURL = origRevoke
       clickSpy.mockRestore()
     }
+  })
+
+  it('fetchExternalConfig returns the config text', async () => {
+    mockApiRequest.mockResolvedValue({ text: async () => '[Peer]\nEndpoint = vpn.example.com:51831\n' })
+    const text = await api.fetchExternalConfig('L1', 'b')
+    expect(mockApiRequest).toHaveBeenCalledWith(`${BASE}/links/L1/config/b`, { responseType: 'blob' })
+    expect(text).toContain('Endpoint = vpn.example.com:51831')
   })
 })

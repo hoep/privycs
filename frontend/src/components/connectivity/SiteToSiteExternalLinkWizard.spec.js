@@ -23,6 +23,7 @@ const getAvailableAgents = vi.fn()
 const suggestSubnet = vi.fn()
 const getLink = vi.fn()
 const downloadExternalConfig = vi.fn()
+const fetchExternalConfig = vi.fn()
 
 vi.mock('@/services/siteToSiteApi', () => ({
   createQuickLink: (...a) => createQuickLink(...a),
@@ -30,6 +31,7 @@ vi.mock('@/services/siteToSiteApi', () => ({
   suggestSubnet: (...a) => suggestSubnet(...a),
   getLink: (...a) => getLink(...a),
   downloadExternalConfig: (...a) => downloadExternalConfig(...a),
+  fetchExternalConfig: (...a) => fetchExternalConfig(...a),
 }))
 
 import SiteToSiteExternalLinkWizard from './SiteToSiteExternalLinkWizard.vue'
@@ -66,6 +68,7 @@ beforeEach(() => {
   createQuickLink.mockReset().mockResolvedValue({ link_id: 'L9' })
   getLink.mockReset().mockResolvedValue({ status: 'deploying' })
   downloadExternalConfig.mockReset().mockResolvedValue(undefined)
+  fetchExternalConfig.mockReset().mockResolvedValue('[Peer]\nEndpoint = vpn.example.com:51831\n')
 })
 
 afterEach(() => {
@@ -189,3 +192,28 @@ describe('SiteToSiteExternalLinkWizard', () => {
     vi.useRealTimers()
   })
 })
+
+describe('SiteToSiteExternalLinkWizard endpoint warning', () => {
+  const conf = (endpoint) => `[Interface]\nAddress = 192.168.58.1/24\n\n[Peer]\nEndpoint = ${endpoint}\nPersistentKeepalive = 25\n`
+
+  it('warns when the router would dial an internal address', async () => {
+    const wrapper = mountCmp()
+    fetchExternalConfig.mockResolvedValueOnce(conf('10.100.10.151:51831'))
+    wrapper.vm.createdLinkId = 'link-1'
+    await wrapper.vm.checkConfigEndpoint()
+    expect(wrapper.vm.endpointWarning).toContain('10.100.10.151:51831')
+    expect(wrapper.vm.endpointWarning).toContain('Endpoints')
+  })
+
+  it('stays quiet for a public address or a host name', async () => {
+    const wrapper = mountCmp()
+    wrapper.vm.createdLinkId = 'link-1'
+    fetchExternalConfig.mockResolvedValueOnce(conf('203.0.113.7:51831'))
+    await wrapper.vm.checkConfigEndpoint()
+    expect(wrapper.vm.endpointWarning).toBe('')
+    fetchExternalConfig.mockResolvedValueOnce(conf('site.example.com:51831'))
+    await wrapper.vm.checkConfigEndpoint()
+    expect(wrapper.vm.endpointWarning).toBe('')
+  })
+})
+
