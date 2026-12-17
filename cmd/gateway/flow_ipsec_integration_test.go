@@ -67,8 +67,8 @@ func TestFlowIPSec(t *testing.T) {
 	}
 
 	// Register an in-memory agent so the handler's GetAgentByID "connected?" gate
-	// passes. No live WebSocket is attached; the create path never dispatches a
-	// command to it -- it only checks for non-nil presence. The fresh Gateway's
+	// passes. No live WebSocket is attached: the start the create attempts
+	// for an autostart interface fails, which the create reports as a warning. The fresh Gateway's
 	// agentsMutex is already a usable zero-value RWMutex.
 	g.agents = map[string]*AgentConnection{
 		agentID: {ID: agentID, Authenticated: true},
@@ -80,6 +80,12 @@ func TestFlowIPSec(t *testing.T) {
 		InterfaceName: ifaceNam,
 		InterfaceType: "roadwarrior",
 		AuthMethod:    "psk",
+		// With autostart the create stores the interface and then tries to
+		// start it on the site; with this connection-less site the start
+		// fails and the interface is still created (201 with a warning).
+		// Without autostart the create first records "autostart off" on the
+		// site and refuses (409 site_offline) when it cannot (0.9.5.210).
+		Autostart:     true,
 		VirtualIPPool: strPtr(vipPool),
 		// dynamic remote_ts keeps validateIPSecSanity happy: a roadwarrior with
 		// start_action=trap (the agent default) must not install a catch-all
