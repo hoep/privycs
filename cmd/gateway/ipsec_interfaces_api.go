@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -227,10 +228,9 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// TODO: Send command to agent to create IPSec interface when strongSwan is available
-	// For now, skip agent command and just create DB entry since strongSwan may not be installed
-	// The actual swanctl configuration will be deployed when the interface is started
-	logger.Info("Creating IPSec interface %s in database (agent deployment pending strongSwan installation)", req.InterfaceName)
+	// The interface is stored first; with autostart it is then started on
+	// the site below, which writes and loads its swanctl configuration.
+	logger.Info("Creating IPSec interface %s", req.InterfaceName)
 
 	// A site starts every IPsec interface with the system unless it is on
 	// its autostart off list, so an interface created without autostart is
@@ -246,8 +246,12 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
+	// From here on the work must finish even if the client disconnects
+	// (starting the interface on the site can take up to a minute).
+	persistCtx := context.WithoutCancel(r.Context())
+
 	// Create interface in database
-	created, err := g.createIPSecInterface(r.Context(), &req)
+	created, err := g.createIPSecInterface(persistCtx, &req)
 	if err != nil {
 		logger.Error("Failed to create IPSec interface in DB: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create interface", nil)
@@ -259,17 +263,25 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 
 	// Auto-provision PKI when auth_method is pubkey and no CA/cert was explicitly provided
 	if req.AuthMethod == "pubkey" && req.CAID == nil && req.LocalCertID == nil {
-		g.autoProvisonIPSecPKI(r.Context(), req.AgentID, req.InterfaceName, &req, created.ID)
+		g.autoProvisonIPSecPKI(persistCtx, req.AgentID, req.InterfaceName, &req, created.ID)
 		// Re-fetch the interface so the response includes ca_id and local_cert_id
-		refreshed, err := g.getIPSecInterfaceByID(r.Context(), created.ID)
+		refreshed, err := g.getIPSecInterfaceByID(persistCtx, created.ID)
 		if err == nil {
+			created = refreshed
+		}
+	}
+
+	warning := g.ipsecCreateStartWarning(persistCtx, created, req.Autostart)
+	if warning == "" && req.Autostart {
+		// Report the status the start just recorded.
+		if refreshed, err := g.getIPSecInterfaceByID(persistCtx, created.ID); err == nil {
 			created = refreshed
 		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	g.respondJSON(w, convertIPSecInterfaceToResponse(*created))
+	g.respondJSON(w, createResponseWithWarning(convertIPSecInterfaceToResponse(*created), warning))
 }
 
 // HandleUpdateIPSecInterface updates an IPSec interface.
@@ -592,56 +604,20 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Verify agent is connected
-	agent := g.GetAgentByID(existing.AgentID)
-	if agent == nil {
-		respondSiteOffline(w)
-		return
-	}
-
-	// Build the full ipsec_start_interface payload. Shared with the
-	// digital-twin deploy path (deployIPSecInterfaceToAgent) so a cloned
-	// interface renders a byte-identical, working swanctl config.
-	startData := g.buildIPSecStartPayload(r.Context(), existing, id)
-
-	msg := GatewayMessage{
-		Type:      "ipsec_start_interface",
-		AgentID:   existing.AgentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data:      startData,
-	}
-
-	logger.Info("Sending ipsec_start_interface command for interface %s (eap: %v)", existing.InterfaceName, existing.EAPEnabled)
-	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
-	if err != nil {
-		logger.Error("Failed to start IPSec interface on agent: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to start interface on agent", err)
-		return
-	}
-
-	if resp != nil && resp.Data != nil {
-		if success, _ := resp.Data["success"].(bool); !success {
-			errMsg, _ := resp.Data["error"].(string)
-			logger.Error("Agent reported failure: %s", errMsg)
-			respondWithError(w, http.StatusInternalServerError, "Interface start failed: "+errMsg, nil)
-			return
+	if err := g.startIPSecInterfaceOnSite(r.Context(), existing, id); err != nil {
+		var sendErr *ipsecStartSendError
+		var refused *ipsecStartRefusedError
+		switch {
+		case errors.Is(err, errIPSecSiteOffline):
+			respondSiteOffline(w)
+		case errors.As(err, &sendErr):
+			respondWithError(w, http.StatusInternalServerError, "Failed to start interface on agent", sendErr.err)
+		case errors.As(err, &refused):
+			respondWithError(w, http.StatusInternalServerError, "Interface start failed: "+refused.reason, nil)
+		default:
+			respondWithError(w, http.StatusInternalServerError, "Failed to start interface on agent", err)
 		}
-	}
-
-	// Update status in database to 'active' AND is_running=true.
-	// Without is_running the dashboard shows "not running" even though
-	// swanctl has the connection loaded — observed for overlay_clients
-	// shields where the API returned success but the DB flag stayed
-	// false (mirror of the deployIPSecToAgent pattern in the
-	// migration-service).
-	if err := g.updateIPSecInterfaceStatus(r.Context(), id, "active"); err != nil {
-		logger.Warning("Failed to update interface status: %v", err)
-	}
-	if _, err := g.dbManager.GetDB().ExecContext(r.Context(),
-		`UPDATE ipsec_interfaces SET is_running = true, updated_at = NOW() WHERE id = $1`,
-		id); err != nil {
-		logger.Warning("Failed to set is_running=true for IPSec interface %d: %v", id, err)
+		return
 	}
 
 	g.logIPSecControlEvent(existing.AgentID, existing.InterfaceName, "start", r, true, "")

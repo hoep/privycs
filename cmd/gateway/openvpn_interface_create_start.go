@@ -55,6 +55,12 @@ func bringUpNewOpenVPNInterface(ctx context.Context, send agentCommandFunc, repo
 // created but could not be started or enabled for boot. The interface is
 // still returned with 201: it exists, and a retry would fail on its name.
 func openvpnCreateResponse(iface OpenVPNInterfaceResponse, warning string) interface{} {
+	return createResponseWithWarning(iface, warning)
+}
+
+// createResponseWithWarning returns a created interface's response body,
+// with a "warning" field added when warning is not empty.
+func createResponseWithWarning(iface interface{}, warning string) interface{} {
 	if warning == "" {
 		return iface
 	}
