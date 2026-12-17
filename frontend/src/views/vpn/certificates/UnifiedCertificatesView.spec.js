@@ -50,7 +50,7 @@ vi.mock('@/composables/useToast', () => ({
   useToast: () => ({ showToast: vi.fn() }),
 }))
 
-import { getOpenVPNCAs } from '@/services/openvpnApi'
+import { getOpenVPNCAs, downloadOpenVPNClientConfig } from '@/services/openvpnApi'
 import { getIPSecCAs } from '@/services/ipsecApi'
 import { apiRequest } from '@/config/api'
 import UnifiedCertificatesView from './UnifiedCertificatesView.vue'
@@ -197,5 +197,28 @@ describe('UnifiedCertificatesView', () => {
     wrapper.vm.selectedProtocol = 'ipsec'
     await flushPromises()
     expect(wrapper.vm.protocolLabel).toBe('IPSec')
+  })
+})
+
+describe('UnifiedCertificatesView OpenVPN config download', () => {
+  it('saves the downloaded configuration as a .ovpn file', async () => {
+    const { wrapper } = await mountView()
+    downloadOpenVPNClientConfig.mockResolvedValueOnce('client\nremote vpn.example.com 1194\n')
+    const created = []
+    const realCreate = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => {
+      const el = realCreate(tag)
+      if (tag === 'a') { el.click = vi.fn(); created.push(el) }
+      return el
+    })
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    URL.revokeObjectURL = vi.fn()
+
+    await wrapper.vm.downloadCert({ id: 4, protocol: 'openvpn', common_name: 'laptop' })
+
+    expect(downloadOpenVPNClientConfig).toHaveBeenCalledWith(4)
+    expect(created).toHaveLength(1)
+    expect(created[0].download).toBe('laptop.ovpn')
+    expect(created[0].click).toHaveBeenCalled()
   })
 })

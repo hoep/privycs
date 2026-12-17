@@ -1862,7 +1862,17 @@ const downloadCert = async (cert) => {
   try {
     // Route download by protocol
     if (cert.protocol === 'openvpn') {
-      await downloadOpenVPNClientConfig(cert.id)
+      // downloadOpenVPNClientConfig returns the .ovpn text; it was fetched
+      // and discarded here, so "downloaded" was reported but no file saved.
+      const config = await downloadOpenVPNClientConfig(cert.id)
+      const url = URL.createObjectURL(new Blob([config], { type: 'application/x-openvpn-profile' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${cert.common_name || 'client'}.ovpn`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
       showToast(`Configuration for "${cert.common_name}" downloaded`, 'success')
       return
     }
