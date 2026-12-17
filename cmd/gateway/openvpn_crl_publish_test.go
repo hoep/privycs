@@ -149,3 +149,29 @@ func TestOpenVPNCACanSignCRL(t *testing.T) {
 		t.Errorf("operators must be told why, got %q", got)
 	}
 }
+
+// A CA without a key usage extension (ovnMobile1-CA) is unrestricted:
+// its CRL is built and verifies against the original certificate.
+func TestBuildOpenVPNCRL_CAWithoutKeyUsage(t *testing.T) {
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "old CA"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+		IsCA: true, BasicConstraintsValid: true, // no KeyUsage
+	}
+	der, _ := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	ca, _ := x509.ParseCertificate(der)
+	if ca.KeyUsage != 0 {
+		t.Fatalf("test CA must have no key usage, has %v", ca.KeyUsage)
+	}
+	crlPEM, _, _, err := buildOpenVPNCRL(ca, key, "", []x509.RevocationListEntry{{SerialNumber: big.NewInt(5), RevocationTime: time.Now()}}, time.Now())
+	if err != nil {
+		t.Fatalf("CRL for a CA without key usage: %v", err)
+	}
+	if err := parseTestCRL(t, crlPEM).CheckSignatureFrom(ca); err != nil {
+		t.Fatalf("CRL must verify against the original CA: %v", err)
+	}
+	if ca.KeyUsage != 0 {
+		t.Fatal("the stored CA certificate must not be changed")
+	}
+}

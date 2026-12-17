@@ -162,7 +162,7 @@ func buildOpenVPNCRL(caCert *x509.Certificate, signer crypto.Signer, previous st
 	for _, key := range order {
 		list.RevokedCertificateEntries = append(list.RevokedCertificateEntries, entries[key])
 	}
-	der, err := x509.CreateRevocationList(rand.Reader, list, caCert, signer)
+	der, err := x509.CreateRevocationList(rand.Reader, list, openvpnCRLIssuer(caCert), signer)
 	if err != nil {
 		return "", time.Time{}, 0, err
 	}
@@ -199,9 +199,23 @@ func (g *Gateway) openvpnCASigner(ca *OpenVPNCA) (*x509.Certificate, crypto.Sign
 // publish or install.
 var errOpenVPNCANoCRLSign = errors.New("the certificate authority of this server cannot sign revocation lists, so revocation has no effect on it")
 
-// openvpnCACanSignCRL mirrors the rule x509.CreateRevocationList (and
-// OpenSSL when verifying) applies: a CA with a key usage extension must
-// include cRLSign.
+// openvpnCRLIssuer returns the CA certificate to sign a CRL with. A CA
+// without a key usage extension is not restricted (RFC 5280; OpenSSL accepts
+// its CRLs), but x509.CreateRevocationList insists on the cRLSign bit: for
+// such a CA it gets a copy with the bit set. Only that check reads it; the
+// CRL's issuer name, key identifier and signature are the CA's own.
+func openvpnCRLIssuer(caCert *x509.Certificate) *x509.Certificate {
+	if caCert.KeyUsage != 0 {
+		return caCert
+	}
+	issuer := *caCert
+	issuer.KeyUsage = x509.KeyUsageCRLSign
+	return &issuer
+}
+
+// openvpnCACanSignCRL reports whether CRLs signed by caCert are valid: a CA
+// without a key usage extension is unrestricted, one with the extension must
+// include cRLSign (what OpenSSL checks when verifying).
 func openvpnCACanSignCRL(caCert *x509.Certificate) bool {
 	return caCert.KeyUsage == 0 || caCert.KeyUsage&x509.KeyUsageCRLSign != 0
 }
