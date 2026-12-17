@@ -581,7 +581,7 @@ func TestUc6OvpnClientUpdateCRLMkdirFailure(t *testing.T) {
 	w := &WebSocketAgent{}
 	res := w.updateOpenVPNCRLCommand(map[string]interface{}{
 		"interface_name": "tun0",
-		"crl_pem":        "crl-data",
+		"crl_pem":        "-----BEGIN X509 CRL-----\nMIIB\n-----END X509 CRL-----\n",
 	})
 	if res.Success || !strings.Contains(res.Error, "failed to create CRL directory") {
 		t.Fatalf("expected mkdir failure, got %+v", res)
@@ -599,7 +599,7 @@ func TestUc6OvpnClientUpdateCRLMoveFailure(t *testing.T) {
 	w := &WebSocketAgent{}
 	res := w.updateOpenVPNCRLCommand(map[string]interface{}{
 		"interface_name": "tun0",
-		"crl_pem":        "crl-data",
+		"crl_pem":        "-----BEGIN X509 CRL-----\nMIIB\n-----END X509 CRL-----\n",
 	})
 	if res.Success || !strings.Contains(res.Error, "failed to install CRL") {
 		t.Fatalf("expected mv failure, got %+v", res)

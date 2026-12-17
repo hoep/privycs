@@ -819,6 +819,19 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	}
 
 	agent := g.GetAgentByID(iface.AgentID)
+
+	// Revoke the certificate first: the CA otherwise keeps trusting it and
+	// the deleted client's configuration keeps working.
+	offlineNote, revokeErr := g.revokeOpenVPNClientForRemoval(context.WithoutCancel(r.Context()), id)
+	if revokeErr != nil {
+		logger.Error("OpenVPN client %d not deleted: %v", id, revokeErr)
+		respondWithError(w, http.StatusBadGateway, "The client was not deleted: "+revokeErr.Error(), nil)
+		return
+	}
+	if offlineNote != "" {
+		offlineNote = "; " + offlineNote
+	}
+
 	if agent == nil {
 		// No agent connected - delete directly from DB
 		logger.Warning("Agent %s not connected, deleting client %d directly from DB", iface.AgentID, id)
@@ -830,7 +843,7 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"success": true,
-			"message": "Client deleted successfully (agent offline)",
+			"message": "Client deleted successfully (agent offline)" + offlineNote,
 		})
 		return
 	}

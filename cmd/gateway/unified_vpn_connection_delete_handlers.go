@@ -67,6 +67,12 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 		}
 
 	case "openvpn":
+		// Revoke the certificate first; deleting only removed files and the
+		// client's configuration kept working (revokeOpenVPNClientForRemoval).
+		if _, err := g.revokeOpenVPNClientForRemoval(ctx, id); err != nil {
+			respondWithError(w, http.StatusBadGateway, "The client was not deleted: "+err.Error(), nil)
+			return
+		}
 		cmdData := map[string]interface{}{
 			"interface_id":   conn.InterfaceID,
 			"interface_name": conn.InterfaceName,
@@ -259,7 +265,12 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 				"client_id":      connRef.ID,
 				"client_name":    conn.ConnectionName,
 			}
-			cmdErr = g.sendUnifiedVPNCommand(conn.AgentID, "openvpn_delete_client", cmdData)
+			// Revoke the certificate first (see the single delete above).
+			if _, revokeErr := g.revokeOpenVPNClientForRemoval(ctx, connRef.ID); revokeErr != nil {
+				cmdErr = revokeErr
+			} else {
+				cmdErr = g.sendUnifiedVPNCommand(conn.AgentID, "openvpn_delete_client", cmdData)
+			}
 			// Agent deletes the .ovpn/CCD files only — remove the DB row
 			// here too, same as the ipsec branch.
 			if cmdErr == nil {

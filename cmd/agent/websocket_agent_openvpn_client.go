@@ -1047,10 +1047,20 @@ func (w *WebSocketAgent) updateOpenVPNCRLCommand(args map[string]interface{}) *C
 		}
 	}
 
+	// The name becomes a path: refuse anything that is not a plain name.
+	if strings.ContainsAny(interfaceName, "/\\") || strings.Contains(interfaceName, "..") {
+		return &CommandResult{Success: false, Error: "invalid interface_name"}
+	}
+	if !strings.HasPrefix(strings.TrimSpace(crlPEM), "-----BEGIN X509 CRL-----") {
+		return &CommandResult{Success: false, Error: "crl_pem is not a PEM CRL"}
+	}
+
 	logger.Info("Updating CRL for interface %s", interfaceName)
 
-	// Write CRL to interface directory
-	crlPath := filepath.Join("/etc/openvpn/server", interfaceName, "crl.pem")
+	// The CRL the server checks (crl-verify in its config). This used to
+	// write /etc/openvpn/server/<iface>/crl.pem, which no server reads, so
+	// revocations never took effect.
+	crlPath := GetPKIPaths(interfaceName).CRLPath
 
 	// Ensure directory exists with sudo
 	crlDir := filepath.Dir(crlPath)
@@ -1091,9 +1101,16 @@ func (w *WebSocketAgent) updateOpenVPNCRLCommand(args map[string]interface{}) *C
 		}
 	}
 
-	// Set permissions with sudo
-	cmd = execCommand("chmod", "644", crlPath)
-	_ = cmd.Run()
+	// The server reloads the CRL when it changes, after dropping privileges
+	// (user nobody): the file must be readable and its directory traversable
+	// by that user. 711 lets it reach the CRL without listing the directory;
+	// the keys in it stay 600.
+	if output, err := execCommand("chmod", "644", crlPath).CombinedOutput(); err != nil {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to set CRL permissions: %v, output: %s", err, string(output))}
+	}
+	if output, err := execCommand("chmod", "711", crlDir).CombinedOutput(); err != nil {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to make the CRL directory traversable: %v, output: %s", err, string(output))}
+	}
 
 	logger.Info("CRL updated for interface %s at %s", interfaceName, crlPath)
 

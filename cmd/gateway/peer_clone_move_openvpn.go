@@ -387,6 +387,13 @@ func (g *Gateway) copyOpenVPNClientRoutingRule(ctx context.Context, db *sql.DB, 
 // the source is a client the database must still show -- and the error is
 // returned so the move can report that it did not complete.
 func (g *Gateway) removeOpenVPNClientFromSource(ctx context.Context, db *sql.DB, clientID int, src *openvpnClientSource) error {
+	// Revoke the certificate on the source CA first: openvpn_delete_client
+	// only removes files, and the source server kept accepting the moved
+	// client's old configuration.
+	if _, err := g.revokeOpenVPNClientForRemoval(ctx, clientID); err != nil {
+		logger.Error("[PeerCloneMove] MOVE INCOMPLETE: OpenVPN client %d (%s) not revoked on source %s: %v", clientID, src.ClientName, src.InterfaceName, err)
+		return fmt.Errorf("revoke on source %s failed: %w", src.InterfaceName, err)
+	}
 	if _, err := g.SendCommandAndWait(src.AgentID, "openvpn_delete_client", map[string]interface{}{
 		"interface_name": src.InterfaceName,
 		"client_name":    src.ClientName,

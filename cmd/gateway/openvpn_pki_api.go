@@ -373,37 +373,34 @@ func (g *Gateway) HandleRevokeOpenVPNClientCert(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	agent := g.GetAgentByID(iface.AgentID)
-	if agent == nil {
+	if iface.CAID == nil {
+		respondWithError(w, http.StatusConflict, "The client's interface has no certificate authority; nothing can be revoked", nil)
+		return
+	}
+	if g.GetAgentByID(iface.AgentID) == nil {
 		respondSiteOffline(w)
 		return
 	}
 
-	msg := GatewayMessage{
-		Type:      "openvpn_revoke_cert",
-		AgentID:   iface.AgentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data: map[string]interface{}{
-			"interface_name": iface.InterfaceName,
-			"client_name":    client.ClientName,
-		},
-	}
-
-	_, err = g.sendCommandWithTimeout(agent, msg, 30*time.Second)
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to revoke certificate", err)
+	// Revoke in the database first, then publish the CA's revocation list
+	// to every server that uses it (publishOpenVPNCRL). The revocation used
+	// to be a site command that lacked what the site needed; it failed and
+	// the console reported success while the certificate kept working.
+	if err := repo.RevokeClient(r.Context(), id, "Revoked via API"); err != nil {
+		logger.Error("Failed to revoke OpenVPN client %d: %v", id, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to revoke certificate", nil)
 		return
 	}
-
-	if err := repo.RevokeClient(r.Context(), id, "Revoked via API"); err != nil {
-		logger.Warning("Failed to mark certificate as revoked in database: %v", err)
+	persistCtx := context.WithoutCancel(r.Context())
+	if err := g.publishOpenVPNCRL(persistCtx, *iface.CAID); err != nil {
+		logger.Error("OpenVPN client %d revoked, revocation list not applied: %v", id, err)
+		respondWithError(w, http.StatusBadGateway,
+			"The certificate is revoked in the console, but the server has not applied the revocation yet: "+openvpnCRLUserMessage(err)+". Use \"Update CRL\" on the CA once the site is reachable.", nil)
+		return
 	}
+	g.disconnectOpenVPNClient(iface.AgentID, iface.InterfaceName, openvpnClientCommonName(client))
 
-	// Twin propagation: best-effort async push of the revoke command to
-	// every clone agent matched to this source interface. The DB-side
-	// revoked flag syncs separately via syncOpenVPNClientFields; this
-	// covers the agent-side enforcement that the field sync cannot reach.
+	// Twins: revoke the matching clone clients and publish their CRLs.
 	go g.propagateOpenVPNRevokeToTwins(context.Background(), id)
 
 	w.Header().Set("Content-Type", "application/json")
@@ -411,6 +408,15 @@ func (g *Gateway) HandleRevokeOpenVPNClientCert(w http.ResponseWriter, r *http.R
 		"success": true,
 		"message": "Certificate revoked successfully",
 	})
+}
+
+// openvpnClientCommonName is the certificate CN the server knows a client
+// by (its name when no CN is stored).
+func openvpnClientCommonName(c *OpenVPNClient) string {
+	if c.CertificateCN != nil && *c.CertificateCN != "" {
+		return *c.CertificateCN
+	}
+	return c.ClientName
 }
 
 // HandleUpdateOpenVPNCRL manually triggers a CRL update.
@@ -435,30 +441,20 @@ func (g *Gateway) HandleUpdateOpenVPNCRL(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	agent := g.GetAgentByID(ca.AgentID)
-	if agent == nil {
+	// Rebuild and install the CA's revocation list on every server using it
+	// (publishOpenVPNCRL). This used to send the site only the CA name, which
+	// its CRL update cannot act on.
+	if g.GetAgentByID(ca.AgentID) == nil {
 		respondSiteOffline(w)
 		return
 	}
-
-	msg := GatewayMessage{
-		Type:      "openvpn_update_crl",
-		AgentID:   ca.AgentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data: map[string]interface{}{
-			"ca_name": ca.Name,
-		},
-	}
-
-	_, err = g.sendCommandWithTimeout(agent, msg, 30*time.Second)
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to update CRL", err)
+	if err := g.publishOpenVPNCRL(context.WithoutCancel(r.Context()), ca.ID); err != nil {
+		logger.Error("OpenVPN CRL of CA %d not fully applied: %v", ca.ID, err)
+		respondWithError(w, http.StatusBadGateway, "Failed to update CRL: "+openvpnCRLUserMessage(err), nil)
 		return
 	}
 
-	// Twin propagation: send openvpn_update_crl to every clone agent whose
-	// interface twins to a source interface using this CA. Async best-effort.
+	// Twin propagation: the clone CAs' revocation lists. Async best-effort.
 	go g.propagateOpenVPNCRLToTwins(context.Background(), id)
 
 	w.Header().Set("Content-Type", "application/json")

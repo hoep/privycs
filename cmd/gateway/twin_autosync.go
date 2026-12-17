@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/gateway/services"
@@ -1711,47 +1710,43 @@ func (g *Gateway) propagateOpenVPNRevokeToTwins(ctx context.Context, srcClientID
 		return
 	}
 
+	// Revoke the clone's copy of the client and publish the clone CA's
+	// revocation list. This used to send the clone site a revoke command
+	// that lacked what the site needed, so the clone kept accepting it.
+	clientRepo := NewOpenVPNClientsRepository(db)
+	ifaceRepo := NewOpenVPNInterfacesRepository(db)
 	for _, t := range twins {
-		// Look up clone interface name + agent_id for the revoke command.
-		cloneIfaceName, cloneAgentID, err := ovRepo.GetInterfaceNameAndAgentByID(ctx, t.CloneInterfaceID)
-		if err != nil {
-			logger.Warning("[TwinCertPropagation] OpenVPN revoke twin=%d clone iface lookup failed: %v", t.ID, err)
+		cloneIface, err := ifaceRepo.GetByID(ctx, t.CloneInterfaceID)
+		if err != nil || cloneIface.CAID == nil {
+			logger.Warning("[TwinCertPropagation] OpenVPN revoke twin=%d: clone interface %d not usable: %v", t.ID, t.CloneInterfaceID, err)
 			continue
 		}
-		agent := g.GetAgentByID(cloneAgentID)
-		if agent == nil {
-			logger.Warning("[TwinCertPropagation] OpenVPN revoke twin=%d clone agent %s not connected — will reconcile on next backstop tick once it returns", t.ID, cloneAgentID)
+		cloneClient, err := clientRepo.GetByName(ctx, t.CloneInterfaceID, clientName)
+		if err != nil || cloneClient == nil {
+			continue // the clone has no copy of this client (yet)
+		}
+		if !cloneClient.CertificateRevoked {
+			if err := clientRepo.RevokeClient(ctx, cloneClient.ID, "Revoked on the twin source"); err != nil {
+				logger.Warning("[TwinCertPropagation] OpenVPN revoke twin=%d: clone client %d not revoked: %v", t.ID, cloneClient.ID, err)
+				continue
+			}
+		}
+		if err := g.publishOpenVPNCRL(ctx, *cloneIface.CAID); err != nil {
+			logger.Warning("[TwinCertPropagation] OpenVPN revoke twin=%d: clone CRL not applied: %v", t.ID, err)
 			continue
 		}
-		msg := GatewayMessage{
-			Type:      "openvpn_revoke_cert",
-			AgentID:   cloneAgentID,
-			Timestamp: time.Now(),
-			RequestID: uuid.New().String(),
-			Data: map[string]interface{}{
-				"interface_name": cloneIfaceName,
-				"client_name":    clientName,
-			},
-		}
-		if _, err := g.sendCommandWithTimeout(agent, msg, 30*time.Second); err != nil {
-			logger.Warning("[TwinCertPropagation] OpenVPN revoke twin=%d clone agent %s revoke failed: %v", t.ID, cloneAgentID, err)
-			continue
-		}
-		logger.Info("[TwinCertPropagation] OpenVPN twin=%d: revoke propagated for client_name=%q to clone agent=%s", t.ID, clientName, cloneAgentID)
+		g.disconnectOpenVPNClient(cloneIface.AgentID, cloneIface.InterfaceName, openvpnClientCommonName(cloneClient))
+		logger.Info("[TwinCertPropagation] OpenVPN twin=%d: revoke propagated for client_name=%q to clone interface %s", t.ID, clientName, cloneIface.InterfaceName)
 	}
 }
 
-// propagateOpenVPNCRLToTwins triggers openvpn_update_crl on every clone
-// agent whose interface(s) twin to a source interface using the given
-// source CA. The CRL file on the clone agent's filesystem is regenerated
-// to reflect the current revocation list, so the clone-side OpenVPN
-// server enforces revocations even when no cert is presented (the agent
-// builds the CRL from its own local revocation state, populated by the
-// per-revoke openvpn_revoke_cert command above).
+// propagateOpenVPNCRLToTwins republishes the revocation list of every clone
+// CA whose interfaces twin to a source interface using the given source CA
+// (publishOpenVPNCRL: built and signed on the gateway with the clone CA's
+// own key, installed on the clone servers).
 //
 // Twin chain: source CA → source openvpn_interfaces using this CA → twin
-// pairs → clone openvpn_interfaces → clone ca_id → clone CA name. Each
-// distinct clone agent gets one openvpn_update_crl per clone CA.
+// pairs → clone openvpn_interfaces → clone ca_id.
 func (g *Gateway) propagateOpenVPNCRLToTwins(ctx context.Context, srcCAID int) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -1789,23 +1784,11 @@ func (g *Gateway) propagateOpenVPNCRLToTwins(ctx context.Context, srcCAID int) {
 		return
 	}
 
+	// Each clone CA publishes its own revocation list (it signs with its own
+	// key). This used to send the clone site only the CA name.
 	for _, c := range targets {
-		agent := g.GetAgentByID(c.agentID)
-		if agent == nil {
-			logger.Warning("[TwinCertPropagation] OpenVPN CRL: clone agent %s not connected — clone CA %d will sync on next backstop tick", c.agentID, c.caID)
-			continue
-		}
-		msg := GatewayMessage{
-			Type:      "openvpn_update_crl",
-			AgentID:   c.agentID,
-			Timestamp: time.Now(),
-			RequestID: uuid.New().String(),
-			Data: map[string]interface{}{
-				"ca_name": c.name,
-			},
-		}
-		if _, err := g.sendCommandWithTimeout(agent, msg, 30*time.Second); err != nil {
-			logger.Warning("[TwinCertPropagation] OpenVPN CRL: clone agent %s update failed: %v", c.agentID, err)
+		if err := g.publishOpenVPNCRL(ctx, c.caID); err != nil {
+			logger.Warning("[TwinCertPropagation] OpenVPN CRL: clone CA %d (agent=%s) not applied: %v", c.caID, c.agentID, err)
 			continue
 		}
 		logger.Info("[TwinCertPropagation] OpenVPN CRL: propagated to clone CA %d (agent=%s, name=%s) from source CA %d", c.caID, c.agentID, c.name, srcCAID)
