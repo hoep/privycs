@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"fmt"
 	"math/big"
 	"strings"
 	"testing"
@@ -129,5 +130,22 @@ func TestOpenVPNCRLUserMessage(t *testing.T) {
 	}
 	if got := openvpnCRLUserMessage(errStub("pq: relation does not exist")); strings.Contains(got, "pq:") {
 		t.Fatalf("internal error leaked: %q", got)
+	}
+}
+
+// A CA whose key usage lacks cRLSign cannot sign CRLs (ovnMobile1-CA on the
+// owner's fleet); one without the extension, or with cRLSign, can.
+func TestOpenVPNCACanSignCRL(t *testing.T) {
+	if !openvpnCACanSignCRL(&x509.Certificate{}) {
+		t.Error("a CA without a key usage extension can sign CRLs")
+	}
+	if !openvpnCACanSignCRL(&x509.Certificate{KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign}) {
+		t.Error("a CA with cRLSign can sign CRLs")
+	}
+	if openvpnCACanSignCRL(&x509.Certificate{KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature}) {
+		t.Error("a CA without cRLSign cannot sign CRLs")
+	}
+	if got := openvpnCRLUserMessage(fmt.Errorf("publish: %w", errOpenVPNCANoCRLSign)); !strings.Contains(got, "cannot sign revocation lists") {
+		t.Errorf("operators must be told why, got %q", got)
 	}
 }

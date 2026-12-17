@@ -124,6 +124,9 @@ func openvpnCRLUserMessage(err error) string {
 	if errors.As(err, &notInstalled) {
 		return notInstalled.msg
 	}
+	if errors.Is(err, errOpenVPNCANoCRLSign) {
+		return errOpenVPNCANoCRLSign.Error()
+	}
 	return "the revocation list could not be built (see the gateway log)"
 }
 
@@ -176,6 +179,9 @@ func (g *Gateway) openvpnCASigner(ca *OpenVPNCA) (*x509.Certificate, crypto.Sign
 	if err != nil {
 		return nil, nil, fmt.Errorf("parse CA %d certificate: %w", ca.ID, err)
 	}
+	if !openvpnCACanSignCRL(caCert) {
+		return nil, nil, errOpenVPNCANoCRLSign
+	}
 	key, err := parsePEMPrivateKey(g.decryptKeyMaterial(ca.AgentID, ca.CAKeyEncrypted))
 	if err != nil {
 		return nil, nil, fmt.Errorf("read CA %d key: %w", ca.ID, err)
@@ -185,6 +191,19 @@ func (g *Gateway) openvpnCASigner(ca *OpenVPNCA) (*x509.Certificate, crypto.Sign
 		return nil, nil, fmt.Errorf("CA %d key cannot sign", ca.ID)
 	}
 	return caCert, signer, nil
+}
+
+// errOpenVPNCANoCRLSign: the CA certificate does not allow signing CRLs
+// (it has a key usage extension without cRLSign). OpenVPN checks the same,
+// so revocation cannot work for servers using this CA; there is nothing to
+// publish or install.
+var errOpenVPNCANoCRLSign = errors.New("the certificate authority of this server cannot sign revocation lists, so revocation has no effect on it")
+
+// openvpnCACanSignCRL mirrors the rule x509.CreateRevocationList (and
+// OpenSSL when verifying) applies: a CA with a key usage extension must
+// include cRLSign.
+func openvpnCACanSignCRL(caCert *x509.Certificate) bool {
+	return caCert.KeyUsage == 0 || caCert.KeyUsage&x509.KeyUsageCRLSign != 0
 }
 
 // openvpnInterfacesUsingCA lists the OpenVPN interfaces whose CA is caID.
@@ -291,6 +310,11 @@ func (g *Gateway) revokeOpenVPNClientForRemoval(ctx context.Context, clientID in
 		return "", nil
 	}
 	if perr := g.publishOpenVPNCRL(ctx, *iface.CAID, serial); perr != nil {
+		if errors.Is(perr, errOpenVPNCANoCRLSign) {
+			// Nothing can be revoked for this CA; deleting stays possible.
+			logger.Info("OpenVPN client %d: %v; removed without revocation", clientID, perr)
+			return "", nil
+		}
 		if g.GetAgentByID(iface.AgentID) != nil {
 			logger.Error("OpenVPN client %d: revocation before removal failed: %v", clientID, perr)
 			return "", fmt.Errorf("its certificate could not be revoked on the server: %s", openvpnCRLUserMessage(perr))

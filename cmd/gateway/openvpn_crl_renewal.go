@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,6 +23,10 @@ import (
 // CRL a site generated itself, with an expiry the gateway does not know).
 // Sites refuse a CRL their server's CA did not sign, so this cannot lock a
 // server out.
+
+// openvpnCRLUnsignableLogged remembers the CAs already reported as unable
+// to sign CRLs during this run of the gateway.
+var openvpnCRLUnsignableLogged sync.Map
 
 const (
 	openvpnCRLRenewalInterval = 6 * time.Hour
@@ -62,6 +68,14 @@ func (g *Gateway) renewOpenVPNCRLs(ctx context.Context) (renewed, failed int) {
 			continue
 		}
 		if err := g.publishOpenVPNCRL(ctx, ca.ID); err != nil {
+			if errors.Is(err, errOpenVPNCANoCRLSign) {
+				// Cannot be fixed by retrying: note it once per start, not
+				// every run.
+				if _, seen := openvpnCRLUnsignableLogged.LoadOrStore(ca.ID, true); !seen {
+					logger.Info("[OpenVPN CRL] CA %d (%s) cannot sign revocation lists; its servers do not check revocations", ca.ID, ca.Name)
+				}
+				continue
+			}
 			failed++
 			logger.Warning("[OpenVPN CRL] renewal of CA %d (%s) not complete: %v", ca.ID, ca.Name, err)
 			continue
