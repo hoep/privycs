@@ -105,6 +105,12 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		respondWithError(w, http.StatusBadRequest, "invalid interface ID", nil)
 		return
 	}
+	// A managed twin clone is written only by the twin engine. A peer added
+	// to it directly could then be neither edited nor deleted (both refuse
+	// on a clone) and existed nowhere on the source.
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "wireguard", interfaceID) {
+		return
+	}
 
 	var req AddPeerRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

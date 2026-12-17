@@ -167,6 +167,9 @@ func (g *Gateway) HandlePeerCloneMoveExecute(w http.ResponseWriter, r *http.Requ
 		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
 		return
 	}
+	if !g.enforceCloneMoveNotOnTwinClone(r.Context(), w, req) {
+		return
+	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
 	defer cancel()
@@ -549,4 +552,38 @@ func (g *Gateway) handleNonWGPreview(ctx context.Context, w http.ResponseWriter,
 		"target_agent":     target.AgentID,
 		"peers":            items,
 	})
+}
+
+// enforceCloneMoveNotOnTwinClone refuses a clone/move that writes to a managed
+// twin clone: the target interface, and for a move also the interfaces the
+// peers are taken from (a move deletes them there). Only the twin engine
+// writes to a clone; peers put there directly could not be edited or deleted
+// afterwards. Writes the 409 and returns false when refused.
+func (g *Gateway) enforceCloneMoveNotOnTwinClone(ctx context.Context, w http.ResponseWriter, req PeerCloneMoveAPIRequest) bool {
+	protocol := req.Protocol
+	if protocol == "" {
+		protocol = "wireguard"
+	}
+	if !g.enforceNotManagedTwinClone(ctx, w, protocol, req.TargetInterfaceID) {
+		return false
+	}
+	if req.Mode != "move" || g.dbManager == nil || g.dbManager.GetDB() == nil {
+		return true
+	}
+	db := g.dbManager.GetDB()
+	for _, id := range req.PeerIDs {
+		var sourceInterface int
+		switch protocol {
+		case "openvpn":
+			sourceInterface = resolveOVPNClientInterface(ctx, db, id)
+		case "ipsec":
+			sourceInterface = resolveIPSecConnInterface(ctx, db, id)
+		default:
+			sourceInterface = resolveWGPeerInterface(ctx, db, id)
+		}
+		if !g.enforceNotManagedTwinClone(ctx, w, protocol, sourceInterface) {
+			return false
+		}
+	}
+	return true
 }

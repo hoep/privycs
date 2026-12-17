@@ -111,6 +111,10 @@ func (g *Gateway) HandleBulkPeerOperation(w http.ResponseWriter, r *http.Request
 		respondWithError(w, http.StatusNotFound, err.Error(), err)
 		return
 	}
+	// Bulk add or remove on a managed twin clone: refused like a single one.
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "wireguard", interfaceID) {
+		return
+	}
 
 	// Result variable for response
 	var result *usecases.BulkOperationResult
