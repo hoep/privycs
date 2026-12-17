@@ -464,6 +464,8 @@ const downloadConfig = async () => {
     document.body.removeChild(a)
   } catch (error) {
     console.error('Failed to download config:', error)
+    // Say why, e.g. that the site has no public address yet.
+    showToast('Failed to download config: ' + (error.message || 'Unknown error'), 'error')
   } finally {
     loading.value = false
   }

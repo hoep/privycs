@@ -2752,8 +2752,10 @@ const downloadConfig = async (conn) => {
       openVPNConfigContent.value = await downloadOpenVPNClientConfig(conn.id)
     } catch (err) {
       console.error('Failed to load OpenVPN config:', err)
-      openVPNConfigContent.value = 'Error: Failed to load configuration'
-      showToast('Failed to load config', 'error')
+      // Show the reason, e.g. that the site has no public address yet.
+      const reason = err.message || 'Failed to load configuration'
+      openVPNConfigContent.value = 'Error: ' + reason
+      showToast('Failed to load config: ' + reason, 'error')
     } finally {
       openVPNConfigLoading.value = false
     }

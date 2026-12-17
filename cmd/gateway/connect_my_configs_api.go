@@ -246,7 +246,7 @@ func (g *Gateway) downloadMyOpenVPNConfig(ctx context.Context, w http.ResponseWr
 	config, err := configGen.GenerateClientConfig(ctx, peerID)
 	if err != nil {
 		logger.Error("Failed to generate OpenVPN config for client %d: %v", peerID, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to generate configuration", nil)
+		respondOpenVPNConfigError(w, err)
 		return
 	}
 

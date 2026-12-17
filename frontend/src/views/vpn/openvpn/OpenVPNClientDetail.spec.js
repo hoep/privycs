@@ -40,6 +40,7 @@ vi.mock('@/composables/useToast', () => ({
 
 import {
   getOpenVPNClient,
+  downloadOpenVPNClientConfig,
   disconnectOpenVPNClient,
   revokeOpenVPNClientCert,
 } from '@/services/openvpnApi'
@@ -165,5 +166,21 @@ describe('OpenVPNClientDetail', () => {
     expect(wrapper.vm.showQRCode).toBe(false)
     expect(wrapper.vm.qrCodeDataUrl).toBeNull()
     expect(wrapper.vm.qrError).toBeNull()
+  })
+})
+
+describe('OpenVPNClientDetail config download failure', () => {
+  it('tells the user why the configuration could not be downloaded', async () => {
+    showToast.mockReset()
+    downloadOpenVPNClientConfig.mockRejectedValueOnce(
+      new Error('HTTP 409: the site has no public address, set it under Sites > the site > Configuration > Endpoints'),
+    )
+    const { wrapper } = await mountView()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    await wrapper.vm.downloadConfig()
+
+    expect(showToast).toHaveBeenCalledWith(expect.stringContaining('no public address'), 'error')
+    expect(wrapper.vm.loading).toBe(false)
   })
 })

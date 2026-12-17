@@ -57,7 +57,7 @@ func (g *Gateway) HandleDownloadOpenVPNClientConfig(w http.ResponseWriter, r *ht
 	config, err := configGen.GenerateClientConfig(r.Context(), id)
 	if err != nil {
 		logger.Error("Failed to generate config for client %d: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to generate configuration", err)
+		respondOpenVPNConfigError(w, err)
 		return
 	}
 
@@ -111,7 +111,7 @@ func (g *Gateway) HandleGetOpenVPNClientQRCode(w http.ResponseWriter, r *http.Re
 	config, err := configGen.GenerateClientConfig(r.Context(), id)
 	if err != nil {
 		logger.Error("Failed to generate config for QR code: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to generate configuration", nil)
+		respondOpenVPNConfigError(w, err)
 		return
 	}
 
@@ -340,7 +340,7 @@ func (g *Gateway) HandlePreviewOpenVPNClientConfig(w http.ResponseWriter, r *htt
 	config, err := configGen.GenerateClientConfig(r.Context(), id)
 	if err != nil {
 		logger.Error("Failed to generate config for client %d: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to generate configuration", err)
+		respondOpenVPNConfigError(w, err)
 		return
 	}
 

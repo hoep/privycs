@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"net/http"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/gateway/services"
@@ -68,9 +70,37 @@ func (g *OpenVPNConfigGenerator) GenerateClientConfig(ctx context.Context, clien
 		return "", fmt.Errorf("failed to gather config data: %w", err)
 	}
 
-	// Generate the configuration
-	config := g.buildConfig(data)
-	return config, nil
+	return g.configFromData(data)
+}
+
+// configFromData renders the client configuration from gathered data.
+//
+// A config without a server address cannot connect. It used to carry a
+// "remote <server-address>" placeholder that clients accepted and then
+// failed on; now no config is handed out until the site has an address.
+func (g *OpenVPNConfigGenerator) configFromData(data *ConfigGenerationData) (string, error) {
+	if data.ServerAddress == "" {
+		return "", errOpenVPNNoServerAddress
+	}
+	return g.buildConfig(data), nil
+}
+
+// errOpenVPNNoServerAddress: the client's site has no public address (IPv4,
+// IPv6 or FQDN), so no usable client configuration can be generated.
+var errOpenVPNNoServerAddress = errors.New("the site has no public address, so a client configuration could not reach the server; set the site's public IPv4, IPv6 or FQDN under Sites > the site > Configuration > Endpoints, then download the configuration again")
+
+// respondOpenVPNConfigError answers a failed client configuration: 409 with
+// the reason when the site has no public address, otherwise 500.
+func respondOpenVPNConfigError(w http.ResponseWriter, err error) {
+	if errors.Is(err, errOpenVPNNoServerAddress) {
+		respondWithJSON(w, http.StatusConflict, map[string]interface{}{
+			"success": false,
+			"code":    "site_has_no_public_address",
+			"message": errOpenVPNNoServerAddress.Error(),
+		})
+		return
+	}
+	respondWithError(w, http.StatusInternalServerError, "Failed to generate configuration", nil)
 }
 
 // gatherConfigData collects all necessary data for config generation
@@ -108,11 +138,12 @@ func (g *OpenVPNConfigGenerator) gatherConfigData(ctx context.Context, clientID 
 		data.CACertPEM = ca.CACert
 	}
 
-	// 4. Get server address from agent_configurations
+	// 4. Get server address from agent_configurations. Left empty when the
+	// site has none; GenerateClientConfig refuses then (see
+	// errOpenVPNNoServerAddress), metadata just shows it as missing.
 	serverAddr, err := g.resolveServerAddress(ctx, iface.AgentID)
 	if err != nil {
 		logger.Warning("Failed to resolve server address for agent %s: %v", iface.AgentID, err)
-		data.ServerAddress = "<server-address>" // Fallback placeholder
 	} else {
 		data.ServerAddress = serverAddr
 	}

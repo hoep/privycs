@@ -2,6 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -403,3 +407,38 @@ func TestLoadDNSServers_QueryErrorReturnsNil(t *testing.T) {
 type sqlMockErr string
 
 func (e sqlMockErr) Error() string { return string(e) }
+
+// A site without a public address gets no client configuration: before, the
+// config carried "remote <server-address>", which clients accepted and then
+// could not connect with.
+func TestConfigFromData_NoServerAddressRefuses(t *testing.T) {
+	g := NewOpenVPNConfigGenerator(nil, nil)
+	client := &OpenVPNClient{}
+	client.ClientName = "laptop"
+	cfg, err := g.configFromData(&ConfigGenerationData{Client: client, Interface: newTestInterface(), ServerPort: 1194})
+	if !errors.Is(err, errOpenVPNNoServerAddress) || cfg != "" {
+		t.Fatalf("want errOpenVPNNoServerAddress and no config, got %q, %v", cfg, err)
+	}
+
+	cfg, err = g.configFromData(&ConfigGenerationData{Client: client, Interface: newTestInterface(), ServerAddress: "vpn.example.com", ServerPort: 1194})
+	if err != nil || !strings.Contains(cfg, "remote vpn.example.com 1194\n") {
+		t.Fatalf("with an address want a config with its remote line, got %q, %v", cfg, err)
+	}
+}
+
+// The download answers the missing address with 409, a code the console can
+// recognise and the message saying where to set it; other failures stay 500.
+func TestRespondOpenVPNConfigError(t *testing.T) {
+	w := httptest.NewRecorder()
+	respondOpenVPNConfigError(w, fmt.Errorf("gather: %w", errOpenVPNNoServerAddress))
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), `"code":"site_has_no_public_address"`) ||
+		!strings.Contains(w.Body.String(), "Endpoints") {
+		t.Fatalf("want 409 site_has_no_public_address naming Endpoints, got %d %s", w.Code, w.Body.String())
+	}
+
+	w = httptest.NewRecorder()
+	respondOpenVPNConfigError(w, errors.New("db down"))
+	if w.Code != http.StatusInternalServerError || strings.Contains(w.Body.String(), "db down") {
+		t.Fatalf("want a plain 500 without internals, got %d %s", w.Code, w.Body.String())
+	}
+}
