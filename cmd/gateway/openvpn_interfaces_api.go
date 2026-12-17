@@ -690,6 +690,10 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	if !g.enforceNotManagedTwinClone(r.Context(), w, "openvpn", id) {
 		return
 	}
+	// Saving regenerates this server's configuration; its twin clones
+	// (read-only, they cannot be saved themselves) are redeployed with it on
+	// the reconcile the guard above scheduled.
+	g.requestOpenVPNTwinRedeploy(r.Context(), id)
 
 	var req OpenVPNInterfaceCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

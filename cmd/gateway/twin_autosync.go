@@ -471,6 +471,11 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 	// REFUSES to overwrite (operator-curated WireGuard hooks). It is reported,
 	// never repaired — see syncWireGuardInterfaceHooks.
 	ifaceChanged, ifaceGaps, ifaceErr := g.syncTwinInterfaceLevel(ctx, db, twin, allowDelete)
+	// The source was saved: redeploy the clone even if no field differs, so
+	// it picks up what a regeneration brings (crl-verify, renewed CRL).
+	if takeTwinRedeploy(twin.ID) {
+		ifaceChanged = true
+	}
 	if ifaceErr != nil {
 		logger.Warning("[TwinAutosync] twin=%d %s interface sync failed: %v", twin.ID, twin.Protocol, ifaceErr)
 		syncFailed++
@@ -1997,4 +2002,41 @@ func (g *Gateway) propagateIPSecCertRegenToTwins(ctx context.Context, srcNewCert
 		}
 		logger.Info("[TwinCertPropagation] IPSec regen: propagated src_cert=%d -> clone CA %d new cert %d (CN=%q, agent=%s)", srcNewCertID, t.caID, cloneCertID, commonName, t.agentID)
 	}
+}
+
+// twinRedeploy holds the twins whose clone is redeployed on the next
+// reconcile although no field differs: saving an OpenVPN source regenerates
+// its own configuration, and the clones (read-only, so they cannot be saved
+// themselves) follow it. Without this, an unchanged save of the source left
+// the clones without what a regeneration brings, such as crl-verify.
+var twinRedeploy = struct {
+	mu  sync.Mutex
+	ids map[int]bool
+}{ids: map[int]bool{}}
+
+// requestOpenVPNTwinRedeploy marks every twin of OpenVPN source interface
+// sourceID for a clone redeploy on its next reconcile (which the save
+// schedules through propagateToTwins).
+func (g *Gateway) requestOpenVPNTwinRedeploy(ctx context.Context, sourceID int) {
+	if g.dbManager == nil || g.dbManager.GetDB() == nil {
+		return
+	}
+	twins, err := listTwinsBySource(ctx, g.dbManager.GetDB(), "openvpn", sourceID)
+	if err != nil {
+		return
+	}
+	twinRedeploy.mu.Lock()
+	defer twinRedeploy.mu.Unlock()
+	for _, t := range twins {
+		twinRedeploy.ids[t.ID] = true
+	}
+}
+
+// takeTwinRedeploy reports whether twinID was marked, and clears the mark.
+func takeTwinRedeploy(twinID int) bool {
+	twinRedeploy.mu.Lock()
+	defer twinRedeploy.mu.Unlock()
+	marked := twinRedeploy.ids[twinID]
+	delete(twinRedeploy.ids, twinID)
+	return marked
 }
