@@ -126,6 +126,12 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
+	// Timers with a unit ("45s") become plain seconds before anything is
+	// sent to the site or stored; an invalid one is refused here.
+	if err := normalizeIPSecTimers(&req.IKELifetime, &req.ESPLifetime, &req.DPDDelay, &req.DPDTimeout); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
 
 	// Validate required fields
 	if ve := services.ValidateIPSecInterfaceCreate(req.AgentID, req.InterfaceName, req.AuthMethod); ve != nil {
@@ -314,6 +320,12 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	var req UpdateIPSecInterfaceRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
+		return
+	}
+	// Timers with a unit ("45s") become plain seconds before anything is
+	// sent to the site or stored; an invalid one is refused here.
+	if err := normalizeIPSecTimers(&req.IKELifetime, &req.ESPLifetime, &req.DPDDelay, &req.DPDTimeout); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
 		return
 	}
 
