@@ -535,7 +535,7 @@ func TestUc9IpRulesReconcileNoOp(t *testing.T) {
 		{RuleName: "same", Priority: 1000, Action: "lookup", TableID: Uc9IpRulesInt(100), FromCIDR: "10.0.0.0/24"},
 	}
 	current := []kernelIPRule{
-		{Priority: 1000, Action: "lookup", TableID: Uc9IpRulesInt(100), FromCIDR: "10.0.0.0/24"},
+		{Priority: 1000, Action: "lookup", TableID: Uc9IpRulesInt(100), FromCIDR: "10.0.0.0/24", Owned: true},
 	}
 	applied, removed, errs := w.reconcileIPRules(desired, current)
 	if applied != 0 || removed != 0 || len(errs) != 0 {

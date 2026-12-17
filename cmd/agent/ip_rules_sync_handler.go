@@ -22,9 +22,10 @@ import (
 //
 // Reconciliation strategy: we don't touch the entire rule list -- ip rules
 // from other subsystems (domain routing, overlay clients, kernel defaults)
-// share the namespace. Instead we claim the priority range
-// [ipRulePriorityMin, ipRulePriorityMax] and only delete rules whose pref
-// falls inside that window. Gateway-side validation enforces the same range.
+// share the namespace. We claim the priority range
+// [ipRulePriorityMin, ipRulePriorityMax] (gateway-side validation enforces
+// the same range) and only ever remove rules that carry our owner protocol
+// tag (see reconcileIPRules).
 //
 // Idempotency: every rule we add carries an explicit `pref <N>` so reapplying
 // the same desired-state produces no kernel changes.
@@ -38,6 +39,14 @@ const (
 	ipRulePriorityMin = 1
 	ipRulePriorityMax = 32765
 )
+
+// ipRuleOwnerProto is the rule protocol (`ip rule add ... protocol N`) every
+// rule of this subsystem carries. It marks ownership in the kernel itself,
+// like the port-forward comment tag: only rules carrying it are ever removed
+// because they left the desired set (deleted, disabled or edited in the UI).
+// Rules of other subsystems and of the operator never carry it. 201 is not
+// assigned in iproute2's rt_protos.
+const ipRuleOwnerProto = "201"
 
 // AgentIPRule mirrors cmd/gateway/agent_ip_rules_repository.go's struct.
 // Defined here standalone so the agent doesn't pull the gateway as a dep.
@@ -67,6 +76,7 @@ type kernelIPRule struct {
 	Fwmask   *int64
 	Action   string // lookup | blackhole | unreachable | prohibit
 	TableID  *int
+	Owned    bool   // carries ipRuleOwnerProto
 	Raw      string // original line for logging
 }
 
@@ -236,6 +246,12 @@ func parseIPRuleTokens(s string) kernelIPRule {
 			r.Action = fields[i]
 			i++
 			continue
+		case "proto":
+			if i+1 < len(fields) {
+				r.Owned = fields[i+1] == ipRuleOwnerProto
+				i += 2
+				continue
+			}
 		}
 		i++
 	}
@@ -313,45 +329,46 @@ func resolveTableID(s string) (int, bool) {
 // and broke the dev box's VPN reachability. v0.9.0.13 narrows the
 // behaviour to "add what's new, replace what drifted, never auto-delete".
 //
-// To actually remove a kernel rule, use the explicit delete endpoint that
-// hits the API + DB, and either restart the agent or manually `ip rule del`
-// for now. A future iteration can add an explicit per-rule remove command.
+// Removal (v0.9.6.0): every rule this subsystem adds carries the owner
+// protocol tag. A tagged rule that no desired rule matches any more was
+// deleted, disabled or edited in the UI and is removed; untagged rules are
+// never removed for being absent. An untagged rule that exactly matches a
+// desired rule (added before the tag existed) is adopted: replaced by the
+// tagged form, so later changes to it are removed too.
 func (w *WebSocketAgent) reconcileIPRules(desired []AgentIPRule, current []kernelIPRule) (int, int, []error) {
 	errs := []error{}
-	applied := 0
-	removed := 0 // intentionally stays 0 -- no auto-delete in v0.9.0.13
+	applied, removed := 0, 0
 
-	// Index current kernel rules by priority. We still scope to our claimed
-	// window when looking for drift-targets so we never accidentally clobber
-	// a same-priority rule another subsystem owns above 9000.
-	currentByPrio := map[int]kernelIPRule{}
+	inWindow := make([]kernelIPRule, 0, len(current))
 	for _, r := range current {
-		if r.Priority < ipRulePriorityMin || r.Priority > ipRulePriorityMax {
-			continue
-		}
-		if _, ok := currentByPrio[r.Priority]; !ok {
-			currentByPrio[r.Priority] = r
+		if r.Priority >= ipRulePriorityMin && r.Priority <= ipRulePriorityMax {
+			inWindow = append(inWindow, r)
 		}
 	}
 
-	for _, dr := range desired {
-		kr, present := currentByPrio[dr.Priority]
-
-		// Already correct -- no-op.
-		if present && ipRuleMatchesDesired(kr, dr) {
+	// Teardown: our tagged rules that no desired rule matches.
+	for _, kr := range inWindow {
+		if !kr.Owned || matchesAnyDesired(kr, desired) {
 			continue
 		}
+		if err := w.deleteKernelIPRule(kr); err != nil {
+			errs = append(errs, fmt.Errorf("remove pref=%d: %w", kr.Priority, err))
+			continue
+		}
+		logger.Info("Removed ip rule no longer configured: %s", kr.Raw)
+		removed++
+	}
 
-		// Drifted: replace by deleting THIS exact rule and re-adding. Targeted
-		// delete (specific selector tokens) -- never priority-only -- so we
-		// can't accidentally nuke an adjacent subsystem rule sharing the slot.
-		if present {
-			if err := w.deleteKernelIPRule(kr); err != nil {
-				errs = append(errs, fmt.Errorf("replace-delete pref=%d: %w", dr.Priority, err))
-				// fall through -- add may still succeed if del failed because rule was gone
+	for _, dr := range desired {
+		owned, legacy := findKernelIPRule(inWindow, dr)
+		if owned {
+			continue
+		}
+		if legacy != nil {
+			if err := w.deleteKernelIPRule(*legacy); err != nil {
+				errs = append(errs, fmt.Errorf("adopt pref=%d: %w", dr.Priority, err))
 			}
 		}
-
 		if err := w.addKernelIPRule(dr); err != nil {
 			errs = append(errs, fmt.Errorf("add pref=%d (%s): %w", dr.Priority, dr.RuleName, err))
 			continue
@@ -360,6 +377,36 @@ func (w *WebSocketAgent) reconcileIPRules(desired []AgentIPRule, current []kerne
 	}
 
 	return applied, removed, errs
+}
+
+// matchesAnyDesired reports whether a kernel rule is still wanted: same
+// priority and same selectors and action as one desired rule.
+func matchesAnyDesired(kr kernelIPRule, desired []AgentIPRule) bool {
+	for _, dr := range desired {
+		if kr.Priority == dr.Priority && ipRuleMatchesDesired(kr, dr) {
+			return true
+		}
+	}
+	return false
+}
+
+// findKernelIPRule looks for the kernel form of a desired rule: owned is true
+// when a tagged copy exists; otherwise legacy is an untagged exact match to
+// adopt (nil if there is none).
+func findKernelIPRule(kernel []kernelIPRule, dr AgentIPRule) (owned bool, legacy *kernelIPRule) {
+	for i := range kernel {
+		kr := kernel[i]
+		if kr.Priority != dr.Priority || !ipRuleMatchesDesired(kr, dr) {
+			continue
+		}
+		if kr.Owned {
+			return true, nil
+		}
+		if legacy == nil {
+			legacy = &kernel[i]
+		}
+	}
+	return false, legacy
 }
 
 // ipRuleMatchesDesired tests whether the kernel-observed rule already
@@ -417,6 +464,7 @@ func (w *WebSocketAgent) addKernelIPRule(r AgentIPRule) error {
 	if err != nil {
 		return err
 	}
+	args = append(args, "protocol", ipRuleOwnerProto)
 	cmd := execCommand("ip", args...) // #nosec G204 -- args validated by buildIPRuleArgs
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -446,6 +494,10 @@ func (w *WebSocketAgent) deleteKernelIPRule(kr kernelIPRule) error {
 		// Best-effort fallback: delete by priority. The kernel will pick the
 		// first matching rule which, since we filtered to our window, is ours.
 		args = []string{"rule", "del", "pref", strconv.Itoa(kr.Priority)}
+	}
+	if kr.Owned {
+		// The kernel then only deletes a rule carrying our tag.
+		args = append(args, "protocol", ipRuleOwnerProto)
 	}
 	cmd := execCommand("ip", args...) // #nosec G204 -- args validated or fallback by pref only
 	out, err := cmd.CombinedOutput()
