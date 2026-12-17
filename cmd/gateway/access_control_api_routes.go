@@ -3,10 +3,13 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -299,11 +302,54 @@ type GrantAccessFromMatrixRequest struct {
 	ExpiresAt        *time.Time `json:"expires_at,omitempty"`
 }
 
+// grantAccessTypes are the access types a grant may have: what the console
+// offers and the agents enforce (restricted: only the listed ports).
+var grantAccessTypes = map[string]bool{
+	"full": true, "restricted": true, "deny": true,
+	"ssh_only": true, "web_only": true, "rdp_only": true, "custom": true,
+}
+
+// normalizeAndValidate treats empty IDs from the form as not set and checks
+// what the database would otherwise reject with a constraint error: a known
+// access type, exactly one subject (user, user group or all users) and
+// exactly one target (network, network group or all networks). It returns
+// the message for a 400, or "" when the request is valid.
+func (req *GrantAccessFromMatrixRequest) normalizeAndValidate() string {
+	for _, p := range []**string{&req.UserID, &req.UserGroupID, &req.NetworkID, &req.NetworkGroupID} {
+		if *p != nil && strings.TrimSpace(**p) == "" {
+			*p = nil
+		}
+	}
+	if !grantAccessTypes[req.AccessType] {
+		return fmt.Sprintf("unknown access type %q", req.AccessType)
+	}
+	count := func(a, b *string, all bool) int {
+		n := 0
+		for _, set := range []bool{a != nil, b != nil, all} {
+			if set {
+				n++
+			}
+		}
+		return n
+	}
+	if count(req.UserID, req.UserGroupID, req.AppliesToAllUsers) != 1 {
+		return "choose exactly one of: a user, a user group, or all users"
+	}
+	if count(req.NetworkID, req.NetworkGroupID, req.AppliesToAllNetworks) != 1 {
+		return "choose exactly one of: a network, a network group, or all networks"
+	}
+	return ""
+}
+
 // GrantAccessFromMatrix grants access using the unified access control matrix
 func (h *NetworkAccessAPIHandler) GrantAccessFromMatrix(w http.ResponseWriter, r *http.Request) {
 	var req GrantAccessFromMatrixRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
+		return
+	}
+	if msg := req.normalizeAndValidate(); msg != "" {
+		respondWithError(w, http.StatusBadRequest, msg, nil)
 		return
 	}
 
@@ -333,7 +379,8 @@ func (h *NetworkAccessAPIHandler) GrantAccessFromMatrix(w http.ResponseWriter, r
 		CreatedBy:            createdBy,
 	})
 	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to grant access", err)
+		logger.Error("Failed to grant access: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to grant access", nil)
 		return
 	}
 

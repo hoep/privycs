@@ -133,10 +133,12 @@ func TestUc3NetAccessAppendNetworkRules(t *testing.T) {
 			wantN:   1,
 		},
 		{
-			name:    "unknown type falls through to full accept",
+			// Fail closed: an unknown type opens nothing (the client's final
+			// DROP applies). It used to open the whole network.
+			name:    "unknown type opens nothing",
 			net:     NetworkAccessEntryAgent{NetworkCIDR: "192.168.0.0/24", AccessType: "banana"},
-			wantSub: "-d 192.168.0.0/24 -j ACCEPT",
-			wantN:   1,
+			wantSub: "",
+			wantN:   0,
 		},
 	}
 
@@ -150,7 +152,7 @@ func TestUc3NetAccessAppendNetworkRules(t *testing.T) {
 			if !strings.Contains(uc3NetAccessJoin(lines), tc.wantSub) {
 				t.Fatalf("expected substring %q in %v", tc.wantSub, lines)
 			}
-			if !strings.Contains(uc3NetAccessJoin(lines), src) {
+			if tc.wantN > 0 && !strings.Contains(uc3NetAccessJoin(lines), src) {
 				t.Fatalf("expected source %q in %v", src, lines)
 			}
 		})

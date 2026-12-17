@@ -298,57 +298,65 @@ func (w *WebSocketAgent) buildAccessRuleLines(rules []NetworkAccessRuleAgent, vp
 	return ruleLines
 }
 
-// appendNetworkRules adds ACCEPT rules for a single network entry based on access type
+// appendNetworkRules adds ACCEPT rules for a single network entry based on access type.
+// Anything not accepted here falls through to the client's final DROP.
 func (w *WebSocketAgent) appendNetworkRules(ruleLines *[]string, sourceIP string, network NetworkAccessEntryAgent) {
+	accept := func(match string) {
+		*ruleLines = append(*ruleLines,
+			fmt.Sprintf("-A %s -s %s -d %s%s -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR, match))
+	}
 	switch network.AccessType {
 	case "full":
-		*ruleLines = append(*ruleLines,
-			fmt.Sprintf("-A %s -s %s -d %s -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
-
+		accept("")
 	case "ssh_only":
-		*ruleLines = append(*ruleLines,
-			fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 22 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
-
+		accept(" -p tcp --dport 22")
 	case "web_only":
-		*ruleLines = append(*ruleLines,
-			fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 80 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR),
-			fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 443 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
-
+		accept(" -p tcp --dport 80")
+		accept(" -p tcp --dport 443")
 	case "rdp_only":
-		*ruleLines = append(*ruleLines,
-			fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 3389 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
-
+		accept(" -p tcp --dport 3389")
 	case "custom":
-		switch {
-		case len(network.AllowedPorts) > 0:
-			for _, port := range network.AllowedPorts {
-				if len(network.AllowedProtocols) > 0 {
-					for _, proto := range network.AllowedProtocols {
-						*ruleLines = append(*ruleLines,
-							fmt.Sprintf("-A %s -s %s -d %s -p %s --dport %d -j ACCEPT",
-								privycsAccessChain, sourceIP, network.NetworkCIDR, proto, port))
-					}
-				} else {
-					*ruleLines = append(*ruleLines,
-						fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport %d -j ACCEPT",
-							privycsAccessChain, sourceIP, network.NetworkCIDR, port))
-				}
-			}
-		case len(network.AllowedProtocols) > 0:
-			for _, proto := range network.AllowedProtocols {
-				*ruleLines = append(*ruleLines,
-					fmt.Sprintf("-A %s -s %s -d %s -p %s -j ACCEPT",
-						privycsAccessChain, sourceIP, network.NetworkCIDR, proto))
-			}
-		default:
-			*ruleLines = append(*ruleLines,
-				fmt.Sprintf("-A %s -s %s -d %s -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
+		// Custom without a port or protocol list means the whole network.
+		if !appendListedAccess(accept, network) {
+			accept("")
 		}
-
+	case "restricted":
+		// Only the listed ports/protocols. It used to fall to the default
+		// below and open the whole network: a grant restricted to SSH gave
+		// full access. Without a list nothing is opened.
+		if !appendListedAccess(accept, network) {
+			logger.Warning("[NetworkAccess] %s -> %s: restricted grant without ports or protocols, nothing allowed", sourceIP, network.NetworkCIDR)
+		}
 	default:
-		*ruleLines = append(*ruleLines,
-			fmt.Sprintf("-A %s -s %s -d %s -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
+		// An access type this agent does not know opens nothing (it used to
+		// open the whole network).
+		logger.Warning("[NetworkAccess] %s -> %s: unknown access type %q, nothing allowed", sourceIP, network.NetworkCIDR, network.AccessType)
 	}
+}
+
+// appendListedAccess accepts the network's listed ports (per listed protocol,
+// TCP when none is listed) or, without ports, its listed protocols. It
+// reports whether the network had any such list.
+func appendListedAccess(accept func(match string), network NetworkAccessEntryAgent) bool {
+	switch {
+	case len(network.AllowedPorts) > 0:
+		protocols := network.AllowedProtocols
+		if len(protocols) == 0 {
+			protocols = []string{"tcp"}
+		}
+		for _, port := range network.AllowedPorts {
+			for _, proto := range protocols {
+				accept(fmt.Sprintf(" -p %s --dport %d", proto, port))
+			}
+		}
+		return true
+	case len(network.AllowedProtocols) > 0:
+		for _, proto := range network.AllowedProtocols {
+			accept(" -p " + proto)
+		}
+		return true
+	}
+	return false
 }
 
 // applyRestoreRules applies rules atomically via iptables-restore or ip6tables-restore

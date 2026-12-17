@@ -225,11 +225,29 @@ func TestWS5AppendNetworkRules(t *testing.T) {
 			},
 		},
 		{
-			name:    "unknown access type defaults to ACCEPT all",
+			// Fail closed: an unknown access type opens nothing.
+			name:    "unknown access type opens nothing",
 			network: NetworkAccessEntryAgent{NetworkCIDR: cidr, AccessType: "something_else"},
-			want: []string{
-				"-A " + c + " -s " + src + " -d " + cidr + " -j ACCEPT",
+			want:    nil,
+		},
+		{
+			// restricted used to fall to the default and open the whole
+			// network: a grant restricted to SSH gave full access.
+			name: "restricted opens only the listed ports",
+			network: NetworkAccessEntryAgent{
+				NetworkCIDR:      cidr,
+				AccessType:       "restricted",
+				AllowedProtocols: []string{"tcp"},
+				AllowedPorts:     []int{22},
 			},
+			want: []string{
+				"-A " + c + " -s " + src + " -d " + cidr + " -p tcp --dport 22 -j ACCEPT",
+			},
+		},
+		{
+			name:    "restricted without a list opens nothing",
+			network: NetworkAccessEntryAgent{NetworkCIDR: cidr, AccessType: "restricted"},
+			want:    nil,
 		},
 	}
 
