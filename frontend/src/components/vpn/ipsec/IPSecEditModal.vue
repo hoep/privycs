@@ -363,6 +363,7 @@
 
 <script setup>
 import { ref, reactive, computed, watch } from 'vue'
+import { findPortConflict, isSameInterface } from '@/utils/interfaceConflicts'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
   XMarkIcon,
@@ -421,12 +422,9 @@ const checkPortConflict = () => {
   const port = parseInt(formData.listen_port)
   if (!port || port < 1) return
   const agentId = props.interfaceData?.agent_id
-  const selfId = props.interfaceData?.id
-  const conflict = props.existingInterfaces.find(i =>
-    i.listen_port === port &&
-    i.id !== selfId &&
-    (!agentId || i.agent_id === agentId)
-  )
+  const conflict = findPortConflict(props.existingInterfaces, {
+    port, agentId, protocol: 'ipsec', id: props.interfaceData?.id,
+  })
   if (conflict) {
     portError.value = `Port ${port} is already in use by "${conflict.interface_name}" (${conflict.protocol || 'unknown'}) on the same agent.`
   }
@@ -440,7 +438,7 @@ const checkNetworkConflict = () => {
   const agentId = props.interfaceData?.agent_id
   const selfId = props.interfaceData?.id
   for (const iface of props.existingInterfaces) {
-    if (iface.id === selfId) continue
+    if (isSameInterface(iface, 'ipsec', selfId)) continue
     if (agentId && iface.agent_id !== agentId) continue
     const candidates = []
     if (Array.isArray(iface.address)) candidates.push(...iface.address)

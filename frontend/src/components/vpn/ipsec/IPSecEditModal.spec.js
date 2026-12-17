@@ -111,10 +111,10 @@ describe('IPSecEditModal', () => {
     expect(updateIPSecInterface).not.toHaveBeenCalled()
   })
 
-  it('flags an inline port conflict against another same-agent interface', async () => {
+  it('flags an inline port conflict against another protocol on the same agent', async () => {
     const wrapper = mountModal({
       existingInterfaces: [
-        { id: 2, agent_id: 'agent-1', listen_port: 500, interface_name: 'ike-other', protocol: 'ipsec' },
+        { id: 2, agent_id: 'agent-1', listen_port: 500, interface_name: 'wg-on-500', protocol: 'wireguard' },
       ],
     })
     await flushPromises()
@@ -122,7 +122,21 @@ describe('IPSecEditModal', () => {
     wrapper.vm.checkPortConflict()
     await flushPromises()
     expect(wrapper.text()).toContain('Port 500 is already in use')
-    expect(wrapper.text()).toContain('ike-other')
+    expect(wrapper.text()).toContain('wg-on-500')
+  })
+
+  it('lets a second IPsec interface on the same agent keep port 500', async () => {
+    // strongSwan owns 500/4500 for every connection on the site; blocking this
+    // made a site's second IPsec interface impossible to edit.
+    const wrapper = mountModal({
+      existingInterfaces: [
+        { id: 2, agent_id: 'agent-1', listen_port: 500, interface_name: 'ike-other', protocol: 'ipsec' },
+      ],
+    })
+    await flushPromises()
+    wrapper.vm.checkPortConflict()
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Port 500 is already in use')
   })
 
   it('flags a CIDR overlap on the virtual_ip_pool via the real cidrOverlap', async () => {

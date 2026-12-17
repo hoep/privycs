@@ -468,6 +468,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import { findPortConflict, isSameInterface } from '@/utils/interfaceConflicts'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import { XMarkIcon, ChevronDownIcon, ChevronUpIcon, ChevronUpDownIcon, CheckIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
@@ -509,12 +510,9 @@ const checkPortConflict = () => {
   const port = parseInt(formData.value.listen_port)
   if (!port || port < 1) return
   const agentId = props.interfaceData?.agent_id
-  const selfId = props.interfaceData?.id
-  const conflict = props.existingInterfaces.find(i =>
-    i.listen_port === port &&
-    i.id !== selfId &&
-    (!agentId || i.agent_id === agentId)
-  )
+  const conflict = findPortConflict(props.existingInterfaces, {
+    port, agentId, protocol: 'openvpn', id: props.interfaceData?.id,
+  })
   if (conflict) {
     portError.value = `Port ${port} is already in use by "${conflict.interface_name}" (${conflict.protocol || 'unknown'}) on the same agent.`
   }
@@ -528,7 +526,7 @@ const checkNetworkConflict = () => {
   const agentId = props.interfaceData?.agent_id
   const selfId = props.interfaceData?.id
   for (const iface of props.existingInterfaces) {
-    if (iface.id === selfId) continue
+    if (isSameInterface(iface, 'openvpn', selfId)) continue
     if (agentId && iface.agent_id !== agentId) continue
     const candidates = []
     if (Array.isArray(iface.address)) candidates.push(...iface.address)
