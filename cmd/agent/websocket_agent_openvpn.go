@@ -920,12 +920,14 @@ func preservePKIFromExistingConfig(configPath string, args map[string]interface{
 					}
 				}
 			}
-			// CRL verify path
+			// CRL verify path. Stored under crl_path, the key the config
+			// generator reads: it used to be crl_verify_path, which nothing
+			// read, so every regeneration dropped crl-verify.
 			if strings.HasPrefix(line, "crl-verify ") {
 				parts := strings.Fields(line)
 				if len(parts) >= 2 {
-					if _, exists := args["crl_verify_path"]; !exists {
-						args["crl_verify_path"] = parts[1]
+					if _, exists := args["crl_path"]; !exists {
+						args["crl_path"] = parts[1]
 					}
 				}
 			}
@@ -955,11 +957,12 @@ func preservePKIFromExistingConfig(configPath string, args map[string]interface{
 			}
 		}
 
-		// CRL path
-		if _, exists := args["crl_verify_path"]; !exists {
+		// CRL path: a server whose PKI has a CRL checks it (servers created
+		// before crl-verify existed get it on their next regeneration).
+		if _, exists := args["crl_path"]; !exists {
 			crlPath := filepath.Join(pkiDir, "crl.pem")
 			if fileExistsWithSudo(crlPath) {
-				args["crl_verify_path"] = crlPath
+				args["crl_path"] = crlPath
 			}
 		}
 	}

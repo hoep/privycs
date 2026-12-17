@@ -246,8 +246,8 @@ func TestUc4OvpnPreservePKIFromConfig(t *testing.T) {
 	if args["server_cert_path"] != "/etc/openvpn/pki/x/server.crt" {
 		t.Errorf("server_cert_path not preserved: %v", args["server_cert_path"])
 	}
-	if args["crl_verify_path"] != "/etc/openvpn/pki/x/crl.pem" {
-		t.Errorf("crl_verify_path not preserved: %v", args["crl_verify_path"])
+	if args["crl_path"] != "/etc/openvpn/pki/x/crl.pem" {
+		t.Errorf("crl_path not preserved: %v", args["crl_path"])
 	}
 }
 
@@ -268,8 +268,8 @@ func TestUc4OvpnPreservePKIFallback(t *testing.T) {
 	if args["tls_auth_key_path"] != "/etc/openvpn/pki/tun0/ta.key" {
 		t.Errorf("expected fallback ta.key, got %v", args["tls_auth_key_path"])
 	}
-	if args["crl_verify_path"] != "/etc/openvpn/pki/tun0/crl.pem" {
-		t.Errorf("expected fallback crl path, got %v", args["crl_verify_path"])
+	if args["crl_path"] != "/etc/openvpn/pki/tun0/crl.pem" {
+		t.Errorf("expected fallback crl path, got %v", args["crl_path"])
 	}
 }
 

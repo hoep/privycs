@@ -1092,6 +1092,12 @@ func (w *WebSocketAgent) updateOpenVPNCRLCommand(args map[string]interface{}) *C
 	}
 	_ = tmpFile.Close()
 
+	// Refuse a CRL the server's CA did not sign: with crl-verify, OpenVPN
+	// would then reject every client. The server keeps its current list.
+	if err := verifyCRLAgainstServerCA(interfaceName, tmpPath); err != nil {
+		return &CommandResult{Success: false, Error: err.Error()}
+	}
+
 	// Move with sudo
 	cmd = execCommand("mv", tmpPath, crlPath)
 	if output, err := cmd.CombinedOutput(); err != nil {
@@ -1122,4 +1128,57 @@ func (w *WebSocketAgent) updateOpenVPNCRLCommand(args map[string]interface{}) *C
 			"updated_at":     time.Now().Unix(),
 		},
 	}
+}
+
+// verifyCRLAgainstServerCA checks that crlFile is signed by the CA the
+// interface's server trusts (its config's "ca" file or inline <ca>).
+func verifyCRLAgainstServerCA(interfaceName, crlFile string) error {
+	caFile, cleanup, err := openvpnServerCAFile(interfaceName)
+	if err != nil {
+		return fmt.Errorf("the server's CA could not be read, revocation list not installed: %v", err)
+	}
+	defer cleanup()
+	out, err := execCommand("openssl", "crl", "-in", crlFile, "-CAfile", caFile, "-noout").CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "verify OK") {
+		return fmt.Errorf("the revocation list is not signed by the CA this server trusts (%s); not installed, the server keeps its current list",
+			strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// openvpnServerCAFile returns a file holding the CA the interface's server
+// trusts: the path its config names, or its inline <ca> block written to a
+// temporary file (removed by the returned cleanup). Without a readable
+// config it falls back to the interface's PKI CA.
+func openvpnServerCAFile(interfaceName string) (string, func(), error) {
+	noop := func() {}
+	conf, err := readFileWithSudo(filepath.Join("/etc/openvpn/server", interfaceName+".conf"))
+	if err != nil {
+		return GetPKIPaths(interfaceName).CACertPath, noop, nil
+	}
+	text := string(conf)
+	if start := strings.Index(text, "<ca>"); start >= 0 {
+		end := strings.Index(text[start:], "</ca>")
+		if end < 0 {
+			return "", noop, fmt.Errorf("unterminated <ca> block in the server config")
+		}
+		tmp, err := os.CreateTemp("", "ovpn-ca-*.pem")
+		if err != nil {
+			return "", noop, err
+		}
+		_, werr := tmp.WriteString(text[start+len("<ca>") : start+end])
+		_ = tmp.Close()
+		if werr != nil {
+			_ = os.Remove(tmp.Name())
+			return "", noop, werr
+		}
+		return tmp.Name(), func() { _ = os.Remove(tmp.Name()) }, nil
+	}
+	for _, line := range strings.Split(text, "\n") {
+		fields := strings.Fields(strings.TrimSpace(line))
+		if len(fields) >= 2 && fields[0] == "ca" {
+			return fields[1], noop, nil
+		}
+	}
+	return GetPKIPaths(interfaceName).CACertPath, noop, nil
 }

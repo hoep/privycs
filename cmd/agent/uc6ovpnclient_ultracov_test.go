@@ -554,6 +554,9 @@ func TestUc6OvpnClientUpdateCRLSuccess(t *testing.T) {
 	// mkdir/mv/chmod all go through execCommand -> mock success. os.CreateTemp
 	// runs for real in the system temp dir.
 	uc6OvpnClientSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		if name == "openssl" {
+			return uc6OvpnClientOKCmd("verify OK") // signed by the server's CA
+		}
 		return uc6OvpnClientOKCmd("")
 	})
 	w := &WebSocketAgent{}
@@ -567,6 +570,32 @@ func TestUc6OvpnClientUpdateCRLSuccess(t *testing.T) {
 	m := res.Result.(map[string]interface{})
 	if !strings.Contains(m["crl_path"].(string), "crl.pem") {
 		t.Errorf("crl_path unexpected: %v", m["crl_path"])
+	}
+}
+
+// A CRL the server's CA did not sign is not installed: with crl-verify,
+// OpenVPN would reject every client. Nothing is moved into place.
+func TestUc6OvpnClientUpdateCRLWrongCARefused(t *testing.T) {
+	moved := false
+	uc6OvpnClientSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		switch name {
+		case "openssl":
+			return exec.Command("sh", "-c", "echo 'Error getting CRL issuer certificate' >&2; exit 1")
+		case "mv":
+			moved = true
+		}
+		return uc6OvpnClientOKCmd("")
+	})
+	w := &WebSocketAgent{}
+	res := w.updateOpenVPNCRLCommand(map[string]interface{}{
+		"interface_name": "tun0",
+		"crl_pem":        "-----BEGIN X509 CRL-----\nMIIB\n-----END X509 CRL-----\n",
+	})
+	if res.Success || !strings.Contains(res.Error, "not signed by the CA this server trusts") {
+		t.Fatalf("want refusal, got %+v", res)
+	}
+	if moved {
+		t.Fatal("a CRL with the wrong signature must not be moved into place")
 	}
 }
 
@@ -593,6 +622,9 @@ func TestUc6OvpnClientUpdateCRLMoveFailure(t *testing.T) {
 	uc6OvpnClientSwapExec(t, func(name string, args ...string) *exec.Cmd {
 		if name == "mv" {
 			return uc6OvpnClientFailCmd()
+		}
+		if name == "openssl" {
+			return uc6OvpnClientOKCmd("verify OK")
 		}
 		return uc6OvpnClientOKCmd("")
 	})
