@@ -377,7 +377,7 @@
                     <PeerAvatar :peer-type="client.client_type || 'other'" size="md" />
                     <div class="entity">
                       <div>
-                        <b>{{ client.client_name }}</b>
+                        <router-link :to="`/vpn/openvpn/clients/${client.id}`" title="Open client details" style="color:inherit;text-decoration:none"><b>{{ client.client_name }}</b></router-link>
                         <div class="host">{{ getClientTypeLabel(client.client_type) }}</div>
                       </div>
                     </div>
@@ -520,7 +520,7 @@
               </div>
 
               <!-- Client Name -->
-              <div class="nm">{{ client.client_name }}</div>
+              <router-link :to="`/vpn/openvpn/clients/${client.id}`" class="nm" title="Open client details" style="display:block;color:inherit;text-decoration:none">{{ client.client_name }}</router-link>
 
               <!-- Interface / CN -->
               <div class="agent">
