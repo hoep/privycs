@@ -101,6 +101,10 @@ func (g *Gateway) startBackgroundServices() {
 	// not fail, it never ran.
 	go g.StartDNSConfigSyncWorker()
 
+	// Keep OpenVPN CRLs current: a server with crl-verify rejects clients
+	// once its CRL has run out, and nothing renewed them.
+	go g.startOpenVPNCRLRenewalWorker()
+
 	// Apply gateway local routing on startup
 	go func() {
 		if err := g.applyGatewayRouting("gateway"); err != nil {
