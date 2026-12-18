@@ -88,10 +88,16 @@ func (h *LogRotationAPIHandler) HandleGetLogRotationConfig(w http.ResponseWriter
 		config = DefaultLogRotationConfig()
 	}
 
+	statusMessage, err := h.repo.GetStatusMessage(ctx, agentID)
+	if err != nil {
+		logger.Warning("Failed to get log rotation status message for agent %s: %v", agentID, err)
+	}
+
 	response := map[string]interface{}{
-		"success":     true,
-		"config":      config,
-		"sync_status": syncStatus,
+		"success":        true,
+		"config":         config,
+		"sync_status":    syncStatus,
+		"status_message": statusMessage,
 	}
 
 	h.writeJSON(w, response)
@@ -362,6 +368,7 @@ func (h *LogRotationAPIHandler) syncConfigToAgent(agentID string, config *LogRot
 		ConfigVersion: config.Version,
 		CrowdSec:      config.CrowdSec,
 		Suricata:      config.Suricata,
+		Privycs:       config.Privycs,
 	}
 
 	// Send via WebSocket

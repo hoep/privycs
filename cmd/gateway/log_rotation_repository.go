@@ -208,6 +208,12 @@ func (r *LogRotationRepository) DeleteLogRotationConfig(ctx context.Context, age
 
 // MarkConfigApplied marks the config as applied by the agent
 func (r *LogRotationRepository) MarkConfigApplied(ctx context.Context, agentID string, appliedConfig *LogRotationFullConfig) error {
+	return r.MarkConfigAppliedWithNote(ctx, agentID, appliedConfig, "")
+}
+
+// MarkConfigAppliedWithNote marks the config applied and keeps the agent's
+// note (e.g. that its own log goes to the systemd journal) for the page.
+func (r *LogRotationRepository) MarkConfigAppliedWithNote(ctx context.Context, agentID string, appliedConfig *LogRotationFullConfig, note string) error {
 	appliedJSON, err := appliedConfig.ToJSON()
 	if err != nil {
 		return fmt.Errorf("failed to marshal applied config: %w", err)
@@ -217,12 +223,12 @@ func (r *LogRotationRepository) MarkConfigApplied(ctx context.Context, agentID s
 		UPDATE agent_config_modules
 		SET applied_state = $1,
 		    status = 'applied',
-		    apply_status_message = NULL,
+		    apply_status_message = NULLIF($4, ''),
 		    last_applied_at = NOW()
 		WHERE agent_id = $2 AND module_name = $3
 	`
 
-	_, err = r.db.ExecContext(ctx, query, appliedJSON, agentID, logRotationModuleName)
+	_, err = r.db.ExecContext(ctx, query, appliedJSON, agentID, logRotationModuleName, note)
 	if err != nil {
 		return fmt.Errorf("failed to mark config as applied: %w", err)
 	}
@@ -408,6 +414,22 @@ func (r *LogRotationRepository) EnsureDefaultConfig(ctx context.Context, agentID
 }
 
 // GetSyncStatus returns the current sync status for an agent's log rotation config
+// GetStatusMessage returns the last apply message (failure reason or the
+// agent's note), empty if none.
+func (r *LogRotationRepository) GetStatusMessage(ctx context.Context, agentID string) (string, error) {
+	var msg sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT apply_status_message FROM agent_config_modules
+		WHERE agent_id = $1 AND module_name = $2`, agentID, logRotationModuleName).Scan(&msg)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("failed to get status message: %w", err)
+	}
+	return msg.String, nil
+}
+
 func (r *LogRotationRepository) GetSyncStatus(ctx context.Context, agentID string) (string, error) {
 	var status string
 

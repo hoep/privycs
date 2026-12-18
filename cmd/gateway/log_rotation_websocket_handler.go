@@ -108,6 +108,7 @@ func (g *Gateway) PushLogRotationConfigToAgent(agentID string) error {
 		ConfigVersion: config.Version,
 		CrowdSec:      config.CrowdSec,
 		Suricata:      config.Suricata,
+		Privycs:       config.Privycs,
 	}
 
 	return g.SendLogRotationSync(agentID, msg)
@@ -143,6 +144,7 @@ func (g *Gateway) HandleLogRotationConfigAck(agent *AgentConnection, msg Gateway
 	suricataApplied, _ := data["suricata_applied"].(bool)
 	crowdsecConfigFile, _ := data["crowdsec_config_file"].(string)
 	suricataConfigFile, _ := data["suricata_config_file"].(string)
+	privycsNote, _ := data["privycs_note"].(string)
 
 	repo := NewLogRotationRepository(g.dbManager.GetDB())
 
@@ -156,7 +158,7 @@ func (g *Gateway) HandleLogRotationConfigAck(agent *AgentConnection, msg Gateway
 
 		if config != nil {
 			// Mark as applied
-			if err := repo.MarkConfigApplied(ctx, agent.ID, config); err != nil {
+			if err := repo.MarkConfigAppliedWithNote(ctx, agent.ID, config, privycsNote); err != nil {
 				logger.Error("Failed to mark log rotation config applied for agent %s: %v", agent.ID, err)
 			} else {
 				logger.Info("Log rotation config sync completed for agent %s (version %d, crowdsec: %v, suricata: %v)",

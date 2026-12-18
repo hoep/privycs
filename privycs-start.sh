@@ -101,9 +101,14 @@ start_service_reliable() {
     echo "Starting: $binary_path $args"
     echo "Log file: $log_file"
 
+    # Remember where this run's output starts: the log is appended to (it
+    # survives restarts, and logrotate copytruncate needs O_APPEND), so checks
+    # below must only look at what this run wrote.
+    printf -v "LOG_OFFSET_${name}" '%s' "$(stat -c %s "$log_file" 2>/dev/null || echo 0)"
+
     # Start directly without bash wrapper to allow proper signal handling
     cd "$SCRIPT_DIR"
-    nohup "$binary_path" $args > "$log_file" 2>&1 &
+    nohup "$binary_path" $args >> "$log_file" 2>&1 &
     local pid=$!
     echo $pid > "$pid_file"
     cd - > /dev/null
@@ -409,6 +414,12 @@ echo ""
 # Phase 5: Connection Verification
 echo -e "${PURPLE}Phase 5: Connection Verification${NC}"
 
+# this_run_log <name>: the part of logs/<name>.log written by this start.
+this_run_log() {
+    local offset_var="LOG_OFFSET_$1"
+    tail -c +"$(( ${!offset_var:-0} + 1 ))" "$LOG_DIR/$1.log" 2>/dev/null || true
+}
+
 echo "Waiting for WebSocket connection to establish..."
 
 # Wait up to 30 seconds for agent to connect
@@ -418,12 +429,12 @@ connection_established=false
 
 while [ $connection_wait -lt $max_connection_wait ]; do
     # Check for agent_connected event in gateway logs (most reliable indicator)
-    if grep -q "agent_connected" "$LOG_DIR/gateway.log" 2>/dev/null; then
+    if this_run_log gateway | grep -q "agent_connected"; then
         connection_established=true
         break
     fi
     # Also check agent logs for successful initial connection
-    if grep -q "Initial gateway connection established successfully" "$LOG_DIR/agent.log" 2>/dev/null; then
+    if this_run_log agent | grep -q "Initial gateway connection established successfully"; then
         connection_established=true
         break
     fi
@@ -439,7 +450,7 @@ if [ "$connection_established" = true ]; then
     # "|| true": under set -euo pipefail a grep without a match (e.g. the agent
     # rolled back and its fresh log holds only the rollback line) would abort
     # the whole start and fail the unit although the gateway is running.
-    agent_connection_msg=$(grep "Initial gateway connection established" "$LOG_DIR/agent.log" 2>/dev/null | tail -1 || true)
+    agent_connection_msg=$(this_run_log agent | grep "Initial gateway connection established" | tail -1 || true)
     [ -n "$agent_connection_msg" ] && echo "Agent: $agent_connection_msg"
 else
     echo -e "${YELLOW}WebSocket connection not yet established after ${max_connection_wait}s. Checking status...${NC}"

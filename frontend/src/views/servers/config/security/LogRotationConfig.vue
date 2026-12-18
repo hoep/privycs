@@ -154,8 +154,13 @@
             </div>
           </div>
 
-          <!-- Log Paths -->
-          <div class="fld" style="margin-top:6px">
+          <!-- Log Paths (the agent rotates its own log file itself) -->
+          <div v-if="target.key === 'privycs'" class="fld" style="margin-top:6px">
+            <label class="fl">Log File</label>
+            <div class="fh">The agent rotates the file its own output goes to (copied and truncated, the agent keeps running).</div>
+            <div v-if="statusMessage && syncStatus === 'synced'" class="fh" data-test="privycs-note">{{ statusMessage }}</div>
+          </div>
+          <div v-else class="fld" style="margin-top:6px">
             <label class="fl">Log Paths</label>
             <div
               v-for="(path, index) in config[target.key].log_paths"
@@ -190,15 +195,15 @@
             </button>
           </div>
 
-          <!-- Postrotate Command -->
-          <div class="fld" style="margin:0">
+          <!-- Postrotate Command (presets only: the file runs as root) -->
+          <div v-if="target.key !== 'privycs'" class="fld" style="margin:0">
             <label class="fl">Postrotate Command</label>
-            <input
+            <AppListbox
               v-model="config[target.key].postrotate_command"
-              type="text"
-              class="inp mono"
+              :options="postrotateOptions"
+              placeholder="Select action"
             />
-            <div class="fh">Command to run after log rotation</div>
+            <div class="fh">Action after log rotation</div>
           </div>
         </div>
       </div>
@@ -260,7 +265,16 @@ const isSyncing = ref(false)
 const errorMessage = ref('')
 const successMessage = ref('')
 const syncStatus = ref('')
+const statusMessage = ref('')
 const originalConfig = ref(null)
+
+// Postrotate presets: the only commands the gateway and the agent accept
+// (pkg/logrotatecheck).
+const postrotateOptions = [
+  { value: '', label: 'None' },
+  { value: 'systemctl reload crowdsec 2>/dev/null || true', label: 'Reload CrowdSec' },
+  { value: 'suricatasc -c reopen-log-files 2>/dev/null || systemctl reload suricata 2>/dev/null || true', label: 'Reopen Suricata log files' }
+]
 
 // Select options
 const frequencyOptions = [
@@ -387,6 +401,7 @@ const loadConfig = async () => {
       }
       // Use sync_status from API response
       syncStatus.value = response.sync_status || 'synced'
+      statusMessage.value = response.status_message || ''
     }
 
     // Store original config for change detection
@@ -476,6 +491,7 @@ const pollSyncStatus = async () => {
         // Get sync status from API response
         if (response.sync_status) {
           syncStatus.value = response.sync_status
+          statusMessage.value = response.status_message || ''
           if (response.sync_status === 'synced' || response.sync_status === 'failed') {
             return // Stop polling
           }

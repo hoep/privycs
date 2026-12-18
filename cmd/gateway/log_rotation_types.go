@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logrotatecheck"
 )
 
 // LogRotationServiceConfig represents log rotation settings for a single service
@@ -140,7 +142,7 @@ func DefaultCrowdSecConfig() *LogRotationServiceConfig {
 		CreateMode:    "0640",
 		CreateOwner:   "root",
 		CreateGroup:   "adm",
-		PostrotateCmd: "systemctl reload crowdsec 2>/dev/null || true",
+		PostrotateCmd: logrotatecheck.PostrotateCrowdSecReload,
 		LogPaths: []string{
 			"/var/log/crowdsec.log",
 			"/var/log/crowdsec_api.log",
@@ -163,7 +165,7 @@ func DefaultSuricataConfig() *LogRotationServiceConfig {
 		CreateMode:    "0640",
 		CreateOwner:   "root",
 		CreateGroup:   "root",
-		PostrotateCmd: "suricatasc -c reopen-log-files 2>/dev/null || systemctl reload suricata 2>/dev/null || true",
+		PostrotateCmd: logrotatecheck.PostrotateSuricataReopen,
 		LogPaths: []string{
 			"/var/log/suricata/eve.json",
 			"/var/log/suricata/fast.log",
@@ -238,6 +240,12 @@ func (c *LogRotationServiceConfig) Validate() error {
 
 	if len(c.LogPaths) == 0 {
 		return &LogRotationValidationError{Field: "log_paths", Message: "at least one log path is required"}
+	}
+
+	// The values end up in /etc/logrotate.d on the site, run by root: no
+	// value may carry extra directives, and postrotate is a preset only.
+	if err := logrotatecheck.Service(c.LogPaths, c.CreateMode, c.CreateOwner, c.CreateGroup, c.PostrotateCmd); err != nil {
+		return &LogRotationValidationError{Field: "config", Message: err.Error()}
 	}
 
 	return nil

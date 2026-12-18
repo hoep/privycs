@@ -6,10 +6,34 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/hoep/privycs/pkg/logrotatecheck"
 )
+
+// logRotationHostApplyEnabled gates writing /etc/logrotate.d and
+// /etc/cron.hourly. False under go test unless a test mocks execCommand and
+// opts in (uc4LogRotSwapExec does both).
+var logRotationHostApplyEnabled = !testing.Testing()
+
+// privycsAgentLogNoteJournal is reported when the agent logs to the systemd
+// journal: there is no agent log file, journald rotates it.
+const privycsAgentLogNoteJournal = "The agent logs to the systemd journal on this site; journald rotates it, no log file to rotate."
+
+// agentLogFilePath returns the file the agent's stdout goes to, or "" when it
+// is not a regular file (journald socket, terminal). A seam for tests.
+var agentLogFilePath = func() string {
+	target, err := os.Readlink("/proc/self/fd/1")
+	if err != nil || !strings.HasPrefix(target, "/") {
+		return ""
+	}
+	if info, err := os.Stat(target); err != nil || !info.Mode().IsRegular() {
+		return ""
+	}
+	return target
+}
 
 // ============================================================================
 // AGENT LOG ROTATION WEBSOCKET HANDLER
@@ -92,6 +116,11 @@ func (w *WebSocketAgent) handleLogRotationConfigSync(msg *GatewayMessage) {
 		return
 	}
 
+	if !logRotationHostApplyEnabled {
+		logger.Warning("Log rotation config not applied: host changes are disabled in tests")
+		return
+	}
+
 	var crowdsecApplied, suricataApplied bool
 	var crowdsecConfigFile, suricataConfigFile string
 	var errors []string
@@ -134,11 +163,25 @@ func (w *WebSocketAgent) handleLogRotationConfigSync(msg *GatewayMessage) {
 		logger.Info("Suricata log rotation config removed (disabled)")
 	}
 
-	// Apply Privycs agent log configuration (uses copytruncate — no restart needed)
+	// Apply Privycs agent log configuration (copytruncate: the agent keeps its
+	// log open). The agent rotates the file its own output goes to; an agent
+	// logging to the systemd journal has none and says so instead.
 	var privycsApplied bool
-	var privycsConfigFile string
+	var privycsConfigFile, privycsNote string
+	logFile := ""
 	if config.Privycs != nil && config.Privycs.Enabled {
-		configFile, err := w.applyLogRotateConfig("privycs-agent", config.Privycs)
+		logFile = agentLogFilePath()
+	}
+	if config.Privycs != nil && config.Privycs.Enabled && logFile == "" {
+		privycsNote = privycsAgentLogNoteJournal
+		configFile := filepath.Join(LogrotateDir, "privycs-agent")
+		_ = execCommand("rm", "-f", configFile).Run()
+		_ = execCommand("rm", "-f", "/etc/cron.hourly/privycs-agent-logrotate").Run()
+		logger.Info("Privycs agent log rotation skipped: agent logs to the systemd journal")
+	} else if config.Privycs != nil && config.Privycs.Enabled {
+		agentCfg := *config.Privycs
+		agentCfg.LogPaths = []string{logFile}
+		configFile, err := w.applyLogRotateConfig("privycs-agent", &agentCfg)
 		if err != nil {
 			logger.Error("Failed to apply Privycs agent log rotation config: %v", err)
 			errors = append(errors, fmt.Sprintf("privycs: %v", err))
@@ -159,11 +202,11 @@ func (w *WebSocketAgent) handleLogRotationConfigSync(msg *GatewayMessage) {
 		w.sendLogRotationConfigAckExtended(false, config.ConfigVersion, config.PendingID,
 			crowdsecApplied, suricataApplied, privycsApplied,
 			crowdsecConfigFile, suricataConfigFile, privycsConfigFile,
-			strings.Join(errors, "; "))
+			strings.Join(errors, "; "), privycsNote)
 	} else {
 		w.sendLogRotationConfigAckExtended(true, config.ConfigVersion, config.PendingID,
 			crowdsecApplied, suricataApplied, privycsApplied,
-			crowdsecConfigFile, suricataConfigFile, privycsConfigFile, "")
+			crowdsecConfigFile, suricataConfigFile, privycsConfigFile, "", privycsNote)
 		logger.Info("Log rotation config applied successfully (version %d)", config.ConfigVersion)
 	}
 }
@@ -179,8 +222,12 @@ func (w *WebSocketAgent) applyLogRotateConfig(serviceName string, config *LogRot
 		return "", fmt.Errorf("validation failed: %w", err)
 	}
 
-	// Generate logrotate configuration content
+	// Generate logrotate configuration content. The agent's own log is held
+	// open by the agent (O_APPEND), so it is copied and truncated, not moved.
 	content := w.generateLogrotateContent(config)
+	if serviceName == "privycs-agent" {
+		content = strings.Replace(content, " {\n", " {\n    copytruncate\n", 1)
+	}
 
 	// Ensure logrotate.d directory exists using sudo
 	cmd := execCommand("mkdir", "-p", LogrotateDir)
@@ -253,7 +300,9 @@ func (w *WebSocketAgent) validateLogRotationConfig(config *LogRotationConfig) er
 		return fmt.Errorf("max_size_mb must be between 1 and 10240")
 	}
 
-	return nil
+	// Same rules as the gateway: the file is run by root, so no value may add
+	// directives, and postrotate is one of the presets.
+	return logrotatecheck.Service(config.LogPaths, config.CreateMode, config.CreateOwner, config.CreateGroup, config.PostrotateCmd)
 }
 
 // generateLogrotateContent generates the logrotate configuration file content
@@ -277,8 +326,10 @@ func (w *WebSocketAgent) generateLogrotateContent(config *LogRotationConfig) str
 	// Frequency
 	sb.WriteString(fmt.Sprintf("    %s\n", config.Frequency))
 
-	// Retention
+	// Retention: maxage deletes rotated files older than N days whatever the
+	// frequency or extra size rotations; rotate N caps the number of files.
 	sb.WriteString(fmt.Sprintf("    rotate %d\n", config.RetentionDays))
+	sb.WriteString(fmt.Sprintf("    maxage %d\n", config.RetentionDays))
 
 	// Max size
 	sb.WriteString(fmt.Sprintf("    maxsize %dM\n", config.MaxSizeMB))
@@ -385,7 +436,7 @@ func (w *WebSocketAgent) sendLogRotationConfigAck(success bool, configVersion in
 // sendLogRotationConfigAckExtended sends ack including privycs agent log rotation status
 func (w *WebSocketAgent) sendLogRotationConfigAckExtended(success bool, configVersion int, pendingID string,
 	crowdsecApplied, suricataApplied, privycsApplied bool,
-	crowdsecConfigFile, suricataConfigFile, privycsConfigFile, errorMsg string) {
+	crowdsecConfigFile, suricataConfigFile, privycsConfigFile, errorMsg, privycsNote string) {
 
 	ackData := map[string]interface{}{
 		"success":          success,
@@ -407,6 +458,9 @@ func (w *WebSocketAgent) sendLogRotationConfigAckExtended(success bool, configVe
 	}
 	if privycsConfigFile != "" {
 		ackData["privycs_config_file"] = privycsConfigFile
+	}
+	if privycsNote != "" {
+		ackData["privycs_note"] = privycsNote
 	}
 	if errorMsg != "" {
 		ackData["error"] = errorMsg

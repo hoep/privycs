@@ -275,9 +275,22 @@ func TestLogRotationRepo_MarkApplied(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 	r := NewLogRotationRepository(db)
 	mock.ExpectExec(`UPDATE agent_config_modules\s+SET applied_state`).
-		WithArgs(sqlmock.AnyArg(), "a", logRotationModuleName).
+		WithArgs(sqlmock.AnyArg(), "a", logRotationModuleName, "").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	if err := r.MarkConfigApplied(context.Background(), "a", DefaultLogRotationConfig()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The agent's note (its own log goes to the journal) is kept with "applied".
+func TestLogRotationRepo_MarkAppliedWithNote(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	r := NewLogRotationRepository(db)
+	mock.ExpectExec(`apply_status_message = NULLIF\(\$4, ''\)`).
+		WithArgs(sqlmock.AnyArg(), "a", logRotationModuleName, "agent logs to the systemd journal").
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	if err := r.MarkConfigAppliedWithNote(context.Background(), "a", DefaultLogRotationConfig(), "agent logs to the systemd journal"); err != nil {
 		t.Fatal(err)
 	}
 }

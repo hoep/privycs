@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/hoep/privycs/pkg/logrotatecheck"
 )
 
 // ============================================================================
@@ -53,8 +55,14 @@ func uc4LogRotCmdOutFail(out string) *exec.Cmd {
 func uc4LogRotSwapExec(t *testing.T, fn func(name string, args ...string) *exec.Cmd) {
 	t.Helper()
 	orig := execCommand
-	t.Cleanup(func() { execCommand = orig })
+	origApply := logRotationHostApplyEnabled
+	t.Cleanup(func() {
+		execCommand = orig
+		logRotationHostApplyEnabled = origApply
+	})
 	execCommand = fn
+	// Host apply is only opened together with the mocked execCommand above.
+	logRotationHostApplyEnabled = true
 }
 
 // uc4LogRotAgent builds a minimal WebSocketAgent whose sendMessage() can succeed
@@ -80,7 +88,7 @@ func uc4LogRotConfig(enabled bool) *LogRotationConfig {
 		CreateMode:    "0640",
 		CreateOwner:   "root",
 		CreateGroup:   "adm",
-		PostrotateCmd: "systemctl reload crowdsec",
+		PostrotateCmd: logrotatecheck.PostrotateCrowdSecReload,
 		LogPaths:      []string{"/var/log/crowdsec/crowdsec.log", "/var/log/crowdsec/crowdsec.log", " "},
 	}
 }
@@ -475,7 +483,7 @@ func TestUc4LogRotSendAcks(t *testing.T) {
 		"/etc/logrotate.d/crowdsec", "/etc/logrotate.d/suricata", "")
 	// Extended ack with error message populated.
 	w.sendLogRotationConfigAckExtended(false, 4, "pid-2", true, false, true,
-		"/etc/logrotate.d/crowdsec", "", "/etc/logrotate.d/privycs-agent", "boom")
+		"/etc/logrotate.d/crowdsec", "", "/etc/logrotate.d/privycs-agent", "boom", "")
 
 	// Both should have enqueued messages.
 	got := 0
@@ -496,7 +504,7 @@ func TestUc4LogRotSendAcks(t *testing.T) {
 	// panicking. Use an agent whose channel is nil.
 	w2 := &WebSocketAgent{config: &GatewayClientConfig{AgentID: "x"}}
 	w2.sendLogRotationConfigAck(false, 0, "", false, false, "", "", "err")
-	w2.sendLogRotationConfigAckExtended(true, 0, "", false, false, false, "", "", "", "")
+	w2.sendLogRotationConfigAckExtended(true, 0, "", false, false, false, "", "", "", "", "")
 }
 
 // ---------------------------------------------------------------------------
@@ -541,5 +549,110 @@ func TestUc4LogRotCollectStatus(t *testing.T) {
 	}
 	if got := w.GetLogRotationStatus(); got == nil {
 		t.Error("GetLogRotationStatus returned nil")
+	}
+}
+
+// uc4LogRotAgentLogFile pins where the agent's own output goes.
+func uc4LogRotAgentLogFile(t *testing.T, path string) {
+	t.Helper()
+	orig := agentLogFilePath
+	t.Cleanup(func() { agentLogFilePath = orig })
+	agentLogFilePath = func() string { return path }
+}
+
+// uc4LogRotLastAck decodes the last queued ack.
+func uc4LogRotLastAck(t *testing.T, w *WebSocketAgent) map[string]interface{} {
+	t.Helper()
+	select {
+	case raw := <-w.prioritySendCh:
+		var msg GatewayMessage
+		if err := json.Unmarshal(raw, &msg); err != nil {
+			t.Fatal(err)
+		}
+		return msg.Data
+	default:
+		t.Fatal("no ack queued")
+		return nil
+	}
+}
+
+// An agent logging to the systemd journal writes no rotation for its own log
+// and reports why, instead of a meaningless "applied".
+func TestUc4LogRotPrivycsJournalNote(t *testing.T) {
+	w := uc4LogRotAgent()
+	var tees []string
+	uc4LogRotSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		if name == "tee" {
+			tees = append(tees, strings.Join(args, " "))
+		}
+		return uc4LogRotCmdTrue()
+	})
+	uc4LogRotAgentLogFile(t, "")
+	cfg := LogRotationFullConfig{ConfigVersion: 9, Privycs: uc4LogRotConfig(true)}
+	cfg.Privycs.PostrotateCmd = ""
+	w.handleLogRotationConfigSync(&GatewayMessage{Data: uc4LogRotDataFor(t, cfg)})
+
+	ack := uc4LogRotLastAck(t, w)
+	if ack["success"] != true || ack["privycs_applied"] == true {
+		t.Fatalf("ack = %v, want success without privycs applied", ack)
+	}
+	if ack["privycs_note"] != privycsAgentLogNoteJournal {
+		t.Fatalf("privycs_note = %v", ack["privycs_note"])
+	}
+	if len(tees) != 0 {
+		t.Fatalf("wrote files for a journald agent: %v", tees)
+	}
+}
+
+// An agent logging to a file rotates exactly that file, with copytruncate
+// (it keeps the file open) and maxage for real retention days.
+func TestUc4LogRotPrivycsFileCopytruncate(t *testing.T) {
+	w := uc4LogRotAgent()
+	capture := filepath.Join(t.TempDir(), "privycs-agent")
+	uc4LogRotSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		if name == "tee" && len(args) == 1 && args[0] == filepath.Join(LogrotateDir, "privycs-agent") {
+			return exec.Command("sh", "-c", `cat > "$0"`, capture) // #nosec G204 -- test temp file
+		}
+		return uc4LogRotCmdTrue()
+	})
+	uc4LogRotAgentLogFile(t, "/srv/privycs/logs/agent.log")
+	cfg := uc4LogRotConfig(true)
+	cfg.PostrotateCmd = ""
+	cfg.LogPaths = []string{"/home/elsewhere/agent.log"} // the gateway's path, not this agent's
+	cfg.Frequency = "weekly"
+	cfg.RetentionDays = 14
+
+	w.handleLogRotationConfigSync(&GatewayMessage{Data: uc4LogRotDataFor(t, LogRotationFullConfig{ConfigVersion: 10, Privycs: cfg})})
+	ack := uc4LogRotLastAck(t, w)
+	if ack["privycs_applied"] != true || ack["privycs_note"] != nil {
+		t.Fatalf("ack = %v, want privycs applied without note", ack)
+	}
+	b, err := os.ReadFile(capture)
+	if err != nil {
+		t.Fatalf("privycs-agent config not written: %v", err)
+	}
+	got := string(b)
+	for _, want := range []string{"/srv/privycs/logs/agent.log {", "copytruncate", "rotate 14", "maxage 14", "weekly"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "/home/elsewhere") {
+		t.Fatalf("rotated the gateway's path instead of the agent's own log:\n%s", got)
+	}
+}
+
+// Without the opt-in that comes with a mocked execCommand, the handler never
+// touches /etc/logrotate.d.
+func TestUc4LogRotHostApplyFailsClosed(t *testing.T) {
+	if logRotationHostApplyEnabled {
+		t.Fatal("logRotationHostApplyEnabled must default to false under go test")
+	}
+	w := uc4LogRotAgent()
+	w.handleLogRotationConfigSync(&GatewayMessage{Data: uc4LogRotDataFor(t, LogRotationFullConfig{CrowdSec: uc4LogRotConfig(true)})})
+	select {
+	case <-w.prioritySendCh:
+		t.Fatal("disabled host apply must not ack an apply")
+	default:
 	}
 }
