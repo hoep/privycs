@@ -110,6 +110,8 @@ describe('OverlayConfig.vue', () => {
     expect(opts.data.overlay_veth_prefix_length).toBe(30)
     expect(wrapper.vm.isSaving).toBe(false)
     expect(wrapper.vm.messageType).toBe('success')
+    // Existing exits are not touched by a change (no namespace rebuild).
+    expect(wrapper.vm.message).toContain('existing exits keep their subnets')
   })
 
   it('saveConfig shows an error message when the request rejects', async () => {

@@ -25,7 +25,7 @@
           <div class="nb">
             <b>About Overlay Networks.</b> The veth subnet is used for internal communication between the host and VPN exit namespaces.
             Each VPN provider peer gets a /{{ config.overlay_veth_prefix_length || 30 }} subnet within this range.
-            Changes will apply to new namespace connections.
+            Changes apply to exits created from now on; existing exits keep their subnets.
           </div>
         </div>
 
@@ -46,7 +46,7 @@
             <NumberInput
               v-model="config.overlay_veth_prefix_length"
               :min="24"
-              :max="32"
+              :max="30"
               placeholder="30"
               size="md"
             />
@@ -197,7 +197,7 @@ async function saveConfig() {
       }
     })
     originalConfig.value = { ...config }
-    showMessage('Configuration saved successfully. Changes will apply to new namespace connections.', 'success')
+    showMessage('Configuration saved. It applies to exits created from now on; existing exits keep their subnets.', 'success')
   } catch (err) {
     console.error('Failed to save overlay config:', err)
     showMessage(err.message || 'Failed to save configuration', 'error')

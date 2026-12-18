@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os/exec"
 	"testing"
 	"time"
 
@@ -300,5 +301,27 @@ func TestUcAgWsHandlersHandleOverlayConfigUpdate(t *testing.T) {
 	if gotBase != base || gotPrefix != prefix {
 		t.Errorf("unchanged path mutated overlay config: got %s/%d, want %s/%d",
 			gotBase, gotPrefix, base, prefix)
+	}
+}
+
+// A changed overlay config is only recorded for exits created later; the
+// existing exit namespaces are not touched (no teardown, no rebuild). With an
+// overlay state present, the handler must neither change nor reload it.
+func TestHandleOverlayConfigUpdate_ChangeDoesNotTouchExistingExits(t *testing.T) {
+	SetOverlayNetworkConfig("10.222.0.0/16", 30)
+	t.Cleanup(func() { SetOverlayNetworkConfig("10.222.0.0/16", 30) })
+	origE := execCommand
+	t.Cleanup(func() { execCommand = origE })
+	execCommand = func(name string, args ...string) *exec.Cmd {
+		t.Errorf("overlay config change ran a host command: %s %v", name, args)
+		return exec.Command("true")
+	}
+	w := &WebSocketAgent{}
+	w.handleOverlayConfigUpdate(GatewayMessage{Data: map[string]interface{}{
+		"overlay_veth_base_subnet":   "10.230.0.0/16",
+		"overlay_veth_prefix_length": float64(29),
+	}})
+	if base, prefix := GetOverlayNetworkConfig(); base != "10.230.0.0/16" || prefix != 29 {
+		t.Errorf("new config not recorded: %s/%d", base, prefix)
 	}
 }

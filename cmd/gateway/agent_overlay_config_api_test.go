@@ -138,60 +138,29 @@ func TestGateway_handleUpdateAgentOverlayConfig_InvalidJSON(t *testing.T) {
 	}
 }
 
-// CONTRACT PIN: invalid prefix length (outside [24, 32]) is SANITISED
-// to 30 -- the handler does NOT reject. The frontend can post freely
-// without strict validation; the server normalises to safe defaults
-// before the DB write. A regression that rejected instead would break
-// the existing UI flow where the slider can momentarily show a
-// transient value during dragging.
-func TestGateway_handleUpdateAgentOverlayConfig_SanitisesInvalidPrefix(t *testing.T) {
+// CONTRACT PIN (v0.9.6.2): an invalid subnet size or an empty base subnet is
+// REJECTED with 400 and nothing is stored. Before, the handler silently
+// substituted /30 or 10.200.0.0/16 and reported success.
+func TestGateway_handleUpdateAgentOverlayConfig_RejectsInvalidInput(t *testing.T) {
 	t.Parallel()
-	gw, mock := gwWithMockDB(t)
-	// Expect the UPDATE to use the SANITISED value (30) -- not the
-	// 99 the client posted.
-	mock.ExpectExec(`UPDATE agent_configurations`).
-		WithArgs("10.50.0.0/16", 30, "agent-x").
-		WillReturnResult(sqlmock.NewResult(0, 1))
-
-	body, _ := json.Marshal(AgentOverlayConfig{
-		OverlayVethBaseSubnet:   "10.50.0.0/16",
-		OverlayVethPrefixLength: 99, // bad
-	})
-	r := httptest.NewRequest(http.MethodPut, "/api/v1/agents/agent-x/overlay-config", bytes.NewReader(body))
-	r = withAgentID(t, r, "agent-x")
-	w := httptest.NewRecorder()
-	// gw doesn't have an initialised agents map -> sendOverlayConfigToAgent
-	// at the end hits the "not connected" branch which still requires the
-	// map to be non-nil. Initialise it explicitly.
-	gw.agents = map[string]*AgentConnection{}
-	gw.handleUpdateAgentOverlayConfig(w, r)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("status = %d", w.Code)
-	}
-}
-
-// CONTRACT PIN: empty OverlayVethBaseSubnet is SANITISED to the
-// 10.200.0.0/16 default (same as the GET-with-no-row default).
-func TestGateway_handleUpdateAgentOverlayConfig_SanitisesEmptySubnet(t *testing.T) {
-	t.Parallel()
-	gw, mock := gwWithMockDB(t)
-	mock.ExpectExec(`UPDATE agent_configurations`).
-		WithArgs("10.200.0.0/16", 28, "agent-x").
-		WillReturnResult(sqlmock.NewResult(0, 1))
-
-	body, _ := json.Marshal(AgentOverlayConfig{
-		OverlayVethBaseSubnet:   "", // empty
-		OverlayVethPrefixLength: 28,
-	})
-	r := httptest.NewRequest(http.MethodPut, "/api/v1/agents/agent-x/overlay-config", bytes.NewReader(body))
-	r = withAgentID(t, r, "agent-x")
-	w := httptest.NewRecorder()
-	gw.agents = map[string]*AgentConnection{}
-	gw.handleUpdateAgentOverlayConfig(w, r)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("status = %d", w.Code)
+	for _, in := range []AgentOverlayConfig{
+		{OverlayVethBaseSubnet: "10.50.0.0/16", OverlayVethPrefixLength: 99},
+		{OverlayVethBaseSubnet: "", OverlayVethPrefixLength: 28},
+		{OverlayVethBaseSubnet: "10.50.0.0/16", OverlayVethPrefixLength: 31},
+	} {
+		gw, mock := gwWithMockDB(t)
+		body, _ := json.Marshal(in)
+		r := httptest.NewRequest(http.MethodPut, "/api/v1/agents/agent-x/overlay-config", bytes.NewReader(body))
+		r = withAgentID(t, r, "agent-x")
+		w := httptest.NewRecorder()
+		gw.agents = map[string]*AgentConnection{}
+		gw.handleUpdateAgentOverlayConfig(w, r)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("%+v: status = %d, want 400", in, w.Code)
+		}
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Errorf("%+v: %v", in, err)
+		}
 	}
 }
 

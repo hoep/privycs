@@ -55,18 +55,3 @@ func TestAG1WebsAgenHand_handleSystemConfig_AppliesRuntimeConfig(t *testing.T) {
 		t.Errorf("expected dns_networks filtered to valid strings, got %v", networks)
 	}
 }
-
-// ---------------------------------------------------------------------------
-// rebuildAllOverlayNamespaces (PURE) - nil overlayState short-circuit
-// ---------------------------------------------------------------------------
-
-func TestAG1WebsAgenHand_rebuildAllOverlayNamespaces_NoOverlayState(t *testing.T) {
-	t.Parallel()
-	w := &WebSocketAgent{}
-	w.rebuildAllOverlayNamespaces("10.224.0.0/16", 30)
-
-	base, prefix := GetOverlayNetworkConfig()
-	if base != "10.224.0.0/16" || prefix != 30 {
-		t.Errorf("expected global overlay config updated even with nil overlayState, got %s/%d", base, prefix)
-	}
-}

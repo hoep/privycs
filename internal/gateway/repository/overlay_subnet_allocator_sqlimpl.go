@@ -57,3 +57,13 @@ func (r *OverlaySubnetAllocatorSQL) CountPeersWithOverlaySubnetRow(ctx context.C
 		WHERE overlay_veth_subnet = $1::cidr
 	`, subnet)
 }
+
+// CountPeersOverlappingSubnetRow counts exits whose veth subnet overlaps the
+// candidate (contains it, lies in it or equals it). Exact equality was not
+// enough once a site's subnet size changed: a new /29 contained existing /30s.
+func (r *OverlaySubnetAllocatorSQL) CountPeersOverlappingSubnetRow(ctx context.Context, subnet string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM wireguard_peers
+		WHERE overlay_veth_subnet && $1::cidr
+	`, subnet)
+}

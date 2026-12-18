@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net"
 	"sync"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -31,6 +32,28 @@ type OverlayNetworkConfig struct {
 	PrefixLength int    // e.g., 28
 	FirstOctet   int    // Parsed from BaseSubnet, e.g., 10
 	SecondOctet  int    // Parsed from BaseSubnet, e.g., 200
+	// Third-octet range of the base: a /16 spans 0..255, a /20 sixteen values
+	// from its own third octet, a /24 one. Zero ThirdCount = the whole /16.
+	ThirdStart int
+	ThirdCount int
+}
+
+// baseThirdOctetRange returns the third-octet range a base CIDR covers inside
+// its first two octets. Bases wider than /16 are kept to their first /16 (the
+// allocator works on FirstOctet.SecondOctet.x.y).
+func baseThirdOctetRange(baseSubnet string) (start, count int) {
+	_, n, err := net.ParseCIDR(baseSubnet)
+	if err != nil || n.IP.To4() == nil {
+		return 0, 256
+	}
+	ones, _ := n.Mask.Size()
+	if ones <= 16 {
+		return 0, 256
+	}
+	if ones > 24 {
+		ones = 24
+	}
+	return int(n.IP.To4()[2]), 1 << (24 - ones)
 }
 
 // getOverlayConfigForAgent loads overlay network configuration from agent_configurations
@@ -69,11 +92,14 @@ func (a *OverlaySubnetAllocator) getOverlayConfigForAgent(ctx context.Context, d
 
 	logger.Debug("Loaded overlay config for agent %s: base=%s, prefix=/%d", agentID, baseSubnet, prefixLength)
 
+	thirdStart, thirdCount := baseThirdOctetRange(baseSubnet)
 	return OverlayNetworkConfig{
 		BaseSubnet:   baseSubnet,
 		PrefixLength: prefixLength,
 		FirstOctet:   firstOctet,
 		SecondOctet:  secondOctet,
+		ThirdStart:   thirdStart,
+		ThirdCount:   thirdCount,
 	}
 }
 
@@ -141,7 +167,11 @@ func findFreeSubnetWithConfig(ctx context.Context, db *sql.DB, startIndex int, c
 
 	// Total available subnets within a /16: 256 third octets * subnetsPerOctet
 	// For /28 with 16 subnets per octet: 256 * 16 = 4096 subnets
-	totalSubnets := 256 * subnetsPerOctet
+	thirdCount := config.ThirdCount
+	if thirdCount <= 0 {
+		thirdCount = 256
+	}
+	totalSubnets := thirdCount * subnetsPerOctet
 
 	// Normalize startIndex to subnet count
 	normalizedStart := startIndex % totalSubnets
@@ -153,7 +183,7 @@ func findFreeSubnetWithConfig(ctx context.Context, db *sql.DB, startIndex int, c
 		// Calculate third and fourth octets within the base subnet range
 		// Base subnet: FirstOctet.SecondOctet.0.0/16
 		// Allocated subnet: FirstOctet.SecondOctet.ThirdOctet.FourthOctet/PrefixLength
-		thirdOctet := index / subnetsPerOctet
+		thirdOctet := config.ThirdStart + index/subnetsPerOctet
 		fourthOctet := (index % subnetsPerOctet) * subnetSize
 
 		subnet := fmt.Sprintf("%d.%d.%d.%d/%d",
@@ -162,7 +192,7 @@ func findFreeSubnetWithConfig(ctx context.Context, db *sql.DB, startIndex int, c
 		// Check if subnet is already in use
 		var count int
 		err := repository.NewOverlaySubnetAllocatorSQL(db).
-			CountPeersWithOverlaySubnetRow(ctx, subnet).Scan(&count)
+			CountPeersOverlappingSubnetRow(ctx, subnet).Scan(&count)
 
 		if err != nil {
 			logger.Warning("Error checking subnet %s: %v", subnet, err)
@@ -180,7 +210,7 @@ func findFreeSubnetWithConfig(ctx context.Context, db *sql.DB, startIndex int, c
 
 	// Fallback: all subnets in use (shouldn't happen with 4096+ subnets for /28)
 	// Return the initially calculated one and log error
-	thirdOctet := normalizedStart / subnetsPerOctet
+	thirdOctet := config.ThirdStart + normalizedStart/subnetsPerOctet
 	fourthOctet := (normalizedStart % subnetsPerOctet) * subnetSize
 	subnet := fmt.Sprintf("%d.%d.%d.%d/%d",
 		config.FirstOctet, config.SecondOctet, thirdOctet, fourthOctet, config.PrefixLength)

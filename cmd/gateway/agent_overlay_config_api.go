@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -69,12 +70,11 @@ func (g *Gateway) handleUpdateAgentOverlayConfig(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// Validate inputs
-	if config.OverlayVethBaseSubnet == "" {
-		config.OverlayVethBaseSubnet = "10.200.0.0/16"
-	}
-	if config.OverlayVethPrefixLength < 24 || config.OverlayVethPrefixLength > 32 {
-		config.OverlayVethPrefixLength = 30
+	// Validate inputs: reject instead of silently substituting defaults.
+	config.OverlayVethBaseSubnet = strings.TrimSpace(config.OverlayVethBaseSubnet)
+	if err := validateOverlayConfig(config.OverlayVethBaseSubnet, config.OverlayVethPrefixLength); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
 	}
 
 	// Update database
