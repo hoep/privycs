@@ -124,19 +124,29 @@ func (g *Gateway) PushDNSConfigToAgent(agentID string) error {
 		},
 	}
 
+	// Mark the sync as started BEFORE sending (an ack can arrive before a
+	// later write) and only if the row is still the version this payload was
+	// built from -- otherwise a newer configuration was saved meanwhile and
+	// this payload is stale; the sync worker sends the newer one.
+	started, err := dnsRepo.MarkSyncStartedAtVersion(ctx, agentID, config.ConfigVersion)
+	if err != nil {
+		logger.Error("Failed to mark DNS sync started for agent %s: %v", agentID, err)
+		return err
+	}
+	if !started {
+		logger.Info("DNS config for agent %s changed while the push was prepared (version %d) - the newer one is sent next",
+			agentID, config.ConfigVersion)
+		return nil
+	}
+
 	// Send via WebSocket
 	if err := agent.SendMessage(syncMsg); err != nil {
 		logger.Error("Failed to push DNS config to agent %s: %v", agentID, err)
 		// Mark sync as failed in database
-		if dbErr := dnsRepo.MarkSyncFailed(ctx, agentID, err.Error()); dbErr != nil {
+		if _, dbErr := dnsRepo.FinishSync(ctx, agentID, "failed", strPtrOrNil(err.Error())); dbErr != nil {
 			logger.Error("Failed to mark DNS sync failed for agent %s: %v", agentID, dbErr)
 		}
 		return err
-	}
-
-	// Mark sync as started
-	if err := dnsRepo.MarkSyncStarted(ctx, agentID); err != nil {
-		logger.Error("Failed to mark DNS sync started for agent %s: %v", agentID, err)
 	}
 
 	logger.Info("DNS config pushed to agent %s (version %d)", agentID, config.ConfigVersion)
@@ -264,15 +274,13 @@ func (g *Gateway) handleDNSConfigAck(agent *AgentConnection, msg GatewayMessage)
 		// dnsmasq) is kept in last_sync_error so the DNS page can show it; the
 		// status stays "synced" -- "failed" would make the sync worker resend
 		// the same config every 30s.
-		var syncErr error
 		if errorMsg != "" {
-			syncErr = dnsRepo.UpdateSyncStatus(ctx, agent.ID, "synced", &errorMsg)
 			logger.Warning("DNS config applied on agent %s with a warning: %s", agent.ID, errorMsg)
-		} else {
-			syncErr = dnsRepo.MarkSyncCompleted(ctx, agent.ID)
 		}
-		if err := syncErr; err != nil {
+		if current, err := dnsRepo.FinishSync(ctx, agent.ID, "synced", strPtrOrNil(errorMsg)); err != nil {
 			logger.Error("Failed to mark DNS sync completed for agent %s: %v", agent.ID, err)
+		} else if !current {
+			logger.Info("DNS config ack from agent %s is for an older push (version %d) - a newer config is pending", agent.ID, int(configVersion))
 		} else {
 			logger.Info("DNS config sync completed for agent %s (version %d)", agent.ID, int(configVersion))
 		}
@@ -283,8 +291,8 @@ func (g *Gateway) handleDNSConfigAck(agent *AgentConnection, msg GatewayMessage)
 			logger.Error("Failed to record DNS sync audit for agent %s: %v", agent.ID, err)
 		}
 	} else {
-		// Mark sync as failed
-		if err := dnsRepo.MarkSyncFailed(ctx, agent.ID, errorMsg); err != nil {
+		// Mark sync as failed (only for the current push, see FinishSync)
+		if _, err := dnsRepo.FinishSync(ctx, agent.ID, "failed", &errorMsg); err != nil {
 			logger.Error("Failed to mark DNS sync failed for agent %s: %v", agent.ID, err)
 		}
 		// CoreDNS not installed is expected for some agents — log as info, not error
@@ -630,4 +638,12 @@ func (g *Gateway) handleDNSTestResult(agent *AgentConnection, msg GatewayMessage
 	case ch <- result:
 	default:
 	}
+}
+
+// strPtrOrNil returns nil for an empty string (stored as NULL).
+func strPtrOrNil(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }

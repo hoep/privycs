@@ -289,6 +289,41 @@ func (r *DNSRepository) MarkSyncFailed(ctx context.Context, agentID string, erro
 	return r.UpdateSyncStatus(ctx, agentID, "failed", &errorMsg)
 }
 
+// MarkSyncStartedAtVersion sets "syncing" only while the row still has the
+// version the push payload was built from. false = the configuration changed
+// since it was read; that payload is stale and must not be sent (the newer
+// one is pending and the sync worker delivers it).
+//
+// Every UPDATE bumps config_version (trigger update_dns_config_timestamp), so
+// the version identifies the exact row state.
+func (r *DNSRepository) MarkSyncStartedAtVersion(ctx context.Context, agentID string, version int) (bool, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE dns_configurations SET sync_status = 'syncing', last_sync_at = CURRENT_TIMESTAMP, last_sync_error = NULL
+		  WHERE agent_id = $1 AND config_version = $2`, agentID, version)
+	if err != nil {
+		return false, fmt.Errorf("failed to mark sync started: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// FinishSync records the agent's answer to a push -- only while the row is
+// still "syncing". A save after the push set it back to "pending"; an ack for
+// the older push must not turn that into "synced", or the newer configuration
+// is never delivered (seen 2026-12-18: a DNSSEC change saved one second after
+// a reconnect sync was marked synced and never reached the site).
+// Returns false when the ack was for an older push.
+func (r *DNSRepository) FinishSync(ctx context.Context, agentID, status string, syncError *string) (bool, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE dns_configurations SET sync_status = $1, last_sync_at = CURRENT_TIMESTAMP, last_sync_error = $2
+		  WHERE agent_id = $3 AND sync_status = 'syncing'`, status, syncError, agentID)
+	if err != nil {
+		return false, fmt.Errorf("failed to record sync result: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
 // =============================================================================
 // HELPER FUNCTIONS
 // =============================================================================

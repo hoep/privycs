@@ -363,41 +363,24 @@ func (h *DNSAPIHandler) HandleSyncDNSConfig(w http.ResponseWriter, r *http.Reque
 		}
 	}
 
-	// Check DNS server mode - only push CoreDNS config if mode is "privycs"
-	// For "custom" mode, CoreDNS is not needed - just update the DNS server addresses
-	var dnsMode string
-	_ = repository.NewDNSAgentConfigSQL(h.getDB()).
-		GetAgentDNSModeRow(ctx, agentID).Scan(&dnsMode)
-
-	if dnsMode == "privycs" {
-		// Mark as syncing
-		if err := h.repo.MarkSyncStarted(ctx, agentID); err != nil {
-			logger.Warning("Failed to mark sync started for agent %s: %v", agentID, err)
+	// Push in every DNS server mode. The payload is not only the CoreDNS
+	// config: it carries the dnsmasq settings (upstreams, cache, DNSSEC) and
+	// the custom records, which apply in "custom" mode too. Until v0.9.6.1
+	// "custom" only marked the row synced without sending, which swallowed a
+	// pending change the sync worker would otherwise have delivered.
+	// PushDNSConfigToAgent records the sync state itself (syncing -> ack).
+	if h.gateway != nil {
+		if err := h.gateway.PushDNSConfigToAgent(agentID); err != nil {
+			logger.Error("Failed to push DNS config to agent %s: %v", agentID, err)
+			h.writeJSON(w, &DNSSyncResponse{
+				Success:       false,
+				SyncStatus:    "failed",
+				ConfigVersion: config.ConfigVersion,
+				Message:       fmt.Sprintf("Failed to push config to agent: %v", err),
+			})
+			return
 		}
-
-		// Push CoreDNS config to agent via WebSocket
-		if h.gateway != nil {
-			if err := h.gateway.PushDNSConfigToAgent(agentID); err != nil {
-				logger.Error("Failed to push DNS config to agent %s: %v", agentID, err)
-				if markErr := h.repo.MarkSyncFailed(ctx, agentID, err.Error()); markErr != nil {
-					logger.Warning("Failed to mark sync failed for agent %s: %v", agentID, markErr)
-				}
-				h.writeJSON(w, &DNSSyncResponse{
-					Success:       false,
-					SyncStatus:    "failed",
-					ConfigVersion: config.ConfigVersion,
-					Message:       fmt.Sprintf("Failed to push config to agent: %v", err),
-				})
-				return
-			}
-			logger.Info("DNS config pushed to agent %s (config version %d)", agentID, config.ConfigVersion)
-		}
-	} else {
-		// Custom DNS mode - mark as synced (no CoreDNS push needed)
-		if markErr := h.repo.MarkSyncCompleted(ctx, agentID); markErr != nil {
-			logger.Warning("Failed to mark sync complete for agent %s: %v", agentID, markErr)
-		}
-		logger.Info("DNS custom mode - no CoreDNS push needed for agent %s", agentID)
+		logger.Info("DNS config pushed to agent %s (config version %d)", agentID, config.ConfigVersion)
 	}
 
 	h.writeJSON(w, &DNSSyncResponse{
