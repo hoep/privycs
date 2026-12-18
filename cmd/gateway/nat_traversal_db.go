@@ -63,9 +63,24 @@ func (g *Gateway) GetNATTraversalConfig(ctx context.Context) (*NATTraversalConfi
 	return &cfg, nil
 }
 
+// ensureNATTraversalConfigRow creates the single configuration row (id 1)
+// with the column defaults -- the same values GetNATTraversalConfig reports
+// when it is missing. No migration seeds it, so on a fresh installation every
+// UPDATE ... WHERE id = 1 matched nothing: saving the global NAT traversal
+// settings (and the TURN secret) silently did nothing until v0.9.6.1.
+func ensureNATTraversalConfigRow(ctx context.Context, db *sql.DB) error {
+	if _, err := db.ExecContext(ctx, `INSERT INTO nat_traversal_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING`); err != nil {
+		return fmt.Errorf("failed to create NAT traversal config: %w", err)
+	}
+	return nil
+}
+
 // UpdateNATTraversalConfig updates the global NAT traversal configuration
 func (g *Gateway) UpdateNATTraversalConfig(ctx context.Context, req *NATTraversalConfigUpdateRequest) (*NATTraversalConfig, error) {
 	db := g.dbManager.GetDB()
+	if err := ensureNATTraversalConfigRow(ctx, db); err != nil {
+		return nil, err
+	}
 
 	_, err := db.ExecContext(ctx, `
 		UPDATE nat_traversal_config SET
@@ -101,6 +116,9 @@ func (g *Gateway) UpdateNATTraversalConfig(ctx context.Context, req *NATTraversa
 // SetTURNSharedSecret stores the encrypted shared secret for TURN credential generation
 func (g *Gateway) SetTURNSharedSecret(ctx context.Context, encryptedSecret string) error {
 	db := g.dbManager.GetDB()
+	if err := ensureNATTraversalConfigRow(ctx, db); err != nil {
+		return err
+	}
 	_, err := db.ExecContext(ctx, `
 		UPDATE nat_traversal_config SET turn_shared_secret = $1, updated_at = NOW() WHERE id = 1
 	`, encryptedSecret)
@@ -183,6 +201,35 @@ func (g *Gateway) GetTCPTunnels(ctx context.Context, agentID string) ([]TCPTunne
 		tunnels = append(tunnels, t)
 	}
 	return tunnels, nil
+}
+
+// peerTCPTunnelPort returns the TCP tunnel port a peer's clients can fall
+// back to: the enabled tunnel of the peer's own WireGuard interface (NAT
+// Traversal page), else the older per-site tunnel setting. 0 = none.
+//
+// Before v0.9.6.1 only the per-site setting was read, so a tunnel set up on
+// the NAT Traversal page ran on the site but was never announced to clients.
+func (g *Gateway) peerTCPTunnelPort(ctx context.Context, agentID, peerID string) int {
+	if g.dbManager == nil {
+		return 0
+	}
+	if peerID != "" {
+		if db := g.dbManager.GetDB(); db != nil {
+			var port int
+			err := db.QueryRowContext(ctx, `
+				SELECT t.tcp_port
+				  FROM tcp_tunnels t
+				  JOIN wireguard_peers p ON p.interface_id = t.interface_id
+				 WHERE p.id::text = $1 AND t.agent_id = $2 AND t.enabled`, peerID, agentID).Scan(&port)
+			if err == nil && port > 0 {
+				return port
+			}
+		}
+	}
+	if agentCfg, err := g.GetNATTraversalAgentConfig(ctx, agentID); err == nil && agentCfg != nil && agentCfg.TCPTunnelEnabled {
+		return agentCfg.TCPTunnelPort
+	}
+	return 0
 }
 
 // CreateTCPTunnel creates a new TCP tunnel for a WireGuard interface

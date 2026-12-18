@@ -609,11 +609,11 @@ func resolveHostnameToIP(host string) string {
 // buildNATTraversalInfo creates NAT traversal connection info for client configs
 func (g *Gateway) buildNATTraversalInfo(ctx context.Context, agentID, peerID, serverEndpoint string) *ClientNATTraversalInfo {
 	cfg, err := g.GetNATTraversalConfig(ctx)
-	if err != nil || cfg == nil {
-		return nil
-	}
-
-	if !cfg.STUNEnabled && !cfg.TURNEnabled {
+	stunTurn := err == nil && cfg != nil && (cfg.STUNEnabled || cfg.TURNEnabled)
+	// A TCP tunnel is announced on its own: before v0.9.6.1 the info was
+	// dropped whenever STUN and TURN were off, tunnel or not.
+	tcpPort := g.peerTCPTunnelPort(ctx, agentID, peerID)
+	if !stunTurn && tcpPort == 0 {
 		return nil
 	}
 
@@ -625,11 +625,11 @@ func (g *Gateway) buildNATTraversalInfo(ctx context.Context, agentID, peerID, se
 
 	info := &ClientNATTraversalInfo{}
 
-	if cfg.STUNEnabled {
+	if stunTurn && cfg.STUNEnabled {
 		info.STUNServer = fmt.Sprintf("%s:%d", gatewayHost, cfg.STUNPort)
 	}
 
-	if cfg.TURNEnabled {
+	if stunTurn && cfg.TURNEnabled {
 		info.TURNServer = fmt.Sprintf("%s:%d", gatewayHost, cfg.STUNPort)
 
 		if cfg.TURNTLSEnabled && cfg.TURNTLSPort > 0 {
@@ -649,11 +649,9 @@ func (g *Gateway) buildNATTraversalInfo(ctx context.Context, agentID, peerID, se
 		}
 	}
 
-	// Check for TCP tunnel on this agent
-	agentCfg, err := g.GetNATTraversalAgentConfig(ctx, agentID)
-	if err == nil && agentCfg != nil && agentCfg.TCPTunnelEnabled {
+	if tcpPort > 0 {
 		info.TCPTunnelHost = gatewayHost
-		info.TCPTunnelPort = agentCfg.TCPTunnelPort
+		info.TCPTunnelPort = tcpPort
 	}
 
 	return info

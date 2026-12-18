@@ -85,6 +85,8 @@ func TestGateway_UpdateNATTraversalConfig_Happy(t *testing.T) {
 	t.Parallel()
 	g, mock := newGatewayForActivityTest(t)
 	now := time.Now()
+	mock.ExpectExec(`INSERT INTO nat_traversal_config \(id\) VALUES \(1\) ON CONFLICT`).
+		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`UPDATE nat_traversal_config SET`).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	// Follow-up GetNATTraversalConfig
@@ -109,6 +111,8 @@ func TestGateway_UpdateNATTraversalConfig_Happy(t *testing.T) {
 func TestGateway_UpdateNATTraversalConfig_DBError(t *testing.T) {
 	t.Parallel()
 	g, mock := newGatewayForActivityTest(t)
+	mock.ExpectExec(`INSERT INTO nat_traversal_config \(id\) VALUES \(1\) ON CONFLICT`).
+		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`UPDATE nat_traversal_config`).WillReturnError(errors.New("boom"))
 	if _, err := g.UpdateNATTraversalConfig(context.Background(), &NATTraversalConfigUpdateRequest{}); err == nil {
 		t.Fatal("expected error")
@@ -122,6 +126,8 @@ func TestGateway_UpdateNATTraversalConfig_DBError(t *testing.T) {
 func TestGateway_SetTURNSharedSecret_Happy(t *testing.T) {
 	t.Parallel()
 	g, mock := newGatewayForActivityTest(t)
+	mock.ExpectExec(`INSERT INTO nat_traversal_config \(id\) VALUES \(1\) ON CONFLICT`).
+		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`UPDATE nat_traversal_config SET turn_shared_secret = \$1`).
 		WithArgs("<encrypted>").
 		WillReturnResult(sqlmock.NewResult(0, 1))
@@ -133,6 +139,8 @@ func TestGateway_SetTURNSharedSecret_Happy(t *testing.T) {
 func TestGateway_SetTURNSharedSecret_DBError(t *testing.T) {
 	t.Parallel()
 	g, mock := newGatewayForActivityTest(t)
+	mock.ExpectExec(`INSERT INTO nat_traversal_config \(id\) VALUES \(1\) ON CONFLICT`).
+		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`UPDATE nat_traversal_config`).WillReturnError(errors.New("boom"))
 	if err := g.SetTURNSharedSecret(context.Background(), "x"); err == nil {
 		t.Fatal("expected error")
@@ -580,6 +588,17 @@ func TestGateway_CleanOldNATTraversalSessions_DBError(t *testing.T) {
 	g, mock := newGatewayForActivityTest(t)
 	mock.ExpectExec(`DELETE FROM nat_traversal_sessions`).WillReturnError(errors.New("boom"))
 	if _, err := g.CleanOldNATTraversalSessions(context.Background(), time.Hour); err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+// The single configuration row is created before it is updated; a failing
+// create is reported instead of silently saving nothing.
+func TestGateway_UpdateNATTraversalConfig_EnsureRowError(t *testing.T) {
+	t.Parallel()
+	g, mock := newGatewayForActivityTest(t)
+	mock.ExpectExec(`INSERT INTO nat_traversal_config \(id\) VALUES \(1\) ON CONFLICT`).WillReturnError(errors.New("boom"))
+	if _, err := g.UpdateNATTraversalConfig(context.Background(), &NATTraversalConfigUpdateRequest{}); err == nil {
 		t.Fatal("expected error")
 	}
 }
