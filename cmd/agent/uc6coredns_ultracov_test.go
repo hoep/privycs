@@ -33,6 +33,8 @@ func Uc6CorednsFullConfig() *CoreDNSConfig {
 		ConfigID:        7,
 		ConfigVersion:   42,
 		UpstreamServers: []string{"1.1.1.1", "8.8.8.8"},
+		CacheEnabled:    true,
+		CacheTTLSeconds: 60,
 		LoggingEnabled:  true,
 		LogQueries:      true,
 		CoreDNSPort:     53,
@@ -154,8 +156,10 @@ func Uc6CorednsGenerateCorefileErrors(t *testing.T) {
 	if _, err := m.GenerateCorefile(nil); err == nil {
 		t.Errorf("expected error for nil config")
 	}
-	if _, err := m.GenerateCorefile(&CoreDNSConfig{}); err == nil {
-		t.Errorf("expected error for empty upstream servers")
+	// An empty upstream list is valid since v0.9.6.1 (dnsmasq then uses the
+	// discovered resolvers); the Corefile does not depend on it.
+	if _, err := m.GenerateCorefile(&CoreDNSConfig{}); err != nil {
+		t.Errorf("empty upstream servers must not fail: %v", err)
 	}
 }
 
@@ -316,8 +320,8 @@ func Uc6CorednsWriteCorefile(t *testing.T) {
 func Uc6CorednsWriteCorefileGenError(t *testing.T) {
 	m := Uc6CorednsMgr(t)
 	// nil config -> GenerateCorefile fails -> WriteCorefile returns error.
-	if err := m.WriteCorefile(&CoreDNSConfig{}); err == nil {
-		t.Errorf("expected error when no upstream servers")
+	if err := m.WriteCorefile(nil); err == nil {
+		t.Errorf("expected error for a nil config")
 	}
 }
 

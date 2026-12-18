@@ -2043,7 +2043,12 @@ func dnsmasqHasDefaultUpstream(config string) bool {
 
 // resolveDnsmasqUpstreams picks the upstream resolvers for the base config: the
 // discovered internal servers, else whatever /etc/resolv.conf names, else public.
+//
+// Upstreams configured on the site's DNS page take precedence over all of it.
 func (w *WebSocketAgent) resolveDnsmasqUpstreams() []string {
+	if s := rememberedDnsmasqSettings(); s != nil && len(s.Upstreams) > 0 {
+		return append([]string(nil), s.Upstreams...)
+	}
 	upstreamServers := w.discoverInternalDNSServers()
 	if len(upstreamServers) == 0 {
 		readCmd := execCommand("cat", "/etc/resolv.conf")
@@ -2066,8 +2071,19 @@ func (w *WebSocketAgent) resolveDnsmasqUpstreams() []string {
 	return upstreamServers
 }
 
-// buildDnsmasqBaseConfig renders the base config for the given upstreams.
+// buildDnsmasqBaseConfig renders the base config for the given upstreams with
+// the settings of the last DNS sync (the defaults before the first one).
 func buildDnsmasqBaseConfig(upstreamServers []string) string {
+	s := dnsmasqSiteSettings{CacheEnabled: true, CacheSize: defaultDnsmasqCacheSize}
+	if r := rememberedDnsmasqSettings(); r != nil {
+		s = *r
+	}
+	return buildDnsmasqBaseConfigWith(upstreamServers, s)
+}
+
+// buildDnsmasqBaseConfigWith renders the base config for the given upstreams
+// and site settings (cache, DNSSEC).
+func buildDnsmasqBaseConfigWith(upstreamServers []string, s dnsmasqSiteSettings) string {
 	var config strings.Builder
 	config.WriteString("# Privycs dnsmasq base config - auto-generated\n")
 	config.WriteString("# Local DNS forwarder for VPN clients\n\n")
@@ -2084,7 +2100,18 @@ func buildDnsmasqBaseConfig(upstreamServers []string) string {
 	config.WriteString("# Open resolver protection is handled by iptables INPUT chain rules instead\n")
 	config.WriteString("# (ensureDNSFirewallProtection in websocket_agent_domain_routing.go).\n")
 	config.WriteString("no-resolv\n")
-	config.WriteString("cache-size=1000\n")
+	if s.CacheEnabled {
+		config.WriteString(fmt.Sprintf("cache-size=%d\n", s.CacheSize))
+		if s.CacheMaxTTL > 0 {
+			config.WriteString(fmt.Sprintf("max-cache-ttl=%d\n", s.CacheMaxTTL))
+		}
+	} else {
+		config.WriteString("cache-size=0\n")
+	}
+	if s.DNSSEC && s.TrustAnchors != "" {
+		config.WriteString("dnssec\n")
+		config.WriteString(fmt.Sprintf("conf-file=%s\n", s.TrustAnchors))
+	}
 	return config.String()
 }
 

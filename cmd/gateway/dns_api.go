@@ -196,7 +196,14 @@ func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Req
 	// Re-encode remaining fields for CoreDNS config update
 	reqJSON, _ := json.Marshal(rawReq)
 	var req UpdateDNSConfigRequest
-	_ = json.Unmarshal(reqJSON, &req)
+	if err := json.Unmarshal(reqJSON, &req); err != nil {
+		h.writeError(w, "invalid DNS configuration: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err := validateDNSConfigUpdate(&req, dnsServerMode, customDNSPrimary, customDNSSecondary); err != nil {
+		h.writeError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 
 	updatedBy := getDNSUserFromContext(r)
 

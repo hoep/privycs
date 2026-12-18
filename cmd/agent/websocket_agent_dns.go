@@ -61,10 +61,15 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 		return
 	}
 
-	// Validate config
-	if len(config.UpstreamServers) == 0 {
-		logger.Error("DNS config has no upstream servers")
-		w.sendDNSConfigAck(false, config.ConfigVersion, "no upstream servers configured")
+	// An empty upstream list is valid: dnsmasq then uses the discovered
+	// resolvers (see resolveDnsmasqUpstreams).
+
+	// Everything below changes the host (CoreDNS, dnsmasq, iptables, routes,
+	// systemd). A unit test must never reach it: on 2026-12-18 a test of this
+	// handler rewrote the live Corefile and dnsmasq config of the machine it
+	// ran on and restarted both services.
+	if !dnsSyncHostApplyEnabled {
+		logger.Warning("DNS config sync not applied: host changes are disabled in tests")
 		return
 	}
 
@@ -115,6 +120,18 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 	// in this sync. Rendered into /etc/dnsmasq.d/03-custom-records.conf and
 	// reloaded only when changed. Only meaningful when dnsmasq is present; an
 	// absent/empty set clears the file idempotently.
+	// Upstreams, cache and DNSSEC of the site's DNS page go into the dnsmasq
+	// base config. Problems are reported back with the ack (the sync itself
+	// still counts as applied) so the page can show them.
+	settings, warning := dnsmasqSettingsFromConfig(&config, dnsmasqDNSSECSupport)
+	if err := w.applyDnsmasqSiteSettings(settings); err != nil {
+		logger.Warning("DNS site settings not applied: %v", err)
+		warning = joinWarnings(warning, err.Error())
+	}
+	if warning != "" {
+		logger.Warning("DNS config sync: %s", warning)
+	}
+
 	if isDnsmasqPresent() {
 		if err := writeCustomDNSRecords(config.CustomDNSRecords); err != nil {
 			logger.Warning("Failed to write custom DNS records: %v", err)
@@ -138,7 +155,7 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 		logger.Info("Skipping dnsmasq->CoreDNS forwarding for %d suffix(es): CoreDNS not active", len(suffixes))
 	}
 
-	w.sendDNSConfigAck(true, config.ConfigVersion, "")
+	w.sendDNSConfigAck(true, config.ConfigVersion, warning)
 
 	// Start metrics collection if not already running
 	w.startDNSMetricsCollection()

@@ -195,8 +195,9 @@ func (g *Gateway) SyncDNSConfigOnAgentConnect(agentID string) {
 // generic 8.8.8.8/1.1.1.1 fallback: the fleet already declares its resolvers there
 // (10.100.10.8 / 10.100.11.8 here), and a new agent pointed at Google would silently
 // lose every internal name -- split DNS dead, and the failure looks like "the VPN is
-// slow" rather than "the resolver is wrong". The generic pair is used only when no
-// global setting exists at all.
+// slow" rather than "the resolver is wrong". Without a global setting the list stays
+// empty, which since v0.9.6.1 means "automatic": the agent's dnsmasq uses the
+// resolvers it discovers on the host.
 func (g *Gateway) ensureDNSConfigForCapableAgent(agentID string) {
 	db := g.dbManager.GetDB()
 	if db == nil {
@@ -219,12 +220,12 @@ func (g *Gateway) ensureDNSConfigForCapableAgent(agentID string) {
 		return
 	}
 
-	// jsonb straight from the global row; NULL/absent falls back to the generic pair.
+	// jsonb straight from the global row; NULL/absent means automatic (empty list).
 	var upstreams []byte
 	if err := db.QueryRowContext(ctx,
-		`SELECT COALESCE(NULLIF(upstream_forward_servers::text, '[]'), '["8.8.8.8","1.1.1.1"]')::jsonb
+		`SELECT COALESCE(upstream_forward_servers, '[]'::jsonb)
 		   FROM global_dns_settings ORDER BY id LIMIT 1`).Scan(&upstreams); err != nil {
-		upstreams = []byte(`["8.8.8.8","1.1.1.1"]`)
+		upstreams = []byte(`[]`)
 	}
 
 	if _, err := db.ExecContext(ctx,
@@ -258,8 +259,19 @@ func (g *Gateway) handleDNSConfigAck(agent *AgentConnection, msg GatewayMessage)
 	dnsRepo := NewDNSRepository(g.dbManager.GetDB())
 
 	if success {
-		// Mark sync as completed
-		if err := dnsRepo.MarkSyncCompleted(ctx, agent.ID); err != nil {
+		// Mark sync as completed. A warning (applied, but the site could not
+		// honour every setting, e.g. DNSSEC without DNSSEC support in its
+		// dnsmasq) is kept in last_sync_error so the DNS page can show it; the
+		// status stays "synced" -- "failed" would make the sync worker resend
+		// the same config every 30s.
+		var syncErr error
+		if errorMsg != "" {
+			syncErr = dnsRepo.UpdateSyncStatus(ctx, agent.ID, "synced", &errorMsg)
+			logger.Warning("DNS config applied on agent %s with a warning: %s", agent.ID, errorMsg)
+		} else {
+			syncErr = dnsRepo.MarkSyncCompleted(ctx, agent.ID)
+		}
+		if err := syncErr; err != nil {
 			logger.Error("Failed to mark DNS sync completed for agent %s: %v", agent.ID, err)
 		} else {
 			logger.Info("DNS config sync completed for agent %s (version %d)", agent.ID, int(configVersion))

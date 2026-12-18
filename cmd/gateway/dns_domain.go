@@ -190,6 +190,11 @@ type UpdateDNSConfigRequest struct {
 	SearchDomains   *[]string  `json:"search_domains,omitempty"`
 	BindMode        *string    `json:"bind_mode,omitempty" validate:"omitempty,oneof=all localhost veth"`
 	IsActive        *bool      `json:"is_active,omitempty"`
+	// Ports of the site DNS page; before v0.9.6.1 they were not part of the
+	// request and every edit was dropped.
+	CoreDNSPort           *int `json:"coredns_port,omitempty"`
+	CoreDNSPrometheusPort *int `json:"coredns_prometheus_port,omitempty"`
+	CoreDNSHealthPort     *int `json:"coredns_health_port,omitempty"`
 }
 
 // DNSConfigResponse represents the API response for DNS configuration

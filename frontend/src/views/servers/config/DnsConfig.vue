@@ -12,6 +12,9 @@
           <span class="pdot"></span>
           {{ getSyncStatusLabel(config.sync_status) }} · v{{ config.config_version }}
         </span>
+        <span v-if="config.last_sync_error" class="fhint fhint-err" style="margin:0;font-size:12px">
+          {{ config.last_sync_error }}
+        </span>
         <!-- Sync Button -->
         <button
           @click="forceSync"
@@ -150,7 +153,7 @@
           <span class="pi"><ServerStackIcon /></span>
           <div class="pt">
             <b>IPv4 Upstream DNS Servers</b>
-            <span>IPv4 DNS servers CoreDNS forwards queries to (site-specific)</span>
+            <span>IPv4 DNS servers the site forwards queries to. Leave both lists empty to use the servers the site detects automatically.</span>
           </div>
         </div>
         <div class="pnl-b">
@@ -295,7 +298,7 @@
             <div class="fld">
               <label class="fl">Prometheus Port</label>
               <NumberInput
-                v-model="config.prometheus_port"
+                v-model="config.coredns_prometheus_port"
                 :min="1"
                 :max="65535"
                 input-class="inp mono"
@@ -305,7 +308,7 @@
             <div class="fld">
               <label class="fl">Health Port</label>
               <NumberInput
-                v-model="config.health_port"
+                v-model="config.coredns_health_port"
                 :min="1"
                 :max="65535"
                 input-class="inp mono"
@@ -1207,8 +1210,8 @@ interface DnsConfig {
   upstream_servers_ipv6: string[]
   bind_mode: string
   coredns_port: number
-  prometheus_port: number
-  health_port: number
+  coredns_prometheus_port: number
+  coredns_health_port: number
   cache_enabled: boolean
   cache_ttl_seconds: number
   cache_max_size: number
@@ -1217,6 +1220,7 @@ interface DnsConfig {
   log_queries: boolean
   config_version: number
   sync_status: string
+  last_sync_error?: string | null
 }
 
 const config = ref<DnsConfig>({
@@ -1224,12 +1228,12 @@ const config = ref<DnsConfig>({
   upstream_servers_ipv6: [],
   bind_mode: 'all',
   coredns_port: 5353,
-  prometheus_port: 9153,
-  health_port: 8180,
+  coredns_prometheus_port: 9153,
+  coredns_health_port: 8180,
   cache_enabled: true,
   cache_ttl_seconds: 600,
   cache_max_size: 10000,
-  dnssec_enabled: true,
+  dnssec_enabled: false,
   logging_enabled: true,
   log_queries: false,
   config_version: 0,
@@ -1402,7 +1406,6 @@ const sourceTypeOptions = [
 const bindModeOptions = [
   { value: 'all',       label: 'All Interfaces',   description: 'Required for namespace DNS' },
   { value: 'localhost', label: 'Localhost Only',    description: '127.0.0.1' },
-  { value: 'veth',      label: 'VPN Interfaces Only', description: 'WireGuard/OpenVPN interfaces' }
 ]
 
 const bindModeListboxOptions = computed(() =>
@@ -1475,7 +1478,15 @@ async function loadConfig() {
     const serverId = route.params.serverId
     const response = await apiRequest(`/api/v1/sites/${serverId}/dns`)
     if (response?.config) {
-      config.value = { ...config.value, ...response.config }
+      // The backend keeps IPv4 and IPv6 upstreams in one list; the form shows
+      // them in two.
+      const all: string[] = response.config.upstream_servers || []
+      config.value = {
+        ...config.value,
+        ...response.config,
+        upstream_servers: all.filter(s => !s.includes(':')),
+        upstream_servers_ipv6: all.filter(s => s.includes(':'))
+      }
     }
     if (response) {
       dnsServerMode.value    = response.dns_server_mode  || 'custom'
@@ -1489,6 +1500,13 @@ async function loadConfig() {
   }
 }
 
+// The IPv6 list is a form-only split of upstream_servers.
+function withoutIPv6List(c: DnsConfig): Partial<DnsConfig> {
+  const rest: Partial<DnsConfig> = { ...c }
+  delete rest.upstream_servers_ipv6
+  return rest
+}
+
 async function saveConfig() {
   isSaving.value = true
   try {
@@ -1496,15 +1514,20 @@ async function saveConfig() {
     await apiRequest(`/api/v1/sites/${serverId}/dns`, {
       method: 'PUT',
       body: JSON.stringify({
-        ...config.value,
+        ...withoutIPv6List(config.value),
+        upstream_servers: [...config.value.upstream_servers, ...config.value.upstream_servers_ipv6]
+          .map(s => s.trim())
+          .filter(Boolean),
         dns_server_mode:    dnsServerMode.value,
         custom_dns_primary:   dnsIPv4Primary.value,
         custom_dns_secondary: dnsIPv4Secondary.value
       })
     })
     await loadConfig()
+    showToast('DNS configuration saved', 'success')
   } catch (error) {
     console.error('Failed to save DNS config:', error)
+    showToast(error?.message || 'Failed to save DNS configuration', 'error')
   } finally {
     isSaving.value = false
   }

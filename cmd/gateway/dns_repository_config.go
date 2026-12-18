@@ -139,11 +139,12 @@ func (r *DNSRepository) ListPendingSyncDNSConfigs(ctx context.Context) ([]DNSCon
 	return r.scanConfigList(ctx, query)
 }
 
-// EnsureDNSConfigExists creates a DNS config row with defaults if one doesn't exist for the agent
+// EnsureDNSConfigExists creates a DNS config row with defaults if one doesn't exist for the agent.
+// No upstreams = automatic (the agent's discovered resolvers).
 func (r *DNSRepository) EnsureDNSConfigExists(ctx context.Context, agentID string, createdBy *string) {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO dns_configurations (agent_id, upstream_servers, created_by)
-		VALUES ($1, '["8.8.8.8","1.1.1.1"]'::jsonb, $2)
+		VALUES ($1, '[]'::jsonb, $2)
 		ON CONFLICT (agent_id) DO NOTHING`, agentID, createdBy)
 	if err != nil {
 		logger.Info("[DNS] Warning: auto-create DNS config for %s failed: %v", agentID, err)
@@ -175,6 +176,9 @@ func (r *DNSRepository) UpdateDNSConfig(ctx context.Context, agentID string, req
 	argIndex = addOptionalBoolClause(req.LogQueries, "log_queries", &setClauses, &args, argIndex)
 	argIndex = addOptionalStringClause(req.BindMode, "bind_mode", &setClauses, &args, argIndex)
 	argIndex = addOptionalBoolClause(req.IsActive, "is_active", &setClauses, &args, argIndex)
+	argIndex = addOptionalIntClause(req.CoreDNSPort, "coredns_port", &setClauses, &args, argIndex)
+	argIndex = addOptionalIntClause(req.CoreDNSPrometheusPort, "coredns_prometheus_port", &setClauses, &args, argIndex)
+	argIndex = addOptionalIntClause(req.CoreDNSHealthPort, "coredns_health_port", &setClauses, &args, argIndex)
 
 	if req.CustomZones != nil {
 		zonesJSON, err := json.Marshal(*req.CustomZones)

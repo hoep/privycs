@@ -48,7 +48,8 @@ func TestAG2WebsAgenDns_HandleDNSConfigSync_UnmarshalFailure(t *testing.T) {
 
 // ---------------------------------------------------------------------------
 // handleDNSConfigSyncMessage -- wrapper delegates to handleDNSConfigSync;
-// "no upstream servers configured" branch (valid JSON, but empty list).
+// an empty upstream list is accepted; in tests the host apply is disabled,
+// so nothing (not even the CoreDNS manager) is touched.
 // ---------------------------------------------------------------------------
 
 func TestAG2WebsAgenDns_HandleDNSConfigSyncMessage_NoUpstreamServers(t *testing.T) {
@@ -66,7 +67,7 @@ func TestAG2WebsAgenDns_HandleDNSConfigSyncMessage_NoUpstreamServers(t *testing.
 	w.handleDNSConfigSyncMessage(msg)
 
 	if w.coreDNSManager != nil {
-		t.Errorf("expected coreDNSManager to remain nil when no upstream servers configured, got %+v", w.coreDNSManager)
+		t.Errorf("a test must not reach the host apply of a DNS sync, got coreDNSManager %+v", w.coreDNSManager)
 	}
 }
 

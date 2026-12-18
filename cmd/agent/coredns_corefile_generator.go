@@ -51,10 +51,6 @@ func (m *CoreDNSManager) GenerateCorefile(config *CoreDNSConfig) (string, error)
 		return "", fmt.Errorf("config is nil")
 	}
 
-	if len(config.UpstreamServers) == 0 {
-		return "", fmt.Errorf("no upstream servers configured")
-	}
-
 	var sb strings.Builder
 
 	// Header comment
@@ -138,7 +134,7 @@ func (m *CoreDNSManager) GenerateCorefile(config *CoreDNSConfig) (string, error)
 	sb.WriteString("    forward . 127.0.0.1:53 {\n")
 	sb.WriteString("        prefer_udp\n")
 	sb.WriteString("    }\n")
-	sb.WriteString("    cache 60\n\n")
+	sb.WriteString(corefileCacheDirective(config) + "\n")
 
 	if config.LoggingEnabled {
 		sb.WriteString("    errors\n")
@@ -185,7 +181,7 @@ func (m *CoreDNSManager) GenerateCorefile(config *CoreDNSConfig) (string, error)
 		sb.WriteString("    forward . 127.0.0.1:53 {\n")
 		sb.WriteString("        prefer_udp\n")
 		sb.WriteString("    }\n")
-		sb.WriteString("    cache 60\n")
+		sb.WriteString(corefileCacheDirective(config))
 		sb.WriteString("    errors\n")
 		sb.WriteString("    log\n")
 		sb.WriteString("}\n")
@@ -765,4 +761,21 @@ func (m *CoreDNSManager) GetCurrentConfig() *CoreDNSConfig {
 	m.mutex.RLock()
 	defer m.mutex.RUnlock()
 	return m.config
+}
+
+// corefileCacheDirective renders the cache plugin line for the site's cache
+// settings: "cache <ttl> { success <size> denial <size> }", or nothing when
+// the cache is off. Until v0.9.6.1 it was always "cache 60".
+func corefileCacheDirective(config *CoreDNSConfig) string {
+	if !config.CacheEnabled {
+		return ""
+	}
+	ttl := config.CacheTTLSeconds
+	if ttl <= 0 {
+		ttl = 60
+	}
+	if config.CacheMaxSize <= 0 {
+		return fmt.Sprintf("    cache %d\n", ttl)
+	}
+	return fmt.Sprintf("    cache %d {\n        success %d\n        denial %d\n    }\n", ttl, config.CacheMaxSize, config.CacheMaxSize)
 }

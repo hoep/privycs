@@ -26,8 +26,10 @@ func TestCoreDNSGenerateCorefileErrors(t *testing.T) {
 		t.Errorf("expected error for nil config, got nil")
 	}
 
-	if _, err := m.GenerateCorefile(&CoreDNSConfig{UpstreamServers: nil}); err == nil {
-		t.Errorf("expected error for empty upstream servers, got nil")
+	// An empty upstream list is valid since v0.9.6.1: dnsmasq then uses the
+	// discovered resolvers, and the Corefile does not depend on it.
+	if _, err := m.GenerateCorefile(&CoreDNSConfig{UpstreamServers: nil}); err != nil {
+		t.Errorf("empty upstream servers must not fail: %v", err)
 	}
 }
 
@@ -42,6 +44,8 @@ func TestCoreDNSGenerateCorefileCatchAll(t *testing.T) {
 	cfg := &CoreDNSConfig{
 		ConfigVersion:   7,
 		UpstreamServers: []string{"10.0.0.1"},
+		CacheEnabled:    true,
+		CacheTTLSeconds: 60,
 		CoreDNSPort:     5353,
 		PrometheusPort:  9153,
 		HealthPort:      8080,
@@ -231,6 +235,7 @@ func TestCoreDNSGenerateCorefileDoT(t *testing.T) {
 	// Fully configured DoT with CA file.
 	withDoT, err := m.GenerateCorefile(&CoreDNSConfig{
 		UpstreamServers: []string{"1.1.1.1"},
+		CacheEnabled:    true,
 		BindMode:        "localhost",
 		DoTEnabled:      true,
 		DoTCertFile:     "/etc/coredns/tls/cert.pem",
@@ -455,5 +460,34 @@ func TestCoreDNSPureHelpers(t *testing.T) {
 		if isPrivateIP(ip) {
 			t.Errorf("isPrivateIP(%q) = true, want false", ip)
 		}
+	}
+}
+
+// TestCorefileCacheDirective pins the cache settings of the site DNS page:
+// off = no cache plugin, on = configured TTL and capacity (was always
+// "cache 60" before v0.9.6.1).
+func TestCorefileCacheDirective(t *testing.T) {
+	cases := []struct {
+		cfg  CoreDNSConfig
+		want string
+	}{
+		{CoreDNSConfig{CacheEnabled: false, CacheTTLSeconds: 300}, ""},
+		{CoreDNSConfig{CacheEnabled: true}, "    cache 60\n"},
+		{CoreDNSConfig{CacheEnabled: true, CacheTTLSeconds: 600}, "    cache 600\n"},
+		{CoreDNSConfig{CacheEnabled: true, CacheTTLSeconds: 300, CacheMaxSize: 5000},
+			"    cache 300 {\n        success 5000\n        denial 5000\n    }\n"},
+	}
+	for _, c := range cases {
+		if got := corefileCacheDirective(&c.cfg); got != c.want {
+			t.Errorf("%+v: got %q want %q", c.cfg, got, c.want)
+		}
+	}
+	m := newTestCoreDNSManager()
+	out, err := m.GenerateCorefile(&CoreDNSConfig{BindMode: "localhost"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out, "cache") {
+		t.Errorf("cache off must not render a cache plugin:\n%s", out)
 	}
 }

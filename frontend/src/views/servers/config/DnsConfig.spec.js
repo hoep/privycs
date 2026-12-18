@@ -140,6 +140,49 @@ describe('DnsConfig.vue', () => {
     expect(wrapper.vm.selectedBlocklistSources).toEqual(['oisd-small', 'oisd-big'])
   })
 
+  it('splits the upstream list by family on load and merges it on save', async () => {
+    const { wrapper } = await mountView('agent-1', {
+      config: {
+        upstream_servers: ['10.100.10.8', '2001:db8::53'],
+        coredns_prometheus_port: 9200,
+        coredns_health_port: 8190,
+        last_sync_error: 'DNSSEC validation not enabled: dnsmasq on this site was built without DNSSEC',
+      },
+      dns_server_mode: 'custom',
+    })
+    expect(wrapper.vm.config.upstream_servers).toEqual(['10.100.10.8'])
+    expect(wrapper.vm.config.upstream_servers_ipv6).toEqual(['2001:db8::53'])
+    expect(wrapper.text()).toContain('built without DNSSEC')
+
+    wrapper.vm.config.upstream_servers_ipv6.push(' 2001:db8::54 ', '')
+    apiRequest.mockClear()
+    await wrapper.vm.saveConfig()
+    const put = apiRequest.mock.calls.find(([, o]) => o?.method === 'PUT')
+    const body = JSON.parse(put[1].body)
+    expect(body.upstream_servers).toEqual(['10.100.10.8', '2001:db8::53', '2001:db8::54'])
+    expect(body).not.toHaveProperty('upstream_servers_ipv6')
+    expect(body.coredns_prometheus_port).toBe(9200)
+    expect(body.coredns_health_port).toBe(8190)
+    expect(body).not.toHaveProperty('prometheus_port')
+  })
+
+  it('no longer offers the VPN-interfaces-only bind mode', async () => {
+    const { wrapper } = await mountView()
+    expect(wrapper.vm.bindModeOptions.map(o => o.value)).toEqual(['all', 'localhost'])
+  })
+
+  it('saveConfig reports success and failure of the DNS form', async () => {
+    const { wrapper } = await mountView()
+    await wrapper.vm.saveConfig()
+    expect(showToast).toHaveBeenCalledWith('DNS configuration saved', 'success')
+
+    showToast.mockReset()
+    apiRequest.mockImplementation((url, opts) =>
+      opts?.method === 'PUT' ? Promise.reject(new Error('invalid upstream')) : Promise.resolve({}))
+    await wrapper.vm.saveConfig()
+    expect(showToast).toHaveBeenCalledWith('invalid upstream', 'error')
+  })
+
   it('saveBlocklist warns without hitting the API when enabled with no sources', async () => {
     const { wrapper } = await mountView()
     wrapper.vm.blocklist.enabled = true
