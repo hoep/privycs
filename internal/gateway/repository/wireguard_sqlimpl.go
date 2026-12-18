@@ -705,6 +705,9 @@ func (r *WireGuardSQL) LowestLatencyExitForInterfaceRow(ctx context.Context, pro
 //   - latency_ms > 0 OR IS NULL (accepts unmeasured peers)
 //   - ORDER BY latency_ms ASC NULLS LAST (deterministic preference
 //     for measured peers when both are available)
+//
+// The exit country is the effective one: the geolocated country of the exit
+// (geo_country_code, what streaming services see) before the provider's label.
 func (r *WireGuardSQL) ExitByCountryForInterfaceRow(ctx context.Context, providerInterfaceID int, upperCountryCode string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT
@@ -715,7 +718,7 @@ func (r *WireGuardSQL) ExitByCountryForInterfaceRow(ctx context.Context, provide
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE i.id = $1
-		  AND UPPER(COALESCE(p.provider_country_code, p.country_code)) = $2
+		  AND UPPER(COALESCE(NULLIF(TRIM(p.geo_country_code), ''), p.provider_country_code, p.country_code)) = $2
 		  AND p.is_connected = true
 		  AND p.health_status IN ('healthy', 'unknown')
 		  AND COALESCE(p.dns_only, false) = false
@@ -731,7 +734,7 @@ func (r *WireGuardSQL) ExitByCountryForInterfaceRow(ctx context.Context, provide
 // diagnostics).
 func (r *WireGuardSQL) AvailableExitsForInterfaceRows(ctx context.Context, providerInterfaceID int) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
-		SELECT p.peer_name, COALESCE(p.provider_country_code, p.country_code) as country,
+		SELECT p.peer_name, UPPER(COALESCE(NULLIF(TRIM(p.geo_country_code), ''), p.provider_country_code, p.country_code)) as country,
 		       p.is_connected, p.health_status, p.latency_ms
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
@@ -1549,12 +1552,14 @@ func (r *WireGuardSQL) HealthyOverlayProviderPeersInRegionRows(ctx context.Conte
 // provider-override country to the peer's base country -- the SAME
 // COALESCE used by every other WG-exit projection so country
 // reads are consistent across selection paths.
+// The exit country is the effective one (geo_country_code before the
+// provider's label), see ExitByCountryForInterfaceRow.
 func (r *WireGuardSQL) HealthyOverlayProviderPeerByCountryRow(ctx context.Context, agentID, countryCode string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT
 			p.id,
 			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
+			UPPER(COALESCE(NULLIF(TRIM(p.geo_country_code), ''), p.provider_country_code, p.country_code)),
 			p.provider_city,
 			p.latency_ms,
 			p.health_status,
@@ -1564,7 +1569,7 @@ func (r *WireGuardSQL) HealthyOverlayProviderPeerByCountryRow(ctx context.Contex
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE i.agent_id = $1
 		  AND i.interface_role = 'overlay_providers'
-		  AND COALESCE(p.provider_country_code, p.country_code) = $2
+		  AND UPPER(COALESCE(NULLIF(TRIM(p.geo_country_code), ''), p.provider_country_code, p.country_code)) = UPPER($2)
 		  AND p.is_connected = true
 		  AND p.health_status = 'healthy'
 		  -- A dns_only exit forwards DNS and nothing else. Its sibling
@@ -3574,4 +3579,25 @@ func (r *WireGuardSQL) SyncInterfacePoolAssignmentsToClone(ctx context.Context, 
 		return false, err
 	}
 	return true, nil
+}
+
+// ProviderExitEndpointsRows lists every overlay provider exit with its
+// endpoint and stored geo country, for the exit geo refresher.
+func (r *WireGuardSQL) ProviderExitEndpointsRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT p.id, COALESCE(p.endpoint, ''), COALESCE(TRIM(p.geo_country_code), '')
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.interface_role = 'overlay_providers'
+		  AND p.pending_deletion = false
+		  AND COALESCE(p.endpoint, '') <> ''`)
+}
+
+// SetPeerGeoCountry stores the geolocated country of a peer's endpoint.
+func (r *WireGuardSQL) SetPeerGeoCountry(ctx context.Context, peerID int, countryCode string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET geo_country_code = $1, geo_updated_at = NOW()
+		WHERE id = $2`, countryCode, peerID)
+	return err
 }

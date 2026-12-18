@@ -428,7 +428,7 @@ func (r *OverlayExitHealthRerouter) findHealthyWireGuardExit(ctx context.Context
 	if client.RoutingPolicy == "geo_nearest" && clientCountry != "" {
 		query := `
 			SELECT p.id, p.peer_name, COALESCE(p.latency_ms, 999) as latency_ms,
-			       COALESCE(p.provider_country_code, p.country_code) as exit_country,
+			       UPPER(COALESCE(NULLIF(TRIM(p.geo_country_code), ''), p.provider_country_code, p.country_code)) as exit_country,
 			       COALESCE(p.endpoint, '') as endpoint,
 			       'wireguard'::VARCHAR(20) as protocol
 			FROM wireguard_peers p
@@ -440,7 +440,7 @@ func (r *OverlayExitHealthRerouter) findHealthyWireGuardExit(ctx context.Context
 			  AND p.id != $2
 			  AND COALESCE(p.dns_only, false) = false
 			ORDER BY
-			  CASE WHEN UPPER(COALESCE(p.provider_country_code, p.country_code)) = UPPER($3) THEN 0 ELSE 1 END,
+			  CASE WHEN UPPER(COALESCE(NULLIF(TRIM(p.geo_country_code), ''), p.provider_country_code, p.country_code)) = UPPER($3) THEN 0 ELSE 1 END,
 			  p.latency_ms ASC
 			LIMIT 1
 		`

@@ -119,7 +119,7 @@ func TestRound7_ServerMetric_MarshalJSON(t *testing.T) {
 
 func TestRound7_WG_ExitByCountryForInterfaceRow(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
-	mock.ExpectQuery(`(?s)FROM wireguard_peers p.*UPPER\(COALESCE\(p\.provider_country_code, p\.country_code\)\) = \$2`).
+	mock.ExpectQuery(`(?s)FROM wireguard_peers p.*UPPER\(COALESCE\(NULLIF\(TRIM\(p\.geo_country_code\), ''\), p\.provider_country_code, p\.country_code\)\) = \$2`).
 		WithArgs(7, "DE").
 		WillReturnRows(sqlmock.NewRows([]string{"id", "peer_name", "provider_city", "latency_ms"}).
 			AddRow(3, "peerA", "Berlin", 12.0))

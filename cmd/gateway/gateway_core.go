@@ -105,6 +105,10 @@ func (g *Gateway) startBackgroundServices() {
 	// once its CRL has run out, and nothing renewed them.
 	go g.startOpenVPNCRLRenewalWorker()
 
+	// Geo routing must pick exits by the country geolocation databases see,
+	// not only by the provider's label (exit_geo_refresh.go).
+	go g.StartExitGeoRefresher()
+
 	// Apply gateway local routing on startup
 	go func() {
 		if err := g.applyGatewayRouting("gateway"); err != nil {
