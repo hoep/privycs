@@ -100,4 +100,16 @@ describe('MonitoringConfig.vue', () => {
     expect(showToast).toHaveBeenCalledWith('Save Failed', expect.any(String), 'error')
     expect(wrapper.vm.isSaving).toBe(false)
   })
+
+  it('saveConfig shows the rejected field and range from the gateway', async () => {
+    const wrapper = await mountView()
+    apiRequest.mockClear()
+    apiRequest.mockRejectedValueOnce(new Error('HTTP 400: metrics_collection_interval: 0s is outside the allowed range 1s to 1m0s'))
+    await wrapper.vm.saveConfig()
+    expect(showToast).toHaveBeenCalledWith(
+      'Save Failed',
+      'System Metrics Collection Interval: 0s is outside the allowed range 1s to 1m0s',
+      'error'
+    )
+  })
 })

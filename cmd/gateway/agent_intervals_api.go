@@ -65,6 +65,10 @@ func (g *Gateway) handleUpdateAgentIntervals(w http.ResponseWriter, r *http.Requ
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
+	if err := services.ValidateAgentIntervals(intervals); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
 
 	// Update database
 	result, err := repository.NewAgentIntervalsSQL(g.dbManager.GetDB()).UpdateAgentIntervals(r.Context(),

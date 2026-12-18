@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -115,11 +116,37 @@ func TestHandleUpdateAgentIntervals_Happy_200(t *testing.T) {
 	}
 }
 
+const validIntervalsBody = `{"metrics_collection_interval":"2s","vpn_monitor_interval":"2s","crowdsec_report_interval":"5m","firewall_drift_check_interval":"30s","vpn_traffic_metrics_interval":"30s","overlay_health_check_interval":"1m"}`
+
+// Invalid intervals are rejected before the database is touched: "0s" or a
+// negative value used to be stored and pushed, and panicked the agent.
+func TestHandleUpdateAgentIntervals_Invalid_400(t *testing.T) {
+	for _, body := range []string{
+		`{}`,
+		strings.Replace(validIntervalsBody, `"metrics_collection_interval":"2s"`, `"metrics_collection_interval":"0s"`, 1),
+		strings.Replace(validIntervalsBody, `"vpn_monitor_interval":"2s"`, `"vpn_monitor_interval":"-5s"`, 1),
+		strings.Replace(validIntervalsBody, `"crowdsec_report_interval":"5m"`, `"crowdsec_report_interval":"abc"`, 1),
+		strings.Replace(validIntervalsBody, `"vpn_traffic_metrics_interval":"30s"`, `"vpn_traffic_metrics_interval":"10m"`, 1),
+	} {
+		g, mock := newIntervalsTestGateway(t)
+		req := httptest.NewRequest(http.MethodPut, "/x", bytes.NewBufferString(body))
+		req = mux.SetURLVars(req, map[string]string{"agent_id": "a-1"})
+		w := httptest.NewRecorder()
+		g.handleUpdateAgentIntervals(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("body %s: want 400, got %d", body, w.Code)
+		}
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Errorf("database touched for invalid body: %v", err)
+		}
+	}
+}
+
 func TestHandleUpdateAgentIntervals_NotFound_404(t *testing.T) {
 	g, mock := newIntervalsTestGateway(t)
 	mock.ExpectExec("UPDATE agent_configurations").WillReturnResult(sqlmock.NewResult(0, 0))
 
-	req := httptest.NewRequest(http.MethodPut, "/x", bytes.NewBufferString(`{}`))
+	req := httptest.NewRequest(http.MethodPut, "/x", bytes.NewBufferString(validIntervalsBody))
 	req = mux.SetURLVars(req, map[string]string{"agent_id": "missing"})
 	w := httptest.NewRecorder()
 	g.handleUpdateAgentIntervals(w, req)
@@ -133,7 +160,7 @@ func TestHandleUpdateAgentIntervals_DBError_500(t *testing.T) {
 	g, mock := newIntervalsTestGateway(t)
 	mock.ExpectExec("UPDATE agent_configurations").WillReturnError(sql.ErrConnDone)
 
-	req := httptest.NewRequest(http.MethodPut, "/x", bytes.NewBufferString(`{}`))
+	req := httptest.NewRequest(http.MethodPut, "/x", bytes.NewBufferString(validIntervalsBody))
 	req = mux.SetURLVars(req, map[string]string{"agent_id": "a-1"})
 	w := httptest.NewRecorder()
 	g.handleUpdateAgentIntervals(w, req)

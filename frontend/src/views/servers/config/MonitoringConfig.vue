@@ -210,7 +210,13 @@ const saveConfig = async () => {
     }
   } catch (error) {
     console.error('Failed to save monitoring intervals:', error)
-    showToast('Save Failed', 'Could not save monitoring intervals. Please try again.', 'error')
+    // The gateway names the rejected field and its allowed range; show it
+    // with the field's label instead of a generic "try again".
+    let detail = String(error?.message || '').replace(/^HTTP \d+:\s*/, '')
+    for (const field of intervalFields) {
+      detail = detail.replace(`${field.model}:`, `${field.label}:`)
+    }
+    showToast('Save Failed', detail || 'Could not save monitoring intervals. Please try again.', 'error')
   } finally {
     isSaving.value = false
   }

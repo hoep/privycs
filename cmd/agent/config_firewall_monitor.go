@@ -245,11 +245,27 @@ func (w *WebSocketAgent) startFirewallMonitoring(interval time.Duration) {
 		case <-ticker.C:
 			logger.Debug("Firewall drift detection: Running periodic check")
 			w.checkFirewallDrift()
+			// The loop starts before the gateway's system_config arrives, so
+			// follow firewall_drift_check_interval changes on every tick.
+			interval = w.followFirewallDriftInterval(ticker, interval)
 		case <-w.stopCh:
 			logger.Info("Firewall drift detection stopped")
 			return
 		}
 	}
+}
+
+// followFirewallDriftInterval resets the running ticker when the configured
+// firewall drift interval differs from the current one and returns the
+// interval now in effect. Non-positive values are ignored (Reset would panic).
+func (w *WebSocketAgent) followFirewallDriftInterval(ticker *time.Ticker, current time.Duration) time.Duration {
+	want := w.GetFirewallDriftCheckInterval()
+	if want <= 0 || want == current {
+		return current
+	}
+	ticker.Reset(want)
+	logger.Info("Firewall drift detection interval changed: %v -> %v", current, want)
+	return want
 }
 
 // checkFirewallDrift compares current iptables rules with last known state

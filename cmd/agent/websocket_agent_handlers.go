@@ -268,60 +268,14 @@ func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
 		}
 	}
 
-	// Parse intervals with defaults
-	metricsInterval := 2 * time.Second
-	if metricsIntervalStr != "" {
-		if parsed, err := time.ParseDuration(metricsIntervalStr); err == nil {
-			metricsInterval = parsed
-		} else {
-			logger.Warning("Invalid metrics_collection_interval from Gateway: %s, using default %v", metricsIntervalStr, metricsInterval)
-		}
-	}
-
-	vpnMonitorInterval := 2 * time.Second
-	if vpnMonitorIntervalStr != "" {
-		if parsed, err := time.ParseDuration(vpnMonitorIntervalStr); err == nil {
-			vpnMonitorInterval = parsed
-		} else {
-			logger.Warning("Invalid vpn_monitor_interval from Gateway: %s, using default %v", vpnMonitorIntervalStr, vpnMonitorInterval)
-		}
-	}
-
-	crowdsecInterval := 5 * time.Minute
-	if crowdsecIntervalStr != "" {
-		if parsed, err := time.ParseDuration(crowdsecIntervalStr); err == nil {
-			crowdsecInterval = parsed
-		} else {
-			logger.Warning("Invalid crowdsec_report_interval from Gateway: %s, using default %v", crowdsecIntervalStr, crowdsecInterval)
-		}
-	}
-
-	firewallInterval := 30 * time.Second
-	if firewallIntervalStr != "" {
-		if parsed, err := time.ParseDuration(firewallIntervalStr); err == nil {
-			firewallInterval = parsed
-		} else {
-			logger.Warning("Invalid firewall_drift_check_interval from Gateway: %s, using default %v", firewallIntervalStr, firewallInterval)
-		}
-	}
-
-	vpnTrafficInterval := 30 * time.Second
-	if vpnTrafficIntervalStr != "" {
-		if parsed, err := time.ParseDuration(vpnTrafficIntervalStr); err == nil {
-			vpnTrafficInterval = parsed
-		} else {
-			logger.Warning("Invalid vpn_traffic_metrics_interval from Gateway: %s, using default %v", vpnTrafficIntervalStr, vpnTrafficInterval)
-		}
-	}
-
-	overlayHealthInterval := 5 * time.Minute
-	if overlayHealthIntervalStr != "" {
-		if parsed, err := time.ParseDuration(overlayHealthIntervalStr); err == nil {
-			overlayHealthInterval = parsed
-		} else {
-			logger.Warning("Invalid overlay_health_check_interval from Gateway: %s, using default %v", overlayHealthIntervalStr, overlayHealthInterval)
-		}
-	}
+	// Parse intervals; a missing, malformed or out-of-range value falls back
+	// to the default (a non-positive duration would panic the tickers).
+	metricsInterval := agentIntervalOrDefault("metrics_collection_interval", metricsIntervalStr, 2*time.Second, time.Second, time.Minute)
+	vpnMonitorInterval := agentIntervalOrDefault("vpn_monitor_interval", vpnMonitorIntervalStr, 2*time.Second, time.Second, time.Minute)
+	crowdsecInterval := agentIntervalOrDefault("crowdsec_report_interval", crowdsecIntervalStr, 5*time.Minute, time.Minute, time.Hour)
+	firewallInterval := agentIntervalOrDefault("firewall_drift_check_interval", firewallIntervalStr, 30*time.Second, 10*time.Second, time.Hour)
+	vpnTrafficInterval := agentIntervalOrDefault("vpn_traffic_metrics_interval", vpnTrafficIntervalStr, 30*time.Second, 10*time.Second, 2*time.Minute)
+	overlayHealthInterval := agentIntervalOrDefault("overlay_health_check_interval", overlayHealthIntervalStr, 5*time.Minute, 30*time.Second, 5*time.Minute)
 
 	// Update runtime config with all intervals
 	w.UpdateRuntimeConfig(metricsInterval, vpnMonitorInterval, crowdsecInterval, firewallInterval, vpnTrafficInterval, overlayHealthInterval)
