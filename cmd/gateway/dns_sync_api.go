@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -326,6 +327,12 @@ func (g *Gateway) HandleListSyncedDNSRecords(w http.ResponseWriter, r *http.Requ
 // sync status, and triggers a DNS config push so the agent gets the new merged
 // set. Returns the number of records fetched. On error the source status is
 // marked failed and the error is returned (it is also persisted in last_error).
+// pushDNSConfigAfterSourcePull is the push a changed pull triggers; a test
+// seam so the "push only on change" rule can be observed.
+var pushDNSConfigAfterSourcePull = func(g *Gateway, agentID string) error {
+	return g.PushDNSConfigToAgent(agentID)
+}
+
 func (g *Gateway) pullDNSSyncSource(ctx context.Context, source repository.DNSSyncSource) (int, error) {
 	repo := repository.NewDNSSyncRepository(g.dbManager.GetDB())
 
@@ -345,6 +352,9 @@ func (g *Gateway) pullDNSSyncSource(ctx context.Context, source repository.DNSSy
 		return 0, err
 	}
 
+	// The merged set the agent has now, to push only when the pull changed it.
+	before, beforeErr := repo.ListMergedRecordsForAgent(ctx, source.AgentID)
+
 	if err := repo.UpsertSourceRecords(ctx, source.AgentID, source.ID, records); err != nil {
 		_ = repo.UpdateSourceSyncStatus(ctx, source.ID, "error", err.Error())
 		return 0, err
@@ -357,9 +367,19 @@ func (g *Gateway) pullDNSSyncSource(ctx context.Context, source repository.DNSSy
 	logger.Info("DNS sync pulled %d records from %s source %d (agent %s)",
 		len(records), source.Type, source.ID, source.AgentID)
 
+	// An unchanged pull must not push: every push rewrites the site's DNS
+	// config, and an hourly pull without changes interrupted DNS each time.
+	// An agent that missed a change gets the full config on its next connect.
+	if beforeErr == nil {
+		if after, err := repo.ListMergedRecordsForAgent(ctx, source.AgentID); err == nil && reflect.DeepEqual(before, after) {
+			logger.Debug("DNS sync source %d (agent %s): records unchanged, no push", source.ID, source.AgentID)
+			return len(records), nil
+		}
+	}
+
 	// Push merged set to the agent (best-effort; agent may be offline).
 	go func(agentID string) {
-		if pushErr := g.PushDNSConfigToAgent(agentID); pushErr != nil {
+		if pushErr := pushDNSConfigAfterSourcePull(g, agentID); pushErr != nil {
 			logger.Warning("DNS config push after sync failed for agent %s: %v", agentID, pushErr)
 		}
 	}(source.AgentID)

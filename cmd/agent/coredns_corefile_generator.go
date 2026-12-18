@@ -463,6 +463,20 @@ func (m *CoreDNSManager) WriteCorefile(config *CoreDNSConfig) error {
 	return nil
 }
 
+// corefileUnchanged reports whether the Corefile on disk already matches what
+// config generates (ignoring the config version header).
+func (m *CoreDNSManager) corefileUnchanged(config *CoreDNSConfig) bool {
+	content, err := m.GenerateCorefile(config)
+	if err != nil {
+		return false
+	}
+	existing, err := readFileWithSudo(m.configPath)
+	if err != nil {
+		return false
+	}
+	return sameGeneratedContent(existing, content, corefileVolatileLine)
+}
+
 // validateCorefile validates the Corefile syntax
 func (m *CoreDNSManager) validateCorefile(path string) error {
 	if !m.IsInstalled() {
@@ -506,11 +520,6 @@ func (m *CoreDNSManager) ApplyConfig(config *CoreDNSConfig) error {
 		}
 	}
 
-	// Write Corefile
-	if err := m.WriteCorefile(config); err != nil {
-		return err
-	}
-
 	// Determine if we need a full restart (new listeners like DoT) or just a reload.
 	// CoreDNS hot-reload only updates records/forward targets within existing server
 	// blocks. Adding new listener blocks (tls://.:853) requires a full process restart.
@@ -521,6 +530,22 @@ func (m *CoreDNSManager) ApplyConfig(config *CoreDNSConfig) error {
 	if prevConfig != nil && config.DoTEnabled != prevConfig.DoTEnabled {
 		needsRestart = true
 		logger.Info("DoT configuration changed, full CoreDNS restart required")
+	}
+
+	// A sync without a real change (hourly AdGuard pull, reconnect) must not
+	// touch a running CoreDNS: the reload on this unit falls back to a full
+	// restart, which interrupted internal DNS every time.
+	if !needsRestart && m.IsRunning() && m.corefileUnchanged(config) {
+		m.mutex.Lock()
+		m.config = config
+		m.mutex.Unlock()
+		logger.Info("Corefile unchanged (version %d); CoreDNS not reloaded", config.ConfigVersion)
+		return nil
+	}
+
+	// Write Corefile
+	if err := m.WriteCorefile(config); err != nil {
+		return err
 	}
 
 	if m.IsRunning() {
@@ -599,6 +624,13 @@ func (m *CoreDNSManager) WriteServiceDiscoveryZoneFile(domainSuffix string, glob
 	}
 
 	content := sb.String()
+
+	// Same records as on disk: keep the file (and its serial), so CoreDNS's
+	// file plugin has nothing to reload.
+	if existing, err := readFileWithSudo(zoneFilePath); err == nil && sameGeneratedContent(existing, content, zoneFileVolatileLine) {
+		logger.Debug("Zone file %s unchanged; not rewritten", zoneFilePath)
+		return nil
+	}
 
 	// Ensure data directory exists
 	if err := m.EnsureDirectories(); err != nil {

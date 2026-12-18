@@ -305,6 +305,12 @@ func writeDnsmasqCoreDNSForwarding(suffixes []string, coreDNSPort int) error {
 
 	content := strings.Join(lines, "\n")
 
+	// Unchanged rules: no rewrite and, above all, no dnsmasq restart.
+	if existing, err := readFileWithSudo(confPath); err == nil && sameGeneratedContent(existing, content, forwardingVolatileLine) {
+		logger.Debug("dnsmasq CoreDNS forwarding unchanged (%d suffixes); no restart", len(suffixes))
+		return nil
+	}
+
 	if err := mkdirWithSudo("/etc/dnsmasq.d", 0755); err != nil {
 		logger.Warning("Failed to create dnsmasq.d directory: %v", err)
 	}
