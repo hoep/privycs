@@ -79,6 +79,8 @@ func (r *OverlayRoutingSQL) GetRegionForCountry(ctx context.Context, countryCode
 // the original schema where overlay_provider_interface_exits.exit_id
 // is text-typed for cross-protocol uniformity while the protocol-
 // owned exit tables use integer ids.
+// A WireGuard member's country is the effective one (geolocated before the
+// provider's label), as in WireGuardSQL.ExitByCountryForInterfaceRow.
 func (r *OverlayRoutingSQL) ExitsFromInterfacePoolRows(ctx context.Context, clientInterfaceID int, clientVPNType string) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
 		SELECT
@@ -89,7 +91,7 @@ func (r *OverlayRoutingSQL) ExitsFromInterfacePoolRows(ctx context.Context, clie
 				WHEN a.exit_vpn_type = 'openvpn' THEN oe.exit_name
 			END AS exit_name,
 			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN COALESCE(wp.provider_country_code, wp.country_code)
+				WHEN a.exit_vpn_type = 'wireguard' THEN UPPER(COALESCE(NULLIF(TRIM(wp.geo_country_code), ''), wp.provider_country_code, wp.country_code))
 				WHEN a.exit_vpn_type = 'openvpn' THEN oe.country_code
 			END AS country_code,
 			CASE

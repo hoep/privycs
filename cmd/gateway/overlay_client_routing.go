@@ -88,6 +88,20 @@ func (m *OverlayClientRoutingManager) SelectExitForPeerWithPool(
 			logger.Info("[RoutingManager] Using exit pool for interface %d (%s), %d exits available",
 				clientInterfaceID, clientVPNType, len(poolExits))
 
+			// WireGuard preference (owner policy: cross-protocol exits are
+			// allowed, but WireGuard is preferred because it is faster). An
+			// interface's pool may hold only OpenVPN exits (wgShield1: 25
+			// OpenVPN, no WireGuard) while its provider interface offers
+			// WireGuard exits; selectExitFromPool can only prefer WireGuard
+			// within the pool, so try the provider's WireGuard exits first.
+			if !poolHasWireGuard(poolExits) && providerInterfaceID > 0 && policy != RoutingPolicyManual {
+				if wgExit, wgErr := m.selectProviderExit(ctx, clientPeerID, policy, providerInterfaceID); wgErr == nil && wgExit != nil && wgExit.ExitPeerID > 0 {
+					logger.Info("[RoutingManager] WireGuard preference: provider exit %s chosen over the interface's non-WireGuard pool exits",
+						wgExit.ExitPeerName)
+					return wgExit, nil
+				}
+			}
+
 			// Select from pool based on policy
 			return m.selectExitFromPool(ctx, clientPeerID, policy, poolExits)
 		default:
@@ -98,6 +112,22 @@ func (m *OverlayClientRoutingManager) SelectExitForPeerWithPool(
 	}
 
 	// Fall back to standard provider interface selection
+	return m.selectProviderExit(ctx, clientPeerID, policy, providerInterfaceID)
+}
+
+// poolHasWireGuard reports whether a pool offers at least one WireGuard exit.
+func poolHasWireGuard(poolExits []*PoolExitSelection) bool {
+	for _, e := range poolExits {
+		if e.ExitVPNType == "wireguard" {
+			return true
+		}
+	}
+	return false
+}
+
+// selectProviderExit selects a WireGuard exit of the provider interface by
+// policy (the non-pool path).
+func (m *OverlayClientRoutingManager) selectProviderExit(ctx context.Context, clientPeerID int, policy RoutingPolicy, providerInterfaceID int) (*ExitSelection, error) {
 	switch policy {
 	case RoutingPolicyManual:
 		return m.selectManualExit(ctx, clientPeerID)
