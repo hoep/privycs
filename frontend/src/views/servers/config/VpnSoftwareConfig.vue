@@ -491,7 +491,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, h } from 'vue'
 import {
   ArrowPathIcon,
   ArrowDownTrayIcon,
@@ -505,14 +505,23 @@ import { useToast } from '@/composables/useToast'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 
-// Status Badge Component — agent-config-kit pill styling
+// Status Badge Component — agent-config-kit pill styling (render function, see
+// StatusPill below for why not a string template).
+const badgeLabels = { installed: 'Installed', not_installed: 'Not Installed', running: 'Running', stopped: 'Stopped' }
 const StatusBadge = {
   props: ['status'],
-  template: `
-    <span
-      class="inline-flex items-center gap-1.5 whitespace-nowrap"
-      :style="[
-        {
+  setup(props) {
+    return () => {
+      const status = props.status || ''
+      const tone = (status === 'installed' || status === 'running')
+        ? { color: 'var(--ok-fg)', background: 'rgba(34,197,94,.12)', borderColor: 'rgba(34,197,94,.3)' }
+        : status === 'stopped'
+          ? { color: 'var(--warn-fg)', background: 'rgba(245,158,11,.12)', borderColor: 'rgba(245,158,11,.3)' }
+          : { color: 'var(--fg-4)', background: 'var(--surface-2)' }
+      const label = badgeLabels[status] || (status.charAt(0).toUpperCase() + status.slice(1))
+      return h('span', {
+        class: 'inline-flex items-center gap-1.5 whitespace-nowrap',
+        style: [{
           fontFamily: 'var(--mono)',
           fontSize: '10.5px',
           fontWeight: 600,
@@ -521,50 +530,41 @@ const StatusBadge = {
           padding: '4px 9px',
           borderRadius: '999px',
           border: '1px solid var(--line)'
-        },
-        (status === 'installed' || status === 'running')
-          ? { color: 'var(--ok-fg)', background: 'rgba(34,197,94,.12)', borderColor: 'rgba(34,197,94,.3)' }
-          : status === 'stopped'
-            ? { color: 'var(--warn-fg)', background: 'rgba(245,158,11,.12)', borderColor: 'rgba(245,158,11,.3)' }
-            : { color: 'var(--fg-4)', background: 'var(--surface-2)' }
-      ]"
-    >
-      {{ status === 'installed' ? 'Installed' :
-         status === 'not_installed' ? 'Not Installed' :
-         status === 'running' ? 'Running' :
-         status === 'stopped' ? 'Stopped' :
-         status.charAt(0).toUpperCase() + status.slice(1) }}
-    </span>
-  `
+        }, tone]
+      }, label)
+    }
+  }
 }
 
-// Status Pill Component for component status — agent-config-kit pill styling
+// Status Pill Component for component status — agent-config-kit pill styling.
+// A render function, not a string `template`: the production build of Vue has
+// no template compiler, so a string template rendered nothing and every
+// status on this page was blank (unit tests use the full build and passed).
+const pillBase = {
+  fontFamily: 'var(--mono)',
+  fontSize: '10.5px',
+  fontWeight: 600,
+  padding: '3px 8px',
+  borderRadius: '6px',
+  border: '1px solid var(--line)'
+}
 const StatusPill = {
   props: {
     active: Boolean,
     activeText: { type: String, default: 'Installed' },
     inactiveText: { type: String, default: 'Not installed' }
   },
-  template: `
-    <span
-      class="inline-flex items-center"
-      :style="[
-        {
-          fontFamily: 'var(--mono)',
-          fontSize: '10.5px',
-          fontWeight: 600,
-          padding: '3px 8px',
-          borderRadius: '6px',
-          border: '1px solid var(--line)'
-        },
-        active
+  setup(props) {
+    return () => h('span', {
+      class: 'inline-flex items-center',
+      style: [
+        pillBase,
+        props.active
           ? { color: 'var(--ok-fg)', background: 'rgba(34,197,94,.12)', borderColor: 'rgba(34,197,94,.3)' }
           : { color: 'var(--fg-4)', background: 'var(--surface-2)' }
-      ]"
-    >
-      {{ active ? activeText : inactiveText }}
-    </span>
-  `
+      ]
+    }, props.active ? props.activeText : props.inactiveText)
+  }
 }
 
 const props = defineProps({
