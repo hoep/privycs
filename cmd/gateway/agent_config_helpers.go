@@ -132,6 +132,14 @@ func (g *Gateway) commitConfigToDatabase(ctx *ConfigUpdateContext, response *Con
 		logger.Warning("No actual_state from agent, using desired_state for applied_state")
 	}
 
+	// apply_status_message carries the agent's per-parameter failures when a
+	// success was only partial (e.g. sysctl keys the kernel refused); the UI
+	// parses it to mark each failed key. A clean apply stores the status.
+	statusMessage := response.ApplyStatus
+	if response.Error != "" {
+		statusMessage = response.Error
+	}
+
 	// Update or insert module configuration
 	if moduleExists {
 		_, err = tx.ExecContext(context.Background(), `
@@ -144,7 +152,7 @@ func (g *Gateway) commitConfigToDatabase(ctx *ConfigUpdateContext, response *Con
 			    last_applied_at = NOW(),
 			    updated_at = NOW()
 			WHERE agent_id = $6 AND module_name = $7`,
-			ctx.ModuleVersion, ctx.DesiredState, appliedState, "applied", response.ApplyStatus,
+			ctx.ModuleVersion, ctx.DesiredState, appliedState, "applied", statusMessage,
 			ctx.AgentID, ctx.ModuleName,
 		)
 	} else {
@@ -162,7 +170,7 @@ func (g *Gateway) commitConfigToDatabase(ctx *ConfigUpdateContext, response *Con
 			 apply_status_message, auto_apply, last_applied_at, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, true, NOW(), NOW(), NOW())`,
 			ctx.AgentID, ctx.ModuleName, ctx.ModuleVersion, ctx.DesiredState, appliedState,
-			"applied", response.ApplyStatus,
+			"applied", statusMessage,
 		)
 	}
 

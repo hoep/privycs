@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -41,6 +42,9 @@ type SecurityMetricsCollector struct {
 	collectionIntervalSec int
 	ticker                *time.Ticker
 	tickerMutex           sync.Mutex
+	// disabled mirrors security_metrics_config.enabled=false. The zero value
+	// (false) keeps collection on, which is the documented default.
+	disabled atomic.Bool
 }
 
 // NewSecurityMetricsCollector creates a new security metrics collector
@@ -121,13 +125,22 @@ func (c *SecurityMetricsCollector) UpdateInterval(intervalSec int) {
 	oldInterval := c.collectionIntervalSec
 	c.collectionIntervalSec = intervalSec
 
-	// Reset ticker if it exists (NOTE: This breaks the select loop's ticker channel!)
-	// This is a known limitation - interval changes require agent restart to take full effect
+	// Reset the running ticker in place. Start's loop holds this ticker's
+	// channel, so replacing the ticker (Stop + NewTicker) would leave the loop
+	// waiting on a channel that never fires again and collection would stop.
 	if c.ticker != nil {
-		c.ticker.Stop()
-		c.ticker = time.NewTicker(time.Duration(intervalSec) * time.Second)
-		logger.Info("Security metrics collection interval updated: %ds -> %ds (requires restart for ticker to work)", oldInterval, intervalSec)
+		c.ticker.Reset(time.Duration(intervalSec) * time.Second)
+		logger.Info("Security metrics collection interval updated: %ds -> %ds", oldInterval, intervalSec)
 	}
+}
+
+// SetEnabled switches periodic collection on or off without stopping the
+// ticker loop, so re-enabling takes effect on the next tick.
+func (c *SecurityMetricsCollector) SetEnabled(enabled bool) {
+	if c.disabled.Swap(!enabled) == !enabled {
+		return
+	}
+	logger.Info("Security metrics collection enabled=%v", enabled)
 }
 
 // ============================================================================
@@ -135,6 +148,10 @@ func (c *SecurityMetricsCollector) UpdateInterval(intervalSec int) {
 // ============================================================================
 
 func (c *SecurityMetricsCollector) collectAndSendMetrics() {
+	if c.disabled.Load() {
+		logger.Debug("Security metrics collection disabled by configuration, skipping cycle")
+		return
+	}
 	logger.Info("Security metrics collection cycle started (CrowdSec: %v, Suricata: %v)", c.crowdsecEnabled, c.suricataEnabled)
 
 	if c.crowdsecEnabled {

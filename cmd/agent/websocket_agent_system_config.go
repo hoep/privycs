@@ -3,15 +3,32 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/hoep/privycs/pkg/security"
 )
+
+// sysctlHostApplyEnabled gates every host mutation of the system_config module
+// (sysctl -w, /etc/sysctl.d, systemd FD-limit overrides, prlimit). It is false
+// under `go test`, so a test that does not explicitly mock execCommand and opt
+// in can never change the kernel or systemd of the machine running the tests.
+var sysctlHostApplyEnabled = !testing.Testing()
+
+var errSysctlHostApplyDisabled = errors.New("system config host apply disabled under go test")
+
+// partialApplyError marks an apply that changed the host but not completely:
+// the module is reported as success (the applied part is real and persisted)
+// and the message carries the parameters that did not apply.
+type partialApplyError struct{ msg string }
+
+func (e *partialApplyError) Error() string { return e.msg }
 
 // handleConfigApplied handles config_applied message from gateway (baseline restoration on reconnect)
 func (w *WebSocketAgent) handleConfigApplied(msg GatewayMessage) {
@@ -65,6 +82,7 @@ func (w *WebSocketAgent) handleConfigApplied(msg GatewayMessage) {
 			logger.Error("Failed to parse security metrics config baseline: %v", err)
 		} else if metricsConfig.IntervalSec > 0 {
 			w.UpdateSecurityMetricsInterval(metricsConfig.IntervalSec)
+			w.UpdateSecurityMetricsEnabled(metricsConfig.Enabled)
 			logger.Info("Baseline restored for security_metrics_config: interval=%ds, enabled=%v", metricsConfig.IntervalSec, metricsConfig.Enabled)
 		}
 	default:
@@ -146,6 +164,11 @@ func (w *WebSocketAgent) applyModuleConfig(moduleName string, desiredState json.
 	applyDuration := int(time.Since(startTime).Milliseconds())
 
 	// Report actual state back to gateway with pending_id for Two-Phase Commit
+	var partial *partialApplyError
+	if errors.As(err, &partial) {
+		w.reportActualState(moduleName, desiredState, "success", applyDuration, changesApplied, partial.msg, pendingID)
+		return nil
+	}
 	if err != nil {
 		w.reportActualState(moduleName, desiredState, "failed", applyDuration, nil, err.Error(), pendingID)
 		return err
@@ -183,6 +206,7 @@ func (w *WebSocketAgent) applySecurityMetricsConfig(desiredState json.RawMessage
 	// Apply interval change
 	logger.Info("Security metrics interval updated to %d seconds", metricsConfig.IntervalSec)
 	w.UpdateSecurityMetricsInterval(metricsConfig.IntervalSec)
+	w.UpdateSecurityMetricsEnabled(metricsConfig.Enabled)
 	changesApplied["interval_sec"] = metricsConfig.IntervalSec
 	changesApplied["enabled"] = metricsConfig.Enabled
 
@@ -203,14 +227,21 @@ func (w *WebSocketAgent) applySystemConfig(desiredState json.RawMessage) (map[st
 	}
 
 	changesApplied := make(map[string]interface{})
-	var errors []string
+	var errs []string
+	var partialMsg string
 
 	// Apply sysctl parameters
 	if len(systemConfig.Sysctl) > 0 {
 		sysctlChanges, err := w.applySysctlParameters(systemConfig.Sysctl)
-		if err != nil {
-			errors = append(errors, fmt.Sprintf("sysctl: %v", err))
-		} else {
+		var partial *partialApplyError
+		switch {
+		case errors.As(err, &partial):
+			changesApplied["sysctl"] = sysctlChanges
+			partialMsg = partial.msg
+			logger.Warning("Applied %d of %d sysctl parameters", len(sysctlChanges), len(systemConfig.Sysctl))
+		case err != nil:
+			errs = append(errs, fmt.Sprintf("sysctl: %v", err))
+		default:
 			changesApplied["sysctl"] = sysctlChanges
 			logger.Info("Applied %d sysctl parameters", len(sysctlChanges))
 		}
@@ -225,8 +256,11 @@ func (w *WebSocketAgent) applySystemConfig(desiredState json.RawMessage) (map[st
 		}
 	}
 
-	if len(errors) > 0 {
-		return changesApplied, fmt.Errorf("errors occurred: %s", strings.Join(errors, "; "))
+	if len(errs) > 0 {
+		return changesApplied, fmt.Errorf("errors occurred: %s", strings.Join(errs, "; "))
+	}
+	if partialMsg != "" {
+		return changesApplied, &partialApplyError{msg: partialMsg}
 	}
 
 	return changesApplied, nil
@@ -235,6 +269,9 @@ func (w *WebSocketAgent) applySystemConfig(desiredState json.RawMessage) (map[st
 // ensureServiceFDLimits creates systemd overrides for privycs services to match the profile's fs.file-max.
 // Without this, the kernel-wide fs.file-max is high but per-process LimitNOFILE stays at systemd default.
 func ensureServiceFDLimits(fileMax string) error {
+	if !sysctlHostApplyEnabled {
+		return errSysctlHostApplyDisabled
+	}
 	services := []string{"privycs-gateway", "privycs-agent", "privycs"}
 	desiredContent := fmt.Sprintf("[Service]\nLimitNOFILE=%s\n", fileMax)
 	updated := false
@@ -289,6 +326,9 @@ func ensureServiceFDLimits(fileMax string) error {
 // applyPrlimitToRunningServices uses prlimit to update the NOFILE limit of running
 // privycs processes without requiring a service restart.
 func applyPrlimitToRunningServices(fileMax string) {
+	if !sysctlHostApplyEnabled {
+		return
+	}
 	// Find PIDs of running gateway and agent processes
 	binaries := []string{"gateway", "agent"}
 	for _, bin := range binaries {
@@ -339,6 +379,9 @@ func syncFDLimitsFromSystem() {
 
 // applySysctlParameters applies sysctl parameters and makes them persistent
 func (w *WebSocketAgent) applySysctlParameters(params map[string]interface{}) (map[string]string, error) {
+	if !sysctlHostApplyEnabled {
+		return nil, errSysctlHostApplyDisabled
+	}
 	applied := make(map[string]string)
 	var errors []string
 
@@ -388,10 +431,13 @@ func (w *WebSocketAgent) applySysctlParameters(params map[string]interface{}) (m
 
 	if len(errors) > 0 {
 		logger.Warning("Some sysctl parameters failed (%d/%d): %s", len(errors), len(params), strings.Join(errors, "; "))
-		// Only return error if ALL parameters failed (partial success is OK)
 		if len(applied) == 0 {
 			return applied, fmt.Errorf("all parameters failed: %s", strings.Join(errors, "; "))
 		}
+		// Partial success: the applied parameters are live and persisted, the
+		// rest is reported per key. The UI parses this exact prefix and the
+		// "key: error (output: ...)" entries to mark each failed parameter.
+		return applied, &partialApplyError{msg: "failed to apply some parameters: " + strings.Join(errors, "; ")}
 	}
 
 	return applied, nil
@@ -399,6 +445,9 @@ func (w *WebSocketAgent) applySysctlParameters(params map[string]interface{}) (m
 
 // makeSysctlPersistent writes sysctl parameters to /etc/sysctl.d/ for persistence
 func (w *WebSocketAgent) makeSysctlPersistent(params map[string]string) error {
+	if !sysctlHostApplyEnabled {
+		return errSysctlHostApplyDisabled
+	}
 	// Use /etc/sysctl.d/99-privycs-agent.conf for persistence
 	sysctlFile := "/etc/sysctl.d/99-privycs-agent.conf"
 

@@ -26,8 +26,14 @@ func uc8SysCfgAgent() *WebSocketAgent {
 func uc8SysCfgSetExec(t *testing.T, route func(name string, args []string) *exec.Cmd) {
 	t.Helper()
 	orig := execCommand
-	t.Cleanup(func() { execCommand = orig })
+	origApply := sysctlHostApplyEnabled
+	t.Cleanup(func() {
+		execCommand = orig
+		sysctlHostApplyEnabled = origApply
+	})
 	execCommand = func(name string, args ...string) *exec.Cmd { return route(name, args) }
+	// Host apply is only opened together with the mocked execCommand above.
+	sysctlHostApplyEnabled = true
 }
 
 // uc8SysCfgOK returns a command that exits 0 with empty output.

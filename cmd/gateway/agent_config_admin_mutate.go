@@ -115,16 +115,22 @@ func (g *Gateway) handleUpdateAgentConfig(w http.ResponseWriter, r *http.Request
 			return
 		}
 
-		// Success!
+		// Success! A partial apply (agent success with an error message) is
+		// passed through as warning so the caller does not claim "all applied".
 		w.Header().Set("Content-Type", "application/json")
-		g.respondJSON(w, map[string]interface{}{
+		result := map[string]interface{}{
 			"success":         true,
 			"module_version":  newVersion,
 			"message":         "Configuration applied successfully",
 			"apply_status":    response.ApplyStatus,
 			"duration_ms":     response.DurationMS,
 			"changes_applied": response.ChangesApplied,
-		})
+		}
+		if response.Error != "" {
+			result["message"] = "Configuration applied partially"
+			result["warning"] = response.Error
+		}
+		g.respondJSON(w, result)
 
 	case <-time.After(30 * time.Second):
 		logger.Error("Timeout waiting for agent response for pending update %s", pendingID)

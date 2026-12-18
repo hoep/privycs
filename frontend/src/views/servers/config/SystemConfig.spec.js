@@ -54,16 +54,16 @@ describe('SystemConfig.vue', () => {
     expect(apiRequest).toHaveBeenCalledWith('/api/v1/admin/agent/agent-7/config')
   })
 
-  it('hydrates sysctl + metrics config from a system_config module', async () => {
+  it('hydrates sysctl from system_config and metrics from security_metrics_config', async () => {
     apiRequest.mockReset()
     apiRequest.mockResolvedValue({
       modules: [{
         module_name: 'system_config',
-        desired_state: {
-          sysctl: { 'net.ipv4.ip_forward': '1' },
-          metrics_collection_enabled: false,
-          security_metrics_interval_sec: 30
-        }
+        desired_state: { sysctl: { 'net.ipv4.ip_forward': '1' } }
+      }, {
+        // the shape saveSecurityMetricsConfig writes
+        module_name: 'security_metrics_config',
+        desired_state: { enabled: false, interval_sec: 30 }
       }]
     })
     const wrapper = await mountView()
@@ -118,6 +118,58 @@ describe('SystemConfig.vue', () => {
     wrapper.vm.expectedUserCount = 1000
     await flushPromises()
     expect(wrapper.vm.selectedProfile).toBe('large_scale')
+  })
+
+  it('saves exactly the edited list, not the profile template', async () => {
+    const wrapper = await mountView()
+    apiRequest.mockReset()
+    apiRequest.mockResolvedValue({ modules: [] })
+    wrapper.vm.selectedProfile = 'medium_scale'
+    wrapper.vm.systemConfigData.sysctl = [
+      { key: 'net.ipv4.ip_forward', value: '1' },
+      { key: '', value: '' }
+    ]
+    await wrapper.vm.saveConfiguration()
+    const post = apiRequest.mock.calls.find(c => c[1]?.method === 'POST')
+    expect(post[0]).toBe('/api/v1/admin/agent/agent-7/config/system_config')
+    expect(post[1].data.desired_state.sysctl).toEqual({ 'net.ipv4.ip_forward': '1' })
+  })
+
+  it('refuses to save an empty list or a half-filled row', async () => {
+    const wrapper = await mountView()
+    apiRequest.mockReset()
+    apiRequest.mockResolvedValue({ modules: [] })
+    wrapper.vm.systemConfigData.sysctl = []
+    await wrapper.vm.saveConfiguration()
+    wrapper.vm.systemConfigData.sysctl = [{ key: 'vm.swappiness', value: '' }]
+    await wrapper.vm.saveConfiguration()
+    expect(apiRequest.mock.calls.some(c => c[1]?.method === 'POST')).toBe(false)
+  })
+
+  it('marks failed keys from a partial apply status message', async () => {
+    apiRequest.mockReset()
+    apiRequest.mockResolvedValue({
+      modules: [{
+        module_name: 'system_config',
+        status: 'applied',
+        apply_status_message: 'failed to apply some parameters: vm.swappiness: exit status 1 (output: sysctl: permission denied on key "vm.swappiness"\n)',
+        desired_state: { sysctl: { 'net.ipv4.ip_forward': '1', 'vm.swappiness': '10' } }
+      }]
+    })
+    const wrapper = await mountView()
+    expect(wrapper.vm.parameterStatus['vm.swappiness'].status).toBe('failed')
+    expect(wrapper.vm.parameterStatus['net.ipv4.ip_forward'].status).toBe('success')
+  })
+
+  it('resetConfiguration does not share rows with originalConfig', async () => {
+    apiRequest.mockReset()
+    apiRequest.mockResolvedValue({
+      modules: [{ module_name: 'system_config', desired_state: { sysctl: { 'vm.swappiness': '10' } } }]
+    })
+    const wrapper = await mountView()
+    wrapper.vm.systemConfigData.sysctl[0].value = '99'
+    wrapper.vm.resetConfiguration()
+    expect(wrapper.vm.systemConfigData.sysctl).toEqual([{ key: 'vm.swappiness', value: '10' }])
   })
 
   it('resetConfiguration restores sysctl + metrics from originalConfig', async () => {

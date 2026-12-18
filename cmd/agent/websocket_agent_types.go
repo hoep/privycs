@@ -171,6 +171,13 @@ func (w *WebSocketAgent) UpdateSecurityMetricsInterval(intervalSec int) {
 	}
 }
 
+// UpdateSecurityMetricsEnabled applies security_metrics_config.enabled.
+func (w *WebSocketAgent) UpdateSecurityMetricsEnabled(enabled bool) {
+	if w.securityMetricsCollector != nil {
+		w.securityMetricsCollector.SetEnabled(enabled)
+	}
+}
+
 // IsConnected returns true if the agent is connected and authenticated with the gateway
 func (w *WebSocketAgent) IsConnected() bool {
 	w.mutex.RLock()

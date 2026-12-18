@@ -626,8 +626,11 @@ const clearSysctlParams = () => {
   toast.success('Cleared all sysctl parameters')
 }
 
+// Row copies, so v-model edits in the table never reach the saved original.
+const copySysctlRows = (rows: Array<{ key: string; value: string }>) => rows.map(p => ({ ...p }))
+
 const resetConfiguration = () => {
-  systemConfigData.value.sysctl = [...originalConfig.value.sysctl]
+  systemConfigData.value.sysctl = copySysctlRows(originalConfig.value.sysctl)
   securityMetricsConfig.value = {
     interval_sec: originalConfig.value.security_metrics_interval_sec || 10,
     enabled: originalConfig.value.metrics_collection_enabled !== false
@@ -658,16 +661,8 @@ const loadConfiguration = async () => {
           )
         }
 
-        // Load security metrics configuration from backend
-        securityMetricsConfig.value = {
-          enabled: desiredState.metrics_collection_enabled !== false,
-          interval_sec: desiredState.security_metrics_interval_sec || 10
-        }
-
         // Store original config
-        originalConfig.value.sysctl = [...systemConfigData.value.sysctl]
-        originalConfig.value.security_metrics_interval_sec = securityMetricsConfig.value.interval_sec
-        originalConfig.value.metrics_collection_enabled = securityMetricsConfig.value.enabled
+        originalConfig.value.sysctl = copySysctlRows(systemConfigData.value.sysctl)
 
         // Read active profile from metadata
         const metadata = desiredState._metadata || {}
@@ -688,6 +683,14 @@ const loadConfiguration = async () => {
 
         // Parse parameter status from error message
         parseParameterStatus(module.apply_status_message, desiredState.sysctl || {})
+      } else if (module.module_name === 'security_metrics_config') {
+        // saveSecurityMetricsConfig stores this as its own module
+        securityMetricsConfig.value = {
+          enabled: desiredState.enabled !== false,
+          interval_sec: desiredState.interval_sec || 10
+        }
+        originalConfig.value.security_metrics_interval_sec = securityMetricsConfig.value.interval_sec
+        originalConfig.value.metrics_collection_enabled = securityMetricsConfig.value.enabled
       }
     })
   } catch (error) {
@@ -826,18 +829,21 @@ const saveSecurityMetricsConfig = async () => {
 const saveConfiguration = async () => {
   isSaving.value = true
   try {
-    // Ensure sysctl values match the selected profile before saving
-    if (selectedProfile.value && SYSCTL_PROFILES[selectedProfile.value]) {
-      const profileParams = profileToSysctlArray(selectedProfile.value)
-      if (systemConfigData.value.sysctl.length === 0 || systemConfigData.value.sysctl.length !== profileParams.length) {
-        systemConfigData.value.sysctl = profileParams
-      }
+    // Save exactly the listed parameters; fully blank rows are ignored.
+    const rows = systemConfigData.value.sysctl
+      .map(p => ({ key: String(p.key ?? '').trim(), value: String(p.value ?? '').trim() }))
+      .filter(p => p.key !== '' || p.value !== '')
+    if (rows.some(p => p.key === '' || p.value === '')) {
+      toast.error('Every sysctl parameter needs a key and a value')
+      return
+    }
+    if (rows.length === 0) {
+      toast.error('No sysctl parameters to apply. Load a profile template or add parameters.')
+      return
     }
 
     const desiredState = {
-      sysctl: Object.fromEntries(
-        systemConfigData.value.sysctl.map(p => [p.key, p.value])
-      ),
+      sysctl: Object.fromEntries(rows.map(p => [p.key, p.value])),
       packages: systemConfigData.value.packages,
       kernel_modules: systemConfigData.value.kernel_modules,
       _metadata: {
@@ -846,7 +852,7 @@ const saveConfiguration = async () => {
       }
     }
 
-    await apiRequest(`/api/v1/admin/agent/${props.serverId}/config/system_config`, {
+    const result = await apiRequest(`/api/v1/admin/agent/${props.serverId}/config/system_config`, {
       method: 'POST',
       data: {
         desired_state: desiredState,
@@ -855,24 +861,21 @@ const saveConfiguration = async () => {
       }
     })
 
-    // Update original config and active profile
-    originalConfig.value.sysctl = [...systemConfigData.value.sysctl]
     activeProfile.value = selectedProfile.value
 
-    toast.success(`${SYSCTL_PROFILES[selectedProfile.value]?.name} configuration saved successfully!`)
+    // The gateway commits the agent's result before it answers, so the
+    // per-parameter status can be read back right away.
+    await loadConfiguration()
+    const successCount = Object.values(parameterStatus.value).filter(s => s.status === 'success').length
+    const failedCount = Object.values(parameterStatus.value).filter(s => s.status === 'failed').length
 
-    // Reload configuration after 2 seconds to get apply status
-    setTimeout(async () => {
-      await loadConfiguration()
-      const successCount = Object.values(parameterStatus.value).filter(s => s.status === 'success').length
-      const failedCount = Object.values(parameterStatus.value).filter(s => s.status === 'failed').length
-
-      if (failedCount > 0) {
-        toast.warning(`Applied: ${successCount} succeeded, ${failedCount} failed (hover for details)`)
-      } else {
-        toast.success(`All ${successCount} parameters applied successfully!`)
-      }
-    }, 2000)
+    if (failedCount > 0) {
+      toast.warning(`Applied: ${successCount} succeeded, ${failedCount} failed (hover for details)`)
+    } else if (result?.warning) {
+      toast.warning(`Configuration applied with warnings: ${result.warning}`)
+    } else {
+      toast.success(`All ${successCount} parameters applied successfully`)
+    }
   } catch (error) {
     console.error('Failed to save configuration:', error)
     toast.error('Failed to save configuration: ' + (error.message || 'Unknown error'))
