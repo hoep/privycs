@@ -174,14 +174,14 @@ func writeCustomDNSRecords(records []CustomDNSRecord) error {
 // host-record/cname/address directives are picked up by a reload; we fall back to a
 // full restart if reload is unsupported by the running unit.
 func reloadDnsmasqForCustomRecords() error {
-	if output, err := execCommand("systemctl", "reload", "dnsmasq").CombinedOutput(); err == nil {
+	if output, err := dnsmasqService("reload"); err == nil {
 		logger.Debug("Reloaded dnsmasq for custom DNS records")
 		return nil
 	} else {
 		logger.Debug("dnsmasq reload unsupported (%s); falling back to restart", strings.TrimSpace(string(output)))
 	}
 
-	if output, err := execCommand("systemctl", "restart", "dnsmasq").CombinedOutput(); err != nil {
+	if output, err := dnsmasqService("restart"); err != nil {
 		return fmt.Errorf("failed to reload/restart dnsmasq: %w (output: %s)", err, strings.TrimSpace(string(output)))
 	}
 	logger.Debug("Restarted dnsmasq for custom DNS records")

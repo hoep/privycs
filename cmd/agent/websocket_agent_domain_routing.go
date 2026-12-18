@@ -925,8 +925,7 @@ func (w *WebSocketAgent) configureDnsmasqIpsets(groups []DomainRoutingSyncGroupA
 	}
 
 	// Restart dnsmasq to pick up ipset changes
-	restartCmd := execCommand("systemctl", "restart", "dnsmasq")
-	if out, err := restartCmd.CombinedOutput(); err != nil {
+	if out, err := dnsmasqService("restart"); err != nil {
 		logger.Error("Failed to restart dnsmasq after ipset config: %v (%s)", err, strings.TrimSpace(string(out)))
 		return
 	}
@@ -2133,7 +2132,7 @@ func (w *WebSocketAgent) ensureDnsmasqBaseConfig() error {
 	if err := writeFileWithSudo(dnsmasqBaseConfigPath, []byte(buildDnsmasqBaseConfig(upstreamServers)), 0644); err != nil {
 		return fmt.Errorf("failed to restore dnsmasq base config: %v", err)
 	}
-	if output, err := execCommand("systemctl", "restart", "dnsmasq").CombinedOutput(); err != nil {
+	if output, err := dnsmasqService("restart"); err != nil {
 		return fmt.Errorf("failed to restart dnsmasq after base config repair: %v (%s)",
 			err, strings.TrimSpace(string(output)))
 	}
@@ -2173,8 +2172,7 @@ func (w *WebSocketAgent) installDnsmasq() error {
 		return fmt.Errorf("failed to update resolv.conf: %v", err)
 	}
 
-	restartCmd := execCommand("systemctl", "restart", "dnsmasq")
-	if output, err := restartCmd.CombinedOutput(); err != nil {
+	if output, err := dnsmasqService("restart"); err != nil {
 		return fmt.Errorf("failed to restart dnsmasq: %v (%s)", err, strings.TrimSpace(string(output)))
 	}
 
@@ -2638,8 +2636,7 @@ local=/_dns.resolver.arpa/
 
 	logger.Info("Blocked _dns.resolver.arpa (preventing iOS encrypted DNS auto-upgrade)")
 
-	cmd := execCommand("systemctl", "restart", "dnsmasq")
-	if output, err := cmd.CombinedOutput(); err != nil {
+	if output, err := dnsmasqService("restart"); err != nil {
 		logger.Warning("Failed to restart dnsmasq after resolver block: %v (%s)", err, strings.TrimSpace(string(output)))
 	}
 }
@@ -2677,8 +2674,7 @@ func ensureDnsmasqFDLimit() {
 		return
 	}
 
-	cmd = execCommand("systemctl", "restart", "dnsmasq")
-	if output, err := cmd.CombinedOutput(); err != nil {
+	if output, err := dnsmasqService("restart"); err != nil {
 		logger.Warning("Failed to restart dnsmasq after FD limit change: %v (%s)", err, strings.TrimSpace(string(output)))
 	} else {
 		logger.Info("dnsmasq restarted with LimitNOFILE=65535")

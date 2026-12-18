@@ -126,7 +126,7 @@ func applyDNSAllowlist(domains string) error {
 	if err := writeFileWithSudo(dnsAllowlistConfPath, buf.Bytes(), 0644); err != nil {
 		return fmt.Errorf("write allowlist conf: %w", err)
 	}
-	if err := execCommand("systemctl", "restart", "dnsmasq").Run(); err != nil {
+	if _, err := dnsmasqService("restart"); err != nil {
 		return fmt.Errorf("restart dnsmasq: %w", err)
 	}
 	logger.Info("DNS allowlist applied: %d domain(s)", len(list))
@@ -142,7 +142,7 @@ func removeDNSAllowlist() error {
 	if err := execCommand("rm", "-f", dnsAllowlistConfPath).Run(); err != nil {
 		return fmt.Errorf("remove allowlist conf: %w", err)
 	}
-	if err := execCommand("systemctl", "restart", "dnsmasq").Run(); err != nil {
+	if _, err := dnsmasqService("restart"); err != nil {
 		return fmt.Errorf("restart dnsmasq: %w", err)
 	}
 	return nil

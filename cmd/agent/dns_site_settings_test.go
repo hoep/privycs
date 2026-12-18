@@ -5,7 +5,9 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 func resetDnsmasqSettings(t *testing.T) {
@@ -110,6 +112,13 @@ func TestApplyDnsmasqSiteSettings_OffInTests(t *testing.T) {
 // fakeDnsmasqHost enables the host apply with every host seam replaced.
 func fakeDnsmasqHost(t *testing.T, existing string, testFails bool) (written *[]string, cmds *[]string) {
 	t.Helper()
+	return fakeDnsmasqHostRestartFails(t, existing, testFails, 0)
+}
+
+// fakeDnsmasqHostRestartFails is fakeDnsmasqHost whose first restartFailures
+// `systemctl restart dnsmasq` calls fail.
+func fakeDnsmasqHostRestartFails(t *testing.T, existing string, testFails bool, restartFailures int) (written *[]string, cmds *[]string) {
+	t.Helper()
 	resetDnsmasqSettings(t)
 	origE, origW, origR, origP, origOn := execCommand, writeFileWithSudo, readFileWithSudo, dnsmasqPresent, dnsSyncHostApplyEnabled
 	t.Cleanup(func() {
@@ -123,6 +132,10 @@ func fakeDnsmasqHost(t *testing.T, existing string, testFails bool) (written *[]
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		c = append(c, name+" "+strings.Join(args, " "))
 		if name == "dnsmasq" && testFails {
+			return exec.Command("false")
+		}
+		if name == "systemctl" && restartFailures > 0 {
+			restartFailures--
 			return exec.Command("false")
 		}
 		return exec.Command("true")
@@ -170,6 +183,72 @@ func TestApplyDnsmasqSiteSettings_RejectedConfigRestoresPrevious(t *testing.T) {
 		if strings.HasPrefix(c, "systemctl") {
 			t.Errorf("dnsmasq restarted after a rejected config: %v", *cmds)
 		}
+	}
+}
+
+// A restart aborted once (e.g. by a concurrent start) is tried again.
+func TestApplyDnsmasqSiteSettings_RetriesRestartOnce(t *testing.T) {
+	written, cmds := fakeDnsmasqHostRestartFails(t, "old", false, 1)
+	if err := (&WebSocketAgent{}).applyDnsmasqSiteSettings(dnsmasqSiteSettings{Upstreams: []string{"10.100.10.8"}}); err != nil {
+		t.Fatalf("second attempt must succeed: %v", err)
+	}
+	if len(*written) != 1 || len(*cmds) != 3 {
+		t.Errorf("written %d, commands %v", len(*written), *cmds)
+	}
+}
+
+// When dnsmasq does not start with the new config at all, the previous config
+// is written back and started, so the site keeps its DNS.
+func TestApplyDnsmasqSiteSettings_RestoresPreviousWhenStartFails(t *testing.T) {
+	written, cmds := fakeDnsmasqHostRestartFails(t, "previous-config", false, 2)
+	err := (&WebSocketAgent{}).applyDnsmasqSiteSettings(dnsmasqSiteSettings{Upstreams: []string{"10.100.10.8"}})
+	if err == nil || !strings.Contains(err.Error(), "previous config restored") {
+		t.Fatalf("expected restore, got %v", err)
+	}
+	if len(*written) != 2 || (*written)[1] != "previous-config" {
+		t.Errorf("previous config not written back: %v", *written)
+	}
+	restarts := 0
+	for _, c := range *cmds {
+		if strings.HasPrefix(c, "systemctl restart dnsmasq") {
+			restarts++
+		}
+	}
+	if restarts != 3 {
+		t.Errorf("want 2 failed restarts + 1 with the previous config, got %d: %v", restarts, *cmds)
+	}
+}
+
+// dnsmasqService never runs two systemctl calls at the same time.
+func TestDnsmasqService_Serialized(t *testing.T) {
+	origE := execCommand
+	t.Cleanup(func() { execCommand = origE })
+	var mu sync.Mutex
+	running, maxRunning := 0, 0
+	execCommand = func(name string, args ...string) *exec.Cmd {
+		mu.Lock()
+		running++
+		if running > maxRunning {
+			maxRunning = running
+		}
+		mu.Unlock()
+		time.Sleep(20 * time.Millisecond)
+		mu.Lock()
+		running--
+		mu.Unlock()
+		return exec.Command("true")
+	}
+	var wg sync.WaitGroup
+	for i := 0; i < 5; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _ = dnsmasqService("restart")
+		}()
+	}
+	wg.Wait()
+	if maxRunning != 1 {
+		t.Errorf("dnsmasq service commands overlapped: %d at once", maxRunning)
 	}
 }
 

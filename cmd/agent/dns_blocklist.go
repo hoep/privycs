@@ -233,7 +233,7 @@ func applyDNSBlocklist(sources, customSources string) error {
 		return fmt.Errorf("write blocklist conf: %w", err)
 	}
 
-	if err := execCommand("systemctl", "restart", "dnsmasq").Run(); err != nil {
+	if _, err := dnsmasqService("restart"); err != nil {
 		return fmt.Errorf("restart dnsmasq: %w", err)
 	}
 
@@ -248,7 +248,7 @@ func removeDNSBlocklist() error {
 	if err := execCommand("rm", "-f", dnsBlocklistConfPath).Run(); err != nil {
 		return fmt.Errorf("remove blocklist conf: %w", err)
 	}
-	if err := execCommand("systemctl", "restart", "dnsmasq").Run(); err != nil {
+	if _, err := dnsmasqService("restart"); err != nil {
 		return fmt.Errorf("restart dnsmasq: %w", err)
 	}
 	return nil

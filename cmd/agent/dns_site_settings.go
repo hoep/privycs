@@ -168,12 +168,32 @@ func (w *WebSocketAgent) applyDnsmasqSiteSettings(s dnsmasqSiteSettings) error {
 		}
 		return fmt.Errorf("dnsmasq rejected the DNS settings, previous config kept: %s", strings.TrimSpace(string(out)))
 	}
-	if out, err := execCommand("systemctl", "restart", "dnsmasq").CombinedOutput(); err != nil {
-		return fmt.Errorf("failed to restart dnsmasq: %v (%s)", err, strings.TrimSpace(string(out)))
+	if out, err := restartDnsmasqTwice(); err != nil {
+		// dnsmasq does not come up with the new config: put the previous one
+		// back and start it, so the site keeps its DNS.
+		if readErr == nil {
+			_ = writeFileWithSudo(dnsmasqBaseConfigPath, previous, 0644)
+			if _, rerr := dnsmasqService("restart"); rerr != nil {
+				logger.Error("dnsmasq did not start with the previous base config either: %v", rerr)
+			}
+		}
+		return fmt.Errorf("dnsmasq did not start with the DNS settings, previous config restored: %v (%s)", err, strings.TrimSpace(string(out)))
 	}
 	logger.Info("dnsmasq base config updated: upstreams=%v cache=%v/%d ttl=%d dnssec=%v",
 		upstreams, s.CacheEnabled, s.CacheSize, s.CacheMaxTTL, s.DNSSEC)
 	return nil
+}
+
+// restartDnsmasqTwice restarts dnsmasq and tries once more when the first
+// attempt fails (a start can still be aborted by something outside the
+// agent's lock, e.g. a package hook).
+func restartDnsmasqTwice() ([]byte, error) {
+	out, err := dnsmasqService("restart")
+	if err == nil {
+		return out, nil
+	}
+	logger.Warning("dnsmasq restart failed, trying once more: %v (%s)", err, strings.TrimSpace(string(out)))
+	return dnsmasqService("restart")
 }
 
 // joinWarnings joins non-empty warnings with "; ".

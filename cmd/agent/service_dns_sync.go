@@ -261,8 +261,7 @@ func writeServiceDNSConfigDnsmasq(entries []ServiceDNSEntry, domainSuffix, nginx
 // reloadDnsmasq sends SIGHUP to dnsmasq to reload configuration
 func reloadDnsmasq() error {
 	// Try systemctl reload first
-	cmd := execCommand("systemctl", "reload", "dnsmasq")
-	if output, err := cmd.CombinedOutput(); err == nil {
+	if output, err := dnsmasqService("reload"); err == nil {
 		logger.Debug("Reloaded dnsmasq via systemctl: %s", string(output))
 		return nil
 	}
@@ -328,8 +327,7 @@ func writeDnsmasqCoreDNSForwarding(suffixes []string, coreDNSPort int) error {
 // restartDnsmasq performs a full restart of dnsmasq.
 // Required when server= directives change (reload/SIGHUP only reloads hosts files).
 func restartDnsmasq() error {
-	cmd := execCommand("systemctl", "restart", "dnsmasq")
-	if output, err := cmd.CombinedOutput(); err != nil {
+	if output, err := dnsmasqService("restart"); err != nil {
 		return fmt.Errorf("failed to restart dnsmasq: %w (output: %s)", err, string(output))
 	}
 	logger.Debug("Restarted dnsmasq via systemctl")
