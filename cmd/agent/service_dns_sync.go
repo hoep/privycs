@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -110,7 +111,7 @@ func (w *WebSocketAgent) serviceDNSSyncCommand(args map[string]interface{}) *Com
 		len(entries), len(globalRecords), domainSuffixes, nginxIP)
 
 	// Prefer CoreDNS zone file if CoreDNS is available
-	if w.coreDNSManager != nil && w.coreDNSManager.IsInstalled() {
+	if m := w.ensureCoreDNSManager(); m != nil && m.IsInstalled() {
 		// Write zone file for each domain suffix, matching service entries by suffix
 		for _, suffix := range domainSuffixes {
 			var serviceZoneEntries []ServiceDNSZoneEntry
@@ -146,6 +147,11 @@ func (w *WebSocketAgent) serviceDNSSyncCommand(args map[string]interface{}) *Com
 				}
 			}
 		}
+
+		// The dnsmasq fallback file (written when this sync once took the
+		// fallback on a CoreDNS host) answers service names before the
+		// forwarding to CoreDNS and would keep removed or changed services.
+		removeStaleServiceDNSFallback()
 
 		// Write dnsmasq forwarding rules so dnsmasq delegates .internal queries to CoreDNS
 		coreDNSPort := 5353
@@ -205,6 +211,32 @@ func (w *WebSocketAgent) serviceDNSSyncCommand(args map[string]interface{}) *Com
 			"backend": "dnsmasq",
 			"entries": len(entries),
 		},
+	}
+}
+
+// serviceDNSFallbackPresent reports whether the dnsmasq fallback file exists;
+// a seam so tests do not depend on the host's /etc/dnsmasq.d.
+var serviceDNSFallbackPresent = func() bool {
+	if testing.Testing() {
+		return false // fail closed: a test never removes the host's file
+	}
+	_, err := os.Stat(dnsmasqServiceConfPath)
+	return !os.IsNotExist(err)
+}
+
+// removeStaleServiceDNSFallback deletes the dnsmasq fallback file on a host
+// whose service names are served by CoreDNS, and restarts dnsmasq only then.
+func removeStaleServiceDNSFallback() {
+	if !serviceDNSFallbackPresent() {
+		return
+	}
+	if err := execCommand("rm", "-f", dnsmasqServiceConfPath).Run(); err != nil {
+		logger.Warning("Failed to remove stale %s: %v", dnsmasqServiceConfPath, err)
+		return
+	}
+	logger.Info("Removed stale dnsmasq service DNS fallback %s (CoreDNS serves the service names)", dnsmasqServiceConfPath)
+	if err := restartDnsmasq(); err != nil {
+		logger.Warning("Failed to restart dnsmasq after removing %s: %v", dnsmasqServiceConfPath, err)
 	}
 }
 

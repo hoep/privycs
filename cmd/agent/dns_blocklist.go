@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"testing"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -252,6 +253,9 @@ func applyDNSBlocklist(sources, customSources string) error {
 // dnsBlocklistConfPresent reports whether the blocklist drop-in exists; a seam
 // so tests do not depend on the host's /etc/dnsmasq.d.
 var dnsBlocklistConfPresent = func() bool {
+	if testing.Testing() {
+		return false // fail closed: a test never removes the host's file
+	}
 	_, err := os.Stat(dnsBlocklistConfPath)
 	return !os.IsNotExist(err)
 }

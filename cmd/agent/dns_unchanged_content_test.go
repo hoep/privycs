@@ -212,3 +212,43 @@ func TestDNSFilterUnchangedNoRestart(t *testing.T) {
 		t.Fatal("removing an absent blocklist restarted dnsmasq")
 	}
 }
+
+// Under go test the shared CoreDNS manager is never created implicitly (it
+// would find the host's real CoreDNS); an explicitly set one is reused.
+func TestEnsureCoreDNSManagerFailsClosedUnderTest(t *testing.T) {
+	w := &WebSocketAgent{}
+	if m := w.ensureCoreDNSManager(); m != nil {
+		t.Fatal("manager created under go test")
+	}
+	own := &CoreDNSManager{}
+	w.coreDNSManager = own
+	if m := w.ensureCoreDNSManager(); m != own {
+		t.Fatal("existing manager not reused")
+	}
+}
+
+// The stale dnsmasq service fallback is removed (and dnsmasq restarted) only
+// when it exists; the presence check is closed under go test by default.
+func TestRemoveStaleServiceDNSFallback(t *testing.T) {
+	if serviceDNSFallbackPresent() || dnsBlocklistConfPresent() {
+		t.Fatal("presence seams must report absent under go test")
+	}
+	var cmds []string
+	uc2DnsSyncStubExec(t, func(name string, args ...string) *exec.Cmd {
+		cmds = append(cmds, name+" "+strings.Join(args, " "))
+		return uc2DnsSyncCmdOK("")
+	})
+	removeStaleServiceDNSFallback()
+	if len(cmds) != 0 {
+		t.Fatalf("absent fallback touched the host: %v", cmds)
+	}
+
+	orig := serviceDNSFallbackPresent
+	t.Cleanup(func() { serviceDNSFallbackPresent = orig })
+	serviceDNSFallbackPresent = func() bool { return true }
+	removeStaleServiceDNSFallback()
+	joined := strings.Join(cmds, " | ")
+	if !strings.Contains(joined, "rm -f "+dnsmasqServiceConfPath) || !strings.Contains(joined, "systemctl restart dnsmasq") {
+		t.Fatalf("present fallback not removed with one restart: %v", cmds)
+	}
+}

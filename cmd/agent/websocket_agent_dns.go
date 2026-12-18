@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -74,9 +75,7 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 	}
 
 	// Get or create CoreDNS manager
-	if w.coreDNSManager == nil {
-		w.coreDNSManager = NewCoreDNSManager()
-	}
+	w.ensureCoreDNSManager()
 
 	// CoreDNS serves zone-specific (split) DNS on :5353 and is BEST-EFFORT. If it
 	// is not installed (e.g. a leaf/ARM agent never provisioned with it) or its
@@ -531,6 +530,25 @@ func trimSpace(s string) string {
 		end--
 	}
 	return s[start:end]
+}
+
+// coreDNSManagerInitMu guards the lazy creation of w.coreDNSManager: the DNS
+// config sync and the service DNS sync run concurrently at connect.
+var coreDNSManagerInitMu sync.Mutex
+
+// ensureCoreDNSManager creates the CoreDNS manager on first use. Both DNS
+// handlers use it: the service DNS sync used to check for a manager only the
+// DNS config sync created, so when it arrived first at connect it took the
+// dnsmasq fallback on a CoreDNS host and its service records never reached
+// the CoreDNS zones. Not under go test (host apply disabled): a test without
+// its own manager keeps the fallback path it mocks.
+func (w *WebSocketAgent) ensureCoreDNSManager() *CoreDNSManager {
+	coreDNSManagerInitMu.Lock()
+	defer coreDNSManagerInitMu.Unlock()
+	if w.coreDNSManager == nil && dnsSyncHostApplyEnabled {
+		w.coreDNSManager = NewCoreDNSManager()
+	}
+	return w.coreDNSManager
 }
 
 // GetDNSStatus returns current DNS status for status reporting
