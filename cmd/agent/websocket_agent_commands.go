@@ -90,17 +90,7 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 	case "crowdsec_perform_update":
 		return w.crowdsecPerformUpdate(args)
 	case "crowdsec_whitelist_sync":
-		// Handle whitelist sync - this is special case handled differently
-		if err := w.handleWhitelistSync(args); err != nil {
-			return &CommandResult{
-				Success: false,
-				Error:   fmt.Sprintf("Whitelist sync failed: %v", err),
-			}
-		}
-		return &CommandResult{
-			Success: true,
-			Result:  "Whitelist sync initiated",
-		}
+		return w.whitelistCommandResult(w.handleWhitelistSync(args))
 	case "detect_public_ip":
 		return w.detectPublicIP(args)
 	case "suricata_install":

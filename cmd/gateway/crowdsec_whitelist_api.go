@@ -335,6 +335,13 @@ func syncWhitelistToAgentAndWait(ctx context.Context, g *Gateway, agentID string
 		}
 		return fmt.Errorf("agent %s reported the whitelist sync as failed without an error message", agentID)
 	}
+	// A site without CrowdSec answers success (the automatic sync on every
+	// reconnect must not alarm) but says so: the whitelist is not applied there.
+	if res, ok := response.Data["result"].(map[string]interface{}); ok {
+		if installed, ok := res["crowdsec_installed"].(bool); ok && !installed {
+			return fmt.Errorf("CrowdSec is not installed on agent %s, so the whitelist cannot be applied there", agentID)
+		}
+	}
 
 	logger.Info("[WHITELIST] Sync confirmed by agent %s (%d entries)", agentID, len(entries))
 	return nil

@@ -2,9 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -49,7 +51,19 @@ type WhitelistSyncResponse struct {
 	// SuricataHomeNet is the effective HOME_NET the agent applied (comma-joined
 	// whitelist CIDRs), so the gateway can keep suricata_config.home_net accurate.
 	SuricataHomeNet string `json:"suricata_home_net,omitempty"`
+	// CrowdSecInstalled is false when the site has no CrowdSec: nothing was
+	// written for it. Not an error for the automatic sync on every reconnect,
+	// but a manual sync must not report the whitelist as applied.
+	CrowdSecInstalled bool `json:"crowdsec_installed"`
 }
+
+// errWhitelistNoCrowdSec: the site has no CrowdSec, nothing was applied for
+// it. The command result carries it as crowdsec_installed=false.
+var errWhitelistNoCrowdSec = errors.New("CrowdSec is not installed on this agent")
+
+// whitelistHostApplyEnabled gates the part of a whitelist sync that writes
+// the live CrowdSec parser (fixed path) and reloads CrowdSec. Off in tests.
+var whitelistHostApplyEnabled = !testing.Testing()
 
 // ============================================================================
 // SYNC COMMAND HANDLER
@@ -65,6 +79,27 @@ func (w *WebSocketAgent) handleWhitelistSync(data map[string]interface{}) error 
 
 	logger.Debug("Received sync command: syncID=%s, entries=%d",
 		syncCmd.SyncID, len(syncCmd.Entries))
+
+	// No CrowdSec on this site: write nothing under /etc/crowdsec and reload
+	// nothing (both failed and were reported as success until v0.9.6.3);
+	// still keep Suricata's HOME_NET in sync, which this command also does.
+	if !isCrowdSecInstalled() {
+		homeNet, _ := w.syncWhitelistHomeNet(syncCmd.Entries)
+		logger.Info("Whitelist sync %s: CrowdSec is not installed on this agent, nothing applied for it", syncCmd.SyncID)
+		w.sendWhitelistSyncResponse(&syncResponseParams{
+			syncID:          syncCmd.SyncID,
+			success:         true,
+			suricataHomeNet: homeNet,
+			crowdsecMissing: true,
+		})
+		return errWhitelistNoCrowdSec
+	}
+
+	// The rest writes the live CrowdSec parser and reloads CrowdSec: never
+	// from a unit test (the parser path is fixed and real).
+	if !whitelistHostApplyEnabled {
+		return fmt.Errorf("whitelist apply disabled in tests")
+	}
 
 	// A sync that changes nothing must not reload CrowdSec. The gateway pushes a
 	// whitelist sync on every agent reconnect, and a reload closes CrowdSec's
@@ -105,12 +140,14 @@ func (w *WebSocketAgent) handleWhitelistSync(data map[string]interface{}) error 
 		// Continue anyway - parser file was written
 	}
 
-	// Reload CrowdSec service
+	// Reload CrowdSec service. Without the reload the new whitelist is NOT in
+	// effect, so this is reported as a failure (it was reported as success).
 	crowdsecReloaded := true
+	reloadErr := ""
 	if err := w.reloadCrowdSecService(); err != nil {
 		logger.Warning("CrowdSec reload failed: %v", err)
 		crowdsecReloaded = false
-		// Continue anyway - parser file is written
+		reloadErr = fmt.Sprintf("whitelist written but CrowdSec did not reload, it is not in effect: %v", err)
 	}
 
 	// Sync to bouncer exclude_cidrs (prevents bouncer from blocking whitelisted IPs)
@@ -123,28 +160,14 @@ func (w *WebSocketAgent) handleWhitelistSync(data map[string]interface{}) error 
 	}
 
 	// Also sync to Suricata HOME_NET if Suricata is installed
-	suricataUpdated := false
-	suricataHomeNet := ""
-	if w.isSuricataInstalled() {
-		logger.Debug("Suricata detected - syncing to HOME_NET")
-		if hn, err := w.syncWhitelistToSuricata(syncCmd.Entries); err != nil {
-			logger.Warning("Suricata HOME_NET sync failed: %v", err)
-			// Continue anyway - not critical
-		} else {
-			suricataUpdated = true
-			suricataHomeNet = hn
-			logger.Debug("Suricata HOME_NET updated successfully")
-		}
-	} else {
-		logger.Debug("Suricata not installed - skipping HOME_NET sync")
-	}
+	suricataHomeNet, suricataUpdated := w.syncWhitelistHomeNet(syncCmd.Entries)
 
 	// Send success response (includes the effective HOME_NET so the gateway can
 	// record it -- keeps the DB's suricata_config.home_net accurate).
 	w.sendWhitelistSyncResponse(&syncResponseParams{
 		syncID:          syncCmd.SyncID,
-		success:         true,
-		errorMsg:        "",
+		success:         crowdsecReloaded,
+		errorMsg:        reloadErr,
 		entriesWritten:  entriesWritten,
 		parserLoaded:    parserLoaded,
 		parserName:      parserName,
@@ -153,6 +176,10 @@ func (w *WebSocketAgent) handleWhitelistSync(data map[string]interface{}) error 
 
 	logger.Debug("Sync completed: syncID=%s, entries=%d, parser=%s, crowdsec=%t, bouncer=%t, suricata=%t",
 		syncCmd.SyncID, entriesWritten, parserName, crowdsecReloaded, bouncerUpdated, suricataUpdated)
+
+	if reloadErr != "" {
+		return fmt.Errorf("%s", reloadErr)
+	}
 
 	// Update file watcher debounce window to prevent sync loop
 	// This prevents file watcher from detecting the file change we just made
@@ -203,6 +230,8 @@ func (w *WebSocketAgent) sendWhitelistSyncResponse(params *syncResponseParams) {
 		ParserLoaded:    params.parserLoaded,
 		ParserName:      params.parserName,
 		SuricataHomeNet: params.suricataHomeNet,
+
+		CrowdSecInstalled: !params.crowdsecMissing,
 	}
 
 	if !params.success && params.errorMsg != "" {
@@ -224,6 +253,9 @@ type syncResponseParams struct {
 	parserLoaded    bool
 	parserName      string
 	suricataHomeNet string
+	// crowdsecMissing: the site has no CrowdSec (reported as
+	// crowdsec_installed=false). Zero value = installed, as before.
+	crowdsecMissing bool
 }
 
 // sendWhitelistSyncResponseToGateway sends response via WebSocket
@@ -236,6 +268,8 @@ func (w *WebSocketAgent) sendWhitelistSyncResponseToGateway(response WhitelistSy
 		"entries_written": response.EntriesWritten,
 		"parser_loaded":   response.ParserLoaded,
 		"parser_name":     response.ParserName,
+
+		"crowdsec_installed": response.CrowdSecInstalled,
 	}
 
 	if response.SuricataHomeNet != "" {
@@ -473,4 +507,36 @@ func (w *WebSocketAgent) syncWhitelistToSuricata(entries []WhitelistEntry) (stri
 
 	logger.Debug("Successfully synchronized %d entries to Suricata HOME_NET", len(cidrs))
 	return homeNet, nil
+}
+
+// syncWhitelistHomeNet applies the whitelist to Suricata's HOME_NET when
+// Suricata is installed and returns the effective HOME_NET (empty if none).
+func (w *WebSocketAgent) syncWhitelistHomeNet(entries []WhitelistEntry) (string, bool) {
+	if !w.isSuricataInstalled() {
+		logger.Debug("Suricata not installed - skipping HOME_NET sync")
+		return "", false
+	}
+	logger.Debug("Suricata detected - syncing to HOME_NET")
+	hn, err := w.syncWhitelistToSuricata(entries)
+	if err != nil {
+		logger.Warning("Suricata HOME_NET sync failed: %v", err)
+		return "", false
+	}
+	logger.Debug("Suricata HOME_NET updated successfully")
+	return hn, true
+}
+
+// whitelistCommandResult maps the outcome of handleWhitelistSync to the
+// command result the gateway's manual sync waits for. A site without CrowdSec
+// is not a failed command (the automatic sync on reconnect must stay quiet),
+// but it is reported as crowdsec_installed=false so a manual sync can say so.
+func (w *WebSocketAgent) whitelistCommandResult(err error) *CommandResult {
+	switch {
+	case err == nil:
+		return &CommandResult{Success: true, Result: "Whitelist sync initiated"}
+	case errors.Is(err, errWhitelistNoCrowdSec):
+		return &CommandResult{Success: true, Result: map[string]interface{}{"crowdsec_installed": false}}
+	default:
+		return &CommandResult{Success: false, Error: fmt.Sprintf("Whitelist sync failed: %v", err)}
+	}
 }

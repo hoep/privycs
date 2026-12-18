@@ -171,3 +171,24 @@ func TestMarkWhitelistEntriesSynced_DBErrorIsLoggedNotFatal(t *testing.T) {
 	gw.markWhitelistEntriesSynced(markAgentID, time.Now())
 	mustMeet(t, mock)
 }
+
+// A site without CrowdSec: no "failed" sync status (that would raise the
+// failure alarm on every reconnect) and no entry promoted to "synced".
+func TestWhitelistSyncResponse_NoCrowdSecRecordsNothing(t *testing.T) {
+	gw, mock := markGateway(t)
+	expectSyncStatusUpsert(mock, "failed")
+	plantPromotion(mock)
+
+	gw.handleWhitelistSyncResponse(&AgentConnection{ID: markAgentID}, GatewayMessage{
+		Data: map[string]interface{}{
+			"success":            true,
+			"parser_loaded":      false,
+			"crowdsec_installed": false,
+			"sync_id":            newWhitelistSyncID(time.Now()),
+		},
+	})
+	err := mock.ExpectationsWereMet()
+	if err == nil || !strings.Contains(err.Error(), "INSERT INTO crowdsec_whitelist_sync") {
+		t.Fatalf("no sync status may be written for a site without CrowdSec: %v", err)
+	}
+}

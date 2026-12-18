@@ -582,6 +582,16 @@ func (g *Gateway) handleKillSwitchStatus(agent *AgentConnection, msg GatewayMess
 // would be the same lie in a quieter form. That case is persisted as failed, with
 // the reason, and named in the notification.
 func (g *Gateway) handleWhitelistSyncResponse(agent *AgentConnection, msg GatewayMessage) {
+	// No CrowdSec on the site: nothing was applied for it and nothing is
+	// wrong -- no "synced" mark, no failure alarm (this runs on every
+	// reconnect). Suricata's HOME_NET may still have been updated.
+	if installed, ok := msg.Data["crowdsec_installed"].(bool); ok && !installed {
+		logger.Info("Whitelist sync on agent %s (%s): CrowdSec is not installed, nothing applied for it", agent.ID, agent.Hostname)
+		if hn, ok := msg.Data["suricata_home_net"].(string); ok && hn != "" {
+			g.persistEffectiveSuricataHomeNet(agent.ID, hn)
+		}
+		return
+	}
 	success, _ := msg.Data["success"].(bool)
 	parserLoaded, _ := msg.Data["parser_loaded"].(bool)
 	entriesWritten := getIntValue(msg.Data, "entries_written", 0)
