@@ -152,8 +152,10 @@ func (g *Gateway) HandleLogRotationConfigAck(agent *AgentConnection, msg Gateway
 	repo := NewLogRotationRepository(g.dbManager.GetDB())
 
 	if success {
-		// Get current config for marking as applied
-		config, err := repo.GetLogRotationConfig(ctx, agent.ID)
+		// Get current config for marking as applied. A site that never saved
+		// its settings got the defaults pushed; record them, so the page shows
+		// the real status and the agent's note instead of nothing.
+		config, err := repo.EnsureDefaultConfig(ctx, agent.ID, "system")
 		if err != nil {
 			logger.Error("Failed to get log rotation config for agent %s: %v", agent.ID, err)
 			return

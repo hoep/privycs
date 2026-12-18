@@ -413,7 +413,6 @@ func (r *LogRotationRepository) EnsureDefaultConfig(ctx context.Context, agentID
 	return defaultConfig, nil
 }
 
-// GetSyncStatus returns the current sync status for an agent's log rotation config
 // GetStatusMessage returns the last apply message (failure reason or the
 // agent's note), empty if none.
 func (r *LogRotationRepository) GetStatusMessage(ctx context.Context, agentID string) (string, error) {
@@ -430,6 +429,7 @@ func (r *LogRotationRepository) GetStatusMessage(ctx context.Context, agentID st
 	return msg.String, nil
 }
 
+// GetSyncStatus returns the current sync status for an agent's log rotation config
 func (r *LogRotationRepository) GetSyncStatus(ctx context.Context, agentID string) (string, error) {
 	var status string
 

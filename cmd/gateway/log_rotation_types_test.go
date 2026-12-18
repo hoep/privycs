@@ -31,7 +31,10 @@ package main
 //     the exact format the HTTP layer surfaces to the UI.
 
 import (
+	"database/sql"
+
 	"encoding/json"
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"strings"
 	"testing"
 	"time"
@@ -273,5 +276,25 @@ func TestLogRotationSyncMessageToMapCarriesPrivycs(t *testing.T) {
 		if data[k] == nil {
 			t.Errorf("sync message lacks %q", k)
 		}
+	}
+}
+
+// A site that never saved its settings got the defaults pushed. Its ack must
+// record them with the agent's note, so the page shows status and note.
+func TestHandleLogRotationConfigAck_NoRowRecordsDefaultsWithNote(t *testing.T) {
+	g, mock := newAdminMutateTestGateway(t)
+	g.browserClients = map[*BrowserClient]bool{}
+	note := "The agent logs to the systemd journal on this site; journald rotates it, no log file to rotate."
+	mock.ExpectQuery(`SELECT desired_state, module_version`).WillReturnError(sql.ErrNoRows)
+	mock.ExpectExec(`INSERT INTO agent_config_modules`).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`apply_status_message = NULLIF`).
+		WithArgs(sqlmock.AnyArg(), "agent-new", logRotationModuleName, note).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	g.HandleLogRotationConfigAck(&AgentConnection{ID: "agent-new"}, GatewayMessage{Data: map[string]interface{}{
+		"success": true, "config_version": float64(1), "privycs_note": note,
+	}})
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("defaults with note not recorded: %v", err)
 	}
 }
