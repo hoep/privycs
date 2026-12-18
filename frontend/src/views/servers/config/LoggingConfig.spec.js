@@ -98,4 +98,13 @@ describe('LoggingConfig.vue', () => {
     expect(wrapper.vm.saving).toBe(false)
     expect(wrapper.vm.saved).toBe(false)
   })
+
+  it('shows the reason when save fails', async () => {
+    const wrapper = await mountView()
+    apiRequest.mockClear()
+    apiRequest.mockRejectedValueOnce(new Error('HTTP 409: Site is offline'))
+    await wrapper.vm.save()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-test="log-config-error"]').text()).toBe('Site is offline')
+  })
 })

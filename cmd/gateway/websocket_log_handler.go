@@ -296,6 +296,12 @@ func (g *Gateway) handleLogConfigUpdate(w http.ResponseWriter, r *http.Request) 
 		respondWithError(w, http.StatusBadRequest, "Invalid request", nil)
 		return
 	}
+	switch req.GlobalLevel {
+	case "debug", "info", "warning", "error":
+	default:
+		respondWithError(w, http.StatusBadRequest, "global_level must be debug, info, warning or error", nil)
+		return
+	}
 
 	// Get agent connection
 	g.agentsMutex.RLock()
@@ -319,18 +325,23 @@ func (g *Gateway) handleLogConfigUpdate(w http.ResponseWriter, r *http.Request) 
 		},
 	}
 
+	// Persist first: the agent gets the stored setting again on every connect,
+	// so a setting that was applied but not saved would silently revert.
+	if g.dbManager != nil {
+		if _, err := g.dbManager.GetDB().ExecContext(r.Context(),
+			`UPDATE agent_configurations SET log_level = $1, remote_logging_enabled = $2, updated_at = NOW() WHERE agent_id = $3`,
+			req.GlobalLevel, req.EnableRemote, req.AgentID); err != nil {
+			logger.Error("Failed to save log config for agent %s: %v", req.AgentID, err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to save log configuration", nil)
+			return
+		}
+	}
+
 	select {
 	case agent.commandChannel <- msg:
 		// Store on agent connection
 		agent.LogLevel = req.GlobalLevel
 		agent.RemoteLogging = req.EnableRemote
-
-		// Persist to DB so it survives gateway restarts
-		if g.dbManager != nil {
-			_, _ = g.dbManager.GetDB().ExecContext(r.Context(),
-				`UPDATE agent_configurations SET log_level = $1, remote_logging_enabled = $2, updated_at = NOW() WHERE agent_id = $3`,
-				req.GlobalLevel, req.EnableRemote, req.AgentID)
-		}
 
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(map[string]string{

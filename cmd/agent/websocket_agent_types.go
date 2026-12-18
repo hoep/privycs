@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // WebSocketAgent handles WebSocket connection to gateway
@@ -42,11 +43,15 @@ type WebSocketAgent struct {
 	runtimeConfigMutex       sync.RWMutex              // Protects runtimeConfig
 	crowdsecReporter         *CrowdSecReporter         // CrowdSec metrics reporter (set after initialization)
 	securityMetricsCollector *SecurityMetricsCollector // Security metrics collector (set after initialization)
-	metricsCollector         *WSMetricsCollector       // System + VPN metrics collector (set after initialization)
-	whitelistFileWatcher     *WhitelistFileWatcher     // Whitelist file watcher for bidirectional sync
-	commandHandler           *CommandHandler           // Enterprise Command & Control handler (Task 6.1)
-	latencyMonitor           *LatencyMonitor           // Server latency monitor (Task 5.1)
-	startTime                time.Time                 // Agent start time for uptime tracking
+	// remoteLogOutput is the WebSocket log output, kept so remote logging can
+	// be switched on again after it was switched off (log_config_update).
+	remoteLogOutput      logger.LogOutput
+	remoteLogOutputMu    sync.Mutex
+	metricsCollector     *WSMetricsCollector   // System + VPN metrics collector (set after initialization)
+	whitelistFileWatcher *WhitelistFileWatcher // Whitelist file watcher for bidirectional sync
+	commandHandler       *CommandHandler       // Enterprise Command & Control handler (Task 6.1)
+	latencyMonitor       *LatencyMonitor       // Server latency monitor (Task 5.1)
+	startTime            time.Time             // Agent start time for uptime tracking
 	// Overlay namespace management (WireGuard)
 	overlayState          *OverlayState          // Local overlay namespace state
 	overlayStartup        *OverlayStartupManager // Overlay startup/lifecycle manager

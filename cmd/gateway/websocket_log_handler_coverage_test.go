@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -244,7 +245,7 @@ func TestWlhCovHandleLogConfigUpdateBadBody(t *testing.T) {
 
 func TestWlhCovHandleLogConfigUpdateAgentNotConnected(t *testing.T) {
 	g := wlhCovNilDBGateway()
-	req := httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{"agent_id":"missing"}`))
+	req := httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{"agent_id":"missing","global_level":"info"}`))
 	w := httptest.NewRecorder()
 	g.handleLogConfigUpdate(w, req)
 	if w.Code != http.StatusConflict {
@@ -253,7 +254,11 @@ func TestWlhCovHandleLogConfigUpdateAgentNotConnected(t *testing.T) {
 }
 
 func TestWlhCovHandleLogConfigUpdateChannelFull(t *testing.T) {
-	g := wlhCovNilDBGateway()
+	g, mock := wlhCovGateway(t)
+	// The setting is saved first (the agent gets it again on connect).
+	mock.ExpectExec("UPDATE agent_configurations SET log_level").
+		WithArgs("debug", true, "agent-1").
+		WillReturnResult(sqlmock.NewResult(0, 1))
 	// Unbuffered command channel with no reader -> send fails -> default branch.
 	agent := &AgentConnection{ID: "agent-1", commandChannel: make(chan GatewayMessage)}
 	g.agents["agent-1"] = agent
@@ -287,6 +292,35 @@ func TestWlhCovHandleLogConfigUpdateSuccess(t *testing.T) {
 	}
 	// Drain the queued command so nothing leaks.
 	<-agent.commandChannel
+}
+
+// An unknown level is rejected before anything is stored or sent.
+func TestWlhCovHandleLogConfigUpdateInvalidLevel(t *testing.T) {
+	g := wlhCovNilDBGateway()
+	agent := &AgentConnection{ID: "agent-1", commandChannel: make(chan GatewayMessage, 1)}
+	g.agents["agent-1"] = agent
+	req := httptest.NewRequest(http.MethodPost, "/x",
+		strings.NewReader(`{"agent_id":"agent-1","global_level":"verbose","enable_remote_logging":true}`))
+	w := httptest.NewRecorder()
+	g.handleLogConfigUpdate(w, req)
+	if w.Code != http.StatusBadRequest || len(agent.commandChannel) != 0 {
+		t.Fatalf("want 400 and nothing sent, got %d (queued %d)", w.Code, len(agent.commandChannel))
+	}
+}
+
+// A failed save is reported, not swallowed, and nothing is sent.
+func TestWlhCovHandleLogConfigUpdateSaveError(t *testing.T) {
+	g, mock := wlhCovGateway(t)
+	mock.ExpectExec("UPDATE agent_configurations SET log_level").WillReturnError(sql.ErrConnDone)
+	agent := &AgentConnection{ID: "agent-1", commandChannel: make(chan GatewayMessage, 1)}
+	g.agents["agent-1"] = agent
+	req := httptest.NewRequest(http.MethodPost, "/x",
+		strings.NewReader(`{"agent_id":"agent-1","global_level":"info","enable_remote_logging":true}`))
+	w := httptest.NewRecorder()
+	g.handleLogConfigUpdate(w, req)
+	if w.Code != http.StatusInternalServerError || len(agent.commandChannel) != 0 {
+		t.Fatalf("want 500 and nothing sent, got %d (queued %d)", w.Code, len(agent.commandChannel))
+	}
 }
 
 func TestWlhCovHandleGetLogConfigMissingAgent(t *testing.T) {

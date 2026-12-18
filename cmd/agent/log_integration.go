@@ -42,6 +42,11 @@ func (a *Agent) InitializeStructuredLogging() error {
 		wsOutput := logger.NewWebSocketOutput(logBatcher)
 		outputs = append(outputs, wsOutput)
 		a.logBatcher = logBatcher
+		if a.wsAgent != nil {
+			a.wsAgent.remoteLogOutputMu.Lock()
+			a.wsAgent.remoteLogOutput = wsOutput
+			a.wsAgent.remoteLogOutputMu.Unlock()
+		}
 	}
 
 	// Parse the configured log level
@@ -140,12 +145,32 @@ func (w *WebSocketAgent) handleLogConfigUpdate(msg GatewayMessage) {
 		}
 	}
 
-	// Enable/disable remote logging
-	if !enableRemote {
-		// Remove WebSocket output
-		if structuredLogger := logger.GetGlobalLogger(); structuredLogger != nil {
-			structuredLogger.RemoveOutput("websocket")
-			logger.Info("Remote logging disabled")
-		}
+	// Enable/disable remote logging. Switching it on again used to do nothing:
+	// only "off" was handled, so remote logs stayed off until a restart.
+	w.setRemoteLogging(enableRemote)
+}
+
+// setRemoteLogging attaches or detaches the WebSocket log output. An agent
+// that started with remote logging off creates the output on first enable.
+func (w *WebSocketAgent) setRemoteLogging(enable bool) {
+	structuredLogger := logger.GetGlobalLogger()
+	if structuredLogger == nil {
+		return
 	}
+	// Remove first in both cases so enabling twice never adds a second output.
+	structuredLogger.RemoveOutput("websocket")
+	if !enable {
+		logger.Info("Remote logging disabled")
+		return
+	}
+	w.remoteLogOutputMu.Lock()
+	if w.remoteLogOutput == nil {
+		batcher := NewAgentLogBatcher(w, 50, 5*time.Second)
+		batcher.Start()
+		w.remoteLogOutput = logger.NewWebSocketOutput(batcher)
+	}
+	out := w.remoteLogOutput
+	w.remoteLogOutputMu.Unlock()
+	structuredLogger.AddOutput(out)
+	logger.Info("Remote logging enabled")
 }

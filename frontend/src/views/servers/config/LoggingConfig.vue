@@ -43,6 +43,7 @@
         <!-- Actions -->
         <div class="btnrow">
           <span v-if="saved" class="cfg-saved-note">Applied to agent</span>
+          <span v-if="saveError" class="cfg-error-note" data-test="log-config-error">{{ saveError }}</span>
           <button
             class="btn btn-primary btn-sm"
             :disabled="saving"
@@ -72,6 +73,7 @@ const config = ref({
 })
 const saving = ref(false)
 const saved = ref(false)
+const saveError = ref('')
 const loading = ref(true)
 
 onMounted(async () => {
@@ -112,6 +114,7 @@ const levelDotClass = computed(() => {
 async function save() {
   saving.value = true
   saved.value = false
+  saveError.value = ''
   try {
     await apiRequest('/api/v1/admin/agent/log-config', {
       method: 'POST',
@@ -125,6 +128,8 @@ async function save() {
     setTimeout(() => { saved.value = false }, 3000)
   } catch (e) {
     console.error('Failed to apply log config:', e)
+    // Show why (site offline, save failed) instead of failing silently.
+    saveError.value = String(e?.message || 'Failed to apply log configuration').replace(/^HTTP \d+:\s*/, '')
   } finally {
     saving.value = false
   }
@@ -136,5 +141,10 @@ async function save() {
   align-self: center;
   font-size: 12px;
   color: var(--teal);
+}
+.cfg-error-note {
+  align-self: center;
+  font-size: 12px;
+  color: var(--danger-fg);
 }
 </style>
