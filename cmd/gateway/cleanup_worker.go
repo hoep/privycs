@@ -266,6 +266,7 @@ func (w *CleanupWorker) runCleanup() {
 		"cleanup_old_security_metrics",
 		"cleanup_agent_logs",
 		"cleanup_suricata_alerts",
+		"cleanup_system_activity_events", // migration 20261218210000 (was never cleaned)
 		"cleanup_suricata_auto_bans",
 		"cleanup_crowdsec_decisions",
 		"cleanup_agent_health_status",
@@ -421,6 +422,7 @@ func (w *CleanupWorker) callCleanupFunction(ctx context.Context, repo *repositor
 		"cleanup_old_security_metrics":                   true,
 		"cleanup_agent_logs":                             true,
 		"cleanup_suricata_alerts":                        true,
+		"cleanup_system_activity_events":                 true,
 		"cleanup_suricata_auto_bans":                     true,
 		"cleanup_crowdsec_decisions":                     true,
 		"cleanup_agent_health_status":                    true,
