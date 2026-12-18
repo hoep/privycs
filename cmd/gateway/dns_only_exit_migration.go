@@ -8,6 +8,12 @@ import (
 )
 
 // ensureDNSOnlyExitSchema adds the dns_only column to wireguard_peers and openvpn_overlay_exits.
+//
+// It drops and recreates unified_provider_exits on EVERY gateway start, so the
+// view definition here is authoritative and must carry every column the
+// migrations add (geo_country_code: migration 20261218200000). A column only
+// added by a migration is gone after the next restart (v0.9.6.13: the exit
+// list returned 500 after the restart).
 // dns_only exits are excluded from standard overlay routing (geo, latency, round-robin, failover)
 // and may only be used for DNS routing policies.
 func ensureDNSOnlyExitSchema(db *sql.DB) {
@@ -47,7 +53,8 @@ SELECT
     p.network_namespace,
     COALESCE(p.dns_only, false) AS dns_only,
     p.created_at,
-    p.updated_at
+    p.updated_at,
+    NULLIF(TRIM(p.geo_country_code), '') AS geo_country_code
 FROM wireguard_peers p
 JOIN wireguard_interfaces wi ON p.interface_id = wi.id
 WHERE wi.interface_role = 'overlay_providers'
@@ -71,7 +78,8 @@ SELECT
     oe.network_namespace,
     COALESCE(oe.dns_only, false) AS dns_only,
     oe.created_at,
-    oe.updated_at
+    oe.updated_at,
+    NULLIF(TRIM(oe.geo_country_code), '') AS geo_country_code
 FROM openvpn_overlay_exits oe
 LEFT JOIN openvpn_interfaces oi ON oe.interface_id = oi.id
 LEFT JOIN openvpn_overlay_providers op ON oe.provider_id = op.id
@@ -96,7 +104,8 @@ SELECT
     ie.network_namespace,
     false AS dns_only,
     ie.created_at,
-    ie.updated_at
+    ie.updated_at,
+    NULLIF(TRIM(ie.geo_country_code), '') AS geo_country_code
 FROM ipsec_overlay_exits ie
 LEFT JOIN ipsec_interfaces ii ON ie.interface_id = ii.id
 LEFT JOIN ipsec_overlay_providers ip ON ie.provider_id = ip.id
