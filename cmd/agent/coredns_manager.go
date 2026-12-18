@@ -51,6 +51,10 @@ type CoreDNSManager struct {
 	// the service DNS sync, so a DNS config sync writes the same zone content
 	// instead of dropping them until the next service sync.
 	serviceZoneEntries map[string][]ServiceDNSZoneEntry
+	// zoneMu serializes zone file writes of the DNS config sync and the
+	// service DNS sync (both arrive at connect). Each writer reads the service
+	// records under it, so the last write always carries the latest records.
+	zoneMu sync.Mutex
 }
 
 // CoreDNSConfig represents the DNS configuration received from Gateway

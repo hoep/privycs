@@ -509,13 +509,13 @@ func (m *CoreDNSManager) ApplyConfig(config *CoreDNSConfig) error {
 
 	// Write zone file for each domain suffix
 	for _, suffix := range config.GlobalDomainSuffixes {
-		if err := m.WriteServiceDiscoveryZoneFile(suffix, config.GlobalInternalRecords, m.ServiceZoneEntries(suffix)); err != nil {
+		if err := m.WriteZoneWithStoredServices(suffix, config.GlobalInternalRecords); err != nil {
 			logger.Warning("Failed to write zone file for %s: %v (CoreDNS will start without it)", suffix, err)
 		}
 	}
 	// Backward compat: also write for GlobalDomainSuffix if it wasn't in the list
 	if config.GlobalDomainSuffix != "" && len(config.GlobalDomainSuffixes) == 0 {
-		if err := m.WriteServiceDiscoveryZoneFile(config.GlobalDomainSuffix, config.GlobalInternalRecords, m.ServiceZoneEntries(config.GlobalDomainSuffix)); err != nil {
+		if err := m.WriteZoneWithStoredServices(config.GlobalDomainSuffix, config.GlobalInternalRecords); err != nil {
 			logger.Warning("Failed to write service discovery zone file: %v (CoreDNS will start without it)", err)
 		}
 	}
@@ -662,6 +662,23 @@ func (m *CoreDNSManager) SetServiceZoneEntries(suffix string, entries []ServiceD
 		m.serviceZoneEntries = make(map[string][]ServiceDNSZoneEntry)
 	}
 	m.serviceZoneEntries[strings.TrimSuffix(suffix, ".")] = append([]ServiceDNSZoneEntry(nil), entries...)
+}
+
+// WriteZoneWithStoredServices writes a zone with the service records last
+// delivered by the service DNS sync (DNS config sync path).
+func (m *CoreDNSManager) WriteZoneWithStoredServices(suffix string, globalRecords []GlobalInternalDNSRecord) error {
+	m.zoneMu.Lock()
+	defer m.zoneMu.Unlock()
+	return m.WriteServiceDiscoveryZoneFile(suffix, globalRecords, m.ServiceZoneEntries(suffix))
+}
+
+// UpdateServiceZone records the service records of a zone and writes it
+// (service DNS sync path), serialized with WriteZoneWithStoredServices.
+func (m *CoreDNSManager) UpdateServiceZone(suffix string, globalRecords []GlobalInternalDNSRecord, entries []ServiceDNSZoneEntry) error {
+	m.zoneMu.Lock()
+	defer m.zoneMu.Unlock()
+	m.SetServiceZoneEntries(suffix, entries)
+	return m.WriteServiceDiscoveryZoneFile(suffix, globalRecords, entries)
 }
 
 // ServiceZoneEntries returns the last known service records of a zone suffix.

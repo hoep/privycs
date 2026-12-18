@@ -137,8 +137,7 @@ func (w *WebSocketAgent) serviceDNSSyncCommand(args map[string]interface{}) *Com
 				})
 			}
 
-			w.coreDNSManager.SetServiceZoneEntries(suffix, serviceZoneEntries)
-			if err := w.coreDNSManager.WriteServiceDiscoveryZoneFile(suffix, globalRecords, serviceZoneEntries); err != nil {
+			if err := w.coreDNSManager.UpdateServiceZone(suffix, globalRecords, serviceZoneEntries); err != nil {
 				logger.Error("Failed to write CoreDNS zone file for %s: %v", suffix, err)
 				w.sendServiceDNSSyncAck(false, fmt.Sprintf("zone file write error for %s: %v", suffix, err))
 				return &CommandResult{

@@ -1,12 +1,14 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 )
@@ -250,5 +252,47 @@ func TestRemoveStaleServiceDNSFallback(t *testing.T) {
 	joined := strings.Join(cmds, " | ")
 	if !strings.Contains(joined, "rm -f "+dnsmasqServiceConfPath) || !strings.Contains(joined, "systemctl restart dnsmasq") {
 		t.Fatalf("present fallback not removed with one restart: %v", cmds)
+	}
+}
+
+// At connect the DNS config sync and the service DNS sync write the same zone
+// concurrently; the zone must end up with the service records every time (on
+// 2026-12-18 the config sync wrote a zone without them after the service sync).
+func TestZoneWritesConcurrentKeepServiceRecords(t *testing.T) {
+	dir := t.TempDir()
+	uc2DnsSyncStubExec(t, func(name string, args ...string) *exec.Cmd {
+		if name == "cat" && len(args) == 1 && strings.HasPrefix(args[0], dir) {
+			return exec.Command("cat", args[0]) // #nosec G204 -- reads the test's temp file
+		}
+		return uc2DnsSyncCmdOK("")
+	})
+	global := []GlobalInternalDNSRecord{{Hostname: "gw", IP: "192.0.2.1"}}
+	services := []ServiceDNSZoneEntry{{Hostname: "symcon", IP: "192.0.2.30"}}
+
+	for i := 0; i < 50; i++ {
+		m := &CoreDNSManager{
+			configPath: filepath.Join(dir, "Corefile"),
+			dataDir:    filepath.Join(dir, fmt.Sprintf("data%d", i)),
+			binaryPath: filepath.Join(dir, "coredns"),
+			isRunning:  true,
+		}
+		if err := os.MkdirAll(m.dataDir, 0o750); err != nil {
+			t.Fatal(err)
+		}
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			_ = m.ApplyConfig(&CoreDNSConfig{ConfigVersion: i, GlobalDomainSuffixes: []string{"home.test"}, GlobalInternalRecords: global})
+		}()
+		go func() {
+			defer wg.Done()
+			_ = m.UpdateServiceZone("home.test", global, services)
+		}()
+		wg.Wait()
+		zone, _ := os.ReadFile(filepath.Join(m.dataDir, "home.test.zone"))
+		if !strings.Contains(string(zone), "192.0.2.30") {
+			t.Fatalf("run %d: zone lost the service record:\n%s", i, zone)
+		}
 	}
 }
