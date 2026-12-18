@@ -295,6 +295,7 @@ import {
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import { formatEndpoint } from '@/utils/wireguardConfigGenerator'
 
 const props = defineProps({
   isOpen: {
@@ -406,8 +407,8 @@ const configContent = computed(() => {
   }
   content += `AllowedIPs = ${config.allowed_ips}\n`
   // Point endpoint to local proxy when using privycs-connect
-  content += `# Original: Endpoint = ${config.server_endpoint}:${config.server_port}\n`
-  content += `Endpoint = ${config.server_endpoint}:${config.server_port}\n`
+  content += `# Original: Endpoint = ${formatEndpoint(config.server_endpoint, config.server_port)}\n`
+  content += `Endpoint = ${formatEndpoint(config.server_endpoint, config.server_port)}\n`
   if (config.persistent_keepalive > 0) {
     content += `PersistentKeepalive = ${config.persistent_keepalive}\n`
   }

@@ -403,6 +403,7 @@ import DOMPurify from 'dompurify'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import { formatEndpoint, endpointRouteLines } from '@/utils/wireguardConfigGenerator'
 
 const props = defineProps({
   isOpen: {
@@ -586,9 +587,7 @@ const configContent = computed(() => {
   // For Linux split-tunnel configs with public IP ranges: add endpoint route
   // to prevent routing loop (encrypted WG packets must bypass the tunnel)
   if (needsEndpointRoute) {
-    const endpointIP = config.endpoint_route_ip
-    content += `PostUp = ip route add ${endpointIP}/32 $(ip route show default | sed 's/default//') || true\n`
-    content += `PreDown = ip route del ${endpointIP}/32 || true\n`
+    content += endpointRouteLines(config.endpoint_route_ip)
   }
 
   content += '\n[Peer]\n'
@@ -599,7 +598,7 @@ const configContent = computed(() => {
   }
 
   content += `AllowedIPs = ${config.allowed_ips}\n`
-  content += `Endpoint = ${config.server_endpoint}:${config.server_port}\n`
+  content += `Endpoint = ${formatEndpoint(config.server_endpoint, config.server_port)}\n`
 
   if (config.persistent_keepalive > 0) {
     content += `PersistentKeepalive = ${config.persistent_keepalive}\n`

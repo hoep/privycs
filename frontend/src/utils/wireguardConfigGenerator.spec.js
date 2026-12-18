@@ -2,13 +2,36 @@ import { describe, it, expect } from 'vitest'
 import {
   generateClientConfig,
   generateSetupInstructions,
-  generateQRCodeData
+  generateQRCodeData,
+  formatEndpoint,
+  endpointRouteLines
 } from './wireguardConfigGenerator'
 
 // Note: downloadConfig is intentionally not tested here -- it manipulates the
 // DOM (creates an anchor, calls click) and is not a pure function.
 
 describe('wireguardConfigGenerator', () => {
+  describe('formatEndpoint', () => {
+    it('brackets IPv6 literals only', () => {
+      expect(formatEndpoint('2001:db8::1', 51820)).toBe('[2001:db8::1]:51820')
+      expect(formatEndpoint('[2001:db8::1]', 51820)).toBe('[2001:db8::1]:51820')
+      expect(formatEndpoint('203.0.113.42', 51820)).toBe('203.0.113.42:51820')
+      expect(formatEndpoint('vpn.example.test', 443)).toBe('vpn.example.test:443')
+    })
+  })
+
+  describe('endpointRouteLines', () => {
+    it('uses the address family of the endpoint', () => {
+      expect(endpointRouteLines('203.0.113.7')).toBe(
+        "PostUp = ip route add 203.0.113.7/32 $(ip route show default | sed 's/default//') || true\n" +
+        'PreDown = ip route del 203.0.113.7/32 || true\n')
+      expect(endpointRouteLines('2001:db8::1')).toBe(
+        "PostUp = ip -6 route add 2001:db8::1/128 $(ip -6 route show default | sed 's/default//') || true\n" +
+        'PreDown = ip -6 route del 2001:db8::1/128 || true\n')
+      expect(endpointRouteLines('')).toBe('')
+    })
+  })
+
   describe('generateClientConfig', () => {
     it('produces a complete config with defaults', () => {
       const cfg = generateClientConfig({

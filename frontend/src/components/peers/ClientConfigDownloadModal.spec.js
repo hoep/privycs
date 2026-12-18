@@ -130,6 +130,19 @@ describe('ClientConfigDownloadModal', () => {
     expect(text).toContain('PreDown = ip route del 203.0.113.7/32')
   })
 
+  it('brackets an IPv6 endpoint and routes it with ip -6 and /128', async () => {
+    apiRequest.mockResolvedValueOnce({
+      config: { ...BASE_CONFIG, server_endpoint: '2001:db8::1', server_port: 51820, endpoint_route_ip: '2001:db8::1' },
+    })
+    const wrapper = mountModal()
+    await flushPromises()
+    const text = wrapper.text()
+    expect(text).toContain('Endpoint = [2001:db8::1]:51820')
+    expect(text).toContain('PostUp = ip -6 route add 2001:db8::1/128 $(ip -6 route show default')
+    expect(text).toContain('PreDown = ip -6 route del 2001:db8::1/128')
+    expect(text).not.toContain('2001:db8::1/32')
+  })
+
   it('shows the AmneziaWG banner when the rendered config contains obfuscation tokens', async () => {
     // isObfuscatedConfig scans configData.value.config (the rendered conf
     // string the API embeds) for Jc/Jmin/.../H1 tokens.

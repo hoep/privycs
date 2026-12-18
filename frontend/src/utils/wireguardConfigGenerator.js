@@ -4,6 +4,35 @@
  */
 
 /**
+ * WireGuard client Endpoint value: an IPv6 literal needs brackets
+ * ("[2001:db8::1]:51820"); the Windows and Android apps reject it without.
+ * @param {string} host - hostname, IPv4 or IPv6 address
+ * @param {number|string} port
+ * @returns {string}
+ */
+export function formatEndpoint(host, port) {
+  const h = String(host ?? '')
+  const bracketed = h.includes(':') && !h.startsWith('[') ? `[${h}]` : h
+  return `${bracketed}:${port}`
+}
+
+/**
+ * PostUp/PreDown lines that keep the encrypted traffic to the server's
+ * address outside the tunnel (host route via the current default route), for
+ * the address family of ip.
+ * @param {string} ip - resolved server address
+ * @returns {string} two config lines ending in a newline, or '' without ip
+ */
+export function endpointRouteLines(ip) {
+  if (!ip) return ''
+  const v6 = String(ip).includes(':')
+  const fam = v6 ? 'ip -6' : 'ip'
+  const host = `${ip}/${v6 ? 128 : 32}`
+  return `PostUp = ${fam} route add ${host} $(${fam} route show default | sed 's/default//') || true\n` +
+    `PreDown = ${fam} route del ${host} || true\n`
+}
+
+/**
  * Generate WireGuard client configuration
  * @param {Object} params - Configuration parameters
  * @returns {string} Complete .conf file content
@@ -52,10 +81,7 @@ export function generateClientConfig(params) {
 
   // Endpoint route protection: add host route via default gateway to prevent routing loop
   // when split-tunnel AllowedIPs cover the endpoint IP. Safe to include always.
-  if (endpointRouteIP) {
-    config += `PostUp = ip route add ${endpointRouteIP}/32 $(ip route show default | sed 's/default//') || true\n`
-    config += `PreDown = ip route del ${endpointRouteIP}/32 || true\n`
-  }
+  config += endpointRouteLines(endpointRouteIP)
 
   config += '\n[Peer]\n'
   config += `PublicKey = ${serverPublicKey}\n`
@@ -65,7 +91,7 @@ export function generateClientConfig(params) {
   }
 
   config += `AllowedIPs = ${allowedIPs.join(', ')}\n`
-  config += `Endpoint = ${serverEndpoint}:${serverPort}\n`
+  config += `Endpoint = ${formatEndpoint(serverEndpoint, serverPort)}\n`
 
   if (persistentKeepalive) {
     config += `PersistentKeepalive = ${persistentKeepalive}\n`
