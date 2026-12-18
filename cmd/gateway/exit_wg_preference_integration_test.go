@@ -4,7 +4,10 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"testing"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // Against a REAL PostgreSQL: a shield interface whose exit list holds only
@@ -53,5 +56,46 @@ func TestSelectExitPrefersProviderWireGuardOverOpenVPNPool(t *testing.T) {
 	}
 	if exit == nil || exit.ExitPeerID != wgExit || (exit.ExitProtocol != "" && exit.ExitProtocol != "wireguard") {
 		t.Fatalf("selected %+v, want the provider's WireGuard exit %d over the OpenVPN pool exit %d", exit, wgExit, ovExit)
+	}
+}
+
+// OpenVPN exits are matched by their geolocated country too: an OpenVPN exit
+// labelled AT but geolocated RO is not chosen for AT by the routing engine's
+// OpenVPN geo pick, and is chosen for RO.
+func TestOpenVPNExitSelectionUsesGeoCountry(t *testing.T) {
+	_, db := newIntegrationGateway(t)
+	ctx := context.Background()
+	const agentID = "ovpn-geo-agent-01"
+	if _, err := db.ExecContext(ctx, `INSERT INTO agent_configurations (agent_id, agent_hostname) VALUES ($1, $2)`, agentID, "ovpn-geo-host"); err != nil {
+		t.Fatalf("seed agent: %v", err)
+	}
+	var prov, exitID int
+	if err := db.QueryRowContext(ctx, `INSERT INTO openvpn_overlay_providers (agent_id, name, ca_certificate) VALUES ($1, 'geo-ovpn', 'test-ca') RETURNING id`, agentID).Scan(&prov); err != nil {
+		t.Fatalf("seed provider: %v", err)
+	}
+	if err := db.QueryRowContext(ctx, `INSERT INTO openvpn_overlay_exits (provider_id, exit_name, server_hostname, server_ip, port, country_code, is_active, health_status, latency_ms)
+		VALUES ($1, 'AT-PR-OVN-41', '91.132.139.2', '91.132.139.2', 1194, 'AT', true, 'healthy', 5) RETURNING id`, prov).Scan(&exitID); err != nil {
+		t.Fatalf("seed exit: %v", err)
+	}
+	if _, err := refreshExitGeoCountries(ctx, db, func(string) (string, error) { return "RO", nil }); err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	repo := repository.NewOpenVPNSQL(db)
+	pick := func(country string) int {
+		var id int
+		var name, cc, city, health, ns, vh, vns, vsub, tip sql.NullString
+		var lat sql.NullFloat64
+		var provID sql.NullInt64
+		err := repo.HealthyOverlayExitByCountryRow(ctx, agentID, country).Scan(&id, &name, &cc, &city, &lat, &health, &provID, &ns, &vh, &vns, &vsub, &tip)
+		if err != nil && err != sql.ErrNoRows {
+			t.Fatalf("pick %s: %v", country, err)
+		}
+		return id
+	}
+	if got := pick("AT"); got != 0 {
+		t.Fatalf("AT picked OpenVPN exit %d, but it is geolocated RO", got)
+	}
+	if got := pick("RO"); got != exitID {
+		t.Fatalf("RO picked %d, want %d", got, exitID)
 	}
 }

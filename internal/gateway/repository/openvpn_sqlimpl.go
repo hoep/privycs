@@ -764,7 +764,7 @@ func (r *OpenVPNSQL) HealthyOverlayExitByCountryRow(ctx context.Context, agentID
 		FROM openvpn_overlay_exits e
 		JOIN openvpn_overlay_providers p ON e.provider_id = p.id
 		WHERE p.agent_id = $1
-		  AND e.country_code = $2
+		  AND UPPER(COALESCE(NULLIF(TRIM(e.geo_country_code), ''), e.country_code)) = UPPER($2)
 		  AND e.is_active = true
 		  AND e.health_status = 'healthy'
 		  -- Never auto-bind a DNS-only exit as a client's default route: it forwards

@@ -92,7 +92,7 @@ func (r *OverlayRoutingSQL) ExitsFromInterfacePoolRows(ctx context.Context, clie
 			END AS exit_name,
 			CASE
 				WHEN a.exit_vpn_type = 'wireguard' THEN UPPER(COALESCE(NULLIF(TRIM(wp.geo_country_code), ''), wp.provider_country_code, wp.country_code))
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.country_code
+				WHEN a.exit_vpn_type = 'openvpn' THEN UPPER(COALESCE(NULLIF(TRIM(oe.geo_country_code), ''), oe.country_code))
 			END AS country_code,
 			CASE
 				WHEN a.exit_vpn_type = 'wireguard' THEN wp.provider_city
@@ -245,8 +245,8 @@ func (r *OverlayRoutingSQL) UnifiedInterfacePoolExitsRows(ctx context.Context, c
 				WHEN a.exit_vpn_type = 'openvpn' THEN oe.exit_name
 			END AS exit_name,
 			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN COALESCE(wp.provider_country_code, wp.country_code)
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.country_code
+				WHEN a.exit_vpn_type = 'wireguard' THEN UPPER(COALESCE(NULLIF(TRIM(wp.geo_country_code), ''), wp.provider_country_code, wp.country_code))
+				WHEN a.exit_vpn_type = 'openvpn' THEN UPPER(COALESCE(NULLIF(TRIM(oe.geo_country_code), ''), oe.country_code))
 			END AS country_code,
 			CASE
 				WHEN a.exit_vpn_type = 'wireguard' THEN wp.provider_city
@@ -857,8 +857,8 @@ func (r *OverlayRoutingSQL) ListExitAssignmentsRows(ctx context.Context, interfa
 				WHEN a.exit_vpn_type = 'openvpn' THEN oe.exit_name
 			END AS exit_name,
 			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN COALESCE(wp.provider_country_code, wp.country_code)
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.country_code
+				WHEN a.exit_vpn_type = 'wireguard' THEN UPPER(COALESCE(NULLIF(TRIM(wp.geo_country_code), ''), wp.provider_country_code, wp.country_code))
+				WHEN a.exit_vpn_type = 'openvpn' THEN UPPER(COALESCE(NULLIF(TRIM(oe.geo_country_code), ''), oe.country_code))
 			END AS country_code,
 			CASE
 				WHEN a.exit_vpn_type = 'wireguard' THEN wp.endpoint

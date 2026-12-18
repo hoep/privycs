@@ -349,13 +349,13 @@ func (r *OverlayExitHealthRerouter) findClientsOnUnhealthyExits(ctx context.Cont
 			  OR (
 			      prr.routing_policy = 'geo'
 			      AND COALESCE(cp.client_country_code, '') != ''
-			      AND UPPER(COALESCE(cp.client_country_code, '')) != UPPER(COALESCE(oe.country_code, ''))
+			      AND UPPER(COALESCE(cp.client_country_code, '')) != UPPER(COALESCE(NULLIF(TRIM(oe.geo_country_code), ''), oe.country_code))
 			      AND EXISTS (
 			          SELECT 1 FROM openvpn_overlay_exits he
 			          WHERE he.interface_id = oe.interface_id
 			            AND he.is_active = true
 			            AND he.health_status = 'healthy'
-			            AND UPPER(COALESCE(he.country_code, '')) = UPPER(COALESCE(cp.client_country_code, ''))
+			            AND UPPER(COALESCE(NULLIF(TRIM(he.geo_country_code), ''), he.country_code)) = UPPER(COALESCE(cp.client_country_code, ''))
 			            AND he.latency_ms > 0
 			      )
 			  )
@@ -505,7 +505,7 @@ func (r *OverlayExitHealthRerouter) findHealthyOpenVPNExit(ctx context.Context, 
 	if client.RoutingPolicy == "geo_nearest" && clientCountry != "" {
 		query := `
 			SELECT e.id, e.exit_name, COALESCE(e.latency_ms, 999) as latency_ms,
-			       COALESCE(e.country_code, '') as exit_country,
+			       COALESCE(UPPER(COALESCE(NULLIF(TRIM(e.geo_country_code), ''), e.country_code)), '') as exit_country,
 			       CONCAT(e.server_hostname, ':', e.port) as endpoint,
 			       'openvpn'::VARCHAR(20) as protocol
 			FROM openvpn_overlay_exits e
@@ -516,7 +516,7 @@ func (r *OverlayExitHealthRerouter) findHealthyOpenVPNExit(ctx context.Context, 
 			  AND e.id != $2
 			  AND COALESCE(e.dns_only, false) = false
 			ORDER BY
-			  CASE WHEN UPPER(COALESCE(e.country_code, '')) = UPPER($3) THEN 0 ELSE 1 END,
+			  CASE WHEN UPPER(COALESCE(NULLIF(TRIM(e.geo_country_code), ''), e.country_code)) = UPPER($3) THEN 0 ELSE 1 END,
 			  e.latency_ms ASC
 			LIMIT 1
 		`
@@ -545,7 +545,7 @@ func (r *OverlayExitHealthRerouter) findHealthyOpenVPNExit(ctx context.Context, 
 	// Default/fallback: find healthy OpenVPN exit from same interface, ordered by latency
 	query := `
 		SELECT e.id, e.exit_name, COALESCE(e.latency_ms, 999) as latency_ms,
-		       COALESCE(e.country_code, '') as exit_country,
+		       COALESCE(UPPER(COALESCE(NULLIF(TRIM(e.geo_country_code), ''), e.country_code)), '') as exit_country,
 		       CONCAT(e.server_hostname, ':', e.port) as endpoint,
 		       'openvpn'::VARCHAR(20) as protocol
 		FROM openvpn_overlay_exits e

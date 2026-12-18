@@ -3601,3 +3601,30 @@ func (r *WireGuardSQL) SetPeerGeoCountry(ctx context.Context, peerID int, countr
 		WHERE id = $2`, countryCode, peerID)
 	return err
 }
+
+// OverlayExitServerAddressesRows lists OpenVPN and IPsec exits with their
+// server address and stored geo country, for the exit geo refresher. kind is
+// "openvpn" or "ipsec".
+func (r *WireGuardSQL) OverlayExitServerAddressesRows(ctx context.Context, kind string) (*sql.Rows, error) {
+	table := "openvpn_overlay_exits"
+	if kind == "ipsec" {
+		table = "ipsec_overlay_exits"
+	}
+	// #nosec G202 -- table is one of two constants above, values are bound
+	return r.db.QueryContext(ctx, `
+		SELECT id, COALESCE(NULLIF(TRIM(server_ip::text), ''), server_hostname, ''), COALESCE(TRIM(geo_country_code), '')
+		FROM `+table+`
+		WHERE COALESCE(NULLIF(TRIM(server_ip::text), ''), server_hostname, '') <> ''`)
+}
+
+// SetOverlayExitGeoCountry stores the geolocated country of an OpenVPN or
+// IPsec exit.
+func (r *WireGuardSQL) SetOverlayExitGeoCountry(ctx context.Context, kind string, exitID int, countryCode string) error {
+	table := "openvpn_overlay_exits"
+	if kind == "ipsec" {
+		table = "ipsec_overlay_exits"
+	}
+	// #nosec G202 -- table is one of two constants above, values are bound
+	_, err := r.db.ExecContext(ctx, `UPDATE `+table+` SET geo_country_code = $1, geo_updated_at = NOW() WHERE id = $2`, countryCode, exitID)
+	return err
+}

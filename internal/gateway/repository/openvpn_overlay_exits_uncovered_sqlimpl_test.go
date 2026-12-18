@@ -167,7 +167,7 @@ func TestOpenVPNSQL_HealthyOverlayExitsInRegionRows(t *testing.T) {
 func TestOpenVPNSQL_HealthyOverlayExitByCountryRow(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
-	mock.ExpectQuery(`WHERE p.agent_id = \$1\s+AND e.country_code = \$2`).
+	mock.ExpectQuery(`WHERE p.agent_id = \$1\s+AND UPPER\(COALESCE\(NULLIF\(TRIM\(e\.geo_country_code\), ''\), e\.country_code\)\) = UPPER\(\$2\)`).
 		WithArgs("agent-1", "DE").
 		WillReturnRows(overlayExit12Row())
 

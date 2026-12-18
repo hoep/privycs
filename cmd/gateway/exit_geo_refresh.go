@@ -93,13 +93,8 @@ func refreshExitGeoCountries(ctx context.Context, db *sql.DB, lookup func(ip str
 
 	changed := 0
 	for _, e := range exits {
-		ip := endpointIP(e.endpoint)
-		if ip == "" {
-			continue
-		}
-		country, err := lookup(ip)
-		country = strings.ToUpper(strings.TrimSpace(country))
-		if err != nil || len(country) != 2 || country == e.stored {
+		country, ok := geoCountryFor(e.endpoint, e.stored, lookup)
+		if !ok {
 			continue
 		}
 		if err := repo.SetPeerGeoCountry(ctx, e.id, country); err != nil {
@@ -107,7 +102,70 @@ func refreshExitGeoCountries(ctx context.Context, db *sql.DB, lookup func(ip str
 		}
 		changed++
 	}
+
+	// OpenVPN and IPsec exits: same rule, their server address.
+	for _, kind := range []string{"openvpn", "ipsec"} {
+		n, err := refreshOverlayExitGeo(ctx, repo, kind, lookup)
+		changed += n
+		if err != nil {
+			return changed, err
+		}
+	}
 	return changed, nil
+}
+
+// refreshOverlayExitGeo updates the geo country of OpenVPN or IPsec exits.
+func refreshOverlayExitGeo(ctx context.Context, repo *repository.WireGuardSQL, kind string, lookup func(ip string) (string, error)) (int, error) {
+	rows, err := repo.OverlayExitServerAddressesRows(ctx, kind)
+	if err != nil {
+		return 0, err
+	}
+	type exitRow struct {
+		id              int
+		address, stored string
+	}
+	var exits []exitRow
+	for rows.Next() {
+		var e exitRow
+		if err := rows.Scan(&e.id, &e.address, &e.stored); err != nil {
+			_ = rows.Close()
+			return 0, err
+		}
+		exits = append(exits, e)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return 0, err
+	}
+	_ = rows.Close()
+
+	changed := 0
+	for _, e := range exits {
+		country, ok := geoCountryFor(e.address, e.stored, lookup)
+		if !ok {
+			continue
+		}
+		if err := repo.SetOverlayExitGeoCountry(ctx, kind, e.id, country); err != nil {
+			return changed, err
+		}
+		changed++
+	}
+	return changed, nil
+}
+
+// geoCountryFor looks up an exit address and reports the country to store,
+// or false when the address is no IP, the lookup failed or nothing changed.
+func geoCountryFor(address, stored string, lookup func(ip string) (string, error)) (string, bool) {
+	ip := endpointIP(address)
+	if ip == "" {
+		return "", false
+	}
+	country, err := lookup(ip)
+	country = strings.ToUpper(strings.TrimSpace(country))
+	if err != nil || len(country) != 2 || country == stored {
+		return "", false
+	}
+	return country, true
 }
 
 // endpointIP returns the IP of a "host:port" / "[v6]:port" endpoint, or ""

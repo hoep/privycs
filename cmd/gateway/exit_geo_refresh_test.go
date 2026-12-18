@@ -34,10 +34,15 @@ func TestRefreshExitGeoCountries(t *testing.T) {
 		AddRow(5, "vpn.example.net:51820", "").     // hostname: skipped
 		AddRow(6, "198.51.100.1:51820", ""))        // lookup error: skipped
 	mock.ExpectExec(`UPDATE wireguard_peers`).WithArgs("RO", 32858).WillReturnResult(sqlmock.NewResult(0, 1))
+	// OpenVPN exits: server address 91.132.139.2 is geolocated RO (stub).
+	mock.ExpectQuery(`FROM openvpn_overlay_exits`).WillReturnRows(sqlmock.NewRows([]string{"id", "address", "geo"}).
+		AddRow(4, "91.132.139.2", ""))
+	mock.ExpectExec(`UPDATE openvpn_overlay_exits SET geo_country_code`).WithArgs("RO", 4).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(`FROM ipsec_overlay_exits`).WillReturnRows(sqlmock.NewRows([]string{"id", "address", "geo"}))
 
 	lookup := func(ip string) (string, error) {
 		switch ip {
-		case "135.136.51.2":
+		case "135.136.51.2", "91.132.139.2":
 			return "ro", nil
 		case "185.24.11.130":
 			return "AT", nil
@@ -45,8 +50,8 @@ func TestRefreshExitGeoCountries(t *testing.T) {
 		return "", errors.New("not found")
 	}
 	n, err := refreshExitGeoCountries(context.Background(), db, lookup)
-	if err != nil || n != 1 {
-		t.Fatalf("changed=%d err=%v, want 1 nil", n, err)
+	if err != nil || n != 2 {
+		t.Fatalf("changed=%d err=%v, want 2 nil (one WireGuard, one OpenVPN)", n, err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatal(err)
