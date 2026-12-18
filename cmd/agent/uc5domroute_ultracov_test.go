@@ -1160,3 +1160,38 @@ func TestUc5DomRouteHandleDomainRoutingTest(t *testing.T) {
 		t.Fatalf("expected plan + response messages, got %v", types)
 	}
 }
+
+// Every reconnect re-sends the domain routing groups. Unchanged ipset
+// directives must not restart dnsmasq (which also restarted CoreDNS).
+func TestUc5DomRouteConfigureDnsmasqIpsetsUnchangedNoRestart(t *testing.T) {
+	w := uc5domrouteAgent()
+	uc5domrouteResetState()
+	groups := []DomainRoutingSyncGroupAgent{{ID: 7, GroupName: "bank", Enabled: true, Domains: []string{"bank.example"}}}
+
+	var stored string
+	uc5domrouteSwapWrite(t, func(path string, data []byte, _ os.FileMode) error {
+		stored = string(data)
+		return nil
+	})
+	restarts := 0
+	base := uc5domrouteHandler(uc5domrouteRoute{contains: "which ipset", out: "/usr/sbin/ipset\n"})
+	uc5domrouteSwapExec(t, func(name string, args []string) *exec.Cmd {
+		j := name + " " + strings.Join(args, " ")
+		if strings.Contains(j, "systemctl restart dnsmasq") {
+			restarts++
+		}
+		if name == "cat" && len(args) == 1 && strings.HasSuffix(args[0], "privycs-domain-routing.conf") {
+			return exec.Command("printf", "%s", stored)
+		}
+		return base(name, args)
+	})
+
+	w.configureDnsmasqIpsets(groups)
+	if restarts != 1 || stored == "" {
+		t.Fatalf("first apply: restarts=%d written=%v, want 1 restart and a write", restarts, stored != "")
+	}
+	w.configureDnsmasqIpsets(groups)
+	if restarts != 1 {
+		t.Fatalf("unchanged directives restarted dnsmasq (restarts=%d)", restarts)
+	}
+}

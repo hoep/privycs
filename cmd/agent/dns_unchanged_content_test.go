@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -103,5 +105,110 @@ func TestCoreDNSApplyConfigUnchangedNoReload(t *testing.T) {
 	}
 	if m.GetCurrentConfig() == nil || m.GetCurrentConfig().ConfigVersion != 2 {
 		t.Fatal("current config not recorded")
+	}
+}
+
+// A DNS config sync after a service DNS sync must keep the service records in
+// the zone (it used to write the zone without them) and, being unchanged,
+// must not rewrite the file at all.
+func TestCoreDNSApplyConfigKeepsServiceZoneRecords(t *testing.T) {
+	dir := t.TempDir()
+	uc2DnsSyncStubExec(t, func(name string, args ...string) *exec.Cmd {
+		if name == "cat" && len(args) == 1 && strings.HasPrefix(args[0], dir) {
+			return exec.Command("cat", args[0]) // #nosec G204 -- reads the test's temp file
+		}
+		return uc2DnsSyncCmdOK("")
+	})
+	m := &CoreDNSManager{
+		configPath: filepath.Join(dir, "Corefile"),
+		dataDir:    filepath.Join(dir, "data"),
+		binaryPath: filepath.Join(dir, "coredns"),
+		isRunning:  true,
+	}
+	if err := os.MkdirAll(m.dataDir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	global := []GlobalInternalDNSRecord{{Hostname: "gw", IP: "192.0.2.1"}}
+	services := []ServiceDNSZoneEntry{{Hostname: "nas", IP: "192.0.2.20"}}
+
+	// Service DNS sync path.
+	m.SetServiceZoneEntries("home.test", services)
+	if err := m.WriteServiceDiscoveryZoneFile("home.test", global, services); err != nil {
+		t.Fatalf("service zone write: %v", err)
+	}
+	zonePath := filepath.Join(m.dataDir, "home.test.zone")
+	before, _ := os.ReadFile(zonePath)
+
+	// DNS config sync path.
+	if err := m.ApplyConfig(&CoreDNSConfig{ConfigVersion: 3, GlobalDomainSuffixes: []string{"home.test"}, GlobalInternalRecords: global}); err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	after, _ := os.ReadFile(zonePath)
+	if !strings.Contains(string(after), "192.0.2.20") {
+		t.Fatalf("service record dropped by DNS config sync:\n%s", after)
+	}
+	if string(after) != string(before) {
+		t.Fatal("unchanged zone was rewritten (serial changed)")
+	}
+}
+
+// Blocklist and allowlist re-applies with unchanged content (agent start,
+// every reconnect, the daily refresh) must not restart dnsmasq.
+func TestDNSFilterUnchangedNoRestart(t *testing.T) {
+	var restarts atomic.Int32
+	var files = map[string]string{}
+	origRead, origWrite := readFileWithSudo, writeFileWithSudo
+	t.Cleanup(func() { readFileWithSudo, writeFileWithSudo = origRead, origWrite })
+	readFileWithSudo = func(p string) ([]byte, error) {
+		if c, ok := files[p]; ok {
+			return []byte(c), nil
+		}
+		return nil, os.ErrNotExist
+	}
+	writeFileWithSudo = func(p string, data []byte, _ os.FileMode) error { files[p] = string(data); return nil }
+	uc2DnsSyncStubExec(t, func(name string, args ...string) *exec.Cmd {
+		if name == "systemctl" {
+			restarts.Add(1)
+		}
+		return uc2DnsSyncCmdOK("")
+	})
+
+	// Allowlist: first apply writes + restarts, the identical second does not.
+	if err := applyDNSAllowlist("bank.example"); err != nil {
+		t.Fatal(err)
+	}
+	first := restarts.Load()
+	if err := applyDNSAllowlist("bank.example"); err != nil {
+		t.Fatal(err)
+	}
+	if restarts.Load() != first {
+		t.Fatal("unchanged allowlist restarted dnsmasq")
+	}
+
+	// Blocklist: same downloaded content, new "# Generated:" line -> no restart.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("local=/ads.example/\n"))
+	}))
+	t.Cleanup(srv.Close)
+	Uc8DnsBlockSwapSourceURLs(t, map[string]string{"t": srv.URL})
+	if err := applyDNSBlocklist("t", ""); err != nil {
+		t.Fatal(err)
+	}
+	afterFirst := restarts.Load()
+	files[dnsBlocklistConfPath] = strings.Replace(files[dnsBlocklistConfPath], "# Generated: ", "# Generated: 2000-01-01 was ", 1)
+	if err := applyDNSBlocklist("t", ""); err != nil {
+		t.Fatal(err)
+	}
+	if restarts.Load() != afterFirst {
+		t.Fatal("unchanged blocklist restarted dnsmasq")
+	}
+
+	// Removing a blocklist that does not exist: no restart.
+	uc8DnsBlockConfPresent(t, false)
+	if err := removeDNSBlocklist(); err != nil {
+		t.Fatal(err)
+	}
+	if restarts.Load() != afterFirst {
+		t.Fatal("removing an absent blocklist restarted dnsmasq")
 	}
 }

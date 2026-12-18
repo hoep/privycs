@@ -918,6 +918,14 @@ func (w *WebSocketAgent) configureDnsmasqIpsets(groups []DomainRoutingSyncGroupA
 		return
 	}
 
+	// Unchanged directives (every reconnect re-sends the groups): no restart.
+	// The ipsets keep their entries (-exist above), and the refresh timer
+	// re-resolves the routed domains every 4 minutes.
+	if existing, err := readFileWithSudo("/etc/dnsmasq.d/privycs-domain-routing.conf"); err == nil && string(existing) == dnsmasqConf.String() {
+		logger.Info("dnsmasq ipset directives unchanged for %d domain groups; dnsmasq not restarted", activeGroups)
+		return
+	}
+
 	// Write the dnsmasq config
 	if err := writeFileWithSudo("/etc/dnsmasq.d/privycs-domain-routing.conf", []byte(dnsmasqConf.String()), 0644); err != nil {
 		logger.Error("Failed to write dnsmasq domain routing config: %v", err)

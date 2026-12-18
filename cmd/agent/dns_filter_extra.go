@@ -123,6 +123,13 @@ func applyDNSAllowlist(domains string) error {
 		fmt.Fprintf(&buf, "server=/%s/#\n", d)
 	}
 
+	// Applied on every blocklist config push (agent start, reconnect): an
+	// unchanged list must not restart dnsmasq.
+	if existing, err := readFileWithSudo(dnsAllowlistConfPath); err == nil && string(existing) == buf.String() {
+		logger.Debug("DNS allowlist unchanged (%d domain(s)); dnsmasq not restarted", len(list))
+		return nil
+	}
+
 	if err := writeFileWithSudo(dnsAllowlistConfPath, buf.Bytes(), 0644); err != nil {
 		return fmt.Errorf("write allowlist conf: %w", err)
 	}

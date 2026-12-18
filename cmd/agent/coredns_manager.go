@@ -47,6 +47,10 @@ type CoreDNSManager struct {
 	binaryPath      string // /usr/local/bin/coredns
 	dataDir         string // /var/lib/coredns
 	logPath         string // /var/log/coredns/coredns.log
+	// serviceZoneEntries holds the latest service records per zone suffix from
+	// the service DNS sync, so a DNS config sync writes the same zone content
+	// instead of dropping them until the next service sync.
+	serviceZoneEntries map[string][]ServiceDNSZoneEntry
 }
 
 // CoreDNSConfig represents the DNS configuration received from Gateway

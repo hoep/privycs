@@ -509,13 +509,13 @@ func (m *CoreDNSManager) ApplyConfig(config *CoreDNSConfig) error {
 
 	// Write zone file for each domain suffix
 	for _, suffix := range config.GlobalDomainSuffixes {
-		if err := m.WriteServiceDiscoveryZoneFile(suffix, config.GlobalInternalRecords, nil); err != nil {
+		if err := m.WriteServiceDiscoveryZoneFile(suffix, config.GlobalInternalRecords, m.ServiceZoneEntries(suffix)); err != nil {
 			logger.Warning("Failed to write zone file for %s: %v (CoreDNS will start without it)", suffix, err)
 		}
 	}
 	// Backward compat: also write for GlobalDomainSuffix if it wasn't in the list
 	if config.GlobalDomainSuffix != "" && len(config.GlobalDomainSuffixes) == 0 {
-		if err := m.WriteServiceDiscoveryZoneFile(config.GlobalDomainSuffix, config.GlobalInternalRecords, nil); err != nil {
+		if err := m.WriteServiceDiscoveryZoneFile(config.GlobalDomainSuffix, config.GlobalInternalRecords, m.ServiceZoneEntries(config.GlobalDomainSuffix)); err != nil {
 			logger.Warning("Failed to write service discovery zone file: %v (CoreDNS will start without it)", err)
 		}
 	}
@@ -651,6 +651,24 @@ func (m *CoreDNSManager) WriteServiceDiscoveryZoneFile(domainSuffix string, glob
 	logger.Info("Service discovery zone file written: %s (%d global + %d service records)",
 		zoneFilePath, len(globalRecords), len(serviceEntries))
 	return nil
+}
+
+// SetServiceZoneEntries records the service records of a zone suffix as the
+// service DNS sync delivered them (an empty list is a valid "no services").
+func (m *CoreDNSManager) SetServiceZoneEntries(suffix string, entries []ServiceDNSZoneEntry) {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+	if m.serviceZoneEntries == nil {
+		m.serviceZoneEntries = make(map[string][]ServiceDNSZoneEntry)
+	}
+	m.serviceZoneEntries[strings.TrimSuffix(suffix, ".")] = append([]ServiceDNSZoneEntry(nil), entries...)
+}
+
+// ServiceZoneEntries returns the last known service records of a zone suffix.
+func (m *CoreDNSManager) ServiceZoneEntries(suffix string) []ServiceDNSZoneEntry {
+	m.mutex.RLock()
+	defer m.mutex.RUnlock()
+	return append([]ServiceDNSZoneEntry(nil), m.serviceZoneEntries[strings.TrimSuffix(suffix, ".")]...)
 }
 
 // ServiceDNSZoneEntry represents a service discovery DNS entry for zone file generation

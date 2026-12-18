@@ -351,6 +351,7 @@ func TestUc8DnsBlockApplyRestartError(t *testing.T) {
 // ---- removeDNSBlocklist (exec swap) ----
 
 func TestUc8DnsBlockRemoveSuccess(t *testing.T) {
+	uc8DnsBlockConfPresent(t, true)
 	Uc8DnsBlockSwapExec(t, true)
 	if err := removeDNSBlocklist(); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -358,6 +359,7 @@ func TestUc8DnsBlockRemoveSuccess(t *testing.T) {
 }
 
 func TestUc8DnsBlockRemoveError(t *testing.T) {
+	uc8DnsBlockConfPresent(t, true)
 	Uc8DnsBlockSwapExec(t, false)
 	if err := removeDNSBlocklist(); err == nil {
 		t.Fatalf("expected error when rm/systemctl fails")
@@ -439,4 +441,12 @@ func TestUc8DnsBlockAttachDisabled(t *testing.T) {
 	if m.cancel != nil {
 		t.Errorf("disabled restore must not spawn a goroutine")
 	}
+}
+
+// uc8DnsBlockConfPresent pins whether the blocklist drop-in "exists".
+func uc8DnsBlockConfPresent(t *testing.T, present bool) {
+	t.Helper()
+	orig := dnsBlocklistConfPresent
+	t.Cleanup(func() { dnsBlocklistConfPresent = orig })
+	dnsBlocklistConfPresent = func() bool { return present }
 }

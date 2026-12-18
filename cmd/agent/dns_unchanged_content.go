@@ -42,3 +42,8 @@ func zoneFileVolatileLine(line string) bool {
 func forwardingVolatileLine(line string) bool {
 	return strings.HasPrefix(line, "# Auto-generated at ")
 }
+
+// blocklistVolatileLine: generation timestamp of privycs-blocklist.conf.
+func blocklistVolatileLine(line string) bool {
+	return strings.HasPrefix(line, "# Generated: ")
+}

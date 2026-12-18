@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -229,6 +230,13 @@ func applyDNSBlocklist(sources, customSources string) error {
 		return fmt.Errorf("all %d blocklist source(s) failed to download", len(keys)+len(customURLs))
 	}
 
+	// The same lists as on disk (the daily refresh and every reconnect
+	// re-download them): keep dnsmasq running.
+	if existing, err := readFileWithSudo(dnsBlocklistConfPath); err == nil && sameGeneratedContent(existing, buf.String(), blocklistVolatileLine) {
+		logger.Info("DNS blocklist unchanged: %d source(s), ~%d entries; dnsmasq not restarted", applied, totalLines)
+		return nil
+	}
+
 	if err := writeFileWithSudo(dnsBlocklistConfPath, buf.Bytes(), 0644); err != nil {
 		return fmt.Errorf("write blocklist conf: %w", err)
 	}
@@ -241,9 +249,20 @@ func applyDNSBlocklist(sources, customSources string) error {
 	return nil
 }
 
+// dnsBlocklistConfPresent reports whether the blocklist drop-in exists; a seam
+// so tests do not depend on the host's /etc/dnsmasq.d.
+var dnsBlocklistConfPresent = func() bool {
+	_, err := os.Stat(dnsBlocklistConfPath)
+	return !os.IsNotExist(err)
+}
+
 // removeDNSBlocklist deletes the managed dnsmasq drop-in and restarts dnsmasq so
 // blocking stops immediately.
 func removeDNSBlocklist() error {
+	// Nothing to remove: no restart (this runs on every disabled config push).
+	if !dnsBlocklistConfPresent() {
+		return nil
+	}
 	// Removing a privileged file: rm -f via sudo (no-op if already gone).
 	if err := execCommand("rm", "-f", dnsBlocklistConfPath).Run(); err != nil {
 		return fmt.Errorf("remove blocklist conf: %w", err)
