@@ -535,6 +535,9 @@
                         />
                       </div>
                       <span style="color:var(--fg)">{{ exit.city || getCountryName(exit.country_code) }}</span>
+                      <AppTooltip v-if="exit.geo_country_code" :text="`Geolocation databases place this exit in ${getCountryName(exit.geo_country_code)}; geo routing treats it as ${exit.geo_country_code}`">
+                        <span class="geo-mismatch" data-test="geo-mismatch">Geo: {{ exit.geo_country_code }}</span>
+                      </AppTooltip>
                     </div>
                     <span v-else style="color:var(--fg-4)">-</span>
                   </td>
@@ -704,6 +707,9 @@
                   size="md"
                 />
                 <span>{{ exit.city || getCountryName(exit.country_code) }}</span>
+                <AppTooltip v-if="exit.geo_country_code" :text="`Geolocation databases place this exit in ${getCountryName(exit.geo_country_code)}; geo routing treats it as ${exit.geo_country_code}`">
+                  <span class="geo-mismatch" data-test="geo-mismatch">Geo: {{ exit.geo_country_code }}</span>
+                </AppTooltip>
               </div>
               <div v-else style="margin-top:12px;font-size:11px;color:var(--fg-4);font-family:var(--mono)">No location</div>
 
@@ -2414,3 +2420,15 @@ onMounted(() => {
   fetchStats()
 })
 </script>
+
+<style scoped>
+.geo-mismatch {
+  font-size: 11px;
+  font-family: var(--mono);
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--warn-fg);
+  border: 1px solid var(--warn-fg);
+  white-space: nowrap;
+}
+</style>

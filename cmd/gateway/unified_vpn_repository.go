@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/services"
@@ -644,7 +645,7 @@ func (r *UnifiedVPNRepository) ListExitPoints(ctx context.Context, filter Unifie
 			exit_vpn_type, exit_id, exit_name, country_code, city,
 			endpoint, health_status, latency_ms,
 			direct_interface_id, direct_interface_name, direct_agent_id,
-			created_at, updated_at, COALESCE(dns_only, false)
+			created_at, updated_at, COALESCE(dns_only, false), geo_country_code
 		FROM unified_provider_exits
 		WHERE 1=1
 	`
@@ -717,13 +718,21 @@ func (r *UnifiedVPNRepository) ListExitPoints(ctx context.Context, filter Unifie
 		var latencyMs, interfaceID sql.NullInt64
 
 		var dnsOnly bool
+		var geoCountry sql.NullString
 		if err := rows.Scan(
 			&exit.Protocol, &exit.ID, &exit.ExitName, &countryCode, &city,
 			&endpoint, &exit.HealthStatus, &latencyMs,
 			&interfaceID, &interfaceName, &agentID,
-			&exit.CreatedAt, &exit.UpdatedAt, &dnsOnly,
+			&exit.CreatedAt, &exit.UpdatedAt, &dnsOnly, &geoCountry,
 		); err != nil {
 			return nil, fmt.Errorf("scan failed: %w", err)
+		}
+
+		// Geolocated country, only when it differs from the provider's label:
+		// geo routing uses it (an exit geolocated elsewhere counts as there).
+		if geoCountry.Valid && geoCountry.String != "" && (!countryCode.Valid || !strings.EqualFold(geoCountry.String, countryCode.String)) {
+			geo := geoCountry.String
+			exit.GeoCountryCode = &geo
 		}
 
 		// Handle nullable fields

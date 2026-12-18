@@ -57,7 +57,7 @@ var unifiedExitPointListCols = []string{
 	"exit_vpn_type", "exit_id", "exit_name", "country_code", "city",
 	"endpoint", "health_status", "latency_ms",
 	"direct_interface_id", "direct_interface_name", "direct_agent_id",
-	"created_at", "updated_at", "dns_only",
+	"created_at", "updated_at", "dns_only", "geo_country_code",
 }
 
 // 13-column SELECT used by GetExitPoint / GetInterfaceExitPoints (no dns_only).
@@ -557,7 +557,7 @@ func TestUnifiedVPNRepo_ListExitPoints_Happy(t *testing.T) {
 			"wireguard", "exit-1", "London-1", "GB", "London",
 			"1.2.3.4:51820", "healthy", int64(25),
 			int64(7), "wg-exit", "agent-1",
-			now, now, false,
+			now, now, false, "RO",
 		))
 	// GetExitPointStats follow-up call
 	mock.ExpectQuery(`FROM unified_provider_exits$`).
@@ -573,6 +573,9 @@ func TestUnifiedVPNRepo_ListExitPoints_Happy(t *testing.T) {
 		t.Fatalf("got = %+v", got)
 	}
 	exit := got.Exits[0]
+	if exit.GeoCountryCode == nil || *exit.GeoCountryCode != "RO" {
+		t.Fatalf("geo country mismatch not exposed: %+v", exit.GeoCountryCode)
+	}
 	// healthy -> IsConnected=true
 	if !exit.IsConnected {
 		t.Error("healthy exit should be IsConnected=true")

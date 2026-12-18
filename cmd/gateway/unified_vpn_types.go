@@ -247,6 +247,7 @@ type UnifiedVPNExitPoint struct {
 	Protocol         string    `json:"protocol"` // wireguard, openvpn
 	ExitName         string    `json:"exit_name"`
 	CountryCode      *string   `json:"country_code,omitempty"`
+	GeoCountryCode   *string   `json:"geo_country_code,omitempty"` // geolocated country when it differs from country_code
 	City             *string   `json:"city,omitempty"`
 	Endpoint         *string   `json:"endpoint,omitempty"`
 	HealthStatus     string    `json:"health_status"`

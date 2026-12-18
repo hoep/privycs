@@ -250,4 +250,23 @@ describe('UnifiedExitPointsView', () => {
     expect(badge('Z')).toBe(null)
     expect(badge('B', { protocol: 'openvpn' })).toBe(null)
   })
+
+  it('marks exits whose geolocated country differs from the label', async () => {
+    listExitPoints.mockResolvedValue({
+      exits: [makeExit({ id: '1', exit_name: 'AT-VIE-MV-002', country_code: 'at', geo_country_code: 'RO' }), makeExit({ id: '2', exit_name: 'AT-VIE-MV-101', country_code: 'at' })],
+      total: 2, stats: {}
+    })
+    getExitPointStats.mockResolvedValue({})
+    listInterfaces.mockResolvedValue([])
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    router.push('/vpn/unified/exits')
+    await router.isReady()
+    const wrapper = mount(UnifiedExitPointsView, {
+      global: { plugins: [router], stubs: { ...childStubs, AppTooltip: { template: '<span><slot /></span>' } } },
+    })
+    await flushPromises()
+    const marks = wrapper.findAll('[data-test="geo-mismatch"]')
+    expect(marks.length).toBeGreaterThan(0)
+    expect(marks[0].text()).toBe('Geo: RO')
+  })
 })
