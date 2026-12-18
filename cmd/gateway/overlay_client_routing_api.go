@@ -322,11 +322,17 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 
 		logger.Info("Stored routing policy '%s' for WireGuard peer %d with %s exit %d", policy, req.ClientPeerID, exitProtocol, exit.ExitPeerID)
 
-		// Trigger routing update via agent (only for WireGuard, OpenVPN uses different mechanism)
+		// Apply the selection on the agent. A non-WireGuard exit (e.g. an
+		// OpenVPN exit from the exit pool) needs the cross-protocol command;
+		// without it the choice was stored but never applied, and the client
+		// kept its previous exit while the page showed none.
 		if exitProtocol == "wireguard" {
 			g.triggerRoutingUpdate(ctx, req.ClientPeerID, exit.ExitPeerID, serverInterfaceID)
+		} else if agentID, agentErr := wgRepo.GetAgentIDByPeerID(ctx, req.ClientPeerID); agentErr != nil {
+			logger.Error("SelectExit: no agent for WireGuard peer %d, %s exit %d not applied: %v", req.ClientPeerID, exitProtocol, exit.ExitPeerID, agentErr)
+		} else {
+			g.triggerCrossProtocolRoutingForWGPeer(ctx, agentID, req.ClientPeerID, exit.ExitPeerID, exitProtocol, serverInterfaceID)
 		}
-		// TODO: Add OpenVPN exit routing trigger for cross-protocol
 	}
 
 	g.respondJSON(w, map[string]interface{}{
@@ -503,7 +509,7 @@ func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
 	var routingPolicy, region string
 	var intervalSeconds, currentIndex int
 	var exitPeerID int
-	var exitPeerName string
+	var exitPeerName, exitProtocol string
 
 	// Build query based on client type
 	routingRepo := repository.NewOverlayClientRoutingSQL(db)
@@ -517,7 +523,9 @@ func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
 		ruleRow = routingRepo.GetPeerRoutingRuleByPeerRow(r.Context(), clientID)
 	}
 
-	err = ruleRow.Scan(&routingPolicy, &region, &intervalSeconds, &currentIndex, &exitPeerID, &exitPeerName)
+	// The exit may be a WireGuard or an OpenVPN exit (exit pools, cross
+	// protocol); exit_protocol says which table exit_peer_id refers to.
+	err = ruleRow.Scan(&routingPolicy, &region, &intervalSeconds, &currentIndex, &exitPeerID, &exitPeerName, &exitProtocol)
 
 	if err != nil {
 		g.respondJSON(w, map[string]interface{}{
@@ -535,6 +543,7 @@ func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
 		"routing_policy":   routingPolicy,
 		"exit_peer_id":     exitPeerID,
 		"exit_peer_name":   exitPeerName,
+		"exit_protocol":    exitProtocol,
 		"region":           region,
 		"interval_seconds": intervalSeconds,
 		"current_index":    currentIndex,

@@ -582,7 +582,11 @@ const loadData = async () => {
       selectedPolicy.value = normalizePolicy(routingRes.routing_policy) || 'lowest_latency'
 
       if (routingRes.exit_peer_id) {
-        selectedExit.value = availableExits.value.find(e => e.exit_peer_id === routingRes.exit_peer_id)
+        // exit_peer_id refers to the WireGuard or the OpenVPN exit table, so
+        // match the protocol too (an OpenVPN exit id may equal a WireGuard id).
+        const proto = routingRes.exit_protocol || 'wireguard'
+        selectedExit.value = availableExits.value.find(e =>
+          e.exit_peer_id === routingRes.exit_peer_id && (e.exit_protocol || 'wireguard') === proto)
       }
 
       if (routingRes.region) {

@@ -41,10 +41,13 @@ func (r *OverlayClientRoutingSQL) GetPeerRoutingRuleByIPSecRow(ctx context.Conte
 			COALESCE(prr.round_robin_region, ''),
 			COALESCE(prr.round_robin_interval_seconds, 300),
 			COALESCE(prr.round_robin_current_index, 0),
-			COALESCE(prr.routing_provider_peer_id, 0),
-			COALESCE(ep.peer_name, '')
+			COALESCE(prr.routing_provider_peer_id, prr.openvpn_exit_id, 0),
+			COALESCE(ep.peer_name, oe.exit_name, ''),
+			CASE WHEN prr.routing_provider_peer_id IS NOT NULL THEN 'wireguard'
+			     WHEN prr.openvpn_exit_id IS NOT NULL THEN 'openvpn' ELSE '' END
 		FROM peer_routing_rules prr
 		LEFT JOIN wireguard_peers ep ON prr.routing_provider_peer_id = ep.id
+		LEFT JOIN openvpn_overlay_exits oe ON prr.openvpn_exit_id = oe.id
 		WHERE prr.ipsec_connection_id = $1 AND prr.enabled = true
 		LIMIT 1
 	`, ipsecConnectionID)
@@ -59,10 +62,13 @@ func (r *OverlayClientRoutingSQL) GetPeerRoutingRuleByOpenVPNRow(ctx context.Con
 			COALESCE(prr.round_robin_region, ''),
 			COALESCE(prr.round_robin_interval_seconds, 300),
 			COALESCE(prr.round_robin_current_index, 0),
-			COALESCE(prr.routing_provider_peer_id, 0),
-			COALESCE(ep.peer_name, '')
+			COALESCE(prr.routing_provider_peer_id, prr.openvpn_exit_id, 0),
+			COALESCE(ep.peer_name, oe.exit_name, ''),
+			CASE WHEN prr.routing_provider_peer_id IS NOT NULL THEN 'wireguard'
+			     WHEN prr.openvpn_exit_id IS NOT NULL THEN 'openvpn' ELSE '' END
 		FROM peer_routing_rules prr
 		LEFT JOIN wireguard_peers ep ON prr.routing_provider_peer_id = ep.id
+		LEFT JOIN openvpn_overlay_exits oe ON prr.openvpn_exit_id = oe.id
 		WHERE prr.openvpn_client_id = $1 AND prr.enabled = true
 		LIMIT 1
 	`, openvpnClientID)
@@ -77,10 +83,13 @@ func (r *OverlayClientRoutingSQL) GetPeerRoutingRuleByPeerRow(ctx context.Contex
 			COALESCE(prr.round_robin_region, ''),
 			COALESCE(prr.round_robin_interval_seconds, 300),
 			COALESCE(prr.round_robin_current_index, 0),
-			COALESCE(prr.routing_provider_peer_id, 0),
-			COALESCE(ep.peer_name, '')
+			COALESCE(prr.routing_provider_peer_id, prr.openvpn_exit_id, 0),
+			COALESCE(ep.peer_name, oe.exit_name, ''),
+			CASE WHEN prr.routing_provider_peer_id IS NOT NULL THEN 'wireguard'
+			     WHEN prr.openvpn_exit_id IS NOT NULL THEN 'openvpn' ELSE '' END
 		FROM peer_routing_rules prr
 		LEFT JOIN wireguard_peers ep ON prr.routing_provider_peer_id = ep.id
+		LEFT JOIN openvpn_overlay_exits oe ON prr.openvpn_exit_id = oe.id
 		WHERE prr.peer_id = $1 AND prr.enabled = true
 		LIMIT 1
 	`, peerID)
