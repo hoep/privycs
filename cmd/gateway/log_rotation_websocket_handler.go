@@ -79,6 +79,9 @@ func (m *LogRotationSyncMessage) ToMap() map[string]interface{} {
 	if m.Suricata != nil {
 		data["suricata"] = m.Suricata
 	}
+	if m.Privycs != nil {
+		data["privycs"] = m.Privycs
+	}
 
 	return data
 }

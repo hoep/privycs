@@ -261,3 +261,17 @@ func TestLogRotationServiceConfigValidate_RejectsInjection(t *testing.T) {
 		}
 	}
 }
+
+// The agent log settings must reach the agent: the sync message map carried
+// only CrowdSec and Suricata, so the agent card never took effect.
+func TestLogRotationSyncMessageToMapCarriesPrivycs(t *testing.T) {
+	cfg := DefaultLogRotationConfig()
+	msg := &LogRotationSyncMessage{Type: MessageTypeLogRotationConfigSync, AgentID: "a", ConfigVersion: cfg.Version,
+		CrowdSec: cfg.CrowdSec, Suricata: cfg.Suricata, Privycs: cfg.Privycs}
+	data := msg.ToMap()
+	for _, k := range []string{"crowdsec", "suricata", "privycs"} {
+		if data[k] == nil {
+			t.Errorf("sync message lacks %q", k)
+		}
+	}
+}

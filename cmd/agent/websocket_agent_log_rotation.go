@@ -168,17 +168,19 @@ func (w *WebSocketAgent) handleLogRotationConfigSync(msg *GatewayMessage) {
 	// logging to the systemd journal has none and says so instead.
 	var privycsApplied bool
 	var privycsConfigFile, privycsNote string
+	privycsEnabled := config.Privycs != nil && config.Privycs.Enabled
 	logFile := ""
-	if config.Privycs != nil && config.Privycs.Enabled {
+	if privycsEnabled {
 		logFile = agentLogFilePath()
 	}
-	if config.Privycs != nil && config.Privycs.Enabled && logFile == "" {
+	switch {
+	case privycsEnabled && logFile == "":
 		privycsNote = privycsAgentLogNoteJournal
 		configFile := filepath.Join(LogrotateDir, "privycs-agent")
 		_ = execCommand("rm", "-f", configFile).Run()
 		_ = execCommand("rm", "-f", "/etc/cron.hourly/privycs-agent-logrotate").Run()
 		logger.Info("Privycs agent log rotation skipped: agent logs to the systemd journal")
-	} else if config.Privycs != nil && config.Privycs.Enabled {
+	case privycsEnabled:
 		agentCfg := *config.Privycs
 		agentCfg.LogPaths = []string{logFile}
 		configFile, err := w.applyLogRotateConfig("privycs-agent", &agentCfg)
@@ -190,7 +192,7 @@ func (w *WebSocketAgent) handleLogRotationConfigSync(msg *GatewayMessage) {
 			privycsConfigFile = configFile
 			logger.Info("Privycs agent log rotation config applied: %s", configFile)
 		}
-	} else if config.Privycs != nil && !config.Privycs.Enabled {
+	case config.Privycs != nil:
 		configFile := filepath.Join(LogrotateDir, "privycs-agent")
 		_ = execCommand("rm", "-f", configFile).Run()
 		_ = execCommand("rm", "-f", "/etc/cron.hourly/privycs-agent-logrotate").Run()
