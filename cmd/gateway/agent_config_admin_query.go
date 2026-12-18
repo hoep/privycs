@@ -332,18 +332,32 @@ func (g *Gateway) handleGetAgentDrift(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
-	var driftItems []AgentConfigDrift
+	// drift_type, resource_type, resource_path and the values are nullable:
+	// scanning a NULL into a string or json.RawMessage failed and the row was silently left out of the
+	// history. A row that still cannot be read is counted and reported.
+	driftItems := make([]AgentConfigDrift, 0)
+	unreadable := 0
 	for rows.Next() {
 		var d AgentConfigDrift
+		var driftType, resourceType, resourcePath sql.NullString
+		var expected, actual []byte // NULL cannot be scanned into json.RawMessage
 		if err := rows.Scan(
-			&d.ID, &d.AgentID, &d.ModuleName, &d.DriftType, &d.ResourceType,
-			&d.ResourcePath, &d.ExpectedValue, &d.ActualValue, &d.DetectedAt,
+			&d.ID, &d.AgentID, &d.ModuleName, &driftType, &resourceType,
+			&resourcePath, &expected, &actual, &d.DetectedAt,
 			&d.ResolvedAt, &d.Resolution, &d.Status,
 		); err != nil {
 			logger.Error("Failed to scan drift row: %v", err)
+			unreadable++
 			continue
 		}
+		d.DriftType, d.ResourceType, d.ResourcePath = driftType.String, resourceType.String, resourcePath.String
+		d.ExpectedValue, d.ActualValue = expected, actual
 		driftItems = append(driftItems, d)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to read drift rows for agent %s: %v", agentID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query drift", nil)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -351,5 +365,6 @@ func (g *Gateway) handleGetAgentDrift(w http.ResponseWriter, r *http.Request) {
 		"success":     true,
 		"agent_id":    agentID,
 		"drift_items": driftItems,
+		"unreadable":  unreadable,
 	})
 }
