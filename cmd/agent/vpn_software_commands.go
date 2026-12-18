@@ -346,6 +346,14 @@ func getStrongSwanStatus() map[string]interface{} {
 		status["charon"] = true
 	}
 
+	// The core libraries (libstrongswan, libcharon) are what swanctl and
+	// charon depend on. Distributions without the legacy `ipsec` starter
+	// (Debian 13, RHEL) reported the core as missing although strongSwan was
+	// installed and running.
+	if status["swanctl"] == true || status["charon"] == true {
+		status["core"] = true
+	}
+
 	// Check service status (try both strongswan and strongswan-starter)
 	for _, serviceName := range []string{"strongswan-starter", "strongswan"} {
 		if output, err := runCommand("systemctl", "is-enabled", serviceName); err == nil {

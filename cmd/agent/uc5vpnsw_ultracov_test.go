@@ -196,6 +196,17 @@ func TestUc5VpnSwStrongSwanStatusSwanctlVersionFallback(t *testing.T) {
 	}
 }
 
+// Without the legacy `ipsec` starter (Debian 13, RHEL) the core is still
+// installed when swanctl/charon are -- they depend on it.
+func TestStrongSwanStatusCoreWithoutIpsecStarter(t *testing.T) {
+	Uc5VpnSwPathDir(t, "swanctl", "charon-systemd")
+	Uc5VpnSwSetRun(t, Uc5VpnSwOK)
+	st := getStrongSwanStatus()
+	if st["core"] != true || st["swanctl"] != true || st["charon"] != true {
+		t.Fatalf("core must be reported with swanctl+charon: %#v", st)
+	}
+}
+
 // ---- command dispatchers -------------------------------------------------
 
 func TestUc5VpnSwStatusCommand(t *testing.T) {
