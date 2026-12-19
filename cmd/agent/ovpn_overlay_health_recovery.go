@@ -527,29 +527,7 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 	}
 
 	// Step 9: Ensure DNS redirect rules for CoreDNS
-	// #nosec G204
-	dnsCheck := execCommand("iptables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-	if dnsCheck.Run() != nil {
-		// #nosec G204
-		_ = execCommand("iptables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353").Run()
-	}
-	// TCP DNS
-	// #nosec G204
-	dnsTcpCheck := execCommand("iptables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-	if dnsTcpCheck.Run() != nil {
-		// #nosec G204
-		_ = execCommand("iptables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353").Run()
-	}
-
-	// IPv6 DNS redirect — required for IPv6-only or dual-stack overlay namespaces
-	dnsCheck6 := execCommand("ip6tables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-	if dnsCheck6.Run() != nil {
-		_ = execCommand("ip6tables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353").Run()
-	}
-	dnsTcpCheck6 := execCommand("ip6tables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-	if dnsTcpCheck6.Run() != nil {
-		_ = execCommand("ip6tables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353").Run()
-	}
+	_, _, _ = ensureNamespaceDNSRedirect(veth0)
 
 	// Step 10: Start OpenVPN in namespace
 	var openvpnArgs []string

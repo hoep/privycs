@@ -321,36 +321,10 @@ func (m *OvpnOverlayStartupManager) startExit(entry *OvpnOverlayExitEntry) error
 	}
 
 	// Step 10: Add DNS redirect rules for CoreDNS integration
-	// #nosec G204 -- veth interface name is calculated from validated exit ID
-	cmd = execCommand("iptables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-	if cmd.Run() != nil {
-		// #nosec G204 -- veth interface name is calculated from validated exit ID
-		cmd = execCommand("iptables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-		if output, err := cmd.CombinedOutput(); err != nil {
-			logger.Warning("Failed to add DNS redirect rule for %s: %s", veth0, string(output))
-		} else {
-			logger.Info("Added DNS redirect rule for OpenVPN overlay namespace %s: port 53 -> 5353", namespace)
-		}
-	}
-	// Also redirect TCP DNS queries
-	// #nosec G204 -- veth interface name is calculated from validated exit ID
-	cmd = execCommand("iptables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-	if cmd.Run() != nil {
-		// #nosec G204 -- veth interface name is calculated from validated exit ID
-		cmd = execCommand("iptables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-		_ = cmd.Run()
-	}
-
-	// IPv6 DNS redirect rules — required for IPv6-only or dual-stack namespaces
-	cmd = execCommand("ip6tables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-	if cmd.Run() != nil {
-		cmd = execCommand("ip6tables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-		_ = cmd.Run()
-	}
-	cmd = execCommand("ip6tables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-	if cmd.Run() != nil {
-		cmd = execCommand("ip6tables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-		_ = cmd.Run()
+	if added, output, err := ensureNamespaceDNSRedirect(veth0); err != nil {
+		logger.Warning("Failed to add DNS redirect rule for %s: %s", veth0, output)
+	} else if added {
+		logger.Info("Added DNS redirect rule for OpenVPN overlay namespace %s: port 53 -> %d", namespace, currentCoreDNSPort())
 	}
 
 	// Step 11: Kill any orphaned OpenVPN processes for this config before starting

@@ -154,9 +154,9 @@ func (w *WebSocketAgent) serviceDNSSyncCommand(args map[string]interface{}) *Com
 		removeStaleServiceDNSFallback()
 
 		// Write dnsmasq forwarding rules so dnsmasq delegates .internal queries to CoreDNS
-		coreDNSPort := 5353
-		if cfg := w.coreDNSManager.GetCurrentConfig(); cfg != nil && cfg.CoreDNSPort > 0 {
-			coreDNSPort = cfg.CoreDNSPort
+		coreDNSPort := coreDNSDefaultPort
+		if cfg := w.coreDNSManager.GetCurrentConfig(); cfg != nil {
+			coreDNSPort = effectiveCoreDNSPort(cfg.CoreDNSPort)
 		}
 		if err := writeDnsmasqCoreDNSForwarding(domainSuffixes, coreDNSPort); err != nil {
 			logger.Warning("Failed to write dnsmasq CoreDNS forwarding rules: %v", err)

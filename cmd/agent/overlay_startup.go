@@ -391,41 +391,13 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 		_ = cmd.Run()
 	}
 
-	// Step 8.1: Add DNS redirect rule for CoreDNS integration
-	// Redirect DNS queries (port 53) from namespaces via veth to CoreDNS (port 5353)
-	// This allows namespaces to use site-specific DNS servers configured in CoreDNS
-	// #nosec G204 -- veth interface name is calculated from validated peer ID
-	cmd = execCommand("iptables", "-t", "nat", "-C", "PREROUTING", "-i", vethHost, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-	if cmd.Run() != nil {
-		// Rule doesn't exist, add it
-		// #nosec G204 -- veth interface name is calculated from validated peer ID
-		cmd = execCommand("iptables", "-t", "nat", "-A", "PREROUTING", "-i", vethHost, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-		if output, err := cmd.CombinedOutput(); err != nil {
-			logger.Warning("Failed to add DNS redirect rule for %s: %s", vethHost, string(output))
-		} else {
-			logger.Info("Added DNS redirect rule for namespace %s: port 53 -> 5353", namespace)
-		}
-	}
-	// Also redirect TCP DNS queries
-	// #nosec G204 -- veth interface name is calculated from validated peer ID
-	cmd = execCommand("iptables", "-t", "nat", "-C", "PREROUTING", "-i", vethHost, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-	if cmd.Run() != nil {
-		// #nosec G204 -- veth interface name is calculated from validated peer ID
-		cmd = execCommand("iptables", "-t", "nat", "-A", "PREROUTING", "-i", vethHost, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-		_ = cmd.Run()
-	}
-
-	// IPv6 DNS redirect rules — required for IPv6-only or dual-stack namespaces
-	// #nosec G204 -- veth interface name is calculated from validated peer ID
-	cmd = execCommand("ip6tables", "-t", "nat", "-C", "PREROUTING", "-i", vethHost, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-	if cmd.Run() != nil {
-		cmd = execCommand("ip6tables", "-t", "nat", "-A", "PREROUTING", "-i", vethHost, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-		_ = cmd.Run()
-	}
-	cmd = execCommand("ip6tables", "-t", "nat", "-C", "PREROUTING", "-i", vethHost, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-	if cmd.Run() != nil {
-		cmd = execCommand("ip6tables", "-t", "nat", "-A", "PREROUTING", "-i", vethHost, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
-		_ = cmd.Run()
+	// Step 8.1: Add DNS redirect rules for CoreDNS integration
+	// Redirect DNS queries (port 53) from namespaces via veth to CoreDNS (its
+	// configured port, IPv4 and IPv6, UDP and TCP).
+	if added, output, err := ensureNamespaceDNSRedirect(vethHost); err != nil {
+		logger.Warning("Failed to add DNS redirect rule for %s: %s", vethHost, output)
+	} else if added {
+		logger.Info("Added DNS redirect rule for namespace %s: port 53 -> %d", namespace, currentCoreDNSPort())
 	}
 
 	// Step 8.5: Resolve DNS endpoint and replace in config with working IP

@@ -92,6 +92,11 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 	} else {
 		coreDNSApplied = true
 		logger.Info("DNS config applied successfully (version %d)", config.ConfigVersion)
+		// CoreDNS now listens on this port: overlay DNS redirects follow it.
+		if port := effectiveCoreDNSPort(config.CoreDNSPort); int(activeCoreDNSPort.Swap(int32(port))) != port {
+			logger.Info("CoreDNS port is now :%d -- moving overlay DNS redirects", port)
+		}
+		reconcileDNSRedirectPort()
 	}
 
 	// Ensure routing table 100 has routes for ALL VPN subnets (WireGuard, OpenVPN, IPSec).
@@ -143,10 +148,9 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 		suffixes = []string{config.GlobalDomainSuffix}
 	}
 	if len(suffixes) > 0 && coreDNSApplied {
-		coreDNSPort := config.CoreDNSPort
-		if coreDNSPort == 0 {
-			coreDNSPort = 5353
-		}
+		// The port CoreDNS really uses (53 is forced away from dnsmasq; a
+		// forwarding to :53 would loop dnsmasq into itself).
+		coreDNSPort := effectiveCoreDNSPort(config.CoreDNSPort)
 		if err := writeDnsmasqCoreDNSForwarding(suffixes, coreDNSPort); err != nil {
 			logger.Warning("Failed to write dnsmasq CoreDNS forwarding rules: %v", err)
 		}

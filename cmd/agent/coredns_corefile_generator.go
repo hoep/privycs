@@ -74,15 +74,11 @@ func (m *CoreDNSManager) GenerateCorefile(config *CoreDNSConfig) (string, error)
 	// outright instead of trusting the config -- an agent that silently takes :53
 	// takes down DNS for every VPN client on that host.
 	const dnsmasqPort = 53
-	port := config.CoreDNSPort
-	if port == 0 {
-		port = coreDNSDefaultPort
-	}
-	if port == dnsmasqPort {
+	if config.CoreDNSPort == dnsmasqPort {
 		logger.Warning("CoreDNS configured on :%d, which belongs to dnsmasq -- forcing :%d (dnsmasq owns :53 and CoreDNS forwards to it)",
 			dnsmasqPort, coreDNSDefaultPort)
-		port = coreDNSDefaultPort
 	}
+	port := effectiveCoreDNSPort(config.CoreDNSPort)
 
 	// Determine bind address based on bind mode
 	bindAddr := m.getBindAddress(config.BindMode)
