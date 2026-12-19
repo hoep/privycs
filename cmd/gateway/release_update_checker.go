@@ -185,18 +185,45 @@ func getReleaseUpdateState() ReleaseUpdateState {
 	return releaseUpdateState
 }
 
+// releaseManifestPollInterval is how often the local release.json is stat'ed.
+// On the build/download host a new manifest is published shortly before the
+// gateway is restarted; with only the 6-hour check the banner never appeared
+// in between.
+const releaseManifestPollInterval = time.Minute
+
+// localManifestModTime returns the modification time of the local
+// release.json, or the zero time when there is none.
+func localManifestModTime() time.Time {
+	info, err := os.Stat(filepath.Join(agentDownloadsDir, "release.json"))
+	if err != nil {
+		return time.Time{}
+	}
+	return info.ModTime()
+}
+
 // startReleaseUpdateChecker runs the check on startup, then every
-// releaseUpdateCheckInterval until shutdown.
+// releaseUpdateCheckInterval until shutdown, and additionally right after the
+// local release.json changes (checked every releaseManifestPollInterval with a
+// stat only).
 func startReleaseUpdateChecker(shutdownCh <-chan struct{}) {
 	runReleaseUpdateCheck()
+	lastLocal := localManifestModTime()
 	ticker := time.NewTicker(releaseUpdateCheckInterval)
 	defer ticker.Stop()
+	poll := time.NewTicker(releaseManifestPollInterval)
+	defer poll.Stop()
 	for {
 		select {
 		case <-shutdownCh:
 			return
 		case <-ticker.C:
 			runReleaseUpdateCheck()
+			lastLocal = localManifestModTime()
+		case <-poll.C:
+			if mt := localManifestModTime(); !mt.Equal(lastLocal) {
+				lastLocal = mt
+				runReleaseUpdateCheck()
+			}
 		}
 	}
 }

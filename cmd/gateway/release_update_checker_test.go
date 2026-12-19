@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/hoep/privycs/internal/version"
 )
@@ -116,6 +117,31 @@ func TestRunReleaseUpdateCheck(t *testing.T) {
 		}
 		if st.CheckedAt.IsZero() {
 			t.Fatalf("expected CheckedAt to be set even on missing manifest")
+		}
+	})
+}
+
+// localManifestModTime is zero without a local release.json and changes when
+// the file is rewritten -- the trigger for the one-minute re-check.
+func TestLocalManifestModTime(t *testing.T) {
+	withTempManifest(t, "", func() {
+		if !localManifestModTime().IsZero() {
+			t.Fatal("expected zero time without a manifest")
+		}
+		p := filepath.Join(agentDownloadsDir, "release.json")
+		if err := os.WriteFile(p, []byte(`{"version":"1.0.0.1"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		first := localManifestModTime()
+		if first.IsZero() {
+			t.Fatal("expected a mod time")
+		}
+		later := first.Add(2 * time.Second)
+		if err := os.Chtimes(p, later, later); err != nil {
+			t.Fatal(err)
+		}
+		if localManifestModTime().Equal(first) {
+			t.Fatal("mod time did not change")
 		}
 	})
 }
