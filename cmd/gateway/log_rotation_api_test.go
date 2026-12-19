@@ -33,6 +33,22 @@ func TestGetLogRotationUserFromContext_NoKeysReturnsSystem(t *testing.T) {
 	}
 }
 
+// The auth middleware stores only *JWTClaims; the logged-in admin's e-mail
+// must be recorded, not "system".
+func TestGetLogRotationUserFromContext_ClaimsEmail(t *testing.T) {
+	t.Parallel()
+	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	req = req.WithContext(context.WithValue(req.Context(), ctxKeyUserClaims,
+		&JWTClaims{UserID: "u-7", Email: "ops@example.test"}))
+	if got := getLogRotationUserFromContext(req); got != "ops@example.test" {
+		t.Errorf("got %q want the claims e-mail", got)
+	}
+	req = req.WithContext(context.WithValue(req.Context(), ctxKeyUserClaims, &JWTClaims{UserID: "u-7"}))
+	if got := getLogRotationUserFromContext(req); got != "u-7" {
+		t.Errorf("got %q want the claims user id", got)
+	}
+}
+
 // CONTRACT PIN: the "user" key wins over "user_id" (the explicit
 // username is preferred over the canonical ID for audit logs).
 func TestGetLogRotationUserFromContext_UserKeyWins(t *testing.T) {

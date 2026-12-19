@@ -333,6 +333,17 @@ func (h *LogRotationAPIHandler) writeError(w http.ResponseWriter, message string
 }
 
 func getLogRotationUserFromContext(r *http.Request) string {
+	// The auth middleware stores only the JWT claims in the context; the
+	// plain user keys below are never set by it, so every change used to be
+	// recorded as "system".
+	if claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims); ok && claims != nil {
+		if claims.Email != "" {
+			return claims.Email
+		}
+		if claims.UserID != "" {
+			return claims.UserID
+		}
+	}
 	if user, ok := r.Context().Value(ctxKeyUser).(string); ok && user != "" {
 		return user
 	}

@@ -83,7 +83,7 @@ func (uc *ApplyPresetUseCase) Execute(ctx context.Context, input *ApplyPresetInp
 		return nil, fmt.Errorf("preset applied but agent_logs retention not updated: %w", err)
 	}
 
-	if err := uc.enableAggregation(ctx); err != nil {
+	if err := uc.enableAggregation(ctx, input.UpdatedBy); err != nil {
 		// Log error but don't fail the preset application
 		fmt.Printf("Warning: Failed to auto-enable aggregation: %v\n", err)
 	}
@@ -127,7 +127,11 @@ func (uc *ApplyPresetUseCase) createAndSaveNewConfig(ctx context.Context, input 
 	// Preserve DryRun execution setting from previous config (not part of retention policy)
 	// CleanupEnabled is part of the preset definition (varies by preset)
 	if previousConfig != nil {
-		newConfig.DryRun = previousConfig.DryRun // Preserve dry run mode
+		// A preset sets retention periods. How and when the cleanup runs
+		// (test mode, on/off, interval) stays as the operator configured it.
+		newConfig.DryRun = previousConfig.DryRun
+		newConfig.CleanupEnabled = previousConfig.CleanupEnabled
+		newConfig.CleanupIntervalHours = previousConfig.CleanupIntervalHours
 	}
 
 	if err := uc.repo.Create(ctx, newConfig); err != nil {
@@ -147,7 +151,7 @@ func (uc *ApplyPresetUseCase) rollbackConfig(ctx context.Context, previousConfig
 }
 
 // enableAggregation automatically enables aggregation when a retention policy is applied.
-func (uc *ApplyPresetUseCase) enableAggregation(ctx context.Context) error {
+func (uc *ApplyPresetUseCase) enableAggregation(ctx context.Context, updatedBy string) error {
 	// Get database connection from repository
 	db := uc.repo.GetDB()
 	if db == nil {
@@ -155,13 +159,34 @@ func (uc *ApplyPresetUseCase) enableAggregation(ctx context.Context) error {
 	}
 
 	// Enable aggregation with default intervals
+	// Aggregation feeds the tiers a preset keeps, so it is switched on when it
+	// is off -- with the intervals the operator last configured, falling back
+	// to the column defaults only when there never was a row. An active row
+	// is left alone: only one may exist, and its intervals are the
+	// operator's. The previous fixed INSERT of 2/5/60 failed on that
+	// constraint whenever aggregation ran and otherwise discarded the
+	// operator's intervals.
 	query := `
 		INSERT INTO data_retention_aggregation_config
-		(enabled, timeseries_1min_interval_minutes, one_min_5min_interval_minutes, five_min_hourly_interval_minutes, created_at)
-		VALUES (true, 2, 5, 60, NOW())
+		(enabled, timeseries_1min_interval_minutes, one_min_5min_interval_minutes,
+		 five_min_hourly_interval_minutes, created_at, updated_by, change_reason)
+		SELECT true,
+		       COALESCE(last.timeseries_1min_interval_minutes, 2),
+		       COALESCE(last.one_min_5min_interval_minutes, 5),
+		       COALESCE(last.five_min_hourly_interval_minutes, 60),
+		       NOW(), $1, 'Enabled by retention preset'
+		FROM (SELECT 1) AS one
+		LEFT JOIN LATERAL (
+			SELECT timeseries_1min_interval_minutes, one_min_5min_interval_minutes,
+			       five_min_hourly_interval_minutes
+			FROM data_retention_aggregation_config
+			ORDER BY created_at DESC, id DESC
+			LIMIT 1
+		) AS last ON true
+		WHERE NOT EXISTS (SELECT 1 FROM data_retention_aggregation_config WHERE enabled = true)
 	`
 
-	_, err := db.ExecContext(ctx, query)
+	_, err := db.ExecContext(ctx, query, updatedBy)
 	if err != nil {
 		return fmt.Errorf("failed to enable aggregation: %w", err)
 	}

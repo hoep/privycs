@@ -98,3 +98,34 @@ func TestGetActiveConfigUseCase_AgentLogsRetentionDays(t *testing.T) {
 		t.Fatalf("got %d, %v; want 7", got, err)
 	}
 }
+
+// TestApplyPresetUseCase_KeepsCleanupSchedule: a preset sets retention
+// periods only; test mode, on/off and the interval stay the operator's.
+func TestApplyPresetUseCase_KeepsCleanupSchedule(t *testing.T) {
+	prev, _ := entities.NewRetentionConfig(entities.PresetExtended730, "u")
+	prev.ID = 1
+	prev.CleanupEnabled = false
+	prev.CleanupIntervalHours = 12
+	prev.DryRun = true
+	var created *entities.RetentionConfig
+	uc := NewApplyPresetUseCase(&mockRetentionConfigRepoForApplyPreset{
+		db:            presetSideEffectsDB(t, entities.PresetBalanced),
+		getActiveFunc: func(ctx context.Context) (*entities.RetentionConfig, error) { return prev, nil },
+		createFunc: func(ctx context.Context, c *entities.RetentionConfig) error {
+			created = c
+			return nil
+		},
+	})
+	if _, err := uc.Execute(context.Background(), &ApplyPresetInput{
+		Preset: entities.PresetBalanced, UpdatedBy: "u", ChangeReason: "r",
+	}); err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	if created.CleanupEnabled || created.CleanupIntervalHours != 12 || !created.DryRun {
+		t.Fatalf("schedule changed: enabled=%v interval=%d dry_run=%v; want false/12/true",
+			created.CleanupEnabled, created.CleanupIntervalHours, created.DryRun)
+	}
+	if created.HourlyRetentionDays != 90 || created.DailyRetentionDays != 730 {
+		t.Fatalf("retention not from preset: hourly=%d daily=%d", created.HourlyRetentionDays, created.DailyRetentionDays)
+	}
+}

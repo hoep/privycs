@@ -95,3 +95,19 @@ func (r *CleanupWorkerSQL) FailInterruptedCleanupJobs(ctx context.Context) (int6
 	}
 	return res.RowsAffected()
 }
+
+// CallCleanupFunctionRolledBack runs one cleanup_* function inside a
+// transaction that is always rolled back and scans its result into dest.
+// Test mode (dry_run) uses it: about half the cleanup functions never read
+// dry_run and would delete for real, so the worker, not each function,
+// guarantees that a test run changes nothing. The counts are still the
+// rows the run would have removed.
+func (r *CleanupWorkerSQL) CallCleanupFunctionRolledBack(ctx context.Context, functionName string, dest ...interface{}) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	query := "SELECT * FROM " + functionName + "()" // #nosec G201 -- functionName is from a hardcoded allowlist, not user input
+	return tx.QueryRowContext(ctx, query).Scan(dest...)
+}

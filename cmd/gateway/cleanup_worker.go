@@ -361,7 +361,7 @@ func (w *CleanupWorker) runCleanup() {
 	}
 
 	for _, fn := range cleanupFunctions {
-		rowsDeleted := w.callCleanupFunction(ctx, repo, fn)
+		rowsDeleted := w.callCleanupFunction(ctx, repo, fn, isDryRun)
 		totalRowsDeleted += rowsDeleted
 	}
 
@@ -386,7 +386,17 @@ func (w *CleanupWorker) runCleanup() {
 }
 
 // callCleanupFunction calls a specific cleanup function and returns rows deleted
-func (w *CleanupWorker) callCleanupFunction(ctx context.Context, repo *repository.CleanupWorkerSQL, functionName string) int {
+func (w *CleanupWorker) callCleanupFunction(ctx context.Context, repo *repository.CleanupWorkerSQL, functionName string, dryRun bool) int {
+	// call runs the function and scans its row. In test mode it runs in a
+	// rolled-back transaction: many functions ignore dry_run and would
+	// otherwise delete for real.
+	call := func(dest ...interface{}) error {
+		if dryRun {
+			return repo.CallCleanupFunctionRolledBack(ctx, functionName, dest...)
+		}
+		return repo.CallCleanupFunctionRow(ctx, functionName).Scan(dest...)
+	}
+
 	// Functions that return TABLE(rows_deleted integer, time_taken interval)
 	tableFunctions := map[string]bool{
 		// Added by migration 20260925060000. These follow the sibling pattern and
@@ -457,7 +467,7 @@ func (w *CleanupWorker) callCleanupFunction(ctx context.Context, repo *repositor
 	if tableFunctions[functionName] {
 		// TABLE return type: (rows_deleted integer, time_taken interval)
 		var timeTaken string
-		err := repo.CallCleanupFunctionRow(ctx, functionName).Scan(&rowsDeleted, &timeTaken)
+		err := call(&rowsDeleted, &timeTaken)
 		if err != nil {
 			logger.Error("Failed to call %s: %v", functionName, err)
 			return 0
@@ -469,7 +479,7 @@ func (w *CleanupWorker) callCleanupFunction(ctx context.Context, repo *repositor
 		}
 	} else {
 		// INTEGER return type
-		err := repo.CallCleanupFunctionRow(ctx, functionName).Scan(&rowsDeleted)
+		err := call(&rowsDeleted)
 		if err != nil {
 			logger.Error("Failed to call %s: %v", functionName, err)
 			return 0

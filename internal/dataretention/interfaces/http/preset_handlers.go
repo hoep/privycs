@@ -123,7 +123,6 @@ func getAvailablePresets() []map[string]interface{} {
 			"daily_days":                rc.DailyRetentionDays,
 			"non_aggregated_days":       rc.NonAggregatedRetentionDays,
 			"agent_logs_days":           entities.PresetAgentLogsDays(l.preset),
-			"cleanup_interval_hours":    rc.CleanupIntervalHours,
 			"estimated_size_mb":         l.estimatedSizeMB,
 			"estimated_savings_percent": l.savingsPercent,
 		})
