@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -20,8 +21,8 @@ import (
 // GATEWAY LOG ROTATION API
 // ============================================================================
 // Manages log rotation settings for the gateway's own log files
-// (gateway.log, agent.log). Stored in system_config table as JSON.
-// Generates /etc/logrotate.d/privycs when settings change.
+// (gateway.log; agent.log is rotated per site). Stored in system_config as JSON.
+// Generates /etc/logrotate.d/privycs and an hourly cron when settings change.
 //
 // Endpoints:
 //   GET  /api/v1/settings/log-rotation  - Get current config
@@ -31,7 +32,7 @@ import (
 type GatewayLogRotationConfig struct {
 	Enabled       bool          `json:"enabled"`
 	Frequency     string        `json:"frequency"`               // daily, weekly, monthly
-	RetentionDays int           `json:"retention_days"`          // rotate N (number of old logs to keep)
+	RetentionDays int           `json:"retention_days"`          // days: rotate N + maxage N
 	MaxSizeMB     int           `json:"max_size_mb"`             // maxsize NM
 	Compress      bool          `json:"compress"`                // compress old logs
 	CurrentSizes  *LogFileSizes `json:"current_sizes,omitempty"` // read-only, populated on GET
@@ -47,7 +48,16 @@ type LogFileSizes struct {
 const (
 	logRotationConfigKey = "gateway_log_rotation"
 	logrotateFilePath    = "/etc/logrotate.d/privycs"
+	// logrotateCronPath runs logrotate hourly so maxsize takes effect between
+	// the daily system runs (same pattern as the agent's privycs-agent cron).
+	logrotateCronPath = "/etc/cron.hourly/privycs-logrotate"
 )
+
+// logrotateHostApplyEnabled gates every host mutation of the gateway log
+// rotation (/etc/logrotate.d and /etc/cron.hourly). Tests run with it false so
+// no test can write or remove the live files; generateLogrotateFile then fails
+// closed with an error instead of touching the host.
+var logrotateHostApplyEnabled = !testing.Testing()
 
 // DefaultGatewayLogRotationConfig returns sensible defaults
 func DefaultGatewayLogRotationConfig() *GatewayLogRotationConfig {
@@ -111,21 +121,24 @@ func (g *Gateway) HandleUpdateGatewayLogRotation(w http.ResponseWriter, r *http.
 	// Regenerate logrotate file
 	if err := generateLogrotateFile(&config); err != nil {
 		logger.Error("Failed to generate logrotate file: %v", err)
-		// Still return success — config saved, logrotate will be retried
+		// The config is saved and is applied again at the next gateway start;
+		// applied=false lets the UI report that it is not active yet.
 		g.respondJSON(w, map[string]interface{}{
 			"success": true,
+			"applied": false,
 			"message": "Configuration saved, but logrotate file generation failed: " + err.Error(),
 			"config":  config,
 		})
 		return
 	}
 
-	logger.Info("Gateway log rotation config updated: frequency=%s, retention=%d, maxsize=%dMB, compress=%v",
+	logger.Info("Gateway log rotation config updated: frequency=%s, retention=%d days, maxsize=%dMB, compress=%v",
 		config.Frequency, config.RetentionDays, config.MaxSizeMB, config.Compress)
 
 	config.CurrentSizes = getLogFileSizes()
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
+		"applied": true,
 		"message": "Log rotation configuration updated successfully",
 		"config":  config,
 	})
@@ -168,9 +181,12 @@ func saveGatewayLogRotationConfig(ctx context.Context, db *sql.DB, config *Gatew
 // ============================================================================
 
 func generateLogrotateFile(config *GatewayLogRotationConfig) error {
+	if !logrotateHostApplyEnabled {
+		return fmt.Errorf("host apply of the logrotate configuration is disabled")
+	}
 	if !config.Enabled {
-		// Remove logrotate file if disabled
-		if err := exec.Command("sudo", "rm", "-f", logrotateFilePath).Run(); err != nil {
+		// Remove logrotate file and hourly cron if disabled
+		if err := exec.Command("sudo", "rm", "-f", logrotateFilePath, logrotateCronPath).Run(); err != nil {
 			return fmt.Errorf("failed to remove logrotate file: %w", err)
 		}
 		return nil
@@ -192,6 +208,21 @@ func generateLogrotateFile(config *GatewayLogRotationConfig) error {
 		return fmt.Errorf("failed to write logrotate file: %v - %s", err, string(output))
 	}
 
+	return writeLogrotateHourlyCron()
+}
+
+// writeLogrotateHourlyCron installs the hourly cron that runs logrotate for
+// the gateway file, so a log past maxsize is rotated within the hour.
+func writeLogrotateHourlyCron() error {
+	content := "#!/bin/sh\n/usr/sbin/logrotate " + logrotateFilePath + "\n"
+	cmd := exec.Command("sudo", "tee", logrotateCronPath)
+	cmd.Stdin = strings.NewReader(content)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to write hourly logrotate cron: %v - %s", err, string(output))
+	}
+	if output, err := exec.Command("sudo", "chmod", "0755", logrotateCronPath).CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to make hourly logrotate cron executable: %v - %s", err, string(output))
+	}
 	return nil
 }
 
@@ -246,16 +277,22 @@ func getLogFileSizes() *LogFileSizes {
 		sizes.GatewayLogHuman = services.FormatBytes(info.Size())
 	}
 
-	// Count rotated files
-	entries, _ := os.ReadDir(logDir)
-	for _, e := range entries {
-		name := e.Name()
-		if strings.Contains(name, ".log.") || strings.HasSuffix(name, ".gz") {
-			sizes.RotatedFiles++
-		}
-	}
+	sizes.RotatedFiles = countRotatedGatewayLogs(logDir)
 
 	return sizes
+}
+
+// countRotatedGatewayLogs counts rotated gateway.log files in logDir;
+// agent.log is rotated per site and is not counted here.
+func countRotatedGatewayLogs(logDir string) int {
+	n := 0
+	entries, _ := os.ReadDir(logDir)
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), "gateway.log.") {
+			n++
+		}
+	}
+	return n
 }
 
 // EnsureLogRotationOnStartup applies logrotate config from DB on gateway start
@@ -274,7 +311,7 @@ func (g *Gateway) EnsureLogRotationOnStartup() {
 	if err := generateLogrotateFile(config); err != nil {
 		logger.Warning("Failed to generate logrotate file on startup: %v", err)
 	} else {
-		logger.Info("Gateway log rotation configured: %s, %d days retention, %dMB max",
+		logger.Info("Gateway log rotation configured: %s, %d days retention, %dMB max (hourly size check)",
 			config.Frequency, config.RetentionDays, config.MaxSizeMB)
 	}
 }

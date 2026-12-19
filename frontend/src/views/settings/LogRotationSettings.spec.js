@@ -115,6 +115,23 @@ describe('LogRotationSettings.vue', () => {
     expect(wrapper.vm.hasChanges).toBe(false)
   })
 
+  it('saveConfig warns when the config was saved but not applied', async () => {
+    const wrapper = await mountView()
+    apiRequest.mockClear()
+    apiRequest.mockResolvedValueOnce({
+      success: true,
+      applied: false,
+      message: 'Configuration saved, but logrotate file generation failed: x',
+      config: { ...sampleConfig }
+    })
+    await wrapper.vm.saveConfig()
+    expect(showToast).toHaveBeenCalledWith(
+      'Configuration saved, but logrotate file generation failed: x',
+      'warning'
+    )
+    expect(showToast).not.toHaveBeenCalledWith('Log rotation configuration saved', 'success')
+  })
+
   it('saveConfig surfaces the backend message on a non-success response', async () => {
     const wrapper = await mountView()
     apiRequest.mockClear()

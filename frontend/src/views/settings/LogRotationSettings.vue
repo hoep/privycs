@@ -78,7 +78,7 @@
           <div class="sgrid2" style="margin-top:16px">
             <!-- Retention Days -->
             <div>
-              <label class="fl">Retention (old log files to keep)</label>
+              <label class="fl">Retention</label>
               <div style="display:flex;align-items:center;gap:10px">
                 <NumberInput
                   v-model="form.retention_days"
@@ -86,10 +86,10 @@
                   :max="365"
                   class="w-24"
                 />
-                <span class="fh" style="margin:0">rotated files</span>
+                <span class="fh" style="margin:0">days</span>
               </div>
               <p class="fh">
-                Keep {{ form.retention_days }} rotated log files before deleting the oldest
+                Rotated log files older than {{ form.retention_days }} days are deleted
               </p>
             </div>
 
@@ -106,7 +106,7 @@
                 <span class="fh" style="margin:0">MB</span>
               </div>
               <p class="fh">
-                Rotate if the log exceeds {{ form.max_size_mb }} MB, even before the scheduled rotation
+                Rotate if the log exceeds {{ form.max_size_mb }} MB, even before the scheduled rotation (checked hourly)
               </p>
             </div>
           </div>
@@ -133,8 +133,8 @@
       <div class="scard-b">
         <div class="fh" style="margin:0;display:flex;flex-direction:column;gap:6px">
           <p>Log rotation uses the system <code class="inp mono" style="display:inline;padding:1px 6px">logrotate</code> utility with <code class="inp mono" style="display:inline;padding:1px 6px">copytruncate</code> mode (no service restart required).</p>
-          <p>Logs are located at <code class="inp mono" style="display:inline;padding:1px 6px">logs/gateway.log</code> and <code class="inp mono" style="display:inline;padding:1px 6px">logs/agent.log</code>.</p>
-          <p>Agent-specific log rotation (CrowdSec, Suricata) is configured per-site under <strong>Sites &gt; Configuration &gt; Log Rotation</strong>.</p>
+          <p>This page rotates <code class="inp mono" style="display:inline;padding:1px 6px">logs/gateway.log</code>. The size limit is checked hourly.</p>
+          <p>Agent log rotation (privycs agent, CrowdSec, Suricata) is configured per-site under <strong>Sites &gt; Configuration &gt; Log Rotation</strong>.</p>
         </div>
       </div>
     </div>
@@ -213,7 +213,11 @@ async function saveConfig() {
     if (data.success) {
       config.value = data.config
       originalForm.value = JSON.stringify(form)
-      showToast('Log rotation configuration saved', 'success')
+      if (data.applied === false) {
+        showToast(data.message || 'Configuration saved but not applied', 'warning')
+      } else {
+        showToast('Log rotation configuration saved', 'success')
+      }
     } else {
       showToast(data.message || 'Failed to save configuration', 'error')
     }
