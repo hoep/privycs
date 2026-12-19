@@ -41,7 +41,7 @@
             </div>
             <div>
               <label class="fl">Password / App Password</label>
-              <input type="password" v-model="config.password" placeholder="••••••••••••••••" class="inp mono" />
+              <input type="password" v-model="config.password" :placeholder="config.passwordSet ? 'Stored - leave empty to keep' : 'Enter password'" class="inp mono" autocomplete="new-password" />
             </div>
           </div>
 
@@ -105,7 +105,9 @@ const config = reactive({
   password: '',
   encryption: 'TLS',
   fromEmail: '',
-  fromName: ''
+  fromName: '',
+  // Set by the gateway; the stored password itself is never sent.
+  passwordSet: false
 })
 
 const isLoading = ref(false)

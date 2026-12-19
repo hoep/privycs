@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/hoep/privycs/pkg/logger"
 
@@ -286,6 +287,13 @@ func (g *Gateway) GetEmailConfigHandler(w http.ResponseWriter, r *http.Request) 
 	var configResponse map[string]interface{}
 	if activeConfig != nil {
 		configResponse = createFrontendConfigFromSMTP(activeConfig)
+		// The password is never sent; say whether one is stored so the page
+		// can tell the operator that an empty field keeps it.
+		passwordSet := false
+		if full, ferr := g.emailService.GetSMTPConfiguration(r.Context(), activeConfig.ID); ferr == nil && full != nil {
+			passwordSet = full.Password != ""
+		}
+		configResponse["passwordSet"] = passwordSet
 	} else {
 		configResponse = createDefaultFrontendConfig()
 	}
@@ -350,6 +358,19 @@ func (g *Gateway) TestEmailConfigHandler(w http.ResponseWriter, r *http.Request)
 
 	// Business logic
 	businessLogic := NewEmailBusinessLogic(g.emailService)
+	// The page never receives the stored password, so it tests with an empty
+	// field. Use the stored one -- but only for the stored server and
+	// account: otherwise pointing the host at another server would send the
+	// stored password there.
+	if testRequest.Password == "" {
+		if active, aerr := businessLogic.GetActiveEmailConfig(r.Context()); aerr == nil && testTargetsStoredSMTP(active, &testRequest) {
+			// The list query leaves the password out; the single lookup
+			// decrypts it.
+			if full, ferr := g.emailService.GetSMTPConfiguration(r.Context(), active.ID); ferr == nil && full != nil {
+				testRequest.Password = full.Password
+			}
+		}
+	}
 	err := businessLogic.TestFrontendEmailConfig(&testRequest)
 	if err != nil {
 		logger.Info("Failed to send test email: %v", err)
@@ -361,4 +382,13 @@ func (g *Gateway) TestEmailConfigHandler(w http.ResponseWriter, r *http.Request)
 	// Response
 	response := createEmailSendResponse(true, fmt.Sprintf("Test email sent successfully to %s", testRequest.Username), nil, "")
 	writeSuccessResponse(w, response)
+}
+
+// testTargetsStoredSMTP reports whether a test request is for the stored
+// server and account, the only case in which the stored password may be used.
+func testTargetsStoredSMTP(active *SMTPConfiguration, req *FrontendEmailTestRequest) bool {
+	return active != nil && req != nil &&
+		strings.EqualFold(active.SMTPHost, req.Host) &&
+		active.SMTPPort == req.Port &&
+		active.Username == req.Username
 }
