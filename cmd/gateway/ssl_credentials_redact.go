@@ -37,15 +37,6 @@ func redactDNSCredentials(creds dnsCredentialValues) map[string]interface{} {
 	return out
 }
 
-// secretHint is the last four characters of a secret, enough to recognise
-// which token is stored; empty for secrets too short to hint at safely.
-func secretHint(v string) string {
-	if len(v) < 12 {
-		return ""
-	}
-	return "..." + v[len(v)-4:]
-}
-
 // storedDNSCredentials returns the decoded credentials saved for domain, or
 // empty values when the domain has no configuration.
 func storedDNSCredentials(ctx context.Context, db *sql.DB, domain string) (dnsCredentialValues, error) {
@@ -64,8 +55,8 @@ func storedDNSCredentials(ctx context.Context, db *sql.DB, domain string) (dnsCr
 // the form can leave a write-only field blank to keep the saved value.
 func keepStoredSecrets(creds, stored dnsCredentialValues) {
 	for _, k := range dnsSecretKeys {
-		if creds[k] == "" && stored[k] != "" {
-			creds[k] = stored[k]
+		if v := keepStoredSecret(creds[k], stored[k]); v != "" {
+			creds[k] = v
 		}
 	}
 }

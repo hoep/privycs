@@ -474,6 +474,17 @@ func TestWS5K_HandleConfigPrivycsSecurity_Happy(t *testing.T) {
 
 func TestWS5K_HandleConfigPrivycsDatabase_Happy(t *testing.T) {
 	h := newConfigHandlerWithFile(t, `{"database":{"host":"localhost"}}`)
+	// A changed host is saved only after it connects.
+	tested := false
+	h.dbControl = &configDBControl{
+		current: func() DatabaseConfig { return DatabaseConfig{Host: "localhost"} },
+		test:    func(c DatabaseConfig) error { tested = c.Host == "db.internal"; return nil },
+	}
+	defer func() {
+		if !tested {
+			t.Error("new host saved without a connection test")
+		}
+	}()
 	body := bytes.NewBufferString(`{"database":{"host":"db.internal"}}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/config/privycs/database", body)
 	w := httptest.NewRecorder()
@@ -484,6 +495,18 @@ func TestWS5K_HandleConfigPrivycsDatabase_Happy(t *testing.T) {
 	}
 	if !ws5kDecodeConfigEnvelope(t, w) {
 		t.Errorf("expected success=true, body=%s", w.Body.String())
+	}
+}
+
+// Without a live database the connection details cannot be changed: the
+// gateway would lose its database on the next start.
+func TestWS5K_HandleConfigPrivycsDatabase_NoControlRefusesHostChange(t *testing.T) {
+	h := newConfigHandlerWithFile(t, `{"database":{"host":"localhost"}}`)
+	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(`{"database":{"host":"db.internal"}}`))
+	w := httptest.NewRecorder()
+	h.handleConfigPrivycsDatabase(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("want 400, got %d", w.Code)
 	}
 }
 

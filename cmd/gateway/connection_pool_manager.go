@@ -428,3 +428,25 @@ func GetDefaultDatabaseConfig() DatabaseConfig {
 		ConnMaxLifetime: time.Hour,
 	}
 }
+
+// CurrentConfig returns a copy of the configuration the active pool uses.
+func (cpm *ConnectionPoolManager) CurrentConfig() DatabaseConfig {
+	cpm.mu.RLock()
+	defer cpm.mu.RUnlock()
+	return cpm.config
+}
+
+// TestConfig opens a short-lived pool with config, runs SELECT 1 and closes
+// it. It proves that credentials work before anything relies on them.
+func (cpm *ConnectionPoolManager) TestConfig(config DatabaseConfig) error {
+	if config.ConnectTimeout <= 0 {
+		config.ConnectTimeout = 5 * time.Second
+	}
+	config.MaxOpenConns, config.MaxIdleConns = 1, 0
+	db, err := cpm.createConnectionPool(config)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+	return cpm.testConnectionPool(db)
+}

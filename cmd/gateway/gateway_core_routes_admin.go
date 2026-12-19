@@ -112,6 +112,14 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 
 	// Configuration API endpoints (protected) - using dedicated ConfigAPIHandler
 	configAPIHandler := NewConfigAPIHandler()
+	if g.connectionPool != nil {
+		rotation := NewSecurityRotationAPI(g.connectionPool.GetDB(), g, g.connectionPool, g.jwtManager, g.connectionPool.GetDB())
+		configAPIHandler.dbControl = &configDBControl{
+			rotate:  rotation.rotateDatabasePasswordSafely,
+			current: g.connectionPool.CurrentConfig,
+			test:    g.connectionPool.TestConfig,
+		}
+	}
 	router.HandleFunc("/api/v1/config/privycs",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(

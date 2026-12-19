@@ -141,7 +141,8 @@
                         v-model="systemConfig.database.password"
                         class="inp mono"
                         style="padding-right:40px"
-                        placeholder="Enter database password"
+                        autocomplete="new-password"
+                        :placeholder="systemConfig.database.password_set ? 'Stored - leave empty to keep' : 'Enter database password'"
                       />
                       <button type="button" @click="showDatabasePassword = !showDatabasePassword" class="absolute inset-y-0 right-0 pr-3 flex items-center" style="color:var(--fg-3)">
                         <EyeIcon v-if="!showDatabasePassword" class="h-5 w-5" />
@@ -1335,8 +1336,14 @@ const saveSystemSettings = async () => {
   }
 }
 
-// Save database settings
+// Save database settings. A new password is rotated in PostgreSQL right
+// away (role, gateway connection and config file together); new connection
+// details are saved only if they connect.
 const saveDatabaseSettings = async () => {
+  if (systemConfig.value.database.password &&
+      !window.confirm('Change the database password now? The gateway changes the PostgreSQL role password, switches its connections and updates its configuration. If any step fails, the old password stays in place.')) {
+    return
+  }
   isSaving.value = true
   try {
     const data = await apiRequest('/api/v1/config/privycs/database', {
@@ -1347,12 +1354,17 @@ const saveDatabaseSettings = async () => {
     })
     if (data.success) {
       showToast('Database settings saved', 'Database configuration has been saved successfully', 'success')
+      // The password is write-only; clear the field after a rotation.
+      if (systemConfig.value.database.password) {
+        systemConfig.value.database.password = ''
+        systemConfig.value.database.password_set = true
+      }
     } else {
-      showToast('Save failed', data.message || 'Failed to save database settings', 'error')
+      showToast('Save failed', data.message || data.error || 'Failed to save database settings', 'error')
     }
   } catch (error) {
     console.error('Database settings save error:', error)
-    showToast('Save failed', 'Could not save database settings', 'error')
+    showToast('Save failed', error?.message || 'Could not save database settings', 'error')
   } finally {
     isSaving.value = false
   }
@@ -1382,32 +1394,34 @@ const saveNetworkSettings = async () => {
   }
 }
 
-// Generate secure password
+// Generate secure password. crypto.getRandomValues, not Math.random, and no
+// characters the gateway's connection string cannot carry (space, quotes,
+// backslash, % and +). Saving it rotates the PostgreSQL role password.
 const generatePassword = async () => {
   generatingPassword.value = true
   try {
-    // Generate a secure password with mixed characters
-    const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*'
-    let password = ''
-
-    // Ensure at least one of each type
-    const uppercase = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
-    const lowercase = 'abcdefghijklmnopqrstuvwxyz'
-    const numbers = '0123456789'
-    const special = '!@#$%^&*'
-
-    password += uppercase[Math.floor(Math.random() * uppercase.length)]
-    password += lowercase[Math.floor(Math.random() * lowercase.length)]
-    password += numbers[Math.floor(Math.random() * numbers.length)]
-    password += special[Math.floor(Math.random() * special.length)]
-
-    // Fill remaining 12 characters
-    for (let i = 4; i < 16; i++) {
-      password += charset[Math.floor(Math.random() * charset.length)]
+    const sets = [
+      'ABCDEFGHJKLMNPQRSTUVWXYZ',
+      'abcdefghijkmnopqrstuvwxyz',
+      '23456789',
+      '-_.!@#^&*'
+    ]
+    const all = sets.join('')
+    const pick = (chars) => {
+      const buf = new Uint32Array(1)
+      crypto.getRandomValues(buf)
+      return chars[buf[0] % chars.length]
     }
-
-    // Shuffle the password
-    password = password.split('').sort(() => Math.random() - 0.5).join('')
+    const chars = sets.map(pick)
+    while (chars.length < 24) chars.push(pick(all))
+    // Fisher-Yates shuffle with crypto randomness
+    for (let i = chars.length - 1; i > 0; i--) {
+      const buf = new Uint32Array(1)
+      crypto.getRandomValues(buf)
+      const k = buf[0] % (i + 1)
+      ;[chars[i], chars[k]] = [chars[k], chars[i]]
+    }
+    const password = chars.join('')
 
     systemConfig.value.database.password = password
     showToast('Password generated', 'A secure password has been generated', 'success')

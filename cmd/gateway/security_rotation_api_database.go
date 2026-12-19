@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -32,6 +33,11 @@ func (api *SecurityRotationAPI) testDatabaseConnection() error {
 
 // alterDatabaseUserPassword executes PostgreSQL ALTER USER command
 func (api *SecurityRotationAPI) alterDatabaseUserPassword(username, newPassword string) error {
+	return alterDatabaseUserPasswordOn(api.db, username, newPassword)
+}
+
+// alterDatabaseUserPasswordOn executes ALTER USER on db.
+func alterDatabaseUserPasswordOn(db *sql.DB, username, newPassword string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -46,7 +52,7 @@ func (api *SecurityRotationAPI) alterDatabaseUserPassword(username, newPassword 
 	// Build the ALTER USER query with properly quoted password
 	query := fmt.Sprintf("ALTER USER %s WITH PASSWORD '%s'", username, escapedPassword)
 
-	_, err := api.db.ExecContext(ctx, query)
+	_, err := db.ExecContext(ctx, query)
 	if err != nil {
 		return fmt.Errorf("ALTER USER command failed: %w", err)
 	}

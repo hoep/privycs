@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -143,63 +144,20 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 	logger.Info("Database password validation passed for user %s - Strength: %s, Score: %d",
 		claims.UserID, validationResult.Strength, validationResult.Score)
 
-	// Step 1: Test current database connection
-	err = api.testDatabaseConnection()
-	if err != nil {
-		logger.Error("Current database connection test failed: %v", err)
-		auditFailure("precheck_connection_failure", EventSeverityError, err)
-		respondWithError(w, http.StatusInternalServerError, "Current database connection is not healthy", nil)
-		return
-	}
-
-	// Step 2: Execute PostgreSQL ALTER USER command to change password
-	err = api.alterDatabaseUserPassword(req.Username, req.NewPassword)
-	if err != nil {
-		logger.Error("Failed to alter database user password: %v", err)
-		auditFailure("alter_user_failure", EventSeverityError, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to update database password", nil)
-		return
-	}
-
-	// Step 3: Test connection with new password
-	err = api.testDatabaseConnectionWithPassword(req.Username, req.NewPassword)
-	if err != nil {
-		logger.Error("New database connection test failed: %v", err)
-		// Attempt to rollback password change
-		api.logPasswordRotationFailure(req.Username, err)
-		// Critical: the password was already altered but is not usable.
-		auditFailure("post_rotation_connection_failure", EventSeverityCritical, err)
-		respondWithError(w, http.StatusInternalServerError, "New database connection test failed", nil)
-		return
-	}
-
-	// Step 4: Hot-swap connection pool using the connection pool manager
-	if api.connectionPool != nil {
-		err = api.connectionPool.RotatePassword(req.NewPassword)
-		if err != nil {
-			logger.Error("Connection pool hot-swap failed: %v", err)
-			// This is critical - password was changed but pool couldn't be updated
-			auditFailure("connection_pool_failure", EventSeverityCritical, err)
-			respondWithError(w, http.StatusInternalServerError, "Connection pool update failed after password change", nil)
-			return
+	// ALTER USER, a real connection test with the new password, the pool
+	// switch and the configuration file -- together, with the role set back to
+	// the old password if a later step fails.
+	if err := api.rotateDatabasePasswordSafely(r.Context(), req.Username, req.NewPassword); err != nil {
+		logger.Error("Database password rotation failed: %v", err)
+		severity := EventSeverityCritical
+		if errors.Is(err, errDBRotationRolledBack) {
+			severity = EventSeverityError
 		}
-		logger.Info("Connection pool hot-swap completed for user %s", req.Username)
-	} else {
-		logger.Warning("No connection pool manager available for hot-swap")
-	}
-
-	logger.Info("Database password successfully rotated for user %s", req.Username)
-
-	// Step 5: Update privycs.json configuration file with new password
-	err = api.updateDatabasePasswordInConfig(req.Username, req.NewPassword)
-	if err != nil {
-		logger.Error("Failed to update privycs.json with new password: %v", err)
-		// This is critical - password was rotated but config wasn't updated
-		auditFailure("config_update_failure", EventSeverityCritical, err)
-		respondWithError(w, http.StatusInternalServerError, "Password rotated but configuration update failed - manual intervention required", nil)
+		auditFailure("rotation_failed", severity, err)
+		respondWithError(w, http.StatusInternalServerError, "Database password rotation failed: "+err.Error(), nil)
 		return
 	}
-	logger.Info("Configuration file updated with new database password")
+	logger.Info("Database password successfully rotated for user %s", req.Username)
 
 	// Audit the successful rotation. Previously a success was never recorded at
 	// all: only two error branches were, and those to a table that never existed.

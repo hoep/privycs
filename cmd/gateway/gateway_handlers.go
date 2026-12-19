@@ -58,9 +58,11 @@ func (h *APIHandlers) HandleConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Without its secrets: database password, JWT signing secret and agent
+	// token used to be returned in clear.
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	h.respondJSON(w, config)
+	h.respondJSON(w, redactSecretConfig(config))
 }
 
 // HandleStatus returns gateway and agents status

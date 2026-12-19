@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -16,6 +17,19 @@ import (
 type ConfigAPIHandler struct {
 	configPath string
 	mu         sync.RWMutex
+	// dbControl connects the database section to the live database: a
+	// changed password is rotated (role, pool and file together) and changed
+	// connection details are tested before they are saved. nil in tests and
+	// tools without a database; the database section then refuses changes
+	// to the password and connection details.
+	dbControl *configDBControl
+}
+
+// configDBControl is what the database settings need from the gateway.
+type configDBControl struct {
+	rotate  func(ctx context.Context, username, newPassword string) error
+	current func() DatabaseConfig
+	test    func(DatabaseConfig) error
 }
 
 func NewConfigAPIHandler() *ConfigAPIHandler {
@@ -78,11 +92,12 @@ func (h *ConfigAPIHandler) handleConfigPrivycs(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// Send the configuration
+	// Send the configuration without its secrets (database password, JWT
+	// signing secret, agent token): they used to reach the browser in clear.
 	w.Header().Set("Content-Type", "application/json")
 	h.respondJSON(w, map[string]interface{}{
 		"success": true,
-		"config":  config,
+		"config":  redactSecretConfig(config),
 	})
 }
 
@@ -134,10 +149,10 @@ func (h *ConfigAPIHandler) handleConfigPrivycsSystem(w http.ResponseWriter, r *h
 		config["environment"] = env
 	}
 	if sysConfig, ok := updates["system_config"]; ok {
-		config["system_config"] = sysConfig
+		config["system_config"] = mergeConfigSection(config["system_config"], sysConfig)
 	}
 	if logging, ok := updates["logging"]; ok {
-		config["logging"] = logging
+		config["logging"] = mergeConfigSection(config["logging"], logging)
 	}
 
 	// Save the updated configuration
@@ -202,13 +217,13 @@ func (h *ConfigAPIHandler) handleConfigPrivycsNetwork(w http.ResponseWriter, r *
 
 	// Update network configuration
 	if gateway, ok := updates["gateway"]; ok {
-		config["gateway"] = gateway
+		config["gateway"] = mergeConfigSection(config["gateway"], gateway)
 	}
 	if frontend, ok := updates["frontend"]; ok {
-		config["frontend"] = frontend
+		config["frontend"] = mergeConfigSection(config["frontend"], frontend)
 	}
 	if agent, ok := updates["agent"]; ok {
-		config["agent"] = agent
+		config["agent"] = mergeConfigSection(config["agent"], agent)
 	}
 
 	// Save the updated configuration
@@ -273,7 +288,7 @@ func (h *ConfigAPIHandler) handleConfigPrivycsSecurity(w http.ResponseWriter, r 
 
 	// Update security configuration
 	if security, ok := updates["security"]; ok {
-		config["security"] = security
+		config["security"] = mergeConfigSection(config["security"], security)
 	}
 
 	// Save the updated configuration
@@ -336,9 +351,30 @@ func (h *ConfigAPIHandler) handleConfigPrivycsDatabase(w http.ResponseWriter, r 
 		return
 	}
 
-	// Update database configuration
+	// Update database configuration. The password and connection details
+	// are not just written: a new password is rotated in PostgreSQL first, and
+	// new connection details must connect. Writing only the file used to leave
+	// the role unchanged, so the gateway had no database after its next start.
 	if database, ok := updates["database"]; ok {
-		config["database"] = database
+		incoming, _ := database.(map[string]interface{})
+		stored, _ := config["database"].(map[string]interface{})
+		if err := h.applyDatabaseChanges(r.Context(), incoming, stored); err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			h.respondJSON(w, map[string]interface{}{"success": false, "error": err.Error(), "message": err.Error()})
+			return
+		}
+		// A rotation rewrote the file; merge into what is on disk now.
+		if fresh, rerr := os.ReadFile(h.configPath); rerr == nil {
+			var reloaded map[string]interface{}
+			if json.Unmarshal(fresh, &reloaded) == nil {
+				config = reloaded
+			}
+		}
+		if incoming != nil {
+			delete(incoming, "password") // rotated above (or unchanged)
+		}
+		config["database"] = mergeConfigSection(config["database"], incoming)
 	}
 
 	// Save the updated configuration
@@ -397,5 +433,64 @@ func (h *ConfigAPIHandler) saveConfig(config map[string]interface{}) error {
 		return fmt.Errorf("failed to save configuration: %v", err)
 	}
 
+	return nil
+}
+
+// databaseConnectionKeys are the database settings that decide whether the
+// gateway can connect at all.
+var databaseConnectionKeys = []string{"host", "port", "name", "username", "ssl_mode"}
+
+// applyDatabaseChanges rotates a changed password and tests changed
+// connection details before anything is saved.
+func (h *ConfigAPIHandler) applyDatabaseChanges(ctx context.Context, incoming, stored map[string]interface{}) error {
+	if incoming == nil {
+		return nil
+	}
+	newPassword, _ := incoming["password"].(string)
+	storedPassword, _ := stored["password"].(string)
+	passwordChanged := newPassword != "" && newPassword != storedPassword
+
+	connChanged := false
+	for _, k := range databaseConnectionKeys {
+		if v, ok := incoming[k]; ok && fmt.Sprint(v) != fmt.Sprint(stored[k]) {
+			connChanged = true
+		}
+	}
+	if !passwordChanged && !connChanged {
+		return nil
+	}
+	if h.dbControl == nil {
+		return fmt.Errorf("database password and connection details cannot be changed here")
+	}
+	if passwordChanged && connChanged {
+		return fmt.Errorf("change the password and the connection details in two separate saves")
+	}
+	if passwordChanged {
+		username, _ := stored["username"].(string)
+		if err := h.dbControl.rotate(ctx, username, newPassword); err != nil {
+			return fmt.Errorf("password not changed: %w", err)
+		}
+		return nil
+	}
+	// New connection details: they must work with the current password.
+	cfg := h.dbControl.current()
+	if v, ok := incoming["host"].(string); ok && v != "" {
+		cfg.Host = v
+	}
+	if v, ok := incoming["port"].(float64); ok && v > 0 {
+		cfg.Port = int(v)
+	}
+	if v, ok := incoming["name"].(string); ok && v != "" {
+		cfg.Name = v
+	}
+	if v, ok := incoming["username"].(string); ok && v != "" {
+		cfg.Username = v
+	}
+	if v, ok := incoming["ssl_mode"].(string); ok && v != "" {
+		cfg.SSLMode = v
+	}
+	if err := h.dbControl.test(cfg); err != nil {
+		return fmt.Errorf("the new connection details do not connect, nothing saved: %w", err)
+	}
 	return nil
 }
