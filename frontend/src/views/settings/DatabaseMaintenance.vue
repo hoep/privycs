@@ -846,15 +846,30 @@ const refreshData = async () => {
   loading.value = false
 }
 
+// reportStart shows why an operation did not start. The backend answers
+// "already running" with success:false, and failures used to reach only
+// the browser console.
+const reportStart = (data: any, label: string) => {
+  if (data && data.success === false) {
+    showToast(data.message || `${label} did not start`, 'warning')
+  }
+}
+
+const reportFailure = (error: any, label: string) => {
+  console.error(`Failed to start ${label}:`, error)
+  showToast(error?.message || `Failed to start ${label}`, 'error')
+}
+
 const runVacuum = async (full: boolean) => {
   try {
-    await apiRequest('/api/v1/maintenance/db/vacuum', {
+    const data = await apiRequest('/api/v1/maintenance/db/vacuum', {
       method: 'POST',
       body: JSON.stringify({ full, analyze: true })
     })
+    reportStart(data, full ? 'VACUUM FULL' : 'VACUUM')
     await fetchOperations()
   } catch (error) {
-    console.error('Failed to start VACUUM:', error)
+    reportFailure(error, 'VACUUM')
   }
 }
 
@@ -890,39 +905,42 @@ const updateAutovacuumConfig = async () => {
       body: JSON.stringify(autovacuumConfig.value)
     })
     showToast('Autovacuum settings saved', 'success')
-  } catch (error) {
+  } catch (error: any) {
     console.error('Failed to update autovacuum config:', error)
-    showToast('Failed to save settings', 'error')
+    showToast(error?.message || 'Failed to save settings', 'error')
   }
 }
 
 const runAnalyze = async () => {
   try {
-    await apiRequest('/api/v1/maintenance/db/analyze', { method: 'POST' })
+    const data = await apiRequest('/api/v1/maintenance/db/analyze', { method: 'POST' })
+    reportStart(data, 'ANALYZE')
     await fetchOperations()
   } catch (error) {
-    console.error('Failed to start ANALYZE:', error)
+    reportFailure(error, 'ANALYZE')
   }
 }
 
 const runReindex = async () => {
   try {
-    await apiRequest('/api/v1/maintenance/db/reindex', { method: 'POST' })
+    const data = await apiRequest('/api/v1/maintenance/db/reindex', { method: 'POST' })
+    reportStart(data, 'REINDEX')
     await fetchOperations()
   } catch (error) {
-    console.error('Failed to start REINDEX:', error)
+    reportFailure(error, 'REINDEX')
   }
 }
 
 const runRepack = async () => {
   try {
-    await apiRequest('/api/v1/maintenance/db/repack', {
+    const data = await apiRequest('/api/v1/maintenance/db/repack', {
       method: 'POST',
       body: JSON.stringify({})
     })
+    reportStart(data, 'pg_repack')
     await fetchOperations()
   } catch (error) {
-    console.error('Failed to start pg_repack:', error)
+    reportFailure(error, 'pg_repack')
   }
 }
 
@@ -943,8 +961,9 @@ const updateScheduledConfig = async () => {
       method: 'POST',
       body: JSON.stringify(scheduledConfig.value)
     })
-  } catch (error) {
+  } catch (error: any) {
     console.error('Failed to update scheduled config:', error)
+    showToast(error?.message || 'Failed to save scheduled maintenance', 'error')
   } finally {
     scheduledSaving.value = false
   }
@@ -961,8 +980,9 @@ const runScheduledNow = async () => {
   try {
     await apiRequest('/api/v1/maintenance/db/scheduled/run', { method: 'POST' })
     await fetchScheduledConfig()
-  } catch (error) {
+  } catch (error: any) {
     console.error('Failed to run scheduled maintenance:', error)
+    showToast(error?.message || 'Failed to start maintenance', 'error')
   } finally {
     scheduledSaving.value = false
   }

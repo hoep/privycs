@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -445,8 +446,10 @@ func (h *DBMaintenanceAPIHandler) HandleUpdateAutovacuumConfig(w http.ResponseWr
 
 	if len(errors) > 0 {
 		logger.Error("Failed to update some autovacuum settings: %v", errors)
+		// Not 206: a 2xx made the page report "saved" although some of
+		// the settings were rejected.
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusPartialContent)
+		w.WriteHeader(http.StatusInternalServerError)
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
 			"message": "Some settings could not be updated",
@@ -535,7 +538,9 @@ func (h *DBMaintenanceAPIHandler) HandleRunVacuum(w http.ResponseWriter, r *http
 		logger.Info("Starting async %s: %s", opName, cmdStr)
 		startTime := time.Now()
 
-		_, err := db.ExecContext(r.Context(), cmdStr)
+		// Own context: r.Context() is cancelled as soon as this handler
+		// returns, which made lib/pq cancel the VACUUM right after it began.
+		_, err := db.ExecContext(context.Background(), cmdStr)
 		duration := time.Since(startTime)
 
 		if err != nil {
@@ -901,7 +906,9 @@ func (h *DBMaintenanceAPIHandler) HandleRunAnalyze(w http.ResponseWriter, r *htt
 		logger.Info("Starting async ANALYZE: %s", cmd)
 		startTime := time.Now()
 
-		_, err := db.ExecContext(r.Context(), cmd)
+		// Own context: r.Context() is cancelled as soon as this handler
+		// returns, which made lib/pq cancel the ANALYZE right after it began.
+		_, err := db.ExecContext(context.Background(), cmd)
 		duration := time.Since(startTime)
 
 		if err != nil {

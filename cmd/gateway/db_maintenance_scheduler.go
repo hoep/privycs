@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os/exec"
 	"strings"
 	"sync"
 	"time"
@@ -39,6 +38,9 @@ type ScheduledMaintenanceWorker struct {
 	mutex    sync.RWMutex
 	stopChan chan struct{}
 	running  bool
+	// runMu allows one maintenance run at a time: "Run Now" during a
+	// scheduled run would otherwise start a second VACUUM and REINDEX.
+	runMu sync.Mutex
 }
 
 var (
@@ -257,7 +259,30 @@ func (w *ScheduledMaintenanceWorker) runScheduler() {
 }
 
 // runMaintenance executes the scheduled maintenance operations
+// runMaintenance runs one maintenance pass unless one is already running.
 func (w *ScheduledMaintenanceWorker) runMaintenance() {
+	if !w.runMu.TryLock() {
+		logger.Info("Scheduled maintenance skipped: a run is already in progress")
+		return
+	}
+	defer w.runMu.Unlock()
+	w.doMaintenance()
+}
+
+// startRunInBackground starts a maintenance pass in the background and
+// reports false when one is already running.
+func (w *ScheduledMaintenanceWorker) startRunInBackground() bool {
+	if !w.runMu.TryLock() {
+		return false
+	}
+	go func() {
+		defer w.runMu.Unlock()
+		w.doMaintenance()
+	}()
+	return true
+}
+
+func (w *ScheduledMaintenanceWorker) doMaintenance() {
 	w.mutex.RLock()
 	vacuum := w.config.VacuumEnabled
 	analyze := w.config.AnalyzeEnabled
@@ -301,7 +326,7 @@ func (w *ScheduledMaintenanceWorker) runMaintenance() {
 		_ = w.db.QueryRowContext(context.Background(), `SELECT current_database()`).Scan(&dbName)
 
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		cmd := exec.Command("sudo", "-u", "postgres", "psql", "-d", dbName, "-c",
+		cmd := execCommand("sudo", "-u", "postgres", "psql", "-d", dbName, "-c",
 			fmt.Sprintf("REINDEX DATABASE CONCURRENTLY %s", dbName))
 		output, err := cmd.CombinedOutput()
 		if err != nil {
@@ -338,6 +363,7 @@ func (w *ScheduledMaintenanceWorker) GetConfig() ScheduledMaintenanceConfig {
 func (w *ScheduledMaintenanceWorker) UpdateConfig(cfg ScheduledMaintenanceConfig) error {
 	w.mutex.Lock()
 	wasEnabled := w.config.Enabled
+	oldInterval := w.config.IntervalHours
 	w.config.Enabled = cfg.Enabled
 	w.config.IntervalHours = cfg.IntervalHours
 	w.config.VacuumEnabled = cfg.VacuumEnabled
@@ -347,6 +373,14 @@ func (w *ScheduledMaintenanceWorker) UpdateConfig(cfg ScheduledMaintenanceConfig
 	// Calculate next run time
 	if cfg.Enabled && !wasEnabled {
 		w.config.NextRun = time.Now().Add(time.Duration(cfg.IntervalHours) * time.Hour)
+	} else if cfg.Enabled && cfg.IntervalHours != oldInterval {
+		// A changed interval applies from the last run; it used to wait for
+		// the next run planned with the old interval.
+		base := w.config.LastRun
+		if base.IsZero() {
+			base = time.Now()
+		}
+		w.config.NextRun = base.Add(time.Duration(cfg.IntervalHours) * time.Hour)
 	}
 	w.mutex.Unlock()
 
@@ -405,7 +439,10 @@ func (h *DBMaintenanceAPIHandler) HandleUpdateScheduledConfig(w http.ResponseWri
 func (h *DBMaintenanceAPIHandler) HandleRunScheduledNow(w http.ResponseWriter, r *http.Request) {
 	worker := GetScheduledMaintenanceWorker(h.getDB())
 
-	go worker.runMaintenance()
+	if !worker.startRunInBackground() {
+		respondWithError(w, http.StatusConflict, "Maintenance is already running", nil)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
