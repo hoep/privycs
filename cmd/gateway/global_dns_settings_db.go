@@ -5,9 +5,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"net"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/dnsname"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -137,10 +140,25 @@ func UpdateGlobalDNSSettings(ctx context.Context, db *sql.DB, settings *GlobalDN
 		return fmt.Errorf("invalid bind_mode: %s (valid: internal, localhost, veth, all)", settings.BindMode)
 	}
 
-	// Build set of valid domain suffixes for record validation
+	// Build set of valid domain suffixes for record validation. Suffixes become
+	// Corefile zones and zone file names on every agent, so they must be plain
+	// DNS names (no "/", newline or whitespace).
 	validSuffixes := make(map[string]bool, len(settings.DomainSuffixes))
 	for _, s := range settings.DomainSuffixes {
+		if err := dnsname.Check("domain suffix", s); err != nil {
+			return err
+		}
+		if validSuffixes[s] {
+			return fmt.Errorf("domain suffix %q is listed twice", s)
+		}
 		validSuffixes[s] = true
+	}
+	for i, s := range settings.UpstreamForwardServers {
+		s = strings.TrimSpace(s)
+		settings.UpstreamForwardServers[i] = s
+		if net.ParseIP(s) == nil {
+			return fmt.Errorf("upstream forward server %q is not an IP address", s)
+		}
 	}
 
 	// Validate DNS records
@@ -153,6 +171,12 @@ func UpdateGlobalDNSSettings(ctx context.Context, db *sql.DB, settings *GlobalDN
 		}
 		if record.Type != "A" && record.Type != "AAAA" {
 			return fmt.Errorf("internal_dns_records[%d]: type must be A or AAAA", i)
+		}
+		if err := dnsname.Check("hostname", record.Hostname); err != nil {
+			return fmt.Errorf("internal_dns_records[%d]: %w", i, err)
+		}
+		if err := dnsname.CheckRecordIP(record.Type, record.IP); err != nil {
+			return fmt.Errorf("internal_dns_records[%d]: %w", i, err)
 		}
 		// Default domain to primary suffix if empty (backward compatibility)
 		if record.Domain == "" {

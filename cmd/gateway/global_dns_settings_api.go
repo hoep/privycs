@@ -119,6 +119,15 @@ func (h *GlobalDNSSettingsAPIHandler) HandleUpdateGlobalDNSSettings(w http.Respo
 	if err := repository.NewGlobalDNSSettingsSQL(h.getDB()).
 		PropagatePortAndBindMode(ctx, settings.CoreDNSPort, settings.BindMode); err != nil {
 		logger.Error("Failed to propagate global DNS port/bind_mode to per-agent configs: %v", err)
+		// The global row is saved but the sites keep their old port and bind
+		// mode; say so instead of reporting a full success, and do not push.
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": true,
+			"applied": false,
+			"message": "DNS settings saved, but the CoreDNS port and bind mode could not be applied to the sites: " + err.Error(),
+		})
+		return
 	} else {
 		logger.Info("Propagated coredns_port=%d, bind_mode=%s to all per-agent DNS configs",
 			settings.CoreDNSPort, settings.BindMode)
@@ -137,6 +146,7 @@ func (h *GlobalDNSSettingsAPIHandler) HandleUpdateGlobalDNSSettings(w http.Respo
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
+		"applied": true,
 		"message": "DNS settings updated successfully",
 	})
 }

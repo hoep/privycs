@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/pkg/dnsname"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -221,6 +222,12 @@ func (m *CoreDNSManager) generateServiceDiscoveryZoneBlockForSuffix(domainSuffix
 	var sb strings.Builder
 
 	zoneName := strings.TrimSuffix(domainSuffix, ".")
+	// The suffix comes from the gateway; it becomes a Corefile zone and a file
+	// path, so anything but a plain DNS name is dropped (no "/" or newline).
+	if !dnsname.Valid(zoneName) {
+		logger.Warning("Skipping CoreDNS zone for invalid domain suffix %q", zoneName)
+		return ""
+	}
 
 	sb.WriteString(fmt.Sprintf("# Service discovery zone for %s\n", zoneName))
 	sb.WriteString(fmt.Sprintf("%s:%d {\n", zoneName, port))
@@ -561,6 +568,9 @@ func (m *CoreDNSManager) ApplyConfig(config *CoreDNSConfig) error {
 // Combines global internal records with service discovery entries
 func (m *CoreDNSManager) WriteServiceDiscoveryZoneFile(domainSuffix string, globalRecords []GlobalInternalDNSRecord, serviceEntries []ServiceDNSZoneEntry) error {
 	zoneName := strings.TrimSuffix(domainSuffix, ".")
+	if err := dnsname.Check("domain suffix", zoneName); err != nil {
+		return fmt.Errorf("zone file not written: %w", err)
+	}
 	zoneFilePath := fmt.Sprintf("%s/%s.zone", m.dataDir, zoneName)
 
 	// Generate serial as Unix timestamp to ensure it always increments on each write.
@@ -604,6 +614,9 @@ func (m *CoreDNSManager) WriteServiceDiscoveryZoneFile(domainSuffix string, glob
 			if recordType == "" {
 				recordType = "A"
 			}
+			if !zoneRecordSafe(record.Hostname, recordType, record.IP) {
+				continue
+			}
 			sb.WriteString(fmt.Sprintf("%-20s IN %-4s %s\n", record.Hostname, recordType, record.IP))
 			wrote = true
 		}
@@ -616,7 +629,7 @@ func (m *CoreDNSManager) WriteServiceDiscoveryZoneFile(domainSuffix string, glob
 	if len(serviceEntries) > 0 {
 		sb.WriteString("; Service discovery records\n")
 		for _, entry := range serviceEntries {
-			if entry.Hostname != "" && entry.IP != "" {
+			if entry.Hostname != "" && entry.IP != "" && zoneRecordSafe(entry.Hostname, "A", entry.IP) {
 				sb.WriteString(fmt.Sprintf("%-20s IN A    %s\n", entry.Hostname, entry.IP))
 			}
 		}
@@ -845,4 +858,19 @@ func corefileCacheDirective(config *CoreDNSConfig) string {
 		return fmt.Sprintf("    cache %d\n", ttl)
 	}
 	return fmt.Sprintf("    cache %d {\n        success %d\n        denial %d\n    }\n", ttl, config.CacheMaxSize, config.CacheMaxSize)
+}
+
+// zoneRecordSafe reports whether a record can be written as a zone file line:
+// the hostname must be a plain DNS name and the IP an address of the record's
+// family. Anything else is skipped with a warning (it would inject zone text).
+func zoneRecordSafe(hostname, recordType, ip string) bool {
+	if err := dnsname.Check("hostname", hostname); err != nil {
+		logger.Warning("Skipping zone record: %v", err)
+		return false
+	}
+	if err := dnsname.CheckRecordIP(recordType, ip); err != nil {
+		logger.Warning("Skipping zone record %s: %v", hostname, err)
+		return false
+	}
+	return true
 }

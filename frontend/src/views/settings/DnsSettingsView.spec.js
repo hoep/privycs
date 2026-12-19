@@ -167,6 +167,28 @@ describe('DnsSettingsView.vue', () => {
     expect(body.upstream_forward_servers).toEqual(['1.1.1.1'])
   })
 
+  it('saveSettings shows the server validation error from a rejected PUT', async () => {
+    const wrapper = await mountView()
+    wrapper.vm.config.internal_dns_records = []
+    apiRequest.mockClear()
+    apiRequest.mockRejectedValueOnce(new Error('domain suffix "a/b" is not a valid DNS name'))
+    await wrapper.vm.saveSettings()
+    await flushPromises()
+    expect(wrapper.vm.message).toBe('domain suffix "a/b" is not a valid DNS name')
+    expect(wrapper.vm.messageType).toBe('error')
+  })
+
+  it('saveSettings reports a save that was not applied to the sites', async () => {
+    const wrapper = await mountView()
+    wrapper.vm.config.internal_dns_records = []
+    apiRequest.mockClear()
+    apiRequest.mockResolvedValueOnce({ success: true, applied: false, message: 'saved, but not applied' })
+    await wrapper.vm.saveSettings()
+    await flushPromises()
+    expect(wrapper.vm.message).toBe('saved, but not applied')
+    expect(wrapper.vm.messageType).toBe('error')
+  })
+
   it('formatDate renders a friendly date and N/A for empty', async () => {
     const wrapper = await mountView()
     expect(wrapper.vm.formatDate('')).toBe('N/A')

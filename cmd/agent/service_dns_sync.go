@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hoep/privycs/pkg/dnsname"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -331,6 +332,10 @@ func writeDnsmasqCoreDNSForwarding(suffixes []string, coreDNSPort int) error {
 
 	for _, suffix := range suffixes {
 		suffix = strings.TrimSuffix(suffix, ".")
+		if !dnsname.Valid(suffix) {
+			logger.Warning("Skipping dnsmasq forwarding for invalid domain suffix %q", suffix)
+			continue
+		}
 		lines = append(lines, fmt.Sprintf("server=/%s/127.0.0.1#%d", suffix, coreDNSPort))
 	}
 	lines = append(lines, "")

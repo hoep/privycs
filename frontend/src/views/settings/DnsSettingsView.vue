@@ -555,14 +555,16 @@ const saveSettings = async () => {
       })
     })
 
-    if (data && data.success) {
+    if (data && data.success && data.applied === false) {
+      showMessage(data.message || 'DNS settings saved but not applied to all sites', 'error')
+    } else if (data && data.success) {
       showMessage('DNS settings saved successfully. Configuration will be synced to all agents.', 'success')
     } else {
       showMessage(data?.error || 'Failed to save DNS settings', 'error')
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('[DnsSettings] Failed to save settings:', error)
-    showMessage('Failed to save DNS settings', 'error')
+    showMessage(error?.message || 'Failed to save DNS settings', 'error')
   } finally {
     isSaving.value = false
   }
