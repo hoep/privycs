@@ -55,13 +55,7 @@ func (h *NetworkAccessAPIHandler) CreateUserGroup(w http.ResponseWriter, r *http
 		return
 	}
 
-	authenticatedUserID := r.Context().Value(ctxKeyUserID)
-	var createdBy *string
-	if authenticatedUserID != nil {
-		userIDStr := authenticatedUserID.(string)
-		createdBy = &userIDStr
-		logger.Debug("CreateUserGroup: Created by user: %s", userIDStr)
-	}
+	createdBy := uuidAttributionUserID(r)
 
 	logger.Debug("CreateUserGroup: Calling repository CreateUserGroup")
 	group, err := h.groupsRepo.CreateUserGroup(r.Context(), req.GroupName, req.Description, createdBy)
@@ -129,12 +123,7 @@ func (h *NetworkAccessAPIHandler) UpdateUserGroup(w http.ResponseWriter, r *http
 		return
 	}
 
-	authenticatedUserID := r.Context().Value(ctxKeyUserID)
-	var updatedBy *string
-	if authenticatedUserID != nil {
-		userIDStr := authenticatedUserID.(string)
-		updatedBy = &userIDStr
-	}
+	updatedBy := uuidAttributionUserID(r)
 
 	group, err := h.groupsRepo.UpdateUserGroup(r.Context(), groupID, req.GroupName, req.Description, updatedBy)
 	if err != nil {
@@ -190,12 +179,7 @@ func (h *NetworkAccessAPIHandler) AddGroupMember(w http.ResponseWriter, r *http.
 		return
 	}
 
-	authenticatedUserID := r.Context().Value(ctxKeyUserID)
-	var addedBy *string
-	if authenticatedUserID != nil {
-		userIDStr := authenticatedUserID.(string)
-		addedBy = &userIDStr
-	}
+	addedBy := uuidAttributionUserID(r)
 
 	member, err := h.groupsRepo.AddGroupMember(r.Context(), groupID, req.UserID, addedBy)
 	if err != nil {
@@ -279,12 +263,7 @@ func (h *NetworkAccessAPIHandler) GrantGroupNetworkAccess(w http.ResponseWriter,
 		return
 	}
 
-	authenticatedUserID := r.Context().Value(ctxKeyUserID)
-	var createdBy *string
-	if authenticatedUserID != nil {
-		userIDStr := authenticatedUserID.(string)
-		createdBy = &userIDStr
-	}
+	createdBy := uuidAttributionUserID(r)
 
 	// Handle "all" networks - grant access to all active networks
 	if req.NetworkID == "all" {

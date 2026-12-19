@@ -63,12 +63,7 @@ func (h *NetworkAccessAPIHandler) CreateNetworkGroup(w http.ResponseWriter, r *h
 	}
 
 	// Get authenticated user
-	authenticatedUserID := r.Context().Value(ctxKeyUserID)
-	var createdBy *string
-	if authenticatedUserID != nil {
-		userIDStr := authenticatedUserID.(string)
-		createdBy = &userIDStr
-	}
+	createdBy := uuidAttributionUserID(r)
 
 	// Use AccessControlRepository
 	accessControlRepo := NewAccessControlRepository(h.repo.db)
@@ -148,12 +143,7 @@ func (h *NetworkAccessAPIHandler) UpdateNetworkGroup(w http.ResponseWriter, r *h
 	}
 
 	// Get authenticated user
-	authenticatedUserID := r.Context().Value(ctxKeyUserID)
-	var updatedBy *string
-	if authenticatedUserID != nil {
-		userIDStr := authenticatedUserID.(string)
-		updatedBy = &userIDStr
-	}
+	updatedBy := uuidAttributionUserID(r)
 
 	accessControlRepo := NewAccessControlRepository(h.repo.db)
 	group, err := accessControlRepo.UpdateNetworkGroup(r.Context(), groupID, req.GroupName, req.Description, req.Color, req.Icon, updatedBy)
@@ -212,12 +202,7 @@ func (h *NetworkAccessAPIHandler) AddNetworkToGroup(w http.ResponseWriter, r *ht
 	}
 
 	// Get authenticated user
-	authenticatedUserID := r.Context().Value(ctxKeyUserID)
-	var createdBy *string
-	if authenticatedUserID != nil {
-		userIDStr := authenticatedUserID.(string)
-		createdBy = &userIDStr
-	}
+	createdBy := uuidAttributionUserID(r)
 
 	accessControlRepo := NewAccessControlRepository(h.repo.db)
 	err := accessControlRepo.AddNetworkToGroup(r.Context(), groupID, req.NetworkID, createdBy)
@@ -354,12 +339,7 @@ func (h *NetworkAccessAPIHandler) GrantAccessFromMatrix(w http.ResponseWriter, r
 	}
 
 	// Get authenticated user
-	authenticatedUserID := r.Context().Value(ctxKeyUserID)
-	var createdBy *string
-	if authenticatedUserID != nil {
-		userIDStr := authenticatedUserID.(string)
-		createdBy = &userIDStr
-	}
+	createdBy := uuidAttributionUserID(r)
 
 	accessControlRepo := NewAccessControlRepository(h.repo.db)
 	grant, err := accessControlRepo.GrantAccess(r.Context(), &GrantAccessRequest{

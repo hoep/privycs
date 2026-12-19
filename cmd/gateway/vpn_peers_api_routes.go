@@ -43,12 +43,7 @@ func (h *NetworkAccessAPIHandler) CreateVPNPeer(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	authenticatedUserID := r.Context().Value(ctxKeyUserID)
-	var createdBy *string
-	if authenticatedUserID != nil {
-		userIDStr := authenticatedUserID.(string)
-		createdBy = &userIDStr
-	}
+	createdBy := uuidAttributionUserID(r)
 
 	peerReq := &repository.CreateVPNPeerRequest{
 		PeerName:            req.PeerName,

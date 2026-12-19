@@ -110,7 +110,7 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 			}
 
 			// Store scopes in context for optional scope-based checks
-			ctx := context.WithValue(r.Context(), ctxKeyUserClaims, claims)
+			ctx := withAuthenticatedUser(r.Context(), claims)
 			ctx = context.WithValue(ctx, ctxKeyAPIKeyScopes, scopes)
 			next.ServeHTTP(w, r.WithContext(ctx))
 			return
@@ -137,7 +137,7 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 		}
 
 		// Add user claims to request context
-		ctx := context.WithValue(r.Context(), ctxKeyUserClaims, claims)
+		ctx := withAuthenticatedUser(r.Context(), claims)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	}
 }
@@ -268,7 +268,7 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 						}()
 					}
 					// Add valid claims to context
-					ctx := context.WithValue(r.Context(), ctxKeyUserClaims, claims)
+					ctx := withAuthenticatedUser(r.Context(), claims)
 					r = r.WithContext(ctx)
 				}
 				// Continue even if token validation fails for optional auth
@@ -294,7 +294,7 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 						}()
 					}
 					// Add valid claims to context
-					ctx := context.WithValue(r.Context(), ctxKeyUserClaims, claims)
+					ctx := withAuthenticatedUser(r.Context(), claims)
 					r = r.WithContext(ctx)
 				}
 				// Continue even if cookie token validation fails for optional auth
@@ -540,4 +540,25 @@ func (am *AuthMiddleware) SecurityHeadersMiddleware(next http.HandlerFunc) http.
 
 		next.ServeHTTP(w, r)
 	}
+}
+
+// withAuthenticatedUser stores the verified claims and, derived from them, the
+// plain user keys (user_id, user_email, username, user). Handlers across the
+// gateway read those keys for attribution, but until now only the claims were
+// stored: every created_by stayed empty and every action was logged as
+// "system" or "unknown". The values come from the verified claims only.
+func withAuthenticatedUser(ctx context.Context, claims *JWTClaims) context.Context {
+	ctx = context.WithValue(ctx, ctxKeyUserClaims, claims)
+	if claims == nil {
+		return ctx
+	}
+	if claims.UserID != "" {
+		ctx = context.WithValue(ctx, ctxKeyUserID, claims.UserID)
+	}
+	if claims.Email != "" {
+		ctx = context.WithValue(ctx, ctxKeyUserEmail, claims.Email)
+		ctx = context.WithValue(ctx, ctxKeyUsername, claims.Email)
+		ctx = context.WithValue(ctx, ctxKeyUser, claims.Email)
+	}
+	return ctx
 }

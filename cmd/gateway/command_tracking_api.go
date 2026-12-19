@@ -176,7 +176,27 @@ func (g *Gateway) handleGetAgentCommands(w http.ResponseWriter, r *http.Request)
 
 // handleCreateCommand creates a new command from frontend and dispatches it on
 // the TRACKED path (commands row + command_id + acknowledgment + completion).
+//
+// Disabled on purpose: the route dispatches any command type with any payload
+// to an agent and no part of the product calls it. It used to fail with 401
+// for every caller because it read a context key nobody set; once the auth
+// middleware began storing the user, it would have opened for every admin.
+// It stays shut until there is a real use case (owner decision 2026-12-19).
 func (g *Gateway) handleCreateCommand(w http.ResponseWriter, r *http.Request) {
+	if !createCommandEndpointEnabled {
+		respondWithError(w, http.StatusGone, "This endpoint is disabled", nil)
+		return
+	}
+	g.createCommand(w, r)
+}
+
+// createCommandEndpointEnabled keeps POST /api/v1/commands shut; see
+// handleCreateCommand.
+const createCommandEndpointEnabled = false
+
+// createCommand is the original handler body, kept for when the endpoint is
+// enabled again.
+func (g *Gateway) createCommand(w http.ResponseWriter, r *http.Request) {
 	var req CreateCommandRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)

@@ -227,7 +227,7 @@ func TestCmdTrkCovHandleCreateCommand_OK(t *testing.T) {
 	body := `{"command_type":"system.status","payload":{},"agent_id":"agent-x"}`
 	req := cmdTrkCovUserCtx(httptest.NewRequest(http.MethodPost, "/api/v1/commands", strings.NewReader(body)))
 	rec := httptest.NewRecorder()
-	g.handleCreateCommand(rec, req)
+	g.createCommand(rec, req)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d body=%s", rec.Code, rec.Body.String())
 	}
@@ -257,7 +257,7 @@ func TestCmdTrkCovHandleCreateCommand_UntrackedType(t *testing.T) {
 	body := `{"command_type":"config.reload","payload":{},"agent_id":"agent-x"}`
 	req := cmdTrkCovUserCtx(httptest.NewRequest(http.MethodPost, "/api/v1/commands", strings.NewReader(body)))
 	rec := httptest.NewRecorder()
-	g.handleCreateCommand(rec, req)
+	g.createCommand(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d body=%s", rec.Code, rec.Body.String())
 	}
@@ -271,7 +271,7 @@ func TestCmdTrkCovHandleCreateCommand_ArbitraryTypeRejected(t *testing.T) {
 	body := `{"command_type":"firewall.flush","payload":{},"agent_id":"agent-x"}`
 	req := cmdTrkCovUserCtx(httptest.NewRequest(http.MethodPost, "/api/v1/commands", strings.NewReader(body)))
 	rec := httptest.NewRecorder()
-	g.handleCreateCommand(rec, req)
+	g.createCommand(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d body=%s", rec.Code, rec.Body.String())
 	}
@@ -288,7 +288,7 @@ func TestCmdTrkCovHandleCreateCommand_AgentOffline(t *testing.T) {
 	body := `{"command_type":"system.status","payload":{},"agent_id":"agent-offline"}`
 	req := cmdTrkCovUserCtx(httptest.NewRequest(http.MethodPost, "/api/v1/commands", strings.NewReader(body)))
 	rec := httptest.NewRecorder()
-	g.handleCreateCommand(rec, req)
+	g.createCommand(rec, req)
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected 503, got %d body=%s", rec.Code, rec.Body.String())
 	}
@@ -302,7 +302,7 @@ func TestCmdTrkCovHandleCreateCommand_BadBody(t *testing.T) {
 	g, _ := cmdTrkCovGateway(t)
 	req := cmdTrkCovUserCtx(httptest.NewRequest(http.MethodPost, "/api/v1/commands", strings.NewReader("{not json")))
 	rec := httptest.NewRecorder()
-	g.handleCreateCommand(rec, req)
+	g.createCommand(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d body=%s", rec.Code, rec.Body.String())
 	}
@@ -314,7 +314,7 @@ func TestCmdTrkCovHandleCreateCommand_Unauthorized(t *testing.T) {
 	body := `{"command_type":"config.reload","payload":{},"agent_id":"agent-x"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/commands", strings.NewReader(body))
 	rec := httptest.NewRecorder()
-	g.handleCreateCommand(rec, req)
+	g.createCommand(rec, req)
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("expected 401, got %d body=%s", rec.Code, rec.Body.String())
 	}
@@ -327,7 +327,7 @@ func TestCmdTrkCovHandleCreateCommand_PersistError(t *testing.T) {
 	body := `{"command_type":"system.status","payload":{},"agent_id":"agent-x"}`
 	req := cmdTrkCovUserCtx(httptest.NewRequest(http.MethodPost, "/api/v1/commands", strings.NewReader(body)))
 	rec := httptest.NewRecorder()
-	g.handleCreateCommand(rec, req)
+	g.createCommand(rec, req)
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d body=%s", rec.Code, rec.Body.String())
 	}

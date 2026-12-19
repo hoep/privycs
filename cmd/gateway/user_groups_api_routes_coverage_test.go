@@ -71,11 +71,11 @@ func TestUGCov_CreateUserGroup_Success(t *testing.T) {
 	h, gm, _ := ugcovHandler(t)
 	now := time.Now()
 	gm.ExpectQuery(`INSERT INTO user_groups`).
-		WithArgs("devs", "dev team", "admin-1").
+		WithArgs("devs", "dev team", "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21").
 		WillReturnRows(sqlmock.NewRows(ugcovGroupCols).
-			AddRow("g-1", "devs", "dev team", true, now, now, "admin-1", "admin-1"))
+			AddRow("g-1", "devs", "dev team", true, now, now, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21", "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21"))
 
-	rec := ugcovDo(h, "POST", "/api/v1/user-groups", `{"group_name":"devs","description":"dev team"}`, "admin-1")
+	rec := ugcovDo(h, "POST", "/api/v1/user-groups", `{"group_name":"devs","description":"dev team"}`, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21")
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d (body=%s)", rec.Code, rec.Body.String())
 	}
@@ -87,7 +87,7 @@ func TestUGCov_CreateUserGroup_Success(t *testing.T) {
 
 func TestUGCov_CreateUserGroup_BadJSON(t *testing.T) {
 	h, _, _ := ugcovHandler(t)
-	rec := ugcovDo(h, "POST", "/api/v1/user-groups", `{not-json`, "admin-1")
+	rec := ugcovDo(h, "POST", "/api/v1/user-groups", `{not-json`, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21")
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
@@ -95,7 +95,7 @@ func TestUGCov_CreateUserGroup_BadJSON(t *testing.T) {
 
 func TestUGCov_CreateUserGroup_MissingName(t *testing.T) {
 	h, _, _ := ugcovHandler(t)
-	rec := ugcovDo(h, "POST", "/api/v1/user-groups", `{"group_name":"","description":"x"}`, "admin-1")
+	rec := ugcovDo(h, "POST", "/api/v1/user-groups", `{"group_name":"","description":"x"}`, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21")
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
@@ -109,7 +109,7 @@ func TestUGCov_CreateUserGroup_RepoError(t *testing.T) {
 	h, gm, _ := ugcovHandler(t)
 	gm.ExpectQuery(`INSERT INTO user_groups`).
 		WillReturnError(errors.New("db down"))
-	rec := ugcovDo(h, "POST", "/api/v1/user-groups", `{"group_name":"x"}`, "admin-1")
+	rec := ugcovDo(h, "POST", "/api/v1/user-groups", `{"group_name":"x"}`, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21")
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d", rec.Code)
 	}
@@ -177,10 +177,10 @@ func TestUGCov_UpdateUserGroup_Success(t *testing.T) {
 	h, gm, _ := ugcovHandler(t)
 	now := time.Now()
 	gm.ExpectQuery(`UPDATE user_groups`).
-		WithArgs("renamed", "newdesc", "admin-9", "g-1").
+		WithArgs("renamed", "newdesc", "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b29", "g-1").
 		WillReturnRows(sqlmock.NewRows(ugcovGroupCols).
-			AddRow("g-1", "renamed", "newdesc", true, now, now, nil, "admin-9"))
-	rec := ugcovDo(h, "PUT", "/api/v1/user-groups/g-1", `{"group_name":"renamed","description":"newdesc"}`, "admin-9")
+			AddRow("g-1", "renamed", "newdesc", true, now, now, nil, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b29"))
+	rec := ugcovDo(h, "PUT", "/api/v1/user-groups/g-1", `{"group_name":"renamed","description":"newdesc"}`, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b29")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d (body=%s)", rec.Code, rec.Body.String())
 	}
@@ -188,7 +188,7 @@ func TestUGCov_UpdateUserGroup_Success(t *testing.T) {
 
 func TestUGCov_UpdateUserGroup_BadJSON(t *testing.T) {
 	h, _, _ := ugcovHandler(t)
-	rec := ugcovDo(h, "PUT", "/api/v1/user-groups/g-1", `bad`, "admin-9")
+	rec := ugcovDo(h, "PUT", "/api/v1/user-groups/g-1", `bad`, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b29")
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
@@ -197,7 +197,7 @@ func TestUGCov_UpdateUserGroup_BadJSON(t *testing.T) {
 func TestUGCov_UpdateUserGroup_RepoError(t *testing.T) {
 	h, gm, _ := ugcovHandler(t)
 	gm.ExpectQuery(`UPDATE user_groups`).WillReturnError(errors.New("fail"))
-	rec := ugcovDo(h, "PUT", "/api/v1/user-groups/g-1", `{"group_name":"x"}`, "admin-9")
+	rec := ugcovDo(h, "PUT", "/api/v1/user-groups/g-1", `{"group_name":"x"}`, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b29")
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d", rec.Code)
 	}
@@ -234,9 +234,9 @@ func TestUGCov_AddGroupMember_Success(t *testing.T) {
 	now := time.Now()
 	cols := []string{"id", "user_group_id", "user_id", "is_active", "added_at", "added_by"}
 	gm.ExpectQuery(`INSERT INTO user_group_members`).
-		WithArgs("g-1", "u-1", "admin-1").
-		WillReturnRows(sqlmock.NewRows(cols).AddRow("m-1", "g-1", "u-1", true, now, "admin-1"))
-	rec := ugcovDo(h, "POST", "/api/v1/user-groups/g-1/members", `{"user_id":"u-1"}`, "admin-1")
+		WithArgs("g-1", "u-1", "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21").
+		WillReturnRows(sqlmock.NewRows(cols).AddRow("m-1", "g-1", "u-1", true, now, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21"))
+	rec := ugcovDo(h, "POST", "/api/v1/user-groups/g-1/members", `{"user_id":"u-1"}`, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d (body=%s)", rec.Code, rec.Body.String())
 	}
@@ -244,7 +244,7 @@ func TestUGCov_AddGroupMember_Success(t *testing.T) {
 
 func TestUGCov_AddGroupMember_MissingUserID(t *testing.T) {
 	h, _, _ := ugcovHandler(t)
-	rec := ugcovDo(h, "POST", "/api/v1/user-groups/g-1/members", `{"user_id":""}`, "admin-1")
+	rec := ugcovDo(h, "POST", "/api/v1/user-groups/g-1/members", `{"user_id":""}`, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21")
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
@@ -314,10 +314,10 @@ func TestUGCov_GrantGroupNetworkAccess_Single(t *testing.T) {
 		"expires_at", "created_at", "updated_at", "created_by", "updated_by",
 	}
 	gm.ExpectQuery(`INSERT INTO group_network_access`).
-		WithArgs("g-1", "n-1", "full", "admin-1").
+		WithArgs("g-1", "n-1", "full", "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21").
 		WillReturnRows(sqlmock.NewRows(cols).
-			AddRow("ga-1", "g-1", "n-1", "full", nil, nil, nil, true, 100, nil, nil, now, now, "admin-1", "admin-1"))
-	rec := ugcovDo(h, "POST", "/api/v1/user-groups/g-1/network-access", `{"network_id":"n-1","access_type":"full"}`, "admin-1")
+			AddRow("ga-1", "g-1", "n-1", "full", nil, nil, nil, true, 100, nil, nil, now, now, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21", "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21"))
+	rec := ugcovDo(h, "POST", "/api/v1/user-groups/g-1/network-access", `{"network_id":"n-1","access_type":"full"}`, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d (body=%s)", rec.Code, rec.Body.String())
 	}
@@ -325,7 +325,7 @@ func TestUGCov_GrantGroupNetworkAccess_Single(t *testing.T) {
 
 func TestUGCov_GrantGroupNetworkAccess_MissingNetwork(t *testing.T) {
 	h, _, _ := ugcovHandler(t)
-	rec := ugcovDo(h, "POST", "/api/v1/user-groups/g-1/network-access", `{"network_id":"","access_type":"full"}`, "admin-1")
+	rec := ugcovDo(h, "POST", "/api/v1/user-groups/g-1/network-access", `{"network_id":"","access_type":"full"}`, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21")
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
@@ -333,7 +333,7 @@ func TestUGCov_GrantGroupNetworkAccess_MissingNetwork(t *testing.T) {
 
 func TestUGCov_GrantGroupNetworkAccess_MissingAccessType(t *testing.T) {
 	h, _, _ := ugcovHandler(t)
-	rec := ugcovDo(h, "POST", "/api/v1/user-groups/g-1/network-access", `{"network_id":"n-1","access_type":""}`, "admin-1")
+	rec := ugcovDo(h, "POST", "/api/v1/user-groups/g-1/network-access", `{"network_id":"n-1","access_type":""}`, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21")
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
@@ -355,10 +355,10 @@ func TestUGCov_GrantGroupNetworkAccess_All(t *testing.T) {
 		"expires_at", "created_at", "updated_at", "created_by", "updated_by",
 	}
 	gm.ExpectQuery(`INSERT INTO group_network_access`).
-		WithArgs("g-1", "n-1", "full", "admin-1").
+		WithArgs("g-1", "n-1", "full", "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21").
 		WillReturnRows(sqlmock.NewRows(gaCols).
-			AddRow("ga-1", "g-1", "n-1", "full", nil, nil, nil, true, 100, nil, nil, now, now, "admin-1", "admin-1"))
-	rec := ugcovDo(h, "POST", "/api/v1/user-groups/g-1/network-access", `{"network_id":"all","access_type":"full"}`, "admin-1")
+			AddRow("ga-1", "g-1", "n-1", "full", nil, nil, nil, true, 100, nil, nil, now, now, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21", "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21"))
+	rec := ugcovDo(h, "POST", "/api/v1/user-groups/g-1/network-access", `{"network_id":"all","access_type":"full"}`, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b21")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d (body=%s)", rec.Code, rec.Body.String())
 	}

@@ -106,12 +106,7 @@ func (h *NetworkAccessAPIHandler) GrantUserNetworkAccess(w http.ResponseWriter, 
 	}
 
 	// Get authenticated user from context (set by auth middleware)
-	authenticatedUserID := r.Context().Value(ctxKeyUserID)
-	var createdBy *string
-	if authenticatedUserID != nil {
-		userIDStr := authenticatedUserID.(string)
-		createdBy = &userIDStr
-	}
+	createdBy := uuidAttributionUserID(r)
 
 	// Handle "all" networks - grant access to all active networks
 	if req.NetworkID == "all" {
@@ -322,12 +317,7 @@ func (h *NetworkAccessAPIHandler) BulkGrantNetworkAccess(w http.ResponseWriter, 
 	}
 
 	// Get authenticated user
-	authenticatedUserID := r.Context().Value(ctxKeyUserID)
-	var createdBy *string
-	if authenticatedUserID != nil {
-		userIDStr := authenticatedUserID.(string)
-		createdBy = &userIDStr
-	}
+	createdBy := uuidAttributionUserID(r)
 
 	err := h.repo.BulkGrantAccess(r.Context(), req.UserIDs, req.NetworkID, req.AccessType, createdBy)
 	if err != nil {
