@@ -93,7 +93,7 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 		coreDNSApplied = true
 		logger.Info("DNS config applied successfully (version %d)", config.ConfigVersion)
 		// CoreDNS now listens on this port: overlay DNS redirects follow it.
-		if port := effectiveCoreDNSPort(config.CoreDNSPort); int(activeCoreDNSPort.Swap(int32(port))) != port {
+		if port := effectiveCoreDNSPort(config.CoreDNSPort); activeCoreDNSPort.Swap(int64(port)) != int64(port) {
 			logger.Info("CoreDNS port is now :%d -- moving overlay DNS redirects", port)
 		}
 		reconcileDNSRedirectPort()

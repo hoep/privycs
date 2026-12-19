@@ -15,9 +15,9 @@ import (
 
 // activeCoreDNSPort is the port of the last Corefile generated; overlays that
 // start before the first DNS config sync use the default.
-var activeCoreDNSPort atomic.Int32
+var activeCoreDNSPort atomic.Int64
 
-func init() { activeCoreDNSPort.Store(coreDNSDefaultPort) }
+func init() { activeCoreDNSPort.Store(int64(coreDNSDefaultPort)) }
 
 // effectiveCoreDNSPort returns the port CoreDNS really listens on for a
 // configured value: unset and 53 (dnsmasq's port) fall back to the default.
