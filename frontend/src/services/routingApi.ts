@@ -192,7 +192,13 @@ export async function deleteAgentGroup(id: string): Promise<void> {
 // Group Member Management
 export async function listGroupMembers(groupId: string): Promise<string[]> {
   const response = await apiRequest(`${ROUTING_API_BASE}/groups/${groupId}/members`)
-  return response.data || []
+  // The gateway returns member records ({ id, agent_group_id, agent_id, ... }).
+  // They used to be passed on as they were, so the edit dialog compared
+  // objects with agent IDs: existing members never showed as selected and
+  // saving tried to remove "/members/[object Object]", which aborted the save.
+  return (response.data || [])
+    .map((m: any) => (typeof m === 'string' ? m : m?.agent_id))
+    .filter((id: unknown): id is string => typeof id === 'string' && id !== '')
 }
 
 export async function addAgentToGroup(groupId: string, agentId: string): Promise<void> {

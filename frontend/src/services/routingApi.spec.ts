@@ -125,6 +125,17 @@ describe('routingApi', () => {
       })
     })
 
+    it('listGroupMembers returns agent IDs from the gateway member records', async () => {
+      // The real response shape (GET /routing/groups/{id}/members).
+      mockedApiRequest.mockResolvedValue({
+        data: [
+          { id: 'm1', agent_group_id: 'g1', agent_id: 'agent-a', added_at: '2026-12-19T00:00:00Z' },
+          { id: 'm2', agent_group_id: 'g1', agent_id: 'agent-b', added_at: '2026-12-19T00:00:00Z' }
+        ]
+      })
+      await expect(listGroupMembers('g1')).resolves.toEqual(['agent-a', 'agent-b'])
+    })
+
     it('listGroupMembers unwraps members', async () => {
       mockedApiRequest.mockResolvedValue({ data: ['a1', 'a2'] })
       expect(await listGroupMembers('g1')).toEqual(['a1', 'a2'])
