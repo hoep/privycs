@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"strings"
 	"time"
@@ -265,6 +266,9 @@ func (m *CoreDNSManager) getBindAddress(bindMode string) string {
 	case "internal":
 		// In internal mode, bind only to private/internal IP addresses
 		// This prevents exposure on public interfaces (security best practice)
+		if coreDNSVersionAtLeast(installedCoreDNSVersion(m.binaryPath), coreDNSLinkLocalBindVersion) {
+			return m.getInternalBindTargets()
+		}
 		return m.getInternalIPs()
 	case "veth":
 		// In veth mode, bind to all veth interfaces
@@ -869,4 +873,93 @@ func zoneRecordSafe(hostname, recordType, ip string) bool {
 		return false
 	}
 	return true
+}
+
+// overlayVethPrefixes are the host-side veth names the agent creates for
+// overlay namespaces (WireGuard/OpenVPN "v0-", IPsec IPSecVethHostPrefix).
+// On an LXC host eth0/eth1 are veths too, so the type alone is not enough.
+var overlayVethPrefixes = []string{"v0-", IPSecVethHostPrefix}
+
+func isOverlayVeth(iface string) bool {
+	for _, p := range overlayVethPrefixes {
+		if strings.HasPrefix(iface, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// getInternalBindTargets is the internal bind list for a CoreDNS that binds a
+// named interface's IPv6 link-local addresses: private IPv4 and IPv6 ULA/::1
+// addresses of every interface, but each overlay veth by NAME, so CoreDNS also
+// listens on its link-local address (IPv6 DNS from the namespace). An overlay
+// veth that carries a public address is listed by its private IPv4 only.
+func (m *CoreDNSManager) getInternalBindTargets() string {
+	output, err := execCommand("ip", "-o", "addr", "show").Output()
+	if err != nil {
+		logger.Warning("Failed to get IP addresses: %v, falling back to IPv4 internal binding", err)
+		return m.getInternalIPs()
+	}
+
+	type ifaceAddrs struct {
+		private []string
+		public  bool
+	}
+	veths := map[string]*ifaceAddrs{}
+	var vethOrder []string
+	seen := map[string]bool{"127.0.0.1": true}
+	targets := []string{"127.0.0.1"}
+	add := func(t string) {
+		if !seen[t] {
+			seen[t] = true
+			targets = append(targets, t)
+		}
+	}
+
+	for _, line := range strings.Split(string(output), "\n") {
+		f := strings.Fields(line)
+		if len(f) < 4 || (f[2] != "inet" && f[2] != "inet6") {
+			continue
+		}
+		iface := strings.SplitN(f[1], "@", 2)[0]
+		ip := net.ParseIP(strings.SplitN(f[3], "/", 2)[0])
+		if ip == nil {
+			continue
+		}
+		internal := ip.IsLoopback() || (ip.To4() != nil && ip.IsPrivate()) ||
+			(ip.To4() == nil && ip.IsPrivate()) // IsPrivate: RFC1918 and fc00::/7
+		if isOverlayVeth(iface) {
+			v := veths[iface]
+			if v == nil {
+				v = &ifaceAddrs{}
+				veths[iface] = v
+				vethOrder = append(vethOrder, iface)
+			}
+			switch {
+			case ip.IsLinkLocalUnicast():
+			case internal:
+				if ip.To4() != nil {
+					v.private = append(v.private, ip.String())
+				}
+			default:
+				v.public = true
+			}
+			continue
+		}
+		if internal && !ip.IsLinkLocalUnicast() {
+			add(ip.String())
+		}
+	}
+	for _, iface := range vethOrder {
+		v := veths[iface]
+		if v.public {
+			for _, a := range v.private {
+				add(a)
+			}
+			continue
+		}
+		add(iface)
+	}
+	logger.Info("CoreDNS will bind to %d internal targets (%d overlay veths by name)", len(targets), len(vethOrder))
+	return strings.Join(targets, " ")
 }

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -342,11 +344,31 @@ func TestUc2DnsStackCoreDNSArch(t *testing.T) {
 // downloadAndInstallCoreDNSBinary
 // ----------------------------------------------------------------------------
 
+// uc2DnsStackFakeTarball makes a stubbed curl write a fake tarball to its -o
+// path and pins that file's sha256 for amd64, so the digest check passes.
+func uc2DnsStackFakeTarball(t *testing.T) func(args []string) {
+	t.Helper()
+	const content = "fake-coredns-tarball"
+	sum := sha256.Sum256([]byte(content))
+	orig := coreDNSTarballSHA256["amd64"]
+	coreDNSTarballSHA256["amd64"] = hex.EncodeToString(sum[:])
+	t.Cleanup(func() { coreDNSTarballSHA256["amd64"] = orig })
+	return func(args []string) {
+		for i, a := range args {
+			if a == "-o" && i+1 < len(args) {
+				_ = os.WriteFile(args[i+1], []byte(content), 0o600)
+			}
+		}
+	}
+}
+
 func TestUc2DnsStackDownloadAndInstallCoreDNSBinarySuccess(t *testing.T) {
 	// curl succeeds; tar "extracts" the coredns binary into -C dir; install succeeds.
+	writeTarball := uc2DnsStackFakeTarball(t)
 	uc2DnsStackSwapExec(t, func(name string, args ...string) *exec.Cmd {
 		switch name {
 		case "curl":
+			writeTarball(args)
 			return uc2DnsStackTrue()
 		case "tar":
 			for i, a := range args {
@@ -380,7 +402,11 @@ func TestUc2DnsStackDownloadAndInstallCoreDNSBinaryDownloadFails(t *testing.T) {
 
 func TestUc2DnsStackDownloadAndInstallCoreDNSBinaryMissingBinary(t *testing.T) {
 	// tar succeeds but produces no coredns binary -> stat miss.
+	writeTarball := uc2DnsStackFakeTarball(t)
 	uc2DnsStackSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		if name == "curl" {
+			writeTarball(args)
+		}
 		return uc2DnsStackTrue()
 	})
 	err := downloadAndInstallCoreDNSBinary("amd64")
@@ -389,8 +415,33 @@ func TestUc2DnsStackDownloadAndInstallCoreDNSBinaryMissingBinary(t *testing.T) {
 	}
 }
 
-func TestUc2DnsStackDownloadAndInstallCoreDNSBinaryExtractFails(t *testing.T) {
+// A download whose sha256 is not the pinned one is refused before extracting.
+func TestUc2DnsStackDownloadAndInstallCoreDNSBinaryDigestMismatch(t *testing.T) {
 	uc2DnsStackSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		if name == "curl" {
+			for i, a := range args {
+				if a == "-o" && i+1 < len(args) {
+					_ = os.WriteFile(args[i+1], []byte("tampered"), 0o600)
+				}
+			}
+		}
+		if name == "tar" {
+			t.Error("tar must not run for a tarball with the wrong digest")
+		}
+		return uc2DnsStackTrue()
+	})
+	err := downloadAndInstallCoreDNSBinary("amd64")
+	if err == nil || !strings.Contains(err.Error(), "sha256 mismatch") {
+		t.Fatalf("expected digest error, got %v", err)
+	}
+}
+
+func TestUc2DnsStackDownloadAndInstallCoreDNSBinaryExtractFails(t *testing.T) {
+	writeTarball := uc2DnsStackFakeTarball(t)
+	uc2DnsStackSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		if name == "curl" {
+			writeTarball(args)
+		}
 		if name == "tar" {
 			return uc2DnsStackFalse()
 		}

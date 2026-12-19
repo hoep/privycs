@@ -85,6 +85,11 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 	// silently dropped custom DNS records (and skipped DNS hardening) on
 	// dnsmasq-only agents.
 	coreDNSApplied := false
+	// An installed CoreDNS older than the pinned release is replaced first, so
+	// the Corefile below can use what the new release supports.
+	if err := ensureCoreDNSUpToDate(); err != nil {
+		logger.Warning("CoreDNS upgrade: %v", err)
+	}
 	if err := w.coreDNSManager.EnsureInstalled(); err != nil {
 		logger.Warning("CoreDNS not installed; applying dnsmasq-only DNS config: %v", err)
 	} else if err := w.coreDNSManager.ApplyConfig(&config); err != nil {

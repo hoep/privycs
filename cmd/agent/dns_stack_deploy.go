@@ -33,7 +33,11 @@ import (
 
 // coreDNSVersion pins a known-good stable CoreDNS release. The official static
 // binary is downloaded from the CoreDNS GitHub releases for this exact version.
-const coreDNSVersion = "1.11.3"
+//
+// 1.14.7 (from 1.11.3): the bind plugin binds IPv6 link-local addresses of a
+// named interface (since 1.11.4), which the overlay veths need for IPv6 DNS.
+// Installed agents older than this are upgraded by ensureCoreDNSUpToDate.
+const coreDNSVersion = "1.14.7"
 
 // coreDNSBinaryPath is where the CoreDNS static binary is installed.
 const coreDNSBinaryPath = "/usr/local/bin/coredns"
@@ -288,6 +292,13 @@ func downloadAndInstallCoreDNSBinary(arch string) error {
 
 	// Extract the tarball into tmpDir. The official archive contains a single
 	// `coredns` binary at its root.
+	// Refuse a tarball whose digest is not the published one.
+	if want, ok := coreDNSTarballSHA256[arch]; !ok {
+		return fmt.Errorf("no pinned sha256 for CoreDNS %s on %s", coreDNSVersion, arch)
+	} else if err := verifyFileSHA256(tarballPath, want); err != nil {
+		return fmt.Errorf("CoreDNS download %s rejected: %w", tarballName, err)
+	}
+
 	extractCmd := execCommand("tar", "-xzf", tarballPath, "-C", tmpDir)
 	if output, err := extractCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to extract CoreDNS tarball: %v (%s)", err, strings.TrimSpace(string(output)))
