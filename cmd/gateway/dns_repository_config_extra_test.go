@@ -77,11 +77,12 @@ func TestDNSRepo_CreateDNSConfig_AppliesDefaults(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 	r := NewDNSRepository(db)
 	// All optional pointers nil -> defaults: cache=true ttl=300 dnssec=true
-	// logging=true logQueries=false bindMode="all". Verified via WithArgs.
-	mock.ExpectQuery(`INSERT INTO dns_configurations`).
+	// logging=true logQueries=false; no bind mode is passed (nil), so the SQL
+	// takes the global bind mode, else internal. Verified via WithArgs.
+	mock.ExpectQuery(`INSERT INTO dns_configurations[\s\S]*COALESCE\(\$10::varchar, \(SELECT bind_mode FROM global_dns_settings WHERE id = 1\), 'internal'\)`).
 		WithArgs("agent-1", sqlmock.AnyArg(), true, 300,
 			true, true, false,
-			sqlmock.AnyArg(), sqlmock.AnyArg(), "all", sqlmock.AnyArg()).
+			sqlmock.AnyArg(), sqlmock.AnyArg(), nil, sqlmock.AnyArg()).
 		WillReturnRows(dnsConfigRow(1, "agent-1"))
 	if _, err := r.CreateDNSConfig(context.Background(),
 		&CreateDNSConfigRequest{AgentID: "agent-1", UpstreamServers: []string{"8.8.8.8"}}, nil); err != nil {

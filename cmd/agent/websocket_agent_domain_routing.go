@@ -2543,75 +2543,65 @@ func (w *WebSocketAgent) ensureDNSFirewallProtection() {
 	// UDP DROP present but the TCP DROP missing -- would otherwise keep TCP/53 reachable on
 	// the public IP forever (the exact gap found on a production agent). Each add is guarded
 	// by -C, so re-running every reconnect is cheap and adds only what is missing.
-	logger.Debug("Ensuring DNS firewall iptables rules (block external DNS on :53, IPv4+IPv6)")
+	logger.Debug("Ensuring DNS firewall iptables rules (block external DNS on :53 and the CoreDNS port, IPv4+IPv6)")
 
+	// dnsmasq on :53: IPv6 from localhost and the ULA VPN range only.
+	ensureDNSPortFirewall("53", []string{"fd00::/8", "::1/128"})
+
+	// CoreDNS forwards everything to dnsmasq, so on a public IP it is an open
+	// resolver too (found 2026-12-19: three sites answered recursive queries
+	// from the internet on :5353 with bind mode "all"). Overlay namespaces
+	// reach it through the PREROUTING REDIRECT from their veth: IPv4 from
+	// 10.200/10.201, IPv6 from link-local or provider ULA (fc00::/7), so the
+	// IPv6 allow list is wider than for :53.
+	if port := currentCoreDNSPort(); port != 53 {
+		ensureDNSPortFirewall(strconv.Itoa(port), []string{"fc00::/7", "fe80::/10", "::1/128"})
+	}
+
+	logger.Info("DNS firewall protection active - external DNS queries blocked")
+}
+
+// ensureDNSPortFirewall makes INPUT accept DNS on port only from 127.0.0.0/8
+// and 10.0.0.0/8 (IPv4) and from the given IPv6 sources, and drop the rest.
+// Rules are inserted at the top in reverse order, so the result is the
+// ACCEPTs followed by the DROP.
+func ensureDNSPortFirewall(port string, ipv6Allow []string) {
 	type rule struct {
 		proto  string
 		source string
 		action string
 	}
-
-	// Rules applied in reverse order (iptables -I inserts at position 1)
-	// so the final order will be: ACCEPT localhost, ACCEPT 10/8, DROP all
-	rules := []rule{
-		{"tcp", "", "DROP"},
-		{"udp", "", "DROP"},
-		{"tcp", "10.0.0.0/8", "ACCEPT"},
-		{"udp", "10.0.0.0/8", "ACCEPT"},
-		{"tcp", "127.0.0.0/8", "ACCEPT"},
-		{"udp", "127.0.0.0/8", "ACCEPT"},
+	build := func(allow []string) []rule {
+		rules := []rule{{"tcp", "", "DROP"}, {"udp", "", "DROP"}}
+		for _, src := range allow {
+			rules = append(rules, rule{"tcp", src, "ACCEPT"}, rule{"udp", src, "ACCEPT"})
+		}
+		return rules
 	}
-
-	// IPv6 equivalents: ACCEPT ::1 (localhost), ACCEPT fd00::/8 (ULA VPN), DROP all
-	ipv6Rules := []rule{
-		{"tcp", "", "DROP"},
-		{"udp", "", "DROP"},
-		{"tcp", "fd00::/8", "ACCEPT"},
-		{"udp", "fd00::/8", "ACCEPT"},
-		{"tcp", "::1/128", "ACCEPT"},
-		{"udp", "::1/128", "ACCEPT"},
-	}
-
-	for _, r := range ipv6Rules {
-		args := []string{"ip6tables", "-I", "INPUT", "-p", r.proto, "--dport", "53"}
-		if r.source != "" {
-			args = append(args, "-s", r.source)
-		}
-		args = append(args, "-j", r.action)
-		// Idempotent: skip if the rule already exists (avoids duplicate inserts now that
-		// the function runs every call instead of early-returning).
-		checkArgs := make([]string, len(args))
-		copy(checkArgs, args)
-		checkArgs[1] = "-C"
-		if execCommand(checkArgs[0], checkArgs[1:]...).Run() == nil {
-			continue
-		}
-		_ = execCommand(args[0], args[1:]...).Run() // ignore errors (IPv6 may not be configured)
-	}
-
-	for _, r := range rules {
-		args := []string{"iptables", "-I", "INPUT", "-p", r.proto, "--dport", "53"}
-		if r.source != "" {
-			args = append(args, "-s", r.source)
-		}
-		args = append(args, "-j", r.action)
-
-		// Check if rule already exists
-		checkArgs := make([]string, len(args))
-		copy(checkArgs, args)
-		checkArgs[1] = "-C" // change -I to -C for check
-		chk := execCommand(checkArgs[0], checkArgs[1:]...)
-		if chk.Run() == nil {
-			continue // rule exists
-		}
-
-		cmd := execCommand(args[0], args[1:]...)
-		if output, err := cmd.CombinedOutput(); err != nil {
-			logger.Warning("Failed to add DNS firewall rule %v: %v (%s)", args, err, strings.TrimSpace(string(output)))
+	apply := func(ipt string, rules []rule, logFailures bool) {
+		for _, r := range rules {
+			args := []string{ipt, "-I", "INPUT", "-p", r.proto, "--dport", port}
+			if r.source != "" {
+				args = append(args, "-s", r.source)
+			}
+			args = append(args, "-j", r.action)
+			checkArgs := make([]string, len(args))
+			copy(checkArgs, args)
+			checkArgs[1] = "-C"
+			// #nosec G204 -- fixed rule spec; port is numeric
+			if execCommand(checkArgs[0], checkArgs[1:]...).Run() == nil {
+				continue
+			}
+			// #nosec G204 -- fixed rule spec; port is numeric
+			output, err := execCommand(args[0], args[1:]...).CombinedOutput()
+			if err != nil && logFailures {
+				logger.Warning("Failed to add DNS firewall rule %v: %v (%s)", args, err, strings.TrimSpace(string(output)))
+			}
 		}
 	}
-
-	logger.Info("DNS firewall protection active - external DNS queries blocked")
+	// IPv6 errors are ignored (IPv6 may not be configured).
+	apply("ip6tables", build(ipv6Allow), false)
+	apply("iptables", build([]string{"10.0.0.0/8", "127.0.0.0/8"}), true)
 }
 
 // ensureDNSResolverDiscoveryBlocked prevents iOS/macOS Encrypted DNS Auto-Upgrade.

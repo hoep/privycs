@@ -44,7 +44,13 @@ func (r *DNSRepository) CreateDNSConfig(ctx context.Context, req *CreateDNSConfi
 	dnssecEnabled := getBoolDefault(req.DNSSECEnabled, true)
 	loggingEnabled := getBoolDefault(req.LoggingEnabled, true)
 	logQueries := getBoolDefault(req.LogQueries, false)
-	bindMode := getStringDefault(req.BindMode, "all")
+	// No bind mode given: the new site takes the global one (internal when
+	// there is none). The column default used to be "all", which made every
+	// new site's CoreDNS answer on its public IPs.
+	var bindMode *string
+	if req.BindMode != nil && *req.BindMode != "" {
+		bindMode = req.BindMode
+	}
 
 	query := `
 		INSERT INTO dns_configurations (
@@ -52,7 +58,8 @@ func (r *DNSRepository) CreateDNSConfig(ctx context.Context, req *CreateDNSConfi
 			dnssec_enabled, logging_enabled, log_queries,
 			custom_zones, search_domains, bind_mode, created_by
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+		        COALESCE($10::varchar, (SELECT bind_mode FROM global_dns_settings WHERE id = 1), 'internal'), $11)
 		RETURNING id, agent_id, upstream_servers, cache_enabled, cache_ttl_seconds,
 			cache_max_size, dnssec_enabled, logging_enabled, log_queries,
 			custom_zones, search_domains, coredns_port, coredns_prometheus_port,
@@ -143,8 +150,8 @@ func (r *DNSRepository) ListPendingSyncDNSConfigs(ctx context.Context) ([]DNSCon
 // No upstreams = automatic (the agent's discovered resolvers).
 func (r *DNSRepository) EnsureDNSConfigExists(ctx context.Context, agentID string, createdBy *string) {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO dns_configurations (agent_id, upstream_servers, created_by)
-		VALUES ($1, '[]'::jsonb, $2)
+		INSERT INTO dns_configurations (agent_id, upstream_servers, bind_mode, created_by)
+		VALUES ($1, '[]'::jsonb, COALESCE((SELECT bind_mode FROM global_dns_settings WHERE id = 1), 'internal'), $2)
 		ON CONFLICT (agent_id) DO NOTHING`, agentID, createdBy)
 	if err != nil {
 		logger.Info("[DNS] Warning: auto-create DNS config for %s failed: %v", agentID, err)

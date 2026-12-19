@@ -239,8 +239,8 @@ func (g *Gateway) ensureDNSConfigForCapableAgent(agentID string) {
 	}
 
 	if _, err := db.ExecContext(ctx,
-		`INSERT INTO dns_configurations (agent_id, upstream_servers)
-		 VALUES ($1, $2::jsonb)
+		`INSERT INTO dns_configurations (agent_id, upstream_servers, bind_mode)
+		 VALUES ($1, $2::jsonb, COALESCE((SELECT bind_mode FROM global_dns_settings WHERE id = 1), 'internal'))
 		 ON CONFLICT (agent_id) DO NOTHING`, agentID, string(upstreams)); err != nil {
 		logger.Warning("[DNS] Seeding a DNS configuration for %s failed: %v — its Corefile stays empty", agentID, err)
 		return

@@ -298,7 +298,7 @@ func NewDNSConfiguration(agentID string, upstreamServers []string) *DNSConfigura
 		CoreDNSPort:           5353,
 		CoreDNSPrometheusPort: 9153,
 		CoreDNSHealthPort:     8180,
-		BindMode:              "all",
+		BindMode:              "internal",
 		IsActive:              true,
 		SyncStatus:            "pending",
 		ConfigVersion:         1,

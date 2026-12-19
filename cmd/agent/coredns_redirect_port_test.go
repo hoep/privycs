@@ -113,3 +113,31 @@ func TestEnsureNamespaceDNSRedirectUsesCurrentPort(t *testing.T) {
 		t.Errorf("expected 4 rules, got %d:\n%s", adds, strings.Join(*calls, "\n"))
 	}
 }
+
+// The DNS firewall covers the CoreDNS port as well as :53: external sources
+// are dropped, the VPN range, localhost and (IPv6) link-local and provider
+// ULA used by the overlay namespaces are accepted.
+func TestDNSFirewallCoversCoreDNSPort(t *testing.T) {
+	calls := recordExec(t, "", false)
+	(&WebSocketAgent{}).ensureDNSFirewallProtection()
+
+	joined := strings.Join(*calls, "\n")
+	for _, want := range []string{
+		"iptables -I INPUT -p udp --dport 53 -j DROP",
+		"iptables -I INPUT -p udp --dport 5353 -j DROP",
+		"iptables -I INPUT -p tcp --dport 5353 -s 10.0.0.0/8 -j ACCEPT",
+		"iptables -I INPUT -p udp --dport 5353 -s 127.0.0.0/8 -j ACCEPT",
+		"ip6tables -I INPUT -p udp --dport 5353 -j DROP",
+		"ip6tables -I INPUT -p udp --dport 5353 -s fe80::/10 -j ACCEPT",
+		"ip6tables -I INPUT -p udp --dport 5353 -s fc00::/7 -j ACCEPT",
+		"ip6tables -I INPUT -p udp --dport 53 -s fd00::/8 -j ACCEPT",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	// :53 keeps its narrower IPv6 list.
+	if strings.Contains(joined, "--dport 53 -s fe80::/10") {
+		t.Error(":53 must not accept link-local sources")
+	}
+}
