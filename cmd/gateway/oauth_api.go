@@ -143,6 +143,10 @@ func (g *Gateway) CreateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 		respondWithError(w, http.StatusBadRequest, "Client secret is required", nil)
 		return
 	}
+	if err := validateOAuthProviderURLs(&provider); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
 	if provider.AuthURL == "" {
 		respondWithError(w, http.StatusBadRequest, "Authorization URL is required", nil)
 		return
@@ -209,6 +213,10 @@ func (g *Gateway) UpdateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 	var updates OAuthProvider
 	if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid JSON", nil)
+		return
+	}
+	if err := validateOAuthProviderURLs(&updates); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
 		return
 	}
 
@@ -604,4 +612,33 @@ func (g *Gateway) getFrontendURLFromConfig() string {
 
 	logger.Info("Using default frontend URL: %s", defaultURL)
 	return defaultURL
+}
+
+// validateOAuthProviderURLs requires https for the provider endpoints. The
+// token request carries the client secret; over http it would cross the
+// network in the clear. localhost stays allowed for local test providers.
+// Empty URLs are left to the required-field checks.
+func validateOAuthProviderURLs(p *OAuthProvider) error {
+	for _, f := range []struct{ label, value string }{
+		{"Authorization URL", p.AuthURL},
+		{"Token URL", p.TokenURL},
+		{"User info URL", p.UserInfoURL},
+	} {
+		if f.value == "" {
+			continue
+		}
+		u, err := url.Parse(f.value)
+		if err != nil || u.Host == "" {
+			return fmt.Errorf("%s is not a valid URL", f.label)
+		}
+		if u.Scheme == "https" {
+			continue
+		}
+		host := u.Hostname()
+		if u.Scheme == "http" && (host == "localhost" || host == "127.0.0.1" || host == "::1") {
+			continue
+		}
+		return fmt.Errorf("%s must use https://", f.label)
+	}
+	return nil
 }
