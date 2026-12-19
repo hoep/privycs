@@ -381,3 +381,35 @@ func (r *ServerSettingsSQL) GetCleanupScheduleRow(ctx context.Context) *sql.Row 
 		SELECT COALESCE(cleanup_auto_enabled, true), COALESCE(cleanup_auto_hour, 4), cleanup_last_run
 		FROM server_settings WHERE id = 1`)
 }
+
+// GetGeoMaxMindCredentialsRow returns geo_maxmind_account_id and the stored
+// (encrypted) license key; the caller scans the key into an
+// EncryptedString, which decrypts it.
+func (r *ServerSettingsSQL) GetGeoMaxMindCredentialsRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(geo_maxmind_account_id, ''), COALESCE(geo_maxmind_license_key_encrypted, '')
+		FROM server_settings WHERE id = 1`)
+}
+
+// SetGeoMaxMindCredentials stores the MaxMind account ID and, when
+// licenseKey is non-nil, the license key (an EncryptedString encrypts it;
+// an empty value clears it). A nil licenseKey keeps the stored key.
+func (r *ServerSettingsSQL) SetGeoMaxMindCredentials(ctx context.Context, accountID string, licenseKey interface{}) error {
+	var res sql.Result
+	var err error
+	if licenseKey == nil {
+		res, err = r.db.ExecContext(ctx,
+			`UPDATE server_settings SET geo_maxmind_account_id = $1 WHERE id = 1`, accountID)
+	} else {
+		res, err = r.db.ExecContext(ctx,
+			`UPDATE server_settings SET geo_maxmind_account_id = $1, geo_maxmind_license_key_encrypted = $2 WHERE id = 1`,
+			accountID, licenseKey)
+	}
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}

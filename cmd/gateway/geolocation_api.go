@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -78,325 +79,100 @@ func (g *Gateway) handleGetGeolocationStatus(w http.ResponseWriter, r *http.Requ
 // handleDeployGeolocation downloads and installs the geolocation database
 func (g *Gateway) handleDeployGeolocation(w http.ResponseWriter, r *http.Request) {
 	logger.Info("Starting geolocation database deployment")
-
-	// Create directory if not exists
-	// Standard directory permissions - owner + group access
-	if err := os.MkdirAll(geolocationDir, 0750); err != nil {
-		logger.Error("Failed to create geolocation directory: %v", err)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": fmt.Sprintf("Failed to create directory: %v", err),
-		})
-		return
-	}
-
-	// Fetch latest release info from GitHub
-	release, err := g.fetchLatestRelease()
+	creds := loadGeoCredentials(r.Context(), g.geoDB())
+	version, source, err := installLatestGeoDatabases(r.Context(), creds)
 	if err != nil {
-		logger.Error("Failed to fetch latest release: %v", err)
+		logger.Error("Geolocation deployment failed (%s): %v", source, err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
 		g.respondJSON(w, map[string]interface{}{
 			"success": false,
-			"message": fmt.Sprintf("Failed to fetch latest release: %v", err),
+			"message": fmt.Sprintf("Failed to deploy geolocation databases: %v", err),
+			"source":  source,
 		})
 		return
 	}
-
-	// Find GeoLite2-City.mmdb and GeoLite2-ASN.mmdb assets
-	var cityDownloadURL, asnDownloadURL string
-	for _, asset := range release.Assets {
-		if strings.Contains(asset.Name, "GeoLite2-City.mmdb") {
-			cityDownloadURL = asset.BrowserDownloadURL
-		}
-		if strings.Contains(asset.Name, "GeoLite2-ASN.mmdb") {
-			asnDownloadURL = asset.BrowserDownloadURL
-		}
-	}
-
-	if cityDownloadURL == "" {
-		logger.Error("GeoLite2-City.mmdb not found in release assets")
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": "GeoLite2-City.mmdb not found in latest release",
-		})
-		return
-	}
-
-	if asnDownloadURL == "" {
-		logger.Error("GeoLite2-ASN.mmdb not found in release assets")
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": "GeoLite2-ASN.mmdb not found in latest release",
-		})
-		return
-	}
-
-	// Download City database
-	logger.Info("Downloading GeoLite2-City.mmdb from: %s", cityDownloadURL)
-	tmpCityFile := geolocationDBPath + ".tmp"
-	if err := g.downloadFile(cityDownloadURL, tmpCityFile); err != nil {
-		logger.Error("Failed to download City database: %v", err)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": fmt.Sprintf("Failed to download City database: %v", err),
-		})
-		return
-	}
-
-	// Download ASN database
-	logger.Info("Downloading GeoLite2-ASN.mmdb from: %s", asnDownloadURL)
-	tmpASNFile := asnDBPath + ".tmp"
-	if err := g.downloadFile(asnDownloadURL, tmpASNFile); err != nil {
-		logger.Error("Failed to download ASN database: %v", err)
-		_ = os.Remove(tmpCityFile) // Cleanup City temp file
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": fmt.Sprintf("Failed to download ASN database: %v", err),
-		})
-		return
-	}
-
-	// Atomic move (rename) for City database
-	if err := os.Rename(tmpCityFile, geolocationDBPath); err != nil {
-		logger.Error("Failed to install City database: %v", err)
-		_ = os.Remove(tmpCityFile) // Best-effort cleanup
-		_ = os.Remove(tmpASNFile)  // Best-effort cleanup
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": fmt.Sprintf("Failed to install City database: %v", err),
-		})
-		return
-	}
-
-	// Atomic move (rename) for ASN database
-	if err := os.Rename(tmpASNFile, asnDBPath); err != nil {
-		logger.Error("Failed to install ASN database: %v", err)
-		_ = os.Remove(tmpASNFile) // Best-effort cleanup
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": fmt.Sprintf("Failed to install ASN database: %v", err),
-		})
-		return
-	}
-
-	// Save version info for both databases
-	// Version tracking file - owner only for security
-	if err := os.WriteFile(versionFile, []byte(release.TagName), 0600); err != nil {
-		logger.Warning("Failed to save City version file: %v", err)
-	}
-	if err := os.WriteFile(asnVersionFile, []byte(release.TagName), 0600); err != nil {
-		logger.Warning("Failed to save ASN version file: %v", err)
-	}
-
-	logger.Info("[SUCCESS] Geolocation databases deployed successfully (version: %s)", release.TagName)
-
+	logger.Info("[SUCCESS] Geolocation databases deployed (version %s, source %s)", version, source)
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
-		"message": fmt.Sprintf("Geolocation databases (City + ASN) deployed successfully (version: %s)", release.TagName),
-		"version": release.TagName,
+		"message": fmt.Sprintf("Geolocation databases (City + ASN) deployed successfully (version: %s)", version),
+		"version": version,
+		"source":  source,
 	})
 }
 
 // handleCheckGeolocationUpdate checks if a newer version is available
 func (g *Gateway) handleCheckGeolocationUpdate(w http.ResponseWriter, r *http.Request) {
 	logger.Info("Checking for geolocation database updates")
-
-	// Get current version
-	currentVersion := ""
-	if data, err := geoReadFile(versionFile); err == nil {
-		currentVersion = strings.TrimSpace(string(data))
-	}
-
-	// Fetch latest release
-	release, err := g.fetchLatestRelease()
+	currentVersion := installedGeoVersion()
+	latest, source, err := latestGeoVersion(r.Context(), loadGeoCredentials(r.Context(), g.geoDB()))
 	if err != nil {
-		logger.Error("Failed to fetch latest release: %v", err)
+		logger.Error("Failed to check geolocation updates (%s): %v", source, err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
 		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": fmt.Sprintf("Failed to check for updates: %v", err),
+			"source":  source,
 		})
 		return
 	}
-
-	updateAvailable := currentVersion != release.TagName
-
-	// Find GeoLite2-City.mmdb asset download URL
-	var downloadURL string
-	for _, asset := range release.Assets {
-		if strings.Contains(asset.Name, "GeoLite2-City.mmdb") {
-			downloadURL = asset.BrowserDownloadURL
-			break
-		}
-	}
-
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"success":          true,
-		"update_available": updateAvailable,
+		"update_available": currentVersion != latest,
 		"current_version":  currentVersion,
-		"latest_version":   release.TagName,
-		"download_url":     downloadURL,
+		"latest_version":   latest,
+		"source":           source,
 	})
 }
 
 // handleDownloadGeolocationUpdate downloads and installs the latest database version
 func (g *Gateway) handleDownloadGeolocationUpdate(w http.ResponseWriter, r *http.Request) {
 	logger.Info("Starting geolocation database update download")
-
-	// Get current version
-	currentVersion := ""
-	if data, err := geoReadFile(versionFile); err == nil {
-		currentVersion = strings.TrimSpace(string(data))
-	}
-
-	// Fetch latest release
-	release, err := g.fetchLatestRelease()
-	if err != nil {
-		logger.Error("Failed to fetch latest release: %v", err)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": fmt.Sprintf("Failed to fetch latest release: %v", err),
-		})
-		return
-	}
-
-	// Check if update is actually available
-	if currentVersion == release.TagName {
+	currentVersion := installedGeoVersion()
+	creds := loadGeoCredentials(r.Context(), g.geoDB())
+	latest, source, err := latestGeoVersion(r.Context(), creds)
+	if err == nil && latest != "" && latest == currentVersion {
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
-			"success": false,
+			"success": true,
 			"message": "Already have the latest version",
+			"version": currentVersion,
+			"source":  source,
 		})
 		return
 	}
-
-	// Find GeoLite2-City.mmdb and GeoLite2-ASN.mmdb assets
-	var cityDownloadURL, asnDownloadURL string
-	for _, asset := range release.Assets {
-		if strings.Contains(asset.Name, "GeoLite2-City.mmdb") {
-			cityDownloadURL = asset.BrowserDownloadURL
-		}
-		if strings.Contains(asset.Name, "GeoLite2-ASN.mmdb") {
-			asnDownloadURL = asset.BrowserDownloadURL
-		}
-	}
-
-	if cityDownloadURL == "" {
-		logger.Error("GeoLite2-City.mmdb not found in release assets")
+	version, source, err := installLatestGeoDatabases(r.Context(), creds)
+	if err != nil {
+		logger.Error("Geolocation update failed (%s): %v", source, err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
 		g.respondJSON(w, map[string]interface{}{
 			"success": false,
-			"message": "GeoLite2-City.mmdb not found in latest release",
+			"message": fmt.Sprintf("Failed to update geolocation databases: %v", err),
+			"source":  source,
 		})
 		return
 	}
-
-	if asnDownloadURL == "" {
-		logger.Error("GeoLite2-ASN.mmdb not found in release assets")
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": "GeoLite2-ASN.mmdb not found in latest release",
-		})
-		return
-	}
-
-	// Download City database update
-	logger.Info("Downloading GeoLite2-City.mmdb update from: %s", cityDownloadURL)
-	tmpCityFile := geolocationDBPath + ".tmp"
-	if err := g.downloadFile(cityDownloadURL, tmpCityFile); err != nil {
-		logger.Error("Failed to download City database update: %v", err)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": fmt.Sprintf("Failed to download City database update: %v", err),
-		})
-		return
-	}
-
-	// Download ASN database update
-	logger.Info("Downloading GeoLite2-ASN.mmdb update from: %s", asnDownloadURL)
-	tmpASNFile := asnDBPath + ".tmp"
-	if err := g.downloadFile(asnDownloadURL, tmpASNFile); err != nil {
-		logger.Error("Failed to download ASN database update: %v", err)
-		_ = os.Remove(tmpCityFile) // Cleanup City temp file
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": fmt.Sprintf("Failed to download ASN database update: %v", err),
-		})
-		return
-	}
-
-	// Atomic move (rename) - replaces old City database
-	if err := os.Rename(tmpCityFile, geolocationDBPath); err != nil {
-		logger.Error("Failed to install City database update: %v", err)
-		_ = os.Remove(tmpCityFile) // Best-effort cleanup
-		_ = os.Remove(tmpASNFile)  // Best-effort cleanup
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": fmt.Sprintf("Failed to install City database update: %v", err),
-		})
-		return
-	}
-
-	// Atomic move (rename) - replaces old ASN database
-	if err := os.Rename(tmpASNFile, asnDBPath); err != nil {
-		logger.Error("Failed to install ASN database update: %v", err)
-		_ = os.Remove(tmpASNFile) // Best-effort cleanup
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": fmt.Sprintf("Failed to install ASN database update: %v", err),
-		})
-		return
-	}
-
-	// Save new version info for both databases
-	// Version tracking file - owner only for security
-	if err := os.WriteFile(versionFile, []byte(release.TagName), 0600); err != nil {
-		logger.Warning("Failed to save City version file: %v", err)
-	}
-	if err := os.WriteFile(asnVersionFile, []byte(release.TagName), 0600); err != nil {
-		logger.Warning("Failed to save ASN version file: %v", err)
-	}
-
-	logger.Info("[SUCCESS] Geolocation databases updated successfully (%s → %s)", currentVersion, release.TagName)
-
+	logger.Info("[SUCCESS] Geolocation databases updated (%s -> %s, source %s)", currentVersion, version, source)
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"success":          true,
-		"message":          fmt.Sprintf("Databases (City + ASN) updated successfully from %s to %s", currentVersion, release.TagName),
+		"message":          fmt.Sprintf("Databases (City + ASN) updated successfully from %s to %s", currentVersion, version),
 		"previous_version": currentVersion,
-		"new_version":      release.TagName,
+		"new_version":      version,
+		"source":           source,
 	})
+}
+
+// geoDB returns the gateway database, or nil when there is none.
+func (g *Gateway) geoDB() *sql.DB {
+	if g == nil || g.dbManager == nil {
+		return nil
+	}
+	return g.dbManager.GetDB()
 }
 
 // getGeolocationStatus returns the current installation status

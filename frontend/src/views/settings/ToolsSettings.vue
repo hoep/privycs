@@ -161,18 +161,41 @@
             <div>
               <div class="fl">Data Source</div>
               <p class="txt" style="color:var(--fg-2)">
-                Databases are downloaded from
-                <a href="https://github.com/P3TERX/GeoLite.mmdb/releases" target="_blank" style="color:var(--teal)" class="underline">
-                  P3TERX/GeoLite.mmdb GitHub Releases
-                </a>
-                - a community-maintained mirror of MaxMind GeoLite2 databases.
+                With a MaxMind account ID and license key the databases are downloaded from MaxMind and
+                verified against the published SHA256. Without them they come from the community mirror
+                <a href="https://github.com/P3TERX/GeoLite.mmdb/releases" target="_blank" rel="noopener" style="color:var(--teal)" class="underline">P3TERX/GeoLite.mmdb</a>,
+                which publishes no checksums. Current source:
+                <strong style="color:var(--fg)">{{ maxmind.source === 'maxmind' ? 'MaxMind' : 'community mirror' }}</strong>.
               </p>
+              <div class="f2" style="margin-top:10px">
+                <div>
+                  <label class="fl">MaxMind Account ID</label>
+                  <input v-model="maxmind.accountId" type="text" inputmode="numeric" class="inp mono" placeholder="123456" />
+                </div>
+                <div>
+                  <label class="fl">MaxMind License Key</label>
+                  <input
+                    v-model="maxmind.licenseKey"
+                    type="password"
+                    autocomplete="new-password"
+                    class="inp mono"
+                    :placeholder="maxmind.licenseKeySet ? `Stored${maxmind.licenseKeyHint ? ' (' + maxmind.licenseKeyHint + ')' : ''} - leave empty to keep` : 'Enter license key'"
+                  />
+                </div>
+              </div>
+              <div class="btnbar" style="justify-content:flex-end;margin-top:10px">
+                <button v-if="maxmind.licenseKeySet" type="button" class="btn btn-ghost btn-sm" :disabled="maxmind.saving" @click="saveMaxMind(true)">Remove key</button>
+                <button type="button" class="btn btn-primary btn-sm" :disabled="maxmind.saving" @click="saveMaxMind(false)">
+                  {{ maxmind.saving ? 'Saving...' : 'Save MaxMind Account' }}
+                </button>
+              </div>
             </div>
 
             <div>
               <div class="fl">Update Frequency</div>
               <p class="txt" style="color:var(--fg-2)">
-                The databases are typically updated weekly. Click "Check for Updates" to see if newer versions are available.
+                The gateway checks daily and updates the databases once they are a week old. A failed
+                update is reported as a notification. "Check for Updates" looks right away.
               </p>
             </div>
           </div>
@@ -269,6 +292,50 @@ import { apiRequest } from '@/config/api.js'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 
 const { showToast } = useToast()
+
+// MaxMind credentials; the license key is write-only (only "is stored" and
+// its last characters come back).
+const maxmind = ref({
+  accountId: '',
+  licenseKey: '',
+  licenseKeySet: false,
+  licenseKeyHint: '',
+  source: 'mirror',
+  saving: false
+})
+
+const loadMaxMind = async () => {
+  try {
+    const data = await apiRequest('/api/v1/admin/geolocation/maxmind')
+    maxmind.value.accountId = data.account_id || ''
+    maxmind.value.licenseKeySet = !!data.license_key_set
+    maxmind.value.licenseKeyHint = data.license_key_hint || ''
+    maxmind.value.source = data.source || 'mirror'
+    maxmind.value.licenseKey = ''
+  } catch (error) {
+    console.error('Failed to load MaxMind settings:', error)
+  }
+}
+
+const saveMaxMind = async (clearKey: boolean) => {
+  maxmind.value.saving = true
+  try {
+    await apiRequest('/api/v1/admin/geolocation/maxmind', {
+      method: 'PUT',
+      data: {
+        account_id: maxmind.value.accountId.trim(),
+        license_key: clearKey ? '' : maxmind.value.licenseKey,
+        clear_license_key: clearKey
+      }
+    })
+    showToast('Saved', clearKey ? 'MaxMind license key removed' : 'MaxMind account saved', 'success')
+    await loadMaxMind()
+  } catch (error: any) {
+    showToast('Save failed', error?.message || 'Could not save the MaxMind account', 'error')
+  } finally {
+    maxmind.value.saving = false
+  }
+}
 const { lookupIP: lookupIPFn } = useGeolocation()
 
 const geolocationStatus = ref({
@@ -459,6 +526,7 @@ const performLookup = async () => {
 }
 
 onMounted(() => {
+  loadMaxMind()
   loadStatus()
 })
 </script>

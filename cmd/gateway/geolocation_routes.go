@@ -19,6 +19,12 @@ func registerGeolocationRoutes(router *mux.Router, g *Gateway, authMiddleware *A
 	router.HandleFunc("/api/v1/admin/geolocation/download-update",
 		authMiddleware.RequireAdmin(g.handleDownloadGeolocationUpdate)).Methods("POST", "OPTIONS")
 
+	// MaxMind credentials for the official download (license key write-only)
+	router.HandleFunc("/api/v1/admin/geolocation/maxmind",
+		authMiddleware.RequireAdmin(g.handleGetGeoMaxMind)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/admin/geolocation/maxmind",
+		authMiddleware.RequireAdmin(g.handleSetGeoMaxMind)).Methods("PUT")
+
 	// Geolocation IP lookup (authenticated users - no admin required)
 	router.HandleFunc("/api/v1/geolocation/lookup",
 		authMiddleware.RequireAdmin(g.handleGeolocationLookup)).Methods("GET", "OPTIONS")

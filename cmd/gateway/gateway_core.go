@@ -146,6 +146,9 @@ func (g *Gateway) startBackgroundServices() {
 	// Start the daily disk cleanup at the configured hour
 	g.startDiskCleanupScheduler()
 
+	// Keep the GeoLite2 databases current (weekly)
+	g.startGeoAutoUpdate()
+
 	// Start PeerExpiryWorker - deactivates peers with expired TTL
 	peerExpiryWorker := NewPeerExpiryWorker(g)
 	go peerExpiryWorker.Start()
