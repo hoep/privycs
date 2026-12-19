@@ -43,7 +43,7 @@
     <div v-if="isUpgrading || upgradeOutput.length > 0" class="scard">
       <div class="scard-h">
         <span :class="['w-2.5 h-2.5 rounded-full flex-none', isUpgrading ? 'bg-success-500 animate-pulse' : (upgradeSuccess ? 'bg-success-500' : 'bg-error-500')]"></span>
-        <div><b>{{ isUpgrading ? 'Upgrade in Progress…' : (upgradeSuccess ? 'Upgrade Complete' : 'Upgrade Failed') }}</b></div>
+        <div><b>{{ isUpgrading ? 'Upgrade in Progress…' : (upgradeSuccess ? 'Upgrade Complete' : (upgradePending ? 'Upgrade Continues in Background' : 'Upgrade Failed')) }}</b></div>
         <button v-if="!isUpgrading" @click="clearOutput" class="btn btn-ghost btn-sm" style="margin-left:auto">Clear</button>
       </div>
       <div ref="terminalRef" class="codebox" style="height:320px;overflow-y:auto;margin:0;border:0;border-radius:0">
@@ -149,6 +149,7 @@ const { showToast } = useToast()
 const isCheckingUpdates = ref(false)
 const isUpgrading = ref(false)
 const upgradeSuccess = ref(false)
+const upgradePending = ref(false)
 const lastCheckTime = ref<Date | null>(null)
 const osInfo = ref('')
 const upgradablePackages = ref<Package[]>([])
@@ -232,7 +233,9 @@ const checkForUpdates = async () => {
     upgradablePackages.value = response.packages || []
     savePersistedState()
 
-    if (upgradablePackages.value.length === 0) {
+    if (response.warning) {
+      showToast(response.warning, 'warning')
+    } else if (upgradablePackages.value.length === 0) {
       showToast('System is up to date', 'success')
     } else {
       showToast(`Found ${upgradablePackages.value.length} available updates`, 'info')
@@ -248,6 +251,7 @@ const checkForUpdates = async () => {
 const upgradeAll = async () => {
   isUpgrading.value = true
   upgradeSuccess.value = false
+  upgradePending.value = false
   upgradeOutput.value = [{ text: 'Starting system upgrade...', type: 'info' }]
   scrollTerminalToBottom()
 
@@ -268,7 +272,14 @@ const upgradeAll = async () => {
     })
 
     if (!response.ok) {
-      throw new Error('Failed to initiate upgrade')
+      let message = 'Failed to initiate upgrade'
+      try {
+        const body = await response.json()
+        message = body.message || body.error || message
+      } catch {
+        // no JSON body
+      }
+      throw new Error(message)
     }
 
     // Read streaming response
@@ -276,12 +287,18 @@ const upgradeAll = async () => {
     const decoder = new TextDecoder()
 
     if (reader) {
+      // A chunk can end in the middle of a line: keep the unfinished rest
+      // and complete it with the next chunk. Splitting each chunk on its
+      // own broke such lines into two unparseable halves.
+      let pending = ''
       while (true) {
         const { done, value } = await reader.read()
         if (done) break
 
-        const text = decoder.decode(value)
-        const lines = text.split('\n').filter(line => line.trim())
+        pending += decoder.decode(value, { stream: true })
+        const parts = pending.split('\n')
+        pending = parts.pop() || ''
+        const lines = parts.filter(line => line.trim())
 
         for (const line of lines) {
           try {
@@ -293,7 +310,11 @@ const upgradeAll = async () => {
               })
               scrollTerminalToBottom()
             }
-            if (data.complete) {
+            if (data.complete && data.pending) {
+              upgradePending.value = true
+              upgradeOutput.value.push({ text: data.error, type: 'warning' })
+              showToast(data.error, 'info')
+            } else if (data.complete) {
               upgradeSuccess.value = data.success
               if (data.success) {
                 showToast('System upgrade completed successfully', 'success')

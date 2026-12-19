@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +10,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -88,6 +88,7 @@ type UpdateCheckResponse struct {
 	Packages []Package `json:"packages"`
 	OSInfo   string    `json:"os_info"`
 	Count    int       `json:"count"`
+	Warning  string    `json:"warning,omitempty"`
 }
 
 // HandleCheckUpdates checks for available system updates (local execution)
@@ -106,9 +107,13 @@ func (h *SystemUpdatesAPIHandler) HandleCheckUpdates(w http.ResponseWriter, r *h
 	// Get OS info
 	osInfo := getOSInfo()
 
-	// Update package lists
+	// Update package lists. A failure is reported with the result: the list
+	// below then comes from stale package lists, and "up to date" would be
+	// unfounded.
+	var warning string
 	if err := updateGatewayPackageDatabase(pm); err != nil {
 		logger.Info("[SystemUpdates] Warning: Package database update failed: %v", err)
+		warning = fmt.Sprintf("Refreshing the package lists failed, results may be outdated: %v", err)
 	}
 
 	// Get upgradable packages
@@ -122,11 +127,17 @@ func (h *SystemUpdatesAPIHandler) HandleCheckUpdates(w http.ResponseWriter, r *h
 		Packages: packages,
 		OSInfo:   osInfo,
 		Count:    len(packages),
+		Warning:  warning,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(response)
 }
+
+// systemUpgradeStreamTimeout is how long the page follows an upgrade. The
+// upgrade itself is never killed: stopping apt-get during dpkg configuration
+// leaves the gateway half upgraded.
+var systemUpgradeStreamTimeout = 30 * time.Minute
 
 // HandleUpgrade performs system upgrade with streaming output (local execution)
 func (h *SystemUpdatesAPIHandler) HandleUpgrade(w http.ResponseWriter, r *http.Request) {
@@ -136,32 +147,44 @@ func (h *SystemUpdatesAPIHandler) HandleUpgrade(w http.ResponseWriter, r *http.R
 	pm := detectGatewayPackageManager()
 	logger.Info("[SystemUpdates] Detected package manager: %s", pm)
 
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		respondWithError(w, http.StatusInternalServerError, "Streaming not supported", nil)
+		return
+	}
+	if !systemUpgradeRunning.TryLock() {
+		respondWithError(w, http.StatusConflict, "A system upgrade is already running", nil)
+		return
+	}
+	unlockInHandler := true
+	defer func() {
+		if unlockInHandler {
+			systemUpgradeRunning.Unlock()
+		}
+	}()
+
 	// Set headers for streaming
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("X-Accel-Buffering", "no")
 
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		respondWithError(w, http.StatusInternalServerError, "Streaming not supported", nil)
-		return
-	}
+	stream := &upgradeStream{w: w, flusher: flusher}
 
 	if pm == GatewayPMUnknown {
-		sendStreamLine(w, flusher, "error", "No supported package manager found (apt, pacman, dnf, yum, zypper, apk)")
-		sendStreamComplete(w, flusher, false, "No supported package manager found")
+		stream.line("error", "No supported package manager found (apt, pacman, dnf, yum, zypper, apk)")
+		stream.complete(false, "No supported package manager found")
 		return
 	}
 
 	// Send initial message
-	sendStreamLine(w, flusher, "info", fmt.Sprintf("Preparing system upgrade using %s...", pm))
+	stream.line("info", fmt.Sprintf("Preparing system upgrade using %s...", pm))
 
 	// Get the appropriate upgrade command
-	cmd, err := getGatewayUpgradeCommand(pm)
+	cmd, err := upgradeCommandToRun(pm)
 	if err != nil {
-		sendStreamLine(w, flusher, "error", fmt.Sprintf("Failed to get upgrade command: %v", err))
-		sendStreamComplete(w, flusher, false, err.Error())
+		stream.line("error", fmt.Sprintf("Failed to get upgrade command: %v", err))
+		stream.complete(false, err.Error())
 		return
 	}
 
@@ -169,74 +192,94 @@ func (h *SystemUpdatesAPIHandler) HandleUpgrade(w http.ResponseWriter, r *http.R
 	// privycs service, etc.) that INHERITS the write end of our stdout/stderr
 	// pipes. With the default WaitDelay (0), cmd.Wait reads those pipes "until
 	// EOF" -- which never arrives while the restarted daemon keeps the descriptor
-	// open -- so Wait would block until the 30-minute timeout and the frontend's
-	// "Upgrade in progress" spinner would hang even though apt-get already
-	// finished. Bounding WaitDelay makes Wait return shortly after the process
-	// itself exits: it closes the lingering pipes (interrupting the scanners) and
-	// reports exec.ErrWaitDelay, which we treat as success below.
+	// open -- so Wait would block and the frontend's "Upgrade in progress"
+	// spinner would hang even though apt-get already finished. Bounding
+	// WaitDelay makes Wait return shortly after the process itself exits and
+	// report exec.ErrWaitDelay, which we treat as success below.
 	cmd.WaitDelay = 10 * time.Second
 
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		sendStreamLine(w, flusher, "error", fmt.Sprintf("Failed to create stdout pipe: %v", err))
-		sendStreamComplete(w, flusher, false, err.Error())
-		return
-	}
-
-	stderr, err := cmd.StderrPipe()
-	if err != nil {
-		sendStreamLine(w, flusher, "error", fmt.Sprintf("Failed to create stderr pipe: %v", err))
-		sendStreamComplete(w, flusher, false, err.Error())
-		return
-	}
+	stdoutW := &streamLineWriter{stream: stream, classify: classifyOutputLine}
+	stderrW := &streamLineWriter{stream: stream, classify: func(string) string { return "warning" }}
+	cmd.Stdout = stdoutW
+	cmd.Stderr = stderrW
 
 	if err := cmd.Start(); err != nil {
-		sendStreamLine(w, flusher, "error", fmt.Sprintf("Failed to start upgrade: %v", err))
-		sendStreamComplete(w, flusher, false, err.Error())
+		stream.line("error", fmt.Sprintf("Failed to start upgrade: %v", err))
+		stream.complete(false, err.Error())
 		return
 	}
 
-	// Stream stdout
-	go func() {
-		scanner := bufio.NewScanner(stdout)
-		for scanner.Scan() {
-			line := scanner.Text()
-			lineType := classifyOutputLine(line)
-			sendStreamLine(w, flusher, lineType, line)
-		}
-	}()
-
-	// Stream stderr
-	go func() {
-		scanner := bufio.NewScanner(stderr)
-		for scanner.Scan() {
-			line := scanner.Text()
-			sendStreamLine(w, flusher, "warning", line)
-		}
-	}()
-
-	// Wait for completion with timeout
 	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
+	go func() {
+		err := cmd.Wait()
+		stdoutW.flush()
+		stderrW.flush()
+		done <- err
+	}()
 
 	select {
 	case err := <-done:
-		// exec.ErrWaitDelay means the process exited cleanly (exit code 0) but a
-		// child/daemon kept an I/O pipe open past WaitDelay -- e.g. a service the
-		// upgrade restarted inherited our stdout/stderr. That is NOT an upgrade
-		// failure, so treat it like success.
-		if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
-			sendStreamLine(w, flusher, "error", fmt.Sprintf("Upgrade failed: %v", err))
-			sendStreamComplete(w, flusher, false, err.Error())
+		reportSystemUpgradeResult(stream, err)
+	case <-time.After(systemUpgradeStreamTimeout):
+		h.finishUpgradeInBackground(stream, done, "The upgrade is still running after 30 minutes. It continues in the background; the result is logged and sent as a notification.")
+		unlockInHandler = false
+	case <-r.Context().Done():
+		h.finishUpgradeInBackground(stream, done, "")
+		unlockInHandler = false
+	}
+}
+
+// reportSystemUpgradeResult sends the final line and status for err.
+// exec.ErrWaitDelay means the process exited cleanly (exit code 0) but a
+// child/daemon kept an I/O pipe open past WaitDelay -- e.g. a service the
+// upgrade restarted inherited our stdout/stderr. That is NOT an upgrade
+// failure, so it counts as success.
+func reportSystemUpgradeResult(stream *upgradeStream, err error) {
+	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
+		stream.line("error", fmt.Sprintf("Upgrade failed: %v", err))
+		stream.complete(false, err.Error())
+		return
+	}
+	stream.line("success", "System upgrade completed successfully!")
+	stream.complete(true, "")
+}
+
+// finishUpgradeInBackground lets a running upgrade complete after the page
+// stopped following it (timeout or closed tab). It used to kill apt-get at
+// the timeout. The result is logged and sent as a notification; the upgrade
+// lock is released when it ends.
+func (h *SystemUpdatesAPIHandler) finishUpgradeInBackground(stream *upgradeStream, done <-chan error, msg string) {
+	if msg != "" {
+		stream.pending(msg)
+	} else {
+		stream.detach()
+	}
+	go func() {
+		defer systemUpgradeRunning.Unlock()
+		err := <-done
+		success := err == nil || errors.Is(err, exec.ErrWaitDelay)
+		if success {
+			logger.Info("[SystemUpdates] Background upgrade completed successfully")
+		} else {
+			logger.Error("[SystemUpdates] Background upgrade failed: %v", err)
+		}
+		if h.gateway == nil || h.gateway.notificationDispatcher == nil {
 			return
 		}
-		sendStreamLine(w, flusher, "success", "System upgrade completed successfully!")
-		sendStreamComplete(w, flusher, true, "")
-	case <-time.After(30 * time.Minute):
-		_ = cmd.Process.Kill()
-		sendStreamLine(w, flusher, "error", "Upgrade timed out after 30 minutes")
-		sendStreamComplete(w, flusher, false, "Upgrade timed out")
-	}
+		event := NotificationEvent{
+			Type:     "system_upgrade",
+			Title:    "Gateway system upgrade completed",
+			Message:  "The package upgrade finished after the page stopped following it.",
+			Severity: SeveritySuccess,
+			Category: "maintenance",
+		}
+		if !success {
+			event.Title = "Gateway system upgrade failed"
+			event.Message = fmt.Sprintf("The package upgrade failed after the page stopped following it: %v", err)
+			event.Severity = SeverityWarning
+		}
+		h.gateway.notificationDispatcher.Dispatch(event)
+	}()
 }
 
 // Helper functions
@@ -362,12 +405,34 @@ func getGatewayUpgradablePackages(pm GatewayPackageManager) ([]Package, error) {
 }
 
 // getGatewayUpgradeCommand returns the command to perform a system upgrade
+// systemUpgradeTestCommand replaces the package upgrade under go test, where
+// the real command is refused: it would upgrade the packages of the host
+// running the tests.
+var systemUpgradeTestCommand func() *exec.Cmd
+
+// upgradeCommandToRun returns the command HandleUpgrade executes: the real
+// package upgrade in production, the test replacement (or a refusal) under
+// go test.
+func upgradeCommandToRun(pm GatewayPackageManager) (*exec.Cmd, error) {
+	if testing.Testing() {
+		if systemUpgradeTestCommand == nil {
+			return nil, fmt.Errorf("system upgrade refused under go test")
+		}
+		return systemUpgradeTestCommand(), nil
+	}
+	return getGatewayUpgradeCommand(pm)
+}
+
 func getGatewayUpgradeCommand(pm GatewayPackageManager) (*exec.Cmd, error) {
 	var cmd *exec.Cmd
 
 	switch pm {
 	case GatewayPMAPT:
-		cmd = privilegedSystemCommand("apt-get", "upgrade", "-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold")
+		// full-upgrade: the package list comes from `apt list --upgradable`,
+		// which includes packages "upgrade" holds back (new dependencies, for
+		// example a new kernel). With plain upgrade they stayed listed after
+		// every run (owner decision 2026-12-19).
+		cmd = privilegedSystemCommand("apt-get", "full-upgrade", "-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold")
 		cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
 	case GatewayPMPacman:
 		cmd = privilegedSystemCommand("pacman", "-Syu", "--noconfirm")

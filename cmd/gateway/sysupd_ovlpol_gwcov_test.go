@@ -489,9 +489,11 @@ func TestGwcovHandleUpgrade_StartFails(t *testing.T) {
 	// execCommand is swapped to return a command whose binary does not
 	// exist, so cmd.Start() fails deterministically before any goroutine
 	// (stdout/stderr scanners) is spawned.
-	gwcovSwapExecCommand(t, func(name string, arg ...string) *exec.Cmd {
+	prev := systemUpgradeTestCommand
+	systemUpgradeTestCommand = func() *exec.Cmd {
 		return exec.Command("/nonexistent/gwcov-binary-does-not-exist")
-	})
+	}
+	t.Cleanup(func() { systemUpgradeTestCommand = prev })
 	h := NewSystemUpdatesAPIHandler(nil)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/system/updates/upgrade", nil)
 	w := httptest.NewRecorder()
