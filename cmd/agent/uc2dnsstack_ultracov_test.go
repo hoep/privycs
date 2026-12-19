@@ -572,9 +572,13 @@ func TestUc2DnsStackEnsureCoreDNSInstalledFullInstall(t *testing.T) {
 	writeFileWithSudo = func(path string, data []byte, perm os.FileMode) error { return nil }
 	mkdirWithSudo = func(path string, perm os.FileMode) error { return nil }
 
+	writeTarball := uc2DnsStackFakeTarball(t)
 	uc2DnsStackSwapExec(t, func(name string, args ...string) *exec.Cmd {
 		if name == "systemctl" && len(args) >= 1 && args[0] == "is-active" {
 			return uc2DnsStackPrintf("inactive") // force isCoreDNSPresent() false
+		}
+		if name == "curl" {
+			writeTarball(args)
 		}
 		if name == "tar" {
 			for i, a := range args {
