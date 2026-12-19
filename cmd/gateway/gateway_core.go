@@ -143,6 +143,9 @@ func (g *Gateway) startBackgroundServices() {
 	providerCatalog = NewProviderCatalogWorker(g)
 	go providerCatalog.Start()
 
+	// Start the daily disk cleanup at the configured hour
+	g.startDiskCleanupScheduler()
+
 	// Start PeerExpiryWorker - deactivates peers with expired TTL
 	peerExpiryWorker := NewPeerExpiryWorker(g)
 	go peerExpiryWorker.Start()

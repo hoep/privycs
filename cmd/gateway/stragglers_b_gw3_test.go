@@ -24,6 +24,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -456,7 +457,8 @@ func TestGw3Disk_HandleGetDiskCleanup_Success_200(t *testing.T) {
 }
 
 func TestGw3Disk_HandleUpdateDiskCleanup_BodyEmpty_Success_200(t *testing.T) {
-	g, _ := newReadHandlerGateway(t)
+	g, mock := newReadHandlerGateway(t)
+	mock.ExpectExec(`UPDATE server_settings SET`).WillReturnResult(sqlmock.NewResult(0, 1))
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/disk/cleanup", strings.NewReader(`{}`))
 	w := httptest.NewRecorder()
 	g.HandleUpdateDiskCleanup(w, req)
@@ -465,12 +467,39 @@ func TestGw3Disk_HandleUpdateDiskCleanup_BodyEmpty_Success_200(t *testing.T) {
 	}
 }
 
+// A failed write must be reported; the handler used to answer 200 for it.
+func TestGw3Disk_HandleUpdateDiskCleanup_DBError_500(t *testing.T) {
+	g, mock := newReadHandlerGateway(t)
+	mock.ExpectExec(`UPDATE server_settings SET`).WillReturnError(fmt.Errorf("db down"))
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/disk/cleanup", strings.NewReader(`{"suricata_days": 5}`))
+	w := httptest.NewRecorder()
+	g.HandleUpdateDiskCleanup(w, req)
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("want 500, got %d (body=%s)", w.Code, w.Body.String())
+	}
+}
+
+// An invalid field rejects the request before anything is written.
+func TestGw3Disk_HandleUpdateDiskCleanup_InvalidLaterField_NoWrite(t *testing.T) {
+	g, mock := newReadHandlerGateway(t)
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/disk/cleanup",
+		strings.NewReader(`{"suricata_days": 5, "auto_hour": 30}`))
+	w := httptest.NewRecorder()
+	g.HandleUpdateDiskCleanup(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("want 400, got %d", w.Code)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestGw3Disk_HandleUpdateDiskCleanup_AllFieldsValid_Success_200(t *testing.T) {
-	// No sqlmock expectations are configured: each per-field setter's error
-	// return is discarded by the handler (Strategy 1 in reverse -- the
-	// handler tolerates every individual setter failing), so the response is
-	// still 200 even though sqlmock will reject every unmatched Exec/Query.
-	g, _ := newReadHandlerGateway(t)
+	// One UPDATE stores every provided field; nil fields keep their value.
+	g, mock := newReadHandlerGateway(t)
+	mock.ExpectExec(`UPDATE server_settings SET`).
+		WithArgs(5, 10, 14, 5, 250, nil, nil, nil, 90, true, 3).
+		WillReturnResult(sqlmock.NewResult(0, 1))
 	body := `{
 		"suricata_days": 5,
 		"openvpn_days": 10,

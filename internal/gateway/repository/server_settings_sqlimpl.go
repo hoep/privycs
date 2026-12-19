@@ -327,3 +327,57 @@ func (r *ServerSettingsSQL) GetBackupMountConfigRow(ctx context.Context) *sql.Ro
 		COALESCE(backup_mount_last_error, '')
 	FROM server_settings WHERE id = 1`)
 }
+
+// CleanupSettingsUpdate carries a partial disk-cleanup settings update; nil
+// fields keep their stored value.
+type CleanupSettingsUpdate struct {
+	SuricataDays       *int
+	OpenVPNDays        *int
+	PostgreSQLDays     *int
+	WebBackupsKeep     *int
+	SuricataStatsMaxMB *int
+	PostgreSQLMaxMB    *int
+	OpenVPNMaxMB       *int
+	JournalMaxMB       *int
+	DiskWarningPercent *int
+	AutoEnabled        *bool
+	AutoHour           *int
+}
+
+// UpdateCleanupSettings writes a partial disk-cleanup settings update in one
+// statement, so a request either stores all of its fields or none.
+func (r *ServerSettingsSQL) UpdateCleanupSettings(ctx context.Context, u CleanupSettingsUpdate) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE server_settings SET
+			cleanup_suricata_days         = COALESCE($1, cleanup_suricata_days),
+			cleanup_openvpn_days          = COALESCE($2, cleanup_openvpn_days),
+			cleanup_postgresql_days       = COALESCE($3, cleanup_postgresql_days),
+			cleanup_web_backups_keep      = COALESCE($4, cleanup_web_backups_keep),
+			cleanup_suricata_stats_max_mb = COALESCE($5, cleanup_suricata_stats_max_mb),
+			cleanup_postgresql_max_mb     = COALESCE($6, cleanup_postgresql_max_mb),
+			cleanup_openvpn_max_mb        = COALESCE($7, cleanup_openvpn_max_mb),
+			cleanup_journal_max_mb        = COALESCE($8, cleanup_journal_max_mb),
+			cleanup_disk_warning_percent  = COALESCE($9, cleanup_disk_warning_percent),
+			cleanup_auto_enabled          = COALESCE($10, cleanup_auto_enabled),
+			cleanup_auto_hour             = COALESCE($11, cleanup_auto_hour)
+		WHERE id = 1`,
+		u.SuricataDays, u.OpenVPNDays, u.PostgreSQLDays, u.WebBackupsKeep,
+		u.SuricataStatsMaxMB, u.PostgreSQLMaxMB, u.OpenVPNMaxMB, u.JournalMaxMB,
+		u.DiskWarningPercent, u.AutoEnabled, u.AutoHour)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// GetCleanupScheduleRow returns cleanup_auto_enabled, cleanup_auto_hour and
+// cleanup_last_run (NULL when the cleanup never ran) for the daily
+// disk-cleanup scheduler.
+func (r *ServerSettingsSQL) GetCleanupScheduleRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(cleanup_auto_enabled, true), COALESCE(cleanup_auto_hour, 4), cleanup_last_run
+		FROM server_settings WHERE id = 1`)
+}

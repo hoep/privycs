@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -51,6 +52,25 @@ type CleanupResult struct {
 	DiskWarning         bool     `json:"disk_warning"`
 	DiskUsedPercent     int      `json:"disk_used_percent"`
 	Errors              []string `json:"errors,omitempty"`
+}
+
+// diskCleanupHostApplyEnabled is false under go test. The cleanup deletes and
+// truncates real files under /var/log and /var/www and vacuums the journal;
+// a test must never do that to the host it runs on.
+var diskCleanupHostApplyEnabled = !testing.Testing()
+
+// errDiskCleanupRefusedInTest is returned instead of touching a host path
+// from a test binary.
+var errDiskCleanupRefusedInTest = fmt.Errorf("disk cleanup refused: host paths are not touched under go test")
+
+// diskCleanupMayTouch reports whether path may be deleted or truncated: always
+// in production, and under go test only inside the temp directory.
+func diskCleanupMayTouch(path string) bool {
+	if diskCleanupHostApplyEnabled {
+		return true
+	}
+	tmp := filepath.Clean(os.TempDir()) + string(os.PathSeparator)
+	return strings.HasPrefix(filepath.Clean(path)+string(os.PathSeparator), tmp)
 }
 
 // runDiskCleanup executes the disk cleanup based on configuration
@@ -182,6 +202,9 @@ func cleanLogDirectory(directory, pattern string, days int) (int, error) {
 	}
 
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
+	if !diskCleanupMayTouch(directory) {
+		return 0, errDiskCleanupRefusedInTest
+	}
 	cmd := exec.Command("sudo", "find", directory, "-name", pattern, "-mtime", fmt.Sprintf("+%d", days), "-type", "f", "-delete")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -211,6 +234,9 @@ func cleanRotatedCopies(result *CleanupResult, directory string, days int, label
 
 // vacuumJournal shrinks the systemd journal to at most maxMB megabytes.
 func vacuumJournal(maxMB int) (bool, error) {
+	if !diskCleanupHostApplyEnabled {
+		return false, errDiskCleanupRefusedInTest
+	}
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", "journalctl", "--vacuum-size", fmt.Sprintf("%dM", maxMB))
 	if output, err := cmd.CombinedOutput(); err != nil {
@@ -243,6 +269,9 @@ func truncateFileIfOverSize(filePath string, maxBytes int64) (bool, error) {
 		filePath, float64(size)/(1024*1024), maxBytes/(1024*1024))
 
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
+	if !diskCleanupMayTouch(filePath) {
+		return false, errDiskCleanupRefusedInTest
+	}
 	truncCmd := exec.Command("sudo", "truncate", "-s", "0", filePath)
 	if output, err := truncCmd.CombinedOutput(); err != nil {
 		return false, fmt.Errorf("truncate failed: %v: %s", err, strings.TrimSpace(string(output)))
@@ -290,6 +319,9 @@ func cleanWebDeployBackups(keepCount int) (int, error) {
 	deleted := 0
 	for i := keepCount; i < len(entries); i++ {
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
+		if !diskCleanupMayTouch(entries[i].path) {
+			return deleted, errDiskCleanupRefusedInTest
+		}
 		cmd := exec.Command("sudo", "rm", "-rf", entries[i].path)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			logger.Info("[DiskCleanup] Failed to remove %s: %v: %s", entries[i].path, err, strings.TrimSpace(string(output)))

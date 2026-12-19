@@ -356,10 +356,8 @@ func (bs *BackupScheduler) runBackup(config backupConfig) {
 	logger.Info("[BackupScheduler] Backup completed in %s (status=%s, errors=%d)",
 		duration.Round(time.Second), status, len(errors))
 
-	// Run disk cleanup after backup if auto-enabled
-	if bs.gateway != nil {
-		go bs.gateway.runScheduledDiskCleanup()
-	}
+	// Disk cleanup no longer runs here: it has its own daily schedule at the
+	// configured hour (startDiskCleanupScheduler).
 
 	// Send notification
 	if bs.gateway.notificationDispatcher != nil {

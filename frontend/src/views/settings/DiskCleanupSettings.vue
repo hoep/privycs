@@ -99,7 +99,7 @@
           <span class="ci"><ClockIcon /></span>
           <div>
             <b>Auto-Cleanup Schedule</b>
-            <div class="sub">Automatic cleanup runs daily after scheduled backups</div>
+            <div class="sub">Automatic cleanup runs once a day at the scheduled hour</div>
           </div>
           <span class="st" :class="{ active: config.auto_enabled }" style="margin-left:auto">{{ config.auto_enabled ? 'Enabled' : 'Disabled' }}</span>
         </div>
@@ -115,14 +115,14 @@
 
           <!-- Schedule hour -->
           <div v-if="config.auto_enabled" class="mt-4">
-            <label class="fl">Schedule Hour (UTC)</label>
+            <label class="fl">Schedule Hour (server local time)</label>
             <AppListbox
               v-model="config.auto_hour"
               :options="hourOptions"
               placeholder="Select hour"
               button-class="inp"
             />
-            <p class="fh">Cleanup runs at this hour if triggered separately from backups</p>
+            <p class="fh">If the gateway is down at this hour, the cleanup runs as soon as it is back the same day</p>
           </div>
 
           <!-- Last run info -->

@@ -234,18 +234,28 @@ func TestZeroCov_HandlersThatMustFailOnDatabaseError(t *testing.T) {
 	}
 }
 
+func TestZeroCov_RunDiskCleanupRefusesWithoutConfig(t *testing.T) {
+	g := hzcGateway(t)
+	w := httptest.NewRecorder()
+	g.HandleRunDiskCleanup(w, hzcReq(http.MethodPost, "/x", "", nil))
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500 when the config cannot be read", w.Code)
+	}
+}
+
 func TestZeroCov_HandlersThatDeliberatelyFallBackToDefaults(t *testing.T) {
-	// These two answer 200 with defaults when the database is unreadable, and
+	// This one answers 200 with defaults when the database is unreadable, and
 	// that is the intended contract, not a lie:
-	//
-	//   HandleRunDiskCleanup discards the config read with `_ =` and proceeds on
-	//   built-in thresholds. Its answer is "triggered", which is true -- it did
-	//   trigger; it never claims the cleanup finished.
 	//
 	//   HandleGetTwinAutosyncSettings returns the default settings. "success"
 	//   refers to the request, not to "these are your stored values".
 	//
-	// Worth noting rather than asserting: neither response distinguishes stored
+	// HandleRunDiskCleanup used to be listed here: it discarded the config read
+	// and cleaned with built-in values. Since 2026-12-19 an unreadable config
+	// stops it with 500 (see TestZeroCov_RunDiskCleanupRefusesWithoutConfig);
+	// a cleanup must not delete with settings nobody chose.
+	//
+	// Worth noting rather than asserting: the response does not distinguish stored
 	// values from defaults, so an operator looking at a gateway with a broken
 	// database sees plausible settings and no hint that they are fallbacks.
 	// That is a reporting question for the owner, not a defect to fix in a test.
@@ -253,7 +263,6 @@ func TestZeroCov_HandlersThatDeliberatelyFallBackToDefaults(t *testing.T) {
 		name string
 		call func(g *Gateway, w http.ResponseWriter, r *http.Request)
 	}{
-		{"RunDiskCleanup", func(g *Gateway, w http.ResponseWriter, r *http.Request) { g.HandleRunDiskCleanup(w, r) }},
 		{"GetTwinAutosyncSettings", func(g *Gateway, w http.ResponseWriter, r *http.Request) { g.HandleGetTwinAutosyncSettings(w, r) }},
 	}
 
