@@ -77,9 +77,13 @@ func getRunningOperations() map[string]*RunningOperation {
 	operationsMutex.RLock()
 	defer operationsMutex.RUnlock()
 
-	result := make(map[string]*RunningOperation)
+	// Copies, not the registry's own pointers: the background operation
+	// updates its entry under operationsMutex, and callers read and
+	// JSON-encode the result after the lock is released (a data race).
+	result := make(map[string]*RunningOperation, len(runningOperations))
 	for k, v := range runningOperations {
-		result[k] = v
+		op := *v
+		result[k] = &op
 	}
 	return result
 }
