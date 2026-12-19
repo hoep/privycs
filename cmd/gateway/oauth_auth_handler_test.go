@@ -381,7 +381,7 @@ func TestGetUserInfo(t *testing.T) {
 				assert.Equal(t, "Jane Smith", user.Name)
 				assert.Equal(t, "Jane", user.FirstName)
 				assert.Equal(t, "Smith", user.LastName)
-				assert.True(t, user.Verified)
+				assert.False(t, user.Verified) // Graph proves no address (nOAuth)
 			},
 		},
 		{
@@ -715,7 +715,7 @@ func TestNormalizeUserInfo(t *testing.T) {
 				Name:      "Jane Smith",
 				FirstName: "Jane",
 				LastName:  "Smith",
-				Verified:  true,
+				Verified:  false,
 			},
 		},
 		{
@@ -753,7 +753,7 @@ func TestNormalizeUserInfo(t *testing.T) {
 				Username:  "janesmith",
 				Name:      "Jane Smith",
 				AvatarURL: "https://gitlab.com/avatar.png",
-				Verified:  true,
+				Verified:  false,
 			},
 		},
 		{
@@ -792,7 +792,7 @@ func TestNormalizeUserInfo(t *testing.T) {
 				Name:      "Custom User",
 				Username:  "customuser",
 				AvatarURL: "https://custom.com/pic.jpg",
-				Verified:  true,
+				Verified:  false,
 			},
 		},
 		{
@@ -809,7 +809,7 @@ func TestNormalizeUserInfo(t *testing.T) {
 				Email:     "user2@custom.com",
 				Name:      "Custom User 2",
 				AvatarURL: "https://custom.com/avatar.jpg",
-				Verified:  true,
+				Verified:  false,
 			},
 		},
 		{
@@ -828,7 +828,7 @@ func TestNormalizeUserInfo(t *testing.T) {
 				Username:  "noemail",
 				Name:      "No Email User",
 				AvatarURL: "https://avatars.github.com/u/99999",
-				Verified:  true,
+				Verified:  false,
 			},
 		},
 		{
@@ -1004,5 +1004,29 @@ func TestOAuthErrorHandling(t *testing.T) {
 				assert.NoError(t, err)
 			}
 		})
+	}
+}
+
+// Only real evidence marks an address verified.
+func TestEmailVerifiedNeedsEvidence(t *testing.T) {
+	service := &OAuthProviderService{}
+	cases := []struct {
+		name     string
+		provider *OAuthProvider
+		data     map[string]interface{}
+		want     bool
+	}{
+		{"oidc without claim", &OAuthProvider{ProviderType: "custom"}, map[string]interface{}{"sub": "1", "email": "a@x.test"}, false},
+		{"oidc with claim", &OAuthProvider{ProviderType: "custom"}, map[string]interface{}{"sub": "1", "email": "a@x.test", "email_verified": true}, true},
+		{"microsoft", &OAuthProvider{ProviderType: "microsoft"}, map[string]interface{}{"id": "1", "mail": "a@x.test"}, false},
+		{"gitlab.com", &OAuthProvider{ProviderType: "gitlab", AuthURL: "https://gitlab.com/oauth/authorize"}, map[string]interface{}{"id": float64(1), "email": "a@x.test"}, true},
+		{"self-managed gitlab", &OAuthProvider{ProviderType: "gitlab", AuthURL: "https://git.example.test/oauth/authorize"}, map[string]interface{}{"id": float64(1), "email": "a@x.test"}, false},
+		{"self-managed gitlab confirmed", &OAuthProvider{ProviderType: "gitlab", AuthURL: "https://git.example.test/oauth/authorize"}, map[string]interface{}{"id": float64(1), "email": "a@x.test", "confirmed_at": "2026-01-01T00:00:00Z"}, true},
+		{"github public email", &OAuthProvider{ProviderType: "github"}, map[string]interface{}{"id": float64(1), "email": "a@x.test"}, true},
+	}
+	for _, c := range cases {
+		if got := service.normalizeUserInfo(c.provider, c.data).Verified; got != c.want {
+			t.Errorf("%s: Verified=%v, want %v", c.name, got, c.want)
+		}
 	}
 }

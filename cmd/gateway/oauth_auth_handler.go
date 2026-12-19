@@ -246,7 +246,11 @@ func (s *OAuthProviderService) normalizeUserInfo(provider *OAuthProvider, data m
 		if lastName, ok := data["surname"].(string); ok {
 			userInfo.LastName = lastName
 		}
-		userInfo.Verified = true // Microsoft emails are typically verified
+		// Graph's mail / userPrincipalName are set by the tenant's admin and
+		// prove nothing: any tenant can put someone else's address there
+		// ("nOAuth"). Without a verification claim the address is unverified,
+		// so auto-linking by e-mail with verification required refuses it.
+		userInfo.Verified = false
 
 	case "github":
 		if id, ok := data["id"].(float64); ok {
@@ -264,7 +268,9 @@ func (s *OAuthProviderService) normalizeUserInfo(provider *OAuthProvider, data m
 		if avatar, ok := data["avatar_url"].(string); ok {
 			userInfo.AvatarURL = avatar
 		}
-		userInfo.Verified = true // GitHub accounts are verified
+		// /user's email is the public profile address, and GitHub accepts
+		// only a confirmed address as public.
+		userInfo.Verified = userInfo.Email != ""
 
 	case "gitlab":
 		if id, ok := data["id"].(float64); ok {
@@ -282,7 +288,7 @@ func (s *OAuthProviderService) normalizeUserInfo(provider *OAuthProvider, data m
 		if avatar, ok := data["avatar_url"].(string); ok {
 			userInfo.AvatarURL = avatar
 		}
-		userInfo.Verified = true
+		userInfo.Verified = gitlabEmailVerified(data, provider.AuthURL)
 
 	case "discord":
 		if id, ok := data["id"].(string); ok {
@@ -325,13 +331,27 @@ func (s *OAuthProviderService) normalizeUserInfo(provider *OAuthProvider, data m
 		} else if avatar, ok := data["picture"].(string); ok {
 			userInfo.AvatarURL = avatar
 		}
-		// OpenID Connect providers say whether the address is confirmed; a
-		// provider that does not say so is taken as confirmed.
-		userInfo.Verified = true
-		if verified, ok := data["email_verified"].(bool); ok {
-			userInfo.Verified = verified
-		}
+		// OpenID Connect providers say whether the address is confirmed. One
+		// that does not say so is NOT taken as confirmed: that default made
+		// "require email verification" meaningless for such providers.
+		verified, _ := data["email_verified"].(bool)
+		userInfo.Verified = verified
 	}
 
 	return userInfo
+}
+
+// gitlabEmailVerified reports whether a GitLab /user response proves the
+// address: confirmed_at when present, otherwise only gitlab.com, which
+// requires a confirmed primary address. A self-managed instance's admin can
+// set any address, so without confirmed_at it proves nothing.
+func gitlabEmailVerified(data map[string]interface{}, authURL string) bool {
+	if confirmed, ok := data["confirmed_at"].(string); ok {
+		return confirmed != ""
+	}
+	u, err := url.Parse(authURL)
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(u.Hostname(), "gitlab.com")
 }

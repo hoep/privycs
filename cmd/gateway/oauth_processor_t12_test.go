@@ -259,7 +259,9 @@ func TestOAuthNormalizeUserInfo_CustomHonoursEmailVerified(t *testing.T) {
 	if s.normalizeUserInfo(p, map[string]interface{}{"sub": "1", "email": "a@b.c", "email_verified": false}).Verified {
 		t.Fatal("email_verified=false must not be verified")
 	}
-	if !s.normalizeUserInfo(p, map[string]interface{}{"sub": "1", "email": "a@b.c"}).Verified {
-		t.Fatal("a provider that does not report it stays verified")
+	// Owner decision 2026-12-19: only evidence counts. A provider that does
+	// not report the claim does not prove the address.
+	if s.normalizeUserInfo(p, map[string]interface{}{"sub": "1", "email": "a@b.c"}).Verified {
+		t.Fatal("a provider that does not report email_verified must not count as verified")
 	}
 }
