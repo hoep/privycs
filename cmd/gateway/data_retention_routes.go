@@ -109,7 +109,7 @@ func (h *DataRetentionAPIHandler) handleGetConfig(w http.ResponseWriter, r *http
 }
 
 func (h *DataRetentionAPIHandler) handleUpdateConfig(w http.ResponseWriter, r *http.Request) {
-	h.handler.UpdateConfig(w, r)
+	h.handler.UpdateConfig(w, withRetentionActor(r))
 }
 
 func (h *DataRetentionAPIHandler) handleGetPresets(w http.ResponseWriter, r *http.Request) {
@@ -117,7 +117,7 @@ func (h *DataRetentionAPIHandler) handleGetPresets(w http.ResponseWriter, r *htt
 }
 
 func (h *DataRetentionAPIHandler) handleApplyPreset(w http.ResponseWriter, r *http.Request) {
-	h.handler.ApplyPreset(w, r)
+	h.handler.ApplyPreset(w, withRetentionActor(r))
 }
 
 func (h *DataRetentionAPIHandler) handleGetStorageStatus(w http.ResponseWriter, r *http.Request) {
@@ -141,7 +141,7 @@ func (h *DataRetentionAPIHandler) handleGetSnapshotConfig(w http.ResponseWriter,
 }
 
 func (h *DataRetentionAPIHandler) handleUpdateSnapshotConfig(w http.ResponseWriter, r *http.Request) {
-	h.storageHandler.UpdateSnapshotConfig(w, r)
+	h.storageHandler.UpdateSnapshotConfig(w, withRetentionActor(r))
 }
 
 func (h *DataRetentionAPIHandler) handleGetAggregationConfig(w http.ResponseWriter, r *http.Request) {
@@ -232,4 +232,11 @@ func (h *DataRetentionAPIHandler) handleGetJobHistory(w http.ResponseWriter, r *
 	// Return JSON response
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(jobs)
+}
+
+// withRetentionActor records the logged-in admin as the author of a retention
+// change. The settings page used to send updated_by "admin" for every user.
+func withRetentionActor(r *http.Request) *http.Request {
+	_, username := auditActorFromRequest(r)
+	return dataretentionhttp.WithActor(r, username)
 }

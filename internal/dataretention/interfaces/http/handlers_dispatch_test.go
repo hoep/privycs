@@ -261,8 +261,16 @@ func doRequest(t *testing.T, fn http.HandlerFunc, method, body string) *httptest
 func TestGetActiveConfig_Happy(t *testing.T) {
 	t.Parallel()
 	cfg, _ := entities.NewRetentionConfig(entities.PresetBalanced, "tester")
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	mock.ExpectQuery(`FROM data_retention_policies`).WithArgs("agent_logs").
+		WillReturnRows(sqlmock.NewRows([]string{"retention_days"}).AddRow(14))
 	h := handlerWith(&fakeRetentionConfigRepo{
 		getActive: func(ctx context.Context) (*entities.RetentionConfig, error) { return cfg, nil },
+		db:        db,
 	}, nil, nil, nil)
 
 	w := doRequest(t, h.GetActiveConfig, http.MethodGet, "")
@@ -278,6 +286,61 @@ func TestGetActiveConfig_Happy(t *testing.T) {
 	}
 	if got.Preset != entities.PresetBalanced {
 		t.Errorf("preset = %q, want %q", got.Preset, entities.PresetBalanced)
+	}
+	if got.DailyRetentionDays != 730 {
+		t.Errorf("daily_retention_days = %d, want 730", got.DailyRetentionDays)
+	}
+	var extra struct {
+		AgentLogsRetentionDays int `json:"agent_logs_retention_days"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &extra); err != nil {
+		t.Fatalf("decode agent_logs_retention_days: %v", err)
+	}
+	if extra.AgentLogsRetentionDays != 14 {
+		t.Errorf("agent_logs_retention_days = %d, want the policy value 14", extra.AgentLogsRetentionDays)
+	}
+}
+
+// TestGetActiveConfig_AgentLogsReadError: a failed policy read must fail the
+// request instead of reporting a period that may not be in force.
+func TestGetActiveConfig_AgentLogsReadError(t *testing.T) {
+	t.Parallel()
+	cfg, _ := entities.NewRetentionConfig(entities.PresetBalanced, "tester")
+	h := handlerWith(&fakeRetentionConfigRepo{
+		getActive: func(ctx context.Context) (*entities.RetentionConfig, error) { return cfg, nil },
+	}, nil, nil, nil)
+	if w := doRequest(t, h.GetActiveConfig, http.MethodGet, ""); w.Code != http.StatusInternalServerError {
+		t.Fatalf("GetActiveConfig without DB -> %d, want 500", w.Code)
+	}
+}
+
+// TestUpdateConfig_ActorOverridesBody: the logged-in user set by the gateway
+// is recorded as updated_by, not the name the request body claims.
+func TestUpdateConfig_ActorOverridesBody(t *testing.T) {
+	t.Parallel()
+	var created *entities.RetentionConfig
+	h := handlerWith(&fakeRetentionConfigRepo{
+		getActive: func(ctx context.Context) (*entities.RetentionConfig, error) { return nil, errors.New("none") },
+		create: func(ctx context.Context, c *entities.RetentionConfig) error {
+			created = c
+			return nil
+		},
+		db: mockDB(t),
+	}, &fakeTableConfigRepo{}, nil, nil)
+	body := `{"raw_retention_hours":6,"one_min_retention_days":7,"five_min_retention_days":30,` +
+		`"hourly_retention_days":90,"daily_retention_days":730,"non_aggregated_retention_days":90,` +
+		`"cleanup_enabled":true,"cleanup_interval_hours":12,"updated_by":"admin","change_reason":"t"}`
+	r := WithActor(httptest.NewRequest(http.MethodPut, "/x", bytes.NewBufferString(body)), "ops@example.test")
+	w := httptest.NewRecorder()
+	h.UpdateConfig(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("UpdateConfig -> %d; body=%q", w.Code, w.Body.String())
+	}
+	if created == nil || created.UpdatedBy != "ops@example.test" {
+		t.Fatalf("updated_by = %+v, want the actor", created)
+	}
+	if created.DailyRetentionDays != 730 {
+		t.Errorf("daily_retention_days = %d, want 730", created.DailyRetentionDays)
 	}
 }
 

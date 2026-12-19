@@ -64,6 +64,13 @@ func (uc *GetActiveConfigUseCase) Execute(ctx context.Context) (*entities.Retent
 	return config, nil
 }
 
+// AgentLogsRetentionDays returns the agent log period cleanup_agent_logs
+// applies. It lives in the per-table policy, not in the global row, and is
+// reported next to it so the settings page shows the value in force.
+func (uc *GetActiveConfigUseCase) AgentLogsRetentionDays(ctx context.Context) (int, error) {
+	return readAgentLogsRetentionDays(ctx, uc.repo.GetDB())
+}
+
 // GetActiveConfigOutput represents the use case output.
 type GetActiveConfigOutput struct {
 	Config                  *entities.RetentionConfig `json:"config"`

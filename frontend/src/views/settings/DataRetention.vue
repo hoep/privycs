@@ -518,6 +518,7 @@ import {
   getRetentionPolicies
 } from '../../services/dataRetentionApi'
 import { useToast } from '../../composables/useToast'
+import { useAuthStore } from '@/stores/auth'
 import AppSlider from '@/components/ui/AppSlider.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import RetentionConfigModal from '../../components/settings/RetentionConfigModal.vue'
@@ -527,6 +528,13 @@ import SnapshotIntervalModal from '../../components/settings/SnapshotIntervalMod
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { showToast } = useToast()
+const authStore = useAuthStore()
+
+// The gateway records the logged-in admin as updated_by on its own; the
+// value sent here only keeps the page's local state honest until reload.
+function currentUser() {
+  return authStore.user?.email || ''
+}
 const loading = ref(false)
 const storageStatus = ref(null)
 const activeConfig = ref(null)
@@ -706,13 +714,13 @@ async function applySnapshotPreset(minutes) {
   try {
     const result = await updateSnapshotConfig({
       interval_minutes: minutes,
-      updated_by: 'admin',
+      updated_by: currentUser(),
       change_reason: `Changed snapshot interval to ${minutes} minutes via quick preset`
     })
 
     snapshotConfig.value.interval_minutes = result.new_interval
     snapshotConfig.value.updated_at = new Date().toISOString()
-    snapshotConfig.value.updated_by = 'admin'
+    snapshotConfig.value.updated_by = currentUser()
     snapshotConfig.value.change_reason = `Changed snapshot interval to ${minutes} minutes via quick preset`
 
     showToast(`Snapshot interval updated to ${minutes} minutes`, 'success')
@@ -732,13 +740,13 @@ async function toggleSnapshotEnabled(enabled) {
     const result = await updateSnapshotConfig({
       interval_minutes: snapshotConfig.value.interval_minutes,
       enabled: enabled,
-      updated_by: 'admin',
+      updated_by: currentUser(),
       change_reason: enabled ? 'Enabled automatic snapshots' : 'Disabled automatic snapshots'
     })
 
     snapshotConfig.value.enabled = enabled
     snapshotConfig.value.updated_at = new Date().toISOString()
-    snapshotConfig.value.updated_by = 'admin'
+    snapshotConfig.value.updated_by = currentUser()
     snapshotConfig.value.change_reason = result.change_reason || snapshotConfig.value.change_reason
 
     showToast(
@@ -824,7 +832,7 @@ function handleAggregationTriggered() {
 async function handleSnapshotApplied(result) {
   snapshotConfig.value.interval_minutes = result.new_interval
   snapshotConfig.value.updated_at = new Date().toISOString()
-  snapshotConfig.value.updated_by = 'admin'
+  snapshotConfig.value.updated_by = currentUser()
   await refreshData()
 }
 
@@ -841,19 +849,19 @@ async function toggleCleanup() {
       one_min_retention_days: activeConfig.value.one_min_retention_days,
       five_min_retention_days: activeConfig.value.five_min_retention_days,
       hourly_retention_days: activeConfig.value.hourly_retention_days,
-      daily_retention_days: activeConfig.value.daily_retention_days || 730,
-      non_aggregated_retention_days: activeConfig.value.non_aggregated_retention_days || 730,
+      daily_retention_days: activeConfig.value.daily_retention_days,
+      non_aggregated_retention_days: activeConfig.value.non_aggregated_retention_days,
       cleanup_enabled: newValue,
       cleanup_interval_hours: cleanupIntervalHours.value || 6,
-      dry_run: activeConfig.value.dry_run || false,
-      updated_by: 'admin',
+      dry_run: activeConfig.value.dry_run ?? false,
+      updated_by: currentUser(),
       change_reason: newValue
         ? `Automatic cleanup enabled with ${cleanupIntervalHours.value || 6}h interval`
         : 'Automatic cleanup disabled'
     }
 
     const response = await updateConfig(payload)
-    activeConfig.value = response.config || response
+    activeConfig.value = { ...activeConfig.value, ...(response.config || response) }
 
     showToast(
       newValue ? 'Automatic cleanup enabled' : 'Automatic cleanup disabled',
@@ -887,12 +895,12 @@ async function updateCleanupInterval() {
       cleanup_enabled: activeConfig.value.cleanup_enabled,
       cleanup_interval_hours: cleanupIntervalHours.value,
       dry_run: activeConfig.value.dry_run,
-      updated_by: 'admin',
+      updated_by: currentUser(),
       change_reason: `Updated cleanup interval to ${cleanupIntervalHours.value} hours`
     }
 
     const response = await updateConfig(payload)
-    activeConfig.value = response.config || response
+    activeConfig.value = { ...activeConfig.value, ...(response.config || response) }
 
     showToast(
       `Cleanup interval updated to ${cleanupIntervalHours.value} hours`,
@@ -927,14 +935,14 @@ async function toggleDryRun() {
       cleanup_enabled: activeConfig.value.cleanup_enabled,
       cleanup_interval_hours: activeConfig.value.cleanup_interval_hours,
       dry_run: newValue,
-      updated_by: 'admin',
+      updated_by: currentUser(),
       change_reason: newValue
         ? 'Enabled dry run mode - cleanup will simulate without deleting data'
         : 'Disabled dry run mode - cleanup will delete data normally'
     }
 
     const response = await updateConfig(payload)
-    activeConfig.value = response.config || response
+    activeConfig.value = { ...activeConfig.value, ...(response.config || response) }
 
     showToast(
       newValue

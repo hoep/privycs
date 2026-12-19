@@ -109,8 +109,8 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.RawRetentionHours = 6
 		rc.OneMinRetentionDays = 3
 		rc.FiveMinRetentionDays = 7
-		rc.HourlyRetentionDays = 0
-		rc.DailyRetentionDays = 0
+		rc.HourlyRetentionDays = 30
+		rc.DailyRetentionDays = 365
 		rc.NonAggregatedRetentionDays = 30 // 30 days (1 month) for event logs
 		rc.CleanupEnabled = true
 		rc.CleanupIntervalHours = 6
@@ -122,8 +122,8 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.RawRetentionHours = 6
 		rc.OneMinRetentionDays = 7
 		rc.FiveMinRetentionDays = 30
-		rc.HourlyRetentionDays = 0
-		rc.DailyRetentionDays = 0
+		rc.HourlyRetentionDays = 90
+		rc.DailyRetentionDays = 730
 		rc.NonAggregatedRetentionDays = 90 // 90 days (3 months) aligned with 5-min retention
 		rc.CleanupEnabled = true
 		rc.CleanupIntervalHours = 12
@@ -169,14 +169,31 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 	return nil
 }
 
+// PresetAgentLogsDays returns how many days of agent logs a preset keeps.
+// Agent logs are governed by the per-table policy for agent_logs rather
+// than by a column of the global configuration, so applying a preset sets
+// that policy to this value. Zero means the preset does not define one.
+func PresetAgentLogsDays(preset Preset) int {
+	switch preset {
+	case PresetMinimalStorage:
+		return 7
+	case PresetBalanced:
+		return 14
+	case PresetCompliance365, PresetExtended730:
+		return 30
+	default:
+		return 0
+	}
+}
+
 // Validate checks if the retention configuration meets business rules.
 //
 // VALIDATION RULES:
 // - Raw retention: 6-48 hours
 // - 1-min retention: 3-14 days (only for high-frequency tables)
 // - 5-min retention: 7-90 days
-// - Hourly retention: 0-730 days (0 = disabled)
-// - Daily retention: 0-1825 days (0 = disabled, 5 years max)
+// - Hourly retention: 0-730 days (0 = keep forever)
+// - Daily retention: 0-1825 days (0 = keep forever, 5 years max)
 // - Non-aggregated retention: 30-2555 days (event logs, compliance)
 // - UpdatedBy must be provided
 func (rc *RetentionConfig) Validate() error {

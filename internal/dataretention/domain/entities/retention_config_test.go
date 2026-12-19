@@ -64,13 +64,15 @@ func TestApplyPreset(t *testing.T) {
 		expectedOneMinDays     int
 		expectedFiveMinDays    int
 		expectedHourlyDays     int
+		expectedDailyDays      int
+		expectedAgentLogsDays  int
 		expectedSizeMB         int
 		expectedSavingsPercent float64
 	}{
-		{PresetMinimalStorage, 6, 3, 7, 0, 150, 99.0},
-		{PresetBalanced, 6, 7, 30, 0, 280, 98.3},
-		{PresetCompliance365, 24, 7, 30, 365, 350, 97.8},
-		{PresetExtended730, 24, 14, 90, 730, 450, 97.2},
+		{PresetMinimalStorage, 6, 3, 7, 30, 365, 7, 150, 99.0},
+		{PresetBalanced, 6, 7, 30, 90, 730, 14, 280, 98.3},
+		{PresetCompliance365, 24, 7, 30, 365, 730, 30, 350, 97.8},
+		{PresetExtended730, 24, 14, 90, 730, 1825, 30, 450, 97.2},
 	}
 
 	for _, tt := range tests {
@@ -94,6 +96,14 @@ func TestApplyPreset(t *testing.T) {
 
 			if config.HourlyRetentionDays != tt.expectedHourlyDays {
 				t.Errorf("hourly days: got %d, want %d", config.HourlyRetentionDays, tt.expectedHourlyDays)
+			}
+
+			if config.DailyRetentionDays != tt.expectedDailyDays {
+				t.Errorf("daily days: got %d, want %d", config.DailyRetentionDays, tt.expectedDailyDays)
+			}
+
+			if got := PresetAgentLogsDays(tt.preset); got != tt.expectedAgentLogsDays {
+				t.Errorf("agent logs days: got %d, want %d", got, tt.expectedAgentLogsDays)
 			}
 
 			if config.EstimatedSizeMB != tt.expectedSizeMB {
@@ -282,5 +292,13 @@ func TestEnableDisable(t *testing.T) {
 
 	if !config.Enabled {
 		t.Error("expected config to be enabled")
+	}
+}
+
+// TestPresetAgentLogsDays_CustomHasNone: custom defines no agent log period,
+// so applying it must not touch the agent_logs policy.
+func TestPresetAgentLogsDays_CustomHasNone(t *testing.T) {
+	if got := PresetAgentLogsDays(PresetCustom); got != 0 {
+		t.Fatalf("custom: got %d, want 0", got)
 	}
 }

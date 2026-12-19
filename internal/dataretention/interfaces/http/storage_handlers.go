@@ -400,6 +400,8 @@ func (h *StorageHandler) UpdateSnapshotConfig(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	req.UpdatedBy = actorOr(r, req.UpdatedBy)
+
 	// Get old configuration
 	oldConfig, _ := h.snapshotConfigRepo.GetActive(r.Context())
 	oldInterval := 0

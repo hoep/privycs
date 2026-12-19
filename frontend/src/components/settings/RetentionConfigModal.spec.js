@@ -138,16 +138,34 @@ describe('RetentionConfigModal', () => {
     expect(applyBtn.attributes('disabled')).toBeUndefined()
   })
 
-  it('applying a preset calls applyPreset + the agent-logs policy and emits applied', async () => {
+  it('applying a preset calls only applyPreset (the backend sets agent_logs) and emits applied', async () => {
     const wrapper = mountModal()
     await wrapper.findAll('.rc-preset').find((t) => t.text().includes('Minimal')).trigger('click')
     await wrapper.findAll('button').find((b) => b.text().includes('Apply Configuration')).trigger('click')
     await flushPromises()
     expect(applyPreset).toHaveBeenCalledTimes(1)
     expect(applyPreset.mock.calls[0][0].preset).toBe('minimal')
-    expect(updateRetentionPolicy).toHaveBeenCalledTimes(1)
-    expect(updateRetentionPolicy.mock.calls[0][0].table_name).toBe('agent_logs')
+    // The preset's own agent-log period is written server-side; the dialog
+    // used to force 30 days here for every preset.
+    expect(updateRetentionPolicy).not.toHaveBeenCalled()
     expect(wrapper.emitted('applied')).toBeTruthy()
+  })
+
+  it('custom save keeps the cleanup schedule and test mode of the current config', async () => {
+    const wrapper = mountModal({
+      currentConfig: { cleanup_enabled: true, cleanup_interval_hours: 12, dry_run: true, hourly_retention_days: 0, daily_retention_days: 0 },
+    })
+    await wrapper.findAll('button').find((b) => b.text().includes('Custom Configuration')).trigger('click')
+    await wrapper.find('textarea').setValue('keep schedule')
+    await wrapper.findAll('button').find((b) => b.text().includes('Apply Configuration')).trigger('click')
+    await flushPromises()
+    const payload = updateConfig.mock.calls[0][0]
+    expect(payload.cleanup_enabled).toBe(true)
+    expect(payload.cleanup_interval_hours).toBe(12)
+    expect(payload.dry_run).toBe(true)
+    // 0 means keep forever and must not turn into a default on save.
+    expect(payload.hourly_retention_days).toBe(0)
+    expect(payload.daily_retention_days).toBe(0)
   })
 
   it('applying custom config calls updateConfig without agent_logs_retention_days', async () => {

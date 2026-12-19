@@ -6,11 +6,13 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/hoep/privycs/internal/dataretention/domain/entities"
 )
 
 // Mock Repository for ApplyPresetUseCase
 type mockRetentionConfigRepoForApplyPreset struct {
+	db            *sql.DB
 	getActiveFunc func(ctx context.Context) (*entities.RetentionConfig, error)
 	updateFunc    func(ctx context.Context, config *entities.RetentionConfig) error
 	createFunc    func(ctx context.Context, config *entities.RetentionConfig) error
@@ -54,7 +56,25 @@ func (m *mockRetentionConfigRepoForApplyPreset) GetByPreset(ctx context.Context,
 }
 
 func (m *mockRetentionConfigRepoForApplyPreset) GetDB() *sql.DB {
-	return nil
+	return m.db
+}
+
+// presetSideEffectsDB returns a sqlmock DB that accepts the two writes a
+// successful preset makes after saving the config: the agent_logs policy
+// upsert with the preset's own period, then the aggregation enable.
+func presetSideEffectsDB(t *testing.T, preset entities.Preset) *sql.DB {
+	t.Helper()
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	mock.ExpectExec(`INSERT INTO data_retention_policies`).
+		WithArgs("agent_logs", entities.PresetAgentLogsDays(preset), sqlmock.AnyArg()).
+		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectExec(`INSERT INTO data_retention_aggregation_config`).
+		WillReturnResult(sqlmock.NewResult(1, 1))
+	return db
 }
 
 func TestApplyPresetUseCase_Execute_Success(t *testing.T) {
@@ -65,6 +85,7 @@ func TestApplyPresetUseCase_Execute_Success(t *testing.T) {
 	createCalled := false
 
 	mock := &mockRetentionConfigRepoForApplyPreset{
+		db: presetSideEffectsDB(t, entities.PresetMinimalStorage),
 		getActiveFunc: func(ctx context.Context) (*entities.RetentionConfig, error) {
 			return oldConfig, nil
 		},
@@ -174,6 +195,7 @@ func TestApplyPresetUseCase_Execute_NoExistingConfig(t *testing.T) {
 	createCalled := false
 
 	mock := &mockRetentionConfigRepoForApplyPreset{
+		db: presetSideEffectsDB(t, entities.PresetBalanced),
 		getActiveFunc: func(ctx context.Context) (*entities.RetentionConfig, error) {
 			return nil, sql.ErrNoRows
 		},
@@ -215,6 +237,7 @@ func TestApplyPresetUseCase_Execute_GetActiveError(t *testing.T) {
 	// This is the expected behavior - errors getting the active config are tolerated
 	// to allow applying a preset even when there's no current config
 	mock := &mockRetentionConfigRepoForApplyPreset{
+		db: presetSideEffectsDB(t, entities.PresetBalanced),
 		getActiveFunc: func(ctx context.Context) (*entities.RetentionConfig, error) {
 			return nil, errors.New("database connection failed")
 		},
@@ -341,6 +364,7 @@ func TestApplyPresetUseCase_Execute_AllPresets(t *testing.T) {
 			oldConfig.ID = 1
 
 			mock := &mockRetentionConfigRepoForApplyPreset{
+				db: presetSideEffectsDB(t, preset),
 				getActiveFunc: func(ctx context.Context) (*entities.RetentionConfig, error) {
 					return oldConfig, nil
 				},

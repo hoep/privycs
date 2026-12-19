@@ -50,6 +50,7 @@ type ApplyPresetOutput struct {
 	PreviousConfig          *entities.RetentionConfig `json:"previous_config,omitempty"`
 	EstimatedSizeMB         int                       `json:"estimated_size_mb"`
 	EstimatedSavingsPercent float64                   `json:"estimated_savings_percent"`
+	AgentLogsRetentionDays  int                       `json:"agent_logs_retention_days"`
 }
 
 // Execute applies a retention policy preset.
@@ -77,6 +78,11 @@ func (uc *ApplyPresetUseCase) Execute(ctx context.Context, input *ApplyPresetInp
 	}
 
 	// Auto-enable aggregation when retention policy is applied
+	agentLogsDays := entities.PresetAgentLogsDays(input.Preset)
+	if err := writeAgentLogsRetentionDays(ctx, uc.repo.GetDB(), agentLogsDays); err != nil {
+		return nil, fmt.Errorf("preset applied but agent_logs retention not updated: %w", err)
+	}
+
 	if err := uc.enableAggregation(ctx); err != nil {
 		// Log error but don't fail the preset application
 		fmt.Printf("Warning: Failed to auto-enable aggregation: %v\n", err)
@@ -87,6 +93,7 @@ func (uc *ApplyPresetUseCase) Execute(ctx context.Context, input *ApplyPresetInp
 		PreviousConfig:          previousConfig,
 		EstimatedSizeMB:         newConfig.EstimatedSizeMB,
 		EstimatedSavingsPercent: newConfig.EstimatedSavingsPercent,
+		AgentLogsRetentionDays:  agentLogsDays,
 	}, nil
 }
 

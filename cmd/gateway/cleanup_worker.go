@@ -49,6 +49,8 @@ func cleanupInitialDelay(lastRun, now time.Time, interval time.Duration) (delay 
 func (w *CleanupWorker) Start() {
 	logger.Info("[CleanupWorker] Starting (configuration-controlled)")
 
+	w.failInterruptedJobs()
+
 	// Load initial config
 	enabled, intervalHours := w.loadConfigFromDatabase()
 	if !enabled {
@@ -123,6 +125,20 @@ func (w *CleanupWorker) Start() {
 			logger.Info("[CleanupWorker] Stopped")
 			return
 		}
+	}
+}
+
+// failInterruptedJobs closes job-log rows an earlier, stopped gateway left
+// in "running"; otherwise the job history shows them running forever.
+func (w *CleanupWorker) failInterruptedJobs() {
+	repo := repository.NewCleanupWorkerSQL(w.gateway.dbManager.GetDB())
+	n, err := repo.FailInterruptedCleanupJobs(context.Background())
+	if err != nil {
+		logger.Error("[CleanupWorker] Failed to close interrupted job-log rows: %v", err)
+		return
+	}
+	if n > 0 {
+		logger.Info("[CleanupWorker] Marked %d interrupted cleanup run(s) as failed", n)
 	}
 }
 

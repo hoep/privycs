@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -104,5 +105,29 @@ func TestCleanupWorkerSQL_CallCleanupFunctionRow(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations: %v", err)
+	}
+}
+
+func TestCleanupWorkerSQL_FailInterruptedCleanupJobs(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock: %v", err)
+	}
+	defer db.Close()
+	repo := NewCleanupWorkerSQL(db)
+
+	mock.ExpectExec(`UPDATE data_retention_job_log\s+SET status = 'failed'.*WHERE job_type = 'cleanup' AND status = 'running'`).
+		WillReturnResult(sqlmock.NewResult(0, 5))
+	n, err := repo.FailInterruptedCleanupJobs(context.Background())
+	if err != nil || n != 5 {
+		t.Fatalf("got %d, %v; want 5 rows closed", n, err)
+	}
+
+	mock.ExpectExec(`UPDATE data_retention_job_log`).WillReturnError(errors.New("db down"))
+	if _, err := repo.FailInterruptedCleanupJobs(context.Background()); err == nil {
+		t.Fatal("exec error: want error")
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
 	}
 }

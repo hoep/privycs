@@ -67,7 +67,7 @@
                         <div class="rc-name">{{ preset.name }}</div>
                         <p class="rc-xs" style="margin-top:4px">{{ preset.description }}</p>
                       </div>
-                      <CheckCircleIcon v-if="selectedPreset === preset.name" class="rc-check h-6 w-6" />
+                      <CheckCircleIcon v-if="selectedPreset === preset.preset" class="rc-check h-6 w-6" />
                     </div>
 
                     <div class="rc-preset-grid">
@@ -75,8 +75,8 @@
                       <div><span class="rc-xs">1min:</span> <span class="rc-pv">{{ preset.one_min_days }}d</span></div>
                       <div><span class="rc-xs">5min:</span> <span class="rc-pv">{{ preset.five_min_days }}d</span></div>
                       <div><span class="rc-xs">Hourly:</span> <span class="rc-pv">{{ preset.hourly_days }}d</span></div>
-                      <div><span class="rc-xs">Daily:</span> <span class="rc-pv">{{ preset.daily_days || 0 }}d</span></div>
-                      <div><span class="rc-xs">Logs:</span> <span class="rc-pv">30d</span></div>
+                      <div><span class="rc-xs">Daily:</span> <span class="rc-pv">{{ preset.daily_days }}d</span></div>
+                      <div><span class="rc-xs">Logs:</span> <span class="rc-pv">{{ preset.agent_logs_days }}d</span></div>
                       <div><span class="rc-xs">Events:</span> <span class="rc-pv">{{ preset.non_aggregated_days }}d</span></div>
                     </div>
 
@@ -135,7 +135,7 @@
                         :max="730"
                         input-class="w-full"
                       />
-                      <p class="fhint">Range: 0-730 days (0 = disabled)</p>
+                      <p class="fhint">Range: 0-730 days (0 = keep forever)</p>
                     </div>
 
                     <!-- Daily Retention -->
@@ -252,13 +252,15 @@ const emit = defineEmits(['close', 'applied'])
 const mode = ref('preset')
 const selectedPreset = ref(null)
 const customConfig = ref({
-  raw_retention_hours: props.currentConfig?.raw_retention_hours || 12,
-  one_min_retention_days: props.currentConfig?.one_min_retention_days || 7,
-  five_min_retention_days: props.currentConfig?.five_min_retention_days || 30,
-  hourly_retention_days: props.currentConfig?.hourly_retention_days || 90,
-  daily_retention_days: props.currentConfig?.daily_retention_days || 730,
-  non_aggregated_retention_days: props.currentConfig?.non_aggregated_retention_days || 730,
-  agent_logs_retention_days: props.currentConfig?.agent_logs_retention_days || 30
+  // ?? rather than ||: 0 is a valid period (keep forever) and must survive
+  // opening and saving the dialog unchanged.
+  raw_retention_hours: props.currentConfig?.raw_retention_hours ?? 12,
+  one_min_retention_days: props.currentConfig?.one_min_retention_days ?? 7,
+  five_min_retention_days: props.currentConfig?.five_min_retention_days ?? 30,
+  hourly_retention_days: props.currentConfig?.hourly_retention_days ?? 90,
+  daily_retention_days: props.currentConfig?.daily_retention_days ?? 730,
+  non_aggregated_retention_days: props.currentConfig?.non_aggregated_retention_days ?? 730,
+  agent_logs_retention_days: props.currentConfig?.agent_logs_retention_days ?? 30
 })
 const changeReason = ref('')
 const loading = ref(false)
@@ -279,23 +281,22 @@ async function applyConfiguration() {
 
   try {
     if (mode.value === 'preset') {
+      // The backend sets the agent_logs policy to the preset's own value.
       await applyPreset({
         preset: selectedPreset.value,
         updated_by: authStore.user?.email || '',
         change_reason: `Applied ${selectedPreset.value} preset policy`
       })
-      // Sync agent_logs per-table policy (30d for all presets)
-      await updateRetentionPolicy({
-        table_name: 'agent_logs',
-        retention_days: 30,
-        aggregation_tier: 'raw',
-        enabled: true,
-        description: 'Agent log entries (30 days)'
-      })
     } else {
       const { agent_logs_retention_days, ...globalConfig } = customConfig.value
+      // Retention values only: the cleanup schedule and test mode are kept
+      // as they are. Leaving them out reset them to off / 0 hours, which the
+      // database rejects.
       await updateConfig({
         ...globalConfig,
+        cleanup_enabled: props.currentConfig?.cleanup_enabled ?? false,
+        cleanup_interval_hours: props.currentConfig?.cleanup_interval_hours ?? 6,
+        dry_run: props.currentConfig?.dry_run ?? false,
         updated_by: authStore.user?.email || '',
         change_reason: changeReason.value
       })

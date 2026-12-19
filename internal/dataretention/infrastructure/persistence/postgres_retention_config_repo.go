@@ -37,8 +37,8 @@ func (r *PostgresRetentionConfigRepository) Create(ctx context.Context, config *
 			preset, raw_retention_hours, one_min_retention_days,
 			five_min_retention_days, hourly_retention_days, non_aggregated_retention_days,
 			cleanup_enabled, cleanup_interval_hours, dry_run, enabled, updated_by, change_reason,
-			estimated_size_mb, estimated_savings_percent
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+			estimated_size_mb, estimated_savings_percent, daily_retention_days
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 		RETURNING id, created_at, updated_at
 	`
 
@@ -47,6 +47,7 @@ func (r *PostgresRetentionConfigRepository) Create(ctx context.Context, config *
 		config.FiveMinRetentionDays, config.HourlyRetentionDays, config.NonAggregatedRetentionDays,
 		config.CleanupEnabled, config.CleanupIntervalHours, config.DryRun, config.Enabled,
 		config.UpdatedBy, config.ChangeReason, config.EstimatedSizeMB, config.EstimatedSavingsPercent,
+		config.DailyRetentionDays,
 	).Scan(&config.ID, &config.CreatedAt, &config.UpdatedAt)
 }
 
@@ -55,6 +56,7 @@ func (r *PostgresRetentionConfigRepository) GetActive(ctx context.Context) (*ent
 	query := `
 		SELECT id, preset, raw_retention_hours, one_min_retention_days,
 		       five_min_retention_days, hourly_retention_days,
+		       COALESCE(daily_retention_days, 0),
 		       COALESCE(non_aggregated_retention_days, 730),
 		       COALESCE(cleanup_enabled, false), COALESCE(cleanup_interval_hours, 6),
 		       COALESCE(dry_run, false), enabled, created_at, updated_at, updated_by,
@@ -74,6 +76,7 @@ func (r *PostgresRetentionConfigRepository) GetByID(ctx context.Context, id int6
 	query := `
 		SELECT id, preset, raw_retention_hours, one_min_retention_days,
 		       five_min_retention_days, hourly_retention_days,
+		       COALESCE(daily_retention_days, 0),
 		       COALESCE(non_aggregated_retention_days, 730),
 		       COALESCE(cleanup_enabled, false), COALESCE(cleanup_interval_hours, 6),
 		       COALESCE(dry_run, false), enabled, created_at, updated_at, updated_by,
@@ -91,6 +94,7 @@ func (r *PostgresRetentionConfigRepository) GetByPreset(ctx context.Context, pre
 	query := `
 		SELECT id, preset, raw_retention_hours, one_min_retention_days,
 		       five_min_retention_days, hourly_retention_days,
+		       COALESCE(daily_retention_days, 0),
 		       COALESCE(non_aggregated_retention_days, 730),
 		       COALESCE(cleanup_enabled, false), COALESCE(cleanup_interval_hours, 6),
 		       COALESCE(dry_run, false), enabled, created_at, updated_at, updated_by,
@@ -116,7 +120,7 @@ func (r *PostgresRetentionConfigRepository) Update(ctx context.Context, config *
 		    five_min_retention_days = $4, hourly_retention_days = $5,
 		    cleanup_enabled = $6, cleanup_interval_hours = $7, dry_run = $8, enabled = $9,
 		    updated_by = $10, change_reason = $11, estimated_size_mb = $12,
-		    estimated_savings_percent = $13
+		    estimated_savings_percent = $13, daily_retention_days = $15
 		WHERE id = $14
 		RETURNING updated_at
 	`
@@ -126,6 +130,7 @@ func (r *PostgresRetentionConfigRepository) Update(ctx context.Context, config *
 		config.FiveMinRetentionDays, config.HourlyRetentionDays, config.CleanupEnabled,
 		config.CleanupIntervalHours, config.DryRun, config.Enabled, config.UpdatedBy, config.ChangeReason,
 		config.EstimatedSizeMB, config.EstimatedSavingsPercent, config.ID,
+		config.DailyRetentionDays,
 	).Scan(&config.UpdatedAt)
 }
 
@@ -150,6 +155,7 @@ func (r *PostgresRetentionConfigRepository) GetHistory(ctx context.Context, limi
 	query := `
 		SELECT id, preset, raw_retention_hours, one_min_retention_days,
 		       five_min_retention_days, hourly_retention_days,
+		       COALESCE(daily_retention_days, 0),
 		       COALESCE(non_aggregated_retention_days, 730),
 		       COALESCE(cleanup_enabled, false), COALESCE(cleanup_interval_hours, 6),
 		       COALESCE(dry_run, false), enabled, created_at, updated_at, updated_by,
@@ -170,7 +176,8 @@ func (r *PostgresRetentionConfigRepository) scanConfig(row *sql.Row) (*entities.
 
 	err := row.Scan(
 		&config.ID, &presetStr, &config.RawRetentionHours, &config.OneMinRetentionDays,
-		&config.FiveMinRetentionDays, &config.HourlyRetentionDays, &config.NonAggregatedRetentionDays,
+		&config.FiveMinRetentionDays, &config.HourlyRetentionDays, &config.DailyRetentionDays,
+		&config.NonAggregatedRetentionDays,
 		&config.CleanupEnabled, &config.CleanupIntervalHours, &config.DryRun, &config.Enabled,
 		&config.CreatedAt, &config.UpdatedAt, &config.UpdatedBy, &config.ChangeReason,
 		&config.EstimatedSizeMB, &config.EstimatedSavingsPercent,
@@ -204,7 +211,8 @@ func (r *PostgresRetentionConfigRepository) scanConfigs(rows *sql.Rows, err erro
 
 		err := rows.Scan(
 			&config.ID, &presetStr, &config.RawRetentionHours, &config.OneMinRetentionDays,
-			&config.FiveMinRetentionDays, &config.HourlyRetentionDays, &config.NonAggregatedRetentionDays,
+			&config.FiveMinRetentionDays, &config.HourlyRetentionDays, &config.DailyRetentionDays,
+			&config.NonAggregatedRetentionDays,
 			&config.CleanupEnabled, &config.CleanupIntervalHours, &config.DryRun, &config.Enabled,
 			&config.CreatedAt, &config.UpdatedAt, &config.UpdatedBy, &config.ChangeReason,
 			&config.EstimatedSizeMB, &config.EstimatedSavingsPercent,

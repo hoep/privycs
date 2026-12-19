@@ -15,7 +15,8 @@ import (
 // retentionColumns is the column set returned by the full retention-config SELECT.
 var retentionColumns = []string{
 	"id", "preset", "raw_retention_hours", "one_min_retention_days",
-	"five_min_retention_days", "hourly_retention_days", "non_aggregated_retention_days",
+	"five_min_retention_days", "hourly_retention_days", "daily_retention_days",
+	"non_aggregated_retention_days",
 	"cleanup_enabled", "cleanup_interval_hours", "dry_run", "enabled",
 	"created_at", "updated_at", "updated_by", "change_reason",
 	"estimated_size_mb", "estimated_savings_percent",
@@ -24,7 +25,7 @@ var retentionColumns = []string{
 func retentionRow() []driver.Value {
 	return []driver.Value{
 		int64(1), "balanced", 6, 7,
-		30, 0, 90,
+		30, 90, 730, 90,
 		true, 12, false, true,
 		time.Now(), time.Now(), "admin", "",
 		280, 98.3,

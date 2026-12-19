@@ -40,6 +40,10 @@ vi.mock('../../services/dataRetentionApi', () => ({
 }))
 
 const showToast = vi.fn()
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => ({ user: { email: 'tester@example.test' } }),
+}))
+
 vi.mock('../../composables/useToast', () => ({
   useToast: () => ({ showToast })
 }))

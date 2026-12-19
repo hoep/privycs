@@ -34,4 +34,8 @@ type CleanupWorkerRepository interface {
 	// the worker's hardcoded cleanup-function allowlist -- it is never user
 	// input.
 	CallCleanupFunctionRow(ctx context.Context, functionName string) *sql.Row
+	// FailInterruptedCleanupJobs marks cleanup job-log rows still "running"
+	// as failed. Only one gateway runs the worker, so at its start no earlier
+	// run can still be in progress; such rows were cut off by a stop.
+	FailInterruptedCleanupJobs(ctx context.Context) (int64, error)
 }

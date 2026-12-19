@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/hoep/privycs/internal/dataretention/application/usecases"
+	"github.com/hoep/privycs/internal/dataretention/domain/entities"
 )
 
 // GetActiveConfig handles GET /api/v1/data-retention/config
@@ -38,8 +39,19 @@ func (h *RetentionHandler) GetActiveConfig(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	agentLogsDays, err := h.getActiveConfigUC.AgentLogsRetentionDays(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	response := struct {
+		*entities.RetentionConfig
+		AgentLogsRetentionDays int `json:"agent_logs_retention_days"`
+	}{config, agentLogsDays}
+
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(config); err != nil {
+	if err := json.NewEncoder(w).Encode(response); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -82,6 +94,7 @@ func (h *RetentionHandler) UpdateConfig(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "Invalid request body: "+err.Error(), http.StatusBadRequest)
 		return
 	}
+	input.UpdatedBy = actorOr(r, input.UpdatedBy)
 
 	output, err := h.updateConfigUC.Execute(r.Context(), &input)
 	if err != nil {

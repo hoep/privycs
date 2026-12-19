@@ -80,3 +80,18 @@ func (r *CleanupWorkerSQL) CallCleanupFunctionRow(ctx context.Context, functionN
 	query := "SELECT * FROM " + functionName + "()" // #nosec G201 -- functionName is from a hardcoded allowlist, not user input
 	return r.db.QueryRowContext(ctx, query)
 }
+
+// FailInterruptedCleanupJobs -- CleanupWorker.Start. Closes job-log rows a
+// stopped gateway left in "running".
+func (r *CleanupWorkerSQL) FailInterruptedCleanupJobs(ctx context.Context) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE data_retention_job_log
+		SET status = 'failed', end_time = NOW(),
+		    error_message = 'interrupted: the gateway stopped before the run finished'
+		WHERE job_type = 'cleanup' AND status = 'running'
+	`)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
