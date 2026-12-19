@@ -62,7 +62,9 @@ func (s *ThreatIntelService) loadSettings() {
 	}
 
 	var settings ThreatIntelSettings
-	var abuseKey, greynoiseKey, otxKey sql.NullString
+	// EncryptedString decrypts the stored keys (and passes legacy plaintext
+	// through, which the encryption backfill then seals).
+	var abuseKey, greynoiseKey, otxKey EncryptedString
 
 	err := db.QueryRowContext(context.Background(), `
 		SELECT id, abuseipdb_api_key, abuseipdb_enabled, greynoise_api_key, greynoise_enabled,
@@ -87,16 +89,9 @@ func (s *ThreatIntelService) loadSettings() {
 		return
 	}
 
-	// Convert nullable strings
-	if abuseKey.Valid {
-		settings.AbuseIPDBApiKey = abuseKey.String
-	}
-	if greynoiseKey.Valid {
-		settings.GreyNoiseApiKey = greynoiseKey.String
-	}
-	if otxKey.Valid {
-		settings.OTXApiKey = otxKey.String
-	}
+	settings.AbuseIPDBApiKey = abuseKey.String()
+	settings.GreyNoiseApiKey = greynoiseKey.String()
+	settings.OTXApiKey = otxKey.String()
 
 	s.settingsMu.Lock()
 	s.settings = &settings
@@ -605,7 +600,7 @@ func (s *ThreatIntelService) GetSettings() *ThreatIntelSettings {
 		return &ThreatIntelSettings{CacheTTLHours: DefaultCacheTTLHours}
 	}
 
-	// Return copy with full API keys (admin-only endpoint, protected by auth)
+	// The service needs the keys; API responses use RedactedSettings.
 	return s.settings
 }
 
@@ -621,9 +616,10 @@ func (s *ThreatIntelService) UpdateSettings(ctx context.Context, req *ThreatInte
 	args := []interface{}{}
 	argNum := 1
 
-	if req.AbuseIPDBApiKey != nil {
+	// Keys are write-only: an empty field keeps the stored key.
+	if req.AbuseIPDBApiKey != nil && *req.AbuseIPDBApiKey != "" {
 		updates = append(updates, fmt.Sprintf("abuseipdb_api_key = $%d", argNum))
-		args = append(args, *req.AbuseIPDBApiKey)
+		args = append(args, EncryptedString(*req.AbuseIPDBApiKey))
 		argNum++
 	}
 	if req.AbuseIPDBEnabled != nil {
@@ -631,9 +627,10 @@ func (s *ThreatIntelService) UpdateSettings(ctx context.Context, req *ThreatInte
 		args = append(args, *req.AbuseIPDBEnabled)
 		argNum++
 	}
-	if req.GreyNoiseApiKey != nil {
+	// Keys are write-only: an empty field keeps the stored key.
+	if req.GreyNoiseApiKey != nil && *req.GreyNoiseApiKey != "" {
 		updates = append(updates, fmt.Sprintf("greynoise_api_key = $%d", argNum))
-		args = append(args, *req.GreyNoiseApiKey)
+		args = append(args, EncryptedString(*req.GreyNoiseApiKey))
 		argNum++
 	}
 	if req.GreyNoiseEnabled != nil {
@@ -641,9 +638,10 @@ func (s *ThreatIntelService) UpdateSettings(ctx context.Context, req *ThreatInte
 		args = append(args, *req.GreyNoiseEnabled)
 		argNum++
 	}
-	if req.OTXApiKey != nil {
+	// Keys are write-only: an empty field keeps the stored key.
+	if req.OTXApiKey != nil && *req.OTXApiKey != "" {
 		updates = append(updates, fmt.Sprintf("otx_api_key = $%d", argNum))
-		args = append(args, *req.OTXApiKey)
+		args = append(args, EncryptedString(*req.OTXApiKey))
 		argNum++
 	}
 	if req.OTXEnabled != nil {
@@ -976,4 +974,43 @@ func (s *ThreatIntelService) LoadCacheFromDatabase() int {
 
 	logger.Info("[ThreatIntel] Loaded %d cached entries from database", count)
 	return count
+}
+
+// threatIntelSettingsView is the API form of the settings: the keys are
+// write-only, so only whether each is stored and its last characters are
+// returned. GET used to return the plaintext keys to the browser.
+type threatIntelSettingsView struct {
+	ID               int       `json:"id"`
+	AbuseIPDBEnabled bool      `json:"abuseipdb_enabled"`
+	AbuseIPDBKeySet  bool      `json:"abuseipdb_api_key_set"`
+	AbuseIPDBKeyHint string    `json:"abuseipdb_api_key_hint,omitempty"`
+	GreyNoiseEnabled bool      `json:"greynoise_enabled"`
+	GreyNoiseKeySet  bool      `json:"greynoise_api_key_set"`
+	GreyNoiseKeyHint string    `json:"greynoise_api_key_hint,omitempty"`
+	OTXEnabled       bool      `json:"otx_enabled"`
+	OTXKeySet        bool      `json:"otx_api_key_set"`
+	OTXKeyHint       string    `json:"otx_api_key_hint,omitempty"`
+	CacheTTLHours    int       `json:"cache_ttl_hours"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+}
+
+// RedactedSettings returns the settings without the API keys.
+func (s *ThreatIntelService) RedactedSettings() threatIntelSettingsView {
+	st := s.GetSettings()
+	return threatIntelSettingsView{
+		ID:               st.ID,
+		AbuseIPDBEnabled: st.AbuseIPDBEnabled,
+		AbuseIPDBKeySet:  st.AbuseIPDBApiKey != "",
+		AbuseIPDBKeyHint: secretHint(st.AbuseIPDBApiKey),
+		GreyNoiseEnabled: st.GreyNoiseEnabled,
+		GreyNoiseKeySet:  st.GreyNoiseApiKey != "",
+		GreyNoiseKeyHint: secretHint(st.GreyNoiseApiKey),
+		OTXEnabled:       st.OTXEnabled,
+		OTXKeySet:        st.OTXApiKey != "",
+		OTXKeyHint:       secretHint(st.OTXApiKey),
+		CacheTTLHours:    st.CacheTTLHours,
+		CreatedAt:        st.CreatedAt,
+		UpdatedAt:        st.UpdatedAt,
+	}
 }

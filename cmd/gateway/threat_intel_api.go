@@ -95,7 +95,7 @@ func (g *Gateway) handleThreatIntelBatchLookup(w http.ResponseWriter, r *http.Re
 // handleGetThreatIntelSettings returns current threat intel settings
 // GET /api/v1/admin/threat-intel/settings
 func (g *Gateway) handleGetThreatIntelSettings(w http.ResponseWriter, r *http.Request) {
-	settings := g.threatIntelService.GetSettings()
+	settings := g.threatIntelService.RedactedSettings()
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -125,7 +125,7 @@ func (g *Gateway) handleUpdateThreatIntelSettings(w http.ResponseWriter, r *http
 		return
 	}
 
-	settings := g.threatIntelService.GetSettings()
+	settings := g.threatIntelService.RedactedSettings()
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"success":  true,

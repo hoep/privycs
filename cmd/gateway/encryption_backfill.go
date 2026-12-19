@@ -47,6 +47,9 @@ var masterKeyEncryptedColumns = []encryptedColumnSpec{
 	{"openvpn_interfaces", "server_key_encrypted"},
 	{"openvpn_clients", "private_key_encrypted"},
 	{"server_settings", "geo_maxmind_license_key_encrypted"},
+	{"threat_intel_settings", "abuseipdb_api_key"},
+	{"threat_intel_settings", "greynoise_api_key"},
+	{"threat_intel_settings", "otx_api_key"},
 }
 
 type rowOutcome int

@@ -19,13 +19,13 @@
         <div class="scard-h">
           <span class="ci"><component :is="p.icon" /></span>
           <div><b>{{ p.name }}</b><div class="sub">{{ p.desc }}</div></div>
-          <span v-if="config[p.keyField]" class="keytag" style="margin-left:auto">Key configured</span>
-          <AppSwitch v-model="config[p.enabledField]" :disabled="!config[p.keyField]" size="md" :style="config[p.keyField] ? 'margin-left:12px' : 'margin-left:auto'" />
+          <span v-if="hasKey(p)" class="keytag" style="margin-left:auto">Key configured</span>
+          <AppSwitch v-model="config[p.enabledField]" :disabled="!hasKey(p)" size="md" :style="hasKey(p) ? 'margin-left:12px' : 'margin-left:auto'" />
         </div>
         <div class="scard-b">
           <label class="fl">API Key</label>
           <div class="btnbar" style="margin-top:0">
-            <input :type="p.show.value ? 'text' : 'password'" v-model="config[p.keyField]" :placeholder="`Enter your ${p.name} API key`" class="inp mono" style="flex:1" />
+            <input :type="p.show.value ? 'text' : 'password'" v-model="config[p.keyField]" :placeholder="keyPlaceholder(p)" autocomplete="new-password" class="inp mono" style="flex:1" />
             <button type="button" @click="p.show.value = !p.show.value" class="btn btn-ghost btn-sm" style="padding:9px 11px">
               <EyeIcon v-if="!p.show.value" class="h-4 w-4" />
               <EyeSlashIcon v-else class="h-4 w-4" />
@@ -141,6 +141,18 @@ const config = reactive({
   cache_ttl_hours: 24
 })
 
+// The stored keys are write-only: the gateway only says whether each is set
+// (and its last characters). An empty field keeps the stored key.
+const keyState = reactive<Record<string, { set: boolean; hint: string }>>({})
+
+const hasKey = (p: { keyField: string }) => !!config[p.keyField as keyof typeof config] || !!keyState[p.keyField]?.set
+
+const keyPlaceholder = (p: { keyField: string; name: string }) => {
+  const st = keyState[p.keyField]
+  if (st?.set) return `Key stored${st.hint ? ' (' + st.hint + ')' : ''} - leave empty to keep`
+  return `Enter your ${p.name} API key`
+}
+
 // UI state
 const isLoading = ref(true)
 const isSaving = ref(false)
@@ -174,12 +186,15 @@ const loadSettings = async () => {
   try {
     const settings = await getSettings()
     if (settings) {
-      // Load all settings including API keys
-      config.abuseipdb_api_key = settings.abuseipdb_api_key || ''
+      // Keys never come back; only whether they are stored.
+      for (const f of ['abuseipdb_api_key', 'greynoise_api_key', 'otx_api_key']) {
+        keyState[f] = { set: !!settings[f + '_set'], hint: settings[f + '_hint'] || '' }
+      }
+      config.abuseipdb_api_key = ''
       config.abuseipdb_enabled = settings.abuseipdb_enabled
-      config.greynoise_api_key = settings.greynoise_api_key || ''
+      config.greynoise_api_key = ''
       config.greynoise_enabled = settings.greynoise_enabled
-      config.otx_api_key = settings.otx_api_key || ''
+      config.otx_api_key = ''
       config.otx_enabled = settings.otx_enabled
       config.cache_ttl_hours = settings.cache_ttl_hours || 24
     }

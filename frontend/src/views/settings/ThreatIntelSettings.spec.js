@@ -58,7 +58,9 @@ describe('ThreatIntelSettings.vue', () => {
     Object.values(ti).forEach(fn => fn.mockReset())
     ti.getRiskLevelClass.mockReturnValue('risk-low')
     ti.getSettings.mockResolvedValue({
-      abuseipdb_api_key: 'k-abuse',
+      // The gateway's real (redacted) shape: keys are write-only.
+      abuseipdb_api_key_set: true,
+      abuseipdb_api_key_hint: '...buse',
       abuseipdb_enabled: true,
       greynoise_api_key: '',
       greynoise_enabled: false,
@@ -82,7 +84,10 @@ describe('ThreatIntelSettings.vue', () => {
     const wrapper = await mountView()
     expect(ti.getSettings).toHaveBeenCalledTimes(1)
     expect(ti.checkThreatIntelStatus).toHaveBeenCalledTimes(1)
-    expect(wrapper.vm.config.abuseipdb_api_key).toBe('k-abuse')
+    // The key field stays empty; the stored key shows only as "set".
+    expect(wrapper.vm.config.abuseipdb_api_key).toBe('')
+    expect(wrapper.vm.hasKey({ keyField: 'abuseipdb_api_key' })).toBe(true)
+    expect(wrapper.vm.keyPlaceholder({ keyField: 'abuseipdb_api_key', name: 'AbuseIPDB' })).toContain('...buse')
     expect(wrapper.vm.config.cache_ttl_hours).toBe(48)
     expect(wrapper.vm.status.cache_size).toBe(3)
     expect(wrapper.vm.isLoading).toBe(false)
@@ -118,10 +123,11 @@ describe('ThreatIntelSettings.vue', () => {
     ti.updateSettings.mockClear()
     ti.getSettings.mockClear()
     ti.updateSettings.mockResolvedValueOnce(true)
+    wrapper.vm.config.abuseipdb_api_key = 'k-new' // a newly typed key is sent
     await wrapper.vm.saveSettings()
     expect(ti.updateSettings).toHaveBeenCalledTimes(1)
     const payload = ti.updateSettings.mock.calls[0][0]
-    expect(payload.abuseipdb_api_key).toBe('k-abuse')
+    expect(payload.abuseipdb_api_key).toBe('k-new')
     expect(payload.greynoise_api_key).toBeUndefined() // empty -> undefined
     expect(ti.getSettings).toHaveBeenCalledTimes(1) // reload
     expect(wrapper.vm.message).toBe('Settings saved successfully')
