@@ -201,10 +201,10 @@ func cleanLogDirectory(directory, pattern string, days int) (int, error) {
 		}
 	}
 
-	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	if !diskCleanupMayTouch(directory) {
 		return 0, errDiskCleanupRefusedInTest
 	}
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", "find", directory, "-name", pattern, "-mtime", fmt.Sprintf("+%d", days), "-type", "f", "-delete")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -268,10 +268,10 @@ func truncateFileIfOverSize(filePath string, maxBytes int64) (bool, error) {
 	logger.Info("[DiskCleanup] Truncating %s (%.1f MB > %d MB limit)",
 		filePath, float64(size)/(1024*1024), maxBytes/(1024*1024))
 
-	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	if !diskCleanupMayTouch(filePath) {
 		return false, errDiskCleanupRefusedInTest
 	}
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	truncCmd := exec.Command("sudo", "truncate", "-s", "0", filePath)
 	if output, err := truncCmd.CombinedOutput(); err != nil {
 		return false, fmt.Errorf("truncate failed: %v: %s", err, strings.TrimSpace(string(output)))
@@ -318,10 +318,10 @@ func cleanWebDeployBackups(keepCount int) (int, error) {
 	// Delete everything beyond the keep count
 	deleted := 0
 	for i := keepCount; i < len(entries); i++ {
-		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		if !diskCleanupMayTouch(entries[i].path) {
 			return deleted, errDiskCleanupRefusedInTest
 		}
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		cmd := exec.Command("sudo", "rm", "-rf", entries[i].path)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			logger.Info("[DiskCleanup] Failed to remove %s: %v: %s", entries[i].path, err, strings.TrimSpace(string(output)))
