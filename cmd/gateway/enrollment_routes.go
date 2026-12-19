@@ -111,6 +111,12 @@ func (g *Gateway) handleListEnrollmentTokens(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
+	// A token is shown once, when it is created; the list only identifies it.
+	for i := range tokens {
+		tokens[i].TokenHint = secretHint(tokens[i].Token)
+		tokens[i].Token = ""
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"tokens": tokens,

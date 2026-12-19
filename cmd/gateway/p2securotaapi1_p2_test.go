@@ -126,3 +126,33 @@ func TestP2SecuRotaApi1UpdateDatabasePasswordInConfigMissingDatabaseSection(t *t
 		t.Fatal("expected an error when the database section is missing")
 	}
 }
+
+// The installed gateway has no PRIVYCS_CONFIG and no /etc/privycs file: the
+// path is the relative config/privycs.json below its working directory.
+// ValidatePath rejects relative paths, so until 0.9.6.28 the rotation could
+// never write the file (found on the demo: ALTER USER ran, the write failed,
+// the rollback set the old password back).
+func TestP2SecuRotaApi1UpdateDatabasePasswordInConfigRelativeDefaultPath(t *testing.T) {
+	dir := t.TempDir()
+	saved := standardConfigPath
+	standardConfigPath = filepath.Join(dir, "absent.json")
+	t.Cleanup(func() { standardConfigPath = saved })
+	if err := os.MkdirAll(filepath.Join(dir, "config"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(dir, "config", "privycs.json")
+	if err := os.WriteFile(cfg, []byte(`{"database":{"username":"realuser","password":"old"}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PRIVYCS_CONFIG", "")
+	t.Setenv("PRIVYCS_CONFIG_PATH", "")
+	t.Chdir(dir)
+
+	if err := (&SecurityRotationAPI{}).updateDatabasePasswordInConfig("realuser", "rel-"+strings.Repeat("M4u", 4)); err != nil {
+		t.Fatalf("relative default path: %v", err)
+	}
+	data, _ := os.ReadFile(cfg)
+	if !strings.Contains(string(data), "rel-M4u") {
+		t.Fatalf("file not updated: %s", data)
+	}
+}

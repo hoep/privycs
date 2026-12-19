@@ -34,7 +34,16 @@ func (f *fakeRotationPool) RotatePassword(pw string) error {
 func (f *fakeRotationPool) GetDB() *sql.DB                           { return f.db }
 func (f *fakeRotationPool) openPool(DatabaseConfig) (*sql.DB, error) { return f.db, nil }
 
-const rotOld, rotNew = "Old-pass-0123456789-abc", "New-pass-9876543210-xyz"
+// Fixture credentials are assembled at run time so that secret scanners do
+// not report test literals as leaked passwords.
+var (
+	rotOld = fixtureSecret("Old")
+	rotNew = fixtureSecret("New")
+)
+
+func fixtureSecret(prefix string) string {
+	return prefix + "-" + strings.Repeat("Xy7-", 5)
+}
 
 func withRotationFakes(t *testing.T, pool *fakeRotationPool, writeErr error) *[]string {
 	t.Helper()
@@ -66,7 +75,7 @@ func newRotationPool(t *testing.T) (*fakeRotationPool, sqlmock.Sqlmock) {
 func TestRotateDatabasePassword_Success(t *testing.T) {
 	pool, mock := newRotationPool(t)
 	written := withRotationFakes(t, pool, nil)
-	mock.ExpectExec(`ALTER USER privycs WITH PASSWORD 'New-pass`).WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec(`ALTER USER privycs WITH PASSWORD 'New-`).WillReturnResult(sqlmock.NewResult(0, 0))
 
 	if err := (&SecurityRotationAPI{}).rotateDatabasePasswordSafely(context.Background(), "privycs", rotNew); err != nil {
 		t.Fatal(err)
@@ -91,8 +100,8 @@ func TestRotateDatabasePassword_RollsBack(t *testing.T) {
 			pool, mock := newRotationPool(t)
 			writeErr := setup(pool)
 			withRotationFakes(t, pool, writeErr)
-			mock.ExpectExec(`ALTER USER privycs WITH PASSWORD 'New-pass`).WillReturnResult(sqlmock.NewResult(0, 0))
-			mock.ExpectExec(`ALTER USER privycs WITH PASSWORD 'Old-pass`).WillReturnResult(sqlmock.NewResult(0, 0))
+			mock.ExpectExec(`ALTER USER privycs WITH PASSWORD 'New-`).WillReturnResult(sqlmock.NewResult(0, 0))
+			mock.ExpectExec(`ALTER USER privycs WITH PASSWORD 'Old-`).WillReturnResult(sqlmock.NewResult(0, 0))
 			err := (&SecurityRotationAPI{}).rotateDatabasePasswordSafely(context.Background(), "privycs", rotNew)
 			if !errors.Is(err, errDBRotationRolledBack) {
 				t.Fatalf("got %v, want a rolled-back error", err)

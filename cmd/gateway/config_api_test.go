@@ -20,8 +20,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/gorilla/mux"
 )
 
 // configAPIHandlerWithTempFile returns a ConfigAPIHandler whose
@@ -94,37 +92,6 @@ func TestConfigAPIHandler_respondJSON(t *testing.T) {
 	}
 	if got["k"] != "v" {
 		t.Errorf("body = %+v", got)
-	}
-}
-
-// ============================================================================
-// RegisterConfigRoutes -- verifies the route table includes the 5 paths
-// ============================================================================
-
-// CONTRACT PIN: all 5 config routes MUST be registered. A regression
-// that lost one would silently 404 on a config save in the UI.
-func TestConfigAPIHandler_RegisterConfigRoutes(t *testing.T) {
-	t.Parallel()
-	h := &ConfigAPIHandler{}
-	router := mux.NewRouter()
-	h.RegisterConfigRoutes(router)
-
-	expected := []struct {
-		path   string
-		method string
-	}{
-		{"/api/v1/config/privycs", "GET"},
-		{"/api/v1/config/privycs/system", "POST"},
-		{"/api/v1/config/privycs/network", "POST"},
-		{"/api/v1/config/privycs/security", "POST"},
-		{"/api/v1/config/privycs/database", "POST"},
-	}
-	for _, e := range expected {
-		r := httptest.NewRequest(e.method, e.path, nil)
-		match := &mux.RouteMatch{}
-		if !router.Match(r, match) {
-			t.Errorf("route %s %s not registered", e.method, e.path)
-		}
 	}
 }
 

@@ -561,8 +561,13 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) UpdateTemplate(ctx context.Con
 	if req.DefaultUsername != nil {
 		existing.DefaultUsername = *req.DefaultUsername
 	}
-	if req.DefaultPassword != nil {
+	// The password is write-only: an empty value keeps the stored one (the
+	// form never receives it). Clearing the username clears both.
+	if req.DefaultPassword != nil && *req.DefaultPassword != "" {
 		existing.DefaultPassword = *req.DefaultPassword
+	}
+	if req.DefaultUsername != nil && *req.DefaultUsername == "" {
+		existing.DefaultPassword = ""
 	}
 
 	existing.UpdatedAt = time.Now().UTC()

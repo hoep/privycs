@@ -137,7 +137,8 @@
                           <input
                             v-model="providerFormData.password"
                             type="password"
-                            placeholder="VPN provider password"
+                            autocomplete="new-password"
+                            :placeholder="template?.has_default_password ? 'Stored - leave empty to keep' : 'VPN provider password'"
                             class="inp"
                           />
                           <div class="fhint">Pre-filled when creating new exit points</div>
@@ -500,7 +501,8 @@ const loadTemplateData = () => {
     // Load VPN Provider defaults
     providerFormData.value = {
       username: props.template.default_username || '',
-      password: props.template.default_password || ''
+      // Write-only: the stored password is never sent to the browser.
+      password: ''
     }
   }
 }

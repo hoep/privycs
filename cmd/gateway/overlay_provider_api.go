@@ -110,13 +110,15 @@ type ImportProviderResponse struct {
 
 // OverlayProvider represents overlay provider for API response
 type OverlayProvider struct {
-	ID                  int       `json:"id"`
-	ProviderName        string    `json:"provider_name"`
-	CountryCode         string    `json:"country_code"`
-	City                string    `json:"city,omitempty"`
-	Endpoint            string    `json:"endpoint"`
-	PublicKey           string    `json:"public_key"`
-	PresharedKey        string    `json:"preshared_key,omitempty"`
+	ID           int    `json:"id"`
+	ProviderName string `json:"provider_name"`
+	CountryCode  string `json:"country_code"`
+	City         string `json:"city,omitempty"`
+	Endpoint     string `json:"endpoint"`
+	PublicKey    string `json:"public_key"`
+	// The preshared key never leaves the gateway; the UI only needs to know
+	// whether one is set.
+	HasPresharedKey     bool      `json:"has_preshared_key"`
 	AllowedIPs          string    `json:"allowed_ips"`
 	DNS                 string    `json:"dns,omitempty"`
 	MTU                 int       `json:"mtu"`
@@ -208,9 +210,7 @@ func (h *OverlayProviderAPIHandler) HandleListProviders(w http.ResponseWriter, r
 		if city.Valid {
 			p.City = city.String
 		}
-		if presharedKey.Valid {
-			p.PresharedKey = presharedKey.String
-		}
+		p.HasPresharedKey = presharedKey.Valid && presharedKey.String != ""
 		if allowedIPsStr.Valid && allowedIPsStr.String != "" {
 			p.AllowedIPs = allowedIPsStr.String
 		}

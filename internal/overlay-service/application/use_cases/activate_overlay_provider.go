@@ -42,7 +42,7 @@ type ActivateResponse struct {
 	ProviderName        string
 	Endpoint            string
 	PublicKey           string
-	PresharedKey        *string
+	PresharedKey        *string `json:"-"` // secret: never in an HTTP response
 	AllowedIPs          string
 	PersistentKeepalive int
 }

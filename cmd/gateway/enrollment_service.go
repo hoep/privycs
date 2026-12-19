@@ -18,8 +18,10 @@ import (
 
 // EnrollmentToken represents a time-limited agent enrollment token
 type EnrollmentToken struct {
-	ID          int        `json:"id"`
-	Token       string     `json:"token"`
+	ID int `json:"id"`
+	// Token is returned once, by the create call. Lists carry TokenHint.
+	Token       string     `json:"token,omitempty"`
+	TokenHint   string     `json:"token_hint,omitempty"`
 	Label       string     `json:"label"`
 	CreatedBy   *int       `json:"created_by,omitempty"`
 	Location    string     `json:"location,omitempty"`

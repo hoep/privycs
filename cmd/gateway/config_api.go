@@ -10,7 +10,6 @@ import (
 
 	"github.com/hoep/privycs/pkg/logger"
 
-	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/pkg/security"
 )
 
@@ -36,14 +35,6 @@ func NewConfigAPIHandler() *ConfigAPIHandler {
 	return &ConfigAPIHandler{
 		configPath: privycsConfigPath(),
 	}
-}
-
-func (h *ConfigAPIHandler) RegisterConfigRoutes(router *mux.Router) {
-	router.HandleFunc("/api/v1/config/privycs", h.handleConfigPrivycs).Methods("GET", "OPTIONS")
-	router.HandleFunc("/api/v1/config/privycs/system", h.handleConfigPrivycsSystem).Methods("POST", "OPTIONS")
-	router.HandleFunc("/api/v1/config/privycs/network", h.handleConfigPrivycsNetwork).Methods("POST", "OPTIONS")
-	router.HandleFunc("/api/v1/config/privycs/security", h.handleConfigPrivycsSecurity).Methods("POST", "OPTIONS")
-	router.HandleFunc("/api/v1/config/privycs/database", h.handleConfigPrivycsDatabase).Methods("POST", "OPTIONS")
 }
 
 func (h *ConfigAPIHandler) enableCORS(w http.ResponseWriter) {

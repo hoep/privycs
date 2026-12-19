@@ -50,6 +50,9 @@ var masterKeyEncryptedColumns = []encryptedColumnSpec{
 	{"threat_intel_settings", "abuseipdb_api_key"},
 	{"threat_intel_settings", "greynoise_api_key"},
 	{"threat_intel_settings", "otx_api_key"},
+	{"openvpn_client_templates", "default_password"},
+	{"openvpn_overlay_providers", "auth_password_encrypted"},
+	{"openvpn_overlay_providers", "client_key_encrypted"},
 }
 
 type rowOutcome int

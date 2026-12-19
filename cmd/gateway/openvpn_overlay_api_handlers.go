@@ -36,11 +36,13 @@ type OpenVPNOverlayProviderRequest struct {
 	TLSCryptKey   string `json:"tls_crypt_key,omitempty"`
 	Username      string `json:"username,omitempty"`
 	Password      string `json:"password,omitempty"`
-	DefaultCipher string `json:"default_cipher,omitempty"`
-	DefaultAuth   string `json:"default_auth,omitempty"`
-	UseDCO        bool   `json:"use_dco"`
-	ExtraOptions  string `json:"extra_options,omitempty"`
-	Enabled       bool   `json:"enabled"`
+	// CredentialsTemplateID: see OpenVPNOverlayExitRequest.
+	CredentialsTemplateID int    `json:"credentials_template_id,omitempty"`
+	DefaultCipher         string `json:"default_cipher,omitempty"`
+	DefaultAuth           string `json:"default_auth,omitempty"`
+	UseDCO                bool   `json:"use_dco"`
+	ExtraOptions          string `json:"extra_options,omitempty"`
+	Enabled               bool   `json:"enabled"`
 }
 
 // HandleListOpenVPNOverlayProviders lists all providers (optionally filtered by agent_id query param)
@@ -163,6 +165,10 @@ func (g *Gateway) HandleCreateOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
+	if err := g.fillFromTemplateCredentials(r.Context(), req.CredentialsTemplateID, &req.Username, &req.Password); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid credentials template", nil)
+		return
+	}
 
 	if req.AgentID == "" || req.Name == "" {
 		respondWithError(w, http.StatusBadRequest, "agent_id and name are required", nil)
@@ -202,8 +208,12 @@ func (g *Gateway) HandleCreateOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 		provider.ClientCertificate = &req.ClientCert
 	}
 	if req.ClientKey != "" {
-		// In production, encrypt this before storing
-		provider.ClientKeyEncrypted = &req.ClientKey
+		enc, err := g.sealProviderSecret(req.ClientKey)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Failed to encrypt credentials", nil)
+			return
+		}
+		provider.ClientKeyEncrypted = &enc
 	}
 	if req.TLSAuthKey != "" {
 		provider.TLSAuthKey = &req.TLSAuthKey
@@ -221,8 +231,12 @@ func (g *Gateway) HandleCreateOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 		provider.AuthUsername = &req.Username
 	}
 	if req.Password != "" {
-		// In production, encrypt this before storing
-		provider.AuthPasswordEncrypted = &req.Password
+		enc, err := g.sealProviderSecret(req.Password)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Failed to encrypt credentials", nil)
+			return
+		}
+		provider.AuthPasswordEncrypted = &enc
 	}
 	if req.DefaultCipher != "" {
 		provider.DefaultCipher = req.DefaultCipher
@@ -305,7 +319,12 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 		provider.ClientCertificate = &req.ClientCert
 	}
 	if req.ClientKey != "" {
-		provider.ClientKeyEncrypted = &req.ClientKey
+		enc, err := g.sealProviderSecret(req.ClientKey)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Failed to encrypt credentials", nil)
+			return
+		}
+		provider.ClientKeyEncrypted = &enc
 	}
 	if req.TLSAuthKey != "" {
 		provider.TLSAuthKey = &req.TLSAuthKey
@@ -323,7 +342,12 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 		provider.AuthUsername = &req.Username
 	}
 	if req.Password != "" {
-		provider.AuthPasswordEncrypted = &req.Password
+		enc, err := g.sealProviderSecret(req.Password)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Failed to encrypt credentials", nil)
+			return
+		}
+		provider.AuthPasswordEncrypted = &enc
 	}
 	if req.DefaultCipher != "" {
 		provider.DefaultCipher = req.DefaultCipher
@@ -417,4 +441,14 @@ func (g *Gateway) HandleToggleOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 		"success": true,
 		"message": fmt.Sprintf("Provider %s", status),
 	})
+}
+
+// sealProviderSecret encrypts a provider's auth password or client key with
+// the master key. Until 0.9.6.28 both were stored in plaintext, and the
+// provider password was then unusable: every reader decrypts it.
+func (g *Gateway) sealProviderSecret(v string) (string, error) {
+	if g.agentKeyManager == nil {
+		return "", fmt.Errorf("no key manager")
+	}
+	return g.agentKeyManager.EncryptKey(v)
 }

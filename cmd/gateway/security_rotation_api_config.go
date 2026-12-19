@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -84,6 +85,12 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 	var err error
 
 	for _, path := range configPaths {
+		// The default path is relative to the working directory, and
+		// ValidatePath rejects relative paths: until 0.9.6.28 every candidate
+		// was skipped and no rotation could ever write the file.
+		if abs, aerr := filepath.Abs(path); aerr == nil {
+			path = abs
+		}
 		// Validate path to prevent directory traversal
 		if err := security.ValidatePath(path); err != nil {
 			logger.Info("Skipping invalid config path '%s': %v", path, err)
@@ -97,7 +104,10 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 		}
 	}
 
-	if err != nil {
+	if configPath == "" {
+		if err == nil {
+			err = fmt.Errorf("no usable path among %v", configPaths)
+		}
 		return fmt.Errorf("failed to read configuration file: %w", err)
 	}
 

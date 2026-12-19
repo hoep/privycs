@@ -110,6 +110,7 @@
                 <tr v-for="token in paginatedTokens" :key="token.id">
                   <td>
                     <div style="color:var(--fg);font-weight:600">{{ token.label }}</div>
+                    <small v-if="token.token_hint" class="ip">{{ token.token_hint }}</small>
                   </td>
                   <td class="ip">{{ token.interface_name || '-' }}</td>
                   <td>
@@ -131,11 +132,6 @@
                   </td>
                   <td>
                     <div class="if-acts">
-                      <AppTooltip v-if="getTokenStatus(token) === 'Active'" text="Setup instructions">
-                        <button type="button" @click="openSetupModal(token)">
-                          <CommandLineIcon class="h-4 w-4" />
-                        </button>
-                      </AppTooltip>
                       <AppTooltip v-if="getTokenStatus(token) === 'Active'" text="Revoke token">
                         <button type="button" @click="revokeToken(token)">
                           <XMarkIcon class="h-4 w-4" />
@@ -1148,7 +1144,8 @@ interface Peer {
 
 interface EnrollmentToken {
   id: number
-  token?: string
+  token?: string // only in the create response; lists carry token_hint
+  token_hint?: string
   label: string
   interface_id: number
   interface_name?: string
@@ -1650,6 +1647,8 @@ const deleteToken = async (token: EnrollmentToken) => {
   }
 }
 
+// Setup instructions need the full token, which only the create response
+// carries: they are offered right after a token is created.
 const openSetupModal = (token: EnrollmentToken) => {
   setupToken.value = token
   setupPlatform.value = 'linux'

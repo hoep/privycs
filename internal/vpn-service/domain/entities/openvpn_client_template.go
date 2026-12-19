@@ -51,7 +51,11 @@ type OpenVPNClientTemplate struct {
 
 	// VPN Provider Template Defaults (for overlay_providers interfaces)
 	DefaultUsername string `json:"default_username,omitempty"` // Default VPN provider username
-	DefaultPassword string `json:"default_password,omitempty"` // Default VPN provider password
+	// DefaultPassword is the default VPN provider password, stored encrypted
+	// by the gateway. Write-only: it never appears in a response; the gateway
+	// fills it into a new exit when the client form names the template.
+	DefaultPassword    string `json:"-"`
+	HasDefaultPassword bool   `json:"has_default_password"`
 
 	// Metadata
 	Description string    `json:"description"`

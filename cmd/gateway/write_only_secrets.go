@@ -31,41 +31,6 @@ func keepStoredSecret(entered, stored string) string {
 	return entered
 }
 
-// redactSecretPaths replaces the string values at the given dotted paths
-// (e.g. "database.password") of a decoded JSON object with
-// "<key>_set" / "<key>_hint" next to them. Missing paths are ignored.
-// The map is modified in place and also returned.
-func redactSecretPaths(obj map[string]interface{}, paths ...string) map[string]interface{} {
-	for _, p := range paths {
-		parts := strings.Split(p, ".")
-		parent := obj
-		ok := true
-		for _, k := range parts[:len(parts)-1] {
-			next, isMap := parent[k].(map[string]interface{})
-			if !isMap {
-				ok = false
-				break
-			}
-			parent = next
-		}
-		if !ok {
-			continue
-		}
-		key := parts[len(parts)-1]
-		raw, present := parent[key]
-		if !present {
-			continue
-		}
-		val, _ := raw.(string)
-		delete(parent, key)
-		parent[key+"_set"] = val != ""
-		if h := secretHint(val); h != "" {
-			parent[key+"_hint"] = h
-		}
-	}
-	return obj
-}
-
 // isSecretConfigKey reports whether a configuration key holds a secret
 // value. File paths and URLs that merely refer to secrets are not secrets.
 func isSecretConfigKey(key string) bool {

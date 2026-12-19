@@ -1,7 +1,10 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
+	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"net/http"
 	"strconv"
 
@@ -24,7 +27,7 @@ func (g *Gateway) HandleListOpenVPNClientTemplates(w http.ResponseWriter, r *htt
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
-		"data":    templates,
+		"data":    markTemplatePasswords(templates...),
 		"count":   len(templates),
 	})
 }
@@ -51,7 +54,7 @@ func (g *Gateway) HandleGetOpenVPNClientTemplate(w http.ResponseWriter, r *http.
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
-		"data":    template,
+		"data":    markTemplatePasswords(template)[0],
 	})
 }
 
@@ -102,6 +105,15 @@ func (g *Gateway) HandleCreateOpenVPNClientTemplate(w http.ResponseWriter, r *ht
 		}
 	}
 
+	if req.DefaultPassword != "" {
+		enc, err := g.sealTemplatePassword(req.DefaultPassword)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Failed to encrypt credentials", nil)
+			return
+		}
+		req.DefaultPassword = enc
+	}
+
 	db := g.dbManager.GetDB()
 	uc := usecases.NewOpenVPNClientTemplateOperationsUseCase(db)
 	template, err := uc.CreateTemplate(ctx, &req)
@@ -113,7 +125,7 @@ func (g *Gateway) HandleCreateOpenVPNClientTemplate(w http.ResponseWriter, r *ht
 	respondWithJSON(w, http.StatusCreated, map[string]interface{}{
 		"success": true,
 		"message": "Template created successfully",
-		"data":    template,
+		"data":    markTemplatePasswords(template)[0],
 	})
 }
 
@@ -143,6 +155,15 @@ func (g *Gateway) HandleUpdateOpenVPNClientTemplate(w http.ResponseWriter, r *ht
 		}
 	}
 
+	if req.DefaultPassword != nil && *req.DefaultPassword != "" {
+		enc, err := g.sealTemplatePassword(*req.DefaultPassword)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Failed to encrypt credentials", nil)
+			return
+		}
+		req.DefaultPassword = &enc
+	}
+
 	db := g.dbManager.GetDB()
 	uc := usecases.NewOpenVPNClientTemplateOperationsUseCase(db)
 	template, err := uc.UpdateTemplate(ctx, templateID, &req)
@@ -154,7 +175,7 @@ func (g *Gateway) HandleUpdateOpenVPNClientTemplate(w http.ResponseWriter, r *ht
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"message": "Template updated successfully",
-		"data":    template,
+		"data":    markTemplatePasswords(template)[0],
 	})
 }
 
@@ -206,7 +227,7 @@ func (g *Gateway) HandleListOpenVPNClientTemplatesByInterface(w http.ResponseWri
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
-		"data":    templates,
+		"data":    markTemplatePasswords(templates...),
 		"count":   len(templates),
 	})
 }
@@ -235,4 +256,63 @@ func (g *Gateway) HandleGenerateCCDFromTemplate(w http.ResponseWriter, r *http.R
 		"success":    true,
 		"ccd_config": ccdConfig,
 	})
+}
+
+// markTemplatePasswords sets HasDefaultPassword; the password itself is
+// never serialized (json:"-").
+func markTemplatePasswords(ts ...*entities.OpenVPNClientTemplate) []*entities.OpenVPNClientTemplate {
+	for _, t := range ts {
+		if t != nil {
+			t.HasDefaultPassword = t.DefaultPassword != ""
+		}
+	}
+	return ts
+}
+
+// sealTemplatePassword encrypts a template's default password with the
+// master key before it is stored.
+func (g *Gateway) sealTemplatePassword(pw string) (string, error) {
+	if g.agentKeyManager == nil {
+		return "", fmt.Errorf("no key manager")
+	}
+	return g.agentKeyManager.EncryptKey(pw)
+}
+
+// templateCredentials returns a template's default username and decrypted
+// password. Rows written before 0.9.6.28 hold the password in plaintext; the
+// encryption backfill seals them, until then they are used as stored.
+func (g *Gateway) templateCredentials(ctx context.Context, templateID int) (string, string, error) {
+	uc := usecases.NewOpenVPNClientTemplateOperationsUseCase(g.dbManager.GetDB())
+	t, err := uc.GetTemplate(ctx, templateID)
+	if err != nil {
+		return "", "", err
+	}
+	pw := t.DefaultPassword
+	if pw != "" && g.agentKeyManager != nil {
+		if dec, derr := g.agentKeyManager.decryptKey(pw); derr == nil {
+			pw = dec
+		}
+	}
+	return t.DefaultUsername, pw, nil
+}
+
+// fillFromTemplateCredentials fills an empty password (and an empty
+// username) from a client template's defaults. A password the form sent
+// always wins, a different username keeps the password empty; templateID 0
+// does nothing.
+func (g *Gateway) fillFromTemplateCredentials(ctx context.Context, templateID int, username, password *string) error {
+	if templateID <= 0 || *password != "" {
+		return nil
+	}
+	user, pw, err := g.templateCredentials(ctx, templateID)
+	if err != nil {
+		return err
+	}
+	// The template password belongs to the template username only.
+	if pw == "" || (*username != "" && *username != user) {
+		return nil
+	}
+	*username = user
+	*password = pw
+	return nil
 }

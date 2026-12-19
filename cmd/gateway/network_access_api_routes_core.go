@@ -43,34 +43,6 @@ func (h *NetworkAccessAPIHandler) triggerAccessSync() {
 	}
 }
 
-// RegisterNetworkAccessRoutes registers all network access API routes
-func (h *NetworkAccessAPIHandler) RegisterNetworkAccessRoutes(router *mux.Router) {
-	// User network access routes
-	router.HandleFunc("/api/v1/users/{user_id}/network-access", h.GrantUserNetworkAccess).Methods("POST")
-	router.HandleFunc("/api/v1/users/{user_id}/network-access", h.ListUserNetworkAccess).Methods("GET")
-	router.HandleFunc("/api/v1/users/{user_id}/network-access/{network_id}", h.RevokeUserNetworkAccess).Methods("DELETE")
-	router.HandleFunc("/api/v1/users/{user_id}/network-access/{network_id}", h.CheckUserNetworkAccess).Methods("GET")
-	router.HandleFunc("/api/v1/users/{user_id}/network-access/combined", h.GetUserCombinedAccess).Methods("GET")
-
-	// Network users routes
-	router.HandleFunc("/api/v1/networks/{network_id}/users", h.ListNetworkUsers).Methods("GET")
-
-	// Bulk operations
-	router.HandleFunc("/api/v1/network-access/bulk-grant", h.BulkGrantNetworkAccess).Methods("POST")
-	router.HandleFunc("/api/v1/network-access/expiring", h.ListExpiringAccess).Methods("GET")
-
-	// List all network access grants (for Network Access Matrix view)
-	router.HandleFunc("/api/v1/network-access", h.ListAllNetworkAccess).Methods("GET")
-
-	// Manual sync trigger
-	router.HandleFunc("/api/v1/network-access/sync", h.TriggerSyncAll).Methods("POST")
-
-	// Register other route modules
-	h.RegisterUserGroupsRoutes(router)
-	h.RegisterVPNPeersRoutes(router)
-	h.RegisterAccessControlRoutes(router) // NEW: Unified access control matrix routes
-}
-
 // GrantUserNetworkAccessRequest represents the request body for granting access
 type GrantUserNetworkAccessRequest struct {
 	NetworkID        string     `json:"network_id"`
@@ -475,6 +447,3 @@ func (h *NetworkAccessAPIHandler) ListNetworks(w http.ResponseWriter, r *http.Re
 		"count":    len(networks),
 	})
 }
-
-// Note: AuthMiddleware and AdminMiddleware are already defined in auth_middleware.go
-// They are used by the routes registered in RegisterNetworkAccessRoutes()

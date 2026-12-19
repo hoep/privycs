@@ -20,6 +20,10 @@ import (
 // checkout alike; previously several call sites hardcoded the dev path
 // "/home/privycs/projects/privycs/config/privycs.json", so a real install read
 // a non-existent file and the settings UI (incl. the DB password) came up empty.
+// standardConfigPath is the packaged location; a variable so tests can
+// exercise the relative fallback on hosts that have the packaged file.
+var standardConfigPath = "/etc/privycs/privycs.json"
+
 func privycsConfigPath() string {
 	// PRIVYCS_CONFIG_PATH is the pre-existing override honored by ssl_config.go;
 	// accept both names so no deployment's env contract breaks.
@@ -28,9 +32,8 @@ func privycsConfigPath() string {
 			return p
 		}
 	}
-	const standard = "/etc/privycs/privycs.json"
-	if _, err := os.Stat(standard); err == nil {
-		return standard
+	if _, err := os.Stat(standardConfigPath); err == nil {
+		return standardConfigPath
 	}
 	return "config/privycs.json"
 }

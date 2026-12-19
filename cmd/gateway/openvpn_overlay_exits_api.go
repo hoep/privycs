@@ -51,6 +51,10 @@ type OpenVPNOverlayExitRequest struct {
 	// Per-exit authentication (overrides provider auth if set)
 	AuthUsername string `json:"auth_username,omitempty"`
 	AuthPassword string `json:"auth_password,omitempty"`
+	// CredentialsTemplateID names an OpenVPN client template whose default
+	// credentials fill an empty auth_username/auth_password. The browser
+	// never receives the template password.
+	CredentialsTemplateID int `json:"credentials_template_id,omitempty"`
 }
 
 // HandleListOpenVPNOverlayExits lists all exits for a provider
@@ -158,6 +162,10 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	var req OpenVPNOverlayExitRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
+		return
+	}
+	if err := g.fillFromTemplateCredentials(r.Context(), req.CredentialsTemplateID, &req.AuthUsername, &req.AuthPassword); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid credentials template", nil)
 		return
 	}
 

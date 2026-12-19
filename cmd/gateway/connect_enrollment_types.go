@@ -6,8 +6,10 @@ import "time"
 // for privycs-connect clients. When a client enrolls with this token,
 // the gateway auto-provisions a WireGuard peer and returns a full config.
 type ConnectEnrollmentToken struct {
-	ID             int    `json:"id"`
-	Token          string `json:"token"`
+	ID int `json:"id"`
+	// Token is returned once, by the create call. Lists carry TokenHint.
+	Token          string `json:"token,omitempty"`
+	TokenHint      string `json:"token_hint,omitempty"`
 	Label          string `json:"label"`
 	InterfaceID    int    `json:"interface_id"`
 	InterfaceName  string `json:"interface_name,omitempty"` // Joined from wireguard_interfaces

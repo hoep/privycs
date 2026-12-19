@@ -2983,9 +2983,9 @@ const applyTemplate = (template) => {
   if (template.default_username) {
     providerFormData.value.username = template.default_username
   }
-  if (template.default_password) {
-    providerFormData.value.password = template.default_password
-  }
+  // The template password stays on the gateway: the exit is created with
+  // credentials_template_id and the gateway fills it in.
+  providerFormData.value.password = ''
 
   // Exit template-first mode after applying
   if (templateFirstMode.value) {
@@ -3272,6 +3272,9 @@ const submitCreateOverlayExit = async () => {
         providerData.username = providerFormData.value.username
         providerData.password = providerFormData.value.password
       }
+      if (selectedTemplateId.value && !providerFormData.value.password) {
+        providerData.credentials_template_id = selectedTemplateId.value
+      }
 
       const newProvider = await openvpnOverlayApi.createProvider(iface.agent_id, providerData)
       providerId = newProvider?.data?.id || newProvider?.id
@@ -3300,6 +3303,9 @@ const submitCreateOverlayExit = async () => {
     if (providerFormData.value.username) {
       exitData.auth_username = providerFormData.value.username
       exitData.auth_password = providerFormData.value.password
+    }
+    if (selectedTemplateId.value && !providerFormData.value.password) {
+      exitData.credentials_template_id = selectedTemplateId.value
     }
 
     const exitResult = await openvpnOverlayApi.createExit(exitData)

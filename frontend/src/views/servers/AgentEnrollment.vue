@@ -129,6 +129,7 @@
               <td>
                 <div class="dx-tok">
                   <b>{{ token.label }}</b>
+                  <small v-if="token.token_hint" class="ip">{{ token.token_hint }}</small>
                   <small v-if="token.used_by_agent_id">{{ token.used_by_agent_id }}</small>
                 </div>
               </td>
@@ -147,13 +148,6 @@
               </td>
               <td style="text-align:right">
                 <div class="rowact" style="justify-content:flex-end">
-                  <button
-                    v-if="getStatus(token) === 'Active'"
-                    @click="showInstallCommand(token)"
-                    title="Copy install command"
-                  >
-                    <ClipboardDocumentIcon />
-                  </button>
                   <button
                     v-if="getStatus(token) === 'Active'"
                     @click="revokeToken(token.id)"
@@ -238,7 +232,6 @@ import {
   ChevronUpIcon,
   ChevronDownIcon,
   ChevronUpDownIcon,
-  ClipboardDocumentIcon,
   NoSymbolIcon,
   TrashIcon
 } from '@heroicons/vue/24/outline'
@@ -325,11 +318,6 @@ const onTokenCreated = (token) => {
   selectedToken.value = token
   showInstallModal.value = true
   loadTokens()
-}
-
-const showInstallCommand = (token) => {
-  selectedToken.value = token
-  showInstallModal.value = true
 }
 
 const revokeToken = async (id) => {

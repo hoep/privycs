@@ -308,18 +308,3 @@ func TestNACov_TriggerSyncAll_NoGateway(t *testing.T) {
 		t.Errorf("unexpected message: %v", m["message"])
 	}
 }
-
-// ===== RegisterNetworkAccessRoutes =====
-
-func TestNACov_RegisterNetworkAccessRoutes_NoPanic(t *testing.T) {
-	h, _, _ := nacovHandler(t)
-	router := mux.NewRouter()
-	// Should wire up all sub-route modules without dereferencing nil repos.
-	h.RegisterNetworkAccessRoutes(router)
-	// Confirm a representative registered route matches.
-	req := httptest.NewRequest("POST", "/api/v1/network-access/sync", nil)
-	var match mux.RouteMatch
-	if !router.Match(req, &match) {
-		t.Fatalf("expected /api/v1/network-access/sync to be registered")
-	}
-}
