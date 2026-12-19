@@ -149,8 +149,17 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 		// DNS-stack capability flags (separate upsert so the awg/is_container/
 		// subnets query above stays byte-identical). Runs after it so the
 		// agent_configurations row already exists for the ON CONFLICT update.
-		if dnsErr := authSQL.UpsertAgentDNSCapabilities(context.Background(),
-			agentID, dnsRoutingCapable, coreDNSInstalled); dnsErr != nil {
+		// A (re)registration always writes; heartbeats then write on change.
+		agentDNSCapsSeen.Delete(agentID)
+		var dnsErr error
+		if _, reported := msg.Data["coredns_installed"]; reported {
+			dnsErr = persistAgentDNSCapabilities(authSQL, agentID, msg.Data)
+		} else {
+			// Older agents send nothing: store false as before.
+			dnsErr = authSQL.UpsertAgentDNSCapabilities(context.Background(),
+				agentID, dnsRoutingCapable, coreDNSInstalled)
+		}
+		if dnsErr != nil {
 			logger.Warning("Failed to persist agent DNS capability for %s: %v", agentID, dnsErr)
 		}
 	}

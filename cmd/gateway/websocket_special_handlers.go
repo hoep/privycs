@@ -18,6 +18,16 @@ func (g *Gateway) handleAgentHeartbeat(agent *AgentConnection, msg GatewayMessag
 		g.healthMonitor.UpdateAgentLastSeen(agent.ID, agent.Hostname)
 	}
 
+	// DNS-stack flags and CoreDNS version ride on every heartbeat; persist
+	// them when they changed (a deploy or CoreDNS upgrade after registration).
+	if g.dbManager != nil && msg.Data != nil {
+		if db := g.dbManager.GetDB(); db != nil {
+			if err := persistAgentDNSCapabilities(repository.NewWebsocketAuthSQL(db), agent.ID, msg.Data); err != nil {
+				logger.Warning("Failed to persist agent DNS capability for %s: %v", agent.ID, err)
+			}
+		}
+	}
+
 	// Send heartbeat response
 	response := GatewayMessage{
 		Type:      MessageTypeHeartbeat,

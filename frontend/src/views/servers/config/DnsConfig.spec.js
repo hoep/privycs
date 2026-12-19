@@ -105,6 +105,24 @@ describe('DnsConfig.vue', () => {
     expect(wrapper.vm.isLoading).toBe(false)
   })
 
+  it('shows the CoreDNS version the agent reported in the status pill', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    apiRequest.mockImplementation((url) => {
+      if (url === '/api/v1/agents') {
+        return Promise.resolve({ agents: [{ id: 'agent-v', coredns_installed: true, coredns_version: '1.14.7', dns_routing_capable: true }] })
+      }
+      if (url === '/api/v1/sites/agent-v/dns') return Promise.resolve({ config: {}, dns_server_mode: 'custom' })
+      return Promise.resolve({})
+    })
+    router.push({ name: 'dns', params: { serverId: 'agent-v' } })
+    await router.isReady()
+    const wrapper = mount(DnsConfig, { props: { serverId: 'agent-v' }, global: { plugins: [router], stubs: childStubs } })
+    await flushPromises()
+    wrapper.vm.activeTab = 'stack'
+    await flushPromises()
+    expect(wrapper.text()).toContain('CoreDNS 1.14.7 installed')
+  })
+
   it('getSyncStatusLabel maps known statuses and a fallback', async () => {
     const { wrapper } = await mountView()
     expect(wrapper.vm.getSyncStatusLabel('synced')).toBe('Synced')

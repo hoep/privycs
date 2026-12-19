@@ -41,17 +41,18 @@ func TestAgentSQL_GetAgentDNSAndCapabilityRow(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`(?s)SELECT dns_ipv4_primary.+awg_capable, is_container, dns_routing_capable, coredns_installed\s+FROM agent_configurations\s+WHERE agent_id = \$1`).
+	mock.ExpectQuery(`(?s)SELECT dns_ipv4_primary.+awg_capable, is_container, dns_routing_capable, coredns_installed,\s+COALESCE\(coredns_version, ''\)\s+FROM agent_configurations\s+WHERE agent_id = \$1`).
 		WithArgs("agentA").
-		WillReturnRows(sqlmock.NewRows([]string{"dns_ipv4_primary", "dns_ipv4_secondary", "dns_ipv6_primary", "dns_ipv6_secondary", "awg_capable", "is_container", "dns_routing_capable", "coredns_installed"}).
-			AddRow("10.0.0.1", nil, nil, nil, true, false, true, false))
+		WillReturnRows(sqlmock.NewRows([]string{"dns_ipv4_primary", "dns_ipv4_secondary", "dns_ipv6_primary", "dns_ipv6_secondary", "awg_capable", "is_container", "dns_routing_capable", "coredns_installed", "coredns_version"}).
+			AddRow("10.0.0.1", nil, nil, nil, true, false, true, false, "1.14.7"))
 
 	var p, s, p6, s6 sql.NullString
 	var awg, cont, dnsCap, coreDNS sql.NullBool
-	if err := NewAgentSQL(db).GetAgentDNSAndCapabilityRow(context.Background(), "agentA").Scan(&p, &s, &p6, &s6, &awg, &cont, &dnsCap, &coreDNS); err != nil {
+	var coreDNSVer string
+	if err := NewAgentSQL(db).GetAgentDNSAndCapabilityRow(context.Background(), "agentA").Scan(&p, &s, &p6, &s6, &awg, &cont, &dnsCap, &coreDNS, &coreDNSVer); err != nil {
 		t.Fatalf("scan: %v", err)
 	}
-	if p.String != "10.0.0.1" || !awg.Bool {
+	if p.String != "10.0.0.1" || !awg.Bool || coreDNSVer != "1.14.7" {
 		t.Errorf("unexpected: p=%q awg=%v", p.String, awg.Bool)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {

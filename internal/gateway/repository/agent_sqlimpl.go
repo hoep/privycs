@@ -160,7 +160,8 @@ func (r *AgentSQL) CountActiveAgentConfigs(ctx context.Context) (int, error) {
 func (r *AgentSQL) GetAgentDNSAndCapabilityRow(ctx context.Context, agentID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 			SELECT dns_ipv4_primary, dns_ipv4_secondary, dns_ipv6_primary, dns_ipv6_secondary,
-			       awg_capable, is_container, dns_routing_capable, coredns_installed
+			       awg_capable, is_container, dns_routing_capable, coredns_installed,
+			       COALESCE(coredns_version, '')
 			FROM agent_configurations
 			WHERE agent_id = $1`,
 		agentID,

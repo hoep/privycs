@@ -167,3 +167,33 @@ func restartCoreDNSAndCheck() error {
 	}
 	return nil
 }
+
+var (
+	coreDNSVersionCacheMu  sync.Mutex
+	coreDNSVersionCacheKey string
+	coreDNSVersionCacheVal string
+)
+
+// reportedCoreDNSVersion is the CoreDNS version the agent reports to the
+// gateway (registration, heartbeat, DNS stack deploy): the installed binary's
+// "-version", or "" when none is installed. The value is cached per binary
+// path and modification time, so a heartbeat only runs the binary again after
+// an install or upgrade.
+func reportedCoreDNSVersion() string {
+	for _, p := range []string{coreDNSBinaryPath, "/usr/bin/coredns"} {
+		info, err := os.Stat(p)
+		if err != nil {
+			continue
+		}
+		key := p + "|" + info.ModTime().UTC().Format(time.RFC3339Nano)
+		coreDNSVersionCacheMu.Lock()
+		if key != coreDNSVersionCacheKey {
+			coreDNSVersionCacheKey = key
+			coreDNSVersionCacheVal = installedCoreDNSVersion(p)
+		}
+		v := coreDNSVersionCacheVal
+		coreDNSVersionCacheMu.Unlock()
+		return v
+	}
+	return ""
+}

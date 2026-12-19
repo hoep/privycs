@@ -47,6 +47,16 @@ func (r *WebsocketAuthSQL) UpsertAgentDNSCapabilities(ctx context.Context, agent
 	return err
 }
 
+// SetAgentCoreDNSVersion stores the CoreDNS version the agent reported ("" =
+// not installed). Only called when the agent sent the field, so an older
+// agent that does not report it leaves the stored value alone.
+func (r *WebsocketAuthSQL) SetAgentCoreDNSVersion(ctx context.Context, agentID, version string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE agent_configurations SET coredns_version = $2 WHERE agent_id = $1`,
+		agentID, version)
+	return err
+}
+
 // GetAgentSystemConfigRow -- sendSystemConfig. SQL preserved verbatim.
 func (r *WebsocketAuthSQL) GetAgentSystemConfigRow(ctx context.Context, agentID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `

@@ -572,9 +572,10 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 		// host has no AmneziaWG kernel module loaded.
 		var dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary sql.NullString
 		var awgCapable, isContainer, dnsRoutingCapable, coreDNSInstalled sql.NullBool
+		var coreDNSVersion string
 		var err error
 		if db != nil {
-			err = repository.NewAgentSQL(db).GetAgentDNSAndCapabilityRow(context.Background(), agentID).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary, &awgCapable, &isContainer, &dnsRoutingCapable, &coreDNSInstalled)
+			err = repository.NewAgentSQL(db).GetAgentDNSAndCapabilityRow(context.Background(), agentID).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary, &awgCapable, &isContainer, &dnsRoutingCapable, &coreDNSInstalled, &coreDNSVersion)
 		}
 
 		// Build DNS servers string (comma-separated)
@@ -638,6 +639,7 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 			"is_container":        isContainerVal,
 			"dns_routing_capable": dnsRoutingCapableVal,
 			"coredns_installed":   coreDNSInstalledVal,
+			"coredns_version":     coreDNSVersion,
 		})
 	}
 	// Returning connected agents

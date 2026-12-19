@@ -166,6 +166,7 @@ func (w *WebSocketAgent) heartbeatSender() {
 						// reflected without waiting for a reconnect/re-auth.
 						"dns_routing_capable": isDnsmasqPresent(),
 						"coredns_installed":   isCoreDNSPresent(),
+						"coredns_version":     reportedCoreDNSVersion(),
 					},
 				}
 				if err := w.sendMessage(msg); err != nil {

@@ -93,16 +93,19 @@ func (g *Gateway) getConfiguredAgentsFromDB(ctx context.Context) []map[string]in
 		}
 		var d1, d2, d3, d4 sql.NullString
 		var awgCapable, isContainer, dnsRoutingCapable, coreDNSInstalled sql.NullBool
+		var coreDNSVersion string
 		if scanErr := repository.NewAgentSQL(g.dbManager.GetDB()).
 			GetAgentDNSAndCapabilityRow(ctx, agentID).
-			Scan(&d1, &d2, &d3, &d4, &awgCapable, &isContainer, &dnsRoutingCapable, &coreDNSInstalled); scanErr == nil && awgCapable.Valid {
+			Scan(&d1, &d2, &d3, &d4, &awgCapable, &isContainer, &dnsRoutingCapable, &coreDNSInstalled, &coreDNSVersion); scanErr == nil && awgCapable.Valid {
 			agent["awg_capable"] = awgCapable.Bool
 			agent["dns_routing_capable"] = dnsRoutingCapable.Valid && dnsRoutingCapable.Bool
 			agent["coredns_installed"] = coreDNSInstalled.Valid && coreDNSInstalled.Bool
+			agent["coredns_version"] = coreDNSVersion
 		} else {
 			agent["awg_capable"] = false
 			agent["dns_routing_capable"] = false
 			agent["coredns_installed"] = false
+			agent["coredns_version"] = ""
 		}
 	}
 

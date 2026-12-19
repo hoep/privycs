@@ -490,6 +490,7 @@ func (w *WebSocketAgent) deployDNSStack(args map[string]interface{}) *CommandRes
 	result["dns_routing_capable"] = isDnsmasqPresent()
 	coreDNSNow := isCoreDNSPresent()
 	result["coredns_installed"] = coreDNSNow
+	result["coredns_version"] = reportedCoreDNSVersion()
 
 	// Honest reporting: if CoreDNS was requested but the service is not active after
 	// the install, the deploy did NOT succeed for CoreDNS even though each step

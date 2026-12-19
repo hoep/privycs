@@ -427,7 +427,7 @@
             </span>
             <span class="pill" :class="corednsInstalled ? 'on' : 'off'">
               <span class="pdot"></span>
-              {{ corednsInstalled ? 'CoreDNS installed' : 'CoreDNS not installed' }}
+              {{ corednsInstalled ? (corednsVersion ? `CoreDNS ${corednsVersion} installed` : 'CoreDNS installed') : 'CoreDNS not installed' }}
             </span>
           </div>
         </div>
@@ -1193,6 +1193,7 @@ const isTesting  = ref(false)
 // ============================================================================
 const dnsRoutingCapable   = ref(false)
 const corednsInstalled    = ref(false)
+const corednsVersion      = ref('')
 const isDeployingStack    = ref(false)
 const showDeployModal     = ref(false)
 const deployIncludesCoredns = ref<boolean | null>(null)
@@ -1429,6 +1430,7 @@ async function loadAgentStatus() {
     if (agent) {
       dnsRoutingCapable.value  = agent.dns_routing_capable  === true
       corednsInstalled.value   = agent.coredns_installed     === true
+      corednsVersion.value     = typeof agent.coredns_version === 'string' ? agent.coredns_version : ''
     }
   } catch (e) {
     console.warn('Failed to load agent DNS capability status (non-fatal):', e)
@@ -1439,6 +1441,7 @@ function applyStackStatus(status: any) {
   if (!status) return
   if (typeof status.dns_routing_capable === 'boolean') dnsRoutingCapable.value  = status.dns_routing_capable
   if (typeof status.coredns_installed   === 'boolean') corednsInstalled.value   = status.coredns_installed
+  if (typeof status.coredns_version     === 'string')  corednsVersion.value     = status.coredns_version
 }
 
 function confirmDeployStack(includeCoredns: boolean) {

@@ -254,6 +254,7 @@ func (w *WebSocketAgent) authenticate() error {
 			// deploy_dns_stack command for this agent.
 			"dns_routing_capable": isDnsmasqPresent(),
 			"coredns_installed":   isCoreDNSPresent(),
+			"coredns_version":     reportedCoreDNSVersion(),
 			// Gateway-signing pubkey this agent verifies updates against:
 			// the one embedded at build time, else the one pinned on first
 			// use (empty before the first pin). Lets the gateway log a

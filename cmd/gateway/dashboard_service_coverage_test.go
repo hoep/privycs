@@ -45,13 +45,13 @@ func dashCovActiveAgentRows(agentID, hostname string) *sqlmock.Rows {
 		time.Now(), "1.2.3.4", nil, nil, "")
 }
 
-// dashCovCapabilityRows returns the 8-column projection of
+// dashCovCapabilityRows returns the 9-column projection of
 // GetAgentDNSAndCapabilityRow.
 func dashCovCapabilityRows(awgCapable bool) *sqlmock.Rows {
 	return sqlmock.NewRows([]string{
 		"dns_ipv4_primary", "dns_ipv4_secondary", "dns_ipv6_primary", "dns_ipv6_secondary",
-		"awg_capable", "is_container", "dns_routing_capable", "coredns_installed",
-	}).AddRow(nil, nil, nil, nil, awgCapable, false, true, true)
+		"awg_capable", "is_container", "dns_routing_capable", "coredns_installed", "coredns_version",
+	}).AddRow(nil, nil, nil, nil, awgCapable, false, true, true, "1.14.7")
 }
 
 func TestDashCov_GetConfiguredAgentsFromDB_NilDBManager(t *testing.T) {

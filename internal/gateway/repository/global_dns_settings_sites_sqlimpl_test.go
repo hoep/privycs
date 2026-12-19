@@ -119,3 +119,19 @@ func TestRepositorySmallHelpers(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestWebsocketAuthSQL_SetAgentCoreDNSVersion(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	mock.ExpectExec(`UPDATE agent_configurations SET coredns_version = \$2 WHERE agent_id = \$1`).
+		WithArgs("agent1", "1.14.7").WillReturnResult(sqlmock.NewResult(0, 1))
+	if err := NewWebsocketAuthSQL(db).SetAgentCoreDNSVersion(context.Background(), "agent1", "1.14.7"); err != nil {
+		t.Fatal(err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Error(err)
+	}
+}
