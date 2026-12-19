@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -26,10 +28,16 @@ type AgentLogEntry struct {
 
 // AgentLogsResponse represents the API response for agent logs
 type AgentLogsResponse struct {
-	Logs       []AgentLogEntry `json:"logs"`
-	TotalCount int             `json:"total_count"`
-	TimeRange  string          `json:"time_range"`
-	AgentID    string          `json:"agent_id,omitempty"`
+	Logs []AgentLogEntry `json:"logs"`
+	// TotalCount counts the matching entries, at most agentLogsWindow;
+	// TotalCapped says there are more.
+	TotalCount  int            `json:"total_count"`
+	TotalCapped bool           `json:"total_capped"`
+	LevelCounts map[string]int `json:"level_counts"`
+	Limit       int            `json:"limit"`
+	Offset      int            `json:"offset"`
+	TimeRange   string         `json:"time_range"`
+	AgentID     string         `json:"agent_id,omitempty"`
 }
 
 // parseTimeRange converts time range string to duration
@@ -48,28 +56,66 @@ func parseTimeRange(timeRange string) (time.Duration, error) {
 	}
 }
 
-// buildAgentLogsQuery constructs the SQL query with filters
-func buildAgentLogsQuery(timeThreshold time.Time, agentID, level string) (string, []interface{}) {
-	query := `
+// agentLogsWindow caps how many matching entries the counts look at. The
+// table holds about two million entries a day; exact counts over 30 days
+// would scan tens of millions of rows on every refresh.
+const agentLogsWindow = 10000
+
+// agentLogsFilter is the filter of one agent-log request.
+type agentLogsFilter struct {
+	since   time.Time
+	agentID string
+	level   string
+	search  string
+}
+
+// where returns the WHERE clause and its arguments, numbered from $1.
+func (f agentLogsFilter) where() (string, []interface{}) {
+	clause := "timestamp >= $1"
+	args := []interface{}{f.since}
+	if f.agentID != "" {
+		args = append(args, f.agentID)
+		clause += fmt.Sprintf(" AND agent_id = $%d", len(args))
+	}
+	if f.level != "" {
+		args = append(args, f.level)
+		clause += fmt.Sprintf(" AND level = $%d", len(args))
+	}
+	if f.search != "" {
+		args = append(args, "%"+f.search+"%")
+		n := len(args)
+		clause += fmt.Sprintf(" AND (message ILIKE $%d OR component ILIKE $%d OR source ILIKE $%d)", n, n, n)
+	}
+	return clause, args
+}
+
+// buildAgentLogsPageQuery returns one page of matching entries, newest first.
+func buildAgentLogsPageQuery(f agentLogsFilter, limit, offset int) (string, []interface{}) {
+	where, args := f.where()
+	args = append(args, limit, offset)
+	// #nosec G201 -- only $N placeholder indices are interpolated; values are bound via args
+	query := fmt.Sprintf(`
 		SELECT id, agent_id, timestamp, level, component, message, context, stack_trace, source
 		FROM agent_logs
-		WHERE timestamp >= $1`
+		WHERE %s
+		ORDER BY timestamp DESC
+		LIMIT $%d OFFSET $%d`, where, len(args)-1, len(args))
+	return query, args
+}
 
-	args := []interface{}{timeThreshold}
-	argIndex := 2
-
-	if agentID != "" {
-		query += fmt.Sprintf(` AND agent_id = $%d`, argIndex)
-		args = append(args, agentID)
-		argIndex++
-	}
-
-	if level != "" {
-		query += fmt.Sprintf(` AND level = $%d`, argIndex)
-		args = append(args, level)
-	}
-
-	query += ` ORDER BY timestamp DESC LIMIT 1000`
+// buildAgentLogsCountQuery counts the newest agentLogsWindow matching entries
+// per level. A total of agentLogsWindow means "at least that many".
+func buildAgentLogsCountQuery(f agentLogsFilter) (string, []interface{}) {
+	where, args := f.where()
+	args = append(args, agentLogsWindow)
+	// #nosec G201 -- only $N placeholder indices are interpolated; values are bound via args
+	query := fmt.Sprintf(`
+		SELECT level, COUNT(*) FROM (
+			SELECT level FROM agent_logs
+			WHERE %s
+			ORDER BY timestamp DESC
+			LIMIT $%d
+		) newest GROUP BY level`, where, len(args))
 	return query, args
 }
 
@@ -124,14 +170,52 @@ func queryAndParseAgentLogs(ctx context.Context, db *sql.DB, query string, args 
 	return logs, nil
 }
 
-// sendLogsResponse builds and sends the HTTP response with logs
-func sendLogsResponse(w http.ResponseWriter, logs []AgentLogEntry, timeRange, agentID string) error {
-	response := AgentLogsResponse{
-		Logs:       logs,
-		TotalCount: len(logs),
-		TimeRange:  timeRange,
-		AgentID:    agentID,
+// countAgentLogs returns the per-level counts of the newest agentLogsWindow
+// matching entries.
+func countAgentLogs(ctx context.Context, db *sql.DB, f agentLogsFilter) (map[string]int, int, error) {
+	query, args := buildAgentLogsCountQuery(f)
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count failed: %w", err)
 	}
+	defer rows.Close()
+	counts := map[string]int{}
+	total := 0
+	for rows.Next() {
+		var level string
+		var n int
+		if err := rows.Scan(&level, &n); err != nil {
+			return nil, 0, fmt.Errorf("count scan failed: %w", err)
+		}
+		counts[level] = n
+		total += n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("count iteration failed: %w", err)
+	}
+	return counts, total, nil
+}
+
+// agentLogsPaging reads limit (1-200, default 50) and offset (0 up to the
+// counted window).
+func agentLogsPaging(r *http.Request) (int, int) {
+	limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
+	if err != nil || limit < 1 || limit > 200 {
+		limit = 50
+	}
+	offset, err := strconv.Atoi(r.URL.Query().Get("offset"))
+	if err != nil || offset < 0 {
+		offset = 0
+	}
+	if offset > agentLogsWindow {
+		offset = agentLogsWindow
+	}
+	return limit, offset
+}
+
+// sendLogsResponse builds and sends the HTTP response with logs
+func sendLogsResponse(w http.ResponseWriter, response AgentLogsResponse) error {
+	logs, timeRange, agentID := response.Logs, response.TimeRange, response.AgentID
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(response); err != nil {
@@ -165,17 +249,46 @@ func (g *Gateway) HandleGetAgentLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	timeThreshold := time.Now().Add(-duration)
-	query, args := buildAgentLogsQuery(timeThreshold, agentID, level)
+	filter := agentLogsFilter{
+		since:   time.Now().Add(-duration),
+		agentID: agentID,
+		level:   level,
+		search:  strings.TrimSpace(r.URL.Query().Get("search")),
+	}
+	limit, offset := agentLogsPaging(r)
 
-	logs, err := queryAndParseAgentLogs(r.Context(), g.dbManager.GetDB(), query, args)
+	// The page and the counts used to be the newest 1000 entries only -- a
+	// few minutes at two million entries a day -- so the time range had no
+	// effect and the page searched just those 1000 in the browser.
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	db := g.dbManager.GetDB()
+
+	query, args := buildAgentLogsPageQuery(filter, limit, offset)
+	logs, err := queryAndParseAgentLogs(ctx, db, query, args)
 	if err != nil {
 		logger.Error("Failed to retrieve logs: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve logs", nil)
 		return
 	}
+	counts, total, err := countAgentLogs(ctx, db, filter)
+	if err != nil {
+		logger.Error("Failed to count logs: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to count logs", nil)
+		return
+	}
 
-	if err := sendLogsResponse(w, logs, timeRange, agentID); err != nil {
+	response := AgentLogsResponse{
+		Logs:        logs,
+		TotalCount:  total,
+		TotalCapped: total >= agentLogsWindow,
+		LevelCounts: counts,
+		Limit:       limit,
+		Offset:      offset,
+		TimeRange:   timeRange,
+		AgentID:     agentID,
+	}
+	if err := sendLogsResponse(w, response); err != nil {
 		logger.Error("Failed to send response: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to encode response", nil)
 	}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -20,6 +21,12 @@ import (
 // Security Center. Every column is normalised to the auth_audit_log shape and
 // names so the existing filter/sort/search/pagination clauses apply unchanged.
 // The constant contains no user input, so interpolating it via %s is safe.
+// audit_events holds configuration changes, key rotations, denied
+// authorizations and tracked commands. It used to be written but shown
+// nowhere: the audit log read only logins and two security events. The
+// default view leaves out the automatic commands of the built-in "system"
+// user (DNS sync and the like, over 75% of the rows); include_system=true
+// shows them.
 const auditEventsSource = `(
 		SELECT id::text AS id, COALESCE(user_id,'') AS user_id, COALESCE(email,'') AS email,
 			action, COALESCE(ip_address::text,'') AS ip_address, COALESCE(user_agent,'') AS user_agent,
@@ -34,7 +41,47 @@ const auditEventsSource = `(
 			metadata, created_at, event_type
 		FROM system_activity_events
 		WHERE event_type IN ('unauthorized_access_attempt','rate_limit_exceeded')
+		UNION ALL
+		SELECT id::text AS id, COALESCE(user_id,'') AS user_id,
+			COALESCE(username,'') AS email, event_type AS action,
+			COALESCE(user_ip,'') AS ip_address, COALESCE(user_agent,'') AS user_agent,
+			COALESCE(success,false) AS success, COALESCE(error_message,'') AS error_message,
+			metadata, created_at, event_type
+		FROM audit_events
+		WHERE deleted_at IS NULL AND COALESCE(username,'') <> 'system'
 	) AS audit`
+
+const auditEventsSourceWithSystem = `(
+		SELECT id::text AS id, COALESCE(user_id,'') AS user_id, COALESCE(email,'') AS email,
+			action, COALESCE(ip_address::text,'') AS ip_address, COALESCE(user_agent,'') AS user_agent,
+			success, COALESCE(error_message,'') AS error_message, metadata, created_at,
+			COALESCE(event_type, action) AS event_type
+		FROM auth_audit_log
+		UNION ALL
+		SELECT COALESCE(NULLIF(event_id,''), id::text) AS id, COALESCE(actor_id,'') AS user_id,
+			COALESCE(actor_username,'') AS email, event_type AS action,
+			COALESCE(actor_ip_address::text,'') AS ip_address, COALESCE(user_agent,'') AS user_agent,
+			COALESCE(success,false) AS success, COALESCE(error_message,'') AS error_message,
+			metadata, created_at, event_type
+		FROM system_activity_events
+		WHERE event_type IN ('unauthorized_access_attempt','rate_limit_exceeded')
+		UNION ALL
+		SELECT id::text AS id, COALESCE(user_id,'') AS user_id,
+			COALESCE(username,'') AS email, event_type AS action,
+			COALESCE(user_ip,'') AS ip_address, COALESCE(user_agent,'') AS user_agent,
+			COALESCE(success,false) AS success, COALESCE(error_message,'') AS error_message,
+			metadata, created_at, event_type
+		FROM audit_events
+		WHERE deleted_at IS NULL
+	) AS audit`
+
+// auditSource picks the audit source for a request; both are constants.
+func auditSource(r *http.Request) string {
+	if r.URL.Query().Get("include_system") == "true" {
+		return auditEventsSourceWithSystem
+	}
+	return auditEventsSource
+}
 
 // HandleListAuditLog returns audit log entries from auth_audit_log with filtering
 func (g *Gateway) HandleListAuditLog(w http.ResponseWriter, r *http.Request) {
@@ -109,12 +156,12 @@ func (g *Gateway) HandleListAuditLog(w http.ResponseWriter, r *http.Request) {
 
 	// Count total
 	var total int
-	// #nosec G201 -- auditEventsSource is a constant; whereClause uses only $N placeholders; values flow through args slice
-	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM %s WHERE %s", auditEventsSource, whereClause)
+	// #nosec G201 -- the audit source is a constant; whereClause uses only $N placeholders; values flow through args slice
+	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM %s WHERE %s", auditSource(r), whereClause)
 	_ = db.QueryRowContext(r.Context(), countQuery, args...).Scan(&total)
 
 	// Query events
-	// #nosec G201 -- auditEventsSource is a constant; whereClause uses only $N placeholders; sortBy is allowlist-validated and sortOrder coerced to ASC/DESC
+	// #nosec G201 -- the audit source is a constant; whereClause uses only $N placeholders; sortBy is allowlist-validated and sortOrder coerced to ASC/DESC
 	query := fmt.Sprintf(`
 		SELECT id, user_id, email, action,
 			ip_address, user_agent,
@@ -124,7 +171,7 @@ func (g *Gateway) HandleListAuditLog(w http.ResponseWriter, r *http.Request) {
 		WHERE %s
 		ORDER BY %s %s
 		LIMIT $%d OFFSET $%d`,
-		auditEventsSource, whereClause, sortBy, sortOrder, argIdx, argIdx+1)
+		auditSource(r), whereClause, sortBy, sortOrder, argIdx, argIdx+1)
 
 	args = append(args, limit, offset)
 
@@ -213,12 +260,13 @@ func (g *Gateway) HandleGetAuditStats(w http.ResponseWriter, r *http.Request) {
 	whereClause := strings.Join(where, " AND ")
 
 	var total, successCount, failCount int
-	// #nosec G201 -- auditEventsSource is a constant; whereClause uses only $N placeholders; values flow through args slice
-	_ = db.QueryRowContext(r.Context(), fmt.Sprintf("SELECT COUNT(*), COALESCE(SUM(CASE WHEN success THEN 1 ELSE 0 END),0), COALESCE(SUM(CASE WHEN NOT success THEN 1 ELSE 0 END),0) FROM %s WHERE %s", auditEventsSource, whereClause), args...).Scan(&total, &successCount, &failCount)
+	// #nosec G201 -- the audit source is a constant; whereClause uses only $N placeholders; values flow through args slice
+	_ = db.QueryRowContext(r.Context(), fmt.Sprintf("SELECT COUNT(*), COALESCE(SUM(CASE WHEN success THEN 1 ELSE 0 END),0), COALESCE(SUM(CASE WHEN NOT success THEN 1 ELSE 0 END),0) FROM %s WHERE %s", auditSource(r), whereClause), args...).Scan(&total, &successCount, &failCount)
 
 	// By event type (always unfiltered by event_type so dropdown stays complete)
 	typeArgs := []interface{}{args[0]} // only time filter
-	typeRows, _ := db.QueryContext(r.Context(), "SELECT COALESCE(event_type, action), COUNT(*) FROM "+auditEventsSource+" WHERE created_at >= $1 GROUP BY COALESCE(event_type, action) ORDER BY count DESC", typeArgs...)
+	// #nosec G202 -- auditSource returns one of two constant sources; the time filter is a $1 placeholder
+	typeRows, _ := db.QueryContext(r.Context(), "SELECT COALESCE(event_type, action), COUNT(*) FROM "+auditSource(r)+" WHERE created_at >= $1 GROUP BY COALESCE(event_type, action) ORDER BY count DESC", typeArgs...)
 	byType := make(map[string]int)
 	if typeRows != nil {
 		for typeRows.Next() {
@@ -231,9 +279,9 @@ func (g *Gateway) HandleGetAuditStats(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Recent failures (with filters)
-	// #nosec G201 -- auditEventsSource is a constant; whereClause uses only $N placeholders; values flow through args slice
+	// #nosec G201 -- the audit source is a constant; whereClause uses only $N placeholders; values flow through args slice
 	failRows, _ := db.QueryContext(r.Context(), fmt.Sprintf(`SELECT COALESCE(email, ''), COALESCE(ip_address::text, ''), COALESCE(error_message, ''), created_at
-		FROM %s WHERE success = false AND %s ORDER BY created_at DESC LIMIT 5`, auditEventsSource, whereClause), args...)
+		FROM %s WHERE success = false AND %s ORDER BY created_at DESC LIMIT 5`, auditSource(r), whereClause), args...)
 	failures := make([]map[string]interface{}, 0)
 	if failRows != nil {
 		for failRows.Next() {
@@ -263,11 +311,23 @@ func (g *Gateway) HandleGetAuditStats(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) HandleExportAuditLog(w http.ResponseWriter, r *http.Request) {
 	db := g.connectionPool.GetDB()
 
+	// The page sends the selected start; it used to be ignored and the export
+	// was always the newest 10000 entries.
+	where := "1=1"
+	args := []interface{}{}
+	if start := r.URL.Query().Get("start"); start != "" {
+		if t, err := time.Parse(time.RFC3339, start); err == nil {
+			where = "created_at >= $1"
+			args = append(args, t)
+		}
+	}
+
+	// #nosec G202 -- the audit source is a constant and where holds only a $1 placeholder; values flow through args
 	rows, err := db.QueryContext(r.Context(), `
 		SELECT id, user_id, email, action,
 			event_type, ip_address,
 			success, error_message, created_at
-		FROM `+auditEventsSource+` ORDER BY created_at DESC LIMIT 10000`)
+		FROM `+auditSource(r)+` WHERE `+where+` ORDER BY created_at DESC LIMIT 10000`, args...)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Export failed", nil)
 		return
@@ -276,15 +336,31 @@ func (g *Gateway) HandleExportAuditLog(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/csv")
 	w.Header().Set("Content-Disposition", "attachment; filename=audit_log.csv")
-	fmt.Fprintln(w, "ID,UserID,Email,Action,EventType,IPAddress,Success,ErrorMessage,CreatedAt")
+	cw := csv.NewWriter(w)
+	_ = cw.Write([]string{"ID", "UserID", "Email", "Action", "EventType", "IPAddress", "Success", "ErrorMessage", "CreatedAt"})
 
 	for rows.Next() {
 		var id, userID, email, action, eventType, ip, errMsg string
 		var success bool
 		var createdAt time.Time
-		_ = rows.Scan(&id, &userID, &email, &action, &eventType, &ip, &success, &errMsg, &createdAt)
-		fmt.Fprintf(w, "%s,%s,%s,%s,%s,%s,%t,%s,%s\n",
-			id, userID, email, action, eventType, ip, success,
-			strings.ReplaceAll(errMsg, ",", ";"), createdAt.Format(time.RFC3339))
+		if err := rows.Scan(&id, &userID, &email, &action, &eventType, &ip, &success, &errMsg, &createdAt); err != nil {
+			continue
+		}
+		_ = cw.Write([]string{
+			csvSafe(id), csvSafe(userID), csvSafe(email), csvSafe(action), csvSafe(eventType),
+			csvSafe(ip), strconv.FormatBool(success), csvSafe(errMsg), createdAt.Format(time.RFC3339),
+		})
 	}
+	cw.Flush()
+}
+
+// csvSafe neutralises spreadsheet formulas. Fields such as the e-mail of a
+// failed login are attacker-controlled; a value starting with = + - @ (or a
+// tab / carriage return) would run as a formula when the export is opened
+// in a spreadsheet. A leading apostrophe makes it plain text.
+func csvSafe(v string) string {
+	if v != "" && strings.ContainsRune("=+-@\t\r", rune(v[0])) {
+		return "'" + v
+	}
+	return v
 }

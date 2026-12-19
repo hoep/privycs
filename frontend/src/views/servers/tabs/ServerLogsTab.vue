@@ -24,7 +24,7 @@
             v-model="selectedLevel"
             :options="levelFilterOptions"
             placeholder="All Levels"
-            @update:modelValue="loadLogs"
+            @update:modelValue="reloadFromFirstPage"
           />
         </div>
 
@@ -33,7 +33,8 @@
           <label class="fl">Search</label>
           <input
             v-model="searchQuery"
-            @input="filterLogs"
+            @input="onSearchInput"
+            @keyup.enter="applySearch"
             type="text"
             placeholder="Search logs..."
             class="inp"
@@ -73,7 +74,7 @@
         <div v-if="loading && logs.length === 0" class="empty2">Loading logs…</div>
 
         <!-- Empty State -->
-        <div v-else-if="filteredLogs.length === 0" class="empty2">
+        <div v-else-if="logs.length === 0" class="empty2">
           {{ searchQuery || selectedLevel ? 'No logs match your filters' : 'No logs available for the selected time range' }}
         </div>
 
@@ -101,9 +102,10 @@
         <!-- Stats -->
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:18px">
           <span style="font-size:12px;color:var(--fg-3)">
-            Showing {{ filteredLogs.length === 0 ? 0 : ((currentPage - 1) * pageSize) + 1 }}-{{ Math.min(currentPage * pageSize, filteredLogs.length) }} of {{ filteredLogs.length }} logs
+            {{ rangeLabel }}
           </span>
           <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;font-size:12px;font-family:var(--mono)">
+            <span v-if="totalCapped" style="color:var(--fg-4)">Newest {{ windowSize.toLocaleString() }}:</span>
             <span :style="{ color: 'var(--danger-fg)' }">{{ getLogCountByLevel('ERROR') }} Errors</span>
             <span :style="{ color: 'var(--warn-fg)' }">{{ getLogCountByLevel('WARNING') }} Warnings</span>
             <span :style="{ color: 'var(--fg-3)' }">{{ getLogCountByLevel('INFO') }} Info</span>
@@ -137,7 +139,7 @@
             </button>
           </template>
 
-          <button class="btn btn-ghost btn-sm" :disabled="currentPage === totalPages" @click="nextPage">Next</button>
+          <button class="btn btn-ghost btn-sm" :disabled="currentPage >= totalPages" @click="nextPage">Next</button>
         </div>
       </div>
     </div>
@@ -157,7 +159,14 @@ const props = defineProps<{
 // State
 const selectedAgent = ref(props.serverId)
 const logs = ref([])
-const filteredLogs = ref([])
+// Server-side paging: the gateway returns one page plus counts over the
+// newest windowSize matching entries (it used to return the newest 1000
+// only, a few minutes of logs, and the search ran over those in the browser).
+const windowSize = 10000
+const total = ref(0)
+const totalCapped = ref(false)
+const levelCounts = ref<Record<string, number>>({})
+let searchTimer: ReturnType<typeof setTimeout> | null = null
 const loading = ref(false)
 const selectedLevel = ref('')
 const searchQuery = ref('')
@@ -206,57 +215,60 @@ const loadLogs = async () => {
     if (selectedLevel.value) {
       params.append('level', selectedLevel.value)
     }
+    if (searchQuery.value.trim()) {
+      params.append('search', searchQuery.value.trim())
+    }
+    params.append('limit', String(pageSize.value))
+    params.append('offset', String((currentPage.value - 1) * pageSize.value))
 
     // Fetch logs from API
     const response = await apiRequest(`/api/v1/agents/logs?${params.toString()}`)
     logs.value = response.logs || []
-
-    // Apply filters
-    filterLogs()
+    total.value = response.total_count || 0
+    totalCapped.value = !!response.total_capped
+    levelCounts.value = response.level_counts || {}
   } catch (error) {
     console.error('Failed to load logs:', error)
     logs.value = []
-    filterLogs()
+    total.value = 0
+    totalCapped.value = false
+    levelCounts.value = {}
   } finally {
     loading.value = false
   }
 }
 
-// Filter logs based on level and search query
-const filterLogs = () => {
-  let filtered = [...logs.value]
-
-  // Filter by level (client-side, in addition to server-side filtering)
-  if (selectedLevel.value) {
-    filtered = filtered.filter(log => log.level === selectedLevel.value)
-  }
-
-  // Filter by search query
-  if (searchQuery.value) {
-    const query = searchQuery.value.toLowerCase()
-    filtered = filtered.filter(log =>
-      (log.message && log.message.toLowerCase().includes(query)) ||
-      (log.component && log.component.toLowerCase().includes(query)) ||
-      (log.source && log.source.toLowerCase().includes(query))
-    )
-  }
-
-  filteredLogs.value = filtered
-
-  // Reset to first page when filters change
+// A new filter starts at the first page.
+const reloadFromFirstPage = () => {
   currentPage.value = 1
+  loadLogs()
 }
 
-// Paginated logs computed property
-const paginatedLogs = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value
-  const end = start + pageSize.value
-  return filteredLogs.value.slice(start, end)
-})
+// Searching runs in the database, so wait for a short typing pause
+// (or Enter) instead of querying on every key.
+const onSearchInput = () => {
+  if (searchTimer) clearTimeout(searchTimer)
+  searchTimer = setTimeout(reloadFromFirstPage, 400)
+}
 
-// Total pages
-const totalPages = computed(() => {
-  return Math.ceil(filteredLogs.value.length / pageSize.value)
+const applySearch = () => {
+  if (searchTimer) clearTimeout(searchTimer)
+  reloadFromFirstPage()
+}
+
+// Level, search and paging are applied by the gateway; the page shown is
+// exactly what it returned.
+const paginatedLogs = computed(() => logs.value)
+const filteredLogs = computed(() => logs.value)
+
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
+
+const rangeLabel = computed(() => {
+  if (logs.value.length === 0) return 'Showing 0 logs'
+  const first = (currentPage.value - 1) * pageSize.value + 1
+  const last = first + logs.value.length - 1
+  const of = totalCapped.value ? `more than ${windowSize.toLocaleString()}` : total.value.toLocaleString()
+  return `Showing ${first}-${last} of ${of} logs`
 })
 
 // Pagination range for display (with ellipsis)
@@ -300,27 +312,30 @@ const paginationRange = computed(() => {
 
 // Pagination helpers
 const goToPage = (page: number) => {
-  if (page >= 1 && page <= totalPages.value) {
+  if (page >= 1 && page <= totalPages.value && page !== currentPage.value) {
     currentPage.value = page
+    loadLogs()
   }
 }
 
 const nextPage = () => {
   if (currentPage.value < totalPages.value) {
     currentPage.value++
+    loadLogs()
   }
 }
 
 const prevPage = () => {
   if (currentPage.value > 1) {
     currentPage.value--
+    loadLogs()
   }
 }
 
 // Select time range
 const selectTimeRange = (range: string) => {
   selectedTimeRange.value = range
-  loadLogs()
+  reloadFromFirstPage()
 }
 
 // Export logs
@@ -404,7 +419,10 @@ const startLiveRefresh = () => {
     clearInterval(refreshInterval.value)
   }
   refreshInterval.value = setInterval(() => {
-    if (!paused.value) {
+    // Live view is the newest page. A search or a later page stays where it
+    // is: reloading would jump back (the old view reset to page 1 every 5 s)
+    // and repeat an expensive search.
+    if (!paused.value && currentPage.value === 1 && !searchQuery.value.trim() && !loading.value) {
       loadLogs()
     }
   }, 5000)
@@ -412,7 +430,7 @@ const startLiveRefresh = () => {
 
 // Get log count by level
 const getLogCountByLevel = (level: string) => {
-  return logs.value.filter(log => log.level === level).length
+  return levelCounts.value[level] || 0
 }
 
 // Lifecycle

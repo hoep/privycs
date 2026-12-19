@@ -80,6 +80,11 @@
           </transition>
         </Menu>
 
+        <label class="dx-sel" style="cursor:pointer;gap:8px">
+          <input type="checkbox" v-model="filters.include_system" @change="filters.offset = 0; loadData()" />
+          System events
+        </label>
+
         <div class="dx-spacer"></div>
 
         <!-- Time range -->
@@ -267,6 +272,9 @@ const filters = reactive({
   sort_order: 'DESC',
   limit: 20,
   offset: 0,
+  // Automatic commands of the built-in "system" user (DNS sync and the
+  // like) are hidden unless asked for; they outnumber everything else.
+  include_system: false,
 })
 
 // KPI cards drive the same filters.success as the toolbar status dropdown. The
@@ -377,6 +385,7 @@ async function loadData() {
     if (filters.search) params.set('search', filters.search)
     if (filters.event_type) params.set('event_type', filters.event_type)
     if (filters.success) params.set('success', filters.success)
+    if (filters.include_system) params.set('include_system', 'true')
     const startDate = getDateParams()
     if (startDate) params.set('start', startDate)
 
@@ -386,6 +395,7 @@ async function loadData() {
     if (filters.event_type) statsParams.set('event_type', filters.event_type)
     if (filters.success) statsParams.set('success', filters.success)
     if (startDate) statsParams.set('start', startDate)
+    if (filters.include_system) statsParams.set('include_system', 'true')
     statsParams.set('hours', filters.range === 'all' ? '87600' : filters.range === '90d' ? '2160' : filters.range === '30d' ? '720' : filters.range === '7d' ? '168' : filters.range === '1h' ? '1' : '24')
 
     const [eventsData, statsData] = await Promise.all([
@@ -411,9 +421,11 @@ async function loadData() {
 
 function exportCSV() {
   const start = getDateParams()
-  let url = '/api/v1/audit/export'
-  if (start) url += '?start=' + start
-  window.open(url, '_blank')
+  const params = new URLSearchParams()
+  if (start) params.set('start', start)
+  if (filters.include_system) params.set('include_system', 'true')
+  const qs = params.toString()
+  window.open('/api/v1/audit/export' + (qs ? '?' + qs : ''), '_blank')
 }
 
 onMounted(loadData)

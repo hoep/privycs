@@ -77,35 +77,39 @@ describe('ServerLogsTab.vue', () => {
     expect(w.vm.levelFilterOptions.map(o => o.value)).toContain('ERROR')
   })
 
-  it('filterLogs narrows by search query across message/component/source', async () => {
-    apiRequest.mockResolvedValueOnce({
-      logs: [
-        { level: 'INFO', message: 'login ok', component: 'auth', source: 's1' },
-        { level: 'INFO', message: 'other', component: 'net', source: 's2' }
-      ]
-    })
+  it('search goes to the server after a typing pause, from page 1', async () => {
     const w = await mountView()
+    apiRequest.mockClear()
+    w.vm.currentPage = 3
     w.vm.searchQuery = 'auth'
-    w.vm.filterLogs()
-    expect(w.vm.filteredLogs).toHaveLength(1)
-    expect(w.vm.filteredLogs[0].message).toBe('login ok')
+    w.vm.onSearchInput()
+    expect(apiRequest).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(400)
+    await flushPromises()
+    const url = apiRequest.mock.calls[0][0]
+    expect(url).toContain('search=auth')
+    expect(url).toContain('offset=0')
+    expect(w.vm.currentPage).toBe(1)
   })
 
-  it('paginatedLogs and totalPages slice the filtered set by page size', async () => {
-    apiRequest.mockResolvedValueOnce({ logs: makeLogs(120) })
+  it('pages are fetched from the server with limit and offset', async () => {
+    apiRequest.mockResolvedValue({ logs: makeLogs(50), total_count: 120 })
     const w = await mountView()
-    expect(w.vm.filteredLogs).toHaveLength(120)
     expect(w.vm.totalPages).toBe(3)
     expect(w.vm.paginatedLogs).toHaveLength(50)
+    apiRequest.mockClear()
     w.vm.goToPage(3)
-    expect(w.vm.paginatedLogs).toHaveLength(20)
+    await flushPromises()
+    expect(apiRequest.mock.calls[0][0]).toContain('limit=50')
+    expect(apiRequest.mock.calls[0][0]).toContain('offset=100')
   })
 
   it('paginationRange inserts ellipsis for large page counts', async () => {
-    apiRequest.mockResolvedValueOnce({ logs: makeLogs(500) })
+    apiRequest.mockResolvedValue({ logs: makeLogs(50), total_count: 500 })
     const w = await mountView()
     expect(w.vm.totalPages).toBe(10)
     w.vm.goToPage(5)
+    await flushPromises()
     const range = w.vm.paginationRange
     expect(range[0]).toBe(1)
     expect(range.at(-1)).toBe(10)
@@ -113,7 +117,7 @@ describe('ServerLogsTab.vue', () => {
   })
 
   it('nextPage / prevPage / goToPage clamp to valid bounds', async () => {
-    apiRequest.mockResolvedValueOnce({ logs: makeLogs(120) })
+    apiRequest.mockResolvedValue({ logs: makeLogs(50), total_count: 120 })
     const w = await mountView()
     w.vm.prevPage()
     expect(w.vm.currentPage).toBe(1)
@@ -125,12 +129,27 @@ describe('ServerLogsTab.vue', () => {
     expect(w.vm.currentPage).toBe(2)
   })
 
-  it('getLogCountByLevel counts matching levels', async () => {
-    apiRequest.mockResolvedValueOnce({ logs: [...makeLogs(2, 'ERROR'), ...makeLogs(3, 'INFO')] })
+  it('level counts and a capped total come from the server', async () => {
+    apiRequest.mockResolvedValue({
+      logs: makeLogs(50), total_count: 10000, total_capped: true,
+      level_counts: { ERROR: 12, INFO: 9988 }
+    })
     const w = await mountView()
-    expect(w.vm.getLogCountByLevel('ERROR')).toBe(2)
-    expect(w.vm.getLogCountByLevel('INFO')).toBe(3)
+    expect(w.vm.getLogCountByLevel('ERROR')).toBe(12)
     expect(w.vm.getLogCountByLevel('DEBUG')).toBe(0)
+    expect(w.vm.rangeLabel).toContain('more than')
+  })
+
+  it('live refresh pauses on a later page and during a search', async () => {
+    apiRequest.mockResolvedValue({ logs: makeLogs(50), total_count: 120 })
+    const w = await mountView()
+    w.vm.goToPage(2)
+    await flushPromises()
+    apiRequest.mockClear()
+    vi.advanceTimersByTime(5000)
+    await flushPromises()
+    expect(apiRequest).not.toHaveBeenCalled()
+    expect(w.vm.currentPage).toBe(2)
   })
 
   it('padLevel and level helpers produce stable aligned output', async () => {

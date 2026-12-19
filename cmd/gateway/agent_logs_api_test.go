@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -60,80 +61,99 @@ func TestParseTimeRange(t *testing.T) {
 }
 
 // ============================================================================
-// buildAgentLogsQuery -- conditional WHERE-clause builder
+// agentLogsFilter / page and count query builders
 // ============================================================================
 
-func TestBuildAgentLogsQuery_NoOptionalFilters(t *testing.T) {
+func TestAgentLogsFilter_PlaceholdersFollowFilters(t *testing.T) {
 	t.Parallel()
-	threshold := time.Now().Add(-time.Hour)
-	query, args := buildAgentLogsQuery(threshold, "", "")
-	// Always includes the time-threshold filter.
-	if !strings.Contains(query, "timestamp >= $1") {
-		t.Error("missing timestamp filter")
+	since := time.Now().Add(-time.Hour)
+	cases := []struct {
+		f        agentLogsFilter
+		contains []string
+		absent   []string
+		nargs    int
+	}{
+		{agentLogsFilter{since: since}, []string{"timestamp >= $1"}, []string{"agent_id", "level =", "ILIKE"}, 1},
+		{agentLogsFilter{since: since, agentID: "agent-7"}, []string{"agent_id = $2"}, []string{"level ="}, 2},
+		{agentLogsFilter{since: since, level: "WARNING"}, []string{"level = $2"}, []string{"agent_id"}, 2},
+		{agentLogsFilter{since: since, agentID: "a", level: "ERROR", search: "tim"},
+			[]string{"agent_id = $2", "level = $3", "message ILIKE $4", "source ILIKE $4"}, nil, 4},
 	}
-	// MUST NOT include agent_id or level filters when both unset.
-	if strings.Contains(query, "agent_id = $") {
-		t.Errorf("agent_id filter leaked when input empty: %s", query)
+	for _, c := range cases {
+		where, args := c.f.where()
+		for _, want := range c.contains {
+			if !strings.Contains(where, want) {
+				t.Errorf("%+v: %q missing in %s", c.f, want, where)
+			}
+		}
+		for _, bad := range c.absent {
+			if strings.Contains(where, bad) {
+				t.Errorf("%+v: %q leaked into %s", c.f, bad, where)
+			}
+		}
+		if len(args) != c.nargs {
+			t.Errorf("%+v: %d args, want %d", c.f, len(args), c.nargs)
+		}
 	}
-	if strings.Contains(query, "level = $") {
-		t.Errorf("level filter leaked when input empty: %s", query)
-	}
-	// Ends with ORDER BY + LIMIT.
-	if !strings.HasSuffix(strings.TrimSpace(query), "ORDER BY timestamp DESC LIMIT 1000") {
-		t.Errorf("missing ORDER+LIMIT tail: %s", query)
-	}
-	if len(args) != 1 {
-		t.Errorf("len(args) = %d want 1 (just timestamp)", len(args))
+	if _, args := (agentLogsFilter{since: since, search: "x"}).where(); args[1] != "%x%" {
+		t.Errorf("search arg %v, want %%x%%", args[1])
 	}
 }
 
-// CONTRACT PIN: when agent_id is supplied it becomes $2 (not $3); the
-// $-index counter advances correctly so subsequent filters get $3 etc.
-// A regression in argIndex tracking would crash the query at execution
-// time with 'no such parameter'.
-func TestBuildAgentLogsQuery_AgentIDOnly(t *testing.T) {
+// The page query pages in the database; it used to cap at the newest 1000.
+func TestBuildAgentLogsPageQuery(t *testing.T) {
 	t.Parallel()
-	threshold := time.Now().Add(-time.Hour)
-	query, args := buildAgentLogsQuery(threshold, "agent-7", "")
-	if !strings.Contains(query, "agent_id = $2") {
-		t.Errorf("agent_id should be $2: %s", query)
+	q, args := buildAgentLogsPageQuery(agentLogsFilter{since: time.Now(), agentID: "a"}, 50, 100)
+	if !strings.Contains(q, "LIMIT $3 OFFSET $4") || strings.Contains(q, "LIMIT 1000") {
+		t.Fatalf("query %s", q)
 	}
-	if strings.Contains(query, "level = $") {
-		t.Error("level filter leaked")
-	}
-	if len(args) != 2 || args[1] != "agent-7" {
-		t.Errorf("args = %+v", args)
+	if args[2] != 50 || args[3] != 100 {
+		t.Fatalf("args %v", args)
 	}
 }
 
-func TestBuildAgentLogsQuery_AllFilters(t *testing.T) {
+func TestBuildAgentLogsCountQuery_Windowed(t *testing.T) {
 	t.Parallel()
-	threshold := time.Now().Add(-time.Hour)
-	query, args := buildAgentLogsQuery(threshold, "agent-7", "ERROR")
-	if !strings.Contains(query, "agent_id = $2") {
-		t.Errorf("agent_id should be $2: %s", query)
+	q, args := buildAgentLogsCountQuery(agentLogsFilter{since: time.Now()})
+	if !strings.Contains(q, "GROUP BY level") || !strings.Contains(q, "LIMIT $2") {
+		t.Fatalf("query %s", q)
 	}
-	if !strings.Contains(query, "level = $3") {
-		t.Errorf("level should be $3: %s", query)
-	}
-	if len(args) != 3 || args[1] != "agent-7" || args[2] != "ERROR" {
-		t.Errorf("args = %+v", args)
+	if args[1] != agentLogsWindow {
+		t.Fatalf("window arg %v", args[1])
 	}
 }
 
-// CONTRACT PIN: when agent_id is empty but level is set, level
-// becomes $2 (not $3) -- the argIndex respects which filters
-// actually got added. A regression that always used $3 for level
-// would crash with 'no parameter $3'.
-func TestBuildAgentLogsQuery_LevelOnly(t *testing.T) {
+func TestAgentLogsPaging(t *testing.T) {
 	t.Parallel()
-	threshold := time.Now().Add(-time.Hour)
-	query, args := buildAgentLogsQuery(threshold, "", "WARNING")
-	if !strings.Contains(query, "level = $2") {
-		t.Errorf("level should be $2 when agent_id empty: %s", query)
+	get := func(qs string) (int, int) {
+		return agentLogsPaging(httptest.NewRequest(http.MethodGet, "/x?"+qs, nil))
 	}
-	if len(args) != 2 || args[1] != "WARNING" {
-		t.Errorf("args = %+v", args)
+	if l, o := get(""); l != 50 || o != 0 {
+		t.Errorf("defaults %d %d", l, o)
+	}
+	if l, o := get("limit=500&offset=-3"); l != 50 || o != 0 {
+		t.Errorf("out of range %d %d", l, o)
+	}
+	if _, o := get("offset=999999"); o != agentLogsWindow {
+		t.Errorf("offset not capped: %d", o)
+	}
+}
+
+func TestCountAgentLogs(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	mock.ExpectQuery(`GROUP BY level`).WillReturnRows(sqlmock.NewRows([]string{"level", "count"}).
+		AddRow("INFO", 9000).AddRow("ERROR", 1000))
+	counts, total, err := countAgentLogs(testCtx(), db, agentLogsFilter{since: time.Now()})
+	if err != nil || total != 10000 || counts["ERROR"] != 1000 {
+		t.Fatalf("counts %v total %d err %v", counts, total, err)
+	}
+	mock.ExpectQuery(`GROUP BY level`).WillReturnError(fmt.Errorf("db down"))
+	if _, _, err := countAgentLogs(testCtx(), db, agentLogsFilter{since: time.Now()}); err == nil {
+		t.Fatal("want error")
 	}
 }
 
@@ -204,7 +224,7 @@ func TestSendLogsResponse_Happy(t *testing.T) {
 		{ID: 1, AgentID: "a1", Level: "INFO", Message: "hello"},
 		{ID: 2, AgentID: "a2", Level: "ERROR", Message: "bye"},
 	}
-	if err := sendLogsResponse(w, logs, "24h", "all"); err != nil {
+	if err := sendLogsResponse(w, AgentLogsResponse{Logs: logs, TotalCount: len(logs), TimeRange: "24h", AgentID: "all"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.Header().Get("Content-Type"); got != "application/json" {
