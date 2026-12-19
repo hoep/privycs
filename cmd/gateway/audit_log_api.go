@@ -48,7 +48,10 @@ const auditEventsSource = `(
 			COALESCE(success,false) AS success, COALESCE(error_message,'') AS error_message,
 			metadata, created_at, event_type
 		FROM audit_events
-		WHERE deleted_at IS NULL AND COALESCE(username,'') <> 'system'
+		WHERE deleted_at IS NULL
+			-- sign-ins and sign-outs are recorded in auth_audit_log above;
+			-- audit_events repeats them as auth_login/auth_logout.
+			AND event_type NOT IN ('auth_login', 'auth_logout') AND COALESCE(username,'') <> 'system'
 	) AS audit`
 
 const auditEventsSourceWithSystem = `(
@@ -73,6 +76,9 @@ const auditEventsSourceWithSystem = `(
 			metadata, created_at, event_type
 		FROM audit_events
 		WHERE deleted_at IS NULL
+			-- sign-ins and sign-outs are recorded in auth_audit_log above;
+			-- audit_events repeats them as auth_login/auth_logout.
+			AND event_type NOT IN ('auth_login', 'auth_logout')
 	) AS audit`
 
 // auditSource picks the audit source for a request; both are constants.

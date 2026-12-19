@@ -55,13 +55,9 @@ func recordCertificateInventory(db *sql.DB) {
 		return
 	}
 
-	type target struct {
-		configID int
-		domain   string
-	}
-	var targets []target
+	var targets []sslConfigTarget
 	for rows.Next() {
-		var t target
+		var t sslConfigTarget
 		if err := rows.Scan(&t.configID, &t.domain); err != nil {
 			logger.Warning("ssl: cannot read configuration row: %v", err)
 			continue
@@ -77,6 +73,12 @@ func recordCertificateInventory(db *sql.DB) {
 
 	helper := &SSLCertificateHelper{}
 	var recorded, unreadable int
+	// Domains and lineages the configuration pass recorded; the lineage pass
+	// below must not record the same certificate a second time.
+	covered := map[string]bool{}
+	for _, t := range targets {
+		covered[t.domain] = true
+	}
 
 	for _, t := range targets {
 		certInfo, certPath, parseErr := helper.parseCertificateForDomain(t.domain)
@@ -106,6 +108,7 @@ func recordCertificateInventory(db *sql.DB) {
 			lineage:   lineageFromPath(certPath),
 		}
 
+		covered[rec.lineage] = true
 		if err := upsertCertificateRecord(ctx, db, t.configID, t.domain, rec); err != nil {
 			logger.Error("ssl: cannot record certificate for %s: %v", t.domain, err)
 			continue
@@ -115,6 +118,11 @@ func recordCertificateInventory(db *sql.DB) {
 
 	// With the inventory current, record where each certificate is actually being
 	// served. See ssl_service_deployments_recorder.go.
+	// Every other certbot lineage (IPsec IKE, Web Access, ...) has no row in
+	// ssl_configurations and used to be invisible to the expiry warning: a
+	// failed renewal showed only in the certbot log.
+	recordLineageCertificates(ctx, db, helper, covered)
+
 	recordServiceDeployments(ctx, db)
 
 	switch {
@@ -148,7 +156,7 @@ type certificateRecord struct {
 func upsertCertificateRecord(
 	ctx context.Context,
 	db *sql.DB,
-	configID int,
+	configID interface{},
 	domain string,
 	rec certificateRecord,
 ) error {

@@ -46,7 +46,7 @@
           <div v-if="config.dnsProvider">
             <label class="fl">API Token</label>
             <div class="btnbar" style="margin-top:0">
-              <input :type="showApiToken ? 'text' : 'password'" v-model="config.apiToken" class="inp mono" style="flex:1" placeholder="Enter API token" />
+              <input :type="showApiToken ? 'text' : 'password'" v-model="config.apiToken" class="inp mono" style="flex:1" :placeholder="tokenPlaceholder" autocomplete="off" />
               <button type="button" @click="toggleApiTokenVisibility" class="btn btn-ghost btn-sm" style="padding:9px 11px">
                 <EyeIcon v-if="!showApiToken" class="h-4 w-4" /><EyeSlashIcon v-else class="h-4 w-4" />
               </button>
@@ -200,11 +200,22 @@ const config = ref({
   email: '',
   dnsProvider: '',
   apiToken: '',
+  // The stored token is never sent to the browser; these say whether one is
+  // saved and show its last characters. Leave the field empty to keep it.
+  apiTokenSet: false,
+  apiTokenHint: '',
   accountId: '',
   autoRenewal: true,
   wildcard: false,
   keySize: '2048'
 })
+
+// A token counts as present when one is typed or one is stored.
+const hasToken = computed(() => !!config.value.apiToken || config.value.apiTokenSet)
+const tokenPlaceholder = computed(() =>
+  config.value.apiTokenSet
+    ? `Token stored${config.value.apiTokenHint ? ' (' + config.value.apiTokenHint + ')' : ''} - leave empty to keep`
+    : 'Enter API token')
 
 // Status data
 const certificateStatus = ref('Not configured')
@@ -327,23 +338,14 @@ const loadConfiguration = async () => {
 
       // Extract DNS credentials from JSONB object to top-level fields
       if (response.dnsCredentials) {
-        if (response.dnsCredentials.apiToken) {
-          config.value.apiToken = response.dnsCredentials.apiToken
+        const creds = response.dnsCredentials
+        if (creds.accountId) {
+          config.value.accountId = creds.accountId
         }
-        if (response.dnsCredentials.accountId) {
-          config.value.accountId = response.dnsCredentials.accountId
-        }
-        // For Route53
-        if (response.dnsCredentials.accessKeyId) {
-          config.value.apiToken = response.dnsCredentials.accessKeyId
-        }
-        if (response.dnsCredentials.secretAccessKey) {
-          config.value.apiSecret = response.dnsCredentials.secretAccessKey
-        }
-        // For DigitalOcean
-        if (response.dnsCredentials.token) {
-          config.value.apiToken = response.dnsCredentials.token
-        }
+        // Secrets are write-only: only "is set" and a hint come back.
+        config.value.apiToken = ''
+        config.value.apiTokenSet = !!(creds.apiTokenSet || creds.accessKeyIdSet || creds.tokenSet)
+        config.value.apiTokenHint = creds.apiTokenHint || creds.accessKeyIdHint || creds.tokenHint || ''
       }
 
       if (config.value.domain) {
@@ -370,6 +372,13 @@ const saveConfiguration = async () => {
     })
 
     if (response) {
+      // The saved token stays on the server; the field goes back to empty.
+      if (config.value.apiToken) {
+        const t = config.value.apiToken
+        config.value.apiTokenSet = true
+        config.value.apiTokenHint = t.length >= 12 ? '...' + t.slice(-4) : ''
+        config.value.apiToken = ''
+      }
       addToast('Configuration saved', 'SSL configuration saved successfully', 'success')
       addActivity('success', 'SSL configuration saved')
     } else {
@@ -386,7 +395,7 @@ const saveConfiguration = async () => {
 }
 
 const testConfiguration = async () => {
-  if (!config.value.domain || !config.value.dnsProvider || !config.value.apiToken) {
+  if (!config.value.domain || !config.value.dnsProvider || !hasToken.value) {
     addToast('Configuration incomplete', 'Please fill in domain, DNS provider, and API token', 'warning')
     return
   }
@@ -435,7 +444,7 @@ const testConfiguration = async () => {
 }
 
 const generateCertificate = async () => {
-  if (!config.value.domain || !config.value.dnsProvider || !config.value.apiToken) {
+  if (!config.value.domain || !config.value.dnsProvider || !hasToken.value) {
     addToast('Configuration incomplete', 'Please complete the configuration and test it first', 'warning')
     return
   }

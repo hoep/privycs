@@ -77,5 +77,12 @@ func (r *SSLHealthSQL) ListActiveCertsRows(ctx context.Context) (*sql.Rows, erro
 		FROM ssl_configurations c
 		JOIN ssl_certificates cert ON cert.domain = c.domain
 		WHERE c.is_active = true
+		  AND cert.expires_at IS NOT NULL
+		UNION ALL
+		-- certbot lineages without a configuration (IPsec IKE, Web Access):
+		-- recorded by the inventory since 2026-12-19, unseen before.
+		SELECT cert.domain, cert.expires_at
+		FROM ssl_certificates cert
+		WHERE cert.configuration_id IS NULL
 		  AND cert.expires_at IS NOT NULL`)
 }

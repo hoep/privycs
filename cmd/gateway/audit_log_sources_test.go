@@ -74,3 +74,13 @@ func TestHandleExportAuditLog_StartAndQuoting(t *testing.T) {
 		t.Errorf("error message mangled: %q", recs[1][7])
 	}
 }
+
+// Sign-ins are recorded in auth_audit_log; audit_events repeats them and
+// must not show every login twice.
+func TestAuditSource_NoDuplicateSignIns(t *testing.T) {
+	for _, src := range []string{auditEventsSource, auditEventsSourceWithSystem} {
+		if !strings.Contains(src, "NOT IN ('auth_login', 'auth_logout')") {
+			t.Fatal("audit_events sign-in duplicates not excluded")
+		}
+	}
+}

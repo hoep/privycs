@@ -81,6 +81,20 @@ func (h *SSLAPIHandler) TestConfiguration(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// Empty secret fields test the stored credentials: the form no longer
+	// receives them, so it sends them empty unless a new token is entered.
+	stored, serr := storedDNSCredentials(r.Context(), h.getDB(), config.Domain)
+	if serr != nil {
+		respondWithError(w, http.StatusInternalServerError, "Stored DNS credentials are unreadable; enter the API token again", nil)
+		return
+	}
+	filled, ferr := fillStoredSecretsJSON(config.DNSCredentials, stored)
+	if ferr != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid DNS credentials", nil)
+		return
+	}
+	config.DNSCredentials = filled
+
 	// Log test operation
 	h.logDeployment(config.Domain, "test", "in_progress", "info", "Testing DNS configuration", 0)
 

@@ -283,14 +283,13 @@ func (h *SSLAPIHandler) GetConfiguration(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Decrypt for the response: the settings UI prefills its token field from
-	// dnsCredentials.apiToken, so this endpoint returned them before and still
-	// does. A decode failure is not fatal here -- the rest of the configuration
-	// is still worth showing, and the UI treats a missing token as "not set".
+	// Secrets are write-only: the response says whether a token is stored
+	// (with its last four characters), never the token. A decode failure is
+	// not fatal -- the rest of the configuration is still worth showing.
 	if creds, derr := decodeDNSCredentials(storedCredentials); derr != nil {
 		logger.Warning("SSL config %s: DNS credentials unreadable: %v", domain, derr)
 		config.DNSCredentials = json.RawMessage(`{}`)
-	} else if encoded, merr := json.Marshal(creds); merr == nil {
+	} else if encoded, merr := json.Marshal(redactDNSCredentials(creds)); merr == nil {
 		config.DNSCredentials = encoded
 	} else {
 		config.DNSCredentials = json.RawMessage(`{}`)
@@ -308,6 +307,8 @@ func (h *SSLAPIHandler) GetDefaultConfiguration(w http.ResponseWriter, r *http.R
 		Email           string `json:"email"`
 		DNSProvider     string `json:"dnsProvider"`
 		APIToken        string `json:"apiToken"`
+		APITokenSet     bool   `json:"apiTokenSet"`
+		APITokenHint    string `json:"apiTokenHint,omitempty"`
 		AccountID       string `json:"accountId"`
 		AutoRenewal     bool   `json:"autoRenewal"`
 		Wildcard        bool   `json:"wildcard"`
@@ -328,34 +329,26 @@ func (h *SSLAPIHandler) GetDefaultConfiguration(w http.ResponseWriter, r *http.R
 		if creds, derr := decodeDNSCredentials(storedCredentials); derr != nil {
 			logger.Warning("Default SSL config: DNS credentials unreadable: %v", derr)
 		} else {
-			config.APIToken = creds["apiToken"]
+			// Write-only: report that a token is stored, never the token.
+			config.APITokenSet = creds["apiToken"] != ""
+			config.APITokenHint = secretHint(creds["apiToken"])
 			config.AccountID = creds["accountId"]
 		}
 	}
 
 	if err == sql.ErrNoRows {
 		// Return default values if no configuration exists
-		config = struct {
-			Domain          string `json:"domain"`
-			Email           string `json:"email"`
-			DNSProvider     string `json:"dnsProvider"`
-			APIToken        string `json:"apiToken"`
-			AccountID       string `json:"accountId"`
-			AutoRenewal     bool   `json:"autoRenewal"`
-			Wildcard        bool   `json:"wildcard"`
-			CertificateType string `json:"certificateType"`
-			KeySize         int    `json:"keySize"`
-		}{
-			Domain:          "",
-			Email:           "",
-			DNSProvider:     "cloudflare",
-			APIToken:        "",
-			AccountID:       "",
-			AutoRenewal:     true,
-			Wildcard:        false,
-			CertificateType: "rsa",
-			KeySize:         2048,
-		}
+		config.Domain = ""
+		config.Email = ""
+		config.DNSProvider = "cloudflare"
+		config.APIToken = ""
+		config.APITokenSet = false
+		config.APITokenHint = ""
+		config.AccountID = ""
+		config.AutoRenewal = true
+		config.Wildcard = false
+		config.CertificateType = "rsa"
+		config.KeySize = 2048
 	} else if err != nil {
 		logger.Info("Error fetching SSL configuration: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
@@ -449,6 +442,18 @@ func (h *SSLAPIHandler) SaveConfiguration(w http.ResponseWriter, r *http.Request
 	if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
+	}
+
+	// An empty token keeps the stored one: GET no longer returns it, so the
+	// form sends the field empty unless the operator enters a new token.
+	if config.APIToken == "" {
+		stored, serr := storedDNSCredentials(r.Context(), h.getDB(), config.Domain)
+		if serr != nil {
+			logger.Error("Refusing to save SSL configuration: stored credentials unreadable: %v", serr)
+			respondWithError(w, http.StatusInternalServerError, "Stored DNS credentials are unreadable; enter the API token again", nil)
+			return
+		}
+		config.APIToken = stored["apiToken"]
 	}
 
 	// Build the DNS credentials and seal them. json.Marshal rather than
