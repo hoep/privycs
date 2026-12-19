@@ -137,7 +137,7 @@ func TestHandleGetGlobalDNSSettings_NoRows_ReturnsDefaults(t *testing.T) {
 		t.Fatalf("decode: %v", err)
 	}
 	if !resp.Success || resp.Settings.DomainSuffix != "privycs.internal" ||
-		resp.Settings.CoreDNSPort != 53 || resp.Settings.BindMode != "internal" {
+		resp.Settings.CoreDNSPort != 5353 || resp.Settings.BindMode != "internal" {
 		t.Errorf("defaults not returned on no-rows: %+v", resp)
 	}
 }

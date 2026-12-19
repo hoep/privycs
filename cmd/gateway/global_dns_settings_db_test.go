@@ -46,8 +46,8 @@ func TestGetGlobalDNSSettings_ReturnsDefaultsOnEmptyTable(t *testing.T) {
 	if got.DomainSuffix != "privycs.internal" {
 		t.Errorf("default suffix: got %q want privycs.internal", got.DomainSuffix)
 	}
-	if got.CoreDNSPort != 53 {
-		t.Errorf("default port: got %d want 53", got.CoreDNSPort)
+	if got.CoreDNSPort != 5353 {
+		t.Errorf("default port: got %d want 5353", got.CoreDNSPort)
 	}
 	if got.BindMode != "internal" {
 		t.Errorf("default bind: got %q want internal", got.BindMode)
@@ -163,7 +163,7 @@ func TestUpdateGlobalDNSSettings_RejectsEmptySuffixes(t *testing.T) {
 	settings := &GlobalDNSSettings{
 		DomainSuffixes: nil,
 		DomainSuffix:   "",
-		CoreDNSPort:    53,
+		CoreDNSPort:    5353,
 		BindMode:       "internal",
 	}
 	err := UpdateGlobalDNSSettings(context.Background(), nil, settings)
@@ -178,13 +178,14 @@ func TestUpdateGlobalDNSSettings_RejectsEmptySuffixes(t *testing.T) {
 func TestUpdateGlobalDNSSettings_NormalizesLegacySingleSuffix(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectQuery("SELECT agent_id FROM dns_configurations").WillReturnError(sql.ErrNoRows)
 	mock.ExpectExec("INSERT INTO global_dns_settings").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
 	settings := &GlobalDNSSettings{
 		DomainSuffixes: nil,
 		DomainSuffix:   "legacy.vpn",
-		CoreDNSPort:    53,
+		CoreDNSPort:    5353,
 		BindMode:       "internal",
 	}
 	if err := UpdateGlobalDNSSettings(context.Background(), db, settings); err != nil {
@@ -215,7 +216,7 @@ func TestUpdateGlobalDNSSettings_RejectsInvalidBindMode(t *testing.T) {
 	t.Parallel()
 	settings := &GlobalDNSSettings{
 		DomainSuffixes: []string{"x.vpn"},
-		CoreDNSPort:    53,
+		CoreDNSPort:    5353,
 		BindMode:       "wildcard", // not a valid mode
 	}
 	err := UpdateGlobalDNSSettings(context.Background(), nil, settings)
@@ -229,7 +230,7 @@ func TestUpdateGlobalDNSSettings_RejectsRecordValidation(t *testing.T) {
 	base := func() *GlobalDNSSettings {
 		return &GlobalDNSSettings{
 			DomainSuffixes: []string{"primary.vpn"},
-			CoreDNSPort:    53,
+			CoreDNSPort:    5353,
 			BindMode:       "internal",
 		}
 	}
@@ -277,12 +278,13 @@ func TestUpdateGlobalDNSSettings_RejectsRecordValidation(t *testing.T) {
 func TestUpdateGlobalDNSSettings_RecordEmptyDomainDefaultsToPrimary(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectQuery("SELECT agent_id FROM dns_configurations").WillReturnError(sql.ErrNoRows)
 	mock.ExpectExec("INSERT INTO global_dns_settings").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
 	settings := &GlobalDNSSettings{
 		DomainSuffixes:     []string{"primary.vpn", "secondary.vpn"},
-		CoreDNSPort:        53,
+		CoreDNSPort:        5353,
 		BindMode:           "internal",
 		InternalDNSRecords: []InternalDNSRecord{{Hostname: "router", IP: "10.0.0.1", Type: "A", Domain: ""}},
 	}
@@ -302,6 +304,7 @@ func TestUpdateGlobalDNSSettings_RecordEmptyDomainDefaultsToPrimary(t *testing.T
 func TestUpdateGlobalDNSSettings_HappyUpsert(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectQuery("SELECT agent_id FROM dns_configurations").WillReturnError(sql.ErrNoRows)
 	mock.ExpectExec("INSERT INTO global_dns_settings").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
@@ -324,12 +327,13 @@ func TestUpdateGlobalDNSSettings_HappyUpsert(t *testing.T) {
 func TestUpdateGlobalDNSSettings_DBErrorPropagates(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectQuery("SELECT agent_id FROM dns_configurations").WillReturnError(sql.ErrNoRows)
 	mock.ExpectExec("INSERT INTO global_dns_settings").
 		WillReturnError(errors.New("dial tcp: connection refused"))
 
 	settings := &GlobalDNSSettings{
 		DomainSuffixes: []string{"x.vpn"},
-		CoreDNSPort:    53,
+		CoreDNSPort:    5353,
 		BindMode:       "internal",
 	}
 	err := UpdateGlobalDNSSettings(context.Background(), db, settings)

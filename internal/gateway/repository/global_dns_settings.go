@@ -10,9 +10,17 @@ import (
 // dns_configurations rows.
 type GlobalDNSSettingsRepository interface {
 	// PropagatePortAndBindMode overrides coredns_port and bind_mode on every
-	// per-agent dns_configurations row so global settings win. Intentionally
-	// has no WHERE clause -- it touches all rows.
+	// per-agent dns_configurations row so global settings win. Rows that
+	// already hold both values are left alone (no version bump, no re-sync).
 	PropagatePortAndBindMode(ctx context.Context, coreDNSPort int, bindMode string) error
+
+	// SiteUsingCoreDNSAuxPort returns a site whose Prometheus, health or
+	// readiness port equals port ("" when none).
+	SiteUsingCoreDNSAuxPort(ctx context.Context, port int) (string, error)
+
+	// InheritUpstreamServers sets newServers on every site whose upstreams
+	// still equal the previous global forwarders; returns the rows changed.
+	InheritUpstreamServers(ctx context.Context, oldServers, newServers []byte) (int64, error)
 
 	// GetSettingsRow returns the 10-col global_dns_settings singleton (id = 1).
 	// Pattern-D row-handoff (the caller scans JSONB columns into []byte and

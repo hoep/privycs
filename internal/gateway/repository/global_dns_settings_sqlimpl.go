@@ -18,13 +18,47 @@ func NewGlobalDNSSettingsSQL(db *sql.DB) *GlobalDNSSettingsSQL {
 }
 
 // PropagatePortAndBindMode -- HandleUpdateGlobalDNSSettings per-agent
-// propagation. SQL preserved verbatim.
+// propagation. Only rows that differ are written: every UPDATE bumps
+// config_version (trigger), and an unchanged row must not be re-synced.
 func (r *GlobalDNSSettingsSQL) PropagatePortAndBindMode(ctx context.Context, coreDNSPort int, bindMode string) error {
 	_, err := r.db.ExecContext(ctx,
-		`UPDATE dns_configurations SET coredns_port = $1, bind_mode = $2`,
+		`UPDATE dns_configurations SET coredns_port = $1, bind_mode = $2
+		  WHERE coredns_port IS DISTINCT FROM $1 OR bind_mode IS DISTINCT FROM $2`,
 		coreDNSPort, bindMode,
 	)
 	return err
+}
+
+// SiteUsingCoreDNSAuxPort returns a site whose CoreDNS Prometheus, health or
+// readiness (health+1) port equals port, or "" when none does.
+func (r *GlobalDNSSettingsSQL) SiteUsingCoreDNSAuxPort(ctx context.Context, port int) (string, error) {
+	var agentID string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT agent_id FROM dns_configurations
+		  WHERE $1 IN (coredns_prometheus_port, coredns_health_port, coredns_health_port + 1)
+		  ORDER BY agent_id LIMIT 1`, port).Scan(&agentID)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return agentID, err
+}
+
+// InheritUpstreamServers moves the sites that still use the previous global
+// forwarders (oldServers, a JSON array) to the new ones. Sites with their own
+// upstreams keep them; an empty previous list ("automatic") is never matched,
+// so a site on automatic is not switched to fixed servers.
+func (r *GlobalDNSSettingsSQL) InheritUpstreamServers(ctx context.Context, oldServers, newServers []byte) (int64, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE dns_configurations SET upstream_servers = $2::jsonb, sync_status = 'pending'
+		  WHERE upstream_servers = $1::jsonb
+		    AND $1::jsonb <> '[]'::jsonb
+		    AND $1::jsonb IS DISTINCT FROM $2::jsonb`,
+		string(oldServers), string(newServers),
+	)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 // GetSettingsRow -- GetGlobalDNSSettings. SQL preserved verbatim.

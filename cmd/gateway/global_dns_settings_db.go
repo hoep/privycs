@@ -74,7 +74,7 @@ func GetGlobalDNSSettings(ctx context.Context, db *sql.DB) (*GlobalDNSSettings, 
 			DomainSuffix:           "privycs.internal",
 			DomainSuffixes:         []string{"privycs.internal"},
 			InternalDNSRecords:     []InternalDNSRecord{},
-			CoreDNSPort:            53,
+			CoreDNSPort:            5353,
 			BindMode:               "internal",
 			UpstreamForwardEnabled: true,
 			UpstreamForwardServers: []string{},
@@ -134,6 +134,12 @@ func UpdateGlobalDNSSettings(ctx context.Context, db *sql.DB, settings *GlobalDN
 
 	if settings.CoreDNSPort < 1 || settings.CoreDNSPort > 65535 {
 		return fmt.Errorf("coredns_port must be between 1 and 65535")
+	}
+	// The port goes to every site: refuse the ones a site's CoreDNS can never
+	// take (the site DNS page refuses the same, plus 853 for its DoT listener).
+	switch settings.CoreDNSPort {
+	case dnsmasqListenPort, crowdsecLAPIPort, coreDNSDoTPort:
+		return fmt.Errorf("coredns_port %d is reserved (53 = dnsmasq, 853 = DNS over TLS, 8080 = CrowdSec)", settings.CoreDNSPort)
 	}
 	validBindModes := map[string]bool{"internal": true, "localhost": true, "veth": true, "all": true}
 	if !validBindModes[settings.BindMode] {
@@ -203,6 +209,14 @@ func UpdateGlobalDNSSettings(ctx context.Context, db *sql.DB, settings *GlobalDN
 	forwardersJSON, err := json.Marshal(settings.UpstreamForwardServers)
 	if err != nil {
 		return fmt.Errorf("failed to marshal upstream_forward_servers: %w", err)
+	}
+
+	// A site's Prometheus, health or readiness port must not be the new
+	// CoreDNS port, or that site's CoreDNS cannot start.
+	if site, err := repository.NewGlobalDNSSettingsSQL(db).SiteUsingCoreDNSAuxPort(ctx, settings.CoreDNSPort); err != nil {
+		return fmt.Errorf("failed to check the sites' CoreDNS ports: %w", err)
+	} else if site != "" {
+		return fmt.Errorf("coredns_port %d is the Prometheus, health or readiness port of site %s", settings.CoreDNSPort, site)
 	}
 
 	err = repository.NewGlobalDNSSettingsSQL(db).UpsertSettings(ctx,

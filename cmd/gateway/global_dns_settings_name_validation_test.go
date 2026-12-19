@@ -4,6 +4,9 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"github.com/hoep/privycs/pkg/testutil"
 )
 
 // Invalid names and addresses are refused before anything is stored: suffixes
@@ -65,5 +68,28 @@ func TestUpdateGlobalDNSSettings_TrimsForwarders(t *testing.T) {
 	}
 	if s.UpstreamForwardServers[0] != "10.0.0.53" {
 		t.Errorf("forwarder not trimmed: %q", s.UpstreamForwardServers[0])
+	}
+}
+
+// Ports a site's CoreDNS can never take are refused globally too, and so is a
+// port that a site already uses for Prometheus, health or readiness.
+func TestUpdateGlobalDNSSettings_RejectsUnusablePorts(t *testing.T) {
+	for _, port := range []int{53, 853, 8080} {
+		s := &GlobalDNSSettings{DomainSuffixes: []string{"privycs.vpn"}, CoreDNSPort: port, BindMode: "internal"}
+		if err := UpdateGlobalDNSSettings(context.Background(), nil, s); err == nil || !strings.Contains(err.Error(), "reserved") {
+			t.Errorf("port %d: expected reserved error, got %v", port, err)
+		}
+	}
+
+	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectQuery("SELECT agent_id FROM dns_configurations").WithArgs(8181).
+		WillReturnRows(sqlmock.NewRows([]string{"agent_id"}).AddRow("agent-x"))
+	s := &GlobalDNSSettings{DomainSuffixes: []string{"privycs.vpn"}, CoreDNSPort: 8181, BindMode: "internal"}
+	err := UpdateGlobalDNSSettings(context.Background(), db, s)
+	if err == nil || !strings.Contains(err.Error(), "agent-x") {
+		t.Fatalf("expected aux-port collision naming the site, got %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Error(err)
 	}
 }

@@ -118,40 +118,12 @@
                   <p v-if="record.ip && !isValidIP(record.ip)" class="fh" style="color:var(--danger-fg);margin-top:4px">Invalid IP address</p>
                 </td>
                 <td>
-                  <Listbox v-model="record.domain" as="div">
-                    <div class="relative" :ref="(el: any) => setDomainRef(index, el)">
-                      <ListboxButton class="sel" style="text-align:left;display:flex;align-items:center;justify-content:space-between;padding:8px 10px" @click="updateDropdownPosition(index)">
-                        <span class="mono txt">{{ record.domain || config.domain_suffixes[0] }}</span>
-                        <ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-3);flex:none" aria-hidden="true" />
-                      </ListboxButton>
-                      <Teleport to="body">
-                        <transition
-                          enter-active-class="transition ease-out duration-100"
-                          enter-from-class="transform opacity-0 scale-95"
-                          enter-to-class="transform opacity-100 scale-100"
-                          leave-active-class="transition ease-in duration-75"
-                          leave-from-class="transform opacity-100 scale-100"
-                          leave-to-class="transform opacity-0 scale-95"
-                        >
-                          <ListboxOptions
-                            class="fixed z-[9999] max-h-60 overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm"
-                            :style="domainDropdownStyles[index]"
-                          >
-                            <ListboxOption v-for="suffix in config.domain_suffixes" :key="suffix" :value="suffix" v-slot="{ active, selected }" as="template">
-                              <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
-                                <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate font-mono']">
-                                  {{ suffix }}
-                                </span>
-                                <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                                </span>
-                              </li>
-                            </ListboxOption>
-                          </ListboxOptions>
-                        </transition>
-                      </Teleport>
-                    </div>
-                  </Listbox>
+                  <AppListbox
+                    v-model="record.domain"
+                    :options="config.domain_suffixes"
+                    :placeholder="config.domain_suffixes[0]"
+                    button-class="mono"
+                  />
                 </td>
                 <td class="mono dim txt-xs" style="white-space:nowrap">
                   {{ record.hostname ? record.hostname + '.' : '' }}{{ record.domain || config.domain_suffixes[0] || '' }}
@@ -202,56 +174,15 @@
                   <button type="button" @click="adjustPort(-1)" class="flex-1 flex items-center justify-center px-1.5" style="color:var(--fg-3);border-top:1px solid var(--line-2)"><ChevronDownIcon class="h-3 w-3" /></button>
                 </div>
               </div>
-              <p class="fh">Standard DNS port is 53. VPN clients must use this port.</p>
+              <p class="fh">CoreDNS port on every site (default 5353). Clients keep using port 53; dnsmasq and the overlay DNS redirects forward to this port.</p>
             </div>
             <div>
               <label class="fl">Bind Mode</label>
-              <!-- Bind Mode Dropdown - Headless UI Menu (kept for icons + descriptions) -->
-              <Menu as="div" class="relative">
-                <MenuButton class="sel" style="text-align:left;display:flex;align-items:center;justify-content:space-between">
-                  <span class="flex items-center">
-                    <component :is="getBindModeIcon(config.bind_mode)" class="h-5 w-5 flex-shrink-0" style="color:var(--fg-3)" />
-                    <span class="ml-3 block truncate">{{ getBindModeLabel(config.bind_mode) }}</span>
-                  </span>
-                  <ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-3);flex:none" aria-hidden="true" />
-                </MenuButton>
-                <transition
-                  enter-active-class="transition ease-out duration-100"
-                  enter-from-class="transform opacity-0 scale-95"
-                  enter-to-class="transform scale-100"
-                  leave-active-class="transition ease-in duration-75"
-                  leave-from-class="transform scale-100"
-                  leave-to-class="transform opacity-0 scale-95"
-                >
-                  <MenuItems class="absolute z-50 mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                    <MenuItem v-for="mode in bindModes" :key="mode.value" v-slot="{ active }">
-                      <button
-                        @click="config.bind_mode = mode.value"
-                        :class="[
-                          active ? 'bg-primary-600 text-white' : 'text-text',
-                          'relative w-full cursor-default select-none py-2 pl-3 pr-9 text-left'
-                        ]"
-                      >
-                        <div class="flex items-center">
-                          <component :is="mode.icon" :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 flex-shrink-0']" />
-                          <div class="ml-3">
-                            <span :class="[config.bind_mode === mode.value ? 'font-semibold' : 'font-normal', 'block truncate']">
-                              {{ mode.label }}
-                            </span>
-                            <span :class="[active ? 'text-primary-100' : 'text-text-tertiary', 'block text-xs truncate']">
-                              {{ mode.description }}
-                            </span>
-                          </div>
-                        </div>
-                        <span v-if="config.bind_mode === mode.value" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
-                          <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                        </span>
-                      </button>
-                    </MenuItem>
-                  </MenuItems>
-                </transition>
-              </Menu>
-              <p class="fh">Controls which interfaces CoreDNS listens on.</p>
+              <AppListbox
+                v-model="config.bind_mode"
+                :options="bindModes.map(m => ({ value: m.value, label: m.label }))"
+              />
+              <p class="fh">Controls which interfaces CoreDNS listens on. {{ bindModeDescription }}</p>
             </div>
           </div>
 
@@ -263,14 +194,6 @@
             </p>
           </div>
 
-          <!-- Upstream forwarding toggle -->
-          <div class="setrow" style="margin-top:14px;border-top:1px solid var(--line);padding-top:16px;border-bottom:0">
-            <div>
-              <div class="t">Upstream DNS Forwarding</div>
-              <div class="d">Forward non-internal queries to upstream DNS servers</div>
-            </div>
-            <AppSwitch v-model="config.upstream_forward_enabled" size="md" />
-          </div>
         </div>
       </div>
 
@@ -367,8 +290,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, markRaw, type Component } from 'vue'
-import { Menu, MenuButton, MenuItem, MenuItems, Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/vue'
+import { ref, reactive, computed, onMounted } from 'vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import {
   GlobeAltIcon,
   ServerStackIcon,
@@ -381,19 +304,13 @@ import {
   ArrowsRightLeftIcon,
   ChevronUpIcon,
   ChevronDownIcon,
-  ChevronUpDownIcon,
-  CheckIcon,
   CheckCircleIcon,
   XCircleIcon,
   ShieldCheckIcon,
-  LockClosedIcon,
-  ComputerDesktopIcon,
-  SignalIcon,
-  GlobeEuropeAfricaIcon
+  LockClosedIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
-import AppSwitch from '@/components/ui/AppSwitch.vue'
 
 interface InternalDNSRecord {
   hostname: string
@@ -415,11 +332,11 @@ interface DNSSettings {
 // Constants
 const recordTypes = ['A', 'AAAA']
 
-const bindModes: { value: string; label: string; description: string; icon: Component }[] = [
-  { value: 'internal', label: 'Internal IPs Only', description: 'RFC1918 addresses only (Recommended)', icon: markRaw(ShieldCheckIcon) },
-  { value: 'localhost', label: 'Localhost Only', description: 'Bind to 127.0.0.1 only', icon: markRaw(ComputerDesktopIcon) },
-  { value: 'veth', label: 'Namespace VETHs', description: 'Bind to namespace virtual interfaces', icon: markRaw(SignalIcon) },
-  { value: 'all', label: 'All Interfaces', description: 'Bind on all IPs (security risk)', icon: markRaw(GlobeEuropeAfricaIcon) }
+const bindModes: { value: string; label: string; description: string }[] = [
+  { value: 'internal', label: 'Internal IPs Only', description: 'RFC1918 addresses only (Recommended)' },
+  { value: 'localhost', label: 'Localhost Only', description: 'Bind to 127.0.0.1 only' },
+  { value: 'veth', label: 'Namespace VETHs', description: 'Bind to namespace virtual interfaces' },
+  { value: 'all', label: 'All Interfaces', description: 'Bind on all IPs (security risk)' }
 ]
 
 // Form state
@@ -427,7 +344,7 @@ const config = reactive<DNSSettings>({
   domain_suffix: '',
   domain_suffixes: [],
   internal_dns_records: [],
-  coredns_port: 53,
+  coredns_port: 5353,
   bind_mode: 'internal',
   upstream_forward_enabled: true,
   upstream_forward_servers: ['', '']
@@ -442,33 +359,12 @@ const newSuffix = ref('')
 const isLoadingCA = ref(false)
 const webCAStatus = ref<any>(null)
 
-// Domain dropdown positioning (Teleport to body requires manual coordinates)
-const domainRefs = ref<Record<number, HTMLElement | null>>({})
-const domainDropdownStyles = reactive<Record<number, Record<string, string>>>({})
-
-const setDomainRef = (index: number, el: HTMLElement | null) => {
-  domainRefs.value[index] = el
-}
-
-const updateDropdownPosition = (index: number) => {
-  const el = domainRefs.value[index]
-  if (!el) return
-  const rect = el.getBoundingClientRect()
-  domainDropdownStyles[index] = {
-    top: `${rect.bottom + 4}px`,
-    left: `${rect.left}px`,
-    width: `${rect.width}px`
-  }
-}
-
 // Helpers
 const getBindModeLabel = (value: string): string => {
   return bindModes.find(m => m.value === value)?.label || value
 }
 
-const getBindModeIcon = (value: string): Component => {
-  return bindModes.find(m => m.value === value)?.icon || ShieldCheckIcon
-}
+const bindModeDescription = computed(() => bindModes.find(m => m.value === config.bind_mode)?.description || '')
 
 // IP validation
 const ipv4Regex = /^(\d{1,3}\.){3}\d{1,3}$/
@@ -515,7 +411,7 @@ const loadSettings = async () => {
         r.type = r.ip ? detectRecordType(r.ip) : (r.type || 'A')
       })
       config.internal_dns_records = records
-      config.coredns_port = data.settings.coredns_port || 53
+      config.coredns_port = data.settings.coredns_port || 5353
       config.bind_mode = data.settings.bind_mode || 'internal'
       config.upstream_forward_enabled = data.settings.upstream_forward_enabled !== false
       const servers = data.settings.upstream_forward_servers || []

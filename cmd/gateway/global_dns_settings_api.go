@@ -103,6 +103,14 @@ func (h *GlobalDNSSettingsAPIHandler) HandleUpdateGlobalDNSSettings(w http.Respo
 		settings.InternalDNSRecords = []InternalDNSRecord{}
 	}
 
+	// The forwarders before this save: sites still on them follow the change.
+	var previousForwarders []string
+	if prev, err := GetGlobalDNSSettings(ctx, h.getDB()); err == nil && prev != nil {
+		previousForwarders = prev.UpstreamForwardServers
+	} else if err != nil {
+		logger.Warning("Reading the previous global DNS forwarders failed: %v -- sites keep their upstreams", err)
+	}
+
 	if err := UpdateGlobalDNSSettings(ctx, h.getDB(), &settings); err != nil {
 		logger.Error("Failed to update global DNS settings: %v", err)
 		w.Header().Set("Content-Type", "application/json")
@@ -112,6 +120,21 @@ func (h *GlobalDNSSettingsAPIHandler) HandleUpdateGlobalDNSSettings(w http.Respo
 			"error":   err.Error(),
 		})
 		return
+	}
+
+	// Sites that still use the previous global forwarders follow the change.
+	if previousForwarders != nil {
+		if err := inheritGlobalForwarders(ctx, repository.NewGlobalDNSSettingsSQL(h.getDB()),
+			previousForwarders, settings.UpstreamForwardServers); err != nil {
+			logger.Error("Failed to pass the new global DNS forwarders to the sites: %v", err)
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": true,
+				"applied": false,
+				"message": "DNS settings saved, but the new forwarders could not be applied to the sites: " + err.Error(),
+			})
+			return
+		}
 	}
 
 	// Propagate coredns_port and bind_mode to all per-agent dns_configurations
@@ -167,4 +190,29 @@ func (h *GlobalDNSSettingsAPIHandler) triggerDNSResyncToAllAgents() {
 	}
 
 	logger.Info("DNS re-sync triggered to %d agents after global settings update", len(agentIDs))
+}
+
+// inheritGlobalForwarders moves every site whose upstreams still equal the
+// previous global forwarders to the new ones (see InheritUpstreamServers).
+func inheritGlobalForwarders(ctx context.Context, repo repository.GlobalDNSSettingsRepository, previous, current []string) error {
+	if current == nil {
+		current = []string{}
+	}
+	oldJSON, err := json.Marshal(previous)
+	if err != nil {
+		return err
+	}
+	newJSON, err := json.Marshal(current)
+	if err != nil {
+		return err
+	}
+	n, err := repo.InheritUpstreamServers(ctx, oldJSON, newJSON)
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		logger.Info("Global DNS forwarders %s -> %s passed to %d site(s) that used the previous ones",
+			oldJSON, newJSON, n)
+	}
+	return nil
 }

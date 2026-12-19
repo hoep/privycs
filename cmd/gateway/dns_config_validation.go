@@ -12,6 +12,8 @@ import (
 const (
 	dnsmasqListenPort = 53
 	crowdsecLAPIPort  = 8080
+	// coreDNSDoTPort is CoreDNS's own DNS-over-TLS listener (tls://.:853).
+	coreDNSDoTPort = 853
 )
 
 // validateDNSConfigUpdate checks a site DNS update before it is stored. The
