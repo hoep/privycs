@@ -2545,8 +2545,12 @@ func (w *WebSocketAgent) ensureDNSFirewallProtection() {
 	// by -C, so re-running every reconnect is cheap and adds only what is missing.
 	logger.Debug("Ensuring DNS firewall iptables rules (block external DNS on :53 and the CoreDNS port, IPv4+IPv6)")
 
-	// dnsmasq on :53: IPv6 from localhost and the ULA VPN range only.
-	ensureDNSPortFirewall("53", []string{"fd00::/8", "::1/128"})
+	// dnsmasq on :53: IPv6 from localhost, the ULA VPN range and link-local.
+	// All IPv6 DNS is DNAT'd to dnsmasq (ensureDNSInterceptionDNAT), including
+	// queries from overlay namespaces, which come from the veth's link-local
+	// address; without fe80::/10 they were dropped. Link-local sources are
+	// on-link only, so this opens nothing to the internet.
+	ensureDNSPortFirewall("53", []string{"fd00::/8", "::1/128", "fe80::/10"})
 
 	// CoreDNS forwards everything to dnsmasq, so on a public IP it is an open
 	// resolver too (found 2026-12-19: three sites answered recursive queries

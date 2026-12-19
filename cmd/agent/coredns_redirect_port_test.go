@@ -136,8 +136,12 @@ func TestDNSFirewallCoversCoreDNSPort(t *testing.T) {
 			t.Errorf("missing %q", want)
 		}
 	}
-	// :53 keeps its narrower IPv6 list.
-	if strings.Contains(joined, "--dport 53 -s fe80::/10") {
-		t.Error(":53 must not accept link-local sources")
+	// :53 accepts link-local (overlay namespaces reach dnsmasq through the
+	// IPv6 DNS DNAT from their veth link-local address) but not provider ULA.
+	if !strings.Contains(joined, "ip6tables -I INPUT -p udp --dport 53 -s fe80::/10 -j ACCEPT") {
+		t.Error(":53 must accept link-local sources")
+	}
+	if strings.Contains(joined, "--dport 53 -s fc00::/7") {
+		t.Error(":53 must not accept fc00::/7")
 	}
 }
