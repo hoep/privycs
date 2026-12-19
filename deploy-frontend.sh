@@ -54,12 +54,32 @@ rm -rf dist
 echo "Building production frontend..."
 npm run build
 
+# The public /config/privycs.json is written per instance below, never
+# shipped in the bundle: frontend/public is copied verbatim, and a stale full
+# server config there (database credentials included) was published with
+# every build until 2026-12-19.
+rm -f dist/config/privycs.json
+if ! bash ../scripts/check-public-bundle.sh dist; then
+    echo "Aborting deploy: the bundle would publish secret-looking keys." >&2
+    exit 1
+fi
+
 echo ""
 echo "Deploying to nginx web root..."
 echo "Removing old files from /var/www/html/..."
 sudo rm -rf /var/www/html/*
 echo "Copying new build to /var/www/html/..."
 sudo cp -r dist/* /var/www/html/
+echo "Writing public runtime config from config/privycs.json..."
+PUBLIC_CFG=$(mktemp)
+if ! bash ../scripts/write-public-frontend-config.sh ../config/privycs.json "$PUBLIC_CFG"; then
+    rm -f "$PUBLIC_CFG"
+    echo "Aborting deploy: could not write the public runtime config." >&2
+    exit 1
+fi
+sudo mkdir -p /var/www/html/config
+sudo install -m 644 "$PUBLIC_CFG" /var/www/html/config/privycs.json
+rm -f "$PUBLIC_CFG"
 echo "Setting correct permissions..."
 sudo chown -R www-data:www-data /var/www/html
 

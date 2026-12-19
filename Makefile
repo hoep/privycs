@@ -230,7 +230,7 @@ publish-downloads: ## Copy release binaries to web server and connect-releases d
 			sudo cp -f /tmp/migrations-latest.tar.gz /var/www/privycs/downloads/migrations-latest.tar.gz && \
 			rm -f /tmp/migrations-latest.tar.gz || true; \
 		if [ -f /var/www/html/index.html ]; then \
-			tar czf /tmp/frontend-latest.tar.gz -C /var/www/html --exclude='*.tar.gz' . 2>/dev/null && \
+			tar czf /tmp/frontend-latest.tar.gz -C /var/www/html --exclude='*.tar.gz' --exclude='./config/privycs.json' . 2>/dev/null && \
 				sudo cp -f /tmp/frontend-latest.tar.gz /var/www/privycs/downloads/frontend-latest.tar.gz && \
 				rm -f /tmp/frontend-latest.tar.gz || true; \
 		fi; \
