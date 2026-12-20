@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
+	"strings"
 	"sync"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -113,6 +116,12 @@ func (h *ConfigAPIHandler) handleConfigPrivycsSystem(w http.ResponseWriter, r *h
 		})
 		return
 	}
+	if msg := validateSystemConfigUpdate(updates); msg != "" {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		h.respondJSON(w, map[string]interface{}{"success": false, "error": msg})
+		return
+	}
 
 	// Read existing configuration
 	data, err := os.ReadFile(h.configPath)
@@ -182,6 +191,12 @@ func (h *ConfigAPIHandler) handleConfigPrivycsNetwork(w http.ResponseWriter, r *
 			"success": false,
 			"error":   fmt.Sprintf("Invalid request body: %v", err),
 		})
+		return
+	}
+	if msg := validateNetworkConfigUpdate(updates); msg != "" {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		h.respondJSON(w, map[string]interface{}{"success": false, "error": msg})
 		return
 	}
 
@@ -484,4 +499,49 @@ func (h *ConfigAPIHandler) applyDatabaseChanges(ctx context.Context, incoming, s
 		return fmt.Errorf("the new connection details do not connect, nothing saved: %w", err)
 	}
 	return nil
+}
+
+// validateSystemConfigUpdate checks the domain of a system save: it becomes
+// the passkey domain and the sign-in cookie domain. "" when valid.
+func validateSystemConfigUpdate(updates map[string]interface{}) string {
+	sc, ok := updates["system_config"].(map[string]interface{})
+	if !ok {
+		return ""
+	}
+	if v, present := sc["domain"]; present {
+		d, isStr := v.(string)
+		if !isStr || (d != "" && (d != strings.ToLower(d) || !isValidFQDN(d))) {
+			return "domain must be a lowercase DNS name such as example.com"
+		}
+	}
+	return ""
+}
+
+// validateNetworkConfigUpdate checks the gateway listen address and the API
+// base URL of a network save. "" when valid.
+func validateNetworkConfigUpdate(updates map[string]interface{}) string {
+	if gw, ok := updates["gateway"].(map[string]interface{}); ok {
+		if v, present := gw["host"]; present {
+			hst, isStr := v.(string)
+			if !isStr || (net.ParseIP(hst) == nil && hst != "localhost" && !isValidFQDN(hst)) {
+				return "gateway host must be an IP address, localhost or a DNS name"
+			}
+		}
+		if v, present := gw["port"]; present {
+			p, isNum := v.(float64)
+			if !isNum || p != float64(int(p)) || p < 1 || p > 65535 {
+				return "gateway port must be between 1 and 65535"
+			}
+		}
+	}
+	if fe, ok := updates["frontend"].(map[string]interface{}); ok {
+		if v, present := fe["api_base_url"]; present {
+			raw, isStr := v.(string)
+			u, err := url.Parse(raw)
+			if !isStr || err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+				return "API base URL must be an http(s) URL such as https://app.example.com"
+			}
+		}
+	}
+	return ""
 }

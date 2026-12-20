@@ -76,26 +76,15 @@
           <div class="scard">
             <div class="scard-h">
               <span class="ci"><Cog6ToothIcon class="h-5 w-5" /></span>
-              <div><b>General Settings</b><div class="sub">Basic system settings and preferences.</div></div>
+              <div><b>General Settings</b><div class="sub">The domain the console and its sign-in run under.</div></div>
             </div>
             <form @submit.prevent="saveSystemSettings">
               <div class="scard-b">
                 <div class="sgrid2">
                   <div>
-                    <label class="fl">Environment</label>
-                    <AppListbox v-model="systemConfig.environment" :options="environmentOptions" />
-                  </div>
-                  <div>
-                    <label class="fl">Hostname</label>
-                    <input type="text" v-model="systemConfig.system_config.hostname" class="inp mono" />
-                  </div>
-                  <div>
                     <label class="fl">Domain</label>
-                    <input type="text" v-model="systemConfig.system_config.domain" class="inp mono" />
-                  </div>
-                  <div>
-                    <label class="fl">Production Domain</label>
-                    <input type="text" v-model="systemConfig.system_config.production_domain" class="inp mono" />
+                    <input type="text" v-model="systemConfig.system_config.domain" class="inp mono" placeholder="example.com" />
+                    <p class="fh">Used for passkeys, the sign-in cookie and OAuth. Applies after the gateway restarts.</p>
                   </div>
                 </div>
                 <div class="btnbar" style="justify-content:flex-end;margin-top:18px">
@@ -197,16 +186,16 @@
           <div class="scard">
             <div class="scard-h">
               <span class="ci"><GlobeAltIcon class="h-5 w-5" /></span>
-              <div><b>Network Configuration</b><div class="sub">Network ports, hosts, and API endpoints.</div></div>
+              <div><b>Network Configuration</b><div class="sub">Gateway listen address and the console's public URL.</div></div>
             </div>
             <form @submit.prevent="saveNetworkSettings">
               <div class="scard-b">
-                <h4 class="fl" style="margin-bottom:4px">Gateway Configuration</h4>
-                <p class="fh" style="margin-top:0;margin-bottom:12px">Configure gateway server settings.</p>
+                <h4 class="fl" style="margin-bottom:4px">Gateway Listen Address</h4>
+                <p class="fh" style="margin-top:0;margin-bottom:12px">Where the gateway process listens. nginx forwards to it; a change here must match the nginx configuration. Applies after the gateway restarts.</p>
                 <div class="sgrid2">
                   <div>
                     <label class="fl">Gateway Host</label>
-                    <input type="text" v-model="systemConfig.gateway.host" class="inp mono" />
+                    <input type="text" v-model="systemConfig.gateway.host" class="inp mono" placeholder="127.0.0.1" />
                   </div>
                   <div>
                     <label class="fl">Gateway Port</label>
@@ -214,25 +203,10 @@
                   </div>
                 </div>
 
-                <h4 class="fl" style="margin:22px 0 4px">Frontend Configuration</h4>
-                <p class="fh" style="margin-top:0;margin-bottom:12px">Configure frontend application settings.</p>
-                <div class="sgrid2">
-                  <div>
-                    <label class="fl">Frontend Port</label>
-                    <NumberInput v-model="systemConfig.frontend.port" :min="1" :max="65535" inputClass="w-full" />
-                  </div>
-                  <div>
-                    <label class="fl">Frontend Host</label>
-                    <input type="text" v-model="systemConfig.frontend.host" class="inp mono" />
-                  </div>
-                </div>
-                <div style="margin-top:16px">
+                <div style="margin-top:22px">
                   <label class="fl">API Base URL</label>
-                  <input type="text" v-model="systemConfig.frontend.api_base_url" class="inp mono" />
-                </div>
-                <div style="margin-top:16px">
-                  <label class="fl">WebSocket URL</label>
-                  <input type="text" v-model="systemConfig.frontend.websocket_url" class="inp mono" />
+                  <input type="text" v-model="systemConfig.frontend.api_base_url" class="inp mono" placeholder="https://app.example.com" />
+                  <p class="fh">The console's public URL: allowed origin for browser requests, links in emails and the OAuth redirect.</p>
                 </div>
 
                 <div class="btnbar" style="justify-content:flex-end;margin-top:18px">
@@ -1230,12 +1204,6 @@ const settingsTabs = [
 // Options for AppListbox dropdowns
 const tabOptions = computed(() => settingsTabs.map(tab => ({ value: tab.id, label: tab.name })))
 
-const environmentOptions = [
-  { value: 'development', label: 'Development' },
-  { value: 'staging', label: 'Staging' },
-  { value: 'production', label: 'Production' }
-]
-
 const sslModeOptions = [
   { value: 'disable', label: 'Disable' },
   { value: 'require', label: 'Require' },
@@ -1324,6 +1292,7 @@ const loadConfiguration = async () => {
     const data = await apiRequest('/api/v1/config/privycs')
     if (data.success) {
       Object.assign(systemConfig.value, data.config)
+      rememberSavedNetwork()
     }
   } catch (error) {
     console.warn('Could not load privycs.json configuration:', error)
@@ -1332,25 +1301,45 @@ const loadConfiguration = async () => {
   }
 }
 
-// Save system settings
+// The values the gateway runs with, to tell what a save changes.
+const savedNetwork = ref({ domain: '', gatewayHost: '', gatewayPort: 0, apiBaseUrl: '' })
+const rememberSavedNetwork = () => {
+  savedNetwork.value = {
+    domain: systemConfig.value.system_config?.domain || '',
+    gatewayHost: systemConfig.value.gateway?.host || '',
+    gatewayPort: systemConfig.value.gateway?.port || 0,
+    apiBaseUrl: systemConfig.value.frontend?.api_base_url || ''
+  }
+}
+
+// Save system settings: only the domain; the other keys of the section stay.
 const saveSystemSettings = async () => {
+  const domain = (systemConfig.value.system_config.domain || '').trim().toLowerCase()
+  if (domain !== savedNetwork.value.domain) {
+    const confirmed = await showConfirm({
+      title: 'Change the domain',
+      message: `After the next gateway restart the console runs under ${domain || '(none)'}: every passkey registered for ${savedNetwork.value.domain || 'the old domain'} stops working and everyone has to sign in again. Continue?`,
+      confirmText: 'Change domain',
+      danger: true
+    })
+    if (!confirmed) return
+  }
   isSaving.value = true
   try {
     const data = await apiRequest('/api/v1/config/privycs/system', {
       method: 'POST',
-      body: JSON.stringify({
-        environment: systemConfig.value.environment,
-        system_config: systemConfig.value.system_config
-      })
+      body: JSON.stringify({ system_config: { domain } })
     })
     if (data.success) {
-      showToast('System settings saved', 'System configuration has been saved successfully', 'success')
+      systemConfig.value.system_config.domain = domain
+      rememberSavedNetwork()
+      showToast('System settings saved', 'Applies after the gateway restarts.', 'success')
     } else {
-      showToast('Save failed', data.message || 'Failed to save system settings', 'error')
+      showToast('Save failed', data.message || data.error || 'Failed to save system settings', 'error')
     }
   } catch (error) {
     console.error('System settings save error:', error)
-    showToast('Save failed', 'Could not save system settings', 'error')
+    showToast('Save failed', error?.message || 'Could not save system settings', 'error')
   } finally {
     isSaving.value = false
   }
@@ -1420,25 +1409,48 @@ const rotateJwtSecret = async () => {
   }
 }
 
-// Save network settings
+// Save network settings: only the editable keys; cors_origins, TLS and the
+// rest of both sections stay as they are.
 const saveNetworkSettings = async () => {
+  const host = (systemConfig.value.gateway.host || '').trim()
+  const port = Number(systemConfig.value.gateway.port)
+  const apiBaseUrl = (systemConfig.value.frontend.api_base_url || '').trim()
+  const listenChanged = host !== savedNetwork.value.gatewayHost || port !== savedNetwork.value.gatewayPort
+  if (listenChanged) {
+    const confirmed = await showConfirm({
+      title: 'Change the gateway listen address',
+      message: `After the next restart the gateway listens on ${host}:${port}. nginx forwards the console and the agents to ${savedNetwork.value.gatewayHost}:${savedNetwork.value.gatewayPort}; unless nginx is changed to match, the console and every agent lose the gateway. Continue?`,
+      confirmText: 'Change listen address',
+      danger: true
+    })
+    if (!confirmed) return
+  } else if (apiBaseUrl !== savedNetwork.value.apiBaseUrl) {
+    const confirmed = await showConfirm({
+      title: 'Change the API base URL',
+      message: 'Browsers on the old URL are no longer allowed, email links and the OAuth redirect use the new one. Parts apply after the gateway restarts. Continue?',
+      confirmText: 'Change URL',
+      danger: true
+    })
+    if (!confirmed) return
+  }
   isSaving.value = true
   try {
     const data = await apiRequest('/api/v1/config/privycs/network', {
       method: 'POST',
       body: JSON.stringify({
-        gateway: systemConfig.value.gateway,
-        frontend: systemConfig.value.frontend
+        gateway: { host, port },
+        frontend: { api_base_url: apiBaseUrl }
       })
     })
     if (data.success) {
-      showToast('Network settings saved', 'Network configuration has been saved successfully', 'success')
+      rememberSavedNetwork()
+      showToast('Network settings saved', 'Applies after the gateway restarts.', 'success')
     } else {
-      showToast('Save failed', data.message || 'Failed to save network settings', 'error')
+      showToast('Save failed', data.message || data.error || 'Failed to save network settings', 'error')
     }
   } catch (error) {
     console.error('Network settings save error:', error)
-    showToast('Save failed', 'Could not save network settings', 'error')
+    showToast('Save failed', error?.message || 'Could not save network settings', 'error')
   } finally {
     isSaving.value = false
   }
