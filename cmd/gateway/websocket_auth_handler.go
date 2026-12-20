@@ -252,6 +252,10 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 			time.Sleep(50 * time.Millisecond)
 			g.SyncSuricataTuningOnAgentConnect(agent.ID)
 
+			// Posture and traffic flow intervals: agents keep them in memory only.
+			time.Sleep(50 * time.Millisecond)
+			g.SyncCollectorIntervalsOnAgentConnect(agent.ID)
+
 			// Site-to-site tunnels created before autostart was applied.
 			go g.repairS2SAutostartOnAgentConnect(agent.ID)
 
@@ -776,6 +780,8 @@ func (g *Gateway) handleAgentEnrollment(agent *AgentConnection, msg GatewayMessa
 		g.SyncLogRotationOnAgentConnect(agent.ID)
 		time.Sleep(50 * time.Millisecond)
 		g.SyncSuricataTuningOnAgentConnect(agent.ID)
+		time.Sleep(50 * time.Millisecond)
+		g.SyncCollectorIntervalsOnAgentConnect(agent.ID)
 		go g.repairS2SAutostartOnAgentConnect(agent.ID)
 		time.Sleep(50 * time.Millisecond)
 		g.syncDomainRoutingToAgent(agent.ID)

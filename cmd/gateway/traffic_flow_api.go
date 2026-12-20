@@ -32,6 +32,7 @@ func (h *TrafficFlowAPIHandler) RegisterTrafficFlowRoutes(router *mux.Router, au
 	router.Handle("/api/v1/traffic-flows/by-agent/{agent_id}", authMiddleware.RequireAPIAccess(http.HandlerFunc(h.handleFlowsByAgent))).Methods("GET")
 	router.Handle("/api/v1/traffic-flows/summary", authMiddleware.RequireAPIAccess(http.HandlerFunc(h.handleFlowSummary))).Methods("GET")
 	router.Handle("/api/v1/traffic-flows/config/interval", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleSetTrafficFlowInterval))).Methods("PUT")
+	router.Handle("/api/v1/traffic-flows/config/interval", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleGetTrafficFlowInterval))).Methods("GET")
 
 	logger.Info("Traffic flow API endpoints registered")
 }
@@ -565,6 +566,13 @@ func (h *TrafficFlowAPIHandler) handleSetTrafficFlowInterval(w http.ResponseWrit
 	}
 	if req.IntervalSeconds < 10 || req.IntervalSeconds > 3600 {
 		h.sendError(w, http.StatusBadRequest, "interval_seconds must be between 10 and 3600")
+		return
+	}
+
+	// Store it first: agents keep the value in memory only and get it again
+	// from here whenever they connect.
+	if err := h.gateway.saveCollectorInterval(r.Context(), trafficFlowIntervalKey, req.IntervalSeconds); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to store the interval: "+err.Error())
 		return
 	}
 

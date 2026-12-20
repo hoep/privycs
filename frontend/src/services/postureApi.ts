@@ -134,6 +134,11 @@ export async function triggerPostureCheck(agentId: string): Promise<void> {
   await apiRequest(`${BASE}/check/${agentId}`, { method: 'POST' })
 }
 
+export async function getPostureInterval(): Promise<number> {
+  const response = await apiRequest(`${BASE}/config/interval`)
+  return response.interval
+}
+
 export async function setPostureInterval(intervalSeconds: number): Promise<void> {
   await apiRequest(`${BASE}/config/interval`, {
     method: 'PUT',

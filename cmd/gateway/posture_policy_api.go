@@ -49,6 +49,7 @@ func (h *PosturePolicyAPIHandler) RegisterPosturePolicyRoutes(router *mux.Router
 
 	// Posture interval configuration
 	router.Handle("/api/v1/posture/config/interval", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleSetPostureInterval))).Methods("PUT")
+	router.Handle("/api/v1/posture/config/interval", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleGetPostureInterval))).Methods("GET")
 
 	logger.Info("Posture policy API endpoints registered")
 }
@@ -527,6 +528,13 @@ func (h *PosturePolicyAPIHandler) handleSetPostureInterval(w http.ResponseWriter
 	}
 	if req.IntervalSeconds < 30 || req.IntervalSeconds > 86400 {
 		h.sendError(w, http.StatusBadRequest, "interval_seconds must be between 30 and 86400")
+		return
+	}
+
+	// Store it first: agents keep the value in memory only and get it again
+	// from here whenever they connect.
+	if err := h.gateway.saveCollectorInterval(r.Context(), postureIntervalKey, req.IntervalSeconds); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to store the interval: "+err.Error())
 		return
 	}
 

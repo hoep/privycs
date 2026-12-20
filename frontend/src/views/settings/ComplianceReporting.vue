@@ -19,7 +19,7 @@
       <div class="scard-b">
         <p class="sub" style="margin-bottom:16px">
           How often agents collect and report device posture data (OS version, firewall status, encryption, antivirus, etc.).
-          Changes are pushed to all connected agents immediately.
+          Changes are pushed to all connected agents immediately and kept for agents that connect later.
         </p>
 
         <div class="stiles" style="margin-bottom:16px">
@@ -161,11 +161,16 @@ import {
 } from '@heroicons/vue/24/outline'
 import {
   setPostureInterval as apiSetPostureInterval,
+  getPostureInterval,
   getComplianceSummary,
   listPolicies,
   type ComplianceSummary, type PosturePolicy
 } from '@/services/postureApi'
 import { apiRequest } from '@/config/api'
+import { useToast } from '@/composables/useToast'
+
+const { showToast } = useToast()
+const errText = (e: any) => e?.message || 'Unknown error'
 
 const postureInterval = ref(300)
 const trafficInterval = ref(60)
@@ -225,6 +230,7 @@ const setPostureInterval = async (sec: number) => {
     customPosture.value = sec
   } catch (err: any) {
     console.error('Failed to set posture interval:', err)
+    showToast('Failed to set posture interval', errText(err), 'error')
   }
 }
 
@@ -237,12 +243,33 @@ const setTrafficInterval = async (sec: number) => {
     trafficInterval.value = sec
   } catch (err: any) {
     console.error('Failed to set traffic interval:', err)
+    showToast('Failed to set traffic flow interval', errText(err), 'error')
+  }
+}
+
+// The stored intervals, which every agent gets when it connects. Loaded on
+// their own so a failure here does not blank the compliance status.
+const loadIntervals = async () => {
+  try {
+    const [postureSec, trafficRes] = await Promise.all([
+      getPostureInterval(),
+      apiRequest('/api/v1/traffic-flows/config/interval')
+    ])
+    if (postureSec) {
+      postureInterval.value = postureSec
+      customPosture.value = postureSec
+    }
+    if (trafficRes?.interval) trafficInterval.value = trafficRes.interval
+  } catch (err: any) {
+    console.error('Failed to load collection intervals:', err)
+    showToast('Failed to load collection intervals', errText(err), 'error')
   }
 }
 
 const fetchData = async () => {
   refreshing.value = true
   try {
+    loadIntervals()
     const [summaryData, policiesData] = await Promise.all([
       getComplianceSummary(),
       listPolicies()
@@ -251,6 +278,7 @@ const fetchData = async () => {
     policies.value = policiesData
   } catch (err: any) {
     console.error('Failed to load compliance data:', err)
+    showToast('Failed to load compliance data', errText(err), 'error')
   } finally {
     refreshing.value = false
   }

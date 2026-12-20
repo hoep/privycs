@@ -480,7 +480,11 @@ func TestHandleSetTrafficFlowInterval_OutOfRange(t *testing.T) {
 
 // Valid interval with no connected agents -> 200, agents_sent == 0.
 func TestHandleSetTrafficFlowInterval_ValidNoAgents(t *testing.T) {
-	h, _ := newTrafficFlowHandler(t)
+	h, mock := newTrafficFlowHandler(t)
+	// Stored first, so agents that connect later get it too.
+	mock.ExpectExec(`INSERT INTO system_config`).
+		WithArgs(trafficFlowIntervalKey, "60").
+		WillReturnResult(sqlmock.NewResult(0, 1))
 	buf, _ := json.Marshal(map[string]int{"interval_seconds": 60})
 	req := httptest.NewRequest(http.MethodPut,
 		"/api/v1/traffic-flows/config/interval", bytes.NewReader(buf))

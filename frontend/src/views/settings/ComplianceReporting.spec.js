@@ -8,10 +8,12 @@ import ComplianceReporting from './ComplianceReporting.vue'
 const getComplianceSummary = vi.fn()
 const listPolicies = vi.fn()
 const setPostureInterval = vi.fn()
+const getPostureInterval = vi.fn()
 vi.mock('@/services/postureApi', () => ({
   getComplianceSummary: (...a) => getComplianceSummary(...a),
   listPolicies: (...a) => listPolicies(...a),
-  setPostureInterval: (...a) => setPostureInterval(...a)
+  setPostureInterval: (...a) => setPostureInterval(...a),
+  getPostureInterval: (...a) => getPostureInterval(...a)
 }))
 
 const apiRequest = vi.fn()
@@ -43,6 +45,7 @@ describe('ComplianceReporting.vue', () => {
     listPolicies.mockReset()
     setPostureInterval.mockReset()
     apiRequest.mockReset()
+    getPostureInterval.mockReset().mockResolvedValue(300)
     getComplianceSummary.mockResolvedValue({ compliant: 3, non_compliant: 1, unknown: 0, total: 4 })
     listPolicies.mockResolvedValue([
       { id: 1, name: 'block-pol', action: 'block' },
@@ -128,5 +131,20 @@ describe('ComplianceReporting.vue', () => {
     expect(wrapper.vm.summary.total).toBe(10)
     expect(wrapper.vm.policies).toHaveLength(1)
     expect(wrapper.vm.refreshing).toBe(false)
+  })
+
+  it('shows the stored intervals, not the built-in defaults', async () => {
+    getPostureInterval.mockResolvedValueOnce(1800)
+    apiRequest.mockImplementation(async (url) => url === '/api/v1/traffic-flows/config/interval' ? { interval: 120 } : {})
+    const wrapper = await mountView()
+    expect(wrapper.vm.postureInterval).toBe(1800)
+    expect(wrapper.vm.customPosture).toBe(1800)
+    expect(wrapper.vm.trafficInterval).toBe(120)
+  })
+
+  it('keeps the compliance status when the intervals cannot be loaded', async () => {
+    getPostureInterval.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = await mountView()
+    expect(wrapper.vm.summary.total).toBe(4)
   })
 })
