@@ -17,26 +17,6 @@ import (
 // ============================================================================
 // Unified API for Network Groups and Access Control Matrix management
 
-// RegisterAccessControlRoutes registers all access control API routes
-func (h *NetworkAccessAPIHandler) RegisterAccessControlRoutes(router *mux.Router) {
-	// Network Groups Management
-	router.HandleFunc("/api/v1/network-groups", h.CreateNetworkGroup).Methods("POST")
-	router.HandleFunc("/api/v1/network-groups", h.ListNetworkGroups).Methods("GET")
-	router.HandleFunc("/api/v1/network-groups/{group_id}", h.GetNetworkGroup).Methods("GET")
-	router.HandleFunc("/api/v1/network-groups/{group_id}", h.UpdateNetworkGroup).Methods("PUT")
-	router.HandleFunc("/api/v1/network-groups/{group_id}", h.DeleteNetworkGroup).Methods("DELETE")
-	router.HandleFunc("/api/v1/network-groups/{group_id}/members", h.AddNetworkToGroup).Methods("POST")
-	router.HandleFunc("/api/v1/network-groups/{group_id}/members/{network_id}", h.RemoveNetworkFromGroup).Methods("DELETE")
-	router.HandleFunc("/api/v1/network-groups/{group_id}/members", h.GetNetworkGroupMembers).Methods("GET")
-
-	// Access Control Matrix
-	router.HandleFunc("/api/v1/access-control", h.GrantAccessFromMatrix).Methods("POST")
-	router.HandleFunc("/api/v1/access-control", h.ListAllAccessFromMatrix).Methods("GET")
-	router.HandleFunc("/api/v1/access-control/{grant_id}", h.RevokeAccessFromMatrix).Methods("DELETE")
-	router.HandleFunc("/api/v1/access-control/resolve/{user_id}/{network_id}", h.ResolveUserAccess).Methods("GET")
-	router.HandleFunc("/api/v1/access-control/check/{user_id}/{network_id}", h.CheckUserAccess).Methods("GET")
-}
-
 // ============================================================================
 // NETWORK GROUPS API HANDLERS
 // ============================================================================

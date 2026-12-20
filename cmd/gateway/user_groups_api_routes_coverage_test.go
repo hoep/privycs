@@ -34,8 +34,7 @@ func ugcovHandler(t *testing.T) (*NetworkAccessAPIHandler, sqlmock.Sqlmock, sqlm
 // ugcovDo dispatches a request through a mux router so {group_id} / {user_id} /
 // {network_id} path vars are populated exactly as in production.
 func ugcovDo(h *NetworkAccessAPIHandler, method, path, body string, userID string) *httptest.ResponseRecorder {
-	router := mux.NewRouter()
-	h.RegisterUserGroupsRoutes(router)
+	router := ugcovRouter(h)
 	var rdr *strings.Reader
 	if body != "" {
 		rdr = strings.NewReader(body)
@@ -49,6 +48,24 @@ func ugcovDo(h *NetworkAccessAPIHandler, method, path, body string, userID strin
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 	return rec
+}
+
+// ugcovRouter maps the user-group paths of registerNetworkAccessRoutes to
+// their handlers, without the auth middleware.
+func ugcovRouter(h *NetworkAccessAPIHandler) *mux.Router {
+	router := mux.NewRouter()
+	router.HandleFunc("/api/v1/user-groups", h.CreateUserGroup).Methods("POST")
+	router.HandleFunc("/api/v1/user-groups", h.ListUserGroups).Methods("GET")
+	router.HandleFunc("/api/v1/user-groups/{group_id}", h.GetUserGroup).Methods("GET")
+	router.HandleFunc("/api/v1/user-groups/{group_id}", h.UpdateUserGroup).Methods("PUT")
+	router.HandleFunc("/api/v1/user-groups/{group_id}", h.DeleteUserGroup).Methods("DELETE")
+	router.HandleFunc("/api/v1/user-groups/{group_id}/members", h.AddGroupMember).Methods("POST")
+	router.HandleFunc("/api/v1/user-groups/{group_id}/members", h.ListGroupMembers).Methods("GET")
+	router.HandleFunc("/api/v1/user-groups/{group_id}/members/{user_id}", h.RemoveGroupMember).Methods("DELETE")
+	router.HandleFunc("/api/v1/user-groups/{group_id}/network-access", h.GrantGroupNetworkAccess).Methods("POST")
+	router.HandleFunc("/api/v1/user-groups/{group_id}/network-access", h.ListGroupNetworkAccess).Methods("GET")
+	router.HandleFunc("/api/v1/user-groups/{group_id}/network-access/{network_id}", h.RevokeGroupNetworkAccess).Methods("DELETE")
+	return router
 }
 
 func ugcovDecode(t *testing.T, rec *httptest.ResponseRecorder) map[string]interface{} {

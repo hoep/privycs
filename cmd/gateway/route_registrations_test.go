@@ -576,16 +576,6 @@ func TestTOTPIntegration_RegisterTOTPRoutes_Attaches(t *testing.T) {
 	}
 }
 
-func TestRegisterUserGroupsRoutes_Attaches(t *testing.T) {
-	t.Parallel()
-	h := &NetworkAccessAPIHandler{}
-	router := mux.NewRouter()
-	h.RegisterUserGroupsRoutes(router)
-	if len(walkRoutes(t, router)) == 0 {
-		t.Error("zero routes attached")
-	}
-}
-
 func TestRegisterSelfServiceRoutes_Attaches(t *testing.T) {
 	t.Parallel()
 	g := &Gateway{}
@@ -602,16 +592,6 @@ func TestRegisterUserSettingsRoutes_Attaches(t *testing.T) {
 	api := &UserSettingsAPI{}
 	router := mux.NewRouter()
 	api.RegisterUserSettingsRoutes(router)
-	if len(walkRoutes(t, router)) == 0 {
-		t.Error("zero routes attached")
-	}
-}
-
-func TestRegisterVPNPeersRoutes_Attaches(t *testing.T) {
-	t.Parallel()
-	h := &NetworkAccessAPIHandler{}
-	router := mux.NewRouter()
-	h.RegisterVPNPeersRoutes(router)
 	if len(walkRoutes(t, router)) == 0 {
 		t.Error("zero routes attached")
 	}
@@ -995,7 +975,7 @@ func TestRegisterAgentUpdatesRoutes_Attaches(t *testing.T) {
 }
 
 // ============================================================================
-// RegisterAccessControlRoutes
+// registerNetworkAccessRoutes: access control, groups and VPN peers
 // ============================================================================
 
 // CONTRACT PIN: access control exposes 13 endpoints across two
@@ -1004,12 +984,13 @@ func TestRegisterAgentUpdatesRoutes_Attaches(t *testing.T) {
 // permission editor; rename or drop one and the editor silently
 // breaks. We don't enumerate all 13 (the registry will grow), we
 // just verify a representative subset is present.
-func TestRegisterAccessControlRoutes_AttachesNetworkGroupsAndMatrix(t *testing.T) {
+func TestRegisterNetworkAccessRoutes_AttachesNetworkGroupsAndMatrix(t *testing.T) {
 	t.Parallel()
-	h := &NetworkAccessAPIHandler{}
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
 	router := mux.NewRouter()
 
-	h.RegisterAccessControlRoutes(router)
+	g.registerNetworkAccessRoutes(router, am)
 
 	endpoints := walkRoutes(t, router)
 	for _, want := range []string{
@@ -1020,6 +1001,10 @@ func TestRegisterAccessControlRoutes_AttachesNetworkGroupsAndMatrix(t *testing.T
 		"/api/v1/access-control/{grant_id}",
 		"/api/v1/access-control/resolve/{user_id}/{network_id}",
 		"/api/v1/access-control/check/{user_id}/{network_id}",
+		"/api/v1/user-groups/{group_id}/network-access/{network_id}",
+		"/api/v1/vpn/peers",
+		"/api/v1/vpn/users/{user_id}/peers",
+		"/api/v1/vpn/interfaces/{interface_id}/peers",
 	} {
 		found := false
 		for _, got := range endpoints {

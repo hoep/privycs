@@ -11,26 +11,6 @@ import (
 	"github.com/gorilla/mux"
 )
 
-// RegisterUserGroupsRoutes registers user groups API routes
-func (h *NetworkAccessAPIHandler) RegisterUserGroupsRoutes(router *mux.Router) {
-	// User groups routes
-	router.HandleFunc("/api/v1/user-groups", h.CreateUserGroup).Methods("POST")
-	router.HandleFunc("/api/v1/user-groups", h.ListUserGroups).Methods("GET")
-	router.HandleFunc("/api/v1/user-groups/{group_id}", h.GetUserGroup).Methods("GET")
-	router.HandleFunc("/api/v1/user-groups/{group_id}", h.UpdateUserGroup).Methods("PUT")
-	router.HandleFunc("/api/v1/user-groups/{group_id}", h.DeleteUserGroup).Methods("DELETE")
-
-	// Group members routes
-	router.HandleFunc("/api/v1/user-groups/{group_id}/members", h.AddGroupMember).Methods("POST")
-	router.HandleFunc("/api/v1/user-groups/{group_id}/members", h.ListGroupMembers).Methods("GET")
-	router.HandleFunc("/api/v1/user-groups/{group_id}/members/{user_id}", h.RemoveGroupMember).Methods("DELETE")
-
-	// Group network access routes
-	router.HandleFunc("/api/v1/user-groups/{group_id}/network-access", h.GrantGroupNetworkAccess).Methods("POST")
-	router.HandleFunc("/api/v1/user-groups/{group_id}/network-access", h.ListGroupNetworkAccess).Methods("GET")
-	router.HandleFunc("/api/v1/user-groups/{group_id}/network-access/{network_id}", h.RevokeGroupNetworkAccess).Methods("DELETE")
-}
-
 // CreateUserGroupRequest represents the request to create a user group
 type CreateUserGroupRequest struct {
 	GroupName   string `json:"group_name"`
