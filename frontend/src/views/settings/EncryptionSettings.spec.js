@@ -10,6 +10,11 @@ vi.mock('@/config/api', () => ({
   apiRequest: (...a) => apiRequest(...a)
 }))
 
+const showConfirm = vi.fn()
+vi.mock('@/composables/useDialog', () => ({
+  useDialog: () => ({ showConfirm: (...a) => showConfirm(...a) })
+}))
+
 function makeRouter() {
   return createRouter({
     history: createMemoryHistory(),
@@ -52,57 +57,44 @@ describe('EncryptionSettings.vue', () => {
     expect(wrapper.vm.loading).toBe(false)
   })
 
-  it('generateKey stores the returned key and clears the generating flag', async () => {
+  it('shows the fingerprint and never a key', async () => {
+    apiRequest.mockResolvedValueOnce({ key_fingerprint: '0123456789abcdef', key_source: 'secrets.env (persistent)' })
     const wrapper = await mountView()
-    apiRequest.mockClear()
-    apiRequest.mockResolvedValueOnce({ key: 'a'.repeat(44) })
-    await wrapper.vm.generateKey()
-    expect(apiRequest).toHaveBeenCalledWith('/api/v1/settings/encryption/generate-key', { method: 'POST' })
-    expect(wrapper.vm.newKey).toBe('a'.repeat(44))
-    expect(wrapper.vm.generating).toBe(false)
+    expect(wrapper.text()).toContain('0123456789abcdef')
+    expect(wrapper.find('input').exists()).toBe(false)
   })
 
-  it('generateKey leaves newKey untouched when the response omits a key', async () => {
+  it('rotateMasterKey does nothing when the confirmation is cancelled', async () => {
     const wrapper = await mountView()
     apiRequest.mockClear()
-    apiRequest.mockResolvedValueOnce({})
-    await wrapper.vm.generateKey()
-    expect(wrapper.vm.newKey).toBe('')
-    expect(wrapper.vm.generating).toBe(false)
-  })
-
-  it('changeMasterKey is a no-op when the key is shorter than 32 chars', async () => {
-    const wrapper = await mountView()
-    apiRequest.mockClear()
-    wrapper.vm.newKey = 'too-short'
-    await wrapper.vm.changeMasterKey()
+    showConfirm.mockResolvedValueOnce(false)
+    await wrapper.vm.rotateMasterKey()
     expect(apiRequest).not.toHaveBeenCalled()
   })
 
-  it('changeMasterKey sends the new key, resets input and reloads status', async () => {
+  it('rotateMasterKey asks the server to generate the key and reloads status', async () => {
     const wrapper = await mountView()
     apiRequest.mockClear()
-    const longKey = 'k'.repeat(40)
-    wrapper.vm.newKey = longKey
+    showConfirm.mockResolvedValueOnce(true)
     apiRequest
-      .mockResolvedValueOnce({ rotated: true }) // PUT master-key
-      .mockResolvedValueOnce({ algorithm: 'AES-256-GCM' }) // reload status
-    await wrapper.vm.changeMasterKey()
+      .mockResolvedValueOnce({ success: true, reencrypted: 12 }) // PUT master-key
+      .mockResolvedValueOnce({ key_fingerprint: 'fedcba9876543210' }) // reload status
+    await wrapper.vm.rotateMasterKey()
     expect(apiRequest).toHaveBeenCalledWith('/api/v1/settings/encryption/master-key', {
       method: 'PUT',
-      data: { new_key: longKey }
+      data: { generate: true }
     })
-    expect(wrapper.vm.keyResult).toEqual({ rotated: true })
-    expect(wrapper.vm.newKey).toBe('')
+    expect(wrapper.vm.keyResult).toEqual({ success: true, reencrypted: 12 })
+    expect(wrapper.vm.status.key_fingerprint).toBe('fedcba9876543210')
     expect(wrapper.vm.changingKey).toBe(false)
   })
 
-  it('changeMasterKey surfaces the error message and clears changingKey', async () => {
+  it('rotateMasterKey surfaces the error message and clears changingKey', async () => {
     const wrapper = await mountView()
     apiRequest.mockClear()
-    wrapper.vm.newKey = 'k'.repeat(40)
+    showConfirm.mockResolvedValueOnce(true)
     apiRequest.mockRejectedValueOnce(new Error('rotation failed'))
-    await wrapper.vm.changeMasterKey()
+    await wrapper.vm.rotateMasterKey()
     expect(wrapper.vm.keyError).toBe('rotation failed')
     expect(wrapper.vm.changingKey).toBe(false)
   })

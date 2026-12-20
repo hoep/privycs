@@ -22,12 +22,9 @@ import (
 
 // HandleGetEncryptionStatus returns current encryption key status (masked)
 func (g *Gateway) HandleGetEncryptionStatus(w http.ResponseWriter, r *http.Request) {
-	keyHex := hex.EncodeToString(g.agentKeyManager.masterKey)
-	masked := ""
-	if len(keyHex) > 8 {
-		masked = keyHex[:4] + strings.Repeat("*", len(keyHex)-8) + keyHex[len(keyHex)-4:]
-	} else {
-		masked = strings.Repeat("*", len(keyHex))
+	if g.agentKeyManager == nil || g.connectionPool == nil {
+		respondWithError(w, http.StatusServiceUnavailable, "Encryption key manager unavailable", nil)
+		return
 	}
 
 	// Count encrypted fields in DB
@@ -39,13 +36,13 @@ func (g *Gateway) HandleGetEncryptionStatus(w http.ResponseWriter, r *http.Reque
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"success":        true,
-		"key_length":     len(keyHex),
-		"key_masked":     masked,
-		"key_source":     getKeySource(),
-		"encrypted_psks": pskCount,
-		"encrypted_keys": privKeyCount,
-		"agent_keys":     agentKeyCount,
+		"success": true,
+		// A hash of the key: identifies it, reveals nothing of it.
+		"key_fingerprint": g.agentKeyManager.keyFingerprint(),
+		"key_source":      getKeySource(),
+		"encrypted_psks":  pskCount,
+		"encrypted_keys":  privKeyCount,
+		"agent_keys":      agentKeyCount,
 	})
 }
 
@@ -631,10 +628,21 @@ func readColumnValues(ctx context.Context, tx *sql.Tx, c encryptedColumn) ([]str
 func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		NewKey string `json:"new_key"`
+		// Generate makes the server create the key; it never leaves the
+		// server (it is written to secrets.env only).
+		Generate bool `json:"generate"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request", nil)
 		return
+	}
+	if req.Generate && req.NewKey == "" {
+		b := make([]byte, 32)
+		if _, err := rand.Read(b); err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Failed to generate key", nil)
+			return
+		}
+		req.NewKey = hex.EncodeToString(b)
 	}
 	if len(req.NewKey) < 32 {
 		respondWithError(w, http.StatusBadRequest, "Key must be at least 32 characters", nil)
@@ -646,13 +654,13 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 	}
 
 	newKM := keyManagerForKeyString(req.NewKey)
-	if bytes.Equal(newKM.masterKey, g.agentKeyManager.masterKey) {
+	if bytes.Equal(newKM.masterKey, g.agentKeyManager.key()) {
 		respondWithError(w, http.StatusBadRequest, "The new key is identical to the current key", nil)
 		return
 	}
 	// Snapshot the OLD key before anything can swap it: resealLateWrites needs it
 	// after the commit to recognise a straggler written under it.
-	oldKM := &AgentKeyManager{masterKey: bytes.Clone(g.agentKeyManager.masterKey)}
+	oldKM := &AgentKeyManager{masterKey: bytes.Clone(g.agentKeyManager.key())}
 
 	plan, err := g.rotateMasterKey(r.Context(), req.NewKey, newKM)
 	if err != nil {
@@ -662,7 +670,7 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Committed. Only now is it safe to discard the old key.
-	g.agentKeyManager.masterKey = newKM.masterKey
+	g.agentKeyManager.setKey(newKM.masterKey)
 
 	late, converged := g.resealLateWrites(oldKM, newKM)
 
@@ -1051,7 +1059,9 @@ func saveMasterKeyToSecretsEnv(newKey string) error {
 		lines = append(lines, "PRIVYCS_MASTER_KEY="+newKey)
 	}
 
-	return os.WriteFile(secretsPath, []byte(strings.Join(lines, "\n")), 0600)
+	// Atomic: a half-written secrets.env would lose every key in it at the
+	// next start, not only the master key.
+	return writeFileAtomic(secretsPath, []byte(strings.Join(lines, "\n")), 0600)
 }
 
 // keyManagerForKeyString derives the AES-256 key from a master key STRING exactly

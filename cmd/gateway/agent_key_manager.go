@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -20,6 +21,29 @@ import (
 type AgentKeyManager struct {
 	getDB     func() *sql.DB // Function to get database connection from pool
 	masterKey []byte
+	// keyMu guards masterKey: a rotation replaces it while requests encrypt
+	// and decrypt.
+	keyMu sync.RWMutex
+}
+
+// key returns the AES-256 master key currently in use.
+func (km *AgentKeyManager) key() []byte {
+	km.keyMu.RLock()
+	defer km.keyMu.RUnlock()
+	return km.masterKey
+}
+
+// setKey switches to a new AES-256 master key.
+func (km *AgentKeyManager) setKey(k []byte) {
+	km.keyMu.Lock()
+	defer km.keyMu.Unlock()
+	km.masterKey = k
+}
+
+// keyFingerprint identifies the master key without revealing any of it.
+func (km *AgentKeyManager) keyFingerprint() string {
+	sum := sha256.Sum256(km.key())
+	return hex.EncodeToString(sum[:8])
 }
 
 // AgentEncryptionKey represents an agent's encryption key record
@@ -121,7 +145,7 @@ func (km *AgentKeyManager) generateNewKeyForAgent(agentID string) (string, error
 
 // EncryptKey encrypts a key using the master key (public for peer key import)
 func (km *AgentKeyManager) EncryptKey(plainKey string) (string, error) {
-	block, err := aes.NewCipher(km.masterKey)
+	block, err := aes.NewCipher(km.key())
 	if err != nil {
 		return "", fmt.Errorf("failed to create cipher: %w", err)
 	}
@@ -147,7 +171,7 @@ func (km *AgentKeyManager) decryptKey(encryptedKey string) (string, error) {
 		return "", fmt.Errorf("failed to decode base64: %w", err)
 	}
 
-	block, err := aes.NewCipher(km.masterKey)
+	block, err := aes.NewCipher(km.key())
 	if err != nil {
 		return "", fmt.Errorf("failed to create cipher: %w", err)
 	}

@@ -82,10 +82,6 @@ func TestEncMgmt_GetStatus_Happy(t *testing.T) {
 	if m["success"] != true {
 		t.Errorf("expected success=true")
 	}
-	// 32-byte key -> 64 hex chars.
-	if m["key_length"].(float64) != 64 {
-		t.Errorf("expected key_length 64, got %v", m["key_length"])
-	}
 	if m["encrypted_psks"].(float64) != 5 {
 		t.Errorf("expected encrypted_psks 5, got %v", m["encrypted_psks"])
 	}
@@ -95,11 +91,19 @@ func TestEncMgmt_GetStatus_Happy(t *testing.T) {
 	if m["agent_keys"].(float64) != 3 {
 		t.Errorf("expected agent_keys 3, got %v", m["agent_keys"])
 	}
-	// Masked key should preserve first 4 + last 4 hex chars.
-	masked, _ := m["key_masked"].(string)
+	// The response identifies the key by a hash and reveals none of it.
+	if m["key_fingerprint"] != g.agentKeyManager.keyFingerprint() {
+		t.Errorf("fingerprint %v, want %s", m["key_fingerprint"], g.agentKeyManager.keyFingerprint())
+	}
+	if _, ok := m["key_masked"]; ok {
+		t.Error("key_masked must not be returned")
+	}
 	keyHex := hex.EncodeToString(g.agentKeyManager.masterKey)
-	if len(masked) != len(keyHex) || masked[:4] != keyHex[:4] {
-		t.Errorf("mask malformed: %q vs key %q", masked, keyHex)
+	body := rr.Body.String()
+	for i := 0; i+8 <= len(keyHex); i++ {
+		if strings.Contains(body, keyHex[i:i+8]) {
+			t.Fatalf("response contains 8 consecutive hex characters of the key")
+		}
 	}
 }
 
