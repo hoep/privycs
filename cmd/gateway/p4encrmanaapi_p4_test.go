@@ -112,6 +112,7 @@ func TestP4EncrManaApiSaveMasterKeyToSecretsEnvCreatesFile(t *testing.T) {
 	tmpDir := t.TempDir()
 	agentSecretsFile = filepath.Join(tmpDir, "secrets.env")
 	t.Cleanup(func() { agentSecretsFile = origPath })
+	t.Setenv("PRIVYCS_MASTER_KEY", "") // the save sets it; restored after the test
 
 	if err := saveMasterKeyToSecretsEnv("newmasterkey1234567890"); err != nil {
 		t.Fatalf("saveMasterKeyToSecretsEnv: %v", err)
@@ -133,6 +134,7 @@ func TestP4EncrManaApiSaveMasterKeyToSecretsEnvReplacesExisting(t *testing.T) {
 	tmpDir := t.TempDir()
 	agentSecretsFile = filepath.Join(tmpDir, "secrets.env")
 	t.Cleanup(func() { agentSecretsFile = origPath })
+	t.Setenv("PRIVYCS_MASTER_KEY", "") // the save sets it; restored after the test
 
 	initial := "# Privycs Secrets\nPRIVYCS_MASTER_KEY=oldkey\nOTHER_VAR=keep-me\n"
 	if err := os.WriteFile(agentSecretsFile, []byte(initial), 0600); err != nil {

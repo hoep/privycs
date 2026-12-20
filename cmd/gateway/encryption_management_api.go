@@ -11,8 +11,10 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/lib/pq"
@@ -53,7 +55,23 @@ func getKeySource() string {
 		}
 		return "environment variable"
 	}
-	return "auto-generated (volatile - will change on restart!)"
+	// Without PRIVYCS_MASTER_KEY the key is derived at start from the machine
+	// ID (stable across restarts), or from the hostname when there is none.
+	// Both are readable by every local user; a rotation moves the key into
+	// secrets.env.
+	if machineIDAvailable() {
+		return "derived from machine-id (readable by local users; rotate to store a key in secrets.env)"
+	}
+	return "derived from hostname (guessable; rotate to store a key in secrets.env)"
+}
+
+func machineIDAvailable() bool {
+	for _, p := range []string{"/etc/machine-id", "/var/lib/dbus/machine-id"} {
+		if data, err := os.ReadFile(p); err == nil && strings.TrimSpace(string(data)) != "" { // #nosec G304 -- fixed system paths
+			return true
+		}
+	}
+	return false
 }
 
 // HandleGenerateKey generates a cryptographically secure master key
@@ -723,11 +741,21 @@ func (g *Gateway) rotateMasterKey(ctx context.Context, newKey string, newKM *Age
 	// Persist BEFORE the commit: a committed rotation whose key never reached
 	// secrets.env is unrecoverable at the next restart.
 	secretsBackup, hadSecrets := backupSecretsEnv()
+	prevEnv, hadEnv := os.LookupEnv("PRIVYCS_MASTER_KEY")
+	restore := func() {
+		restoreSecretsEnv(secretsBackup, hadSecrets)
+		if hadEnv {
+			_ = os.Setenv("PRIVYCS_MASTER_KEY", prevEnv)
+		} else {
+			_ = os.Unsetenv("PRIVYCS_MASTER_KEY")
+		}
+	}
 	if err := saveMasterKeyToSecretsEnv(newKey); err != nil {
+		restore()
 		return nil, fmt.Errorf("persist the new master key to secrets.env: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		restoreSecretsEnv(secretsBackup, hadSecrets)
+		restore()
 		return nil, fmt.Errorf("commit: %w", err)
 	}
 	committed = true
@@ -1039,6 +1067,11 @@ func (g *Gateway) HandleReReadKeysFromAgents(w http.ResponseWriter, r *http.Requ
 func saveMasterKeyToSecretsEnv(newKey string) error {
 	// #nosec G101 -- filesystem path to the secrets file, not a credential value
 	secretsPath := agentSecretsFile
+	// A test must point agentSecretsFile at a temp dir; never write the
+	// installed secrets.env from go test.
+	if testing.Testing() && strings.HasPrefix(filepath.Clean(secretsPath), "/etc/") {
+		return fmt.Errorf("refusing to write %s under go test", secretsPath)
+	}
 
 	content, err := os.ReadFile(secretsPath)
 	if err != nil {
@@ -1061,7 +1094,12 @@ func saveMasterKeyToSecretsEnv(newKey string) error {
 
 	// Atomic: a half-written secrets.env would lose every key in it at the
 	// next start, not only the master key.
-	return writeFileAtomic(secretsPath, []byte(strings.Join(lines, "\n")), 0600)
+	if err := writeFileAtomic(secretsPath, []byte(strings.Join(lines, "\n")), 0600); err != nil {
+		return err
+	}
+	// The running process now uses this key too; the status reports its source
+	// from the environment.
+	return os.Setenv("PRIVYCS_MASTER_KEY", newKey)
 }
 
 // keyManagerForKeyString derives the AES-256 key from a master key STRING exactly

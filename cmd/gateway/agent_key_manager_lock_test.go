@@ -2,6 +2,9 @@ package main
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -54,5 +57,37 @@ func TestAgentKeyManager_FingerprintRevealsNoKeyBytes(t *testing.T) {
 	km2 := &AgentKeyManager{masterKey: bytes.Repeat([]byte{0xac}, 32)}
 	if km2.keyFingerprint() == fp {
 		t.Error("different keys, same fingerprint")
+	}
+}
+
+func TestSaveMasterKey_RefusesInstalledPathUnderTest(t *testing.T) {
+	orig := agentSecretsFile
+	agentSecretsFile = "/etc/privycs/secrets.env"
+	t.Cleanup(func() { agentSecretsFile = orig })
+	t.Setenv("PRIVYCS_MASTER_KEY", "")
+	if err := saveMasterKeyToSecretsEnv("k"); err == nil {
+		t.Fatal("must refuse to write the installed secrets.env under go test")
+	}
+	if os.Getenv("PRIVYCS_MASTER_KEY") != "" {
+		t.Error("environment changed although nothing was written")
+	}
+}
+
+func TestSaveMasterKey_SetsEnvAndSourceLabel(t *testing.T) {
+	orig := agentSecretsFile
+	agentSecretsFile = filepath.Join(t.TempDir(), "secrets.env")
+	t.Cleanup(func() { agentSecretsFile = orig })
+	t.Setenv("PRIVYCS_MASTER_KEY", "")
+	if got := getKeySource(); !strings.HasPrefix(got, "derived from") {
+		t.Errorf("without a stored key the source must say derived, got %q", got)
+	}
+	if err := saveMasterKeyToSecretsEnv(strings.Repeat("a", 64)); err != nil {
+		t.Fatal(err)
+	}
+	if os.Getenv("PRIVYCS_MASTER_KEY") == "" {
+		t.Error("process environment not updated")
+	}
+	if got := getKeySource(); got != "secrets.env (persistent)" {
+		t.Errorf("source after save = %q", got)
 	}
 }

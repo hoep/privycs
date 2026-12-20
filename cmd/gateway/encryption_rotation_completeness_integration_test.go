@@ -146,6 +146,7 @@ func TestEncRotCompl_AgentKeyEnvelope_NoFalsePositive(t *testing.T) {
 	origSecretsFile := agentSecretsFile
 	agentSecretsFile = filepath.Join(t.TempDir(), "secrets.env")
 	t.Cleanup(func() { agentSecretsFile = origSecretsFile })
+	t.Setenv("PRIVYCS_MASTER_KEY", "") // a committed rotation sets it; restored after the test
 
 	g, db := encRotIntGateway(t, oldPass)
 	oldKM := g.agentKeyManager
