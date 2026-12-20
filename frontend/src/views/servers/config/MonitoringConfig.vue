@@ -149,7 +149,7 @@ const intervalFields = [
     label: 'VPN Traffic Metrics Interval',
     description: 'How often to collect traffic statistics (bytes sent/received) from Shield overlay clients and OpenVPN server clients',
     placeholder: 'e.g., 30s, 1m, 5m',
-    recommended: '30s-5m'
+    recommended: '30s-2m'
   },
   {
     model: 'overlay_health_check_interval',

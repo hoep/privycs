@@ -266,9 +266,10 @@
           <div class="setrow">
             <div class="si">
               <b>Query Logging</b>
-              <span>Log DNS queries (denial and errors)</span>
+              <span>Log failed and denied DNS queries, and CoreDNS errors</span>
             </div>
-            <AppSwitch v-model="config.logging_enabled" size="md" />
+            <AppSwitch :model-value="config.logging_enabled" size="md"
+              @update:model-value="v => { config.logging_enabled = v; config.log_queries = v }" />
           </div>
         </div>
       </div>
@@ -395,7 +396,7 @@
           </div>
 
           <p v-if="enforcementSavedAt" class="fh" style="text-align:right">
-            <span class="teal">Applied — agent rebuilt iptables chain at {{ enforcementSavedAt }}</span>
+            <span class="teal">{{ enforcementAgentConnected ? 'Saved and sent to the agent' : 'Saved; the agent applies it when it reconnects' }} at {{ enforcementSavedAt }}</span>
           </p>
           <p v-if="enforcementError" class="fh" style="text-align:right;color:var(--danger-fg)">
             {{ enforcementError }}
@@ -1282,6 +1283,7 @@ const enforcement           = ref<DNSEnforcementConfig>({ dns_enforcement_mode: 
 const agentId               = ref('')
 const isSavingEnforcement   = ref(false)
 const enforcementSavedAt    = ref('')
+const enforcementAgentConnected = ref(false)
 const enforcementError      = ref('')
 
 // ============================================================================
@@ -1623,11 +1625,12 @@ async function saveDnsEnforcement() {
       dns_ipv4_secondary:   enforcement.value.dns_ipv4_secondary || dnsIPv4Secondary.value || '',
       dns_ipv6_secondary:   enforcement.value.dns_ipv6_secondary || ''
     }
-    await apiRequest(`/api/v1/agent/${agentId.value}/dns-enforcement`, {
+    const res = await apiRequest(`/api/v1/agent/${agentId.value}/dns-enforcement`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     })
+    enforcementAgentConnected.value = !!res?.agent_connected
     enforcementSavedAt.value = new Date().toLocaleTimeString()
   } catch (e: any) {
     enforcementError.value = e?.message || 'Failed to apply enforcement'

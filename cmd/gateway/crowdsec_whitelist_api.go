@@ -83,11 +83,9 @@ func (g *Gateway) handleAddWhitelistEntry(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Get username from request
-	username := r.Header.Get("X-User-Email")
-	if username == "" {
-		username = "admin"
-	}
+	// Recorded as the creator: the signed-in user. It used to come from the
+	// client-supplied X-User-Email header, so anyone could name anyone.
+	username := configChangeActor(r)
 
 	svc := services.NewWhitelistService(repository.NewWhitelistRepository(g.dbManager.GetDB))
 	entry, isCIDR, err := svc.CreateEntry(r.Context(), agentID, username, req.CIDRNotation, req.Reason)

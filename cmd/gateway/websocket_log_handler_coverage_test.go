@@ -381,16 +381,17 @@ func TestWlhCovPushLogConfigToAgentNoRow(t *testing.T) {
 	g.pushLogConfigToAgent(&AgentConnection{ID: "agent-1"})
 }
 
-func TestWlhCovPushLogConfigToAgentDefaultSkipped(t *testing.T) {
+// "info + remote on" is pushed too: it is the agent's default only when its
+// local config does not switch remote logging off.
+func TestWlhCovPushLogConfigToAgentDefaultPushed(t *testing.T) {
 	g, mock := wlhCovGateway(t)
 	rows := sqlmock.NewRows([]string{"log_level", "remote_logging_enabled"}).AddRow("info", true)
 	mock.ExpectQuery("SELECT log_level, remote_logging_enabled FROM agent_configurations").
 		WithArgs("agent-1").WillReturnRows(rows)
 	agent := &AgentConnection{ID: "agent-1", commandChannel: make(chan GatewayMessage, 1)}
-	// Default config (info + remote) -> push skipped.
 	g.pushLogConfigToAgent(agent)
-	if len(agent.commandChannel) != 0 {
-		t.Fatal("default config must not be pushed")
+	if len(agent.commandChannel) != 1 {
+		t.Fatal("the stored config must be pushed")
 	}
 }
 

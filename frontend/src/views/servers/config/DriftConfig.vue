@@ -54,7 +54,7 @@
             <div class="dpath">Resource Path: {{ drift.resource_path }} · Detected {{ formatDate(drift.detected_at) }}</div>
           </div>
           <div class="da">
-            <AppTooltip text="Revert to desired state">
+            <AppTooltip text="Re-apply the saved configuration (rules other subsystems added stay)">
               <button
                 @click="resolveDrift(drift.id, 'reverted')"
                 :disabled="isResolving === drift.id"

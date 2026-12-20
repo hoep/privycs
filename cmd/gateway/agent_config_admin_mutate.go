@@ -185,6 +185,20 @@ func (g *Gateway) handleResolveDrift(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// reverted: send the module's saved configuration to the agent again, so
+	// the Firewall page's rules are re-applied. Before, the drift was only
+	// marked and nothing reached the agent. A rule another subsystem added is
+	// not part of that configuration and stays.
+	if req.Resolution == "reverted" {
+		var moduleName string
+		if err := db.QueryRowContext(r.Context(),
+			`SELECT module_name FROM agent_config_drift WHERE id = $1`, driftID).Scan(&moduleName); err == nil {
+			g.notifyAgentConfigUpdated(agentID, moduleName)
+		} else {
+			logger.Warning("Drift %d reverted, but its module could not be read: %v", driftID, err)
+		}
+	}
+
 	// accepted_update_desired used to write the drift's actual_value into the
 	// module's desired_state. Drift is reported per iptables rule, so that
 	// replaced the whole firewall configuration with one rule (or null for a

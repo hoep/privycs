@@ -256,6 +256,10 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 			time.Sleep(50 * time.Millisecond)
 			g.SyncCollectorIntervalsOnAgentConnect(agent.ID)
 
+			// Stored modules and TCP tunnels the agent keeps no copy of.
+			time.Sleep(50 * time.Millisecond)
+			g.ReplayAgentConfigOnConnect(agent.ID)
+
 			// Site-to-site tunnels created before autostart was applied.
 			go g.repairS2SAutostartOnAgentConnect(agent.ID)
 
@@ -782,6 +786,8 @@ func (g *Gateway) handleAgentEnrollment(agent *AgentConnection, msg GatewayMessa
 		g.SyncSuricataTuningOnAgentConnect(agent.ID)
 		time.Sleep(50 * time.Millisecond)
 		g.SyncCollectorIntervalsOnAgentConnect(agent.ID)
+		time.Sleep(50 * time.Millisecond)
+		g.ReplayAgentConfigOnConnect(agent.ID)
 		go g.repairS2SAutostartOnAgentConnect(agent.ID)
 		time.Sleep(50 * time.Millisecond)
 		g.syncDomainRoutingToAgent(agent.ID)

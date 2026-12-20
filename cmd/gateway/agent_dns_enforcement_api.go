@@ -123,7 +123,8 @@ func (g *Gateway) handleUpdateAgentDNSEnforcement(w http.ResponseWriter, r *http
 	}
 
 	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "DNS enforcement updated",
+		"agent_connected": connected,
+		"success":         true,
+		"message":         "DNS enforcement updated",
 	})
 }

@@ -426,10 +426,9 @@ func (g *Gateway) pushLogConfigToAgent(agent *AgentConnection) {
 		remoteLogging = dbRemote.Bool
 	}
 
-	// Skip if default (no need to push)
-	if level == "info" && remoteLogging {
-		return
-	}
+	// Always push: "info + remote on" is the agent's built-in default only
+	// when its local config does not switch remote logging off, so skipping
+	// it left such an agent with the gateway setting never applied.
 
 	// Store on connection
 	agent.LogLevel = level
