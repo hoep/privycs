@@ -62,7 +62,7 @@ func TestP2SecuRotaApi1UpdateDatabasePasswordInConfigUsernameMismatchErrors(t *t
 }
 
 // TestP2SecuRotaApi1UpdateDatabasePasswordInConfigSuccess verifies a
-// matching username updates the password field and writes a backup file.
+// matching username updates the password field and leaves no backup copy.
 func TestP2SecuRotaApi1UpdateDatabasePasswordInConfigSuccess(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "privycs.json")

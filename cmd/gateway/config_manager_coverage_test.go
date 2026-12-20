@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -195,19 +196,16 @@ func TestCfgmCovSaveDatabasePasswordHappy(t *testing.T) {
 		t.Error("unrelated server section was dropped")
 	}
 
-	// A timestamped backup file should have been created alongside the config.
+	// No backup copy may be left next to the config: it would hold the old
+	// password in clear text.
 	entries, err := os.ReadDir(filepath.Dir(p))
 	if err != nil {
 		t.Fatalf("read dir: %v", err)
 	}
-	foundBackup := false
 	for _, e := range entries {
-		if filepath.Ext(e.Name()) != ".json" && len(e.Name()) > len("privycs.json") {
-			foundBackup = true
+		if strings.Contains(e.Name(), ".backup") {
+			t.Errorf("backup file left behind: %s", e.Name())
 		}
-	}
-	if !foundBackup {
-		t.Error("expected a backup file to be created")
 	}
 }
 

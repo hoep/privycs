@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
 
@@ -116,18 +115,10 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 		return fmt.Errorf("failed to marshal updated config: %w", err)
 	}
 
-	// Create backup before writing
-	backupPath := configPath + ".backup." + time.Now().Format("20060102-150405")
-	// Configuration backup with credentials - owner only for security
-	if err := os.WriteFile(backupPath, configData, 0600); err != nil {
-		logger.Warning("Failed to create config backup: %v", err)
-	} else {
-		logger.Info("Configuration backup created: %s", backupPath)
-	}
-
-	// Write to file
-	// Configuration with database credentials - owner only for security
-	if err := os.WriteFile(configPath, updatedData, 0600); err != nil {
+	// No backup copy: it would keep the old password in clear text, and a
+	// failed rotation is rolled back by the caller. Written atomically so a
+	// half-written file cannot stop the next start.
+	if err := writeFileAtomic(configPath, updatedData, 0600); err != nil {
 		return fmt.Errorf("failed to write config file: %w", err)
 	}
 

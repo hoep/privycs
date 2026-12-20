@@ -76,14 +76,7 @@ func (cm *ConfigManager) SaveDatabasePassword(newPassword string) error {
 		return fmt.Errorf("failed to parse current config: %w", err)
 	}
 
-	// Step 3: Create backup of current file
-	backupPath := fmt.Sprintf("%s.backup.%s", cm.configPath, time.Now().Format("20060102-150405"))
-	if err := os.WriteFile(backupPath, configData, 0600); err != nil {
-		logger.Warning("Failed to create backup: %v", err)
-		// Continue anyway - backup failure shouldn't block operation
-	} else {
-		logger.Info("Configuration backup created: %s", backupPath)
-	}
+	// Step 3: no backup copy; it would keep the old password in clear text.
 
 	// Step 4: Update only the database password field
 	if database, ok := config["database"].(map[string]interface{}); ok {
