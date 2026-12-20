@@ -67,7 +67,8 @@ func getKeySource() string {
 
 func machineIDAvailable() bool {
 	for _, p := range []string{"/etc/machine-id", "/var/lib/dbus/machine-id"} {
-		if data, err := os.ReadFile(p); err == nil && strings.TrimSpace(string(data)) != "" { // #nosec G304 -- fixed system paths
+		data, err := os.ReadFile(p) // #nosec G304 -- fixed system paths
+		if err == nil && strings.TrimSpace(string(data)) != "" {
 			return true
 		}
 	}
