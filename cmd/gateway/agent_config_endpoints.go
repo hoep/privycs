@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -124,7 +125,60 @@ func (g *Gateway) handleGetEndpointConfig(w http.ResponseWriter, r *http.Request
 }
 
 // updateEndpoints is the shared implementation for updating endpoints
+// validateEndpointsRequest checks the endpoint values before they are stored
+// and written into every client configuration as the WireGuard Endpoint. They
+// were stored unchecked.
+func validateEndpointsRequest(req *UpdateEndpointsRequest) error {
+	addr := func(name, v string, v6 bool) error {
+		if v == "" {
+			return nil
+		}
+		ip := net.ParseIP(v)
+		if ip == nil || (ip.To4() == nil) != v6 {
+			family := "IPv4"
+			if v6 {
+				family = "IPv6"
+			}
+			return fmt.Errorf("%s must be an %s address", name, family)
+		}
+		return nil
+	}
+	if err := addr("public_ipv4", req.PublicIPv4, false); err != nil {
+		return err
+	}
+	if err := addr("public_ipv6", req.PublicIPv6, true); err != nil {
+		return err
+	}
+	if req.PublicFQDN != "" && !isValidFQDN(req.PublicFQDN) {
+		return fmt.Errorf("public_fqdn %q is not a valid host name", req.PublicFQDN)
+	}
+	switch req.EndpointPreference {
+	case "", "auto", "fqdn", "ipv4", "ipv6":
+	default:
+		return fmt.Errorf("endpoint_preference must be auto, fqdn, ipv4 or ipv6")
+	}
+	for _, d := range []struct {
+		name string
+		v    *string
+		v6   bool
+	}{
+		{"dns_ipv4_primary", req.DNSIPv4Primary, false}, {"dns_ipv4_secondary", req.DNSIPv4Secondary, false},
+		{"dns_ipv6_primary", req.DNSIPv6Primary, true}, {"dns_ipv6_secondary", req.DNSIPv6Secondary, true},
+	} {
+		if d.v != nil {
+			if err := addr(d.name, *d.v, d.v6); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func (g *Gateway) updateEndpoints(w http.ResponseWriter, agentID string, req *UpdateEndpointsRequest) {
+	if err := validateEndpointsRequest(req); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
 	endpointRepo := repository.NewAgentConfigEndpointsSQL(g.dbManager.GetDB())
 
 	// Ensure agent configuration exists

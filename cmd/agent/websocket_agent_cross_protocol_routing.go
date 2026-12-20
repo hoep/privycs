@@ -589,7 +589,7 @@ func (w *WebSocketAgent) ensureCrossProtocolNATMasquerade(namespace, exitProtoco
 	}
 
 	// Add MASQUERADE rule
-	addCmd := execCommand("ip", "netns", "exec", namespace,
+	addCmd := execAppendOnce("ip", "netns", "exec", namespace,
 		"iptables", "-t", "nat", "-A", "POSTROUTING",
 		"-o", tunnelInterface, "-j", "MASQUERADE") // #nosec G204
 	if output, err := addCmd.CombinedOutput(); err != nil {
@@ -691,7 +691,7 @@ func (w *WebSocketAgent) ensureMSSClamping() {
 	checkCmd := execCommand("iptables", "-t", "mangle", "-C", "FORWARD",
 		"-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--clamp-mss-to-pmtu")
 	if checkCmd.Run() != nil {
-		addCmd := execCommand("iptables", "-t", "mangle", "-A", "FORWARD",
+		addCmd := execAppendOnce("iptables", "-t", "mangle", "-A", "FORWARD",
 			"-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--clamp-mss-to-pmtu")
 		if output, err := addCmd.CombinedOutput(); err != nil {
 			logger.Warning("Failed to add MSS clamping rule (IPv4): %v (%s)", err, string(output))
@@ -704,7 +704,7 @@ func (w *WebSocketAgent) ensureMSSClamping() {
 	checkCmd6 := execCommand("ip6tables", "-t", "mangle", "-C", "FORWARD",
 		"-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--clamp-mss-to-pmtu")
 	if checkCmd6.Run() != nil {
-		addCmd6 := execCommand("ip6tables", "-t", "mangle", "-A", "FORWARD",
+		addCmd6 := execAppendOnce("ip6tables", "-t", "mangle", "-A", "FORWARD",
 			"-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--clamp-mss-to-pmtu")
 		if _, err := addCmd6.CombinedOutput(); err != nil {
 			logger.Debug("IPv6 MSS clamping rule skipped: %v", err)
@@ -771,13 +771,13 @@ func (w *WebSocketAgent) ensureS2SEgressMSSClamp() {
 		v4 := []string{"-o", r.Name, "-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--set-mss", "1340"}
 		// #nosec G204 -- interface name is from the gateway-pushed registry, not user input
 		_ = execCommand("iptables", append([]string{"-t", "mangle", "-D", "FORWARD"}, v4...)...).Run()
-		if output, err := execCommand("iptables", append([]string{"-t", "mangle", "-A", "FORWARD"}, v4...)...).CombinedOutput(); err != nil {
+		if output, err := execAppendOnce("iptables", append([]string{"-t", "mangle", "-A", "FORWARD"}, v4...)...).CombinedOutput(); err != nil {
 			logger.Warning("s2s egress MSS clamp (IPv4) for %s failed: %v (%s)", r.Name, err, string(output))
 		}
 		v6 := []string{"-o", r.Name, "-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--set-mss", "1320"}
 		// #nosec G204 -- interface name is from the gateway-pushed registry, not user input
 		_ = execCommand("ip6tables", append([]string{"-t", "mangle", "-D", "FORWARD"}, v6...)...).Run()
-		_, _ = execCommand("ip6tables", append([]string{"-t", "mangle", "-A", "FORWARD"}, v6...)...).CombinedOutput()
+		_, _ = execAppendOnce("ip6tables", append([]string{"-t", "mangle", "-A", "FORWARD"}, v6...)...).CombinedOutput()
 	}
 	if clamped > 0 || len(routers) > 0 {
 		logger.Info("[s2s-mss] clamped %d IPv6-underlay routing interface(s) of %d routing total (name-agnostic)", clamped, len(routers))

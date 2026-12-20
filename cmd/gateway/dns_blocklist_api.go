@@ -105,6 +105,10 @@ func (h *DNSAPIHandler) HandleUpdateDNSBlocklist(w http.ResponseWriter, r *http.
 	if cfg.UpdateFrequency == "" {
 		cfg.UpdateFrequency = defaultDNSBlocklistFrequency
 	}
+	if err := validateDNSBlocklistConfig(cfg); err != nil {
+		h.writeError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 
 	// RULE D: the expected state is written BEFORE the dispatch below, never after.
 	// The tracked dispatch is synchronous and its completion hook can run INLINE, so
@@ -118,11 +122,8 @@ func (h *DNSAPIHandler) HandleUpdateDNSBlocklist(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// Push to the agent if connected. If it is NOT connected the push is simply
-	// lost: the blocklist is push-only with no periodic reconciler, and the agent
-	// restores its OWN last-persisted file on start -- i.e. the previous config,
-	// not this row. Re-applying then needs a fresh PUT or a manual DNS sync. The
-	// 200 below is still honest: it reports the database write, which did happen.
+	// Push to the agent if connected. If it is not connected, the stored row
+	// is sent when it connects (ReplayAgentConfigOnConnect).
 	if h.gateway != nil {
 		h.gateway.PushDNSBlocklistConfigToAgent(ctx, agentID, cfg)
 	}
@@ -160,7 +161,7 @@ func (g *Gateway) PushDNSBlocklistConfigToAgent(ctx context.Context, agentID str
 	agent, exists := g.agents[agentID]
 	g.agentsMutex.RUnlock()
 	if !exists || agent == nil {
-		logger.Warning("Agent %s not connected, DNS blocklist config NOT applied and not queued -- it needs a fresh PUT or a manual DNS sync once the agent is back", agentID)
+		logger.Info("Agent %s not connected, DNS blocklist config is sent when it connects", agentID)
 		return
 	}
 

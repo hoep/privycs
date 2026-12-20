@@ -456,13 +456,44 @@ func (w *WebSocketAgent) applySysctlParameters(params map[string]interface{}) (m
 	return applied, nil
 }
 
+// agentSysctlFile holds the System Config page's sysctl values. systemd-sysctl
+// reads /etc/sysctl.d in file-name order and the last value wins. The old name
+// 99-privycs-agent.conf sorts before the installer's 99-privycs.conf ('-'
+// before '.'), so after a reboot the installer's values replaced the page's
+// (rp_filter 2 instead of the saved 1). "zz" sorts after every 99-privycs*.
+const (
+	agentSysctlFile       = "/etc/sysctl.d/99-zz-privycs-agent.conf"
+	legacyAgentSysctlFile = "/etc/sysctl.d/99-privycs-agent.conf"
+)
+
+// migrateAgentSysctlFileName renames the page's sysctl file written by older
+// agents, so its values win at the next boot without another save.
+func migrateAgentSysctlFileName() {
+	if !sysctlHostApplyEnabled {
+		return
+	}
+	if _, err := os.Stat(legacyAgentSysctlFile); err != nil {
+		return
+	}
+	if _, err := os.Stat(agentSysctlFile); err == nil {
+		// Both exist: the new one is current; the old one would still be
+		// read first and is overridden, but remove it to avoid confusion.
+		_ = execCommand("rm", "-f", legacyAgentSysctlFile).Run()
+		return
+	}
+	if out, err := execCommand("mv", legacyAgentSysctlFile, agentSysctlFile).CombinedOutput(); err != nil {
+		logger.Warning("Could not rename %s to %s: %v (%s)", legacyAgentSysctlFile, agentSysctlFile, err, strings.TrimSpace(string(out)))
+		return
+	}
+	logger.Info("Renamed %s to %s so the System Config values win at boot", legacyAgentSysctlFile, agentSysctlFile)
+}
+
 // makeSysctlPersistent writes sysctl parameters to /etc/sysctl.d/ for persistence
 func (w *WebSocketAgent) makeSysctlPersistent(params map[string]string) error {
 	if !sysctlHostApplyEnabled {
 		return errSysctlHostApplyDisabled
 	}
-	// Use /etc/sysctl.d/99-privycs-agent.conf for persistence
-	sysctlFile := "/etc/sysctl.d/99-privycs-agent.conf"
+	sysctlFile := agentSysctlFile
 
 	// Build configuration file content
 	var content bytes.Buffer
@@ -516,6 +547,7 @@ func (w *WebSocketAgent) makeSysctlPersistent(params map[string]string) error {
 	}
 
 	logger.Info("Sysctl parameters persisted to %s", sysctlFile)
+	_ = execCommand("rm", "-f", legacyAgentSysctlFile).Run()
 
 	// Reload sysctl to verify persistence - use sudo
 	sysctlArgs := []string{"/sbin/sysctl", "-p", sysctlFile}

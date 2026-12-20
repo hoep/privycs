@@ -329,7 +329,12 @@ func (g *Gateway) handleLogConfigUpdate(w http.ResponseWriter, r *http.Request) 
 	// so a setting that was applied but not saved would silently revert.
 	if g.dbManager != nil {
 		if _, err := g.dbManager.GetDB().ExecContext(r.Context(),
-			`UPDATE agent_configurations SET log_level = $1, remote_logging_enabled = $2, updated_at = NOW() WHERE agent_id = $3`,
+			// Upsert: a plain UPDATE changed nothing for an agent without an
+			// agent_configurations row and still reported success.
+			`INSERT INTO agent_configurations (agent_id, log_level, remote_logging_enabled, updated_at)
+			 VALUES ($3, $1, $2, NOW())
+			 ON CONFLICT (agent_id) DO UPDATE
+			 SET log_level = EXCLUDED.log_level, remote_logging_enabled = EXCLUDED.remote_logging_enabled, updated_at = NOW()`,
 			req.GlobalLevel, req.EnableRemote, req.AgentID); err != nil {
 			logger.Error("Failed to save log config for agent %s: %v", req.AgentID, err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to save log configuration", nil)

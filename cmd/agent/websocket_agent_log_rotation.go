@@ -304,7 +304,15 @@ func (w *WebSocketAgent) validateLogRotationConfig(config *LogRotationConfig) er
 
 	// Same rules as the gateway: the file is run by root, so no value may add
 	// directives, and postrotate is one of the presets.
-	return logrotatecheck.Service(config.LogPaths, config.CreateMode, config.CreateOwner, config.CreateGroup, config.PostrotateCmd)
+	if err := logrotatecheck.Service(config.LogPaths, config.CreateMode, config.CreateOwner, config.CreateGroup, config.PostrotateCmd); err != nil {
+		return err
+	}
+	// Only log directories: /var/log and the directory of the agent's own log.
+	agentLogDir := ""
+	if f := agentLogFilePath(); f != "" {
+		agentLogDir = filepath.Dir(f) + "/"
+	}
+	return logrotatecheck.UnderRoots(config.LogPaths, agentLogDir)
 }
 
 // generateLogrotateContent generates the logrotate configuration file content

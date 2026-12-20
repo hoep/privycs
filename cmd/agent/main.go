@@ -94,6 +94,11 @@ func (a *Agent) Start(ctx context.Context) error {
 	// WebSocket-only architecture - no HTTP services needed
 	logger.Info("Using WebSocket-only communication via Gateway")
 
+	// Before the first gateway connection, which retries for minutes when
+	// the gateway is unreachable at boot.
+	recordStartUptime()
+	migrateAgentSysctlFileName()
+
 	// Start WebSocket-based services
 	a.startWebSocketServices(ctx)
 

@@ -227,6 +227,17 @@ func (s *SuricataAutoBanService) ProcessAlert(ctx context.Context, alert *Surica
 		return nil
 	}
 
+	// Step 4b: Alert threshold (threshold_count alerts within threshold_window)
+	reached, count, err := s.thresholdReached(ctx, alert, config)
+	if err != nil {
+		return err
+	}
+	if !reached {
+		logger.Info("[AUTOBAN] IP %s has %d of %d alerts within %s - no ban yet (alert: %s)",
+			alert.SrcIP, count, config.ThresholdCount, config.ThresholdWindow, alert.AlertID)
+		return nil
+	}
+
 	// Step 5: Get ban duration based on severity
 	banDuration, err := s.GetBanDurationForSeverity(config, alert.Severity)
 	if err != nil {

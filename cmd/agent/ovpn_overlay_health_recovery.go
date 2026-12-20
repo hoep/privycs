@@ -523,7 +523,7 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 	natCheck := execCommand("iptables", "-t", "nat", "-C", "POSTROUTING", "-s", nsIPWithMask, "-j", "MASQUERADE")
 	if natCheck.Run() != nil {
 		// #nosec G204
-		_ = execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", nsIPWithMask, "-j", "MASQUERADE").Run()
+		_ = execAppendOnce("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", nsIPWithMask, "-j", "MASQUERADE").Run()
 	}
 
 	// Step 9: Ensure DNS redirect rules for CoreDNS
@@ -561,7 +561,7 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 	tunNatCheck := execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-C", "POSTROUTING", "-o", "tun0", "-j", "MASQUERADE")
 	if tunNatCheck.Run() != nil {
 		// #nosec G204
-		_ = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun0", "-j", "MASQUERADE").Run()
+		_ = execAppendOnce("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun0", "-j", "MASQUERADE").Run()
 	}
 
 	// Step 13: Verify connectivity with ping

@@ -406,10 +406,9 @@ func (g *Gateway) HandleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 	g.agentsMutex.RUnlock()
 
 	if !exists {
-		// The agent is offline. NOTHING re-pushes the Suricata config when it
-		// reconnects (the only sender of suricata_config_update is this handler;
-		// the connect-time sync covers suricata_tuning, a different table), so
-		// the previous "will apply on reconnect" claim was false.
+		// The agent is offline. On reconnect only the rule auto-update
+		// schedule is sent again (ReplayAgentConfigOnConnect); the engine
+		// settings are not, so this stays "not applied".
 		logger.Warning("[Suricata API] Agent offline - agent-side Suricata settings NOT applied and NOT queued - AgentID: %s",
 			req.AgentID)
 		g.sendConfigUpdateResult(w, requestID, startTime, claims.Email, req.AgentID, suricataConfigAgentOffline)

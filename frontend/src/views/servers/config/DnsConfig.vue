@@ -1205,6 +1205,10 @@ const deployIncludesCoredns = ref<boolean | null>(null)
 const dnsServerMode   = ref('custom')
 const dnsIPv4Primary  = ref('')
 const dnsIPv4Secondary = ref('')
+// The DNS server as last loaded (saved). DNS enforcement falls back to it;
+// it used the input fields, so unsaved edits ended up in the enforcement.
+const savedDNSIPv4Primary   = ref('')
+const savedDNSIPv4Secondary = ref('')
 const dnsTestResult   = ref<{ success: boolean; latency_ms: number; result: string; error?: string } | null>(null)
 
 interface DnsConfig {
@@ -1406,7 +1410,11 @@ const sourceTypeOptions = [
 // ============================================================================
 // Bind mode helpers
 // ============================================================================
+// "internal" is the default every agent gets (global_dns_settings) and what
+// sites run; it was missing here, so the page showed no bind mode for them
+// and could not switch back to it.
 const bindModeOptions = [
+  { value: 'internal',  label: 'Internal Addresses', description: 'Loopback and private (RFC 1918) addresses only, not public interfaces' },
   { value: 'all',       label: 'All Interfaces',   description: 'Required for namespace DNS' },
   { value: 'localhost', label: 'Localhost Only',    description: '127.0.0.1' },
 ]
@@ -1497,6 +1505,8 @@ async function loadConfig() {
       dnsServerMode.value    = response.dns_server_mode  || 'custom'
       dnsIPv4Primary.value   = response.dns_ipv4_primary  || ''
       dnsIPv4Secondary.value = response.dns_ipv4_secondary || ''
+      savedDNSIPv4Primary.value   = dnsIPv4Primary.value
+      savedDNSIPv4Secondary.value = dnsIPv4Secondary.value
     }
   } catch (error) {
     console.error('Failed to load DNS config:', error)
@@ -1620,9 +1630,9 @@ async function saveDnsEnforcement() {
   try {
     const body = {
       dns_enforcement_mode: enforcement.value.dns_enforcement_mode,
-      dns_ipv4_primary:     enforcement.value.dns_ipv4_primary  || dnsIPv4Primary.value   || '',
+      dns_ipv4_primary:     enforcement.value.dns_ipv4_primary  || savedDNSIPv4Primary.value   || '',
       dns_ipv6_primary:     enforcement.value.dns_ipv6_primary  || '',
-      dns_ipv4_secondary:   enforcement.value.dns_ipv4_secondary || dnsIPv4Secondary.value || '',
+      dns_ipv4_secondary:   enforcement.value.dns_ipv4_secondary || savedDNSIPv4Secondary.value || '',
       dns_ipv6_secondary:   enforcement.value.dns_ipv6_secondary || ''
     }
     const res = await apiRequest(`/api/v1/agent/${agentId.value}/dns-enforcement`, {

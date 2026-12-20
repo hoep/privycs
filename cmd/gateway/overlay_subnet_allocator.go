@@ -66,10 +66,13 @@ func (a *OverlaySubnetAllocator) getOverlayConfigForAgent(ctx context.Context, d
 		GetOverlayConfigForAgentRow(ctx, agentID).Scan(&baseSubnet, &prefixLength)
 
 	if err != nil {
-		logger.Debug("No overlay config for agent %s, using defaults (10.200.0.0/16, /28)", agentID)
+		// /30 like the column default, the API's default and the page; this
+		// fallback used /28, so an agent without a stored value got other
+		// subnets than its Overlay page showed.
+		logger.Debug("No overlay config for agent %s, using defaults (10.200.0.0/16, /30)", agentID)
 		return OverlayNetworkConfig{
 			BaseSubnet:   "10.200.0.0/16",
-			PrefixLength: 28,
+			PrefixLength: 30,
 			FirstOctet:   10,
 			SecondOctet:  200,
 		}
@@ -77,8 +80,8 @@ func (a *OverlaySubnetAllocator) getOverlayConfigForAgent(ctx context.Context, d
 
 	// Validate prefix length range
 	if prefixLength < 24 || prefixLength > 30 {
-		logger.Warning("Invalid prefix length %d for agent %s, using default 28", prefixLength, agentID)
-		prefixLength = 28
+		logger.Warning("Invalid prefix length %d for agent %s, using default 30", prefixLength, agentID)
+		prefixLength = 30
 	}
 
 	// Parse base subnet to extract first two octets

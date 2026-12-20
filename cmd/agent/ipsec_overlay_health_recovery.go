@@ -526,7 +526,7 @@ func (r *IPSecOverlayHealthRecovery) repairVethAndRoutes(entry *IPSecOverlayExit
 	_ = exec.Command("iptables", "-t", "nat", "-C", "POSTROUTING", "-s", nsIP+"/32", "-j", "MASQUERADE").Run()
 	// If check failed (rule doesn't exist), add it
 	// #nosec G204
-	_ = exec.Command("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", nsIP+"/32", "-j", "MASQUERADE").Run()
+	_ = execAppendOnce("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", nsIP+"/32", "-j", "MASQUERADE").Run()
 
 	logger.Info("Recovery: Veth and routes verified/repaired for %s", exitName)
 }

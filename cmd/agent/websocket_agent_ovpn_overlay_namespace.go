@@ -259,8 +259,8 @@ func (w *WebSocketAgent) setupOvpnVethRoutingByID(namespace string, exitID int, 
 	}
 
 	// Add NAT for namespace traffic - requires sudo
-	natCmd := execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", "eth0", "-j", "MASQUERADE") // #nosec G204
-	_ = natCmd.Run()                                                                                                    // Ignore if already exists
+	natCmd := execAppendOnce("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", "eth0", "-j", "MASQUERADE") // #nosec G204
+	_ = natCmd.Run()                                                                                                       // Ignore if already exists
 
 	// Enable IP forwarding
 	_ = execCommand("sysctl", "-w", "net.ipv4.ip_forward=1").Run() // #nosec G204
@@ -435,7 +435,7 @@ func (w *WebSocketAgent) startOpenVPNInNamespace(namespace, exitName, configPath
 	natCmd := execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-C", "POSTROUTING", "-o", "tun+", "-j", "MASQUERADE")
 	if natCmd.Run() != nil {
 		// Rule doesn't exist, add it
-		natCmd = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun+", "-j", "MASQUERADE")
+		natCmd = execAppendOnce("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun+", "-j", "MASQUERADE")
 		_ = natCmd.Run() // #nosec G204
 	}
 
@@ -1014,9 +1014,8 @@ func (w *WebSocketAgent) ovpnOverlayConfigSyncCommand(args map[string]interface{
 	// Signal that config sync is done (unblocks the startup sequence's WaitForConfigSync)
 	w.ovpnOverlayState.MarkConfigSyncDone()
 
-	// Trigger the startup sequence to activate autostart exits.
-	// Uses sync.Once internally so it only runs once even if triggered
-	// from both the config sync handler and the boot goroutine.
+	// Trigger the startup sequence to activate autostart exits. Runs are
+	// serialised; a re-run starts what the sync added and skips what runs.
 	go func() {
 		logger.Info("Triggering OpenVPN overlay startup sequence from config sync...")
 		if err := w.ovpnOverlayStartup.RunStartupSequence(w.ctx); err != nil {

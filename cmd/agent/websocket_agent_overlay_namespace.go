@@ -266,8 +266,8 @@ func (w *WebSocketAgent) setupVethRoutingByID(namespace string, peerID int, subn
 	}
 
 	// Add NAT for namespace traffic - requires sudo
-	natCmd := execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", "eth0", "-j", "MASQUERADE") // #nosec G204
-	_ = natCmd.Run()                                                                                                    // Ignore if already exists
+	natCmd := execAppendOnce("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", "eth0", "-j", "MASQUERADE") // #nosec G204
+	_ = natCmd.Run()                                                                                                       // Ignore if already exists
 
 	logger.Info("Setup veth routing: %s (%s) <-> %s (%s), endpoint: %s", veth0, hostIPNoMask, veth1, nsIPNoMask, endpointIP)
 	return nil
@@ -403,8 +403,8 @@ func (w *WebSocketAgent) startWireGuardInNamespace(namespace, interfaceName stri
 	// Add NAT MASQUERADE for WireGuard traffic inside namespace
 	// This enables internet connectivity for traffic routed through this overlay exit point
 	// CRITICAL: Must be added even if WireGuard was already running (iptables rules don't persist across reboots)
-	natCmd := execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", interfaceName, "-j", "MASQUERADE") // #nosec G204
-	_ = natCmd.Run()                                                                                                                               // Ignore error if rule already exists
+	natCmd := execAppendOnce("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", interfaceName, "-j", "MASQUERADE") // #nosec G204
+	_ = natCmd.Run()                                                                                                                                  // Ignore error if rule already exists
 
 	// Add endpoint route AFTER WireGuard starts (wg-quick sets default route via WG)
 	_ = w.addEndpointRouteInNamespace(namespace, interfaceName)

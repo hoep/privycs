@@ -31,7 +31,13 @@ type OvpnOverlayStartupManager struct {
 	agent      *WebSocketAgent
 	maxRetries int
 	retryDelay time.Duration
-	startOnce  sync.Once // Prevents concurrent/duplicate startup sequences
+	// startMu serialises runs. It used to be a sync.Once: when the gateway's
+	// config sync arrived after the 60 s wait (gateway unreachable at boot),
+	// the one run had used the disk state and the synced exits were only
+	// started by health recovery minutes later. Like the WireGuard overlay,
+	// every config sync now re-runs it; only the first run waits.
+	startMu     sync.Mutex
+	startedOnce bool
 }
 
 // NewOvpnOverlayStartupManager creates a new startup manager
@@ -48,11 +54,9 @@ func NewOvpnOverlayStartupManager(state *OvpnOverlayState, agent *WebSocketAgent
 // Protected by sync.Once to prevent duplicate starts when triggered by both
 // the boot goroutine and the config sync handler concurrently.
 func (m *OvpnOverlayStartupManager) RunStartupSequence(ctx context.Context) error {
-	var startupErr error
-	m.startOnce.Do(func() {
-		startupErr = m.runStartupSequenceInternal(ctx)
-	})
-	return startupErr
+	m.startMu.Lock()
+	defer m.startMu.Unlock()
+	return m.runStartupSequenceInternal(ctx)
 }
 
 // runStartupSequenceInternal is the actual startup logic (called once via sync.Once)
@@ -62,10 +66,15 @@ func (m *OvpnOverlayStartupManager) runStartupSequenceInternal(ctx context.Conte
 	// Step 1: Wait for config sync from Gateway to populate state
 	// The boot goroutine may fire before the Gateway sends ovpn_overlay_config_sync.
 	// Without this wait, sync.Once would complete with an empty state and never run again.
-	if ok := m.state.WaitForConfigSync(60 * time.Second); !ok {
-		logger.Warning("OpenVPN overlay config sync did not arrive within 60s, proceeding with local state")
+	if !m.startedOnce {
+		if ok := m.state.WaitForConfigSync(60 * time.Second); !ok {
+			logger.Warning("OpenVPN overlay config sync did not arrive within 60s, proceeding with local state")
+		} else {
+			logger.Info("OpenVPN overlay config sync received, proceeding with startup")
+		}
+		m.startedOnce = true
 	} else {
-		logger.Info("OpenVPN overlay config sync received, proceeding with startup")
+		logger.Info("Re-running OpenVPN overlay startup sequence (config sync already completed)")
 	}
 
 	existingExits := m.state.GetAllExits()
@@ -316,7 +325,7 @@ func (m *OvpnOverlayStartupManager) startExit(entry *OvpnOverlayExitEntry) error
 	if cmd.Run() != nil {
 		// Rule doesn't exist, add it
 		// #nosec G204 -- IP address is calculated from validated exit ID
-		cmd = execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
+		cmd = execAppendOnce("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
 		_ = cmd.Run()
 	}
 
@@ -393,7 +402,7 @@ func (m *OvpnOverlayStartupManager) startExit(entry *OvpnOverlayExitEntry) error
 	// #nosec G204 -- namespace is derived from validated exit name
 	cmd = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-C", "POSTROUTING", "-o", "tun+", "-j", "MASQUERADE")
 	if cmd.Run() != nil {
-		cmd = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun+", "-j", "MASQUERADE")
+		cmd = execAppendOnce("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun+", "-j", "MASQUERADE")
 		_ = cmd.Run() // #nosec G204
 	}
 

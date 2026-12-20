@@ -77,7 +77,15 @@ type kernelIPRule struct {
 	Action   string // lookup | blackhole | unreachable | prohibit
 	TableID  *int
 	Owned    bool   // carries ipRuleOwnerProto
+	V6       bool   // listed by `ip -6 rule list`
 	Raw      string // original line for logging
+}
+
+// ipRuleIsV6 reports the address family of a desired rule: IPv6 when either
+// CIDR is an IPv6 prefix. A rule with no CIDR (fwmark only) is IPv4, which is
+// what `ip rule add` without -6 creates.
+func ipRuleIsV6(r AgentIPRule) bool {
+	return strings.Contains(r.FromCIDR, ":") || strings.Contains(r.ToCIDR, ":")
 }
 
 // ----------------------------------------------------------------------------
@@ -173,10 +181,27 @@ var ipRuleLineRE = regexp.MustCompile(`^(\d+):\s+(.*)$`)
 // the priority window we claim are returned too -- the caller filters; this
 // function just reports what the kernel says.
 func (w *WebSocketAgent) listKernelIPRules() ([]kernelIPRule, error) {
-	cmd := execCommand("ip", "rule", "list") // #nosec G204 -- static args
+	// `ip rule list` shows IPv4 only. Reading IPv4 alone made every IPv6 rule
+	// look missing: it was added again on each sync (failing with "File
+	// exists") and, once removed in the UI, never deleted from the kernel.
+	rules, err := listKernelIPRulesFamily("-4", false)
+	if err != nil {
+		return nil, err
+	}
+	v6, err := listKernelIPRulesFamily("-6", true)
+	if err != nil {
+		// A host without IPv6 still reconciles its IPv4 rules.
+		logger.Warning("IPv6 ip rules not read: %v", err)
+		return rules, nil
+	}
+	return append(rules, v6...), nil
+}
+
+func listKernelIPRulesFamily(family string, v6 bool) ([]kernelIPRule, error) {
+	cmd := execCommand("ip", family, "rule", "list") // #nosec G204 -- static args
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return nil, fmt.Errorf("ip rule list failed: %w (output: %s)", err, string(output))
+		return nil, fmt.Errorf("ip %s rule list failed: %w (output: %s)", family, err, string(output))
 	}
 
 	rules := []kernelIPRule{}
@@ -195,6 +220,7 @@ func (w *WebSocketAgent) listKernelIPRules() ([]kernelIPRule, error) {
 		}
 		rule := parseIPRuleTokens(m[2])
 		rule.Priority = prio
+		rule.V6 = v6
 		rule.Raw = line
 		rules = append(rules, rule)
 	}
@@ -412,6 +438,9 @@ func findKernelIPRule(kernel []kernelIPRule, dr AgentIPRule) (owned bool, legacy
 // ipRuleMatchesDesired tests whether the kernel-observed rule already
 // satisfies the desired-state rule. Used to skip no-op reapplies.
 func ipRuleMatchesDesired(kr kernelIPRule, dr AgentIPRule) bool {
+	if kr.V6 != ipRuleIsV6(dr) {
+		return false
+	}
 	if kr.Action != dr.Action {
 		return false
 	}
@@ -495,6 +524,11 @@ func (w *WebSocketAgent) deleteKernelIPRule(kr kernelIPRule) error {
 		// first matching rule which, since we filtered to our window, is ours.
 		args = []string{"rule", "del", "pref", strconv.Itoa(kr.Priority)}
 	}
+	if kr.V6 && args[0] != "-6" {
+		// An IPv6 rule without a CIDR (or the pref-only fallback) would
+		// otherwise be looked up in the IPv4 rule list.
+		args = append([]string{"-6"}, args...)
+	}
 	if kr.Owned {
 		// The kernel then only deletes a rule carrying our tag.
 		args = append(args, "protocol", ipRuleOwnerProto)
@@ -519,6 +553,9 @@ func buildIPRuleArgs(verb string, r AgentIPRule) ([]string, error) {
 		return nil, fmt.Errorf("verb must be add or del")
 	}
 	args := []string{"rule", verb}
+	if ipRuleIsV6(r) {
+		args = append([]string{"-6"}, args...)
+	}
 
 	if r.FromCIDR != "" {
 		if _, _, err := security.ValidateIPOrCIDR(r.FromCIDR); err != nil {

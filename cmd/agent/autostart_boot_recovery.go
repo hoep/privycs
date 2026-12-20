@@ -5,6 +5,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -20,6 +21,39 @@ import (
 // network-online.target. Five minutes leaves room for that and worse without
 // reaching into normal operation.
 const bootRecoveryWindow = 5 * time.Minute
+
+// startUptime is the host uptime when the agent process started, recorded
+// by recordStartUptime before the (synchronous, retrying) first gateway
+// connection. Measured after that connection, a gateway that was unreachable
+// at boot could push the reading past bootRecoveryWindow and skip the
+// recovery on exactly the boot that needed it.
+var (
+	startUptimeMu  sync.Mutex
+	startUptime    time.Duration
+	startUptimeErr error
+	startUptimeSet bool
+)
+
+// recordStartUptime stores the uptime at process start (first call wins).
+func recordStartUptime() {
+	startUptimeMu.Lock()
+	defer startUptimeMu.Unlock()
+	if !startUptimeSet {
+		startUptime, startUptimeErr = systemUptime()
+		startUptimeSet = true
+	}
+}
+
+// uptimeAtAgentStart returns the recorded start uptime, or the current
+// uptime when none was recorded.
+func uptimeAtAgentStart() (time.Duration, error) {
+	startUptimeMu.Lock()
+	defer startUptimeMu.Unlock()
+	if startUptimeSet {
+		return startUptime, startUptimeErr
+	}
+	return systemUptime()
+}
 
 // bootRecoverySettleDelay is how long to let systemd finish its own attempt
 // before checking whether it worked.
@@ -70,7 +104,7 @@ func (a *Agent) runBootAutostartRecovery(ctx context.Context) {
 		return
 	}
 
-	uptime, err := systemUptime()
+	uptime, err := uptimeAtAgentStart()
 	if err != nil {
 		// Without an uptime reading we cannot tell a boot from a restart, and
 		// guessing the wrong way means overriding the operator. Skip.

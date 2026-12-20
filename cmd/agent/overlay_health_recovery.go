@@ -466,7 +466,7 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 
 	// Step 4: Re-add NAT MASQUERADE rule (might have been lost)
 	// #nosec G204 -- namespace and peerName are validated internal identifiers
-	natCmd := execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
+	natCmd := execAppendOnce("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
 	_ = natCmd.Run() // Ignore error if rule already exists
 
 	// Step 5: Wait for connection to establish (handshake needs time)
@@ -613,7 +613,7 @@ func (r *OverlayHealthRecovery) repairVethPairIfNeeded(entry *OverlayNamespaceEn
 		// #nosec G204
 		if execCommand("iptables", "-t", "nat", "-C", "POSTROUTING", "-s", nsIP, "-j", "MASQUERADE").Run() != nil {
 			// #nosec G204
-			_ = execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", nsIP, "-j", "MASQUERADE").Run()
+			_ = execAppendOnce("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", nsIP, "-j", "MASQUERADE").Run()
 		}
 	}
 

@@ -48,6 +48,30 @@ func Path(p string) error {
 	return nil
 }
 
+// UnderRoots checks that every non-blank path lies under /var/log/ or one of
+// the extra roots (directories ending in "/"). Path alone accepted any
+// absolute path: root's logrotate would then rotate, for example, /etc/shadow
+// and create it again with the configured mode and owner.
+func UnderRoots(paths []string, extraRoots ...string) error {
+	roots := append([]string{"/var/log/"}, extraRoots...)
+	for _, p := range paths {
+		if strings.TrimSpace(p) == "" {
+			continue
+		}
+		ok := false
+		for _, r := range roots {
+			if r != "" && r != "/" && strings.HasSuffix(r, "/") && strings.HasPrefix(p, r) && len(p) > len(r) {
+				ok = true
+				break
+			}
+		}
+		if !ok {
+			return fmt.Errorf("log path %q must be under %s", p, strings.Join(roots, " or "))
+		}
+	}
+	return nil
+}
+
 // Mode checks the create mode (octal, e.g. 0640). Empty means no create line.
 func Mode(m string) error {
 	if m != "" && !modeRe.MatchString(m) {

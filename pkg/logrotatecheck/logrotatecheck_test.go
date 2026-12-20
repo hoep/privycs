@@ -38,3 +38,17 @@ func TestService(t *testing.T) {
 		}
 	}
 }
+
+func TestUnderRoots(t *testing.T) {
+	if err := UnderRoots([]string{"/var/log/suricata/eve.json", "", "/opt/privycs/logs/agent.log"}, "/opt/privycs/logs/"); err != nil {
+		t.Fatalf("log paths rejected: %v", err)
+	}
+	for _, p := range []string{"/etc/shadow", "/var/log", "/var/logx/a.log", "/root/.bash_history"} {
+		if err := UnderRoots([]string{p}, "/opt/privycs/logs/"); err == nil {
+			t.Errorf("%s accepted", p)
+		}
+	}
+	if err := UnderRoots([]string{"/etc/shadow"}, "/"); err == nil {
+		t.Error("root as extra root must not allow everything")
+	}
+}

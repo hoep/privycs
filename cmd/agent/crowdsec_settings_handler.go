@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
@@ -40,6 +41,13 @@ func (w *WebSocketAgent) handleCrowdSecSettingsUpdate(data map[string]interface{
 
 	// Update profiles.yaml
 	err := w.updateCrowdSecProfiles(banDuration, progressiveBan, multiplier, debugMode)
+	if errors.Is(err, errCrowdSecProfilesUnchanged) {
+		// The gateway also sends the stored settings on every connect; an
+		// unchanged profile needs no CrowdSec reload.
+		logger.Info("CrowdSec settings unchanged, no reload")
+		w.sendCrowdSecSettingsUpdateResponse(true, "CrowdSec settings already applied", "")
+		return
+	}
 	if err != nil {
 		logger.Error("Failed to update CrowdSec profiles.yaml: %v", err)
 		w.sendCrowdSecSettingsUpdateResponse(false, "", fmt.Sprintf("Failed to update profiles.yaml: %v", err))
@@ -58,6 +66,24 @@ func (w *WebSocketAgent) handleCrowdSecSettingsUpdate(data map[string]interface{
 	w.sendCrowdSecSettingsUpdateResponse(true, "CrowdSec settings applied successfully", "")
 }
 
+// errCrowdSecProfilesUnchanged: profiles.yaml already holds these settings.
+var errCrowdSecProfilesUnchanged = errors.New("profiles.yaml unchanged")
+
+// crowdsecProgressiveDurationExpr is the profile's duration_expr for
+// progressive bans: base hours times multiplier^(earlier decisions for the
+// IP), capped at one year. In CrowdSec's expression language ^ yields a
+// float, so the former Sprintf('%dh', base * (m ^ n)) produced
+// "%!d(float64=168)h": CrowdSec logged "Failed to parse expr duration result"
+// on every ban and used the fixed duration, i.e. escalation never happened.
+// Without the cap the value overflows a Go duration from the ninth repeat on.
+func crowdsecProgressiveDurationExpr(baseHours string, multiplier int) string {
+	return fmt.Sprintf("Sprintf('%%dh', int(min(%s * (%d ^ GetDecisionsCount(Alert.GetValue())), %d)))",
+		baseHours, multiplier, crowdsecProgressiveMaxHours)
+}
+
+// crowdsecProgressiveMaxHours caps an escalated ban at one year.
+const crowdsecProgressiveMaxHours = 8760
+
 // updateCrowdSecProfiles edits /etc/crowdsec/profiles.yaml with new settings
 func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveBan bool, multiplier int, debugMode bool) error {
 	profilesPath := "/etc/crowdsec/profiles.yaml"
@@ -74,7 +100,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 	}()
 
 	// Parse profiles and apply changes
-	var outputLines []string
+	var outputLines, inputLines []string
 	scanner := bufio.NewScanner(file)
 
 	inProfile := false
@@ -96,6 +122,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 		line := scanner.Text()
 		lineNumber++
 		originalLine := line
+		inputLines = append(inputLines, line)
 
 		// Check for profile name
 		if matches := profileNameRegex.FindStringSubmatch(line); matches != nil {
@@ -133,7 +160,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 
 			if progressiveBan {
 				// Enable progressive ban with formula
-				formula := fmt.Sprintf("Sprintf('%%dh', %s * (%d ^ GetDecisionsCount(Alert.GetValue())))", baseDuration, multiplier)
+				formula := crowdsecProgressiveDurationExpr(baseDuration, multiplier)
 				outputLines = append(outputLines, fmt.Sprintf("duration_expr: %s", formula))
 				logger.Debug("Enabled progressive ban with multiplier %dx for profile %s", multiplier, currentProfileName)
 			} else {
@@ -152,7 +179,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 			// Insert duration_expr line before filters
 			baseDuration := strings.TrimSuffix(banDuration, "h")
 			if progressiveBan {
-				formula := fmt.Sprintf("Sprintf('%%dh', %s * (%d ^ GetDecisionsCount(Alert.GetValue())))", baseDuration, multiplier)
+				formula := crowdsecProgressiveDurationExpr(baseDuration, multiplier)
 				outputLines = append(outputLines, fmt.Sprintf("duration_expr: %s", formula))
 				logger.Debug("Inserted progressive ban with multiplier %dx for profile %s", multiplier, currentProfileName)
 			} else {
@@ -198,6 +225,10 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 
 	if err := scanner.Err(); err != nil {
 		return fmt.Errorf("error reading profiles.yaml: %w", err)
+	}
+
+	if strings.Join(outputLines, "\n") == strings.Join(inputLines, "\n") {
+		return errCrowdSecProfilesUnchanged
 	}
 
 	// Write back to file with sudo

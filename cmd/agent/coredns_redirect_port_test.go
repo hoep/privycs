@@ -69,7 +69,8 @@ func TestReconcileDNSRedirectPortMovesOldRules(t *testing.T) {
 		"-A PREROUTING -i wg0 -p udp -m udp --dport 53 -j REDIRECT --to-ports 53",
 		"-A PREROUTING -d 10.0.0.1/32 -p udp -m udp --dport 53 -j REDIRECT --to-ports 5353",
 	}, "\n")
-	calls := recordExec(t, listing, true)
+	// The moved rule does not exist at the new port yet (-C fails), so it is appended.
+	calls := recordExec(t, listing, false)
 
 	reconcileDNSRedirectPort()
 

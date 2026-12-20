@@ -127,13 +127,13 @@ func (w *WebSocketAgent) enableIPForwarding() error {
 // setupNAT configures NAT masquerading
 func (w *WebSocketAgent) setupNAT(overlayInterface string) error {
 	// IPv4 NAT
-	cmd := execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-o", overlayInterface, "-j", "MASQUERADE")
+	cmd := execAppendOnce("iptables", "-t", "nat", "-A", "POSTROUTING", "-o", overlayInterface, "-j", "MASQUERADE")
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("iptables NAT failed: %w", err)
 	}
 
 	// IPv6 NAT
-	cmd = execCommand("ip6tables", "-t", "nat", "-A", "POSTROUTING", "-o", overlayInterface, "-j", "MASQUERADE")
+	cmd = execAppendOnce("ip6tables", "-t", "nat", "-A", "POSTROUTING", "-o", overlayInterface, "-j", "MASQUERADE")
 	if err := cmd.Run(); err != nil {
 		logger.Warning("ip6tables NAT failed: %v", err)
 	}
@@ -145,24 +145,24 @@ func (w *WebSocketAgent) setupNAT(overlayInterface string) error {
 // setupForwarding configures packet forwarding rules (IPv4 + IPv6 dual-stack)
 func (w *WebSocketAgent) setupForwarding(serverInterface, overlayInterface string) error {
 	// Forward packets from server interface to overlay interface (IPv4)
-	cmd := execCommand("iptables", "-A", "FORWARD", "-i", serverInterface, "-o", overlayInterface, "-j", "ACCEPT")
+	cmd := execAppendOnce("iptables", "-A", "FORWARD", "-i", serverInterface, "-o", overlayInterface, "-j", "ACCEPT")
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("forward rule failed: %w", err)
 	}
 
 	// Allow established/related return traffic (IPv4)
-	cmd = execCommand("iptables", "-A", "FORWARD", "-i", overlayInterface, "-o", serverInterface,
+	cmd = execAppendOnce("iptables", "-A", "FORWARD", "-i", overlayInterface, "-o", serverInterface,
 		"-m", "state", "--state", "RELATED,ESTABLISHED", "-j", "ACCEPT")
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("return rule failed: %w", err)
 	}
 
 	// IPv6 equivalents — required for IPv6-only or dual-stack interfaces
-	cmd6 := execCommand("ip6tables", "-A", "FORWARD", "-i", serverInterface, "-o", overlayInterface, "-j", "ACCEPT")
+	cmd6 := execAppendOnce("ip6tables", "-A", "FORWARD", "-i", serverInterface, "-o", overlayInterface, "-j", "ACCEPT")
 	if err := cmd6.Run(); err != nil {
 		logger.Debug("IPv6 forward rule failed (may not have IPv6): %v", err)
 	}
-	cmd6 = execCommand("ip6tables", "-A", "FORWARD", "-i", overlayInterface, "-o", serverInterface,
+	cmd6 = execAppendOnce("ip6tables", "-A", "FORWARD", "-i", overlayInterface, "-o", serverInterface,
 		"-m", "state", "--state", "RELATED,ESTABLISHED", "-j", "ACCEPT")
 	if err := cmd6.Run(); err != nil {
 		logger.Debug("IPv6 return rule failed (may not have IPv6): %v", err)

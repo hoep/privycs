@@ -48,7 +48,7 @@ type DNSConfiguration struct {
 	CoreDNSPort           int    `json:"coredns_port" validate:"min=1,max=65535"`
 	CoreDNSPrometheusPort int    `json:"coredns_prometheus_port" validate:"min=1,max=65535"`
 	CoreDNSHealthPort     int    `json:"coredns_health_port" validate:"min=1,max=65535"`
-	BindMode              string `json:"bind_mode" validate:"oneof=all localhost veth"`
+	BindMode              string `json:"bind_mode" validate:"oneof=all localhost veth internal"`
 
 	// Status
 	IsActive      bool       `json:"is_active"`
@@ -174,7 +174,7 @@ type CreateDNSConfigRequest struct {
 	LogQueries      *bool     `json:"log_queries,omitempty"`
 	CustomZones     []DNSZone `json:"custom_zones,omitempty"`
 	SearchDomains   []string  `json:"search_domains,omitempty"`
-	BindMode        *string   `json:"bind_mode,omitempty" validate:"omitempty,oneof=all localhost veth"`
+	BindMode        *string   `json:"bind_mode,omitempty" validate:"omitempty,oneof=all localhost veth internal"`
 }
 
 // UpdateDNSConfigRequest represents a request to update DNS configuration
@@ -188,7 +188,7 @@ type UpdateDNSConfigRequest struct {
 	LogQueries      *bool      `json:"log_queries,omitempty"`
 	CustomZones     *[]DNSZone `json:"custom_zones,omitempty"`
 	SearchDomains   *[]string  `json:"search_domains,omitempty"`
-	BindMode        *string    `json:"bind_mode,omitempty" validate:"omitempty,oneof=all localhost veth"`
+	BindMode        *string    `json:"bind_mode,omitempty" validate:"omitempty,oneof=all localhost veth internal"`
 	IsActive        *bool      `json:"is_active,omitempty"`
 	// Ports of the site DNS page; before v0.9.6.1 they were not part of the
 	// request and every edit was dropped.

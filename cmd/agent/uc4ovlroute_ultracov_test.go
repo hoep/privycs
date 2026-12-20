@@ -217,6 +217,9 @@ func Uc4OvlRouteTestSetupForwarding(t *testing.T) {
 	// Second iptables rule (return traffic) fails.
 	count := 0
 	Uc4OvlRouteSwapExec(t, func(name string, args []string) *exec.Cmd {
+		if Uc4OvlRouteContains(args, "-C") {
+			return Uc4OvlRouteFail() // rule not present yet: appended (execAppendOnce)
+		}
 		if name == "iptables" {
 			count++
 			if count == 2 {
@@ -395,6 +398,9 @@ func Uc4OvlRouteTestApplyMultiHopRules(t *testing.T) {
 
 	// NAT setup failure (triggers cleanup path).
 	Uc4OvlRouteSwapExec(t, func(name string, args []string) *exec.Cmd {
+		if Uc4OvlRouteContains(args, "-C") {
+			return Uc4OvlRouteFail() // rule not present yet: appended (execAppendOnce)
+		}
 		if name == "iptables" && len(args) > 1 && args[1] == "nat" && Uc4OvlRouteContains(args, "-A") {
 			return Uc4OvlRouteFail()
 		}
@@ -407,6 +413,9 @@ func Uc4OvlRouteTestApplyMultiHopRules(t *testing.T) {
 	// Forwarding setup failure (triggers cleanup path). No NAT so we reach forwarding.
 	fwdCount := 0
 	Uc4OvlRouteSwapExec(t, func(name string, args []string) *exec.Cmd {
+		if Uc4OvlRouteContains(args, "-C") {
+			return Uc4OvlRouteFail() // rule not present yet: appended (execAppendOnce)
+		}
 		// Fail the first FORWARD-append iptables call.
 		if name == "iptables" && Uc4OvlRouteContains(args, "FORWARD") && Uc4OvlRouteContains(args, "-A") {
 			fwdCount++

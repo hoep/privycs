@@ -78,7 +78,7 @@ func reconcileDNSRedirectPort() {
 				continue
 			}
 			// #nosec G204 -- interface name read back from iptables -S
-			if addErr := execCommand(ipt, "-t", "nat", "-A", "PREROUTING", "-i", iface, "-p", proto,
+			if addErr := execAppendOnce(ipt, "-t", "nat", "-A", "PREROUTING", "-i", iface, "-p", proto,
 				"--dport", "53", "-j", "REDIRECT", "--to-port", want).Run(); addErr != nil {
 				logger.Warning("Re-adding DNS redirect for %s/%s to :%s failed: %v", iface, proto, want, addErr)
 				continue

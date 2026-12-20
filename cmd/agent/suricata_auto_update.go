@@ -121,6 +121,21 @@ func (m *suricataAutoUpdateManager) attach(agent *WebSocketAgent) {
 // configure (re)starts or stops the periodic update goroutine and persists the
 // new state. runNow triggers one immediate update (used for a user-initiated
 // enable, NOT for the startup restore — avoids hammering on reconnect loops).
+// unchanged reports whether the given schedule equals the active one and,
+// when enabled, its timer is running.
+func (m *suricataAutoUpdateManager) unchanged(enabled bool, frequency string, hour, minute int) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if strings.TrimSpace(frequency) == "" {
+		frequency = defaultSuricataUpdateFrequency
+	}
+	st := m.state
+	if st.Enabled != enabled || st.Frequency != frequency || st.Hour != hour || st.Minute != minute {
+		return false
+	}
+	return !enabled || m.cancel != nil
+}
+
 func (m *suricataAutoUpdateManager) configure(enabled bool, frequency string, hour, minute int, runNow bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

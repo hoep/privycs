@@ -256,7 +256,7 @@ func TestWlhCovHandleLogConfigUpdateAgentNotConnected(t *testing.T) {
 func TestWlhCovHandleLogConfigUpdateChannelFull(t *testing.T) {
 	g, mock := wlhCovGateway(t)
 	// The setting is saved first (the agent gets it again on connect).
-	mock.ExpectExec("UPDATE agent_configurations SET log_level").
+	mock.ExpectExec("INSERT INTO agent_configurations \\(agent_id, log_level").
 		WithArgs("debug", true, "agent-1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	// Unbuffered command channel with no reader -> send fails -> default branch.
@@ -276,7 +276,7 @@ func TestWlhCovHandleLogConfigUpdateSuccess(t *testing.T) {
 	// Buffered channel so the send succeeds without a reader.
 	agent := &AgentConnection{ID: "agent-1", commandChannel: make(chan GatewayMessage, 1)}
 	g.agents["agent-1"] = agent
-	mock.ExpectExec("UPDATE agent_configurations SET log_level").
+	mock.ExpectExec("INSERT INTO agent_configurations \\(agent_id, log_level").
 		WithArgs("debug", true, "agent-1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
@@ -311,7 +311,7 @@ func TestWlhCovHandleLogConfigUpdateInvalidLevel(t *testing.T) {
 // A failed save is reported, not swallowed, and nothing is sent.
 func TestWlhCovHandleLogConfigUpdateSaveError(t *testing.T) {
 	g, mock := wlhCovGateway(t)
-	mock.ExpectExec("UPDATE agent_configurations SET log_level").WillReturnError(sql.ErrConnDone)
+	mock.ExpectExec("INSERT INTO agent_configurations \\(agent_id, log_level").WillReturnError(sql.ErrConnDone)
 	agent := &AgentConnection{ID: "agent-1", commandChannel: make(chan GatewayMessage, 1)}
 	g.agents["agent-1"] = agent
 	req := httptest.NewRequest(http.MethodPost, "/x",

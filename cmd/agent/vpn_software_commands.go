@@ -431,21 +431,23 @@ func installWireGuard(options map[string]interface{}) *CommandResult {
 		}
 
 	case PackageManagerDNF, PackageManagerYUM:
-		if kernelModule {
-			packages = append(packages, "wireguard-tools")
-		}
-		if tools {
+		// RHEL 8+ and Fedora ship the module in the kernel; the only package
+		// is wireguard-tools. With nothing selected there is nothing to
+		// install (an empty `dnf install -y` fails).
+		if kernelModule || tools {
 			packages = append(packages, "wireguard-tools")
 		}
 
-		args := append([]string{"install", "-y"}, packages...)
-		out, err := runCommand(string(pm), args...)
-		output.WriteString(out)
-		if err != nil {
-			return &CommandResult{
-				Success: false,
-				Error:   "Failed to install WireGuard packages",
-				Result:  map[string]interface{}{"output": output.String()},
+		if len(packages) > 0 {
+			args := append([]string{"install", "-y"}, packages...)
+			out, err := runCommand(string(pm), args...)
+			output.WriteString(out)
+			if err != nil {
+				return &CommandResult{
+					Success: false,
+					Error:   "Failed to install WireGuard packages",
+					Result:  map[string]interface{}{"output": output.String()},
+				}
 			}
 		}
 
@@ -612,20 +614,24 @@ func installStrongSwan(options map[string]interface{}) *CommandResult {
 		}
 
 	case PackageManagerDNF, PackageManagerYUM:
-		if core {
+		// On RHEL/Fedora the strongswan package contains swanctl and the
+		// systemd charon. strongswan-charon-nm, installed here before, is
+		// the NetworkManager plugin: not needed, and only in EPEL on RHEL,
+		// where it made the whole install fail.
+		if core || swanctl || charon {
 			packages = append(packages, "strongswan")
 		}
-		// dnf/yum packages are named differently
-		packages = append(packages, "strongswan-charon-nm")
 
-		args := append([]string{"install", "-y"}, packages...)
-		out, err := runCommand(string(pm), args...)
-		output.WriteString(out)
-		if err != nil {
-			return &CommandResult{
-				Success: false,
-				Error:   "Failed to install strongSwan packages",
-				Result:  map[string]interface{}{"output": output.String()},
+		if len(packages) > 0 {
+			args := append([]string{"install", "-y"}, packages...)
+			out, err := runCommand(string(pm), args...)
+			output.WriteString(out)
+			if err != nil {
+				return &CommandResult{
+					Success: false,
+					Error:   "Failed to install strongSwan packages",
+					Result:  map[string]interface{}{"output": output.String()},
+				}
 			}
 		}
 

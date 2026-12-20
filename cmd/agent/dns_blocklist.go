@@ -82,6 +82,21 @@ func (m *dnsBlocklistManager) attach(agent *WebSocketAgent) {
 	m.configure(st.Enabled, st.Sources, st.Frequency, st.CustomSources, st.Allowlist, st.Enabled)
 }
 
+// unchanged reports whether the given config equals the active one and, when
+// enabled, its refresh loop is running.
+func (m *dnsBlocklistManager) unchanged(enabled bool, sources, frequency, customSources, allowlist string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if strings.TrimSpace(frequency) == "" {
+		frequency = defaultDNSBlocklistFrequency
+	}
+	want := dnsBlocklistState{Enabled: enabled, Sources: sources, Frequency: frequency, CustomSources: customSources, Allowlist: allowlist}
+	if m.state != want {
+		return false
+	}
+	return !enabled || m.cancel != nil
+}
+
 // configure (re)starts or stops the periodic refresh goroutine and persists the
 // new state. runNow triggers one immediate refresh (used for a user-initiated
 // enable AND for the startup restore so the conf is rebuilt after a wipe).
@@ -353,6 +368,12 @@ func (w *WebSocketAgent) dnsBlocklistConfigCommand(args map[string]interface{}) 
 		}
 	}
 
+	// The gateway also sends the stored config on every connect. An unchanged
+	// config must not reconfigure: runNow would download every list again.
+	if dnsBlocklist.unchanged(enabled, sources, frequency, customSources, allowlist) {
+		logger.Debug("DNS blocklist config unchanged")
+		return &CommandResult{Success: true, Result: map[string]interface{}{"message": "DNS blocklist configuration unchanged"}}
+	}
 	dnsBlocklist.configure(enabled, sources, frequency, customSources, allowlist, true)
 	logger.Info("DNS blocklist configured: enabled=%v, sources=%s, custom=%d, allowlist=%d, frequency=%s",
 		enabled, sources, len(parseCustomSourceURLs(customSources)), len(parseAllowlistDomains(allowlist)), frequency)

@@ -184,9 +184,9 @@ describe('DnsConfig.vue', () => {
     expect(body).not.toHaveProperty('prometheus_port')
   })
 
-  it('no longer offers the VPN-interfaces-only bind mode', async () => {
+  it('no longer offers the VPN-interfaces-only bind mode, and offers the default internal mode', async () => {
     const { wrapper } = await mountView()
-    expect(wrapper.vm.bindModeOptions.map(o => o.value)).toEqual(['all', 'localhost'])
+    expect(wrapper.vm.bindModeOptions.map(o => o.value)).toEqual(['internal', 'all', 'localhost'])
   })
 
   it('saveConfig reports success and failure of the DNS form', async () => {

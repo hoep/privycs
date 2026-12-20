@@ -519,7 +519,7 @@ func (w *WebSocketAgent) ensureVPNSubnetForwarding() {
 		// Ensure MASQUERADE for this VPN subnet
 		checkNat := execCommand("iptables", "-t", "nat", "-C", "POSTROUTING", "-s", subnet, "-o", extIface, "-j", "MASQUERADE")
 		if checkNat.Run() != nil {
-			insertNat := execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", extIface, "-j", "MASQUERADE")
+			insertNat := execAppendOnce("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", extIface, "-j", "MASQUERADE")
 			if out, err := insertNat.CombinedOutput(); err != nil {
 				logger.Error("Failed to add MASQUERADE for %s: %v (%s)", subnet, err, strings.TrimSpace(string(out)))
 			} else {
@@ -562,7 +562,7 @@ func (w *WebSocketAgent) ensureVPNSubnetForwarding() {
 		// IPv6 MASQUERADE
 		checkNat := execCommand("ip6tables", "-t", "nat", "-C", "POSTROUTING", "-s", cidr, "-o", extIface, "-j", "MASQUERADE")
 		if checkNat.Run() != nil {
-			insertNat := execCommand("ip6tables", "-t", "nat", "-A", "POSTROUTING", "-s", cidr, "-o", extIface, "-j", "MASQUERADE")
+			insertNat := execAppendOnce("ip6tables", "-t", "nat", "-A", "POSTROUTING", "-s", cidr, "-o", extIface, "-j", "MASQUERADE")
 			_ = insertNat.Run()
 		}
 	}
@@ -646,7 +646,7 @@ func (w *WebSocketAgent) ensureIPSecPoolForwarding(extIface string) {
 		// reliably for both IPv4 and IPv6.
 		checkNat := execCommand(iptablesCmd, "-t", "nat", "-C", "POSTROUTING", "-s", subnet, "-o", extIface, "-j", "MASQUERADE")
 		if checkNat.Run() != nil {
-			insertNat := execCommand(iptablesCmd, "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", extIface, "-j", "MASQUERADE")
+			insertNat := execAppendOnce(iptablesCmd, "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", extIface, "-j", "MASQUERADE")
 			if out, err := insertNat.CombinedOutput(); err != nil {
 				logger.Error("Failed to add MASQUERADE for IPSec pool %s: %v (%s)", subnet, err, strings.TrimSpace(string(out)))
 			} else {

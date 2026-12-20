@@ -149,7 +149,7 @@
           <div class="setrow">
             <div class="si">
               <b>Progressive Ban Escalation</b>
-              <span>Increase ban duration for repeat offenders exponentially</span>
+              <span>Increase ban duration for repeat offenders exponentially (at most 1 year)</span>
             </div>
             <AppSwitch v-model="settings.progressiveBan" size="md" />
           </div>
@@ -1306,7 +1306,8 @@ const calculateProgressive = (offenseNumber: number) => {
   const multiplier = settings.value.progressiveMultiplier
 
   // Calculate: baseHours * (multiplier ^ offenseNumber)
-  const resultHours = baseHours * Math.pow(multiplier, offenseNumber)
+  // Capped at one year, like the agent's duration_expr.
+  const resultHours = Math.min(baseHours * Math.pow(multiplier, offenseNumber), 8760)
 
   // Format result
   if (resultHours >= 24) {

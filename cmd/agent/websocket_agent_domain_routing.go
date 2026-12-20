@@ -1216,7 +1216,7 @@ func (w *WebSocketAgent) ensureDomainRoutingFwmarkInfra(groupID int, tableName s
 		"-m", "set", "--match-set", ipsetName, "dst",
 		"-j", "MARK", "--set-xmark", xmark)
 	if err := checkMangle.Run(); err != nil {
-		addMangle := execCommand("iptables", "-t", "mangle", "-A", "PREROUTING",
+		addMangle := execAppendOnce("iptables", "-t", "mangle", "-A", "PREROUTING",
 			"-m", "set", "--match-set", ipsetName, "dst",
 			"-j", "MARK", "--set-xmark", xmark)
 		if out, addErr := addMangle.CombinedOutput(); addErr != nil {

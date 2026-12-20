@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -48,9 +49,35 @@ func TestReplayAgentConfigOnConnect(t *testing.T) {
 	mock.ExpectQuery(`SELECT module_version FROM agent_config_modules`).WithArgs("a1", "firewall_config").
 		WillReturnError(errors.New("no rows"))
 	mock.ExpectQuery(`FROM tcp_tunnels`).WillReturnRows(sqlmock.NewRows(ntCovTunnelColumns))
+	mock.ExpectQuery(`SELECT EXISTS \(SELECT 1 FROM dns_blocklist_config`).WithArgs("a1").
+		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+	mock.ExpectQuery(`FROM suricata_config`).WithArgs("a1").WillReturnError(sql.ErrNoRows)
+	mock.ExpectQuery(`FROM crowdsec_settings WHERE agent_id`).WithArgs("a1").WillReturnError(sql.ErrNoRows)
+	mock.ExpectQuery(`FROM overlay_shield_provider_links WHERE shield_agent_id = \$1 AND link_status = 'active'`).
+		WithArgs("a1").WillReturnRows(sqlmock.NewRows([]string{"id"}))
 
 	g.ReplayAgentConfigOnConnect("a1")
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestValidateDNSBlocklistConfig(t *testing.T) {
+	good := &DNSBlocklistConfig{UpdateFrequency: "12h", CustomSources: "https://example.com/list.txt\n# note\n\nhttp://lists.example.org/a"}
+	if err := validateDNSBlocklistConfig(good); err != nil {
+		t.Fatalf("valid config rejected: %v", err)
+	}
+	for _, c := range []*DNSBlocklistConfig{
+		{UpdateFrequency: "daily"},
+		{UpdateFrequency: "0d"},
+		{UpdateFrequency: "1d", CustomSources: "ftp://example.com/x"},
+		{UpdateFrequency: "1d", CustomSources: "http://127.0.0.1/x"},
+		{UpdateFrequency: "1d", CustomSources: "http://10.0.0.5/x"},
+		{UpdateFrequency: "1d", CustomSources: "http://localhost:8090/api"},
+		{UpdateFrequency: "1d", CustomSources: "https://user:pw@example.com/x"},
+	} {
+		if err := validateDNSBlocklistConfig(c); err == nil {
+			t.Errorf("accepted %+v", c)
+		}
 	}
 }

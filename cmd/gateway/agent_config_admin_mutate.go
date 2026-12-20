@@ -37,6 +37,13 @@ func (g *Gateway) handleUpdateAgentConfig(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	if moduleName == "firewall_config" {
+		if err := validateFirewallConfigModule(req.DesiredState); err != nil {
+			respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+			return
+		}
+	}
+
 	userID := configChangeActor(r)
 
 	db := g.dbManager.GetDB()

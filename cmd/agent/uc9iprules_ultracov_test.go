@@ -395,7 +395,12 @@ func TestUc9IpRulesListKernel(t *testing.T) {
 		"2000:\tto 192.168.5.0/24 blackhole\n" +
 		"not-a-rule-line\n" +
 		"\n"
+	output6 := "0:\tfrom all lookup local\n" +
+		"1500:\tfrom 2001:db8::/64 lookup 100 proto 201\n"
 	execCommand = func(name string, args ...string) *exec.Cmd {
+		if len(args) > 0 && args[0] == "-6" {
+			return Uc9IpRulesCmdOutput(output6)
+		}
 		return Uc9IpRulesCmdOutput(output)
 	}
 
@@ -404,8 +409,23 @@ func TestUc9IpRulesListKernel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listKernelIPRules err: %v", err)
 	}
-	if len(rules) != 3 {
-		t.Fatalf("expected 3 parsed rules, got %d: %+v", len(rules), rules)
+	if len(rules) != 5 {
+		t.Fatalf("expected 3 IPv4 + 2 IPv6 parsed rules, got %d: %+v", len(rules), rules)
+	}
+	if !rules[4].V6 || rules[4].FromCIDR != "2001:db8::/64" || !rules[4].Owned || rules[1].V6 {
+		t.Errorf("IPv6 rule not read as such: %+v / %+v", rules[4], rules[1])
+	}
+	// The IPv6 rule now matches its desired form, so it is not re-added.
+	tid := 100
+	if !ipRuleMatchesDesired(rules[4], AgentIPRule{Priority: 1500, FromCIDR: "2001:db8::/64", Action: "lookup", TableID: &tid}) {
+		t.Error("IPv6 kernel rule must match its desired rule")
+	}
+	if ipRuleMatchesDesired(rules[1], AgentIPRule{Priority: 1000, FromCIDR: "2001:db8::/64", Action: "lookup", TableID: &tid}) {
+		t.Error("an IPv4 kernel rule must not match an IPv6 desired rule")
+	}
+	args, _ := buildIPRuleArgs("add", AgentIPRule{Priority: 1500, FromCIDR: "2001:db8::/64", Action: "lookup", TableID: &tid})
+	if args[0] != "-6" {
+		t.Errorf("IPv6 add must use -6: %v", args)
 	}
 	if rules[1].Priority != 1000 || rules[1].FromCIDR != "10.0.0.0/24" {
 		t.Errorf("rule1 mismatch: %+v", rules[1])

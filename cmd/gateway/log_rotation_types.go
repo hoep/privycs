@@ -247,6 +247,9 @@ func (c *LogRotationServiceConfig) Validate() error {
 	if err := logrotatecheck.Service(c.LogPaths, c.CreateMode, c.CreateOwner, c.CreateGroup, c.PostrotateCmd); err != nil {
 		return &LogRotationValidationError{Field: "config", Message: err.Error()}
 	}
+	if err := logrotatecheck.UnderRoots(c.LogPaths, filepath.Join(privycsBasePath(), "logs")+"/"); err != nil {
+		return &LogRotationValidationError{Field: "log_paths", Message: err.Error()}
+	}
 
 	return nil
 }

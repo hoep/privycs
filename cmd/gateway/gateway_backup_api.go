@@ -82,7 +82,8 @@ var gatewayBackupFiles = []string{
 	privycsConfigDir + "/agent-config.json",
 	privycsConfigDir + "/dkim-private.key",
 	// Sysctl tuning
-	"/etc/sysctl.d/99-privycs-agent.conf",
+	"/etc/sysctl.d/99-zz-privycs-agent.conf",
+	"/etc/sysctl.d/99-privycs-agent.conf", // written by agents before 0.9.6.41
 	"/etc/sysctl.d/99-privycs-ipv4-forward.conf",
 	"/etc/sysctl.d/99-privycs-ipv6-forward.conf",
 	// Systemd services

@@ -431,7 +431,7 @@ func (w *WebSocketAgent) addShieldNATMasquerade(p *ShieldProviderLinkParams) err
 
 	// Add rule
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := execCommand("ip", "netns", "exec", p.ProviderNamespace,
+	cmd := execAppendOnce("ip", "netns", "exec", p.ProviderNamespace,
 		"iptables", "-t", "nat", "-A", "POSTROUTING",
 		"-s", p.ShieldClientSubnet, "-o", p.ProviderTunnelDev, "-j", "MASQUERADE")
 	output, err := cmd.CombinedOutput()

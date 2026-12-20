@@ -1227,7 +1227,7 @@ func (w *WebSocketAgent) pinPushedDNSRoutes(table string, dnsIPs []string) {
 		if checkMasq.Run() == nil {
 			logger.Info("pinPushedDNSRoutes: %s POSTROUTING MASQ -d %s -o %s already present", ipt, ip, dev)
 		} else {
-			addMasq := execCommand(ipt, "-t", "nat", "-A", "POSTROUTING",
+			addMasq := execAppendOnce(ipt, "-t", "nat", "-A", "POSTROUTING",
 				"-d", ip, "-o", dev, "-j", "MASQUERADE") // #nosec G204
 			if output, err := addMasq.CombinedOutput(); err != nil {
 				logger.Warning("pinPushedDNSRoutes: %s -A POSTROUTING MASQ failed for %s/%s: %v (%s)",
@@ -1570,7 +1570,7 @@ func (w *WebSocketAgent) ensureNATMasquerade(exitPeerID int, exitNamespace strin
 	}
 
 	// Add MASQUERADE rule in the namespace for traffic exiting through VPN tunnel
-	addCmd := execCommand("ip", "netns", "exec", exitNamespace,
+	addCmd := execAppendOnce("ip", "netns", "exec", exitNamespace,
 		"iptables", "-t", "nat", "-A", "POSTROUTING",
 		"-o", tunnelInterface, "-j", "MASQUERADE") // #nosec G204
 	if output, err := addCmd.CombinedOutput(); err != nil {
@@ -1605,7 +1605,7 @@ func (w *WebSocketAgent) ensureVIPSubnetMasquerade(subnet string) error {
 	// Add MASQUERADE bound to external interface only.
 	// Without -o, MASQUERADE applies on ALL interfaces including the VPN interface
 	// itself, which breaks NAT for VPN clients (replies go to wrong source).
-	addCmd := execCommand("iptables", "-t", "nat", "-A", "POSTROUTING",
+	addCmd := execAppendOnce("iptables", "-t", "nat", "-A", "POSTROUTING",
 		"-s", subnet, "-o", externalIf, "-j", "MASQUERADE") // #nosec G204
 	if output, err := addCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("iptables MASQUERADE for %s on %s failed: %w (%s)", subnet, externalIf, err, string(output))
@@ -2702,7 +2702,7 @@ func (w *WebSocketAgent) ensureBypassEgressMasquerade(clientIP, network string, 
 	if checkCmd.Run() == nil {
 		return // already present
 	}
-	addCmd := execCommand(bin, "-t", "nat", "-A", "POSTROUTING",
+	addCmd := execAppendOnce(bin, "-t", "nat", "-A", "POSTROUTING",
 		"-s", src, "-o", dev, "-j", "MASQUERADE") // #nosec G204
 	if output, err := addCmd.CombinedOutput(); err != nil {
 		logger.Warning("Bypass egress MASQUERADE for %s -o %s failed: %v (%s)",
@@ -3193,7 +3193,7 @@ func (w *WebSocketAgent) ensureNATMasqueradeIPv6(exitPeerID int, exitNamespace, 
 		return nil
 	}
 
-	addCmd := execCommand("ip", "netns", "exec", exitNamespace,
+	addCmd := execAppendOnce("ip", "netns", "exec", exitNamespace,
 		"ip6tables", "-t", "nat", "-A", "POSTROUTING",
 		"-o", tunnelInterface, "-j", "MASQUERADE") // #nosec G204
 	if output, err := addCmd.CombinedOutput(); err != nil {
@@ -3248,7 +3248,7 @@ func (w *WebSocketAgent) ensureVIPSubnetMasqueradeIPv6(ipv6VIP string) error {
 		return nil
 	}
 
-	addMasq := execCommand("ip6tables", "-t", "nat", "-A", "POSTROUTING",
+	addMasq := execAppendOnce("ip6tables", "-t", "nat", "-A", "POSTROUTING",
 		"-s", subnet, "-j", "MASQUERADE") // #nosec G204
 	if output, err := addMasq.CombinedOutput(); err != nil {
 		return fmt.Errorf("ip6tables MASQUERADE for %s failed: %w (%s)", subnet, err, string(output))
@@ -3298,7 +3298,7 @@ func (w *WebSocketAgent) ensureVPNPoolMasqueradeIPv6(poolCIDR string) error {
 	if checkMasq.Run() == nil {
 		return nil
 	}
-	addMasq := execCommand("ip6tables", "-t", "nat", "-A", "POSTROUTING",
+	addMasq := execAppendOnce("ip6tables", "-t", "nat", "-A", "POSTROUTING",
 		"-s", poolCIDR, "-j", "MASQUERADE") // #nosec G204
 	if output, err := addMasq.CombinedOutput(); err != nil {
 		return fmt.Errorf("ip6tables MASQUERADE for %s failed: %w (%s)", poolCIDR, err, string(output))

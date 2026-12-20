@@ -387,7 +387,7 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	if cmd.Run() != nil {
 		// Rule doesn't exist, add it
 		// #nosec G204 -- IP address is calculated from validated peer ID
-		cmd = execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
+		cmd = execAppendOnce("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
 		_ = cmd.Run()
 	}
 
@@ -428,7 +428,7 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	if checkMasq.Run() != nil {
 		// Rule doesn't exist, add it
 		// #nosec G204 -- namespace and interface name are derived from validated peer name
-		cmd = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
+		cmd = execAppendOnce("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
 		_ = cmd.Run()
 	}
 
@@ -438,14 +438,14 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 
 	checkMasqV6 := execCommand("ip", "netns", "exec", namespace, "ip6tables", "-t", "nat", "-C", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
 	if checkMasqV6.Run() != nil {
-		cmd = execCommand("ip", "netns", "exec", namespace, "ip6tables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
+		cmd = execAppendOnce("ip", "netns", "exec", namespace, "ip6tables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
 		_ = cmd.Run()
 	}
 
 	// Accept IPv6 forwarding in namespace (in case default policy is DROP)
 	checkFwdV6 := execCommand("ip", "netns", "exec", namespace, "ip6tables", "-C", "FORWARD", "-j", "ACCEPT")
 	if checkFwdV6.Run() != nil {
-		cmd = execCommand("ip", "netns", "exec", namespace, "ip6tables", "-A", "FORWARD", "-j", "ACCEPT")
+		cmd = execAppendOnce("ip", "netns", "exec", namespace, "ip6tables", "-A", "FORWARD", "-j", "ACCEPT")
 		_ = cmd.Run()
 	}
 

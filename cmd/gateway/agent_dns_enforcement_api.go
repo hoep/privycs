@@ -3,6 +3,8 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
+	"net"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -88,6 +90,31 @@ func (g *Gateway) handleUpdateAgentDNSEnforcement(w http.ResponseWriter, r *http
 		respondWithError(w, http.StatusBadRequest,
 			"dns_enforcement_mode must be one of: off, block_bypass, force_via_redirect", nil)
 		return
+	}
+
+	// The addresses become iptables DNAT/allow targets on the agent; they were
+	// stored unchecked.
+	for _, f := range []struct {
+		name, val string
+		v6        bool
+	}{
+		{"dns_ipv4_primary", req.DNSIPv4Primary, false},
+		{"dns_ipv4_secondary", req.DNSIPv4Secondary, false},
+		{"dns_ipv6_primary", req.DNSIPv6Primary, true},
+		{"dns_ipv6_secondary", req.DNSIPv6Secondary, true},
+	} {
+		if f.val == "" {
+			continue
+		}
+		ip := net.ParseIP(f.val)
+		if ip == nil || (ip.To4() == nil) != f.v6 {
+			family := "IPv4"
+			if f.v6 {
+				family = "IPv6"
+			}
+			respondWithError(w, http.StatusBadRequest, fmt.Sprintf("%s must be an %s address", f.name, family), nil)
+			return
+		}
 	}
 
 	result, err := repository.NewDNSAgentConfigSQL(g.dbManager.GetDB()).UpdateDNSEnforcement(r.Context(),

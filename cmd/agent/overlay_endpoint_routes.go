@@ -339,7 +339,7 @@ func (m *OverlayStartupManager) ensureNamespaceNAT(namespace, peerName string) {
 		"iptables", "-t", "nat", "-C", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
 	if checkCmd.Run() != nil {
 		// #nosec G204 -- namespace and peerName are derived from validated data
-		addCmd := execCommand("ip", "netns", "exec", namespace,
+		addCmd := execAppendOnce("ip", "netns", "exec", namespace,
 			"iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
 		if err := addCmd.Run(); err != nil {
 			logger.Warning("Failed to add IPv4 MASQUERADE rule in namespace %s: %v", namespace, err)
@@ -355,7 +355,7 @@ func (m *OverlayStartupManager) ensureNamespaceNAT(namespace, peerName string) {
 	checkV6 := execCommand("ip", "netns", "exec", namespace,
 		"ip6tables", "-t", "nat", "-C", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
 	if checkV6.Run() != nil {
-		addV6 := execCommand("ip", "netns", "exec", namespace,
+		addV6 := execAppendOnce("ip", "netns", "exec", namespace,
 			"ip6tables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
 		if err := addV6.Run(); err != nil {
 			logger.Warning("Failed to add IPv6 MASQUERADE rule in namespace %s: %v", namespace, err)
@@ -365,7 +365,7 @@ func (m *OverlayStartupManager) ensureNamespaceNAT(namespace, peerName string) {
 	checkFwdV6 := execCommand("ip", "netns", "exec", namespace,
 		"ip6tables", "-C", "FORWARD", "-j", "ACCEPT")
 	if checkFwdV6.Run() != nil {
-		_ = execCommand("ip", "netns", "exec", namespace,
+		_ = execAppendOnce("ip", "netns", "exec", namespace,
 			"ip6tables", "-A", "FORWARD", "-j", "ACCEPT").Run()
 	}
 }

@@ -143,8 +143,11 @@ const calculatedSubnets = computed(() => {
     const basePrefixLength = parseInt(baseParts[1])
     const vethPrefixLength = config.overlay_veth_prefix_length || 30
     if (vethPrefixLength <= basePrefixLength) return 'Invalid configuration'
-    const numSubnets = Math.pow(2, vethPrefixLength - basePrefixLength)
-    return numSubnets.toLocaleString() + ' subnets'
+    // The allocator uses the first /16 of a wider base (first two octets).
+    const usedPrefixLength = Math.max(basePrefixLength, 16)
+    const numSubnets = Math.pow(2, vethPrefixLength - usedPrefixLength)
+    return numSubnets.toLocaleString() + ' subnets' +
+      (basePrefixLength < 16 ? ' (first /16 of the base is used)' : '')
   } catch {
     return 'Invalid subnet'
   }
