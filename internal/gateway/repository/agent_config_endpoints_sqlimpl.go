@@ -36,8 +36,8 @@ func (r *AgentConfigEndpointsSQL) EnsureAgentConfiguration(ctx context.Context, 
 	return err
 }
 
-// UpdateAgentEndpoints -- updateEndpoints public endpoint/DNS write. SQL
-// preserved verbatim (9 values variadic).
+// UpdateAgentEndpoints -- updateEndpoints public endpoint/DNS write (9 values
+// variadic). A NULL DNS value keeps the stored one.
 func (r *AgentConfigEndpointsSQL) UpdateAgentEndpoints(ctx context.Context, args ...interface{}) error {
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE agent_configurations
@@ -45,10 +45,10 @@ func (r *AgentConfigEndpointsSQL) UpdateAgentEndpoints(ctx context.Context, args
 		    public_ipv6 = $2,
 		    public_fqdn = $3,
 		    endpoint_preference = $4,
-		    dns_ipv4_primary = $5,
-		    dns_ipv4_secondary = $6,
-		    dns_ipv6_primary = $7,
-		    dns_ipv6_secondary = $8,
+		    dns_ipv4_primary = COALESCE($5, dns_ipv4_primary),
+		    dns_ipv4_secondary = COALESCE($6, dns_ipv4_secondary),
+		    dns_ipv6_primary = COALESCE($7, dns_ipv6_primary),
+		    dns_ipv6_secondary = COALESCE($8, dns_ipv6_secondary),
 		    updated_at = NOW()
 		WHERE agent_id = $9`, args...)
 	return err

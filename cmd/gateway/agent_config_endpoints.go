@@ -18,10 +18,20 @@ type UpdateEndpointsRequest struct {
 	PublicIPv6         string `json:"public_ipv6"`
 	PublicFQDN         string `json:"public_fqdn"`
 	EndpointPreference string `json:"endpoint_preference"`
-	DNSIPv4Primary     string `json:"dns_ipv4_primary"`
-	DNSIPv4Secondary   string `json:"dns_ipv4_secondary"`
-	DNSIPv6Primary     string `json:"dns_ipv6_primary"`
-	DNSIPv6Secondary   string `json:"dns_ipv6_secondary"`
+	// The DNS servers are optional: a request without them keeps the stored
+	// ones. Until v0.9.6.39 every save of the Endpoints page, which never
+	// sends them, wrote them as empty and VPN clients lost their DNS servers.
+	DNSIPv4Primary   *string `json:"dns_ipv4_primary,omitempty"`
+	DNSIPv4Secondary *string `json:"dns_ipv4_secondary,omitempty"`
+	DNSIPv6Primary   *string `json:"dns_ipv6_primary,omitempty"`
+	DNSIPv6Secondary *string `json:"dns_ipv6_secondary,omitempty"`
+}
+
+func strOrEmpty(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }
 
 // handleUpdatePublicEndpoints updates agent public endpoints (Admin UI)
@@ -39,7 +49,7 @@ func (g *Gateway) handleUpdatePublicEndpoints(w http.ResponseWriter, r *http.Req
 
 	logger.Info("Admin updating endpoints for agent %s - IPv4: %s, IPv6: %s, FQDN: %s, Preference: %s, DNS: %s/%s (IPv4), %s/%s (IPv6)",
 		agentID, req.PublicIPv4, req.PublicIPv6, req.PublicFQDN, req.EndpointPreference,
-		req.DNSIPv4Primary, req.DNSIPv4Secondary, req.DNSIPv6Primary, req.DNSIPv6Secondary)
+		strOrEmpty(req.DNSIPv4Primary), strOrEmpty(req.DNSIPv4Secondary), strOrEmpty(req.DNSIPv6Primary), strOrEmpty(req.DNSIPv6Secondary))
 
 	g.updateEndpoints(w, agentID, &req)
 }

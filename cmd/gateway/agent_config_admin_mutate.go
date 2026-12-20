@@ -37,7 +37,7 @@ func (g *Gateway) handleUpdateAgentConfig(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	userID := "admin" // TODO: Extract from JWT token
+	userID := configChangeActor(r)
 
 	db := g.dbManager.GetDB()
 
@@ -157,7 +157,7 @@ func (g *Gateway) handleResolveDrift(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID := "admin" // TODO: Extract from JWT token
+	userID := configChangeActor(r)
 
 	db := g.dbManager.GetDB()
 
@@ -185,30 +185,12 @@ func (g *Gateway) handleResolveDrift(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// If accepted_update_desired, merge the agent's actual value into the
-	// module's desired state (the admin accepts reality as the new target).
-	if req.Resolution == "accepted_update_desired" {
-		// Get drift details
-		var moduleName string
-		var actualValue json.RawMessage
-		if err := db.QueryRowContext(r.Context(), `
-			SELECT agent_id, module_name, actual_value
-			FROM agent_config_drift
-			WHERE id = $1`, driftID,
-		).Scan(&agentID, &moduleName, &actualValue); err != nil {
-			logger.Error("Failed to query drift details: %v", err)
-		} else if _, err := db.ExecContext(r.Context(), `
-			UPDATE agent_config_modules
-			SET desired_state = $1, updated_at = NOW()
-			WHERE agent_id = $2 AND module_name = $3`,
-			actualValue, agentID, moduleName,
-		); err != nil {
-			logger.Error("Failed to merge actual value into desired state for %s/%s: %v", agentID, moduleName, err)
-		} else {
-			logger.Info("Merged actual value into desired state for %s/%s", agentID, moduleName)
-		}
-	}
-
+	// accepted_update_desired used to write the drift's actual_value into the
+	// module's desired_state. Drift is reported per iptables rule, so that
+	// replaced the whole firewall configuration with one rule (or null for a
+	// removed rule), usually one that another subsystem (CrowdSec, VPN, access
+	// rules) owns. The drift is now only marked as accepted; the desired
+	// state stays as it is.
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
@@ -247,7 +229,7 @@ func (g *Gateway) handleRollbackConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Apply rollback (create new version with old state)
-	userID := "admin" // TODO: Extract from JWT token
+	userID := configChangeActor(r)
 
 	tx, err := db.Begin()
 	if err != nil {
@@ -322,4 +304,19 @@ func (g *Gateway) handleRollbackConfig(w http.ResponseWriter, r *http.Request) {
 		"message":        fmt.Sprintf("Rolled back to version %d", req.TargetVersion),
 		"module_version": newVersion,
 	})
+}
+
+// configChangeActor names the signed-in user for the configuration history.
+// Until v0.9.6.39 every change, drift resolution and rollback was recorded
+// as "admin", whoever made it.
+func configChangeActor(r *http.Request) string {
+	if claims, ok := GetUserClaims(r); ok && claims != nil {
+		if claims.Email != "" {
+			return claims.Email
+		}
+		if claims.UserID != "" {
+			return claims.UserID
+		}
+	}
+	return "unknown"
 }

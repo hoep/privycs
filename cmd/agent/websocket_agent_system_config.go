@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -269,6 +270,11 @@ func (w *WebSocketAgent) applySystemConfig(desiredState json.RawMessage) (map[st
 // ensureServiceFDLimits creates systemd overrides for privycs services to match the profile's fs.file-max.
 // Without this, the kernel-wide fs.file-max is high but per-process LimitNOFILE stays at systemd default.
 func ensureServiceFDLimits(fileMax string) error {
+	// The value goes into a systemd unit file: a newline would add any
+	// directive, ExecStartPre= included, run as root.
+	if !validLimitNOFILE(fileMax) {
+		return fmt.Errorf("invalid fs.file-max for LimitNOFILE: %q", fileMax)
+	}
 	if !sysctlHostApplyEnabled {
 		return errSysctlHostApplyDisabled
 	}
@@ -390,6 +396,13 @@ func (w *WebSocketAgent) applySysctlParameters(params map[string]interface{}) (m
 	// Apply each parameter via sysctl -w
 	for key, value := range params {
 		valueStr := fmt.Sprintf("%v", value)
+		// Key and value end up as a line in /etc/sysctl.d: refuse anything
+		// that could add a line or is not a sysctl name.
+		if !validSysctlKey(key) || !validSysctlValue(valueStr) {
+			errors = append(errors, fmt.Sprintf("%s: invalid sysctl name or value", key))
+			logger.Error("Refusing sysctl %q: invalid name or value", key)
+			continue
+		}
 
 		// Validate sudo command
 		if err := security.ValidateCommand("sudo"); err != nil {
@@ -556,3 +569,31 @@ func (w *WebSocketAgent) reportActualState(moduleName string, actualState json.R
 
 	logger.Info("Reported actual state to gateway via WebSocket - module: %s, status: %s, duration: %dms, pending_id: %s", moduleName, status, durationMS, pendingID)
 }
+
+var (
+	sysctlKeyPattern   = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_./-]{0,254}$`)
+	limitNOFILEPattern = regexp.MustCompile(`^([0-9]{1,20}|infinity)$`)
+)
+
+func validSysctlKey(k string) bool {
+	return sysctlKeyPattern.MatchString(k) && !strings.Contains(k, "..")
+}
+
+// validSysctlValue accepts printable values without line breaks or control
+// characters (multi-value sysctls use spaces or tabs).
+func validSysctlValue(v string) bool {
+	if v == "" || len(v) > 4096 {
+		return false
+	}
+	for _, r := range v {
+		if r == '\t' {
+			continue
+		}
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+func validLimitNOFILE(v string) bool { return limitNOFILEPattern.MatchString(v) }

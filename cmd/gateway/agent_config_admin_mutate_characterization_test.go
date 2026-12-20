@@ -199,7 +199,7 @@ func TestAgentConfigAdminMutate_ResolveDrift_UpdateError(t *testing.T) {
 	g, mock := newAdminMutateTestGateway(t)
 
 	mock.ExpectExec("UPDATE agent_config_drift").
-		WithArgs("noted", "admin", "", 7, "a1").
+		WithArgs("noted", "unknown", "", 7, "a1").
 		WillReturnError(sql.ErrConnDone)
 
 	body, _ := json.Marshal(ResolveDriftRequest{Resolution: "noted"})
@@ -226,7 +226,7 @@ func TestAgentConfigAdminMutate_ResolveDrift_HappyPlain(t *testing.T) {
 	g, mock := newAdminMutateTestGateway(t)
 
 	mock.ExpectExec("UPDATE agent_config_drift").
-		WithArgs("ignored", "admin", "some notes", 7, "a1").
+		WithArgs("ignored", "unknown", "some notes", 7, "a1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	body, _ := json.Marshal(ResolveDriftRequest{Resolution: "ignored", Notes: "some notes"})
@@ -247,25 +247,15 @@ func TestAgentConfigAdminMutate_ResolveDrift_HappyPlain(t *testing.T) {
 	}
 }
 
-// Happy path with resolution == accepted_update_desired -> UPDATE then a
-// follow-up SELECT for drift details. The follow-up SELECT result is only
-// logged; status stays 200 regardless. Here the SELECT succeeds.
+// accepted_update_desired marks the drift only. It used to write the drift's
+// actual_value (one iptables rule, or null) over the module's whole
+// desired_state; no agent_config_modules write may happen any more (sqlmock
+// fails on any unexpected statement).
 func TestAgentConfigAdminMutate_ResolveDrift_HappyAcceptedUpdateDesired(t *testing.T) {
 	g, mock := newAdminMutateTestGateway(t)
 
 	mock.ExpectExec("UPDATE agent_config_drift").
-		WithArgs("accepted_update_desired", "admin", "", 7, "a1").
-		WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectQuery("FROM agent_config_drift").
-		WithArgs(7).
-		WillReturnRows(
-			sqlmock.NewRows([]string{"agent_id", "module_name", "actual_value"}).
-				AddRow("a1", "wireguard", []byte(`{"x":1}`)),
-		)
-	// accepted_update_desired now merges actual_value into the module's
-	// desired_state.
-	mock.ExpectExec("UPDATE agent_config_modules").
-		WithArgs([]byte(`{"x":1}`), "a1", "wireguard").
+		WithArgs("accepted_update_desired", "unknown", "", 7, "a1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	body, _ := json.Marshal(ResolveDriftRequest{Resolution: "accepted_update_desired"})
@@ -292,7 +282,7 @@ func TestAgentConfigAdminMutate_ResolveDrift_NotFound_404(t *testing.T) {
 	g, mock := newAdminMutateTestGateway(t)
 
 	mock.ExpectExec("UPDATE agent_config_drift").
-		WithArgs("ignored", "admin", "", 9999, "a1").
+		WithArgs("ignored", "unknown", "", 9999, "a1").
 		WillReturnResult(sqlmock.NewResult(0, 0)) // no row matched
 
 	body, _ := json.Marshal(ResolveDriftRequest{Resolution: "ignored"})
@@ -307,36 +297,6 @@ func TestAgentConfigAdminMutate_ResolveDrift_NotFound_404(t *testing.T) {
 	}
 	if !bodyContains(w, "Drift not found") {
 		t.Errorf("expected 'Drift not found', got %s", w.Body.String())
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations not met: %v", err)
-	}
-}
-
-// accepted_update_desired but the follow-up SELECT errors: handler only logs
-// the error and still returns 200.
-func TestAgentConfigAdminMutate_ResolveDrift_AcceptedDetailQueryError(t *testing.T) {
-	g, mock := newAdminMutateTestGateway(t)
-
-	mock.ExpectExec("UPDATE agent_config_drift").
-		WithArgs("accepted_update_desired", "admin", "", 7, "a1").
-		WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectQuery("FROM agent_config_drift").
-		WithArgs(7).
-		WillReturnError(sql.ErrConnDone)
-
-	body, _ := json.Marshal(ResolveDriftRequest{Resolution: "accepted_update_desired"})
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/agents/a1/drift/7/resolve", bytes.NewReader(body))
-	req = mux.SetURLVars(req, map[string]string{"agent_id": "a1", "drift_id": "7"})
-	w := httptest.NewRecorder()
-
-	g.handleResolveDrift(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200 (detail-query error only logged), got %d (body=%s)", w.Code, w.Body.String())
-	}
-	if !bodyContains(w, "Drift resolved successfully") {
-		t.Errorf("expected 'Drift resolved successfully', got %s", w.Body.String())
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations not met: %v", err)

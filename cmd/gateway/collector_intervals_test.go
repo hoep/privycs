@@ -52,3 +52,14 @@ func TestHandleSetPostureInterval_StoreFailureIs500(t *testing.T) {
 		t.Fatalf("a value that is not stored must not report success: %d %s", w.Code, w.Body.String())
 	}
 }
+
+func TestConfigChangeActor(t *testing.T) {
+	r := httptest.NewRequest(http.MethodPost, "/x", nil)
+	if got := configChangeActor(r); got != "unknown" {
+		t.Errorf("no claims: %q", got)
+	}
+	r = r.WithContext(withAuthenticatedUser(r.Context(), &JWTClaims{UserID: "u1", Email: "ops@example.invalid"}))
+	if got := configChangeActor(r); got != "ops@example.invalid" {
+		t.Errorf("got %q", got)
+	}
+}
