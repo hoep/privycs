@@ -368,7 +368,7 @@ func (g *Gateway) validateJWTFromRequest(r *http.Request) (*JWTClaims, error) {
 		if strings.HasPrefix(authHeader, "Bearer ") {
 			token := strings.TrimPrefix(authHeader, "Bearer ")
 			if token != "" {
-				return g.ValidateAuthToken(r.Context(), token)
+				return g.ValidateSessionToken(r.Context(), token)
 			}
 		}
 	}
@@ -376,7 +376,7 @@ func (g *Gateway) validateJWTFromRequest(r *http.Request) (*JWTClaims, error) {
 	// Try to get token from cookie as fallback
 	cookie, err := r.Cookie("auth-token")
 	if err == nil && cookie.Value != "" {
-		return g.ValidateAuthToken(r.Context(), cookie.Value)
+		return g.ValidateSessionToken(r.Context(), cookie.Value)
 	}
 
 	return nil, fmt.Errorf("no valid authentication token found")

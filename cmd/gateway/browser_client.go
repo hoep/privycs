@@ -33,7 +33,7 @@ func (g *Gateway) authenticateBrowserFromCookie(r *http.Request) (string, bool) 
 	if err != nil || cookie.Value == "" {
 		return "", false
 	}
-	claims, err := g.ValidateAuthToken(r.Context(), cookie.Value)
+	claims, err := g.ValidateSessionToken(r.Context(), cookie.Value)
 	if err != nil || claims == nil {
 		return "", false
 	}
@@ -165,7 +165,7 @@ func (c *BrowserClient) handleBrowserMessage(msg map[string]interface{}) {
 			// Validate JWT token using AuthManager
 			if c.gateway.authManager != nil && c.gateway.authManager.authService != nil {
 				claims, err := c.gateway.authManager.authService.ValidateToken(context.Background(), token)
-				if err == nil && claims != nil {
+				if err == nil && claims != nil && claims.SecurityLevel != securityLevelIntermediate {
 					c.authenticated = true
 					c.clientID = claims.Email // Use email as client ID
 					c.sendMessage("auth_success", map[string]interface{}{

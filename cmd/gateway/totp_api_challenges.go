@@ -120,6 +120,7 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 		Message:      "TOTP verification successful",
 	}
 
+	setSessionCookies(w, r, accessToken, refreshToken)
 	w.Header().Set("Content-Type", "application/json")
 	api.respondJSON(w, loginResponse)
 }
@@ -236,6 +237,7 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 		Message:      "Backup code verification successful",
 	}
 
+	setSessionCookies(w, r, accessToken, refreshToken)
 	w.Header().Set("Content-Type", "application/json")
 	api.respondJSON(w, loginResponse)
 }

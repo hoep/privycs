@@ -117,7 +117,7 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 		}
 
 		// Validate token with authentication service (JWT path)
-		claims, err := am.gateway.ValidateAuthToken(r.Context(), token)
+		claims, err := am.gateway.ValidateSessionToken(r.Context(), token)
 		if err != nil {
 			am.sendUnauthorized(w, "Invalid or expired token")
 			return
@@ -253,7 +253,7 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 			token := strings.TrimPrefix(authHeader, "Bearer ")
 			if token != "" {
 				// Validate token if provided
-				claims, err := am.gateway.ValidateAuthToken(r.Context(), token)
+				claims, err := am.gateway.ValidateSessionToken(r.Context(), token)
 				if err == nil {
 					// Update session activity to reset timeout on user interaction
 					if claims.SessionID != "" && am.gateway.authManager != nil {
@@ -279,7 +279,7 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 			cookie, err := r.Cookie("auth-token")
 			if err == nil && cookie.Value != "" {
 				// Validate cookie token
-				claims, err := am.gateway.ValidateAuthToken(r.Context(), cookie.Value)
+				claims, err := am.gateway.ValidateSessionToken(r.Context(), cookie.Value)
 				if err == nil {
 					// Update session activity to reset timeout on user interaction
 					if claims.SessionID != "" && am.gateway.authManager != nil {

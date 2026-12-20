@@ -77,6 +77,14 @@ func mintIntermediate(t *testing.T, as *AuthService, role string) string {
 	return tok
 }
 
+// mintSession produces a signed, DB-free token for a signed-in session (no
+// SessionID, not intermediate), for tests that only need to get past the
+// authentication gate.
+func mintSession(t *testing.T, _ *AuthService, role string) string {
+	t.Helper()
+	return mintMFAVerified(t, role, false)
+}
+
 // mintMFAVerified builds a token whose MFAVerified claim is true (intermediate
 // tokens are always MFAVerified=false), signed with the same secret. Empty
 // SessionID keeps it DB-free.
@@ -112,7 +120,7 @@ func TestRequireAuthentication_ValidBearerReachesHandler(t *testing.T) {
 	})
 
 	r := httptest.NewRequest("GET", "/api/foo", nil)
-	r.Header.Set("Authorization", "Bearer "+mintIntermediate(t, as, "admin"))
+	r.Header.Set("Authorization", "Bearer "+mintSession(t, as, "admin"))
 	w := httptest.NewRecorder()
 	handler(w, r)
 
@@ -198,7 +206,7 @@ func TestRequireAuthentication_ValidCookieReachesHandler(t *testing.T) {
 	})
 
 	r := httptest.NewRequest("GET", "/api/foo", nil)
-	r.AddCookie(&http.Cookie{Name: "auth-token", Value: mintIntermediate(t, as, "user")})
+	r.AddCookie(&http.Cookie{Name: "auth-token", Value: mintSession(t, as, "user")})
 	w := httptest.NewRecorder()
 	handler(w, r)
 
@@ -221,7 +229,7 @@ func TestRequireAuthentication_ValidCookiePOSTWithCSRFHeader(t *testing.T) {
 	})
 
 	r := httptest.NewRequest("POST", "/api/foo", nil)
-	r.AddCookie(&http.Cookie{Name: "auth-token", Value: mintIntermediate(t, as, "user")})
+	r.AddCookie(&http.Cookie{Name: "auth-token", Value: mintSession(t, as, "user")})
 	r.Header.Set("X-Requested-With", "XMLHttpRequest")
 	w := httptest.NewRecorder()
 	handler(w, r)
@@ -245,7 +253,7 @@ func TestRequireRole_AllowedRolePasses(t *testing.T) {
 	})
 
 	r := httptest.NewRequest("GET", "/api/foo", nil)
-	r.Header.Set("Authorization", "Bearer "+mintIntermediate(t, as, "api"))
+	r.Header.Set("Authorization", "Bearer "+mintSession(t, as, "api"))
 	w := httptest.NewRecorder()
 	handler(w, r)
 
@@ -263,7 +271,7 @@ func TestRequireRole_DisallowedRoleForbidden(t *testing.T) {
 	handler := am.RequireRole("admin")(func(w http.ResponseWriter, r *http.Request) { called = true })
 
 	r := httptest.NewRequest("GET", "/api/foo", nil)
-	r.Header.Set("Authorization", "Bearer "+mintIntermediate(t, as, "user")) // not admin
+	r.Header.Set("Authorization", "Bearer "+mintSession(t, as, "user")) // not admin
 	w := httptest.NewRecorder()
 	handler(w, r)
 
@@ -292,7 +300,7 @@ func TestRequireAdmin_AdminPassesNonAdminForbidden(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 	rOK := httptest.NewRequest("GET", "/api/admin", nil)
-	rOK.Header.Set("Authorization", "Bearer "+mintIntermediate(t, as, "admin"))
+	rOK.Header.Set("Authorization", "Bearer "+mintSession(t, as, "admin"))
 	wOK := httptest.NewRecorder()
 	adminHandler(wOK, rOK)
 	if wOK.Code != http.StatusOK || !okCalled {
@@ -301,7 +309,7 @@ func TestRequireAdmin_AdminPassesNonAdminForbidden(t *testing.T) {
 
 	// user -> 403
 	rNo := httptest.NewRequest("GET", "/api/admin", nil)
-	rNo.Header.Set("Authorization", "Bearer "+mintIntermediate(t, as, "user"))
+	rNo.Header.Set("Authorization", "Bearer "+mintSession(t, as, "user"))
 	wNo := httptest.NewRecorder()
 	am.RequireAdmin(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("non-admin must not reach RequireAdmin handler")
@@ -333,7 +341,7 @@ func TestRequireUserOrAdmin_And_RequireAnyRole(t *testing.T) {
 	// RequireAPIAccess: "user" NOT allowed (only admin/api).
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", "/api/data", nil)
-	r.Header.Set("Authorization", "Bearer "+mintIntermediate(t, as, "user"))
+	r.Header.Set("Authorization", "Bearer "+mintSession(t, as, "user"))
 	am.RequireAPIAccess(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("user role must not pass RequireAPIAccess")
 	})(w, r)
@@ -347,7 +355,7 @@ func TestRequireUserOrAdmin_And_RequireAnyRole(t *testing.T) {
 func recorderRequest(t *testing.T, as *AuthService, role string) (*httptest.ResponseRecorder, *http.Request) {
 	t.Helper()
 	r := httptest.NewRequest("GET", "/api/data", nil)
-	r.Header.Set("Authorization", "Bearer "+mintIntermediate(t, as, role))
+	r.Header.Set("Authorization", "Bearer "+mintSession(t, as, role))
 	return httptest.NewRecorder(), r
 }
 
@@ -411,7 +419,7 @@ func TestOptionalAuthentication_ValidBearerSetsClaims(t *testing.T) {
 	})
 
 	r := httptest.NewRequest("GET", "/api/maybe", nil)
-	r.Header.Set("Authorization", "Bearer "+mintIntermediate(t, as, "user"))
+	r.Header.Set("Authorization", "Bearer "+mintSession(t, as, "user"))
 	w := httptest.NewRecorder()
 	handler(w, r)
 
@@ -459,7 +467,7 @@ func TestOptionalAuthentication_ValidCookieSetsClaims(t *testing.T) {
 	})
 
 	r := httptest.NewRequest("GET", "/api/maybe", nil)
-	r.AddCookie(&http.Cookie{Name: "auth-token", Value: mintIntermediate(t, as, "admin")})
+	r.AddCookie(&http.Cookie{Name: "auth-token", Value: mintSession(t, as, "admin")})
 	w := httptest.NewRecorder()
 	handler(w, r)
 

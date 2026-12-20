@@ -57,8 +57,11 @@ func (ae *AuthEndpoints) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Set httpOnly cookies for browser authentication (secure, cross-subdomain)
-	if loginResp.Success && loginResp.Token != "" {
+	// Set httpOnly cookies for browser authentication (secure, cross-subdomain).
+	// Not while MFA is pending: the intermediate token goes to the client in
+	// the body for the MFA challenge only, and a cookie would make the browser
+	// send it everywhere.
+	if loginResp.Success && loginResp.Token != "" && !loginResp.RequiresMFA {
 		cookieDomain := ae.getCookieDomain(r)
 		isSecure := r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
 		http.SetCookie(w, &http.Cookie{

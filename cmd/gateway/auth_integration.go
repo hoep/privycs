@@ -23,12 +23,12 @@ import (
 // access logs and browser history). Returns validated claims or an error.
 func (g *Gateway) validateStreamAuth(r *http.Request) (*JWTClaims, error) {
 	if c, err := r.Cookie("auth-token"); err == nil && c.Value != "" {
-		if claims, err := g.ValidateAuthToken(r.Context(), c.Value); err == nil {
+		if claims, err := g.ValidateSessionToken(r.Context(), c.Value); err == nil {
 			return claims, nil
 		}
 	}
 	if tok := r.URL.Query().Get("token"); tok != "" {
-		return g.ValidateAuthToken(r.Context(), tok)
+		return g.ValidateSessionToken(r.Context(), tok)
 	}
 	return nil, fmt.Errorf("no authentication token (auth-token cookie or token query param)")
 }
@@ -322,6 +322,30 @@ type Gateway struct {
 */
 
 // ValidateAuthToken validates a JWT token and returns claims with rotation support
+// securityLevelIntermediate marks the token a login returns while MFA is
+// still due. It may be used for the MFA challenge only.
+const securityLevelIntermediate = "intermediate"
+
+// errMFAPending is returned for an intermediate (MFA pending) token outside
+// the MFA challenge.
+var errMFAPending = fmt.Errorf("MFA verification pending")
+
+// ValidateSessionToken validates a token for a signed-in session: as
+// ValidateAuthToken, but an intermediate token (password checked, MFA still
+// due) is refused. Every gate except the MFA challenge endpoints uses this.
+// Until v0.9.6.37 every gate used ValidateAuthToken, so the token a login
+// hands out before MFA opened the whole API: MFA did not protect anything.
+func (g *Gateway) ValidateSessionToken(ctx context.Context, tokenString string) (*JWTClaims, error) {
+	claims, err := g.ValidateAuthToken(ctx, tokenString)
+	if err != nil {
+		return nil, err
+	}
+	if claims.SecurityLevel == securityLevelIntermediate {
+		return nil, errMFAPending
+	}
+	return claims, nil
+}
+
 func (g *Gateway) ValidateAuthToken(ctx context.Context, tokenString string) (*JWTClaims, error) {
 	// Try AuthService first (login tokens), then JWTManager as fallback (OAuth tokens)
 	// Supports: JWT tokens (frontend), Session tokens (AuthService).

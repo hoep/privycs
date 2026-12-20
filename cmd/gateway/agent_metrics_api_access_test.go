@@ -113,7 +113,7 @@ func TestRequireAdmin_APIRoleMayNotWrite(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("POST", "/api/v1/interfaces/1/peers", nil)
-	r.Header.Set("Authorization", "Bearer "+mintIntermediate(t, as, "api"))
+	r.Header.Set("Authorization", "Bearer "+mintSession(t, as, "api"))
 	am.RequireAdmin(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("role api must NOT pass RequireAdmin -- a read-only consumer would gain write access")
 	})(w, r)
@@ -149,7 +149,7 @@ func TestRequireAPIAccess_UserAndAnonymousStillRejected(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", "/api/v1/agents/status", nil)
-	r.Header.Set("Authorization", "Bearer "+mintIntermediate(t, as, "user"))
+	r.Header.Set("Authorization", "Bearer "+mintSession(t, as, "user"))
 	am.RequireAPIAccess(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("role user must not pass RequireAPIAccess")
 	})(w, r)
