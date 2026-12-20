@@ -2,9 +2,7 @@ package main
 
 import (
 	"context"
-	"crypto/x509"
 	"database/sql"
-	"encoding/pem"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -74,7 +72,10 @@ func generateWildcardCertWithGateway(g *Gateway, baseDomain string) (certPath, k
 		return "", "", time.Time{}, fmt.Errorf("key file not found at %s", keyPath)
 	}
 
-	expiry = readCertExpiry(certPath)
+	expiry, err = readCertExpiry(certPath)
+	if err != nil {
+		return "", "", time.Time{}, fmt.Errorf("certificate issued, but its expiry could not be read: %w", err)
+	}
 	return certPath, keyPath, expiry, nil
 }
 
@@ -107,30 +108,28 @@ func loadCloudflareCredentials(db *sql.DB, baseDomain string) (apiToken, email s
 	return "", "", fmt.Errorf("no Cloudflare credentials found in SSL configuration. Configure them under Settings > SSL Configuration first")
 }
 
-// readCertExpiry reads the expiry date from a PEM certificate file
-func readCertExpiry(certPath string) time.Time {
+// readCertExpiry reads the expiry date of a PEM certificate file. Lineages
+// under /etc/letsencrypt are root-only, so a file the gateway cannot read is
+// read with sudo. Until v0.9.6.33 an unreadable file returned "now + 90
+// days", and that invented date was stored and shown.
+func readCertExpiry(certPath string) (time.Time, error) {
 	// #nosec G304 -- gateway-internal file path, not unsanitized external input
 	data, err := os.ReadFile(certPath)
 	if err != nil {
-		logger.Info("[WebAccess] Failed to read cert for expiry: %v", err)
-		return time.Now().Add(90 * 24 * time.Hour)
+		data, err = rootReadFile(certPath)
+		if err != nil {
+			return time.Time{}, err
+		}
 	}
-
-	block, _ := pem.Decode(data)
-	if block == nil {
-		return time.Now().Add(90 * 24 * time.Hour)
-	}
-
-	cert, err := x509.ParseCertificate(block.Bytes)
-	if err != nil {
-		return time.Now().Add(90 * 24 * time.Hour)
-	}
-
-	return cert.NotAfter
+	return certNotAfter(data)
 }
 
 // generateNginxWebAccessConfig writes an nginx server block for a web access domain
 func generateNginxWebAccessConfig(baseDomain, certPath, keyPath string) error {
+	// The name goes into a root-written file path and into the config.
+	if err := validateWebAccessBaseDomain(baseDomain); err != nil {
+		return err
+	}
 	confName := fmt.Sprintf("web-access-%s.conf", baseDomain)
 	confPath := filepath.Join("/etc/nginx/sites-available", confName)
 	enabledPath := filepath.Join("/etc/nginx/sites-enabled", confName)
@@ -229,6 +228,10 @@ server {
 
 // removeNginxWebAccessConfig removes the nginx server block for a web access domain
 func removeNginxWebAccessConfig(baseDomain string) error {
+	// The name goes into root "rm -f" paths.
+	if err := validateWebAccessBaseDomain(baseDomain); err != nil {
+		return err
+	}
 	confName := fmt.Sprintf("web-access-%s.conf", baseDomain)
 	confPath := filepath.Join("/etc/nginx/sites-available", confName)
 	enabledPath := filepath.Join("/etc/nginx/sites-enabled", confName)

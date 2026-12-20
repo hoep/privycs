@@ -42,6 +42,11 @@ vi.mock('@/services/webAccessApi', () => ({
   checkDNSStatus: (...a) => checkDNSStatus(...a)
 }))
 
+const showToast = vi.fn()
+vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: (...a) => showToast(...a) }) }))
+const showConfirm = vi.fn()
+vi.mock('@/composables/useDialog', () => ({ useDialog: () => ({ showConfirm: (...a) => showConfirm(...a) }) }))
+
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = class {
     observe() {}
@@ -72,6 +77,8 @@ async function mountView() {
 describe('WebAccessSettings.vue', () => {
   beforeEach(() => {
     domains = freshDomains()
+    showToast.mockReset()
+    showConfirm.mockReset()
     getDomains.mockReset().mockResolvedValue(domains)
     createDomain.mockReset().mockResolvedValue({})
     updateDomain.mockReset().mockResolvedValue({})
@@ -127,6 +134,43 @@ describe('WebAccessSettings.vue', () => {
     await wrapper.vm.toggleAutoRenew(target)
     expect(updateDomain).toHaveBeenCalledWith(1, expect.objectContaining({ auto_renew: false }))
     expect(target.auto_renew).toBe(false)
+  })
+
+  it('switching renewal off for an issued certificate asks first; cancel changes nothing', async () => {
+    const wrapper = await mountView()
+    const target = wrapper.vm.domains[0]
+    target.wildcard_cert_path = '/etc/letsencrypt/live/zeta.example/fullchain.pem'
+    showConfirm.mockResolvedValueOnce(false)
+    await wrapper.vm.toggleAutoRenew(target)
+    expect(showConfirm).toHaveBeenCalledTimes(1)
+    expect(updateDomain).not.toHaveBeenCalled()
+    expect(target.auto_renew).toBe(true)
+  })
+
+  it('takes the renewal state the server reports', async () => {
+    const wrapper = await mountView()
+    const target = wrapper.vm.domains[1] // off -> on, no confirmation
+    updateDomain.mockResolvedValueOnce({ id: 2, auto_renew: true })
+    await wrapper.vm.toggleAutoRenew(target)
+    expect(showConfirm).not.toHaveBeenCalled()
+    expect(target.auto_renew).toBe(true)
+  })
+
+  it('shows the error when a renewal change fails', async () => {
+    const wrapper = await mountView()
+    const target = wrapper.vm.domains[1]
+    updateDomain.mockRejectedValueOnce(new Error('Failed to change certificate renewal: denied'))
+    await wrapper.vm.toggleAutoRenew(target)
+    expect(showToast).toHaveBeenCalledWith('Failed to change renewal', 'Failed to change certificate renewal: denied', 'error')
+    expect(target.auto_renew).toBe(false)
+  })
+
+  it('shows create errors instead of hiding them', async () => {
+    const wrapper = await mountView()
+    createDomain.mockRejectedValueOnce(new Error('base_domain must be a lowercase DNS name such as example.com'))
+    wrapper.vm.newDomain.base_domain = '../x'
+    await wrapper.vm.handleCreateDomain()
+    expect(showToast).toHaveBeenCalledWith('Failed to add domain', 'base_domain must be a lowercase DNS name such as example.com', 'error')
   })
 
   it('handleCreateDomain posts, reloads and resets the form', async () => {

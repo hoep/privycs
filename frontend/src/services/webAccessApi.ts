@@ -173,13 +173,14 @@ export async function updateDomain(id: number, domain: Partial<WebAccessDomain>)
   return response.domain
 }
 
-export async function deleteDomain(id: number): Promise<void> {
-  await apiRequest(`${BASE}/domains/${id}`, { method: 'DELETE' })
+export async function deleteDomain(id: number): Promise<{ warning?: string }> {
+  const response = await apiRequest(`${BASE}/domains/${id}`, { method: 'DELETE' })
+  return { warning: response?.warning }
 }
 
-export async function generateCert(id: number): Promise<{ cert_path: string; key_path: string; expiry: string }> {
+export async function generateCert(id: number): Promise<{ cert_path: string; key_path: string; expiry: string; warning?: string }> {
   const response = await apiRequest(`${BASE}/domains/${id}/generate-cert`, { method: 'POST' })
-  return { cert_path: response.cert_path, key_path: response.key_path, expiry: response.expiry }
+  return { cert_path: response.cert_path, key_path: response.key_path, expiry: response.expiry, warning: response.warning }
 }
 
 export async function getCertStatus(id: number): Promise<CertStatus> {

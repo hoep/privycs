@@ -354,11 +354,22 @@ func TestWebAcc_CreateDomain_DBError(t *testing.T) {
 // --- HandleUpdateDomain ---
 
 func TestWebAcc_UpdateDomain_OK(t *testing.T) {
-	h := newWebAccHandler(&waCovStore{getDom: &repository.WebAccessDomain{ID: 6}})
+	h := newWebAccHandler(&waCovStore{getDom: &repository.WebAccessDomain{ID: 6, BaseDomain: "y.com"}})
 	rr := httptest.NewRecorder()
 	h.HandleUpdateDomain(rr, waCovReq(http.MethodPut, `{"base_domain":"y.com"}`, map[string]string{"id": "6"}))
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rr.Code)
+	}
+}
+
+// The certificate, nginx block and DNS records belong to the name: a rename
+// of the row alone is refused.
+func TestWebAcc_UpdateDomain_RenameRefused(t *testing.T) {
+	h := newWebAccHandler(&waCovStore{getDom: &repository.WebAccessDomain{ID: 6, BaseDomain: "y.com"}})
+	rr := httptest.NewRecorder()
+	h.HandleUpdateDomain(rr, waCovReq(http.MethodPut, `{"base_domain":"z.com"}`, map[string]string{"id": "6"}))
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", rr.Code)
 	}
 }
 
@@ -381,7 +392,7 @@ func TestWebAcc_UpdateDomain_BadJSON(t *testing.T) {
 }
 
 func TestWebAcc_UpdateDomain_DBError(t *testing.T) {
-	h := newWebAccHandler(&waCovStore{updateDomErr: errors.New("update failed")})
+	h := newWebAccHandler(&waCovStore{getDom: &repository.WebAccessDomain{ID: 6, BaseDomain: "y.com"}, updateDomErr: errors.New("update failed")})
 	rr := httptest.NewRecorder()
 	h.HandleUpdateDomain(rr, waCovReq(http.MethodPut, `{"base_domain":"y.com"}`, map[string]string{"id": "6"}))
 	if rr.Code != http.StatusInternalServerError {

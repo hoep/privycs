@@ -338,7 +338,7 @@ func TestBksHandleUpdateDomain_BadJSON_400(t *testing.T) {
 
 func TestBksHandleUpdateDomain_StoreError_500(t *testing.T) {
 	t.Parallel()
-	h := bksNewWebHandler(&bksFakeWebStore{updateDomErr: errors.New("boom")})
+	h := bksNewWebHandler(&bksFakeWebStore{getDomain: &repository.WebAccessDomain{ID: 1, BaseDomain: "example.test"}, updateDomErr: errors.New("boom")})
 
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/web-access/domains/1", bytes.NewBufferString(`{"base_domain":"example.test"}`))
 	req = mux.SetURLVars(req, map[string]string{"id": "1"})

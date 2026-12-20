@@ -165,6 +165,11 @@ func (s *WebAccessService) ListDomains(ctx context.Context) ([]repository.WebAcc
 	return s.resources.ListDomains(ctx)
 }
 
+// GetDomain returns one domain.
+func (s *WebAccessService) GetDomain(ctx context.Context, id int) (*repository.WebAccessDomain, error) {
+	return s.resources.GetDomain(ctx, id)
+}
+
 // CreateDomain validates that a base domain is present, persists the domain and
 // returns the stored row (read-back error ignored, as before).
 func (s *WebAccessService) CreateDomain(ctx context.Context, d *repository.WebAccessDomain) (*repository.WebAccessDomain, error) {

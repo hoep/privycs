@@ -60,23 +60,26 @@ func TestReadCertExpiry_ValidCert(t *testing.T) {
 	want := time.Now().Add(60 * 24 * time.Hour).Truncate(time.Second)
 	path := writeTestCert(t, want)
 
-	got := readCertExpiry(path)
+	got, err := readCertExpiry(path)
+	require.NoError(t, err)
 	// x509 stores seconds precision; compare within a small window.
 	assert.WithinDuration(t, want, got, time.Minute)
 }
 
-// CONTRACT PIN: a missing file does NOT error -- it returns a ~90-day
-// default so the caller still records a plausible renewal horizon.
-func TestReadCertExpiry_MissingFileFallsBack(t *testing.T) {
-	got := readCertExpiry(filepath.Join(t.TempDir(), "nope.pem"))
-	assert.WithinDuration(t, time.Now().Add(90*24*time.Hour), got, 2*time.Hour)
+// CONTRACT PIN: an unreadable or missing file is an ERROR. It used to return
+// "now + 90 days", and that invented date was stored and shown as the
+// certificate's expiry (production showed June 2026 for certificates valid
+// until March 2027).
+func TestReadCertExpiry_MissingFileErrors(t *testing.T) {
+	_, err := readCertExpiry(filepath.Join(t.TempDir(), "nope.pem"))
+	assert.Error(t, err)
 }
 
-func TestReadCertExpiry_GarbagePEMFallsBack(t *testing.T) {
+func TestReadCertExpiry_GarbagePEMErrors(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "bad.pem")
 	require.NoError(t, os.WriteFile(path, []byte("not a pem at all"), 0600))
-	got := readCertExpiry(path)
-	assert.WithinDuration(t, time.Now().Add(90*24*time.Hour), got, 2*time.Hour)
+	_, err := readCertExpiry(path)
+	assert.Error(t, err)
 }
 
 // ---------------------------------------------------------------------------

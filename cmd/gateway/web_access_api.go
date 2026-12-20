@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -206,6 +208,9 @@ func (h *WebAccessAPIHandler) HandleListDomains(w http.ResponseWriter, r *http.R
 		h.sendError(w, http.StatusInternalServerError, "Failed to list domains: "+err.Error())
 		return
 	}
+	for i := range domains {
+		h.refreshDomainCertState(r.Context(), &domains[i])
+	}
 
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
@@ -218,6 +223,11 @@ func (h *WebAccessAPIHandler) HandleCreateDomain(w http.ResponseWriter, r *http.
 	var d repository.WebAccessDomain
 	if err := json.NewDecoder(r.Body).Decode(&d); err != nil {
 		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
+		return
+	}
+	d.BaseDomain = strings.ToLower(strings.TrimSpace(d.BaseDomain))
+	if err := validateWebAccessBaseDomain(d.BaseDomain); err != nil {
+		h.sendError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -251,11 +261,40 @@ func (h *WebAccessAPIHandler) HandleUpdateDomain(w http.ResponseWriter, r *http.
 		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
 		return
 	}
+	existing, err := h.service.GetDomain(r.Context(), id)
+	if err != nil || existing == nil {
+		h.sendError(w, http.StatusNotFound, "Domain not found")
+		return
+	}
+	// The certificate, the nginx server block and the DNS records belong to
+	// the name; renaming only the row would leave all of them behind.
+	if d.BaseDomain != "" && d.BaseDomain != existing.BaseDomain {
+		h.sendError(w, http.StatusBadRequest, "A domain cannot be renamed; add the new domain and delete the old one")
+		return
+	}
+	d.BaseDomain = existing.BaseDomain
+
+	// Auto renew is certbot's renewal of the lineage. Change it first; the
+	// row only records what certbot will do.
+	if d.AutoRenew != existing.AutoRenew && existing.WildcardCertPath != "" {
+		lineage, lerr := lineageOf(existing.WildcardCertPath)
+		if lerr == nil {
+			lerr = setLineageAutoRenew(lineage, d.AutoRenew)
+		}
+		if lerr != nil {
+			h.sendError(w, http.StatusInternalServerError, "Failed to change certificate renewal: "+lerr.Error())
+			return
+		}
+	}
 
 	updated, err := h.service.UpdateDomain(r.Context(), id, &d)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to update domain: "+err.Error())
 		return
+	}
+	h.refreshCache()
+	if updated != nil {
+		h.refreshDomainCertState(r.Context(), updated)
 	}
 
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
@@ -292,18 +331,28 @@ func (h *WebAccessAPIHandler) HandleDeleteDomain(w http.ResponseWriter, r *http.
 	}
 
 	// Remove nginx config before deleting domain
-	_ = removeNginxWebAccessConfig(domain.BaseDomain)
+	nginxErr := removeNginxWebAccessConfig(domain.BaseDomain)
+	if nginxErr != nil {
+		logger.Warning("[WebAccess] Failed to remove nginx config for %s: %v", domain.BaseDomain, nginxErr)
+	}
 
 	if err := h.repo.DeleteDomain(r.Context(), id); err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to delete domain: "+err.Error())
 		return
 	}
+	// Its resources went with it (ON DELETE CASCADE); stop serving them now,
+	// not at the next health-check refresh.
+	h.refreshCache()
 
-	h.sendJSON(w, http.StatusOK, map[string]interface{}{
+	resp := map[string]interface{}{
 		"success":     true,
 		"message":     "Domain deleted",
 		"dns_removed": dnsRemoved,
-	})
+	}
+	if nginxErr != nil {
+		resp["warning"] = "Domain deleted, but its nginx configuration could not be removed: " + nginxErr.Error()
+	}
+	h.sendJSON(w, http.StatusOK, resp)
 }
 
 // HandleGenerateCert triggers wildcard certificate generation via certbot
@@ -320,10 +369,25 @@ func (h *WebAccessAPIHandler) HandleGenerateCert(w http.ResponseWriter, r *http.
 		return
 	}
 
+	if err := validateWebAccessBaseDomain(domain.BaseDomain); err != nil {
+		h.sendError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	certPath, keyPath, expiry, err := generateWildcardCertWithGateway(h.gateway, domain.BaseDomain)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Certificate generation failed: "+err.Error())
 		return
+	}
+	// certbot renews a new lineage by default; honour "auto renew off".
+	renewWarning := ""
+	if !domain.AutoRenew {
+		lineage, lerr := lineageOf(certPath)
+		if lerr == nil {
+			lerr = setLineageAutoRenew(lineage, false)
+		}
+		if lerr != nil {
+			renewWarning = "Certificate issued, but switching off its renewal failed: " + lerr.Error()
+		}
 	}
 
 	if err := h.repo.UpdateDomainCert(r.Context(), id, certPath, keyPath, expiry); err != nil {
@@ -341,13 +405,17 @@ func (h *WebAccessAPIHandler) HandleGenerateCert(w http.ResponseWriter, r *http.
 		return
 	}
 
-	h.sendJSON(w, http.StatusOK, map[string]interface{}{
+	resp := map[string]interface{}{
 		"success":   true,
 		"message":   "Certificate generated successfully",
 		"cert_path": certPath,
 		"key_path":  keyPath,
 		"expiry":    expiry,
-	})
+	}
+	if renewWarning != "" {
+		resp["warning"] = renewWarning
+	}
+	h.sendJSON(w, http.StatusOK, resp)
 }
 
 // HandleGetCertStatus returns certificate status for a domain
@@ -363,6 +431,7 @@ func (h *WebAccessAPIHandler) HandleGetCertStatus(w http.ResponseWriter, r *http
 		h.sendError(w, http.StatusNotFound, "Domain not found")
 		return
 	}
+	h.refreshDomainCertState(r.Context(), domain)
 
 	status := "no_certificate"
 	daysRemaining := 0
@@ -387,6 +456,38 @@ func (h *WebAccessAPIHandler) HandleGetCertStatus(w http.ResponseWriter, r *http
 		"expiry":         domain.CertExpiry,
 		"days_remaining": daysRemaining,
 	})
+}
+
+// refreshCache makes the proxy serve the stored resources and domains now.
+func (h *WebAccessAPIHandler) refreshCache() {
+	if h.repo != nil {
+		h.repo.RefreshCache()
+	}
+}
+
+// refreshDomainCertState replaces the stored expiry and auto-renew flag with
+// what the certificate file and certbot's renewal configuration say, and
+// stores a changed expiry. certbot renews on its own, so the stored values
+// go stale; a lineage that cannot be read keeps the stored values.
+func (h *WebAccessAPIHandler) refreshDomainCertState(ctx context.Context, d *repository.WebAccessDomain) {
+	if d.WildcardCertPath == "" {
+		return
+	}
+	if expiry, err := readCertExpiry(d.WildcardCertPath); err == nil {
+		if h.repo != nil && (d.CertExpiry == nil || !d.CertExpiry.Equal(expiry)) {
+			if uerr := h.repo.UpdateDomainCert(ctx, d.ID, d.WildcardCertPath, d.WildcardKeyPath, expiry); uerr != nil {
+				logger.Warning("[WebAccess] Could not store the certificate expiry of %s: %v", d.BaseDomain, uerr)
+			}
+		}
+		d.CertExpiry = &expiry
+	} else {
+		logger.Warning("[WebAccess] Could not read the certificate of %s: %v", d.BaseDomain, err)
+	}
+	if lineage, err := lineageOf(d.WildcardCertPath); err == nil {
+		if on, rerr := lineageAutoRenew(lineage); rerr == nil {
+			d.AutoRenew = on
+		}
+	}
 }
 
 // HandleGetHealthHistory returns health check history for a resource
