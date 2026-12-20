@@ -101,7 +101,7 @@ func (h *WebAccessProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 	}
 
 	// Validate token
-	claims, err := h.gateway.ValidateAuthToken(r.Context(), token)
+	claims, err := h.gateway.ValidateSessionToken(r.Context(), token)
 	if err != nil {
 		// Invalid token - redirect to main app login
 		redirectURL := fmt.Sprintf("https://%s%s", r.Host, r.RequestURI)
@@ -230,6 +230,13 @@ func (h *WebAccessProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 	originalDirector := proxy.Director         //nolint:staticcheck // SA1019: see above
 	proxy.Director = func(req *http.Request) { //nolint:staticcheck // SA1019: see above
 		originalDirector(req)
+
+		// The Privycs session must never reach the published app: the
+		// auth-token cookie is scoped to the whole parent domain, so the
+		// browser sends it to every Web Access subdomain, and any backend
+		// could replay it against the Privycs API. Until v0.9.6.37 it was
+		// forwarded unchanged.
+		stripPrivycsCredentialCookies(req.Header)
 
 		// path_mode 'rewrite': prepend the target_path prefix to EVERY request.
 		if mountPrefix != "" {
@@ -810,4 +817,28 @@ func (h *WebAccessProxyHandler) IsWebAccessHost(host string) bool {
 		host = host[:idx]
 	}
 	return h.repo.GetResourceByHost(host) != nil
+}
+
+// privycsCredentialCookies are the cookies that carry a Privycs session.
+var privycsCredentialCookies = map[string]bool{"auth-token": true, "refresh-token": true}
+
+// stripPrivycsCredentialCookies removes the Privycs session cookies from the
+// Cookie header(s) of a request bound for a backend and keeps every other
+// cookie, in order.
+func stripPrivycsCredentialCookies(h http.Header) {
+	if len(h.Values("Cookie")) == 0 {
+		return
+	}
+	kept := make([]string, 0, 4)
+	for _, c := range (&http.Request{Header: h}).Cookies() {
+		if privycsCredentialCookies[c.Name] {
+			continue
+		}
+		kept = append(kept, c.Name+"="+c.Value)
+	}
+	if len(kept) == 0 {
+		h.Del("Cookie")
+		return
+	}
+	h.Set("Cookie", strings.Join(kept, "; "))
 }
