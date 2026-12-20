@@ -101,4 +101,19 @@ describe('DigitalTwinSettings.vue', () => {
     expect(wrapper.vm.messageType).toBe('error')
     expect(wrapper.vm.saving).toBe(false)
   })
+
+  it('describes delete propagation as active and shows the minimum delay', async () => {
+    apiRequest.mockResolvedValueOnce({ success: true, settings: { backstop_enabled: true, backstop_interval_min: 15, delete_confirm_passes: 2 } })
+    const wrapper = await mountView()
+    const text = wrapper.text()
+    expect(text).toContain('ACTIVE')
+    expect(text).toContain('30 min with these settings')
+    expect(text).not.toContain('not yet propagated')
+  })
+
+  it('says when an environment variable holds a switch off', async () => {
+    apiRequest.mockResolvedValueOnce({ success: true, settings: {}, env_forced_off: ['backstop'] })
+    const wrapper = await mountView()
+    expect(wrapper.text()).toContain('PRIVYCS_TWIN_BACKSTOP_ENABLED')
+  })
 })

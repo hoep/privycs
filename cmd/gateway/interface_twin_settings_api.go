@@ -23,9 +23,23 @@ func (g *Gateway) HandleGetTwinAutosyncSettings(w http.ResponseWriter, r *http.R
 	s := g.twinAutosyncSettings(r.Context())
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"success":  true,
-		"settings": s,
+		"success":        true,
+		"settings":       s,
+		"env_forced_off": twinEnvForcedOff(),
 	})
+}
+
+// twinEnvForcedOff lists the switches an environment kill-switch holds off;
+// saving them on has no effect while it is set.
+func twinEnvForcedOff() []string {
+	out := []string{}
+	if envForcedOff("PRIVYCS_TWIN_AUTOSYNC_ENABLED") {
+		out = append(out, "autosync")
+	}
+	if envForcedOff("PRIVYCS_TWIN_BACKSTOP_ENABLED") {
+		out = append(out, "backstop")
+	}
+	return out
 }
 
 // HandleUpdateTwinAutosyncSettings upserts the global settings row. Values
@@ -51,6 +65,7 @@ func (g *Gateway) HandleUpdateTwinAutosyncSettings(w http.ResponseWriter, r *htt
 		respondWithError(w, http.StatusInternalServerError, "Failed to save settings", nil)
 		return
 	}
+	notifyTwinBackstopReload()
 	// Echo the now-effective (clamped + env-applied) values.
 	eff := g.twinAutosyncSettings(r.Context())
 	logger.Info("[TwinSettings] updated: autosync=%v backstop=%v interval=%dm debounce=%ds maxPerTick=%d",
@@ -58,7 +73,8 @@ func (g *Gateway) HandleUpdateTwinAutosyncSettings(w http.ResponseWriter, r *htt
 		eff.EventDebounceS, eff.MaxPerTick)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"success":  true,
-		"settings": eff,
+		"success":        true,
+		"settings":       eff,
+		"env_forced_off": twinEnvForcedOff(),
 	})
 }

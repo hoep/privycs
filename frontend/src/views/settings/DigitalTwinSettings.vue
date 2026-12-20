@@ -6,7 +6,8 @@
         <h2>Digital Twin Autosync</h2>
         <p>
           Tune how a managed clone interface stays converged with its source. Event-driven sync is primary;
-          the backstop is a periodic stale-only safety-net. Changes apply within a few seconds (hot-tunable).
+          the backstop is a periodic stale-only safety-net. Saved changes apply at once; a new backstop
+          interval counts from the moment you save.
         </p>
       </div>
       <div class="btnbar" style="margin:0">
@@ -24,6 +25,11 @@
 
     <div v-if="message" class="rounded-lg px-4 py-3 text-sm" :style="messageStyle" style="margin-bottom:20px">
       {{ message }}
+    </div>
+
+    <div v-if="envForcedOff.length" class="rounded-lg px-4 py-3 text-sm" style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);color:var(--warn-fg);margin-bottom:20px">
+      Held off by the gateway environment: {{ envForcedOff.join(', ') }}. Switching it on here has no
+      effect until {{ envForcedOff.map(k => `PRIVYCS_TWIN_${k.toUpperCase()}_ENABLED`).join(' and ') }} is removed.
     </div>
 
     <div v-if="loading" class="flex items-center justify-center py-12">
@@ -66,7 +72,7 @@
       <div class="scard">
         <div class="scard-h">
           <span class="ci"><ArrowPathRoundedSquareIcon class="h-5 w-5" /></span>
-          <div><b>Backstop Worker</b><div class="sub">Periodic safety-net for twins the event path missed (add/update + flag only)</div></div>
+          <div><b>Backstop Worker</b><div class="sub">Periodic safety-net for twins the event path missed; the only path that removes entries from a clone</div></div>
           <div class="st" :class="config.backstop_enabled ? 'active' : ''" style="margin-left:auto">
             {{ config.backstop_enabled ? 'ENABLED' : 'OFF' }}
           </div>
@@ -106,17 +112,22 @@
         </div>
       </div>
 
-      <!-- Delete Propagation (provisioned) -->
+      <!-- Delete Propagation -->
       <div class="scard">
         <div class="scard-h">
           <span class="ci"><ShieldExclamationIcon class="h-5 w-5" /></span>
-          <div><b>Delete Propagation</b><div class="sub">Provisioned setting for a future increment</div></div>
-          <div class="st warn" style="margin-left:auto">PROVISIONED</div>
+          <div><b>Delete Propagation</b><div class="sub">How deletions on the source reach the clone</div></div>
+          <div class="st" :class="config.backstop_enabled ? 'active' : ''" style="margin-left:auto">
+            {{ config.backstop_enabled ? 'ACTIVE' : 'OFF (backstop off)' }}
+          </div>
         </div>
         <div class="scard-b">
           <div class="rounded-lg px-4 py-3 text-sm" style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);color:var(--warn-fg);margin-bottom:16px">
-            Source deletions are not yet propagated. Clone-only entities are detected and flagged as drift,
-            never auto-removed. This setting is stored for the upcoming, test-backed delete-propagation increment.
+            A peer, client or connection that exists on the clone but no longer on the source is removed from the
+            clone by the backstop, once it has been missing in the number of consecutive backstop passes below.
+            The event engine never deletes. The backstop skips twins the event engine synced within the interval,
+            so a removal takes at least passes &times; interval
+            ({{ config.delete_confirm_passes * config.backstop_interval_min }} min with these settings).
           </div>
           <div>
             <label class="fl">Delete Confirm Passes</label>
@@ -126,7 +137,7 @@
               :options="deleteConfirmOptions"
               button-class="w-36"
             />
-            <p class="fh">How many consecutive ticks must agree before a clone-only entity is deleted (once delete propagation ships).</p>
+            <p class="fh">Consecutive backstop passes that must find the entry missing on the source before it is removed from the clone.</p>
           </div>
         </div>
       </div>
@@ -150,6 +161,7 @@ import AppListbox from '@/components/ui/AppListbox.vue'
 const loading = ref(true)
 const saving = ref(false)
 const message = ref('')
+const envForcedOff = ref([])
 const messageType = ref('success')
 
 const debounceOptions = [2, 5, 10, 15, 30, 60].map(v => ({ value: v, label: `${v} s` }))
@@ -190,6 +202,7 @@ async function loadConfig() {
     const response = await apiRequest('/api/v1/interfaces/twin/settings', { method: 'GET' })
     if (response.success) {
       config.value = { ...config.value, ...response.settings }
+      envForcedOff.value = response.env_forced_off || []
     } else {
       showMessage('Failed to load digital twin settings', 'error')
     }
@@ -218,6 +231,7 @@ async function saveSettings() {
       // Echo back the effective (clamped + env-applied) values so the UI
       // shows exactly what the engine and worker act on.
       config.value = { ...config.value, ...response.settings }
+      envForcedOff.value = response.env_forced_off || []
       showMessage('Digital twin settings saved')
     } else {
       showMessage(response.message || 'Failed to save settings', 'error')

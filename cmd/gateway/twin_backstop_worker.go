@@ -62,20 +62,45 @@ func (w *TwinBackstopWorker) Start() {
 	for {
 		w.runOnce()
 
-		next := twinBackstopFallbackInterval
-		if s := w.gateway.twinAutosyncSettings(context.Background()); s.BackstopIntervalMin > 0 {
-			next = time.Duration(s.BackstopIntervalMin) * time.Minute
-		}
-		t := time.NewTimer(next)
-		select {
-		case <-t.C:
-		case <-w.stopChan:
-			t.Stop()
-			logger.Info("[TwinBackstop] stopped")
-			close(w.doneChan)
-			return
+		t := time.NewTimer(w.nextInterval())
+	wait:
+		for {
+			select {
+			case <-t.C:
+				break wait
+			case <-twinBackstopReload:
+				// Saved settings: wait the NEW interval from now. Before,
+				// the old wait (up to an hour) ran out first.
+				t.Stop()
+				next := w.nextInterval()
+				logger.Info("[TwinBackstop] settings changed, next run in %v", next)
+				t = time.NewTimer(next)
+			case <-w.stopChan:
+				t.Stop()
+				logger.Info("[TwinBackstop] stopped")
+				close(w.doneChan)
+				return
+			}
 		}
 	}
+}
+
+// twinBackstopReload wakes the backstop when its settings are saved.
+var twinBackstopReload = make(chan struct{}, 1)
+
+// notifyTwinBackstopReload signals a settings change without blocking.
+func notifyTwinBackstopReload() {
+	select {
+	case twinBackstopReload <- struct{}{}:
+	default:
+	}
+}
+
+func (w *TwinBackstopWorker) nextInterval() time.Duration {
+	if s := w.gateway.twinAutosyncSettings(context.Background()); s.BackstopIntervalMin > 0 {
+		return time.Duration(s.BackstopIntervalMin) * time.Minute
+	}
+	return twinBackstopFallbackInterval
 }
 
 func (w *TwinBackstopWorker) Stop() {
