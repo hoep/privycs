@@ -127,6 +127,11 @@ func (h *WebAccessAPIHandler) HandleUpdateResource(w http.ResponseWriter, r *htt
 
 	updated, err := h.service.UpdateResource(r.Context(), id, &res)
 	if err != nil {
+		var ve *services.ValidationError
+		if errors.As(err, &ve) {
+			h.sendError(w, http.StatusBadRequest, ve.Error())
+			return
+		}
 		h.sendError(w, http.StatusInternalServerError, "Failed to update resource: "+err.Error())
 		return
 	}

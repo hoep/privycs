@@ -211,9 +211,20 @@ func TestWebAcc_GetResource_NotFound(t *testing.T) {
 func TestWebAcc_UpdateResource_OK(t *testing.T) {
 	h := newWebAccHandler(&waCovStore{getRes: &repository.WebAccessResource{ID: 4}})
 	rr := httptest.NewRecorder()
-	h.HandleUpdateResource(rr, waCovReq(http.MethodPut, `{"path_mode":"rewrite"}`, map[string]string{"id": "4"}))
+	h.HandleUpdateResource(rr, waCovReq(http.MethodPut, `{"name":"App","subdomain":"app","domain_id":1,"target_host":"10.0.0.5","target_port":8080,"target_protocol":"http","path_mode":"rewrite"}`, map[string]string{"id": "4"}))
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200 (body=%s)", rr.Code, rr.Body.String())
+	}
+}
+
+// The update replaces every column: a partial body is refused instead of
+// blanking the fields it leaves out.
+func TestWebAcc_UpdateResource_PartialBodyRefused(t *testing.T) {
+	h := newWebAccHandler(&waCovStore{getRes: &repository.WebAccessResource{ID: 4}})
+	rr := httptest.NewRecorder()
+	h.HandleUpdateResource(rr, waCovReq(http.MethodPut, `{"path_mode":"rewrite"}`, map[string]string{"id": "4"}))
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", rr.Code)
 	}
 }
 
@@ -238,7 +249,7 @@ func TestWebAcc_UpdateResource_BadJSON(t *testing.T) {
 func TestWebAcc_UpdateResource_DBError(t *testing.T) {
 	h := newWebAccHandler(&waCovStore{updateResErr: errors.New("update failed")})
 	rr := httptest.NewRecorder()
-	h.HandleUpdateResource(rr, waCovReq(http.MethodPut, `{"path_mode":"none"}`, map[string]string{"id": "4"}))
+	h.HandleUpdateResource(rr, waCovReq(http.MethodPut, `{"name":"App","subdomain":"app","domain_id":1,"target_host":"10.0.0.5","target_port":8080,"target_protocol":"http","path_mode":"none"}`, map[string]string{"id": "4"}))
 	if rr.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want 500", rr.Code)
 	}

@@ -390,7 +390,7 @@
                 <!-- Basic Auth -->
                 <div v-show="activeTab === 7" class="dlg-sec space-y-3">
                   <div class="sec-t" style="margin-bottom:0">HTTP Basic Authentication</div>
-                  <p class="fhint" style="margin-top:0">Enables HTTP Basic Auth in addition to (not instead of) the Privycs session. Both credentials must be valid.</p>
+                  <p class="fhint" style="margin-top:0">Credentials the gateway sends to the backend app (Authorization: Basic) on every request. Visitors are not asked for them; they sign in with their Privycs session only.</p>
                   <div class="f2">
                     <div>
                       <label class="flabel">Username</label>
@@ -417,7 +417,7 @@
                     <label class="flabel">Rate Limit (requests / minute)</label>
                     <input v-model.number="form.rate_limit_rpm" type="text" inputmode="numeric"
                       placeholder="0" class="inp mono" />
-                    <p class="fhint">0 = unlimited. Applied per source IP across all paths.</p>
+                    <p class="fhint">0 = unlimited. Counted per signed-in user across all paths of this resource.</p>
                   </div>
                 </div>
 

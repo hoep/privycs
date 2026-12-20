@@ -13,6 +13,8 @@ package services
 
 import (
 	"context"
+	"regexp"
+	"strings"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
 )
@@ -76,6 +78,9 @@ func (s *WebAccessService) CreateResource(ctx context.Context, res *repository.W
 		res.HealthCheckPath = "/"
 	}
 
+	if err := validateResourceTarget(res); err != nil {
+		return nil, err
+	}
 	if err := applyProxyOptionDefaultsAndValidate(res); err != nil {
 		return nil, err
 	}
@@ -92,6 +97,14 @@ func (s *WebAccessService) CreateResource(ctx context.Context, res *repository.W
 // UpdateResource updates the resource and returns the stored row. As before, a
 // read-back error after a successful update is ignored.
 func (s *WebAccessService) UpdateResource(ctx context.Context, id int, res *repository.WebAccessResource) (*repository.WebAccessResource, error) {
+	// The update replaces every column, so an empty required field would be
+	// stored as empty.
+	if res.Name == "" || res.Subdomain == "" || res.TargetHost == "" || res.DomainID == 0 {
+		return nil, &ValidationError{Msg: "name, subdomain, target_host, and domain_id are required"}
+	}
+	if err := validateResourceTarget(res); err != nil {
+		return nil, err
+	}
 	if err := applyProxyOptionDefaultsAndValidate(res); err != nil {
 		return nil, err
 	}
@@ -195,4 +208,25 @@ func (s *WebAccessService) UpdateDomain(ctx context.Context, id int, d *reposito
 
 	updated, _ := s.resources.GetDomain(ctx, id)
 	return updated, nil
+}
+
+var subdomainLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
+// validateResourceTarget rejects values the proxy cannot serve: the public
+// host is matched as "<subdomain>.<base domain>" in lower case, so an
+// upper-case or dotted subdomain was stored but never reachable.
+func validateResourceTarget(res *repository.WebAccessResource) error {
+	switch {
+	case !subdomainLabel.MatchString(res.Subdomain):
+		return &ValidationError{Msg: "subdomain must be one lowercase DNS label (a-z, 0-9, hyphen)"}
+	case res.TargetProtocol != "http" && res.TargetProtocol != "https":
+		return &ValidationError{Msg: "target_protocol must be http or https"}
+	case res.TargetPort < 1 || res.TargetPort > 65535:
+		return &ValidationError{Msg: "target_port must be between 1 and 65535"}
+	case strings.ContainsAny(res.TargetHost, " /\\?#@\t\r\n"):
+		return &ValidationError{Msg: "target_host must be a host name or IP address"}
+	case res.HealthCheckPath != "" && !strings.HasPrefix(res.HealthCheckPath, "/"):
+		return &ValidationError{Msg: "health_check_path must start with /"}
+	}
+	return nil
 }

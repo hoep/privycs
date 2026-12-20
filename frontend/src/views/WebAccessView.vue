@@ -263,6 +263,7 @@
 </template>
 
 <script setup lang="ts">
+import { useToast } from '@/composables/useToast'
 import { ref, computed, onMounted, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
@@ -383,6 +384,7 @@ const loadData = async () => {
     loadAccessGroups()
   } catch (error) {
     console.error('Failed to load web access data:', error)
+    showToast('Failed to load Web Access', errText(error), 'error')
   } finally {
     loading.value = false
   }
@@ -429,6 +431,9 @@ const openEditDialog = async (resource: WebAccessResource) => {
   showResourceDialog.value = true
 }
 
+const { showToast } = useToast()
+const errText = (e: any) => e?.message || 'Unknown error'
+
 // Receives the built payload from WebAccessResourceDialog
 const handleSaveFromDialog = async (payload: Record<string, unknown>) => {
   saving.value = true
@@ -443,6 +448,7 @@ const handleSaveFromDialog = async (payload: Record<string, unknown>) => {
     window.dispatchEvent(new CustomEvent('web-access-changed'))
   } catch (error) {
     console.error('Failed to save resource:', error)
+    showToast('Failed to save resource', errText(error), 'error')
   } finally {
     saving.value = false
   }
@@ -470,6 +476,7 @@ const handleDeleteResource = async () => {
     window.dispatchEvent(new CustomEvent('web-access-changed'))
   } catch (error) {
     console.error('Failed to delete resource:', error)
+    showToast('Failed to delete resource', errText(error), 'error')
   }
 }
 
@@ -483,6 +490,7 @@ const handleHealthCheckInDialog = async () => {
     if (idx !== -1) resources.value[idx].health_status = status
   } catch (error) {
     console.error('Failed to trigger health check:', error)
+    showToast('Health check failed', errText(error), 'error')
   } finally {
     dialogHealthChecking.value = false
   }
@@ -499,6 +507,7 @@ const handleHealthCheck = async (resource: WebAccessResource) => {
     stats.value = await getStats()
   } catch (error) {
     console.error('Failed to trigger health check:', error)
+    showToast('Health check failed', errText(error), 'error')
   }
 }
 

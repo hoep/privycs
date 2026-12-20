@@ -206,7 +206,9 @@ func TestWebAccessService_UpdateResource(t *testing.T) {
 	store := &fakeWebAccessStore{getByID: map[int]*repository.WebAccessResource{3: {ID: 3, Name: "updated"}}}
 	svc := NewWebAccessService(store)
 
-	got, err := svc.UpdateResource(context.Background(), 3, &repository.WebAccessResource{Name: "updated"})
+	upd := validResource()
+	upd.Name, upd.TargetPort, upd.TargetProtocol = "updated", 8080, "http"
+	got, err := svc.UpdateResource(context.Background(), 3, upd)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -222,7 +224,9 @@ func TestWebAccessService_UpdateResource_StoreError(t *testing.T) {
 	store := &fakeWebAccessStore{updateErr: errors.New("update failed")}
 	svc := NewWebAccessService(store)
 
-	if _, err := svc.UpdateResource(context.Background(), 1, &repository.WebAccessResource{}); err == nil {
+	upd := validResource()
+	upd.TargetPort, upd.TargetProtocol = 8080, "http"
+	if _, err := svc.UpdateResource(context.Background(), 1, upd); err == nil {
 		t.Fatal("expected update error to propagate")
 	}
 }
