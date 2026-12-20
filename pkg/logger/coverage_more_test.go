@@ -326,10 +326,10 @@ func TestLogConfigManager_GlobalConfig(t *testing.T) {
 }
 
 func TestLogConfigManager_SetGlobalConfig_UpdatesGlobalLoggerAndCallbacks(t *testing.T) {
-	// Exercise the globalLogger update path and callback fan-out.
-	prevGlobal := globalLogger
-	t.Cleanup(func() { globalLogger = prevGlobal })
-	globalLogger = NewLogger("test", INFO)
+	// Exercise the globalLoggerPtr.Load() update path and callback fan-out.
+	prevGlobal := globalLoggerPtr.Load()
+	t.Cleanup(func() { globalLoggerPtr.Store(prevGlobal) })
+	globalLoggerPtr.Store(NewLogger("test", INFO))
 
 	m := NewLogConfigManager()
 
@@ -340,8 +340,8 @@ func TestLogConfigManager_SetGlobalConfig_UpdatesGlobalLoggerAndCallbacks(t *tes
 
 	m.SetGlobalConfig(LogConfig{Level: ERROR, Component: "svc"})
 
-	if globalLogger.GetLevel() != ERROR {
-		t.Errorf("globalLogger level = %v, want ERROR", globalLogger.GetLevel())
+	if globalLoggerPtr.Load().GetLevel() != ERROR {
+		t.Errorf("globalLoggerPtr.Load() level = %v, want ERROR", globalLoggerPtr.Load().GetLevel())
 	}
 
 	select {
@@ -688,9 +688,9 @@ func TestLogControlMessageFromJSON_Invalid(t *testing.T) {
 
 func TestWebSocketLogHandler_ControlMessages(t *testing.T) {
 	// Ensure a global logger exists so Set/GetGlobalLevel operate predictably.
-	prevGlobal := globalLogger
-	t.Cleanup(func() { globalLogger = prevGlobal })
-	globalLogger = NewLogger("test", INFO)
+	prevGlobal := globalLoggerPtr.Load()
+	t.Cleanup(func() { globalLoggerPtr.Store(prevGlobal) })
+	globalLoggerPtr.Store(NewLogger("test", INFO))
 
 	sendChan := make(chan []byte, 8)
 	h := NewWebSocketLogHandler(sendChan)
@@ -815,14 +815,14 @@ func TestGlobalTrace_FallbackPath(t *testing.T) {
 	// With no structured logger but a simple global logger present,
 	// the global Trace function uses the fallback branch.
 	prevStruct := GetGlobalLogger()
-	prevGlobal := globalLogger
+	prevGlobal := globalLoggerPtr.Load()
 	t.Cleanup(func() {
 		SetGlobalLogger(prevStruct)
-		globalLogger = prevGlobal
+		globalLoggerPtr.Store(prevGlobal)
 	})
 
 	SetGlobalLogger(nil)
-	globalLogger = NewLogger("c", TRACE)
+	globalLoggerPtr.Store(NewLogger("c", TRACE))
 	Trace("fallback trace %d", 1)
 
 	// With a structured logger present, the structured branch is used.

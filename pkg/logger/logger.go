@@ -130,24 +130,25 @@ func (l *Logger) log(level LogLevel, format string, args ...interface{}) {
 	l.logger.Println(logLine)
 }
 
-// Global logger instance
-var globalLogger *Logger
+// Global logger instance. Atomic: tests (and InitGlobalLogger) replace it
+// while other goroutines log, which the race detector flagged.
+var globalLoggerPtr atomic.Pointer[Logger]
 
 // InitGlobalLogger initializes the global logger
 func InitGlobalLogger(component string, level LogLevel) {
-	globalLogger = NewLogger(component, level)
+	globalLoggerPtr.Store(NewLogger(component, level))
 }
 
 // SetGlobalLevel sets the global logging level
 func SetGlobalLevel(level LogLevel) {
-	if globalLogger != nil {
+	if globalLogger := globalLoggerPtr.Load(); globalLogger != nil {
 		globalLogger.SetLevel(level)
 	}
 }
 
 // GetGlobalLevel returns the current global logging level
 func GetGlobalLevel() LogLevel {
-	if globalLogger != nil {
+	if globalLogger := globalLoggerPtr.Load(); globalLogger != nil {
 		return globalLogger.GetLevel()
 	}
 	return INFO
@@ -161,7 +162,7 @@ func Trace(format string, args ...interface{}) {
 		return
 	}
 
-	if globalLogger != nil {
+	if globalLogger := globalLoggerPtr.Load(); globalLogger != nil {
 		globalLogger.Trace(format, args...)
 	}
 }
@@ -175,7 +176,7 @@ func Debug(format string, args ...interface{}) {
 	}
 
 	// Fallback to simple logger
-	if globalLogger != nil {
+	if globalLogger := globalLoggerPtr.Load(); globalLogger != nil {
 		globalLogger.Debug(format, args...)
 	}
 }
@@ -189,7 +190,7 @@ func Info(format string, args ...interface{}) {
 	}
 
 	// Fallback to simple logger
-	if globalLogger != nil {
+	if globalLogger := globalLoggerPtr.Load(); globalLogger != nil {
 		globalLogger.Info(format, args...)
 	}
 }
@@ -203,7 +204,7 @@ func Warning(format string, args ...interface{}) {
 	}
 
 	// Fallback to simple logger
-	if globalLogger != nil {
+	if globalLogger := globalLoggerPtr.Load(); globalLogger != nil {
 		globalLogger.Warning(format, args...)
 	}
 }
@@ -217,7 +218,7 @@ func Error(format string, args ...interface{}) {
 	}
 
 	// Fallback to simple logger
-	if globalLogger != nil {
+	if globalLogger := globalLoggerPtr.Load(); globalLogger != nil {
 		globalLogger.Error(format, args...)
 	}
 }

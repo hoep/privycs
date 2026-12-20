@@ -41,7 +41,7 @@ func (lcm *LogConfigManager) SetGlobalConfig(config LogConfig) {
 	lcm.globalConfig = config
 
 	// Update global logger if initialized
-	if globalLogger != nil {
+	if globalLogger := globalLoggerPtr.Load(); globalLogger != nil {
 		globalLogger.SetLevel(config.Level)
 	}
 

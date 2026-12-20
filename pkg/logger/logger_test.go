@@ -269,32 +269,32 @@ func TestLogger_LoggingLevelFiltering(t *testing.T) {
 
 func TestInitGlobalLogger(t *testing.T) {
 	// Reset global logger
-	globalLogger = nil
+	globalLoggerPtr.Store(nil)
 
 	component := "global-test"
 	level := WARNING
 
 	InitGlobalLogger(component, level)
 
-	if globalLogger == nil {
+	if globalLoggerPtr.Load() == nil {
 		t.Error("InitGlobalLogger() did not initialize global logger")
 		return
 	}
 
-	if globalLogger.component != component {
-		t.Errorf("InitGlobalLogger() component = %v, want %v", globalLogger.component, component)
+	if globalLoggerPtr.Load().component != component {
+		t.Errorf("InitGlobalLogger() component = %v, want %v", globalLoggerPtr.Load().component, component)
 	}
-	if got := LogLevel(globalLogger.level.Load()); got != level {
+	if got := LogLevel(globalLoggerPtr.Load().level.Load()); got != level {
 		t.Errorf("InitGlobalLogger() level = %v, want %v", got, level)
 	}
 
 	// Reset for other tests
-	globalLogger = nil
+	globalLoggerPtr.Store(nil)
 }
 
 func TestSetGlobalLevel_GetGlobalLevel(t *testing.T) {
 	// Test with no global logger
-	globalLogger = nil
+	globalLoggerPtr.Store(nil)
 	if got := GetGlobalLevel(); got != INFO {
 		t.Errorf("GetGlobalLevel() with no global logger = %v, want %v", got, INFO)
 	}
@@ -315,14 +315,14 @@ func TestSetGlobalLevel_GetGlobalLevel(t *testing.T) {
 	}
 
 	// Reset for other tests
-	globalLogger = nil
+	globalLoggerPtr.Store(nil)
 }
 
 func TestGlobalLoggingFunctions(t *testing.T) {
 	var buf bytes.Buffer
 
 	// Test with no global logger (should not panic)
-	globalLogger = nil
+	globalLoggerPtr.Store(nil)
 	Debug("test")
 	Info("test")
 	Warning("test")
@@ -330,7 +330,7 @@ func TestGlobalLoggingFunctions(t *testing.T) {
 
 	// Initialize global logger for testing
 	InitGlobalLogger("global", DEBUG)
-	globalLogger.logger = log.New(&buf, "", 0)
+	globalLoggerPtr.Load().logger = log.New(&buf, "", 0)
 
 	tests := []struct {
 		name     string
@@ -377,7 +377,7 @@ func TestGlobalLoggingFunctions(t *testing.T) {
 	}
 
 	// Reset for other tests
-	globalLogger = nil
+	globalLoggerPtr.Store(nil)
 }
 
 func TestLogLevelFromEnv(t *testing.T) {
