@@ -10,6 +10,8 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"math/big"
+	"net"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -190,11 +192,27 @@ func TestNATServer_TLSListenerServesCertificate(t *testing.T) {
 	}()
 	pool := x509.NewCertPool()
 	pool.AppendCertsFromPEM(c)
-	conn, err := tls.Dial("tcp", l.Addr().String(), &tls.Config{RootCAs: pool, ServerName: "turn.example.com", MinVersion: tls.VersionTLS12})
+	port := l.Addr().(*net.TCPAddr).Port
+	conn, err := tls.Dial("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), &tls.Config{RootCAs: pool, ServerName: "turn.example.com", MinVersion: tls.VersionTLS12})
 	if err != nil {
-		t.Fatalf("TLS handshake with the configured hostname failed: %v", err)
+		t.Fatalf("TLS handshake over IPv4 failed: %v", err)
 	}
 	_ = conn.Close()
+	// The listener must take IPv6 too, where the host has it.
+	if v6, lerr := net.Listen("tcp6", "[::1]:0"); lerr == nil {
+		_ = v6.Close()
+		go func() {
+			if c, aerr := l.Accept(); aerr == nil {
+				_ = c.(*tls.Conn).Handshake()
+				_ = c.Close()
+			}
+		}()
+		conn6, err := tls.Dial("tcp", net.JoinHostPort("::1", strconv.Itoa(port)), &tls.Config{RootCAs: pool, ServerName: "turn.example.com", MinVersion: tls.VersionTLS12})
+		if err != nil {
+			t.Fatalf("TLS handshake over IPv6 failed: %v", err)
+		}
+		_ = conn6.Close()
+	}
 }
 
 func TestNATServer_TLSWithoutHostnameReportsWhy(t *testing.T) {

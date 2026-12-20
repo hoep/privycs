@@ -352,8 +352,10 @@ func (s *NATTraversalServer) openTLSListener() (net.Listener, error) {
 	if err != nil {
 		return nil, err
 	}
-	addr := fmt.Sprintf("0.0.0.0:%d", s.config.TURNTLSPort)
-	l, err := tls.Listen("tcp4", addr, &tls.Config{
+	// Dual stack: the TLS hostname usually has an AAAA record too, and a
+	// client tries it first. Relays stay IPv4.
+	addr := fmt.Sprintf(":%d", s.config.TURNTLSPort)
+	l, err := tls.Listen("tcp", addr, &tls.Config{
 		MinVersion:     tls.VersionTLS12,
 		GetCertificate: certs.getCertificate,
 	})
