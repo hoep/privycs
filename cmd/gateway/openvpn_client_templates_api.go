@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"net/http"
 	"strconv"
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/vpn-service/application/usecases"
+	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 )
 
 // HandleListOpenVPNClientTemplates retrieves all OpenVPN client templates
