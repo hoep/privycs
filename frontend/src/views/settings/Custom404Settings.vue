@@ -122,8 +122,9 @@
             <textarea id="c404-html" v-model="form.custom_html" class="c404-input c404-code"
               rows="16" spellcheck="false" placeholder="<!DOCTYPE html>..." />
             <div class="c404-help">
-              Served verbatim on every 404 surface. You own its contents &mdash;
-              scripts, styles and all. Leave empty to fall back to the built-in page.
+              Served verbatim for 404s from nginx and Web Access, scripts included. Inside
+              the app it is shown in a sandbox without scripts. Leave empty to fall back to
+              the built-in page.
             </div>
           </div>
         </div>

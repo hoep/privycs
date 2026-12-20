@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"net/url"
 	"regexp"
 	"strings"
 
@@ -147,6 +148,12 @@ type errorPageTemplateData struct {
 // document it returns that verbatim; otherwise it renders the built-in template
 // from the (defaulted, validated) fields.
 func renderErrorPage(cfg ErrorPageConfig) ([]byte, error) {
+	// Off means the built-in page, as in the app. Until v0.9.6.34 a disabled
+	// config still rendered its saved texts here (nginx and Web Access), so
+	// edits went live before the page was enabled.
+	if !cfg.Enabled {
+		cfg = defaultErrorPageConfig()
+	}
 	if cfg.Enabled && cfg.Mode == "html" && strings.TrimSpace(cfg.CustomHTML) != "" {
 		return []byte(cfg.CustomHTML), nil
 	}
@@ -223,6 +230,11 @@ func validateErrorPageConfig(cfg ErrorPageConfig) error {
 	if cfg.Mode != "" && cfg.Mode != "fields" && cfg.Mode != "html" {
 		return fmt.Errorf("mode must be \"fields\" or \"html\", got %q", cfg.Mode)
 	}
+	for name, target := range map[string]string{"button_target": cfg.ButtonTarget, "secondary_target": cfg.SecondaryTarget} {
+		if !validErrorPageTarget(target) {
+			return fmt.Errorf("%s must be a path such as /dashboard or an http(s) URL", name)
+		}
+	}
 	if cfg.Accent != "" && !hexColor.MatchString(cfg.Accent) {
 		return fmt.Errorf("accent must be a #rrggbb colour, got %q", cfg.Accent)
 	}
@@ -236,4 +248,21 @@ func validateErrorPageConfig(cfg ErrorPageConfig) error {
 		}
 	}
 	return nil
+}
+
+// validErrorPageTarget accepts an empty target, a same-site path ("/x", not
+// "//host"), or an absolute http(s) URL. The app renders targets as plain
+// links, so a "javascript:" target must not be stored.
+func validErrorPageTarget(t string) bool {
+	if t == "" {
+		return true
+	}
+	if strings.ContainsAny(t, " \t\r\n") {
+		return false
+	}
+	if strings.HasPrefix(t, "/") {
+		return !strings.HasPrefix(t, "//") && !strings.HasPrefix(t, "/\\")
+	}
+	u, err := url.Parse(t)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
