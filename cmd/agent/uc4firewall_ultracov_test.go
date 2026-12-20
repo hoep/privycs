@@ -220,12 +220,12 @@ func TestUc4FirewallReplaceIptablesRules(t *testing.T) {
 		t.Fatalf("expected 1 applied rule, got %d", len(applied))
 	}
 
-	// Flush/policy commands failing must NOT abort (warn-and-continue).
+	// The page's own chain cannot be prepared: abort before writing any rule.
 	uc4FirewallSwapExec(t, func(name string, args []string) *exec.Cmd {
 		return uc4FirewallErrCmd()
 	})
-	if _, err := w.replaceIptablesRules("iptables", nil); err != nil {
-		t.Fatalf("flush/policy failure should be tolerated, got %v", err)
+	if _, err := w.replaceIptablesRules("iptables", nil); err == nil {
+		t.Fatal("a chain that cannot be prepared must abort the save")
 	}
 
 	// Invalid command aborts early.

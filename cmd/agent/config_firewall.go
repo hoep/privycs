@@ -156,66 +156,108 @@ func (w *WebSocketAgent) applyIptablesConfig(config *IptablesConfig) (map[string
 	return changes, nil
 }
 
-// replaceIptablesRules replaces all iptables rules (flush and apply new ones)
-// This ensures deleted rules are actually removed from the system
+// userFirewallChains are the chains the per-agent Firewall page owns. Its
+// rules live there, jumped to from the top of the built-in chain, so a save
+// replaces exactly these rules.
+var userFirewallChains = map[string]string{
+	"INPUT":   "PRIVYCS-USER-INPUT",
+	"FORWARD": "PRIVYCS-USER-FORWARD",
+	"OUTPUT":  "PRIVYCS-USER-OUTPUT",
+}
+
+// replaceIptablesRules replaces the Firewall page's rules.
+//
+// Until v0.9.6.39 it flushed the built-in INPUT, FORWARD and OUTPUT chains and
+// set their policies to ACCEPT, then re-added only the page's rules. Every
+// rule other parts of Privycs keep there went with it: CrowdSec jumps, VPN
+// forwarding, per-client access rules, port forwards, DNS enforcement. Now
+// only the page's own chains are flushed, and policies are left alone.
 func (w *WebSocketAgent) replaceIptablesRules(command string, rules []IptablesRule) ([]string, error) {
-	var applied []string
-
-	// Step 1: Flush all chains (INPUT, FORWARD, OUTPUT) to remove old rules
-	chains := []string{"INPUT", "FORWARD", "OUTPUT"}
-
-	// Validate command (iptables or ip6tables)
 	if err := security.ValidateCommand(command); err != nil {
 		return nil, fmt.Errorf("command validation failed for %s: %w", command, err)
 	}
-
-	// Validate sudo command
-	if err := security.ValidateCommand("sudo"); err != nil {
-		return nil, fmt.Errorf("sudo command validation failed: %w", err)
-	}
-
-	for _, chain := range chains {
-		// Validate arguments
-		args := []string{command, "-F", chain}
-		if err := security.ValidateArguments(args); err != nil {
-			return nil, fmt.Errorf("argument validation failed for flush: %w", err)
+	run := func(args ...string) error {
+		full := append([]string{command}, args...)
+		if err := security.ValidateArguments(full); err != nil {
+			return err
 		}
-
-		cmd := execCommand(args[0], args[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
-		output, err := cmd.CombinedOutput()
+		out, err := execCommand(full[0], full[1:]...).CombinedOutput() // #nosec G204 -- arguments validated by security.ValidateArguments
 		if err != nil {
-			logger.Warning("Failed to flush %s %s chain: %v (output: %s)", command, chain, err, string(output))
-			// Don't fail here - continue with applying new rules
-		} else {
-			logger.Info("Flushed %s %s chain", command, chain)
+			return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
+		}
+		return nil
+	}
+
+	for _, builtin := range []string{"INPUT", "FORWARD", "OUTPUT"} {
+		uc := userFirewallChains[builtin]
+		_ = run("-N", uc) // fails when it exists already
+		if err := run("-F", uc); err != nil {
+			return nil, fmt.Errorf("prepare chain %s: %w", uc, err)
+		}
+		if run("-C", builtin, "-j", uc) != nil {
+			if err := run("-I", builtin, "1", "-j", uc); err != nil {
+				return nil, fmt.Errorf("jump %s -> %s: %w", builtin, uc, err)
+			}
 		}
 	}
 
-	// Step 2: Set default policies to ACCEPT (to prevent lockout)
-	for _, chain := range chains {
-		// Validate arguments
-		policyArgs := []string{command, "-P", chain, "ACCEPT"}
-		if err := security.ValidateArguments(policyArgs); err != nil {
-			return nil, fmt.Errorf("argument validation failed for policy: %w", err)
+	mapped := make([]IptablesRule, 0, len(rules))
+	for _, r := range rules {
+		if uc, ok := userFirewallChains[r.Chain]; ok {
+			// Earlier versions put the page's rules straight into the built-in
+			// chain; remove such copies so the rule is not there twice.
+			for i := 0; i < 10; i++ {
+				if run(append([]string{"-D", r.Chain}, iptablesRuleSpec(r)...)...) != nil {
+					break
+				}
+			}
+			r.Chain = uc
 		}
-
-		cmd := execCommand(policyArgs[0], policyArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
-		output, err := cmd.CombinedOutput()
-		if err != nil {
-			logger.Warning("Failed to set %s %s policy: %v (output: %s)", command, chain, err, string(output))
-		} else {
-			logger.Info("Set %s %s policy to ACCEPT", command, chain)
-		}
+		mapped = append(mapped, r)
 	}
 
-	// Step 3: Apply new rules using the existing applyIptablesRules function
-	applied, err := w.applyIptablesRules(command, rules)
+	applied, err := w.applyIptablesRules(command, mapped)
 	if err != nil {
-		return applied, fmt.Errorf("failed to apply new rules after flush: %w", err)
+		return applied, fmt.Errorf("failed to apply the firewall page rules: %w", err)
 	}
-
-	logger.Info("Replaced %s rules: flushed existing, applied %d new rules", command, len(applied))
+	logger.Info("Replaced %s Firewall page rules: %d applied in the PRIVYCS-USER chains", command, len(applied))
 	return applied, nil
+}
+
+// iptablesRuleSpec is the rule's arguments after "-A <chain>".
+func iptablesRuleSpec(rule IptablesRule) []string {
+	if rule.Rule != "" {
+		return strings.Fields(rule.Rule)
+	}
+	var args []string
+	if rule.InInterface != "" {
+		args = append(args, "-i", rule.InInterface)
+	}
+	if rule.OutInterface != "" {
+		args = append(args, "-o", rule.OutInterface)
+	}
+	if rule.Protocol != "" {
+		args = append(args, "-p", rule.Protocol)
+	}
+	if rule.Source != "" {
+		args = append(args, "-s", rule.Source)
+	}
+	if rule.Destination != "" {
+		args = append(args, "-d", rule.Destination)
+	}
+	if rule.SourcePort != "" {
+		args = append(args, "--sport", rule.SourcePort)
+	}
+	if rule.DestinationPort != "" {
+		args = append(args, "--dport", rule.DestinationPort)
+	}
+	if rule.Action != "" {
+		args = append(args, "-j", strings.ToUpper(rule.Action))
+	}
+	if rule.Comment != "" {
+		args = append(args, "-m", "comment", "--comment", rule.Comment)
+	}
+	return args
 }
 
 // applyIptablesRules applies iptables rules (IPv4 or IPv6)
@@ -247,36 +289,8 @@ func (w *WebSocketAgent) applyIptablesRules(command string, rules []IptablesRule
 			continue
 		}
 
-		// Build structured rule
-		args := []string{command, "-A", rule.Chain}
-
-		if rule.InInterface != "" {
-			args = append(args, "-i", rule.InInterface)
-		}
-		if rule.OutInterface != "" {
-			args = append(args, "-o", rule.OutInterface)
-		}
-		if rule.Protocol != "" {
-			args = append(args, "-p", rule.Protocol)
-		}
-		if rule.Source != "" {
-			args = append(args, "-s", rule.Source)
-		}
-		if rule.Destination != "" {
-			args = append(args, "-d", rule.Destination)
-		}
-		if rule.SourcePort != "" {
-			args = append(args, "--sport", rule.SourcePort)
-		}
-		if rule.DestinationPort != "" {
-			args = append(args, "--dport", rule.DestinationPort)
-		}
-		if rule.Action != "" {
-			args = append(args, "-j", strings.ToUpper(rule.Action))
-		}
-		if rule.Comment != "" {
-			args = append(args, "-m", "comment", "--comment", rule.Comment)
-		}
+		// Build structured rule (same arguments a removal uses)
+		args := append([]string{command, "-A", rule.Chain}, iptablesRuleSpec(rule)...)
 
 		// Validate all arguments
 		if err := security.ValidateArguments(args); err != nil {

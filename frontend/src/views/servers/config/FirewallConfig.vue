@@ -23,9 +23,11 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
       </span>
       <div class="nb">
-        <b>NAT Rules for VPN Servers.</b> NAT rules (MASQUERADE, FORWARD) should be configured in the VPN Interface using
-        <code>PostUp</code> and <code>PreDown</code> scripts.
-        Navigate to: <b>Interfaces &rarr; [Interface Name] &rarr; Edit &rarr; Advanced Settings</b>.
+        <b>Rules on this page.</b> Saving replaces only the rules on this page. They live in their own chains
+        (<code>PRIVYCS-USER-INPUT</code>, <code>-FORWARD</code>, <code>-OUTPUT</code>), checked before all other rules;
+        VPN, CrowdSec, access and port-forward rules are left alone.
+        NAT rules (MASQUERADE, FORWARD) for VPN servers belong in the VPN Interface's <code>PostUp</code> and
+        <code>PreDown</code> scripts: <b>Interfaces &rarr; [Interface Name] &rarr; Edit &rarr; Advanced Settings</b>.
       </div>
     </div>
 
