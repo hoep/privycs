@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // ============================================================================
@@ -22,7 +24,7 @@ func (g *Gateway) GetNATTraversalConfig(ctx context.Context) (*NATTraversalConfi
 			turn_tls_enabled, turn_tls_port,
 			COALESCE(turn_external_ip, '') AS turn_external_ip,
 			COALESCE(turn_realm, '') AS turn_realm,
-			turn_max_relay_bandwidth_mbps, turn_max_allocations,
+			turn_max_allocations,
 			turn_credential_ttl_seconds,
 			COALESCE(turn_shared_secret, '') AS turn_shared_secret,
 			created_at, updated_at
@@ -33,7 +35,7 @@ func (g *Gateway) GetNATTraversalConfig(ctx context.Context) (*NATTraversalConfi
 		&cfg.TURNEnabled, &cfg.TURNRelayPortMin, &cfg.TURNRelayPortMax,
 		&cfg.TURNTLSEnabled, &cfg.TURNTLSPort,
 		&cfg.TURNExternalIP, &cfg.TURNRealm,
-		&cfg.TURNMaxRelayBandwidthMbps, &cfg.TURNMaxAllocations,
+		&cfg.TURNMaxAllocations,
 		&cfg.TURNCredentialTTLSeconds,
 		&cfg.TURNSharedSecret,
 		&cfg.CreatedAt, &cfg.UpdatedAt,
@@ -47,20 +49,33 @@ func (g *Gateway) GetNATTraversalConfig(ctx context.Context) (*NATTraversalConfi
 				STUNPort:    3478,
 			},
 			NATTraversalTURNConfig: NATTraversalTURNConfig{
-				TURNEnabled:               false,
-				TURNRelayPortMin:          49152,
-				TURNRelayPortMax:          65535,
-				TURNTLSPort:               5349,
-				TURNMaxRelayBandwidthMbps: 100,
-				TURNMaxAllocations:        500,
-				TURNCredentialTTLSeconds:  86400,
+				TURNEnabled:              false,
+				TURNRelayPortMin:         49152,
+				TURNRelayPortMax:         65535,
+				TURNTLSPort:              5349,
+				TURNMaxAllocations:       500,
+				TURNCredentialTTLSeconds: 86400,
+				TURNTLSHostname:          turnTLSHostname(ctx, db),
 			},
 		}, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get NAT traversal config: %w", err)
 	}
+	cfg.TURNTLSHostname = turnTLSHostname(ctx, db)
 	return &cfg, nil
+}
+
+// turnTLSHostnameKey holds, in system_config, the hostname TURN-over-TLS
+// clients connect to.
+const turnTLSHostnameKey = "nat_traversal.turn_tls_hostname"
+
+func turnTLSHostname(ctx context.Context, db *sql.DB) string {
+	var v string
+	if err := repository.NewSystemConfigKVSQL(db).GetValueRow(ctx, turnTLSHostnameKey).Scan(&v); err != nil {
+		return ""
+	}
+	return v
 }
 
 // ensureNATTraversalConfigRow creates the single configuration row (id 1)
@@ -93,9 +108,8 @@ func (g *Gateway) UpdateNATTraversalConfig(ctx context.Context, req *NATTraversa
 			turn_tls_port = COALESCE($7, turn_tls_port),
 			turn_external_ip = COALESCE($8, turn_external_ip),
 			turn_realm = COALESCE($9, turn_realm),
-			turn_max_relay_bandwidth_mbps = COALESCE($10, turn_max_relay_bandwidth_mbps),
-			turn_max_allocations = COALESCE($11, turn_max_allocations),
-			turn_credential_ttl_seconds = COALESCE($12, turn_credential_ttl_seconds),
+			turn_max_allocations = COALESCE($10, turn_max_allocations),
+			turn_credential_ttl_seconds = COALESCE($11, turn_credential_ttl_seconds),
 			updated_at = NOW()
 		WHERE id = 1
 	`,
@@ -103,11 +117,16 @@ func (g *Gateway) UpdateNATTraversalConfig(ctx context.Context, req *NATTraversa
 		req.TURNEnabled, req.TURNRelayPortMin, req.TURNRelayPortMax,
 		req.TURNTLSEnabled, req.TURNTLSPort,
 		req.TURNExternalIP, req.TURNRealm,
-		req.TURNMaxRelayBandwidthMbps, req.TURNMaxAllocations,
+		req.TURNMaxAllocations,
 		req.TURNCredentialTTLSeconds,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update NAT traversal config: %w", err)
+	}
+	if req.TURNTLSHostname != nil {
+		if err := repository.NewSystemConfigKVSQL(db).UpsertValue(ctx, turnTLSHostnameKey, *req.TURNTLSHostname); err != nil {
+			return nil, fmt.Errorf("failed to store the TURN TLS hostname: %w", err)
+		}
 	}
 
 	return g.GetNATTraversalConfig(ctx)

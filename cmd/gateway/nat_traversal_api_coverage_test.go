@@ -31,7 +31,7 @@ var ntCovConfigColumns = []string{
 	"turn_enabled", "turn_relay_port_min", "turn_relay_port_max",
 	"turn_tls_enabled", "turn_tls_port",
 	"turn_external_ip", "turn_realm",
-	"turn_max_relay_bandwidth_mbps", "turn_max_allocations",
+	"turn_max_allocations",
 	"turn_credential_ttl_seconds", "turn_shared_secret",
 	"created_at", "updated_at",
 }

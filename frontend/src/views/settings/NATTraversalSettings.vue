@@ -82,22 +82,26 @@
             </div>
             <AppSwitch v-model="config.turn_tls_enabled" size="md" />
           </div>
-          <div v-if="config.turn_tls_enabled" style="max-width:280px;margin-top:14px">
-            <label class="fl">TURNS Port</label>
-            <NumberInput v-model="config.turn_tls_port" :min="1" :max="65535" :step="1" placeholder="5349" inputClass="w-full" />
+          <div v-if="config.turn_tls_enabled" class="sgrid2" style="margin-top:14px">
+            <div>
+              <label class="fl">TLS Hostname</label>
+              <input type="text" v-model="config.turn_tls_hostname" class="inp mono" placeholder="turn.example.com" autocomplete="off" />
+              <p class="fh">Must resolve to this gateway and have a Let's Encrypt certificate on the SSL page (its own or a wildcard).</p>
+            </div>
+            <div>
+              <label class="fl">TURNS Port</label>
+              <NumberInput v-model="config.turn_tls_port" :min="1" :max="65535" :step="1" placeholder="5349" inputClass="w-full" />
+              <p class="fh">TCP. Must be reachable from the internet.</p>
+            </div>
           </div>
 
           <!-- Limits & Credentials -->
           <h4 class="fl" style="margin:22px 0 14px">Limits &amp; Credentials</h4>
-          <div class="sgrid3">
-            <div>
-              <label class="fl">Max Bandwidth</label>
-              <NumberInput v-model="config.turn_max_relay_bandwidth_mbps" :min="1" :max="10000" :step="10" suffix="Mbps" inputClass="w-full" />
-            </div>
+          <div class="sgrid2">
             <div>
               <label class="fl">Max Allocations</label>
               <NumberInput v-model="config.turn_max_allocations" :min="1" :max="10000" :step="10" inputClass="w-full" />
-              <p class="fh">Maximum concurrent relay sessions</p>
+              <p class="fh">Maximum concurrent relay sessions, across all users</p>
             </div>
             <div>
               <label class="fl">Credential TTL</label>
@@ -109,8 +113,8 @@
           <!-- Realm -->
           <div style="max-width:420px;margin-top:18px">
             <label class="fl">Realm</label>
-            <input type="text" v-model="config.turn_realm" class="inp mono" placeholder="Auto (gateway hostname)" />
-            <p class="fh">TURN realm identifier (auto-set to gateway hostname if empty)</p>
+            <input type="text" v-model="config.turn_realm" class="inp mono" placeholder="privycs" />
+            <p class="fh">TURN realm identifier ("privycs" if empty)</p>
           </div>
         </div>
       </div>
@@ -146,10 +150,18 @@
               <div class="l">Listen Address</div>
               <div class="v xs mono">{{ status.listen_address || '-' }}</div>
             </div>
+            <div class="stile" v-if="config.turn_tls_enabled">
+              <div class="l">TURNS (TLS)</div>
+              <div class="v xs mono">{{ status.tls_running ? status.tls_address : 'not running' }}</div>
+            </div>
             <div class="stile">
               <div class="l">Uptime</div>
               <div class="v sm">{{ formatUptime(status.uptime_seconds || 0) }}</div>
             </div>
+          </div>
+
+          <div v-if="config.turn_tls_enabled && status.tls_error" class="text-sm text-warning-700 bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 rounded-lg p-3" style="margin-bottom:16px">
+            TURN over TLS is not running: {{ status.tls_error }}
           </div>
 
           <!-- Active Sessions Table -->
@@ -226,7 +238,7 @@ const config = ref({
   turn_tls_port: 5349,
   turn_external_ip: '',
   turn_realm: '',
-  turn_max_relay_bandwidth_mbps: 100,
+  turn_tls_hostname: '',
   turn_max_allocations: 500,
   turn_credential_ttl_seconds: 86400
 })
@@ -265,19 +277,31 @@ async function saveConfig() {
       turn_tls_port: config.value.turn_tls_port,
       turn_external_ip: config.value.turn_external_ip || null,
       turn_realm: config.value.turn_realm || null,
-      turn_max_relay_bandwidth_mbps: config.value.turn_max_relay_bandwidth_mbps,
+      turn_tls_hostname: config.value.turn_tls_hostname || '',
       turn_max_allocations: config.value.turn_max_allocations,
       turn_credential_ttl_seconds: config.value.turn_credential_ttl_seconds
     })
-    config.value = result
-    showToast('NAT traversal configuration saved', 'success')
+    const { warning, ...saved } = result
+    config.value = saved
+    if (warning) {
+      showToast('Saved with a problem', warning, 'warning')
+    } else {
+      showToast('NAT traversal configuration saved', 'success')
+    }
 
     // Refresh status after config change
     const statusData = await natTraversalApi.getStatus()
     status.value = statusData
   } catch (err) {
     console.error('Failed to save config:', err)
-    showToast('Failed to save configuration', 'error')
+    showToast('Failed to save configuration', err?.message || 'Unknown error', 'error')
+    // The settings may be saved even when the server could not start.
+    try {
+      config.value = await natTraversalApi.getConfig()
+      status.value = await natTraversalApi.getStatus()
+    } catch (reloadErr) {
+      console.error('Failed to reload NAT traversal data:', reloadErr)
+    }
   } finally {
     saving.value = false
   }

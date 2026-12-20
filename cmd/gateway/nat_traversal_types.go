@@ -23,16 +23,19 @@ type NATTraversalSTUNConfig struct {
 
 // NATTraversalTURNConfig contains TURN relay server settings
 type NATTraversalTURNConfig struct {
-	TURNEnabled               bool   `json:"turn_enabled" db:"turn_enabled"`
-	TURNRelayPortMin          int    `json:"turn_relay_port_min" db:"turn_relay_port_min"`
-	TURNRelayPortMax          int    `json:"turn_relay_port_max" db:"turn_relay_port_max"`
-	TURNTLSEnabled            bool   `json:"turn_tls_enabled" db:"turn_tls_enabled"`
-	TURNTLSPort               int    `json:"turn_tls_port" db:"turn_tls_port"`
-	TURNExternalIP            string `json:"turn_external_ip" db:"turn_external_ip"`
-	TURNRealm                 string `json:"turn_realm" db:"turn_realm"`
-	TURNMaxRelayBandwidthMbps int    `json:"turn_max_relay_bandwidth_mbps" db:"turn_max_relay_bandwidth_mbps"`
-	TURNMaxAllocations        int    `json:"turn_max_allocations" db:"turn_max_allocations"`
-	TURNCredentialTTLSeconds  int    `json:"turn_credential_ttl_seconds" db:"turn_credential_ttl_seconds"`
+	TURNEnabled              bool   `json:"turn_enabled" db:"turn_enabled"`
+	TURNRelayPortMin         int    `json:"turn_relay_port_min" db:"turn_relay_port_min"`
+	TURNRelayPortMax         int    `json:"turn_relay_port_max" db:"turn_relay_port_max"`
+	TURNTLSEnabled           bool   `json:"turn_tls_enabled" db:"turn_tls_enabled"`
+	TURNTLSPort              int    `json:"turn_tls_port" db:"turn_tls_port"`
+	TURNExternalIP           string `json:"turn_external_ip" db:"turn_external_ip"`
+	TURNRealm                string `json:"turn_realm" db:"turn_realm"`
+	TURNMaxAllocations       int    `json:"turn_max_allocations" db:"turn_max_allocations"`
+	TURNCredentialTTLSeconds int    `json:"turn_credential_ttl_seconds" db:"turn_credential_ttl_seconds"`
+	// TURNTLSHostname is the name TURN-over-TLS clients connect to; its
+	// certificate comes from the gateway's Let's Encrypt lineages. Stored in
+	// system_config (no column).
+	TURNTLSHostname string `json:"turn_tls_hostname" db:"-"`
 }
 
 // NATTraversalConfig is the global NAT traversal configuration (singleton row)
@@ -136,6 +139,9 @@ type NATTraversalStatusResponse struct {
 	STUNEnabled       bool   `json:"stun_enabled"`
 	TURNEnabled       bool   `json:"turn_enabled"`
 	ListenAddress     string `json:"listen_address,omitempty"`
+	TLSRunning        bool   `json:"tls_running"`
+	TLSAddress        string `json:"tls_address,omitempty"`
+	TLSError          string `json:"tls_error,omitempty"`
 	ActiveAllocations int    `json:"active_allocations"`
 	TotalBytesRelayed int64  `json:"total_bytes_relayed"`
 	UptimeSeconds     int64  `json:"uptime_seconds"`
@@ -143,18 +149,18 @@ type NATTraversalStatusResponse struct {
 
 // NATTraversalConfigUpdateRequest is the API request to update global config
 type NATTraversalConfigUpdateRequest struct {
-	STUNEnabled               *bool   `json:"stun_enabled,omitempty"`
-	STUNPort                  *int    `json:"stun_port,omitempty"`
-	TURNEnabled               *bool   `json:"turn_enabled,omitempty"`
-	TURNRelayPortMin          *int    `json:"turn_relay_port_min,omitempty"`
-	TURNRelayPortMax          *int    `json:"turn_relay_port_max,omitempty"`
-	TURNTLSEnabled            *bool   `json:"turn_tls_enabled,omitempty"`
-	TURNTLSPort               *int    `json:"turn_tls_port,omitempty"`
-	TURNExternalIP            *string `json:"turn_external_ip,omitempty"`
-	TURNRealm                 *string `json:"turn_realm,omitempty"`
-	TURNMaxRelayBandwidthMbps *int    `json:"turn_max_relay_bandwidth_mbps,omitempty"`
-	TURNMaxAllocations        *int    `json:"turn_max_allocations,omitempty"`
-	TURNCredentialTTLSeconds  *int    `json:"turn_credential_ttl_seconds,omitempty"`
+	STUNEnabled              *bool   `json:"stun_enabled,omitempty"`
+	STUNPort                 *int    `json:"stun_port,omitempty"`
+	TURNEnabled              *bool   `json:"turn_enabled,omitempty"`
+	TURNRelayPortMin         *int    `json:"turn_relay_port_min,omitempty"`
+	TURNRelayPortMax         *int    `json:"turn_relay_port_max,omitempty"`
+	TURNTLSEnabled           *bool   `json:"turn_tls_enabled,omitempty"`
+	TURNTLSPort              *int    `json:"turn_tls_port,omitempty"`
+	TURNExternalIP           *string `json:"turn_external_ip,omitempty"`
+	TURNRealm                *string `json:"turn_realm,omitempty"`
+	TURNMaxAllocations       *int    `json:"turn_max_allocations,omitempty"`
+	TURNCredentialTTLSeconds *int    `json:"turn_credential_ttl_seconds,omitempty"`
+	TURNTLSHostname          *string `json:"turn_tls_hostname,omitempty"`
 }
 
 // ClientNATTraversalInfo is embedded in VPN client config responses

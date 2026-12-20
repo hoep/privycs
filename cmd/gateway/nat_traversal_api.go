@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -41,19 +43,19 @@ func (g *Gateway) HandleUpdateNATTraversalConfig(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// Validate port ranges
-	if req.STUNPort != nil && (*req.STUNPort < 1 || *req.STUNPort > 65535) {
-		respondWithError(w, http.StatusBadRequest, "STUN port must be between 1 and 65535", nil)
+	// Each value on its own first (no database needed), then the values as
+	// they will be after the update.
+	if msg := validateNATConfigValues(&req); msg != "" {
+		respondWithError(w, http.StatusBadRequest, msg, nil)
 		return
 	}
-	if req.TURNRelayPortMin != nil && req.TURNRelayPortMax != nil {
-		if *req.TURNRelayPortMin >= *req.TURNRelayPortMax {
-			respondWithError(w, http.StatusBadRequest, "Relay port min must be less than max", nil)
-			return
-		}
+	current, err := g.GetNATTraversalConfig(ctx)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to get NAT traversal config", nil)
+		return
 	}
-	if req.TURNMaxAllocations != nil && *req.TURNMaxAllocations < 1 {
-		respondWithError(w, http.StatusBadRequest, "Max allocations must be at least 1", nil)
+	if msg := validateNATConfigUpdate(&req, current); msg != "" {
+		respondWithError(w, http.StatusBadRequest, msg, nil)
 		return
 	}
 
@@ -64,17 +66,108 @@ func (g *Gateway) HandleUpdateNATTraversalConfig(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// Reload TURN server if it exists
+	// Apply it. A server that cannot start is reported, not hidden: the
+	// settings are saved, but nothing answers on the STUN/TURN port.
 	if g.natTraversalServer != nil {
 		if err := g.natTraversalServer.Reload(*cfg); err != nil {
 			logger.Error("Failed to reload NAT traversal server: %v", err)
-			// Don't fail the API call - config is saved, server will pick up on next restart
+			respondWithError(w, http.StatusInternalServerError,
+				"Settings saved, but the STUN/TURN server could not start: "+err.Error(), nil)
+			return
 		}
 	}
 
 	logger.Info("NAT traversal config updated: STUN=%v TURN=%v", cfg.STUNEnabled, cfg.TURNEnabled)
+	resp := struct {
+		*NATTraversalConfig
+		Warning string `json:"warning,omitempty"`
+	}{NATTraversalConfig: cfg}
+	if g.natTraversalServer != nil && cfg.TURNEnabled && cfg.TURNTLSEnabled {
+		if _, tlsErr := g.natTraversalServer.TLSStatus(); tlsErr != "" {
+			resp.Warning = "TURN over TLS is not running: " + tlsErr
+		}
+	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(cfg)
+	_ = json.NewEncoder(w).Encode(resp)
+}
+
+// validateNATConfigValues checks each value of the request on its own;
+// "" when they are valid.
+func validateNATConfigValues(req *NATTraversalConfigUpdateRequest) string {
+	inRange := func(p *int, lo, hi int) bool { return p == nil || (*p >= lo && *p <= hi) }
+	switch {
+	case !inRange(req.STUNPort, 1, 65535):
+		return "STUN port must be between 1 and 65535"
+	case !inRange(req.TURNTLSPort, 1, 65535):
+		return "TLS port must be between 1 and 65535"
+	case !inRange(req.TURNRelayPortMin, 1024, 65535), !inRange(req.TURNRelayPortMax, 1024, 65535):
+		return "Relay ports must be between 1024 and 65535"
+	case req.TURNRelayPortMin != nil && req.TURNRelayPortMax != nil && *req.TURNRelayPortMin >= *req.TURNRelayPortMax:
+		return "Relay port min must be less than max"
+	case req.TURNMaxAllocations != nil && *req.TURNMaxAllocations < 1:
+		return "Max allocations must be at least 1"
+	case !inRange(req.TURNCredentialTTLSeconds, 300, 604800):
+		return "Credential TTL must be between 300 and 604800 seconds"
+	}
+	return ""
+}
+
+// validateNATConfigUpdate checks the settings as they will be after the
+// update (stored values merged with the request); "" when they are valid.
+func validateNATConfigUpdate(req *NATTraversalConfigUpdateRequest, cur *NATTraversalConfig) string {
+	pick := func(p *int, v int) int {
+		if p != nil {
+			return *p
+		}
+		return v
+	}
+	stunPort := pick(req.STUNPort, cur.STUNPort)
+	tlsPort := pick(req.TURNTLSPort, cur.TURNTLSPort)
+	relayMin := pick(req.TURNRelayPortMin, cur.TURNRelayPortMin)
+	relayMax := pick(req.TURNRelayPortMax, cur.TURNRelayPortMax)
+	switch {
+	case stunPort < 1 || stunPort > 65535:
+		return "STUN port must be between 1 and 65535"
+	case tlsPort < 1 || tlsPort > 65535:
+		return "TLS port must be between 1 and 65535"
+	case tlsPort == stunPort:
+		return "TLS port must differ from the STUN port"
+	case relayMin < 1024 || relayMax > 65535:
+		return "Relay ports must be between 1024 and 65535"
+	case relayMin >= relayMax:
+		return "Relay port min must be less than max"
+	case (stunPort >= relayMin && stunPort <= relayMax) || (tlsPort >= relayMin && tlsPort <= relayMax):
+		return "STUN and TLS ports must lie outside the relay port range"
+	case pick(req.TURNMaxAllocations, cur.TURNMaxAllocations) < 1:
+		return "Max allocations must be at least 1"
+	}
+	if ttl := pick(req.TURNCredentialTTLSeconds, cur.TURNCredentialTTLSeconds); ttl < 300 || ttl > 604800 {
+		return "Credential TTL must be between 300 and 604800 seconds"
+	}
+	if req.TURNExternalIP != nil && *req.TURNExternalIP != "" {
+		if ip := net.ParseIP(*req.TURNExternalIP); ip == nil || ip.To4() == nil {
+			return "External IP must be an IPv4 address"
+		}
+	}
+	if req.TURNTLSHostname != nil {
+		h := strings.ToLower(strings.TrimSpace(*req.TURNTLSHostname))
+		*req.TURNTLSHostname = h
+		if h != "" && (net.ParseIP(h) != nil || !isValidFQDN(h)) {
+			return "TLS hostname must be a DNS name, for example turn.example.com"
+		}
+	}
+	tlsOn := cur.TURNTLSEnabled
+	if req.TURNTLSEnabled != nil {
+		tlsOn = *req.TURNTLSEnabled
+	}
+	host := cur.TURNTLSHostname
+	if req.TURNTLSHostname != nil {
+		host = *req.TURNTLSHostname
+	}
+	if tlsOn && host == "" {
+		return "TURN over TLS needs a TLS hostname"
+	}
+	return ""
 }
 
 // HandleGetNATTraversalStatus returns STUN/TURN server runtime status
@@ -100,6 +193,8 @@ func (g *Gateway) HandleGetNATTraversalStatus(w http.ResponseWriter, r *http.Req
 	if g.natTraversalServer != nil {
 		status.ListenAddress = g.natTraversalServer.ListenAddress()
 		status.UptimeSeconds = g.natTraversalServer.UptimeSeconds()
+		status.TLSAddress, status.TLSError = g.natTraversalServer.TLSStatus()
+		status.TLSRunning = status.TLSAddress != ""
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -118,6 +213,12 @@ func (g *Gateway) HandleGenerateTURNCredential(w http.ResponseWriter, r *http.Re
 
 	if req.AgentID == "" {
 		respondWithError(w, http.StatusBadRequest, "agent_id is required", nil)
+		return
+	}
+	// The server refuses TURN while it is switched off; a credential would
+	// be useless.
+	if cfg, err := g.GetNATTraversalConfig(ctx); err != nil || !cfg.TURNEnabled {
+		respondWithError(w, http.StatusConflict, "TURN is switched off", nil)
 		return
 	}
 

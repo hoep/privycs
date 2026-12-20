@@ -126,7 +126,36 @@ describe('NATTraversalSettings.vue', () => {
     api.updateConfig.mockRejectedValueOnce(new Error('boom'))
     await wrapper.vm.saveConfig()
     expect(wrapper.vm.saving).toBe(false)
-    expect(showToast).toHaveBeenCalledWith('Failed to save configuration', 'error')
+    expect(showToast).toHaveBeenCalledWith('Failed to save configuration', 'boom', 'error')
+  })
+
+  it('saveConfig reloads config and status after a failure (settings may be saved)', async () => {
+    const wrapper = await mountView()
+    api.getConfig.mockClear()
+    api.getStatus.mockClear()
+    api.updateConfig.mockRejectedValueOnce(new Error('Settings saved, but the STUN/TURN server could not start: port in use'))
+    await wrapper.vm.saveConfig()
+    expect(api.getConfig).toHaveBeenCalledTimes(1)
+    expect(api.getStatus).toHaveBeenCalledTimes(1)
+  })
+
+  it('saveConfig shows the server warning and does not keep it in the form', async () => {
+    const wrapper = await mountView()
+    api.updateConfig.mockResolvedValueOnce({ stun_enabled: true, turn_tls_enabled: true, warning: 'TURN over TLS is not running: no certificate' })
+    await wrapper.vm.saveConfig()
+    expect(showToast).toHaveBeenCalledWith('Saved with a problem', 'TURN over TLS is not running: no certificate', 'warning')
+    expect(wrapper.vm.config.warning).toBeUndefined()
+  })
+
+  it('saveConfig sends the TLS hostname and no bandwidth limit', async () => {
+    const wrapper = await mountView()
+    api.updateConfig.mockClear()
+    wrapper.vm.config.turn_tls_hostname = 'turn.example.com'
+    api.updateConfig.mockResolvedValueOnce({})
+    await wrapper.vm.saveConfig()
+    const body = api.updateConfig.mock.calls[0][0]
+    expect(body.turn_tls_hostname).toBe('turn.example.com')
+    expect('turn_max_relay_bandwidth_mbps' in body).toBe(false)
   })
 
   it('closeSession removes the session from the list', async () => {

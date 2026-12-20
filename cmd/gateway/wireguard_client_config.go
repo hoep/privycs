@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -617,23 +618,38 @@ func (g *Gateway) buildNATTraversalInfo(ctx context.Context, agentID, peerID, se
 		return nil
 	}
 
-	// Use gateway's server endpoint (FQDN or IP) for STUN/TURN server address
-	gatewayHost := serverEndpoint
-	if gatewayHost == "" {
-		gatewayHost = detectExternalIP()
+	// The TCP tunnel runs on the agent: its endpoint is the agent's.
+	agentHost := serverEndpoint
+	if agentHost == "" {
+		agentHost = detectExternalIP()
 	}
 
 	info := &ClientNATTraversalInfo{}
 
+	// STUN and TURN run on the GATEWAY, not on the agent: clients get the
+	// address the TURN server announces for its relays. Until v0.9.6.32 they
+	// got the agent's endpoint, where nothing answers unless the agent runs
+	// on the gateway host.
+	turnHost := ""
+	if stunTurn {
+		turnHost = cfg.TURNExternalIP
+		if turnHost == "" {
+			turnHost = detectExternalIP()
+		}
+	}
+
 	if stunTurn && cfg.STUNEnabled {
-		info.STUNServer = fmt.Sprintf("%s:%d", gatewayHost, cfg.STUNPort)
+		info.STUNServer = net.JoinHostPort(turnHost, strconv.Itoa(cfg.STUNPort))
 	}
 
 	if stunTurn && cfg.TURNEnabled {
-		info.TURNServer = fmt.Sprintf("%s:%d", gatewayHost, cfg.STUNPort)
+		info.TURNServer = net.JoinHostPort(turnHost, strconv.Itoa(cfg.STUNPort))
 
-		if cfg.TURNTLSEnabled && cfg.TURNTLSPort > 0 {
-			info.TURNSServer = fmt.Sprintf("%s:%d", gatewayHost, cfg.TURNTLSPort)
+		// Only announced while the TLS listener actually runs.
+		if g.natTraversalServer != nil && cfg.TURNTLSEnabled && cfg.TURNTLSHostname != "" {
+			if addr, _ := g.natTraversalServer.TLSStatus(); addr != "" {
+				info.TURNSServer = net.JoinHostPort(cfg.TURNTLSHostname, strconv.Itoa(cfg.TURNTLSPort))
+			}
 		}
 
 		// Generate a TURN credential for this peer
@@ -650,7 +666,7 @@ func (g *Gateway) buildNATTraversalInfo(ctx context.Context, agentID, peerID, se
 	}
 
 	if tcpPort > 0 {
-		info.TCPTunnelHost = gatewayHost
+		info.TCPTunnelHost = agentHost
 		info.TCPTunnelPort = tcpPort
 	}
 

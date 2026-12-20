@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/pion/logging"
@@ -38,6 +40,16 @@ type NATTraversalServer struct {
 	running     bool
 	startTime   time.Time
 	stopCh      chan struct{}
+
+	// TURN over TLS: the listener's address while it runs, or why it does not.
+	tlsAddr string
+	tlsErr  string
+
+	// Read by the pion callbacks, which must not take mu: Stop holds mu
+	// while it waits for those callbacks to return.
+	turnEnabled    atomic.Bool
+	maxAllocations atomic.Int64
+	server         atomic.Pointer[turn.Server]
 }
 
 // pionLoggerFactory bridges pion/logging to our logger
@@ -89,6 +101,13 @@ func (s *NATTraversalServer) Start() error {
 
 	if s.running {
 		return fmt.Errorf("NAT traversal server already running")
+	}
+
+	s.turnEnabled.Store(s.config.TURNEnabled)
+	s.maxAllocations.Store(int64(s.config.TURNMaxAllocations))
+	s.tlsAddr, s.tlsErr = "", ""
+	if s.config.TURNTLSEnabled && !s.config.TURNEnabled {
+		s.tlsErr = "TURN is switched off"
 	}
 
 	if !s.config.STUNEnabled && !s.config.TURNEnabled {
@@ -153,13 +172,7 @@ func (s *NATTraversalServer) Start() error {
 	serverConfig := turn.ServerConfig{
 		Realm: realm,
 		AuthHandler: func(username, realm string, srcAddr net.Addr) ([]byte, bool) {
-			// Validate RFC 5766 time-limited credential
-			key, ok := s.credSvc.ValidateCredential(username, realm, sharedSecret)
-			if !ok {
-				plogger.Warning("TURN auth rejected for user=%s from=%s", username, srcAddr)
-				return nil, false
-			}
-			return []byte(key), true
+			return s.authenticate(username, realm, srcAddr, sharedSecret)
 		},
 		PacketConnConfigs: []turn.PacketConnConfig{
 			{
@@ -183,17 +196,52 @@ func (s *NATTraversalServer) Start() error {
 				},
 			},
 		},
+		// Max allocations, across all users.
+		QuotaHandler: func(username, realm string, srcAddr net.Addr) bool {
+			count := 0
+			if srv := s.server.Load(); srv != nil {
+				count = srv.AllocationCount()
+			}
+			if s.allowAllocation(count) {
+				return true
+			}
+			plogger.Warning("TURN allocation refused for %s: limit of %d reached", srcAddr, s.maxAllocations.Load())
+			return false
+		},
 		LoggerFactory: &pionLoggerFactory{},
+	}
+
+	// TURN over TLS. A failure here leaves STUN and TURN on UDP/TCP running
+	// and is reported through TLSStatus.
+	if s.config.TURNEnabled && s.config.TURNTLSEnabled {
+		if tlsListener, terr := s.openTLSListener(); terr != nil {
+			s.tlsErr = terr.Error()
+			plogger.Error("TURN over TLS not started: %v", terr)
+		} else {
+			s.tlsAddr = tlsListener.Addr().String()
+			serverConfig.ListenerConfigs = append(serverConfig.ListenerConfigs, turn.ListenerConfig{
+				Listener: tlsListener,
+				RelayAddressGenerator: &turn.RelayAddressGeneratorPortRange{
+					RelayAddress: parsedIP,
+					Address:      "0.0.0.0",
+					MinPort:      uint16(relayPortMin),
+					MaxPort:      uint16(relayPortMax),
+				},
+			})
+		}
 	}
 
 	turnServer, err := turn.NewServer(serverConfig)
 	if err != nil {
+		for _, lc := range serverConfig.ListenerConfigs {
+			_ = lc.Listener.Close()
+		}
 		_ = udpListener.Close()
-		_ = tcpListener.Close()
 		return fmt.Errorf("failed to create TURN server: %w", err)
 	}
 
 	s.turnServer = turnServer
+	s.server.Store(turnServer)
 	s.running = true
 	s.startTime = time.Now()
 	s.stopCh = make(chan struct{})
@@ -219,6 +267,8 @@ func (s *NATTraversalServer) Stop() error {
 		}
 		s.turnServer = nil
 	}
+	s.server.Store(nil)
+	s.tlsAddr = ""
 
 	// Listeners are closed by turnServer.Close(), but nil them for safety
 	s.udpListener = nil
@@ -230,7 +280,9 @@ func (s *NATTraversalServer) Stop() error {
 	return nil
 }
 
-// Reload applies new configuration, restarting if necessary
+// Reload applies new configuration, restarting if necessary. It also
+// starts a server that was not running (both STUN and TURN were off, or
+// the previous start failed).
 func (s *NATTraversalServer) Reload(cfg NATTraversalConfig) error {
 	s.mu.Lock()
 	oldConfig := s.config
@@ -238,27 +290,85 @@ func (s *NATTraversalServer) Reload(cfg NATTraversalConfig) error {
 	wasRunning := s.running
 	s.mu.Unlock()
 
-	// Check if restart is needed (port changes, enable/disable changes)
+	// Applied live: read by the callbacks on every request.
+	s.turnEnabled.Store(cfg.TURNEnabled)
+	s.maxAllocations.Store(int64(cfg.TURNMaxAllocations))
+
 	needsRestart := oldConfig.STUNEnabled != cfg.STUNEnabled ||
 		oldConfig.STUNPort != cfg.STUNPort ||
 		oldConfig.TURNEnabled != cfg.TURNEnabled ||
 		oldConfig.TURNTLSEnabled != cfg.TURNTLSEnabled ||
 		oldConfig.TURNTLSPort != cfg.TURNTLSPort ||
+		oldConfig.TURNTLSHostname != cfg.TURNTLSHostname ||
 		oldConfig.TURNExternalIP != cfg.TURNExternalIP ||
+		oldConfig.TURNRealm != cfg.TURNRealm ||
 		oldConfig.TURNRelayPortMin != cfg.TURNRelayPortMin ||
 		oldConfig.TURNRelayPortMax != cfg.TURNRelayPortMax
 
-	if needsRestart && wasRunning {
+	if !wasRunning {
+		return s.Start()
+	}
+	if needsRestart {
 		plogger.Info("NAT traversal config changed, restarting server")
 		if err := s.Stop(); err != nil {
 			return fmt.Errorf("failed to stop for reload: %w", err)
 		}
 		return s.Start()
 	}
-
-	// Non-restart changes (limits, TTL) can be applied live
 	plogger.Info("NAT traversal config updated (no restart needed)")
 	return nil
+}
+
+// authenticate checks a TURN request's RFC 5766 time-limited credential.
+// With TURN switched off the server answers STUN only: STUN binding
+// requests need no authentication, every TURN request does.
+func (s *NATTraversalServer) authenticate(username, realm string, srcAddr net.Addr, sharedSecret string) ([]byte, bool) {
+	if !s.turnEnabled.Load() {
+		return nil, false
+	}
+	key, ok := s.credSvc.ValidateCredential(username, realm, sharedSecret)
+	if !ok {
+		plogger.Warning("TURN auth rejected for user=%s from=%s", username, srcAddr)
+		return nil, false
+	}
+	return []byte(key), true
+}
+
+// allowAllocation reports whether one more allocation fits under the
+// configured maximum, given the current count.
+func (s *NATTraversalServer) allowAllocation(current int) bool {
+	limit := s.maxAllocations.Load()
+	return limit <= 0 || int64(current) < limit
+}
+
+// openTLSListener opens the TURN-over-TLS listener with the certificate of
+// the configured hostname.
+func (s *NATTraversalServer) openTLSListener() (net.Listener, error) {
+	host := s.config.TURNTLSHostname
+	if host == "" {
+		return nil, fmt.Errorf("no TLS hostname set")
+	}
+	certs, err := newTURNTLSCertCache(host)
+	if err != nil {
+		return nil, err
+	}
+	addr := fmt.Sprintf("0.0.0.0:%d", s.config.TURNTLSPort)
+	l, err := tls.Listen("tcp4", addr, &tls.Config{
+		MinVersion:     tls.VersionTLS12,
+		GetCertificate: certs.getCertificate,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("listen on %s: %w", addr, err)
+	}
+	return l, nil
+}
+
+// TLSStatus reports the TURN-over-TLS listener: its address while it runs,
+// otherwise why it is not running ("" when it is not enabled).
+func (s *NATTraversalServer) TLSStatus() (addr, errText string) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.tlsAddr, s.tlsErr
 }
 
 // IsRunning returns whether the server is currently active

@@ -22,7 +22,7 @@ var natTraversalConfigCols = []string{
 	"turn_enabled", "turn_relay_port_min", "turn_relay_port_max",
 	"turn_tls_enabled", "turn_tls_port",
 	"turn_external_ip", "turn_realm",
-	"turn_max_relay_bandwidth_mbps", "turn_max_allocations",
+	"turn_max_allocations",
 	"turn_credential_ttl_seconds",
 	"turn_shared_secret",
 	"created_at", "updated_at",
@@ -38,16 +38,19 @@ func TestGateway_GetNATTraversalConfig_Happy(t *testing.T) {
 			true, 49152, 65535,
 			false, 5349,
 			"1.2.3.4", "vpn.example.com",
-			100, 1000,
+			1000,
 			600,
 			"<encrypted-secret>",
 			now, now,
 		))
+	mock.ExpectQuery(`SELECT value FROM system_config WHERE key = \$1`).
+		WithArgs(turnTLSHostnameKey).
+		WillReturnRows(sqlmock.NewRows([]string{"value"}).AddRow("turn.example.com"))
 	cfg, err := g.GetNATTraversalConfig(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.STUNPort != 3478 || cfg.TURNExternalIP != "1.2.3.4" {
+	if cfg.STUNPort != 3478 || cfg.TURNExternalIP != "1.2.3.4" || cfg.TURNTLSHostname != "turn.example.com" {
 		t.Errorf("got = %+v", cfg)
 	}
 }
@@ -89,16 +92,22 @@ func TestGateway_UpdateNATTraversalConfig_Happy(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`UPDATE nat_traversal_config SET`).
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`INSERT INTO system_config`).
+		WithArgs(turnTLSHostnameKey, "turn.example.com").
+		WillReturnResult(sqlmock.NewResult(0, 1))
 	// Follow-up GetNATTraversalConfig
 	mock.ExpectQuery(`FROM nat_traversal_config`).
 		WillReturnRows(sqlmock.NewRows(natTraversalConfigCols).AddRow(
 			1, true, 3478, true, 49152, 65535, false, 5349,
-			"", "vpn.example.com", 100, 1000, 600, "", now, now,
+			"", "vpn.example.com", 1000, 600, "", now, now,
 		))
+	mock.ExpectQuery(`SELECT value FROM system_config`).
+		WillReturnRows(sqlmock.NewRows([]string{"value"}).AddRow("turn.example.com"))
 	enabled := true
 	port := 3478
+	host := "turn.example.com"
 	cfg, err := g.UpdateNATTraversalConfig(context.Background(), &NATTraversalConfigUpdateRequest{
-		STUNEnabled: &enabled, STUNPort: &port,
+		STUNEnabled: &enabled, STUNPort: &port, TURNTLSHostname: &host,
 	})
 	if err != nil {
 		t.Fatal(err)
