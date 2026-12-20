@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -113,7 +115,48 @@ func (w *WebSocketAgent) handleNetworkAccessSync(msg GatewayMessage) {
 	executionTime := time.Since(startTime).Milliseconds()
 	logger.Info("Network access sync completed in %dms (%d client rules)", executionTime, len(rules))
 
+	w.scheduleBootNetworkAccessReapply(rules, clientSubnets)
 	w.sendNetworkAccessAck(true, "")
+}
+
+// bootNetworkAccessReapplyDelay: time for VPN interfaces that come up after
+// the agent (OpenVPN tun, late WireGuard units) to get their addresses.
+var bootNetworkAccessReapplyDelay = 90 * time.Second
+
+var bootNetworkAccessReapplyOnce sync.Once
+
+// lastNetworkAccess is the most recent sync; the delayed re-apply uses it so
+// it never replaces a newer sync with an older one.
+var lastNetworkAccess struct {
+	sync.Mutex
+	rules   []NetworkAccessRuleAgent
+	subnets []string
+}
+
+// scheduleBootNetworkAccessReapply rebuilds the chain once more shortly after
+// a boot. The VPN subnets are read from the live interfaces; the first sync
+// after a reboot runs seconds after boot, before every interface has its
+// address, and the rules of a subnet still missing then (seen on the demo
+// after a reboot: 8 of 10 IPv6 rules) stayed missing until the next change.
+func (w *WebSocketAgent) scheduleBootNetworkAccessReapply(rules []NetworkAccessRuleAgent, clientSubnets []string) {
+	lastNetworkAccess.Lock()
+	lastNetworkAccess.rules, lastNetworkAccess.subnets = rules, clientSubnets
+	lastNetworkAccess.Unlock()
+	uptime, err := uptimeAtAgentStart()
+	if err != nil || uptime > bootRecoveryWindow {
+		return
+	}
+	bootNetworkAccessReapplyOnce.Do(func() {
+		time.AfterFunc(bootNetworkAccessReapplyDelay, func() {
+			lastNetworkAccess.Lock()
+			latestRules, latestSubnets := lastNetworkAccess.rules, lastNetworkAccess.subnets
+			lastNetworkAccess.Unlock()
+			logger.Info("Re-applying network access rules after boot (VPN interfaces that came up late)")
+			if err := w.applyNetworkAccessRules(latestRules, latestSubnets); err != nil {
+				logger.Warning("Network access re-apply after boot failed: %v", err)
+			}
+		})
+	})
 }
 
 // applyNetworkAccessRules atomically rebuilds the PRIVYCS-ACCESS chain for
@@ -377,9 +420,20 @@ func (w *WebSocketAgent) applyRestoreRules(restoreCmd string, ruleLines []string
 	return nil
 }
 
+// iptablesPersistDir holds rules.v4/rules.v6 (a variable for tests).
+var iptablesPersistDir = "/etc/iptables"
+
 // persistIPTablesRules saves current iptables and ip6tables to /etc/iptables/rules.v4 and rules.v6
 // for reboot persistence. Best-effort, non-blocking.
 func (w *WebSocketAgent) persistIPTablesRules() {
+	// The files are only read by a boot restore unit that some hosts have
+	// (netfilter-persistent or a hand-made iptables-restore.service). Where
+	// /etc/iptables does not exist there is none; every sync used to log
+	// three errors there. The gateway sends the rules again on connect.
+	if _, err := os.Stat(iptablesPersistDir); err != nil {
+		logger.Debug("No /etc/iptables (no boot restore on this host); rules not saved")
+		return
+	}
 	// IPv4
 	cmd4 := execCommand("sh", "-c", "iptables-save > /etc/iptables/rules.v4")
 	if out, err := cmd4.CombinedOutput(); err != nil {

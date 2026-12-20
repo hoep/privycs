@@ -2,6 +2,8 @@ package main
 
 import (
 	"os/exec"
+	"strings"
+	"testing"
 
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -22,6 +24,9 @@ func (w *WebSocketAgent) ensureCrowdSecInfrastructure() {
 	// so CrowdSec does not independently detect+ban on Suricata alerts.
 	disableCrowdSecSuricataAcquis()
 
+	// Every host runs the bouncer in ipset mode (see ensureBouncerIPSetMode).
+	modeChanged := ensureBouncerIPSetMode()
+
 	// Check if bouncer is in ipset mode
 	if !isCrowdSecIPSetMode() {
 		logger.Debug("CrowdSec bouncer not in ipset mode, skipping infrastructure check")
@@ -30,11 +35,8 @@ func (w *WebSocketAgent) ensureCrowdSecInfrastructure() {
 
 	logger.Info("CrowdSec in ipset mode detected - ensuring infrastructure exists")
 
-	// Ensure IPv4 ipset exists
-	ensureIPSet("crowdsec-blacklists", "inet")
-
-	// Ensure IPv6 ipset exists
-	ensureIPSet("crowdsec6-blacklists", "inet6")
+	created4 := ensureIPSet("crowdsec-blacklists", "inet")
+	created6 := ensureIPSet("crowdsec6-blacklists", "inet6")
 
 	// Ensure IPv4 iptables rule exists
 	ensureIPTablesRule("iptables", "crowdsec-blacklists")
@@ -42,7 +44,71 @@ func (w *WebSocketAgent) ensureCrowdSecInfrastructure() {
 	// Ensure IPv6 ip6tables rule exists
 	ensureIPTablesRule("ip6tables", "crowdsec6-blacklists")
 
+	// A bouncer that started before its sets existed (after a reboot on a
+	// host without the start drop-in) or in another mode fills them only
+	// after a restart, which re-reads all decisions.
+	if modeChanged || created4 || created6 {
+		if out, err := execCommand("systemctl", "restart", "crowdsec-firewall-bouncer").CombinedOutput(); err != nil {
+			logger.Warning("Could not restart crowdsec-firewall-bouncer: %v (%s)", err, strings.TrimSpace(string(out)))
+		} else {
+			logger.Info("Restarted crowdsec-firewall-bouncer to fill the CrowdSec ipsets")
+		}
+	}
+
 	logger.Info("CrowdSec ipset infrastructure verified/created")
+}
+
+// crowdsecBouncerSetupEnabled keeps tests from changing the host's bouncer.
+var crowdsecBouncerSetupEnabled = !testing.Testing()
+
+const (
+	crowdsecBouncerConfig = "/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml"
+	// privycsBouncerDropIn creates the sets and DROP rules before the
+	// bouncer starts. scripts/setup-crowdsec.sh (run by hand on some hosts)
+	// installs the same as ipset-init.conf; then this one is not written.
+	privycsBouncerDropIn = "/etc/systemd/system/crowdsec-firewall-bouncer.service.d/privycs-ipset-init.conf"
+	legacyBouncerDropIn  = "/etc/systemd/system/crowdsec-firewall-bouncer.service.d/ipset-init.conf"
+)
+
+const privycsBouncerDropInContent = `# Managed by the Privycs agent: create the CrowdSec ipsets and their DROP
+# rules before the bouncer starts (ipsets do not survive a reboot).
+[Service]
+ExecStartPre=-/bin/sh -c 'ipset create crowdsec-blacklists hash:ip timeout 0 -exist; ipset create crowdsec6-blacklists hash:ip family inet6 timeout 0 -exist; iptables -C INPUT -m set --match-set crowdsec-blacklists src -j DROP 2>/dev/null || iptables -I INPUT 1 -m set --match-set crowdsec-blacklists src -j DROP; ip6tables -C INPUT -m set --match-set crowdsec6-blacklists src -j DROP 2>/dev/null || ip6tables -I INPUT 1 -m set --match-set crowdsec6-blacklists src -j DROP'
+`
+
+// ensureBouncerIPSetMode puts the firewall bouncer in ipset mode and adds the
+// start drop-in. The agent's CrowdSec install already set ipset mode, but
+// install.sh kept the package default (iptables). In iptables mode the bouncer
+// uses its own sets (crowdsec-blacklists-N), so the agent's port-forward
+// blocklist DROP and its CrowdSec statistics, which use crowdsec-blacklists,
+// matched an empty or missing set. Reports whether the mode was changed.
+func ensureBouncerIPSetMode() bool {
+	if !crowdsecBouncerSetupEnabled {
+		return false
+	}
+	if execCommand("test", "-f", crowdsecBouncerConfig).Run() != nil {
+		return false // no firewall bouncer on this host
+	}
+	changed := false
+	if execCommand("grep", "-q", "^mode: ipset", crowdsecBouncerConfig).Run() != nil {
+		if err := configureCrowdSecIPSetMode(); err != nil {
+			logger.Warning("Could not switch the CrowdSec bouncer to ipset mode: %v", err)
+		} else {
+			logger.Info("Switched the CrowdSec firewall bouncer to ipset mode")
+			changed = true
+		}
+	}
+	if execCommand("test", "-f", legacyBouncerDropIn).Run() != nil &&
+		execCommand("test", "-f", privycsBouncerDropIn).Run() != nil {
+		_ = execCommand("mkdir", "-p", "/etc/systemd/system/crowdsec-firewall-bouncer.service.d").Run()
+		if err := writeFileAsRoot(privycsBouncerDropIn, privycsBouncerDropInContent); err != nil {
+			logger.Warning("Could not write %s: %v", privycsBouncerDropIn, err)
+		} else {
+			_ = execCommand("systemctl", "daemon-reload").Run()
+			logger.Info("Added %s (CrowdSec ipsets before the bouncer starts)", privycsBouncerDropIn)
+		}
+	}
+	return changed
 }
 
 // crowdsecSuricataAcquisPath is the cscli-setup-generated datasource that makes
@@ -114,15 +180,16 @@ func isCrowdSecIPSetMode() bool {
 	return err == nil // IPv6 ipset exists
 }
 
-// ensureIPSet ensures an ipset exists, creates it if missing
-func ensureIPSet(name string, family string) {
+// ensureIPSet ensures an ipset exists, creates it if missing; reports
+// whether it was created.
+func ensureIPSet(name string, family string) bool {
 	// Check if ipset exists
 	cmd := execCommand("ipset", "list", name)
 	err := cmd.Run()
 
 	if err == nil {
 		logger.Debug("ipset '%s' already exists", name)
-		return
+		return false
 	}
 
 	// Create ipset
@@ -138,10 +205,11 @@ func ensureIPSet(name string, family string) {
 	output, err := createCmd.CombinedOutput()
 	if err != nil {
 		logger.Error("Failed to create ipset '%s': %v - %s", name, err, string(output))
-		return
+		return false
 	}
 
 	logger.Info("Created ipset '%s'", name)
+	return true
 }
 
 // ensureIPTablesRule ensures an iptables rule referencing the ipset exists

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -371,6 +372,18 @@ func TestUc3NetAccessApplyRestoreRulesError(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestUc3NetAccessPersistIPTablesRules(t *testing.T) {
+	origDir := iptablesPersistDir
+	t.Cleanup(func() { iptablesPersistDir = origDir })
+	iptablesPersistDir = t.TempDir() // the commands themselves are mocked
+	t.Run("no boot restore directory", func(t *testing.T) {
+		iptablesPersistDir = filepath.Join(t.TempDir(), "missing")
+		uc3NetAccessSwapExec(t, func(name string, args ...string) *exec.Cmd {
+			t.Fatalf("nothing must run without %s: %s %v", iptablesPersistDir, name, args)
+			return nil
+		})
+		(&WebSocketAgent{}).persistIPTablesRules()
+		iptablesPersistDir = t.TempDir()
+	})
 	t.Run("success", func(t *testing.T) {
 		uc3NetAccessSwapExec(t, func(name string, args ...string) *exec.Cmd {
 			return uc3NetAccessTrue()

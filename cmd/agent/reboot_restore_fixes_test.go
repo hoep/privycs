@@ -4,6 +4,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 )
 
 // execAppendOnce skips the append when -C finds the rule, and appends
@@ -35,7 +36,7 @@ func TestExecAppendOnce(t *testing.T) {
 
 func TestCrowdSecProgressiveDurationExpr(t *testing.T) {
 	got := crowdsecProgressiveDurationExpr("168", 4)
-	want := "Sprintf('%dh', int(min(168 * (4 ^ GetDecisionsCount(Alert.GetValue())), 8760)))"
+	want := "Sprintf('%dh', int(min(168 * (4 ^ GetDecisionsCount(Alert.GetValue())), 596)))"
 	if got != want {
 		t.Fatalf("got %s\nwant %s", got, want)
 	}
@@ -67,4 +68,64 @@ func TestMigrateAgentSysctlFileNameGuarded(t *testing.T) {
 		return nil
 	}
 	migrateAgentSysctlFileName() // sysctlHostApplyEnabled is false under go test
+}
+
+// Outside the boot window nothing is scheduled; the latest sync is recorded.
+func TestScheduleBootNetworkAccessReapplyOutsideBootWindow(t *testing.T) {
+	origUp := systemUptime
+	t.Cleanup(func() { systemUptime = origUp })
+	systemUptime = func() (time.Duration, error) { return 2 * time.Hour, nil }
+	w := &WebSocketAgent{}
+	rules := []NetworkAccessRuleAgent{{UserName: "u"}}
+	w.scheduleBootNetworkAccessReapply(rules, []string{"10.8.0.0/24"})
+	lastNetworkAccess.Lock()
+	defer lastNetworkAccess.Unlock()
+	if len(lastNetworkAccess.rules) != 1 || lastNetworkAccess.subnets[0] != "10.8.0.0/24" {
+		t.Fatalf("latest sync not recorded: %+v", lastNetworkAccess.rules)
+	}
+}
+
+// An iptables-mode bouncer is switched to ipset mode and gets the start
+// drop-in; an ipset-mode host with the hand-installed drop-in is left alone.
+func TestEnsureBouncerIPSetMode(t *testing.T) {
+	origExec, origEnabled := execCommand, crowdsecBouncerSetupEnabled
+	t.Cleanup(func() { execCommand, crowdsecBouncerSetupEnabled = origExec, origEnabled })
+	crowdsecBouncerSetupEnabled = true
+
+	run := func(ipsetMode, legacyDropIn bool) (bool, []string) {
+		var calls []string
+		execCommand = func(name string, args ...string) *exec.Cmd {
+			c := name + " " + strings.Join(args, " ")
+			calls = append(calls, c)
+			switch {
+			case strings.HasPrefix(c, "grep -q ^mode: ipset"):
+				if !ipsetMode {
+					return exec.Command("false")
+				}
+			case c == "test -f "+legacyBouncerDropIn:
+				if !legacyDropIn {
+					return exec.Command("false")
+				}
+			case c == "test -f "+privycsBouncerDropIn:
+				return exec.Command("false")
+			case name == "tee":
+				return exec.Command("cat") // swallow the content, no host write
+			}
+			return exec.Command("true")
+		}
+		changed := ensureBouncerIPSetMode()
+		return changed, calls
+	}
+
+	changed, calls := run(false, false)
+	all := strings.Join(calls, "\n")
+	if !changed || !strings.Contains(all, "sed -i s/^mode:.*/mode: ipset/") ||
+		!strings.Contains(all, "tee "+privycsBouncerDropIn) || !strings.Contains(all, "systemctl daemon-reload") {
+		t.Fatalf("iptables-mode host not converted:\n%s", all)
+	}
+	changed, calls = run(true, true)
+	all = strings.Join(calls, "\n")
+	if changed || strings.Contains(all, "sed -i") || strings.Contains(all, "tee ") {
+		t.Fatalf("ipset-mode host with drop-in must stay untouched:\n%s", all)
+	}
 }

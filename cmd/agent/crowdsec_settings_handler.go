@@ -71,18 +71,20 @@ var errCrowdSecProfilesUnchanged = errors.New("profiles.yaml unchanged")
 
 // crowdsecProgressiveDurationExpr is the profile's duration_expr for
 // progressive bans: base hours times multiplier^(earlier decisions for the
-// IP), capped at one year. In CrowdSec's expression language ^ yields a
+// IP), capped at the longest ban an ipset can hold. In CrowdSec's expression language ^ yields a
 // float, so the former Sprintf('%dh', base * (m ^ n)) produced
 // "%!d(float64=168)h": CrowdSec logged "Failed to parse expr duration result"
 // on every ban and used the fixed duration, i.e. escalation never happened.
 // Without the cap the value overflows a Go duration from the ninth repeat on.
+// The bouncer's ipset timeouts end at 2147483 s (596 h); a longer ban is cut
+// to that, so 596 h is the longest escalation that is actually enforced.
 func crowdsecProgressiveDurationExpr(baseHours string, multiplier int) string {
 	return fmt.Sprintf("Sprintf('%%dh', int(min(%s * (%d ^ GetDecisionsCount(Alert.GetValue())), %d)))",
 		baseHours, multiplier, crowdsecProgressiveMaxHours)
 }
 
-// crowdsecProgressiveMaxHours caps an escalated ban at one year.
-const crowdsecProgressiveMaxHours = 8760
+// crowdsecProgressiveMaxHours caps an escalated ban at the ipset limit.
+const crowdsecProgressiveMaxHours = 596
 
 // updateCrowdSecProfiles edits /etc/crowdsec/profiles.yaml with new settings
 func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveBan bool, multiplier int, debugMode bool) error {

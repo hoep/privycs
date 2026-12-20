@@ -691,6 +691,15 @@ func (w *WebSocketAgent) pfEnsureCrowdSecDrop(ipt string, v6 bool, fw portForwar
 	if v6 {
 		ipset = "crowdsec6-blacklists"
 	}
+	if !w.pfIPSetExists(ipset) && crowdsecBouncerSetupEnabled && isCrowdSecInstalled() && isCrowdSecIPSetMode() {
+		// Right after a reboot this can run before the agent's CrowdSec
+		// start-up created the set; the bouncer fills it once it exists.
+		family := "inet"
+		if v6 {
+			family = "inet6"
+		}
+		ensureIPSet(ipset, family)
+	}
 	if !w.pfIPSetExists(ipset) {
 		logger.Warning("[PortForward] PUBLIC forward %d (%s :%d -> %s:%d) has NO blocklist protection: ipset %s absent (CrowdSec not active on this relay). Add a source_cidr allowlist to restrict access.",
 			fw.ID, fw.Protocol, fw.ListenPort, fw.DestIP, fw.DestPort, ipset)
