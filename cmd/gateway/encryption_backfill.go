@@ -79,8 +79,15 @@ type columnBackfillResult struct {
 // EncryptWithAgentKey: base64 of a 12-byte nonce + ciphertext + 16-byte tag.
 // PEM key material can never be valid StdEncoding base64, so genuine
 // plaintext keys are never mistaken for an envelope.
+//
+// Hex text is valid base64 too: an AbuseIPDB key (80 hex characters) decodes
+// to 60 bytes and used to pass this check, so a plaintext hex API key was
+// skipped as a "foreign envelope" and never encrypted. A real envelope is
+// base64 of at least 29 random bytes (40+ characters); that all of them fall
+// into the 22 hex characters has a probability of about (22/64)^40, so a
+// value made only of hex digits is treated as plaintext.
 func looksLikeGCMEnvelope(val string) bool {
-	if services.LooksLikePEM(val) {
+	if services.LooksLikePEM(val) || isHexText(val) {
 		return false
 	}
 	raw, err := base64.StdEncoding.DecodeString(val)
@@ -89,6 +96,19 @@ func looksLikeGCMEnvelope(val string) bool {
 	}
 	const gcmNonceSize, gcmTagSize = 12, 16
 	return len(raw) > gcmNonceSize+gcmTagSize
+}
+
+// isHexText reports whether s is non-empty and made only of hex digits.
+func isHexText(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
+			return false
+		}
+	}
+	return true
 }
 
 type backfillReport struct {
