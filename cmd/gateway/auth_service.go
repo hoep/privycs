@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -23,6 +24,16 @@ type AuthService struct {
 	jwtSecret    []byte
 	config       *AuthConfig
 	ldapAuthFunc func(email, password string) error // Optional LDAP authentication callback
+	// secretMu guards jwtSecret and config.JWTSecret: a rotation replaces them
+	// while requests sign and check tokens.
+	secretMu sync.RWMutex
+}
+
+// signingKey returns the secret login tokens are signed and checked with.
+func (as *AuthService) signingKey() []byte {
+	as.secretMu.RLock()
+	defer as.secretMu.RUnlock()
+	return []byte(as.config.JWTSecret)
 }
 
 // AuthConfig contains authentication configuration
@@ -384,7 +395,7 @@ func (as *AuthService) GenerateTokens(ctx context.Context, user *User, ipAddress
 	// Generate JWT token
 	// CRITICAL FIX: Use current config secret, consistent with ValidateToken
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	tokenString, err := token.SignedString([]byte(as.config.JWTSecret))
+	tokenString, err := token.SignedString(as.signingKey())
 	if err != nil {
 		logger.Error("JWT token signing failed: %v", err)
 		return "", "", "", err
@@ -433,7 +444,7 @@ func (as *AuthService) GenerateIntermediateToken(user *User, ipAddress, userAgen
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	// CRITICAL FIX: Use current config secret, consistent with ValidateToken
-	return token.SignedString([]byte(as.config.JWTSecret))
+	return token.SignedString(as.signingKey())
 }
 
 // ValidateToken validates and parses a JWT token
@@ -443,7 +454,7 @@ func (as *AuthService) ValidateToken(ctx context.Context, tokenString string) (*
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 		}
 		// CRITICAL FIX: Always use current config secret, not stale jwtSecret field
-		return []byte(as.config.JWTSecret), nil
+		return as.signingKey(), nil
 	})
 
 	if err != nil {

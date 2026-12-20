@@ -228,9 +228,20 @@ func (api *SecurityRotationAPI) alterRoleWithConfig(pool rotationPool, cfg Datab
 	return api.alterRoleOn(db, username, password)
 }
 
-// secretsEnvPasswordStore keeps PRIVYCS_DB_PASSWORD in secrets.env and in the
-// process environment (a config reload re-applies the environment value).
-type secretsEnvPasswordStore struct{ path string }
+// secretsEnvPasswordStore keeps one variable of secrets.env (by default
+// PRIVYCS_DB_PASSWORD) in the file and in the process environment (a config
+// reload re-applies the environment value).
+type secretsEnvPasswordStore struct {
+	path string
+	key  string // "" = PRIVYCS_DB_PASSWORD
+}
+
+func (s secretsEnvPasswordStore) envKey() string {
+	if s.key == "" {
+		return dbPasswordEnv
+	}
+	return s.key
+}
 
 const dbPasswordEnv = "PRIVYCS_DB_PASSWORD" // #nosec G101 -- variable name, not a credential
 
@@ -253,7 +264,8 @@ func (s secretsEnvPasswordStore) check() error {
 }
 
 func (s secretsEnvPasswordStore) persist(newPassword string) (func(), error) {
-	prevEnv, hadEnv := os.LookupEnv(dbPasswordEnv)
+	key := s.envKey()
+	prevEnv, hadEnv := os.LookupEnv(key)
 	if !hadEnv || prevEnv == "" {
 		return func() {}, nil
 	}
@@ -264,23 +276,23 @@ func (s secretsEnvPasswordStore) persist(newPassword string) (func(), error) {
 	lines := strings.Split(string(backup), "\n")
 	found := false
 	for i, line := range lines {
-		if strings.HasPrefix(line, dbPasswordEnv+"=") {
-			lines[i] = dbPasswordEnv + "=" + newPassword
+		if strings.HasPrefix(line, key+"=") {
+			lines[i] = key + "=" + newPassword
 			found = true
 		}
 	}
 	if !found {
-		lines = append(lines, dbPasswordEnv+"="+newPassword)
+		lines = append(lines, key+"="+newPassword)
 	}
 	if err := writeFileAtomic(s.path, []byte(strings.Join(lines, "\n")), 0600); err != nil {
 		return nil, err
 	}
-	_ = os.Setenv(dbPasswordEnv, newPassword)
+	_ = os.Setenv(key, newPassword)
 	return func() {
 		if err := writeFileAtomic(s.path, backup, 0600); err != nil {
-			logger.Error("CRITICAL: could not restore %s after a failed database password rotation: %v", s.path, err)
+			logger.Error("CRITICAL: could not restore %s after a failed rotation: %v", s.path, err)
 		}
-		_ = os.Setenv(dbPasswordEnv, prevEnv)
+		_ = os.Setenv(key, prevEnv)
 	}, nil
 }
 

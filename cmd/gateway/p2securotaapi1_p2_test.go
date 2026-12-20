@@ -44,31 +44,6 @@ func TestP2SecuRotaApi1UpdateConfigurationFileMissingFileErrors(t *testing.T) {
 	}
 }
 
-// TestP2SecuRotaApi1UpdateJWTSecretNoAuthManagerStillUpdatesFile verifies
-// updateJWTSecret skips the (nil) auth-manager update branch and still
-// persists the secret to the config file.
-func TestP2SecuRotaApi1UpdateJWTSecretNoAuthManagerStillUpdatesFile(t *testing.T) {
-	dir := t.TempDir()
-	cfgPath := filepath.Join(dir, "privycs.json")
-	if err := os.WriteFile(cfgPath, []byte(`{"security":{}}`), 0600); err != nil {
-		t.Fatalf("setup: writing config: %v", err)
-	}
-	t.Setenv("PRIVYCS_CONFIG", cfgPath)
-
-	api := &SecurityRotationAPI{gateway: &Gateway{}} // authManager is nil -> that branch is skipped
-	if err := api.updateJWTSecret("rotated-secret"); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	data, err := os.ReadFile(cfgPath)
-	if err != nil {
-		t.Fatalf("reading back config: %v", err)
-	}
-	if !strings.Contains(string(data), "rotated-secret") {
-		t.Errorf("expected rotated secret in file, got: %s", data)
-	}
-}
-
 // TestP2SecuRotaApi1UpdateDatabasePasswordInConfigUsernameMismatchErrors
 // verifies the username-verification guard rejects a rotation request whose
 // username does not match the one on file.

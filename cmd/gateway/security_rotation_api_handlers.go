@@ -198,6 +198,16 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	if req.Generate && req.NewSecret == "" {
+		secret, gerr := api.generateValidJWTSecret()
+		if gerr != nil {
+			logger.Error("Failed to generate a JWT secret: %v", gerr)
+			respondWithError(w, http.StatusInternalServerError, "Failed to generate a JWT secret", nil)
+			return
+		}
+		req.NewSecret = secret
+	}
+
 	// Validate input
 	if req.NewSecret == "" {
 		logger.Error("Missing required field for JWT secret rotation: new_secret")
@@ -239,60 +249,53 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	// Step 1: Rotate JWT secret using JWT manager
-	if api.jwtManager != nil {
-		err = api.jwtManager.RotateSecret(req.NewSecret)
-		if err != nil {
-			logger.Error("Failed to rotate JWT secret: %v", err)
-			auditFailure("rotate_secret_failure", EventSeverityError, err)
-			respondWithError(w, http.StatusInternalServerError, "Failed to rotate JWT secret", nil)
-			return
-		}
-
-		// Step 2: Invalidate all existing sessions
-		api.jwtManager.InvalidateAllSessions("jwt_secret_rotation")
-		logger.Info("All existing JWT tokens invalidated due to secret rotation")
-	} else {
-		logger.Warning("No JWT manager available for secret rotation")
-		// Fallback to configuration update
-		err = api.updateJWTSecret(req.NewSecret)
-		if err != nil {
-			logger.Error("Failed to update JWT secret: %v", err)
-			auditFailure("config_update_failure", EventSeverityError, err)
-			respondWithError(w, http.StatusInternalServerError, "Failed to update JWT secret", nil)
-			return
-		}
-		logger.Info("JWT secret updated in configuration")
+	revoked, err := api.applyJWTSecretRotation(r.Context(), req.NewSecret)
+	if err != nil {
+		logger.Error("Failed to rotate JWT secret: %v", err)
+		auditFailure("store_failure", EventSeverityError, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to rotate JWT secret: "+err.Error(), nil)
+		return
 	}
+	logger.Info("JWT secret successfully rotated (sessions revoked: %t)", revoked)
 
-	// Step 3: Log successful JWT secret rotation
-	logger.Info("JWT secret successfully rotated")
-
-	// Get session statistics for audit
-	var invalidatedSessions int
-	if api.jwtManager != nil {
-		stats := api.jwtManager.GetSessionStats()
-		if count, ok := stats["invalidated_sessions_count"].(int); ok {
-			invalidatedSessions = count
-		}
+	severity := EventSeverityCritical
+	if !revoked {
+		severity = EventSeverityError
 	}
-
-	// Audit the successful rotation, including how many sessions it invalidated.
 	api.recordSecurityAudit(
-		api.newRotationAuditEvent(r, claims, auditEventJWTSecretRotation, EventSeverityInfo, true).
+		api.newRotationAuditEvent(r, claims, auditEventJWTSecretRotation, severity, true).
 			WithResource(auditResourceJWTSecret, "", "").
 			WithMetadata("status", "success").
-			WithMetadata("invalidated_sessions", invalidatedSessions).
-			WithMetadata("jwt_manager_available", api.jwtManager != nil))
+			WithMetadata("sessions_revoked", revoked).
+			WithMetadata("server_generated", req.Generate))
 
+	message := "JWT secret successfully rotated. All users will be logged out and must re-authenticate."
+	if !revoked {
+		message = "JWT secret rotated, but existing sessions could not be revoked; see the gateway log."
+	}
 	// Return success response
 	w.Header().Set("Content-Type", "application/json")
 	api.respondJSON(w, SecurityRotationResponse{
 		Success:   true,
-		Message:   "JWT secret successfully rotated. All users will be logged out and must re-authenticate.",
+		Message:   message,
 		Operation: "jwt_secret_rotation",
 		Timestamp: time.Now().UTC().Format(time.RFC3339),
 	})
+}
+
+// generateValidJWTSecret returns a random secret that passes the strength
+// policy (a random string can, rarely, contain a forbidden word).
+func (api *SecurityRotationAPI) generateValidJWTSecret() (string, error) {
+	for i := 0; i < 10; i++ {
+		secret, err := generateJWTSecret()
+		if err != nil {
+			return "", err
+		}
+		if api.securityValidator == nil || api.securityValidator.validateJWTSecretStrength(secret).Valid {
+			return secret, nil
+		}
+	}
+	return "", fmt.Errorf("no generated secret passed the strength policy")
 }
 
 // ValidatePassword validates a password against security requirements

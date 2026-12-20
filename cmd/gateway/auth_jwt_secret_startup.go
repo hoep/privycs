@@ -19,6 +19,8 @@ const jwtSecretFingerprintKey = "auth.jwt_secret_fingerprint"
 // setJWTSecret sets the secret tokens are signed and checked with, without
 // touching sessions.
 func (am *AuthManager) setJWTSecret(secret string) {
+	am.authService.secretMu.Lock()
+	defer am.authService.secretMu.Unlock()
 	am.authService.jwtSecret = []byte(secret)
 	am.authService.config.JWTSecret = secret
 }

@@ -174,6 +174,25 @@
             </form>
           </div>
 
+          <!-- Session Signing Key -->
+          <div class="scard">
+            <div class="scard-h">
+              <span class="ci"><KeyIcon class="h-5 w-5" /></span>
+              <div><b>Session Signing Key</b><div class="sub">Secret the gateway signs login tokens with.</div></div>
+            </div>
+            <div class="scard-b">
+              <p class="fh" style="margin-top:0">
+                Rotating creates a new random key on the server. Every signed-in user, you included, is signed out at once and must sign in again. Agents and VPN clients are not affected.
+              </p>
+              <div class="btnbar" style="justify-content:flex-end;margin-top:12px">
+                <button type="button" @click="rotateJwtSecret" :disabled="rotatingJwt" class="btn btn-danger btn-sm">
+                  <ArrowPathIcon :class="['h-4 w-4', rotatingJwt ? 'animate-spin' : '']" />
+                  {{ rotatingJwt ? 'Rotating…' : 'Rotate signing key' }}
+                </button>
+              </div>
+            </div>
+          </div>
+
           <!-- Network Configuration -->
           <div class="scard">
             <div class="scard-h">
@@ -995,7 +1014,8 @@ import {
   PlayIcon,
   PencilIcon,
   TrashIcon,
-  XMarkIcon
+  XMarkIcon,
+  KeyIcon
 } from '@heroicons/vue/24/outline'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import SSLConfiguration from './settings/SSLConfiguration.vue'
@@ -1367,6 +1387,36 @@ const saveDatabaseSettings = async () => {
     showToast('Save failed', error?.message || 'Could not save database settings', 'error')
   } finally {
     isSaving.value = false
+  }
+}
+
+// Rotate the login token signing key. The server generates the key; it is
+// never sent to the browser. All sessions end, this one included.
+const rotatingJwt = ref(false)
+const rotateJwtSecret = async () => {
+  const confirmed = await showConfirm({
+    title: 'Rotate session signing key',
+    message: 'All signed-in users, you included, are signed out immediately and must sign in again. Continue?',
+    danger: true
+  })
+  if (!confirmed) return
+  rotatingJwt.value = true
+  try {
+    const data = await apiRequest('/api/v1/security/rotate/jwt-secret', {
+      method: 'POST',
+      body: JSON.stringify({ generate: true })
+    })
+    if (data.success) {
+      showToast('Signing key rotated', data.message || 'Signing you out…', 'success')
+      setTimeout(() => authStore.logout(), 1500)
+    } else {
+      showToast('Rotation failed', data.message || data.error || 'Failed to rotate the signing key', 'error')
+    }
+  } catch (error) {
+    console.error('JWT secret rotation error:', error)
+    showToast('Rotation failed', error?.message || 'Could not rotate the signing key', 'error')
+  } finally {
+    rotatingJwt.value = false
   }
 }
 

@@ -12,28 +12,6 @@ import (
 	"github.com/hoep/privycs/pkg/security"
 )
 
-// updateJWTSecret updates the JWT secret in configuration
-func (api *SecurityRotationAPI) updateJWTSecret(newSecret string) error {
-	// Update the JWT secret in the gateway's auth service
-	if api.gateway != nil && api.gateway.authManager != nil {
-		// Update the auth service with new JWT secret
-		err := api.gateway.authManager.UpdateJWTSecret(newSecret)
-		if err != nil {
-			return fmt.Errorf("failed to update auth service JWT secret: %w", err)
-		}
-		logger.Info("Auth service JWT secret updated and sessions invalidated")
-	}
-
-	// Update the configuration file (privycs.json)
-	err := api.updateConfigurationFile(newSecret)
-	if err != nil {
-		return fmt.Errorf("failed to update configuration file: %w", err)
-	}
-
-	logger.Info("JWT secret updated successfully in configuration")
-	return nil
-}
-
 // updateConfigurationFile updates the JWT secret in privycs.json
 func (api *SecurityRotationAPI) updateConfigurationFile(newSecret string) error {
 	configPath := privycsConfigPath()
@@ -66,9 +44,9 @@ func (api *SecurityRotationAPI) updateConfigurationFile(newSecret string) error 
 		return fmt.Errorf("failed to marshal updated config: %w", err)
 	}
 
-	// Write to file
-	// Configuration with JWT secret - owner only for security
-	if err := os.WriteFile(configPath, updatedData, 0600); err != nil {
+	// Configuration with JWT secret - owner only. Written atomically: a
+	// half-written file would stop the next start.
+	if err := writeFileAtomic(configPath, updatedData, 0600); err != nil {
 		return fmt.Errorf("failed to write config file: %w", err)
 	}
 

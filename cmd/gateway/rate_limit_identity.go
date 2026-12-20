@@ -46,7 +46,7 @@ func (as *AuthService) verifiedTokenSubject(tokenString string) string {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
 		}
-		return []byte(as.config.JWTSecret), nil
+		return as.signingKey(), nil
 	})
 	if err != nil || !parsed.Valid {
 		return ""

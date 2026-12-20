@@ -78,6 +78,20 @@ func (jm *JWTManager) RotateSecret(newSecret string) error {
 	return nil
 }
 
+// ReplaceSecret switches to newSecret at once: unlike RotateSecret, tokens
+// signed with the old secret stop validating immediately, with no overlap.
+func (jm *JWTManager) ReplaceSecret(newSecret string) error {
+	if len(newSecret) < 32 {
+		return fmt.Errorf("JWT secret must be at least 32 characters long")
+	}
+	jm.mu.Lock()
+	defer jm.mu.Unlock()
+	jm.currentSecret = []byte(newSecret)
+	jm.previousSecret = nil
+	jm.rotationTime = time.Now()
+	return nil
+}
+
 // ValidateToken validates a JWT token with support for both current and previous secrets
 func (jm *JWTManager) ValidateToken(tokenString string) (*JWTRotationClaims, error) {
 	jm.mu.RLock()

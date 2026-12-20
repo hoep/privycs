@@ -17,7 +17,6 @@ package main
 
 import (
 	"database/sql"
-	"strings"
 	"testing"
 )
 
@@ -86,53 +85,6 @@ func TestAuthManager_IsInitializedTracksFlag(t *testing.T) {
 // ============================================================================
 // UpdateJWTSecret
 // ============================================================================
-
-// REGRESSION GUARD: empty secret MUST be rejected. An empty JWT
-// secret would let unsigned tokens validate as legitimate, which
-// is a complete auth bypass. The check is the only thing between
-// a misconfigured rotation API call and a production breach.
-func TestUpdateJWTSecret_RejectsEmpty(t *testing.T) {
-	t.Parallel()
-	am := NewAuthManager(func() *sql.DB { return nil })
-	err := am.UpdateJWTSecret("")
-	if err == nil {
-		t.Fatal("expected error on empty secret")
-	}
-	if !strings.Contains(err.Error(), "cannot be empty") {
-		t.Errorf("error wording is part of contract: %v", err)
-	}
-}
-
-// CONTRACT PIN: a valid secret MUST be applied to BOTH
-// authService.jwtSecret (the bytes used for HMAC) AND
-// authService.config.JWTSecret (the string used for config readback).
-// Updating only one would cause a split-brain where signing uses
-// the new secret but config reflection shows the old one.
-// CONTRACT PIN: a valid secret MUST be applied to BOTH
-// authService.jwtSecret (the bytes used for HMAC) AND
-// authService.config.JWTSecret (the string used for config readback).
-// Updating only one would cause a split-brain where signing uses
-// the new secret but config reflection shows the old one. We leave
-// initialized=false so invalidateAllSessions early-returns its
-// "not initialized" error -- which UpdateJWTSecret then logs as a
-// warning and swallows (per the source comment "Don't return
-// error -- secret was updated").
-func TestUpdateJWTSecret_AppliesToBothFields(t *testing.T) {
-	t.Parallel()
-	am := NewAuthManager(func() *sql.DB { return nil })
-	// initialized stays false: invalidateAllSessions will early-return.
-
-	err := am.UpdateJWTSecret("new-strong-secret-32-bytes-min!")
-	if err != nil {
-		t.Errorf("update should not propagate session-invalidation error: %v", err)
-	}
-	if string(am.authService.jwtSecret) != "new-strong-secret-32-bytes-min!" {
-		t.Errorf("jwtSecret not updated: %q", string(am.authService.jwtSecret))
-	}
-	if am.authService.config.JWTSecret != "new-strong-secret-32-bytes-min!" {
-		t.Errorf("config.JWTSecret not updated: %q", am.authService.config.JWTSecret)
-	}
-}
 
 // ============================================================================
 // CreateTestAdminSession -- early-return guard

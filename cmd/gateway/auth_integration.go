@@ -125,25 +125,6 @@ func (am *AuthManager) IsInitialized() bool {
 	return am.initialized
 }
 
-// UpdateJWTSecret updates the JWT secret and invalidates all sessions
-func (am *AuthManager) UpdateJWTSecret(secret string) error {
-	if secret == "" {
-		return fmt.Errorf("JWT secret cannot be empty")
-	}
-
-	am.setJWTSecret(secret)
-
-	// Invalidate all existing sessions in the database
-	err := am.invalidateAllSessions("jwt_secret_rotation")
-	if err != nil {
-		logger.Warning("Failed to invalidate sessions after JWT secret rotation: %v", err)
-		// Don't return error - secret was updated, sessions just couldn't be invalidated
-	}
-
-	logger.Info("JWT secret updated and all sessions invalidated")
-	return nil
-}
-
 // invalidateAllSessions marks all user sessions as revoked
 func (am *AuthManager) invalidateAllSessions(reason string) error {
 	if !am.initialized {

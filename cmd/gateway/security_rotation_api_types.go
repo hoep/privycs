@@ -24,6 +24,8 @@ type DatabasePasswordRotationRequest struct {
 // JWTSecretRotationRequest represents the request payload for JWT secret rotation
 type JWTSecretRotationRequest struct {
 	NewSecret string `json:"new_secret"`
+	// Generate makes the server create the secret; it never leaves the server.
+	Generate bool `json:"generate"`
 }
 
 // SecurityRotationResponse represents the response for security rotation operations
