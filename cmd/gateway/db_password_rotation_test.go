@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -185,5 +187,112 @@ func TestApplyDatabaseChanges(t *testing.T) {
 	}
 	if err := (&ConfigAPIHandler{}).applyDatabaseChanges(ctx, map[string]interface{}{"password": "new"}, stored); err == nil {
 		t.Fatal("password change accepted without database control")
+	}
+}
+
+// fakeStartup records persist/undo of the startup password.
+type fakeStartup struct {
+	checkErr   error
+	persistErr error
+	persisted  []string
+	undone     int
+}
+
+func (f *fakeStartup) check() error { return f.checkErr }
+func (f *fakeStartup) persist(pw string) (func(), error) {
+	if f.persistErr != nil {
+		return nil, f.persistErr
+	}
+	f.persisted = append(f.persisted, pw)
+	return func() { f.undone++ }, nil
+}
+
+// The startup password (secrets.env) is written with the rotation, undone
+// when the config write fails, and a failed check stops before ALTER USER.
+func TestRotateDatabasePassword_StartupPassword(t *testing.T) {
+	t.Run("persisted on success", func(t *testing.T) {
+		pool, mock := newRotationPool(t)
+		withRotationFakes(t, pool, nil)
+		st := &fakeStartup{}
+		testRotationHooks.startup = st
+		mock.ExpectExec(`ALTER USER privycs WITH PASSWORD 'New-`).WillReturnResult(sqlmock.NewResult(0, 0))
+		if err := (&SecurityRotationAPI{}).rotateDatabasePasswordSafely(context.Background(), "privycs", rotNew); err != nil {
+			t.Fatal(err)
+		}
+		if len(st.persisted) != 1 || st.persisted[0] != rotNew || st.undone != 0 {
+			t.Fatalf("startup %+v", st)
+		}
+	})
+	t.Run("undone when config write fails", func(t *testing.T) {
+		pool, mock := newRotationPool(t)
+		withRotationFakes(t, pool, errors.New("disk full"))
+		st := &fakeStartup{}
+		testRotationHooks.startup = st
+		mock.ExpectExec(`ALTER USER privycs WITH PASSWORD 'New-`).WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectExec(`ALTER USER privycs WITH PASSWORD 'Old-`).WillReturnResult(sqlmock.NewResult(0, 0))
+		err := (&SecurityRotationAPI{}).rotateDatabasePasswordSafely(context.Background(), "privycs", rotNew)
+		if !errors.Is(err, errDBRotationRolledBack) || st.undone != 1 {
+			t.Fatalf("err %v undone %d", err, st.undone)
+		}
+	})
+	t.Run("persist failure rolls back", func(t *testing.T) {
+		pool, mock := newRotationPool(t)
+		withRotationFakes(t, pool, nil)
+		testRotationHooks.startup = &fakeStartup{persistErr: errors.New("read-only")}
+		mock.ExpectExec(`ALTER USER privycs WITH PASSWORD 'New-`).WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectExec(`ALTER USER privycs WITH PASSWORD 'Old-`).WillReturnResult(sqlmock.NewResult(0, 0))
+		if err := (&SecurityRotationAPI{}).rotateDatabasePasswordSafely(context.Background(), "privycs", rotNew); !errors.Is(err, errDBRotationRolledBack) {
+			t.Fatalf("got %v", err)
+		}
+	})
+	t.Run("failed check stops before ALTER USER", func(t *testing.T) {
+		pool, mock := newRotationPool(t)
+		withRotationFakes(t, pool, nil)
+		testRotationHooks.startup = &fakeStartup{checkErr: errors.New("DATABASE_URL")}
+		if err := (&SecurityRotationAPI{}).rotateDatabasePasswordSafely(context.Background(), "privycs", rotNew); err == nil {
+			t.Fatal("rotation ran")
+		}
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func TestSecretsEnvPasswordStore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "secrets.env")
+	orig := "PRIVYCS_JWT_SECRET=" + fixtureSecret("j") + "\nPRIVYCS_DB_PASSWORD=" + rotOld + "\n"
+	if err := os.WriteFile(path, []byte(orig), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PRIVYCS_DB_PASSWORD", rotOld)
+	st := secretsEnvPasswordStore{path: path}
+	if err := st.check(); err != nil {
+		t.Fatal(err)
+	}
+	undo, err := st.persist(rotNew)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(path)
+	if !strings.Contains(string(got), "PRIVYCS_DB_PASSWORD="+rotNew) || !strings.Contains(string(got), "PRIVYCS_JWT_SECRET=") || os.Getenv("PRIVYCS_DB_PASSWORD") != rotNew {
+		t.Fatalf("persist: %q env-updated=%v", got, os.Getenv("PRIVYCS_DB_PASSWORD") == rotNew)
+	}
+	if fi, _ := os.Stat(path); fi.Mode().Perm() != 0600 {
+		t.Fatalf("mode %v", fi.Mode())
+	}
+	undo()
+	if got, _ := os.ReadFile(path); string(got) != orig || os.Getenv("PRIVYCS_DB_PASSWORD") != rotOld {
+		t.Fatal("undo did not restore")
+	}
+
+	// Password only in DATABASE_URL: the rotation cannot change it.
+	t.Setenv("PRIVYCS_DB_PASSWORD", "")
+	t.Setenv("DATABASE_URL", "postgres://privycs:"+rotOld+"@localhost:5432/privycs")
+	if err := st.check(); err == nil {
+		t.Fatal("DATABASE_URL password not detected")
+	}
+	t.Setenv("DATABASE_URL", "")
+	if err := st.check(); err != nil {
+		t.Fatalf("config-file only: %v", err)
 	}
 }

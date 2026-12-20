@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -79,21 +81,36 @@ func (cpm *ConnectionPoolManager) openPool(cfg DatabaseConfig) (*sql.DB, error) 
 type rotationHooks struct {
 	pool        rotationPool
 	writeConfig func(username, password string) error
+	// startup checks and persists the password the gateway uses at its
+	// next start (secrets.env); nil in tests means "nothing to persist".
+	startup startupPasswordStore
+}
+
+// startupPasswordStore is where the gateway takes its database password from
+// at start. PRIVYCS_DB_PASSWORD (secrets.env, loaded by systemd) overrides
+// config/privycs.json and the password in DATABASE_URL, so a rotation that
+// only writes the config file leaves the gateway without database after its
+// next restart (found on the demo, 0.9.6.28).
+type startupPasswordStore interface {
+	// check fails if the next start would not use a rotated password.
+	check() error
+	// persist stores the new password and returns an undo function.
+	persist(newPassword string) (undo func(), err error)
 }
 
 var testRotationHooks *rotationHooks
 
-func (api *SecurityRotationAPI) rotationDeps() (rotationPool, func(string, string) error, error) {
+func (api *SecurityRotationAPI) rotationDeps() (rotationPool, func(string, string) error, startupPasswordStore, error) {
 	if testRotationHooks != nil {
-		return testRotationHooks.pool, testRotationHooks.writeConfig, nil
+		return testRotationHooks.pool, testRotationHooks.writeConfig, testRotationHooks.startup, nil
 	}
 	if testing.Testing() {
-		return nil, nil, fmt.Errorf("database password rotation refused under go test")
+		return nil, nil, nil, fmt.Errorf("database password rotation refused under go test")
 	}
 	if api.connectionPool == nil {
-		return nil, nil, fmt.Errorf("no connection pool manager")
+		return nil, nil, nil, fmt.Errorf("no connection pool manager")
 	}
-	return api.connectionPool, api.updateDatabasePasswordInConfig, nil
+	return api.connectionPool, api.updateDatabasePasswordInConfig, secretsEnvPasswordStore{path: agentSecretsFile}, nil
 }
 
 // dbRotationMu allows one database password rotation at a time.
@@ -114,7 +131,7 @@ var errDBRotationRolledBack = errors.New("database password unchanged (rolled ba
 func (api *SecurityRotationAPI) rotateDatabasePasswordSafely(ctx context.Context, username, newPassword string) error {
 	dbRotationMu.Lock()
 	defer dbRotationMu.Unlock()
-	pool, writeConfig, err := api.rotationDeps()
+	pool, writeConfig, startup, err := api.rotationDeps()
 	if err != nil {
 		return err
 	}
@@ -135,6 +152,11 @@ func (api *SecurityRotationAPI) rotateDatabasePasswordSafely(ctx context.Context
 
 	if err := pool.TestConfig(current); err != nil {
 		return fmt.Errorf("current database connection is not healthy: %w", err)
+	}
+	if startup != nil {
+		if err := startup.check(); err != nil {
+			return fmt.Errorf("the gateway could not start with a new password: %w", err)
+		}
 	}
 	if err := api.alterRoleOn(pool.GetDB(), username, newPassword); err != nil {
 		return fmt.Errorf("ALTER USER failed: %w", err)
@@ -162,8 +184,21 @@ func (api *SecurityRotationAPI) rotateDatabasePasswordSafely(ctx context.Context
 	if err := pool.RotatePassword(newPassword); err != nil {
 		return rollback(fmt.Errorf("connection pool switch failed: %w", err))
 	}
+	undoStartup := func() {}
+	if startup != nil {
+		undo, err := startup.persist(newPassword)
+		if err != nil {
+			cause := fmt.Errorf("startup password update failed: %w", err)
+			if rerr := pool.RotatePassword(oldPassword); rerr != nil {
+				logger.Error("database password rotation: pool switch back failed: %v", rerr)
+			}
+			return rollback(cause)
+		}
+		undoStartup = undo
+	}
 	if err := writeConfig(username, newPassword); err != nil {
 		cause := fmt.Errorf("configuration update failed: %w", err)
+		undoStartup()
 		if rerr := pool.RotatePassword(oldPassword); rerr != nil {
 			logger.Error("database password rotation: pool switch back failed: %v", rerr)
 		}
@@ -191,4 +226,69 @@ func (api *SecurityRotationAPI) alterRoleWithConfig(pool rotationPool, cfg Datab
 	}
 	defer func() { _ = db.Close() }()
 	return api.alterRoleOn(db, username, password)
+}
+
+// secretsEnvPasswordStore keeps PRIVYCS_DB_PASSWORD in secrets.env and in the
+// process environment (a config reload re-applies the environment value).
+type secretsEnvPasswordStore struct{ path string }
+
+const dbPasswordEnv = "PRIVYCS_DB_PASSWORD" // #nosec G101 -- variable name, not a credential
+
+func (s secretsEnvPasswordStore) check() error {
+	if os.Getenv(dbPasswordEnv) == "" {
+		// Without the override the password comes from DATABASE_URL or the
+		// config file; only the config file is written by a rotation.
+		if u, err := url.Parse(os.Getenv("DATABASE_URL")); err == nil && u.User != nil {
+			if _, has := u.User.Password(); has {
+				return fmt.Errorf("the password is set in DATABASE_URL of the service; change it there or set %s in %s", dbPasswordEnv, s.path)
+			}
+		}
+		return nil
+	}
+	f, err := os.OpenFile(s.path, os.O_WRONLY, 0) // #nosec G304 -- fixed secrets path
+	if err != nil {
+		return fmt.Errorf("%s is not writable: %w", s.path, err)
+	}
+	return f.Close()
+}
+
+func (s secretsEnvPasswordStore) persist(newPassword string) (func(), error) {
+	prevEnv, hadEnv := os.LookupEnv(dbPasswordEnv)
+	if !hadEnv || prevEnv == "" {
+		return func() {}, nil
+	}
+	backup, err := os.ReadFile(s.path) // #nosec G304 -- fixed secrets path
+	if err != nil {
+		return nil, err
+	}
+	lines := strings.Split(string(backup), "\n")
+	found := false
+	for i, line := range lines {
+		if strings.HasPrefix(line, dbPasswordEnv+"=") {
+			lines[i] = dbPasswordEnv + "=" + newPassword
+			found = true
+		}
+	}
+	if !found {
+		lines = append(lines, dbPasswordEnv+"="+newPassword)
+	}
+	if err := writeFileAtomic(s.path, []byte(strings.Join(lines, "\n")), 0600); err != nil {
+		return nil, err
+	}
+	_ = os.Setenv(dbPasswordEnv, newPassword)
+	return func() {
+		if err := writeFileAtomic(s.path, backup, 0600); err != nil {
+			logger.Error("CRITICAL: could not restore %s after a failed database password rotation: %v", s.path, err)
+		}
+		_ = os.Setenv(dbPasswordEnv, prevEnv)
+	}, nil
+}
+
+// writeFileAtomic writes data to a temp file next to path and renames it.
+func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, perm); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }
