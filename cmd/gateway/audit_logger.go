@@ -195,7 +195,7 @@ func (l *AuditLogger) GetEventByID(
 	query := `
 		SELECT
 			id, command_id, event_type, event_category, severity,
-			user_id, username, user_ip, user_agent,
+			COALESCE(user_id, ''), username, user_ip, user_agent,
 			agent_id, resource_type, resource_id, resource_name,
 			state_before, state_after,
 			success, error_message, duration_ms,
