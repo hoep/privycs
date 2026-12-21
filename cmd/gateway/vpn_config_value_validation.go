@@ -37,15 +37,6 @@ func validateIPList(field string, values []string) error {
 	return nil
 }
 
-func validateCIDRList(field string, values []string) error {
-	for _, v := range values {
-		if _, _, err := net.ParseCIDR(strings.TrimSpace(v)); err != nil {
-			return fmt.Errorf("%s: %q is not a network in CIDR notation", field, v)
-		}
-	}
-	return nil
-}
-
 func validatePortRange(field string, port int) error {
 	if port < 1 || port > 65535 {
 		return fmt.Errorf("%s must be between 1 and 65535", field)
