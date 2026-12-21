@@ -177,9 +177,15 @@ func BuildOpenVPNClientConfig(p OpenVPNClientConfigParams) string {
 			sb.WriteString("\n")
 		}
 	case "tls-crypt":
-		if p.TLSCryptKey != "" {
+		// The server uses the interface's ta.key for tls-crypt v1 (see the
+		// agent's parsePKIConfig), so the client gets the same key.
+		tlsCryptKey := p.TLSCryptKey
+		if tlsCryptKey == "" {
+			tlsCryptKey = p.TLSAuthKey
+		}
+		if tlsCryptKey != "" {
 			sb.WriteString("<tls-crypt>\n")
-			sb.WriteString(ensurePEMNewlines(p.TLSCryptKey))
+			sb.WriteString(ensurePEMNewlines(tlsCryptKey))
 			sb.WriteString("</tls-crypt>\n")
 			sb.WriteString("\n")
 		}

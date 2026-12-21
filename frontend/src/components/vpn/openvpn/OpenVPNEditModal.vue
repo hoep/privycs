@@ -252,6 +252,9 @@
                               </transition>
                             </div>
                           </Listbox>
+                          <div v-if="props.interfaceData?.tls_mode && formData.tls_mode !== props.interfaceData.tls_mode" class="fhint warn-text">
+                            Changing the TLS protection makes existing client profiles stop working until they are downloaded again.
+                          </div>
                           <div v-if="!agentSupportsV2" class="fhint">tls-crypt-v2 hidden: this agent's OpenVPN is below 2.5.</div>
                           <div v-else class="fhint">TLS-Crypt-v2: per-client keys, best obfuscation; needs OpenVPN &ge; 2.5 clients.</div>
                         </div>

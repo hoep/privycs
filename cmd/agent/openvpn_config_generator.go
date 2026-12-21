@@ -792,6 +792,13 @@ func parsePKIConfig(args map[string]interface{}, data *ServerConfigData) {
 	case "tls-auth":
 		data.TLSAuthKeyPath = taPath
 	case "tls-crypt":
+		// TLS-Crypt v1 uses a static key of the same format as tls-auth
+		// ("openvpn --genkey secret"). No separate key is ever provisioned,
+		// so the interface's ta.key is used. Before, the path stayed empty
+		// and the server ran without any control-channel protection.
+		if tcPath == "" {
+			tcPath = taPath
+		}
 		data.TLSCryptKeyPath = tcPath
 	case "tls-crypt-v2":
 		data.TLSCryptV2ServerKeyPath = tcv2Path
