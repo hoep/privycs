@@ -318,13 +318,15 @@ func (r *OpenVPNSQL) UpsertInterfaceFromSync(ctx context.Context, args ...interf
 			auth_digest = EXCLUDED.auth_digest,
 			keepalive_interval = EXCLUDED.keepalive_interval,
 			keepalive_timeout = EXCLUDED.keepalive_timeout,
-			push_dns = EXCLUDED.push_dns,
-			push_routes = EXCLUDED.push_routes,
-			client_to_client = EXCLUDED.client_to_client,
+			-- push_dns, push_routes, client_to_client and compress are set by
+			-- the gateway and rendered into the config; reading them back
+			-- stored the template's own DNS pin routes as user routes (they
+			-- piled up with every save), dropped route-ipv6 / DNS6 entries
+			-- and reset client-to-client and compression. They are taken from
+			-- a sync only when the interface is first discovered (INSERT).
 			duplicate_cn = EXCLUDED.duplicate_cn,
 			persist_key = EXCLUDED.persist_key,
 			persist_tun = EXCLUDED.persist_tun,
-			compress = EXCLUDED.compress,
 			updated_at = EXCLUDED.updated_at`, args...)
 	return err
 }

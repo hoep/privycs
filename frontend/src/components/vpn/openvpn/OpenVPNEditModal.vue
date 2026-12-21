@@ -548,7 +548,7 @@ const formData = ref({
   dns: '',
   push_routes: '',
   // Advanced options
-  tun_mtu: 1420,
+  tun_mtu: '',
   description: '',
   autostart: true,
   cipher: 'AES-256-GCM',
@@ -644,7 +644,8 @@ watch(() => props.interfaceData, (iface) => {
     dns: Array.isArray(iface.push_dns) ? iface.push_dns.join(', ') : (iface.push_dns || ''),
     push_routes: Array.isArray(iface.push_routes) ? iface.push_routes.join('\n') : (iface.push_routes || ''),
     // Advanced options - read from interface data
-    tun_mtu: iface.tun_mtu || 1420,
+    // 0/unset = OpenVPN default; show it empty (placeholder) instead of 1420.
+    tun_mtu: iface.tun_mtu || '',
     description: iface.description || '',
     autostart: iface.autostart ?? true,
     cipher: iface.cipher || 'AES-256-GCM',
@@ -711,7 +712,7 @@ const handleSubmit = async () => {
       push_dns: formData.value.dns ? formData.value.dns.split(',').map(d => d.trim()).filter(d => d) : [],
       push_routes: formData.value.push_routes ? formData.value.push_routes.split(/[\n,]/).map(r => r.trim()).filter(r => r) : [],
       // Advanced options
-      tun_mtu: formData.value.tun_mtu || 1420,
+      tun_mtu: Number(formData.value.tun_mtu) || 0,
       description: formData.value.description || '',
       autostart: formData.value.autostart,
       cipher: formData.value.cipher || 'AES-256-GCM',

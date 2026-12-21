@@ -796,13 +796,13 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		}
 	}
 
-	// Determine effective tun_mtu: use request value if > 0, else existing, else default 1420
+	// Effective tun_mtu: request value if > 0, else the stored one. 0 means
+	// "OpenVPN default" (the template uses 1320 for overlay_clients). A 1420
+	// fallback here made the first save of an interface created without an
+	// MTU a config change and restarted the server.
 	effectiveTunMTU := existing.TunMTU
 	if req.TunMTU > 0 {
 		effectiveTunMTU = req.TunMTU
-	}
-	if effectiveTunMTU <= 0 {
-		effectiveTunMTU = 1420
 	}
 
 	// Effective TLS protection mode: request value if provided, else existing.
@@ -847,6 +847,18 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 				logger.Error("Failed to generate TLS-Crypt-v2 server key on update: %v", genErr)
 			}
 		}
+	}
+
+	// tls-crypt-v2 without a server key would run the server without any
+	// control-channel protection; the key generation failure used to be
+	// logged only and the mode saved anyway.
+	if effectiveTLSMode == "tls-crypt-v2" && updateTLSCryptV2ServerKeyPlain == "" {
+		if agent == nil {
+			respondSiteOffline(w)
+			return
+		}
+		respondWithError(w, http.StatusBadGateway, "TLS-Crypt-v2 server key could not be generated on the site; nothing was changed", nil)
+		return
 	}
 
 	// Encrypted v2 server key to persist: a freshly generated one if present,

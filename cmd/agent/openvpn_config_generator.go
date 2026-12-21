@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"net"
 	"strings"
@@ -80,24 +81,34 @@ func parseIPAndMask(cidr string) (*ipNetworkComponents, error) {
 
 // calculateClientPool computes IP pool range excluding gateway
 func calculateClientPool(comp *ipNetworkComponents) (poolStart, poolEnd string) {
-	networkIP := comp.networkIP
-	gatewayIP := comp.gatewayIP
-
-	// If gateway is .1 or lower, pool starts at .2
-	if gatewayIP[3] <= 1 {
-		poolStart = fmt.Sprintf("%d.%d.%d.2", networkIP[0], networkIP[1], networkIP[2])
-
-		broadcastIP := make(net.IP, len(networkIP))
-		for i := range networkIP {
-			broadcastIP[i] = networkIP[i] | ^comp.mask[i]
-		}
-		poolEnd = fmt.Sprintf("%d.%d.%d.%d", broadcastIP[0], broadcastIP[1], broadcastIP[2], broadcastIP[3]-1)
+	// 32-bit arithmetic: the old code built addresses from the network's
+	// first three octets plus the gateway's last octet, which only works for
+	// a /24 (10.8.0.254/25 gave a pool outside 10.8.0.128/25; a /16 with the
+	// gateway at the end gave a pool ending in the first /24).
+	nw := comp.networkIP.To4()
+	gw := comp.gatewayIP.To4()
+	mask := net.IP(comp.mask).To4()
+	if nw == nil || gw == nil || len(comp.mask) < 4 {
 		return
 	}
+	network := binary.BigEndian.Uint32(nw)
+	gateway := binary.BigEndian.Uint32(gw)
+	broadcast := network | ^binary.BigEndian.Uint32(mask)
+	toIP := func(v uint32) string {
+		ip := make(net.IP, 4)
+		binary.BigEndian.PutUint32(ip, v)
+		return ip.String()
+	}
 
-	// Gateway in middle: pool from .1 to gateway-1
-	poolStart = fmt.Sprintf("%d.%d.%d.1", networkIP[0], networkIP[1], networkIP[2])
-	poolEnd = fmt.Sprintf("%d.%d.%d.%d", networkIP[0], networkIP[1], networkIP[2], gatewayIP[3]-1)
+	// Gateway is the first host (or the network address): pool after it.
+	if gateway <= network+1 {
+		poolStart = toIP(network + 2)
+		poolEnd = toIP(broadcast - 1)
+		return
+	}
+	// Otherwise the pool runs from the first host up to just before the gateway.
+	poolStart = toIP(network + 1)
+	poolEnd = toIP(gateway - 1)
 	return
 }
 
@@ -305,6 +316,8 @@ auth {{.AuthDigest}}
 keepalive {{.KeepaliveInterval}} {{.KeepaliveTimeout}}
 {{if ne .InterfaceMode "client"}}max-clients {{.MaxClients}}{{end}}
 {{if .DuplicateCN}}duplicate-cn{{end}}
+{{if and .ClientToClient (ne .InterfaceRole "routing")}}client-to-client{{end}}
+{{if .CompressDirective}}{{.CompressDirective}}{{end}}
 
 # NAT Traversal - Allow client IP/port to change without disconnect
 {{if ne .InterfaceMode "client"}}float{{end}}
@@ -462,6 +475,11 @@ type ConnectionServerConfig struct {
 	MaxClients        int
 	DuplicateCN       bool
 	TunMTU            int // Configurable tunnel MTU (0 = use OpenVPN default)
+	// ClientToClient lets clients reach each other through the server. The
+	// routing role always has it; other roles only when the operator asks.
+	ClientToClient bool
+	// CompressDirective is the rendered compression line ("" = none).
+	CompressDirective string
 }
 
 // LoggingServerConfig holds logging configuration
@@ -703,6 +721,44 @@ func parseNetworkConfig(args map[string]interface{}, data *ServerConfigData) {
 			}
 		}
 	}
+	data.PushRoutes = normalizeOpenVPNPushRoutes(data.PushRoutes, data.PushDNS)
+}
+
+// normalizeOpenVPNPushRoutes prepares the user's push routes for the server
+// template:
+//   - the DNS pin routes the template writes itself ("<dns> 255.255.255.255
+//     vpn_gateway", "<dns6>/128 vpn_gateway") are dropped: the config sync used
+//     to store them as user routes, and every save wrote them once more
+//     (3x on a production interface);
+//   - duplicates are dropped;
+//   - IPv4 CIDR ("192.168.1.0/24") becomes "network netmask", the form the
+//     OpenVPN "route" option takes. IPv6 stays CIDR (route-ipv6).
+func normalizeOpenVPNPushRoutes(routes, dns []string) []string {
+	pins := make(map[string]bool, 2*len(dns))
+	for _, d := range dns {
+		if strings.Contains(d, ":") {
+			pins[d+"/128 vpn_gateway"] = true
+		} else {
+			pins[d+" 255.255.255.255 vpn_gateway"] = true
+		}
+	}
+	seen := make(map[string]bool, len(routes))
+	out := make([]string, 0, len(routes))
+	for _, r := range routes {
+		r = strings.Join(strings.Fields(r), " ")
+		if r == "" || pins[r] {
+			continue
+		}
+		if !strings.Contains(r, ":") && !strings.Contains(r, " ") && strings.Contains(r, "/") {
+			r = cidrToNetmask(r)
+		}
+		if seen[r] {
+			continue
+		}
+		seen[r] = true
+		out = append(out, r)
+	}
+	return out
 }
 
 // parsePKIConfig extracts PKI paths from args
@@ -778,6 +834,12 @@ func parseConnectionConfig(args map[string]interface{}, data *ServerConfigData) 
 	if max, ok := args["max_clients"].(float64); ok {
 		data.MaxClients = int(max)
 	}
+	if c2c, ok := args["client_to_client"].(bool); ok {
+		data.ClientToClient = c2c
+	}
+	if comp, ok := args["compress"].(string); ok {
+		data.CompressDirective = openvpnCompressDirective(comp)
+	}
 	if dup, ok := args["duplicate_cn"].(bool); ok {
 		data.DuplicateCN = dup
 	}
@@ -849,4 +911,18 @@ func ParseServerConfigFromArgs(args map[string]interface{}) ServerConfigData {
 	parseScriptsConfig(args, &data)
 	parseRoleModeConfig(args, &data)
 	return data
+}
+
+// openvpnCompressDirective renders the server-side compression line for the
+// value the console stores. The client .ovpn already carried it while the
+// server config had none, so client and server disagreed.
+func openvpnCompressDirective(v string) string {
+	switch strings.TrimSpace(v) {
+	case "lz4", "lz4-v2", "stub", "stub-v2":
+		return "compress " + strings.TrimSpace(v)
+	case "lzo", "comp-lzo":
+		return "comp-lzo yes"
+	default:
+		return ""
+	}
 }
