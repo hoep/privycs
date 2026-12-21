@@ -31,7 +31,7 @@
           <code>{{ updateCommand }}</code>
           <button class="ub-copy" @click="copyCommand">{{ copied ? 'Copied' : 'Copy' }}</button>
         </div>
-        <p class="ub-hint">Replace YOUR_DOWNLOAD_TOKEN with your download token.</p>
+        <p class="ub-hint">Run on the server that hosts Privycs.</p>
       </div>
     </div>
   </transition>
@@ -58,10 +58,11 @@ const notes = computed(() => {
   return changes.flatMap((c) => c.notes || [])
 })
 
-const updateCommand = computed(() => {
-  const host = typeof window !== 'undefined' ? window.location.host : 'your-server'
-  return `curl -fsSL -u 'dl:YOUR_DOWNLOAD_TOKEN' https://${host}/downloads/update.sh | sudo bash -s -- --token YOUR_DOWNLOAD_TOKEN`
-})
+// Public update path: update.sh and every artifact come from the latest
+// GitHub release, no download token needed (update.sh without --token).
+const updateCommand = computed(() =>
+  'curl -fsSL https://github.com/hoep/privycs/releases/latest/download/update.sh | sudo bash'
+)
 
 const dismissKey = computed(() => `privycs_update_dismissed_${release.value?.latestVersion || ''}`)
 
