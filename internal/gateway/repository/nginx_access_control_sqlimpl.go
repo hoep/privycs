@@ -52,7 +52,7 @@ func (r *NginxAccessControlSQL) ResolveServiceAccessIPsRows(ctx context.Context,
 			-- User group grants to this network (expand group -> members)
 			SELECT DISTINCT ugm.user_id
 			FROM access_control_matrix acm
-			INNER JOIN user_group_members ugm ON ugm.user_group_id = acm.user_group_id AND ugm.is_active = true
+			INNER JOIN user_group_members ugm ON ugm.user_group_id = acm.user_group_id AND ugm.is_active = true AND ugm.user_group_id IN (SELECT id FROM user_groups WHERE is_active)
 			WHERE acm.network_id = $1
 			  AND acm.is_active = true
 			  AND acm.access_type != 'deny'
@@ -79,7 +79,7 @@ func (r *NginxAccessControlSQL) ResolveServiceAccessIPsRows(ctx context.Context,
 			SELECT DISTINCT ugm.user_id
 			FROM access_control_matrix acm
 			INNER JOIN network_group_members ngm ON ngm.network_group_id = acm.network_group_id
-			INNER JOIN user_group_members ugm ON ugm.user_group_id = acm.user_group_id AND ugm.is_active = true
+			INNER JOIN user_group_members ugm ON ugm.user_group_id = acm.user_group_id AND ugm.is_active = true AND ugm.user_group_id IN (SELECT id FROM user_groups WHERE is_active)
 			WHERE ngm.network_id = $1
 			  AND acm.is_active = true
 			  AND acm.access_type != 'deny'
@@ -106,7 +106,7 @@ func (r *NginxAccessControlSQL) ResolveServiceAccessIPsRows(ctx context.Context,
 			-- Users explicitly denied (DENY beats ALLOW)
 			SELECT DISTINCT COALESCE(acm.user_id, ugm.user_id) AS user_id
 			FROM access_control_matrix acm
-			LEFT JOIN user_group_members ugm ON ugm.user_group_id = acm.user_group_id AND ugm.is_active = true
+			LEFT JOIN user_group_members ugm ON ugm.user_group_id = acm.user_group_id AND ugm.is_active = true AND ugm.user_group_id IN (SELECT id FROM user_groups WHERE is_active)
 			WHERE (acm.network_id = $1 OR acm.network_group_id IN (
 				SELECT network_group_id FROM network_group_members WHERE network_id = $1
 			))

@@ -15,6 +15,10 @@ import (
 type CreateUserGroupRequest struct {
 	GroupName   string `json:"group_name"`
 	Description string `json:"description"`
+	// IsActive switches the group off without deleting it: its members lose
+	// the group's grants until it is switched on again. Omitted = unchanged
+	// (on create: active).
+	IsActive *bool `json:"is_active,omitempty"`
 }
 
 // CreateUserGroup creates a new user group
@@ -47,6 +51,14 @@ func (h *NetworkAccessAPIHandler) CreateUserGroup(w http.ResponseWriter, r *http
 		}
 		respondWithError(w, http.StatusInternalServerError, "Failed to create user group", err)
 		return
+	}
+
+	if req.IsActive != nil && !*req.IsActive {
+		if err := h.groupsRepo.SetUserGroupActive(r.Context(), group.ID, false, createdBy); err != nil {
+			respondWithError(w, http.StatusInternalServerError, "User group created but could not be switched off", err)
+			return
+		}
+		group.IsActive = false
 	}
 
 	logger.Debug("CreateUserGroup: Success - created group ID: %s", group.ID)
@@ -107,8 +119,24 @@ func (h *NetworkAccessAPIHandler) UpdateUserGroup(w http.ResponseWriter, r *http
 
 	group, err := h.groupsRepo.UpdateUserGroup(r.Context(), groupID, req.GroupName, req.Description, updatedBy)
 	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to update user group", err)
+		switch {
+		case strings.Contains(err.Error(), "not found"):
+			respondWithError(w, http.StatusNotFound, "User group not found", nil)
+		case strings.Contains(err.Error(), "already exists"):
+			respondWithError(w, http.StatusConflict, "A user group with this name already exists", nil)
+		default:
+			respondWithError(w, http.StatusInternalServerError, "Failed to update user group", err)
+		}
 		return
+	}
+	if req.IsActive != nil && *req.IsActive != group.IsActive {
+		if err := h.groupsRepo.SetUserGroupActive(r.Context(), groupID, *req.IsActive, updatedBy); err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Failed to switch the user group on or off", err)
+			return
+		}
+		group.IsActive = *req.IsActive
+		// The members gain or lose the group's grants on the sites.
+		h.triggerAccessSync()
 	}
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{

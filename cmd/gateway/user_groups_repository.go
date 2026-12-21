@@ -224,6 +224,20 @@ func (r *UserGroupsRepository) UpdateUserGroup(ctx context.Context, groupID, gro
 	return &group, nil
 }
 
+// SetUserGroupActive switches a user group on or off.
+func (r *UserGroupsRepository) SetUserGroupActive(ctx context.Context, groupID string, active bool, updatedBy *string) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE user_groups SET is_active = $1, updated_at = NOW(), updated_by = $2 WHERE id = $3`,
+		active, updatedBy, groupID)
+	if err != nil {
+		return fmt.Errorf("failed to set user group active: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("user group not found: %s", groupID)
+	}
+	return nil
+}
+
 // DeleteUserGroup deletes a user group
 func (r *UserGroupsRepository) DeleteUserGroup(ctx context.Context, groupID string) error {
 	query := `DELETE FROM user_groups WHERE id = $1`

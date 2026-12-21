@@ -40,6 +40,7 @@ func (r *AccessControlRepository) GetUserPermittedNetworks(ctx context.Context, 
 			SELECT user_group_id
 			FROM user_group_members
 			WHERE user_id = $1 AND is_active = true
+			  AND user_group_id IN (SELECT g.id FROM user_groups g WHERE g.is_active)
 		),
 		direct_grants AS (
 			-- Direct user network access
@@ -245,6 +246,7 @@ func (r *AccessControlRepository) GetUserDeniedNetworks(ctx context.Context, use
 			SELECT user_group_id
 			FROM user_group_members
 			WHERE user_id = $1 AND is_active = true
+			  AND user_group_id IN (SELECT g.id FROM user_groups g WHERE g.is_active) -- inside its own body the name is the table, not this CTE
 		),
 		denied_networks AS (
 			-- Direct user DENY grants

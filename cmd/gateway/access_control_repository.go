@@ -737,6 +737,7 @@ func (r *AccessControlRepository) GetUserDeniedNetworksForFirewall(ctx context.C
 		  AND acm.access_type = 'deny'
 		  AND acm.is_active = true
 		  AND ugm.is_active = true
+		  AND ugm.user_group_id IN (SELECT id FROM user_groups WHERE is_active)
 		  AND (acm.starts_at IS NULL OR acm.starts_at <= NOW())
 		  AND (acm.expires_at IS NULL OR acm.expires_at > NOW())
 
@@ -833,6 +834,7 @@ func (r *AccessControlRepository) GetUserAccessRestrictions(ctx context.Context,
 		  AND acm.access_type IN ('ssh_only', 'web_only', 'rdp_only', 'custom')
 		  AND acm.is_active = true
 		  AND ugm.is_active = true
+		  AND ugm.user_group_id IN (SELECT id FROM user_groups WHERE is_active)
 		  AND (acm.starts_at IS NULL OR acm.starts_at <= NOW())
 		  AND (acm.expires_at IS NULL OR acm.expires_at > NOW())
 

@@ -14,6 +14,7 @@ import (
 	"github.com/hoep/privycs/pkg/testutil"
 
 	"github.com/gorilla/mux"
+	"github.com/lib/pq"
 )
 
 // ugcovHandler builds a NetworkAccessAPIHandler whose groupsRepo and repo are
@@ -200,6 +201,53 @@ func TestUGCov_UpdateUserGroup_Success(t *testing.T) {
 	rec := ugcovDo(h, "PUT", "/api/v1/user-groups/g-1", `{"group_name":"renamed","description":"newdesc"}`, "0b6f3c2a-1d4e-4f5a-9b8c-7d6e5f4a3b29")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d (body=%s)", rec.Code, rec.Body.String())
+	}
+}
+
+// The Active switch is stored (it was ignored before 0.9.6.53).
+func TestUGCov_UpdateUserGroup_SwitchOffIsStored(t *testing.T) {
+	h, gm, _ := ugcovHandler(t)
+	now := time.Now()
+	gm.ExpectQuery(`UPDATE user_groups`).
+		WillReturnRows(sqlmock.NewRows(ugcovGroupCols).
+			AddRow("g-1", "staff", "", true, now, now, nil, nil))
+	gm.ExpectExec(`UPDATE user_groups SET is_active = \$1`).
+		WithArgs(false, sqlmock.AnyArg(), "g-1").
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	rec := ugcovDo(h, "PUT", "/api/v1/user-groups/g-1", `{"group_name":"staff","is_active":false}`, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d (body=%s)", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `"is_active":false`) {
+		t.Errorf("response must show the group switched off: %s", rec.Body.String())
+	}
+	if err := gm.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}
+
+// An unchanged Active value writes nothing extra.
+func TestUGCov_UpdateUserGroup_UnchangedActiveWritesNothing(t *testing.T) {
+	h, gm, _ := ugcovHandler(t)
+	now := time.Now()
+	gm.ExpectQuery(`UPDATE user_groups`).
+		WillReturnRows(sqlmock.NewRows(ugcovGroupCols).
+			AddRow("g-1", "staff", "", true, now, now, nil, nil))
+	rec := ugcovDo(h, "PUT", "/api/v1/user-groups/g-1", `{"group_name":"staff","is_active":true}`, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	if err := gm.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}
+
+func TestUGCov_UpdateUserGroup_DuplicateNameIs409(t *testing.T) {
+	h, gm, _ := ugcovHandler(t)
+	gm.ExpectQuery(`UPDATE user_groups`).WillReturnError(&pq.Error{Code: "23505"})
+	rec := ugcovDo(h, "PUT", "/api/v1/user-groups/g-1", `{"group_name":"taken"}`, "")
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d", rec.Code)
 	}
 }
 
