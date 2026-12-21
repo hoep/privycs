@@ -275,7 +275,7 @@ func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
 	crowdsecInterval := agentIntervalOrDefault("crowdsec_report_interval", crowdsecIntervalStr, 5*time.Minute, time.Minute, time.Hour)
 	firewallInterval := agentIntervalOrDefault("firewall_drift_check_interval", firewallIntervalStr, 30*time.Second, 10*time.Second, time.Hour)
 	vpnTrafficInterval := agentIntervalOrDefault("vpn_traffic_metrics_interval", vpnTrafficIntervalStr, 30*time.Second, 10*time.Second, 2*time.Minute)
-	overlayHealthInterval := agentIntervalOrDefault("overlay_health_check_interval", overlayHealthIntervalStr, 5*time.Minute, 30*time.Second, 5*time.Minute)
+	overlayHealthInterval := agentIntervalOrDefault("overlay_health_check_interval", overlayHealthIntervalStr, time.Minute, 30*time.Second, 5*time.Minute) // gateway default: 1m
 
 	// Update runtime config with all intervals
 	w.UpdateRuntimeConfig(metricsInterval, vpnMonitorInterval, crowdsecInterval, firewallInterval, vpnTrafficInterval, overlayHealthInterval)

@@ -58,7 +58,7 @@ func TestHandleSystemConfigNonPositiveIntervalsDoNotPanic(t *testing.T) {
 	rc := w.runtimeConfig
 	if rc.MetricsCollectionInterval != 2*time.Second || rc.VPNMonitorInterval != 2*time.Second ||
 		rc.CrowdSecReportInterval != 5*time.Minute || rc.FirewallDriftCheckInterval != 30*time.Second ||
-		rc.VPNTrafficMetricsInterval != 30*time.Second || rc.OverlayHealthCheckInterval != 5*time.Minute {
+		rc.VPNTrafficMetricsInterval != 30*time.Second || rc.OverlayHealthCheckInterval != time.Minute { // overlay: the gateway default, 1m
 		t.Fatalf("non-positive intervals not replaced by defaults: %+v", *rc)
 	}
 }

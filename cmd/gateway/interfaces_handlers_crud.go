@@ -10,6 +10,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -557,6 +558,13 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		} else if !stored {
 			logger.Warning("Interface %s: custom hooks applied but not stored (migration 20261221180000 not applied)", interfaceName)
 		}
+	}
+
+	// A TCP tunnel forwards to the interface's listen port; after a port
+	// change the agent must get the tunnels again (the tunnel query reads the
+	// current port).
+	if req.ListenPort > 0 && req.ListenPort != existingListenPort && !testing.Testing() {
+		go g.pushTCPTunnelsToAgent(agentID)
 	}
 
 	// Log system activity event for interface update

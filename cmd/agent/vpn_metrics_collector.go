@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -849,7 +850,21 @@ func parseBytes(str string) int64 {
 // the default values preserve runtime behavior.
 var runCommand = func(name string, args ...string) (string, error) {
 	cmd := execCommand(name, args...)
+	// A child that keeps stdout open after the command exits (a daemon
+	// started by a package's post-install script) used to block Output()
+	// forever; the same hang was fixed for system upgrades.
+	cmd.WaitDelay = 10 * time.Second
 	output, err := cmd.Output()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil // the command itself finished
+	}
+	// On failure, add stderr: apt and dpkg report the reason there, and the
+	// install output showed only a generic failure. Successful output stays
+	// stdout only (callers parse it).
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) && len(exitErr.Stderr) > 0 {
+		output = append(output, exitErr.Stderr...)
+	}
 	return string(output), err
 }
 

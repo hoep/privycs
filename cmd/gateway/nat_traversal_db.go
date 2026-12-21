@@ -200,9 +200,13 @@ func (g *Gateway) UpsertNATTraversalAgentConfig(ctx context.Context, agentID str
 // GetTCPTunnels returns all TCP tunnel configs for an agent
 func (g *Gateway) GetTCPTunnels(ctx context.Context, agentID string) ([]TCPTunnel, error) {
 	db := g.dbManager.GetDB()
+	// The WireGuard port is the interface's current one: wg_port was stored
+	// at create time and went stale when the listen port changed.
 	rows, err := db.QueryContext(ctx, `
-		SELECT t.id, t.agent_id, t.interface_id, t.interface_name, t.tcp_port, t.wg_port, t.enabled, t.created_at, t.updated_at
+		SELECT t.id, t.agent_id, t.interface_id, t.interface_name, t.tcp_port,
+		       COALESCE(NULLIF(wi.listen_port, 0), t.wg_port), t.enabled, t.created_at, t.updated_at
 		FROM tcp_tunnels t
+		LEFT JOIN wireguard_interfaces wi ON wi.id = t.interface_id
 		WHERE t.agent_id = $1
 		ORDER BY t.tcp_port ASC
 	`, agentID)

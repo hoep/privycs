@@ -1539,6 +1539,9 @@ async function saveConfig() {
       })
     })
     await loadConfig()
+    // The DNS server just saved is also the enforcement target; reload it so
+    // a later enforcement save does not write the old address back.
+    await loadDnsEnforcement()
     showToast('DNS configuration saved', 'success')
   } catch (error) {
     console.error('Failed to save DNS config:', error)

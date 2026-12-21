@@ -731,8 +731,13 @@ const installSoftware = async (software) => {
       }
     })
 
-    if (response.output) {
-      terminalOutput.value += response.output
+    // The agent's reply is {success, result: {output, message}, error}.
+    const out = response.result?.output ?? response.output
+    if (out) {
+      terminalOutput.value += out
+    }
+    if (!response.success && response.error) {
+      terminalOutput.value += `\n${response.error}\n`
     }
 
     if (response.success) {

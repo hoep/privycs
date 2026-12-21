@@ -229,6 +229,16 @@ func (g *Gateway) handleRemoveActiveFirewallRule(w http.ResponseWriter, r *http.
 
 	select {
 	case response := <-responseChan:
+		// The agent's refusal came back as 200 and the console removed the
+		// row and reported success.
+		if ok, present := response.Data["success"].(bool); present && !ok {
+			msg, _ := response.Data["error"].(string)
+			if msg == "" {
+				msg = "the site could not remove the rule"
+			}
+			respondWithError(w, http.StatusBadGateway, msg, nil)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, response.Data)
 	case <-time.After(10 * time.Second):

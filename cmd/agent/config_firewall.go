@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -194,8 +195,18 @@ func (w *WebSocketAgent) replaceIptablesRules(command string, rules []IptablesRu
 		if err := run("-F", uc); err != nil {
 			return nil, fmt.Errorf("prepare chain %s: %w", uc, err)
 		}
-		if run("-C", builtin, "-j", uc) != nil {
-			if err := run("-I", builtin, "1", "-j", uc); err != nil {
+		// The jump goes below the ban rules (CrowdSec and other ipset DROPs):
+		// at position 1 it sat above them, so an ACCEPT on this page let a
+		// banned address through.
+		listing, _ := execCommand(command, "-S", builtin).Output() // #nosec G204 -- command validated above, chain is a constant
+		pos, jumpPos := userChainJumpPosition(string(listing), uc)
+		if jumpPos > 0 && jumpPos < pos {
+			_ = run("-D", builtin, "-j", uc)
+			pos--
+			jumpPos = 0
+		}
+		if jumpPos == 0 {
+			if err := run("-I", builtin, strconv.Itoa(pos), "-j", uc); err != nil {
 				return nil, fmt.Errorf("jump %s -> %s: %w", builtin, uc, err)
 			}
 		}
@@ -796,4 +807,27 @@ func splitIptablesArgs(line string) []string {
 		args = append(args, cur.String())
 	}
 	return args
+}
+
+// userChainJumpPosition reads `iptables -S <chain>` and returns the rule
+// position to insert the jump to userChain at -- just below the last ipset
+// DROP (CrowdSec bans), else 1 -- and the jump's current position (0 when it
+// is not there). Positions count rules from 1; -P and -N lines are skipped.
+func userChainJumpPosition(listing, userChain string) (insertAt, jumpAt int) {
+	insertAt = 1
+	n := 0
+	for _, line := range strings.Split(listing, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "-A ") {
+			continue
+		}
+		n++
+		if strings.Contains(line, "--match-set") && strings.HasSuffix(line, "-j DROP") {
+			insertAt = n + 1
+		}
+		if strings.HasSuffix(line, "-j "+userChain) && jumpAt == 0 {
+			jumpAt = n
+		}
+	}
+	return insertAt, jumpAt
 }

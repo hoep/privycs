@@ -241,7 +241,7 @@ func TestGateway_GetTCPTunnels_Happy(t *testing.T) {
 	t.Parallel()
 	g, mock := newGatewayForActivityTest(t)
 	now := time.Now()
-	mock.ExpectQuery(`FROM tcp_tunnels t\s+WHERE t.agent_id = \$1`).
+	mock.ExpectQuery(`FROM tcp_tunnels t\s+LEFT JOIN wireguard_interfaces wi ON wi.id = t.interface_id\s+WHERE t.agent_id = \$1`).
 		WithArgs("agent-1").
 		WillReturnRows(sqlmock.NewRows(tcpTunnelCols).
 			AddRow(1, "agent-1", 5, "wg0", 8443, 51820, true, now, now).

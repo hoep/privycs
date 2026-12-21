@@ -73,6 +73,11 @@ func (g *Gateway) upsertDriftItem(db *sql.DB, agentID, moduleName, detectedAt st
 	err := acRepo.GetExistingDriftIDRow(context.Background(), agentID, moduleName, item.DriftType, item.ResourceType, item.ResourcePath).Scan(&existingID)
 
 	if err == sql.ErrNoRows {
+		// Dismissed before (Ignore / Accept) with the same value: stays dismissed.
+		if dismissed, derr := acRepo.IsDriftDismissed(context.Background(), agentID, moduleName,
+			item.DriftType, item.ResourceType, item.ResourcePath, actualJSON); derr == nil && dismissed {
+			return
+		}
 		// New drift — insert.
 		insErr := acRepo.InsertDrift(context.Background(),
 			agentID, moduleName, item.DriftType, item.ResourceType, item.ResourcePath,

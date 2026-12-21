@@ -27,6 +27,23 @@ func (r *AgentConfigDriftSQL) GetExistingDriftIDRow(ctx context.Context, agentID
 		agentID, moduleName, driftType, resourceType, resourcePath)
 }
 
+// IsDriftDismissed reports whether the same drift (same resource, same actual
+// value) was resolved as ignored or accepted. Without this check the next
+// detection inserted it again, so Ignore and Accept never lasted.
+func (r *AgentConfigDriftSQL) IsDriftDismissed(ctx context.Context, agentID, moduleName, driftType, resourceType, resourcePath string, actualJSON []byte) (bool, error) {
+	var dismissed bool
+	err := r.db.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM agent_config_drift
+			WHERE agent_id = $1 AND module_name = $2 AND drift_type = $3
+			  AND resource_type = $4 AND resource_path = $5
+			  AND resolved_at IS NOT NULL
+			  AND (resolution = 'ignored' OR resolution LIKE 'accepted%')
+			  AND actual_value IS NOT DISTINCT FROM $6::jsonb
+		)`, agentID, moduleName, driftType, resourceType, resourcePath, actualJSON).Scan(&dismissed)
+	return dismissed, err
+}
+
 // InsertDrift -- upsertDriftItem insert branch. SQL preserved verbatim
 // (resolved_at NULL, status 'active'; 8 values variadic).
 func (r *AgentConfigDriftSQL) InsertDrift(ctx context.Context, args ...interface{}) error {

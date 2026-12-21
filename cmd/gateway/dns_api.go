@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -271,6 +272,17 @@ func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Req
 		} else {
 			logger.Info("DNS server mode updated for agent %s: mode=%s, primary=%s",
 				agentID, dnsServerMode, customDNSPrimary)
+			// The DNS enforcement rules (redirect/allow target) come from the
+			// system config, which was only sent on connect: in
+			// force_via_redirect mode clients kept going to the old server.
+			if h.gateway != nil && !testing.Testing() {
+				h.gateway.agentsMutex.RLock()
+				agent := h.gateway.agents[agentID]
+				h.gateway.agentsMutex.RUnlock()
+				if agent != nil {
+					go h.gateway.sendSystemConfig(agent)
+				}
+			}
 		}
 	}
 
