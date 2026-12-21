@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 	"testing"
@@ -240,10 +241,10 @@ func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Req
 				// Fallback: use the agent's internal IP from connected agent state
 				h.gateway.agentsMutex.RLock()
 				if agent, ok := h.gateway.agents[agentID]; ok && agent.RemoteAddr != "" {
-					// RemoteAddr is "ip:port", extract just the IP
-					parts := strings.SplitN(agent.RemoteAddr, ":", 2)
-					if len(parts) > 0 && parts[0] != "" {
-						customDNSPrimary = parts[0]
+					// RemoteAddr is "ip:port" or "[ipv6]:port"; splitting at the
+					// first colon turned an IPv6 address into "[2001".
+					if host, _, err := net.SplitHostPort(agent.RemoteAddr); err == nil && host != "" {
+						customDNSPrimary = host
 					}
 				}
 				h.gateway.agentsMutex.RUnlock()

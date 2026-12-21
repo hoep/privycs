@@ -260,6 +260,8 @@ import { useAgentMetrics } from '@/composables/useAgentMetrics'
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
 import { useWebSocket } from '@/composables/useWebSocket'
 import { apiRequest } from '@/config/api.js'
+import { apiErrorText } from '@/utils/apiErrorText'
+import { useToast } from '@/composables/useToast'
 import ConnectedClientsChart from '@/components/charts/ConnectedClientsChart.vue'
 
 const router = useRouter()
@@ -279,6 +281,7 @@ import { useChartTheme } from '@/composables/useChartTheme'
 // a site with 3 clients gets bars as tall as a site with 40 -- and they sit side by
 // side, which reads as a comparison. Each chart reports its tallest stacked bar; the
 // largest of those becomes every chart's upper bound.
+const { showToast } = useToast()
 const clientsPeaks = ref<Record<string, number>>({})
 
 const onClientsPeak = (agentId: string, value: number) => {
@@ -498,6 +501,7 @@ const triggerAgentUpdate = async (agentId: string) => {
   } catch (error: any) {
     console.error('Failed to trigger agent update:', error)
     delete updatingAgents.value[agentId]
+    showToast(`Update not started: ${apiErrorText(error)}`, 'error')
   }
 }
 
@@ -529,6 +533,7 @@ const triggerBulkUpdate = async () => {
     }
   } catch (error) {
     console.error('Failed to trigger bulk update:', error)
+    showToast(`Updates not started: ${apiErrorText(error)}`, 'error')
   }
 }
 
@@ -667,15 +672,17 @@ const ipsecProviderStats = computed(() => ({
 }))
 
 // Health breakdown computed properties
+// Only online sites count: the last stored health row of a site that has
+// been offline for days still said 100%.
 const healthyServers = computed(() => {
   return servers.value.filter(server =>
-    server.health && server.health.health_percentage === 100
+    server.status === 'online' && server.health && server.health.health_percentage === 100
   ).length
 })
 
 const degradedServers = computed(() => {
   return servers.value.filter(server =>
-    server.health && server.health.health_percentage < 100
+    server.status === 'online' && server.health && server.health.health_percentage < 100
   ).length
 })
 

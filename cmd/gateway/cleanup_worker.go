@@ -365,6 +365,19 @@ func (w *CleanupWorker) runCleanup() {
 		totalRowsDeleted += rowsDeleted
 	}
 
+	// Drift rows had no retention: a flapping rule is auto-resolved and
+	// re-detected every 30 s (about 2,880 rows a day). Auto-resolved rows
+	// older than 30 days go; ignored and accepted ones stay, they keep the
+	// same drift from being reported again.
+	if !isDryRun {
+		if res, err := w.gateway.dbManager.GetDB().ExecContext(ctx,
+			`DELETE FROM agent_config_drift WHERE resolution = 'auto_resolved' AND resolved_at < NOW() - INTERVAL '30 days'`); err != nil {
+			logger.Warning("[CleanupWorker] drift retention failed: %v", err)
+		} else if n, _ := res.RowsAffected(); n > 0 {
+			totalRowsDeleted += int(n)
+		}
+	}
+
 	duration := time.Since(startTime)
 	durationMs := int(duration.Milliseconds())
 

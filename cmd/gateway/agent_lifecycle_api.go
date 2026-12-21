@@ -129,7 +129,11 @@ func (g *Gateway) handleDeleteAgent(w http.ResponseWriter, r *http.Request) {
 	// Existence check first, so a missing agent yields 404 (not a silent no-op).
 	var exists bool
 	if err := db.QueryRowContext(r.Context(),
-		`SELECT EXISTS(SELECT 1 FROM agent_configurations WHERE agent_id = $1)`, agentID).Scan(&exists); err != nil {
+		// The credentials count too: the purge removes the configuration row
+		// first, so after a partial failure only they are left and a retry
+		// would otherwise answer 404 and never finish the cleanup.
+		`SELECT EXISTS(SELECT 1 FROM agent_configurations WHERE agent_id = $1)
+		     OR EXISTS(SELECT 1 FROM agent_credentials WHERE agent_id = $1)`, agentID).Scan(&exists); err != nil {
 		logger.Error("Failed to verify agent %s before delete: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to verify agent", nil)
 		return
@@ -183,7 +187,7 @@ func (g *Gateway) handleDeleteAgent(w http.ResponseWriter, r *http.Request) {
 	removed, err := g.purgeAgentData(r.Context(), agentID)
 	if err != nil {
 		logger.Error("Failed to purge agent %s data: %v", agentID, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to delete agent data (partial purge; agent record left intact for retry)", nil)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete all of the site's data; delete it again to finish the cleanup", nil)
 		return
 	}
 

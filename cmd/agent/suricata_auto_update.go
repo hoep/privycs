@@ -309,12 +309,26 @@ func configInt(v interface{}) (int, bool) {
 // its restart) when only the auto-update toggle/frequency changed.
 func suricataConfigHasEngineFields(config map[string]interface{}) bool {
 	for k := range config {
-		if k != "auto_update_enabled" && k != "auto_update_frequency" &&
-			k != "auto_update_hour" && k != "auto_update_minute" {
-			return true
+		if k == "auto_update_enabled" || k == "auto_update_frequency" ||
+			k == "auto_update_hour" || k == "auto_update_minute" || suricataGatewaySideKey(k) {
+			continue
 		}
+		return true
 	}
 	return false
+}
+
+// suricataGatewaySideKey reports settings the gateway's auto-ban service
+// enforces; Suricata does not read them. Each auto-ban save used to count them
+// as engine settings, write them into suricata.yaml and reload (or restart)
+// Suricata for nothing.
+func suricataGatewaySideKey(k string) bool {
+	switch k {
+	case "auto_ban_enabled", "threshold_count", "threshold_window", "respect_crowdsec_whitelist":
+		return true
+	}
+	return strings.HasPrefix(k, "auto_ban_") || strings.HasPrefix(k, "ban_duration_") ||
+		strings.HasPrefix(k, "excluded_")
 }
 
 func loadSuricataAutoUpdateState() suricataAutoUpdateState {

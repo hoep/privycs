@@ -317,7 +317,8 @@ func (g *Gateway) handleGetAgentDrift(w http.ResponseWriter, r *http.Request) {
 		query += ` AND resolved_at IS NULL`
 	}
 
-	query += ` ORDER BY detected_at DESC`
+	// Bounded: the history view asked for every row ever written.
+	query += ` ORDER BY detected_at DESC LIMIT 500`
 
 	rows, err := db.QueryContext(r.Context(), query, agentID)
 

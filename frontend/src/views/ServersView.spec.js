@@ -184,7 +184,8 @@ describe('ServersView.vue', () => {
     })
     const { wrapper } = await mountView()
     expect(wrapper.vm.servers).toHaveLength(3)
-    expect(wrapper.vm.healthyServers).toBe(2)   // a + c have health_percentage === 100
+    // c is offline: its stored 100% is stale and does not count as healthy.
+    expect(wrapper.vm.healthyServers).toBe(1)   // a (online, 100)
     expect(wrapper.vm.degradedServers).toBe(1)  // b: 80 < 100
     expect(wrapper.vm.connectedServers).toBe(2) // a + b authenticated => online
     // The heading counts the online sites, not all of them.
