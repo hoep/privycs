@@ -159,12 +159,14 @@ describe('ipsecApi', () => {
       expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/interfaces/if-1/status`, { method: 'GET' })
     })
 
-    it('setIPSecInterfaceAutostart PUTs autostart', async () => {
+    it('setIPSecInterfaceAutostart PUTs the endpoint key "enabled"', async () => {
+      // The handler reads "enabled"; {autostart} decoded as false and
+      // switched autostart off on every toggle (0.9.6.45).
       apiRequest.mockResolvedValue({})
       await setIPSecInterfaceAutostart('if-1', true)
       expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/interfaces/if-1/autostart`, {
         method: 'PUT',
-        data: { autostart: true }
+        data: { enabled: true }
       })
     })
   })
