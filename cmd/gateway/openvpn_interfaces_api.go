@@ -1148,7 +1148,7 @@ func (g *Gateway) HandleDeleteOpenVPNInterface(w http.ResponseWriter, r *http.Re
 				"interface_name": iface.InterfaceName,
 			},
 			AgentID:  iface.AgentID,
-			UserID:   openvpnActor(r),
+			UserID:   commandInitiatorID(r),
 			Username: openvpnActor(r),
 		})
 		if cmd != nil {

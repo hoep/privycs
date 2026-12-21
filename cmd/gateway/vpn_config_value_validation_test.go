@@ -7,7 +7,10 @@ func validOpenVPNValues() openvpnConfigValues {
 	return openvpnConfigValues{
 		ListenPort: 1194, Protocol: "udp6", Cipher: "AES-256-GCM", AuthDigest: "SHA256",
 		Compress: "", TLSMode: "tls-auth", KeepaliveInterval: 10, KeepaliveTimeout: 120,
-		PushDNS: []string{"10.100.10.150", "127.0.0.1"}, PushRoutes: []string{"192.168.1.0/24", "fd00::/64"},
+		PushDNS: []string{"10.100.10.150", "127.0.0.1"},
+		// CIDR from the form, OpenVPN syntax as stored by the config sync.
+		PushRoutes: []string{"192.168.1.0/24", "fd00::/64", "10.100.10.150 255.255.255.255 vpn_gateway",
+			"127.0.0.1 255.255.255.255 vpn_gateway", "10.0.0.0 255.0.0.0"},
 	}
 }
 
@@ -17,7 +20,9 @@ func TestValidateOpenVPNConfigValues(t *testing.T) {
 	}
 	bad := map[string]func(*openvpnConfigValues){
 		"newline injection in DNS": func(v *openvpnConfigValues) { v.PushDNS = []string{"1.1.1.1\nroute-up /bin/sh"} },
-		"route not CIDR":           func(v *openvpnConfigValues) { v.PushRoutes = []string{"192.168.1.0 255.255.255.0"} },
+		"route bad netmask":        func(v *openvpnConfigValues) { v.PushRoutes = []string{"192.168.1.0 255.0.255.0"} },
+		"route bad gateway":        func(v *openvpnConfigValues) { v.PushRoutes = []string{"10.0.0.0 255.0.0.0 evil"} },
+		"route newline":            func(v *openvpnConfigValues) { v.PushRoutes = []string{"10.0.0.0/8\nup /bin/sh"} },
 		"port out of range":        func(v *openvpnConfigValues) { v.ListenPort = 70000 },
 		"unknown protocol":         func(v *openvpnConfigValues) { v.Protocol = "sctp" },
 		"cipher with space":        func(v *openvpnConfigValues) { v.Cipher = "AES-256-GCM\npush x" },

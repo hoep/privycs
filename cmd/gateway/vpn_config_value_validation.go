@@ -108,8 +108,10 @@ func validateOpenVPNConfigValues(v openvpnConfigValues) error {
 	if err := validateIPList("push_dns", v.PushDNS); err != nil {
 		return err
 	}
-	if err := validateCIDRList("push_routes", v.PushRoutes); err != nil {
-		return err
+	for _, r := range v.PushRoutes {
+		if err := validateOpenVPNPushRoute(r); err != nil {
+			return err
+		}
 	}
 	return validateConfigToken("description", v.Description)
 }
@@ -202,3 +204,38 @@ func validateWireGuardConfigValues(listenPort, mtu int, dns []string) error {
 }
 
 var wireguardDNSSearchDomain = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,62}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}[A-Za-z0-9])?)*$`)
+
+// validateOpenVPNPushRoute accepts a push route in CIDR form (what the edit
+// form asks for) or in OpenVPN's own syntax "network netmask [gateway]".
+// The second form is what the agent's config sync stores for the DNS pin
+// routes ("10.100.10.150 255.255.255.255 vpn_gateway"); rejecting it made
+// every edit of such an interface fail (0.9.6.45).
+func validateOpenVPNPushRoute(route string) error {
+	r := strings.TrimSpace(route)
+	if err := validateConfigToken("push_routes", r); err != nil {
+		return err
+	}
+	if _, _, err := net.ParseCIDR(r); err == nil {
+		return nil
+	}
+	f := strings.Fields(r)
+	if len(f) >= 1 && len(f) <= 3 && net.ParseIP(f[0]) != nil && net.ParseIP(f[0]).To4() != nil {
+		maskOK := len(f) < 2 || isIPv4Netmask(f[1])
+		gwOK := len(f) < 3 || openvpnRouteGateways[f[2]] || net.ParseIP(f[2]) != nil
+		if maskOK && gwOK {
+			return nil
+		}
+	}
+	return fmt.Errorf("push_routes: %q is neither a CIDR network nor \"network netmask [gateway]\"", route)
+}
+
+var openvpnRouteGateways = map[string]bool{"vpn_gateway": true, "net_gateway": true, "remote_host": true}
+
+func isIPv4Netmask(s string) bool {
+	ip := net.ParseIP(s).To4()
+	if ip == nil {
+		return false
+	}
+	ones, bits := net.IPMask(ip).Size()
+	return bits == 32 && ones >= 0
+}

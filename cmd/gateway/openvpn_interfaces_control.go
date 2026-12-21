@@ -32,6 +32,9 @@ type openvpnControlContext struct {
 	// dispatch needs it: Command.Validate rejects an empty user id/username, and
 	// an audit trail that says "system" for an operator action is worthless.
 	UserEmail string
+	// UserID is the operator's users.id (or "system"), recorded as the
+	// tracked command's initiated_by_user_id.
+	UserID string
 }
 
 // prepareOpenVPNControlContext extracts and validates common control operation parameters
@@ -75,6 +78,7 @@ func (g *Gateway) prepareOpenVPNControlContext(w http.ResponseWriter, r *http.Re
 		Repository:  repo,
 		CommandType: commandType,
 		UserEmail:   userEmail,
+		UserID:      commandInitiatorID(r),
 	}, true
 }
 
@@ -138,8 +142,11 @@ func (g *Gateway) sendOpenVPNControlCommand(ctx *openvpnControlContext, data map
 		CommandType: commandType,
 		Payload:     CommandPayload(data),
 		AgentID:     ctx.Interface.AgentID,
-		UserID:      ctx.UserEmail,
-		Username:    ctx.UserEmail,
+		// initiated_by_user_id has a foreign key to users.id: the e-mail
+		// address made every tracked start/stop/restart fail to persist
+		// ("fk_commands_user") for operators with an e-mail in the token.
+		UserID:   ctx.UserID,
+		Username: ctx.UserEmail,
 	})
 	if cmd != nil {
 		cmd.Metadata["interface_id"] = ctx.InterfaceID

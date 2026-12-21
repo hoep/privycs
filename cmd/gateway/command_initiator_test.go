@@ -2,26 +2,18 @@ package main
 
 import (
 	"context"
-	"net/http/httptest"
 	"testing"
 )
 
-func TestCommandInitiatorID_UsesUserIDNotEmail(t *testing.T) {
-	r := httptest.NewRequest("DELETE", "/api/v1/peers/1", nil)
-	ctx := context.WithValue(r.Context(), ctxKeyUserID, "user-123")
-	ctx = context.WithValue(ctx, ctxKeyUserEmail, "anna@example.com")
-	if got := commandInitiatorID(r.WithContext(ctx)); got != "user-123" {
-		t.Fatalf("commandInitiatorID = %q, want the user id %q (initiated_by_user_id references users.id)", got, "user-123")
+// initiated_by_user_id has a foreign key to users.id: the e-mail must never
+// be used, even when it is in the context.
+func TestCommandInitiatorIDFromContext_UsesUserIDNotEmail(t *testing.T) {
+	ctx := context.WithValue(context.Background(), ctxKeyUserEmail, "op@example.test")
+	if got := commandInitiatorIDFromContext(ctx); got != "system" {
+		t.Fatalf("without a user id the initiator must be system, got %q", got)
 	}
-}
-
-func TestCommandInitiatorID_FallsBackToSystemUser(t *testing.T) {
-	r := httptest.NewRequest("DELETE", "/api/v1/peers/1", nil)
-	if got := commandInitiatorID(r); got != "system" {
-		t.Fatalf("commandInitiatorID without user = %q, want %q", got, "system")
-	}
-	ctx := context.WithValue(r.Context(), ctxKeyUserID, "")
-	if got := commandInitiatorID(r.WithContext(ctx)); got != "system" {
-		t.Fatalf("commandInitiatorID with empty id = %q, want %q", got, "system")
+	ctx = context.WithValue(ctx, ctxKeyUserID, "1f6e0da7-0000-4000-8000-000000000000")
+	if got := commandInitiatorIDFromContext(ctx); got != "1f6e0da7-0000-4000-8000-000000000000" {
+		t.Fatalf("initiator must be the users.id, got %q", got)
 	}
 }

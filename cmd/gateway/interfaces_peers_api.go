@@ -745,8 +745,9 @@ func (g *Gateway) dispatchAddPeerCommand(ctx context.Context, agentID string, pe
 		CommandType: CommandTypePeerAdd,
 		Payload:     CommandPayload(payloadMap),
 		AgentID:     agentID,
-		UserID:      g.peerAddActor(ctx),
-		Username:    g.peerAddActor(ctx),
+		// users.id, not the e-mail: initiated_by_user_id has a foreign key.
+		UserID:   commandInitiatorIDFromContext(ctx),
+		Username: g.peerAddActor(ctx),
 	})
 	if err != nil {
 		// Every DispatchTrackedCommand error path refuses BEFORE the wire, so the
