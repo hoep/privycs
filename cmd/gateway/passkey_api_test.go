@@ -446,10 +446,13 @@ func TestFinishPasskeyLogin(t *testing.T) {
 				"credential":   "invalid-string",
 			},
 			setupService: func() *PasskeyService {
-				usernamelessChallenges["session123"] = "challenge-data"
-				return &PasskeyService{}
+				ps := &PasskeyService{}
+				_ = ps.storeLoginSession("session123", &webauthn.SessionData{Challenge: "challenge-data"})
+				return ps
 			},
-			expectStatus: http.StatusBadRequest,
+			// Every verification failure answers 401: the response does not
+			// tell an unauthenticated caller which check failed.
+			expectStatus: http.StatusUnauthorized,
 			expectError:  true,
 		},
 		{
@@ -683,20 +686,18 @@ func TestGeneratePasskeySessionTest(t *testing.T) {
 }
 
 func TestUsernamelessChallengeStorage(t *testing.T) {
-	usernamelessChallenges = make(map[string]string)
-
+	ps := &PasskeyService{}
 	sessionID := "test-session-123"
-	challenge := "challenge-data-456"
+	session := &webauthn.SessionData{Challenge: "challenge-data-456"}
 
-	usernamelessChallenges[sessionID] = challenge
+	assert.NoError(t, ps.storeLoginSession(sessionID, session))
 
-	stored, exists := usernamelessChallenges[sessionID]
-	assert.True(t, exists)
-	assert.Equal(t, challenge, stored)
+	stored, err := ps.takeLoginSession(sessionID)
+	assert.NoError(t, err)
+	assert.Equal(t, session, stored)
 
-	delete(usernamelessChallenges, sessionID)
-	_, exists = usernamelessChallenges[sessionID]
-	assert.False(t, exists)
+	_, err = ps.takeLoginSession(sessionID)
+	assert.Error(t, err, "a login session must be usable only once")
 }
 
 func TestPasskeyAPIConstructor(t *testing.T) {

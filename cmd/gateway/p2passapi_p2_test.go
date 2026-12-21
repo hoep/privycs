@@ -67,7 +67,7 @@ func TestP2PassApiFinishPasskeyLoginInvalidJSON(t *testing.T) {
 
 // TestP2PassApiFinishPasskeyLoginUsernamelessUnknownSession verifies that a
 // well-formed usernameless request referencing a session ID that was never
-// stored in usernamelessChallenges returns 401 (session expired/invalid),
+// stored as a login session returns 401 (session expired/invalid),
 // without touching api.passkeyService or api.gateway.
 func TestP2PassApiFinishPasskeyLoginUsernamelessUnknownSession(t *testing.T) {
 	api := &PasskeyAPI{}

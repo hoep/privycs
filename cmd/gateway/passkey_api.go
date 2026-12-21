@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"crypto/rand"
 	"encoding/json"
 	"io"
 	"net"
@@ -11,12 +10,8 @@ import (
 	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 
-	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/gorilla/mux"
 )
-
-// Global storage for usernameless challenges
-var usernamelessChallenges = make(map[string]string)
 
 // PasskeyAPI handles passkey-related HTTP endpoints
 type PasskeyAPI struct {
@@ -205,31 +200,12 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 
 	// Handle usernameless passkey authentication
 	if req.Usernameless {
-		logger.Info("Beginning usernameless passkey authentication")
-
-		// Create assertion options for all users without any restrictions
-		challenge := make([]byte, 32)
-		if _, err := rand.Read(challenge); err != nil {
-			logger.Error("Failed to generate challenge: %v", err)
+		assertion, sessionID, err := api.passkeyService.BeginDiscoverableLogin()
+		if err != nil {
+			logger.Error("Failed to begin usernameless passkey login: %v", err)
 			api.sendJSONError(w, "Failed to generate challenge", http.StatusInternalServerError)
 			return
 		}
-
-		assertionOptions := &protocol.PublicKeyCredentialRequestOptions{
-			Challenge:        challenge,
-			Timeout:          60000, // 60 seconds
-			RelyingPartyID:   api.passkeyService.webAuthn.Config.RPID,
-			UserVerification: protocol.VerificationPreferred,
-			// No AllowedCredentials - allows any registered passkey
-		}
-
-		assertion := &protocol.CredentialAssertion{
-			Response: *assertionOptions,
-		}
-
-		// Generate session ID and store the challenge
-		sessionID := services.GeneratePasskeySession(32)
-		usernamelessChallenges[sessionID] = string(challenge)
 
 		// Return login options
 		response := map[string]interface{}{
@@ -307,54 +283,27 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 	if req.Usernameless {
 		logger.Info("Finishing usernameless passkey authentication for session %s", sessionID)
 
-		// Get the stored challenge for this session
-		_, exists := usernamelessChallenges[sessionID]
-		if !exists {
-			logger.Error("No stored challenge found for session %s", sessionID)
-			api.sendJSONError(w, "Session expired or invalid", http.StatusUnauthorized)
-			return
-		}
-
-		// Clean up the challenge from memory
-		delete(usernamelessChallenges, sessionID)
-
-		// Convert credential interface{} to map for easier access
-		credentialMap, ok := req.Credential.(map[string]interface{})
-		if !ok {
-			logger.Error("Invalid credential format")
-			api.sendJSONError(w, "Invalid credential format", http.StatusBadRequest)
-			return
-		}
-
-		// Extract credential ID
-		credentialID, ok := credentialMap["id"].(string)
-		if !ok {
-			logger.Error("Missing or invalid credential ID")
-			api.sendJSONError(w, "Invalid credential data", http.StatusBadRequest)
-			return
-		}
-
-		logger.Info("Looking up user for credential ID %s", credentialID)
-
-		// Find user by credential ID
-		user, err := api.passkeyService.GetUserByCredentialID(r.Context(), credentialID)
+		user, err := api.passkeyService.FinishDiscoverableLogin(r.Context(), sessionID, req.Credential)
 		if err != nil {
-			logger.Error("Failed to find user for credential ID %s: %v", credentialID, err)
-			api.sendJSONError(w, "User not found for this passkey", http.StatusUnauthorized)
+			logger.Error("Usernameless passkey login failed for session %s: %v", sessionID, err)
+			api.sendJSONError(w, "Passkey authentication failed", http.StatusUnauthorized)
 			return
 		}
-
-		logger.Info("Found user %s for credential ID %s", user.Email, credentialID)
-
-		// For usernameless authentication, we'll trust the WebAuthn validation
-		// but skip the complex session management that's causing issues
-		// The browser has already validated the passkey cryptographically
-
-		logger.Info("Usernameless passkey authentication completed for user %s", user.Email)
+		user, err = api.gateway.authManager.GetAuthService().GetUserByID(r.Context(), user.ID)
+		if err != nil {
+			logger.Error("Failed to load user after usernameless passkey login: %v", err)
+			api.sendJSONError(w, "Failed to complete login", http.StatusInternalServerError)
+			return
+		}
+		if !user.IsActive {
+			logger.Warning("Usernameless passkey login refused for deactivated user %s", user.ID)
+			api.sendJSONError(w, "Passkey authentication failed", http.StatusUnauthorized)
+			return
+		}
 
 		// Generate JWT token for the authenticated user
 		authService := api.gateway.authManager.GetAuthService()
-		token, refreshToken, sessionID, err := authService.GenerateTokens(r.Context(), user, "", "", true, []string{"passkey"}, true)
+		token, refreshToken, sessionID, err := authService.GenerateTokens(r.Context(), user, getClientIP(r), r.UserAgent(), true, []string{"passkey"}, true)
 		if err != nil {
 			logger.Error("Failed to generate tokens for usernameless login: %v", err)
 			api.sendJSONError(w, "Failed to generate authentication tokens", http.StatusInternalServerError)
@@ -449,6 +398,11 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		logger.Error("Failed to get user after passkey login: %v", err)
 		api.sendJSONError(w, "Failed to complete login", http.StatusInternalServerError)
+		return
+	}
+	if !user.IsActive {
+		logger.Warning("Passkey login refused for deactivated user %s", user.ID)
+		api.sendJSONError(w, "Passkey authentication failed", http.StatusUnauthorized)
 		return
 	}
 
