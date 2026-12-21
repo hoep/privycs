@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -132,6 +134,13 @@ func (w *WebSocketAgent) handleRoutingSync(msg GatewayMessage) {
 
 	logger.Info("Routing sync completed and verified - Applied: %d, Removed: %d, verified in kernel: %d",
 		appliedCount, removedCount, len(verification.VerifiedOK))
+
+	// A sync from an older agent/gateway may already have pinned an OpenVPN
+	// client subnet to a swapped tunN; re-pin each to the device that holds
+	// its server IP (no-op when correct).
+	if routingSyncRepinsOpenVPN {
+		w.ensureAllOpenVPNServerSubnetRoutes()
+	}
 
 	// Send success response to Gateway
 	w.sendRoutingSyncResponse(true, appliedCount, removedCount, "")
@@ -343,6 +352,10 @@ func (w *WebSocketAgent) calculateRouteDelta(desiredRoutes []AgentRouteExpanded,
 
 	// Check which desired routes need to be added or updated
 	for _, desiredRoute := range desiredRoutes {
+		if isStartOrderDeviceRoute(desiredRoute) {
+			// Never replayed: see isStartOrderDeviceRoute.
+			continue
+		}
 		key := w.getRouteKey(desiredRoute.DestinationCIDR, desiredRoute.RoutingTableID)
 		currentRoute, exists := currentRoutesMap[key]
 
@@ -367,6 +380,30 @@ func (w *WebSocketAgent) calculateRouteDelta(desiredRoutes []AgentRouteExpanded,
 
 	return delta
 }
+
+// startOrderDevice matches kernel device names that are numbered in start
+// order (OpenVPN `dev tun` / `dev tap`), so the same name can mean a different
+// interface after a restart.
+var startOrderDevice = regexp.MustCompile(`^(tun|tap)[0-9]+$`)
+
+// isStartOrderDeviceRoute reports whether a desired route is a gateway-less
+// device route on a start-order device. The gateway's desired set is the last
+// DISCOVERED snapshot, so such a route names the device that held the subnet
+// at discovery time. After a reboot or an OpenVPN restart tun0/tun1 can swap:
+// replaying the old name deleted the correct kernel route and pinned the
+// client subnet to the other OpenVPN interface (IPv4 dead for its clients,
+// incident 2026-07-12). OpenVPN installs these routes on the right device
+// itself; the route guard (openvpn_server_subnet_route.go) repairs drift.
+func isStartOrderDeviceRoute(route AgentRouteExpanded) bool {
+	if route.Gateway != nil && *route.Gateway != "" {
+		return false
+	}
+	return route.InterfaceName != nil && startOrderDevice.MatchString(*route.InterfaceName)
+}
+
+// routingSyncRepinsOpenVPN gates the host-mutating OpenVPN route guard after
+// a routing sync; off under `go test` so tests never touch the host's routes.
+var routingSyncRepinsOpenVPN = !testing.Testing()
 
 // getRouteKey generates unique key for route identification
 func (w *WebSocketAgent) getRouteKey(destinationCIDR string, tableID int) string {
