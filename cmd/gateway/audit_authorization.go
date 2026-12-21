@@ -41,6 +41,7 @@ type authzDenialReason string
 const (
 	authzDenialNoClaims       authzDenialReason = "claims_unavailable"
 	authzDenialRoleNotAllowed authzDenialReason = "role_not_allowed"
+	authzDenialKeyScope       authzDenialReason = "api_key_scope"
 )
 
 // recordAuthorizationDenial writes one audit row for a refused request.

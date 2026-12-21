@@ -35,6 +35,13 @@ func (g *Gateway) HandleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A key must not mint keys: a leaked key could otherwise create a
+	// stronger one that never expires and survives revoking the original.
+	if claims.SecurityLevel == "api_key" {
+		respondWithError(w, http.StatusForbidden, "API keys cannot create API keys; sign in to create one", nil)
+		return
+	}
+
 	// Validate scopes
 	validScopes := map[string]bool{"read": true, "write": true, "admin": true}
 	for _, scope := range req.Scopes {

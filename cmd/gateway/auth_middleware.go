@@ -101,6 +101,12 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 				}
 			}
 
+			// The key's scope narrows its owner's rights; see api_key_scopes.go.
+			if !apiKeyScopeAllowsMethod(scopes, r.Method) {
+				am.sendForbidden(w, "This API key is read-only")
+				return
+			}
+
 			// Build JWTClaims-compatible object for downstream handlers
 			claims := &JWTClaims{
 				UserID:        userID,
@@ -109,7 +115,7 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 				SecurityLevel: "api_key",
 			}
 
-			// Store scopes in context for optional scope-based checks
+			// Store scopes in context for the admin-route check in enforceRole
 			ctx := withAuthenticatedUser(r.Context(), claims)
 			ctx = context.WithValue(ctx, ctxKeyAPIKeyScopes, scopes)
 			next.ServeHTTP(w, r.WithContext(ctx))
@@ -177,6 +183,12 @@ func (am *AuthMiddleware) enforceRole(
 
 	for _, allowedRole := range allowedRoles {
 		if claims.Role == allowedRole {
+			if scopes, isKey := apiKeyScopesFromContext(r.Context()); isKey && !apiKeyScopeAllowsRoles(scopes, allowedRoles) {
+				am.sendForbidden(w, "This API key lacks the admin scope")
+				recordAuthorizationDenial(am.authorizationAuditDB(), r, claims,
+					authzDenialKeyScope, allowedRoles)
+				return
+			}
 			next.ServeHTTP(w, r)
 			return
 		}

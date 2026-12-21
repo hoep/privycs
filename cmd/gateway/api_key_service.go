@@ -93,8 +93,12 @@ func validateAPIKey(ctx context.Context, db *sql.DB, key string) (userID string,
 	}
 
 	// Update last_used_at and increment request_count asynchronously
+	// The request context ends with the response; the update must outlive it.
+	usageCtx := context.WithoutCancel(ctx)
 	go func() {
-		if updateErr := apiKeyRepo.UpdateAPIKeyUsage(ctx, keyID); updateErr != nil {
+		usageCtx, cancel := context.WithTimeout(usageCtx, 10*time.Second)
+		defer cancel()
+		if updateErr := apiKeyRepo.UpdateAPIKeyUsage(usageCtx, keyID); updateErr != nil {
 			logger.Info("[APIKeys] Failed to update usage stats for key %s: %v", keyID, updateErr)
 		}
 	}()
