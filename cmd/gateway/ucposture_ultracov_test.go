@@ -147,17 +147,18 @@ func TestUcPostureEnforceViolationsPriority(t *testing.T) {
 	warnOnly := []map[string]interface{}{
 		{"policy_action": "warn", "policy_name": "P1", "check_type": "os", "actual_value": "windows", "expected_value": "linux"},
 	}
-	if got := h.enforceViolations(agent, warnOnly); got != "warn" {
+	if got := h.enforceViolations(agent, warnOnly, false); got != "warn" {
 		t.Errorf("warn-only: got %q, want warn", got)
 	}
 
-	// quarantine outranks warn
+	// A stored quarantine policy counts as block (quarantine was removed as a
+	// separate action; it dropped the same traffic).
 	quarantine := []map[string]interface{}{
 		{"policy_action": "warn", "policy_name": "P1", "check_type": "a", "actual_value": "x", "expected_value": "y"},
 		{"policy_action": "quarantine", "policy_name": "P2", "check_type": "b", "actual_value": "x", "expected_value": "y"},
 	}
-	if got := h.enforceViolations(agent, quarantine); got != "quarantine" {
-		t.Errorf("quarantine: got %q, want quarantine", got)
+	if got := h.enforceViolations(agent, quarantine, false); got != "block" {
+		t.Errorf("quarantine: got %q, want block", got)
 	}
 
 	// block outranks everything (also exercises the >2 summary-truncation path)
@@ -167,7 +168,7 @@ func TestUcPostureEnforceViolationsPriority(t *testing.T) {
 		{"policy_action": "block", "policy_name": "P3", "check_type": "c", "actual_value": "x", "expected_value": "y"},
 		{"policy_action": "warn", "policy_name": "P4", "check_type": "d", "actual_value": "x", "expected_value": "y"},
 	}
-	if got := h.enforceViolations(agent, block); got != "block" {
+	if got := h.enforceViolations(agent, block, false); got != "block" {
 		t.Errorf("block: got %q, want block", got)
 	}
 }

@@ -25,17 +25,17 @@ func TestPostureSQL_GetPostureReportStateRow(t *testing.T) {
 
 	mock.ExpectQuery(`FROM posture_reports WHERE agent_id = \$1`).
 		WithArgs("agent-1").
-		WillReturnRows(sqlmock.NewRows([]string{"compliance_status", "consecutive_non_compliant", "last_enforcement_at"}).
-			AddRow("compliant", 0, nil))
+		WillReturnRows(sqlmock.NewRows([]string{"compliance_status", "consecutive_non_compliant", "last_enforcement_at", "last_enforcement_action"}).
+			AddRow("compliant", 0, nil, "block"))
 
-	var status string
+	var status, action string
 	var cnt int
 	var last sql.NullTime
-	if err := NewPostureSQL(db).GetPostureReportStateRow(context.Background(), "agent-1").Scan(&status, &cnt, &last); err != nil {
+	if err := NewPostureSQL(db).GetPostureReportStateRow(context.Background(), "agent-1").Scan(&status, &cnt, &last, &action); err != nil {
 		t.Fatalf("scan: %v", err)
 	}
-	if status != "compliant" {
-		t.Errorf("status = %q, want compliant", status)
+	if status != "compliant" || action != "block" {
+		t.Errorf("status, action = %q, %q; want compliant, block", status, action)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations: %v", err)

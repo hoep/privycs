@@ -102,7 +102,7 @@
               <div v-if="policy.description" style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ policy.description }}</div>
             </td>
             <td>
-              <span :class="['atag', policy.action]">{{ policy.action }}</span>
+              <span :class="['atag', policy.action === 'quarantine' ? 'block' : policy.action]">{{ policy.action === 'quarantine' ? 'block' : policy.action }}</span>
             </td>
             <td class="mono-cell">{{ policy.rule_count || 0 }}</td>
             <td>
@@ -643,8 +643,7 @@ const addRule = () => {
 // --- Dropdown options ---
 const actionOptions = [
   { value: 'warn', label: 'Warn', icon: ExclamationTriangleIcon },
-  { value: 'block', label: 'Block', icon: NoSymbolIcon },
-  { value: 'quarantine', label: 'Quarantine', icon: LockClosedIcon }
+  { value: 'block', label: 'Block', icon: NoSymbolIcon }
 ]
 
 const checkTypeOptions = [
@@ -765,7 +764,8 @@ const editPolicy = async (policy: PosturePolicy) => {
   policyForm.value = {
     name: full.name,
     description: full.description,
-    action: full.action,
+    // Quarantine was removed (it blocked the same traffic); it counts as block.
+    action: full.action === 'quarantine' ? 'block' : full.action,
     priority: full.priority || 0,
     rules: (full.rules || []).map(r => ({
       check_type: r.check_type,

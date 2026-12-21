@@ -96,9 +96,15 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 	var prevStatus sql.NullString
 	var prevConsecutiveNonCompliant int
 	var prevLastEnforcementAt sql.NullTime
+	prevEnforcementAction := "none"
 	_ = postureRepo.GetPostureReportStateRow(ctx, agent.ID).Scan(
-		&prevStatus, &prevConsecutiveNonCompliant, &prevLastEnforcementAt,
+		&prevStatus, &prevConsecutiveNonCompliant, &prevLastEnforcementAt, &prevEnforcementAction,
 	)
+	// A block on the site is lifted whenever the site is compliant again.
+	// This used to depend on the previous STATUS: a compliant report inside
+	// the reconnect grace period was stored but skipped, so the next report
+	// saw "compliant -> compliant" and the DROP rules stayed for good.
+	blockInPlace := prevEnforcementAction == "block" || prevEnforcementAction == "quarantine"
 
 	// Degraded-report branch: accept as signal-of-life, do not evaluate or
 	// enforce. Reset the non-compliant counter so a subsequent good report
@@ -181,17 +187,22 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 	// Enforcement gating: grace period after reconnect, cooldown after
 	// previous enforcement, and only when the effective status actually
 	// says non_compliant (so below-threshold evaluations never enforce).
+	// Lifting is never held back: not by the grace period, not by the
+	// cooldown.
+	if effectiveStatus == "compliant" {
+		if blockInPlace || prevStatus.String == "non_compliant" {
+			h.liftEnforcement(agent)
+			_ = postureRepo.SetPostureEnforcement(ctx, agent.ID, "none")
+		}
+		return
+	}
 	if time.Since(agent.ConnectedAt) < postureReconnectGracePeriod {
 		logger.Info("[PostureReport] Agent %s within reconnect grace period (%.0fs), skipping enforcement",
 			agent.ID, time.Since(agent.ConnectedAt).Seconds())
 		return
 	}
 	if prevLastEnforcementAt.Valid && time.Since(prevLastEnforcementAt.Time) < postureEnforcementCooldown {
-		// Still cooling down. Allow lifts (compliant) but suppress new enforcement.
-		if effectiveStatus == "compliant" && prevStatus.String == "non_compliant" {
-			h.liftEnforcement(agent)
-			_ = postureRepo.SetPostureEnforcement(ctx, agent.ID, "none")
-		} else if effectiveStatus == "non_compliant" {
+		if effectiveStatus == "non_compliant" {
 			logger.Info("[PostureReport] Agent %s in enforcement cooldown (%.0fs remaining), holding",
 				agent.ID, (postureEnforcementCooldown - time.Since(prevLastEnforcementAt.Time)).Seconds())
 		}
@@ -199,11 +210,8 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 	}
 
 	if effectiveStatus == "non_compliant" && len(violations) > 0 {
-		action := h.enforceViolations(agent, violations)
+		action := h.enforceViolations(agent, violations, blockInPlace)
 		_ = postureRepo.SetPostureEnforcement(ctx, agent.ID, action)
-	} else if effectiveStatus == "compliant" && prevStatus.String == "non_compliant" {
-		h.liftEnforcement(agent)
-		_ = postureRepo.SetPostureEnforcement(ctx, agent.ID, "none")
 	}
 }
 
@@ -346,20 +354,21 @@ func (h *PostureReportHandler) matchOperator(actual, operator, expected string) 
 // violating policies, applies it to the agent and returns the action so the
 // caller can persist it for cooldown tracking.
 // Priority order: block > quarantine > warn
-func (h *PostureReportHandler) enforceViolations(agent *AgentConnection, violations []map[string]interface{}) string {
+//
+// Quarantine was removed as a separate action (owner decision 2026-12-21: it
+// dropped the same traffic as block); a stored quarantine policy counts as
+// block. blockInPlace skips re-sending a block the site already has, which
+// used to stack one more DROP rule on every cooldown expiry.
+func (h *PostureReportHandler) enforceViolations(agent *AgentConnection, violations []map[string]interface{}, blockInPlace bool) string {
 	highestAction := "warn"
 	var triggeringPolicy string
 	for _, v := range violations {
 		action, _ := v["policy_action"].(string)
 		policyName, _ := v["policy_name"].(string)
-		if action == "block" {
+		if action == "block" || action == "quarantine" {
 			highestAction = "block"
 			triggeringPolicy = policyName
 			break // block is highest, no need to continue
-		}
-		if action == "quarantine" && highestAction != "block" {
-			highestAction = "quarantine"
-			triggeringPolicy = policyName
 		}
 		if triggeringPolicy == "" {
 			triggeringPolicy = policyName
@@ -384,10 +393,10 @@ func (h *PostureReportHandler) enforceViolations(agent *AgentConnection, violati
 	switch highestAction {
 	case "warn":
 		h.sendPostureNotification(agent, "warn", triggeringPolicy, violationSummary, len(violations))
-	case "quarantine":
-		h.sendPostureNotification(agent, "quarantine", triggeringPolicy, violationSummary, len(violations))
-		h.sendEnforcementToAgent(agent, "quarantine")
 	case "block":
+		if blockInPlace {
+			break
+		}
 		h.sendPostureNotification(agent, "block", triggeringPolicy, violationSummary, len(violations))
 		h.sendEnforcementToAgent(agent, "block")
 	}

@@ -1068,58 +1068,64 @@ func (w *WebSocketAgent) handlePostureSync(msg GatewayMessage) {
 	}
 }
 
+// postureBlockComment marks the FORWARD DROP rule of a posture block.
+const postureBlockComment = "privycs-posture-block"
+
+// postureRuleArgs is the FORWARD DROP rule with the given comment.
+func postureRuleArgs(op, comment string) []string {
+	return []string{op, "FORWARD", "-m", "comment", "--comment", comment, "-j", "DROP"}
+}
+
+// ensurePostureBlockRule inserts the block rule unless it is already there
+// (-C), so repeated enforcement keeps exactly one rule.
+func ensurePostureBlockRule(bin string) {
+	if err := execCommand(bin, postureRuleArgs("-C", postureBlockComment)...).Run(); err == nil {
+		return
+	}
+	if out, err := execCommand(bin, postureRuleArgs("-I", postureBlockComment)...).CombinedOutput(); err != nil {
+		logger.Error("Failed to apply posture block rule (%s): %v (%s)", bin, err, string(out))
+	}
+}
+
+// removeAllPostureRules deletes the rule until none is left and returns how
+// many were removed. The bound stops a broken iptables from looping forever.
+func removeAllPostureRules(bin, comment string) int {
+	removed := 0
+	for removed < 1000 {
+		if err := execCommand(bin, postureRuleArgs("-D", comment)...).Run(); err != nil {
+			break
+		}
+		removed++
+	}
+	return removed
+}
+
 // handlePostureEnforcement handles posture enforcement actions from gateway
 func (w *WebSocketAgent) handlePostureEnforcement(msg GatewayMessage) {
 	action, _ := msg.Data["action"].(string)
 	logger.Info("Received posture_enforcement action=%s from gateway", action)
 
 	switch action {
-	case "block":
-		// Block: disable all VPN interfaces by adding DROP rules (IPv4 + IPv6)
+	case "block", "quarantine":
+		// Block: drop all forwarded traffic (IPv4 + IPv6). Quarantine was
+		// removed as a separate action (it dropped the same traffic); an old
+		// gateway that still sends it gets a block.
 		logger.Warning("POSTURE ENFORCEMENT: Blocking VPN traffic -- device non-compliant")
-		cmd := execCommand("iptables", "-I", "FORWARD", "-m", "comment", "--comment", "privycs-posture-block", "-j", "DROP")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			logger.Error("Failed to apply posture block rule (IPv4): %v (%s)", err, string(out))
-		}
-		cmd6 := execCommand("ip6tables", "-I", "FORWARD", "-m", "comment", "--comment", "privycs-posture-block", "-j", "DROP")
-		if out, err := cmd6.CombinedOutput(); err != nil {
-			logger.Error("Failed to apply posture block rule (IPv6): %v (%s)", err, string(out))
-		}
-
-	case "quarantine":
-		// Quarantine: allow only management traffic, drop rest (IPv4 + IPv6)
-		logger.Warning("POSTURE ENFORCEMENT: Quarantining device -- restricting to management traffic only")
-		cmds := [][]string{
-			{"iptables", "-I", "FORWARD", "-m", "comment", "--comment", "privycs-posture-quarantine", "-j", "DROP"},
-			{"ip6tables", "-I", "FORWARD", "-m", "comment", "--comment", "privycs-posture-quarantine", "-j", "DROP"},
-		}
-		for _, args := range cmds {
-			cmd := execCommand(args[0], args[1:]...)
-			if out, err := cmd.CombinedOutput(); err != nil {
-				logger.Error("Failed to apply posture quarantine rule: %v (%s)", err, string(out))
-			}
+		for _, bin := range []string{"iptables", "ip6tables"} {
+			ensurePostureBlockRule(bin)
 		}
 
 	case "none":
-		// Clear: remove all posture enforcement rules (IPv4 + IPv6)
+		// Clear: remove every posture rule (IPv4 + IPv6). Older agents inserted
+		// one more rule on every enforcement, so remove until none is left.
 		logger.Info("POSTURE ENFORCEMENT: Clearing enforcement -- device compliant")
-		// Remove block rules
-		cmd := execCommand("iptables", "-D", "FORWARD", "-m", "comment", "--comment", "privycs-posture-block", "-j", "DROP")
-		if _, err := cmd.CombinedOutput(); err != nil {
-			logger.Debug("No posture-block rule to remove (IPv4): %v", err)
-		}
-		cmd6 := execCommand("ip6tables", "-D", "FORWARD", "-m", "comment", "--comment", "privycs-posture-block", "-j", "DROP")
-		if _, err := cmd6.CombinedOutput(); err != nil {
-			logger.Debug("No posture-block rule to remove (IPv6): %v", err)
-		}
-		// Remove quarantine rules
-		cmd = execCommand("iptables", "-D", "FORWARD", "-m", "comment", "--comment", "privycs-posture-quarantine", "-j", "DROP")
-		if _, err := cmd.CombinedOutput(); err != nil {
-			logger.Debug("No posture-quarantine rule to remove (IPv4): %v", err)
-		}
-		cmd6 = execCommand("ip6tables", "-D", "FORWARD", "-m", "comment", "--comment", "privycs-posture-quarantine", "-j", "DROP")
-		if _, err := cmd6.CombinedOutput(); err != nil {
-			logger.Debug("No posture-quarantine rule to remove (IPv6): %v", err)
+		for _, bin := range []string{"iptables", "ip6tables"} {
+			for _, comment := range []string{postureBlockComment, "privycs-posture-quarantine"} {
+				removed := removeAllPostureRules(bin, comment)
+				if removed > 0 {
+					logger.Info("Removed %d %s rule(s) (%s)", removed, comment, bin)
+				}
+			}
 		}
 
 	default:

@@ -535,7 +535,14 @@ func TestUc6PostureHandleEnforcement(t *testing.T) {
 	// Success path (printf exits 0) for block/quarantine/none.
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
-	execCommand = func(_ string, _ ...string) *exec.Cmd { return uc6PostureCmdOut("ok") }
+	// "-D" fails so "none" stops after the first attempt (it removes until
+	// nothing is left).
+	execCommand = func(_ string, args ...string) *exec.Cmd {
+		if len(args) > 0 && args[0] == "-D" {
+			return exec.Command("false")
+		}
+		return uc6PostureCmdOut("ok")
+	}
 
 	for _, action := range []string{"block", "quarantine", "none", "unknown-action"} {
 		w.handlePostureEnforcement(GatewayMessage{Data: map[string]interface{}{"action": action}})
@@ -549,4 +556,79 @@ func TestUc6PostureHandleEnforcement(t *testing.T) {
 
 	// Missing action key => default branch, no panic.
 	w.handlePostureEnforcement(GatewayMessage{Data: map[string]interface{}{}})
+}
+
+// fakePostureIptables keeps a count of posture rules per binary+comment and
+// answers -C/-I/-D like iptables does.
+func fakePostureIptables(t *testing.T, rules map[string]int) {
+	t.Helper()
+	orig := execCommand
+	t.Cleanup(func() { execCommand = orig })
+	execCommand = func(bin string, args ...string) *exec.Cmd {
+		key := bin + "|" + args[5]
+		switch args[0] {
+		case "-C":
+			if rules[key] > 0 {
+				return exec.Command("true")
+			}
+			return exec.Command("false")
+		case "-I":
+			rules[key]++
+			return exec.Command("true")
+		case "-D":
+			if rules[key] > 0 {
+				rules[key]--
+				return exec.Command("true")
+			}
+			return exec.Command("false")
+		}
+		return exec.Command("false")
+	}
+}
+
+// Repeated blocks keep exactly one rule; before, every enforcement inserted
+// another, and lifting removed only one, so the site stayed blocked.
+func TestPostureEnforcement_RepeatedBlockKeepsOneRule(t *testing.T) {
+	rules := map[string]int{}
+	fakePostureIptables(t, rules)
+	w := &WebSocketAgent{}
+	for i := 0; i < 5; i++ {
+		w.handlePostureEnforcement(GatewayMessage{Data: map[string]interface{}{"action": "block"}})
+	}
+	if rules["iptables|privycs-posture-block"] != 1 || rules["ip6tables|privycs-posture-block"] != 1 {
+		t.Fatalf("want one rule per family, got %v", rules)
+	}
+	w.handlePostureEnforcement(GatewayMessage{Data: map[string]interface{}{"action": "none"}})
+	for k, n := range rules {
+		if n != 0 {
+			t.Errorf("%s: %d rule(s) left after lifting", k, n)
+		}
+	}
+}
+
+// Lifting removes rules stacked by older agents, including quarantine rules.
+func TestPostureEnforcement_LiftRemovesStackedRules(t *testing.T) {
+	rules := map[string]int{
+		"iptables|privycs-posture-block":       6,
+		"ip6tables|privycs-posture-block":      6,
+		"iptables|privycs-posture-quarantine":  2,
+		"ip6tables|privycs-posture-quarantine": 2,
+	}
+	fakePostureIptables(t, rules)
+	(&WebSocketAgent{}).handlePostureEnforcement(GatewayMessage{Data: map[string]interface{}{"action": "none"}})
+	for k, n := range rules {
+		if n != 0 {
+			t.Errorf("%s: %d rule(s) left after lifting", k, n)
+		}
+	}
+}
+
+// An old gateway's quarantine is applied as a block.
+func TestPostureEnforcement_QuarantineAppliesBlock(t *testing.T) {
+	rules := map[string]int{}
+	fakePostureIptables(t, rules)
+	(&WebSocketAgent{}).handlePostureEnforcement(GatewayMessage{Data: map[string]interface{}{"action": "quarantine"}})
+	if rules["iptables|privycs-posture-block"] != 1 || rules["iptables|privycs-posture-quarantine"] != 0 {
+		t.Fatalf("want a block rule and no quarantine rule, got %v", rules)
+	}
 }

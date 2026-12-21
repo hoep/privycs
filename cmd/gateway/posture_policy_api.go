@@ -120,6 +120,20 @@ func (h *PosturePolicyAPIHandler) handleListPolicies(w http.ResponseWriter, r *h
 	})
 }
 
+// normalizePostureAction checks a policy action. Quarantine was removed as a
+// separate action (owner decision 2026-12-21: it dropped the same traffic as
+// block) and is stored as block; anything else is refused instead of being
+// treated as warn by the evaluator.
+func normalizePostureAction(action string) (string, bool) {
+	switch action {
+	case "warn", "block":
+		return action, true
+	case "quarantine":
+		return "block", true
+	}
+	return "", false
+}
+
 func (h *PosturePolicyAPIHandler) handleCreatePolicy(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name        string `json:"name"`
@@ -139,6 +153,12 @@ func (h *PosturePolicyAPIHandler) handleCreatePolicy(w http.ResponseWriter, r *h
 	if req.Action == "" {
 		req.Action = "warn"
 	}
+	action, ok := normalizePostureAction(req.Action)
+	if !ok {
+		h.sendError(w, http.StatusBadRequest, "action must be warn or block")
+		return
+	}
+	req.Action = action
 	enabled := true
 	if req.Enabled != nil {
 		enabled = *req.Enabled
@@ -233,6 +253,15 @@ func (h *PosturePolicyAPIHandler) handleUpdatePolicy(w http.ResponseWriter, r *h
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
 		return
+	}
+
+	if req.Action != "" {
+		action, ok := normalizePostureAction(req.Action)
+		if !ok {
+			h.sendError(w, http.StatusBadRequest, "action must be warn or block")
+			return
+		}
+		req.Action = action
 	}
 
 	rows, err := repository.NewPostureSQL(h.getDB()).UpdatePolicy(r.Context(),

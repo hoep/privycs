@@ -20,7 +20,8 @@ func NewPostureSQL(db *sql.DB) *PostureSQL {
 // previous-state load. SQL preserved verbatim.
 func (r *PostureSQL) GetPostureReportStateRow(ctx context.Context, agentID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
-		SELECT compliance_status, consecutive_non_compliant, last_enforcement_at
+		SELECT compliance_status, consecutive_non_compliant, last_enforcement_at,
+		       COALESCE(last_enforcement_action, 'none')
 		FROM posture_reports WHERE agent_id = $1
 	`, agentID)
 }
