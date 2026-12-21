@@ -348,6 +348,12 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	// CRITICAL: Detect if exit_name is being changed - requires full rename flow via agent
 	// Simply changing exit_name in DB causes inconsistency with namespace/config on system
 	if req.ExitName != "" && req.ExitName != exit.ExitName {
+		// The rename flow applies only the new name; other edited fields of
+		// the same save were dropped while the save reported success.
+		if openvpnExitRequestChangesMore(req, exit) {
+			respondWithError(w, http.StatusBadRequest, "Rename the exit on its own, then save the other changes", nil)
+			return
+		}
 		logger.Info("Exit name change detected for exit %d: '%s' -> '%s', redirecting to rename flow", exitID, exit.ExitName, req.ExitName)
 
 		// Create rename request and call rename handler logic
@@ -932,4 +938,37 @@ func (g *Gateway) HandleMultiDeleteOpenVPNOverlayExits(w http.ResponseWriter, r 
 			"failed":          len(failed),
 		},
 	})
+}
+
+// openvpnExitRequestChangesMore reports whether an update request changes a
+// field besides the name (only fields the request sets count).
+func openvpnExitRequestChangesMore(req OpenVPNOverlayExitRequest, exit *entities.OpenVPNOverlayExit) bool {
+	str := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return *p
+	}
+	host := req.ServerHostname
+	if host == "" {
+		host = req.RemoteHost
+	}
+	port := req.Port
+	if port == 0 {
+		port = req.RemotePort
+	}
+	switch {
+	case host != "" && host != exit.ServerHostname,
+		port != 0 && port != exit.Port,
+		req.Protocol != "" && req.Protocol != exit.Protocol,
+		req.CountryCode != "" && req.CountryCode != str(exit.CountryCode),
+		req.City != "" && req.City != str(exit.City),
+		req.Region != "" && req.Region != str(exit.Region),
+		req.ExtraConfig != "" && req.ExtraConfig != str(exit.ExtraConfig),
+		req.Description != "" && req.Description != str(exit.Description),
+		req.AuthPassword != "",
+		req.Autostart != nil && *req.Autostart != exit.Autostart:
+		return true
+	}
+	return false
 }

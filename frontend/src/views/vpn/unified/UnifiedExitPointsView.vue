@@ -1905,7 +1905,7 @@ const fetchExitPoints = async () => {
   try {
     const params = {
       page: 1,
-      page_size: 1000 // Fetch all for client-side sorting
+      page_size: 2000 // every exit (the server's maximum); sorted and paged here
     }
     if (filters.protocol) params.protocol = filters.protocol
     // health_status filter applied client-side (matches display logic: online/degraded/offline)
@@ -2052,7 +2052,10 @@ const confirmDeleteExits = async () => {
   pendingDeleteExits.value = []
 
   if (failed.length === 0) {
-    showToast(ok === 1 ? 'Exit point deleted' : `${ok} exit points deleted`, 'success')
+    // WireGuard exits are removed by the site in the background; the row
+    // goes once the site has confirmed (it comes back if the site failed).
+    showToast(ok === 1 ? 'Exit point deletion started' : `Deletion of ${ok} exit points started`, 'success')
+    setTimeout(() => { fetchExitPoints() }, 5000)
   } else if (ok === 0) {
     showToast(`Delete failed -- ${failed[0]}`, 'error')
   } else {
@@ -2386,12 +2389,14 @@ watch(() => filters.interface_name, () => {
   currentPage.value = 1
 })
 
-watch(() => filters.search, () => {
+// Vue 3 ignores a function returned from a watch callback; the cleanup must
+// be registered with onCleanup, or every keystroke sends a request.
+watch(() => filters.search, (_value, _old, onCleanup) => {
   const timeout = setTimeout(() => {
     currentPage.value = 1
     fetchExitPoints()
   }, 300)
-  return () => clearTimeout(timeout)
+  onCleanup(() => clearTimeout(timeout))
 })
 
 // Lifecycle

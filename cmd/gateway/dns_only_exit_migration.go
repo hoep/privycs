@@ -84,6 +84,7 @@ FROM openvpn_overlay_exits oe
 LEFT JOIN openvpn_interfaces oi ON oe.interface_id = oi.id
 LEFT JOIN openvpn_overlay_providers op ON oe.provider_id = op.id
 LEFT JOIN openvpn_interfaces oi_fallback ON op.agent_id = oi_fallback.agent_id AND oi_fallback.interface_role = 'overlay_providers'
+    AND oe.interface_id IS NULL
 
 UNION ALL
 

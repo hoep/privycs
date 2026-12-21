@@ -53,9 +53,10 @@ func (g *Gateway) HandleListUnifiedExitPoints(w http.ResponseWriter, r *http.Req
 	}
 	if pageSize := r.URL.Query().Get("page_size"); pageSize != "" {
 		if ps, err := strconv.Atoi(pageSize); err == nil && ps > 0 {
-			// Cap at maximum of 500 for exit points (larger dataset)
-			if ps > 500 {
-				ps = 500
+			// Cap at 2000: the exits page loads every exit once and pages in
+			// the browser; at 500 the rest silently did not show.
+			if ps > 2000 {
+				ps = 2000
 			}
 			filter.PageSize = ps
 		}
