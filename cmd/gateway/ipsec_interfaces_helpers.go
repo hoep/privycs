@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -156,10 +157,20 @@ func (g *Gateway) resolveIPSecCertPaths(ctx context.Context, iface *IPSecInterfa
 func (g *Gateway) autoProvisonIPSecPKI(ctx context.Context, agentID, interfaceName string, req *CreateIPSecInterfaceRequest, interfaceID int) {
 	org := "Privycs"
 
-	// 1. Generate CA certificate and key
+	// 1. Generate CA certificate and key. A deleted interface leaves its CA
+	// behind (ipsec_ca_agent_name_unique), and re-creating an interface of
+	// the same name used to fail here silently, leaving it without any
+	// certificate. The old CA is NOT reused: the deleted interface's client
+	// certificates were issued by it and would be accepted again. A fresh
+	// CA gets a unique name instead.
+	caName := interfaceName + "-CA"
+	var existingCAID int
+	if err := repository.NewIPSecSQL(g.dbManager.GetDB()).FindCAIDByAgentAndNameRow(ctx, agentID, caName).Scan(&existingCAID); err == nil {
+		caName = fmt.Sprintf("%s-CA-%d", interfaceName, interfaceID)
+	}
 	caReq := &CreateIPSecCARequest{
 		AgentID:      agentID,
-		Name:         interfaceName + "-CA",
+		Name:         caName,
 		CommonName:   interfaceName + " IPSec CA",
 		Organization: &org,
 		KeyType:      "rsa",

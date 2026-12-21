@@ -73,7 +73,8 @@ type SwanctlConnection struct {
 	Encap         bool     `json:"encap,omitempty"`
 	Fragmentation string   `json:"fragmentation,omitempty"`
 	MobIke        bool     `json:"mobike,omitempty"`
-	Unique        string   `json:"unique,omitempty"` // no, never, keep, replace
+	MobIkeOff     bool     `json:"mobike_off,omitempty"` // write "mobike = no" (strongSwan default is yes)
+	Unique        string   `json:"unique,omitempty"`     // no, never, keep, replace
 
 	// Lifetime and rekeying
 	RekeyTime string `json:"rekey_time,omitempty"`
@@ -326,6 +327,8 @@ func (g *IPSecConfigGenerator) writeConnection(buf *bytes.Buffer, name string, c
 	}
 	if conn.MobIke {
 		buf.WriteString(fmt.Sprintf("%s    mobike = yes\n", prefix))
+	} else if conn.MobIkeOff {
+		buf.WriteString(fmt.Sprintf("%s    mobike = no\n", prefix))
 	}
 	if conn.Unique != "" {
 		buf.WriteString(fmt.Sprintf("%s    unique = %s\n", prefix, conn.Unique))

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -199,6 +200,30 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Pools go into cidr columns, which reject host bits (same as on edit).
+	for _, pool := range []*string{req.VirtualIPPool, req.VirtualIPPoolIPv6} {
+		if pool == nil || *pool == "" {
+			continue
+		}
+		network := netutil.CIDRToSubnet(*pool)
+		if network == "" {
+			respondWithError(w, http.StatusBadRequest, fmt.Sprintf("invalid address pool %q: expected CIDR notation", *pool), nil)
+			return
+		}
+		*pool = network
+	}
+	// Values the ipsec_interfaces check constraints accept; anything else
+	// failed the INSERT with a 500.
+	if req.OverlayRoutingPolicy != nil && *req.OverlayRoutingPolicy != "" &&
+		!ipsecOverlayRoutingPolicies[*req.OverlayRoutingPolicy] {
+		respondWithError(w, http.StatusBadRequest, fmt.Sprintf("overlay_routing_policy %q is not supported", *req.OverlayRoutingPolicy), nil)
+		return
+	}
+	if req.OverlayProviderVPNType != "" && !ipsecOverlayProviderVPNTypes[req.OverlayProviderVPNType] {
+		respondWithError(w, http.StatusBadRequest, fmt.Sprintf("overlay_provider_vpn_type %q is not supported", req.OverlayProviderVPNType), nil)
+		return
+	}
+
 	// Validate VIP pool subnet overlap across WireGuard / OpenVPN / IPSec on
 	// this agent, plus overlap with the gateway's local interface addresses.
 	if req.VirtualIPPool != nil && *req.VirtualIPPool != "" {
@@ -240,7 +265,9 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	// WG and OpenVPN). Without the link the routing layer has nothing to
 	// hand traffic off to; we'd end up with an interface that exists but
 	// silently drops shielded-client traffic.
-	if req.InterfaceRole == "overlay_clients" && req.OverlayProviderInterfaceID == nil {
+	// The forms send interface_type, not interface_role; the check used to
+	// look at the role only and never fired.
+	if (req.InterfaceRole == "overlay_clients" || req.InterfaceType == "overlay_clients") && req.OverlayProviderInterfaceID == nil {
 		respondWithError(w, http.StatusBadRequest,
 			"overlay_clients interfaces require overlay_provider_interface_id", nil)
 		return
@@ -303,7 +330,18 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
-	warning := g.ipsecCreateStartWarning(persistCtx, created, req.Autostart)
+	warning := ""
+	if req.AuthMethod == "pubkey" && created.LocalCertID == nil {
+		// Certificate authentication without a server certificate cannot
+		// accept any client; say so instead of answering a plain 201.
+		warning = "no server certificate could be issued for this interface; clients cannot connect until a certificate is assigned (see the gateway log)"
+	}
+	if startWarning := g.ipsecCreateStartWarning(persistCtx, created, req.Autostart); startWarning != "" {
+		if warning != "" {
+			warning += "; "
+		}
+		warning += startWarning
+	}
 	if warning == "" && req.Autostart {
 		// Report the status the start just recorded.
 		if refreshed, err := g.getIPSecInterfaceByID(persistCtx, created.ID); err == nil {
@@ -375,6 +413,13 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 			return
 		}
 		*pool = network
+	}
+
+	if req.Address != nil && *req.Address != "" {
+		if _, _, err := net.ParseCIDR(strings.TrimSpace(*req.Address)); err != nil {
+			respondWithError(w, http.StatusBadRequest, fmt.Sprintf("invalid address %q: expected CIDR notation", *req.Address), nil)
+			return
+		}
 	}
 
 	// Validate subnet overlap + local-interface overlap if VIP pool changed.
@@ -599,8 +644,14 @@ func (g *Gateway) HandleDeleteIPSecInterface(w http.ResponseWriter, r *http.Requ
 			logger.Warning("Failed to delete IPSec interface on agent (will delete from DB anyway): %v", err)
 		} else if resp != nil && resp.Data != nil {
 			if success, _ := resp.Data["success"].(bool); !success {
+				// The site answered that it could not remove the interface (e.g.
+				// strongSwan did not reload and may still serve it). Deleting the
+				// row anyway left a live interface nobody could manage any more.
+				// Offline sites and timeouts still delete from the DB only.
 				errMsg, _ := resp.Data["error"].(string)
-				logger.Warning("Agent reported failure (will delete from DB anyway): %s", errMsg)
+				logger.Error("IPSec %s: site refused the delete, row kept: %s", existing.InterfaceName, errMsg)
+				respondWithError(w, http.StatusBadGateway, "The site could not remove the interface: "+errMsg, nil)
+				return
 			}
 		}
 	} else {
@@ -767,6 +818,10 @@ func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInt
 	// MOBIKE (RFC 4555) - allows SA to survive IP address changes (WiFi/cellular handoff)
 	if existing.MobIKE != nil && *existing.MobIKE {
 		startData["mobike"] = true
+	} else if existing.MobIKE != nil {
+		// Explicitly off: strongSwan's default is on, so leaving the line
+		// out (as before) meant MOBIKE could never be switched off.
+		startData["mobike_off"] = true
 	}
 	// Force UDP encapsulation (NAT-T keepalive ~20s) even without NAT detection
 	if existing.Encap != nil && *existing.Encap {
@@ -1052,6 +1107,10 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	// MOBIKE (RFC 4555) - allows SA to survive IP address changes (WiFi/cellular handoff)
 	if existing.MobIKE != nil && *existing.MobIKE {
 		restartData["mobike"] = true
+	} else if existing.MobIKE != nil {
+		// Explicitly off: strongSwan's default is on, so leaving the line
+		// out (as before) meant MOBIKE could never be switched off.
+		restartData["mobike_off"] = true
 	}
 	// Force UDP encapsulation (NAT-T keepalive ~20s) even without NAT detection
 	if existing.Encap != nil && *existing.Encap {
@@ -1266,3 +1325,9 @@ func (g *Gateway) HandleSetIPSecAutostart(w http.ResponseWriter, r *http.Request
 		"autostart": enabled,
 	})
 }
+
+// Values allowed by the ipsec_interfaces check constraints.
+var (
+	ipsecOverlayRoutingPolicies  = map[string]bool{"manual": true, "geo_nearest": true, "latency": true, "round_robin": true, "weighted": true}
+	ipsecOverlayProviderVPNTypes = map[string]bool{"wireguard": true, "openvpn": true, "ipsec": true}
+)

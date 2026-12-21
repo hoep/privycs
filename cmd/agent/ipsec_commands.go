@@ -68,6 +68,7 @@ type IPSecCommandRequest struct {
 	IKEProposals []string `json:"ike_proposals"` // IKE cryptographic proposals
 	Encap        bool     `json:"encap"`         // Force UDP encapsulation
 	MobIke       bool     `json:"mobike"`        // Enable MOBIKE
+	MobIkeOff    bool     `json:"mobike_off"`    // Explicitly disable MOBIKE (default is on)
 
 	// Lifetime settings
 	IKELifetime string `json:"ike_lifetime"` // IKE SA lifetime
@@ -435,6 +436,18 @@ func (w *WebSocketAgent) ipsecDeleteInterfaceCommand(args map[string]interface{}
 	// This used to call swanctl --unload-conn, which swanctl does not have:
 	// the deleted interface stayed loaded and kept accepting clients until
 	// some later reload.
+	// A stopped interface's config is parked as .conf.off; remove it too, and
+	// drop the name from the autostart off-list. Both used to survive the
+	// delete, so a new interface of the same name stayed off at boot.
+	if err := removeFilesWithSudo(ipsecOffPath(interfaceName)); err != nil {
+		logger.Warning("IPSec: %s: parked config not removed: %v", interfaceName, err)
+	}
+	if ipsecOffListHas(interfaceName) {
+		if err := setIPSecAutostart(interfaceName, true); err != nil {
+			logger.Warning("IPSec: %s: not removed from the autostart off-list: %v", interfaceName, err)
+		}
+	}
+
 	if err := loadSwanctlConfig(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -1707,6 +1720,7 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 		Encap:         req.Encap,
 		Fragmentation: "yes",
 		MobIke:        req.MobIke,
+		MobIkeOff:     req.MobIkeOff && !req.MobIke,
 		Unique:        "replace",
 		RekeyTime:     req.IKELifetime,
 		DPDDelay:      req.DPDDelay,
@@ -1868,6 +1882,7 @@ func addEAPCompanionConnection(config *SwanctlConfig, req *IPSecCommandRequest) 
 		Encap:         primaryConn.Encap,
 		Fragmentation: "yes",
 		MobIke:        primaryConn.MobIke,
+		MobIkeOff:     primaryConn.MobIkeOff,
 		Unique:        primaryConn.Unique,
 		RekeyTime:     primaryConn.RekeyTime,
 		DPDDelay:      primaryConn.DPDDelay,
@@ -1949,6 +1964,7 @@ func addBypassTSOverrideConnections(config *SwanctlConfig, req *IPSecCommandRequ
 			Encap:         baseConn.Encap,
 			Fragmentation: "yes",
 			MobIke:        baseConn.MobIke,
+			MobIkeOff:     baseConn.MobIkeOff,
 			Unique:        baseConn.Unique,
 			RekeyTime:     baseConn.RekeyTime,
 			DPDDelay:      baseConn.DPDDelay,

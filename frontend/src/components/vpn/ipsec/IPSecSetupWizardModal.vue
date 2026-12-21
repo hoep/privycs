@@ -878,7 +878,9 @@ const closeWizard = () => {
     local_addrs: '',
     remote_addrs: '',
     local_ts: '0.0.0.0/0',
-    remote_ts: '0.0.0.0/0',
+    // Same as the initial state: '0.0.0.0/0' here made the second road
+    // warrior created in one session fail the backend sanity check.
+    remote_ts: 'dynamic',
     encap: false,
     auth_method: 'psk',
     local_id: '',

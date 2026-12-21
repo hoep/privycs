@@ -239,6 +239,10 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 		req.AuthMethod, req.CAID, req.LocalCertID, pskEncrypted, req.EAPIdentity, req.EAPMethod,
 		"inactive", req.Autostart, req.Address, req.MobIKE, req.Encap, req.PQSafe,
 		ppkID, ppkSecretEncrypted,
+		// Sent by the wizard and the expert form but never stored before:
+		// the IPv6 pool fell back to a derived ULA and a new Shield interface
+		// had no provider link (no dynamic routing, no exit selection).
+		req.VirtualIPPoolIPv6, req.OverlayProviderInterfaceID, nullIfEmpty(req.OverlayProviderVPNType), req.OverlayRoutingPolicy,
 	).Scan(&id, &createdAt, &updatedAt)
 	if err != nil {
 		return nil, err
@@ -272,6 +276,8 @@ func (g *Gateway) updateIPSecInterface(ctx context.Context, id int, req *UpdateI
 		req.EAPEnabled,
 		req.MobIKE, req.Encap,
 		req.VirtualIPPoolIPv6,
+		// The edit form sends the local address; it was never written.
+		req.Address,
 	)
 	if err != nil {
 		return nil, err

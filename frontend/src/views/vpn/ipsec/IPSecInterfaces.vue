@@ -45,18 +45,6 @@
                       </router-link>
                     </MenuItem>
                     <MenuItem v-slot="{ active }">
-                      <router-link
-                        to="/vpn/ipsec/interfaces/add?type=overlay_exit"
-                        :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center w-full px-4 py-2 text-sm text-text']"
-                      >
-                        <GlobeAltIcon class="mr-3 h-5 w-5 text-text-secondary" />
-                        <div class="flex flex-col items-start">
-                          <span class="font-medium">Overlay Exit</span>
-                          <span class="text-xs text-text-secondary">Exit node configuration</span>
-                        </div>
-                      </router-link>
-                    </MenuItem>
-                    <MenuItem v-slot="{ active }">
                       <button
                         type="button"
                         @click="showAddTwinModal = true"
@@ -211,11 +199,6 @@
                 <MenuItem v-slot="{ active }">
                   <button @click="filters.type = 'site_to_site'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
                     Site-to-Site
-                  </button>
-                </MenuItem>
-                <MenuItem v-slot="{ active }">
-                  <button @click="filters.type = 'overlay_exit'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    Overlay Exit
                   </button>
                 </MenuItem>
               </div>
@@ -1195,8 +1178,7 @@ function getTypeLabel(type) {
   const labels = {
     all: 'All Types',
     roadwarrior: 'Road Warrior',
-    site_to_site: 'Site-to-Site',
-    overlay_exit: 'Overlay Exit'
+    site_to_site: 'Site-to-Site'
   }
   return labels[type] || type
 }
@@ -1204,8 +1186,7 @@ function getTypeLabel(type) {
 function getTypeDisplayName(type) {
   const names = {
     roadwarrior: 'Road Warrior',
-    site_to_site: 'Site-to-Site',
-    overlay_exit: 'Overlay'
+    site_to_site: 'Site-to-Site'
   }
   return names[type] || type
 }
@@ -1213,8 +1194,7 @@ function getTypeDisplayName(type) {
 function getTypeBadgeClass(type) {
   const classes = {
     roadwarrior: 'bg-info-50 text-info-700 ring-info-600/20 dark:bg-info-900/20 dark:text-info-400 dark:ring-info-400/30',
-    site_to_site: 'bg-secondary-50 text-secondary-700 ring-secondary-600/20 dark:bg-secondary-900/20 dark:text-secondary-400 dark:ring-secondary-400/30',
-    overlay_exit: 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-900/20 dark:text-warning-400 dark:ring-warning-400/30'
+    site_to_site: 'bg-secondary-50 text-secondary-700 ring-secondary-600/20 dark:bg-secondary-900/20 dark:text-secondary-400 dark:ring-secondary-400/30'
   }
   return classes[type] || 'bg-surface-secondary text-text ring-border'
 }

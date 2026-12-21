@@ -212,3 +212,14 @@ func (w *WebSocketAgent) ipsecSetAutostartCommand(args map[string]interface{}) *
 	logger.Info("IPSec: %s autostart set to %v", name, autostart)
 	return &CommandResult{Success: true, Result: map[string]interface{}{"interface_name": name, "autostart": autostart}}
 }
+
+// ipsecOffListHas reports whether name is on the autostart off-list.
+func ipsecOffListHas(name string) bool {
+	safe := sanitizeConfigName(name)
+	for _, n := range readIPSecAutostartOff() {
+		if n == safe {
+			return true
+		}
+	}
+	return false
+}

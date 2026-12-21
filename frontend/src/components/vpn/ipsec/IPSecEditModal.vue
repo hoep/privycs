@@ -674,24 +674,15 @@ async function handleSubmit() {
     }
 
     // Convert remote_addrs string to array
-    if (formData.remote_addrs) {
-      updateData.remote_addrs = formData.remote_addrs.split(',').map(s => s.trim()).filter(Boolean)
-    }
-    if (formData.push_dns_string) {
-      updateData.push_dns = formData.push_dns_string.split(',').map(s => s.trim()).filter(Boolean)
-    }
-    if (formData.ike_proposals_string) {
-      updateData.ike_proposals = formData.ike_proposals_string.split(',').map(s => s.trim()).filter(Boolean)
-    }
-    if (formData.esp_proposals_string) {
-      updateData.esp_proposals = formData.esp_proposals_string.split(',').map(s => s.trim()).filter(Boolean)
-    }
-    if (formData.local_ts) {
-      updateData.local_ts = formData.local_ts.split(',').map(s => s.trim()).filter(Boolean)
-    }
-    if (formData.remote_ts) {
-      updateData.remote_ts = formData.remote_ts.split(',').map(s => s.trim()).filter(Boolean)
-    }
+    // List fields are always sent, an emptied field as [] so it is cleared
+    // (an omitted key keeps the stored value on the server).
+    const splitList = (v) => (v || '').split(',').map(s => s.trim()).filter(Boolean)
+    updateData.remote_addrs = splitList(formData.remote_addrs)
+    updateData.push_dns = splitList(formData.push_dns_string)
+    updateData.ike_proposals = splitList(formData.ike_proposals_string)
+    updateData.esp_proposals = splitList(formData.esp_proposals_string)
+    updateData.local_ts = splitList(formData.local_ts)
+    updateData.remote_ts = splitList(formData.remote_ts)
 
     if (identityChanged.value) {
       updateData.restart_required = true

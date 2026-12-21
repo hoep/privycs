@@ -692,7 +692,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import SubnetWarning from '@/components/ui/SubnetWarning.vue'
@@ -763,6 +763,7 @@ const helpTexts = {
 }
 
 const router = useRouter()
+const route = useRoute()
 const toast = useToast()
 
 // Steps
@@ -1041,6 +1042,12 @@ function getAuthLabel(method) {
 
 // Lifecycle
 onMounted(async () => {
+  // The list's add menu links here with ?type=site_to_site; preselect it
+  // (only types this form offers).
+  const presetType = route.query.type
+  if (typeof presetType === 'string' && interfaceTypes.some(t => t.value === presetType)) {
+    formData.value.interface_type = presetType
+  }
   await fetchAgents()
   await fetchCAs()
   if (cas.value.length > 0) {

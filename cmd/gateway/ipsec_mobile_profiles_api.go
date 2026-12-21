@@ -226,8 +226,8 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 		data.RemoteID = nullStr(localID)
 	}
 	data.LocalID = nullStr(remoteID)
-	data.IKEProposals = nullStr(ikeProposals)
-	data.ESPProposals = nullStr(espProposals)
+	data.IKEProposals = proposalsFromColumn(nullStr(ikeProposals))
+	data.ESPProposals = proposalsFromColumn(nullStr(espProposals))
 
 	// Load client certificate associated with this connection
 	// Try remote_cert_id first, then fall back to finding a client cert on the same interface
@@ -413,4 +413,21 @@ func (g *Gateway) generatePKCS12ForConnectionWithOptions(data *connectionProfile
 	}
 
 	return p12Data, password, nil
+}
+
+// proposalsFromColumn turns the stored proposals into "a,b". The create path
+// writes them with pq.Array into a varchar column, which stores the array
+// literal {"aes256gcm16-sha384-ecp384"}; the Apple profile parser split that
+// on ',' and '-' and fell back to AES-CBC/modp2048, so a custom proposal
+// never matched the server (NO_PROPOSAL_CHOSEN on iOS/macOS).
+func proposalsFromColumn(v string) string {
+	t := strings.TrimSpace(v)
+	if !strings.HasPrefix(t, "{") || !strings.HasSuffix(t, "}") {
+		return v
+	}
+	var arr pq.StringArray
+	if err := arr.Scan(t); err != nil {
+		return v
+	}
+	return strings.Join(arr, ",")
 }

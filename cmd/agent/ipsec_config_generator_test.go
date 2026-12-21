@@ -725,3 +725,35 @@ func TestRoadwarriorRenderRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+// MOBIKE can be switched off explicitly; without either flag the line is left
+// out (strongSwan default on), so other connection types are unchanged.
+func TestGenerateConfigMobikeOff(t *testing.T) {
+	g := NewIPSecConfigGenerator()
+	for _, tc := range []struct {
+		on, off bool
+		want    string
+		absent  bool
+	}{
+		{on: true, want: "mobike = yes"},
+		{off: true, want: "mobike = no"},
+		{absent: true},
+	} {
+		cfg := &SwanctlConfig{Connections: map[string]*SwanctlConnection{
+			"c": {Version: 2, MobIke: tc.on, MobIkeOff: tc.off, Local: &SwanctlAuth{Auth: "pubkey"}, Remote: &SwanctlAuth{Auth: "pubkey"}},
+		}}
+		out, err := g.GenerateConfig(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tc.absent {
+			if strings.Contains(out, "mobike") {
+				t.Errorf("no flag: mobike line must be absent, got:\n%s", out)
+			}
+			continue
+		}
+		if !strings.Contains(out, tc.want) {
+			t.Errorf("want %q in:\n%s", tc.want, out)
+		}
+	}
+}

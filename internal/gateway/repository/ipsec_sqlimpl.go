@@ -1307,7 +1307,8 @@ func (r *IPSecSQL) InsertInterfaceRow(ctx context.Context, args ...interface{}) 
 			ike_version, ike_proposals, ike_lifetime, dpd_delay, dpd_timeout,
 			esp_proposals, esp_lifetime, local_ts, remote_ts,
 			auth_method, ca_id, local_cert_id, psk_encrypted, eap_identity, eap_method,
-			status, autostart, address, mobike, encap, pq_safe, ppk_id, ppk_secret_encrypted
+			status, autostart, address, mobike, encap, pq_safe, ppk_id, ppk_secret_encrypted,
+			virtual_ip_pool_ipv6, overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy
 		) VALUES (
 			$1, $2, $3, $4, $5,
 			$6, $7, $8, $9, $10,
@@ -1315,7 +1316,8 @@ func (r *IPSecSQL) InsertInterfaceRow(ctx context.Context, args ...interface{}) 
 			$14, $15, $16, $17, $18,
 			$19, $20, $21, $22,
 			$23, $24, $25, $26, $27, $28,
-			$29, $30, $31, $32, $33, $34, $35, $36
+			$29, $30, $31, $32, $33, $34, $35, $36,
+			$37, $38, $39, $40
 		) RETURNING id, created_at, updated_at
 	`, args...)
 }
@@ -1354,6 +1356,7 @@ func (r *IPSecSQL) UpdateInterfacePartial(ctx context.Context, args ...interface
 			eap_enabled = COALESCE($22, eap_enabled),
 			mobike = COALESCE($23, mobike),
 			encap = COALESCE($24, encap),
+			address = COALESCE($26, address),
 			updated_at = NOW()
 		WHERE id = $1
 	`, args...)
