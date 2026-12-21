@@ -122,7 +122,7 @@
       <span class="dx-sel">
         <Bars3BottomLeftIcon />
         {{ flowData.table === 'traffic_flows_timeseries' ? 'Raw Data' : 'Aggregated' }}
-        <span style="color:var(--fg-4)">({{ sortedFlows.length }})</span>
+        <span style="color:var(--fg-4)">({{ totalFlows }})</span>
       </span>
 
       <!-- Refresh -->
@@ -143,7 +143,7 @@
             <ChevronLeftIcon />
           </button>
           <span class="pinfo">
-            {{ ((currentPage - 1) * pageSize) + 1 }}-{{ Math.min(currentPage * pageSize, sortedFlows.length) }} of {{ sortedFlows.length }}
+            {{ ((currentPage - 1) * pageSize) + 1 }}-{{ Math.min(currentPage * pageSize, totalFlows) }} of {{ totalFlows }}
           </span>
           <button @click="currentPage = Math.min(totalPages, currentPage + 1)" :disabled="currentPage === totalPages">
             <ChevronRightIcon />
@@ -254,7 +254,7 @@
         </tbody>
       </table>
       <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
-        <span class="mono" style="font-size:11px;color:var(--fg-4)">{{ sortedFlows.length }} item(s)</span>
+        <span class="mono" style="font-size:11px;color:var(--fg-4)">{{ totalFlows }} item(s)</span>
       </div>
     </div>
 
@@ -342,30 +342,15 @@ const sortBy = (column: string) => {
     sortColumn.value = column; sortOrder.value = 'asc'
   }
   currentPage.value = 1
+  fetchFlows()
 }
 
-const sortedFlows = computed(() => {
-  let result = [...flows.value]
-  if (sortColumn.value && sortOrder.value) {
-    const col = sortColumn.value
-    const dir = sortOrder.value === 'asc' ? 1 : -1
-    result.sort((a: any, b: any) => {
-      const av = a[col] ?? ''
-      const bv = b[col] ?? ''
-      if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir
-      return String(av).localeCompare(String(bv)) * dir
-    })
-  }
-  return result
-})
-
-const totalPages = computed(() => Math.ceil(sortedFlows.value.length / pageSize))
-const paginatedFlows = computed(() => {
-  const start = (currentPage.value - 1) * pageSize
-  return sortedFlows.value.slice(start, start + pageSize)
-})
-
-watch(sortColumn, () => { currentPage.value = 1 })
+// Paged and sorted on the server: the whole time range used to come to the
+// browser at once. flows holds the current page; totalFlows the full count.
+const totalFlows = ref(0)
+const totalPages = computed(() => Math.max(1, Math.ceil(totalFlows.value / pageSize)))
+const paginatedFlows = computed(() => flows.value)
+watch(currentPage, () => { fetchFlows() })
 
 const sortedAgents = computed(() =>
   [...agents.value].sort((a, b) =>
@@ -423,9 +408,14 @@ const fetchFlows = async () => {
       agent_id: filters.value.agent_id || undefined,
       protocol: filters.value.protocol || undefined,
       dst_port: filters.value.dst_port || undefined,
-      time_range: filters.value.time_range
+      time_range: filters.value.time_range,
+      page: currentPage.value,
+      page_size: pageSize,
+      sort: sortColumn.value || undefined,
+      order: sortOrder.value || undefined
     })
     flows.value = result.flows
+    totalFlows.value = result.total_count
     flowData.value = { table: result.table }
   } catch (err: any) {
     console.error('Failed to load flows:', err)

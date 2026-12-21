@@ -27,14 +27,14 @@ describe('trafficFlowApi', () => {
       expect(mockApiRequest).toHaveBeenCalledWith(BASE, {
         params: { agent_id: 'a1', protocol: 'tcp', dst_port: '443', time_range: '1h', page: '2' }
       })
-      expect(res).toEqual({ flows: [{ dst_ip: '1.1.1.1' }], page: 2, table: 'flows_raw' })
+      expect(res).toEqual({ flows: [{ dst_ip: '1.1.1.1' }], page: 2, table: 'flows_raw', total_count: 1 })
     })
 
     it('omits unset filters and applies defaults for missing response fields', async () => {
       mockApiRequest.mockResolvedValue({})
       const res = await api.listFlows()
       expect(mockApiRequest).toHaveBeenCalledWith(BASE, { params: {} })
-      expect(res).toEqual({ flows: [], page: 1, table: '' })
+      expect(res).toEqual({ flows: [], page: 1, table: '', total_count: 0 })
     })
 
     it('does not include page when it is 0 (falsy)', async () => {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -225,7 +226,7 @@ func (h *TrafficFlowAPIHandler) handleListFlows(w http.ResponseWriter, r *http.R
 		selectCols = `f.time, f.agent_id, f.protocol,
 			''::text as src_ip,
 			REGEXP_REPLACE(host(f.dst_ip), '^::ffff:', '') as dst_ip,
-			f.dst_port, f.interface_name, f.process_name, f.rx_bytes_sum, f.tx_bytes_sum, f.connection_count,
+			f.dst_port, f.interface_name, f.process_name, f.rx_bytes_sum as rx_bytes, f.tx_bytes_sum as tx_bytes, f.connection_count,
 			''::text as src_device_name, COALESCE(dd.name, od.name, di.name, '') as dst_device_name`
 	}
 
@@ -253,32 +254,46 @@ func (h *TrafficFlowAPIHandler) handleListFlows(w http.ResponseWriter, r *http.R
 	}
 
 	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
-	query := deviceNamesCTE + `SELECT ` + selectCols + ` FROM ` + tableName + ` f` + joins + ` WHERE f.time >= $1 AND f.time <= $2`
+	where := ` WHERE f.time >= $1 AND f.time <= $2`
 	args := []interface{}{since, until}
 	argIdx := 3
 
 	// Filters are qualified with the flow alias f: overlay_names also exposes an
 	// agent_id column, so a bare `agent_id = $n` is ambiguous once that join is in.
 	if agentID != "" {
-		query += ` AND f.agent_id = $` + strconv.Itoa(argIdx)
+		where += ` AND f.agent_id = $` + strconv.Itoa(argIdx)
 		args = append(args, agentID)
 		argIdx++
 	}
 	if protocol != "" {
-		query += ` AND f.protocol = $` + strconv.Itoa(argIdx)
+		where += ` AND f.protocol = $` + strconv.Itoa(argIdx)
 		args = append(args, protocol)
 		argIdx++
 	}
 	if dstPort != "" {
 		port, err := strconv.Atoi(dstPort)
 		if err == nil {
-			query += ` AND f.dst_port = $` + strconv.Itoa(argIdx)
+			where += ` AND f.dst_port = $` + strconv.Itoa(argIdx)
 			args = append(args, port)
+			argIdx++
 		}
 	}
 
-	// No server-side limit -- client handles pagination (tables are bounded by retention)
-	query += ` ORDER BY time DESC`
+	// Paged and sorted on the server: the whole range used to go to the
+	// browser, which on a long range meant every row of a large table.
+	page, pageSize := flowPageParams(r)
+	var totalCount int
+	// #nosec G201 -- tableName is from hardcoded selectTable(); where holds only $n placeholders
+	if err := h.getDB().QueryRowContext(r.Context(),
+		`SELECT COUNT(*) FROM `+tableName+` f`+where, args...).Scan(&totalCount); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to count flows: "+err.Error())
+		return
+	}
+	// #nosec G201 -- tableName from selectTable(); order column from the flowSortColumns allowlist
+	query := deviceNamesCTE + `SELECT ` + selectCols + ` FROM ` + tableName + ` f` + joins + where +
+		` ORDER BY ` + flowOrderBy(r) +
+		` LIMIT $` + strconv.Itoa(argIdx) + ` OFFSET $` + strconv.Itoa(argIdx+1)
+	args = append(args, pageSize, (page-1)*pageSize)
 
 	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
 	rows, err := h.getDB().QueryContext(r.Context(), query, args...)
@@ -318,10 +333,54 @@ func (h *TrafficFlowAPIHandler) handleListFlows(w http.ResponseWriter, r *http.R
 	}
 
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
-		"success": true,
-		"flows":   flows,
-		"table":   tableName,
+		"success":     true,
+		"flows":       flows,
+		"table":       tableName,
+		"page":        page,
+		"page_size":   pageSize,
+		"total_count": totalCount,
 	})
+}
+
+// flowSortColumns maps the sortable fields of the flows table to output
+// column names of the list query (both table variants alias them alike).
+var flowSortColumns = map[string]string{
+	"time": "time", "agent_id": "agent_id", "protocol": "protocol",
+	"src_ip": "src_ip", "dst_ip": "dst_ip", "dst_port": "dst_port",
+	"interface_name": "interface_name", "process_name": "process_name",
+	"rx_bytes": "rx_bytes", "tx_bytes": "tx_bytes", "connection_count": "connection_count",
+	"src_device_name": "src_device_name", "dst_device_name": "dst_device_name",
+}
+
+// flowOrderBy returns the ORDER BY clause for ?sort=&order=; newest first by
+// default. Only allowlisted columns reach the SQL.
+func flowOrderBy(r *http.Request) string {
+	col, ok := flowSortColumns[r.URL.Query().Get("sort")]
+	if !ok {
+		return "time DESC"
+	}
+	dir := "ASC"
+	if strings.EqualFold(r.URL.Query().Get("order"), "desc") {
+		dir = "DESC"
+	}
+	return col + " " + dir + ", time DESC"
+}
+
+// flowPageParams reads ?page= (from 1) and ?page_size= (default 50, at most
+// 500).
+func flowPageParams(r *http.Request) (page, pageSize int) {
+	page, _ = strconv.Atoi(r.URL.Query().Get("page"))
+	if page < 1 {
+		page = 1
+	}
+	pageSize, _ = strconv.Atoi(r.URL.Query().Get("page_size"))
+	if pageSize < 1 {
+		pageSize = 50
+	}
+	if pageSize > 500 {
+		pageSize = 500
+	}
+	return page, pageSize
 }
 
 func (h *TrafficFlowAPIHandler) handleTopDestinations(w http.ResponseWriter, r *http.Request) {
@@ -516,14 +575,23 @@ func (h *TrafficFlowAPIHandler) handleFlowSummary(w http.ResponseWriter, r *http
 
 	var totalFlows, totalRx, totalTx, uniqueDests int64
 
+	// A failed query used to be ignored and the cards showed zeros, which
+	// reads as "no traffic"; it is an error now.
 	// #nosec G201 -- tableName, column names, agentFilter are from hardcoded/validated values
-	_ = h.getDB().QueryRowContext(r.Context(),
+	if err := h.getDB().QueryRowContext(r.Context(),
 		`SELECT COALESCE(SUM(connection_count), 0), COALESCE(SUM(`+rxCol+`), 0), COALESCE(SUM(`+txCol+`), 0)
-		 FROM `+tableName+` WHERE time >= $1 AND time <= $2`+extraFilter, summaryArgs...).Scan(&totalFlows, &totalRx, &totalTx)
+		 FROM `+tableName+` WHERE time >= $1 AND time <= $2`+extraFilter, summaryArgs...).Scan(&totalFlows, &totalRx, &totalTx); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to summarise flows: "+err.Error())
+		return
+	}
 
-	_ = h.getDB().QueryRowContext(r.Context(),
+	// #nosec G201 -- as above
+	if err := h.getDB().QueryRowContext(r.Context(),
 		`SELECT COUNT(DISTINCT dst_ip) FROM `+tableName+` WHERE time >= $1 AND time <= $2`+extraFilter,
-		summaryArgs...).Scan(&uniqueDests)
+		summaryArgs...).Scan(&uniqueDests); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to summarise flows: "+err.Error())
+		return
+	}
 
 	// Protocol breakdown
 	protoRows, err := h.getDB().QueryContext(r.Context(),

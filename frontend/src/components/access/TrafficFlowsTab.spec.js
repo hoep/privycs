@@ -113,34 +113,35 @@ describe('TrafficFlowsTab', () => {
     expect(wrapper.vm.formatBytes(1048576)).toBe('1.0 MB')
   })
 
-  it('sortBy cycles asc -> desc -> clear and sorts flows numerically', async () => {
-    listFlows.mockResolvedValue({
-      flows: [makeFlow({ rx_bytes: 30 }), makeFlow({ rx_bytes: 10 }), makeFlow({ rx_bytes: 20 })],
-      table: 't',
-    })
+  // Sorting and paging happen on the server (the whole range used to come to
+  // the browser): sortBy and page changes re-request with sort/order/page.
+  it('sortBy cycles asc -> desc -> clear and asks the server to sort', async () => {
+    listFlows.mockResolvedValue({ flows: [makeFlow()], table: 't', total_count: 1 })
     const wrapper = mountTab()
     await flushPromises()
 
-    wrapper.vm.sortBy('rx_bytes') // asc
-    expect(wrapper.vm.sortedFlows.map(f => f.rx_bytes)).toEqual([10, 20, 30])
-
-    wrapper.vm.sortBy('rx_bytes') // desc
-    expect(wrapper.vm.sortedFlows.map(f => f.rx_bytes)).toEqual([30, 20, 10])
-
-    wrapper.vm.sortBy('rx_bytes') // clear → original order preserved
-    expect(wrapper.vm.sortedFlows.map(f => f.rx_bytes)).toEqual([30, 10, 20])
+    wrapper.vm.sortBy('rx_bytes')
+    await flushPromises()
+    expect(listFlows).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'rx_bytes', order: 'asc', page: 1 }))
+    wrapper.vm.sortBy('rx_bytes')
+    await flushPromises()
+    expect(listFlows).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'rx_bytes', order: 'desc' }))
+    wrapper.vm.sortBy('rx_bytes')
+    await flushPromises()
+    expect(listFlows).toHaveBeenLastCalledWith(expect.objectContaining({ sort: undefined, order: undefined }))
   })
 
-  it('paginatedFlows respects pageSize and totalPages reflects it', async () => {
-    const flows = Array.from({ length: 25 }, (_, i) => makeFlow({ dst_port: i }))
-    listFlows.mockResolvedValue({ flows, table: 't' })
+  it('pages from the server total and requests the next page', async () => {
+    listFlows.mockResolvedValue({ flows: Array.from({ length: 20 }, (_, i) => makeFlow({ dst_port: i })), table: 't', total_count: 25 })
     const wrapper = mountTab()
     await flushPromises()
 
     expect(wrapper.vm.totalPages).toBe(2)
     expect(wrapper.vm.paginatedFlows).toHaveLength(20)
+    listFlows.mockResolvedValue({ flows: Array.from({ length: 5 }, (_, i) => makeFlow({ dst_port: i })), table: 't', total_count: 25 })
     wrapper.vm.currentPage = 2
     await flushPromises()
+    expect(listFlows).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, page_size: 20 }))
     expect(wrapper.vm.paginatedFlows).toHaveLength(5)
   })
 

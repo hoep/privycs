@@ -56,19 +56,26 @@ export async function listFlows(params?: {
   dst_port?: string
   time_range?: string
   page?: number
-}): Promise<{ flows: TrafficFlow[]; page: number; table: string }> {
+  page_size?: number
+  sort?: string
+  order?: 'asc' | 'desc'
+}): Promise<{ flows: TrafficFlow[]; page: number; table: string; total_count: number }> {
   const queryParams: Record<string, string> = {}
   if (params?.agent_id) queryParams.agent_id = params.agent_id
   if (params?.protocol) queryParams.protocol = params.protocol
   if (params?.dst_port) queryParams.dst_port = params.dst_port
   if (params?.time_range) queryParams.time_range = params.time_range
   if (params?.page) queryParams.page = String(params.page)
+  if (params?.page_size) queryParams.page_size = String(params.page_size)
+  if (params?.sort) queryParams.sort = params.sort
+  if (params?.order) queryParams.order = params.order
 
   const response = await apiRequest(BASE, { params: queryParams })
   return {
     flows: response.flows || [],
     page: response.page || 1,
-    table: response.table || ''
+    table: response.table || '',
+    total_count: response.total_count ?? (response.flows || []).length
   }
 }
 

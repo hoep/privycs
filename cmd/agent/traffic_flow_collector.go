@@ -23,6 +23,39 @@ type TrafficFlowCollector struct {
 	stopCh   chan bool
 	stopped  bool
 	mu       sync.Mutex
+	// lastCounters holds each connection's cumulative byte counters from the
+	// previous cycle (see toByteDeltas).
+	lastCounters map[connectionKey][2]int64
+}
+
+// connectionKey identifies one conntrack connection across cycles.
+type connectionKey struct {
+	Protocol string
+	SrcIP    string
+	SrcPort  int
+	DstIP    string
+	DstPort  int
+}
+
+// toByteDeltas turns conntrack's cumulative per-connection counters into the
+// bytes moved since the previous cycle. The gateway stores every report and
+// sums them, so a 10 MB download that stayed open for 30 minutes counted as
+// about 300 MB. A connection seen for the first time, or whose counter went
+// down (a new connection with the same tuple), counts with its full value.
+func (c *TrafficFlowCollector) toByteDeltas(flows []TrafficFlow) []TrafficFlow {
+	current := make(map[connectionKey][2]int64, len(flows))
+	out := make([]TrafficFlow, 0, len(flows))
+	for _, f := range flows {
+		key := connectionKey{f.Protocol, f.SrcIP, f.SrcPort, f.DstIP, f.DstPort}
+		current[key] = [2]int64{f.RxBytes, f.TxBytes}
+		if prev, ok := c.lastCounters[key]; ok && f.RxBytes >= prev[0] && f.TxBytes >= prev[1] {
+			f.RxBytes -= prev[0]
+			f.TxBytes -= prev[1]
+		}
+		out = append(out, f)
+	}
+	c.lastCounters = current
+	return out
 }
 
 // TrafficFlow represents a single network flow
@@ -31,6 +64,7 @@ type TrafficFlow struct {
 	SrcIP           string `json:"src_ip"`
 	DstIP           string `json:"dst_ip"`
 	DstPort         int    `json:"dst_port"`
+	SrcPort         int    `json:"-"` // only to tell connections apart (toByteDeltas)
 	InterfaceName   string `json:"interface_name"`
 	State           string `json:"state"`
 	ProcessName     string `json:"process_name"`
@@ -99,8 +133,9 @@ func (c *TrafficFlowCollector) collectAndSend() {
 		return
 	}
 
-	// Aggregate by (protocol, src_ip, dst_ip, dst_port) to reduce message size
-	aggregated := c.aggregateFlows(flows)
+	// Bytes since the last cycle, then aggregate by (protocol, src_ip, dst_ip,
+	// dst_port) to reduce message size
+	aggregated := c.aggregateFlows(c.toByteDeltas(flows))
 
 	// Convert to serializable slice
 	flowData := make([]map[string]interface{}, 0, len(aggregated))
@@ -221,6 +256,11 @@ func (c *TrafficFlowCollector) parseConntrackLine(line string) *TrafficFlow {
 		case strings.HasPrefix(field, "dst="):
 			if flow.DstIP == "" {
 				flow.DstIP = normalizeIP(strings.TrimPrefix(field, "dst="))
+			}
+		case strings.HasPrefix(field, "sport="):
+			if flow.SrcPort == 0 {
+				port, _ := strconv.Atoi(strings.TrimPrefix(field, "sport="))
+				flow.SrcPort = port
 			}
 		case strings.HasPrefix(field, "dport="):
 			if flow.DstPort == 0 {

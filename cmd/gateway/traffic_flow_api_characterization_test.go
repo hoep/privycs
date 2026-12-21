@@ -93,6 +93,7 @@ func TestHandleListFlows_HappyRows(t *testing.T) {
 	rows := sqlmock.NewRows(listFlowsCols).
 		AddRow("2026-01-01T00:00:00Z", "agent-1", "tcp", "10.0.0.1", "1.2.3.4",
 			443, "wg0", "curl", int64(100), int64(200), 3, "Alice iPhone", "")
+	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM traffic_flows_timeseries").WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 	mock.ExpectQuery("FROM traffic_flows_timeseries").WillReturnRows(rows)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/traffic-flows", nil)
@@ -130,6 +131,7 @@ func TestHandleListFlows_HappyRows(t *testing.T) {
 // CONTRACT PIN: empty result set yields 200 with flows == [] (never null).
 func TestHandleListFlows_EmptyResult(t *testing.T) {
 	h, mock := newTrafficFlowHandler(t)
+	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM traffic_flows_timeseries").WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 	mock.ExpectQuery("FROM traffic_flows_timeseries").
 		WillReturnRows(sqlmock.NewRows(listFlowsCols))
 
@@ -151,6 +153,7 @@ func TestHandleListFlows_EmptyResult(t *testing.T) {
 // still returns 200 with the filter in play.
 func TestHandleListFlows_WithFilters(t *testing.T) {
 	h, mock := newTrafficFlowHandler(t)
+	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM traffic_flows_timeseries").WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 	mock.ExpectQuery("FROM traffic_flows_timeseries").
 		WillReturnRows(sqlmock.NewRows(listFlowsCols))
 
@@ -411,32 +414,50 @@ func TestHandleFlowSummary_Happy(t *testing.T) {
 	}
 }
 
-// CONTRACT PIN / SUSPECTED BUG: handleFlowSummary swallows all DB errors and
-// still returns 200 with zero-valued summary fields and an empty protocols
-// map. Pinned as current behavior.
-func TestHandleFlowSummary_DBErrorsSwallowed(t *testing.T) {
+// A failed summary query is a 500 now; it used to be swallowed and the
+// cards showed zeros, which reads as "no traffic".
+func TestHandleFlowSummary_DBErrorIs500(t *testing.T) {
 	h, mock := newTrafficFlowHandler(t)
 	mock.ExpectQuery("FROM traffic_flows_timeseries").WillReturnError(errors.New("boom"))
-	mock.ExpectQuery("COUNT\\(DISTINCT dst_ip\\)").WillReturnError(errors.New("boom"))
-	mock.ExpectQuery("GROUP BY protocol").WillReturnError(errors.New("boom"))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/traffic-flows/summary", nil)
 	w := httptest.NewRecorder()
 	h.handleFlowSummary(w, req)
 
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", w.Code)
+	}
+}
+
+// The list is paged and sorted on the server; only allowlisted columns
+// reach ORDER BY, and the page size is bounded.
+func TestHandleListFlows_PagingAndSort(t *testing.T) {
+	h, mock := newTrafficFlowHandler(t)
+	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM traffic_flows_timeseries").WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1234))
+	mock.ExpectQuery("ORDER BY rx_bytes DESC, time DESC LIMIT \\$3 OFFSET \\$4").
+		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), 500, 1000).
+		WillReturnRows(sqlmock.NewRows(listFlowsCols))
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/traffic-flows?page=3&page_size=9999&sort=rx_bytes&order=desc", nil)
+	w := httptest.NewRecorder()
+	h.handleListFlows(w, req)
+
 	if w.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200 (errors swallowed)", w.Code)
+		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
 	}
 	body := decodeTrafficFlowBody(t, w)
-	summary, ok := body["summary"].(map[string]interface{})
-	if !ok {
-		t.Fatalf("summary missing/not object: %v", body["summary"])
+	if body["total_count"].(float64) != 1234 || body["page_size"].(float64) != 500 || body["page"].(float64) != 3 {
+		t.Errorf("paging fields: %v", body)
 	}
-	if summary["total_flows"].(float64) != 0 {
-		t.Errorf("total_flows = %v, want 0", summary["total_flows"])
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("unmet expectations: %v", err)
 	}
-	if protos, ok := summary["protocols"].(map[string]interface{}); !ok || len(protos) != 0 {
-		t.Errorf("protocols = %v, want empty map", summary["protocols"])
+}
+
+func TestFlowOrderBy_RejectsUnknownColumns(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/x?sort=time%3BDROP%20TABLE%20x&order=desc", nil)
+	if got := flowOrderBy(r); got != "time DESC" {
+		t.Errorf("unknown sort column must fall back, got %q", got)
 	}
 }
 
