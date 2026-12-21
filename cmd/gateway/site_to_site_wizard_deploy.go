@@ -122,7 +122,9 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 	}
 
 	// Update link with interface IDs and the shared tunnel network.
-	_ = s2s.UpdateLinkInterfaceIDs(ctx, ifaceIDA, ifaceIDB, linkID)
+	if err := s2s.UpdateLinkInterfaceIDs(ctx, ifaceIDA, ifaceIDB, linkID); err != nil {
+		logger.Error("[S2S] Link %s: storing the interface ids failed: %v", linkID, err)
+	}
 	_ = s2s.UpdateLinkTransit(ctx, tunnelNet, linkID)
 
 	// Step 6: Finalize status from an actual handshake observation (not a blind
@@ -301,7 +303,9 @@ func (h *SiteToSiteWizardHandler) deployQuickLinkMixed(linkID string, req quickL
 	}
 
 	if ifaceIDA > 0 || ifaceIDB > 0 {
-		_ = s2s.UpdateLinkInterfaceIDs(ctx, ifaceIDA, ifaceIDB, linkID)
+		if err := s2s.UpdateLinkInterfaceIDs(ctx, ifaceIDA, ifaceIDB, linkID); err != nil {
+			logger.Error("[S2S] Link %s: storing the interface ids failed: %v", linkID, err)
+		}
 	}
 	// Record the shared tunnel network from whichever side is an agent.
 	for _, cidr := range []string{sideA.transitCIDR, sideB.transitCIDR} {

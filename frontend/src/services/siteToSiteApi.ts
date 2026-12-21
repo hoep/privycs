@@ -106,8 +106,9 @@ export async function updateLink(id: string, data: {
   })
 }
 
-export async function deleteLink(id: string): Promise<void> {
-  await apiRequest(`${BASE}/links/${id}`, { method: 'DELETE' })
+// force deletes even when a site is offline (its tunnel stays there).
+export async function deleteLink(id: string, force = false): Promise<void> {
+  await apiRequest(`${BASE}/links/${id}${force ? '?force=true' : ''}`, { method: 'DELETE' })
 }
 
 export async function getAvailableAgents(): Promise<AvailableAgent[]> {

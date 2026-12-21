@@ -40,7 +40,10 @@ func (r *SiteToSiteSQL) UpdateLinkStatus(ctx context.Context, status, errMsg, li
 // UpdateLinkInterfaceIDs migrated from deployQuickLink.
 func (r *SiteToSiteSQL) UpdateLinkInterfaceIDs(ctx context.Context, aIfaceID, bIfaceID int, linkID string) error {
 	_, err := r.db.ExecContext(ctx,
-		"UPDATE site_to_site_links SET site_a_interface_id = $1, site_b_interface_id = $2 WHERE id = $3",
+		// An external side (router, FRITZ!Box) has no interface: 0 becomes
+		// NULL. Both columns reference wireguard_interfaces(id), so 0 failed
+		// the UPDATE and neither side's id was stored.
+		"UPDATE site_to_site_links SET site_a_interface_id = NULLIF($1, 0), site_b_interface_id = NULLIF($2, 0) WHERE id = $3",
 		aIfaceID, bIfaceID, linkID)
 	return err
 }

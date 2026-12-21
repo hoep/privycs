@@ -161,6 +161,12 @@ import SiteToSiteLinkWizard from '@/components/connectivity/SiteToSiteLinkWizard
 import { listLinks, deleteLink, type SiteToSiteLink } from '@/services/siteToSiteApi'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import { useToast } from '@/composables/useToast'
+import { useDialog } from '@/composables/useDialog'
+import { apiErrorText } from '@/utils/apiErrorText'
+
+const { showToast } = useToast()
+const { showConfirm } = useDialog()
 
 const links = ref<SiteToSiteLink[]>([])
 const loading = ref(true)
@@ -236,6 +242,26 @@ const executeDelete = async () => {
     await fetchLinks()
   } catch (err: any) {
     console.error('Failed to delete link:', err)
+    // An offline site would keep the tunnel; the server refuses (409) and
+    // the operator may delete anyway, e.g. for a site that is gone for good.
+    if (err?.status === 409) {
+      const force = await showConfirm({
+        title: 'Site offline',
+        message: `${apiErrorText(err)} Delete the link anyway?`,
+        confirmText: 'Delete anyway',
+        danger: true
+      })
+      if (force) {
+        try {
+          await deleteLink(t.id, true)
+          await fetchLinks()
+        } catch (e2: any) {
+          showToast(`Failed to delete the link: ${apiErrorText(e2)}`, 'error')
+        }
+      }
+    } else {
+      showToast(`Failed to delete the link: ${apiErrorText(err)}`, 'error')
+    }
   } finally {
     deleteTarget.value = null
   }

@@ -138,6 +138,17 @@ func (h *SiteToSiteWizardHandler) handleCreateQuickLink(w http.ResponseWriter, r
 		h.sendError(w, http.StatusBadRequest, "Cannot link an agent to itself")
 		return
 	}
+	if err := validateS2SSides(req.SiteA, req.SiteB); err != nil {
+		h.sendError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	// Two agent sides share one tunnel network (checked on update already).
+	if !extA && !extB {
+		if _, err := netutil.ValidateTunnelAddresses(req.SiteA.Subnet, req.SiteB.Subnet); err != nil {
+			h.sendError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
 
 	ctx := r.Context()
 	db := h.gateway.connectionPool.GetDB()
@@ -379,6 +390,10 @@ func (h *SiteToSiteWizardHandler) handleUpdateLink(w http.ResponseWriter, r *htt
 		h.sendError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if err := validateS2SSides(req.SiteA, req.SiteB); err != nil {
+		h.sendError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if req.ServerSide != "a" && req.ServerSide != "b" {
 		req.ServerSide = "a"
 	}
@@ -512,11 +527,32 @@ func (h *SiteToSiteWizardHandler) handleDeleteLink(w http.ResponseWriter, r *htt
 	agentB := h.gateway.agents[bAgent]
 	h.gateway.agentsMutex.RUnlock()
 
-	if agentA != nil {
-		h.deleteInterfaceOnAgent(agentA, nameA)
-	}
-	if agentB != nil {
-		h.deleteInterfaceOnAgent(agentB, nameB)
+	// An offline agent or a failed removal kept the tunnel, its routes and
+	// its autostart unit on that site while the link was reported deleted.
+	// ?force=true deletes anyway (a site that is gone for good).
+	force := r.URL.Query().Get("force") == "true"
+	for _, end := range []struct {
+		label, agentID, name string
+		agent                *AgentConnection
+		hasInterface         bool
+	}{
+		{"Site A", aAgent, nameA, agentA, aIfaceID.Valid},
+		{"Site B", bAgent, nameB, agentB, bIfaceID.Valid},
+	} {
+		if strings.TrimSpace(end.agentID) == "" {
+			continue // external router side
+		}
+		if end.agent == nil {
+			if end.hasInterface && !force {
+				h.sendError(w, http.StatusConflict, end.label+" ("+end.agentID+") is offline; the tunnel would stay on it. Bring it online, or delete with force.")
+				return
+			}
+			continue
+		}
+		if err := h.deleteInterfaceOnAgent(end.agent, end.name); err != nil && !force {
+			h.sendError(w, http.StatusBadGateway, end.label+": removing the tunnel failed: "+err.Error())
+			return
+		}
 	}
 
 	// Clean up database
@@ -562,7 +598,7 @@ func (h *SiteToSiteWizardHandler) handleDeleteLink(w http.ResponseWriter, r *htt
 	})
 }
 
-func (h *SiteToSiteWizardHandler) deleteInterfaceOnAgent(agent *AgentConnection, ifaceName string) {
+func (h *SiteToSiteWizardHandler) deleteInterfaceOnAgent(agent *AgentConnection, ifaceName string) error {
 	msg := GatewayMessage{
 		Type:      "command",
 		AgentID:   agent.ID,
@@ -575,9 +611,21 @@ func (h *SiteToSiteWizardHandler) deleteInterfaceOnAgent(agent *AgentConnection,
 		},
 		RequestID: fmt.Sprintf("del-iface-%s-%d", ifaceName, time.Now().UnixNano()),
 	}
-	if _, err := h.gateway.sendCommandWithTimeout(agent, msg, 15*time.Second); err != nil {
+	resp, err := h.gateway.sendCommandWithTimeout(agent, msg, 15*time.Second)
+	if err != nil {
 		logger.Info("[S2S Wizard] Warning: Failed to delete interface %s on agent %s: %v", ifaceName, agent.ID, err)
+		return err
 	}
+	if resp != nil {
+		if ok, present := resp.Data["success"].(bool); present && !ok {
+			msg, _ := resp.Data["error"].(string)
+			if msg == "" {
+				msg = "agent reported failure"
+			}
+			return fmt.Errorf("%s", msg)
+		}
+	}
+	return nil
 }
 
 // --- External device config download ---

@@ -17,7 +17,8 @@ var errWS5Boom = errors.New("ws5 boom")
 
 func TestSiteToSiteSQL_UpdateLinkInterfaceIDs(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
-	mock.ExpectExec(`UPDATE site_to_site_links SET site_a_interface_id = \$1, site_b_interface_id = \$2 WHERE id = \$3`).
+	// An external side passes 0, which is stored as NULL (FK to wireguard_interfaces).
+	mock.ExpectExec(`UPDATE site_to_site_links SET site_a_interface_id = NULLIF\(\$1, 0\), site_b_interface_id = NULLIF\(\$2, 0\) WHERE id = \$3`).
 		WithArgs(7, 9, "42").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	if err := NewSiteToSiteSQL(db).UpdateLinkInterfaceIDs(context.Background(), 7, 9, "42"); err != nil {
