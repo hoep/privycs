@@ -457,6 +457,37 @@ func TestAE_Logout_RevokesSession_ClearsCookie(t *testing.T) {
 	}
 }
 
+// The session row is keyed by the token (session_token), not by the
+// session_id claim. Logout must revoke by the token the request carried;
+// revoking only by the claim matched no row on a real database, so a
+// signed-out session kept working (found on the demo).
+func TestAE_Logout_RevokesByRequestToken(t *testing.T) {
+	t.Parallel()
+	ae, _, mock, _ := newGatewayForAuthEndpoints(t)
+
+	mock.ExpectExec(`UPDATE user_sessions\s+SET revoked = true.*WHERE id::text = \$1 OR session_token = \$1`).
+		WithArgs("the.jwt.token").
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`UPDATE user_sessions\s+SET revoked = true`).
+		WithArgs("sess-123").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec(`INSERT INTO auth_audit_log`).
+		WillReturnResult(sqlmock.NewResult(1, 1))
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
+	req.Header.Set("Authorization", "Bearer the.jwt.token")
+	req = reqWithClaims(req, &JWTClaims{UserID: "u-1", Email: "u@example.com", SessionID: "sess-123"})
+	w := httptest.NewRecorder()
+	ae.HandleLogout(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("logout: want 200, got %d (body=%s)", w.Code, w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("SECURITY: logout did not revoke the session by its token: %v", err)
+	}
+}
+
 // Logout without claims (no middleware) -> 401, and no revoke SQL runs.
 func TestAE_Logout_NoClaims_401(t *testing.T) {
 	t.Parallel()

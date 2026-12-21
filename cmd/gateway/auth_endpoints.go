@@ -124,6 +124,21 @@ func (ae *AuthEndpoints) HandleLogout(w http.ResponseWriter, r *http.Request) {
 	clientIP := ae.getClientIP(r)
 	userAgent := r.UserAgent()
 
+	// The session row is keyed by the token itself (user_sessions.session_token);
+	// the session_id claim is a separate random value that matches no row, so
+	// revoking by it ended nothing and a signed-out session kept working.
+	// (The token is not passed on: AuthLogout writes its session id to the
+	// logout log.)
+	if token := requestAuthToken(r); token != "" && ae.gateway.authManager != nil {
+		if as := ae.gateway.authManager.GetAuthService(); as != nil {
+			if err := as.RevokeSession(r.Context(), token); err != nil {
+				logger.Info("Logout: failed to revoke the session of %s: %v", claims.UserID, err)
+				ae.sendInternalError(w, "Logout failed")
+				return
+			}
+		}
+	}
+
 	// Perform logout
 	err := ae.gateway.AuthLogout(r.Context(), sessionID, claims.UserID, claims.Email, clientIP, userAgent)
 	if err != nil {
@@ -154,6 +169,19 @@ func (ae *AuthEndpoints) HandleLogout(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	ae.respondJSON(w, response)
+}
+
+// requestAuthToken returns the token the request authenticated with: the
+// Bearer header, else the auth-token cookie (the order RequireAuthentication
+// uses).
+func requestAuthToken(r *http.Request) string {
+	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
+		return strings.TrimPrefix(h, "Bearer ")
+	}
+	if c, err := r.Cookie("auth-token"); err == nil {
+		return c.Value
+	}
+	return ""
 }
 
 // HandleRefreshToken processes token refresh requests
