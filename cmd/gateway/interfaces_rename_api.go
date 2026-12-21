@@ -26,8 +26,8 @@ import (
 //  2. renames it on the site (down, disable unit, move conf, up, enable),
 //     with rollback there on any failure;
 //  3. rewrites the interface row and every live reference by name in one
-//     transaction (port forwards, Shield provider links, exit assignments,
-//     provider peers, TCP tunnels);
+//     transaction (port forwards, Shield provider links, TCP tunnels; exit
+//     assignments and provider peers are views and follow by themselves);
 //  4. resynchronises network access, port forwards, TCP tunnels and the
 //     Shield provider links, which carry the name in agent-side rules.
 func (g *Gateway) HandleRenameInterface(w http.ResponseWriter, r *http.Request) {
@@ -126,8 +126,8 @@ func renameWireGuardReferences(ctx context.Context, db *sql.DB, id int, agentID,
 		{`UPDATE wireguard_interfaces SET interface_name = $2, updated_at = NOW() WHERE id = $1`, []interface{}{id, newName}},
 		{`UPDATE agent_port_forwards SET wg_interface = $3 WHERE agent_id = $1 AND wg_interface = $2`, []interface{}{agentID, oldName, newName}},
 		{`UPDATE overlay_shield_provider_links SET shield_interface_name = $2 WHERE shield_interface_type = 'wireguard' AND shield_interface_id = $1`, []interface{}{id, newName}},
-		{`UPDATE overlay_interface_exit_assignments SET interface_name = $2 WHERE interface_vpn_type = 'wireguard' AND interface_id = $1`, []interface{}{id, newName}},
-		{`UPDATE overlay_provider_peers SET interface_name = $2 WHERE interface_id = $1`, []interface{}{id, newName}},
+		// overlay_interface_exit_assignments and overlay_provider_peers are
+		// views over wireguard_interfaces and follow the new name by themselves.
 		{`UPDATE tcp_tunnels SET interface_name = $3 WHERE agent_id = $1 AND interface_name = $2`, []interface{}{agentID, oldName, newName}},
 	}
 	for _, st := range stmts {

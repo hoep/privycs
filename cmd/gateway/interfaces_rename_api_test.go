@@ -35,8 +35,6 @@ func TestRenameWireGuardReferences_OneTransaction(t *testing.T) {
 	mock.ExpectExec(`UPDATE wireguard_interfaces SET interface_name`).WithArgs(7, "wgNew").WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`UPDATE agent_port_forwards SET wg_interface`).WithArgs("agent-1", "wg0", "wgNew").WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`UPDATE overlay_shield_provider_links SET shield_interface_name`).WithArgs(7, "wgNew").WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectExec(`UPDATE overlay_interface_exit_assignments SET interface_name`).WithArgs(7, "wgNew").WillReturnResult(sqlmock.NewResult(0, 3))
-	mock.ExpectExec(`UPDATE overlay_provider_peers SET interface_name`).WithArgs(7, "wgNew").WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`UPDATE tcp_tunnels SET interface_name`).WithArgs("agent-1", "wg0", "wgNew").WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectCommit()
 	if err := renameWireGuardReferences(context.Background(), db, 7, "agent-1", "wg0", "wgNew"); err != nil {
