@@ -275,7 +275,20 @@ func namespaceExists(namespace string) bool {
 	if err != nil {
 		return false
 	}
-	return strings.Contains(string(output), namespace)
+	return netnsListed(string(output), namespace)
+}
+
+// netnsListed reports whether `ip netns list` output names namespace
+// exactly. Each line is "<name>" or "<name> (id: N)". A substring test let
+// ns-DE-1 match ns-DE-10: create skipped making the namespace, and delete
+// saw it "still there" and rolled back, so the exit could not be deleted.
+func netnsListed(output, namespace string) bool {
+	for _, line := range strings.Split(output, "\n") {
+		if f := strings.Fields(line); len(f) > 0 && f[0] == namespace {
+			return true
+		}
+	}
+	return false
 }
 
 // overlayFileExists checks if a file exists (using sudo for /etc/wireguard)

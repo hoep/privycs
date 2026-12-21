@@ -157,6 +157,26 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	// An exit's name becomes its WireGuard interface and its config file
+	// /etc/wireguard/<name>.conf on the agent (written with sudo). Over 15
+	// characters wg-quick refuses it (create still reported success), and the
+	// name of an existing interface overwrote that interface's config.
+	if isVPNProvider {
+		if len(req.PeerName) > 15 {
+			respondWithError(w, http.StatusBadRequest, `{"error":"exit names may have at most 15 characters (they become the WireGuard interface name)"}`, nil)
+			return
+		}
+		var taken bool
+		if err := g.dbManager.GetDB().QueryRowContext(ctx, `
+			SELECT EXISTS (SELECT 1 FROM wireguard_interfaces WHERE agent_id = $1 AND interface_name = $2)
+			    OR EXISTS (SELECT 1 FROM wireguard_peers wp JOIN wireguard_interfaces wi ON wi.id = wp.interface_id
+			               WHERE wi.agent_id = $1 AND wi.interface_role = 'overlay_providers' AND wp.peer_name = $2)`,
+			agentID, req.PeerName).Scan(&taken); err != nil || taken {
+			respondWithError(w, http.StatusConflict, `{"error":"an interface or exit with this name already exists on this site"}`, nil)
+			return
+		}
+	}
+
 	allowedIPs := g.buildAllowedIPs(&req)
 	logger.Debug("Built AllowedIPs: %v", allowedIPs)
 

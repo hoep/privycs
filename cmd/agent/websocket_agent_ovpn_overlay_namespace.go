@@ -96,7 +96,7 @@ func (w *WebSocketAgent) createOvpnNetworkNamespace(namespace string) error {
 	// Check if namespace already exists - requires sudo
 	checkCmd := execCommand("ip", "netns", "list") // #nosec G204
 	output, err := checkCmd.Output()
-	if err == nil && strings.Contains(string(output), namespace) {
+	if err == nil && netnsListed(string(output), namespace) {
 		logger.Info("OpenVPN overlay namespace already exists: %s", namespace)
 		return nil
 	}
@@ -627,7 +627,7 @@ func (w *WebSocketAgent) verifyOvpnOverlayDeleted(namespace, configPath, veth0 s
 	// #nosec G204 -- namespace is validated internal identifier
 	checkNs := execCommand("ip", "netns", "list")
 	output, _ := checkNs.Output()
-	if strings.Contains(string(output), namespace) {
+	if netnsListed(string(output), namespace) {
 		logger.Warning("Verification failed: namespace %s still exists", namespace)
 		return false
 	}
@@ -691,7 +691,7 @@ func (w *WebSocketAgent) ovpnOverlayStatusCommand(args map[string]interface{}) *
 	// Check if namespace exists - requires sudo
 	checkCmd := execCommand("ip", "netns", "list") // #nosec G204
 	output, err := checkCmd.Output()
-	status["namespace_exists"] = err == nil && strings.Contains(string(output), namespace)
+	status["namespace_exists"] = err == nil && netnsListed(string(output), namespace)
 
 	if status["namespace_exists"].(bool) {
 		// Check OpenVPN process status
@@ -1072,7 +1072,7 @@ func IsOvpnOverlayNamespaceRunning(exitName string) bool {
 	if err != nil {
 		return false
 	}
-	return strings.Contains(string(output), namespace)
+	return netnsListed(string(output), namespace)
 }
 
 // IsOpenVPNRunningInNamespace checks if OpenVPN is running inside namespace

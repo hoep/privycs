@@ -566,19 +566,18 @@ const routes: RouteRecordRaw[] = [
     }
   },
 
-  // Overlay Providers (Multi-hop VPN Exit Points)
+  // Overlay Providers (Multi-hop VPN Exit Points). The old page
+  // (views/overlay/OverlayProvidersUnified.vue) had no menu entry and its
+  // actions were stubs or called routes that no longer exist (audit
+  // 2026-12-21); exits are managed on /vpn/unified/exits.
   {
     path: '/overlay',
-    redirect: '/overlay/providers'
+    redirect: '/vpn/unified/exits'
   },
   {
     path: '/overlay/providers',
     name: 'OverlayProviders',
-    component: () => import('@/views/overlay/OverlayProvidersUnified.vue'),
-    meta: {
-      requiresAuth: true,
-      title: 'Overlay Providers'
-    }
+    redirect: '/vpn/unified/exits'
   },
 
   // Legacy redirect - overlay exits are now in OpenVPN Clients tab
@@ -588,7 +587,7 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/vpn/openvpn-overlay',
-    redirect: '/overlay/providers'
+    redirect: '/vpn/unified/exits'
   },
 
   // Backwards compatibility redirects

@@ -391,8 +391,9 @@ function validateExitName() {
     return false
   }
 
-  if (name.length > 64) {
-    exitNameError.value = 'Exit name must be at most 64 characters'
+  // The name becomes the exit's WireGuard interface; wg-quick allows 15.
+  if (name.length > 15) {
+    exitNameError.value = 'Exit name must be at most 15 characters'
     return false
   }
 

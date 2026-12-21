@@ -133,7 +133,10 @@ func (g *Gateway) lookupProviderInterfaceAgent(r *http.Request, protocol string,
 	}
 	var agentID string
 	// #nosec G201 -- table is selected from a fixed whitelist above, never from user input
-	query := fmt.Sprintf("SELECT agent_id FROM %s WHERE id = $1", table)
+	// Only provider interfaces: the two tables have separate id sequences, so
+	// a bare id could name an unrelated client interface (wg0) of the other
+	// protocol, and the import would attach 0.0.0.0/0 peers to it.
+	query := fmt.Sprintf("SELECT agent_id FROM %s WHERE id = $1 AND interface_role = 'overlay_providers'", table)
 	err := g.dbManager.GetDB().QueryRowContext(r.Context(), query, ifaceID).Scan(&agentID)
 	if err == sql.ErrNoRows {
 		return "", fmt.Errorf("no %s provider interface with id %d", protocol, ifaceID)

@@ -46,8 +46,11 @@ type OpenVPNOverlayExitRequest struct {
 	Latitude       float64 `json:"latitude,omitempty"`
 	Longitude      float64 `json:"longitude,omitempty"`
 	Weight         int     `json:"weight"`
-	Autostart      bool    `json:"autostart"`
-	ExtraConfig    string  `json:"extra_config,omitempty"`
+	// Autostart: omitted = on for a new exit, unchanged on update. A plain
+	// bool turned it off whenever the form did not send it, and the agent
+	// starts only autostart exits at boot.
+	Autostart   *bool  `json:"autostart"`
+	ExtraConfig string `json:"extra_config,omitempty"`
 	// Per-exit authentication (overrides provider auth if set)
 	AuthUsername string `json:"auth_username,omitempty"`
 	AuthPassword string `json:"auth_password,omitempty"`
@@ -244,7 +247,10 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 			return
 		}
 	}
-	exit.Autostart = req.Autostart
+	exit.Autostart = true
+	if req.Autostart != nil {
+		exit.Autostart = *req.Autostart
+	}
 
 	// Handle per-exit authentication credentials
 	if req.AuthUsername != "" {
@@ -503,7 +509,9 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 			return
 		}
 	}
-	exit.Autostart = req.Autostart
+	if req.Autostart != nil {
+		exit.Autostart = *req.Autostart
+	}
 
 	// Handle per-exit authentication credentials
 	if req.AuthUsername != "" {

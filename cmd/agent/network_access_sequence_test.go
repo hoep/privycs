@@ -23,3 +23,13 @@ func TestNetworkAccessApplyState_SkipsOlderSync(t *testing.T) {
 		t.Error("a sync from an older gateway (no number) must be applied")
 	}
 }
+
+func TestNetnsListed_ExactName(t *testing.T) {
+	out := "ns-DE-10 (id: 3)\nns-FR-2\n"
+	if netnsListed(out, "ns-DE-1") {
+		t.Error("ns-DE-1 must not match ns-DE-10")
+	}
+	if !netnsListed(out, "ns-DE-10") || !netnsListed(out, "ns-FR-2") {
+		t.Error("exact names must match")
+	}
+}

@@ -1474,7 +1474,15 @@ const getLatencyClass = (latency) => {
 
 // Get consistent exit status indicator (fixes latency/status inconsistency)
 const getExitStatusIndicator = (exit) => {
-  // Priority: is_connected > health_status > default
+  // A degraded or unhealthy exit is still "connected" (reachable) on the
+  // server side; it showed as a green Online. Health decides first.
+  if (exit.health_status === 'unhealthy' || exit.health_status === 'degraded') {
+    return {
+      label: exit.health_status === 'degraded' ? 'Degraded' : 'Unhealthy',
+      dotClass: 'bg-warning-500',
+      textClass: 'text-warning-600 dark:text-warning-400'
+    }
+  }
   if (exit.is_connected) {
     return {
       label: 'Online',
@@ -1559,9 +1567,9 @@ const catalogBadge = (exit) => {
 }
 
 const getExitPillClass = (exit) => {
+  if (exit.health_status === 'unhealthy' || exit.health_status === 'degraded') return 'warn'
   if (exit.is_connected) return 'on'
   if (exit.health_status === 'healthy') return 'on'
-  if (exit.health_status === 'unhealthy' || exit.health_status === 'degraded') return 'warn'
   return 'off'
 }
 
@@ -1810,7 +1818,10 @@ const openOvpnEditModal = async (item) => {
     // Fetch the full exit record by ID — this is the canonical source for
     // the provider linkage (`provider_id`) plus all the fields the editor
     // modal needs (config_blob, dns_only, etc.).
-    const exit = await openvpnOverlayApi.getExit(exitId)
+    // The API wraps the record: {success, exit: {...}}. Reading it unwrapped
+    // made every OpenVPN edit end in "Exit point not found".
+    const exitResponse = await openvpnOverlayApi.getExit(exitId)
+    const exit = exitResponse?.exit ?? exitResponse
     if (!exit || !exit.id) {
       console.error('[UnifiedExitPointsView] Exit not found:', exitId)
       showToast('Exit point not found', 'error')
@@ -1823,7 +1834,8 @@ const openOvpnEditModal = async (item) => {
     let provider = null
     if (exit.provider_id) {
       try {
-        provider = await openvpnOverlayApi.getProvider(exit.provider_id)
+        const providerResponse = await openvpnOverlayApi.getProvider(exit.provider_id)
+        provider = providerResponse?.provider ?? providerResponse
       } catch {
         provider = null
       }

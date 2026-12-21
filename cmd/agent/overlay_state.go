@@ -297,7 +297,7 @@ func IsNamespaceRunning(peerName string) bool {
 	if err != nil {
 		return false
 	}
-	return strings.Contains(string(output), namespace)
+	return netnsListed(string(output), namespace)
 }
 
 // IsWireGuardRunningInNamespace checks if WireGuard (or AmneziaWG) is running

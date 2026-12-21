@@ -96,7 +96,7 @@ func (w *WebSocketAgent) createNetworkNamespace(namespace string) error {
 	// Check if namespace already exists - requires sudo
 	checkCmd := execCommand("ip", "netns", "list") // #nosec G204
 	output, err := checkCmd.Output()
-	if err == nil && strings.Contains(string(output), namespace) {
+	if err == nil && netnsListed(string(output), namespace) {
 		logger.Info("Namespace already exists: %s", namespace)
 		return nil
 	}
@@ -602,7 +602,7 @@ func (w *WebSocketAgent) overlayNamespaceStatusCommand(args map[string]interface
 	// Check if namespace exists - requires sudo
 	checkCmd := execCommand("ip", "netns", "list") // #nosec G204
 	output, err := checkCmd.Output()
-	status["namespace_exists"] = err == nil && strings.Contains(string(output), namespace)
+	status["namespace_exists"] = err == nil && netnsListed(string(output), namespace)
 
 	if status["namespace_exists"].(bool) {
 		// Check WG / AWG interface status in namespace. wgShowInterface tries

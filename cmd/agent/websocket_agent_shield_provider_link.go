@@ -359,7 +359,7 @@ func (w *WebSocketAgent) shieldNamespaceExists(namespace string) bool {
 	if err != nil {
 		return false
 	}
-	return strings.Contains(string(output), namespace)
+	return netnsListed(string(output), namespace)
 }
 
 // addShieldRoutingTable creates routing table with default via provider veth

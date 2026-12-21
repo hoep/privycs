@@ -166,7 +166,7 @@ func TestUc5OvlHealthIdentifyUnhealthy(t *testing.T) {
 	// Every wg/awg "show" fails => wireguard reported down for running namespaces.
 	uc5OvlHealthSwapExec(t, func(joined, _ string, _ []string) *exec.Cmd {
 		if strings.Contains(joined, "netns list") {
-			return uc5OvlHealthPrintf("ns-wgdown ns-resetentry")
+			return uc5OvlHealthPrintf("ns-wgdown\nns-resetentry\n") // one namespace per line, as `ip netns list` prints
 		}
 		return uc5OvlHealthFail()
 	})
@@ -322,7 +322,7 @@ func TestUc5OvlHealthCheckAndRecoverCycle(t *testing.T) {
 	uc5OvlHealthSwapExec(t, func(joined, name string, _ []string) *exec.Cmd {
 		switch {
 		case strings.Contains(joined, "netns list"):
-			return uc5OvlHealthPrintf("ns-peerActive ns-peerBad ns-peerBad2")
+			return uc5OvlHealthPrintf("ns-peerActive\nns-peerBad\nns-peerBad2\n")
 		case name == "cat":
 			return uc5OvlHealthPrintf("[Interface]\nAddress = 10.0.0.2/32\n")
 		case strings.Contains(joined, "wg-quick up"):
