@@ -182,6 +182,10 @@ func handleCreateAgentPortForward(w http.ResponseWriter, r *http.Request, repo *
 	defer cancel()
 
 	// H9: uniqueness + port denylist (checked against live DB state).
+	if msg := gatewayHostPortConflict(gw, fwd.AgentID, fwd.ListenPort); msg != "" {
+		respondWithError(w, http.StatusConflict, msg, nil)
+		return
+	}
 	if err := checkPortForwardConflicts(ctx, repo, &fwd, 0); err != nil {
 		respondWithError(w, http.StatusConflict, err.Error(), nil)
 		return
@@ -246,6 +250,10 @@ func handleUpdateAgentPortForward(w http.ResponseWriter, r *http.Request, repo *
 	}
 
 	// H9: uniqueness + denylist, excluding this row from the uniqueness check.
+	if msg := gatewayHostPortConflict(gw, fwd.AgentID, fwd.ListenPort); msg != "" {
+		respondWithError(w, http.StatusConflict, msg, nil)
+		return
+	}
 	if err := checkPortForwardConflicts(ctx, repo, &fwd, id); err != nil {
 		respondWithError(w, http.StatusConflict, err.Error(), nil)
 		return
@@ -503,6 +511,29 @@ func validatePortForward(fwd *AgentPortForward) error {
 	return nil
 }
 
+// gatewayHostPortConflict refuses the ports the gateway host itself serves
+// when the forward is on the site that runs on that host: nginx (80/443, the
+// console and Web Access) and the gateway's own port. A forward there
+// redirected the console away. Other sites may publish 80/443.
+func gatewayHostPortConflict(gw *Gateway, agentID string, port int) string {
+	if gw == nil {
+		return ""
+	}
+	gw.agentsMutex.RLock()
+	agent := gw.agents[agentID]
+	gw.agentsMutex.RUnlock()
+	if agent == nil || !agent.IsSystemAgent {
+		return ""
+	}
+	switch {
+	case port == 80 || port == 443:
+		return fmt.Sprintf("listen_port %d is used by the console on this host (nginx)", port)
+	case gw.config != nil && port == gw.config.Port:
+		return fmt.Sprintf("listen_port %d is the Privycs gateway port on this host", port)
+	}
+	return ""
+}
+
 // checkPortForwardConflicts enforces the DB-stateful H9 guarantees: the
 // (agent, protocol, listen_port) triple must be unique, and the listen_port
 // must not collide with a reserved host port (DNS/SSH/gateway/IKE) or one of
@@ -522,6 +553,17 @@ func checkPortForwardConflicts(ctx context.Context, repo *AgentPortForwardsRepos
 	for _, p := range wgPorts {
 		if p == fwd.ListenPort {
 			return fmt.Errorf("listen_port %d is in use by a WireGuard interface on this agent", fwd.ListenPort)
+		}
+	}
+
+	// The agent's own OpenVPN listen ports.
+	ovpnPorts, err := repo.AgentOpenVPNListenPorts(ctx, fwd.AgentID)
+	if err != nil {
+		return fmt.Errorf("failed to load agent OpenVPN listen ports: %w", err)
+	}
+	for _, p := range ovpnPorts {
+		if p == fwd.ListenPort {
+			return fmt.Errorf("listen_port %d is in use by an OpenVPN interface on this agent", fwd.ListenPort)
 		}
 	}
 

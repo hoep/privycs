@@ -120,7 +120,7 @@ func (r *DashboardSQL) ListActiveAgentConfigsRows(ctx context.Context) (*sql.Row
 		       last_seen, public_ipv4, public_ipv6, public_fqdn,
 		       COALESCE(location, '') as location
 		FROM agent_configurations
-		WHERE status = 'active'
+		WHERE status IN ('active', 'decommissioned')
 		ORDER BY agent_id
 	`)
 }

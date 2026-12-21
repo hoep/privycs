@@ -10,6 +10,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -311,6 +312,8 @@ func TestEnrollment_ValidateAndConsume_Happy_FirstUse(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows(consumeSelectColumns).AddRow(
 			7, "munich", 3, 0, future, false, nil,
 		))
+	// No active site carries this agent id.
+	mock.ExpectQuery(`SELECT EXISTS`).WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
 	// First use (use_count == 0): UPDATE with id, agentID, remoteIP.
 	mock.ExpectExec(`UPDATE agent_enrollment_tokens\s+SET use_count = use_count \+ 1, used_at = NOW\(\), used_by_agent_id = \$2, used_from_ip = \$3\s+WHERE id = \$1`).
 		WithArgs(7, "agent-host01", "203.0.113.9").
@@ -368,6 +371,9 @@ func TestEnrollment_ValidateAndConsume_Happy_DeriveAgentID(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows(consumeSelectColumns).AddRow(
 			1, nil, 1, 0, future, false, nil,
 		))
+	// The derived id is checked against active sites.
+	mock.ExpectQuery(`SELECT EXISTS`).WithArgs("agent-my-host-01").
+		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
 	mock.ExpectExec(`UPDATE agent_enrollment_tokens`).
 		WithArgs(1, "agent-my-host-01", "10.0.0.1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
@@ -406,6 +412,8 @@ func TestEnrollment_ValidateAndConsume_SubsequentUse(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows(consumeSelectColumns).AddRow(
 			42, "rome", 5, 2, future, false, time.Now(),
 		))
+	// No active site carries this agent id.
+	mock.ExpectQuery(`SELECT EXISTS`).WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
 	mock.ExpectExec(`UPDATE agent_enrollment_tokens\s+SET use_count = use_count \+ 1\s+WHERE id = \$1`).
 		WithArgs(42).
 		WillReturnResult(sqlmock.NewResult(0, 1))
@@ -523,5 +531,27 @@ func TestEnrollment_ValidateAndConsume_ConsumeUpdateError(t *testing.T) {
 		"tok-err", "agent-z", "h", "ip", "os", "arch", "v", "")
 	if err == nil {
 		t.Fatal("expected consume-update error")
+	}
+}
+
+// An enrollment that would take over a recently active site is refused: the
+// agent id comes from the enrolling host's hostname, and the upserts would
+// replace that site's credentials.
+func TestEnrollment_ValidateAndConsume_ActiveSiteRefused(t *testing.T) {
+	t.Parallel()
+	s, mock := newEnrollmentServiceForTest(t)
+	future := time.Now().Add(1 * time.Hour)
+
+	mock.ExpectBegin()
+	mock.ExpectQuery(`FROM agent_enrollment_tokens`).
+		WillReturnRows(sqlmock.NewRows(consumeSelectColumns).AddRow(7, "munich", 3, 0, future, false, nil))
+	mock.ExpectQuery(`SELECT EXISTS`).WithArgs("agent-host01").
+		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+	mock.ExpectRollback()
+
+	_, err := s.ValidateAndConsume(context.Background(),
+		"tok-123", "", "host01", "203.0.113.9", "linux", "amd64", "1.2.3", "wgpubkey")
+	if err == nil || !strings.Contains(err.Error(), "is active") {
+		t.Fatalf("want refusal, got %v", err)
 	}
 }

@@ -93,7 +93,7 @@ func TestDashboardSQL_ListActiveAgentConfigsRows(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`(?s)FROM agent_configurations\s+WHERE status = 'active'\s+ORDER BY agent_id`).
+	mock.ExpectQuery(`(?s)FROM agent_configurations\s+WHERE status IN \('active', 'decommissioned'\)\s+ORDER BY agent_id`).
 		WillReturnRows(sqlmock.NewRows([]string{"agent_id"}).AddRow("agentA"))
 
 	rows, err := NewDashboardSQL(db).ListActiveAgentConfigsRows(context.Background())

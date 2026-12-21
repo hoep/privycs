@@ -66,6 +66,9 @@ func TestDecommissionAgent_Success_200(t *testing.T) {
 	g, mock := newAgentLifecycleTestGateway(t)
 	mock.ExpectExec("UPDATE agent_configurations").WithArgs("a1").
 		WillReturnResult(sqlmock.NewResult(0, 1)) // 1 row updated
+	// The credentials are revoked, so the agent cannot reconnect.
+	mock.ExpectExec(`UPDATE agent_credentials SET is_revoked = true`).WithArgs("a1").
+		WillReturnResult(sqlmock.NewResult(0, 1))
 	expectInterfaceCounts(mock, "a1", 0, 0, 0)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/agents/a1/decommission", nil)

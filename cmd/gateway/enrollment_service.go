@@ -317,6 +317,24 @@ func (s *EnrollmentService) ValidateAndConsume(ctx context.Context, tokenStr, ag
 		agentID = "agent-" + services.SanitizeAgentID(hostname)
 	}
 
+	// The agent id comes from the hostname the enrolling host sends, so any
+	// valid token could claim an existing site: the upserts below replace its
+	// credentials, lock the real agent out and hand its configuration to the
+	// new host. A site that was active recently is refused; re-enrolling a
+	// host that has been offline for a while (a reinstall) still works.
+	var recentlyActive bool
+	if err := tx.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM agent_configurations ac
+			JOIN agent_credentials cr ON cr.agent_id = ac.agent_id AND cr.is_revoked = false
+			WHERE ac.agent_id = $1 AND ac.last_seen > NOW() - INTERVAL '10 minutes'
+		)`, agentID).Scan(&recentlyActive); err != nil {
+		return nil, fmt.Errorf("failed to check for an existing site: %w", err)
+	}
+	if recentlyActive {
+		return nil, fmt.Errorf("a site named %s is active; give this host another hostname, or remove that site first", agentID)
+	}
+
 	agentLocation := ""
 	if location.Valid {
 		agentLocation = location.String

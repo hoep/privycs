@@ -80,7 +80,7 @@
     <ConfirmationModal
       :isOpen="showDecommissionConfirm"
       title="Decommission Agent"
-      :message="`Stop managing '${serverData.agent_hostname || serverId}' and mark it decommissioned. The agent and its configuration are kept, so this can be undone. Remove its interfaces and delete it separately for a full teardown.`"
+      :message="`Stop managing '${serverData.agent_hostname || serverId}': its connection is closed and its credentials are revoked, so it cannot reconnect until it is enrolled again. Its configuration is kept. Remove its interfaces and delete it separately for a full teardown.`"
       confirmText="Decommission"
       cancelText="Cancel"
       variant="danger"
@@ -103,7 +103,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ChevronRightIcon,
@@ -164,7 +164,8 @@ const confirmDelete = async () => {
   }
 }
 
-const tabs = [
+// Computed: the shell is reused when navigating from one site to another.
+const tabs = computed(() => [
   {
     id: 'overview',
     name: 'Overview',
@@ -195,7 +196,7 @@ const tabs = [
     icon: DocumentTextIcon,
     to: `/sites/${serverId.value}/logs`
   }
-]
+])
 
 const loading = ref(true)
 const serverData = ref({
@@ -235,6 +236,12 @@ const handleEndpointConfigUpdate = (event) => {
     }
   }
 }
+
+// Going from /sites/A/... straight to /sites/B/... keeps this component;
+// load the new site instead of showing the previous one.
+watch(serverId, (next, prev) => {
+  if (next && next !== prev) loadServerData()
+})
 
 onMounted(() => {
   loadServerData()

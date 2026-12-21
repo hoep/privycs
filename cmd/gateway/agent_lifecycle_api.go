@@ -81,6 +81,24 @@ func (g *Gateway) handleDecommissionAgent(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// Decommissioning used to change only the status: the agent stayed
+	// connected and kept receiving every config push. Its credentials are
+	// revoked (it cannot reconnect; re-enroll to bring it back) and the live
+	// connection is closed.
+	if _, err := db.ExecContext(r.Context(),
+		`UPDATE agent_credentials SET is_revoked = true, revoke_reason = 'decommissioned' WHERE agent_id = $1`,
+		agentID); err != nil {
+		logger.Error("Agent %s decommissioned but its credentials could not be revoked: %v", agentID, err)
+		respondWithError(w, http.StatusInternalServerError, "Decommissioned, but the site's credentials could not be revoked", nil)
+		return
+	}
+	g.agentsMutex.Lock()
+	if conn, ok := g.agents[agentID]; ok {
+		conn.Close()
+		delete(g.agents, agentID)
+	}
+	g.agentsMutex.Unlock()
+
 	// Surface the interface count so the UI can tell the operator what still
 	// needs removing before a delete will be allowed.
 	counts, err := g.countAgentInterfaces(r.Context(), agentID)
@@ -134,6 +152,17 @@ func (g *Gateway) handleDeleteAgent(w http.ResponseWriter, r *http.Request) {
 			"success":              false,
 			"error":                "agent still owns VPN interfaces; remove them before deleting",
 			"remaining_interfaces": counts,
+		})
+		return
+	}
+	// Published services are DNAT rules on the host; the delete purged them
+	// from the database without telling the agent, and they stayed active.
+	var forwards int
+	if err := g.dbManager.GetDB().QueryRowContext(r.Context(),
+		`SELECT count(*) FROM agent_port_forwards WHERE agent_id = $1`, agentID).Scan(&forwards); err == nil && forwards > 0 {
+		respondWithJSON(w, http.StatusConflict, map[string]interface{}{
+			"success": false,
+			"error":   fmt.Sprintf("site still publishes %d service(s); remove them under Published Services before deleting", forwards),
 		})
 		return
 	}

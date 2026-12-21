@@ -316,6 +316,30 @@ func (r *AgentPortForwardsRepository) ListenPortInUse(ctx context.Context, agent
 // AgentWireGuardListenPorts returns the WireGuard listen ports configured on
 // the agent's interfaces. Used by the H9 denylist so a forward can never claim
 // a port a WG interface is already bound to on the same host.
+// AgentOpenVPNListenPorts returns the agent's OpenVPN listen ports. A
+// forward on one of them would DNAT the OpenVPN clients away.
+func (r *AgentPortForwardsRepository) AgentOpenVPNListenPorts(ctx context.Context, agentID string) ([]int, error) {
+	db := r.connectionPool.GetDB()
+	if db == nil {
+		return nil, fmt.Errorf("failed to get database connection")
+	}
+	rows, err := db.QueryContext(ctx,
+		`SELECT DISTINCT listen_port FROM openvpn_interfaces WHERE agent_id = $1 AND listen_port IS NOT NULL`, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("query openvpn listen ports: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	ports := []int{}
+	for rows.Next() {
+		var p int
+		if err := rows.Scan(&p); err != nil {
+			return nil, fmt.Errorf("scan openvpn listen port: %w", err)
+		}
+		ports = append(ports, p)
+	}
+	return ports, rows.Err()
+}
+
 func (r *AgentPortForwardsRepository) AgentWireGuardListenPorts(ctx context.Context, agentID string) ([]int, error) {
 	db := r.connectionPool.GetDB()
 	if db == nil {
