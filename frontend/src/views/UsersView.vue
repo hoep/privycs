@@ -356,7 +356,8 @@
                       <PencilIcon />
                     </button>
                     </AppTooltip>
-                    <AppTooltip text="Reset password">
+                    <!-- An LDAP user's password lives in the directory; the server refuses a reset. -->
+                    <AppTooltip v-if="!user.ldap_source" text="Reset password">
                     <button @click="resetPassword(user.id)" title="Reset key">
                       <KeyIcon />
                     </button>

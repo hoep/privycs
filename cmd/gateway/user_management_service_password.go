@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -30,6 +31,22 @@ func (s *UserManagementService) SetUserPassword(ctx context.Context, userID, new
 	// someone else is exactly the case a client-side check does not cover.
 	if res := NewPasswordValidator().ValidatePassword(newPassword); !res.Valid {
 		return &passwordPolicyError{errs: res.Errors}
+	}
+
+	// An LDAP user's password lives in the directory. A local password set
+	// here would become a second way in: login falls back to it when the LDAP
+	// bind fails, so it would keep working after the directory disabled the
+	// account or changed its password.
+	var ldapSource bool
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE(ldap_source, false) FROM users WHERE id = $1`, userID).Scan(&ldapSource); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return sql.ErrNoRows
+		}
+		return fmt.Errorf("failed to read user: %w", err)
+	}
+	if ldapSource {
+		return errLDAPManagedPassword
 	}
 
 	hashed, err := s.authManager.GetAuthService().HashPassword(newPassword)
@@ -87,6 +104,10 @@ func (s *UserManagementService) SetUserPassword(ctx context.Context, userID, new
 // passwordPolicyError carries the validator's messages so the handler can return
 // them verbatim. A caller told only "invalid password" has to guess which of the
 // five requirements it missed.
+// errLDAPManagedPassword refuses a password change for a user whose
+// password is managed by the LDAP directory.
+var errLDAPManagedPassword = errors.New("this user's password is managed by LDAP; change it in the directory")
+
 type passwordPolicyError struct {
 	errs []string
 }

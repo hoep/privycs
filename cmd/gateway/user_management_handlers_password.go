@@ -44,6 +44,8 @@ func (h *UserManagementHandlers) SetUserPassword(w http.ResponseWriter, r *http.
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			h.sendJSONError(w, "User not found", http.StatusNotFound)
+		case errors.Is(err, errLDAPManagedPassword):
+			h.sendJSONError(w, err.Error(), http.StatusConflict)
 		case errors.As(err, &policy):
 			// The individual requirement failures go back verbatim. "Invalid
 			// password" alone leaves the caller guessing which of five rules

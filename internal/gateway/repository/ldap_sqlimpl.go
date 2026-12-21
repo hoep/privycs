@@ -145,22 +145,24 @@ func (r *LdapSQL) InsertLDAPUser(ctx context.Context, id, email, passwordHash, r
 	return err
 }
 
-// UpdateLDAPUser -- existing-LDAP-user update branch. SQL preserved
-// verbatim.
+// UpdateLDAPUser -- existing-LDAP-user update branch. It leaves is_active
+// alone: an admin's manual deactivation must survive the next sync.
 func (r *LdapSQL) UpdateLDAPUser(ctx context.Context, firstName, lastName, role, dn, id string) error {
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE users SET first_name = $1, last_name = $2, role = $3,
-		       ldap_dn = $4, is_active = true, updated_at = NOW()
+		       ldap_dn = $4, updated_at = NOW()
 		WHERE id = $5
 	`, firstName, lastName, role, dn, id)
 	return err
 }
 
 // AddLDAPAuthToUser -- local/OAuth-user gets LDAP as an additional auth
-// method (no role/data change). SQL preserved verbatim.
+// method. role_override keeps the local role: from the next sync on the user
+// counts as an LDAP user, and the sync would otherwise overwrite the role
+// with the default role (demoting a local admin).
 func (r *LdapSQL) AddLDAPAuthToUser(ctx context.Context, dn, id string) error {
 	_, err := r.db.ExecContext(ctx, `
-		UPDATE users SET ldap_source = true, ldap_dn = $1, updated_at = NOW()
+		UPDATE users SET ldap_source = true, ldap_dn = $1, role_override = true, updated_at = NOW()
 		WHERE id = $2
 	`, dn, id)
 	return err
@@ -183,6 +185,20 @@ func (r *LdapSQL) DeactivateLDAPUsersNotIn(ctx context.Context, emails []string)
 		strings.Join(placeholders, ","),
 	)
 	res, err := r.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
+// RevokeSessionsOfInactiveUsers ends the sessions of every deactivated user
+// (run after a sync deactivated users). Returns sessions revoked.
+func (r *LdapSQL) RevokeSessionsOfInactiveUsers(ctx context.Context) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE user_sessions SET revoked = true, revoked_at = CURRENT_TIMESTAMP
+		WHERE revoked = false
+		  AND user_id IN (SELECT id FROM users WHERE is_active = false)`)
 	if err != nil {
 		return 0, err
 	}

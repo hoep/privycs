@@ -43,12 +43,25 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	// Validate new password strength (basic validation)
-	if len(req.NewPassword) < 8 {
+	// Same password policy as an admin reset and user creation; this path
+	// only checked for 8 characters.
+	if res := NewPasswordValidator().ValidatePassword(req.NewPassword); !res.Valid {
 		w.Header().Set("Content-Type", "application/json")
 		api.respondJSON(w, map[string]interface{}{
 			"success": false,
-			"message": "New password must be at least 8 characters long",
+			"message": (&passwordPolicyError{errs: res.Errors}).Error(),
+		})
+		return
+	}
+
+	// An LDAP user's password lives in the directory (see SetUserPassword).
+	var ldapSource bool
+	if err := api.getDB().QueryRowContext(r.Context(),
+		`SELECT COALESCE(ldap_source, false) FROM users WHERE id = $1`, userID).Scan(&ldapSource); err == nil && ldapSource {
+		w.Header().Set("Content-Type", "application/json")
+		api.respondJSON(w, map[string]interface{}{
+			"success": false,
+			"message": errLDAPManagedPassword.Error(),
 		})
 		return
 	}

@@ -87,6 +87,7 @@ func TestSetUserPassword_ClearsLockoutAndResetToken(t *testing.T) {
 	h := NewUserManagementHandlers(svc)
 	mock.MatchExpectationsInOrder(false)
 
+	mock.ExpectQuery(`SELECT COALESCE\(ldap_source`).WillReturnRows(sqlmock.NewRows([]string{"ldap_source"}).AddRow(false))
 	mock.ExpectExec(pwUpdatePattern).WillReturnResult(sqlmock.NewResult(0, 1))
 
 	w := pwRequest(t, h, "user-7", `{"password":"Str0ng-Passphrase!42"}`)
@@ -103,12 +104,31 @@ func TestSetUserPassword_UnknownUserIs404(t *testing.T) {
 	h := NewUserManagementHandlers(svc)
 	mock.MatchExpectationsInOrder(false)
 
-	mock.ExpectExec(pwUpdatePattern).WillReturnResult(sqlmock.NewResult(0, 0)) // no row matched
+	mock.ExpectQuery(`SELECT COALESCE\(ldap_source`).WillReturnRows(sqlmock.NewRows([]string{"ldap_source"})) // no such user
 
 	w := pwRequest(t, h, "does-not-exist", `{"password":"Str0ng-Passphrase!42"}`)
 
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("want 404 for an unknown user, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// CONTRACT PIN: an LDAP user's password is managed by the directory. A local
+// password would be a second way in (login falls back to it when the bind
+// fails), so the reset is refused and nothing is written.
+func TestSetUserPassword_LDAPUserIs409(t *testing.T) {
+	svc, mock := pwTestService(t)
+	h := NewUserManagementHandlers(svc)
+
+	mock.ExpectQuery(`SELECT COALESCE\(ldap_source`).WillReturnRows(sqlmock.NewRows([]string{"ldap_source"}).AddRow(true))
+
+	w := pwRequest(t, h, "ldap-user", `{"password":"Str0ng-Passphrase!42"}`)
+
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409 for an LDAP user, got %d: %s", w.Code, w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("unexpected queries: %v", err)
 	}
 }
 

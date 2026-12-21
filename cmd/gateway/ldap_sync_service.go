@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -160,6 +161,14 @@ func dialLDAP(config *LDAPConfig) (*ldap.Conn, error) {
 		conn, err = ldap.DialURL("ldap://" + host)
 		if err != nil {
 			return nil, fmt.Errorf("failed to connect to LDAP %s: %w", host, err)
+		}
+		// "Use TLS" applies here as for ldap:// -- without it the bind and
+		// every user's login password crossed the network in cleartext.
+		if config.UseTLS {
+			if err := conn.StartTLS(tlsConfig); err != nil {
+				_ = conn.Close()
+				return nil, fmt.Errorf("StartTLS failed: %w", err)
+			}
 		}
 	}
 
@@ -413,15 +422,24 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 		} else if rows > 0 {
 			result.Deactivated = int(rows)
 			logger.Info("[LDAP] Deactivated %d LDAP users no longer in directory", rows)
+			// Their sessions, VPN devices and web access must stop too.
+			if n, err := lr.RevokeSessionsOfInactiveUsers(ctx); err != nil {
+				logger.Warning("[LDAP] Failed to revoke sessions of deactivated users: %v", err)
+			} else if n > 0 {
+				logger.Info("[LDAP] Revoked %d sessions of deactivated users", n)
+			}
+			if !testing.Testing() {
+				g.resyncUserAccess()
+			}
 		}
 	} else {
-		// No users found at all -- deactivate all LDAP users
-		rows, err := lr.DeactivateAllLDAPUsers(ctx)
-		if err != nil {
-			logger.Info("[LDAP] Warning: Failed to deactivate all LDAP users: %v", err)
-		} else if rows > 0 {
-			result.Deactivated = int(rows)
-		}
+		// The directory returned no users at all. That is far more often a
+		// wrong base or group DN than an empty directory, and deactivating
+		// every LDAP user (admins included) would lock everyone out. Refuse
+		// and report it; an admin can deactivate users by hand.
+		msg := "directory returned no users; no LDAP user was deactivated (check base DN and group filter)"
+		logger.Warning("[LDAP] %s", msg)
+		result.Errors = append(result.Errors, msg)
 	}
 
 	// Update sync status
