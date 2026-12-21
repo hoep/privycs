@@ -158,8 +158,6 @@ func (g *Gateway) bulkCreateAndActivate(ctx context.Context, job bulkJobMeta, ex
 		return g.bulkCreateWireGuardExit(ctx, job, exitName, content)
 	case "openvpn":
 		return g.bulkCreateOpenVPNExit(ctx, job, exitName, content)
-	case "ipsec":
-		return g.bulkCreateIPSecExit(ctx, job, exitName, content)
 	default:
 		return 0, fmt.Errorf("unsupported protocol %q", job.Protocol)
 	}

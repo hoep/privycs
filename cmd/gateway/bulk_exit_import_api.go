@@ -26,9 +26,8 @@ const maxBulkZipBytes = 64 << 20
 // bulkExtProtocol maps a profile file extension to its VPN protocol. This is the
 // single source of truth for protocol detection from a ZIP.
 var bulkExtProtocol = map[string]string{
-	".conf":  "wireguard",
-	".ovpn":  "openvpn",
-	".sswan": "ipsec",
+	".conf": "wireguard",
+	".ovpn": "openvpn",
 }
 
 var (
@@ -72,7 +71,7 @@ func detectBulkProtocol(entries []string) (protocol string, configFiles []string
 		configFiles = append(configFiles, name)
 	}
 	if len(configFiles) == 0 {
-		return "", nil, fmt.Errorf("no recognised VPN profiles in archive (expected .conf, .ovpn or .sswan)")
+		return "", nil, fmt.Errorf("no recognised VPN profiles in archive (expected .conf or .ovpn)")
 	}
 	if len(seen) > 1 {
 		protos := make([]string, 0, len(seen))
@@ -128,7 +127,6 @@ func (g *Gateway) lookupProviderInterfaceAgent(r *http.Request, protocol string,
 	table := map[string]string{
 		"wireguard": "wireguard_interfaces",
 		"openvpn":   "openvpn_interfaces",
-		"ipsec":     "ipsec_interfaces",
 	}[protocol]
 	if table == "" {
 		return "", fmt.Errorf("unsupported protocol %q", protocol)

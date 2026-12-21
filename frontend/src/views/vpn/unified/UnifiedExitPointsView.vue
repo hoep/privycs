@@ -59,18 +59,6 @@
                     </MenuItem>
                     <MenuItem v-slot="{ active }">
                       <button
-                        @click="openAddIPSecExit"
-                        :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
-                      >
-                        <StrongSwanIcon :class="[active ? 'text-text' : 'text-proto-ipsec', 'mr-3 h-5 w-5']" />
-                        <div>
-                          <div class="font-medium">IPSec</div>
-                          <div class="text-xs text-text-secondary">Add an exit from a .sswan</div>
-                        </div>
-                      </button>
-                    </MenuItem>
-                    <MenuItem v-slot="{ active }">
-                      <button
                         @click="openBulkImport()"
                         :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
                       >
@@ -1136,13 +1124,6 @@
       @created="handleExitCreated"
     />
 
-    <AddIPSecExitModal
-      v-if="showAddIPSecModal"
-      :open="showAddIPSecModal"
-      @close="showAddIPSecModal = false"
-      @created="handleExitCreated"
-    />
-
 
     <!-- Bulk ZIP import dialog -->
     <BulkImportExitsModal
@@ -1216,7 +1197,6 @@ import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import AddWireGuardExitModal from '@/components/peers/AddWireGuardExitModal.vue'
 import WireGuardPeerEditModal from '@/components/peers/WireGuardPeerEditModal.vue'
-import AddIPSecExitModal from '@/components/ipsec/AddIPSecExitModal.vue'
 import BulkImportExitsModal from '@/components/unified/BulkImportExitsModal.vue'
 import { formatDistanceToNow, parseISO, format } from 'date-fns'
 import unifiedVpnApi from '@/services/unifiedVpnApi'
@@ -1224,7 +1204,6 @@ import { apiRequest } from '@/config/api'
 import { getInterfaces } from '@/services/interfacesApi'
 import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
 import * as overlayApi from '@/services/overlayApi'
-import { deleteIPSecOverlayExit } from '@/services/ipsecApi'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
@@ -1251,7 +1230,6 @@ const editingOvpnProvider = ref(null)
 // Add exit point modal state
 const showAddWgModal = ref(false)
 const showAddOvpnModal = ref(false)
-const showAddIPSecModal = ref(false)
 const showBulkImport = ref(false)
 const bulkProviderInterfaces = ref([])
 const wgInterfaces = ref([])
@@ -1276,10 +1254,6 @@ function openAddOpenVPNExit() {
   showAddOvpnModal.value = true
 }
 
-function openAddIPSecExit() {
-  showAddIPSecModal.value = true
-}
-
 async function openBulkImport() {
   try {
     // Unified source -> provider interfaces across ALL protocols (WG/OpenVPN/IPSec),
@@ -1297,7 +1271,6 @@ async function openBulkImport() {
 function handleExitCreated() {
   showAddWgModal.value = false
   showAddOvpnModal.value = false
-  showAddIPSecModal.value = false
   fetchExitPoints()
 }
 
@@ -2023,11 +1996,6 @@ const deleteOneExit = async (exit) => {
     const exitId = extractNumericId(exit, /ovpn-(\d+)/)
     if (!exitId) throw new Error('could not resolve OpenVPN exit id')
     return openvpnOverlayApi.deleteExit(exitId)
-  }
-  if (exit.protocol === 'ipsec') {
-    const exitId = extractNumericId(exit, /(?:ipsec|conn)-(\d+)/)
-    if (!exitId) throw new Error('could not resolve IPSec exit id')
-    return deleteIPSecOverlayExit(exitId)
   }
   throw new Error(`unknown protocol: ${exit.protocol}`)
 }

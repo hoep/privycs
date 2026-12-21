@@ -446,62 +446,6 @@ func TestWS5Pure2_mapAnswerToRecord(t *testing.T) {
 	}
 }
 
-// ws5pure2_convertIPSecOverlayProviderToResponse covers credential/cert flag derivation.
-func TestWS5Pure2_convertIPSecOverlayProviderToResponse(t *testing.T) {
-	user := "u"
-	psk := "p"
-	cert := "c"
-	t.Run("with_credentials_and_cert", func(t *testing.T) {
-		p := IPSecOverlayProvider{
-			ID: 7, AgentID: "a", Name: "n", ProviderType: "ikev2",
-			AuthMethod: "psk", UsernameEncrypted: &user, PSKEncrypted: &psk,
-			CertificateEncrypted: &cert, Enabled: true, ExitCount: 3, ActiveExitCount: 2,
-		}
-		r := convertIPSecOverlayProviderToResponse(p)
-		if !r.HasCredentials || !r.HasCertificate {
-			t.Fatalf("flags wrong: %+v", r)
-		}
-		if r.ID != 7 || r.Name != "n" || r.ExitCount != 3 || r.ActiveExitCount != 2 {
-			t.Fatalf("fields not mapped: %+v", r)
-		}
-	})
-	t.Run("no_credentials_no_cert", func(t *testing.T) {
-		r := convertIPSecOverlayProviderToResponse(IPSecOverlayProvider{Name: "x"})
-		if r.HasCredentials || r.HasCertificate {
-			t.Fatalf("expected false flags: %+v", r)
-		}
-	})
-	t.Run("only_psk", func(t *testing.T) {
-		r := convertIPSecOverlayProviderToResponse(IPSecOverlayProvider{PSKEncrypted: &psk})
-		if !r.HasCredentials {
-			t.Fatalf("psk should set HasCredentials")
-		}
-	})
-}
-
-// ws5pure2_convertIPSecOverlayExitToResponse covers the exit struct mapper.
-func TestWS5Pure2_convertIPSecOverlayExitToResponse(t *testing.T) {
-	cc := "AT"
-	e := IPSecOverlayExit{
-		ID: 11, ProviderID: 3, ProviderName: "prov", ExitName: "exit",
-		ServerHostname: "h.example.com", ServerPort: 500, CountryCode: &cc,
-		Weight: 5, IsActive: true, HealthStatus: "healthy",
-	}
-	r := convertIPSecOverlayExitToResponse(e)
-	if r.ID != 11 || r.ProviderID != 3 || r.ProviderName != "prov" {
-		t.Fatalf("ids not mapped: %+v", r)
-	}
-	if r.ServerHostname != "h.example.com" || r.ServerPort != 500 {
-		t.Fatalf("server not mapped: %+v", r)
-	}
-	if r.CountryCode == nil || *r.CountryCode != "AT" {
-		t.Fatalf("country not mapped")
-	}
-	if !r.IsActive || r.HealthStatus != "healthy" || r.Weight != 5 {
-		t.Fatalf("status not mapped: %+v", r)
-	}
-}
-
 // ws5pure2_generateAggressiveAWGConfig covers the deterministic-structure
 // generator (crypto/rand only fills magic headers).
 func TestWS5Pure2_generateAggressiveAWGConfig(t *testing.T) {

@@ -143,10 +143,6 @@ func (r *PeerHealthReporter) collectAndReport() {
 	ovpnEntries := r.collectOpenVPNOverlayHealth()
 	allEntries = append(allEntries, ovpnEntries...)
 
-	// Collect IPSec overlay peer health
-	ipsecEntries := r.collectIPSecOverlayHealth()
-	allEntries = append(allEntries, ipsecEntries...)
-
 	if len(allEntries) == 0 {
 		return
 	}
@@ -161,8 +157,8 @@ func (r *PeerHealthReporter) collectAndReport() {
 		}
 	}
 
-	logger.Info("[PeerHealthReporter] Checked %d peers: %d healthy, %d offline (WG:%d OVPN:%d IPSec:%d)",
-		len(allEntries), healthy, offline, len(wgEntries), len(ovpnEntries), len(ipsecEntries))
+	logger.Info("[PeerHealthReporter] Checked %d peers: %d healthy, %d offline (WG:%d OVPN:%d)",
+		len(allEntries), healthy, offline, len(wgEntries), len(ovpnEntries))
 
 	// Build entries as []interface{} for JSON serialization
 	entriesData := make([]interface{}, len(allEntries))
@@ -453,73 +449,6 @@ func (r *PeerHealthReporter) collectOpenVPNOverlayHealth() []PeerHealthEntry {
 	return entries
 }
 
-// collectIPSecOverlayHealth checks all IPSec overlay namespaces
-func (r *PeerHealthReporter) collectIPSecOverlayHealth() []PeerHealthEntry {
-	if r.agent.ipsecOverlayState == nil {
-		return nil
-	}
-
-	exits := r.agent.ipsecOverlayState.GetAllExits()
-	if len(exits) == 0 {
-		return nil
-	}
-
-	entries := make([]PeerHealthEntry, 0, len(exits))
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	semaphore := make(chan struct{}, 20)
-
-	for _, exit := range exits {
-		if !exit.Autostart {
-			continue
-		}
-
-		wg.Add(1)
-		go func(e *IPSecOverlayExitEntry) {
-			defer wg.Done()
-			semaphore <- struct{}{}
-			defer func() { <-semaphore }()
-
-			namespace := "ns-" + e.ExitName
-			nsUp := isIPSecNamespaceRunning(e.ExitName)
-
-			var healthStatus string
-			var isConnected bool
-			var latencyMs float64
-
-			if nsUp {
-				isHealthy, lat := pingThroughNamespace(namespace)
-				latencyMs = lat
-				isConnected = isHealthy
-
-				if isHealthy {
-					healthStatus = "healthy"
-				} else {
-					healthStatus = "offline"
-				}
-			} else {
-				healthStatus = "offline"
-			}
-
-			mu.Lock()
-			entries = append(entries, PeerHealthEntry{
-				PeerName:     e.ExitName,
-				PeerID:       e.ExitID,
-				Namespace:    namespace,
-				ExitType:     "ipsec",
-				HealthStatus: healthStatus,
-				IsConnected:  isConnected,
-				LatencyMs:    latencyMs,
-				NamespaceUp:  nsUp,
-			})
-			mu.Unlock()
-		}(exit)
-	}
-
-	wg.Wait()
-	return entries
-}
-
 // pingThroughNamespace performs a connectivity test inside a network namespace.
 // Uses the persistent ns-checker subprocess (setns + TCP dial) instead of
 // spawning external processes (sudo/ip/bash/openssl).
@@ -654,11 +583,6 @@ func isOvpnNamespaceRunning(exitName string) bool {
 		}
 	}
 	return false
-}
-
-// isIPSecNamespaceRunning checks if an IPSec overlay namespace exists
-func isIPSecNamespaceRunning(exitName string) bool {
-	return isOvpnNamespaceRunning(exitName) // Same namespace check mechanism
 }
 
 // Helper to format namespace name consistently

@@ -74,25 +74,6 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 	router.Handle("/api/v1/ipsec/interfaces/{id}/templates", wrap(g.HandleListIPSecTemplatesByInterface)).Methods("GET", "OPTIONS")
 
 	// ========================================================================
-	// Overlay Provider Routes
-	// ========================================================================
-	router.Handle("/api/v1/ipsec/overlay/providers", wrap(g.HandleGetIPSecOverlayProviders)).Methods("GET", "OPTIONS")
-	router.Handle("/api/v1/ipsec/overlay/providers", wrap(g.HandleCreateIPSecOverlayProvider)).Methods("POST", "OPTIONS")
-	router.Handle("/api/v1/ipsec/overlay/providers/{id}", wrap(g.HandleGetIPSecOverlayProvider)).Methods("GET", "OPTIONS")
-	router.Handle("/api/v1/ipsec/overlay/providers/{id}", wrap(g.HandleUpdateIPSecOverlayProvider)).Methods("PUT", "OPTIONS")
-	router.Handle("/api/v1/ipsec/overlay/providers/{id}", wrap(g.HandleDeleteIPSecOverlayProvider)).Methods("DELETE", "OPTIONS")
-
-	// ========================================================================
-	// Overlay Exit Routes
-	// ========================================================================
-	router.Handle("/api/v1/ipsec/overlay/exits", wrap(g.HandleGetIPSecOverlayExits)).Methods("GET", "OPTIONS")
-	router.Handle("/api/v1/ipsec/overlay/exits", wrap(g.HandleCreateIPSecOverlayExit)).Methods("POST", "OPTIONS")
-	router.Handle("/api/v1/ipsec/overlay/exits/{id}", wrap(g.HandleGetIPSecOverlayExit)).Methods("GET", "OPTIONS")
-	router.Handle("/api/v1/ipsec/overlay/exits/{id}", wrap(g.HandleDeleteIPSecOverlayExit)).Methods("DELETE", "OPTIONS")
-	router.Handle("/api/v1/ipsec/overlay/exits/{id}/connect", wrap(g.HandleConnectIPSecOverlayExit)).Methods("POST", "OPTIONS")
-	router.Handle("/api/v1/ipsec/overlay/exits/{id}/disconnect", wrap(g.HandleDisconnectIPSecOverlayExit)).Methods("POST", "OPTIONS")
-
-	// ========================================================================
 	// Client Routing Routes (Overlay Client -> Exit)
 	// ========================================================================
 	router.Handle("/api/v1/ipsec/connections/{id}/routing", wrap(g.HandleAssignIPSecConnectionRouting)).Methods("POST", "OPTIONS")
@@ -154,21 +135,6 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 //   DELETE /api/v1/ipsec/connections/{id}                  - Delete connection
 //   POST   /api/v1/ipsec/connections/{id}/initiate         - Initiate child SA
 //   POST   /api/v1/ipsec/connections/{id}/terminate        - Terminate child SA
-//
-// OVERLAY PROVIDERS (5 routes):
-//   GET    /api/v1/ipsec/overlay/providers                 - List providers (Mullvad, NordVPN, custom)
-//   POST   /api/v1/ipsec/overlay/providers                 - Create provider
-//   GET    /api/v1/ipsec/overlay/providers/{id}            - Get provider details
-//   PUT    /api/v1/ipsec/overlay/providers/{id}            - Update provider
-//   DELETE /api/v1/ipsec/overlay/providers/{id}            - Delete provider
-//
-// OVERLAY EXITS (6 routes):
-//   GET    /api/v1/ipsec/overlay/exits                     - List exits
-//   POST   /api/v1/ipsec/overlay/exits                     - Create exit (creates namespace)
-//   GET    /api/v1/ipsec/overlay/exits/{id}                - Get exit details
-//   DELETE /api/v1/ipsec/overlay/exits/{id}                - Delete exit (deletes namespace)
-//   POST   /api/v1/ipsec/overlay/exits/{id}/connect        - Connect exit (establish IPSec tunnel)
-//   POST   /api/v1/ipsec/overlay/exits/{id}/disconnect     - Disconnect exit (terminate tunnel)
 //
 // CLIENT ROUTING (6 routes):
 //   POST   /api/v1/ipsec/connections/{id}/routing              - Assign connection to overlay exit

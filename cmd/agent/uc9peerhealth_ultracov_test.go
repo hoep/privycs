@@ -199,16 +199,3 @@ func TestUc9PeerHealthCheckHandshakeBothFail(t *testing.T) {
 // `ip netns list`; assert internal consistency rather than a hardcoded result.
 // No goroutine spawned; race-clean.
 // ---------------------------------------------------------------------------
-
-func TestUc9PeerHealthNamespaceRunningConsistency(t *testing.T) {
-	const bogus = "uc9-peerhealth-nonexistent-xyz"
-	ov := isOvpnNamespaceRunning(bogus)
-	ip := isIPSecNamespaceRunning(bogus)
-	if ov != ip {
-		t.Fatalf("isIPSecNamespaceRunning delegates to isOvpnNamespaceRunning: got %v vs %v", ip, ov)
-	}
-	// A clearly non-existent namespace must not be reported as running.
-	if ov {
-		t.Fatalf("bogus namespace %q reported running", bogus)
-	}
-}

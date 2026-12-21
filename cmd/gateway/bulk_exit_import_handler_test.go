@@ -82,7 +82,7 @@ func TestHandleBulkExitImport_RejectPaths(t *testing.T) {
 			wantInMsg: "mixed-protocol",
 		},
 		{
-			name:      "three mixed protocols",
+			name:      "mixed protocols, sswan ignored",
 			zip:       map[string]string{"a.conf": "x", "b.ovpn": "y", "c.sswan": "z"},
 			provider:  "1",
 			wantCode:  http.StatusBadRequest,

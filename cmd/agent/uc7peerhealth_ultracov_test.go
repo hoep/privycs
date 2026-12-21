@@ -194,24 +194,17 @@ func TestUc7PeerHealthCollectNilStates(t *testing.T) {
 	if got := r.collectOpenVPNOverlayHealth(); got != nil {
 		t.Errorf("collectOpenVPNOverlayHealth nil-state = %v, want nil", got)
 	}
-	if got := r.collectIPSecOverlayHealth(); got != nil {
-		t.Errorf("collectIPSecOverlayHealth nil-state = %v, want nil", got)
-	}
 }
 
 // TestUc7PeerHealthCollectEmptyStates verifies the empty-exit-list early returns
 // (state present, zero exits) without touching namespaces.
 func TestUc7PeerHealthCollectEmptyStates(t *testing.T) {
 	agent := &WebSocketAgent{
-		ovpnOverlayState:  NewOvpnOverlayState("uc7-agent"),
-		ipsecOverlayState: NewIPSecOverlayState("uc7-agent"),
+		ovpnOverlayState: NewOvpnOverlayState("uc7-agent"),
 	}
 	r := NewPeerHealthReporter(agent, time.Minute)
 
 	if got := r.collectOpenVPNOverlayHealth(); got != nil {
 		t.Errorf("collectOpenVPNOverlayHealth empty = %v, want nil", got)
-	}
-	if got := r.collectIPSecOverlayHealth(); got != nil {
-		t.Errorf("collectIPSecOverlayHealth empty = %v, want nil", got)
 	}
 }

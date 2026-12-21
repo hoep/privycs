@@ -27,10 +27,10 @@ func TestDetectBulkProtocol(t *testing.T) {
 			wantFiles: []string{"fr-paris.ovpn"},
 		},
 		{
-			name:      "homogeneous ipsec",
-			entries:   []string{"a.sswan", "b.sswan"},
-			wantProto: "ipsec",
-			wantFiles: []string{"a.sswan", "b.sswan"},
+			// IPSec overlay exits were removed; .sswan is no longer a bulk profile.
+			name:       "sswan profiles no longer recognised",
+			entries:    []string{"a.sswan", "b.sswan"},
+			wantErrSub: "no recognised",
 		},
 		{
 			name:      "subdirectory paths are kept",
@@ -50,7 +50,7 @@ func TestDetectBulkProtocol(t *testing.T) {
 			wantErrSub: "mixed-protocol",
 		},
 		{
-			name:       "mixed three protocols rejected",
+			name:       "mixed protocols rejected, sswan ignored",
 			entries:    []string{"a.conf", "b.ovpn", "c.sswan"},
 			wantErrSub: "mixed-protocol",
 		},

@@ -30,6 +30,14 @@ const (
 	// Base routing table number for IPSec overlay clients
 	// Each IPSec connection gets table: ipsecOverlayClientTableBase + connectionID
 	ipsecOverlayClientTableBase = 300
+
+	// Naming of IPSec exit namespaces and their veth pairs (vi0-{exit_id} on
+	// the host). Still read by the exit_type "ipsec" routing branch and by the
+	// CoreDNS listener filter; the IPSec exit lifecycle itself was removed.
+	IPSecNamespacePrefix = "ns-ipsec-"
+	IPSecVethHostPrefix  = "vi0-"
+	// IP pool base for IPSec exit veth pairs (10.202.0.0/16, /30 per exit)
+	IPSecVethPoolBase = "10.202"
 )
 
 // ============================================================================
@@ -563,25 +571,10 @@ func (w *WebSocketAgent) getIPSecOverlayClientRoutingStatusCommand(args map[stri
 // exit namespace. This is the gateway IP that client traffic should be routed to.
 //
 // Unlike getVethGatewayIP (which uses overlayState for WireGuard exits), this
-// function queries the IPSec namespace manager and falls back to the actual
-// veth interface IP on the system.
+// function reads the actual veth interface IP on the system and falls back to
+// the pool formula.
 func (w *WebSocketAgent) getVethGatewayIPForIPSecExit(exitName string, exitID int) (string, error) {
-	manager := NewIPSecNamespaceManager()
-
-	// Step 1: Try to get from IPSec namespace manager
-	info, err := manager.GetNamespaceInfo(exitName, exitID)
-	if err == nil && info != nil && info.NamespaceIP != "" {
-		// NamespaceIP is already the namespace-side IP (the .2 address)
-		nsIP := info.NamespaceIP
-		// Remove CIDR suffix if present
-		if idx := strings.Index(nsIP, "/"); idx != -1 {
-			nsIP = nsIP[:idx]
-		}
-		logger.Debug("getVethGatewayIPForIPSecExit: Using namespace manager IP %s for exit %s (ID %d)", nsIP, exitName, exitID)
-		return nsIP, nil
-	}
-
-	// Step 2: Try to read from actual veth interface
+	// Step 1: Read from the actual veth interface
 	vethHost := fmt.Sprintf("%s%d", IPSecVethHostPrefix, exitID)
 	cmd := execCommand("ip", "addr", "show", vethHost) // #nosec G204
 	output, err := cmd.Output()
@@ -603,7 +596,7 @@ func (w *WebSocketAgent) getVethGatewayIPForIPSecExit(exitName string, exitID in
 		}
 	}
 
-	// Step 3: Calculate from IP pool formula (last resort)
+	// Step 2: Calculate from IP pool formula (last resort)
 	logger.Warning("getVethGatewayIPForIPSecExit: Falling back to calculation for exit %s (ID %d)", exitName, exitID)
 	thirdOctet := exitID / 256
 	fourthBase := (exitID % 256) * 4

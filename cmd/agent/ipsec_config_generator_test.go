@@ -692,59 +692,6 @@ func TestBuildSiteToSiteConfig(t *testing.T) {
 // Builder: BuildOverlayExitConfig (with and without PSK)
 // ---------------------------------------------------------------------------
 
-func TestBuildOverlayExitConfig(t *testing.T) {
-	t.Run("with_psk", func(t *testing.T) {
-		cfg := BuildOverlayExitConfig("exit", "exit.example.com", 4500,
-			"client-id", "server-id", "psk", "sharedsecret")
-
-		conn, ok := cfg.Connections["exit"]
-		if !ok {
-			t.Fatal("expected connection 'exit'")
-		}
-		if len(conn.RemoteAddrs) != 1 || conn.RemoteAddrs[0] != "exit.example.com" {
-			t.Errorf("expected remote addr 'exit.example.com', got %v", conn.RemoteAddrs)
-		}
-		if conn.RemotePort != 4500 {
-			t.Errorf("expected remote port 4500, got %d", conn.RemotePort)
-		}
-		child, ok := conn.Children["exit-child"]
-		if !ok {
-			t.Fatal("expected child 'exit-child'")
-		}
-		// Overlay exit is full-tunnel both directions (0.0.0.0/0 <-> 0.0.0.0/0).
-		if len(child.LocalTS) != 1 || child.LocalTS[0] != "0.0.0.0/0" {
-			t.Errorf("expected local_ts [0.0.0.0/0], got %v", child.LocalTS)
-		}
-		if len(child.RemoteTS) != 1 || child.RemoteTS[0] != "0.0.0.0/0" {
-			t.Errorf("expected remote_ts [0.0.0.0/0], got %v", child.RemoteTS)
-		}
-		// PSK secret should be attached with the local ID.
-		if len(cfg.Secrets) != 1 {
-			t.Fatalf("expected 1 secret, got %d", len(cfg.Secrets))
-		}
-		sec := cfg.Secrets[0]
-		if sec.Type != "ike" || sec.ID != "client-id" || sec.Secret != "sharedsecret" {
-			t.Errorf("unexpected secret: %+v", sec)
-		}
-	})
-
-	t.Run("no_psk_when_pubkey", func(t *testing.T) {
-		cfg := BuildOverlayExitConfig("exit2", "exit.example.com", 4500,
-			"client-id", "server-id", "pubkey", "")
-		if len(cfg.Secrets) != 0 {
-			t.Errorf("expected no secrets for pubkey auth, got %v", cfg.Secrets)
-		}
-	})
-
-	t.Run("psk_auth_but_empty_secret_adds_no_secret", func(t *testing.T) {
-		cfg := BuildOverlayExitConfig("exit3", "exit.example.com", 4500,
-			"client-id", "server-id", "psk", "")
-		if len(cfg.Secrets) != 0 {
-			t.Errorf("expected no secret when psk string empty, got %v", cfg.Secrets)
-		}
-	})
-}
-
 // ---------------------------------------------------------------------------
 // End-to-end: a builder output rendered through GenerateConfig produces a
 // well-formed, balanced swanctl.conf.

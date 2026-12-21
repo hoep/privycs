@@ -349,27 +349,6 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.ipsecLoadKeyCommand(args)
 	case "ipsec_load_shared":
 		return w.ipsecLoadSharedCommand(args)
-	// IPSec Overlay Namespace Commands (see ipsec_overlay_commands.go)
-	case "ipsec_overlay_create":
-		return w.ipsecOverlayCreateCommand(args)
-	case "ipsec_overlay_setup_routing":
-		return w.ipsecOverlaySetupRoutingCommand(args)
-	case "ipsec_overlay_start":
-		return w.ipsecOverlayStartCommand(args)
-	case "ipsec_overlay_stop":
-		return w.ipsecOverlayStopCommand(args)
-	case "ipsec_overlay_delete":
-		return w.ipsecOverlayDeleteCommand(args)
-	case "ipsec_overlay_status":
-		return w.ipsecOverlayStatusCommand(args)
-	case "ipsec_overlay_activate":
-		return w.ipsecOverlayActivateCommand(args)
-	case "ipsec_overlay_deactivate":
-		return w.ipsecOverlayDeactivateCommand(args)
-	case "ipsec_overlay_health_check":
-		return w.ipsecOverlayHealthCheckCommand(args)
-	case "ipsec_overlay_list":
-		return w.ipsecOverlayListCommand(args)
 	// VPN Software Management Commands (Install/Enable WireGuard, OpenVPN, strongSwan)
 	case "vpn_software_status":
 		return w.vpnSoftwareStatusCommand(args)

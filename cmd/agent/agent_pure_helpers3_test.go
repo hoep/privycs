@@ -282,86 +282,6 @@ func TestPh3BuildIPRuleArgs(t *testing.T) {
 // ipsec_overlay_state.go: pure string helpers + state-struct ops
 // ----------------------------------------------------------------------------
 
-func TestPh3FindSubstring(t *testing.T) {
-	if !findSubstring("hello world", "world") {
-		t.Error("should find world")
-	}
-	if findSubstring("abc", "xyz") {
-		t.Error("should not find xyz")
-	}
-	if !findSubstring("abc", "abc") {
-		t.Error("equal strings should match")
-	}
-}
-
-func TestPh3ContainsEstablishedSA(t *testing.T) {
-	if !containsEstablishedSA("conn1: #1, ESTABLISHED, IKEv2") {
-		t.Error("ESTABLISHED should be detected")
-	}
-	if !containsEstablishedSA("child: INSTALLED, TUNNEL") {
-		t.Error("INSTALLED should be detected")
-	}
-	if containsEstablishedSA("conn1: CONNECTING") {
-		t.Error("CONNECTING should not be detected")
-	}
-	if containsEstablishedSA("") {
-		t.Error("empty output should not be detected")
-	}
-}
-
-func TestPh3IPSecOverlayStateSetGetRemove(t *testing.T) {
-	s := NewIPSecOverlayState("agent-xyz")
-	if s.AgentID != "agent-xyz" {
-		t.Errorf("AgentID = %q, want agent-xyz", s.AgentID)
-	}
-
-	entry := &IPSecOverlayExitEntry{ExitName: "exit-a", ExitID: 1, Autostart: true, Status: "active"}
-	s.SetExit(entry)
-
-	got, ok := s.GetExit("exit-a")
-	if !ok || got.ExitID != 1 {
-		t.Fatalf("GetExit(exit-a) = (%v,%v), want entry/true", got, ok)
-	}
-	if _, ok := s.GetExit("missing"); ok {
-		t.Error("GetExit(missing) should be false")
-	}
-
-	// second, non-autostart entry
-	s.SetExit(&IPSecOverlayExitEntry{ExitName: "exit-b", ExitID: 2, Autostart: false})
-
-	auto := s.GetAutostartExits()
-	if len(auto) != 1 || auto[0].ExitName != "exit-a" {
-		t.Errorf("GetAutostartExits() = %v, want [exit-a]", auto)
-	}
-
-	all := s.GetAllExits()
-	if len(all) != 2 {
-		t.Errorf("GetAllExits() len = %d, want 2", len(all))
-	}
-
-	s.RemoveExit("exit-a")
-	if _, ok := s.GetExit("exit-a"); ok {
-		t.Error("exit-a should be gone after RemoveExit")
-	}
-
-	// ToSyncMessage on the (now non-running) map: with no live namespaces the
-	// status falls through to "inactive". This is a pure transform over the
-	// entries that have no Status set, so set one to exercise that branch.
-	s2 := NewIPSecOverlayState("agent-2")
-	s2.SetExit(&IPSecOverlayExitEntry{ExitName: "e1", ExitID: 7, Status: "starting"})
-	msg := s2.ToSyncMessage()
-	if msg["agent_id"] != "agent-2" {
-		t.Errorf("ToSyncMessage agent_id = %v, want agent-2", msg["agent_id"])
-	}
-	exits, ok := msg["exits"].([]map[string]interface{})
-	if !ok || len(exits) != 1 {
-		t.Fatalf("ToSyncMessage exits = %v, want one entry", msg["exits"])
-	}
-	if exits[0]["exit_name"] != "e1" || exits[0]["status"] != "starting" {
-		t.Errorf("exit entry = %v, want exit_name=e1 status=starting", exits[0])
-	}
-}
-
 // ----------------------------------------------------------------------------
 // overlay_routing_assert.go / overlay_startup.go: small parsers
 // ----------------------------------------------------------------------------
@@ -397,25 +317,6 @@ func TestPh3IPToNetwork(t *testing.T) {
 // ----------------------------------------------------------------------------
 // ipsec_namespace_manager.go: veth address arithmetic
 // ----------------------------------------------------------------------------
-
-func TestPh3CalculateVethIPs(t *testing.T) {
-	m := NewIPSecNamespaceManager()
-	cases := []struct {
-		exitID           int
-		host, ns, subnet string
-	}{
-		{0, "10.202.0.1", "10.202.0.2", "10.202.0.0/30"},
-		{1, "10.202.0.5", "10.202.0.6", "10.202.0.4/30"},
-		{64, "10.202.1.1", "10.202.1.2", "10.202.1.0/30"},
-	}
-	for _, c := range cases {
-		host, ns, subnet := m.calculateVethIPs(c.exitID)
-		if host != c.host || ns != c.ns || subnet != c.subnet {
-			t.Errorf("calculateVethIPs(%d) = (%q,%q,%q), want (%q,%q,%q)",
-				c.exitID, host, ns, subnet, c.host, c.ns, c.subnet)
-		}
-	}
-}
 
 // ----------------------------------------------------------------------------
 // posture_collector.go: pure classifiers / parsers

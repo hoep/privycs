@@ -352,30 +352,6 @@ func Uc6IpsecCfgGenTestBuildSiteToSiteConfig(t *testing.T) {
 	}
 }
 
-func Uc6IpsecCfgGenTestBuildOverlayExitConfigWithPSK(t *testing.T) {
-	cfg := BuildOverlayExitConfig("ovl", "exit.example.com", 4500, "local", "remote", "psk", "sharedkey")
-	conn := cfg.Connections["ovl"]
-	if conn == nil || conn.RemotePort != 4500 || conn.RemoteAddrs[0] != "exit.example.com" {
-		t.Fatal("unexpected overlay connection")
-	}
-	if len(cfg.Secrets) != 1 || cfg.Secrets[0].Secret != "sharedkey" || cfg.Secrets[0].Type != "ike" {
-		t.Error("expected PSK secret in overlay config")
-	}
-}
-
-func Uc6IpsecCfgGenTestBuildOverlayExitConfigNoPSK(t *testing.T) {
-	// psk auth but empty secret => no secrets block.
-	cfg := BuildOverlayExitConfig("ovl", "exit.example.com", 500, "local", "remote", "psk", "")
-	if cfg.Secrets != nil {
-		t.Error("empty PSK should produce no secrets")
-	}
-	// non-psk auth with a psk value => still no secrets.
-	cfg2 := BuildOverlayExitConfig("ovl2", "exit.example.com", 500, "local", "remote", "pubkey", "ignored")
-	if cfg2.Secrets != nil {
-		t.Error("non-psk auth should produce no secrets")
-	}
-}
-
 func Uc6IpsecCfgGenTestWriteConfigSuccess(t *testing.T) {
 	var mkdirPath string
 	var writtenPath string
@@ -539,8 +515,6 @@ func TestUc6IpsecCfgGenAll(t *testing.T) {
 	t.Run("GenerateConfigTemplate", Uc6IpsecCfgGenTestGenerateConfigTemplate)
 	t.Run("BuildRoadwarriorConfig", Uc6IpsecCfgGenTestBuildRoadwarriorConfig)
 	t.Run("BuildSiteToSiteConfig", Uc6IpsecCfgGenTestBuildSiteToSiteConfig)
-	t.Run("BuildOverlayExitConfigWithPSK", Uc6IpsecCfgGenTestBuildOverlayExitConfigWithPSK)
-	t.Run("BuildOverlayExitConfigNoPSK", Uc6IpsecCfgGenTestBuildOverlayExitConfigNoPSK)
 	t.Run("WriteConfigSuccess", Uc6IpsecCfgGenTestWriteConfigSuccess)
 	t.Run("WriteConfigNilConfig", Uc6IpsecCfgGenTestWriteConfigNilConfig)
 	t.Run("WriteConfigMkdirError", Uc6IpsecCfgGenTestWriteConfigMkdirError)

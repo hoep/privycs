@@ -87,7 +87,7 @@
                           <span class="font-semibold" style="color:var(--teal)">Choose ZIP file</span>
                           <span>or drag and drop</span>
                         </div>
-                        <p class="fhint">.zip archive containing WireGuard .conf, OpenVPN .ovpn, or IPSec .sswan files</p>
+                        <p class="fhint">.zip archive containing WireGuard .conf or OpenVPN .ovpn files</p>
                       </div>
                       <input
                         ref="fileInputRef"

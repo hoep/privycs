@@ -29,7 +29,6 @@ vi.mock('@/config/api', () => ({ apiRequest: vi.fn().mockResolvedValue({ users: 
 vi.mock('@/services/interfacesApi', () => ({ getInterfaces: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/services/openvpnOverlayApi', () => ({}))
 vi.mock('@/services/overlayApi', () => ({}))
-vi.mock('@/services/ipsecApi', () => ({ deleteIPSecOverlayExit: vi.fn() }))
 
 vi.mock('@/composables/useToast', () => ({
   useToast: () => ({ showToast: vi.fn() }),

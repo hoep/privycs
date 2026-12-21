@@ -116,8 +116,6 @@ func (g *Gateway) bulkReactivate(ctx context.Context, job bulkJobMeta, exitID in
 		return nsManager.ActivatePeerNamespace(ctx, exitID, job.ProviderInterfaceID)
 	case "openvpn":
 		return g.activateOpenVPNOverlayExitByID(ctx, exitID)
-	case "ipsec":
-		return g.reactivateIPSecExit(ctx, job, exitID)
 	default:
 		return fmt.Errorf("unsupported protocol %q", job.Protocol)
 	}
@@ -160,31 +158,5 @@ func (g *Gateway) activateOpenVPNOverlayExitByID(ctx context.Context, exitID int
 		return err
 	}
 	_ = exitRepo.SetActive(ctx, exit.ID, true)
-	return nil
-}
-
-// reactivateIPSecExit reloads the exit's connection fields and re-sends the
-// ipsec_overlay_activate command.
-func (g *Gateway) reactivateIPSecExit(ctx context.Context, job bulkJobMeta, exitID int) error {
-	db := g.dbManager.GetDB()
-	var exitName, serverHostname, remoteID string
-	var serverPort, providerID int
-	if err := db.QueryRowContext(ctx, `
-		SELECT exit_name, server_hostname, server_port, provider_id, COALESCE(remote_id,'')
-		FROM ipsec_overlay_exits WHERE id=$1`, exitID).Scan(
-		&exitName, &serverHostname, &serverPort, &providerID, &remoteID); err != nil {
-		return fmt.Errorf("load ipsec exit %d: %w", exitID, err)
-	}
-	args := map[string]interface{}{
-		"exit_name":       exitName,
-		"exit_id":         exitID,
-		"provider_id":     providerID,
-		"server_hostname": serverHostname,
-		"server_port":     serverPort,
-		"remote_id":       remoteID,
-	}
-	if _, err := g.SendCommandAndWait(job.AgentID, "ipsec_overlay_activate", args, bulkActivateTimeout); err != nil {
-		return err
-	}
 	return nil
 }
