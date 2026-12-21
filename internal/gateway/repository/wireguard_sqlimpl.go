@@ -2912,7 +2912,8 @@ func (r *WireGuardSQL) GetInterfaceForUpdateRow(ctx context.Context, interfaceID
 		 COALESCE(autostart, false),
 		 COALESCE(pre_up, ''), COALESCE(post_up, ''), COALESCE(pre_down, ''), COALESCE(post_down, ''),
 		 COALESCE(interface_role, ''), COALESCE(interface_mode, ''),
-		 overlay_provider_interface_id, COALESCE(overlay_routing_policy, '')
+		 overlay_provider_interface_id, COALESCE(overlay_routing_policy, ''),
+		 COALESCE(routing_table, 'auto')
 		 FROM wireguard_interfaces WHERE id = $1`, interfaceID)
 }
 

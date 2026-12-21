@@ -26,9 +26,13 @@ export function buildWireGuardEditData(detailed, fallback = {}) {
     ipv6Address: ipv6,
     dns: dnsArray.join(', '),
     mtu: d.mtu || 1420,
+    // The NAT switches take effect for server/Shield roles. Without stored
+    // rules (nat_config absent) default to what the backend generates:
+    // IPv4 on, IPv6 on for a dual-stack interface. A plain "IPv6 off"
+    // default would drop IPv6 NAT on the next save.
     natConfig: {
       enableIPv4NAT: d.nat_config?.enable_ipv4_nat ?? true,
-      enableIPv6NAT: d.nat_config?.enable_ipv6_nat ?? false
+      enableIPv6NAT: d.nat_config?.enable_ipv6_nat ?? (ipv6 !== '')
     },
     fwMark: d.fw_mark || 0,
     table: d.table || 'auto',

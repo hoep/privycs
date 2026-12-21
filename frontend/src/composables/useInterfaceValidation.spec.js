@@ -226,9 +226,10 @@ describe('useInterfaceValidation.validateMTU', () => {
     expect(validateMTU(10000)).toMatch(/between 1280 and 9000/)
   })
 
-  it('warns when outside the recommended 1420-1500 window', () => {
+  it('accepts the Shield MTUs below 1420 (no false error)', () => {
     const { validateMTU } = useInterfaceValidation()
-    expect(validateMTU(1300)).toMatch(/recommended range/)
+    expect(validateMTU(1280)).toBe('')
+    expect(validateMTU(1320)).toBe('')
   })
 
   it('accepts a value in the recommended window', () => {

@@ -35,6 +35,7 @@ func (r *UnifiedInterfaceGetSQL) GetWireGuardInterfaceRow(ctx context.Context, i
 		       autostart,
 		       COALESCE(pre_up, ''), COALESCE(post_up, ''),
 		       COALESCE(pre_down, ''), COALESCE(post_down, ''),
+		       COALESCE(routing_table, 'auto'),
 		       COALESCE(obfuscation_enabled, false),
 		       obfuscation_config
 		FROM wireguard_interfaces WHERE id = $1

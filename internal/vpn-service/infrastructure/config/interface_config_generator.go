@@ -97,6 +97,7 @@ func (g *InterfaceConfigGenerator) GenerateInterfaceConfig(iface *entities.VPNIn
 			DNS:        iface.Config.DNS,
 			MTU:        g.formatMTU(iface.Config.MTU),
 			Table:      iface.Config.Table,
+			FwMark:     g.formatFwMark(iface.Config.FwMark),
 
 			// AmneziaWG passes through unchanged from the domain entity.
 			// The config-file writer (writeInterfaceNetworkFields) emits
@@ -197,14 +198,17 @@ func (g *InterfaceConfigGenerator) generateServerRolePostUp(iface *entities.VPNI
 	commands = append(commands, "sysctl -w net.ipv4.ip_forward=1")
 	commands = append(commands, "sysctl -w net.ipv6.conf.all.forwarding=1")
 
-	// IPv4 NAT with MASQUERADE for internet routing
+	// IPv4 / IPv6 MASQUERADE follow the interface's NAT switches. Without a
+	// NAT config both stay on (the previous behaviour). Before, the switches
+	// were shown for this role but ignored: MASQUERADE was always set.
+	natV4, natV6 := serverRoleNAT(iface)
 	ipv4Subnet := g.getFirstSubnet(iface.Config.Address)
-	commands = append(commands, fmt.Sprintf("iptables -t nat -A POSTROUTING -s %s -o %s -j MASQUERADE",
-		ipv4Subnet, externalIf))
-
-	// IPv6 NAT with MASQUERADE (always for dual-stack)
+	if natV4 {
+		commands = append(commands, fmt.Sprintf("iptables -t nat -A POSTROUTING -s %s -o %s -j MASQUERADE",
+			ipv4Subnet, externalIf))
+	}
 	ipv6Subnet := g.getFirstIPv6Subnet(iface.Config.Address)
-	if ipv6Subnet != "" {
+	if natV6 && ipv6Subnet != "" {
 		commands = append(commands, fmt.Sprintf("ip6tables -t nat -A POSTROUTING -s %s -o %s -j MASQUERADE",
 			ipv6Subnet, externalIf))
 	}
@@ -363,9 +367,12 @@ func (g *InterfaceConfigGenerator) GeneratePostDown(iface *entities.VPNInterface
 func (g *InterfaceConfigGenerator) generateServerRolePostDown(iface *entities.VPNInterface, externalIf string) []string {
 	var commands []string
 
-	// Remove NAT rules
-	commands = append(commands, fmt.Sprintf("iptables -t nat -D POSTROUTING -s %s -o %s -j MASQUERADE",
-		g.getFirstSubnet(iface.Config.Address), externalIf))
+	// Remove the NAT rules PostUp added (same switches as PostUp).
+	natV4, natV6 := serverRoleNAT(iface)
+	if natV4 {
+		commands = append(commands, fmt.Sprintf("iptables -t nat -D POSTROUTING -s %s -o %s -j MASQUERADE",
+			g.getFirstSubnet(iface.Config.Address), externalIf))
+	}
 
 	// Remove forwarding rules (IPv4 + IPv6)
 	commands = append(commands, "iptables -D FORWARD -i %i -j ACCEPT")
@@ -373,10 +380,9 @@ func (g *InterfaceConfigGenerator) generateServerRolePostDown(iface *entities.VP
 	commands = append(commands, "ip6tables -D FORWARD -i %i -j ACCEPT")
 	commands = append(commands, "ip6tables -D FORWARD -o %i -j ACCEPT")
 
-	// Optional: Remove IPv6 NAT if configured
-	if iface.NATConfig != nil && iface.NATConfig.EnableIPv6NAT {
+	if ipv6Subnet := g.getFirstIPv6Subnet(iface.Config.Address); natV6 && ipv6Subnet != "" {
 		commands = append(commands, fmt.Sprintf("ip6tables -t nat -D POSTROUTING -s %s -o %s -j MASQUERADE",
-			g.getFirstIPv6Subnet(iface.Config.Address), externalIf))
+			ipv6Subnet, externalIf))
 	}
 
 	return commands
@@ -576,6 +582,9 @@ func (g *InterfaceConfigGenerator) writeInterfaceSection(result *strings.Builder
 	if iface.Table != "" {
 		result.WriteString(fmt.Sprintf("Table = %s\n", iface.Table))
 	}
+	if iface.FwMark != "" {
+		result.WriteString(fmt.Sprintf("FwMark = %s\n", iface.FwMark))
+	}
 	// AmneziaWG obfuscation fields. Empty when ObfuscationEnabled=false
 	// or Obfuscation=nil — i.e. the default vanilla-WG path emits zero
 	// extra bytes here (back-compat).
@@ -733,4 +742,22 @@ func (g *InterfaceConfigGenerator) GeneratePostDownWithFirewall(ctx context.Cont
 //   - []error: List of validation errors (empty if valid)
 func (g *InterfaceConfigGenerator) ValidateFirewallIntegration(postUpCommands []string) []error {
 	return g.firewallGenerator.ValidateFirewallRules(postUpCommands)
+}
+
+// formatFwMark renders the firewall mark; 0 means "not set" (left out).
+func (g *InterfaceConfigGenerator) formatFwMark(mark int) string {
+	if mark <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d", mark)
+}
+
+// serverRoleNAT returns whether the server/overlay_clients PostUp sets IPv4
+// and IPv6 MASQUERADE: the NAT switches when a NAT config is given, both on
+// otherwise.
+func serverRoleNAT(iface *entities.VPNInterface) (v4, v6 bool) {
+	if iface.NATConfig == nil {
+		return true, true
+	}
+	return iface.NATConfig.EnableIPv4NAT, iface.NATConfig.EnableIPv6NAT
 }

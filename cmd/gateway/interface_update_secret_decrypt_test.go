@@ -110,7 +110,7 @@ func TestHandleUpdateInterface_UnopenablePrivateKeyNotDeployed(t *testing.T) {
 		"autostart",
 		"pre_up", "post_up", "pre_down", "post_down",
 		"interface_role", "interface_mode",
-		"overlay_provider_interface_id", "overlay_routing_policy",
+		"overlay_provider_interface_id", "overlay_routing_policy", "routing_table",
 	}).AddRow(
 		"agent-a", "wgShieldT", gcmEncryptWithHexKey(t, randomHexAgentKey(t), "priv"),
 		51820, 1420, 0,
@@ -118,7 +118,7 @@ func TestHandleUpdateInterface_UnopenablePrivateKeyNotDeployed(t *testing.T) {
 		false,
 		"", "", "", "",
 		"overlay_clients", "server",
-		nil, "",
+		nil, "", "auto",
 	))
 	kmMock.ExpectQuery(regexp.QuoteMeta(agentKeyRowsQuery)).
 		WithArgs("agent-a").

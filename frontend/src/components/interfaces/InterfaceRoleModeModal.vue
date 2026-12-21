@@ -954,11 +954,11 @@ const natConfigDescription = computed(() => {
   const mode = formData.value.mode
 
   if (role === 'server') {
-    return 'Server role always enables NAT for internet routing'
+    return 'Server role uses NAT for internet access; switch a family off to route it without NAT'
   }
 
   if (role === 'overlay_clients') {
-    return 'Overlay clients always enable NAT for routing through provider'
+    return 'Overlay clients use NAT towards the provider exit; switch a family off to route it without NAT'
   }
 
   if (role === 'routing') {
@@ -1130,6 +1130,7 @@ const isFormValid = computed(() => {
          !errors.value.interfaceName &&
          !errors.value.listenPort &&
          !errors.value.address &&
+         !errors.value.mtu &&
          !overlayProviderError.value
 })
 

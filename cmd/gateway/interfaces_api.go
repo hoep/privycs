@@ -415,6 +415,13 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
 		return
 	}
+	// AmneziaWG parameters are checked before the agent builds the
+	// interface; the check used to run after it, leaving a running
+	// interface on the site without a row when the values were invalid.
+	if _, err := serializeObfuscationConfig(req.ObfuscationEnabled, req.ObfuscationConfig); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
 	if rejectTakenInterfaceName(w, r, g.dbManager.GetDB(), req.InterfaceName, "", 0) {
 		return
 	}

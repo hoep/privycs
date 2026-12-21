@@ -103,14 +103,13 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 		var (
 			role, ifaceType, ifaceMode, opol, status, address, dns sql.NullString
 			description, preUp, postUp, preDown, postDown          sql.NullString
+			routingTable                                           sql.NullString
 			opid, listenPort, mtu, fwMark                          sql.NullInt64
 			autostart, obfuscationEnabled                          sql.NullBool
 			obfuscationConfig                                      []byte
 		)
-		// Note: wireguard_interfaces has no "table" column. The frontend's
-		// table field is purely a UI concept (auto/off/main/custom number) —
-		// the agent emits Table=... in the generated conf based on other
-		// fields. Leave it as default "" on the API; the modal handles that.
+		// routing_table holds the form's Table choice (auto/off/number); it
+		// is returned as "table" so the edit form reopens with it.
 		err := repository.NewUnifiedInterfaceGetSQL(db).GetWireGuardInterfaceRow(ctx, id).Scan(
 			&iface.ID, &iface.InterfaceName,
 			&role, &ifaceType,
@@ -126,6 +125,7 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 			&autostart,
 			&preUp, &postUp,
 			&preDown, &postDown,
+			&routingTable,
 			&obfuscationEnabled,
 			&obfuscationConfig,
 		)
@@ -165,6 +165,7 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 			iface.PostUp = postUp.String
 			iface.PreDown = preDown.String
 			iface.PostDown = postDown.String
+			iface.Table = routingTable.String
 			iface.ObfuscationEnabled = obfuscationEnabled.Bool
 			if len(obfuscationConfig) > 0 {
 				iface.ObfuscationConfig = json.RawMessage(obfuscationConfig)

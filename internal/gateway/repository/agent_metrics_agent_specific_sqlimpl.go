@@ -394,3 +394,17 @@ func (r *AgentMetricsAgentSpecificSQL) GetPeerBandwidthRows(ctx context.Context,
 		ORDER BY peer_name
 	`, agentID)
 }
+
+// LatestPrimaryInterface returns the uplink interface the agent last
+// reported (system_primary_interface), or "" when none is known.
+func (r *AgentMetricsAgentSpecificSQL) LatestPrimaryInterface(ctx context.Context, agentID string) (string, error) {
+	var name sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT system_primary_interface FROM system_metrics_timeseries
+		WHERE agent_id = $1 AND COALESCE(system_primary_interface, '') <> ''
+		ORDER BY time DESC LIMIT 1`, agentID).Scan(&name)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return name.String, err
+}

@@ -422,7 +422,7 @@ func TestGw2IfUpdate_RoleModeInvalidCombination_400(t *testing.T) {
 		"autostart",
 		"pre_up", "post_up", "pre_down", "post_down",
 		"interface_role", "interface_mode",
-		"overlay_provider_interface_id", "overlay_routing_policy",
+		"overlay_provider_interface_id", "overlay_routing_policy", "routing_table",
 	}).AddRow(
 		"agent-1", "wg0", nil,
 		0, 1420, 0,
@@ -430,7 +430,7 @@ func TestGw2IfUpdate_RoleModeInvalidCombination_400(t *testing.T) {
 		false,
 		"", "", "", "",
 		"client", "client",
-		nil, "",
+		nil, "", "auto",
 	))
 	gw2ExpectNoObfuscation(mock)
 
@@ -464,7 +464,7 @@ func TestGw2IfUpdate_OverlayClientsMissingProvider_400(t *testing.T) {
 		"autostart",
 		"pre_up", "post_up", "pre_down", "post_down",
 		"interface_role", "interface_mode",
-		"overlay_provider_interface_id", "overlay_routing_policy",
+		"overlay_provider_interface_id", "overlay_routing_policy", "routing_table",
 	}).AddRow(
 		"agent-1", "wg-oc0", nil,
 		51820, 1420, 0,
@@ -472,7 +472,7 @@ func TestGw2IfUpdate_OverlayClientsMissingProvider_400(t *testing.T) {
 		false,
 		"", "", "", "",
 		"overlay_clients", "server",
-		nil, "",
+		nil, "", "auto",
 	))
 	gw2ExpectNoObfuscation(mock)
 	// GetOverlayProviderInterfaceIDRow is deliberately left unmocked
@@ -503,7 +503,7 @@ func TestGw2IfUpdate_DBOnlyChange_Success200(t *testing.T) {
 		"autostart",
 		"pre_up", "post_up", "pre_down", "post_down",
 		"interface_role", "interface_mode",
-		"overlay_provider_interface_id", "overlay_routing_policy",
+		"overlay_provider_interface_id", "overlay_routing_policy", "routing_table",
 	}).AddRow(
 		"agent-1", "wg0", nil,
 		0, 1420, 0,
@@ -511,7 +511,7 @@ func TestGw2IfUpdate_DBOnlyChange_Success200(t *testing.T) {
 		false,
 		"", "", "", "",
 		"", "",
-		nil, "",
+		nil, "", "auto",
 	))
 	gw2ExpectNoObfuscation(mock)
 	// Empty request body -> every field merges back to the existing DB
@@ -547,7 +547,7 @@ func TestGw2IfUpdate_AgentNotConnected_409(t *testing.T) {
 		"autostart",
 		"pre_up", "post_up", "pre_down", "post_down",
 		"interface_role", "interface_mode",
-		"overlay_provider_interface_id", "overlay_routing_policy",
+		"overlay_provider_interface_id", "overlay_routing_policy", "routing_table",
 	}).AddRow(
 		"agent-missing", "wg0", nil,
 		0, 1420, 0,
@@ -555,7 +555,7 @@ func TestGw2IfUpdate_AgentNotConnected_409(t *testing.T) {
 		false,
 		"", "", "", "",
 		"", "",
-		nil, "",
+		nil, "", "auto",
 	))
 	gw2ExpectNoObfuscation(mock)
 	// mtu differs from the stored value (1420) -> dbOnlyChange=false,

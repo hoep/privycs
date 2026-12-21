@@ -54,6 +54,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	var existingPreUp, existingPostUp, existingPreDown, existingPostDown string
 	var existingRole, existingMode, existingRoutingPolicy string
 	var existingProviderID sql.NullInt64
+	var existingTable string
 	err := repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceForUpdateRow(r.Context(), interfaceID).Scan(
 		&agentID, &interfaceName, &privateKeyEncrypted,
 		&existingListenPort, &existingMTU, &existingFwMark,
@@ -61,7 +62,8 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		&existingAutostart,
 		&existingPreUp, &existingPostUp, &existingPreDown, &existingPostDown,
 		&existingRole, &existingMode,
-		&existingProviderID, &existingRoutingPolicy)
+		&existingProviderID, &existingRoutingPolicy,
+		&existingTable)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
@@ -192,6 +194,12 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
 		return
 	}
+	// AmneziaWG values are checked before the deploy (they used to be checked
+	// after the agent had already applied the new conf).
+	if _, err := serializeObfuscationConfig(req.ObfuscationEnabled, req.ObfuscationConfig); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
 
 	// autostart is a plain bool as well: an omitted field must keep the stored
 	// value. A changed value has to reach the site's systemd unit; before, only
@@ -285,6 +293,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		req.ListenPort == existingListenPort &&
 		req.MTU == existingMTU &&
 		req.FwMark == existingFwMark &&
+		wireguardTableValue(req.Table) == wireguardTableValue(existingTable) &&
 		newAddressStr == existingAddress &&
 		newDNSStr == existingDNS &&
 		req.PreUp == existingPreUp &&

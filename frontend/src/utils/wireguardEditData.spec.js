@@ -25,6 +25,14 @@ describe('buildWireGuardEditData', () => {
     expect(d.autostart).toBe(true)
   })
 
+  it('takes the NAT switches from the stored rules, else follows the address family', () => {
+    expect(buildWireGuardEditData({ address: ['10.0.0.1/24', 'fd00::1/64'] }).natConfig)
+      .toEqual({ enableIPv4NAT: true, enableIPv6NAT: true })
+    expect(buildWireGuardEditData({ address: ['10.0.0.1/24'] }).natConfig.enableIPv6NAT).toBe(false)
+    expect(buildWireGuardEditData({ address: ['10.0.0.1/24', 'fd00::1/64'], nat_config: { enable_ipv4_nat: true, enable_ipv6_nat: false } })
+      .natConfig.enableIPv6NAT).toBe(false)
+  })
+
   it('falls back to the list row for identity fields', () => {
     const d = buildWireGuardEditData({}, { agent_id: 'a2', interface_name: 'wg1', listen_port: 51830 })
     expect(d.agentId).toBe('a2')

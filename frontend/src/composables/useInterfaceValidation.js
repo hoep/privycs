@@ -420,11 +420,8 @@ export function useInterfaceValidation(existingInterfaces = ref([]), currentAgen
       return 'MTU must be between 1280 and 9000'
     }
 
-    // Recommended range warning
-    if (mtu < 1420 || mtu > 1500) {
-      return 'MTU outside recommended range (1420-1500). This may cause connectivity issues.'
-    }
-
+    // No "recommended range" message: it was rendered as an error, and the
+    // Shield interfaces deliberately run 1280/1320 (double encapsulation).
     return ''
   }
 

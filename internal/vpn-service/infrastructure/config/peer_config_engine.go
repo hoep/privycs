@@ -37,6 +37,7 @@ type WireGuardInterface struct {
 	DNS        []string `json:"dns"`
 	MTU        string   `json:"mtu"`
 	Table      string   `json:"table"`
+	FwMark     string   `json:"fw_mark,omitempty"`
 	PreUp      []string `json:"pre_up"`
 	PostUp     []string `json:"post_up"`
 	PreDown    []string `json:"pre_down"`

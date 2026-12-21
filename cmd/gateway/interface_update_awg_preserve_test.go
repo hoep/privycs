@@ -82,7 +82,7 @@ func TestHandleUpdateInterface_OmittedObfuscationKeepsAWG(t *testing.T) {
 		"autostart",
 		"pre_up", "post_up", "pre_down", "post_down",
 		"interface_role", "interface_mode",
-		"overlay_provider_interface_id", "overlay_routing_policy",
+		"overlay_provider_interface_id", "overlay_routing_policy", "routing_table",
 	}).AddRow(
 		"agent-1", "awgT", nil,
 		0, 1420, 0,
@@ -90,7 +90,7 @@ func TestHandleUpdateInterface_OmittedObfuscationKeepsAWG(t *testing.T) {
 		false,
 		"", "", "", "",
 		"", "",
-		nil, "",
+		nil, "", "auto",
 	))
 	mock.ExpectQuery(awgObfuscationQuery).WillReturnRows(awgObfuscationRow(true, []byte(awgPreserveConfigJSON)))
 	mock.ExpectExec(`UPDATE wireguard_interfaces SET`).
@@ -124,7 +124,7 @@ func TestHandleUpdateInterface_ObfuscationReadErrorNotDeployed(t *testing.T) {
 		"autostart",
 		"pre_up", "post_up", "pre_down", "post_down",
 		"interface_role", "interface_mode",
-		"overlay_provider_interface_id", "overlay_routing_policy",
+		"overlay_provider_interface_id", "overlay_routing_policy", "routing_table",
 	}).AddRow(
 		"agent-1", "awgT", nil,
 		0, 1420, 0,
@@ -132,7 +132,7 @@ func TestHandleUpdateInterface_ObfuscationReadErrorNotDeployed(t *testing.T) {
 		false,
 		"", "", "", "",
 		"", "",
-		nil, "",
+		nil, "", "auto",
 	))
 	mock.ExpectQuery(awgObfuscationQuery).WillReturnRows(awgObfuscationRow(true, nil))
 
