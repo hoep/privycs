@@ -93,8 +93,9 @@ func TestWS5ParseNetworkConfigPushRoutesArrayInterface(t *testing.T) {
 		"push_routes": []interface{}{" 192.168.1.0/24 ", "10.0.0.0/8", ""},
 	}, data)
 
-	// Empty entries skipped, surrounding whitespace trimmed.
-	want := []string{"192.168.1.0/24", "10.0.0.0/8"}
+	// Empty entries skipped, surrounding whitespace trimmed; IPv4 CIDR is
+	// rendered as "network netmask" (OpenVPN's route syntax).
+	want := []string{"192.168.1.0 255.255.255.0", "10.0.0.0 255.0.0.0"}
 	if !reflect.DeepEqual(data.PushRoutes, want) {
 		t.Errorf("PushRoutes = %#v, want %#v", data.PushRoutes, want)
 	}
@@ -106,7 +107,7 @@ func TestWS5ParseNetworkConfigPushRoutesStringSlice(t *testing.T) {
 		"push_routes": []string{"172.16.0.0/12", ""},
 	}, data)
 
-	want := []string{"172.16.0.0/12"}
+	want := []string{"172.16.0.0 255.240.0.0"}
 	if !reflect.DeepEqual(data.PushRoutes, want) {
 		t.Errorf("PushRoutes = %#v, want %#v", data.PushRoutes, want)
 	}
