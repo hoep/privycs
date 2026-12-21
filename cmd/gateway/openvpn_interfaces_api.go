@@ -370,6 +370,8 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 				"ca_id":                   req.CAID,
 				"tls_mode":                req.TLSMode,
 				"tls_crypt_v2_server_key": tlsCryptV2ServerKey,
+				"client_to_client":        req.ClientToClient,
+				"compress":                req.Compress,
 			},
 		}
 
@@ -421,6 +423,8 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 				"cipher":                  req.Cipher,
 				"tls_mode":                req.TLSMode,
 				"tls_crypt_v2_server_key": tlsCryptV2ServerKey,
+				"client_to_client":        req.ClientToClient,
+				"compress":                req.Compress,
 			},
 		}
 
@@ -626,7 +630,9 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			PushDNS:           req.PushDNS,
 		},
 		OVPNInterfaceConnection: OVPNInterfaceConnection{
-			TunMTU: defaultTunMTU,
+			TunMTU:         defaultTunMTU,
+			ClientToClient: req.ClientToClient,
+			Compress:       openvpnStoredCompress(req.Compress),
 		},
 		OVPNInterfacePKI: OVPNInterfacePKI{
 			CAID:                caID,

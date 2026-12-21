@@ -636,6 +636,14 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 				logger.Warning("Interface %s: description not stored: %v", req.InterfaceName, err)
 			}
 		}
+		// Same for firewall mark and routing table: rendered into the conf
+		// but not stored, so the edit form reopened them as 0/auto and the
+		// next save removed them again.
+		if req.FwMark != 0 || wireguardTableValue(req.Table) != "" {
+			if err := repository.NewWireGuardSQL(g.dbManager.GetDB()).SetInterfaceFwMarkTableByName(r.Context(), req.AgentID, req.InterfaceName, req.FwMark, wireguardTableValue(req.Table)); err != nil {
+				logger.Warning("Interface %s: fw_mark/table not stored: %v", req.InterfaceName, err)
+			}
+		}
 	}
 
 	// For overlay_clients role, we need to update the overlay fields and create Shield-Provider Link

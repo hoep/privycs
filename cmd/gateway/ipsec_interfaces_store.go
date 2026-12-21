@@ -154,6 +154,9 @@ func (g *Gateway) getIPSecInterfaceByID(ctx context.Context, id int) (*IPSecInte
 		&iface.PPKID, &iface.PPKSecretEncrypted, &iface.CreatedAt, &iface.UpdatedAt,
 		&iface.OverlayProviderInterfaceID, &iface.OverlayProviderVPNType, &iface.OverlayRoutingPolicy,
 		&iface.CAName, &iface.ConnectionCount, &iface.ConnectedCount,
+		// The local address was never read here, so GET and the edit form
+		// always showed it empty although it is stored.
+		&iface.Address,
 	)
 	if err != nil {
 		return nil, err

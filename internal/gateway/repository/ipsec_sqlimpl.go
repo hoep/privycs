@@ -1056,7 +1056,8 @@ func (r *IPSecSQL) GetInterfaceRowByID(ctx context.Context, id int) *sql.Row {
 		       i.overlay_provider_interface_id, i.overlay_provider_vpn_type, i.overlay_routing_policy,
 		       COALESCE(ca.name, '') as ca_name,
 		       COALESCE((SELECT COUNT(*) FROM ipsec_connections c WHERE c.interface_id = i.id), 0) as connection_count,
-		       COALESCE((SELECT COUNT(*) FROM ipsec_connections c WHERE c.interface_id = i.id AND c.is_connected = true), 0) as connected_count
+		       COALESCE((SELECT COUNT(*) FROM ipsec_connections c WHERE c.interface_id = i.id AND c.is_connected = true), 0) as connected_count,
+		       i.address
 		FROM ipsec_interfaces i
 		LEFT JOIN ipsec_certificate_authorities ca ON i.ca_id = ca.id
 		WHERE i.id = $1

@@ -108,3 +108,12 @@ func openvpnServerConfigChanged(existing *OpenVPNInterface, eff openvpnUpdateEff
 		mode != existing.InterfaceMode ||
 		ifType != existing.InterfaceType
 }
+
+// openvpnStoredCompress maps the form's compression value to the column:
+// "" and "none" are stored as NULL.
+func openvpnStoredCompress(v string) *string {
+	if v == "none" {
+		return nil
+	}
+	return optionalString(v)
+}

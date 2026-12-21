@@ -49,9 +49,10 @@ var ipifCovInterfaceColumns = []string{
 	"ppk_id", "ppk_secret_encrypted", "created_at", "updated_at",
 	"overlay_provider_interface_id", "overlay_provider_vpn_type", "overlay_routing_policy",
 	"ca_name", "connection_count", "connected_count",
+	"address",
 }
 
-// ipifCovInterfaceRow builds one driver row for the 60-column interface SELECT.
+// ipifCovInterfaceRow builds one driver row for the 61-column interface SELECT.
 // NULL-able pointer/array columns are left nil; the small set of NOT NULL
 // columns the handler relies on (id, agent_id, name, type, role, port, status)
 // get concrete values so the response body is meaningful.
@@ -83,10 +84,10 @@ func ipifCovInterfaceRow(id int, agentID, name string) []interface{} {
 	r[49] = false            // pq_safe
 	r[52] = ipifCovFixedTime // created_at (time.Time, NOT NULL)
 	r[53] = ipifCovFixedTime // updated_at (time.Time, NOT NULL)
-	// last three columns: ca_name, connection_count, connected_count
-	r[len(r)-3] = ""       // ca_name
-	r[len(r)-2] = int64(0) // connection_count
-	r[len(r)-1] = int64(0) // connected_count
+	// ca_name, connection_count, connected_count, then address (nullable)
+	r[len(r)-4] = ""       // ca_name
+	r[len(r)-3] = int64(0) // connection_count
+	r[len(r)-2] = int64(0) // connected_count
 	return r
 }
 
@@ -115,8 +116,14 @@ func TestIpifCovHandleGetIPSecInterfaces_RoundTrip_200(t *testing.T) {
 	g, mock := ipifCovGateway(t)
 	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM ipsec_interfaces`).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-	rows := sqlmock.NewRows(ipifCovInterfaceColumns)
-	ipifCovAddInterfaceRow(rows, 7, "agent-1", "ipsec0")
+	// The list SELECT has no address column (only the single-row one does).
+	listCols := ipifCovInterfaceColumns[:len(ipifCovInterfaceColumns)-1]
+	vals := ipifCovInterfaceRow(7, "agent-1", "ipsec0")
+	drv := make([]driver.Value, len(listCols))
+	for i := range drv {
+		drv[i] = vals[i]
+	}
+	rows := sqlmock.NewRows(listCols).AddRow(drv...)
 	mock.ExpectQuery(`FROM ipsec_interfaces i`).
 		WillReturnRows(rows)
 

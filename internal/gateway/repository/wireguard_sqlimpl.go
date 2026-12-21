@@ -266,6 +266,19 @@ func (r *WireGuardSQL) SetInterfaceDescriptionByName(ctx context.Context, agentI
 	return err
 }
 
+// SetInterfaceFwMarkTableByName stores an interface's firewall mark and
+// routing table ("" = wg-quick default, stored as 'auto').
+func (r *WireGuardSQL) SetInterfaceFwMarkTableByName(ctx context.Context, agentID, name string, fwMark int, table string) error {
+	if table == "" {
+		table = "auto"
+	}
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE wireguard_interfaces SET fw_mark = $3, routing_table = $4 WHERE agent_id = $1 AND interface_name = $2`,
+		agentID, name, fwMark, table,
+	)
+	return err
+}
+
 // SetPeerInConfigFile migrated from
 // cmd/gateway/interfaces_peers_api.go. SQL preserved verbatim.
 func (r *WireGuardSQL) SetPeerInConfigFile(ctx context.Context, peerID int, inConfigFile bool) error {
