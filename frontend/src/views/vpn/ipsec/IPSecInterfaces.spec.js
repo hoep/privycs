@@ -28,6 +28,7 @@ vi.mock('@/services/ipsecApi', () => ({
   stopIPSecInterface: vi.fn(),
   deleteIPSecInterface: vi.fn(),
   updateIPSecInterface: vi.fn(),
+  setIPSecInterfaceAutostart: vi.fn(),
 }))
 vi.mock('@/config/api', () => ({
   apiRequest: vi.fn().mockResolvedValue({}),

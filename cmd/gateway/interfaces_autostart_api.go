@@ -354,3 +354,15 @@ func (g *Gateway) enableAutostartAfterCreate(agent *AgentConnection, req Interfa
 	}
 	logger.Info("Autostart enabled for new interface %s on %s", req.InterfaceName, req.AgentID)
 }
+
+// setWireGuardAutostartOnSite enables or disables the interface's systemd unit
+// on its site (wg-quick@ or awg-quick@, chosen by the agent from the variant)
+// and waits for the agent to confirm.
+func (g *Gateway) setWireGuardAutostartOnSite(agentID, interfaceName string, enabled, obfuscation bool) error {
+	_, err := g.SendCommandAndWait(agentID, "set_interface_autostart", map[string]interface{}{
+		"interface_name":      interfaceName,
+		"autostart":           enabled,
+		"obfuscation_enabled": obfuscation,
+	}, 30*time.Second)
+	return err
+}

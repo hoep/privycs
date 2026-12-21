@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -410,6 +411,10 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
+	if err := validateWireGuardConfigValues(req.ListenPort, req.MTU, req.DNS); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
 	if rejectTakenInterfaceName(w, r, g.dbManager.GetDB(), req.InterfaceName, "", 0) {
 		return
 	}
@@ -629,7 +634,12 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	// For overlay_clients role, we need to update the overlay fields and create Shield-Provider Link
 	if req.InterfaceRole == "overlay_clients" && req.OverlayProviderInterfaceID != nil {
 		// Update overlay fields and create link in a goroutine with retries since sync might not have completed yet
+		// The handler returns before this goroutine finishes, which cancels
+		// r.Context(); every attempt then failed with "context canceled" and
+		// the provider link was never stored. Detach from the request.
+		bgCtx, cancelBg := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
 		go func(agentID, interfaceName string, providerID *int, vpnType, routingPolicy string, address []string) {
+			defer cancelBg()
 			var interfaceID int
 			var clientSubnet string
 
@@ -643,7 +653,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 				time.Sleep(500 * time.Millisecond)
 
 				// Update overlay fields and get interface ID
-				err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
+				err := g.dbManager.GetDB().QueryRowContext(bgCtx, `
 					UPDATE wireguard_interfaces
 					SET overlay_provider_interface_id = $1, overlay_routing_policy = $2
 					WHERE agent_id = $3 AND interface_name = $4
@@ -670,7 +680,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 						RoutingPolicy:       routingPolicy,
 					}
 
-					if err := g.AutoCreateShieldProviderLink(r.Context(), linkConfig); err != nil {
+					if err := g.AutoCreateShieldProviderLink(bgCtx, linkConfig); err != nil {
 						logger.Warning("Failed to auto-create Shield-Provider Link for WireGuard %s: %v", interfaceName, err)
 					} else {
 						logger.Info("Auto-created Shield-Provider Link for WireGuard overlay_clients %s -> provider %d", interfaceName, *providerID)

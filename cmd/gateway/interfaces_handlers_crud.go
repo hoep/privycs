@@ -188,6 +188,29 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// on an interface stored as AmneziaWG confirms that.
 	allowObfuscationRemoval := obfuscationSent && !req.ObfuscationEnabled && storedObfuscation
 
+	if err := validateWireGuardConfigValues(req.ListenPort, req.MTU, req.DNS); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
+
+	// autostart is a plain bool as well: an omitted field must keep the stored
+	// value. A changed value has to reach the site's systemd unit; before, only
+	// the row changed and the heartbeat reconcile set it back within a minute.
+	if !jsonHasKey(body, "autostart") {
+		req.Autostart = existingAutostart
+	}
+	if req.Autostart != existingAutostart {
+		if err := g.setWireGuardAutostartOnSite(agentID, interfaceName, req.Autostart, req.ObfuscationEnabled); err != nil {
+			logger.Error("WireGuard %s: autostart change not applied on site: %v", interfaceName, err)
+			if isAgentOffline(err) {
+				respondSiteOffline(w)
+				return
+			}
+			respondWithError(w, http.StatusBadGateway, "Autostart could not be changed on the site: "+err.Error(), nil)
+			return
+		}
+	}
+
 	if req.InterfaceRole != "" && req.InterfaceMode != "" {
 		listenPortForCheck := req.ListenPort
 		if listenPortForCheck == 0 {

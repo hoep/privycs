@@ -460,13 +460,27 @@ func TestUc3WgHandlersDeleteWireguardInterfaceRemovesConfigViaExec(t *testing.T)
 	if r := w.deleteWireguardInterface(map[string]interface{}{"interface": "wg7"}); !r.Success {
 		t.Fatalf("expected success, got: %s", r.Error)
 	}
-	want := "rm -f -- /etc/wireguard/wg7.conf"
-	for _, c := range calls {
-		if c == want {
-			return
+	// Both variants are torn down: an AmneziaWG interface used to keep
+	// running after its delete because only wg-quick / /etc/wireguard was
+	// handled.
+	for _, want := range []string{
+		"rm -f -- /etc/wireguard/wg7.conf /etc/amnezia/amneziawg/wg7.conf",
+		"wg-quick down wg7",
+		"awg-quick down wg7",
+		"systemctl disable wg-quick@wg7",
+		"systemctl disable awg-quick@wg7",
+	} {
+		found := false
+		for _, c := range calls {
+			if c == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("missing %q; calls: %v", want, calls)
 		}
 	}
-	t.Fatalf("config not removed via execCommand; calls: %v", calls)
 }
 
 func TestUc3WgHandlersDeleteWireguardInterfaceReportsRemoveFailure(t *testing.T) {

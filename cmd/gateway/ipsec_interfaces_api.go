@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/netutil"
+
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/services"
@@ -136,6 +138,16 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	// Validate required fields
 	if ve := services.ValidateIPSecInterfaceCreate(req.AgentID, req.InterfaceName, req.AuthMethod); ve != nil {
 		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
+		return
+	}
+	if err := validateIPSecConfigValues(ipsecConfigValues{
+		InterfaceName: req.InterfaceName,
+		LocalID:       ptrToString(req.LocalID), RemoteID: ptrToString(req.RemoteID),
+		IKEProposals: req.IKEProposals, ESPProposals: req.ESPProposals,
+		LocalTS: req.LocalTS, RemoteTS: req.RemoteTS, PushDNS: req.PushDNS,
+		LocalAddrs: req.LocalAddrs, RemoteAddrs: req.RemoteAddrs,
+	}); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
 		return
 	}
 
@@ -351,6 +363,20 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		req.CAID = linkedCA
 	}
 
+	// Pools are stored in cidr columns, which reject host bits; normalise
+	// "10.10.0.1/24" to "10.10.0.0/24" before the overlap check and the write.
+	for _, pool := range []*string{req.VirtualIPPool, req.VirtualIPPoolIPv6} {
+		if pool == nil || *pool == "" {
+			continue
+		}
+		network := netutil.CIDRToSubnet(*pool)
+		if network == "" {
+			respondWithError(w, http.StatusBadRequest, fmt.Sprintf("invalid address pool %q: expected CIDR notation", *pool), nil)
+			return
+		}
+		*pool = network
+	}
+
 	// Validate subnet overlap + local-interface overlap if VIP pool changed.
 	if req.VirtualIPPool != nil && *req.VirtualIPPool != "" {
 		existingPool := ""
@@ -443,21 +469,21 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 			RemoteTS:          existing.RemoteTS,
 		},
 	)
-	effectivePoolAddrs := eff.PoolAddrs
-	effectivePoolAddrsIPv6 := eff.PoolAddrsIPv6
 	effectiveLocalID := eff.LocalID
 	effectiveRemoteID := eff.RemoteID
-	effectiveDNS := eff.DNS
-	effectiveIKEProposals := eff.IKEProposals
-	effectiveESPProposals := eff.ESPProposals
-	effectiveIKELifetime := eff.IKELifetime
-	effectiveESPLifetime := eff.ESPLifetime
-	effectiveDPDDelay := eff.DPDDelay
-	effectiveDPDTimeout := eff.DPDTimeout
-	effectiveLocalAddrs := eff.LocalAddrs
 	effectiveRemoteAddrs := eff.RemoteAddrs
 	effectiveLocalTS := eff.LocalTS
 	effectiveRemoteTS := eff.RemoteTS
+
+	if err := validateIPSecConfigValues(ipsecConfigValues{
+		LocalID: effectiveLocalID, RemoteID: effectiveRemoteID,
+		IKEProposals: eff.IKEProposals, ESPProposals: eff.ESPProposals,
+		LocalTS: effectiveLocalTS, RemoteTS: effectiveRemoteTS, PushDNS: eff.DNS,
+		LocalAddrs: eff.LocalAddrs, RemoteAddrs: effectiveRemoteAddrs,
+	}); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
 
 	// Validate the EFFECTIVE (post-merge) config for IPSec sanity. Catches
 	// cases where UPDATE restores a previously-saved broken config (e.g. the
@@ -485,60 +511,35 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
-	// Send update command to agent with FULL effective config (merged req + existing)
-	msg := GatewayMessage{
-		Type:      "ipsec_update_interface",
-		AgentID:   existing.AgentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data: map[string]interface{}{
-			"interface_name":   existing.InterfaceName,
-			"interface_id":     id,
-			"listen_port":      coalesceIntPtr(req.ListenPort, existing.ListenPort),
-			"local_id":         effectiveLocalID,
-			"remote_id":        effectiveRemoteID,
-			"local_addrs":      effectiveLocalAddrs,
-			"remote_addrs":     effectiveRemoteAddrs,
-			"pool_name":        existing.InterfaceName + "-pool",
-			"pool_addrs":       effectivePoolAddrs,
-			"pool_addrs_ipv6":  effectivePoolAddrsIPv6,
-			"pool_dns":         g.resolveIPSecPoolDNS(r.Context(), effectiveDNS, existing.AgentID),
-			"pool_dns_domains": g.resolveIPSecPoolDNSDomains(r.Context()),
-			"ike_proposals":    effectiveIKEProposals,
-			"ike_lifetime":     effectiveIKELifetime,
-			"esp_proposals":    effectiveESPProposals,
-			"esp_lifetime":     effectiveESPLifetime,
-			"local_ts":         effectiveLocalTS,
-			"remote_ts":        effectiveRemoteTS,
-			"dpd_delay":        effectiveDPDDelay,
-			"dpd_timeout":      effectiveDPDTimeout,
-			"restart_required": restartRequired,
-			"identity_changed": identityChanged,
-		},
-	}
-
-	logger.Info("Sending ipsec_update_interface command for interface %s", existing.InterfaceName)
-	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
-	if err != nil {
-		logger.Error("Failed to update IPSec interface on agent: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to update interface on agent", err)
-		return
-	}
-
-	if resp != nil && resp.Data != nil {
-		if success, _ := resp.Data["success"].(bool); !success {
-			errMsg, _ := resp.Data["error"].(string)
-			logger.Error("Agent reported failure: %s", errMsg)
-			respondWithError(w, http.StatusInternalServerError, "Interface update failed: "+errMsg, nil)
-			return
-		}
-	}
-
-	// Update interface in database
+	// Store first, then deploy what was stored. Before, the site was changed
+	// first and the row afterwards, so a failed write (e.g. a pool with host
+	// bits, rejected by the cidr column) left site and console disagreeing.
 	updated, err := g.updateIPSecInterface(r.Context(), id, &req)
 	if err != nil {
 		logger.Error("Failed to update IPSec interface in DB: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update interface", nil)
+		return
+	}
+
+	// Autostart lives on the site (the off-list read at boot), not only in the
+	// row; the edit form and the list toggle used to change just the row.
+	if req.Autostart != nil && *req.Autostart != existing.Autostart {
+		if err := g.updateIPSecInterfaceAutostart(r.Context(), id, existing.AgentID, existing.InterfaceName, *req.Autostart); err != nil {
+			logger.Error("IPSec %s: autostart change not applied on site: %v", existing.InterfaceName, err)
+			respondIPSecAutostartError(w, err)
+			return
+		}
+	}
+
+	// Deploy the FULL stored configuration. The update used to send only ids,
+	// pools, DNS, proposals and timers; the agent rebuilds swanctl.conf from
+	// scratch, so every edit (even the autostart toggle) dropped certificates,
+	// send_cert, PSK, EAP companion, client PPKs, encap and the per-client
+	// bypass overrides from the live config. buildIPSecStartPayload is the one
+	// payload start, create and the twin deploy already use.
+	if err := g.deployIPSecUpdateToAgent(r.Context(), agent, id, restartRequired, identityChanged); err != nil {
+		logger.Error("IPSec %s: saved but not applied on site: %v", existing.InterfaceName, err)
+		respondWithError(w, http.StatusBadGateway, "Saved, but the site did not apply the change: "+err.Error(), nil)
 		return
 	}
 
@@ -824,6 +825,41 @@ func (g *Gateway) deployIPSecInterfaceToAgent(ctx context.Context, interfaceID i
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
 		return fmt.Errorf("ipsec_start_interface command failed: %w", err)
+	}
+	if resp != nil && resp.Data != nil {
+		if ok, _ := resp.Data["success"].(bool); !ok {
+			errMsg, _ := resp.Data["error"].(string)
+			return fmt.Errorf("agent reported failure: %s", errMsg)
+		}
+	}
+	return nil
+}
+
+// deployIPSecUpdateToAgent sends the full stored configuration of interface
+// id as an ipsec_update_interface command. The agent's update path keeps its
+// own semantics (unload, rewrite, reload; terminate and re-initiate when the
+// identity changed) but now builds swanctl.conf from the complete payload.
+func (g *Gateway) deployIPSecUpdateToAgent(ctx context.Context, agent *AgentConnection, id int, restartRequired, identityChanged bool) error {
+	unlock := lockIPSecDeploy(id)
+	defer unlock()
+	fresh, err := g.getIPSecInterfaceByID(ctx, id)
+	if err != nil {
+		return fmt.Errorf("reload interface %d: %w", id, err)
+	}
+	data := g.buildIPSecStartPayload(ctx, fresh, id)
+	data["restart_required"] = restartRequired || identityChanged
+	data["identity_changed"] = identityChanged
+	msg := GatewayMessage{
+		Type:      "ipsec_update_interface",
+		AgentID:   fresh.AgentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data:      data,
+	}
+	logger.Info("Sending ipsec_update_interface (full config) for interface %s", fresh.InterfaceName)
+	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
+	if err != nil {
+		return err
 	}
 	if resp != nil && resp.Data != nil {
 		if ok, _ := resp.Data["success"].(bool); !ok {

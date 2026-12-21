@@ -619,13 +619,10 @@ func (w *WebSocketAgent) deleteWireguardInterface(args map[string]interface{}) *
 		}
 	}
 
-	// First try to stop the interface (ignore errors if already stopped)
-	if err := security.ValidateCommand("wg-quick"); err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("command validation failed: %v", err),
-		}
-	}
+	// Tear down BOTH variants. The gateway's delete carries only the name, and
+	// this used to handle plain WireGuard only: an AmneziaWG interface kept
+	// running (awg-quick, /etc/amnezia/amneziawg/<n>.conf, awg-quick@<n>
+	// enabled) and came back after a reboot, while its row was gone.
 	downArgs := []string{"down", interfaceName}
 	if err := security.ValidateArguments(downArgs); err != nil {
 		return &CommandResult{
@@ -633,23 +630,34 @@ func (w *WebSocketAgent) deleteWireguardInterface(args map[string]interface{}) *
 			Error:   fmt.Sprintf("argument validation failed: %v", err),
 		}
 	}
-	cmd := execCommand("wg-quick", downArgs...) // #nosec G204 -- arguments validated
-	_ = cmd.Run()                               // Ignore error - interface might already be down
+	configPaths := make([]string, 0, len(AllVariants()))
+	for _, v := range AllVariants() {
+		if err := security.ValidateCommand(v.QuickBinary()); err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("command validation failed: %v", err),
+			}
+		}
+		cmd := execCommand(v.QuickBinary(), downArgs...) // #nosec G204 -- arguments validated
+		_ = cmd.Run()                                    // Ignore error - interface might be down or of the other variant
+		configPaths = append(configPaths, v.ConfigPath(interfaceName))
+	}
 
-	// Remove config file. /etc/wireguard is root-owned; the agent normally runs
-	// as an unprivileged sudo user, so os.Remove failed with "permission
-	// denied" and every interface delete was refused.
-	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
-	if err := removeFilesWithSudo(configPath); err != nil {
+	// Remove the config files of both variants (missing files are fine).
+	// /etc/wireguard and /etc/amnezia are root-owned; the agent normally runs
+	// as an unprivileged sudo user, so os.Remove would fail.
+	if err := removeFilesWithSudo(configPaths...); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to remove config file: %v", err),
 		}
 	}
 
-	// Also disable systemd service if it exists
-	disableCmd := execCommand("systemctl", "disable", fmt.Sprintf("wg-quick@%s", interfaceName)) // #nosec G204
-	_ = disableCmd.Run()                                                                         // Ignore error if service doesn't exist
+	// Disable both systemd units (ignore errors if a unit doesn't exist).
+	for _, v := range AllVariants() {
+		disableCmd := execCommand("systemctl", "disable", fmt.Sprintf("%s@%s", v.QuickBinary(), interfaceName)) // #nosec G204
+		_ = disableCmd.Run()
+	}
 
 	return &CommandResult{
 		Success: true,

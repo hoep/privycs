@@ -468,12 +468,21 @@ func (w *WebSocketAgent) ipsecStartInterfaceCommand(args map[string]interface{})
 	logger.Info("IPSec: Starting interface %s (create_config=%v)", interfaceName, createConfig)
 
 	// A stopped interface's config is parked; make it loadable again.
+	wasParked := ipsecInterfaceStopped(interfaceName)
 	if err := activateIPSecConfig(interfaceName); err != nil {
 		return &CommandResult{Success: false, Error: err.Error()}
 	}
 
 	// Check if configuration exists, create if needed
 	configPath := filepath.Join(SwanctlConfigDir, sanitizeConfigName(interfaceName)+".conf")
+	if _, statErr := os.Stat(configPath); statErr == nil && wasParked && !createConfig {
+		// Moving the parked file back does not load it. Without this a restart
+		// by name (stop + start) reported "ready for connections" while charon
+		// had nothing loaded for the interface.
+		if err := loadSwanctlConfig(); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("failed to load configuration: %v", err)}
+		}
+	}
 	if _, err := os.Stat(configPath); os.IsNotExist(err) || createConfig {
 		logger.Info("IPSec: Configuration file not found or create_config set, creating configuration")
 

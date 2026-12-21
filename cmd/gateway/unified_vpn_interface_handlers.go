@@ -13,7 +13,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
-	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -555,86 +554,23 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 			return
 		}
 
-		// Build configuration data for the agent
-		configData := map[string]interface{}{
-			"interface_name": ipsecIface.InterfaceName,
-			"interface_id":   id,
-			"interface_type": ipsecIface.InterfaceType,
-			"version":        ipsecIface.IKEVersion,
-			"local_addrs":    ipsecIface.LocalAddrs,
-			"remote_addrs":   ipsecIface.RemoteAddrs,
-			"local_port":     ipsecIface.ListenPort,
-			"ike_proposals":  ipsecIface.IKEProposals,
-			"esp_proposals":  ipsecIface.ESPProposals,
-			"ike_lifetime":   ipsecIface.IKELifetime,
-			"esp_lifetime":   ipsecIface.ESPLifetime,
-			"dpd_delay":      ipsecIface.DPDDelay,
-			"dpd_timeout":    ipsecIface.DPDTimeout,
-			"auth_method":    ipsecIface.AuthMethod,
-			"local_id":       ipsecIface.LocalID,
-			"remote_id":      ipsecIface.RemoteID,
-			"local_ts":       ipsecIface.LocalTS,
-			"remote_ts":      ipsecIface.RemoteTS,
-			"mode":           "tunnel",
-			"start_action":   "trap",
-			"create_config":  true, // Signal agent to create config if missing
-		}
-
-		// Add virtual IP pool if set (dual-stack: prefer DB-configured v6 pool,
-		// fall back to v4-derived only when the column is empty — see
-		// ipsec_interfaces_api.go for the full rationale).
-		if ipsecIface.VirtualIPPool != nil && *ipsecIface.VirtualIPPool != "" {
-			configData["pool_name"] = ipsecIface.InterfaceName + "-pool"
-			configData["pool_addrs"] = *ipsecIface.VirtualIPPool
-			if ipsecIface.VirtualIPPoolIPv6 != nil && *ipsecIface.VirtualIPPoolIPv6 != "" {
-				configData["pool_addrs_ipv6"] = *ipsecIface.VirtualIPPoolIPv6
-			} else if ipv6Pool := services.GenerateIPv6PoolFromIPv4(*ipsecIface.VirtualIPPool); ipv6Pool != "" {
-				configData["pool_addrs_ipv6"] = ipv6Pool
-			}
-		}
-		if poolDNS := g.resolveIPSecPoolDNS(r.Context(), ipsecIface.PushDNS, iface.AgentID); len(poolDNS) > 0 {
-			configData["pool_dns"] = poolDNS
-		}
-		// Push IKEv2 INTERNAL_DNS_DOMAIN (attribute 25) so iOS/macOS system resolver
-		// routes internal domains through VPN DNS (required for ping/Safari to work)
-		if dnsDomains := g.resolveIPSecPoolDNSDomains(r.Context()); len(dnsDomains) > 0 {
-			configData["pool_dns_domains"] = dnsDomains
-		}
-
-		// IPSec start is async because swanctl config generation + load can take >60s
-		agent := g.GetAgentByID(iface.AgentID)
-		if agent == nil {
+		// Same full payload as the IPsec page's Start, create and the twin
+		// deploy (buildIPSecStartPayload). This handler used to build its own
+		// reduced config without certificates, send_cert, PSK, EAP, client
+		// PPKs, encap or bypass overrides, so starting from the unified pages
+		// deployed a degraded swanctl.conf. Still async: the 202 below returns
+		// at once because generation + load can take longer than the request.
+		if g.GetAgentByID(iface.AgentID) == nil {
 			respondSiteOffline(w)
 			return
 		}
-		startMsg := GatewayMessage{
-			Type:      "command",
-			AgentID:   iface.AgentID,
-			Timestamp: time.Now(),
-			RequestID: uuid.New().String(),
-			Data: map[string]interface{}{
-				"command":   "ipsec_start_interface",
-				"arguments": configData,
-			},
-		}
-		ifaceID := id // capture for goroutine
+		ifaceID := id
 		go func() {
-			resp, err := g.sendCommandWithTimeout(agent, startMsg, 120*time.Second)
-			if err != nil {
-				logger.Error("IPSec async start failed for %s: %v", iface.InterfaceName, err)
+			if err := g.startIPSecInterfaceOnSite(context.Background(), ipsecIface, ifaceID); err != nil {
+				logger.Error("IPSec async start failed for %s: %v", ipsecIface.InterfaceName, err)
 				return
 			}
-			if resp != nil && resp.Data != nil {
-				if success, _ := resp.Data["success"].(bool); success {
-					logger.Info("IPSec interface %s started successfully", iface.InterfaceName)
-					if err := g.updateIPSecInterfaceStatus(context.Background(), ifaceID, "active"); err != nil {
-						logger.Warning("Failed to update IPSec status: %v", err)
-					}
-				} else {
-					errStr, _ := resp.Data["error"].(string)
-					logger.Error("IPSec start agent error for %s: %s", iface.InterfaceName, errStr)
-				}
-			}
+			logger.Info("IPSec interface %s started successfully", ipsecIface.InterfaceName)
 		}()
 
 	default:
@@ -770,10 +706,10 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 			RequestID: uuid.New().String(),
 			Data: map[string]interface{}{
 				"command": "ipsec_restart_interface",
-				"arguments": map[string]interface{}{
-					"interface_name": iface.InterfaceName,
-					"interface_id":   id,
-				},
+				// Full stored config (create_config=true): the restart's start
+				// step used to get only the name, found the parked file and
+				// skipped the swanctl load, leaving the interface unloaded.
+				"arguments": g.ipsecRestartArguments(ctx, iface.InterfaceName, id),
 			},
 		}
 		go func() {
@@ -923,4 +859,16 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 	}); err != nil {
 		logger.Error("HandleSetUnifiedInterfaceAutostart encode: %v", err)
 	}
+}
+
+// ipsecRestartArguments returns the full start payload for an IPsec restart,
+// falling back to name + id when the row cannot be read (the agent then
+// restarts with the config already on disk).
+func (g *Gateway) ipsecRestartArguments(ctx context.Context, name string, id int) map[string]interface{} {
+	iface, err := g.getIPSecInterfaceByID(ctx, id)
+	if err != nil {
+		logger.Warning("IPSec restart %s: cannot load interface %d (%v); restarting with the config on disk", name, id, err)
+		return map[string]interface{}{"interface_name": name, "interface_id": id}
+	}
+	return g.buildIPSecStartPayload(ctx, iface, id)
 }

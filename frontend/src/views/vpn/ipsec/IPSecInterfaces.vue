@@ -1113,8 +1113,10 @@ async function toggleAutostart(iface) {
   autostartLoading.value[iface.id] = true
 
   try {
-    const { updateIPSecInterface } = await import('@/services/ipsecApi')
-    await updateIPSecInterface(iface.id, { autostart: newAutostart })
+    // Dedicated endpoint: changes the site's boot off-list and the row only.
+    // The full edit (PUT /interfaces/{id}) redeploys the whole config.
+    const { setIPSecInterfaceAutostart } = await import('@/services/ipsecApi')
+    await setIPSecInterfaceAutostart(iface.id, newAutostart)
     iface.autostart = newAutostart
     toast.success(`Autostart ${newAutostart ? 'enabled' : 'disabled'} for ${iface.interface_name}`)
   } catch (error) {

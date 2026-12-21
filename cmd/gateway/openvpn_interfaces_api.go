@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -188,6 +189,25 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if rejectTakenInterfaceName(w, r, g.dbManager.GetDB(), req.InterfaceName, "", 0) {
+		return
+	}
+
+	// Values written into the server config (defaults applied the same way
+	// the create path does for an empty protocol / port).
+	createProtocol, createPort := req.Protocol, req.ListenPort
+	if createProtocol == "" {
+		createProtocol = "udp"
+	}
+	if createPort == 0 {
+		createPort = 1194
+	}
+	if err := validateOpenVPNConfigValues(openvpnConfigValues{
+		ListenPort: createPort, Protocol: createProtocol, Cipher: req.Cipher, AuthDigest: req.AuthDigest,
+		Compress: req.Compress, TLSMode: req.TLSMode,
+		KeepaliveInterval: req.KeepaliveInterval, KeepaliveTimeout: req.KeepaliveTimeout,
+		PushDNS: req.PushDNS, PushRoutes: req.PushRoutes, Description: req.Description,
+	}); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
 		return
 	}
 
@@ -695,11 +715,17 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	// the reconcile the guard above scheduled.
 	g.requestOpenVPNTwinRedeploy(r.Context(), id)
 
-	var req OpenVPNInterfaceCreateRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	body, readErr := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if readErr != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
+	var req OpenVPNInterfaceCreateRequest
+	if err := json.Unmarshal(body, &req); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
+		return
+	}
+	sent := func(key string) bool { return jsonHasKey(body, key) }
 
 	// Validate Role+Mode combination if both provided
 	if req.InterfaceRole != "" && req.InterfaceMode != "" {
@@ -830,10 +856,57 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		effectiveTLSCryptV2ServerKeyEnc = updateTLSCryptV2ServerKeyEnc
 	}
 
-	// Send update command to agent with all configuration options
-	if agent != nil {
+	// One resolved value per field, used for the agent payload AND the row.
+	eff := mergeOpenVPNUpdate(req, existing, sent)
+	effListenPort := coalesceInt(req.ListenPort, existing.ListenPort)
+	effProtocol := coalesceString(req.Protocol, existing.Protocol)
+	effServerNetwork := coalesceString(req.ServerNetwork, ptrToString(existing.ServerNetwork))
+	effCipher := coalesceString(req.Cipher, existing.Cipher)
+	effAuthDigest := coalesceString(req.AuthDigest, existing.AuthDigest)
+	effKeepaliveInterval := coalesceInt(req.KeepaliveInterval, existing.KeepaliveInterval)
+	effKeepaliveTimeout := coalesceInt(req.KeepaliveTimeout, existing.KeepaliveTimeout)
+	effMaxClients := coalesceInt(req.MaxClients, existing.MaxClients)
+	effRole := coalesceString(req.InterfaceRole, existing.InterfaceRole)
+	effMode := coalesceString(req.InterfaceMode, existing.InterfaceMode)
+	effType := coalesceString(req.InterfaceType, existing.InterfaceType)
+
+	configChanged := openvpnServerConfigChanged(existing, eff, effListenPort, effProtocol, effServerNetwork,
+		effCipher, effAuthDigest, effKeepaliveInterval, effKeepaliveTimeout, effMaxClients,
+		effectiveTunMTU, effectiveTLSMode, effRole, effMode, effType)
+	autostartChanged := eff.Autostart != existing.Autostart
+
+	if err := validateOpenVPNConfigValues(openvpnConfigValues{
+		ListenPort: effListenPort, Protocol: effProtocol, Cipher: effCipher, AuthDigest: effAuthDigest,
+		Compress: ptrToString(eff.Compress), TLSMode: effectiveTLSMode,
+		KeepaliveInterval: effKeepaliveInterval, KeepaliveTimeout: effKeepaliveTimeout,
+		PushDNS: eff.PushDNS, PushRoutes: eff.PushRoutes, Description: eff.Description,
+	}); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
+
+	// The site has to take a config or autostart change. Before, an offline
+	// site only logged a warning and the row was updated anyway; the agent's
+	// config sync then wrote the old on-disk values back on reconnect.
+	if (configChanged || autostartChanged) && agent == nil {
+		respondSiteOffline(w)
+		return
+	}
+
+	if autostartChanged {
+		if _, err := g.SendCommandAndWait(existing.AgentID, "openvpn_set_autostart", map[string]interface{}{
+			"interface_name": existing.InterfaceName,
+			"autostart":      eff.Autostart,
+		}, 30*time.Second); err != nil {
+			logger.Error("OpenVPN %s: autostart change not applied on site: %v", existing.InterfaceName, err)
+			respondWithError(w, http.StatusBadGateway, "Autostart could not be changed on the site: "+err.Error(), nil)
+			return
+		}
+	}
+
+	if configChanged {
 		// Resolve DNS: prepend agent's own CoreDNS IP for internal domain resolution
-		resolvedUpdateDNS := g.resolveOpenVPNPushDNS(r.Context(), coalesceStringSlice(req.PushDNS, existing.PushDNS), existing.AgentID)
+		resolvedUpdateDNS := g.resolveOpenVPNPushDNS(r.Context(), eff.PushDNS, existing.AgentID)
 
 		msg := GatewayMessage{
 			Type:      "openvpn_update_interface",
@@ -842,90 +915,56 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			RequestID: uuid.New().String(),
 			Data: map[string]interface{}{
 				"interface_name":          existing.InterfaceName,
-				"interface_type":          coalesceString(req.InterfaceType, existing.InterfaceType),
-				"interface_role":          coalesceString(req.InterfaceRole, existing.InterfaceRole),
-				"interface_mode":          coalesceString(req.InterfaceMode, existing.InterfaceMode),
-				"listen_port":             coalesceInt(req.ListenPort, existing.ListenPort),
-				"protocol":                coalesceString(req.Protocol, existing.Protocol),
-				"server_network":          coalesceString(req.ServerNetwork, ptrToString(existing.ServerNetwork)),
-				"server_network_ipv6":     coalesceString(req.ServerNetworkIPv6, ptrToString(existing.ServerNetworkIPv6)),
+				"interface_type":          effType,
+				"interface_role":          effRole,
+				"interface_mode":          effMode,
+				"listen_port":             effListenPort,
+				"protocol":                effProtocol,
+				"server_network":          effServerNetwork,
+				"server_network_ipv6":     ptrToString(eff.ServerNetworkIPv6),
 				"push_dns":                resolvedUpdateDNS,
-				"push_routes":             coalesceStringSlice(req.PushRoutes, existing.PushRoutes),
-				"cipher":                  coalesceString(req.Cipher, existing.Cipher),
-				"auth_digest":             coalesceString(req.AuthDigest, existing.AuthDigest),
-				"compress":                coalesceString(req.Compress, ptrToString(existing.Compress)),
-				"keepalive_interval":      coalesceInt(req.KeepaliveInterval, existing.KeepaliveInterval),
-				"keepalive_timeout":       coalesceInt(req.KeepaliveTimeout, existing.KeepaliveTimeout),
-				"max_clients":             coalesceInt(req.MaxClients, existing.MaxClients),
-				"client_to_client":        coalesceBool(req.ClientToClient, existing.ClientToClient),
-				"log_verbosity":           coalesceInt(req.LogVerbosity, existing.LogVerbosity),
-				"autostart":               coalesceBool(req.Autostart, existing.Autostart),
+				"push_routes":             eff.PushRoutes,
+				"cipher":                  effCipher,
+				"auth_digest":             effAuthDigest,
+				"compress":                ptrToString(eff.Compress),
+				"keepalive_interval":      effKeepaliveInterval,
+				"keepalive_timeout":       effKeepaliveTimeout,
+				"max_clients":             effMaxClients,
+				"client_to_client":        eff.ClientToClient,
+				"log_verbosity":           eff.LogVerbosity,
+				"autostart":               eff.Autostart,
 				"tun_mtu":                 effectiveTunMTU,
 				"tls_mode":                effectiveTLSMode,
 				"tls_crypt_v2_server_key": updateTLSCryptV2ServerKeyPlain,
 			},
 		}
 
-		// Detect config-affecting changes that require a restart
-		configChanged := req.ListenPort != existing.ListenPort ||
-			(req.Protocol != "" && req.Protocol != existing.Protocol) ||
-			(req.ServerNetwork != "" && req.ServerNetwork != ptrToString(existing.ServerNetwork)) ||
-			(req.ServerNetworkIPv6 != "" && req.ServerNetworkIPv6 != ptrToString(existing.ServerNetworkIPv6)) ||
-			(req.Cipher != "" && req.Cipher != existing.Cipher) ||
-			(req.AuthDigest != "" && req.AuthDigest != existing.AuthDigest) ||
-			(req.TunMTU > 0 && req.TunMTU != existing.TunMTU) ||
-			(effectiveTLSMode != existing.TLSMode)
-
-		if configChanged {
-			// Synchronous send for config changes - wait for agent response
-			logger.Info("Sending openvpn_update_interface to agent %s for %s (config changed, push_dns: %v)", existing.AgentID, existing.InterfaceName, resolvedUpdateDNS)
-			resp, sendErr := g.sendCommandWithTimeout(agent, msg, 30*time.Second)
-			if sendErr != nil {
-				logger.Error("Failed to update OpenVPN interface on agent: %v", sendErr)
-				// Continue with DB update even if agent fails - agent will pick up config on next sync
-			} else if resp != nil && resp.Data != nil {
-				if success, _ := resp.Data["success"].(bool); !success {
-					errMsg, _ := resp.Data["error"].(string)
-					logger.Warning("Agent reported OpenVPN update issue: %s (continuing with DB update)", errMsg)
+		// Awaited: the agent's outcome decides the answer. A failed restart
+		// used to be logged and answered 200 with the row updated.
+		logger.Info("Sending openvpn_update_interface to agent %s for %s (push_dns: %v)", existing.AgentID, existing.InterfaceName, resolvedUpdateDNS)
+		resp, sendErr := g.sendCommandWithTimeout(agent, msg, 30*time.Second)
+		failure := ""
+		if sendErr != nil {
+			failure = sendErr.Error()
+		} else if resp != nil && resp.Data != nil {
+			if success, _ := resp.Data["success"].(bool); !success {
+				failure, _ = resp.Data["error"].(string)
+				if failure == "" {
+					failure = "agent reported failure"
 				}
 			}
-		} else {
-			// DB-only change (description, autostart, keepalive, etc.) - dispatch on
-			// the TRACKED path.
-			//
-			// The config-affecting branch above stays on the AWAITED
-			// sendCommandWithTimeout path: it already collects the agent's outcome
-			// synchronously, so it is not a fire-and-forget hole. This branch was: it
-			// fired into a detached goroutine whose only failure handling was a log
-			// line, while the DB was updated regardless -- and nothing re-pushes it
-			// (openvpn_config_sync is an agent->gateway REPORT, not a gateway->agent
-			// re-apply), so a lost dispatch left the agent's config permanently
-			// behind the database with no record that it had happened.
-			//
-			// msg.Data is reused verbatim as the payload: the tracked bridge hands it
-			// straight to updateOpenVPNInterfaceCommand as its args, which is the same
-			// map the legacy router path delivered.
-			logger.Info("Sending tracked openvpn_update_interface to agent %s for %s (minor change, async)", existing.AgentID, existing.InterfaceName)
-			cmd, dispatchErr := g.DispatchTrackedCommand(r.Context(), TrackedDispatchRequest{
-				CommandType: CommandTypeOpenVPNInterfaceUpdate,
-				Payload:     CommandPayload(msg.Data),
-				AgentID:     existing.AgentID,
-				UserID:      openvpnActor(r),
-				Username:    openvpnActor(r),
-			})
-			if cmd != nil {
-				cmd.Metadata["interface_id"] = id
-				cmd.Metadata["interface_name"] = existing.InterfaceName
-			}
-			if dispatchErr != nil {
-				// Same posture as the old goroutine: log and continue with the DB
-				// update. The difference is the persisted `commands` row, which makes
-				// the drift visible instead of silent.
-				logger.Error("Failed to dispatch tracked openvpn_update_interface to agent %s: %v", existing.AgentID, dispatchErr)
-			}
 		}
-	} else {
-		logger.Warning("Agent %s not connected, skipping openvpn_update_interface for %s", existing.AgentID, existing.InterfaceName)
+		if failure != "" {
+			logger.Error("OpenVPN %s: update not applied on site: %s", existing.InterfaceName, failure)
+			if autostartChanged {
+				// The site already took the autostart change; record it.
+				if err := repo.SetAutostart(r.Context(), id, eff.Autostart); err != nil {
+					logger.Warning("OpenVPN %s: failed to record autostart: %v", existing.InterfaceName, err)
+				}
+			}
+			respondWithError(w, http.StatusBadGateway, "The site did not apply the change: "+failure, nil)
+			return
+		}
 	}
 
 	// Build update request - preserve existing values and merge with new values
@@ -939,7 +978,7 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		InterfaceType: coalesceString(req.InterfaceType, existing.InterfaceType),
 		InterfaceRole: coalesceString(req.InterfaceRole, existing.InterfaceRole),
 		InterfaceMode: coalesceString(req.InterfaceMode, existing.InterfaceMode),
-		Description:   coalesceString(req.Description, existing.Description),
+		Description:   eff.Description,
 
 		// Network configuration
 		OVPNInterfaceNetwork: OVPNInterfaceNetwork{
@@ -949,9 +988,9 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			DeviceType:        coalesceString(existing.DeviceType, "tun"),
 			Topology:          coalesceString(existing.Topology, "subnet"),
 			ServerNetwork:     coalesceStringPtr(req.ServerNetwork, existing.ServerNetwork),
-			ServerNetworkIPv6: coalesceStringPtr(req.ServerNetworkIPv6, existing.ServerNetworkIPv6),
-			PushRoutes:        coalesceStringSlice(req.PushRoutes, existing.PushRoutes),
-			PushDNS:           coalesceStringSlice(req.PushDNS, existing.PushDNS),
+			ServerNetworkIPv6: eff.ServerNetworkIPv6,
+			PushRoutes:        eff.PushRoutes,
+			PushDNS:           eff.PushDNS,
 			PushOptions:       existing.PushOptions,
 		},
 
@@ -990,16 +1029,16 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			KeepaliveInterval: coalesceInt(req.KeepaliveInterval, existing.KeepaliveInterval),
 			KeepaliveTimeout:  coalesceInt(req.KeepaliveTimeout, existing.KeepaliveTimeout),
 			MaxClients:        coalesceInt(req.MaxClients, existing.MaxClients),
-			DuplicateCN:       coalesceBool(req.DuplicateCN, existing.DuplicateCN),
-			ClientToClient:    coalesceBool(req.ClientToClient, existing.ClientToClient),
-			Compress:          coalesceStringPtrFromString(req.Compress, existing.Compress),
+			DuplicateCN:       eff.DuplicateCN,
+			ClientToClient:    eff.ClientToClient,
+			Compress:          eff.Compress,
 			TunMTU:            effectiveTunMTU,
 		},
 
 		// Logging
 		OVPNInterfaceLogging: OVPNInterfaceLogging{
 			LogFile:        existing.LogFile,
-			LogVerbosity:   coalesceInt(req.LogVerbosity, existing.LogVerbosity),
+			LogVerbosity:   eff.LogVerbosity,
 			StatusFile:     existing.StatusFile,
 			StatusInterval: coalesceInt(req.StatusInterval, existing.StatusInterval),
 		},
@@ -1028,7 +1067,7 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		},
 
 		// Service management
-		Autostart: coalesceBool(req.Autostart, existing.Autostart),
+		Autostart: eff.Autostart,
 	}
 
 	updated, err := repo.Update(r.Context(), id, updateReq)

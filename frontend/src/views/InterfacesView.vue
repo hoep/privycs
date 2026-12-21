@@ -1080,6 +1080,7 @@
 import { ref, computed, toRef, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { apiRequest } from '@/config/api.js'
+import { buildWireGuardEditData } from '@/utils/wireguardEditData'
 import { useWebSocket } from '@/composables/useWebSocket.js'
 import { useToast } from '@/composables/useToast.js'
 import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
@@ -1514,39 +1515,21 @@ const openAddModal = () => {
   modalOpen.value = true
 }
 
-// Open Expert Modal for editing existing interface
-const openEditModal = (iface: WireGuardInterface) => {
-  editingInterface.value = iface
-
-  // Separate IPv4 and IPv6 addresses (handle null/undefined address array)
-  const addressArray = iface.address || []
-  const ipv4 = addressArray.find(addr => addr.includes('.')) || ''
-  const ipv6 = addressArray.find(addr => addr.includes(':')) || ''
-
-  // Handle null/undefined dns array
-  const dnsArray = iface.dns || []
-
-  // Prepare initial data for Expert Modal
-  // Set initialData FIRST, then open the modal to ensure data is available when watch triggers
-  expertModalInitialData.value = {
-    agentId: iface.agent_id || '',
-    interfaceName: iface.interface_name || '',
-    role: iface.interface_role || iface.interface_type || 'server',
-    mode: iface.interface_mode || 'server',
-    listenPort: iface.listen_port ?? 51820,
-    address: ipv4,
-    ipv6Address: ipv6,
-    dns: dnsArray.join(', '),
-    mtu: iface.mtu || 1420,
-    natConfig: {
-      enableIPv4NAT: true,
-      enableIPv6NAT: false
-    }
+// Open Expert Modal for editing existing interface. Loads the detail record
+// (obfuscation, description, autostart, hooks, overlay) and maps it with the
+// same helper as the unified page; a reduced list row would make the modal
+// save an AmneziaWG interface as plain WireGuard.
+const openEditModal = async (iface: WireGuardInterface) => {
+  try {
+    const detailed = await apiRequest(`/api/v1/interfaces/${iface.id}`)
+    editingInterface.value = { ...iface, ...detailed }
+    expertModalInitialData.value = buildWireGuardEditData(detailed, iface)
+    expertModeOpen.value = true
+  } catch (err) {
+    console.error('Failed to load interface for editing:', err)
+    editingInterface.value = null
+    showToast(`Could not load "${iface.interface_name}" for editing. Please try again.`, 'error')
   }
-
-  // Log for debugging
-
-  expertModeOpen.value = true
 }
 
 // Close modal

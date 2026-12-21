@@ -1076,6 +1076,7 @@ import {
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import AmneziaWGIcon from '@/components/ui/AmneziaWGIcon.vue'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
+import { buildWireGuardEditData } from '@/utils/wireguardEditData'
 import { listInterfaces, getInterfaceStats, startInterface, stopInterface, restartInterface, setInterfaceAutostart, deleteInterface } from '@/services/unifiedVpnApi'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
@@ -1550,46 +1551,7 @@ const handleEdit = async (iface) => {
 
       editingInterface.value = { ...iface, ...detailedIface }
 
-      // Separate IPv4 and IPv6 addresses from the detailed response
-      const addressArray = detailedIface.address || []
-      const ipv4 = addressArray.find(addr => addr && addr.includes('.')) || ''
-      const ipv6 = addressArray.find(addr => addr && addr.includes(':')) || ''
-      const dnsArray = detailedIface.dns || []
-
-      wireGuardEditData.value = {
-        agentId: detailedIface.agent_id || iface.agent_id || '',
-        interfaceName: detailedIface.interface_name || iface.interface_name || '',
-        role: detailedIface.interface_role || iface.interface_role || 'server',
-        mode: detailedIface.interface_mode || iface.interface_mode || 'server',
-        listenPort: detailedIface.listen_port ?? iface.listen_port ?? 51820,
-        address: ipv4,
-        ipv6Address: ipv6,
-        dns: dnsArray.join(', '),
-        mtu: detailedIface.mtu || 1420,
-        natConfig: {
-          enableIPv4NAT: detailedIface.nat_config?.enable_ipv4_nat ?? true,
-          enableIPv6NAT: detailedIface.nat_config?.enable_ipv6_nat ?? false
-        },
-        // Advanced options from detailed API response
-        fwMark: detailedIface.fw_mark || 0,
-        table: detailedIface.table || 'auto',
-        description: detailedIface.description || '',
-        autostart: detailedIface.autostart ?? true,
-        preUp: detailedIface.pre_up || '',
-        postUp: detailedIface.post_up || '',
-        preDown: detailedIface.pre_down || '',
-        postDown: detailedIface.post_down || '',
-        // Overlay provider config
-        overlayProviderInterfaceId: detailedIface.overlay_provider_interface_id || null,
-        overlayRoutingPolicy: detailedIface.overlay_routing_policy || 'lowest_latency',
-        // AmneziaWG obfuscation state — required for the edit modal's
-        // ObfuscationSection to pre-fill toggle + values, and for the
-        // variantWillSwitch detection in the variant-switch warning modal.
-        // The detail API returns obfuscation_enabled (bool) and
-        // obfuscation_config (jsonb) at the top level of the interface.
-        obfuscation_enabled: detailedIface.obfuscation_enabled === true,
-        obfuscation_config: detailedIface.obfuscation_config || null
-      }
+      wireGuardEditData.value = buildWireGuardEditData(detailedIface, iface)
       showWireGuardEditModal.value = true
     } else if (iface.protocol === 'ipsec') {
       // Fetch detailed IPSec interface data from protocol-specific API
@@ -1609,25 +1571,11 @@ const handleEdit = async (iface) => {
     // Fallback to basic data if detailed fetch fails
     editingInterface.value = iface
     if (iface.protocol === 'wireguard') {
-      const addressArray = iface.address || []
-      const ipv4 = addressArray.find(addr => addr && addr.includes('.')) || ''
-      const ipv6 = addressArray.find(addr => addr && addr.includes(':')) || ''
-      wireGuardEditData.value = {
-        agentId: iface.agent_id || '',
-        interfaceName: iface.interface_name || '',
-        role: iface.interface_role || 'server',
-        mode: iface.interface_mode || 'server',
-        listenPort: iface.listen_port ?? 51820,
-        address: ipv4,
-        ipv6Address: ipv6,
-        dns: (iface.dns || []).join(', '),
-        mtu: iface.mtu || 1420,
-        natConfig: { enableIPv4NAT: true, enableIPv6NAT: false },
-        fwMark: 0, table: 'auto', description: '', autostart: true,
-        preUp: '', postUp: '', preDown: '', postDown: '',
-        overlayProviderInterfaceId: null, overlayRoutingPolicy: 'lowest_latency'
-      }
-      showWireGuardEditModal.value = true
+      // No degraded WireGuard form: without the detail response the modal
+      // would not know the AmneziaWG state and would save it as plain
+      // WireGuard. Ask the user to retry instead.
+      showToast(`Could not load "${iface.interface_name}" for editing. Please try again.`, 'error')
+      editingInterface.value = null
     } else if (iface.protocol === 'ipsec') {
       showIPSecEditModal.value = true
     } else {
