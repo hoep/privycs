@@ -33,7 +33,8 @@ type NetworkAccessSyncRepository interface {
 	// ListClientSubnetSourcesRows returns the raw address/pool strings of the
 	// agent's client-facing interfaces (WG, OpenVPN, IPsec), one per row.
 	ListClientSubnetSourcesRows(ctx context.Context, agentID string) (*sql.Rows, error)
-	// GetUserEmailRow returns a user's email for logging/display (Pattern-D).
+	// GetUserEmailRow returns a user's email for logging/display and
+	// is_active (Pattern-D).
 	GetUserEmailRow(ctx context.Context, userID string) *sql.Row
 	// ListDirectNetworkAccessRows returns direct user_network_access grants
 	// (Pattern-D).

@@ -143,6 +143,14 @@ func (g *Gateway) cacheAccessRulesForAgent(agentID string, rules []NetworkAccess
 }
 
 // syncNetworkAccessToAllAgents pushes access rules to all connected agents
+// resyncUserAccess pushes access again after users were activated,
+// deactivated or deleted: the agents' per-client firewall rules and the nginx
+// web-access rules both follow users.is_active.
+func (g *Gateway) resyncUserAccess() {
+	go g.syncNetworkAccessToAllAgents()
+	go g.rebuildWebPKINginx()
+}
+
 func (g *Gateway) syncNetworkAccessToAllAgents() {
 	g.agentsMutex.RLock()
 	agentIDs := make([]string, 0, len(g.agents))
@@ -304,11 +312,21 @@ func getUnassignedClientPeers(ctx context.Context, db *sql.DB, agentID string) (
 func resolveUserNetworkAccess(ctx context.Context, db *sql.DB, userID string) ([]NetworkAccessSyncEntry, string, error) {
 	repo := repository.NewNetworkAccessSyncSQL(db)
 
-	// Get user email for logging/display
+	// Get user email for logging/display, and whether the account is active.
+	// A deactivated or deleted user keeps no access: their devices get only
+	// the per-client DROP, like an unassigned peer. Without this, grants to
+	// "all users" and the user's own grants kept working after deactivation.
 	var userName string
-	err := repo.GetUserEmailRow(ctx, userID).Scan(&userName)
-	if err != nil && err != sql.ErrNoRows {
+	var active bool
+	err := repo.GetUserEmailRow(ctx, userID).Scan(&userName, &active)
+	if err == sql.ErrNoRows {
+		return []NetworkAccessSyncEntry{}, "", nil
+	}
+	if err != nil {
 		return nil, "", fmt.Errorf("failed to get user email: %w", err)
+	}
+	if !active {
+		return []NetworkAccessSyncEntry{}, userName, nil
 	}
 
 	// Query direct user-to-network access grants

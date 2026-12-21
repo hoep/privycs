@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"testing"
 
 	"github.com/hoep/privycs/pkg/logger"
 
@@ -82,9 +83,25 @@ func (h *UserManagementHandlers) UpdateUser(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	// Same guard as PUT /users/{id}/role and toggle-active: an admin cannot
+	// demote or deactivate their own account (the last admin would lock
+	// everyone out).
+	if claims, ok := GetUserClaims(r); ok && claims.UserID == userID {
+		if updateReq.Role != "" && updateReq.Role != claims.Role {
+			h.sendJSONError(w, "Cannot change your own role", http.StatusForbidden)
+			return
+		}
+		if updateReq.IsActive != nil && !*updateReq.IsActive {
+			h.sendJSONError(w, "Cannot deactivate your own account", http.StatusForbidden)
+			return
+		}
+	}
+
 	err := h.service.UpdateUser(r.Context(), userID, updateReq)
 	if err != nil {
 		switch {
+		case err == sql.ErrNoRows:
+			h.sendJSONError(w, "User not found", http.StatusNotFound)
 		case err.Error() == "email already exists":
 			h.sendJSONError(w, "Email already exists", http.StatusConflict)
 		case err.Error() == "invalid role: "+updateReq.Role:
@@ -96,6 +113,9 @@ func (h *UserManagementHandlers) UpdateUser(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	if updateReq.IsActive != nil {
+		h.resyncUserAccess()
+	}
 	h.sendJSONSuccess(w, "User updated successfully")
 }
 
@@ -163,6 +183,7 @@ func (h *UserManagementHandlers) ToggleUserActive(w http.ResponseWriter, r *http
 	}
 
 	h.service.LogAuditEvent(r.Context(), claims.UserID, "USER_STATUS_CHANGED", fmt.Sprintf("User %s %s", userID, statusText))
+	h.resyncUserAccess()
 	h.sendJSONSuccess(w, fmt.Sprintf("User %s successfully", statusText))
 }
 
@@ -190,12 +211,21 @@ func (h *UserManagementHandlers) DeleteUser(w http.ResponseWriter, r *http.Reque
 
 	h.service.LogAuditEvent(r.Context(), claims.UserID, "USER_DELETED", fmt.Sprintf("Deleted user %s", userID))
 
-	// Rebuild NGINX access control (deleted user loses all VPN IP access)
-	if h.gateway != nil {
-		go h.gateway.rebuildWebPKINginx()
-	}
+	// The deleted user's devices and web access lose every grant.
+	h.resyncUserAccess()
 
 	h.sendJSONSuccess(w, "User deleted successfully")
+}
+
+// resyncUserAccess pushes the access rules again after a user was
+// activated, deactivated or deleted: the agents' per-client firewall rules
+// and the nginx web-access rules both follow users.is_active.
+func (h *UserManagementHandlers) resyncUserAccess() {
+	// rebuildWebPKINginx writes certificates and nginx config on the host.
+	if h.gateway == nil || testing.Testing() {
+		return
+	}
+	h.gateway.resyncUserAccess()
 }
 
 // GetUserStats handles GET /api/v1/users/stats

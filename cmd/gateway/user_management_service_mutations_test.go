@@ -66,8 +66,29 @@ func TestUpdateUser(t *testing.T) {
 				Role:      "admin",
 			},
 			setupMock: func(mock sqlmock.Sqlmock, userID string, req UserUpdateRequest) {
-				mock.ExpectExec("UPDATE users SET").
+				// The current role is read first; only a real change is written.
+				mock.ExpectQuery("SELECT role FROM users").WithArgs(userID).
+					WillReturnRows(sqlmock.NewRows([]string{"role"}).AddRow("user"))
+				mock.ExpectExec("UPDATE users SET .*role = .*role_override = true").
 					WithArgs(req.FirstName, req.LastName, req.Email, req.Role, userID).
+					WillReturnResult(sqlmock.NewResult(1, 1))
+			},
+			expectError: false,
+		},
+		{
+			// The edit form always sends the role; an unchanged role must not
+			// be rewritten (it would set role_override and end the sessions).
+			name:   "unchanged role is not written",
+			userID: "test_user",
+			req: UserUpdateRequest{
+				FirstName: "Updated",
+				Role:      "admin",
+			},
+			setupMock: func(mock sqlmock.Sqlmock, userID string, req UserUpdateRequest) {
+				mock.ExpectQuery("SELECT role FROM users").WithArgs(userID).
+					WillReturnRows(sqlmock.NewRows([]string{"role"}).AddRow("admin"))
+				mock.ExpectExec("UPDATE users SET").
+					WithArgs(req.FirstName, userID).
 					WillReturnResult(sqlmock.NewResult(1, 1))
 			},
 			expectError: false,

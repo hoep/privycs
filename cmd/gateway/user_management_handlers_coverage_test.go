@@ -169,6 +169,7 @@ func TestUmCovUpdateUser_InvalidRole_400(t *testing.T) {
 func TestUmCovUpdateUser_Happy_200(t *testing.T) {
 	t.Parallel()
 	h, mock := umCovNewHandlers(t)
+	mock.ExpectQuery(`SELECT role FROM users`).WillReturnRows(sqlmock.NewRows([]string{"role"}).AddRow("user"))
 	mock.ExpectExec(`UPDATE users SET`).WillReturnResult(sqlmock.NewResult(0, 1))
 
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/users/u1", bytes.NewBufferString(`{"first_name":"Jane","role":"user"}`))

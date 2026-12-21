@@ -185,7 +185,7 @@ func TestUcNetAccessGetUnassignedClientPeersQueryError(t *testing.T) {
 func ucNetAccessExpectUserEmail(mock sqlmock.Sqlmock, email string) {
 	mock.ExpectQuery("SELECT COALESCE\\(email").
 		WithArgs("user-1").
-		WillReturnRows(sqlmock.NewRows([]string{"email"}).AddRow(email))
+		WillReturnRows(sqlmock.NewRows([]string{"email", "is_active"}).AddRow(email, true))
 }
 
 func TestUcNetAccessResolveUserNetworkAccessMergeDedup(t *testing.T) {
@@ -403,5 +403,47 @@ func TestUcNetAccessSyncToAgentResolveError(t *testing.T) {
 
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("unmet expectations: %v", err)
+	}
+}
+
+// A deactivated user keeps no access: no grant query runs and the devices get
+// only the per-client DROP. Grants to "all users" used to keep working.
+func TestResolveUserNetworkAccess_InactiveUserGetsNoAccess(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectQuery("SELECT COALESCE\\(email").
+		WithArgs("user-1").
+		WillReturnRows(sqlmock.NewRows([]string{"email", "is_active"}).AddRow("gone@example.com", false))
+
+	entries, userName, err := resolveUserNetworkAccess(context.Background(), db, "user-1")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(entries) != 0 || entries == nil {
+		t.Fatalf("want an empty, non-nil entry list, got %+v", entries)
+	}
+	if userName != "gone@example.com" {
+		t.Errorf("unexpected userName: %q", userName)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("unmet expectations: %v", err)
+	}
+}
+
+// A deleted user (an OpenVPN or IPSec client still naming the old id) keeps
+// no access either.
+func TestResolveUserNetworkAccess_DeletedUserGetsNoAccess(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectQuery("SELECT COALESCE\\(email").
+		WithArgs("user-1").
+		WillReturnRows(sqlmock.NewRows([]string{"email", "is_active"}))
+
+	entries, _, err := resolveUserNetworkAccess(context.Background(), db, "user-1")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("want no entries, got %+v", entries)
 	}
 }

@@ -38,14 +38,27 @@ func (s *UserManagementService) UpdateUser(ctx context.Context, userID string, r
 		argCount++
 	}
 
+	roleChanged := false
 	if req.Role != "" {
 		// Validate role
 		if !s.isValidRole(req.Role) {
 			return fmt.Errorf("invalid role: %s", req.Role)
 		}
-		updates = append(updates, fmt.Sprintf("role = $%d", argCount))
-		args = append(args, req.Role)
-		argCount++
+		// The edit form always sends the role; only a real change counts.
+		var currentRole string
+		if err := s.db.QueryRowContext(ctx, `SELECT role FROM users WHERE id = $1`, userID).Scan(&currentRole); err != nil {
+			if err == sql.ErrNoRows {
+				return sql.ErrNoRows
+			}
+			return fmt.Errorf("failed to read user role: %w", err)
+		}
+		roleChanged = currentRole != req.Role
+		if roleChanged {
+			// As on PUT /users/{id}/role: an admin-set role survives LDAP sync.
+			updates = append(updates, fmt.Sprintf("role = $%d", argCount), "role_override = true")
+			args = append(args, req.Role)
+			argCount++
+		}
 	}
 
 	if req.IsActive != nil {
@@ -67,7 +80,23 @@ func (s *UserManagementService) UpdateUser(ctx context.Context, userID string, r
 		return fmt.Errorf("failed to update user: %w", err)
 	}
 
+	if roleChanged || (req.IsActive != nil && !*req.IsActive) {
+		s.revokeUserSessions(ctx, userID, "account role or status changed")
+	}
 	return nil
+}
+
+// revokeUserSessions ends every session of a user whose role or status
+// changed. Admin rights are read from the session's JWT, so without this a
+// demoted or deactivated user keeps their old rights until the token expires.
+// API keys need nothing here: they read the live role and is_active.
+func (s *UserManagementService) revokeUserSessions(ctx context.Context, userID, reason string) {
+	if s.authManager == nil || s.authManager.GetAuthService() == nil {
+		return
+	}
+	if err := s.authManager.GetAuthService().RevokeAllUserSessions(ctx, userID); err != nil {
+		logger.Warning("Sessions of user %s could not be revoked (%s): %v", userID, reason, err)
+	}
 }
 
 // UpdateUserRole updates a user's role with validation
@@ -90,6 +119,8 @@ func (s *UserManagementService) UpdateUserRole(ctx context.Context, userID, role
 	if rowsAffected == 0 {
 		return sql.ErrNoRows
 	}
+
+	s.revokeUserSessions(ctx, userID, "role changed")
 
 	// Update session timeout to role default if user has not customized it
 	// This ensures that role changes automatically adjust security posture
@@ -151,6 +182,7 @@ func (s *UserManagementService) ToggleUserActive(ctx context.Context, userID, cu
 	// If deactivating, invalidate all user sessions
 	if !newStatus {
 		s.jwtManager.InvalidateUserSessions(userID, "Account deactivated")
+		s.revokeUserSessions(ctx, userID, "account deactivated")
 	}
 
 	return newStatus, nil

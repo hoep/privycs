@@ -166,10 +166,11 @@ func (r *NetworkAccessSyncSQL) ListClientSubnetSourcesRows(ctx context.Context, 
 	`, agentID)
 }
 
-// GetUserEmailRow -- resolveUserNetworkAccess email lookup. SQL preserved
-// verbatim.
+// GetUserEmailRow -- resolveUserNetworkAccess user lookup: the email for
+// logging/display and whether the account is active. A deactivated user
+// gets no network access.
 func (r *NetworkAccessSyncSQL) GetUserEmailRow(ctx context.Context, userID string) *sql.Row {
-	return r.db.QueryRowContext(ctx, `SELECT COALESCE(email, '') FROM users WHERE id = $1`, userID)
+	return r.db.QueryRowContext(ctx, `SELECT COALESCE(email, ''), is_active FROM users WHERE id = $1`, userID)
 }
 
 // ListDirectNetworkAccessRows -- resolveUserNetworkAccess directQuery. SQL
@@ -197,6 +198,7 @@ func (r *NetworkAccessSyncSQL) ListGroupNetworkAccessRows(ctx context.Context, u
 		JOIN user_group_members ugm ON gna.user_group_id = ugm.user_group_id
 		JOIN networks n ON gna.network_id = n.id
 		WHERE ugm.user_id = $1 AND ugm.is_active = true
+		  AND ugm.user_group_id IN (SELECT id FROM user_groups WHERE is_active)
 		  AND gna.is_active = true
 		  AND (gna.starts_at IS NULL OR gna.starts_at <= NOW())
 		  AND (gna.expires_at IS NULL OR gna.expires_at > NOW())
@@ -215,6 +217,7 @@ func (r *NetworkAccessSyncSQL) ListMatrixNetworkAccessRows(ctx context.Context, 
 		     ON acm.user_group_id IS NOT NULL
 		    AND acm.user_group_id = ugm.user_group_id
 		    AND ugm.is_active = true
+		    AND ugm.user_group_id IN (SELECT id FROM user_groups WHERE is_active)
 		LEFT JOIN network_group_members ngm
 		     ON acm.network_group_id IS NOT NULL
 		    AND acm.network_group_id::text = ngm.network_group_id::text
