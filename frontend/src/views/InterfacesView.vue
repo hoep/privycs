@@ -1599,11 +1599,13 @@ const handleExpertModeSubmit = async (config: any) => {
 
   try {
     // Import the interfacesApi
-    const { createInterface, updateInterface } = await import('@/services/interfacesApi.js')
+    const { createInterface, updateInterface, renameInterfaceIfChanged } = await import('@/services/interfacesApi.js')
 
     // Check if we're editing an existing interface
     if (editingInterface.value) {
       // Update existing interface
+      // A changed name is a rename on the site first; the update keeps names.
+      await renameInterfaceIfChanged(editingInterface.value.id, editingInterface.value.interface_name, config.interface_name)
       await updateInterface(editingInterface.value.id, config)
       showToast('Interface updated successfully', 'success')
       editingInterface.value = null
@@ -1664,7 +1666,9 @@ const saveInterface = async () => {
         body: JSON.stringify(payload)
       })
     } else {
-      // Update existing interface
+      // Update existing interface (a changed name is renamed on the site first)
+      const { renameInterfaceIfChanged } = await import('@/services/interfacesApi.js')
+      await renameInterfaceIfChanged(editingInterface.value!.id, editingInterface.value!.interface_name, payload.interface_name)
       await apiRequest(`/api/v1/interfaces/${editingInterface.value!.id}`, {
         method: 'PUT',
         headers: {

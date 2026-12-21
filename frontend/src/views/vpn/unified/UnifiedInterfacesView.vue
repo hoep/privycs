@@ -1730,6 +1730,9 @@ const handleWireGuardEditSubmit = async (config) => {
       obfuscation_config: config.obfuscation_config || null,
     }
 
+    // A changed name is a rename on the site first; the update keeps names.
+    const { renameInterfaceIfChanged } = await import('@/services/interfacesApi.js')
+    await renameInterfaceIfChanged(editingInterface.value.id, editingInterface.value.interface_name, payload.interface_name)
     await apiRequest(`/api/v1/interfaces/${editingInterface.value.id}`, {
       method: 'PUT',
       body: JSON.stringify(payload)

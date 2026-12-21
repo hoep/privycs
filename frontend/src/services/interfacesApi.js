@@ -46,6 +46,22 @@ export const createInterface = async (data) => {
  * @param {Object} data - Updated interface configuration
  * @returns {Promise} Update result
  */
+/**
+ * Rename a WireGuard/AmneziaWG interface when the edit form changed its name.
+ * The rename runs on the site and moves every reference; the normal update
+ * (PUT) refuses a changed name. No-op when the name is unchanged.
+ * @returns {Promise<boolean>} true when a rename was done
+ */
+export const renameInterfaceIfChanged = async (id, oldName, newName) => {
+  const next = (newName || '').trim()
+  if (!next || next === oldName) return false
+  await apiRequest(`/api/v1/interfaces/${id}/rename`, {
+    method: 'POST',
+    data: { new_name: next }
+  })
+  return true
+}
+
 export const updateInterface = async (id, data) => {
   return await apiRequest(`/api/v1/interfaces/${id}`, {
     method: 'PUT',

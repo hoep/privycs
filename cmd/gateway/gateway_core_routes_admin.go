@@ -199,6 +199,13 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleRestartInterface))))).Methods("POST", "OPTIONS")
 
+	// Rename a WireGuard / AmneziaWG interface (site + references)
+	router.HandleFunc("/api/v1/interfaces/{id}/rename",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleRenameInterface))))).Methods("POST", "OPTIONS")
+
 	// Interface Autostart endpoint
 	router.HandleFunc("/api/v1/interfaces/{id}/autostart",
 		authMiddleware.CORSMiddleware(

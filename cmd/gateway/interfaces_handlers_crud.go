@@ -80,16 +80,15 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	if req.AgentID == "" {
 		req.AgentID = agentID
 	}
-	if req.InterfaceName == "" {
-		req.InterfaceName = interfaceName
+	// The update always works on the stored name. A changed name here used
+	// to be stored nowhere (DB-only save) or brought up a SECOND interface
+	// under the new name while the old one kept running. Renaming is
+	// POST /api/v1/interfaces/{id}/rename (site + references).
+	if req.InterfaceName != "" && req.InterfaceName != interfaceName {
+		respondWithError(w, http.StatusBadRequest, "The interface name cannot be changed here; use the rename action", nil)
+		return
 	}
-	// A rename must not take a name another interface uses.
-	if !strings.EqualFold(req.InterfaceName, interfaceName) {
-		ifID, _ := strconv.Atoi(interfaceID)
-		if rejectTakenInterfaceName(w, r, g.dbManager.GetDB(), req.InterfaceName, "wireguard", ifID) {
-			return
-		}
-	}
+	req.InterfaceName = interfaceName
 
 	// Decrypt and set PrivateKey from DB if not provided in request.
 	// The frontend never sends the PrivateKey (security). Without this,

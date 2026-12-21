@@ -65,6 +65,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.restartWireguardInterface(args)
 	case "stop_wireguard_interface":
 		return w.stopWireguardInterface(args)
+	case "rename_wireguard_interface":
+		return w.renameWireguardInterfaceCommand(args)
 	case "delete_wireguard_interface":
 		return w.deleteWireguardInterface(args)
 	case "delete_wireguard_config":

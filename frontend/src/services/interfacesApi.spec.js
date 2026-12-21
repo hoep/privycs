@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
+  renameInterfaceIfChanged,
   getInterfaces,
   getInterface,
   createInterface,
@@ -98,5 +99,20 @@ describe('interfacesApi', () => {
   it('propagates apiRequest errors', async () => {
     apiRequest.mockRejectedValue(new Error('boom'))
     await expect(getInterfaces()).rejects.toThrow('boom')
+  })
+})
+
+describe('renameInterfaceIfChanged', () => {
+  beforeEach(() => { apiRequest.mockReset(); apiRequest.mockResolvedValue({}) })
+
+  it('posts a rename when the name changed', async () => {
+    expect(await renameInterfaceIfChanged(7, 'wg0', ' wgNew ')).toBe(true)
+    expect(apiRequest).toHaveBeenCalledWith('/api/v1/interfaces/7/rename', { method: 'POST', data: { new_name: 'wgNew' } })
+  })
+
+  it('does nothing when the name is unchanged or empty', async () => {
+    expect(await renameInterfaceIfChanged(7, 'wg0', 'wg0')).toBe(false)
+    expect(await renameInterfaceIfChanged(7, 'wg0', '')).toBe(false)
+    expect(apiRequest).not.toHaveBeenCalled()
   })
 })
