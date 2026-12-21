@@ -227,6 +227,20 @@ func (as *AuthService) IsSessionValid(ctx context.Context, sessionID string) boo
 	return count > 0
 }
 
+// HasSessionRecord reports whether the token was issued as a login session
+// (a user_sessions row exists, valid or not).
+func (as *AuthService) HasSessionRecord(ctx context.Context, token string) (bool, error) {
+	db := as.getDB()
+	if db == nil {
+		// No session store (narrow tests): nothing can have been issued as a
+		// session.
+		return false, nil
+	}
+	var exists bool
+	err := repository.NewAuthSQL(db).SessionRecordExistsRow(ctx, token).Scan(&exists)
+	return exists, err
+}
+
 // RevokeSession revokes a specific session
 func (as *AuthService) RevokeSession(ctx context.Context, sessionID string) error {
 	err := repository.NewAuthSQL(as.getDB()).RevokeSession(ctx, sessionID)

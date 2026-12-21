@@ -131,6 +131,13 @@ func (r *AuthSQL) IsSessionValidRow(ctx context.Context, sessionID string) *sql.
 	`, sessionID)
 }
 
+// SessionRecordExistsRow reports whether a session row exists for this token,
+// whatever its state. A login token always has one; an OAuth token does not.
+func (r *AuthSQL) SessionRecordExistsRow(ctx context.Context, token string) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM user_sessions WHERE session_token = $1)`, token)
+}
+
 // RevokeSession -- RevokeSession. SQL preserved verbatim.
 func (r *AuthSQL) RevokeSession(ctx context.Context, sessionID string) error {
 	_, err := r.db.ExecContext(ctx, `

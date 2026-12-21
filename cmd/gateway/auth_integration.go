@@ -359,13 +359,21 @@ func (g *Gateway) ValidateAuthToken(ctx context.Context, tokenString string) (*J
 	}
 
 	// Try AuthService first (most common: login tokens from AuthService.GenerateTokens)
+	var authService *AuthService
 	if g.authManager != nil {
-		authService := g.authManager.GetAuthService()
-		if authService != nil {
-			claims, err := authService.ValidateToken(ctx, tokenString)
-			if err == nil {
-				return claims, nil
-			}
+		authService = g.authManager.GetAuthService()
+	}
+	if authService != nil {
+		claims, err := authService.ValidateToken(ctx, tokenString)
+		if err == nil {
+			return claims, nil
+		}
+		// A login token is decided by its session row alone. Both issuers
+		// sign with the same secret, so a logged-out, revoked or expired
+		// session used to pass the JWTManager fallback below on its
+		// signature: logout, deactivation and role changes did not end it.
+		if exists, rerr := authService.HasSessionRecord(ctx, tokenString); rerr != nil || exists {
+			return nil, fmt.Errorf("session is invalid or expired")
 		}
 	}
 
@@ -373,11 +381,22 @@ func (g *Gateway) ValidateAuthToken(ctx context.Context, tokenString string) (*J
 	if g.jwtManager != nil {
 		rotationClaims, err := g.jwtManager.ValidateToken(tokenString)
 		if err == nil {
+			role := rotationClaims.Role
+			// OAuth tokens have no session row to revoke, so the account is
+			// checked live: a deactivated user is refused and the role is the
+			// current one, not the one in the token.
+			if authService != nil {
+				user, uerr := authService.GetUserByID(ctx, rotationClaims.UserID)
+				if uerr != nil || !user.IsActive {
+					return nil, fmt.Errorf("invalid authentication token")
+				}
+				role = user.Role
+			}
 			// Convert JWTRotationClaims to JWTClaims
 			return &JWTClaims{
 				UserID:           rotationClaims.UserID,
 				Email:            rotationClaims.Email,
-				Role:             rotationClaims.Role,
+				Role:             role,
 				SessionID:        rotationClaims.SessionID,
 				RegisteredClaims: rotationClaims.RegisteredClaims,
 			}, nil
