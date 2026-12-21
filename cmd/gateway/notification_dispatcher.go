@@ -96,6 +96,10 @@ type NotificationEvent struct {
 	Timestamp time.Time              `json:"timestamp"`
 	UserID    string                 `json:"user_id,omitempty"` // If event is user-specific
 	NotifyAll bool                   `json:"notify_all"`        // If true, notify all admins
+	// Escalated is set when the dispatch policy raised the severity because
+	// the alert recurred. An escalated Critical still honours a category the
+	// user switched off; only an event that is Critical by itself bypasses it.
+	Escalated bool `json:"escalated,omitempty"`
 }
 
 // NotificationDispatcher handles routing events to notification channels

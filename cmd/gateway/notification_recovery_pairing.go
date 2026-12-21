@@ -78,13 +78,15 @@ func (a *alarmDeliveries) clear(key string) {
 }
 
 // wantsChannel decides whether user gets event on channel: the category is
-// enabled for it, the event is Critical, or it is the recovery of an alarm
-// this channel received.
+// enabled for it, the event is Critical by itself, or it is the recovery of an
+// alarm this channel received. A Critical reached only through escalation
+// (a recurring Warning) does not override a category the user switched off:
+// a flapping peer must not turn an opted-out category into mail to everyone.
 func (d *NotificationDispatcher) wantsChannel(user UserNotificationPrefs, event NotificationEvent, channel string) bool {
 	if enabled, ok := user.Categories[channel+"_"+string(event.Category)]; ok && enabled {
 		return true
 	}
-	if event.Severity == SeverityCritical {
+	if event.Severity == SeverityCritical && !event.Escalated {
 		return true
 	}
 	return isPairedRecoveryEvent(event.Type) && d.alarms.owed(d.getCooldownKey(event), user.UserID, channel)

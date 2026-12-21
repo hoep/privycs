@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 // A user who turned off "Server Status" for e-mail: the Critical disconnect
 // still reaches them there, so the reconnect must too.
@@ -99,5 +102,53 @@ func TestPairedEventKinds(t *testing.T) {
 		if !isPairedRecoveryEvent(up) || isPairedDownEvent(up) {
 			t.Errorf("%s must be a recovery event", up)
 		}
+	}
+}
+
+// A flapping peer: three disconnects in the window escalate the Warning to
+// Critical. Before, that Critical bypassed the switched-off peer_status
+// category, so every admin got the disconnect and then each reconnect as its
+// all-clear. An escalated Critical now honours the category.
+func TestWantsChannel_EscalatedCriticalHonoursCategoryOff(t *testing.T) {
+	d := &NotificationDispatcher{}
+	user := UserNotificationPrefs{
+		UserID: "u-peer", Email: "u-peer@example.test", EmailEnabled: true,
+		Categories: map[string]bool{"email_peer_status": false},
+	}
+	th := &NotificationThresholds{EscalationEnabled: true, EscalationWindowMinutes: 15, EscalationTier2Count: 3}
+	p := &dispatchPolicy{}
+	now := time.Now()
+
+	var ev NotificationEvent
+	for i := 0; i < 3; i++ {
+		ev = p.escalate(th, CreatePeerDisconnectedEvent("agent-a", "wg0", "peer", "KEY"), "peer_status:KEY", now)
+	}
+	if ev.Severity != SeverityCritical || !ev.Escalated {
+		t.Fatalf("third disconnect must escalate to Critical and be marked, got %s escalated=%v", ev.Severity, ev.Escalated)
+	}
+	if d.wantsChannel(user, ev, "email") {
+		t.Fatal("an escalated Critical must not override the switched-off peer_status category")
+	}
+
+	d.notifyUser(user, ev)
+	if d.wantsChannel(user, CreatePeerConnectedEvent("agent-a", "wg0", "peer", "KEY"), "email") {
+		t.Fatal("no alarm was delivered, so the reconnect is not owed")
+	}
+
+	user.Categories["email_peer_status"] = true
+	if !d.wantsChannel(user, ev, "email") {
+		t.Fatal("with the category on, the escalated alert must still be delivered")
+	}
+}
+
+// A Critical that is critical by itself still bypasses the category.
+func TestWantsChannel_NativeCriticalStillBypassesCategory(t *testing.T) {
+	d := &NotificationDispatcher{}
+	ev := CreateAgentDisconnectedEvent("agent-a", "site-a")
+	if ev.Severity != SeverityCritical || ev.Escalated {
+		t.Fatalf("precondition: agent disconnect is natively Critical, got %s escalated=%v", ev.Severity, ev.Escalated)
+	}
+	if !d.wantsChannel(recoveryTestUser("u9"), ev, "email") {
+		t.Fatal("a native Critical must reach the channel even with the category off")
 	}
 }

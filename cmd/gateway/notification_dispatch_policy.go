@@ -147,6 +147,7 @@ func (p *dispatchPolicy) escalate(t *NotificationThresholds, event NotificationE
 		return event
 	}
 	event.Severity = raised
+	event.Escalated = true
 	event.Title = fmt.Sprintf("%s (repeated %d times in %d min)", event.Title, count, t.EscalationWindowMinutes)
 	return event
 }
