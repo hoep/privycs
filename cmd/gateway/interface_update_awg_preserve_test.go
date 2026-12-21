@@ -93,6 +93,8 @@ func TestHandleUpdateInterface_OmittedObfuscationKeepsAWG(t *testing.T) {
 		nil, "", "auto",
 	))
 	mock.ExpectQuery(awgObfuscationQuery).WillReturnRows(awgObfuscationRow(true, []byte(awgPreserveConfigJSON)))
+	mock.ExpectQuery(`custom_post_up`).
+		WillReturnRows(sqlmock.NewRows([]string{"custom_post_up", "custom_pre_down", "custom_post_down"}).AddRow("", "", ""))
 	mock.ExpectExec(`UPDATE wireguard_interfaces SET`).
 		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
 			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),

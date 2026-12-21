@@ -742,4 +742,7 @@ func TestGw2IfDelete_DeleteInterfaceDBError_500(t *testing.T) {
 func gw2ExpectNoObfuscation(mock sqlmock.Sqlmock) {
 	mock.ExpectQuery(`COALESCE\(obfuscation_enabled, false\), obfuscation_config`).
 		WillReturnRows(sqlmock.NewRows([]string{"obfuscation_enabled", "obfuscation_config"}).AddRow(false, nil))
+	// The operator's custom hooks are read right after (none stored).
+	mock.ExpectQuery(`custom_post_up`).
+		WillReturnRows(sqlmock.NewRows([]string{"custom_post_up", "custom_pre_down", "custom_post_down"}).AddRow("", "", ""))
 }

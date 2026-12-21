@@ -73,23 +73,29 @@ type InterfaceStatistics struct {
 
 // InterfaceCreateRequest represents request to create new interface
 type InterfaceCreateRequest struct {
-	AgentID                    string              `json:"agent_id"`
-	InterfaceName              string              `json:"interface_name"`
-	InterfaceType              string              `json:"interface_type"`           // Legacy: kept for backward compatibility
-	InterfaceRole              string              `json:"interface_role,omitempty"` // NEW: server, routing, overlay, overlay_providers, overlay_clients
-	InterfaceMode              string              `json:"interface_mode,omitempty"` // NEW: server, client, hybrid
-	ListenPort                 int                 `json:"listen_port"`
-	PrivateKey                 string              `json:"private_key,omitempty"` // Optional: auto-generated if not provided
-	PublicKey                  string              `json:"public_key,omitempty"`  // Optional: derived from private key if not provided
-	Address                    []string            `json:"address"`
-	DNS                        []string            `json:"dns,omitempty"`
-	MTU                        int                 `json:"mtu,omitempty"`
-	FwMark                     int                 `json:"fw_mark,omitempty"`     // Firewall mark for policy routing
-	Table                      string              `json:"table,omitempty"`       // Routing table (e.g., "off", "auto", or table number)
-	PreUp                      string              `json:"pre_up,omitempty"`      // Hook script before interface up
-	PostUp                     string              `json:"post_up,omitempty"`     // Hook script after interface up
-	PreDown                    string              `json:"pre_down,omitempty"`    // Hook script before interface down
-	PostDown                   string              `json:"post_down,omitempty"`   // Hook script after interface down
+	AgentID       string   `json:"agent_id"`
+	InterfaceName string   `json:"interface_name"`
+	InterfaceType string   `json:"interface_type"`           // Legacy: kept for backward compatibility
+	InterfaceRole string   `json:"interface_role,omitempty"` // NEW: server, routing, overlay, overlay_providers, overlay_clients
+	InterfaceMode string   `json:"interface_mode,omitempty"` // NEW: server, client, hybrid
+	ListenPort    int      `json:"listen_port"`
+	PrivateKey    string   `json:"private_key,omitempty"` // Optional: auto-generated if not provided
+	PublicKey     string   `json:"public_key,omitempty"`  // Optional: derived from private key if not provided
+	Address       []string `json:"address"`
+	DNS           []string `json:"dns,omitempty"`
+	MTU           int      `json:"mtu,omitempty"`
+	FwMark        int      `json:"fw_mark,omitempty"`   // Firewall mark for policy routing
+	Table         string   `json:"table,omitempty"`     // Routing table (e.g., "off", "auto", or table number)
+	PreUp         string   `json:"pre_up,omitempty"`    // Hook script before interface up
+	PostUp        string   `json:"post_up,omitempty"`   // Hook script after interface up
+	PreDown       string   `json:"pre_down,omitempty"`  // Hook script before interface down
+	PostDown      string   `json:"post_down,omitempty"` // Hook script after interface down
+	// The operator's own hook commands (one per line), appended after the
+	// role-generated ones. post_up/pre_down/post_down above mirror the
+	// generated conf; these are stored apart (custom_* columns).
+	CustomPostUp               *string             `json:"custom_post_up,omitempty"`
+	CustomPreDown              *string             `json:"custom_pre_down,omitempty"`
+	CustomPostDown             *string             `json:"custom_post_down,omitempty"`
 	Description                string              `json:"description,omitempty"` // Interface description/notes
 	Autostart                  bool                `json:"autostart,omitempty"`   // Auto-start on boot
 	Peers                      []PeerCreateRequest `json:"peers,omitempty"`

@@ -57,18 +57,23 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 		// WireGuard edit-mode fields. The edit modal in
 		// UnifiedInterfacesView calls this endpoint to pre-fill, so any
 		// field it needs must round-trip here.
-		ListenPort  interface{} `json:"listen_port,omitempty"`
-		Address     []string    `json:"address,omitempty"`
-		DNS         []string    `json:"dns,omitempty"`
-		MTU         interface{} `json:"mtu,omitempty"`
-		FWMark      interface{} `json:"fw_mark,omitempty"`
-		Table       string      `json:"table,omitempty"`
-		Description string      `json:"description,omitempty"`
-		Autostart   interface{} `json:"autostart,omitempty"`
-		PreUp       string      `json:"pre_up,omitempty"`
-		PostUp      string      `json:"post_up,omitempty"`
-		PreDown     string      `json:"pre_down,omitempty"`
-		PostDown    string      `json:"post_down,omitempty"`
+		ListenPort interface{} `json:"listen_port,omitempty"`
+		Address    []string    `json:"address,omitempty"`
+		DNS        []string    `json:"dns,omitempty"`
+		MTU        interface{} `json:"mtu,omitempty"`
+		FWMark     interface{} `json:"fw_mark,omitempty"`
+		Table      string      `json:"table,omitempty"`
+		// The operator's own hook commands (custom_* columns); post_up etc.
+		// mirror the generated conf.
+		CustomPostUp   string      `json:"custom_post_up"`
+		CustomPreDown  string      `json:"custom_pre_down"`
+		CustomPostDown string      `json:"custom_post_down"`
+		Description    string      `json:"description,omitempty"`
+		Autostart      interface{} `json:"autostart,omitempty"`
+		PreUp          string      `json:"pre_up,omitempty"`
+		PostUp         string      `json:"post_up,omitempty"`
+		PreDown        string      `json:"pre_down,omitempty"`
+		PostDown       string      `json:"post_down,omitempty"`
 		// AmneziaWG obfuscation state — the edit modal's ObfuscationSection
 		// pre-fills toggle + values from these, and the variant-switch
 		// warning modal compares pre-edit vs post-edit on submit.
@@ -166,6 +171,11 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 			iface.PreDown = preDown.String
 			iface.PostDown = postDown.String
 			iface.Table = routingTable.String
+			if hooks, herr := repository.NewWireGuardSQL(db).GetInterfaceCustomHooks(ctx, id); herr == nil {
+				iface.CustomPostUp, iface.CustomPreDown, iface.CustomPostDown = hooks.PostUp, hooks.PreDown, hooks.PostDown
+			} else {
+				logger.Warning("WireGuard interface %d: custom hooks not loaded: %v", id, herr)
+			}
 			iface.ObfuscationEnabled = obfuscationEnabled.Bool
 			if len(obfuscationConfig) > 0 {
 				iface.ObfuscationConfig = json.RawMessage(obfuscationConfig)

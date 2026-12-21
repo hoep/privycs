@@ -39,9 +39,11 @@ export function buildWireGuardEditData(detailed, fallback = {}) {
     description: d.description || '',
     autostart: d.autostart ?? true,
     preUp: d.pre_up || '',
-    postUp: d.post_up || '',
-    preDown: d.pre_down || '',
-    postDown: d.post_down || '',
+    // Only the operator's own commands (custom_*); post_up etc. mirror the
+    // generated conf and would be duplicated if edited and sent back.
+    postUp: d.custom_post_up || '',
+    preDown: d.custom_pre_down || '',
+    postDown: d.custom_post_down || '',
     overlayProviderInterfaceId: d.overlay_provider_interface_id || null,
     overlayRoutingPolicy: d.overlay_routing_policy || 'lowest_latency',
     // AmneziaWG state: pre-fills the obfuscation section and lets the modal

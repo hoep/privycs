@@ -3,7 +3,10 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+
+	"github.com/lib/pq"
 )
 
 // WireGuardSQL is the production *sql.DB-backed WireGuardRepository.
@@ -3641,4 +3644,56 @@ func (r *WireGuardSQL) SetOverlayExitGeoCountry(ctx context.Context, kind string
 	// #nosec G202 -- table is one of two constants above, values are bound
 	_, err := r.db.ExecContext(ctx, `UPDATE `+table+` SET geo_country_code = $1, geo_updated_at = NOW() WHERE id = $2`, countryCode, exitID)
 	return err
+}
+
+// WireGuardCustomHooks are the operator's own hook commands of an interface.
+type WireGuardCustomHooks struct {
+	PostUp, PreDown, PostDown string
+}
+
+// isUndefinedColumn reports a Postgres "column does not exist" (42703): the
+// custom_* columns arrive with a migration the operator runs, and the gateway
+// must keep working (without custom hooks) until it has run.
+func isUndefinedColumn(err error) bool {
+	var pqErr *pq.Error
+	return errors.As(err, &pqErr) && pqErr.Code == "42703"
+}
+
+// GetInterfaceCustomHooks returns the stored custom hooks of interface id
+// (empty when none, or when the migration has not run yet).
+func (r *WireGuardSQL) GetInterfaceCustomHooks(ctx context.Context, id interface{}) (WireGuardCustomHooks, error) {
+	var h WireGuardCustomHooks
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(custom_post_up, ''), COALESCE(custom_pre_down, ''), COALESCE(custom_post_down, '')
+		FROM wireguard_interfaces WHERE id = $1`, id).Scan(&h.PostUp, &h.PreDown, &h.PostDown)
+	if err != nil && (isUndefinedColumn(err) || errors.Is(err, sql.ErrNoRows)) {
+		return WireGuardCustomHooks{}, nil
+	}
+	return h, err
+}
+
+// SetInterfaceCustomHooks stores the custom hooks of interface id. Returns
+// (false, nil) when the migration adding the columns has not run yet.
+func (r *WireGuardSQL) SetInterfaceCustomHooks(ctx context.Context, id interface{}, h WireGuardCustomHooks) (bool, error) {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_interfaces
+		SET custom_post_up = NULLIF($2, ''), custom_pre_down = NULLIF($3, ''), custom_post_down = NULLIF($4, '')
+		WHERE id = $1`, id, h.PostUp, h.PreDown, h.PostDown)
+	if isUndefinedColumn(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// SetInterfaceCustomHooksByName is SetInterfaceCustomHooks for a new
+// interface addressed by agent and name.
+func (r *WireGuardSQL) SetInterfaceCustomHooksByName(ctx context.Context, agentID, name string, h WireGuardCustomHooks) (bool, error) {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_interfaces
+		SET custom_post_up = NULLIF($3, ''), custom_pre_down = NULLIF($4, ''), custom_post_down = NULLIF($5, '')
+		WHERE agent_id = $1 AND interface_name = $2`, agentID, name, h.PostUp, h.PreDown, h.PostDown)
+	if isUndefinedColumn(err) {
+		return false, nil
+	}
+	return err == nil, err
 }

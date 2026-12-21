@@ -201,6 +201,27 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// The operator's own hook commands: sent keys win, otherwise the stored
+	// ones are kept and re-rendered with the generated hooks.
+	storedHooks, hookErr := repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceCustomHooks(r.Context(), interfaceID)
+	if hookErr != nil {
+		logger.Error("Failed to load custom hooks for interface %s: %v", interfaceName, hookErr)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load the interface's custom hooks", nil)
+		return
+	}
+	effHooks := storedHooks
+	if req.CustomPostUp != nil {
+		effHooks.PostUp = strings.TrimSpace(*req.CustomPostUp)
+	}
+	if req.CustomPreDown != nil {
+		effHooks.PreDown = strings.TrimSpace(*req.CustomPreDown)
+	}
+	if req.CustomPostDown != nil {
+		effHooks.PostDown = strings.TrimSpace(*req.CustomPostDown)
+	}
+	req.CustomPostUp, req.CustomPreDown, req.CustomPostDown = &effHooks.PostUp, &effHooks.PreDown, &effHooks.PostDown
+	customHooksChanged := effHooks != storedHooks
+
 	// autostart is a plain bool as well: an omitted field must keep the stored
 	// value. A changed value has to reach the site's systemd unit; before, only
 	// the row changed and the heartbeat reconcile set it back within a minute.
@@ -314,6 +335,9 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	roleNeedsPostUp := req.InterfaceRole == "overlay_clients" ||
 		req.InterfaceRole == "server" ||
 		req.InterfaceRole == "routing"
+	if customHooksChanged {
+		dbOnlyChange = false
+	}
 	if dbOnlyChange && roleNeedsPostUp && existingPostUp == "" {
 		dbOnlyChange = false
 	}
@@ -527,6 +551,13 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	)
 	if dbErr != nil {
 		logger.Warning("Failed to update interface in database: %v (agent update succeeded)", dbErr)
+	}
+	if customHooksChanged {
+		if stored, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).SetInterfaceCustomHooks(r.Context(), interfaceID, effHooks); err != nil {
+			logger.Warning("Interface %s: custom hooks applied but not stored: %v", interfaceName, err)
+		} else if !stored {
+			logger.Warning("Interface %s: custom hooks applied but not stored (migration 20261221180000 not applied)", interfaceName)
+		}
 	}
 
 	// Log system activity event for interface update

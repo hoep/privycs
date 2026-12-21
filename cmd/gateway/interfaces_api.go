@@ -636,6 +636,15 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 				logger.Warning("Interface %s: description not stored: %v", req.InterfaceName, err)
 			}
 		}
+		// The operator's own hook commands, stored apart from the generated mirror.
+		if hooks := (repository.WireGuardCustomHooks{
+			PostUp: strings.TrimSpace(derefString(req.CustomPostUp)), PreDown: strings.TrimSpace(derefString(req.CustomPreDown)),
+			PostDown: strings.TrimSpace(derefString(req.CustomPostDown)),
+		}); hooks != (repository.WireGuardCustomHooks{}) {
+			if stored, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).SetInterfaceCustomHooksByName(r.Context(), req.AgentID, req.InterfaceName, hooks); err != nil || !stored {
+				logger.Warning("Interface %s: custom hooks applied but not stored (err=%v, migration applied=%v)", req.InterfaceName, err, stored)
+			}
+		}
 		// Same for firewall mark and routing table: rendered into the conf
 		// but not stored, so the edit form reopened them as 0/auto and the
 		// next save removed them again.

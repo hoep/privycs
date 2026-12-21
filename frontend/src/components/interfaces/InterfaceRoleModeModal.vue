@@ -382,17 +382,17 @@
                             <div>
                               <label class="flabel">PostUp</label>
                               <textarea v-model="formData.postUp" class="inp" placeholder="iptables -A FORWARD ...&#10;(one command per line)"></textarea>
-                              <div class="fhint">Commands after interface up (one per line)</div>
+                              <div class="fhint">Your own commands after interface up, one per line. The role's NAT and forwarding rules are added automatically.</div>
                             </div>
                             <div>
                               <label class="flabel">PreDown</label>
                               <textarea v-model="formData.preDown" class="inp" placeholder="iptables -D FORWARD ...&#10;(one command per line)"></textarea>
-                              <div class="fhint">Commands before interface down (one per line)</div>
+                              <div class="fhint">Your own commands before interface down, one per line.</div>
                             </div>
                             <div>
                               <label class="flabel">PostDown</label>
                               <textarea v-model="formData.postDown" class="inp" placeholder="iptables -D FORWARD ...&#10;(one command per line)"></textarea>
-                              <div class="fhint">Commands after interface down (one per line)</div>
+                              <div class="fhint">Your own commands after interface down, one per line. Removal of the generated rules is added automatically.</div>
                             </div>
                           </div>
                         </div>
@@ -1253,9 +1253,12 @@ const handleSubmit = () => {
     description: formData.value.description || '',
     autostart: formData.value.autostart,
     pre_up: formData.value.preUp || '',
-    post_up: formData.value.postUp || '',
-    pre_down: formData.value.preDown || '',
-    post_down: formData.value.postDown || '',
+    // Only the operator's own commands; the role's NAT/forwarding rules are
+    // generated and added by the server (post_up etc. mirror the conf and
+    // are not sent, so the stored mirror is kept).
+    custom_post_up: formData.value.postUp || '',
+    custom_pre_down: formData.value.preDown || '',
+    custom_post_down: formData.value.postDown || '',
     // AmneziaWG (DPI bypass) — flat per gateway API contract. Defensive
     // optional-chaining: formData.value.obfuscation should always be an
     // object (initialised from props.initialData and managed by the

@@ -6,13 +6,15 @@ describe('buildWireGuardEditData', () => {
     const d = buildWireGuardEditData({
       agent_id: 'a1', interface_name: 'awgShield1', interface_role: 'overlay_clients', interface_mode: 'server',
       listen_port: 51821, address: ['10.100.110.254/24', 'fd45:43:45::1/64'], dns: ['10.100.10.150'], mtu: 1280,
-      description: 'shield', autostart: false, post_up: 'echo up',
+      description: 'shield', autostart: false, custom_post_up: 'echo up',
+      post_up: 'iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE',
       obfuscation_enabled: true, obfuscation_config: { jc: 4 }
     })
     expect(d.obfuscation_enabled).toBe(true)
     expect(d.obfuscation_config).toEqual({ jc: 4 })
     expect(d.description).toBe('shield')
     expect(d.autostart).toBe(false)
+    // Only the operator's own commands, never the generated mirror.
     expect(d.postUp).toBe('echo up')
     expect(d.address).toBe('10.100.110.254/24')
     expect(d.ipv6Address).toBe('fd45:43:45::1/64')
