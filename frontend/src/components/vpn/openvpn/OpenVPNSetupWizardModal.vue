@@ -593,7 +593,7 @@ const formData = ref({
   agent_id: '',
   interface_name: 'ovpn0',
   interface_role: '',
-  interface_mode: '',
+  interface_mode: 'server', // the only mode OpenVPN interfaces support
   port: 1194,
   protocol: 'udp',
   server_network: '10.8.0.254/24',
@@ -776,20 +776,13 @@ const roles = [
 
 // Modes
 const modes = [
+  // Client and hybrid mode are not offered for OpenVPN interfaces: there is
+  // no remote endpoint, client certificate or client unit behind them. A
+  // connection to a remote OpenVPN server is an OpenVPN exit (.ovpn import).
   {
     id: 'server',
     name: 'Server Mode',
-    description: 'Listen for incoming connections'
-  },
-  {
-    id: 'client',
-    name: 'Client Mode',
-    description: 'Connect to remote server'
-  },
-  {
-    id: 'hybrid',
-    name: 'Hybrid Mode',
-    description: 'Both listen and connect'
+    description: 'Listen for incoming connections. To connect to a remote OpenVPN server, add it as an OpenVPN exit.'
   }
 ]
 
@@ -1218,7 +1211,7 @@ const closeWizard = () => {
     agent_id: '',
     interface_name: suggestAvailableInterfaceName(),
     interface_role: '',
-    interface_mode: '',
+    interface_mode: 'server',
     port: suggestAvailablePort(),
     protocol: 'udp',
     server_network: '10.8.0.254/24',

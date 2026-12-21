@@ -137,10 +137,11 @@ describe('OpenVPNExpertModeModal', () => {
   it('getRoleModeLabel and getRoleModeDescription map role/mode pairs', async () => {
     const wrapper = await mountModal()
     wrapper.vm.formData.interface_role = 'routing'
-    wrapper.vm.formData.interface_mode = 'client'
+    // OpenVPN interfaces offer server mode only.
+    wrapper.vm.formData.interface_mode = 'server'
     await flushPromises()
-    expect(wrapper.vm.getRoleModeLabel).toBe('Site-to-Site - Client Mode')
-    expect(wrapper.vm.getRoleModeDescription).toContain('Site-to-site VPN connecting to remote site')
+    expect(wrapper.vm.getRoleModeLabel).toBe('Site-to-Site - Server Mode')
+    expect(wrapper.vm.getRoleModeDescription).toContain('Site-to-site VPN listening for connections')
   })
 
   it('prefixToMask converts CIDR prefixes; natEnabledForRole / previewFileName reflect form data', async () => {

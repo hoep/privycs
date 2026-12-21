@@ -37,7 +37,8 @@ func TestValidateOpenVPNRoleModeCombination_RoleAndModeRequiredTogether(t *testi
 // else with a specific message naming the three legal values.
 func TestValidateOpenVPNRoleModeCombination_LegacyInterfaceType(t *testing.T) {
 	t.Parallel()
-	for _, valid := range []string{"server", "client", "p2p"} {
+	// OpenVPN interfaces are servers only (client/p2p had no client side).
+	for _, valid := range []string{"server"} {
 		code, _ := validateOpenVPNRoleModeCombination(OpenVPNInterfaceCreateRequest{
 			InterfaceType: valid,
 		})
@@ -51,7 +52,7 @@ func TestValidateOpenVPNRoleModeCombination_LegacyInterfaceType(t *testing.T) {
 	if code != http.StatusBadRequest {
 		t.Errorf("invalid legacy type: want 400, got %d", code)
 	}
-	if !strings.Contains(msg, "must be server, client, or p2p") {
+	if !strings.Contains(msg, "must be of type server") {
 		t.Errorf("legacy wording missing, got %q", msg)
 	}
 }
@@ -65,7 +66,8 @@ func TestValidateOpenVPNRoleModeCombination_RoleAllowList(t *testing.T) {
 	for _, role := range allowed {
 		code, _ := validateOpenVPNRoleModeCombination(OpenVPNInterfaceCreateRequest{
 			InterfaceRole: role,
-			InterfaceMode: "client", // bypasses listen_port check
+			InterfaceMode: "server",
+			ListenPort:    1194,
 		})
 		if code != 0 {
 			t.Errorf("role %q should pass, got code=%d", role, code)
@@ -92,8 +94,6 @@ func TestValidateOpenVPNRoleModeCombination_ModeAllowList(t *testing.T) {
 		port int
 	}{
 		{"server", 1194},
-		{"client", 0},
-		{"hybrid", 1194},
 	}
 	for _, c := range allowed {
 		code, _ := validateOpenVPNRoleModeCombination(OpenVPNInterfaceCreateRequest{
@@ -113,17 +113,16 @@ func TestValidateOpenVPNRoleModeCombination_ModeAllowList(t *testing.T) {
 	if code != http.StatusBadRequest {
 		t.Errorf("unknown mode: want 400, got %d", code)
 	}
-	if !strings.Contains(msg, "invalid interface_mode") {
+	if !strings.Contains(msg, "support only interface_mode") {
 		t.Errorf("mode wording missing, got %q", msg)
 	}
 }
 
-// CONTRACT PIN: server and hybrid modes require listen_port > 0.
-// Client mode does NOT require it. The differentiation matters --
-// a server with listen_port=0 would silently bind to ephemeral.
-func TestValidateOpenVPNRoleModeCombination_ServerHybridRequireListenPort(t *testing.T) {
+// CONTRACT PIN: server mode requires listen_port > 0 -- a server with
+// listen_port=0 would silently bind to ephemeral.
+func TestValidateOpenVPNRoleModeCombination_ServerRequiresListenPort(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []string{"server", "hybrid"} {
+	for _, mode := range []string{"server"} {
 		code, msg := validateOpenVPNRoleModeCombination(OpenVPNInterfaceCreateRequest{
 			InterfaceRole: "server",
 			InterfaceMode: mode,
@@ -136,14 +135,23 @@ func TestValidateOpenVPNRoleModeCombination_ServerHybridRequireListenPort(t *tes
 			t.Errorf("mode %q wording missing, got %q", mode, msg)
 		}
 	}
+}
 
-	// client mode: port=0 is fine.
-	code, _ := validateOpenVPNRoleModeCombination(OpenVPNInterfaceCreateRequest{
-		InterfaceRole: "client",
-		InterfaceMode: "client",
-		ListenPort:    0,
-	})
-	if code != 0 {
-		t.Errorf("client mode with port=0 should pass, got %d", code)
+// Client and hybrid mode are rejected for OpenVPN interfaces; the message
+// points to OpenVPN exits.
+func TestValidateOpenVPNRoleModeCombination_ServerModeOnly(t *testing.T) {
+	t.Parallel()
+	for _, mode := range []string{"client", "hybrid"} {
+		code, msg := validateOpenVPNRoleModeCombination(OpenVPNInterfaceCreateRequest{
+			InterfaceRole: "server", InterfaceMode: mode, ListenPort: 1194,
+		})
+		if code != http.StatusBadRequest || !strings.Contains(msg, "OpenVPN exit") {
+			t.Errorf("mode %q: want 400 pointing to OpenVPN exits, got %d %q", mode, code, msg)
+		}
+	}
+	for _, legacy := range []string{"client", "p2p"} {
+		if code, _ := validateOpenVPNRoleModeCombination(OpenVPNInterfaceCreateRequest{InterfaceType: legacy}); code != http.StatusBadRequest {
+			t.Errorf("legacy type %q: want 400, got %d", legacy, code)
+		}
 	}
 }

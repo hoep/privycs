@@ -299,7 +299,8 @@ func validateOpenVPNRoleModeCombination(req OpenVPNInterfaceCreateRequest) (int,
 	// If neither Role nor Mode provided, use legacy InterfaceType (backward compatibility)
 	if req.InterfaceRole == "" && req.InterfaceMode == "" {
 		// Legacy validation: ensure InterfaceType is valid
-		validTypes := []string{"server", "client", "p2p"}
+		// Server only (see the mode check below).
+		validTypes := []string{"server"}
 		isValid := false
 		for _, t := range validTypes {
 			if req.InterfaceType == t {
@@ -308,7 +309,7 @@ func validateOpenVPNRoleModeCombination(req OpenVPNInterfaceCreateRequest) (int,
 			}
 		}
 		if !isValid {
-			return http.StatusBadRequest, "invalid interface_type: must be server, client, or p2p"
+			return http.StatusBadRequest, "invalid interface_type: OpenVPN interfaces must be of type server"
 		}
 		return 0, ""
 	}
@@ -326,35 +327,17 @@ func validateOpenVPNRoleModeCombination(req OpenVPNInterfaceCreateRequest) (int,
 		return http.StatusBadRequest, "invalid interface_role: must be server, client, routing, overlay, overlay_providers, or overlay_clients"
 	}
 
-	// Validate Mode
-	validModes := []string{"server", "client", "hybrid"}
-	isValidMode := false
-	for _, mode := range validModes {
-		if req.InterfaceMode == mode {
-			isValidMode = true
-			break
-		}
-	}
-	if !isValidMode {
-		return http.StatusBadRequest, "invalid interface_mode: must be server, client, or hybrid"
+	// Validate Mode. OpenVPN interfaces run as servers only: client and
+	// hybrid mode had no remote endpoint, client certificate or client unit
+	// behind them and could never connect. A connection to a remote OpenVPN
+	// server is an OpenVPN exit (.ovpn import).
+	if req.InterfaceMode != "server" {
+		return http.StatusBadRequest, "OpenVPN interfaces support only interface_mode \"server\"; to connect to a remote OpenVPN server, add it as an OpenVPN exit"
 	}
 
-	// Validate Mode consistency with configuration
-	// server mode: must have listen_port, no endpoints
-	// client mode: must have endpoints, typically no listen_port
-	// hybrid mode: must have both listen_port and endpoints
-	switch req.InterfaceMode {
-	case "server":
-		if req.ListenPort <= 0 {
-			return http.StatusBadRequest, "server mode requires a valid listen_port"
-		}
-	case "client":
-		// Client mode typically doesn't require listen_port for OpenVPN
-		// This is different from WireGuard where clients might still listen
-	case "hybrid":
-		if req.ListenPort <= 0 {
-			return http.StatusBadRequest, "hybrid mode requires a valid listen_port"
-		}
+	// Server mode must have a listen port.
+	if req.ListenPort <= 0 {
+		return http.StatusBadRequest, "server mode requires a valid listen_port"
 	}
 
 	return 0, ""

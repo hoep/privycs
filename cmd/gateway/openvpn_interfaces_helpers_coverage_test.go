@@ -347,11 +347,11 @@ func TestOvihValidateRoleMode_ValidServerRoleMode(t *testing.T) {
 	}
 }
 
-func TestOvihValidateRoleMode_ClientModeNoPortOK(t *testing.T) {
+func TestOvihValidateRoleMode_ClientModeRejected(t *testing.T) {
 	t.Parallel()
-	code, msg := validateOpenVPNRoleModeCombination(OpenVPNInterfaceCreateRequest{InterfaceRole: "client", InterfaceMode: "client", ListenPort: 0})
-	if code != 0 || msg != "" {
-		t.Fatalf("client mode without port should pass, got %d %q", code, msg)
+	code, _ := validateOpenVPNRoleModeCombination(OpenVPNInterfaceCreateRequest{InterfaceRole: "client", InterfaceMode: "client", ListenPort: 0})
+	if code != http.StatusBadRequest {
+		t.Fatalf("client mode must be rejected for OpenVPN interfaces, got %d", code)
 	}
 }
 
