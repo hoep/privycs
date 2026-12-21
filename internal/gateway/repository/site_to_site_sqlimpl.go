@@ -315,3 +315,39 @@ func (r *SiteToSiteSQL) GetInterfaceNameAndPublicKey(ctx context.Context, interf
 		interfaceID).Scan(&name, &pub)
 	return name, pub, err
 }
+
+// SetLinkTuning stores a link's MTU and keepalive. Before migration
+// 20261222150000 the columns do not exist; then nothing is stored (and the
+// edit form falls back to its defaults, as before).
+func (r *SiteToSiteSQL) SetLinkTuning(ctx context.Context, linkID string, mtu, keepalive int) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE site_to_site_links SET mtu = $1, persistent_keepalive = $2 WHERE id = $3`, mtu, keepalive, linkID)
+	if isUndefinedColumn(err) {
+		return nil
+	}
+	return err
+}
+
+// ListLinkTuning returns the stored MTU and keepalive per link id (links
+// without values are left out). Empty before migration 20261222150000.
+func (r *SiteToSiteSQL) ListLinkTuning(ctx context.Context) (map[string][2]int, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id::text, mtu, persistent_keepalive FROM site_to_site_links WHERE mtu IS NOT NULL OR persistent_keepalive IS NOT NULL`)
+	if isUndefinedColumn(err) {
+		return map[string][2]int{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string][2]int{}
+	for rows.Next() {
+		var id string
+		var mtu, ka sql.NullInt64
+		if err := rows.Scan(&id, &mtu, &ka); err != nil {
+			return nil, err
+		}
+		out[id] = [2]int{int(mtu.Int64), int(ka.Int64)}
+	}
+	return out, rows.Err()
+}

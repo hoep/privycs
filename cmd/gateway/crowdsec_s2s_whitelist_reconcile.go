@@ -103,6 +103,33 @@ func (g *Gateway) reconcileS2SWhitelists(ctx context.Context) {
 		changed[p.agentID] = true
 	}
 
+	// Remove entries this reconciler created whose address is no longer the
+	// endpoint of ANY WireGuard peer on that agent (the link was deleted).
+	// They stayed forever and exempted the old address from bans. Deliberately
+	// narrow: a lost entry for a live link lets CrowdSec ban the peer and
+	// kills the tunnel, so anything still used as an endpoint stays.
+	staleRows, err := db.QueryContext(ctx, `
+		DELETE FROM crowdsec_whitelist w
+		WHERE w.reason = 'site-to-site peer endpoint (auto-reconcile)'
+		  AND NOT EXISTS (
+			SELECT 1 FROM wireguard_peers p
+			JOIN wireguard_interfaces i ON i.id = p.interface_id
+			WHERE i.agent_id = w.agent_id
+			  AND split_part(p.endpoint, ':', 1) = host(w.ip_address))
+		RETURNING w.agent_id, host(w.ip_address)`)
+	if err != nil {
+		logger.Error("[S2S Whitelist] stale-entry cleanup failed: %v", err)
+	} else {
+		for staleRows.Next() {
+			var agentID, ip string
+			if staleRows.Scan(&agentID, &ip) == nil {
+				logger.Info("[S2S Whitelist] removed stale s2s whitelist entry %s on agent %s", ip, agentID)
+				changed[agentID] = true
+			}
+		}
+		_ = staleRows.Close()
+	}
+
 	for agentID := range changed {
 		sendWhitelistSyncCommand(ctx, g, agentID)
 	}

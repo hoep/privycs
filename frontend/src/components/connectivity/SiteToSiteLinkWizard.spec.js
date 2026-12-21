@@ -167,7 +167,12 @@ describe('SiteToSiteLinkWizard', () => {
       site_b: { agent_id: 'b', tunnel_address: '10.100.50.253/24', lan_networks_str: '' },
     })
     await wrapper.vm.deploy()
+    // Still deploying after 60 s: keep waiting (both sides can take > 200 s).
     for (let i = 0; i < 30; i++) {
+      await vi.advanceTimersByTimeAsync(2000)
+    }
+    expect(wrapper.vm.deployStatus).toBe('deploying')
+    for (let i = 30; i < 180; i++) {
       await vi.advanceTimersByTimeAsync(2000)
     }
     expect(wrapper.vm.deployStatus).toBe('pending')

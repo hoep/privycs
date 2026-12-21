@@ -651,6 +651,19 @@ func s2sEndpoint(host string, port int) string {
 	return net.JoinHostPort(strings.Trim(host, "[]"), strconv.Itoa(port))
 }
 
+// existingOrAvailablePort returns the stored listen port of a link end, or a
+// free one when the end has no interface yet.
+func (h *SiteToSiteWizardHandler) existingOrAvailablePort(ctx context.Context, ifaceID int, agentID string) int {
+	if ifaceID > 0 {
+		var port sql.NullInt64
+		if err := h.gateway.connectionPool.GetDB().QueryRowContext(ctx,
+			`SELECT listen_port FROM wireguard_interfaces WHERE id = $1`, ifaceID).Scan(&port); err == nil && port.Valid && port.Int64 > 0 {
+			return int(port.Int64)
+		}
+	}
+	return h.findAvailablePort(agentID)
+}
+
 func (h *SiteToSiteWizardHandler) findAvailablePort(agentID string) int {
 	// Find ports already used by this agent
 	rows, err := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).ListUsedPortsRows(context.Background(), agentID)
@@ -882,8 +895,11 @@ func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceNameA, ifaceNameB, a
 		updateStatus("error", "Failed to detect public IP for one or both agents")
 		return
 	}
-	portA := h.findAvailablePort(aAgentID)
-	portB := h.findAvailablePort(bAgentID)
+	// Keep each end's listen port: findAvailablePort counts the link's own
+	// port as taken, so every edit moved both ends to a new port and broke
+	// sites behind a NAT port forward or a cloud security group.
+	portA := h.existingOrAvailablePort(ctx, ifaceIDA, aAgentID)
+	portB := h.existingOrAvailablePort(ctx, ifaceIDB, bAgentID)
 
 	// Regenerate fresh keypairs and re-run the (proven) create path. Keys are
 	// re-exchanged -> a brief re-handshake on edit, but reliable: it avoids

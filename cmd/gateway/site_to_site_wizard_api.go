@@ -159,6 +159,13 @@ func (h *SiteToSiteWizardHandler) handleCreateQuickLink(w http.ResponseWriter, r
 		h.sendError(w, http.StatusInternalServerError, "Failed to create link record: "+err.Error())
 		return
 	}
+	if err := repository.NewSiteToSiteSQL(db).SetLinkTuning(ctx, linkID, req.MTU, req.PersistentKeepalive); err != nil {
+		logger.Warning("[S2S] Link %s: storing MTU/keepalive failed: %v", linkID, err)
+	}
+	recordAccessChange(db, r, "s2s_link_created", "site_to_site_link", linkID, req.LinkName, map[string]interface{}{
+		"site_a": req.SiteA.AgentID, "site_b": req.SiteB.AgentID,
+		"site_a_networks": req.SiteA.LANNetworks, "site_b_networks": req.SiteB.LANNetworks,
+	})
 
 	// Both-agent links keep the proven (byte-identical) deploy path; any external
 	// side routes to the mixed deployer (deploys only the agent side(s) and
@@ -314,6 +321,21 @@ func (h *SiteToSiteWizardHandler) handleListLinks(w http.ResponseWriter, r *http
 	}
 	if links == nil {
 		links = []map[string]interface{}{}
+	}
+	// Stored MTU/keepalive, so the edit form starts from them (it used to
+	// default to 1420/25 and redeploy with that).
+	if tuning, err := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).ListLinkTuning(r.Context()); err == nil {
+		for _, l := range links {
+			id, _ := l["id"].(string)
+			if t, ok := tuning[id]; ok {
+				if t[0] > 0 {
+					l["mtu"] = t[0]
+				}
+				if t[1] > 0 {
+					l["persistent_keepalive"] = t[1]
+				}
+			}
+		}
 	}
 
 	// Expose the gateway host's own hostname so the topology can always anchor the
@@ -474,6 +496,12 @@ func (h *SiteToSiteWizardHandler) handleUpdateLink(w http.ResponseWriter, r *htt
 		h.sendError(w, http.StatusInternalServerError, "Failed to persist link fields: "+err.Error())
 		return
 	}
+	if err := s2s.SetLinkTuning(ctx, linkID, req.MTU, req.PersistentKeepalive); err != nil {
+		logger.Warning("[S2S] Link %s: storing MTU/keepalive failed: %v", linkID, err)
+	}
+	recordAccessChange(h.gateway.connectionPool.GetDB(), r, "s2s_link_updated", "site_to_site_link", linkID, req.LinkName, map[string]interface{}{
+		"site_a_networks": req.SiteA.LANNetworks, "site_b_networks": req.SiteB.LANNetworks,
+	})
 
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
@@ -591,6 +619,7 @@ func (h *SiteToSiteWizardHandler) handleDeleteLink(w http.ResponseWriter, r *htt
 	// Broadcast the updated active-link count to the frontend.
 	h.broadcastS2SCount(r.Context())
 
+	recordAccessChange(db, r, "s2s_link_deleted", "site_to_site_link", linkID, ifaceName, map[string]interface{}{"force": force})
 	logger.Info("[S2S Wizard] Link %s deleted", linkID)
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,

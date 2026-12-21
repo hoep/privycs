@@ -509,7 +509,15 @@ const resetState = () => {
   deploySteps.value.forEach(s => { s.done = false; s.active = false; s.error = false })
 }
 
+// The status poll; cleared when the dialog closes (it kept running).
+let activePoll: ReturnType<typeof setInterval> | null = null
+const stopPolling = () => {
+  if (activePoll) clearInterval(activePoll)
+  activePoll = null
+}
+
 const close = () => {
+  stopPolling()
   resetState()
   emit('close')
 }
@@ -554,9 +562,13 @@ const deploy = async () => {
     const linkId = response.link_id
     simulateProgress(1, 15, 'Generating keys on Site B...')
 
-    // Poll for status
+    // Poll for status. While the backend still reports "deploying" the wait
+    // goes on (both sides can take over 200 s); "no handshake yet" is only
+    // reported once deployment itself has finished.
     let attempts = 0
     const maxAttempts = 30
+    const maxDeployingAttempts = 180 // 6 minutes
+    stopPolling()
     const pollInterval = setInterval(async () => {
       attempts++
       try {
@@ -583,6 +595,9 @@ const deploy = async () => {
           simulateProgress(stepIdx, progress, labels[stepIdx] || 'Deploying...')
         }
 
+        if (link.status === 'deploying' && attempts < maxDeployingAttempts) {
+          return
+        }
         if (attempts >= maxAttempts) {
           // Interfaces and peers are in place, but the sites have not reached
           // each other yet. Say so: this used to tick "Verifying handshake"
@@ -599,6 +614,7 @@ const deploy = async () => {
         // Ignore poll errors, keep trying
       }
     }, 2000)
+    activePoll = pollInterval
 
   } catch (err: any) {
     deployError.value = err.message || 'Failed to start deployment'
