@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -50,8 +51,24 @@ type NetworkAccessSyncEntry struct {
 	DeniedPorts      []int    `json:"denied_ports,omitempty"`
 }
 
+// networkAccessSyncLocks holds one mutex per agent. Every grant change
+// starts a sync for all agents in a goroutine, so a grant followed by a quick
+// revoke ran two syncs at once: both rewrote the agent's rule cache, and the
+// rules resolved first could be sent last. Under the lock each sync resolves,
+// caches and sends before the next one starts.
+var networkAccessSyncLocks sync.Map // agentID -> *sync.Mutex
+
+func networkAccessSyncLock(agentID string) *sync.Mutex {
+	m, _ := networkAccessSyncLocks.LoadOrStore(agentID, &sync.Mutex{})
+	return m.(*sync.Mutex)
+}
+
 // syncNetworkAccessToAgent resolves and pushes network access rules to an agent
 func (g *Gateway) syncNetworkAccessToAgent(agentID string) {
+	lock := networkAccessSyncLock(agentID)
+	lock.Lock()
+	defer lock.Unlock()
+
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
@@ -90,6 +107,10 @@ func (g *Gateway) syncNetworkAccessToAgent(agentID string) {
 			// not know (no owner row, an address the database does not have)
 			// is denied instead of falling through to the FORWARD policy.
 			"client_subnets": g.clientSubnetsForAgent(ctx, agentID),
+			// The agent handles each message in its own goroutine, so two
+			// syncs can be applied out of order; it skips one older than the
+			// last it applied. Taken under the per-agent lock, so it grows.
+			"sequence": time.Now().UnixNano(),
 		},
 	}
 
@@ -352,25 +373,31 @@ func resolveUserNetworkAccess(ctx context.Context, db *sql.DB, userID string) ([
 		return nil, userName, fmt.Errorf("failed to query matrix access: %w", err)
 	}
 
-	// Merge all sources: de-duplicate by network CIDR (direct grants take priority)
-	seen := make(map[string]bool)
-	for _, e := range entries {
-		seen[e.NetworkCIDR] = true
-	}
-	for _, e := range groupEntries {
-		if !seen[e.NetworkCIDR] {
-			entries = append(entries, e)
-			seen[e.NetworkCIDR] = true
-		}
-	}
-	for _, e := range matrixEntries {
-		if !seen[e.NetworkCIDR] {
-			entries = append(entries, e)
-			seen[e.NetworkCIDR] = true
-		}
-	}
+	return mergeNetworkAccessEntries(entries, groupEntries, matrixEntries), userName, nil
+}
 
-	return entries, userName, nil
+// mergeNetworkAccessEntries keeps one entry per network CIDR. A deny from any
+// source wins: before, the first entry won (direct, then group, then matrix,
+// and the matrix rows came in no fixed order), so a group's allow could hide
+// a user's deny and the network stayed open. Among allows the first source
+// wins (direct grants take priority).
+func mergeNetworkAccessEntries(sources ...[]NetworkAccessSyncEntry) []NetworkAccessSyncEntry {
+	merged := []NetworkAccessSyncEntry{}
+	index := make(map[string]int)
+	for _, source := range sources {
+		for _, e := range source {
+			i, seen := index[e.NetworkCIDR]
+			if !seen {
+				index[e.NetworkCIDR] = len(merged)
+				merged = append(merged, e)
+				continue
+			}
+			if e.AccessType == "deny" && merged[i].AccessType != "deny" {
+				merged[i] = e
+			}
+		}
+	}
+	return merged
 }
 
 // scanNetworkAccessEntries scans the rows of a network-access-grant query

@@ -405,137 +405,13 @@ func TestFirewallRoutes_TestFirewallAccess_Denied200(t *testing.T) {
 // is the deterministic one.
 // ============================================================================
 
-func TestFirewallRoutes_SyncUserFirewallRules_BadJSON400(t *testing.T) {
-	env := newFirewallRoutesTestGateway(t)
-	r, w := firewallReq(t, http.MethodPost, "/api/v1/firewall/sync/user-1",
-		[]byte("{bad"), map[string]string{"user_id": "user-1"})
-	env.handler.SyncUserFirewallRules(w, r)
-
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400; body=%s", w.Code, w.Body.String())
-	}
-	body := firewallDecodeBody(t, w)
-	if body["message"] != "Invalid request body" {
-		t.Errorf("message = %v", body["message"])
-	}
-}
-
-func TestFirewallRoutes_SyncUserFirewallRules_RuleGenDBError500(t *testing.T) {
-	env := newFirewallRoutesTestGateway(t)
-	// SyncUserRules -> GenerateRulesForUser -> GetUserVPNIP is the first
-	// DB call and happens before any iptables exec. Error => 500.
-	env.mock.ExpectQuery("FROM vpn_peers").
-		WillReturnError(errors.New("vpnip boom"))
-
-	reqBody, _ := json.Marshal(SyncFirewallRulesRequest{InterfaceID: 1})
-	r, w := firewallReq(t, http.MethodPost, "/api/v1/firewall/sync/user-1",
-		reqBody, map[string]string{"user_id": "user-1"})
-	env.handler.SyncUserFirewallRules(w, r)
-
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d, want 500; body=%s", w.Code, w.Body.String())
-	}
-	body := firewallDecodeBody(t, w)
-	if body["message"] != "Failed to sync firewall rules" {
-		t.Errorf("message = %v", body["message"])
-	}
-}
-
-func TestFirewallRoutes_SyncUserFirewallRules_DefaultInterfaceID(t *testing.T) {
-	// CONTRACT PIN: when interface_id is omitted (0), the handler defaults
-	// it to 1 before calling SyncUserRules. We pin that this default path
-	// still reaches the rule generator (GetUserVPNIP), proven by the
-	// vpn_peers query being consumed; the error short-circuits to 500
-	// before iptables.
-	env := newFirewallRoutesTestGateway(t)
-	env.mock.ExpectQuery("FROM vpn_peers").
-		WillReturnError(errors.New("vpnip boom"))
-
-	reqBody, _ := json.Marshal(SyncFirewallRulesRequest{}) // InterfaceID == 0
-	r, w := firewallReq(t, http.MethodPost, "/api/v1/firewall/sync/user-1",
-		reqBody, map[string]string{"user_id": "user-1"})
-	env.handler.SyncUserFirewallRules(w, r)
-
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d, want 500; body=%s", w.Code, w.Body.String())
-	}
-}
-
 // ============================================================================
 // ClearUserFirewallRules -- the handler's first service step
 // (ClearUserChain) shells out to `iptables` (flushChain) which errors in
 // this environment, producing a 500. Pinned as observed.
 // ============================================================================
 
-func TestFirewallRoutes_ClearUserFirewallRules_IptablesUnavailable500(t *testing.T) {
-	// CONTRACT PIN / SUSPECTED BUG: ClearUserChain runs `iptables -F` on
-	// the user chain directly (no DI hook). In environments without the
-	// iptables binary (this test env) the flush fails and the handler
-	// returns 500 -- meaning an admin "clear" of a user with no chain is
-	// not idempotent and surfaces an infra error. Pinned as-is; not
-	// asserting iptables semantics, only the resulting HTTP contract.
-	env := newFirewallRoutesTestGateway(t)
-	r, w := firewallReq(t, http.MethodDelete, "/api/v1/firewall/rules/user-1",
-		nil, map[string]string{"user_id": "user-1"})
-	env.handler.ClearUserFirewallRules(w, r)
-
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d, want 500 (iptables unavailable); body=%s",
-			w.Code, w.Body.String())
-	}
-	body := firewallDecodeBody(t, w)
-	if body["success"] != false {
-		t.Errorf("success = %v, want false", body["success"])
-	}
-	if body["message"] != "Failed to clear user firewall rules" {
-		t.Errorf("message = %v", body["message"])
-	}
-}
-
 // ============================================================================
 // SyncAllFirewalls -- SyncAllUsers' first action is a DISTINCT user_id
 // query (pure DB), so the DB-error branch is deterministic.
 // ============================================================================
-
-func TestFirewallRoutes_SyncAllFirewalls_DBError500(t *testing.T) {
-	env := newFirewallRoutesTestGateway(t)
-	// SyncAllUsers runs: SELECT DISTINCT user_id FROM firewall_rules_cache ...
-	env.mock.ExpectQuery("DISTINCT user_id").
-		WillReturnError(errors.New("distinct boom"))
-
-	r, w := firewallReq(t, http.MethodPost, "/api/v1/firewall/sync", nil, nil)
-	env.handler.SyncAllFirewalls(w, r)
-
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d, want 500; body=%s", w.Code, w.Body.String())
-	}
-	body := firewallDecodeBody(t, w)
-	if body["message"] != "Failed to sync all firewalls" {
-		t.Errorf("message = %v", body["message"])
-	}
-}
-
-func TestFirewallRoutes_SyncAllFirewalls_NoUsers200(t *testing.T) {
-	// When the DISTINCT query returns zero users, SyncAllUsers loops over
-	// nothing and returns nil; the handler then lists all rules and
-	// responds 200. ListAllRules is a second query.
-	env := newFirewallRoutesTestGateway(t)
-	env.mock.ExpectQuery("DISTINCT user_id").
-		WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
-	env.mock.ExpectQuery("FROM firewall_rules_cache").
-		WillReturnRows(sqlmock.NewRows(firewallListAllRulesColumns))
-
-	r, w := firewallReq(t, http.MethodPost, "/api/v1/firewall/sync", nil, nil)
-	env.handler.SyncAllFirewalls(w, r)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200; body=%s", w.Code, w.Body.String())
-	}
-	body := firewallDecodeBody(t, w)
-	if body["success"] != true {
-		t.Errorf("success = %v, want true", body["success"])
-	}
-	if body["rules_applied_count"] != float64(0) {
-		t.Errorf("rules_applied_count = %v, want 0", body["rules_applied_count"])
-	}
-}

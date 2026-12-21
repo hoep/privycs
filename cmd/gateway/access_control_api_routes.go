@@ -303,6 +303,17 @@ func (req *GrantAccessFromMatrixRequest) normalizeAndValidate() string {
 	if count(req.NetworkID, req.NetworkGroupID, req.AppliesToAllNetworks) != 1 {
 		return "choose exactly one of: a network, a network group, or all networks"
 	}
+	// The agents open the whole network for a custom grant without a list
+	// and nothing for a restricted one: either way not what was asked for.
+	if (req.AccessType == "custom" || req.AccessType == "restricted") &&
+		len(req.AllowedPorts) == 0 && len(req.AllowedProtocols) == 0 {
+		return fmt.Sprintf("access type %q needs allowed_ports or allowed_protocols", req.AccessType)
+	}
+	// denied_ports was stored but no agent enforces it; refuse it rather than
+	// pretend.
+	if len(req.DeniedPorts) > 0 {
+		return "denied_ports is not supported; grant only the allowed ports instead"
+	}
 	return ""
 }
 

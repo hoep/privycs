@@ -270,6 +270,13 @@ func (h *NetworkAccessAPIHandler) GrantGroupNetworkAccess(w http.ResponseWriter,
 		respondWithError(w, http.StatusBadRequest, "access_type is required", nil)
 		return
 	}
+	// This endpoint stores no port or protocol list, and the agents open the
+	// whole network for a custom grant without one.
+	if !grantAccessTypes[req.AccessType] || req.AccessType == "custom" || req.AccessType == "restricted" {
+		respondWithError(w, http.StatusBadRequest,
+			"access_type must be full, deny, ssh_only, web_only or rdp_only here; use /api/v1/access-control for port lists", nil)
+		return
+	}
 
 	createdBy := uuidAttributionUserID(r)
 

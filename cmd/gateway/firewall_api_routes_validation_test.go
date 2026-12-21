@@ -9,8 +9,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/gorilla/mux"
 )
 
 func newFirewallHandler() *FirewallAPIHandler {
@@ -20,19 +18,6 @@ func newFirewallHandler() *FirewallAPIHandler {
 // ---------------------------------------------------------------------------
 // SyncUserFirewallRules
 // ---------------------------------------------------------------------------
-
-func TestSyncUserFirewallRules_BadJSON_400(t *testing.T) {
-	t.Parallel()
-	h := newFirewallHandler()
-	req := httptest.NewRequest(http.MethodPost, "/x",
-		bytes.NewBufferString("not-json"))
-	req = mux.SetURLVars(req, map[string]string{"user_id": "u-1"})
-	w := httptest.NewRecorder()
-	h.SyncUserFirewallRules(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("want 400, got %d", w.Code)
-	}
-}
 
 // ---------------------------------------------------------------------------
 // TestFirewallAccess

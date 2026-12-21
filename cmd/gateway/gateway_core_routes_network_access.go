@@ -20,6 +20,7 @@ func (g *Gateway) registerNetworkAccessRoutes(router *mux.Router, authMiddleware
 
 	// Create firewall API handler
 	firewallHandler := NewFirewallAPIHandler(g.firewallService, g.firewallCacheRepo)
+	firewallHandler.syncAgents = g.syncNetworkAccessToAllAgents
 
 	// User network access routes
 	router.HandleFunc("/api/v1/users/{user_id}/network-access",

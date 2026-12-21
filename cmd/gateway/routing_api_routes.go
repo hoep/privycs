@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"testing"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -40,6 +41,26 @@ func respondRoutingJSON(w http.ResponseWriter, data interface{}) {
 	}
 }
 
+// networkStatusWriter records the status a network handler answered with.
+type networkStatusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *networkStatusWriter) WriteHeader(code int) {
+	w.status = code
+	w.ResponseWriter.WriteHeader(code)
+}
+
+// resyncAfterNetworkChange pushes the access rules after a successful network
+// update or delete.
+func resyncAfterNetworkChange(gateway *Gateway, status int) {
+	if gateway == nil || status >= 300 || testing.Testing() {
+		return
+	}
+	gateway.resyncUserAccess()
+}
+
 // RegisterRoutingAPIRoutes registers all routing-related API routes
 func RegisterRoutingAPIRoutes(router *mux.Router, routingRepo *RoutingRepository, gateway *Gateway, authMiddleware func(http.HandlerFunc) http.HandlerFunc) {
 	// Base path for routing API
@@ -64,14 +85,20 @@ func RegisterRoutingAPIRoutes(router *mux.Router, routingRepo *RoutingRepository
 		handleCreateNetwork(w, r, routingRepo)
 	})).Methods("POST")
 
-	// Update network
+	// Update network. A changed CIDR or a deactivated network changes the
+	// access rules, so they are pushed again; before, the agents kept ACCEPT
+	// rules for the old CIDR until an unrelated sync.
 	routingRouter.HandleFunc("/networks/{id}", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleUpdateNetwork(w, r, routingRepo)
+		sw := &networkStatusWriter{ResponseWriter: w, status: http.StatusOK}
+		handleUpdateNetwork(sw, r, routingRepo)
+		resyncAfterNetworkChange(gateway, sw.status)
 	})).Methods("PUT")
 
-	// Delete network
+	// Delete network (same reason)
 	routingRouter.HandleFunc("/networks/{id}", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleDeleteNetwork(w, r, routingRepo)
+		sw := &networkStatusWriter{ResponseWriter: w, status: http.StatusOK}
+		handleDeleteNetwork(sw, r, routingRepo)
+		resyncAfterNetworkChange(gateway, sw.status)
 	})).Methods("DELETE")
 
 	// ============================================================================

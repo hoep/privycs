@@ -19,7 +19,16 @@ func TestGrantRequestValidation(t *testing.T) {
 		{"valid full grant", func(*GrantAccessFromMatrixRequest) {}, ""},
 		// The console offered these, the database refused them (500).
 		{"ssh_only is a valid type", func(r *GrantAccessFromMatrixRequest) { r.AccessType = "ssh_only" }, ""},
-		{"custom is a valid type", func(r *GrantAccessFromMatrixRequest) { r.AccessType = "custom" }, ""},
+		{"custom with ports is a valid type", func(r *GrantAccessFromMatrixRequest) { r.AccessType = "custom"; r.AllowedPorts = []int{22} }, ""},
+		// The agents open the whole network for custom without a list.
+		{"custom without a list", func(r *GrantAccessFromMatrixRequest) { r.AccessType = "custom" }, "needs allowed_ports"},
+		{"restricted without a list", func(r *GrantAccessFromMatrixRequest) { r.AccessType = "restricted" }, "needs allowed_ports"},
+		{"restricted with protocols", func(r *GrantAccessFromMatrixRequest) {
+			r.AccessType = "restricted"
+			r.AllowedProtocols = []string{"icmp"}
+		}, ""},
+		// No agent enforces denied_ports.
+		{"denied ports refused", func(r *GrantAccessFromMatrixRequest) { r.DeniedPorts = []int{25} }, "denied_ports is not supported"},
 		{"unknown type", func(r *GrantAccessFromMatrixRequest) { r.AccessType = "banana" }, "unknown access type"},
 		// The grant dialog sent an empty network id when the target type was lost.
 		{"empty network id is no target", func(r *GrantAccessFromMatrixRequest) { r.NetworkID = strp("") }, "exactly one of: a network"},

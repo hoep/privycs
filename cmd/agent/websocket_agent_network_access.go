@@ -73,6 +73,26 @@ type NetworkAccessEntryAgent struct {
 }
 
 // handleNetworkAccessSync processes network access rules from gateway
+// networkAccessApplyState serialises network access syncs. Every inbound
+// message runs in its own goroutine, so two syncs sent in order could be
+// applied in reverse and leave the older rule set in place. The gateway
+// numbers its syncs; a sync not newer than the last applied one is skipped
+// (the newer one acks). Older gateways send no number and are applied as
+// they come, one at a time.
+type networkAccessApplyState struct {
+	mu           sync.Mutex
+	lastSequence int64
+}
+
+var networkAccessApply networkAccessApplyState
+
+// isStale reports whether a sync numbered seq is not newer than the last
+// applied one. A sync without a number (older gateway) is never stale.
+// The caller holds mu.
+func (s *networkAccessApplyState) isStale(seq float64, hasSeq bool) bool {
+	return hasSeq && int64(seq) <= s.lastSequence
+}
+
 func (w *WebSocketAgent) handleNetworkAccessSync(msg GatewayMessage) {
 	startTime := time.Now()
 	logger.Info("Received network access sync from gateway")
@@ -105,6 +125,16 @@ func (w *WebSocketAgent) handleNetworkAccessSync(msg GatewayMessage) {
 	// gateways: the chain then ends with RETURN only, as before.
 	clientSubnets := parseClientSubnets(msg.Data["client_subnets"])
 
+	// One sync at a time, newest wins (see networkAccessApplyState).
+	networkAccessApply.mu.Lock()
+	defer networkAccessApply.mu.Unlock()
+	seq, hasSeq := msg.Data["sequence"].(float64)
+	if networkAccessApply.isStale(seq, hasSeq) {
+		logger.Info("Skipping network access sync %d: sync %d is newer and already applied",
+			int64(seq), networkAccessApply.lastSequence)
+		return
+	}
+
 	// Apply iptables rules
 	if err := w.applyNetworkAccessRules(rules, clientSubnets); err != nil {
 		logger.Error("Failed to apply network access rules: %v", err)
@@ -115,6 +145,9 @@ func (w *WebSocketAgent) handleNetworkAccessSync(msg GatewayMessage) {
 	executionTime := time.Since(startTime).Milliseconds()
 	logger.Info("Network access sync completed in %dms (%d client rules)", executionTime, len(rules))
 
+	if hasSeq {
+		networkAccessApply.lastSequence = int64(seq)
+	}
 	w.scheduleBootNetworkAccessReapply(rules, clientSubnets)
 	w.sendNetworkAccessAck(true, "")
 }

@@ -99,7 +99,7 @@ func (r *AccessControlRepository) GetUserPermittedNetworks(ctx context.Context, 
 				acm.starts_at,
 				acm.expires_at
 			FROM access_control_matrix acm
-			INNER JOIN networks n ON (n.id = acm.network_id)
+			INNER JOIN networks n ON (n.id = acm.network_id OR acm.applies_to_all_networks = true)
 			WHERE acm.is_active = true
 			  AND acm.access_type != 'deny'
 			  AND (acm.starts_at IS NULL OR acm.starts_at <= CURRENT_TIMESTAMP)
@@ -276,7 +276,7 @@ func (r *AccessControlRepository) GetUserDeniedNetworks(ctx context.Context, use
 			-- Unified access control matrix DENY grants
 			SELECT DISTINCT n.network_cidr
 			FROM access_control_matrix acm
-			INNER JOIN networks n ON n.id = acm.network_id
+			INNER JOIN networks n ON (n.id = acm.network_id OR acm.applies_to_all_networks = true)
 			WHERE acm.is_active = true
 			  AND acm.access_type = 'deny'
 			  AND (acm.starts_at IS NULL OR acm.starts_at <= CURRENT_TIMESTAMP)
@@ -285,6 +285,7 @@ func (r *AccessControlRepository) GetUserDeniedNetworks(ctx context.Context, use
 			  AND (
 			      acm.user_id = $1
 			      OR acm.user_group_id IN (SELECT user_group_id FROM user_groups)
+			      OR acm.applies_to_all_users = true
 			  )
 
 			UNION
@@ -302,6 +303,7 @@ func (r *AccessControlRepository) GetUserDeniedNetworks(ctx context.Context, use
 			  AND (
 			      acm.user_id = $1
 			      OR acm.user_group_id IN (SELECT user_group_id FROM user_groups)
+			      OR acm.applies_to_all_users = true
 			  )
 		)
 		SELECT network_cidr

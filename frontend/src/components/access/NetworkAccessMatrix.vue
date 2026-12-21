@@ -545,7 +545,7 @@
 
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
                           <MenuItems class="seldrop">
-                            <MenuItem v-slot="{ active }" v-for="type in accessTypes" :key="type.value">
+                            <MenuItem v-slot="{ active }" v-for="type in grantAccessTypes" :key="type.value">
                               <button
                                 type="button"
                                 @click="grantForm.access_type = type.value"
@@ -669,6 +669,9 @@ const accessTypes = [
   { value: 'rdp_only', label: 'RDP Only' },
   { value: 'custom', label: 'Custom' }
 ]
+// The grant form has no port or protocol fields, and the API refuses a custom
+// grant without them; the filter menu keeps Custom for existing grants.
+const grantAccessTypes = accessTypes.filter(t => t.value !== 'custom')
 
 const grantTypes = [
   { value: 'user', label: 'Individual User' },
@@ -767,9 +770,10 @@ const filteredGrants = computed(() => {
     if (filters.value.access_type && grant.access_type !== filters.value.access_type) return false
     if (filters.value.search) {
       const search = filters.value.search.toLowerCase()
-      const userEmail = grant.user?.email?.toLowerCase() || ''
-      const networkName = grant.network?.name?.toLowerCase() || ''
-      if (!userEmail.includes(search) && !networkName.includes(search)) return false
+      // The API returns flat fields (user_email, network_name, ...).
+      const haystack = [grant.user_email, grant.group_name, grant.network_name, grant.network_group]
+        .filter(Boolean).join(' ').toLowerCase()
+      if (!haystack.includes(search)) return false
     }
     return true
   })
@@ -780,8 +784,8 @@ const filteredGrants = computed(() => {
 
     switch (sortColumn.value) {
       case 'subject':
-        aVal = a.grant_source === 'group' ? a.group_name : a.user_email
-        bVal = b.grant_source === 'group' ? b.group_name : b.user_email
+        aVal = a.grant_source === 'user_group' ? a.group_name : a.user_email
+        bVal = b.grant_source === 'user_group' ? b.group_name : b.user_email
         break
       case 'object':
         aVal = a.grant_target === 'network_group' ? a.network_group : a.network_name
@@ -893,7 +897,9 @@ const saveGrant = async () => {
     // Build payload for unified access control API
     const payload: any = {
       access_type: grantForm.value.access_type,
-      expires_at: grantForm.value.expires_at || null,
+      // datetime-local gives "2026-12-22T10:00" in local time; the API wants
+      // RFC 3339 with a zone, and rejected the raw value with a 400.
+      expires_at: grantForm.value.expires_at ? new Date(grantForm.value.expires_at).toISOString() : null,
       priority: 1000
     }
 
@@ -924,7 +930,8 @@ const saveGrant = async () => {
     await fetchData()
   } catch (err) {
     console.error('Failed to grant access:', err)
-    showToast('Failed to grant access', 'error')
+    const reason = err instanceof Error && err.message ? `: ${err.message}` : ''
+    showToast(`Failed to grant access${reason}`, 'error')
   }
 }
 

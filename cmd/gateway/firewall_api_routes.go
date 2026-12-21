@@ -12,6 +12,11 @@ import (
 type FirewallAPIHandler struct {
 	firewallService *FirewallService
 	cacheRepo       *FirewallRulesCacheRepository
+	// syncAgents pushes the access rules to every connected agent. The sync
+	// and clear endpoints use it (owner decision 2026-12-21): they used to
+	// build chains on the gateway host, which enforces nothing for VPN
+	// clients, and wrote cache rows without an agent marked as applied.
+	syncAgents func()
 }
 
 // NewFirewallAPIHandler creates a new firewall API handler
@@ -37,39 +42,25 @@ type SyncFirewallRulesRequest struct {
 	InterfaceID int `json:"interface_id"`
 }
 
-// SyncUserFirewallRules triggers firewall rule regeneration for a user
+// SyncUserFirewallRules pushes the access rules to the agents. The rules of
+// every user are resolved per agent, so this syncs all users; the user in the
+// path is kept for API compatibility.
 func (h *FirewallAPIHandler) SyncUserFirewallRules(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	userID := vars["user_id"]
+	h.respondAgentSync(w, "Access rules are being pushed to all connected sites")
+}
 
-	var req SyncFirewallRulesRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
+// respondAgentSync starts the agent sync and answers 202: the agents apply
+// the rules and acknowledge them on their own; the Firewall Rules tab shows
+// each rule as pending until then.
+func (h *FirewallAPIHandler) respondAgentSync(w http.ResponseWriter, message string) {
+	if h.syncAgents == nil {
+		respondWithError(w, http.StatusServiceUnavailable, "Agent sync is not available", nil)
 		return
 	}
-
-	// Default interface ID if not provided
-	if req.InterfaceID == 0 {
-		req.InterfaceID = 1
-	}
-
-	err := h.firewallService.SyncUserRules(r.Context(), userID, req.InterfaceID)
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to sync firewall rules", err)
-		return
-	}
-
-	// Get applied rules count
-	rules, err := h.cacheRepo.ListUserRules(r.Context(), userID)
-	if err != nil {
-		// Log error but don't fail
-		rules = []FirewallRuleCacheEntry{}
-	}
-
-	respondWithJSON(w, http.StatusOK, map[string]interface{}{
-		"success":             true,
-		"message":             "Firewall rules synchronized successfully",
-		"rules_applied_count": len(rules),
+	go h.syncAgents()
+	respondWithJSON(w, http.StatusAccepted, map[string]interface{}{
+		"success": true,
+		"message": message,
 	})
 }
 
@@ -170,19 +161,10 @@ func (h *FirewallAPIHandler) GetFirewallStatus(w http.ResponseWriter, r *http.Re
 
 // ClearUserFirewallRules clears all firewall rules for a user (admin emergency operation)
 func (h *FirewallAPIHandler) ClearUserFirewallRules(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	userID := vars["user_id"]
-
-	err := h.firewallService.ClearUserChain(r.Context(), userID)
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to clear user firewall rules", err)
-		return
-	}
-
-	respondWithJSON(w, http.StatusOK, map[string]interface{}{
-		"success": true,
-		"message": "User firewall rules cleared successfully",
-	})
+	// The agents enforce what the grants say; clearing rules on its own would
+	// be undone by the next sync. To cut a user's access, deactivate the user
+	// or revoke the grants.
+	h.respondAgentSync(w, "Access rules are being pushed to all connected sites; to remove a user's access, deactivate the user or revoke the grants")
 }
 
 // GetAllFirewallRules retrieves all firewall rules across all users
@@ -200,28 +182,7 @@ func (h *FirewallAPIHandler) GetAllFirewallRules(w http.ResponseWriter, r *http.
 	})
 }
 
-// SyncAllFirewalls triggers firewall rule regeneration for all users
+// SyncAllFirewalls pushes the access rules to every connected agent.
 func (h *FirewallAPIHandler) SyncAllFirewalls(w http.ResponseWriter, r *http.Request) {
-	// Default interface ID
-	interfaceID := 1
-
-	// Sync all users with network access
-	err := h.firewallService.SyncAllUsers(r.Context(), interfaceID)
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to sync all firewalls", err)
-		return
-	}
-
-	// Get total rules count after sync
-	rules, err := h.cacheRepo.ListAllRules(r.Context())
-	if err != nil {
-		// Log error but don't fail
-		rules = []FirewallRuleCacheEntry{}
-	}
-
-	respondWithJSON(w, http.StatusOK, map[string]interface{}{
-		"success":             true,
-		"message":             "All firewall rules synchronized successfully",
-		"rules_applied_count": len(rules),
-	})
+	h.respondAgentSync(w, "Access rules are being pushed to all connected sites")
 }

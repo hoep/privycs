@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"time"
 )
 
 // NetworkAccessSyncSQL is the production *sql.DB-backed
@@ -223,6 +224,7 @@ func (r *NetworkAccessSyncSQL) ListMatrixNetworkAccessRows(ctx context.Context, 
 		    AND acm.network_group_id::text = ngm.network_group_id::text
 		JOIN networks n
 		     ON n.id = COALESCE(ngm.network_id, acm.network_id)
+		     OR acm.applies_to_all_networks = true
 		WHERE acm.is_active = true
 		  AND (acm.starts_at IS NULL OR acm.starts_at <= NOW())
 		  AND (acm.expires_at IS NULL OR acm.expires_at > NOW())
@@ -238,4 +240,23 @@ func (r *NetworkAccessSyncSQL) ListMatrixNetworkAccessRows(ctx context.Context, 
 		    OR acm.applies_to_all_networks = true
 		  )
 	`, userID)
+}
+
+// GrantScheduleChanged reports whether any active grant started or expired in
+// (since, until]. The grant queries only look at starts_at/expires_at while
+// rules are built, so the agents must be re-synced at those moments.
+func (r *NetworkAccessSyncSQL) GrantScheduleChanged(ctx context.Context, since, until time.Time) (bool, error) {
+	var changed bool
+	err := r.db.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM access_control_matrix
+			WHERE is_active AND ((starts_at > $1 AND starts_at <= $2) OR (expires_at > $1 AND expires_at <= $2))
+			UNION ALL
+			SELECT 1 FROM user_network_access
+			WHERE is_active AND ((starts_at > $1 AND starts_at <= $2) OR (expires_at > $1 AND expires_at <= $2))
+			UNION ALL
+			SELECT 1 FROM group_network_access
+			WHERE is_active AND ((starts_at > $1 AND starts_at <= $2) OR (expires_at > $1 AND expires_at <= $2))
+		)`, since, until).Scan(&changed)
+	return changed, err
 }

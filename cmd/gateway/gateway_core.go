@@ -153,6 +153,9 @@ func (g *Gateway) startBackgroundServices() {
 	peerExpiryWorker := NewPeerExpiryWorker(g)
 	go peerExpiryWorker.Start()
 
+	// Re-sync access rules when a grant starts or expires
+	go NewGrantScheduleWorker(g).Start()
+
 	// Start OverlayCleanupWorker — ADR-008 Phase A log-only
 	// reconciliation of kernel-level overlay-client routing
 	// artefacts against DB state. Kill-switch via
@@ -262,6 +265,7 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	// Firewall API routes (per-user sync, rules, test, status, clear - admin only)
 	if g.firewallService != nil && g.firewallCacheRepo != nil {
 		fwAPIHandler := NewFirewallAPIHandler(g.firewallService, g.firewallCacheRepo)
+		fwAPIHandler.syncAgents = g.syncNetworkAccessToAllAgents
 		fwAPIHandler.RegisterFirewallRoutes(router, authMiddleware)
 		logger.Info("Firewall API routes registered (authenticated)")
 	}
