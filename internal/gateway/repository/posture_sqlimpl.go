@@ -215,6 +215,61 @@ func (r *PostureSQL) DeletePolicyRule(ctx context.Context, ruleID int) (int64, e
 	return n, nil
 }
 
+// DeletePolicyRuleOfPolicy deletes a rule only if it belongs to the policy
+// in the path (DeletePolicyRule matches the rule id alone).
+func (r *PostureSQL) DeletePolicyRuleOfPolicy(ctx context.Context, policyID, ruleID int) (int64, error) {
+	res, err := r.db.ExecContext(ctx,
+		"DELETE FROM posture_policy_rules WHERE id = $1 AND policy_id = $2", ruleID, policyID)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
+// SetPolicyDescription sets a policy's description, also to the empty
+// string (UpdatePolicy keeps the old one for an empty value).
+func (r *PostureSQL) SetPolicyDescription(ctx context.Context, policyID int, description string) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE posture_policies SET description = $1, updated_at = NOW() WHERE id = $2", description, policyID)
+	return err
+}
+
+// PostureRuleInput is one rule of ReplacePolicyRules.
+type PostureRuleInput struct {
+	CheckType     string
+	Operator      string
+	ExpectedValue string
+}
+
+// ReplacePolicyRules sets all rules of a policy in one transaction: either
+// the new set is stored or the old one stays. Returns sql.ErrNoRows for an
+// unknown policy.
+func (r *PostureSQL) ReplacePolicyRules(ctx context.Context, policyID int, rules []PostureRuleInput) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var id int
+	if err := tx.QueryRowContext(ctx,
+		"SELECT id FROM posture_policies WHERE id = $1 FOR UPDATE", policyID).Scan(&id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM posture_policy_rules WHERE policy_id = $1", policyID); err != nil {
+		return err
+	}
+	for _, rule := range rules {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO posture_policy_rules (policy_id, check_type, operator, expected_value) VALUES ($1, $2, $3, $4)`,
+			policyID, rule.CheckType, rule.Operator, rule.ExpectedValue); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 // ---- Reports + compliance summary ----
 
 // ListPostureReportsRows migrated from

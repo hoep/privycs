@@ -1153,7 +1153,7 @@
               <span class="l">Active</span>
               <span class="mk"><CheckCircleIcon /></span>
             </div>
-            <div class="v">{{ ldapUsers.filter(u => (u.status || 'active') === 'active').length }}</div>
+            <div class="v">{{ ldapUsers.filter(u => u.is_active !== false).length }}</div>
             <div class="d">Active LDAP accounts</div>
           </div>
 
@@ -1243,7 +1243,7 @@
                     </td>
                     <td><span class="ldap-dn" :title="u.ldap_dn">{{ u.ldap_dn || '-' }}</span></td>
                     <td>
-                      <span class="statustag" :style="(u.status || 'active') === 'active' ? '' : 'color:var(--danger-fg);background:rgba(238,66,61,.12);border-color:rgba(238,66,61,.3)'">{{ u.status || 'active' }}</span>
+                      <span class="statustag" :style="u.is_active !== false ? '' : 'color:var(--danger-fg);background:rgba(238,66,61,.12);border-color:rgba(238,66,61,.3)'">{{ u.is_active !== false ? 'active' : 'inactive' }}</span>
                     </td>
                     <td class="lastlogin">{{ formatRelativeTime(u.updated_at) }}</td>
                   </tr>
@@ -2003,6 +2003,8 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiRequest, buildApiUrl } from '@/config/api'
+import { fetchAllUsers } from '@/utils/fetchAllUsers'
+import { apiErrorText } from '@/utils/apiErrorText'
 import { listConnections, updateConnection } from '@/services/unifiedVpnApi'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import AppCheckboxGroup from '@/components/ui/AppCheckboxGroup.vue'
@@ -2106,7 +2108,7 @@ const sortedUsersForAssign = computed(() =>
 const stats = ref<UserStats>({} as UserStats)
 // KPI cards count the SAME array the rows render (users.value, which the
 // server returns already filtered by role/search), so changing a filter
-// updates the cards too. The users list is unpaginated, so these are exact.
+// updates the cards too. fetchUsers loads every page, so these are exact.
 const filteredUserStats = computed(() => {
   const list = users.value ?? []
   return {
@@ -2220,7 +2222,8 @@ const toggleUserGroup = (groupId: string) => {
 
 // Available users for group member assignment
 const availableUsers = computed(() => {
-  const assignedIds = new Set(assignedGroupUsers.value.map(u => u.id))
+  // Member rows carry the membership id in id and the user in user_id.
+  const assignedIds = new Set(assignedGroupUsers.value.map((u: any) => u.user_id ?? u.id))
   return users.value.filter(u => !assignedIds.has(u.id))
 })
 
@@ -2509,11 +2512,10 @@ const fetchUsers = async () => {
     if (sortColumn.value) params.append('sort', sortColumn.value)
     if (sortOrder.value) params.append('order', sortOrder.value)
 
-    const data = await apiRequest(`/api/v1/users?${params.toString()}`)
     // Show the built-in 'system' account too: it owns site-to-site peers, so the
     // devices view must resolve device.user_id === 'system' to a name, and admins
     // should see it. It is guarded against deletion (frontend + backend).
-    users.value = data.users || []
+    users.value = await fetchAllUsers(params)
   } catch (error) {
     console.error('Failed to fetch users:', error)
   } finally {
@@ -2569,6 +2571,7 @@ const updateUserRole = async (userId: string, newRole: string) => {
     await fetchStats()
   } catch (error) {
     console.error('Failed to update user role:', error)
+    showToast(`Failed to change the role: ${apiErrorText(error)}`, 'error')
   }
 }
 
@@ -2583,6 +2586,7 @@ const toggleUserActive = async (userId: string) => {
     await fetchStats()
   } catch (error) {
     console.error('Failed to toggle user status:', error)
+    showToast(`Failed to change the user status: ${apiErrorText(error)}`, 'error')
   }
 }
 
@@ -2716,6 +2720,7 @@ const saveUserEdit = async () => {
     await fetchUserGroups() // Refresh groups to update member_count
   } catch (error) {
     console.error('Failed to update user:', error)
+    showToast(`Failed to save the user: ${apiErrorText(error)}`, 'error')
   }
 }
 
@@ -2760,7 +2765,7 @@ const saveAddUser = async () => {
     await fetchStats() // Refresh stats to show new user count
   } catch (error) {
     console.error('Failed to create user:', error)
-    showToast('Failed to create user: Network error', 'error')
+    showToast(`Failed to create user: ${apiErrorText(error) || 'network error'}`, 'error')
   }
 }
 
@@ -3181,8 +3186,7 @@ const ldapPageSize = 20
 const fetchLdapUsers = async () => {
   loadingLdapUsers.value = true
   try {
-    const data = await apiRequest('/api/v1/users')
-    const allUsers = data?.users || (Array.isArray(data) ? data : [])
+    const allUsers = await fetchAllUsers()
     ldapUsers.value = allUsers.filter((u: any) => u.ldap_source === true)
   } catch {
     ldapUsers.value = []

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -88,16 +89,37 @@ func (g *Gateway) HandleUpdateLDAPConfig(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	// default_role decides the role of every synced user, and an interval
+	// below 0 means nothing; 0 turns automatic sync off.
+	if req.DefaultRole != nil && *req.DefaultRole != "user" && *req.DefaultRole != "admin" {
+		respondWithError(w, http.StatusBadRequest, "default_role must be user or admin", nil)
+		return
+	}
+	if req.SyncIntervalHours != nil && *req.SyncIntervalHours < 0 {
+		respondWithError(w, http.StatusBadRequest, "sync_interval_hours must be 0 (off) or more", nil)
+		return
+	}
+
 	repo := repository.NewLdapSQL(g.connectionPool.GetDB())
+	// Every write error used to be dropped and the save reported success.
+	var saveErr error
+	set := func(column string, value interface{}) {
+		if saveErr != nil {
+			return
+		}
+		if err := repo.UpdateConfigField(r.Context(), column, value); err != nil {
+			saveErr = fmt.Errorf("%s: %w", column, err)
+		}
+	}
 
 	if req.Enabled != nil {
-		_ = repo.UpdateConfigField(r.Context(), "enabled", *req.Enabled)
+		set("enabled", *req.Enabled)
 	}
 	if req.ServerURL != nil {
-		_ = repo.UpdateConfigField(r.Context(), "server_url", *req.ServerURL)
+		set("server_url", *req.ServerURL)
 	}
 	if req.BindDN != nil {
-		_ = repo.UpdateConfigField(r.Context(), "bind_dn", *req.BindDN)
+		set("bind_dn", *req.BindDN)
 	}
 	if req.BindPassword != nil {
 		encrypted, err := g.agentKeyManager.EncryptKey(*req.BindPassword)
@@ -105,47 +127,67 @@ func (g *Gateway) HandleUpdateLDAPConfig(w http.ResponseWriter, r *http.Request)
 			respondWithError(w, http.StatusInternalServerError, "Failed to encrypt bind password", err)
 			return
 		}
-		_ = repo.UpdateConfigField(r.Context(), "bind_password_encrypted", encrypted)
+		set("bind_password_encrypted", encrypted)
 	}
 	if req.BaseDN != nil {
-		_ = repo.UpdateConfigField(r.Context(), "base_dn", *req.BaseDN)
+		set("base_dn", *req.BaseDN)
 	}
 	if req.SearchFilter != nil {
-		_ = repo.UpdateConfigField(r.Context(), "search_filter", *req.SearchFilter)
+		set("search_filter", *req.SearchFilter)
 	}
 	if req.UsernameAttr != nil {
-		_ = repo.UpdateConfigField(r.Context(), "username_attr", *req.UsernameAttr)
+		set("username_attr", *req.UsernameAttr)
 	}
 	if req.EmailAttr != nil {
-		_ = repo.UpdateConfigField(r.Context(), "email_attr", *req.EmailAttr)
+		set("email_attr", *req.EmailAttr)
 	}
 	if req.FirstNameAttr != nil {
-		_ = repo.UpdateConfigField(r.Context(), "firstname_attr", *req.FirstNameAttr)
+		set("firstname_attr", *req.FirstNameAttr)
 	}
 	if req.LastNameAttr != nil {
-		_ = repo.UpdateConfigField(r.Context(), "lastname_attr", *req.LastNameAttr)
+		set("lastname_attr", *req.LastNameAttr)
 	}
 	if req.GroupFilter != nil {
-		_ = repo.UpdateConfigField(r.Context(), "group_filter", *req.GroupFilter)
+		set("group_filter", *req.GroupFilter)
 	}
 	if req.GroupDN != nil {
-		_ = repo.UpdateConfigField(r.Context(), "group_dn", *req.GroupDN)
+		set("group_dn", *req.GroupDN)
 	}
 	if req.DefaultRole != nil {
-		_ = repo.UpdateConfigField(r.Context(), "default_role", *req.DefaultRole)
+		set("default_role", *req.DefaultRole)
 	}
 	if req.AdminGroupDN != nil {
-		_ = repo.UpdateConfigField(r.Context(), "admin_group_dn", *req.AdminGroupDN)
+		set("admin_group_dn", *req.AdminGroupDN)
 	}
 	if req.SyncIntervalHours != nil {
-		_ = repo.UpdateConfigField(r.Context(), "sync_interval_hours", *req.SyncIntervalHours)
+		set("sync_interval_hours", *req.SyncIntervalHours)
 	}
 	if req.UseTLS != nil {
-		_ = repo.UpdateConfigField(r.Context(), "use_tls", *req.UseTLS)
+		set("use_tls", *req.UseTLS)
 	}
 	if req.SkipTLSVerify != nil {
-		_ = repo.UpdateConfigField(r.Context(), "skip_tls_verify", *req.SkipTLSVerify)
+		set("skip_tls_verify", *req.SkipTLSVerify)
 	}
+
+	if saveErr != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to save LDAP settings", saveErr)
+		return
+	}
+
+	// Which fields changed, never their values: the bind password is a
+	// secret and the rest can hold directory structure.
+	changed := map[string]interface{}{}
+	for name, set := range map[string]bool{
+		"enabled": req.Enabled != nil, "server_url": req.ServerURL != nil, "bind_dn": req.BindDN != nil,
+		"bind_password": req.BindPassword != nil, "base_dn": req.BaseDN != nil, "search_filter": req.SearchFilter != nil,
+		"group_dn": req.GroupDN != nil, "default_role": req.DefaultRole != nil, "admin_group_dn": req.AdminGroupDN != nil,
+		"sync_interval_hours": req.SyncIntervalHours != nil, "use_tls": req.UseTLS != nil, "skip_tls_verify": req.SkipTLSVerify != nil,
+	} {
+		if set {
+			changed[name] = "changed"
+		}
+	}
+	recordAccessChange(g.connectionPool.GetDB(), r, "ldap_settings_updated", "ldap_settings", "1", "ldap", changed)
 
 	logger.Info("[LDAP] Configuration updated")
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{

@@ -295,6 +295,11 @@ async function loadConfig() {
           config[key] = data[key]
         }
       })
+      // Neither switch has a column of its own: the group filter is on when
+      // a group DN is set, and an interval of 0 means no automatic sync.
+      config.group_filter_enabled = !!config.group_dn
+      config.auto_sync_enabled = Number(config.sync_interval_hours) > 0
+      if (!config.auto_sync_enabled) config.sync_interval_hours = 6
     }
   } catch (error) {
     showMessage(error.message || 'Failed to load settings', 'error')
@@ -305,6 +310,7 @@ async function loadConfig() {
 
 async function saveConfig() {
   saving.value = true
+  let saved = false
   try {
     const payload = {
       enabled: config.enabled,
@@ -316,12 +322,12 @@ async function saveConfig() {
       email_attr: config.email_attr,
       firstname_attr: config.firstname_attr,
       lastname_attr: config.lastname_attr,
-      group_filter_enabled: config.group_filter_enabled,
-      group_dn: config.group_dn,
+      // Switching the group filter off clears the group DN (it kept
+      // filtering while hidden); switching auto-sync off stores interval 0.
+      group_dn: config.group_filter_enabled ? config.group_dn : '',
       admin_group_dn: config.admin_group_dn,
       default_role: config.default_role,
-      sync_interval_hours: config.sync_interval_hours,
-      auto_sync_enabled: config.auto_sync_enabled,
+      sync_interval_hours: config.auto_sync_enabled ? config.sync_interval_hours : 0,
       use_tls: config.use_tls,
       skip_tls_verify: config.skip_tls_verify,
     }
@@ -338,6 +344,7 @@ async function saveConfig() {
       // Clear password field after save
       config.bind_password = ''
       config.has_password = true
+      saved = true
     } else {
       showMessage(response.message || 'Failed to save settings', 'error')
     }
@@ -346,14 +353,16 @@ async function saveConfig() {
   } finally {
     saving.value = false
   }
+  return saved
 }
 
 async function testConnection() {
   testingConnection.value = true
   testResult.value = null
   try {
-    // Save config first so the backend uses current values
-    await saveConfig()
+    // Save config first so the backend uses current values; a test against
+    // settings that did not save would test the old ones.
+    if (!(await saveConfig())) return
     const response = await apiRequest('/api/v1/settings/ldap/test', {
       method: 'POST',
     })

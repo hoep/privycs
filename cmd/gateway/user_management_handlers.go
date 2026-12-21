@@ -139,7 +139,7 @@ func (h *UserManagementHandlers) UpdateUserRole(w http.ResponseWriter, r *http.R
 		case err == sql.ErrNoRows:
 			h.sendJSONError(w, "User not found", http.StatusNotFound)
 		case err.Error() == "invalid role: "+req.Role:
-			h.sendJSONError(w, "Invalid role. Must be one of: admin, user, manager, viewer", http.StatusBadRequest)
+			h.sendJSONError(w, "Invalid role. Must be one of: admin, user, api", http.StatusBadRequest)
 		case err.Error() == "cannot remove admin role from yourself":
 			h.sendJSONError(w, "Cannot remove admin role from yourself", http.StatusForbidden)
 		default:
@@ -202,6 +202,8 @@ func (h *UserManagementHandlers) DeleteUser(w http.ResponseWriter, r *http.Reque
 			h.sendJSONError(w, "User not found", http.StatusNotFound)
 		case err.Error() == "cannot delete your own account":
 			h.sendJSONError(w, "Cannot delete your own account", http.StatusForbidden)
+		case err.Error() == "the built-in system account cannot be deleted":
+			h.sendJSONError(w, "The built-in system account cannot be deleted", http.StatusForbidden)
 		default:
 			logger.Error("Failed to delete user: %v", err)
 			h.sendJSONError(w, "Failed to delete user", http.StatusInternalServerError)
@@ -264,7 +266,7 @@ func (h *UserManagementHandlers) CreateUser(w http.ResponseWriter, r *http.Reque
 		case err.Error() == "user with this email already exists":
 			h.sendJSONError(w, "User with this email already exists", http.StatusConflict)
 		case err.Error() == "invalid role: "+req.Role:
-			h.sendJSONError(w, "Invalid role. Must be one of: admin, manager, user, viewer", http.StatusBadRequest)
+			h.sendJSONError(w, "Invalid role. Must be one of: admin, user, api", http.StatusBadRequest)
 		default:
 			logger.Error("Failed to create user: %v", err)
 			h.sendJSONError(w, "Failed to create user", http.StatusInternalServerError)

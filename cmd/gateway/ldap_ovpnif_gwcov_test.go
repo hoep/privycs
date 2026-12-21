@@ -9,6 +9,7 @@ package main
 import (
 	"bytes"
 	"database/sql"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -48,7 +49,11 @@ func gwCovLdapOvpnGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 // discarded by the handler (`_ = repo.UpdateConfigField(...)`), so no query
 // expectations need to be registered for this to reach 200 OK.
 func TestGwCovHandleUpdateLDAPConfig_FullBody_Happy(t *testing.T) {
-	g, _ := gwCovLdapOvpnGateway(t)
+	g, mock := gwCovLdapOvpnGateway(t)
+	// One UPDATE per field sent (17); a failed one is now reported.
+	for i := 0; i < 17; i++ {
+		mock.ExpectExec(`UPDATE ldap_configurations SET`).WillReturnResult(sqlmock.NewResult(0, 1))
+	}
 	body := `{
 		"enabled": true,
 		"server_url": "ldaps://dc.example.com",
@@ -293,5 +298,29 @@ func TestGwCovHandleGetOpenVPNInterfaces_LimitOutOfRange_IgnoredThenDBError(t *t
 
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	}
+}
+
+// A failed write is reported; it used to be dropped and the save said success.
+func TestGwCovHandleUpdateLDAPConfig_WriteErrorIs500(t *testing.T) {
+	g, mock := gwCovLdapOvpnGateway(t)
+	mock.ExpectExec(`UPDATE ldap_configurations SET`).WillReturnError(errors.New("db down"))
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/admin/ldap/config", bytes.NewBufferString(`{"enabled":true}`))
+	w := httptest.NewRecorder()
+	g.HandleUpdateLDAPConfig(w, req)
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	}
+}
+
+func TestGwCovHandleUpdateLDAPConfig_RejectsBadRoleAndInterval(t *testing.T) {
+	g, _ := gwCovLdapOvpnGateway(t)
+	for _, body := range []string{`{"default_role":"root"}`, `{"sync_interval_hours":-1}`} {
+		req := httptest.NewRequest(http.MethodPut, "/api/v1/admin/ldap/config", bytes.NewBufferString(body))
+		w := httptest.NewRecorder()
+		g.HandleUpdateLDAPConfig(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("%s: want 400, got %d", body, w.Code)
+		}
 	}
 }

@@ -524,12 +524,16 @@ import {
 } from '@heroicons/vue/24/outline'
 import {
   listPolicies, createPolicy, updatePolicy, deletePolicy,
-  addPolicyRule, deletePolicyRule, getPolicy,
+  replacePolicyRules, getPolicy,
   listReports, getComplianceSummary, triggerPostureCheck,
   type PosturePolicy, type PostureReport, type ComplianceSummary
 } from '@/services/postureApi'
 
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import { useToast } from '@/composables/useToast'
+import { apiErrorText } from '@/utils/apiErrorText'
+
+const { showToast } = useToast()
 const policies = ref<PosturePolicy[]>([])
 const reports = ref<PostureReport[]>([])
 const summary = ref<ComplianceSummary>({ compliant: 0, non_compliant: 0, unknown: 0, total: 0 })
@@ -747,6 +751,7 @@ const triggerCheck = async (agentId: string) => {
     }, 3000)
   } catch (err: any) {
     console.error('Failed to trigger posture check:', err)
+    showToast(`Failed to start the posture check: ${apiErrorText(err)}`, 'error')
     checkingAgents.value.delete(agentId)
   }
 }
@@ -785,13 +790,7 @@ const savePolicy = async () => {
         action: policyForm.value.action,
         priority: policyForm.value.priority
       })
-      const existing = await getPolicy(editingPolicy.value.id)
-      for (const r of existing.rules || []) {
-        await deletePolicyRule(editingPolicy.value.id, r.id)
-      }
-      for (const r of policyForm.value.rules) {
-        await addPolicyRule(editingPolicy.value.id, r)
-      }
+      await replacePolicyRules(editingPolicy.value.id, policyForm.value.rules)
     } else {
       const id = await createPolicy({
         name: policyForm.value.name,
@@ -799,14 +798,13 @@ const savePolicy = async () => {
         action: policyForm.value.action,
         priority: policyForm.value.priority
       })
-      for (const r of policyForm.value.rules) {
-        await addPolicyRule(id, r)
-      }
+      await replacePolicyRules(id, policyForm.value.rules)
     }
     showPolicyModal.value = false
     await fetchData()
   } catch (err: any) {
     console.error('Failed to save policy:', err)
+    showToast(`Failed to save the policy: ${apiErrorText(err)}`, 'error')
   }
 }
 
@@ -816,6 +814,7 @@ const togglePolicy = async (policy: PosturePolicy) => {
     policy.enabled = !policy.enabled
   } catch (err: any) {
     console.error('Failed to toggle policy:', err)
+    showToast(`Failed to switch the policy: ${apiErrorText(err)}`, 'error')
   }
 }
 
@@ -835,6 +834,7 @@ const executeDeletePolicy = async () => {
     await fetchData()
   } catch (err: any) {
     console.error('Failed to delete policy:', err)
+    showToast(`Failed to delete the policy: ${apiErrorText(err)}`, 'error')
   } finally {
     deletePolicyTarget.value = null
   }

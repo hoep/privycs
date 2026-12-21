@@ -87,7 +87,7 @@ func (r *NetworkAccessSyncSQL) ListVPNClientUserMappingsRows(ctx context.Context
 
 		SELECT oc.user_id,
 		       split_part(COALESCE(oc.static_ip::text, oc.assigned_ip::text, ''), '/', 1) AS vpn_ip,
-		       '' AS vpn_ipv6,
+		       COALESCE(host(oc.assigned_ip_ipv6), '') AS vpn_ipv6,
 		       'openvpn' AS protocol,
 		       COALESCE(oc.client_name, '') AS peer_name
 		FROM openvpn_clients oc
@@ -99,7 +99,7 @@ func (r *NetworkAccessSyncSQL) ListVPNClientUserMappingsRows(ctx context.Context
 		UNION ALL
 
 		SELECT ic.user_id, ic.virtual_ip,
-		       '' AS vpn_ipv6,
+		       split_part(COALESCE(ic.virtual_ip_ipv6, ''), '/', 1) AS vpn_ipv6,
 		       'ipsec' AS protocol,
 		       COALESCE(ic.connection_name, '') AS peer_name
 		FROM ipsec_connections ic

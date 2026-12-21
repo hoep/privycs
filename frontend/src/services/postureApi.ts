@@ -105,6 +105,16 @@ export async function addPolicyRule(policyId: number, rule: Partial<PosturePolic
   return response.id
 }
 
+// replacePolicyRules sets all rules of a policy in one transaction. Deleting
+// and re-adding them one request at a time left a policy without rules when
+// a request failed half-way.
+export async function replacePolicyRules(policyId: number, rules: Partial<PosturePolicyRule>[]): Promise<void> {
+  await apiRequest(`${BASE}/policies/${policyId}/rules`, {
+    method: 'PUT',
+    body: JSON.stringify({ rules })
+  })
+}
+
 export async function deletePolicyRule(policyId: number, ruleId: number): Promise<void> {
   await apiRequest(`${BASE}/policies/${policyId}/rules/${ruleId}`, { method: 'DELETE' })
 }

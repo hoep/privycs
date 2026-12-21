@@ -62,6 +62,8 @@ func (h *NetworkAccessAPIHandler) CreateUserGroup(w http.ResponseWriter, r *http
 	}
 
 	logger.Debug("CreateUserGroup: Success - created group ID: %s", group.ID)
+	recordAccessChange(h.groupsRepo.db, r, "user_group_created", "user_group", group.ID, group.GroupName,
+		map[string]interface{}{"description": group.Description, "is_active": group.IsActive})
 
 	respondWithJSON(w, http.StatusCreated, map[string]interface{}{
 		"success": true,
@@ -139,6 +141,9 @@ func (h *NetworkAccessAPIHandler) UpdateUserGroup(w http.ResponseWriter, r *http
 		h.triggerAccessSync()
 	}
 
+	recordAccessChange(h.groupsRepo.db, r, "user_group_updated", "user_group", groupID, group.GroupName,
+		map[string]interface{}{"description": group.Description, "is_active": group.IsActive})
+
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"message": "User group updated successfully",
@@ -156,6 +161,7 @@ func (h *NetworkAccessAPIHandler) DeleteUserGroup(w http.ResponseWriter, r *http
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete user group", err)
 		return
 	}
+	recordAccessChange(h.groupsRepo.db, r, "user_group_deleted", "user_group", groupID, "", nil)
 
 	// Trigger network access enforcement sync (group deletion removes all member access)
 	h.triggerAccessSync()
@@ -194,6 +200,7 @@ func (h *NetworkAccessAPIHandler) AddGroupMember(w http.ResponseWriter, r *http.
 		respondWithError(w, http.StatusInternalServerError, "Failed to add group member", err)
 		return
 	}
+	recordAccessChange(h.groupsRepo.db, r, "user_group_member_added", "user_group", groupID, req.UserID, nil)
 
 	// Trigger network access enforcement sync (group membership change affects access)
 	h.triggerAccessSync()
@@ -234,6 +241,7 @@ func (h *NetworkAccessAPIHandler) RemoveGroupMember(w http.ResponseWriter, r *ht
 		respondWithError(w, http.StatusInternalServerError, "Failed to remove group member", err)
 		return
 	}
+	recordAccessChange(h.groupsRepo.db, r, "user_group_member_removed", "user_group", groupID, userID, nil)
 
 	// Trigger network access enforcement sync (group membership change affects access)
 	h.triggerAccessSync()

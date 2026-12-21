@@ -3,7 +3,10 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
+	"regexp"
 	"strconv"
 	"time"
 
@@ -35,6 +38,7 @@ func (h *PosturePolicyAPIHandler) RegisterPosturePolicyRoutes(router *mux.Router
 	// Policy Rules
 	router.Handle("/api/v1/posture/policies/{id}/rules", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleListPolicyRules))).Methods("GET")
 	router.Handle("/api/v1/posture/policies/{id}/rules", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleAddPolicyRule))).Methods("POST")
+	router.Handle("/api/v1/posture/policies/{id}/rules", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleReplacePolicyRules))).Methods("PUT")
 	router.Handle("/api/v1/posture/policies/{id}/rules/{rule_id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeletePolicyRule))).Methods("DELETE")
 
 	// Posture Reports
@@ -244,11 +248,11 @@ func (h *PosturePolicyAPIHandler) handleUpdatePolicy(w http.ResponseWriter, r *h
 	id, _ := strconv.Atoi(mux.Vars(r)["id"])
 
 	var req struct {
-		Name        string `json:"name"`
-		Description string `json:"description"`
-		Action      string `json:"action"`
-		Enabled     *bool  `json:"enabled"`
-		Priority    *int   `json:"priority"`
+		Name        string  `json:"name"`
+		Description *string `json:"description"`
+		Action      string  `json:"action"`
+		Enabled     *bool   `json:"enabled"`
+		Priority    *int    `json:"priority"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
@@ -264,8 +268,12 @@ func (h *PosturePolicyAPIHandler) handleUpdatePolicy(w http.ResponseWriter, r *h
 		req.Action = action
 	}
 
+	description := ""
+	if req.Description != nil {
+		description = *req.Description
+	}
 	rows, err := repository.NewPostureSQL(h.getDB()).UpdatePolicy(r.Context(),
-		req.Name, req.Description, req.Action, req.Enabled, req.Priority, id)
+		req.Name, description, req.Action, req.Enabled, req.Priority, id)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to update policy: "+err.Error())
 		return
@@ -273,6 +281,14 @@ func (h *PosturePolicyAPIHandler) handleUpdatePolicy(w http.ResponseWriter, r *h
 	if rows == 0 {
 		h.sendError(w, http.StatusNotFound, "Policy not found")
 		return
+	}
+	// UpdatePolicy keeps the old description for an empty value; a sent
+	// empty description clears it.
+	if req.Description != nil && *req.Description == "" {
+		if err := repository.NewPostureSQL(h.getDB()).SetPolicyDescription(r.Context(), id, ""); err != nil {
+			h.sendError(w, http.StatusInternalServerError, "Failed to clear the description: "+err.Error())
+			return
+		}
 	}
 
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
@@ -347,8 +363,8 @@ func (h *PosturePolicyAPIHandler) handleAddPolicyRule(w http.ResponseWriter, r *
 		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
 		return
 	}
-	if req.CheckType == "" || req.Operator == "" || req.ExpectedValue == "" {
-		h.sendError(w, http.StatusBadRequest, "check_type, operator, and expected_value are required")
+	if msg := validatePostureRule(req.CheckType, req.Operator, req.ExpectedValue); msg != "" {
+		h.sendError(w, http.StatusBadRequest, msg)
 		return
 	}
 
@@ -366,10 +382,73 @@ func (h *PosturePolicyAPIHandler) handleAddPolicyRule(w http.ResponseWriter, r *
 	})
 }
 
+// postureRuleOperators are the operators the evaluator knows. Any other one
+// counted as a violation on every report.
+var postureRuleOperators = map[string]bool{
+	"equals": true, "not_equals": true, "gte": true, "lte": true, "contains": true, "regex": true,
+}
+
+// validatePostureRule returns the message for a 400, or "".
+func validatePostureRule(checkType, operator, expected string) string {
+	if checkType == "" || operator == "" || expected == "" {
+		return "check_type, operator, and expected_value are required"
+	}
+	if !postureRuleOperators[operator] {
+		return fmt.Sprintf("unknown operator %q", operator)
+	}
+	if operator == "regex" {
+		if _, err := regexp.Compile(expected); err != nil {
+			return "expected_value is not a valid regular expression"
+		}
+	}
+	return ""
+}
+
+// handleReplacePolicyRules sets all rules of a policy at once, in one
+// transaction. The console deleted and re-added them one request at a time,
+// so a failure half-way left the policy without rules.
+func (h *PosturePolicyAPIHandler) handleReplacePolicyRules(w http.ResponseWriter, r *http.Request) {
+	policyID, _ := strconv.Atoi(mux.Vars(r)["id"])
+
+	var req struct {
+		Rules []struct {
+			CheckType     string `json:"check_type"`
+			Operator      string `json:"operator"`
+			ExpectedValue string `json:"expected_value"`
+		} `json:"rules"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
+		return
+	}
+	rules := make([]repository.PostureRuleInput, 0, len(req.Rules))
+	for i, rule := range req.Rules {
+		if msg := validatePostureRule(rule.CheckType, rule.Operator, rule.ExpectedValue); msg != "" {
+			h.sendError(w, http.StatusBadRequest, fmt.Sprintf("rule %d: %s", i+1, msg))
+			return
+		}
+		rules = append(rules, repository.PostureRuleInput{
+			CheckType: rule.CheckType, Operator: rule.Operator, ExpectedValue: rule.ExpectedValue,
+		})
+	}
+
+	err := repository.NewPostureSQL(h.getDB()).ReplacePolicyRules(r.Context(), policyID, rules)
+	if errors.Is(err, sql.ErrNoRows) {
+		h.sendError(w, http.StatusNotFound, "Policy not found")
+		return
+	}
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to save rules: "+err.Error())
+		return
+	}
+	h.sendJSON(w, http.StatusOK, map[string]interface{}{"success": true, "count": len(rules)})
+}
+
 func (h *PosturePolicyAPIHandler) handleDeletePolicyRule(w http.ResponseWriter, r *http.Request) {
+	policyID, _ := strconv.Atoi(mux.Vars(r)["id"])
 	ruleID, _ := strconv.Atoi(mux.Vars(r)["rule_id"])
 
-	rows, err := repository.NewPostureSQL(h.getDB()).DeletePolicyRule(r.Context(), ruleID)
+	rows, err := repository.NewPostureSQL(h.getDB()).DeletePolicyRuleOfPolicy(r.Context(), policyID, ruleID)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to delete rule: "+err.Error())
 		return

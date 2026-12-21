@@ -225,7 +225,9 @@ func searchLDAPUsers(conn *ldap.Conn, config *LDAPConfig) ([]LDAPUser, error) {
 		nil,
 	)
 
-	result, err := conn.Search(searchRequest)
+	// Paged: Active Directory returns at most 1000 entries per search and
+	// fails a larger unpaged one, which failed the whole sync.
+	result, err := conn.SearchWithPaging(searchRequest, ldapSyncPageSize)
 	if err != nil {
 		return nil, fmt.Errorf("LDAP search failed: %w", err)
 	}
@@ -495,12 +497,22 @@ func testLDAPConnection(ctx context.Context, g *Gateway) (int, error) {
 	)
 
 	result, err := conn.Search(searchRequest)
+	// The test asks for 5 entries; a directory with more answers "size limit
+	// exceeded", which is a successful connection, not a failure.
+	if err != nil && result != nil && (errors.Is(err, ldap.ErrSizeLimitExceeded) ||
+		ldap.IsErrorWithCode(err, ldap.LDAPResultSizeLimitExceeded)) {
+		err = nil
+	}
 	if err != nil {
 		return 0, fmt.Errorf("LDAP search failed: %w", err)
 	}
 
 	return len(result.Entries), nil
 }
+
+// ldapSyncPageSize is the paged-results page size of the user sync (below
+// Active Directory's default MaxPageSize of 1000).
+const ldapSyncPageSize = 500
 
 // authenticateViaLDAP authenticates a user against LDAP using their email and password
 func authenticateViaLDAP(ctx context.Context, g *Gateway, email, password string) error {
@@ -598,8 +610,10 @@ func runScheduledLDAPSync(g *Gateway) {
 	}
 
 	// The in-process guard decides whether a sync runs; the sync_running
-	// column may be left over from an aborted run.
-	if !config.Enabled || ldapSyncActive.Load() {
+	// column may be left over from an aborted run. An interval of 0 means
+	// automatic sync is off (the console's Auto-Sync switch); it used to mean
+	// a sync on every one-minute tick.
+	if !config.Enabled || config.SyncIntervalHours <= 0 || ldapSyncActive.Load() {
 		return
 	}
 

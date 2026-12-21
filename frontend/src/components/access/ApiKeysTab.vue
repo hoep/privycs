@@ -255,6 +255,9 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
+import { fetchAllUsers } from '@/utils/fetchAllUsers'
+import { apiErrorText } from '@/utils/apiErrorText'
+import { useToast } from '@/composables/useToast'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import AppCheckboxGroup from '@/components/ui/AppCheckboxGroup.vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
@@ -271,6 +274,7 @@ import {
   XMarkIcon,
 } from '@heroicons/vue/24/outline'
 
+const { showToast } = useToast()
 const apiKeys = ref<any[]>([])
 const allUsers = ref<any[]>([])
 const loading = ref(false)
@@ -350,8 +354,8 @@ async function fetchKeys() {
 
 async function fetchUsers() {
   try {
-    const response = await apiRequest('/api/v1/users?page_size=500')
-    const userList = response?.users || []
+    // page_size=500 exceeded the server's maximum (100) and fell back to 50.
+    const userList = await fetchAllUsers()
     allUsers.value = userList.filter((u: any) => u.is_active).sort((a: any, b: any) => a.email.localeCompare(b.email))
   } catch (e) {
     console.error('Failed to fetch users:', e)
@@ -383,6 +387,7 @@ async function createKey() {
     }
   } catch (e: any) {
     console.error('Failed to create API key:', e)
+    showToast(`Failed to create the API key: ${apiErrorText(e)}`, 'error')
   } finally {
     creating.value = false
   }
@@ -405,6 +410,7 @@ async function executeRevokeKey() {
     newlyCreatedKey.value = ''
   } catch (e: any) {
     console.error('Failed to revoke API key:', e)
+    showToast(`Failed to revoke the API key: ${apiErrorText(e)}`, 'error')
   } finally {
     revokeTarget.value = null
   }

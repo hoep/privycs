@@ -279,6 +279,9 @@ func TestUcUvpnConnUpdate_UserIDAssign_202(t *testing.T) {
 	mock.ExpectQuery(`FROM unified_vpn_connections`).
 		WithArgs("wireguard", 3).
 		WillReturnRows(UcUvpnConnConnRow("wireguard", 3, "peer-a", "client", false, nil))
+	// The new owner must exist.
+	mock.ExpectQuery(`SELECT EXISTS \(SELECT 1 FROM users WHERE id = \$1\)`).WithArgs("user-42").
+		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
 	mock.ExpectQuery(`UPDATE wireguard_peers SET user_id = \$1 WHERE id = \$2 RETURNING id`).
 		WithArgs("user-42", 3).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(3))
@@ -314,12 +317,51 @@ func TestUcUvpnConnUpdate_UserIDClear_202(t *testing.T) {
 	}
 }
 
+// An unknown owner is refused before anything is written.
+func TestUcUvpnConnUpdate_UnknownUser_400(t *testing.T) {
+	g, mock := UcUvpnConnGateway(t)
+	mock.ExpectQuery(`FROM unified_vpn_connections`).
+		WithArgs("wireguard", 3).
+		WillReturnRows(UcUvpnConnConnRow("wireguard", 3, "peer-a", "client", false, nil))
+	mock.ExpectQuery(`SELECT EXISTS`).WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/vpn/connections/wireguard/3",
+		bytes.NewBufferString(`{"user_id":"nobody"}`))
+	req = mux.SetURLVars(req, map[string]string{"protocol": "wireguard", "id": "3"})
+	w := httptest.NewRecorder()
+	g.HandleUpdateUnifiedConnection(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("want 400, got %d body=%s", w.Code, w.Body.String())
+	}
+}
+
+// Assigning a device to the system account is refused (it owns
+// infrastructure peers, whose access rules depend on it).
+func TestUcUvpnConnUpdate_SystemOwner_409(t *testing.T) {
+	g, mock := UcUvpnConnGateway(t)
+	mock.ExpectQuery(`FROM unified_vpn_connections`).
+		WithArgs("wireguard", 3).
+		WillReturnRows(UcUvpnConnConnRow("wireguard", 3, "peer-a", "client", false, nil))
+
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/vpn/connections/wireguard/3",
+		bytes.NewBufferString(`{"user_id":"system"}`))
+	req = mux.SetURLVars(req, map[string]string{"protocol": "wireguard", "id": "3"})
+	w := httptest.NewRecorder()
+	g.HandleUpdateUnifiedConnection(w, req)
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
+	}
+}
+
 // user_id update DB failure -> 500.
 func TestUcUvpnConnUpdate_UserIDDBError_500(t *testing.T) {
 	g, mock := UcUvpnConnGateway(t)
 	mock.ExpectQuery(`FROM unified_vpn_connections`).
 		WithArgs("wireguard", 3).
 		WillReturnRows(UcUvpnConnConnRow("wireguard", 3, "peer-a", "client", false, nil))
+	// The new owner must exist.
+	mock.ExpectQuery(`SELECT EXISTS \(SELECT 1 FROM users WHERE id = \$1\)`).WithArgs("user-42").
+		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
 	mock.ExpectQuery(`UPDATE wireguard_peers SET user_id = \$1 WHERE id = \$2 RETURNING id`).
 		WithArgs("user-42", 3).
 		WillReturnError(sqlmock.ErrCancelled)

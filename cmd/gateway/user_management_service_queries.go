@@ -56,10 +56,10 @@ func (s *UserManagementService) GetUsers(ctx context.Context, params UserQueryPa
 			COALESCE(u.role_override, false) as role_override,
 			(SELECT COUNT(*) FROM user_passkeys WHERE user_id = u.id) > 0 as passkeys_enabled,
 			(SELECT COUNT(*) FROM user_oauth_accounts WHERE user_id = u.id AND account_status = 'active') > 0 as oauth_enabled,
-			(SELECT COUNT(*) FROM user_sessions WHERE user_id = u.id AND expires_at > NOW()) as session_count,
+			(SELECT COUNT(*) FROM user_sessions WHERE user_id = u.id AND expires_at > NOW() AND revoked = false) as session_count,
 			(
 				CASE WHEN EXISTS (
-					SELECT 1 FROM user_sessions WHERE user_id = u.id AND expires_at > NOW()
+					SELECT 1 FROM user_sessions WHERE user_id = u.id AND expires_at > NOW() AND revoked = false
 					UNION
 					SELECT 1 FROM auth_audit_log
 					WHERE user_id = u.id AND action = 'login'

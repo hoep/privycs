@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"testing"
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/pkg/logger"
@@ -153,6 +154,10 @@ func (g *Gateway) createOpenVPNConnectionUnified(w http.ResponseWriter, r *http.
 	}
 }
 
+// systemAccountUserID owns infrastructure peers (site-to-site, routers); the
+// network-access ACL grants it unconditional access.
+const systemAccountUserID = "system"
+
 // HandleUpdateUnifiedConnection handles PUT /api/v1/vpn/connections/{protocol}/{id}
 func (g *Gateway) HandleUpdateUnifiedConnection(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -181,6 +186,25 @@ func (g *Gateway) HandleUpdateUnifiedConnection(w http.ResponseWriter, r *http.R
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "invalid request body", nil)
 		return
+	}
+
+	// Only client devices are owned by users. A site-to-site or router peer
+	// belongs to the system account (its access rules depend on it), and an
+	// owner that does not exist was stored as is for OpenVPN and IPsec.
+	if req.UserID != nil {
+		if (conn.UserID != nil && *conn.UserID == systemAccountUserID) || *req.UserID == systemAccountUserID ||
+			(conn.InterfaceRole != "" && conn.InterfaceRole != "server" && conn.InterfaceRole != "overlay_clients") {
+			respondWithError(w, http.StatusConflict, "only client devices can be assigned to a user", nil)
+			return
+		}
+		if *req.UserID != "" {
+			var exists bool
+			if err := g.dbManager.GetDB().QueryRowContext(ctx,
+				"SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)", *req.UserID).Scan(&exists); err != nil || !exists {
+				respondWithError(w, http.StatusBadRequest, "user not found", nil)
+				return
+			}
+		}
 	}
 
 	// Handle user_id assignment (DB-only, no agent command needed)
@@ -214,6 +238,10 @@ func (g *Gateway) HandleUpdateUnifiedConnection(w http.ResponseWriter, r *http.R
 				return
 			}
 			logger.Info("Updated %s connection %d user_id to %q", protocol, id, userID)
+			// The device now has its new owner's grants.
+			if !testing.Testing() {
+				go g.syncNetworkAccessToAllAgents()
+			}
 		}
 	}
 

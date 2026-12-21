@@ -362,12 +362,13 @@ func TestPpCovAddPolicyRule_Created201(t *testing.T) {
 
 func TestPpCovDeletePolicyRule_NotFound404(t *testing.T) {
 	h, mock := ppCovHandler(t)
-	mock.ExpectExec(`DELETE FROM posture_policy_rules`).
-		WithArgs(5).
+	// The rule must belong to the policy in the path.
+	mock.ExpectExec(`DELETE FROM posture_policy_rules WHERE id = \$1 AND policy_id = \$2`).
+		WithArgs(5, 1).
 		WillReturnResult(sqlmock.NewResult(0, 0))
 
 	req := ppCovMuxReq(http.MethodDelete, "/api/v1/posture/policies/1/rules/5", nil,
-		map[string]string{"rule_id": "5"})
+		map[string]string{"id": "1", "rule_id": "5"})
 	w := httptest.NewRecorder()
 	h.handleDeletePolicyRule(w, req)
 
@@ -404,5 +405,49 @@ func TestPpCovComplianceSummary_OK200(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("unmet expectations: %v", err)
+	}
+}
+
+// All rules are replaced in one transaction; an unknown operator is refused
+// before anything is written.
+func TestPpCovReplacePolicyRules(t *testing.T) {
+	h, mock := ppCovHandler(t)
+	mock.ExpectBegin()
+	mock.ExpectQuery(`SELECT id FROM posture_policies WHERE id = \$1 FOR UPDATE`).WithArgs(3).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(3))
+	mock.ExpectExec(`DELETE FROM posture_policy_rules WHERE policy_id = \$1`).WithArgs(3).
+		WillReturnResult(sqlmock.NewResult(0, 2))
+	mock.ExpectExec(`INSERT INTO posture_policy_rules`).WithArgs(3, "firewall_enabled", "equals", "true").
+		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectCommit()
+
+	body := []byte(`{"rules":[{"check_type":"firewall_enabled","operator":"equals","expected_value":"true"}]}`)
+	req := ppCovMuxReq(http.MethodPut, "/api/v1/posture/policies/3/rules", body, map[string]string{"id": "3"})
+	w := httptest.NewRecorder()
+	h.handleReplacePolicyRules(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("want 200, got %d body=%s", w.Code, w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+
+	bad := []byte(`{"rules":[{"check_type":"os","operator":"approximately","expected_value":"linux"}]}`)
+	w = httptest.NewRecorder()
+	h.handleReplacePolicyRules(w, ppCovMuxReq(http.MethodPut, "/x", bad, map[string]string{"id": "3"}))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("unknown operator: want 400, got %d", w.Code)
+	}
+}
+
+func TestPpCovReplacePolicyRules_UnknownPolicy404(t *testing.T) {
+	h, mock := ppCovHandler(t)
+	mock.ExpectBegin()
+	mock.ExpectQuery(`SELECT id FROM posture_policies`).WillReturnRows(sqlmock.NewRows([]string{"id"}))
+	mock.ExpectRollback()
+	w := httptest.NewRecorder()
+	h.handleReplacePolicyRules(w, ppCovMuxReq(http.MethodPut, "/x", []byte(`{"rules":[]}`), map[string]string{"id": "9"}))
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("want 404, got %d", w.Code)
 	}
 }

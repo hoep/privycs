@@ -355,6 +355,13 @@ func (h *NetworkAccessAPIHandler) GrantAccessFromMatrix(w http.ResponseWriter, r
 		return
 	}
 
+	recordAccessChange(h.repo.db, r, "access_grant_created", "access_grant", grant.ID, req.AccessType, map[string]interface{}{
+		"user_id": req.UserID, "user_group_id": req.UserGroupID, "all_users": req.AppliesToAllUsers,
+		"network_id": req.NetworkID, "network_group_id": req.NetworkGroupID, "all_networks": req.AppliesToAllNetworks,
+		"access_type": req.AccessType, "allowed_ports": req.AllowedPorts, "allowed_protocols": req.AllowedProtocols,
+		"starts_at": req.StartsAt, "expires_at": req.ExpiresAt,
+	})
+
 	// Trigger network access enforcement sync
 	h.triggerAccessSync()
 
@@ -392,6 +399,8 @@ func (h *NetworkAccessAPIHandler) RevokeAccessFromMatrix(w http.ResponseWriter, 
 		respondWithError(w, http.StatusInternalServerError, "Failed to revoke access", err)
 		return
 	}
+	// The grant row is deleted, so this record is the only trace of it.
+	recordAccessChange(h.repo.db, r, "access_grant_revoked", "access_grant", grantID, "", nil)
 
 	// Trigger network access enforcement sync
 	h.triggerAccessSync()

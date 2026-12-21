@@ -78,7 +78,8 @@ describe('ApiKeysTab', () => {
     mountTab()
     await flushPromises()
     expect(apiRequest).toHaveBeenCalledWith('/api/v1/auth/api-keys')
-    expect(apiRequest).toHaveBeenCalledWith('/api/v1/users?page_size=500')
+    // Paged like every user list (the server caps a page at 100)
+    expect(apiRequest).toHaveBeenCalledWith('/api/v1/users?page=1&page_size=100')
   })
 
   it('counts only non-revoked, non-expired keys as active', async () => {
@@ -137,7 +138,7 @@ describe('ApiKeysTab', () => {
 
   it('filters inactive users and sorts the rest by email', async () => {
     apiRequest.mockImplementation((url) =>
-      url === '/api/v1/users?page_size=500'
+      url.startsWith('/api/v1/users?')
         ? Promise.resolve({
             users: [
               { id: 'b', email: 'zoe@x.io', is_active: true },
@@ -163,7 +164,7 @@ describe('ApiKeysTab', () => {
 
   it('resolves selectedUserLabel from userId, with placeholder + raw-id fallbacks', async () => {
     apiRequest.mockImplementation((url) =>
-      url === '/api/v1/users?page_size=500'
+      url.startsWith('/api/v1/users?')
         ? Promise.resolve({ users: [{ id: 'a', email: 'amy@x.io', is_active: true }] })
         : Promise.resolve({ keys: [] })
     )
