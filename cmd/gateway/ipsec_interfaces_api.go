@@ -1216,13 +1216,27 @@ func (g *Gateway) HandleSetIPSecAutostart(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// "enabled" is this endpoint's key; "autostart" is what the console's
+	// ipsecApi.setIPSecInterfaceAutostart sent, which decoded as false and
+	// switched autostart OFF on every toggle (0.9.6.45). Accept both, and
+	// refuse a body with neither instead of defaulting to off.
 	var req struct {
-		Enabled bool `json:"enabled"`
+		Enabled   *bool `json:"enabled"`
+		Autostart *bool `json:"autostart"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
+	enabledPtr := req.Enabled
+	if enabledPtr == nil {
+		enabledPtr = req.Autostart
+	}
+	if enabledPtr == nil {
+		respondWithError(w, http.StatusBadRequest, "enabled (boolean) is required", nil)
+		return
+	}
+	enabled := *enabledPtr
 
 	// Get existing interface
 	existing, err := g.getIPSecInterfaceByID(r.Context(), id)
@@ -1237,18 +1251,18 @@ func (g *Gateway) HandleSetIPSecAutostart(w http.ResponseWriter, r *http.Request
 	}
 
 	// Update autostart in database
-	if err := g.updateIPSecInterfaceAutostart(r.Context(), id, existing.AgentID, existing.InterfaceName, req.Enabled); err != nil {
+	if err := g.updateIPSecInterfaceAutostart(r.Context(), id, existing.AgentID, existing.InterfaceName, enabled); err != nil {
 		logger.Error("Failed to update IPSec interface autostart: %v", err)
 		respondIPSecAutostartError(w, err)
 		return
 	}
 
 	g.logIPSecControlEvent(existing.AgentID, existing.InterfaceName, "autostart", r, true,
-		fmt.Sprintf("enabled=%v", req.Enabled))
+		fmt.Sprintf("enabled=%v", enabled))
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"success":   true,
-		"autostart": req.Enabled,
+		"autostart": enabled,
 	})
 }

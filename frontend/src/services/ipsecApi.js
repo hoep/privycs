@@ -247,7 +247,8 @@ export async function setIPSecInterfaceAutostart(id, autostart) {
 
   return await apiRequest(`${API_BASE}/interfaces/${id}/autostart`, {
     method: 'PUT',
-    data: { autostart }
+    // The endpoint's key is "enabled" (it also accepts "autostart").
+    data: { enabled: autostart }
   })
 }
 

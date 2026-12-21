@@ -551,3 +551,17 @@ func TestIpifCovConvertIPSecInterfaceToResponse_Mapping(t *testing.T) {
 
 // httpBody wraps a JSON string in a request body reader.
 func httpBody(s string) *strings.Reader { return strings.NewReader(s) }
+
+// A body without "enabled" or "autostart" must be refused, not read as
+// "off": the console's toggle sent {"autostart": true} and the handler,
+// reading only "enabled", switched autostart off on every click (0.9.6.45).
+func TestIpifCovHandleSetIPSecAutostart_MissingKey_400(t *testing.T) {
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/ipsec/interfaces/3/autostart", strings.NewReader(`{}`))
+	req = mux.SetURLVars(req, map[string]string{"id": "3"})
+	w := httptest.NewRecorder()
+	g.HandleSetIPSecAutostart(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("want 400 for a body without enabled/autostart, got %d", w.Code)
+	}
+}
