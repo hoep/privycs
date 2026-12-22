@@ -128,6 +128,10 @@ var agentKeyColumn = encryptedColumn{table: "agent_encryption_keys", column: "en
 // returned), so this list only widens the WHERE clause, it never invents a column.
 var misnamedMasterSealedColumns = []encryptedColumn{
 	{table: "openvpn_interfaces", column: "tls_crypt_v2_server_key"},
+	// JWT HMAC secrets of sites and VPN clients (credential_secret_storage.go).
+	// Not re-sealing them would lock every site and client out after a rotation.
+	{table: "agent_credentials", column: "jwt_secret"},
+	{table: "connect_client_credentials", column: "jwt_secret"},
 }
 
 // encryptedColumn is one "*_encrypted" column the rotation must consider.

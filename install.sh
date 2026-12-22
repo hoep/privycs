@@ -2421,7 +2421,11 @@ run_migrations() {
     # at config-write time; on first start the agent enrolls, the gateway issues a per-agent
     # JWT, and the agent comes online. Without this the agent has NO credential and fails auth
     # on every fresh install. Long-lived + multi-use so the agent self-heals if its JWT is lost.
-    if sudo -u postgres psql -d privycs -c "INSERT INTO agent_enrollment_tokens (token, label, location, expires_at, max_uses, use_count, is_revoked) VALUES ('$ENROLL_TOKEN', 'auto-local-agent', '$(hostname)', now() + interval '365 days', 1000, 0, false) ON CONFLICT (token) DO NOTHING;" >/dev/null 2>&1; then
+    # The database keeps a SHA-256 digest of the token (the gateway compares
+    # digests); a schema without the token_hint column gets the plain token,
+    # which the gateway still accepts.
+    if sudo -u postgres psql -d privycs -c "INSERT INTO agent_enrollment_tokens (token, token_hint, label, location, expires_at, max_uses, use_count, is_revoked) VALUES ('sha256:' || encode(sha256(convert_to('$ENROLL_TOKEN', 'UTF8')), 'hex'), right('$ENROLL_TOKEN', 4), 'auto-local-agent', '$(hostname)', now() + interval '365 days', 1000, 0, false) ON CONFLICT (token) DO NOTHING;" >/dev/null 2>&1 \
+        || sudo -u postgres psql -d privycs -c "INSERT INTO agent_enrollment_tokens (token, label, location, expires_at, max_uses, use_count, is_revoked) VALUES ('$ENROLL_TOKEN', 'auto-local-agent', '$(hostname)', now() + interval '365 days', 1000, 0, false) ON CONFLICT (token) DO NOTHING;" >/dev/null 2>&1; then
         log_ok "Agent enrollment token provisioned"
     else
         log_warn "Could not provision agent enrollment token (agent may need manual enrollment)"

@@ -155,9 +155,11 @@ func TestP3EnroRoutInstallScript_MissingTokenReturns401(t *testing.T) {
 
 func TestP3EnroRoutInstallScript_WrongAndRightToken(t *testing.T) {
 	const secret = "0123456789abcdef0123456789abcdef"
-	cols := []string{"id", "token", "label", "created_by", "location", "agent_tags",
+	cols := []string{"id", "token", "token_hint", "label", "created_by", "location", "agent_tags",
 		"expires_at", "used_at", "used_by_agent_id", "used_from_ip",
 		"max_uses", "use_count", "is_revoked", "created_at"}
+	// The database holds only the digest of the token.
+	stored := hashEnrollmentToken(secret)
 	run := func(provided string) *httptest.ResponseRecorder {
 		db, mock, err := sqlmock.New()
 		if err != nil {
@@ -165,7 +167,7 @@ func TestP3EnroRoutInstallScript_WrongAndRightToken(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = db.Close() })
 		mock.ExpectQuery("FROM agent_enrollment_tokens").WithArgs(1).WillReturnRows(
-			sqlmock.NewRows(cols).AddRow(1, secret, "site", nil, nil, "{}",
+			sqlmock.NewRows(cols).AddRow(1, stored, enrollmentTokenHint(secret), "site", nil, nil, "{}",
 				time.Now().Add(time.Hour), nil, nil, nil, 10, 0, false, time.Now()))
 		g := &Gateway{dbManager: &DatabaseManager{connectionPool: &ConnectionPoolManager{currentDB: db}}}
 		req := p3EnroRoutReqWithID(http.MethodGet,
@@ -178,6 +180,11 @@ func TestP3EnroRoutInstallScript_WrongAndRightToken(t *testing.T) {
 	if w := run("ffffffffffffffffffffffffffffffff"); w.Code != http.StatusNotFound ||
 		strings.Contains(w.Body.String(), secret) {
 		t.Fatalf("wrong token: want 404 without the secret, got %d body=%s", w.Code, w.Body.String())
+	}
+	// The digest copied from the database is not the token.
+	if w := run(stored); w.Code != http.StatusNotFound ||
+		strings.Contains(w.Body.String(), "ENROLLMENT_TOKEN") {
+		t.Fatalf("SECURITY: stored digest accepted as the token: got %d body=%.200s", w.Code, w.Body.String())
 	}
 	if w := run(secret); w.Code != http.StatusOK ||
 		!strings.Contains(w.Body.String(), `ENROLLMENT_TOKEN="`+secret+`"`) {

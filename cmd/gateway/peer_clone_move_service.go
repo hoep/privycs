@@ -513,7 +513,13 @@ func (g *Gateway) copyPeerRelatedData(ctx context.Context, db *sql.DB, srcPeerID
 	if hasCredentials {
 		newSecret := make([]byte, 32)
 		rand.Read(newSecret)
-		err := wgRepo.CopyConnectClientCredentials(ctx, newPeerID, srcPeerID, hex.EncodeToString(newSecret))
+		// The secret is stored sealed; a plain hex value would still work and
+		// be sealed at the next gateway start, so a sealing failure is not fatal.
+		stored := hex.EncodeToString(newSecret)
+		if sealed, serr := sealCredentialSecret(g.agentKeyManager, stored); serr == nil {
+			stored = sealed
+		}
+		err := wgRepo.CopyConnectClientCredentials(ctx, newPeerID, srcPeerID, stored)
 		if err != nil {
 			logger.Info("[PeerCloneMove] WARNING: Failed to copy connect credentials for peer %d: %v", srcPeerID, err)
 		} else {

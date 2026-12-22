@@ -130,11 +130,8 @@ func (g *Gateway) HandleGetConnectEnrollmentTokens(w http.ResponseWriter, r *htt
 		tokens = []ConnectEnrollmentToken{}
 	}
 
-	// A token is shown once, when it is created; the list only identifies it.
-	for i := range tokens {
-		tokens[i].TokenHint = secretHint(tokens[i].Token)
-		tokens[i].Token = ""
-	}
+	// A token is shown once, when it is created; the list carries only the
+	// hint GetConnectEnrollmentTokens sets.
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(tokens)

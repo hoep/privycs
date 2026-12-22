@@ -410,8 +410,8 @@ func TestConnectV2OVPNCert_EnrollmentFailsWhenCertGenerationFails(t *testing.T) 
 	// --- token consume (valid, unexpired, not revoked, under max_uses)
 	future := time.Now().Add(time.Hour)
 	mock.ExpectBegin()
-	mock.ExpectQuery(`FROM connect_enrollment_tokens t.*WHERE t\.token = \$1\s+FOR UPDATE OF t`).
-		WithArgs("good-token").
+	mock.ExpectQuery(`FROM connect_enrollment_tokens t.*`+connectTokenMatchRe+`\s+FOR UPDATE OF t`).
+		WithArgs(hashEnrollmentToken("good-token"), "good-token").
 		WillReturnRows(sqlmock.NewRows([]string{
 			"id", "label", "interface_id", "interface_name", "peer_type",
 			"tunnel_type", "server_networks", "dns_override",

@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"strings"
 	"testing"
@@ -22,7 +23,34 @@ import (
 func newEnrollmentServiceForTest(t *testing.T) (*EnrollmentService, sqlmock.Sqlmock) {
 	t.Helper()
 	db, mock := testutil.NewSQLMock(t)
-	return NewEnrollmentService(db), mock
+	svc := NewEnrollmentService(db)
+	svc.km = NewAgentKeyManager(nil, "test-master-key")
+	return svc, mock
+}
+
+// sealedForTest returns secret as agent_credentials.jwt_secret holds it:
+// sealed with the service's master key.
+func sealedForTest(t *testing.T, s *EnrollmentService, secret string) string {
+	t.Helper()
+	sealed, err := s.km.EncryptKey(secret)
+	if err != nil {
+		t.Fatalf("EncryptKey: %v", err)
+	}
+	return sealed
+}
+
+// sealedSecretArg matches an agent_credentials.jwt_secret write only when the
+// value is a master-key envelope that opens to a hex secret, never the plain
+// secret itself.
+type sealedSecretArg struct{ km *AgentKeyManager }
+
+func (a sealedSecretArg) Match(v driver.Value) bool {
+	str, ok := v.(string)
+	if !ok || isHexText(str) {
+		return false
+	}
+	plain, err := a.km.decryptKey(str)
+	return err == nil && isHexText(plain)
 }
 
 // credColumns mirrors the SELECT in IssueAgentJWT/ValidateAgentJWT:
@@ -114,7 +142,7 @@ func TestEnrollment_ValidateAgentJWT_RoundTrip(t *testing.T) {
 	// ValidateAgentJWT: credential lookup returns the matching secret...
 	mock.ExpectQuery(`SELECT jwt_secret, is_revoked FROM agent_credentials WHERE agent_id = \$1`).
 		WithArgs("agent-roundtrip").
-		WillReturnRows(sqlmock.NewRows(credColumns).AddRow(secret, false))
+		WillReturnRows(sqlmock.NewRows(credColumns).AddRow(sealedForTest(t, s, secret), false))
 	// ...then TouchCredentialLastUsed runs an UPDATE.
 	mock.ExpectExec(`UPDATE agent_credentials SET last_used_at = NOW\(\) WHERE agent_id = \$1`).
 		WithArgs("agent-roundtrip").
@@ -144,7 +172,7 @@ func TestEnrollment_ValidateAgentJWT_DifferentSecretRejected(t *testing.T) {
 	// ...but the stored credential is a DIFFERENT secret => signature must fail.
 	mock.ExpectQuery(`SELECT jwt_secret, is_revoked FROM agent_credentials WHERE agent_id = \$1`).
 		WithArgs("agent-mismatch").
-		WillReturnRows(sqlmock.NewRows(credColumns).AddRow("secret-B", false))
+		WillReturnRows(sqlmock.NewRows(credColumns).AddRow(sealedForTest(t, s, "secret-B"), false))
 
 	got, err := s.ValidateAgentJWT(context.Background(), tok)
 	if err == nil {
@@ -174,7 +202,7 @@ func TestEnrollment_ValidateAgentJWT_RevokedCredential(t *testing.T) {
 	}
 	mock.ExpectQuery(`SELECT jwt_secret, is_revoked FROM agent_credentials WHERE agent_id = \$1`).
 		WithArgs("agent-revoked").
-		WillReturnRows(sqlmock.NewRows(credColumns).AddRow(secret, true))
+		WillReturnRows(sqlmock.NewRows(credColumns).AddRow(sealedForTest(t, s, secret), true))
 
 	if _, err := s.ValidateAgentJWT(context.Background(), tok); err == nil {
 		t.Fatal("expected error for revoked credential")
@@ -222,7 +250,7 @@ func TestEnrollment_ValidateAgentJWT_ExpiredTokenRejected(t *testing.T) {
 	// token is expired -> ParseWithClaims must reject it.
 	mock.ExpectQuery(`SELECT jwt_secret, is_revoked FROM agent_credentials WHERE agent_id = \$1`).
 		WithArgs("agent-expired").
-		WillReturnRows(sqlmock.NewRows(credColumns).AddRow(secret, false))
+		WillReturnRows(sqlmock.NewRows(credColumns).AddRow(sealedForTest(t, s, secret), false))
 
 	got, err := s.ValidateAgentJWT(context.Background(), tok)
 	if err == nil {
@@ -239,7 +267,7 @@ func TestEnrollment_IssueAgentJWT_Happy(t *testing.T) {
 
 	mock.ExpectQuery(`SELECT jwt_secret, is_revoked FROM agent_credentials WHERE agent_id = \$1`).
 		WithArgs("agent-issue").
-		WillReturnRows(sqlmock.NewRows(credColumns).AddRow(secret, false))
+		WillReturnRows(sqlmock.NewRows(credColumns).AddRow(sealedForTest(t, s, secret), false))
 	// TouchCredentialLastUsed
 	mock.ExpectExec(`UPDATE agent_credentials SET last_used_at = NOW\(\) WHERE agent_id = \$1`).
 		WithArgs("agent-issue").
@@ -286,7 +314,7 @@ func TestEnrollment_IssueAgentJWT_Revoked(t *testing.T) {
 	s, mock := newEnrollmentServiceForTest(t)
 	mock.ExpectQuery(`SELECT jwt_secret, is_revoked FROM agent_credentials WHERE agent_id = \$1`).
 		WithArgs("banned").
-		WillReturnRows(sqlmock.NewRows(credColumns).AddRow("x", true))
+		WillReturnRows(sqlmock.NewRows(credColumns).AddRow(sealedForTest(t, s, "x"), true))
 	if _, err := s.IssueAgentJWT(context.Background(), "banned"); err == nil {
 		t.Fatal("expected error for revoked credentials")
 	}
@@ -307,8 +335,8 @@ func TestEnrollment_ValidateAndConsume_Happy_FirstUse(t *testing.T) {
 	future := time.Now().Add(1 * time.Hour)
 
 	mock.ExpectBegin()
-	mock.ExpectQuery(`SELECT id, location, max_uses, use_count, expires_at, is_revoked, used_at\s+FROM agent_enrollment_tokens\s+WHERE token = \$1\s+FOR UPDATE`).
-		WithArgs("tok-123").
+	mock.ExpectQuery(`SELECT id, location, max_uses, use_count, expires_at, is_revoked, used_at\s+FROM agent_enrollment_tokens\s+WHERE \(token = \$1 OR \(token = \$2 AND token NOT LIKE 'sha256:%'\)\)\s+FOR UPDATE`).
+		WithArgs(hashEnrollmentToken("tok-123"), "tok-123").
 		WillReturnRows(sqlmock.NewRows(consumeSelectColumns).AddRow(
 			7, "munich", 3, 0, future, false, nil,
 		))
@@ -322,9 +350,9 @@ func TestEnrollment_ValidateAndConsume_Happy_FirstUse(t *testing.T) {
 	mock.ExpectExec(`INSERT INTO agent_configurations`).
 		WithArgs("agent-host01", "host01", "munich", "1.2.3").
 		WillReturnResult(sqlmock.NewResult(0, 1))
-	// agent_credentials upsert: agentID, generated secret (any string).
+	// agent_credentials upsert: agentID, generated secret -- sealed, never plain.
 	mock.ExpectExec(`INSERT INTO agent_credentials`).
-		WithArgs("agent-host01", sqlmock.AnyArg()).
+		WithArgs("agent-host01", sealedSecretArg{s.km}).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
 
@@ -367,7 +395,7 @@ func TestEnrollment_ValidateAndConsume_Happy_DeriveAgentID(t *testing.T) {
 	// hostname "My_Host.01" -> sanitized "my-host-01" -> "agent-my-host-01".
 	mock.ExpectBegin()
 	mock.ExpectQuery(`FOR UPDATE`).
-		WithArgs("tok-derive").
+		WithArgs(hashEnrollmentToken("tok-derive"), "tok-derive").
 		WillReturnRows(sqlmock.NewRows(consumeSelectColumns).AddRow(
 			1, nil, 1, 0, future, false, nil,
 		))
@@ -382,7 +410,7 @@ func TestEnrollment_ValidateAndConsume_Happy_DeriveAgentID(t *testing.T) {
 		WithArgs("agent-my-host-01", "My_Host.01", "", "9.9.9").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`INSERT INTO agent_credentials`).
-		WithArgs("agent-my-host-01", sqlmock.AnyArg()).
+		WithArgs("agent-my-host-01", sealedSecretArg{s.km}).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
 
@@ -408,7 +436,7 @@ func TestEnrollment_ValidateAndConsume_SubsequentUse(t *testing.T) {
 	// use_count > 0 -> the SECOND UPDATE branch (single arg, no used_by/from).
 	mock.ExpectBegin()
 	mock.ExpectQuery(`FOR UPDATE`).
-		WithArgs("tok-multi").
+		WithArgs(hashEnrollmentToken("tok-multi"), "tok-multi").
 		WillReturnRows(sqlmock.NewRows(consumeSelectColumns).AddRow(
 			42, "rome", 5, 2, future, false, time.Now(),
 		))
@@ -421,7 +449,7 @@ func TestEnrollment_ValidateAndConsume_SubsequentUse(t *testing.T) {
 		WithArgs("agent-multi", "multi", "rome", "1.0").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`INSERT INTO agent_credentials`).
-		WithArgs("agent-multi", sqlmock.AnyArg()).
+		WithArgs("agent-multi", sealedSecretArg{s.km}).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
 
@@ -444,7 +472,7 @@ func TestEnrollment_ValidateAndConsume_TokenNotFound(t *testing.T) {
 	s, mock := newEnrollmentServiceForTest(t)
 	mock.ExpectBegin()
 	mock.ExpectQuery(`FOR UPDATE`).
-		WithArgs("nope").
+		WithArgs(hashEnrollmentToken("nope"), "nope").
 		WillReturnError(sql.ErrNoRows)
 	mock.ExpectRollback()
 
@@ -461,7 +489,7 @@ func TestEnrollment_ValidateAndConsume_Revoked(t *testing.T) {
 	future := time.Now().Add(1 * time.Hour)
 	mock.ExpectBegin()
 	mock.ExpectQuery(`FOR UPDATE`).
-		WithArgs("revoked-tok").
+		WithArgs(hashEnrollmentToken("revoked-tok"), "revoked-tok").
 		WillReturnRows(sqlmock.NewRows(consumeSelectColumns).AddRow(
 			1, "x", 1, 0, future, true, nil,
 		))
@@ -480,7 +508,7 @@ func TestEnrollment_ValidateAndConsume_Expired(t *testing.T) {
 	past := time.Now().Add(-1 * time.Hour)
 	mock.ExpectBegin()
 	mock.ExpectQuery(`FOR UPDATE`).
-		WithArgs("expired-tok").
+		WithArgs(hashEnrollmentToken("expired-tok"), "expired-tok").
 		WillReturnRows(sqlmock.NewRows(consumeSelectColumns).AddRow(
 			1, "x", 1, 0, past, false, nil,
 		))
@@ -499,7 +527,7 @@ func TestEnrollment_ValidateAndConsume_MaxUsesReached(t *testing.T) {
 	future := time.Now().Add(1 * time.Hour)
 	mock.ExpectBegin()
 	mock.ExpectQuery(`FOR UPDATE`).
-		WithArgs("used-up").
+		WithArgs(hashEnrollmentToken("used-up"), "used-up").
 		WillReturnRows(sqlmock.NewRows(consumeSelectColumns).AddRow(
 			1, "x", 2, 2, future, false, time.Now(),
 		))
@@ -518,7 +546,7 @@ func TestEnrollment_ValidateAndConsume_ConsumeUpdateError(t *testing.T) {
 	future := time.Now().Add(1 * time.Hour)
 	mock.ExpectBegin()
 	mock.ExpectQuery(`FOR UPDATE`).
-		WithArgs("tok-err").
+		WithArgs(hashEnrollmentToken("tok-err"), "tok-err").
 		WillReturnRows(sqlmock.NewRows(consumeSelectColumns).AddRow(
 			3, "x", 1, 0, future, false, nil,
 		))

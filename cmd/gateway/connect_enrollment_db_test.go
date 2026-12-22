@@ -38,7 +38,8 @@ func newConnectEnrollGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 	t.Helper()
 	db, mock := testutil.NewSQLMock(t)
 	g := &Gateway{
-		dbManager: &DatabaseManager{connectionPool: &ConnectionPoolManager{currentDB: db}},
+		dbManager:       &DatabaseManager{connectionPool: &ConnectionPoolManager{currentDB: db}},
+		agentKeyManager: NewAgentKeyManager(nil, "test-master-key"),
 	}
 	return g, mock
 }
@@ -63,13 +64,15 @@ func TestConnectEnrollDB_CreateToken_Happy(t *testing.T) {
 		MaxUses:        3,
 		CreatedBy:      nil,
 	}
+	var storedTok, storedHint captureArgCov
 	mock.ExpectQuery(`INSERT INTO connect_enrollment_tokens`).
 		WithArgs(
-			sqlmock.AnyArg(), // token (random hex)
+			&storedTok, // token digest (of the random hex token)
 			"laptop", 7, "device", "split",
 			"10.0.0.0/24", "10.0.0.1", exp, 3, nil,
 			false, "", false, // router_mode, advertised_routes, router_nat
-			"", // user_id
+			"",          // user_id
+			&storedHint, // token_hint
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(42, now))
 
@@ -84,6 +87,13 @@ func TestConnectEnrollDB_CreateToken_Happy(t *testing.T) {
 	}
 	if len(tok.Token) != 64 {
 		t.Errorf("expected 64 hex char token, got %q (len %d)", tok.Token, len(tok.Token))
+	}
+	// The database receives only the digest and the hint, never the token.
+	if storedTok.v != hashEnrollmentToken(tok.Token) {
+		t.Errorf("SECURITY: stored token %q is not the digest of the issued token", storedTok.v)
+	}
+	if len(tok.Token) == 64 && storedHint.v != tok.Token[60:] {
+		t.Errorf("stored hint %q, want last 4 chars of the token", storedHint.v)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Error(err)
@@ -107,7 +117,7 @@ var enrollTokenListColumns = []string{
 	"id", "token", "label", "interface_id", "interface_name", "peer_type",
 	"tunnel_type", "server_networks", "dns_override",
 	"expires_at", "max_uses", "use_count", "is_revoked", "created_by", "created_at",
-	"router_mode", "advertised_routes", "router_nat", "user_id",
+	"router_mode", "advertised_routes", "router_nat", "user_id", "token_hint",
 }
 
 func TestConnectEnrollDB_GetTokens_AllInterfaces(t *testing.T) {
@@ -116,14 +126,14 @@ func TestConnectEnrollDB_GetTokens_AllInterfaces(t *testing.T) {
 	now := time.Now().Truncate(time.Second)
 	created := "admin@example.com"
 	rows := sqlmock.NewRows(enrollTokenListColumns).
-		AddRow(1, "aa", "lap", 7, "wg0", "device",
+		AddRow(1, hashEnrollmentToken("aa-plain-token"), "lap", 7, "wg0", "device",
 			"split", "10.0.0.0/24", "10.0.0.1",
 			now, 3, 1, false, &created, now,
-			false, "", false, "").
-		AddRow(2, "bb", "phone", 0, "", "device",
+			false, "", false, "", "oken").
+		AddRow(2, hashEnrollmentToken("bb-plain-token"), "phone", 0, "", "device",
 			"full", "", "",
 			now, 0, 0, true, nil, now,
-			true, "192.168.1.0/24", false, "")
+			true, "192.168.1.0/24", false, "", "")
 	// interfaceID = 0 -> no WHERE clause, no args.
 	mock.ExpectQuery(`FROM connect_enrollment_tokens t\s+LEFT JOIN wireguard_interfaces i.*ORDER BY t\.created_at DESC`).
 		WillReturnRows(rows)
@@ -140,6 +150,16 @@ func TestConnectEnrollDB_GetTokens_AllInterfaces(t *testing.T) {
 	}
 	if !got[1].IsRevoked {
 		t.Error("row1 is_revoked should be true")
+	}
+	// The list carries only the hint, never the stored digest.
+	if got[0].Token != "" || got[1].Token != "" {
+		t.Errorf("SECURITY: listed tokens carry the stored token: %q %q", got[0].Token, got[1].Token)
+	}
+	if got[0].TokenHint != "...oken" {
+		t.Errorf("row0 hint = %q, want ...oken", got[0].TokenHint)
+	}
+	if got[1].TokenHint != "" {
+		t.Errorf("row1 without a stored hint must show none (never part of a digest), got %q", got[1].TokenHint)
 	}
 }
 
@@ -245,8 +265,8 @@ func TestConnectEnrollDB_ConsumeToken_Happy_IncrementsInTx(t *testing.T) {
 	g, mock := newConnectEnrollGateway(t)
 	future := time.Now().Add(time.Hour)
 	mock.ExpectBegin()
-	mock.ExpectQuery(`FROM connect_enrollment_tokens t.*WHERE t\.token = \$1\s+FOR UPDATE OF t`).
-		WithArgs("good-token").
+	mock.ExpectQuery(`FROM connect_enrollment_tokens t.*`+connectTokenMatchRe+`\s+FOR UPDATE OF t`).
+		WithArgs(hashEnrollmentToken("good-token"), "good-token").
 		WillReturnRows(sqlmock.NewRows(connectConsumeSelectColumns).AddRow(
 			11, "lap", 7, "wg0", "device",
 			"split", "10.0.0.0/24", "10.0.0.1",
@@ -279,8 +299,8 @@ func TestConnectEnrollDB_ConsumeToken_UnlimitedMaxUses_StillConsumes(t *testing.
 	g, mock := newConnectEnrollGateway(t)
 	future := time.Now().Add(time.Hour)
 	mock.ExpectBegin()
-	mock.ExpectQuery(`WHERE t\.token = \$1`).
-		WithArgs("unlimited").
+	mock.ExpectQuery(connectTokenMatchRe).
+		WithArgs(hashEnrollmentToken("unlimited"), "unlimited").
 		WillReturnRows(sqlmock.NewRows(connectConsumeSelectColumns).AddRow(
 			12, "", 1, "", "device",
 			"full", nil, nil,
@@ -303,8 +323,8 @@ func TestConnectEnrollDB_ConsumeToken_Unknown_NotFound(t *testing.T) {
 	t.Parallel()
 	g, mock := newConnectEnrollGateway(t)
 	mock.ExpectBegin()
-	mock.ExpectQuery(`WHERE t\.token = \$1`).
-		WithArgs("nope").
+	mock.ExpectQuery(connectTokenMatchRe).
+		WithArgs(hashEnrollmentToken("nope"), "nope").
 		WillReturnError(sql.ErrNoRows)
 	mock.ExpectRollback()
 
@@ -324,8 +344,8 @@ func TestConnectEnrollDB_ConsumeToken_Revoked_Rejected(t *testing.T) {
 	g, mock := newConnectEnrollGateway(t)
 	future := time.Now().Add(time.Hour)
 	mock.ExpectBegin()
-	mock.ExpectQuery(`WHERE t\.token = \$1`).
-		WithArgs("revoked").
+	mock.ExpectQuery(connectTokenMatchRe).
+		WithArgs(hashEnrollmentToken("revoked"), "revoked").
 		WillReturnRows(sqlmock.NewRows(connectConsumeSelectColumns).AddRow(
 			13, "", 1, "", "device",
 			"full", nil, nil,
@@ -349,8 +369,8 @@ func TestConnectEnrollDB_ConsumeToken_Expired_Rejected(t *testing.T) {
 	g, mock := newConnectEnrollGateway(t)
 	past := time.Now().Add(-time.Hour)
 	mock.ExpectBegin()
-	mock.ExpectQuery(`WHERE t\.token = \$1`).
-		WithArgs("expired").
+	mock.ExpectQuery(connectTokenMatchRe).
+		WithArgs(hashEnrollmentToken("expired"), "expired").
 		WillReturnRows(sqlmock.NewRows(connectConsumeSelectColumns).AddRow(
 			14, "", 1, "", "device",
 			"full", nil, nil,
@@ -371,8 +391,8 @@ func TestConnectEnrollDB_ConsumeToken_MaxUsesReached_Rejected(t *testing.T) {
 	g, mock := newConnectEnrollGateway(t)
 	future := time.Now().Add(time.Hour)
 	mock.ExpectBegin()
-	mock.ExpectQuery(`WHERE t\.token = \$1`).
-		WithArgs("used-up").
+	mock.ExpectQuery(connectTokenMatchRe).
+		WithArgs(hashEnrollmentToken("used-up"), "used-up").
 		WillReturnRows(sqlmock.NewRows(connectConsumeSelectColumns).AddRow(
 			15, "", 1, "", "device",
 			"full", nil, nil,
@@ -393,8 +413,8 @@ func TestConnectEnrollDB_ConsumeToken_UpdateError_NoCommit(t *testing.T) {
 	g, mock := newConnectEnrollGateway(t)
 	future := time.Now().Add(time.Hour)
 	mock.ExpectBegin()
-	mock.ExpectQuery(`WHERE t\.token = \$1`).
-		WithArgs("good").
+	mock.ExpectQuery(connectTokenMatchRe).
+		WithArgs(hashEnrollmentToken("good"), "good").
 		WillReturnRows(sqlmock.NewRows(connectConsumeSelectColumns).AddRow(
 			16, "", 1, "", "device",
 			"full", nil, nil,
@@ -423,13 +443,13 @@ func TestConnectEnrollDB_ConsumeToken_BeginError(t *testing.T) {
 // ===== CreateConnectClientCredential =====
 
 // Happy path: upsert returns a fresh 128-hex-char (64-byte) JWT secret and binds
-// it to the peer with the enrolling token id.
+// it to the peer with the enrolling token id; the row holds it sealed.
 func TestConnectEnrollDB_CreateCredential_Happy(t *testing.T) {
 	t.Parallel()
 	g, mock := newConnectEnrollGateway(t)
 	tokenID := 7
 	mock.ExpectExec(`INSERT INTO connect_client_credentials.*ON CONFLICT \(peer_id\) DO UPDATE`).
-		WithArgs(99, sqlmock.AnyArg(), "host-a", "linux", "amd64", &tokenID).
+		WithArgs(99, sealedSecretArg{g.agentKeyManager}, "host-a", "linux", "amd64", &tokenID).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
 	secret, err := g.CreateConnectClientCredential(context.Background(), 99, "host-a", "linux", "amd64", &tokenID)
@@ -456,8 +476,8 @@ func TestConnectEnrollDB_CreateCredential_DBError(t *testing.T) {
 
 // ===== ValidateConnectClientJWT =====
 
-// Happy path: a JWT signed with the stored per-peer secret validates and the
-// last_used_at touch fires.
+// Legacy read: a row written before sealing holds the plain hex secret; a JWT
+// signed with it still validates and the last_used_at touch fires.
 func TestConnectEnrollDB_ValidateJWT_Happy(t *testing.T) {
 	t.Parallel()
 	g, mock := newConnectEnrollGateway(t)
@@ -484,6 +504,46 @@ func TestConnectEnrollDB_ValidateJWT_Happy(t *testing.T) {
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Error(err)
 	}
+}
+
+// Happy path: a JWT signed with the per-peer secret validates against the
+// sealed row.
+func TestConnectEnrollDB_ValidateJWT_SealedSecret_Happy(t *testing.T) {
+	t.Parallel()
+	g, mock := newConnectEnrollGateway(t)
+	secret := "fedcba9876543210fedcba9876543210"
+	tokenStr, err := services.IssueConnectJWT(56, "agent-1", secret)
+	if err != nil {
+		t.Fatalf("issue jwt: %v", err)
+	}
+	mock.ExpectQuery(`SELECT jwt_secret, is_revoked FROM connect_client_credentials WHERE peer_id = \$1`).
+		WithArgs(56).
+		WillReturnRows(sqlmock.NewRows([]string{"jwt_secret", "is_revoked"}).AddRow(connectSealed(t, g, secret), false))
+	mock.ExpectExec(`UPDATE connect_client_credentials SET last_used_at = NOW\(\) WHERE peer_id = \$1`).
+		WithArgs(56).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	peerID, err := g.ValidateConnectClientJWT(context.Background(), tokenStr)
+	if err != nil {
+		t.Fatalf("unexpected err: %v", err)
+	}
+	if peerID != 56 {
+		t.Errorf("expected peer 56, got %d", peerID)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Error(err)
+	}
+}
+
+// connectSealed returns secret as connect_client_credentials.jwt_secret holds
+// it: sealed with the gateway's master key.
+func connectSealed(t *testing.T, g *Gateway, secret string) string {
+	t.Helper()
+	sealed, err := g.agentKeyManager.EncryptKey(secret)
+	if err != nil {
+		t.Fatalf("EncryptKey: %v", err)
+	}
+	return sealed
 }
 
 // Revoked credential: lookup returns is_revoked=true -> rejected BEFORE
@@ -537,7 +597,7 @@ func TestConnectEnrollDB_ValidateJWT_BadSignature_Rejected(t *testing.T) {
 	}
 	mock.ExpectQuery(`SELECT jwt_secret, is_revoked FROM connect_client_credentials WHERE peer_id = \$1`).
 		WithArgs(88).
-		WillReturnRows(sqlmock.NewRows([]string{"jwt_secret", "is_revoked"}).AddRow("real-server-secret", false))
+		WillReturnRows(sqlmock.NewRows([]string{"jwt_secret", "is_revoked"}).AddRow(connectSealed(t, g, "real-server-secret"), false))
 
 	if _, err := g.ValidateConnectClientJWT(context.Background(), tokenStr); err == nil {
 		t.Fatal("expected JWT signed with wrong secret to be rejected")
@@ -554,7 +614,7 @@ func TestConnectEnrollDB_ValidateJWT_Garbage_Rejected(t *testing.T) {
 }
 
 // A token with an owner passes the user id as the 14th INSERT argument (the
-// SQL stores it via NULLIF($14, ”), so "" means no owner).
+// SQL stores it via NULLIF($14, ”), so "" means no owner); the hint is $15.
 func TestConnectEnrollDB_CreateToken_PassesUserID(t *testing.T) {
 	t.Parallel()
 	g, mock := newConnectEnrollGateway(t)
@@ -564,13 +624,14 @@ func TestConnectEnrollDB_CreateToken_PassesUserID(t *testing.T) {
 		Label: "laptop", InterfaceID: 7, PeerType: "device", TunnelType: "split",
 		ExpiresAt: exp, MaxUses: 1, UserID: "u1",
 	}
-	mock.ExpectQuery(`INSERT INTO connect_enrollment_tokens .*user_id.*NULLIF\(\$14, ''\)`).
+	mock.ExpectQuery(`INSERT INTO connect_enrollment_tokens .*user_id, token_hint.*NULLIF\(\$14, ''\), \$15`).
 		WithArgs(
 			sqlmock.AnyArg(),
 			"laptop", 7, "device", "split",
 			"", "", exp, 1, nil,
 			false, "", false,
-			"u1", // user_id
+			"u1",             // user_id
+			sqlmock.AnyArg(), // token_hint
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(43, now))
 
@@ -588,15 +649,15 @@ func TestConnectEnrollDB_GetTokens_ScansUserID(t *testing.T) {
 	g, mock := newConnectEnrollGateway(t)
 	now := time.Now().Truncate(time.Second)
 	rows := sqlmock.NewRows(enrollTokenListColumns).
-		AddRow(1, "aa", "lap", 7, "wg0", "device",
+		AddRow(1, hashEnrollmentToken("aa-plain-token"), "lap", 7, "wg0", "device",
 			"split", "", "",
 			now, 1, 0, false, nil, now,
-			false, "", false, "u1").
-		AddRow(2, "bb", "phone", 7, "wg0", "device",
+			false, "", false, "u1", "oken").
+		AddRow(2, hashEnrollmentToken("bb-plain-token"), "phone", 7, "wg0", "device",
 			"split", "", "",
 			now, 1, 0, false, nil, now,
-			false, "", false, "")
-	mock.ExpectQuery(`COALESCE\(t\.user_id, ''\)\s+FROM connect_enrollment_tokens t`).
+			false, "", false, "", "oken")
+	mock.ExpectQuery(`COALESCE\(t\.user_id, ''\), COALESCE\(t\.token_hint, ''\)\s+FROM connect_enrollment_tokens t`).
 		WillReturnRows(rows)
 
 	got, err := g.GetConnectEnrollmentTokens(context.Background(), 0)

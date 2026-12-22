@@ -197,7 +197,7 @@ func TestHandleGetLDAPSyncStatus_DBError_500(t *testing.T) {
 func TestHandleListEnrollmentTokens_Happy_ComputesStats(t *testing.T) {
 	g, mock := newReadHandlerGateway(t)
 	cols := []string{
-		"id", "token", "label", "created_by", "location", "agent_tags",
+		"id", "token", "token_hint", "label", "created_by", "location", "agent_tags",
 		"expires_at", "used_at", "used_by_agent_id", "used_from_ip",
 		"max_uses", "use_count", "is_revoked", "created_at",
 	}
@@ -205,13 +205,13 @@ func TestHandleListEnrollmentTokens_Happy_ComputesStats(t *testing.T) {
 	past := time.Now().Add(-24 * time.Hour)
 	rows := sqlmock.NewRows(cols).
 		// active: not revoked, not expired, uses left
-		AddRow(1, "tok-active", "active", nil, "loc", "{}", future, nil, nil, nil, 5, 0, false, time.Now()).
+		AddRow(1, hashEnrollmentToken("tok-active"), "tive", "active", nil, "loc", "{}", future, nil, nil, nil, 5, 0, false, time.Now()).
 		// used: not revoked, not expired, use_count >= max_uses
-		AddRow(2, "tok-used", "used", nil, "loc", "{}", future, nil, nil, nil, 1, 1, false, time.Now()).
+		AddRow(2, hashEnrollmentToken("tok-used"), "used", "used", nil, "loc", "{}", future, nil, nil, nil, 1, 1, false, time.Now()).
 		// expired: not revoked, expired
-		AddRow(3, "tok-expired", "expired", nil, "loc", "{}", past, nil, nil, nil, 5, 0, false, time.Now()).
+		AddRow(3, hashEnrollmentToken("tok-expired"), "ired", "expired", nil, "loc", "{}", past, nil, nil, nil, 5, 0, false, time.Now()).
 		// revoked: counted as none of the three
-		AddRow(4, "tok-revoked", "revoked", nil, "loc", "{}", future, nil, nil, nil, 5, 0, true, time.Now())
+		AddRow(4, hashEnrollmentToken("tok-revoked"), "oked", "revoked", nil, "loc", "{}", future, nil, nil, nil, 5, 0, true, time.Now())
 	mock.ExpectQuery("FROM agent_enrollment_tokens").WillReturnRows(rows)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/enrollment/tokens", nil)
@@ -243,7 +243,7 @@ func TestHandleListEnrollmentTokens_Happy_ComputesStats(t *testing.T) {
 func TestHandleListEnrollmentTokens_Empty_ZeroStats(t *testing.T) {
 	g, mock := newReadHandlerGateway(t)
 	cols := []string{
-		"id", "token", "label", "created_by", "location", "agent_tags",
+		"id", "token", "token_hint", "label", "created_by", "location", "agent_tags",
 		"expires_at", "used_at", "used_by_agent_id", "used_from_ip",
 		"max_uses", "use_count", "is_revoked", "created_at",
 	}

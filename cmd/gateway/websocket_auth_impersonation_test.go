@@ -23,7 +23,7 @@ func TestWAValidateJWTReturningID_BindsTokenClaim(t *testing.T) {
 
 	mock.ExpectQuery(`SELECT jwt_secret, is_revoked FROM agent_credentials WHERE agent_id = \$1`).
 		WithArgs(tokenAgentID).
-		WillReturnRows(sqlmock.NewRows(waCredColumns).AddRow(secret, false))
+		WillReturnRows(sqlmock.NewRows(waCredColumns).AddRow(waSealed(t, g, secret), false))
 	mock.ExpectExec(`UPDATE agent_credentials SET last_used_at = NOW\(\) WHERE agent_id = \$1`).
 		WithArgs(tokenAgentID).
 		WillReturnResult(sqlmock.NewResult(0, 1))

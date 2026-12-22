@@ -29,6 +29,8 @@ import (
 // external dependency is the container DB wired by newIntegrationGateway.
 func TestFlowEnrollment(t *testing.T) {
 	g, db := newIntegrationGateway(t)
+	// The per-agent JWT secret is sealed with the master key.
+	g.agentKeyManager = NewAgentKeyManager(nil, "integration-test-master-key")
 	ctx := context.Background()
 
 	// ---- Step 1: create an enrollment token via the real HTTP handler --------
@@ -80,7 +82,7 @@ func TestFlowEnrollment(t *testing.T) {
 		remoteIP = "203.0.113.42"
 		version  = "0.9.9.9-integration"
 	)
-	svc := NewEnrollmentService(g.dbManager.GetDB())
+	svc := g.enrollmentService()
 	result, err := svc.ValidateAndConsume(
 		ctx,
 		created.Token, // tokenStr
@@ -134,6 +136,9 @@ func TestFlowEnrollment(t *testing.T) {
 	}
 	if credSecret == "" {
 		t.Fatalf("agent_credentials.jwt_secret is empty for %q", result.AgentID)
+	}
+	if isHexText(credSecret) {
+		t.Fatalf("SECURITY: agent_credentials.jwt_secret stored in plaintext for %q", result.AgentID)
 	}
 	if credRevoked {
 		t.Fatalf("agent_credentials.is_revoked should be false for a fresh enrollment")

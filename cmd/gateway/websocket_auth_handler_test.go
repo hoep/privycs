@@ -50,8 +50,20 @@ func newWAGatewayWithMockDB(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 		dbManager: &DatabaseManager{
 			connectionPool: &ConnectionPoolManager{currentDB: db},
 		},
+		agentKeyManager: NewAgentKeyManager(nil, "test-master-key"),
 	}
 	return g, mock
+}
+
+// waSealed returns secret as agent_credentials.jwt_secret holds it: sealed
+// with the gateway's master key.
+func waSealed(t *testing.T, g *Gateway, secret string) string {
+	t.Helper()
+	sealed, err := g.agentKeyManager.EncryptKey(secret)
+	if err != nil {
+		t.Fatalf("EncryptKey: %v", err)
+	}
+	return sealed
 }
 
 // mintAgentJWT produces a real HS256 agent JWT exactly as the gateway would,
@@ -79,7 +91,7 @@ func TestWAValidateJWT_ValidAgentToken_Authenticates(t *testing.T) {
 	// Credential lookup returns the matching secret (not revoked) ...
 	mock.ExpectQuery(`SELECT jwt_secret, is_revoked FROM agent_credentials WHERE agent_id = \$1`).
 		WithArgs(agentID).
-		WillReturnRows(sqlmock.NewRows(waCredColumns).AddRow(secret, false))
+		WillReturnRows(sqlmock.NewRows(waCredColumns).AddRow(waSealed(t, g, secret), false))
 	// ... then TouchCredentialLastUsed runs an UPDATE on success.
 	mock.ExpectExec(`UPDATE agent_credentials SET last_used_at = NOW\(\) WHERE agent_id = \$1`).
 		WithArgs(agentID).
@@ -139,7 +151,7 @@ func TestWAValidateJWT_ExpiredToken_Rejected(t *testing.T) {
 
 	mock.ExpectQuery(`SELECT jwt_secret, is_revoked FROM agent_credentials WHERE agent_id = \$1`).
 		WithArgs(agentID).
-		WillReturnRows(sqlmock.NewRows(waCredColumns).AddRow(secret, false))
+		WillReturnRows(sqlmock.NewRows(waCredColumns).AddRow(waSealed(t, g, secret), false))
 
 	if g.validateJWTToken(tok) {
 		t.Fatal("SECURITY: expired token authenticated (fail-OPEN on expiry)")
@@ -155,7 +167,7 @@ func TestWAValidateJWT_WrongSecret_Rejected(t *testing.T) {
 	tok := mintAgentJWT(t, agentID, "", "attacker-chosen-secret")
 	mock.ExpectQuery(`SELECT jwt_secret, is_revoked FROM agent_credentials WHERE agent_id = \$1`).
 		WithArgs(agentID).
-		WillReturnRows(sqlmock.NewRows(waCredColumns).AddRow("the-real-server-secret", false))
+		WillReturnRows(sqlmock.NewRows(waCredColumns).AddRow(waSealed(t, g, "the-real-server-secret"), false))
 
 	if g.validateJWTToken(tok) {
 		t.Fatal("SECURITY: token signed with the wrong secret authenticated (signature NOT verified -- fail-OPEN)")
@@ -171,7 +183,7 @@ func TestWAValidateJWT_RevokedCredential_Rejected(t *testing.T) {
 	// Correct secret, but is_revoked = true => must be rejected.
 	mock.ExpectQuery(`SELECT jwt_secret, is_revoked FROM agent_credentials WHERE agent_id = \$1`).
 		WithArgs(agentID).
-		WillReturnRows(sqlmock.NewRows(waCredColumns).AddRow(secret, true))
+		WillReturnRows(sqlmock.NewRows(waCredColumns).AddRow(waSealed(t, g, secret), true))
 
 	if g.validateJWTToken(tok) {
 		t.Fatal("SECURITY: a revoked agent credential still authenticated (fail-OPEN on revocation)")
@@ -220,7 +232,7 @@ func TestWAValidateJWT_CrossAgentImpersonation_Rejected(t *testing.T) {
 	// secret -> mismatch -> rejected. No TouchCredentialLastUsed UPDATE expected.
 	mock.ExpectQuery(`SELECT jwt_secret, is_revoked FROM agent_credentials WHERE agent_id = \$1`).
 		WithArgs(victimID).
-		WillReturnRows(sqlmock.NewRows(waCredColumns).AddRow(victimSecret, false))
+		WillReturnRows(sqlmock.NewRows(waCredColumns).AddRow(waSealed(t, g, victimSecret), false))
 
 	if g.validateJWTToken(tok) {
 		t.Fatal("SECURITY: cross-agent impersonation succeeded -- a token signed with agent A's secret authenticated as agent B")

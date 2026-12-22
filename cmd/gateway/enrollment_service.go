@@ -34,6 +34,9 @@ type EnrollmentToken struct {
 	UseCount    int        `json:"use_count"`
 	IsRevoked   bool       `json:"is_revoked"`
 	CreatedAt   time.Time  `json:"created_at"`
+	// storedToken is the stored form (digest, or plaintext on rows an old
+	// install.sh wrote); used only to check a token a caller presents.
+	storedToken string
 }
 
 // AgentEnrollmentResult is returned after successful enrollment
@@ -66,11 +69,21 @@ type AgentJWTClaims struct {
 // EnrollmentService manages enrollment tokens and agent credentials
 type EnrollmentService struct {
 	db *sql.DB
+	// km seals and opens the per-agent JWT secrets (credential_secret_storage.go).
+	km *AgentKeyManager
 }
 
 // NewEnrollmentService creates a new enrollment service
 func NewEnrollmentService(db *sql.DB) *EnrollmentService {
 	return &EnrollmentService{db: db}
+}
+
+// enrollmentService returns the enrollment service with the master key that
+// seals agent secrets.
+func (g *Gateway) enrollmentService() *EnrollmentService {
+	svc := NewEnrollmentService(g.dbManager.GetDB())
+	svc.km = g.agentKeyManager
+	return svc
 }
 
 // GenerateEnrollmentToken creates a new time-limited enrollment token
@@ -96,10 +109,10 @@ func (s *EnrollmentService) GenerateEnrollmentToken(ctx context.Context, label, 
 	var id int
 	var createdAt time.Time
 	err := s.db.QueryRowContext(ctx, `
-		INSERT INTO agent_enrollment_tokens (token, label, created_by, location, agent_tags, expires_at, max_uses)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO agent_enrollment_tokens (token, token_hint, label, created_by, location, agent_tags, expires_at, max_uses)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING id, created_at
-	`, token, label, createdBy, location, pq.Array(tags), expiresAt, maxUses).Scan(&id, &createdAt)
+	`, hashEnrollmentToken(token), enrollmentTokenHint(token), label, createdBy, location, pq.Array(tags), expiresAt, maxUses).Scan(&id, &createdAt)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create enrollment token: %w", err)
 	}
@@ -124,7 +137,7 @@ func (s *EnrollmentService) GenerateEnrollmentToken(ctx context.Context, label, 
 // ListEnrollmentTokens returns all enrollment tokens
 func (s *EnrollmentService) ListEnrollmentTokens(ctx context.Context) ([]EnrollmentToken, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, token, label, created_by, location, agent_tags,
+		SELECT id, token, COALESCE(token_hint, ''), label, created_by, location, agent_tags,
 		       expires_at, used_at, used_by_agent_id, used_from_ip,
 		       max_uses, use_count, is_revoked, created_at
 		FROM agent_enrollment_tokens
@@ -142,9 +155,10 @@ func (s *EnrollmentService) ListEnrollmentTokens(ctx context.Context) ([]Enrollm
 		var usedAt sql.NullTime
 		var usedByAgent, usedFromIP, location sql.NullString
 		var tags []string
+		var hint string
 
 		err := rows.Scan(
-			&t.ID, &t.Token, &t.Label, &createdBy, &location, pq.Array(&tags),
+			&t.ID, &t.Token, &hint, &t.Label, &createdBy, &location, pq.Array(&tags),
 			&t.ExpiresAt, &usedAt, &usedByAgent, &usedFromIP,
 			&t.MaxUses, &t.UseCount, &t.IsRevoked, &t.CreatedAt,
 		)
@@ -174,6 +188,9 @@ func (s *EnrollmentService) ListEnrollmentTokens(ctx context.Context) ([]Enrollm
 		} else {
 			t.AgentTags = []string{}
 		}
+		// Token holds the stored form (a digest); callers get the hint only.
+		t.TokenHint = storedTokenHint(t.Token, hint)
+		t.Token = ""
 
 		tokens = append(tokens, t)
 	}
@@ -191,15 +208,16 @@ func (s *EnrollmentService) GetEnrollmentToken(ctx context.Context, id int) (*En
 	var usedAt sql.NullTime
 	var usedByAgent, usedFromIP, location sql.NullString
 	var tags []string
+	var hint string
 
 	err := s.db.QueryRowContext(ctx, `
-		SELECT id, token, label, created_by, location, agent_tags,
+		SELECT id, token, COALESCE(token_hint, ''), label, created_by, location, agent_tags,
 		       expires_at, used_at, used_by_agent_id, used_from_ip,
 		       max_uses, use_count, is_revoked, created_at
 		FROM agent_enrollment_tokens
 		WHERE id = $1
 	`, id).Scan(
-		&t.ID, &t.Token, &t.Label, &createdBy, &location, pq.Array(&tags),
+		&t.ID, &t.Token, &hint, &t.Label, &createdBy, &location, pq.Array(&tags),
 		&t.ExpiresAt, &usedAt, &usedByAgent, &usedFromIP,
 		&t.MaxUses, &t.UseCount, &t.IsRevoked, &t.CreatedAt,
 	)
@@ -231,6 +249,9 @@ func (s *EnrollmentService) GetEnrollmentToken(ctx context.Context, id int) (*En
 	} else {
 		t.AgentTags = []string{}
 	}
+	t.storedToken = t.Token
+	t.TokenHint = storedTokenHint(t.Token, hint)
+	t.Token = ""
 
 	return &t, nil
 }
@@ -292,9 +313,9 @@ func (s *EnrollmentService) ValidateAndConsume(ctx context.Context, tokenStr, ag
 	err = tx.QueryRowContext(ctx, `
 		SELECT id, location, max_uses, use_count, expires_at, is_revoked, used_at
 		FROM agent_enrollment_tokens
-		WHERE token = $1
+		WHERE `+enrollmentTokenMatchSQL+`
 		FOR UPDATE
-	`, tokenStr).Scan(&tokenID, &location, &maxUses, &useCount, &expiresAt, &isRevoked, &usedAt)
+	`, hashEnrollmentToken(tokenStr), tokenStr).Scan(&tokenID, &location, &maxUses, &useCount, &expiresAt, &isRevoked, &usedAt)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, fmt.Errorf("invalid enrollment token")
@@ -378,6 +399,10 @@ func (s *EnrollmentService) ValidateAndConsume(ctx context.Context, tokenStr, ag
 		return nil, fmt.Errorf("failed to generate agent JWT secret: %w", err)
 	}
 	jwtSecret := hex.EncodeToString(secretBytes)
+	sealedSecret, err := sealCredentialSecret(s.km, jwtSecret)
+	if err != nil {
+		return nil, fmt.Errorf("failed to seal agent JWT secret: %w", err)
+	}
 
 	// Create or update agent_credentials
 	_, err = tx.ExecContext(ctx, `
@@ -388,7 +413,7 @@ func (s *EnrollmentService) ValidateAndConsume(ctx context.Context, tokenStr, ag
 			rotated_at = NOW(),
 			is_revoked = false,
 			revoke_reason = NULL
-	`, agentID, jwtSecret)
+	`, agentID, sealedSecret)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create agent credentials: %w", err)
 	}
@@ -415,11 +440,11 @@ func (s *EnrollmentService) ValidateAndConsume(ctx context.Context, tokenStr, ag
 
 // IssueAgentJWT creates a signed JWT for the given agent using its per-agent secret
 func (s *EnrollmentService) IssueAgentJWT(ctx context.Context, agentID string) (string, error) {
-	var jwtSecret string
+	var storedSecret string
 	var isRevoked bool
 	err := s.db.QueryRowContext(ctx, `
 		SELECT jwt_secret, is_revoked FROM agent_credentials WHERE agent_id = $1
-	`, agentID).Scan(&jwtSecret, &isRevoked)
+	`, agentID).Scan(&storedSecret, &isRevoked)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return "", fmt.Errorf("no credentials found for agent %s", agentID)
@@ -428,6 +453,10 @@ func (s *EnrollmentService) IssueAgentJWT(ctx context.Context, agentID string) (
 	}
 	if isRevoked {
 		return "", fmt.Errorf("agent credentials have been revoked")
+	}
+	jwtSecret, err := openCredentialSecret(s.km, storedSecret)
+	if err != nil {
+		return "", fmt.Errorf("failed to open agent credentials: %w", err)
 	}
 
 	// Update last_used_at
@@ -480,11 +509,11 @@ func (s *EnrollmentService) ValidateAgentJWT(ctx context.Context, tokenString st
 	}
 
 	// Fetch the per-agent HMAC secret
-	var jwtSecret string
+	var storedSecret string
 	var isRevoked bool
 	err = s.db.QueryRowContext(ctx, `
 		SELECT jwt_secret, is_revoked FROM agent_credentials WHERE agent_id = $1
-	`, agentID).Scan(&jwtSecret, &isRevoked)
+	`, agentID).Scan(&storedSecret, &isRevoked)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return "", fmt.Errorf("no credentials for agent %s", agentID)
@@ -493,6 +522,10 @@ func (s *EnrollmentService) ValidateAgentJWT(ctx context.Context, tokenString st
 	}
 	if isRevoked {
 		return "", fmt.Errorf("agent credentials revoked for %s", agentID)
+	}
+	jwtSecret, err := openCredentialSecret(s.km, storedSecret)
+	if err != nil {
+		return "", fmt.Errorf("failed to open agent credentials: %w", err)
 	}
 
 	// Now verify the signature with the agent-specific secret

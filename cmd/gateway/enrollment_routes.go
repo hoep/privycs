@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -67,7 +66,7 @@ func (g *Gateway) handleCreateEnrollmentToken(w http.ResponseWriter, r *http.Req
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	svc := NewEnrollmentService(g.dbManager.GetDB())
+	svc := g.enrollmentService()
 	token, err := svc.GenerateEnrollmentToken(ctx, req.Label, req.Location, req.ExpiryHours, req.MaxUses, nil, req.Tags)
 	if err != nil {
 		logger.Error("Failed to create enrollment token: %v", err)
@@ -85,7 +84,7 @@ func (g *Gateway) handleListEnrollmentTokens(w http.ResponseWriter, r *http.Requ
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	svc := NewEnrollmentService(g.dbManager.GetDB())
+	svc := g.enrollmentService()
 	tokens, err := svc.ListEnrollmentTokens(ctx)
 	if err != nil {
 		logger.Error("Failed to list enrollment tokens: %v", err)
@@ -111,11 +110,8 @@ func (g *Gateway) handleListEnrollmentTokens(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
-	// A token is shown once, when it is created; the list only identifies it.
-	for i := range tokens {
-		tokens[i].TokenHint = secretHint(tokens[i].Token)
-		tokens[i].Token = ""
-	}
+	// A token is shown once, when it is created; the list carries only the
+	// hint ListEnrollmentTokens sets.
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
@@ -143,7 +139,7 @@ func (g *Gateway) handleRevokeEnrollmentToken(w http.ResponseWriter, r *http.Req
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	svc := NewEnrollmentService(g.dbManager.GetDB())
+	svc := g.enrollmentService()
 
 	// Check if this is a permanent delete request
 	if r.URL.Query().Get("purge") == "true" {
@@ -194,14 +190,14 @@ func (g *Gateway) handleGetInstallScript(w http.ResponseWriter, r *http.Request)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	svc := NewEnrollmentService(g.dbManager.GetDB())
+	svc := g.enrollmentService()
 	token, err := svc.GetEnrollmentToken(ctx, id)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Token not found", nil)
 		return
 	}
 	// A wrong token answers exactly like an unknown id: no existence oracle.
-	if subtle.ConstantTimeCompare([]byte(provided), []byte(token.Token)) != 1 {
+	if !token.matchesPresented(provided) {
 		respondWithError(w, http.StatusNotFound, "Token not found", nil)
 		return
 	}
@@ -230,7 +226,9 @@ func (g *Gateway) handleGetInstallScript(w http.ResponseWriter, r *http.Request)
 	wsURL := fmt.Sprintf("%s://%s/ws/agent", wsScheme, r.Host)
 
 	q := r.URL.Query()
-	script := generateInstallScriptWithProtocols(token.Token, gatewayURL, wsURL,
+	// The database keeps only a digest; the script gets the token the caller
+	// proved it holds.
+	script := generateInstallScriptWithProtocols(provided, gatewayURL, wsURL,
 		protocolChoiceFromQuery(q.Get("openvpn")), protocolChoiceFromQuery(q.Get("ipsec")))
 	sums := map[string]string{}
 	for _, arch := range []string{"amd64", "arm64"} {

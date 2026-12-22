@@ -62,8 +62,8 @@ func TestConnectEnrollAPI_Enroll_UnknownToken_403_NoProvision(t *testing.T) {
 	g, mock := newConnectEnrollGateway(t)
 
 	mock.ExpectBegin()
-	mock.ExpectQuery(`FROM connect_enrollment_tokens t.*WHERE t\.token = \$1\s+FOR UPDATE OF t`).
-		WithArgs("ghost-token").
+	mock.ExpectQuery(`FROM connect_enrollment_tokens t.*`+connectTokenMatchRe+`\s+FOR UPDATE OF t`).
+		WithArgs(hashEnrollmentToken("ghost-token"), "ghost-token").
 		WillReturnError(sql.ErrNoRows)
 	mock.ExpectRollback()
 	// NOTE: deliberately NO further expectations. If the handler attempted to
@@ -99,8 +99,8 @@ func TestConnectEnrollAPI_Enroll_RevokedToken_403_NoProvision(t *testing.T) {
 	future := time.Now().Add(time.Hour)
 
 	mock.ExpectBegin()
-	mock.ExpectQuery(`WHERE t\.token = \$1`).
-		WithArgs("revoked-token").
+	mock.ExpectQuery(connectTokenMatchRe).
+		WithArgs(hashEnrollmentToken("revoked-token"), "revoked-token").
 		WillReturnRows(sqlmock.NewRows([]string{
 			"id", "label", "interface_id", "interface_name", "peer_type",
 			"tunnel_type", "server_networks", "dns_override",
@@ -138,8 +138,8 @@ func TestConnectEnrollAPI_Enroll_ExpiredToken_403_NoProvision(t *testing.T) {
 	past := time.Now().Add(-time.Hour)
 
 	mock.ExpectBegin()
-	mock.ExpectQuery(`WHERE t\.token = \$1`).
-		WithArgs("expired-token").
+	mock.ExpectQuery(connectTokenMatchRe).
+		WithArgs(hashEnrollmentToken("expired-token"), "expired-token").
 		WillReturnRows(sqlmock.NewRows([]string{
 			"id", "label", "interface_id", "interface_name", "peer_type",
 			"tunnel_type", "server_networks", "dns_override",
@@ -175,8 +175,8 @@ func TestConnectEnrollAPI_Enroll_ExhaustedToken_403_NoProvision(t *testing.T) {
 	future := time.Now().Add(time.Hour)
 
 	mock.ExpectBegin()
-	mock.ExpectQuery(`WHERE t\.token = \$1`).
-		WithArgs("used-up").
+	mock.ExpectQuery(connectTokenMatchRe).
+		WithArgs(hashEnrollmentToken("used-up"), "used-up").
 		WillReturnRows(sqlmock.NewRows([]string{
 			"id", "label", "interface_id", "interface_name", "peer_type",
 			"tunnel_type", "server_networks", "dns_override",
@@ -216,9 +216,10 @@ func TestConnectEnrollAPI_CreateToken_201_ReturnsToken(t *testing.T) {
 	g, mock := newConnectEnrollGateway(t)
 	now := time.Now().Truncate(time.Second)
 
+	var storedTok captureArgCov
 	mock.ExpectQuery(`INSERT INTO connect_enrollment_tokens`).
 		WithArgs(
-			sqlmock.AnyArg(), // token (random hex)
+			&storedTok, // token digest (of the random hex token)
 			"laptop", 7,
 			sqlmock.AnyArg(), // peer_type (defaulted)
 			sqlmock.AnyArg(), // tunnel_type (defaulted)
@@ -227,7 +228,8 @@ func TestConnectEnrollAPI_CreateToken_201_ReturnsToken(t *testing.T) {
 			sqlmock.AnyArg(), // max_uses (defaulted)
 			nil,              // created_by (no user_id in ctx)
 			false, "", false, // router_mode, advertised_routes, router_nat
-			"", // user_id
+			"",               // user_id
+			sqlmock.AnyArg(), // token_hint
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(42, now))
 
@@ -249,6 +251,10 @@ func TestConnectEnrollAPI_CreateToken_201_ReturnsToken(t *testing.T) {
 	}
 	if len(out.Token) != 64 {
 		t.Errorf("admin must receive the 64-hex enrollment token to distribute, got %q", out.Token)
+	}
+	// The database stores only the digest of what the admin received.
+	if storedTok.v != hashEnrollmentToken(out.Token) {
+		t.Errorf("SECURITY: stored token %q is not the digest of the returned token", storedTok.v)
 	}
 	// The per-client JWT secret lives in connect_client_credentials and is
 	// json:"-" -- it must never appear in a token-management response.
@@ -287,7 +293,7 @@ var apiTokenListColumns = []string{
 	"id", "token", "label", "interface_id", "interface_name", "peer_type",
 	"tunnel_type", "server_networks", "dns_override",
 	"expires_at", "max_uses", "use_count", "is_revoked", "created_by", "created_at",
-	"router_mode", "advertised_routes", "router_nat", "user_id",
+	"router_mode", "advertised_routes", "router_nat", "user_id", "token_hint",
 }
 
 func TestConnectEnrollAPI_GetTokens_All_200(t *testing.T) {
@@ -295,10 +301,10 @@ func TestConnectEnrollAPI_GetTokens_All_200(t *testing.T) {
 	g, mock := newConnectEnrollGateway(t)
 	now := time.Now().Truncate(time.Second)
 	rows := sqlmock.NewRows(apiTokenListColumns).
-		AddRow(1, "aa", "lap", 7, "wg0", "device",
+		AddRow(1, hashEnrollmentToken("aa-plain-token"), "lap", 7, "wg0", "device",
 			"split", "10.0.0.0/24", "10.0.0.1",
 			now, 3, 1, false, nil, now,
-			false, "", false, "")
+			false, "", false, "", "oken")
 	// No interface_id query param -> no WHERE clause, no args.
 	mock.ExpectQuery(`FROM connect_enrollment_tokens t\s+LEFT JOIN wireguard_interfaces i.*ORDER BY t\.created_at DESC`).
 		WillReturnRows(rows)
@@ -317,6 +323,13 @@ func TestConnectEnrollAPI_GetTokens_All_200(t *testing.T) {
 	}
 	if len(out) != 1 || out[0].InterfaceName != "wg0" {
 		t.Errorf("unexpected list: %+v", out)
+	}
+	// The list identifies a token by its hint only, never the stored digest.
+	if len(out) == 1 && (out[0].Token != "" || out[0].TokenHint != "...oken") {
+		t.Errorf("SECURITY: list entry token=%q hint=%q, want no token and hint ...oken", out[0].Token, out[0].TokenHint)
+	}
+	if bytes.Contains(w.Body.Bytes(), []byte("sha256:")) {
+		t.Errorf("SECURITY: list response carries the stored digest: %s", w.Body.String())
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Error(err)
@@ -510,7 +523,7 @@ func TestConnectEnrollAPI_Refresh_ForgedSignature_401(t *testing.T) {
 	mock.ExpectQuery(`SELECT jwt_secret, is_revoked FROM connect_client_credentials WHERE peer_id = \$1`).
 		WithArgs(55).
 		WillReturnRows(sqlmock.NewRows([]string{"jwt_secret", "is_revoked"}).
-			AddRow("real-server-secret", false))
+			AddRow(connectSealed(t, g, "real-server-secret"), false))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/connect/refresh", nil)
 	req.Header.Set("Authorization", "Bearer "+forged)
@@ -594,7 +607,8 @@ func TestConnectEnrollAPI_CreateToken_WithUser_201(t *testing.T) {
 			sqlmock.AnyArg(), sqlmock.AnyArg(),
 			nil,
 			false, "", false,
-			"u1", // user_id
+			"u1",             // user_id
+			sqlmock.AnyArg(), // token_hint
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(44, now))
 

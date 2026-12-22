@@ -134,8 +134,8 @@ func TestConnectEnrollV2API_Enroll_UnknownToken_403_NoProvision(t *testing.T) {
 	g, mock := newConnectEnrollGateway(t)
 
 	mock.ExpectBegin()
-	mock.ExpectQuery(`FROM connect_enrollment_tokens t.*WHERE t\.token = \$1\s+FOR UPDATE OF t`).
-		WithArgs("ghost-token").
+	mock.ExpectQuery(`FROM connect_enrollment_tokens t.*`+connectTokenMatchRe+`\s+FOR UPDATE OF t`).
+		WithArgs(hashEnrollmentToken("ghost-token"), "ghost-token").
 		WillReturnError(sql.ErrNoRows)
 	mock.ExpectRollback()
 
@@ -168,8 +168,8 @@ func TestConnectEnrollV2API_Enroll_RevokedToken_403_NoProvision(t *testing.T) {
 	future := time.Now().Add(time.Hour)
 
 	mock.ExpectBegin()
-	mock.ExpectQuery(`WHERE t\.token = \$1`).
-		WithArgs("revoked-token").
+	mock.ExpectQuery(connectTokenMatchRe).
+		WithArgs(hashEnrollmentToken("revoked-token"), "revoked-token").
 		WillReturnRows(sqlmock.NewRows(v2ConsumeSelectColumns).AddRow(
 			31, "lap", 7, "wg0", "device",
 			"full", nil, nil,
@@ -203,8 +203,8 @@ func TestConnectEnrollV2API_Enroll_ExpiredToken_403_NoProvision(t *testing.T) {
 	past := time.Now().Add(-time.Hour)
 
 	mock.ExpectBegin()
-	mock.ExpectQuery(`WHERE t\.token = \$1`).
-		WithArgs("expired-token").
+	mock.ExpectQuery(connectTokenMatchRe).
+		WithArgs(hashEnrollmentToken("expired-token"), "expired-token").
 		WillReturnRows(sqlmock.NewRows(v2ConsumeSelectColumns).AddRow(
 			32, "lap", 7, "wg0", "device",
 			"full", nil, nil,
@@ -235,8 +235,8 @@ func TestConnectEnrollV2API_Enroll_ExhaustedToken_403_NoProvision(t *testing.T) 
 	future := time.Now().Add(time.Hour)
 
 	mock.ExpectBegin()
-	mock.ExpectQuery(`WHERE t\.token = \$1`).
-		WithArgs("used-up").
+	mock.ExpectQuery(connectTokenMatchRe).
+		WithArgs(hashEnrollmentToken("used-up"), "used-up").
 		WillReturnRows(sqlmock.NewRows(v2ConsumeSelectColumns).AddRow(
 			33, "lap", 7, "wg0", "device",
 			"full", nil, nil,
@@ -272,8 +272,8 @@ func TestConnectEnrollV2API_Enroll_ValidTokenConsumed_ThenInterfaceMissing_500(t
 	future := time.Now().Add(time.Hour)
 
 	mock.ExpectBegin()
-	mock.ExpectQuery(`WHERE t\.token = \$1`).
-		WithArgs("good-token").
+	mock.ExpectQuery(connectTokenMatchRe).
+		WithArgs(hashEnrollmentToken("good-token"), "good-token").
 		WillReturnRows(sqlmock.NewRows(v2ConsumeSelectColumns).AddRow(
 			34, "lap", 7, "wg0", "device",
 			"full", nil, nil,
@@ -404,7 +404,7 @@ func TestConnectEnrollV2API_GetConfig_ForgedSignature_401_NoConfigLeak(t *testin
 	mock.ExpectQuery(`SELECT jwt_secret, is_revoked FROM connect_client_credentials WHERE peer_id = \$1`).
 		WithArgs(55).
 		WillReturnRows(sqlmock.NewRows([]string{"jwt_secret", "is_revoked"}).
-			AddRow("real-server-secret", false))
+			AddRow(connectSealed(t, g, "real-server-secret"), false))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/connect/config/wireguard", nil)
 	req.Header.Set("Authorization", "Bearer "+forged)
@@ -572,7 +572,8 @@ func TestConnectEnrollV2API_EnrollQR_Happy_201_NoSecretLeak(t *testing.T) {
 			sqlmock.AnyArg(), // max_uses (defaulted -> 1)
 			nil,              // created_by (no user_id in ctx)
 			false, "", false, // router_mode, advertised_routes, router_nat (QR = no router mode)
-			"", // user_id
+			"",               // user_id
+			sqlmock.AnyArg(), // token_hint
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(101, now))
 

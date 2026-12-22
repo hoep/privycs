@@ -685,7 +685,7 @@ func (g *Gateway) validateAgentJWTReturningID(token string) (string, bool) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 
-		svc := NewEnrollmentService(g.dbManager.GetDB())
+		svc := g.enrollmentService()
 		agentID, err := svc.ValidateAgentJWT(ctx, token)
 		if err == nil && agentID != "" {
 			logger.Debug("Agent %s authenticated via per-agent JWT", agentID)
@@ -735,7 +735,7 @@ func (g *Gateway) handleAgentEnrollment(agent *AgentConnection, msg GatewayMessa
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	svc := NewEnrollmentService(g.dbManager.GetDB())
+	svc := g.enrollmentService()
 	result, err := svc.ValidateAndConsume(ctx, enrollmentToken, "", hostname, agent.RemoteAddr, osInfo, arch, version, wgPubKey)
 	if err != nil {
 		logger.Error("Enrollment failed for %s from %s: %v", hostname, agent.RemoteAddr, err)

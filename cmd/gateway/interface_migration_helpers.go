@@ -35,7 +35,7 @@ func (ms *MigrationService) copyEnrollmentTokens(ctx context.Context, db *sql.DB
 		INSERT INTO connect_enrollment_tokens
 			(token, label, interface_id, peer_type, tunnel_type, server_networks, dns_override,
 			 expires_at, max_uses, use_count, is_revoked, created_by, created_at)
-		SELECT encode(gen_random_bytes(32), 'hex'), label, $1, peer_type, tunnel_type, server_networks, dns_override,
+		SELECT 'sha256:' || encode(sha256(gen_random_bytes(32)), 'hex'), label, $1, peer_type, tunnel_type, server_networks, dns_override,
 			expires_at, max_uses, 0, false, created_by, CURRENT_TIMESTAMP
 		FROM connect_enrollment_tokens WHERE interface_id = $2 AND is_revoked = false`,
 		targetInterfaceID, sourceInterfaceID)

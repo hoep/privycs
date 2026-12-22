@@ -26,12 +26,12 @@ func (g *Gateway) CreateConnectEnrollmentToken(ctx context.Context, t *ConnectEn
 		INSERT INTO connect_enrollment_tokens (
 			token, label, interface_id, peer_type, tunnel_type,
 			server_networks, dns_override, expires_at, max_uses, created_by,
-			router_mode, advertised_routes, router_nat, user_id
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NULLIF($14, ''))
+			router_mode, advertised_routes, router_nat, user_id, token_hint
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NULLIF($14, ''), $15)
 		RETURNING id, created_at
-	`, t.Token, t.Label, t.InterfaceID, t.PeerType, t.TunnelType,
+	`, hashEnrollmentToken(t.Token), t.Label, t.InterfaceID, t.PeerType, t.TunnelType,
 		t.ServerNetworks, t.DNSOverride, t.ExpiresAt, t.MaxUses, t.CreatedBy,
-		t.RouterMode, t.AdvertisedRoutes, t.RouterNAT, t.UserID,
+		t.RouterMode, t.AdvertisedRoutes, t.RouterNAT, t.UserID, enrollmentTokenHint(t.Token),
 	).Scan(&t.ID, &t.CreatedAt)
 }
 
@@ -44,7 +44,7 @@ func (g *Gateway) GetConnectEnrollmentTokens(ctx context.Context, interfaceID in
 			   t.tunnel_type, COALESCE(t.server_networks, ''), COALESCE(t.dns_override, ''),
 			   t.expires_at, t.max_uses, t.use_count, t.is_revoked, t.created_by, t.created_at,
 			   COALESCE(t.router_mode, false), COALESCE(t.advertised_routes, ''), COALESCE(t.router_nat, false),
-			   COALESCE(t.user_id, '')
+			   COALESCE(t.user_id, ''), COALESCE(t.token_hint, '')
 		FROM connect_enrollment_tokens t
 		LEFT JOIN wireguard_interfaces i ON i.id = t.interface_id
 	`
@@ -64,12 +64,16 @@ func (g *Gateway) GetConnectEnrollmentTokens(ctx context.Context, interfaceID in
 	var tokens []ConnectEnrollmentToken
 	for rows.Next() {
 		var t ConnectEnrollmentToken
+		var hint string
 		if err := rows.Scan(&t.ID, &t.Token, &t.Label, &t.InterfaceID, &t.InterfaceName, &t.PeerType,
 			&t.TunnelType, &t.ServerNetworks, &t.DNSOverride,
 			&t.ExpiresAt, &t.MaxUses, &t.UseCount, &t.IsRevoked, &t.CreatedBy, &t.CreatedAt,
-			&t.RouterMode, &t.AdvertisedRoutes, &t.RouterNAT, &t.UserID); err != nil {
+			&t.RouterMode, &t.AdvertisedRoutes, &t.RouterNAT, &t.UserID, &hint); err != nil {
 			return nil, err
 		}
+		// Token holds the stored form (a digest); callers get the hint only.
+		t.TokenHint = storedTokenHint(t.Token, hint)
+		t.Token = ""
 		tokens = append(tokens, t)
 	}
 	return tokens, nil
@@ -110,9 +114,9 @@ func (g *Gateway) ValidateAndConsumeConnectToken(ctx context.Context, tokenStr s
 			   COALESCE(t.user_id, '')
 		FROM connect_enrollment_tokens t
 		LEFT JOIN wireguard_interfaces i ON i.id = t.interface_id
-		WHERE t.token = $1
+		WHERE (t.token = $1 OR (t.token = $2 AND t.token NOT LIKE 'sha256:%'))
 		FOR UPDATE OF t
-	`, tokenStr).Scan(&t.ID, &t.Label, &t.InterfaceID, &t.InterfaceName, &t.PeerType,
+	`, hashEnrollmentToken(tokenStr), tokenStr).Scan(&t.ID, &t.Label, &t.InterfaceID, &t.InterfaceName, &t.PeerType,
 		&t.TunnelType, &serverNetworks, &dnsOverride,
 		&t.ExpiresAt, &t.MaxUses, &t.UseCount, &t.IsRevoked,
 		&t.RouterMode, &advertisedRoutes, &t.RouterNAT, &t.UserID)
@@ -161,9 +165,13 @@ func (g *Gateway) CreateConnectClientCredential(ctx context.Context, peerID int,
 		return "", fmt.Errorf("failed to generate JWT secret: %w", err)
 	}
 	jwtSecret := hex.EncodeToString(secretBytes)
+	sealedSecret, err := sealCredentialSecret(g.agentKeyManager, jwtSecret)
+	if err != nil {
+		return "", fmt.Errorf("failed to seal JWT secret: %w", err)
+	}
 
 	db := g.dbManager.GetDB()
-	_, err := db.ExecContext(ctx, `
+	_, err = db.ExecContext(ctx, `
 		INSERT INTO connect_client_credentials (peer_id, jwt_secret, hostname, os, arch, enrolled_via)
 		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (peer_id) DO UPDATE SET
@@ -173,7 +181,7 @@ func (g *Gateway) CreateConnectClientCredential(ctx context.Context, peerID int,
 			arch = EXCLUDED.arch,
 			is_revoked = FALSE,
 			last_used_at = NOW()
-	`, peerID, jwtSecret, hostname, os, arch, tokenID)
+	`, peerID, sealedSecret, hostname, os, arch, tokenID)
 	if err != nil {
 		return "", fmt.Errorf("failed to create client credential: %w", err)
 	}
@@ -190,16 +198,20 @@ func (g *Gateway) ValidateConnectClientJWT(ctx context.Context, tokenString stri
 	}
 
 	db := g.dbManager.GetDB()
-	var jwtSecret string
+	var storedSecret string
 	var isRevoked bool
 	err = db.QueryRowContext(ctx, `
 		SELECT jwt_secret, is_revoked FROM connect_client_credentials WHERE peer_id = $1
-	`, peerID).Scan(&jwtSecret, &isRevoked)
+	`, peerID).Scan(&storedSecret, &isRevoked)
 	if err != nil {
 		return 0, fmt.Errorf("no credentials for peer %d", peerID)
 	}
 	if isRevoked {
 		return 0, fmt.Errorf("client credentials revoked")
+	}
+	jwtSecret, err := openCredentialSecret(g.agentKeyManager, storedSecret)
+	if err != nil {
+		return 0, fmt.Errorf("client credentials unreadable: %w", err)
 	}
 
 	// Verify JWT signature

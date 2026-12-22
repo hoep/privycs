@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"strings"
 	"testing"
 	"time"
@@ -23,10 +24,19 @@ func enrollCovMockDB(t *testing.T) (*EnrollmentService, sqlmock.Sqlmock) {
 	return NewEnrollmentService(db), mock
 }
 
+// captureArgCov is a sqlmock argument that records the string it was given.
+type captureArgCov struct{ v string }
+
+func (c *captureArgCov) Match(v driver.Value) bool {
+	s, ok := v.(string)
+	c.v = s
+	return ok
+}
+
 // enrollTokenCols are the columns returned by the list/get token selects.
 func enrollTokenCols() []string {
 	return []string{
-		"id", "token", "label", "created_by", "location", "agent_tags",
+		"id", "token", "token_hint", "label", "created_by", "location", "agent_tags",
 		"expires_at", "used_at", "used_by_agent_id", "used_from_ip",
 		"max_uses", "use_count", "is_revoked", "created_at",
 	}
@@ -38,13 +48,22 @@ func TestGenerateEnrollmentTokenHappyCov(t *testing.T) {
 	svc, mock := enrollCovMockDB(t)
 
 	created := time.Now()
-	mock.ExpectQuery(`INSERT INTO agent_enrollment_tokens`).
+	var storedTok, storedHint captureArgCov
+	mock.ExpectQuery(`INSERT INTO agent_enrollment_tokens \(token, token_hint,`).
+		WithArgs(&storedTok, &storedHint, sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(42, created))
 
 	before := time.Now()
 	tok, err := svc.GenerateEnrollmentToken(context.Background(), "lab-1", "vienna", 12, 3, intPtrCov(7), []string{"prod"})
 	if err != nil {
 		t.Fatalf("GenerateEnrollmentToken: %v", err)
+	}
+	// The database receives only the digest and the hint, never the token.
+	if storedTok.v != hashEnrollmentToken(tok.Token) {
+		t.Fatalf("SECURITY: stored token %q is not the digest of the issued token", storedTok.v)
+	}
+	if storedHint.v != tok.Token[len(tok.Token)-4:] {
+		t.Fatalf("stored hint %q, want last 4 chars of the token", storedHint.v)
 	}
 	if tok.ID != 42 {
 		t.Fatalf("id = %d, want 42", tok.ID)
@@ -122,11 +141,12 @@ func TestListEnrollmentTokensCov(t *testing.T) {
 	exp := time.Now().Add(time.Hour)
 	created := time.Now()
 	rows := sqlmock.NewRows(enrollTokenCols()).
-		// Row 1: fully populated.
-		AddRow(1, "tok1", "label1", int64(5), "graz", pq.Array([]string{"a", "b"}),
+		// Row 1: fully populated, stored as a digest with its hint.
+		AddRow(1, hashEnrollmentToken("tok1-plain-secret"), "cret", "label1", int64(5), "graz", pq.Array([]string{"a", "b"}),
 			exp, time.Now(), "agent-x", "10.0.0.1", 2, 1, false, created).
-		// Row 2: NULL created_by/used_at/location, NULL tags -> defaults.
-		AddRow(2, "tok2", "label2", nil, nil, nil,
+		// Row 2: legacy plaintext row (no hint), NULL created_by/used_at/
+		// location, NULL tags -> defaults.
+		AddRow(2, "legacy-plain-tok2", "", "label2", nil, nil, nil,
 			exp, nil, nil, nil, 1, 0, true, created)
 
 	mock.ExpectQuery(`FROM agent_enrollment_tokens\s+ORDER BY created_at DESC`).
@@ -160,6 +180,17 @@ func TestListEnrollmentTokensCov(t *testing.T) {
 	}
 	if !t1.IsRevoked {
 		t.Fatalf("row1 expected revoked")
+	}
+
+	// The list never carries the stored token; it shows only the hint.
+	if t0.Token != "" || t1.Token != "" {
+		t.Fatalf("SECURITY: listed tokens carry the stored token: %q %q", t0.Token, t1.Token)
+	}
+	if t0.TokenHint != "...cret" {
+		t.Fatalf("row0 hint = %q, want ...cret", t0.TokenHint)
+	}
+	if t1.TokenHint != "...tok2" {
+		t.Fatalf("row1 legacy hint = %q, want ...tok2", t1.TokenHint)
 	}
 }
 
@@ -202,15 +233,25 @@ func TestGetEnrollmentTokenCov(t *testing.T) {
 	mock.ExpectQuery(`FROM agent_enrollment_tokens\s+WHERE id = \$1`).
 		WithArgs(11).
 		WillReturnRows(sqlmock.NewRows(enrollTokenCols()).
-			AddRow(11, "tokX", "labelX", int64(3), "linz", pq.Array([]string{"edge"}),
+			AddRow(11, hashEnrollmentToken("tokX-plain"), "lain", "labelX", int64(3), "linz", pq.Array([]string{"edge"}),
 				exp, time.Now(), "agent-y", "10.0.0.2", 5, 2, false, created))
 
 	tok, err := svc.GetEnrollmentToken(context.Background(), 11)
 	if err != nil {
 		t.Fatalf("GetEnrollmentToken: %v", err)
 	}
-	if tok.ID != 11 || tok.Token != "tokX" || tok.Location != "linz" {
+	if tok.ID != 11 || tok.Location != "linz" {
 		t.Fatalf("unexpected token: %+v", tok)
+	}
+	// The stored digest is kept only for the comparison, never exposed.
+	if tok.Token != "" || tok.TokenHint != "...lain" {
+		t.Fatalf("token/hint unexpected: token=%q hint=%q", tok.Token, tok.TokenHint)
+	}
+	if tok.storedToken != hashEnrollmentToken("tokX-plain") {
+		t.Fatalf("storedToken = %q, want the stored digest", tok.storedToken)
+	}
+	if !tok.matchesPresented("tokX-plain") || tok.matchesPresented("tokX-wrong") {
+		t.Fatal("matchesPresented does not check the presented token against the digest")
 	}
 	if tok.CreatedBy == nil || *tok.CreatedBy != 3 {
 		t.Fatalf("unexpected created_by: %v", tok.CreatedBy)
