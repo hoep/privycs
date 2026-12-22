@@ -81,6 +81,19 @@ func (r *AgentConfigEndpointsSQL) UpsertEndpointConfigModule(ctx context.Context
 	return err
 }
 
+// ReleaseEndpointAdminLock clears the admin lock on the endpoint module. The
+// stored addresses, FQDN, preference and DNS servers stay; only the flag that
+// makes the gateway ignore the site's own reports is turned off. Without a
+// module row there is no lock and nothing changes.
+func (r *AgentConfigEndpointsSQL) ReleaseEndpointAdminLock(ctx context.Context, agentID string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE agent_config_modules
+		SET desired_state = jsonb_set(desired_state, '{managed_by_gateway}', 'false'::jsonb, true),
+		    updated_at = NOW()
+		WHERE agent_id = $1 AND module_name = 'endpoint'`, agentID)
+	return err
+}
+
 // InsertSystemActivityEvent -- logEndpointConfigurationChange audit insert
 // (11 values variadic, event_timestamp is server-side).
 //

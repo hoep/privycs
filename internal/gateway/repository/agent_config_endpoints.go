@@ -26,6 +26,9 @@ type AgentConfigEndpointsRepository interface {
 	// UpsertEndpointConfigModule writes the 'endpoint' module desired_state
 	// (status=pending) for the config stream.
 	UpsertEndpointConfigModule(ctx context.Context, agentID, desiredState string) error
+	// ReleaseEndpointAdminLock sets managed_by_gateway=false on the endpoint
+	// module, so the site's next address report is stored again.
+	ReleaseEndpointAdminLock(ctx context.Context, agentID string) error
 	// InsertSystemActivityEvent appends one system_activity_events audit row
 	// (12 values variadic).
 	InsertSystemActivityEvent(ctx context.Context, args ...interface{}) error

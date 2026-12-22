@@ -91,7 +91,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
           </span>
           <div class="nb">
-            <b>Auto-Detection Enabled.</b> These values are used as WireGuard peer endpoints when generating client configurations. Until you save here, the agent reports its public IPs when it connects and they are filled in automatically; once you save, your values are kept and auto-detection no longer changes them.
+            <b>Auto-Detection Enabled.</b> These values are used as WireGuard peer endpoints when generating client configurations. Until you save here, the agent reports its public IPs when it connects and they are filled in automatically; once you save, your values are kept and auto-detection no longer changes them until you click Reset to Agent Values.
           </div>
         </div>
 

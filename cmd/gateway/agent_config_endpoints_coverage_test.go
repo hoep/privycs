@@ -17,6 +17,7 @@ package main
 // Helper/test names use the `ace` prefix to stay distinct from shared helpers.
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"net/http"
@@ -26,6 +27,7 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // aceNewGateway builds a Gateway whose dbManager/connectionPool resolve to the
@@ -177,15 +179,46 @@ func TestAce_GetEndpointConfig_OK(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestAce_TriggerIPDetection_AgentNotConnected(t *testing.T) {
-	g, _ := aceNewGateway(t)
+	g, mock := aceNewGateway(t)
+	mock.ExpectExec(`UPDATE agent_config_modules\s+SET desired_state = jsonb_set\(desired_state, '\{managed_by_gateway\}', 'false'::jsonb, true\)`).
+		WithArgs("agent-unknown").WillReturnResult(sqlmock.NewResult(0, 1))
 	req := aceReqWithAgent(http.MethodPost, "", "agent-unknown")
 	rec := httptest.NewRecorder()
 	g.handleTriggerIPDetection(rec, req)
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("the admin lock was not released before asking the site: %v", err)
+	}
 
 	// respondJSON does not set an explicit status code, so a 200 with a
 	// success=false body is the documented "agent not connected" response.
 	m := aceDecode(t, rec.Body.Bytes())
 	if ok, _ := m["success"].(bool); ok {
 		t.Fatalf("expected success=false for a disconnected agent, got %v", m)
+	}
+}
+
+// "Reset to Agent Values" must not ask the site when the admin lock could not
+// be released: its report would be dropped again.
+func TestAce_TriggerIPDetection_LockReleaseFails(t *testing.T) {
+	g, mock := aceNewGateway(t)
+	mock.ExpectExec(`UPDATE agent_config_modules`).WithArgs("agent-1").WillReturnError(sql.ErrConnDone)
+	rec := httptest.NewRecorder()
+	g.handleTriggerIPDetection(rec, aceReqWithAgent(http.MethodPost, "", "agent-1"))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// After the lock is released (flag false) the site's report counts again.
+func TestAce_EndpointLockFalseIsNotManaged(t *testing.T) {
+	g, mock := aceNewGateway(t)
+	mock.ExpectQuery(`SELECT desired_state`).WithArgs("agent-1").
+		WillReturnRows(sqlmock.NewRows([]string{"desired_state"}).AddRow(`{"public_ipv4":"203.0.113.5","managed_by_gateway":false}`))
+	repo := repository.NewAgentConfigEndpointsSQL(g.dbManager.GetDB())
+	if endpointConfigManagedByAdmin(repo, context.Background(), "agent-1") {
+		t.Fatal("a released lock still counts as managed")
 	}
 }

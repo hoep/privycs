@@ -328,6 +328,17 @@ func (g *Gateway) handleTriggerIPDetection(w http.ResponseWriter, r *http.Reques
 
 	logger.Info("Triggering IP detection for agent %s", agentID)
 
+	// "Reset to Agent Values" calls this. After the first save the endpoint
+	// module carries the admin lock, and every report the site sent back was
+	// dropped, so the button changed nothing. The lock is released first;
+	// the next save on the page sets it again.
+	if err := repository.NewAgentConfigEndpointsSQL(g.dbManager.GetDB()).
+		ReleaseEndpointAdminLock(r.Context(), agentID); err != nil {
+		logger.Error("Failed to release the endpoint admin lock for agent %s: %v", agentID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to turn auto-detection back on", nil)
+		return
+	}
+
 	// Send WebSocket command to agent to trigger IP detection
 	err := g.SendCommandToAgent(agentID, map[string]interface{}{
 		"command": "detect_public_ip",
@@ -339,7 +350,7 @@ func (g *Gateway) handleTriggerIPDetection(w http.ResponseWriter, r *http.Reques
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"success": false,
-			"message": fmt.Sprintf("Failed to trigger IP detection: %v", err),
+			"message": fmt.Sprintf("Auto-detection is on again, but the site could not be asked for its addresses now (%v). It reports them when it next connects.", err),
 		})
 		return
 	}
