@@ -132,8 +132,13 @@ func (r *SuricataRepository) RecordAlert(ctx context.Context, alert *SuricataAle
 		if err := json.Unmarshal([]byte(alert.Metadata), &validJSON); err != nil {
 			return fmt.Errorf("invalid metadata JSON for alert %s: %w", alert.AlertID, err)
 		}
-		metadataJSON = alert.Metadata
+		safe, err := pgSafeJSON(alert.Metadata)
+		if err != nil {
+			return fmt.Errorf("invalid metadata JSON for alert %s: %w", alert.AlertID, err)
+		}
+		metadataJSON = safe
 	}
+	sanitizeAlertText(alert)
 
 	// Classify alert using unified threat taxonomy
 	var threatDomain, threatCategoryID, threatCategoryName, threatSubcategoryID, threatSubcategoryName, threatSeverity, mitreTacticID sql.NullString
