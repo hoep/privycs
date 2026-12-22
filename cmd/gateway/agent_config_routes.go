@@ -64,14 +64,14 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleDecommissionAgent))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_decommissioned"}, g.handleDecommissionAgent)))))).Methods("POST", "OPTIONS")
 
 	// Delete an agent permanently (409 while it still owns VPN interfaces)
 	router.HandleFunc("/api/v1/admin/agents/{agent_id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleDeleteAgent))))).Methods("DELETE", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_deleted"}, g.handleDeleteAgent)))))).Methods("DELETE", "OPTIONS")
 
 	// Get full configuration for specific agent
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/config",
@@ -85,7 +85,7 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleUpdateAgentConfig))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_config_module_updated"}, g.handleUpdateAgentConfig)))))).Methods("POST", "OPTIONS")
 
 	// Get unresolved drift items for agent
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/drift",
@@ -99,28 +99,28 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleResolveDrift))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_drift_resolved"}, g.handleResolveDrift)))))).Methods("POST", "OPTIONS")
 
 	// Rollback module configuration to previous version
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/rollback",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleRollbackConfig))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_config_rolled_back"}, g.handleRollbackConfig)))))).Methods("POST", "OPTIONS")
 
 	// Update agent public endpoints (IPv4, IPv6, FQDN) - Admin UI
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/endpoints",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleUpdatePublicEndpoints))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_endpoints_updated", before: g.handleGetEndpointConfig}, g.handleUpdatePublicEndpoints)))))).Methods("POST", "OPTIONS")
 
 	// Trigger agent to re-detect public IP - Admin UI
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/endpoints/detect",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleTriggerIPDetection))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_endpoint_detection_started"}, g.handleTriggerIPDetection)))))).Methods("POST", "OPTIONS")
 
 	// Agent self-reporting public endpoints (Agent-facing, no auth required for agents)
 	router.HandleFunc("/api/v1/agent/{agent_id}/endpoints",
@@ -148,7 +148,7 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleRemoveActiveFirewallRule))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_firewall_rule_removed"}, g.handleRemoveActiveFirewallRule)))))).Methods("POST", "OPTIONS")
 
 	// Get agent monitoring intervals
 	router.HandleFunc("/api/v1/agent/{agent_id}/intervals",
@@ -162,7 +162,7 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleUpdateAgentIntervals))))).Methods("PUT", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_intervals_updated", before: g.handleGetAgentIntervals}, g.handleUpdateAgentIntervals)))))).Methods("PUT", "OPTIONS")
 
 	// v0.8.3.0: per-agent DNS bypass enforcement (DoT/DoH block via iptables).
 	// GET returns mode + primary DNS; PUT updates them and pushes the new
@@ -177,7 +177,7 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleUpdateAgentDNSEnforcement))))).Methods("PUT", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_dns_enforcement_updated", before: g.handleGetAgentDNSEnforcement}, g.handleUpdateAgentDNSEnforcement)))))).Methods("PUT", "OPTIONS")
 
 	// Get agent overlay network configuration
 	router.HandleFunc("/api/v1/agent/{agent_id}/overlay-config",
@@ -191,5 +191,5 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleUpdateAgentOverlayConfig))))).Methods("PUT", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_overlay_config_updated", before: g.handleGetAgentOverlayConfig}, g.handleUpdateAgentOverlayConfig)))))).Methods("PUT", "OPTIONS")
 }

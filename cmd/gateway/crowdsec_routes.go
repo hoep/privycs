@@ -127,42 +127,42 @@ func (g *Gateway) registerCrowdSecRoutes(router *mux.Router, authMiddleware *Aut
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleCrowdSecServiceStart))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_crowdsec_service_started"}, g.handleCrowdSecServiceStart)))))).Methods("POST", "OPTIONS")
 
 	// Stop CrowdSec service
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/service/stop",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleCrowdSecServiceStop))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_crowdsec_service_stopped"}, g.handleCrowdSecServiceStop)))))).Methods("POST", "OPTIONS")
 
 	// Restart CrowdSec service
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/service/restart",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleCrowdSecServiceRestart))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_crowdsec_service_restarted"}, g.handleCrowdSecServiceRestart)))))).Methods("POST", "OPTIONS")
 
 	// Enable CrowdSec service (start on boot)
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/service/enable",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleCrowdSecServiceEnable))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_crowdsec_service_enabled"}, g.handleCrowdSecServiceEnable)))))).Methods("POST", "OPTIONS")
 
 	// Disable CrowdSec service (do not start on boot)
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/service/disable",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleCrowdSecServiceDisable))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_crowdsec_service_disabled"}, g.handleCrowdSecServiceDisable)))))).Methods("POST", "OPTIONS")
 
 	// Deploy CrowdSec (install and configure)
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/deploy",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleCrowdSecDeploy))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_crowdsec_deployed"}, g.handleCrowdSecDeploy)))))).Methods("POST", "OPTIONS")
 
 	// ========================================================================
 	// CROWDSEC SETTINGS ENDPOINTS
@@ -180,7 +180,7 @@ func (g *Gateway) registerCrowdSecRoutes(router *mux.Router, authMiddleware *Aut
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleUpdateCrowdSecSettings))))).Methods("PUT", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_crowdsec_settings_updated", before: g.handleGetCrowdSecSettings}, g.handleUpdateCrowdSecSettings)))))).Methods("PUT", "OPTIONS")
 
 	// ========================================================================
 	// CROWDSEC UPDATE MANAGEMENT ENDPOINTS
@@ -198,7 +198,7 @@ func (g *Gateway) registerCrowdSecRoutes(router *mux.Router, authMiddleware *Aut
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleCrowdSecPerformUpdate))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_crowdsec_updated"}, g.handleCrowdSecPerformUpdate)))))).Methods("POST", "OPTIONS")
 
 	// Get top threat categories (supports ?source=consolidated|crowdsec|suricata)
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/taxonomy/top-categories",

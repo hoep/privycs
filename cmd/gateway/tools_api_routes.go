@@ -138,7 +138,7 @@ func (g *Gateway) registerToolsRoutes(router *mux.Router, authMiddleware *AuthMi
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.HandleFixMTU))))).Methods("PUT", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_mtu_fixed"}, g.HandleFixMTU)))))).Methods("PUT", "OPTIONS")
 
 	router.HandleFunc("/api/v1/tools/mtu-discovery/{agent_id}/interfaces",
 		authMiddleware.CORSMiddleware(

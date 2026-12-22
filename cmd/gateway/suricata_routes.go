@@ -272,5 +272,5 @@ func (g *Gateway) registerSuricataRoutes(router *mux.Router, authMiddleware *Aut
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.HandleUpdateHomeNetworks))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_suricata_home_networks_updated"}, g.HandleUpdateHomeNetworks)))))).Methods("POST", "OPTIONS")
 }

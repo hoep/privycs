@@ -69,13 +69,26 @@ func redactAuditSecrets(state map[string]interface{}) map[string]interface{} {
 			out[key] = auditRedactedValue
 			continue
 		}
-		if nested, ok := value.(map[string]interface{}); ok {
-			out[key] = redactAuditSecrets(nested)
-			continue
-		}
-		out[key] = value
+		out[key] = redactAuditValue(value)
 	}
 	return out
+}
+
+// redactAuditValue redacts inside nested objects and lists, so a secret in
+// a list of rules or peers is caught as well as one at the top level.
+func redactAuditValue(value interface{}) interface{} {
+	switch v := value.(type) {
+	case map[string]interface{}:
+		return redactAuditSecrets(v)
+	case []interface{}:
+		out := make([]interface{}, len(v))
+		for i, item := range v {
+			out[i] = redactAuditValue(item)
+		}
+		return out
+	default:
+		return value
+	}
 }
 
 // auditFieldIsSecret reports whether a normalised field name names a secret.

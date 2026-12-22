@@ -26,26 +26,26 @@ func (g *Gateway) registerWhitelistRoutes(router *mux.Router, authMiddleware *Au
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleAddWhitelistEntry))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_crowdsec_whitelist_added"}, g.handleAddWhitelistEntry)))))).Methods("POST", "OPTIONS")
 
 	// Update whitelist entry
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/whitelist/{entry_id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleUpdateWhitelistEntry))))).Methods("PUT", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_crowdsec_whitelist_updated"}, g.handleUpdateWhitelistEntry)))))).Methods("PUT", "OPTIONS")
 
 	// Delete whitelist entry
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/whitelist/{entry_id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleDeleteWhitelistEntry))))).Methods("DELETE", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_crowdsec_whitelist_deleted"}, g.handleDeleteWhitelistEntry)))))).Methods("DELETE", "OPTIONS")
 
 	// Trigger whitelist sync (simplified - fire-and-forget)
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/whitelist/sync",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleTriggerWhitelistSync))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.auditSiteChange(siteAuditOptions{action: "site_crowdsec_whitelist_synced"}, g.handleTriggerWhitelistSync)))))).Methods("POST", "OPTIONS")
 }

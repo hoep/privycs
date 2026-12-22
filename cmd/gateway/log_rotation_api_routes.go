@@ -36,21 +36,21 @@ func RegisterLogRotationAPIRoutes(router *mux.Router, getDB func() *sql.DB, auth
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(handler.HandleUpdateLogRotationConfig))))).Methods("PUT", "OPTIONS")
+					authMiddleware.RequireAdmin(gateway.auditSiteChange(siteAuditOptions{action: "site_log_rotation_updated", before: handler.HandleGetLogRotationConfig}, handler.HandleUpdateLogRotationConfig)))))).Methods("PUT", "OPTIONS")
 
 	// DELETE /api/v1/sites/{agent_id}/log-rotation
 	router.HandleFunc("/api/v1/sites/{agent_id}/log-rotation",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(handler.HandleDeleteLogRotationConfig))))).Methods("DELETE", "OPTIONS")
+					authMiddleware.RequireAdmin(gateway.auditSiteChange(siteAuditOptions{action: "site_log_rotation_deleted", before: handler.HandleGetLogRotationConfig}, handler.HandleDeleteLogRotationConfig)))))).Methods("DELETE", "OPTIONS")
 
 	// POST /api/v1/sites/{agent_id}/log-rotation/sync
 	router.HandleFunc("/api/v1/sites/{agent_id}/log-rotation/sync",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(handler.HandleSyncLogRotationConfig))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(gateway.auditSiteChange(siteAuditOptions{action: "site_log_rotation_synced"}, handler.HandleSyncLogRotationConfig)))))).Methods("POST", "OPTIONS")
 
 	// GET /api/v1/sites/{agent_id}/log-rotation/status
 	router.HandleFunc("/api/v1/sites/{agent_id}/log-rotation/status",
