@@ -74,6 +74,16 @@ describe('AgentEnrollment.vue', () => {
     expect(wrapper.vm.loading).toBe(false)
   })
 
+  it('shows the tags a token was created with', async () => {
+    const wrapper = await mountView({
+      tokens: [tokenRow({ label: 'Edge', agent_tags: ['production', 'edge'] }), tokenRow({ id: 't2', label: 'Plain', agent_tags: [] })],
+      stats: {}
+    })
+    const tags = wrapper.findAll('[data-testid="token-tags"]')
+    expect(tags).toHaveLength(1)
+    expect(tags[0].text()).toBe('production, edge')
+  })
+
   it('getStatus classifies revoked, expired, used and active tokens', async () => {
     const wrapper = await mountView()
     expect(wrapper.vm.getStatus(tokenRow({ is_revoked: true }))).toBe('Revoked')

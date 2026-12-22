@@ -130,6 +130,7 @@
                 <div class="dx-tok">
                   <b>{{ token.label }}</b>
                   <small v-if="token.token_hint" class="ip">{{ token.token_hint }}</small>
+                  <small v-if="token.agent_tags && token.agent_tags.length" data-testid="token-tags">{{ token.agent_tags.join(', ') }}</small>
                   <small v-if="token.used_by_agent_id">{{ token.used_by_agent_id }}</small>
                 </div>
               </td>
