@@ -22,7 +22,11 @@ func TestExitGeoMigrationDownUp(t *testing.T) {
 		return string(b)
 	}
 	const base = "20261218200000_exit_geo_country_openvpn_ipsec"
-	for _, step := range []string{base + ".down.sql", base + ".up.sql"} {
+	// A later migration drops the IPSec exit tables this one's down step
+	// reads, so it is unwound first and re-applied last; that also proves
+	// the later migration rolls back and forward cleanly.
+	const later = "20261222200000_drop_ipsec_overlay_exit_tables"
+	for _, step := range []string{later + ".down.sql", base + ".down.sql", base + ".up.sql", later + ".up.sql"} {
 		if _, err := db.ExecContext(ctx, read(step)); err != nil {
 			t.Fatalf("%s: %v", step, err)
 		}
