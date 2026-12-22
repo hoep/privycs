@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -226,8 +225,13 @@ func (g *Gateway) ReconcileRoutingIntentsForAgent(agentID string) {
 			// An intent that has resisted this many attempts is not going to
 			// succeed by being repeated on every reconnect. Hand it to the
 			// dead-letter queue, which owns slow retries and operator visibility.
+			// Exactly once: the hand-over bumps attempts past the cap, so later
+			// reconnects skip the intent instead of queueing it (and notifying
+			// about it) again.
 			if intent.Attempts >= routingIntentMaxAttempts {
-				g.deadLetterRoutingIntent(intent)
+				if intent.Attempts == routingIntentMaxAttempts && g.deadLetterRoutingIntent(intent) {
+					g.markRoutingIntentDeadLettered(intent)
+				}
 				continue
 			}
 
@@ -245,32 +249,67 @@ func (g *Gateway) ReconcileRoutingIntentsForAgent(agentID string) {
 }
 
 // deadLetterRoutingIntent hands a stuck intent to the dead-letter queue, whose
-// retry worker already runs. Until now nothing on this path enqueued anything,
-// which is why that queue sat empty while routing commands were being lost.
-func (g *Gateway) deadLetterRoutingIntent(intent ClientRoutingIntent) {
+// retry worker already runs, and reports whether it was queued. A queue entry
+// must point at a row in commands (dead_letter_queue_command_id_fkey), and
+// routing commands are sent without one, so the failed command is recorded
+// first; until then every hand-over failed on that foreign key.
+func (g *Gateway) deadLetterRoutingIntent(intent ClientRoutingIntent) bool {
 	logger.Error("[RoutingIntent] %s for client %d on agent %s failed %d times -- moving to the dead-letter queue (last error: %s)",
 		intent.Command, intent.ClientID, intent.AgentID, intent.Attempts, intent.LastError)
 
 	if g.commandTracker == nil {
-		return
+		return false
 	}
 	dlq := g.commandTracker.DeadLetterQueue()
 	if dlq == nil {
-		return
+		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), routingIntentTimeout)
 	defer cancel()
 
-	entry := NewDeadLetterQueueEntry(
-		uuid.New(),
-		intent.Command,
-		intent.AgentID,
-		"system",
-		fmt.Sprintf("routing intent for client %d (%s) unapplied after %d attempts: %s",
-			intent.ClientID, intent.ClientProtocol, intent.Attempts, intent.LastError),
-	)
+	reason := fmt.Sprintf("routing intent for client %d (%s) unapplied after %d attempts: %s",
+		intent.ClientID, intent.ClientProtocol, intent.Attempts, intent.LastError)
+
+	cmd := NewCommand(CommandType(intent.Command), CommandPayload(intent.Args), intent.AgentID, "system", "system")
+	now := time.Now()
+	cmd.State = CommandStateFailed
+	cmd.CompletedAt = &now
+	cmd.ErrorMessage = reason
+	cmd.Metadata["source"] = "client_routing_intent"
+	cmd.Metadata["client_id"] = intent.ClientID
+	cmd.Metadata["client_protocol"] = intent.ClientProtocol
+	if err := g.commandTracker.insertCommandToDB(ctx, cmd); err != nil {
+		logger.Error("[RoutingIntent] could not record the failed command for agent %s client %d: %v",
+			intent.AgentID, intent.ClientID, err)
+		return false
+	}
+	if err := g.commandTracker.updateCommandInDB(ctx, cmd); err != nil {
+		logger.Warning("[RoutingIntent] could not store the failure of command %s: %v", cmd.ID, err)
+	}
+
+	entry := NewDeadLetterQueueEntry(cmd.ID, intent.Command, intent.AgentID, "system", reason)
+	entry.Metadata[dlqMetadataPayloadKey] = intent.Args
+	entry.Metadata[dlqMetadataUsernameKey] = "system"
+	entry.OriginalTimestamp = intent.DesiredAt
 	if err := dlq.AddFailedCommand(ctx, entry); err != nil {
 		logger.Error("[RoutingIntent] could not enqueue dead letter for agent %s client %d: %v",
 			intent.AgentID, intent.ClientID, err)
+		return false
+	}
+	return true
+}
+
+// markRoutingIntentDeadLettered records the hand-over as one more failed
+// attempt, which takes the intent past routingIntentMaxAttempts.
+func (g *Gateway) markRoutingIntentDeadLettered(intent ClientRoutingIntent) {
+	repo := g.routingIntentsRepo()
+	if repo == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), routingIntentTimeout)
+	defer cancel()
+	if err := repo.MarkFailed(ctx, intent.AgentID, intent.ClientID, intent.ClientProtocol, intent.Command,
+		intent.ArgsHash, "moved to the dead-letter queue"); err != nil {
+		logger.Warning("[RoutingIntent] could not mark intent %d as dead-lettered: %v", intent.ID, err)
 	}
 }

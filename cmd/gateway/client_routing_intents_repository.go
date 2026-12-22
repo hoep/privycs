@@ -77,10 +77,11 @@ func hashIntentArgs(args map[string]interface{}) (string, string, error) {
 // (agent, client, protocol, command): these commands are declarative and carry
 // the full desired set, so an older one has no value once a newer exists.
 //
-// Two cases are deliberately distinguished on conflict. Unchanged arguments keep
-// the existing attempt history -- a client reconnecting with identical routing
-// should not look like a fresh obligation. Changed arguments reset the row: a
-// new desired state has not been attempted yet, whatever happened to the old one.
+// Two cases are deliberately distinguished on conflict. Unchanged arguments of
+// an intent that is still outstanding keep the failed-attempt history -- a
+// client reconnecting with identical routing should not look like a fresh
+// obligation. Changed arguments, or an intent that was already applied, start
+// from zero: that desired state has not failed yet.
 func (r *ClientRoutingIntentsRepository) Record(ctx context.Context, agentID string, clientID int, protocol, command string, args map[string]interface{}) error {
 	db := r.connectionPool.GetDB()
 	if db == nil {
@@ -101,8 +102,10 @@ func (r *ClientRoutingIntentsRepository) Record(ctx context.Context, agentID str
 		    desired_at = NOW(),
 		    applied_at = NULL,
 		    attempts   = CASE WHEN client_routing_intents.args_hash = EXCLUDED.args_hash
+		                       AND client_routing_intents.applied_at IS NULL
 		                      THEN client_routing_intents.attempts ELSE 0 END,
 		    last_error = CASE WHEN client_routing_intents.args_hash = EXCLUDED.args_hash
+		                       AND client_routing_intents.applied_at IS NULL
 		                      THEN client_routing_intents.last_error ELSE NULL END`,
 		agentID, clientID, protocol, command, encoded, hash)
 	if err != nil {
@@ -111,7 +114,11 @@ func (r *ClientRoutingIntentsRepository) Record(ctx context.Context, agentID str
 	return nil
 }
 
-// MarkApplied records that the agent confirmed the intent. Scoped by args_hash so
+// MarkApplied records that the agent confirmed the intent and resets the attempt
+// count: attempts counts failed dispatches in a row, the number the dead-letter
+// cap is compared against. Counting successes too made an intent that had been
+// applied a few hundred times look exhausted the next time it was outstanding,
+// so a reconnect dead-lettered it instead of re-sending it. Scoped by args_hash so
 // a late acknowledgement for a superseded intent cannot mark the current desired
 // state as satisfied -- that would be the handler-lies failure mode, one layer up.
 func (r *ClientRoutingIntentsRepository) MarkApplied(ctx context.Context, agentID string, clientID int, protocol, command, argsHash string) error {
@@ -121,7 +128,7 @@ func (r *ClientRoutingIntentsRepository) MarkApplied(ctx context.Context, agentI
 	}
 	_, err := db.ExecContext(ctx, `
 		UPDATE client_routing_intents
-		SET applied_at = NOW(), last_attempt_at = NOW(), attempts = attempts + 1, last_error = NULL
+		SET applied_at = NOW(), last_attempt_at = NOW(), attempts = 0, last_error = NULL
 		WHERE agent_id = $1 AND client_id = $2 AND client_protocol = $3 AND command = $4
 		  AND args_hash = $5`,
 		agentID, clientID, protocol, command, argsHash)

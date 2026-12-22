@@ -281,3 +281,36 @@ func TestIntentRepo_QueryErrorsAreWrappedNotSwallowed(t *testing.T) {
 		t.Error("a failed sweep must report an error, never an empty debt list")
 	}
 }
+
+// Without a command tracker or a database the hand-over reports that nothing
+// was queued, so the intent is not marked as dead-lettered.
+func TestRoutingIntentDeadLetter_NothingQueuedWithoutTrackerOrDB(t *testing.T) {
+	intent := ClientRoutingIntent{AgentID: "agent-1", ClientID: 7, ClientProtocol: "wireguard", Command: "cmd"}
+	if (&Gateway{}).deadLetterRoutingIntent(intent) {
+		t.Fatal("no tracker: nothing can be queued")
+	}
+	if (&Gateway{commandTracker: NewCommandTracker(nil)}).deadLetterRoutingIntent(intent) {
+		t.Fatal("no database: nothing can be queued")
+	}
+	(&Gateway{}).markRoutingIntentDeadLettered(intent) // no repository: no panic
+}
+
+// A failed command insert stops the hand-over before the queue entry.
+func TestRoutingIntentDeadLetter_CommandInsertFailureStops(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	mock.ExpectExec("INSERT INTO commands").WillReturnError(errors.New("db down"))
+	g := &Gateway{commandTracker: NewCommandTracker(db)}
+	defer g.commandTracker.Stop()
+	intent := ClientRoutingIntent{AgentID: "agent-1", ClientID: 7, ClientProtocol: "wireguard", Command: "cmd",
+		Args: map[string]interface{}{"peer_id": 7}}
+	if g.deadLetterRoutingIntent(intent) {
+		t.Fatal("hand-over reported success after the command insert failed")
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
