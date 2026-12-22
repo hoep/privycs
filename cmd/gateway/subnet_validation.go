@@ -177,6 +177,14 @@ func (g *Gateway) validateSubnetNotLocalForAgent(ctx context.Context, agentID, s
 	if err := services.ValidateSubnetNotLocal(subnet); err != nil {
 		return err
 	}
+	return g.checkSubnetAgainstAgentHostNetworks(ctx, agentID, subnet)
+}
+
+// checkSubnetAgainstAgentHostNetworks is the agent half of
+// validateSubnetNotLocalForAgent: it checks the subnet only against the
+// host networks the agent reported (agent_configurations.local_subnets),
+// not against the gateway's own interfaces. Best-effort like its caller.
+func (g *Gateway) checkSubnetAgainstAgentHostNetworks(ctx context.Context, agentID, subnet string) error {
 	if subnet == "" || agentID == "" || g.dbManager == nil {
 		return nil
 	}

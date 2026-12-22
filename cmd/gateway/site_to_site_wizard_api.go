@@ -151,6 +151,17 @@ func (h *SiteToSiteWizardHandler) handleCreateQuickLink(w http.ResponseWriter, r
 	}
 
 	ctx := r.Context()
+	agentIDA, agentIDB := req.SiteA.AgentID, req.SiteB.AgentID
+	if extA {
+		agentIDA = ""
+	}
+	if extB {
+		agentIDB = ""
+	}
+	if err := h.checkS2SLANsFreeOnPeerSites(ctx, req.SiteA, req.SiteB, agentIDA, agentIDB, 0, 0); err != nil {
+		h.sendError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	db := h.gateway.connectionPool.GetDB()
 	linkID, err := repository.NewSiteToSiteSQL(db).InsertLink(ctx, req.LinkName,
 		req.SiteA.AgentID, req.SiteA.Subnet, strings.Join(req.SiteA.LANNetworks, ","),
@@ -482,6 +493,10 @@ func (h *SiteToSiteWizardHandler) handleUpdateLink(w http.ResponseWriter, r *htt
 	}
 	if !aIfaceID.Valid || !bIfaceID.Valid {
 		h.sendError(w, http.StatusBadRequest, "Link interfaces not fully deployed; cannot edit (re-create the link)")
+		return
+	}
+	if err := h.checkS2SLANsFreeOnPeerSites(ctx, req.SiteA, req.SiteB, aAgent, bAgent, int(aIfaceID.Int64), int(bIfaceID.Int64)); err != nil {
+		h.sendError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
