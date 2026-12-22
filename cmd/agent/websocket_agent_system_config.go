@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -393,6 +394,22 @@ func (w *WebSocketAgent) applySysctlParameters(params map[string]interface{}) (m
 
 	logger.Info("Applying %d sysctl parameters", len(params))
 
+	// The keys the page managed until now, and the value each had before the
+	// page first changed it. A key the page takes over now gets its current
+	// value recorded, so removing it later can put that value back.
+	prevValues, originals := parseAgentSysctlFile()
+	for key := range params {
+		if _, managed := prevValues[key]; managed {
+			continue
+		}
+		if _, known := originals[key]; known || !validSysctlKey(key) {
+			continue
+		}
+		if cur, err := readSysctlValue(key); err == nil {
+			originals[key] = cur
+		}
+	}
+
 	// Apply each parameter via sysctl -w
 	for key, value := range params {
 		valueStr := fmt.Sprintf("%v", value)
@@ -435,9 +452,47 @@ func (w *WebSocketAgent) applySysctlParameters(params map[string]interface{}) (m
 		logger.Info("Applied sysctl parameter: %s = %s", key, valueStr)
 	}
 
-	// Make parameters persistent
-	if len(applied) > 0 {
-		if err := w.makeSysctlPersistent(applied); err != nil {
+	// Keys removed from the page: put back the value they had before the page
+	// changed them. Without a recorded value (set by an agent before this was
+	// kept) the current value stays until the next reboot.
+	for key := range prevValues {
+		if _, still := params[key]; still {
+			continue
+		}
+		orig, ok := originals[key]
+		if !ok {
+			logger.Info("Sysctl %s removed from the page; no earlier value is known, it keeps its current value until reboot", key)
+			continue
+		}
+		if !validSysctlKey(key) || !validSysctlValue(orig) {
+			continue
+		}
+		if out, err := execCommand("/sbin/sysctl", "-w", key+"="+orig).CombinedOutput(); err != nil { // #nosec G204 -- key and value validated above
+			errors = append(errors, fmt.Sprintf("%s: restoring %s failed: %v (output: %s)", key, orig, err, strings.TrimSpace(string(out))))
+			continue
+		}
+		logger.Info("Sysctl %s removed from the page; restored its earlier value %s", key, orig)
+	}
+	kept := make(map[string]string, len(originals))
+	for key, v := range originals {
+		if _, still := params[key]; still {
+			kept[key] = v
+		}
+	}
+
+	// Make parameters persistent. When nothing applied, the file keeps its
+	// keys except the removed ones (so they do not come back at boot).
+	toWrite := applied
+	if len(applied) == 0 {
+		toWrite = map[string]string{}
+		for key, v := range prevValues {
+			if _, still := params[key]; still {
+				toWrite[key] = v
+			}
+		}
+	}
+	if len(applied) > 0 || len(toWrite) < len(prevValues) {
+		if err := w.writeAgentSysctlFile(toWrite, kept); err != nil {
 			errors = append(errors, fmt.Sprintf("persistence: %v", err))
 		}
 	}
@@ -490,6 +545,61 @@ func migrateAgentSysctlFileName() {
 
 // makeSysctlPersistent writes sysctl parameters to /etc/sysctl.d/ for persistence
 func (w *WebSocketAgent) makeSysctlPersistent(params map[string]string) error {
+	return w.writeAgentSysctlFile(params, nil)
+}
+
+// sysctlOriginalPrefix marks the comment lines that keep the value a key had
+// before the page changed it (sysctl ignores comments).
+const sysctlOriginalPrefix = "# original: "
+
+// readSysctlFile reads the page's sysctl file (a variable for tests).
+var readSysctlFile = func() ([]byte, error) { return os.ReadFile(agentSysctlFile) }
+
+// readSysctlValue reads a key's current value (a variable for tests). Multi-
+// value keys come back with single spaces.
+var readSysctlValue = func(key string) (string, error) {
+	out, err := execCommand("/sbin/sysctl", "-n", key).Output() // #nosec G204 -- key validated by the caller
+	if err != nil {
+		return "", err
+	}
+	v := strings.Join(strings.Fields(string(out)), " ")
+	if !validSysctlValue(v) {
+		return "", fmt.Errorf("unusable value for %s", key)
+	}
+	return v, nil
+}
+
+// parseAgentSysctlFile returns the keys the page's file sets and the
+// recorded earlier values. A missing file has neither.
+func parseAgentSysctlFile() (values, originals map[string]string) {
+	values, originals = map[string]string{}, map[string]string{}
+	data, err := readSysctlFile()
+	if err != nil {
+		return values, originals
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		target := values
+		if strings.HasPrefix(line, sysctlOriginalPrefix) {
+			line = strings.TrimPrefix(line, sysctlOriginalPrefix)
+			target = originals
+		} else if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		if k, v = strings.TrimSpace(k), strings.TrimSpace(v); k != "" {
+			target[k] = v
+		}
+	}
+	return values, originals
+}
+
+// writeAgentSysctlFile writes the page's sysctl file with the earlier values
+// of its keys as comments.
+func (w *WebSocketAgent) writeAgentSysctlFile(params, originals map[string]string) error {
 	if !sysctlHostApplyEnabled {
 		return errSysctlHostApplyDisabled
 	}
@@ -501,9 +611,24 @@ func (w *WebSocketAgent) makeSysctlPersistent(params map[string]string) error {
 	content.WriteString(fmt.Sprintf("# Generated: %s\n", time.Now().Format(time.RFC3339)))
 	content.WriteString("# DO NOT EDIT MANUALLY - Managed by Privycs Gateway\n\n")
 
-	// Sort keys for consistent output
-	for key, value := range params {
-		content.WriteString(fmt.Sprintf("%s = %s\n", key, value))
+	keys := make([]string, 0, len(params))
+	for key := range params {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		content.WriteString(fmt.Sprintf("%s = %s\n", key, params[key]))
+	}
+	origKeys := make([]string, 0, len(originals))
+	for key := range originals {
+		origKeys = append(origKeys, key)
+	}
+	sort.Strings(origKeys)
+	if len(origKeys) > 0 {
+		content.WriteString("\n# Values before Privycs changed them (restored when a key is removed)\n")
+	}
+	for _, key := range origKeys {
+		content.WriteString(fmt.Sprintf("%s%s = %s\n", sysctlOriginalPrefix, key, originals[key]))
 	}
 
 	// Write to temp file first

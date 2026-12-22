@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -122,6 +123,9 @@ func (g *Gateway) commitConfigToDatabase(ctx *ConfigUpdateContext, response *Con
 	).Scan(&currentVersion, &oldDesiredState)
 
 	moduleExists := (err != sql.ErrNoRows)
+	if ctx.onlyIfNewer && moduleExists && err == nil && currentVersion >= ctx.ModuleVersion {
+		return errConfigSuperseded
+	}
 
 	// Determine applied_state: use actual_state from agent if available, otherwise desired_state
 	appliedState := ctx.DesiredState
@@ -206,3 +210,6 @@ func (g *Gateway) commitConfigToDatabase(ctx *ConfigUpdateContext, response *Con
 	logger.Info("Committed config to database for agent %s module %s (version %d)", ctx.AgentID, ctx.ModuleName, ctx.ModuleVersion)
 	return nil
 }
+
+// errConfigSuperseded: a newer change of the module was stored meanwhile.
+var errConfigSuperseded = errors.New("a newer change of this module is already stored")

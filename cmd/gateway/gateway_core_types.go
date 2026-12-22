@@ -230,6 +230,12 @@ type ConfigUpdateContext struct {
 	UserEmail     string
 	RequestedAt   time.Time
 	ResponseChan  chan *ConfigUpdateResponse
+	// TimedOut is set (under pendingConfigUpdatesMutex) when the HTTP request
+	// stopped waiting; a confirmation arriving later is committed then.
+	TimedOut bool
+	// onlyIfNewer makes commitConfigToDatabase refuse when the stored module
+	// version is already this one or newer (a late confirmation).
+	onlyIfNewer bool
 }
 
 // ConfigUpdateResponse represents agent config application result

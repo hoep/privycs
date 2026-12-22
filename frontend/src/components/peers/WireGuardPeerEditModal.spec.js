@@ -152,4 +152,45 @@ describe('WireGuardPeerEditModal', () => {
     expect(wrapper.vm.formData.allowed_ips).toBe('10.0.0.0/24, 10.0.1.0/24')
     expect(wrapper.vm.showAllowedIpsGenerator).toBe(false)
   })
+
+  it('renames an exit through /rename first and sends the update without the name', async () => {
+    const wrapper = mountModal({
+      interfaceRole: 'overlay_providers',
+      peer: { id: 7, peer_name: 'mv-de-1', peer_type: 'vpn_exit', interface_id: 3 },
+    })
+    await flushPromises()
+    Object.assign(wrapper.vm.formData, { peer_name: 'mv-de-2', peer_type: 'vpn_exit', tunnel_type: 'full' })
+    apiRequest.mockResolvedValue({ success: true, message: 'Exit saved and applied on the site' })
+
+    await wrapper.vm.handleSubmit()
+    await flushPromises()
+
+    const calls = apiRequest.mock.calls.map(([url, opts]) => [url, opts?.method, opts?.body && JSON.parse(opts.body)])
+    const rename = calls.find(([url]) => url === '/api/v1/peers/7/rename')
+    const update = calls.find(([url, method]) => url === '/api/v1/peers/7' && method === 'PUT')
+    expect(rename?.[2]).toEqual({ new_peer_name: 'mv-de-2' })
+    expect(update).toBeTruthy()
+    expect(update[2]).not.toHaveProperty('peer_name')
+    expect(calls.indexOf(rename)).toBeLessThan(calls.indexOf(update))
+    // The gateway's answer about the running exit is shown.
+    expect(showToast).toHaveBeenCalledWith('Exit saved and applied on the site', 'success')
+  })
+
+  it('does not call /rename for an unchanged exit name or a normal peer', async () => {
+    const exit = mountModal({
+      interfaceRole: 'overlay_providers',
+      peer: { id: 8, peer_name: 'mv-se-1', peer_type: 'vpn_exit', interface_id: 3 },
+    })
+    await flushPromises()
+    Object.assign(exit.vm.formData, { peer_name: 'mv-se-1', peer_type: 'vpn_exit', tunnel_type: 'full' })
+    await exit.vm.handleSubmit()
+
+    const client = mountModal({ peer: { id: 9, peer_name: 'laptop', peer_type: 'client', interface_id: 4 } })
+    await flushPromises()
+    Object.assign(client.vm.formData, { peer_name: 'laptop-2', tunnel_type: 'full' })
+    await client.vm.handleSubmit()
+    await flushPromises()
+
+    expect(apiRequest.mock.calls.some(([url]) => String(url).endsWith('/rename'))).toBe(false)
+  })
 })

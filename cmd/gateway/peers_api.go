@@ -272,6 +272,10 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The exit's tunnel values before the update: a change is applied to the
+	// running exit below (exit_tunnel_apply.go).
+	exitBefore, _ := readExitTunnelValues(r.Context(), db, peerID)
+
 	// Determine effective peer_type (use new if provided, else keep existing)
 	effectivePeerType := services.ResolveEffectivePeerType(updateData.PeerType, currentPeerType)
 
@@ -447,7 +451,16 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	logger.Info("Updated peer %d metadata (database only, agent config not affected)", peerID)
+	// An exit's endpoint and keepalive live in the config inside its
+	// namespace: until now they changed only in the database.
+	exitApply := g.applyExitTunnelChange(r.Context(), db, peerID, exitBefore)
+	if exitApply.err != nil {
+		respondWithError(w, http.StatusBadGateway, "Saved, but the exit on the site was not updated: "+exitApply.err.Error(), nil)
+		return
+	}
+	if !exitApply.changed {
+		logger.Info("Updated peer %d metadata (database only, agent config not affected)", peerID)
+	}
 
 	// Trigger Shield bypass network update if server_networks changed
 	// This updates ip rules on the agent for active shield-provider links
@@ -461,11 +474,16 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		}()
 	}
 
+	message := "Peer metadata updated successfully"
+	if exitApply.changed {
+		message = exitApply.message
+	}
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "Peer metadata updated successfully",
-		"peer_id": peerID,
+		"success":      true,
+		"message":      message,
+		"peer_id":      peerID,
+		"exit_applied": exitApply.applied,
 	})
 }
 

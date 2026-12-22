@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -86,10 +88,13 @@ func (g *Gateway) handleUpdateAgentConfig(w http.ResponseWriter, r *http.Request
 	g.pendingConfigUpdates[pendingID] = ctx
 	g.pendingConfigUpdatesMutex.Unlock()
 
-	// Cleanup function
+	// Cleanup function. After a timeout the entry stays for a while, so a
+	// late confirmation from the site is still committed (lateConfigWindow).
 	defer func() {
 		g.pendingConfigUpdatesMutex.Lock()
-		delete(g.pendingConfigUpdates, pendingID)
+		if !ctx.TimedOut {
+			delete(g.pendingConfigUpdates, pendingID)
+		}
 		g.pendingConfigUpdatesMutex.Unlock()
 	}()
 
@@ -140,8 +145,26 @@ func (g *Gateway) handleUpdateAgentConfig(w http.ResponseWriter, r *http.Request
 		g.respondJSON(w, result)
 
 	case <-time.After(30 * time.Second):
+		// The site may still apply the change (a slow sysctl or firewall
+		// apply). Its confirmation used to be dropped, so the site ran the
+		// new values while the database kept the old ones; now it is
+		// committed when it arrives.
+		g.pendingConfigUpdatesMutex.Lock()
+		ctx.TimedOut = true
+		g.pendingConfigUpdatesMutex.Unlock()
+		time.AfterFunc(lateConfigWindow, func() {
+			g.pendingConfigUpdatesMutex.Lock()
+			delete(g.pendingConfigUpdates, pendingID)
+			g.pendingConfigUpdatesMutex.Unlock()
+		})
+		// A confirmation that arrived in the same instant is in the channel.
+		select {
+		case response := <-responseChan:
+			go g.commitLateConfig(pendingID, ctx, response)
+		default:
+		}
 		logger.Error("Timeout waiting for agent response for pending update %s", pendingID)
-		respondWithError(w, http.StatusRequestTimeout, "Timeout waiting for agent to apply configuration", nil)
+		respondWithError(w, http.StatusRequestTimeout, "The site has not confirmed the change within 30 seconds. If it applies it later, the change is saved then; reload the page in a minute to see the result.", nil)
 		return
 	}
 }
@@ -340,4 +363,46 @@ func configChangeActor(r *http.Request) string {
 		}
 	}
 	return "unknown"
+}
+
+// lateConfigWindow is how long a timed-out config change still waits for the
+// site's confirmation.
+const lateConfigWindow = 10 * time.Minute
+
+// commitLateConfig stores a change the site confirmed after the HTTP request
+// had timed out. A newer change of the same module that was saved meanwhile
+// wins; a failed apply changes nothing.
+func (g *Gateway) commitLateConfig(pendingID string, ctx *ConfigUpdateContext, response *ConfigUpdateResponse) {
+	g.pendingConfigUpdatesMutex.Lock()
+	delete(g.pendingConfigUpdates, pendingID)
+	g.pendingConfigUpdatesMutex.Unlock()
+
+	if response == nil || !response.Success {
+		logger.Warning("Late config_applied for %s (agent %s, module %s) reports failure; nothing stored", pendingID, ctx.AgentID, ctx.ModuleName)
+		return
+	}
+	db := g.dbManager.GetDB()
+	var current int
+	err := db.QueryRowContext(context.Background(),
+		`SELECT module_version FROM agent_config_modules WHERE agent_id = $1 AND module_name = $2`,
+		ctx.AgentID, ctx.ModuleName).Scan(&current)
+	if err != nil && err != sql.ErrNoRows {
+		logger.Error("Late config_applied for %s: reading the module version failed: %v", pendingID, err)
+		return
+	}
+	if err == nil && current >= ctx.ModuleVersion {
+		logger.Info("Late config_applied for %s: version %d is already stored (have %d); not overwritten", pendingID, ctx.ModuleVersion, current)
+		return
+	}
+	// Checked again inside the transaction: a save may land in between.
+	ctx.onlyIfNewer = true
+	if err := g.commitConfigToDatabase(ctx, response); err != nil {
+		if errors.Is(err, errConfigSuperseded) {
+			logger.Info("Late config_applied for %s: a newer change was stored meanwhile; not overwritten", pendingID)
+			return
+		}
+		logger.Error("Late config_applied for %s: storing failed: %v", pendingID, err)
+		return
+	}
+	logger.Info("Stored config change %s confirmed late by agent %s (module %s, version %d)", pendingID, ctx.AgentID, ctx.ModuleName, ctx.ModuleVersion)
 }

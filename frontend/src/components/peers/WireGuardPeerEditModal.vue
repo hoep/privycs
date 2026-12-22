@@ -491,6 +491,8 @@ const props = defineProps({
 const emit = defineEmits(['close', 'updated'])
 
 const { showToast } = useToast()
+// Name an exit was renamed to during this edit (see save)
+const renamedExitTo = ref('')
 const loading = ref(false)
 const saving = ref(false)
 const formError = ref('')
@@ -606,6 +608,7 @@ watch(() => props.open, async (isOpen) => {
     page.value = 0
     loading.value = true
     formError.value = ''
+    renamedExitTo.value = ''
     try {
       // Load users
       const userData = await apiRequest('/api/v1/users')
@@ -858,7 +861,24 @@ const handleSubmit = async () => {
       updateData.obfuscation_overrides = null
     }
 
-    await apiRequest(`/api/v1/peers/${props.peer.id}`, {
+    // An exit's name is its namespace and interface name on the site: the
+    // general update refuses to change it, the rename endpoint renames both
+    // on the agent first. An omitted name keeps the (renamed) stored one.
+    const originalName = props.peer.peer_name || props.peer.connection_name || ''
+    const newName = (formData.value.peer_name || '').trim()
+    if (props.peer.peer_type === 'vpn_exit' && newName && newName !== originalName) {
+      // A retry after a failed update must not rename to the same name again.
+      if (renamedExitTo.value !== newName) {
+        await apiRequest(`/api/v1/peers/${props.peer.id}/rename`, {
+          method: 'PUT',
+          body: JSON.stringify({ new_peer_name: newName })
+        })
+        renamedExitTo.value = newName
+      }
+      delete updateData.peer_name
+    }
+
+    const updateResult = await apiRequest(`/api/v1/peers/${props.peer.id}`, {
       method: 'PUT',
       body: JSON.stringify(updateData)
     })
@@ -895,7 +915,12 @@ const handleSubmit = async () => {
       }
     }
 
-    showToast(`${formData.value.peer_name || 'Peer'} updated successfully`, 'success')
+    // For an exit the gateway says whether the new endpoint/keepalive reached
+    // the running tunnel.
+    const exitMessage = isProviderInterface.value && updateResult?.message !== 'Peer metadata updated successfully'
+      ? updateResult?.message
+      : ''
+    showToast(exitMessage || `${formData.value.peer_name || 'Peer'} updated successfully`, 'success')
     emit('updated')
     emit('close')
   } catch (err) {

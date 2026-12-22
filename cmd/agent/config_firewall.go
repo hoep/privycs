@@ -110,6 +110,10 @@ func (w *WebSocketAgent) applyFirewallConfig(desiredState json.RawMessage) (map[
 func (w *WebSocketAgent) applyIptablesConfig(config *IptablesConfig) (map[string]interface{}, error) {
 	changes := make(map[string]interface{})
 
+	// The IPv4 rules as they are now: a failed IPv6 apply puts them back, so
+	// a save is applied completely or not at all.
+	ipv4Before := snapshotUserChains("iptables")
+
 	// Apply IPv4 rules (replaces all existing rules)
 	logger.Info("Applying %d iptables IPv4 rules (replacing existing)", len(config.IPv4Rules))
 	ipv4Applied, err := w.replaceIptablesRules("iptables", config.IPv4Rules)
@@ -122,7 +126,10 @@ func (w *WebSocketAgent) applyIptablesConfig(config *IptablesConfig) (map[string
 	logger.Info("Applying %d iptables IPv6 rules (replacing existing)", len(config.IPv6Rules))
 	ipv6Applied, err := w.replaceIptablesRules("ip6tables", config.IPv6Rules)
 	if err != nil {
-		return changes, fmt.Errorf("failed to apply IPv6 rules: %w", err)
+		if rerr := restoreUserChains("iptables", ipv4Before); rerr != nil {
+			return changes, fmt.Errorf("failed to apply IPv6 rules: %w; restoring the previous IPv4 rules failed: %v", err, rerr)
+		}
+		return changes, fmt.Errorf("failed to apply IPv6 rules: %w; the previous IPv4 rules were restored", err)
 	}
 	changes["ipv6_rules_applied"] = ipv6Applied
 
@@ -177,23 +184,24 @@ func (w *WebSocketAgent) replaceIptablesRules(command string, rules []IptablesRu
 	if err := security.ValidateCommand(command); err != nil {
 		return nil, fmt.Errorf("command validation failed for %s: %w", command, err)
 	}
-	run := func(args ...string) error {
-		full := append([]string{command}, args...)
-		if err := security.ValidateArguments(full); err != nil {
-			return err
+	run := func(args ...string) error { return runIptables(command, args...) }
+
+	// The page's rules as they are now, put back when the new set fails
+	// part-way (the chains are flushed below, so a failed rule used to leave
+	// the site with neither the old nor the new rules).
+	before := snapshotUserChains(command)
+	restoreAfter := func(cause error) error {
+		if rerr := restoreUserChains(command, before); rerr != nil {
+			return fmt.Errorf("%w; restoring the previous rules failed: %v", cause, rerr)
 		}
-		out, err := execCommand(full[0], full[1:]...).CombinedOutput() // #nosec G204 -- arguments validated by security.ValidateArguments
-		if err != nil {
-			return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
-		}
-		return nil
+		return fmt.Errorf("%w; the previous rules were restored", cause)
 	}
 
 	for _, builtin := range []string{"INPUT", "FORWARD", "OUTPUT"} {
 		uc := userFirewallChains[builtin]
 		_ = run("-N", uc) // fails when it exists already
 		if err := run("-F", uc); err != nil {
-			return nil, fmt.Errorf("prepare chain %s: %w", uc, err)
+			return nil, restoreAfter(fmt.Errorf("prepare chain %s: %w", uc, err))
 		}
 		// The jump goes below the ban rules (CrowdSec and other ipset DROPs):
 		// at position 1 it sat above them, so an ACCEPT on this page let a
@@ -207,7 +215,7 @@ func (w *WebSocketAgent) replaceIptablesRules(command string, rules []IptablesRu
 		}
 		if jumpPos == 0 {
 			if err := run("-I", builtin, strconv.Itoa(pos), "-j", uc); err != nil {
-				return nil, fmt.Errorf("jump %s -> %s: %w", builtin, uc, err)
+				return nil, restoreAfter(fmt.Errorf("jump %s -> %s: %w", builtin, uc, err))
 			}
 		}
 	}
@@ -229,7 +237,7 @@ func (w *WebSocketAgent) replaceIptablesRules(command string, rules []IptablesRu
 
 	applied, err := w.applyIptablesRules(command, mapped)
 	if err != nil {
-		return applied, fmt.Errorf("failed to apply the firewall page rules: %w", err)
+		return nil, restoreAfter(fmt.Errorf("failed to apply the firewall page rules: %w", err))
 	}
 	logger.Info("Replaced %s Firewall page rules: %d applied in the PRIVYCS-USER chains", command, len(applied))
 	return applied, nil
@@ -830,4 +838,70 @@ func userChainJumpPosition(listing, userChain string) (insertAt, jumpAt int) {
 		}
 	}
 	return insertAt, jumpAt
+}
+
+// runIptables runs one validated iptables/ip6tables command.
+func runIptables(command string, args ...string) error {
+	full := append([]string{command}, args...)
+	if err := security.ValidateArguments(full); err != nil {
+		return err
+	}
+	out, err := execCommand(full[0], full[1:]...).CombinedOutput() // #nosec G204 -- arguments validated by security.ValidateArguments
+	if err != nil {
+		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// snapshotUserChains reads the rules of the Firewall page's chains, as the
+// "-A ..." lines iptables -S prints. A chain that does not exist yet has none.
+func snapshotUserChains(command string) map[string][]string {
+	snap := make(map[string][]string, len(userFirewallChains))
+	for _, uc := range userFirewallChains {
+		out, err := execCommand(command, "-S", uc).Output() // #nosec G204 -- command is iptables/ip6tables, chain is a constant
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(out), "\n") {
+			if strings.HasPrefix(line, "-A ") {
+				snap[uc] = append(snap[uc], line)
+			}
+		}
+	}
+	return snap
+}
+
+// restoreUserChains puts the page's chains back to a snapshot.
+func restoreUserChains(command string, snap map[string][]string) error {
+	var failed []string
+	for _, uc := range userFirewallChains {
+		_ = runIptables(command, "-N", uc) // fails when it exists already
+		if err := runIptables(command, "-F", uc); err != nil {
+			failed = append(failed, fmt.Sprintf("flush %s: %v", uc, err))
+			continue
+		}
+		for _, line := range snap[uc] {
+			args := splitIptablesArgs(line)
+			for i := range args {
+				args[i] = unquoteIptablesArg(args[i])
+			}
+			if err := runIptables(command, args...); err != nil {
+				failed = append(failed, fmt.Sprintf("%s: %v", line, err))
+			}
+		}
+	}
+	if len(failed) > 0 {
+		return fmt.Errorf("%s", strings.Join(failed, "; "))
+	}
+	logger.Info("Restored the previous %s Firewall page rules", command)
+	return nil
+}
+
+// unquoteIptablesArg removes the double quotes iptables -S puts around an
+// argument with spaces (a comment); the quotes are not part of the value.
+func unquoteIptablesArg(a string) string {
+	if len(a) >= 2 && a[0] == '"' && a[len(a)-1] == '"' {
+		return a[1 : len(a)-1]
+	}
+	return a
 }

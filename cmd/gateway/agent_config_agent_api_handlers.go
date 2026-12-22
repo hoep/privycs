@@ -227,6 +227,18 @@ func (g *Gateway) handleTwoPhaseCommit(pendingID string, applyStatus, errorMessa
 		DurationMS:     int(applyDurationMS),
 	}
 
+	// The HTTP request stopped waiting: store the change now.
+	g.pendingConfigUpdatesMutex.RLock()
+	late := ctx.TimedOut
+	g.pendingConfigUpdatesMutex.RUnlock()
+	if late {
+		if !response.Success {
+			return false // recorded as a failed apply by the legacy path
+		}
+		g.commitLateConfig(pendingID, ctx, response)
+		return true
+	}
+
 	select {
 	case ctx.ResponseChan <- response:
 		logger.Info("Sent config_applied response to waiting HTTP request for pending update %s", pendingID)
