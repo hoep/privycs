@@ -2069,14 +2069,17 @@ func (r *WireGuardSQL) UpdatePeerLastSeenIP(ctx context.Context, endpointIP stri
 
 // GetRoutingPolicyAndProviderRow migrated from
 // cmd/gateway/websocket_peer_connected_handler.go's
-// processAutoRouting policy lookup. SQL preserved verbatim
-// including the JOIN to wireguard_interfaces on
-// server_interface_id.
+// processAutoRouting policy lookup.
+// The provider is read from the PEER's interface, not from the rule's
+// server_interface_id: rules written in 2026-05/06 pointed at the provider
+// interface itself, which has no provider of its own, so geo re-selection
+// found no exit on every connect (data repaired by 20261222220000).
 func (r *WireGuardSQL) GetRoutingPolicyAndProviderRow(ctx context.Context, peerID int) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT prr.routing_policy, i.overlay_provider_interface_id
 		FROM peer_routing_rules prr
-		JOIN wireguard_interfaces i ON prr.server_interface_id = i.id
+		JOIN wireguard_peers p ON p.id = prr.peer_id
+		JOIN wireguard_interfaces i ON i.id = p.interface_id
 		WHERE prr.peer_id = $1 AND prr.enabled = true
 		LIMIT 1
 	`, peerID)
