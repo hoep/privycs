@@ -485,20 +485,23 @@ func (h *SiteToSiteWizardHandler) handleUpdateLink(w http.ResponseWriter, r *htt
 		return
 	}
 
-	// Re-deploy asynchronously (peers only -- existing keys/ports preserved) and
-	// return the updated link immediately.
-	go h.redeployLink(linkID, ifaceNameA, ifaceNameB, aAgent, bAgent, agentA, agentB, int(aIfaceID.Int64), int(bIfaceID.Int64), req)
+	// The settings the link runs with now: a failed re-deploy puts them back.
+	prev, err := h.previousLinkRequest(ctx, linkID)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to load link: "+err.Error())
+		return
+	}
 
-	// Persist the edited values immediately so a follow-up GET reflects them.
-	if err := s2s.UpdateLinkFields(ctx, linkID, req.LinkName,
-		req.SiteA.Subnet, strings.Join(req.SiteA.LANNetworks, ","),
-		req.SiteB.Subnet, strings.Join(req.SiteB.LANNetworks, ","), req.ServerSide); err != nil {
+	// Persist the edited values before the re-deploy starts, so a follow-up
+	// GET reflects them and a failed re-deploy can overwrite them with prev.
+	if err := h.storeLinkRequest(ctx, linkID, req); err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to persist link fields: "+err.Error())
 		return
 	}
-	if err := s2s.SetLinkTuning(ctx, linkID, req.MTU, req.PersistentKeepalive); err != nil {
-		logger.Warning("[S2S] Link %s: storing MTU/keepalive failed: %v", linkID, err)
-	}
+
+	// Re-deploy asynchronously (ports, and keys where readable, preserved) and
+	// return the updated link immediately.
+	go h.redeployLink(linkID, ifaceNameA, ifaceNameB, aAgent, bAgent, agentA, agentB, int(aIfaceID.Int64), int(bIfaceID.Int64), req, prev)
 	recordAccessChange(h.gateway.connectionPool.GetDB(), r, "s2s_link_updated", "site_to_site_link", linkID, req.LinkName, map[string]interface{}{
 		"site_a_networks": req.SiteA.LANNetworks, "site_b_networks": req.SiteB.LANNetworks,
 	})

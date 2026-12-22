@@ -92,9 +92,13 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 		presharedKey:    psk,
 	})
 	if err != nil {
-		updateStatus("error", fmt.Sprintf("Failed to deploy Site A: %v", err))
+		// Site A may have got as far as its interface; remove what exists.
+		h.rollbackFailedCreate(ctx, linkID, fmt.Sprintf("Failed to deploy Site A: %v", err),
+			s2sCreatedEnd{}, s2sCreatedEnd{agent: agentA, agentID: req.SiteA.AgentID, ifaceName: ifaceNameA, ifaceID: ifaceIDA})
 		return
 	}
+	// Stored right away so a delete finds this end even if the rest fails.
+	_ = s2s.UpdateLinkInterfaceIDs(ctx, ifaceIDA, 0, linkID)
 
 	// Step 5: Deploy Site B's interface + peer (Site A as peer).
 	ifaceIDB, err := h.deployLinkSide(ctx, linkSideParams{
@@ -117,7 +121,9 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 		presharedKey:    psk,
 	})
 	if err != nil {
-		updateStatus("error", fmt.Sprintf("Failed to deploy Site B: %v", err))
+		h.rollbackFailedCreate(ctx, linkID, fmt.Sprintf("Failed to deploy Site B: %v", err),
+			s2sCreatedEnd{agent: agentA, agentID: req.SiteA.AgentID, ifaceName: ifaceNameA, ifaceID: ifaceIDA},
+			s2sCreatedEnd{agent: agentB, agentID: req.SiteB.AgentID, ifaceName: ifaceNameB, ifaceID: ifaceIDB})
 		return
 	}
 
@@ -291,14 +297,28 @@ func (h *SiteToSiteWizardHandler) deployQuickLinkMixed(linkID string, req quickL
 		return
 	}
 
+	endA := s2sCreatedEnd{agent: sideA.agent, agentID: sideA.agentID, ifaceName: ifaceNameA}
+	endB := s2sCreatedEnd{agent: sideB.agent, agentID: sideB.agentID, ifaceName: ifaceNameB}
+	if sideA.external {
+		endA = s2sCreatedEnd{}
+	}
+	if sideB.external {
+		endB = s2sCreatedEnd{}
+	}
 	ifaceIDA, err := h.applyMixedSide(ctx, linkID, ifaceNameA, req, sideA, sideB, psk)
 	if err != nil {
-		updateStatus("error", "Site A: "+err.Error())
+		endA.ifaceID = ifaceIDA
+		h.rollbackFailedCreate(ctx, linkID, "Site A: "+err.Error(), s2sCreatedEnd{}, endA)
 		return
+	}
+	endA.ifaceID = ifaceIDA
+	if ifaceIDA > 0 {
+		_ = s2s.UpdateLinkInterfaceIDs(ctx, ifaceIDA, 0, linkID)
 	}
 	ifaceIDB, err := h.applyMixedSide(ctx, linkID, ifaceNameB, req, sideB, sideA, psk)
 	if err != nil {
-		updateStatus("error", "Site B: "+err.Error())
+		endB.ifaceID = ifaceIDB
+		h.rollbackFailedCreate(ctx, linkID, "Site B: "+err.Error(), endA, endB)
 		return
 	}
 
@@ -493,13 +513,15 @@ func (h *SiteToSiteWizardHandler) deployLinkSide(ctx context.Context, p linkSide
 
 	// Upsert the peer (DB record + idempotent wg set) so status/finalize see it
 	// immediately, before the agent's async config sync reports it.
+	// From here on the interface exists: errors return its id so the caller
+	// can remove or restore it.
 	if err := h.addPeerOnAgent(p.localAgent, p.ifaceName, p.peerPubKey, p.peerEndpoint, allowedIPs, p.keepalive, ifaceID, netutil.S2SPeerName(p.linkName, p.remoteAgentID)); err != nil {
-		return 0, fmt.Errorf("peer apply failed: %w", err)
+		return ifaceID, fmt.Errorf("peer apply failed: %w", err)
 	}
 	// The live .conf already carries the key; the DB copy keeps it across
 	// config rebuilds (interface PUT), so a missing copy fails the deploy.
 	if err := h.storeS2SPeerPSK(ctx, p.localAgentID, ifaceID, p.peerPubKey, p.presharedKey); err != nil {
-		return 0, fmt.Errorf("preshared key not stored: %w", err)
+		return ifaceID, fmt.Errorf("preshared key not stored: %w", err)
 	}
 
 	return ifaceID, nil
@@ -879,20 +901,33 @@ func (h *SiteToSiteWizardHandler) addPeerOnAgent(agent *AgentConnection, ifaceNa
 }
 
 // redeployLink re-deploys both sides of an edited link (the routed subnets/LANs
-// changed) via deployLinkSide, reusing the EXISTING interface keys + ports so the
-// peer is PERSISTED in the .conf (a wg-set-only peer is dropped by the agent's
-// config-file sync and never connects). The transit /32s are unchanged.
-func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceNameA, ifaceNameB, aAgentID, bAgentID string, agentA, agentB *AgentConnection, ifaceIDA, ifaceIDB int, req quickLinkRequest) {
+// changed) via deployLinkSide, keeping each end's listen port and, when they
+// can be read back, its keys and preshared key. The peer is PERSISTED in the
+// .conf (a wg-set-only peer is dropped by the agent's config-file sync and
+// never connects).
+//
+// prev holds the settings the link ran with before the edit. When Site B
+// fails after Site A was changed, Site A is deployed again with prev and the
+// stored settings are put back, so both sites keep a working tunnel. With the
+// keys unchanged even a half-applied edit leaves a tunnel that handshakes.
+func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceNameA, ifaceNameB, aAgentID, bAgentID string, agentA, agentB *AgentConnection, ifaceIDA, ifaceIDB int, req, prev quickLinkRequest) {
 	ctx := context.Background()
 	s2s := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB())
 	updateStatus := func(status, errMsg string) { _ = s2s.UpdateLinkStatus(ctx, status, errMsg, linkID) }
+	// Nothing was changed on a site yet: put the stored settings back.
+	failBeforeDeploy := func(msg string) {
+		if err := h.storeLinkRequest(ctx, linkID, prev); err != nil {
+			logger.Error("[S2S] Link %s: restoring the stored settings failed: %v", linkID, err)
+		}
+		updateStatus("error", msg+"; nothing was changed on the sites")
+	}
 
 	updateStatus("deploying", "")
 
 	endpointA := h.detectEndpoint(aAgentID)
 	endpointB := h.detectEndpoint(bAgentID)
 	if endpointA == "" || endpointB == "" {
-		updateStatus("error", "Failed to detect public IP for one or both agents")
+		failBeforeDeploy("Failed to detect public IP for one or both agents")
 		return
 	}
 	// Keep each end's listen port: findAvailablePort counts the link's own
@@ -901,61 +936,113 @@ func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceNameA, ifaceNameB, a
 	portA := h.existingOrAvailablePort(ctx, ifaceIDA, aAgentID)
 	portB := h.existingOrAvailablePort(ctx, ifaceIDB, bAgentID)
 
-	// Regenerate fresh keypairs and re-run the (proven) create path. Keys are
-	// re-exchanged -> a brief re-handshake on edit, but reliable: it avoids
-	// round-tripping the stored encrypted interface key, and deployLinkSide
-	// persists the peer in the .conf.
-	privKeyA, pubKeyA, err := h.generateKeysOnAgent(agentA)
+	// Keep the keys when both can be read back; otherwise mint new ones on
+	// the agents (a brief re-handshake).
+	keysA, okA := h.existingLinkKeys(ctx, aAgentID, ifaceIDA)
+	keysB, okB := h.existingLinkKeys(ctx, bAgentID, ifaceIDB)
+	keysKept := okA && okB
+	if !keysKept {
+		var err error
+		if keysA.priv, keysA.pub, err = h.generateKeysOnAgent(agentA); err != nil {
+			failBeforeDeploy(fmt.Sprintf("Failed to generate keys on Site A: %v", err))
+			return
+		}
+		if keysB.priv, keysB.pub, err = h.generateKeysOnAgent(agentB); err != nil {
+			failBeforeDeploy(fmt.Sprintf("Failed to generate keys on Site B: %v", err))
+			return
+		}
+	}
+	psk := ""
+	if keysKept {
+		if stored, err := h.loadS2SPeerPSK(ctx, aAgentID, ifaceIDA, keysB.pub); err == nil && isWGPresharedKey(stored) {
+			psk = stored
+		}
+	}
+	if psk == "" {
+		var err error
+		if psk, err = generateWGPresharedKey(); err != nil {
+			failBeforeDeploy(fmt.Sprintf("Failed to generate preshared key: %v", err))
+			return
+		}
+	}
+
+	sideParams := func(r quickLinkRequest, aSide bool) (linkSideParams, error) {
+		addrA, errA := netip.ParsePrefix(strings.TrimSpace(r.SiteA.Subnet))
+		addrB, errB := netip.ParsePrefix(strings.TrimSpace(r.SiteB.Subnet))
+		if errA != nil || errB != nil {
+			return linkSideParams{}, fmt.Errorf("invalid tunnel address (A=%q B=%q)", r.SiteA.Subnet, r.SiteB.Subnet)
+		}
+		aIsServer := r.ServerSide == "a"
+		if aSide {
+			return linkSideParams{
+				localAgent: agentA, localAgentID: aAgentID, remoteAgentID: bAgentID, ifaceName: ifaceNameA, listenPort: portA,
+				localPrivKey: keysA.priv, localPubKey: keysA.pub, localTransitIP: r.SiteA.Subnet, mtu: r.MTU, linkName: r.LinkName,
+				peerPubKey: keysB.pub, peerEndpoint: s2sEndpoint(endpointB, portB), peerTransitIP: addrB.Addr().String() + "/32",
+				peerLANNetworks: r.SiteB.LANNetworks, keepalive: r.PersistentKeepalive, isServer: aIsServer,
+				presharedKey: psk,
+			}, nil
+		}
+		return linkSideParams{
+			localAgent: agentB, localAgentID: bAgentID, remoteAgentID: aAgentID, ifaceName: ifaceNameB, listenPort: portB,
+			localPrivKey: keysB.priv, localPubKey: keysB.pub, localTransitIP: r.SiteB.Subnet, mtu: r.MTU, linkName: r.LinkName,
+			peerPubKey: keysA.pub, peerEndpoint: s2sEndpoint(endpointA, portA), peerTransitIP: addrA.Addr().String() + "/32",
+			peerLANNetworks: r.SiteA.LANNetworks, keepalive: r.PersistentKeepalive, isServer: !aIsServer,
+			presharedKey: psk,
+		}, nil
+	}
+
+	pA, err := sideParams(req, true)
 	if err != nil {
-		updateStatus("error", fmt.Sprintf("Failed to generate keys on Site A: %v", err))
+		failBeforeDeploy(err.Error())
 		return
 	}
-	privKeyB, pubKeyB, err := h.generateKeysOnAgent(agentB)
-	if err != nil {
-		updateStatus("error", fmt.Sprintf("Failed to generate keys on Site B: %v", err))
-		return
+	pB, _ := sideParams(req, false)
+
+	// restoreA puts Site A back to prev after a failed step.
+	restoreA := func(failure string) {
+		msg := failure
+		prevA, perr := sideParams(prev, true)
+		if perr == nil && keysKept {
+			_, perr = h.deployLinkSide(ctx, prevA)
+		} else if perr == nil {
+			perr = fmt.Errorf("the keys of the link changed")
+		}
+		if perr != nil {
+			logger.Error("[S2S] Link %s: restoring Site A after the failed edit failed: %v", linkID, perr)
+			msg += fmt.Sprintf("; Site A could not be restored (%v), edit the link again or re-create it", perr)
+		} else {
+			msg += "; Site A was restored to the previous settings"
+			if serr := h.storeLinkRequest(ctx, linkID, prev); serr != nil {
+				logger.Error("[S2S] Link %s: restoring the stored settings failed: %v", linkID, serr)
+			}
+		}
+		updateStatus("error", msg)
 	}
-	psk, err := generateWGPresharedKey()
-	if err != nil {
-		updateStatus("error", fmt.Sprintf("Failed to generate preshared key: %v", err))
+
+	if ifaceID, err := h.deployLinkSide(ctx, pA); err != nil {
+		if ifaceID > 0 || keysKept {
+			restoreA(fmt.Sprintf("Failed to re-deploy Site A: %v", err))
+		} else {
+			updateStatus("error", fmt.Sprintf("Failed to re-deploy Site A: %v", err))
+		}
 		return
 	}
 
-	// Tunnel addresses come from the (edited) request; derive each side's /32 + role.
-	addrA, errA := netip.ParsePrefix(strings.TrimSpace(req.SiteA.Subnet))
-	addrB, errB := netip.ParsePrefix(strings.TrimSpace(req.SiteB.Subnet))
-	if errA != nil || errB != nil {
-		updateStatus("error", fmt.Sprintf("Invalid tunnel address (A=%q B=%q)", req.SiteA.Subnet, req.SiteB.Subnet))
-		return
-	}
-	peerAIP := addrA.Addr().String() + "/32"
-	peerBIP := addrB.Addr().String() + "/32"
-	aIsServer := req.ServerSide == "a"
-
-	if _, err := h.deployLinkSide(ctx, linkSideParams{
-		localAgent: agentA, localAgentID: aAgentID, ifaceName: ifaceNameA, listenPort: portA,
-		localPrivKey: privKeyA, localPubKey: pubKeyA, localTransitIP: req.SiteA.Subnet, mtu: req.MTU, linkName: req.LinkName,
-		peerPubKey: pubKeyB, peerEndpoint: s2sEndpoint(endpointB, portB), peerTransitIP: peerBIP,
-		peerLANNetworks: req.SiteB.LANNetworks, keepalive: req.PersistentKeepalive, isServer: aIsServer,
-		presharedKey: psk,
-	}); err != nil {
-		updateStatus("error", fmt.Sprintf("Failed to re-deploy Site A: %v", err))
+	if _, err := h.deployLinkSide(ctx, pB); err != nil {
+		restoreA(fmt.Sprintf("Failed to re-deploy Site B: %v", err))
+		if keysKept {
+			// Site B may have been changed before it failed: put it back too.
+			if prevB, perr := sideParams(prev, false); perr == nil {
+				if _, rerr := h.deployLinkSide(ctx, prevB); rerr != nil {
+					logger.Error("[S2S] Link %s: restoring Site B after the failed edit failed: %v", linkID, rerr)
+				}
+			}
+		}
 		return
 	}
 
-	if _, err := h.deployLinkSide(ctx, linkSideParams{
-		localAgent: agentB, localAgentID: bAgentID, ifaceName: ifaceNameB, listenPort: portB,
-		localPrivKey: privKeyB, localPubKey: pubKeyB, localTransitIP: req.SiteB.Subnet, mtu: req.MTU, linkName: req.LinkName,
-		peerPubKey: pubKeyA, peerEndpoint: s2sEndpoint(endpointA, portA), peerTransitIP: peerAIP,
-		peerLANNetworks: req.SiteA.LANNetworks, keepalive: req.PersistentKeepalive, isServer: !aIsServer,
-		presharedKey: psk,
-	}); err != nil {
-		updateStatus("error", fmt.Sprintf("Failed to re-deploy Site B: %v", err))
-		return
-	}
-
-	h.finalizeLinkStatus(ctx, linkID, ifaceIDA, pubKeyB, ifaceIDB, pubKeyA)
+	h.finalizeLinkStatus(ctx, linkID, ifaceIDA, keysB.pub, ifaceIDB, keysA.pub)
 	h.broadcastS2SCount(ctx)
 
-	logger.Info("[S2S Wizard] Link %s re-deployed (edit): %s <-> %s", req.LinkName, aAgentID, bAgentID)
+	logger.Info("[S2S Wizard] Link %s re-deployed (edit, keys kept=%v): %s <-> %s", req.LinkName, keysKept, aAgentID, bAgentID)
 }

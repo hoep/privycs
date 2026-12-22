@@ -141,5 +141,5 @@ func TestD1SiteToSite_redeployLink_dbErrorEarlyReturn(t *testing.T) {
 	// Both endpoints resolve to "" (DB error + no agent registered), so
 	// redeployLink updates status to "error" and returns before touching
 	// agentA/agentB (nil is safe here).
-	h.redeployLink("link-3", "wg-s2s0", "wg-s2s0", "agent-a", "agent-b", nil, nil, 1, 2, req)
+	h.redeployLink("link-3", "wg-s2s0", "wg-s2s0", "agent-a", "agent-b", nil, nil, 1, 2, req, req)
 }

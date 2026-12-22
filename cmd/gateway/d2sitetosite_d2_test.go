@@ -109,5 +109,5 @@ func TestD2SiteToSite_RedeployLink_DBError(t *testing.T) {
 
 	// detectEndpoint fails immediately (DB error, no live connection) ->
 	// early "error" status update. Must not panic.
-	h.redeployLink("link-1", "s2s-test", "s2s-test", "agent-a", "agent-b", agentA, agentB, 1, 2, req)
+	h.redeployLink("link-1", "s2s-test", "s2s-test", "agent-a", "agent-b", agentA, agentB, 1, 2, req, req)
 }
