@@ -21,7 +21,7 @@ func (r *CommandTrackerSQL) InsertCommand(ctx context.Context, args ...interface
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO commands (
 			id, command_type, command_payload, agent_id, interface_id, peer_id,
-			state, COALESCE(initiated_by_user_id, ''), initiated_by_username,
+			state, initiated_by_user_id, initiated_by_username,
 			created_at, acknowledgment_timeout_ms, execution_timeout_ms,
 			retry_count, max_retries, parent_command_id, metadata, updated_at
 		) VALUES (

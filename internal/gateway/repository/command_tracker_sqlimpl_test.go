@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"regexp"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -71,5 +72,35 @@ func TestCommandTrackerSQL_ListActiveCommandsRows(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations: %v", err)
+	}
+}
+
+// The INSERT column list must name plain columns. 0.9.6.55 put
+// COALESCE(initiated_by_user_id, ”) there; sqlmock's pattern accepted it and
+// PostgreSQL rejected every tracked command.
+func TestCommandTrackerSQL_InsertCommandPlainColumns(t *testing.T) {
+	var got string
+	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherFunc(func(_, actual string) error {
+		got = actual
+		return nil
+	})))
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+	mock.ExpectExec(`INSERT`).WillReturnResult(sqlmock.NewResult(1, 1))
+	vals := make([]interface{}, 17)
+	for i := range vals {
+		vals[i] = i
+	}
+	if err := NewCommandTrackerSQL(db).InsertCommand(context.Background(), vals...); err != nil {
+		t.Fatalf("InsertCommand: %v", err)
+	}
+	cols := regexp.MustCompile(`(?s)INSERT INTO commands \((.*?)\) VALUES`).FindStringSubmatch(got)
+	if cols == nil {
+		t.Fatalf("no column list in %q", got)
+	}
+	if regexp.MustCompile(`[()]`).MatchString(cols[1]) {
+		t.Fatalf("column list contains an expression: %s", cols[1])
 	}
 }
