@@ -2073,7 +2073,8 @@ func (r *WireGuardSQL) UpdatePeerLastSeenIP(ctx context.Context, endpointIP stri
 // The provider is read from the PEER's interface, not from the rule's
 // server_interface_id: rules written in 2026-05/06 pointed at the provider
 // interface itself, which has no provider of its own, so geo re-selection
-// found no exit on every connect (data repaired by 20261222220000).
+// found no exit on every connect. The six such rules on production were
+// repaired once on 2026-12-22 (a one-off, not a shipped migration).
 func (r *WireGuardSQL) GetRoutingPolicyAndProviderRow(ctx context.Context, peerID int) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT prr.routing_policy, i.overlay_provider_interface_id
