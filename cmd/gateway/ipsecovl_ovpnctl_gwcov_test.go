@@ -19,6 +19,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -398,5 +399,28 @@ func TestGwCovOpenVPNSetAutostart_AgentSendFails500(t *testing.T) {
 
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	}
+}
+
+// A failing query must answer 500, not "not assigned": the exit id stays
+// invalid on error, and checking it first hid a broken database function
+// behind assigned:false for every connection.
+func TestGwCovIpsecGetRouting_QueryError500(t *testing.T) {
+	g, mock := gwCovNewGateway(t)
+
+	mock.ExpectQuery(`FROM get_client_routing_assignment`).
+		WithArgs(31).
+		WillReturnError(errors.New(`pq: column wp.veth_host does not exist`))
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/ipsec/connections/31/routing", nil)
+	req = mux.SetURLVars(req, map[string]string{"id": "31"})
+	w := httptest.NewRecorder()
+	g.HandleGetIPSecConnectionRouting(w, req)
+
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("want 500, got %d body=%s", w.Code, w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("unmet expectations: %v", err)
 	}
 }

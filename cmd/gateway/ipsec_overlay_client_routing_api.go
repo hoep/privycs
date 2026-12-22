@@ -157,17 +157,20 @@ func (g *Gateway) HandleGetIPSecConnectionRouting(w http.ResponseWriter, r *http
 		&exitProtocol, &exitID, &exitName, &routingPolicy, &namespace, &vethHost, &vethNs,
 	)
 
+	// The error is checked first: a failed query leaves exitID invalid, and
+	// checking that first answered "not assigned" for every connection while
+	// the database function was broken.
+	if err != nil && err != sql.ErrNoRows {
+		logger.Error("Failed to get routing assignment for connection %d: %v", connectionID, err)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
+		return
+	}
 	if err == sql.ErrNoRows || !exitID.Valid {
 		g.respondJSON(w, map[string]interface{}{
 			"success":       true,
 			"connection_id": connectionID,
 			"assigned":      false,
 		})
-		return
-	}
-	if err != nil {
-		logger.Error("Failed to get routing assignment for connection %d: %v", connectionID, err)
-		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 

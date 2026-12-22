@@ -125,19 +125,17 @@ func TestGw1IpsecOvlApiGet_InvalidIDReturns400(t *testing.T) {
 	}
 }
 
-func TestGw1IpsecOvlApiGet_DBErrorReturnsUnassigned(t *testing.T) {
+func TestGw1IpsecOvlApiGet_DBErrorReturns500(t *testing.T) {
 	t.Parallel()
-	// On a scan error the exitID NullInt64 stays invalid, so the handler
-	// takes the "assigned:false" 200 branch rather than the 500 path.
+	// A failed query must surface as 500. The handler used to check the
+	// (still invalid) exit id first and answered assigned:false, which hid a
+	// broken get_client_routing_assignment() for every connection.
 	router := gw1IpsecOvlApiRouter(gw1IpsecOvlApiGateway(t))
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/ipsec/connections/9/routing", nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d (%s)", w.Code, w.Body.String())
-	}
-	if !strings.Contains(w.Body.String(), `"assigned":false`) {
-		t.Errorf("expected assigned:false, got: %s", w.Body.String())
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d (%s)", w.Code, w.Body.String())
 	}
 }
 
