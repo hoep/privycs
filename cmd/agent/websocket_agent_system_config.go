@@ -556,9 +556,11 @@ const sysctlOriginalPrefix = "# original: "
 var readSysctlFile = func() ([]byte, error) { return os.ReadFile(agentSysctlFile) }
 
 // readSysctlValue reads a key's current value (a variable for tests). Multi-
-// value keys come back with single spaces.
+// value keys come back with single spaces. Reading needs no root, and the
+// agent's sudo rules allow only "sysctl -w" and "-p": through sudo the read
+// failed and no earlier value was ever recorded.
 var readSysctlValue = func(key string) (string, error) {
-	out, err := execCommand("/sbin/sysctl", "-n", key).Output() // #nosec G204 -- key validated by the caller
+	out, err := execCommandWithoutSudo("/sbin/sysctl", "-n", key).Output() // #nosec G204 -- key validated by the caller
 	if err != nil {
 		return "", err
 	}
