@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -350,13 +349,13 @@ func (c *ShieldMetricsCollector) getOverlayClientInterfaces(ctx context.Context)
 	// path is missing.
 	for _, ifName := range ifaceNames {
 		// Check config file for role marker comment: # Interface-Role: overlay_clients
+		// Both directories are root-only: read through sudo, as an agent
+		// running as a sudo user cannot open the files itself.
 		configPath := fmt.Sprintf("/etc/wireguard/%s.conf", ifName)
-		// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
-		configData, err := os.ReadFile(configPath)
+		configData, err := readFileWithSudo(configPath)
 		if err != nil {
 			awgPath := fmt.Sprintf("/etc/amnezia/amneziawg/%s.conf", ifName)
-			// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
-			if awgData, awgErr := os.ReadFile(awgPath); awgErr == nil {
+			if awgData, awgErr := readFileWithSudo(awgPath); awgErr == nil {
 				configData = awgData
 				err = nil
 			}

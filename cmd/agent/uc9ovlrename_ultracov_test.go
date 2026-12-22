@@ -143,9 +143,13 @@ func TestUc9OvlRenameUpdateConfigRefsReplaces(t *testing.T) {
 }
 
 func TestUc9OvlRenameUpdateConfigRefsNoChange(t *testing.T) {
-	// execCommand must NOT be invoked on the no-change branch; make it fail loudly.
+	// The config is read through sudo (cat); nothing may be written on the
+	// no-change branch, so any other command fails loudly.
 	uc9OvlRenameSwapExec(t, func(name string, args ...string) *exec.Cmd {
-		t.Errorf("execCommand should not be called when nothing changes")
+		if name == "cat" {
+			return exec.Command(name, args...)
+		}
+		t.Errorf("execCommand %s should not be called when nothing changes", name)
 		return uc9OvlRenameFalse()
 	})
 	dir := t.TempDir()
@@ -442,4 +446,32 @@ func TestUc9OvlRenameExecuteGuards(t *testing.T) {
 			t.Fatalf("got %+v", res)
 		}
 	})
+}
+
+// The rewritten config holds the private key: it must end up 0600, and the
+// write goes through sudo (tee) because /etc/wireguard is root-only.
+func TestUc9OvlRenameUpdateConfigRefsKeepsMode0600(t *testing.T) {
+	var cmds []string
+	uc9OvlRenameSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		cmds = append(cmds, name)
+		return exec.Command(name, args...)
+	})
+	dir := t.TempDir()
+	p := filepath.Join(dir, "peerOld.conf")
+	if err := os.WriteFile(p, []byte("[Interface]\nPrivateKey = k\nPostUp = x peerOld\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := updateConfigInterfaceRefs(p, "peerOld", "peerNew"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	st, err := os.Stat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Mode().Perm() != 0600 {
+		t.Fatalf("mode = %o, want 600", st.Mode().Perm())
+	}
+	if got := strings.Join(cmds, ","); got != "cat,tee,chmod,mv" {
+		t.Fatalf("commands = %s, want cat,tee,chmod,mv", got)
+	}
 }

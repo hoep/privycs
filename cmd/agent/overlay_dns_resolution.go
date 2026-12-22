@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"net"
-	"os"
 	"strings"
 	"time"
 
@@ -80,21 +79,24 @@ func resolveAndUpdateEndpoint(configPath string) ([]string, string, error) {
 		newConfig := strings.Join(lines, "\n")
 		tmpPath := configPath + ".tmp"
 
-		if err := os.WriteFile(tmpPath, []byte(newConfig), 0600); err != nil {
+		// /etc/wireguard is root-only, so the temp file is written through
+		// sudo too, and made 0600 (it holds the private key) before the move.
+		if err := writeFileAsRoot(tmpPath, newConfig); err != nil {
 			return nil, "", fmt.Errorf("failed to write temp config: %w", err)
+		}
+		// #nosec G204 -- config path is derived from validated peer name
+		if output, err := execCommand("chmod", "600", tmpPath).CombinedOutput(); err != nil {
+			_ = execCommand("rm", "-f", tmpPath).Run()
+			return nil, "", fmt.Errorf("failed to restrict temp config: %s", string(output))
 		}
 
 		// Use sudo to move temp file to final location
 		// #nosec G204 -- config path is derived from validated peer name
 		cmd := execCommand("mv", tmpPath, configPath)
 		if output, err := cmd.CombinedOutput(); err != nil {
+			_ = execCommand("rm", "-f", tmpPath).Run()
 			return nil, "", fmt.Errorf("failed to update config with sudo: %s", string(output))
 		}
-
-		// Ensure proper permissions
-		// #nosec G204 -- config path is derived from validated peer name
-		cmd = execCommand("chmod", "600", configPath)
-		_ = cmd.Run()
 
 		logger.Info("Updated %s: Endpoint = %s:%s (resolved from %s)", configPath, ipv4s[0], port, hostname)
 	}

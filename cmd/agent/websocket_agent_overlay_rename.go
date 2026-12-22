@@ -383,8 +383,9 @@ func calculateSubnetIndexFromPeerID(peerID int) int {
 // updateConfigInterfaceRefs updates interface name references inside a WireGuard config file
 // This is needed because PostUp/PreDown commands reference the interface name
 func updateConfigInterfaceRefs(configPath, oldName, newName string) error {
-	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
-	data, err := os.ReadFile(configPath)
+	// /etc/wireguard is root-only (0700): an agent running as a sudo user
+	// cannot open the file itself, so it is read and written through sudo.
+	data, err := readFileWithSudo(configPath)
 	if err != nil {
 		return fmt.Errorf("failed to read config: %w", err)
 	}
@@ -399,18 +400,22 @@ func updateConfigInterfaceRefs(configPath, oldName, newName string) error {
 		return nil
 	}
 
-	// Write updated content back using sudo
+	// Write updated content back using sudo. The file holds the private key:
+	// it is made 0600 before it replaces the config.
 	tmpFile := configPath + ".tmp"
-	// #nosec G703 -- configPath is rooted at /etc/wireguard from a gateway-supplied interface name over an authenticated WebSocket
-	if err := os.WriteFile(tmpFile, []byte(updatedContent), 0600); err != nil {
+	if err := writeFileAsRoot(tmpFile, updatedContent); err != nil {
 		return fmt.Errorf("failed to write temp file: %w", err)
+	}
+	if out, err := execCommand("chmod", "600", tmpFile).CombinedOutput(); err != nil {
+		_ = execCommand("rm", "-f", tmpFile).Run()
+		return fmt.Errorf("failed to restrict temp file: %v (output: %s)", err, string(out))
 	}
 
 	// Move temp file to config path using sudo
 	cmd := execCommand("mv", tmpFile, configPath)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		_ = os.Remove(tmpFile)
+		_ = execCommand("rm", "-f", tmpFile).Run()
 		return fmt.Errorf("failed to move config: %v (output: %s)", err, string(output))
 	}
 
